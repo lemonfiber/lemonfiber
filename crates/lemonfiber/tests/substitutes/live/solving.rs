@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use lemonfiber_contract::capabilities::indexer::{proxy, SOLVER_TAG};
 use lemonfiber_contract::Contracted;
+use lemonfiber_core::fence;
 use lemonfiber_core::ports::service::{Failure, Solving as _};
 
 use super::core::Core;
@@ -149,19 +150,24 @@ fn upstream_at(plugin: &str, capability: &str) -> Option<String> {
     Some(format!("http://{upstream}:{listens}"))
 }
 
-/// The host port the engine publishes `listens` of `service` on, on loopback.
+/// The host port the engine publishes `listens` of `service` on, on loopback: on its own
+/// container, or on its fence's where it runs behind one.
 fn published_on_loopback(service: &str, listens: u16) -> Option<u16> {
-    let output = std::process::Command::new("docker")
-        .args(["port", &super::container(service), &listens.to_string()])
-        .output()
-        .ok()?;
-    String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .find_map(|line| {
-            line.trim()
-                .strip_prefix(&format!("{LOOPBACK}:"))?
-                .parse()
-                .ok()
+    [service.to_owned(), fence::of(service)]
+        .iter()
+        .find_map(|holding| {
+            let output = std::process::Command::new("docker")
+                .args(["port", &super::container(holding), &listens.to_string()])
+                .output()
+                .ok()?;
+            String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .find_map(|line| {
+                    line.trim()
+                        .strip_prefix(&format!("{LOOPBACK}:"))?
+                        .parse()
+                        .ok()
+                })
         })
 }
 

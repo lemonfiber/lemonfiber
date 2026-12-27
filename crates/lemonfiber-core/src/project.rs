@@ -10,8 +10,10 @@ mod egressing;
 pub mod entry;
 mod fencing;
 mod fronting;
+mod guarded;
 mod held;
 mod hosted;
+mod housed;
 mod inputs;
 pub mod overlay;
 mod profiled;
@@ -33,7 +35,9 @@ use crate::plugin::{self, Installed};
 use crate::topology::{Placed, Topology};
 use crate::wiring::Chosen;
 use document::{Document, Services};
-use entry::{configuration, entry, literal, ports, Unit, Values};
+use entry::{configuration, entry, literal, Unit, Values};
+pub use guarded::{guarded, Guarded};
+use housed::Housed;
 pub(crate) use inputs::filler as placed_at;
 use inputs::Inputs;
 pub(crate) use inputs::{declared, moved_in_place, moving, pass_taken, written, written_trusting};
@@ -80,6 +84,8 @@ pub struct Project {
     pub text: String,
     /// Every network and every service's place on them.
     pub topology: Topology,
+    /// The id of the fence written beside each service running behind one, by the service's.
+    pub fences: BTreeMap<String, String>,
     /// Each fenced service no fence can be written for, held back under [`UNFENCED`], and
     /// why.
     pub unfenced: Vec<(String, Unfenced)>,
@@ -155,7 +161,7 @@ pub fn generated(
     units.extend(egresses);
     egressing.carry(&mut units);
     started_together(&mut units);
-    let (mut hosted, inside) = housed(&units, &topology, &placed, &values);
+    let mut housed = Housed::of(&units, &topology, &placed, &values);
     let fronting = fronting::Fronting::of(
         (manifest, installed, chosen),
         reading.setting,
@@ -168,8 +174,8 @@ pub fn generated(
             let placed = placed(unit.id);
             let id = literal(unit.id);
             let mut written = entry(unit, &placed, &values);
-            written.ports.extend(hosted.remove(&id).unwrap_or_default());
-            written.answer_for(inside.get(unit.id).map_or(&[], Vec::as_slice));
+            written.restarts_with(topology.namespace(unit.id), &placed);
+            housed.written(unit.id, &mut written);
             if let Some(fronting) = &fronting {
                 fronting.written(unit, &mut written);
             }
@@ -188,36 +194,13 @@ pub fn generated(
         text: document::yaml(&document),
         routes_out: egressing.routes(&topology, &placed, &fronting::resolving(fronting)),
         topology,
-        unfenced: fencing.unfenced(),
+        fences: fencing.written(),
+        unfenced: fencing.unfenced(&replaced),
         unegressed: egressing.unegressed(),
         unrendered,
         owing: owing.into_iter().map(|one| one.service).collect(),
         waiting,
     }
-}
-
-/// The ports each service that others run inside the network of publishes for them, by
-/// that service's literal id, and the services running inside each, by its id.
-fn housed(
-    units: &[Unit<'_>],
-    topology: &Topology,
-    placed: &dyn Fn(&str) -> Placed,
-    values: &Values<'_>,
-) -> (BTreeMap<String, Vec<String>>, BTreeMap<String, Vec<String>>) {
-    let mut hosted: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut inside: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for unit in units {
-        if let Some(Placed::Inside(host)) = topology.placed.get(unit.id) {
-            hosted
-                .entry(literal(host))
-                .or_default()
-                .extend(ports(unit, values));
-        }
-        if let Placed::Inside(host) = placed(unit.id) {
-            inside.entry(host).or_default().push(unit.id.to_owned());
-        }
-    }
-    (hosted, inside)
 }
 
 /// Every service the project writes before the fence or egress written beside any: the
@@ -267,22 +250,60 @@ impl Installed {
     /// project.
     #[must_use]
     pub fn project_entries(&self, reading: &Reading<'_>) -> String {
-        let ours: Vec<&str> = self
-            .services
-            .iter()
-            .map(|placed| placed.service.as_str())
-            .collect();
-        Manifest::from_toml(lemonfiber_bundled::STACK)
-            .map(|manifest| {
-                let project = generated(
-                    &manifest,
-                    std::slice::from_ref(self),
-                    &Chosen::read(None),
-                    reading,
-                );
-                document::sliced(&project.text, &ours)
-            })
+        let ours = self.ids();
+        let ours: Vec<&str> = ours.iter().map(String::as_str).collect();
+        self.beside_the_stack(reading)
+            .map(|project| document::sliced(&project.text, &ours))
             .unwrap_or_default()
+    }
+
+    /// The entries the project writes for this plugin's services beside the stack this build
+    /// carries, and for the fence beside each running behind one, with nothing recorded and an
+    /// engine holding a fence's rules: what installing it adds to the project, each fence
+    /// without its environment, which the engine is asked for before a start.
+    #[must_use]
+    pub fn preview(&self) -> String {
+        let reading = Reading {
+            fence: lemonfiber_bundled::FENCE,
+            host: &[std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)],
+            nftables: true,
+            ..Reading::bare()
+        };
+        let networks = self
+            .beside_the_stack(&reading)
+            .map(|project| crate::fence::expected(&project.topology))
+            .unwrap_or_default();
+        self.beside_the_stack(&Reading {
+            networks: &networks,
+            ..reading
+        })
+        .map(|project| {
+            let ours = self.ids();
+            let fences = project.fences_of(&ours);
+            let shown: Vec<&str> = ours.iter().chain(&fences).map(String::as_str).collect();
+            document::unanswered(&document::sliced(&project.text, &shown), &fences)
+        })
+        .unwrap_or_default()
+    }
+
+    /// The id of each of its services.
+    fn ids(&self) -> Vec<String> {
+        self.services
+            .iter()
+            .map(|placed| placed.service.clone())
+            .collect()
+    }
+
+    /// The project of the stack this build carries with this plugin alone installed, as
+    /// `reading` answers; nothing where that stack does not read.
+    fn beside_the_stack(&self, reading: &Reading<'_>) -> Option<Project> {
+        let manifest = Manifest::from_toml(lemonfiber_bundled::STACK).ok()?;
+        Some(generated(
+            &manifest,
+            std::slice::from_ref(self),
+            &Chosen::read(None),
+            reading,
+        ))
     }
 }
 

@@ -205,7 +205,7 @@ async fn handed_on(ctx: &Ctx, key: &str) -> Vec<crate::credential::Propagation> 
         return Vec::new();
     };
     let project = super::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
-    let fillers = super::targets::host_fillers(ctx, &manifest, project.as_deref());
+    let fillers = super::targets::managed_fillers(ctx, &manifest, project.as_deref());
     let (mut consumers, read_by) = if usenet {
         (
             providing::propagated(ctx, &fillers).await,
@@ -362,9 +362,7 @@ async fn weighed(ctx: &Ctx, held: &EnvFile, key: &str, value: &str, confirmed: b
     // for has nothing to refuse, and saying "you told me to leave this alone" about a
     // change that would do nothing reads as an obstacle where there is none.
     if let Some(because) = crate::unmanaged::covering(&ctx.settings.unmanaged, key) {
-        return review.blocked(format!(
-            "you declared this unmanaged, so lemonfiber does not write it: {because}"
-        ));
+        return review.blocked(format!("{}: {because}", crate::unmanaged::UNWRITTEN));
     }
     // A name nothing reads, or a value that would hand the containers the machine, is
     // refused before anything about it is worked out.

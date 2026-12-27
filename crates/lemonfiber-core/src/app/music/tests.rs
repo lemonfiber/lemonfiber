@@ -95,3 +95,19 @@ async fn a_stack_with_no_music_curator_reports_not_started() {
     assert_eq!(report.disposition, Disposition::Recorded);
     assert!(matches!(report.outcome, Some(Triggered::NotStarted)));
 }
+
+#[tokio::test]
+async fn a_music_service_declared_unmanaged_is_left_as_it_is_and_reported_so() {
+    let mut context = recording_ctx(taken(), "unmanaged");
+    context.settings.unmanaged = vec![(MUSIC.plugin.to_owned(), "mine to run".to_owned())];
+
+    let report = music(&context, Format::Lossless).await.unwrap_or_default();
+
+    assert_eq!(report.disposition, Disposition::Recorded);
+    assert!(
+        matches!(&report.outcome, Some(Triggered::Failed { detail })
+            if detail == crate::unmanaged::UNWRITTEN),
+        "{:?}",
+        report.outcome
+    );
+}

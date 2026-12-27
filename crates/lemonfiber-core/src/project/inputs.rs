@@ -20,6 +20,9 @@ use crate::wiring::{settle, Chosen, Reaches};
 pub(super) struct Standing {
     /// Its id.
     pub(super) id: String,
+    /// The service its networks are named for in its place, where it is the fence of one
+    /// that declares none.
+    pub(super) stands_for: Option<String>,
     /// Whether it is confined.
     pub(super) confined: bool,
     /// Whether it publishes a port of its own.
@@ -95,9 +98,8 @@ pub(super) struct Inputs {
     pub(super) guard: Option<String>,
     /// Whether the pass service runs beside the guard.
     pub(super) pass: bool,
-    /// Each service declaring itself fenced or held inside the stack, the rules its fence
-    /// holds it to, and the fence it runs inside, or none where another service already
-    /// holds that fence's id.
+    /// Each service run behind a fence, the rules its fence holds it to, and the fence it
+    /// runs inside, or none where another service already holds that fence's id.
     pub(super) fenced: Vec<Fenced>,
     /// Each service declaring egress, the id of its egress or none where another service
     /// already holds that id, and whether it carries the service to any host; no egress is
@@ -113,6 +115,7 @@ impl Inputs {
             .iter()
             .map(|standing| Member {
                 id: &standing.id,
+                stands_for: standing.stands_for.as_deref(),
                 confined: standing.confined,
                 publishes: standing.publishes,
                 inside: standing.inside.as_deref(),
@@ -152,12 +155,12 @@ pub(super) fn read(
     let mut members: Vec<Standing> = written(manifest, installed)
         .map(|service| Standing {
             id: service.id.clone(),
+            stands_for: None,
             confined: service.posture == Posture::Confined,
-            publishes: service.egress.is_none()
-                && (service.port.is_some() || !service.publish.is_empty()),
+            publishes: super::entry::stack_publishes(service),
             inside: inside(&service.id),
             fronts: None,
-            fence: service.network.as_ref().and_then(rules),
+            fence: service.network.as_ref().and_then(Rules::declared),
             egress_for: None,
             egress: service.egress.clone(),
             siblings: None,
@@ -169,15 +172,15 @@ pub(super) fn read(
                 .flat_map(|one| one.services.iter().map(move |placed| (one, placed)))
                 .map(|(one, placed)| Standing {
                     id: placed.service.clone(),
+                    stands_for: None,
                     confined: placed.fields.posture == Posture::Confined,
-                    publishes: placed.ports().next().is_some()
-                        || (placed.listens.is_some() && !placed.speaks.is_empty()),
+                    publishes: placed.publishes(),
                     inside: placed
                         .inside()
                         .map(str::to_owned)
                         .or_else(|| inside(&placed.service)),
                     fronts: placed.fronts.clone(),
-                    fence: placed.fields.network.as_ref().and_then(rules),
+                    fence: placed.fields.network.as_ref().and_then(Rules::declared),
                     egress_for: placed
                         .fields
                         .network
@@ -190,23 +193,16 @@ pub(super) fn read(
                 }),
         )
         .collect();
+    holding::hosted(&mut members);
     let fenced = holding::fences(&mut members);
     let egressed = holding::egresses(&mut members, setting);
-    let hosting: Vec<String> = members
-        .iter()
-        .filter(|standing| standing.publishes)
-        .filter_map(|standing| standing.inside.clone())
-        .collect();
-    for standing in &mut members {
-        if hosting.contains(&standing.id) {
-            standing.publishes = true;
-        }
-    }
+    holding::hosted(&mut members);
     let guard = fill(guard::CAPABILITY);
     let pass = pass && guard.is_some() && !pass_taken(manifest, installed);
     if pass {
         members.push(Standing {
             id: crate::pass::SERVICE.to_owned(),
+            stands_for: None,
             confined: true,
             publishes: false,
             inside: None,
@@ -318,15 +314,6 @@ fn joined(
         }
     }
     (asks, links)
-}
-
-/// The rules the fence `network` declares holds its service to, where it declares one.
-fn rules(network: &Network) -> Option<Rules> {
-    if network.internal {
-        Some(Rules::Inward)
-    } else {
-        network.fenced.then_some(Rules::Outward)
-    }
 }
 
 /// Whether a service of the stack or of a plugin holds the id the pass service runs

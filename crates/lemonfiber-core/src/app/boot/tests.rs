@@ -87,6 +87,7 @@ pub(super) fn ctx_answering(
         .build()
         .with_patience(Duration::ZERO)
         .with_http(Fake::silent())
+        .with_program(crate::test_support::fencing::alone())
         .with_started(Arc::clone(&machine) as Arc<dyn Started>)
         .with_power(machine as Arc<dyn Supply>)
 }
@@ -444,6 +445,7 @@ async fn a_boot_with_a_part_waiting_leaves_out_a_service_held_back_and_starts_th
         )),
         spoke(""),
     )
+    .with_program(lemonfiber_fixtures::proving::Proving::unreachable())
     .holding(dir);
     asked_for_the_library(&ctx);
 

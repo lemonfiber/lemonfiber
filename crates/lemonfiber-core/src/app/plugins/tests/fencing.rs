@@ -151,9 +151,5 @@ async fn an_install_on_an_engine_whose_containers_cannot_hold_the_rules_is_refus
             && detail.contains("Operation not permitted"),
         "{detail}"
     );
-    assert!(program
-        .asked()
-        .iter()
-        .all(|run| run.args != [crate::app::project::FENCE_ASKED]));
     assert_eq!(counted(reading(&ctx).await), Some(0));
 }

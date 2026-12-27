@@ -229,7 +229,7 @@ pub trait Requests: Send + Sync {
 
     /// The account this service holds for a media-server member, where it holds one.
     ///
-    /// `None` where it holds none — a member who has never signed in here is somebody
+    /// `None` where it holds none — a member it never took up is somebody
     /// this service has never heard of, which is **nothing to revoke** rather than a
     /// failure to revoke something.
     ///
@@ -240,8 +240,8 @@ pub trait Requests: Send + Sync {
 
     /// What one member may ask for here, by the media server's own identifier.
     ///
-    /// `None` where this service holds no account for them, which is a member who has
-    /// never signed in here rather than a read that failed.
+    /// `None` where this service holds no account for them, which is a member it has
+    /// not taken up rather than a read that failed.
     ///
     /// Wanted because a limit on what somebody may *watch* says nothing about what they
     /// may *ask for*, and the two disagreeing is the gap parental controls exist to

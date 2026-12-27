@@ -6,7 +6,7 @@ use lemonfiber_manifest::container::Metrics;
 
 use crate::app::Ctx;
 use crate::error::{Diagnose as _, Problem};
-use crate::topology::{Placed, Topology};
+use crate::topology::Topology;
 
 /// One service scraped.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,10 +79,7 @@ pub(super) fn derived<'a>(
             Some(metrics) => targets.scraped.push(Target {
                 service: service.to_owned(),
                 metrics: metrics.clone(),
-                published_by: match topology.placed.get(service) {
-                    Some(Placed::Inside(host)) => host.clone(),
-                    _ => service.to_owned(),
-                },
+                published_by: topology.namespace(service).unwrap_or(service).to_owned(),
             }),
             None => targets.unmonitored.push(service.to_owned()),
         }

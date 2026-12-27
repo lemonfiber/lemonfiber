@@ -81,13 +81,9 @@ pub(super) async fn entered(
     let after = super::run::waiting_entered(ctx, &manifest, installed, secret);
     let (starts, deferred) =
         super::forming::parted(ctx, &manifest, installed, released(&before, &after)).await;
-    let overwrites = writing::regenerated(
-        ctx,
-        &manifest,
-        &register,
-        &crate::app::targets::chosen_fillers(ctx),
-        &resolved.entering(secret),
-    )?;
+    let chosen = crate::app::targets::chosen_fillers(ctx);
+    let resolved = resolved.entering(secret);
+    let overwrites = writing::regenerated(ctx, &manifest, &register, &chosen, &resolved)?;
     let reading_services: Vec<String> = reading
         .iter()
         .map(|reader| reader.service.clone())
@@ -115,6 +111,8 @@ pub(super) async fn entered(
         (entering.claimed, entering.proved, entering.unasked) =
             (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
     } else {
+        let overwrites =
+            writing::networked(ctx, &manifest, &register, &chosen, resolved, overwrites).await?;
         kept(ctx, secret, value, &overwrites)?;
         entering.held = true;
         let first;

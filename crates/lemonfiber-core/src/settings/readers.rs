@@ -1,12 +1,17 @@
 use std::collections::BTreeMap;
 
 use lemonfiber_manifest::container::choices::{self, Choice};
+use lemonfiber_manifest::container::egressed::Egress;
 use lemonfiber_manifest::container::{Constant, Value, NAMESPACED};
 use lemonfiber_manifest::schedule::Schedule;
 use lemonfiber_manifest::Manifest;
 
+use crate::config::reads_as_off;
+use crate::egress::CLOSED;
 use crate::model::{Choosable, Owner, Reader};
 use crate::plugin::Installed;
+
+use super::opening::{self, Opening};
 
 /// What a reader names in place of a variable where the setting says when its service runs.
 pub(crate) const SCHEDULE: &str = "schedule";
@@ -17,6 +22,7 @@ pub(crate) struct Readers {
     pub(crate) secrets: BTreeMap<String, Vec<Reader>>,
     pub(crate) choices: BTreeMap<String, Vec<Choosable>>,
     pub(crate) descriptions: BTreeMap<String, String>,
+    pub(crate) openings: BTreeMap<String, Vec<Opening>>,
 }
 
 impl Readers {
@@ -31,6 +37,55 @@ impl Readers {
                 needs: BTreeMap::new(),
                 met: true,
             });
+    }
+
+    fn open(&mut self, service: &str, egress: Option<&Egress>) {
+        for (setting, opening) in opening::openings(service, egress) {
+            self.openings.entry(setting).or_default().push(opening);
+        }
+    }
+
+    /// Each setting that opens something said to be read by the services it opens it to,
+    /// closed while the operator set none, with what it is for where no reference says and
+    /// its two values where no variable reads it. A service whose variable already reads it
+    /// at a default that is off is not named again.
+    fn opened(&mut self) {
+        for (setting, openings) in &self.openings {
+            let reading = self.settings.entry(setting.clone()).or_default();
+            if reading.is_empty() {
+                self.choices
+                    .insert(setting.clone(), opening::choices(openings));
+            }
+            for opening in openings {
+                let said = reading.iter().any(|one| {
+                    one.service == opening.service
+                        && one.met
+                        && one.default.as_deref().is_some_and(reads_as_off)
+                });
+                if !said {
+                    reading.push(Reader {
+                        service: opening.service.clone(),
+                        variable: opening::READ_AS.to_owned(),
+                        default: Some(CLOSED.to_owned()),
+                        needs: BTreeMap::new(),
+                        met: true,
+                    });
+                }
+            }
+            self.descriptions
+                .entry(setting.clone())
+                .or_insert_with(|| opening::description(openings));
+        }
+    }
+
+    /// Whether `setting` is read only to open something, so it is on or off and nothing
+    /// else.
+    pub(crate) fn only_opens(&self, setting: &str) -> bool {
+        self.openings.contains_key(setting)
+            && self
+                .settings
+                .get(setting)
+                .is_some_and(|reading| reading.iter().all(|one| one.variable == opening::READ_AS))
     }
 
     fn add(
@@ -142,6 +197,7 @@ pub(crate) fn readers(
         if let Some(schedule) = &service.schedule {
             readers.timed(&service.id, schedule);
         }
+        readers.open(container.id, container.egress);
     }
     for one in installed {
         for placed in &one.services {
@@ -149,8 +205,10 @@ pub(crate) fn readers(
             if let Some(schedule) = &placed.fields.schedule {
                 readers.timed(&placed.service, schedule);
             }
+            readers.open(&placed.service, placed.fields.egress.as_ref());
         }
     }
+    readers.opened();
     for switch in crate::outbound::behalf::switches(&manifest.services, installed) {
         readers.settings.entry(switch.clone()).or_default();
         readers.choices.entry(switch).or_insert_with(|| {

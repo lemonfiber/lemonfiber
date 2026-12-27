@@ -5,7 +5,7 @@ use lemonfiber_manifest::container::{
     Constant, Minted, RecordedWith, Secret, SecretOf, Setting, Value,
 };
 
-use super::{named, StandIns, UNMADE};
+use super::{named, named_beside, needed, StandIns, UNMADE};
 
 fn secret(id: &str, recorded_with: Option<RecordedWith>) -> Secret {
     Secret {
@@ -91,12 +91,113 @@ fn each_setting_declaring_a_stand_in_is_given_it_and_only_one_made_is_scrubbed()
     assert_eq!(
         env,
         Ok(vec![
+            "COUNTRIES=".to_owned(),
             "PORT=51820".to_owned(),
             "PROVIDER=custom".to_owned(),
             format!("PUBLIC_KEY={made}"),
         ])
     );
     assert_eq!(stand_ins.made, vec![made]);
+}
+
+/// A service whose environment is `env`, written as a manifest writes it.
+fn reading(env: &str) -> crate::plugin::Placed {
+    let mut placed = crate::test_support::a_placed("gluetun", &[], None);
+    placed.fields.env = toml::from_str(env).unwrap_or_default();
+    assert!(!placed.fields.env.is_empty(), "the environment reads");
+    placed
+}
+
+const CHOOSING: &str = r#"
+ADDRESSES = { setting = "gluetun:addresses", default = "", recorded_with = "10.64.0.2/32", needs = { "gluetun:type" = ["wireguard"] } }
+CIPHER    = { setting = "gluetun:cipher", default = "aes", recorded_with = "none", needs = { "gluetun:type" = ["openvpn"] } }
+COUNTRIES = { setting = "gluetun:countries", default = "Netherlands", needs = { "gluetun:provider" = ["mullvad"] } }
+FORWARD   = { setting = "gluetun:forwarding", default = "off", one_of = ["off", { values = ["on"], needs = { "gluetun:provider" = ["mullvad"] } }] }
+ONLY      = { setting = "gluetun:forwarding", default = "off", needs = { "gluetun:provider" = ["custom"] } }
+PRICE     = { setting = "gluetun:price", default = "$5" }
+PROVIDER  = { setting = "gluetun:provider", default = "mullvad", recorded_with = "custom" }
+RETRIES   = { setting = "gluetun:retries", default = 3 }
+TYPE      = { setting = "gluetun:type", default = "wireguard", one_of = ["wireguard", "openvpn"] }
+"#;
+
+#[test]
+fn a_setting_holds_its_default_and_is_left_out_where_the_run_leaves_its_needs_unmet() {
+    let env = StandIns::default().settings(&reading(CHOOSING), &Chance::exactly(None));
+    assert_eq!(
+        env,
+        Ok([
+            "ADDRESSES=10.64.0.2/32",
+            "FORWARD=off",
+            "ONLY=off",
+            "PRICE=$5",
+            "PROVIDER=custom",
+            "RETRIES=3",
+            "TYPE=wireguard",
+        ]
+        .map(str::to_owned)
+        .to_vec())
+    );
+}
+
+#[test]
+fn neither_a_default_nor_a_stand_in_left_out_is_named_as_a_stand_in() {
+    assert_eq!(
+        named(&reading(CHOOSING), &[]),
+        vec!["ADDRESSES", "PROVIDER"]
+    );
+}
+
+#[test]
+fn a_secret_is_given_and_named_only_where_the_run_meets_what_it_needs() {
+    let keyed = reading(
+        r#"
+KEY      = { secret = "wireguard-key" }
+PROVIDER = { setting = "gluetun:provider", default = "", recorded_with = "custom" }
+TYPE     = { setting = "gluetun:type", default = "wireguard" }
+USER     = { secret = "openvpn-user" }
+"#,
+    );
+    let needing = |id: &str, needs: &str| Secret {
+        needs: toml::from_str(needs).unwrap_or_default(),
+        ..secret(id, Some(RecordedWith::Minted))
+    };
+    let secrets = [
+        needing(
+            "wireguard-key",
+            "\"gluetun:type\" = [\"wireguard\"]\n\"gluetun:provider\" = [\"custom\"]",
+        ),
+        needing("openvpn-user", "\"gluetun:type\" = [\"openvpn\"]"),
+    ];
+    assert!(needed(&keyed, &secrets, "wireguard-key"));
+    assert!(!needed(&keyed, &secrets, "openvpn-user"));
+    assert!(
+        needed(&keyed, &secrets, "undeclared"),
+        "a secret nothing declares needs nothing"
+    );
+    assert_eq!(named(&keyed, &secrets), vec!["KEY", "PROVIDER"]);
+    assert_eq!(
+        named_beside(&reading(CHOOSING), &secrets, [&keyed].into_iter()),
+        vec!["ADDRESSES", "KEY", "PROVIDER"]
+    );
+}
+
+#[test]
+fn a_setting_read_twice_holds_one_stand_in_in_every_container_of_the_run() {
+    let twice = reading(
+        r#"
+FIRST  = { setting = "gluetun:key", default = "" }
+SECOND = { setting = "gluetun:key", default = "", recorded_with = "minted" }
+"#,
+    );
+    let random = Chance::turning(1);
+    let mut stand_ins = StandIns::default();
+    let env = stand_ins.settings(&twice, &random).unwrap_or_default();
+    let again = stand_ins.settings(&twice, &random).unwrap_or_default();
+    let made = stand_ins.made.first().cloned().unwrap_or_default();
+    assert_eq!(stand_ins.made.len(), 1);
+    assert_eq!(env, vec![format!("FIRST={made}"), format!("SECOND={made}")]);
+    assert_eq!(again, env);
+    assert_eq!(named(&twice, &[]), vec!["FIRST", "SECOND"]);
 }
 
 #[test]

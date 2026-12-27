@@ -274,7 +274,15 @@ async fn recorded(
         None => (answers(recorder, root, service, mine).await?, Vec::new()),
     };
     let pinned = crate::plugin::program::pinned(placed);
-    let stood_in = stood_in::named(placed, service.secrets);
+    let stood_in = stood_in::named_beside(
+        placed,
+        service.secrets,
+        service
+            .siblings
+            .iter()
+            .map(|(_, sibling)| *sibling)
+            .chain(service.fronting.iter().flat_map(Fronting::containers)),
+    );
     let took = mine
         .iter()
         .zip(answered)

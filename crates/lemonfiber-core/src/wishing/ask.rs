@@ -20,7 +20,7 @@ use crate::instant::Instant;
 use crate::model::{AskedReport, Became, LeftAfter};
 use crate::ports::media::Kind;
 use crate::ports::service::{
-    Detail, Failure, HouseholdRequest, Left, MediaStatus, RequestStatus, Season, Wish,
+    Detail, HouseholdRequest, Left, MediaStatus, RequestStatus, Season, Wish,
 };
 
 /// What an ask names comes to before anything is filed.
@@ -451,12 +451,7 @@ fn unheld(seasons: Vec<u32>, held: Option<&HeldBack>) -> Option<Vec<u32>> {
 ///
 /// The refusal for what answers not answering.
 async fn linked(ctx: &Ctx, requests: &dyn Fills, id: &str) -> Result<Option<String>, Box<Problem>> {
-    match requests.link_members(&[id.to_owned()]).await {
-        Ok(()) | Err(Failure::Unsupported { .. }) => {}
-        Err(_) => return Err(not_working(ctx, Cause::MemberUnlinked)),
-    }
-    let held = requests
-        .requesting(id)
+    let held = crate::asking::run::taken_up(requests, id)
         .await
         .map_err(|_| not_working(ctx, Cause::MemberUnlinked))?;
     Ok(held.map(|held| held.id))

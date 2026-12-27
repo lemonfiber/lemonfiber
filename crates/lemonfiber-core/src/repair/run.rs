@@ -235,17 +235,19 @@ pub async fn mending(
 /// The declaration comes first because it is the stronger answer and the cheaper one.
 /// It is a decision already taken, it needs nothing of a service, and asking the mender
 /// first would mean reaching a service the operator told lemonfiber to leave alone in
-/// order to find out whether to leave it alone.
+/// order to find out whether to leave it alone. A mender naming the adapter it writes a
+/// service through is held by the declaration of that service.
 ///
 /// This is the fifth of the five points a declaration has to hold, and the one it could
 /// not reach while a repair was only a check name. What a mender would write is now the
 /// mender's to declare and nobody else's to guess.
 async fn permitted(ctx: &Ctx, mender: &dyn crate::doctor::Mend, repair: &Repair) -> Writing {
     let declared = &ctx.settings.unmanaged;
+    let unmanaged = crate::seed::run::unmanaged_here(ctx);
     if mender
         .writes_to(repair)
         .iter()
-        .any(|what| crate::unmanaged::covers(declared, what))
+        .any(|what| crate::unmanaged::covers(declared, what) || unmanaged.contains(what))
     {
         return Writing::Unmanaged;
     }

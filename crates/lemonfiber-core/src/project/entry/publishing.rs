@@ -47,6 +47,11 @@ pub(in crate::project) fn stack_published(
         .collect()
 }
 
+/// Whether a stack service publishes a port on the host: one of its own, or its exporter's.
+pub(in crate::project) fn stack_publishes(service: &lemonfiber_manifest::Service) -> bool {
+    !stack_published(service).is_empty() || (service.egress.is_none() && service.metrics.is_some())
+}
+
 /// Every port it publishes on its interface, a household port on loopback beside the one
 /// address the household tier is narrowed to, then an adapter's contract port and its
 /// exporter's port, each once.

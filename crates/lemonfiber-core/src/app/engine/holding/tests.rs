@@ -6,6 +6,7 @@ pub(in crate::app::engine) fn holding_back() -> crate::project::Project {
     crate::project::Project {
         text: String::new(),
         topology: crate::topology::Topology::default(),
+        fences: std::collections::BTreeMap::new(),
         unfenced: vec![("solver".to_owned(), crate::fence::Unfenced::Unaddressed)],
         unegressed: vec![("seerr".to_owned(), crate::egress::Unegressed::Unaddressed)],
         unrendered: Vec::new(),

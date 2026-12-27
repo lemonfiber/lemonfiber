@@ -279,6 +279,45 @@ async fn a_container_leaves_each_network_of_the_project_its_service_no_longer_jo
     assert_eq!(networks.joined(), ["-lemonfiber_c id-db"]);
 }
 
+/// A container on networks of its own whose service now runs inside a fence is left on them
+/// by a start of something else, and created again by the start that reaches it.
+#[tokio::test]
+async fn a_container_whose_service_moved_inside_a_fence_keeps_its_networks_until_it_is_started() {
+    let networks = Networked::holding(&[("lemonfiber", "a")]);
+    let running: [Running<'_>; 2] = [
+        ("crawler", Some("before"), &["lemonfiber_a"]),
+        ("tv", None, &[]),
+    ];
+    let runner = obeying();
+    let ctx = machine("moved-inside", FENCED, &running, (&networks, &runner));
+
+    assert!(renewed(&ctx, &["tv"], &[], &runner).await.is_empty());
+    assert!(networks.joined().is_empty(), "{:?}", networks.joined());
+
+    assert_eq!(
+        renewed(&ctx, &["crawler"], &[], &runner).await,
+        [["rm", "crawler"]]
+    );
+}
+
+/// A container whose service is held back on no network keeps the networks it runs on while
+/// something else starts.
+#[tokio::test]
+async fn a_container_whose_service_is_held_back_keeps_its_networks_while_another_starts() {
+    let document = FIRST.replace(
+        "    image: web:1\n    environment:\n      PORT: '80'\n    networks: [a, b]\n",
+        "    image: web:1\n    network_mode: none\n",
+    );
+    assert_ne!(document, FIRST);
+    let networks = Networked::holding(&[("lemonfiber", "a"), ("lemonfiber", "b")]);
+    let running: [Running<'_>; 1] = [("web", None, &["lemonfiber_a", "lemonfiber_b"])];
+    let runner = obeying();
+    let ctx = machine("held-back", &document, &running, (&networks, &runner));
+
+    assert!(renewed(&ctx, &["db"], &[], &runner).await.is_empty());
+    assert!(networks.joined().is_empty(), "{:?}", networks.joined());
+}
+
 #[tokio::test]
 async fn a_start_creates_again_only_what_it_reaches_through_what_each_waits_for() {
     let runner = obeying();
@@ -602,4 +641,89 @@ async fn a_container_whose_networks_cannot_be_read_is_created_again_where_the_st
     let ran = renewed(&ctx, &[], &[], &runner).await;
 
     assert_eq!(ran, [["rm", "web"]]);
+}
+
+/// A running fence handed its networks is created again with what runs inside it where the
+/// project puts it on another while something else starts, since its rules refuse a network
+/// it only joins; one already on every network of its own is left alone, and so is one that
+/// is not running.
+#[tokio::test]
+async fn a_fence_put_on_another_network_is_created_again_while_something_else_starts() {
+    let document = format!(
+        "{}  tv:\n    image: tv:1\n    networks: [b]\nnetworks:\n  a:\n    name: lemonfiber_a\n    \
+         external: true\n  b:\n    name: lemonfiber_b\n    external: true\n",
+        FENCED
+            .split("networks:\n  a:\n    name")
+            .next()
+            .unwrap_or_default()
+            .replace(
+                "    networks: [a]\n",
+                "    environment:\n      LEMONFIBER_FENCE_NETWORKS: 10.80.0.0/29=10.80.0.1\n    \
+                 networks: [a, b]\n",
+            )
+    );
+    let networks = Networked::holding(&[("lemonfiber", "a"), ("lemonfiber", "b")]);
+    let again: [&[&str]; 2] = [&["lemonfiber_a"], &["lemonfiber_a", "lemonfiber_b"]];
+    for (name, on, created) in [("short", again[0], true), ("whole", again[1], false)] {
+        let running: [Running<'_>; 2] = [("fence", None, on), ("crawler", None, &[])];
+        let runner = obeying();
+        let ctx = machine(
+            &format!("handed-{name}"),
+            &document,
+            &running,
+            (&networks, &runner),
+        );
+
+        let ran = renewed(&ctx, &["tv"], &[], &runner).await;
+
+        let aimed: Vec<bool> = ["rm", "up"]
+            .iter()
+            .map(|verb| {
+                ran.iter().any(|argv| {
+                    [verb, "fence", "crawler"]
+                        .iter()
+                        .all(|word| argv.iter().any(|said| said == word))
+                })
+            })
+            .collect();
+        assert_eq!(aimed, [created, created], "{name}: {ran:?}");
+        assert_eq!(ran.len(), if created { 2 } else { 0 }, "{name}: {ran:?}");
+        assert!(
+            !networks
+                .joined()
+                .iter()
+                .any(|one| one.starts_with("+lemonfiber_b")),
+            "{name}: {:?}",
+            networks.joined()
+        );
+    }
+}
+
+/// A start is refused, naming the fence and what runs inside it, where they could not be
+/// created again.
+#[tokio::test]
+async fn a_fence_that_will_not_be_created_again_refuses_the_start_naming_it() {
+    let document = FENCED.replace(
+        "    networks: [a]\n",
+        "    environment:\n      LEMONFIBER_FENCE_NETWORKS: 10.80.0.0/29=10.80.0.1\n    networks: [a]\n",
+    );
+    let networks = Networked::holding(&[("lemonfiber", "a")]);
+    let running: [Running<'_>; 2] = [("fence", None, &["lemonfiber_a"]), ("crawler", None, &[])];
+    let runner = Arc::new(Recording::answering(Ok(refused("the engine is busy"))));
+    let ctx = machine("handed-refused", &document, &running, (&networks, &runner));
+
+    let refusal = super::renewed(
+        &ctx,
+        &["elsewhere".to_owned()],
+        &["fence".to_owned()],
+        |gone| gone,
+    )
+    .await
+    .err();
+
+    assert!(
+        refusal.is_some_and(|problem| problem.summary.contains("crawler, fence")
+            && problem.detail.as_deref() == Some("the engine is busy")),
+        "the fence is named"
+    );
 }

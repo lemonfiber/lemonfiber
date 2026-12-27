@@ -54,6 +54,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         if let Some(value) = value {
             fences::valued(setting, value)?;
             fences::timed(&scheduled, setting, value)?;
+            fences::opens(&readers, setting, value)?;
         }
     }
     let changing: BTreeMap<&str, Option<&str>> = asked
@@ -83,13 +84,8 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         (&readers, held(crate::plex_link::SETTING).as_deref()),
     );
     let after = Resolved::of(ctx, Some(&manifest), installed).changed(&changing);
-    let overwrites = writing::regenerated(
-        ctx,
-        &manifest,
-        &register,
-        &crate::app::targets::chosen_fillers(ctx),
-        &after,
-    )?;
+    let chosen = crate::app::targets::chosen_fillers(ctx);
+    let overwrites = writing::regenerated(ctx, &manifest, &register, &chosen, &after)?;
     let waiting = super::run::waiting_after(ctx, &manifest, installed, &changing);
     let (starts, deferred) = starting(ctx, (&manifest, installed), &regenerates, &waiting).await;
     let restarts = restarting::running(ctx, &unstarted(&regenerates, &starts)).await;
@@ -131,6 +127,8 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
             ..super::listing::report(ctx, &manifest, installed, Some(change))
         });
     }
+    let overwrites =
+        writing::networked(ctx, &manifest, &register, &chosen, after, overwrites).await?;
     written(ctx, &mut change, &changing, &overwrites).await?;
     Ok(SettingsReport {
         guards: crate::app::plugins::guarding::taken(ctx, &manifest).await,
@@ -269,7 +267,7 @@ fn moves(
             setting: (*setting).to_owned(),
             was: held(setting),
             value: value.map(str::to_owned),
-            consequence: consequence(ctx, setting, *value),
+            consequence: consequence(ctx, &reading_after, setting, *value),
             default: fallback(setting, &reading_after),
         })
         .collect()
@@ -312,7 +310,11 @@ fn fallback(setting: &str, readers: &Readers) -> SettingDefault {
     }
 }
 
-fn consequence(ctx: &Ctx, setting: &str, value: Option<&str>) -> Option<String> {
+fn consequence(ctx: &Ctx, readers: &Readers, setting: &str, value: Option<&str>) -> Option<String> {
+    if let Some(openings) = readers.openings.get(setting) {
+        let on = value.is_some_and(crate::config::reads_as_on);
+        return Some(super::opening::meaning(openings, on));
+    }
     if setting == crate::plex_link::SETTING {
         return crate::plex_link::consequence(value);
     }

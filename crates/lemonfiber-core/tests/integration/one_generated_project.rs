@@ -8,11 +8,13 @@
 //!
 //! Then read the diff.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::net::Ipv4Addr;
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::{Path, PathBuf};
 
+use lemonfiber_core::fence::{expected, Answered};
+use lemonfiber_core::plugin::Installed;
 use lemonfiber_core::project::{generated, Project, Reading};
 use lemonfiber_core::topology::Placed;
 use lemonfiber_core::wiring::Chosen;
@@ -22,21 +24,44 @@ use serde_norway::Value;
 /// The stack this repository carries.
 const STACK: &str = lemonfiber_bundled::STACK;
 
-/// The carried stack, generated with nothing installed and nothing recorded.
-fn shipped() -> Project {
+/// The image a fence runs, apart from the one this build pins, so a pin moving moves no
+/// golden file.
+const FENCE: &str = "ghcr.io/lemonfiber/fence:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000";
+
+/// The address the engine's host answers with.
+const HOST: [IpAddr; 1] = [IpAddr::V4(Ipv4Addr::new(203, 0, 113, 7))];
+
+/// The carried stack, generated with `parts` installed and nothing recorded, on an engine
+/// that answered everything a fence needs.
+fn started(parts: &[Installed]) -> Project {
     let Ok(manifest) = Manifest::from_toml(STACK) else {
         unreachable!("the embedded stack parses; the manifest crate asserts it separately");
     };
-    generated(&manifest, &[], &Chosen::read(None), &Reading::bare())
+    let written = |networks: &BTreeMap<String, Answered>| {
+        generated(
+            &manifest,
+            parts,
+            &Chosen::read(None),
+            &Reading {
+                fence: Some(FENCE),
+                host: &HOST,
+                networks,
+                nftables: true,
+                ..Reading::bare()
+            },
+        )
+    };
+    written(&expected(&written(&BTreeMap::new()).topology))
+}
+
+/// The carried stack, generated with nothing installed and nothing recorded.
+fn shipped() -> Project {
+    started(&[])
 }
 
 /// The carried stack, generated with every part the bundle installs installed.
 fn installed() -> Project {
-    let Ok(manifest) = Manifest::from_toml(STACK) else {
-        unreachable!("the embedded stack parses; the manifest crate asserts it separately");
-    };
-    let parts = lemonfiber_testing::adapted::installed_parts();
-    generated(&manifest, &parts, &Chosen::read(None), &Reading::bare())
+    started(&lemonfiber_testing::adapted::installed_parts())
 }
 
 /// The project's document, read back.
@@ -285,7 +310,7 @@ fn fixed(project: &Project, service: &str) -> BTreeSet<Ipv4Addr> {
 fn the_door_and_the_proxy_hold_the_addresses_each_side_trusts() {
     let project = installed();
     assert_eq!(
-        fixed(&project, "door"),
+        fixed(&project, "door-fence"),
         BTreeSet::from([
             lemonfiber_core::topology::DOOR_ON_PROXY,
             lemonfiber_core::topology::DOOR_ON_MEDIA
@@ -295,4 +320,113 @@ fn the_door_and_the_proxy_hold_the_addresses_each_side_trusts() {
         fixed(&project, "caddy"),
         BTreeSet::from([lemonfiber_core::topology::PROXY_ON_PROXY])
     );
+}
+
+/// What `entry` publishes.
+fn published(entry: &Value) -> Vec<String> {
+    entry
+        .get("ports")
+        .and_then(Value::as_sequence)
+        .into_iter()
+        .flatten()
+        .filter_map(|port| port.as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The services of `project` that run behind a fence holding only what is inside the stack,
+/// and those behind one refusing every private address, each with what its fence publishes.
+fn behind(project: &Project) -> [BTreeMap<String, Vec<String>>; 2] {
+    let services: BTreeMap<String, Value> = services(&document(project)).into_iter().collect();
+    let (inward, outward): (BTreeMap<_, _>, BTreeMap<_, _>) = project
+        .fences
+        .iter()
+        .filter_map(|(service, fence)| Some((service.clone(), services.get(fence)?)))
+        .partition(|(_, fence)| fence.get("command").is_some());
+    [inward, outward].map(|held| {
+        held.into_iter()
+            .map(|(service, fence)| (service, published(fence)))
+            .collect()
+    })
+}
+
+/// Every offered plugin with a confined service publishing a port, from its copy in the
+/// bundle this build carries.
+fn offered(plugin: &str) -> Installed {
+    let at = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/plugins/bundle/plugins")
+        .join(plugin)
+        .join("plugin.toml");
+    let text = fs::read_to_string(&at).unwrap_or_default();
+    let Ok(manifest) = lemonfiber_plugin::Manifest::from_toml(&text) else {
+        unreachable!("{plugin}'s copy in the bundle reads");
+    };
+    Installed::of(&manifest)
+}
+
+#[test]
+fn every_confined_service_of_the_bundle_that_publishes_a_port_runs_behind_a_fence() {
+    let project = installed();
+    let [inward, outward] = behind(&project);
+    let contract = |port: u16| vec![format!("127.0.0.1::{port}")];
+
+    assert_eq!(project.unfenced, Vec::new());
+    assert_eq!(
+        inward,
+        BTreeMap::from([
+            ("caddy-adapter".to_owned(), contract(8080)),
+            (
+                "decline".to_owned(),
+                vec!["0.0.0.0:5056:8080".to_owned(), "127.0.0.1::8081".to_owned()]
+            ),
+            (
+                "door".to_owned(),
+                vec![
+                    "0.0.0.0:8096:8096".to_owned(),
+                    "0.0.0.0:8920:8920".to_owned(),
+                    "127.0.0.1::8081".to_owned()
+                ]
+            ),
+            ("flaresolverr-adapter".to_owned(), contract(8080)),
+            ("gluetun-adapter".to_owned(), contract(8080)),
+            ("homepage-adapter".to_owned(), contract(8080)),
+            ("recyclarr-adapter".to_owned(), contract(8080)),
+            ("request-gate".to_owned(), contract(5058)),
+            (
+                "trackarr-tracker".to_owned(),
+                vec!["0.0.0.0:6969:8080".to_owned()]
+            ),
+            ("unpackerr-adapter".to_owned(), contract(8080)),
+        ])
+    );
+    assert_eq!(
+        outward,
+        BTreeMap::from([("flaresolverr".to_owned(), Vec::new())])
+    );
+    for (name, entry) in services(&document(&project)) {
+        let confined = entry.get("read_only").is_some();
+        assert!(
+            !confined
+                || project.fences.values().any(|fence| *fence == name)
+                || published(&entry).is_empty(),
+            "{name} is confined and publishes a port of its own"
+        );
+    }
+}
+
+#[test]
+fn every_confined_service_of_an_offered_plugin_that_publishes_a_port_runs_behind_a_fence() {
+    for (plugin, service) in [
+        ("byparr", "byparr-adapter"),
+        ("configarr", "configarr-adapter"),
+        ("dashy", "dashy-adapter"),
+        ("ntfy", "ntfy"),
+        ("traefik", "traefik-adapter"),
+    ] {
+        let [inward, _] = behind(&started(&[offered(plugin)]));
+
+        assert!(
+            inward.get(service).is_some_and(|ports| !ports.is_empty()),
+            "{plugin}: {inward:?}"
+        );
+    }
 }

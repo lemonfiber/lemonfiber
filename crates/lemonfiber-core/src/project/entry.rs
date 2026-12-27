@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use lemonfiber_manifest::container::choices;
-use lemonfiber_manifest::container::{Checked, Mount, Posture, Shape, UrlOf, UserMode, Value};
+use lemonfiber_manifest::container::{
+    Checked, Mount, Posture, Setting, Shape, UrlOf, UserMode, Value,
+};
 use serde::Serialize;
 
 use crate::config::storage::Export;
@@ -22,13 +24,15 @@ mod joined;
 mod mounting;
 mod publishing;
 mod running_as;
+mod sharing;
 
 pub use mounting::Library;
 pub(crate) use mounting::{configuration, mounts, tmpfs};
 pub(crate) use publishing::ports;
-pub(super) use publishing::stack_published;
 pub use publishing::Tier;
+pub(super) use publishing::{stack_published, stack_publishes};
 pub(crate) use running_as::{operated_ids, OperatedIds};
+use sharing::host_named;
 
 /// What a service's `network_mode` starts with where it runs inside another's network.
 pub(crate) const INSIDE: &str = "service:";
@@ -45,9 +49,6 @@ pub(crate) const LIBRARY_TARGET: &str = "/data";
 /// The uid and gid written in place of root's, and where neither the operator's environment
 /// file nor the stack directory's owner names one.
 pub(crate) const OPERATOR_FALLBACK: u32 = 1000;
-
-/// What the engine resolves to this machine from inside a container.
-const HOST_GATEWAY: &str = "host-gateway";
 
 /// What brings a container back after it stops for any reason but being taken down.
 const RESTART: &str = "unless-stopped";
@@ -307,11 +308,13 @@ struct Waiting {
 
 /// One service's entry, placed as `placed` says.
 ///
-/// A service placed inside another's network publishes nothing of its own: whatever it
-/// publishes is written on the entry of the service whose network it shares.
+/// A service placed inside another's network publishes nothing of its own, and names neither
+/// itself nor this machine, which the engine takes from no container sharing another's
+/// network: each is written on the entry of the service whose network it shares.
 #[must_use]
 pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
     let confined = unit.posture == Posture::Confined;
+    let sharing = matches!(placed, Placed::Inside(_));
     let (render_devices, render_groups) = rendered(unit.shape, values.render_group);
     let (networks, network_mode, mut depends_on) = match placed {
         Placed::On(on) => (on.clone(), None, BTreeMap::new()),
@@ -355,12 +358,12 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
             let (uid, gid) = ids(unit, values);
             format!("{uid}:{gid}")
         }),
-        hostname: unit.hostname.map(literal),
-        extra_hosts: unit
-            .reaches_host
-            .then(|| format!("{}:{HOST_GATEWAY}", crate::notify::events::HOST))
-            .into_iter()
-            .collect(),
+        hostname: unit.hostname.filter(|_| !sharing).map(literal),
+        extra_hosts: if unit.reaches_host && !sharing {
+            host_named()
+        } else {
+            Vec::new()
+        },
         command: unit.command.iter().map(|word| literal(word)).collect(),
         healthcheck: unit.checked.as_ref().map(Healthcheck::of),
         dns_search: unit
@@ -504,17 +507,34 @@ fn operated(values: &Values<'_>, key: &str, fallback: &str) -> String {
 fn valued(unit: &Unit<'_>, value: &Value, values: &Values<'_>) -> Option<String> {
     match value {
         Value::Constant(constant) => Some(constant.text()),
-        Value::Setting(setting) => {
-            let held = |named: &str| {
-                (values.setting)(named).or_else(|| choices::defaulted(unit.env, named))
-            };
-            choices::met(&setting.needs, &held).then(|| {
-                (values.setting)(&setting.setting).unwrap_or_else(|| setting.default.text())
-            })
-        }
+        Value::Setting(setting) => set(unit.env, setting, values.setting),
         Value::Url(url) => (values.address)(unit.id, url),
         Value::Secret(_) => None,
     }
+}
+
+/// What the reference `setting` is written as in a service whose environment is `env`,
+/// `given` answering the value each setting is given: its default where it is given none,
+/// and nothing where its needs are unmet.
+pub(crate) fn set(
+    env: &BTreeMap<String, Value>,
+    setting: &Setting,
+    given: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    met(env, &setting.needs, given)
+        .then(|| given(&setting.setting).unwrap_or_else(|| setting.default.text()))
+}
+
+/// Whether `needs` is met in a service whose environment is `env`, `given` answering the
+/// value each setting is given and its default holding where it is given none.
+pub(crate) fn met(
+    env: &BTreeMap<String, Value>,
+    needs: &choices::Needs,
+    given: &dyn Fn(&str) -> Option<String>,
+) -> bool {
+    choices::met(needs, &|named| {
+        given(named).or_else(|| choices::defaulted(env, named))
+    })
 }
 
 /// A value Compose reads back as exactly itself.

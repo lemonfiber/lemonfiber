@@ -17,8 +17,23 @@ fn carried() -> Manifest {
     manifest
 }
 
+/// `installed` beside `manifest`'s services, written as a start writes them where the
+/// engine answered everything a fence needs.
 fn project(manifest: &Manifest, installed: &[Installed]) -> Project {
-    generated(manifest, installed, &Chosen::read(None), &Reading::bare())
+    crate::test_support::fencing::settled(|networks| {
+        generated(
+            manifest,
+            installed,
+            &Chosen::read(None),
+            &Reading {
+                fence: Some(crate::test_support::fencing::IMAGE),
+                host: &crate::test_support::fencing::HOST,
+                networks,
+                nftables: true,
+                ..Reading::bare()
+            },
+        )
+    })
 }
 
 fn entry(project: &Project, id: &str) -> Yaml {
@@ -731,6 +746,7 @@ fn sequence(entry: &Yaml, key: &str) -> Vec<String> {
 
 mod awaiting;
 mod beside;
+mod confined;
 mod egressed;
 mod exporting;
 mod fenced;
@@ -758,35 +774,4 @@ fn inside_the_guard() -> Network {
         egress_for: None,
         fronted: false,
     }
-}
-
-#[test]
-fn a_service_inside_a_network_an_adapter_fills_is_written_inside_the_upstream_it_fronts() {
-    let guard = lemonfiber_manifest::container::EGRESS_GUARD;
-    let mut manifest = carried();
-    manifest
-        .services
-        .retain(|service| !service.provides.iter().any(|named| named == guard));
-    let tunnel = a_placed("tunnel", &[], None);
-    let mut adapter = a_placed("tunnel-adapter", &[guard], None);
-    adapter.fronts = Some("tunnel".to_owned());
-    let mut downloader = a_placed("downloader", &[], None);
-    downloader.fields.network = Some(Network {
-        via: Some(guard.to_owned()),
-        fenced: false,
-        internal: false,
-        egress_for: None,
-        fronted: false,
-    });
-    let project = project(
-        &manifest,
-        &[
-            an_installed("vpn", vec![tunnel, adapter]),
-            an_installed("dl", vec![downloader]),
-        ],
-    );
-    assert_eq!(
-        text(&entry(&project, "downloader"), "network_mode"),
-        "service:tunnel"
-    );
 }

@@ -194,6 +194,7 @@ fn keyed(random: &Chance) -> Minting<'_> {
                 ("other-key", lemonfiber_manifest::container::Minted::Key),
             ],
         ),
+        declared: &[],
     }
 }
 
@@ -202,6 +203,7 @@ fn unsourced(random: &Chance) -> Minting<'_> {
     Minting {
         random,
         shapes: crate::plugin::seeding::Shapes::default(),
+        declared: &[],
     }
 }
 
@@ -253,6 +255,7 @@ fn a_secret_declared_a_password_is_minted_as_one_and_handed_on_as_it_was_written
                 lemonfiber_manifest::container::Minted::Password,
             )],
         ),
+        declared: &[],
     };
     let mut secrets = BTreeMap::new();
     let mut made = Vec::new();

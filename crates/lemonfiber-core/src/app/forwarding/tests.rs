@@ -441,3 +441,23 @@ async fn a_start_reports_the_port_before_and_after_and_whether_every_client_took
         );
     }
 }
+
+#[tokio::test]
+async fn a_client_declared_unmanaged_is_passed_no_port() {
+    let (mut ctx, http) = holding(
+        "unmanaged",
+        Some("51999"),
+        vec![holds(Some(51413)), sets(torrent::taken())],
+    );
+    ctx.settings.unmanaged = vec![(torrent::PLUGIN.to_owned(), "mine to run".to_owned())];
+    remember(&ctx, Some(51413));
+
+    let pass = passed(&ctx, Asking::Changed).await;
+
+    assert_eq!(
+        pass.map(|pass| (pass.answer, pass.clients.len())),
+        Some((Some(51999), 0))
+    );
+    assert!(asked_of_clients(&http).is_empty());
+    assert!(journal(&ctx).is_empty());
+}

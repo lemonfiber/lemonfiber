@@ -243,7 +243,7 @@ async fn also_from_the_request_service(
 enum Held {
     /// An account, by the identifier this service knows it as.
     Account(String),
-    /// None. They have never signed in there, so there is nothing to take away.
+    /// None, so there is nothing to take away.
     None,
     /// There is no request service on this stack at all.
     NoService,

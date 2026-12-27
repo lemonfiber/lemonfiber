@@ -72,6 +72,9 @@ pub const PASS_ON_PASS: Ipv4Addr = Ipv4Addr::new(10, 80, 96, 34);
 pub struct Member<'a> {
     /// Its id.
     pub id: &'a str,
+    /// The service its networks are named for in its place, where it is the fence of a
+    /// service that joins the same networks without one.
+    pub stands_for: Option<&'a str>,
     /// Whether it is confined.
     pub confined: bool,
     /// Whether it publishes a port.
@@ -202,6 +205,24 @@ pub struct Topology {
 }
 
 impl Topology {
+    /// The service whose network namespace `id` runs in, at the end of each service it is
+    /// placed inside, where it is placed inside another: a fence, where the chain is held
+    /// by one, which every service in that chain is started and restarted with.
+    #[must_use]
+    pub fn namespace(&self, id: &str) -> Option<&str> {
+        let Some(Placed::Inside(host)) = self.placed.get(id) else {
+            return None;
+        };
+        let mut at = host.as_str();
+        for _ in 0..self.placed.len() {
+            match self.placed.get(at) {
+                Some(Placed::Inside(next)) => at = next.as_str(),
+                _ => break,
+            }
+        }
+        Some(at)
+    }
+
     /// These networks with each that `held` names, by its name, kept on the subnet the
     /// engine holds it at where that is still a free slot of [`RANGE`], and every other
     /// given a free slot counting on from the one its name gives.
@@ -245,7 +266,7 @@ impl Topology {
                 other.as_str() != id
                     && match placed {
                         Placed::On(_) => sharing(other),
-                        Placed::Inside(host) => sharing(host),
+                        Placed::Inside(_) => self.namespace(other).is_some_and(sharing),
                         Placed::Nowhere => false,
                     }
             })
@@ -265,13 +286,27 @@ impl Topology {
     }
 }
 
-/// The service whose network `id` runs on among `members`: the one it runs inside where it
-/// takes `via`, and itself otherwise.
+/// The service whose network `id` runs on among `members`: the one at the end of each it
+/// runs inside, and itself where it runs inside none.
 fn host_of(members: &[Member<'_>], id: &str) -> String {
+    let inside = |id: &str| members.iter().find(|member| member.id == id)?.inside;
+    let mut at = id;
+    for _ in members {
+        match inside(at) {
+            Some(host) => at = host,
+            None => break,
+        }
+    }
+    at.to_owned()
+}
+
+/// The name the networks of `id`, one of `members`, carry: that of the service it stands
+/// for, and its own where it stands for none.
+fn called(members: &[Member<'_>], id: &str) -> String {
     members
         .iter()
         .find(|member| member.id == id)
-        .and_then(|member| member.inside)
+        .and_then(|member| member.stands_for)
         .unwrap_or(id)
         .to_owned()
 }
@@ -287,6 +322,7 @@ pub fn derived(
     pass: bool,
 ) -> Topology {
     let host = |id: &str| host_of(members, id);
+    let called = |id: &str| called(members, id);
     let mut networks = BTreeMap::new();
     let mut on: BTreeMap<String, BTreeMap<String, Option<Ipv4Addr>>> = BTreeMap::new();
     let mut join = |network: &str, id: &str, address: Option<Ipv4Addr>| {
@@ -296,7 +332,7 @@ pub fn derived(
     };
     for member in members.iter().filter(|member| member.inside.is_none()) {
         if !member.joins.joined() && (member.publishes || member.translated()) {
-            let name = named(&["own", member.id]);
+            let name = named(&["own", &called(member.id)]);
             networks.insert(
                 name.clone(),
                 Network {
@@ -309,13 +345,13 @@ pub fn derived(
             join(&name, member.id, None);
         }
         if let Some(carried) = member.egress_for {
-            let name = named(&["egress", &host(carried), member.id]);
+            let name = named(&["egress", &called(&host(carried)), &called(member.id)]);
             networks.insert(name.clone(), internal(None));
             join(&name, member.id, None);
             join(&name, &host(carried), None);
         }
         if let Some(upstream) = member.fronts {
-            let name = named(&["front", member.id]);
+            let name = named(&["front", &called(member.id)]);
             networks.insert(name.clone(), internal(None));
             join(&name, member.id, None);
             join(&name, &host(upstream), None);
@@ -341,20 +377,20 @@ pub fn derived(
         }
         if let Some(upstream) = fronted_beside(members, ask, &settled, &host) {
             join(
-                &named(&["ask", &asker, ask.capability, &upstream]),
+                &named(&["ask", &called(&asker), ask.capability, &called(&upstream)]),
                 &reached,
                 None,
             );
             continue;
         }
-        let name = named(&["ask", &asker, ask.capability, &reached]);
+        let name = named(&["ask", &called(&asker), ask.capability, &called(&reached)]);
         let fixed = fixing(guard.as_deref(), &asker, ask.capability);
         networks.insert(name.clone(), internal(fixed.map(|fixed| fixed.subnet)));
         join(&name, &asker, fixed.map(|fixed| fixed.asker));
         join(&name, &reached, fixed.and_then(|fixed| fixed.reached));
     }
     if let Some(guard) = guard.as_deref().filter(|_| pass) {
-        let name = named(&["pass", guard]);
+        let name = named(&["pass", &called(guard)]);
         networks.insert(name.clone(), internal(Some(PASS_SUBNET)));
         join(&name, crate::pass::SERVICE, Some(PASS_ON_PASS));
         join(&name, guard, None);
@@ -364,7 +400,7 @@ pub fn derived(
         if by == to {
             continue;
         }
-        let name = named(&["link", &by, &to]);
+        let name = named(&["link", &called(&by), &called(&to)]);
         networks.insert(name.clone(), internal(None));
         join(&name, &by, None);
         join(&name, &to, None);

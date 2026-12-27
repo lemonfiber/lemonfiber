@@ -64,8 +64,7 @@ pub(super) fn front_door(
     };
     // A record of what is installed that will not read leaves the stack's own services
     // to answer for the door, as the command that shows it does.
-    let register =
-        crate::app::plugins::read(ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
+    let register = crate::app::plugins::read_or_empty(ctx);
     let fillers = crate::wiring::Fillers::of(
         manifest,
         register.installed(),

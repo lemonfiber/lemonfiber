@@ -104,23 +104,26 @@ pub(crate) fn nobody_called(named: &str, household: &[String]) -> Problem {
     )
 }
 
-/// Said where somebody has an account here and none on the request service.
+/// Said where somebody has an account here and the request service, asked to make them one,
+/// still holds none.
 ///
-/// Not a fault and not a member who is missing. The request service learns of somebody
-/// when they first sign in to it, so this is an invitation nobody has used yet — and a
-/// limit written against nobody would read as a limit that had been applied.
+/// Not a fault and not a member who is missing: a limit written against nobody would read
+/// as a limit that had been applied.
 #[must_use]
-pub(crate) fn never_asked_here(name: &str) -> Problem {
+pub(crate) fn not_held_there(name: &str) -> Problem {
     Problem::new(
         NEVER_HERE,
         format!(
-            "{name} has never signed in to the request service, so there is nobody \
-                 there to hold to a limit"
+            "the request service holds no account for {name}, so there is nobody there \
+                 to hold to a limit"
         ),
-        "The request service learns of somebody the first time they sign in to it, and \
-         until then it holds no account of theirs for a limit to sit on — what the \
-         household is held to applies to them in the meantime",
-        Remedy::new("Ask them to open the request service once, then set this again"),
+        "It was asked to make one from their account on the media server and still holds \
+         none, so a limit of their own has nothing to sit on — what the household is held \
+         to applies to them in the meantime",
+        Remedy::new(
+            "Set the household's own limit, which holds for them too, or ask them to sign \
+             in to the request service once and set this again",
+        ),
     )
 }
 

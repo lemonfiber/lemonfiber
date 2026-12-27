@@ -54,6 +54,11 @@ const REFERRED: &str = " Image lscr.io/linuxserver/lidarr@sha256:d5d36bde027db0f
 /// fetched through manifests named by their digests too.
 const REFERRED_TAG: &str = " Image ghcr.io/lemonfiber/lidarr-adapter@sha256:07e4b61872aced14a0a7a7eb6c700d56a71e02cb4c94316a40c3b753a4a4b1a3 Pulled \n Image lscr.io/linuxserver/lidarr:latest Pulling \n 154bf03a4dac Downloading 15.73MB\nfailed to do request: Get \"https://lscr.io/v2/linuxserver/lidarr/manifests/sha256-bfd89a0549ab9c8dd2e77725e31de7ef00474d565eb7fae49e2a8388614c39a7\": net/http: TLS handshake timeout";
 
+/// What a run of the substitutes workflow recorded during an install's start of emby, pinned
+/// by its digest: Compose naming the image as it pulled, then the registry's server failing
+/// the request for a manifest named by its digest.
+const FAILING: &str = " Image docker.io/emby/embyserver@sha256:3313223be3d014300d53f75e4d3ea891848125b9a36058dca366d6333af5d808 Pulling \n 117b6fd44e85 Downloading 2.487MB\nunknown: failed to copy: httpReadSeeker: failed open: unexpected status from GET request to https://registry-1.docker.io/v2/emby/embyserver/manifests/sha256:5a0fe93f6018f91a94ac5fede77056d44dbe470e3a67cc7327e7ee50403e6bfd: 502 Bad Gateway";
+
 #[test]
 fn the_rate_limit_is_recognised_as_the_engine_wrote_it_with_the_wait_it_named() {
     for (printed, seconds) in RECORDED {
@@ -111,6 +116,24 @@ fn an_image_pinned_by_its_digest_is_recognised_where_a_request_for_its_manifest_
 }
 
 #[test]
+fn an_image_pinned_by_its_digest_is_recognised_where_the_registry_failed_itself() {
+    assert!(pinned(FAILING));
+    assert!(pinned(
+        &FAILING.replace("502 Bad Gateway", "503 Service Unavailable")
+    ));
+    for other in [
+        "unexpected status from ",
+        &FAILING.replace("502 Bad Gateway", "404 Not Found"),
+        &FAILING.replace("502 Bad Gateway", "401 Unauthorized"),
+        &FAILING.replace(": 502 Bad Gateway", ""),
+        &FAILING.replace("/manifests/sha256:", "/blobs/sha256:"),
+        &FAILING.replace("embyserver@sha256:", "embyserver:"),
+    ] {
+        assert!(!pinned(other), "{other}");
+    }
+}
+
+#[test]
 fn a_failed_request_for_an_image_named_by_its_tag_is_not_recognised() {
     for other in [
         UNREACHED_DAEMON,
@@ -135,9 +158,11 @@ fn a_line_decides_a_run_again_where_it_names_the_rate_limit_a_digest_or_a_failed
     assert!(decides(LIMITED));
     assert!(decides(UNRESOLVED));
     assert!(decides(UNREACHED_DAEMON));
-    assert!(REFERRED
-        .lines()
-        .all(|line| decides(line) != line.contains("Downloading")));
+    for recorded in [REFERRED, FAILING] {
+        assert!(recorded
+            .lines()
+            .all(|line| decides(line) != line.contains("Downloading")));
+    }
     assert!(!decides(UNRESOLVED_TAG));
     assert!(!decides(
         " Image lscr.io/linuxserver/lidarr:latest Pulling "
@@ -278,7 +303,7 @@ async fn an_unresolved_digest_is_tried_again_and_each_wait_is_said_before_it_sta
 
 #[tokio::test(start_paused = true)]
 async fn a_manifest_request_failed_for_a_digest_is_tried_again_as_an_unresolved_one_is() {
-    let mut answers = vec![Ok(refused(UNREACHED)), Ok(refused(REFERRED))];
+    let mut answers = vec![Ok(refused(UNREACHED)), Ok(refused(FAILING))];
     answers.push(Ok(Output {
         status: Some(1),
         stdout: REFERRED.lines().next().unwrap_or_default().to_owned(),

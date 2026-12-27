@@ -6,7 +6,8 @@
 //! It is the one way lemonfiber acts on a wedged download, and it acts only where the
 //! operator has switched it on; off, the queue is still classified and read. Nothing is
 //! acted on for a curator whose download client it cannot reach, or whose client files
-//! its downloads outside the curator's folder.
+//! its downloads outside the curator's folder, or where the operator declared either
+//! unmanaged.
 
 use crate::app::Ctx;
 use crate::config::Healing;

@@ -23,6 +23,7 @@ fn a_start_with_an_offer_says_how_to_answer_it() {
             why: None,
         }],
         offer: Some("the-offer".to_owned()),
+        coming: Vec::new(),
     });
     assert!(
         said.contains("nothing was written or started — an install is on offer"),
@@ -43,6 +44,7 @@ fn a_start_with_no_offer_says_an_install_could_not_be_read() {
             why: Some("its tree could not be written".to_owned()),
         }],
         offer: None,
+        coming: Vec::new(),
     });
     assert!(
         said.contains("nothing was written or started — an install could not be read"),

@@ -314,6 +314,48 @@ pub(crate) fn regenerated(
     }])
 }
 
+/// `overwrites`, what [`regenerated`] answers for `chosen` and `resolved`, over every network
+/// the project declares: where the engine has answered for the project's networks and not
+/// for one it now declares, they are made first, so a fence joining it is handed its subnet
+/// in what is journalled and written, and the start that follows writes the same project.
+/// `overwrites` as they are where the engine makes none.
+///
+/// # Errors
+///
+/// As [`regenerated`].
+pub(crate) async fn networked(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    register: &crate::plugin::Register,
+    chosen: &crate::wiring::Chosen,
+    resolved: crate::settings::Resolved,
+    overwrites: Vec<Overwrite>,
+) -> Result<Vec<Overwrite>, Box<Problem>> {
+    let answered = super::super::project::networks_answered(ctx);
+    if overwrites.is_empty() || answered.is_empty() {
+        return Ok(overwrites);
+    }
+    let topology = crate::project::topology(
+        manifest,
+        register.installed(),
+        chosen,
+        super::super::project::pinned(ctx).is_some(),
+        &|name| resolved.setting(name),
+    );
+    let known = topology
+        .networks
+        .keys()
+        .all(|network| answered.contains_key(network));
+    if known
+        || super::super::project::networks_ensured(ctx, &topology)
+            .await
+            .is_err()
+    {
+        return Ok(overwrites);
+    }
+    regenerated(ctx, manifest, register, chosen, &resolved.networked(ctx))
+}
+
 /// Refuse where any file to be written over no longer holds what was read from it.
 ///
 /// # Errors

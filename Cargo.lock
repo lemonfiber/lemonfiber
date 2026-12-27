@@ -1987,6 +1987,7 @@ dependencies = [
  "lemonfiber-contract",
  "lemonfiber-core",
  "lemonfiber-fixtures",
+ "lemonfiber-manifest",
  "lemonfiber-testing",
  "rcgen",
  "serde_json",

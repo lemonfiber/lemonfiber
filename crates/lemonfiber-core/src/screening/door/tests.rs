@@ -159,6 +159,7 @@ fn the_doors_upstream_address_is_the_one_the_projects_networks_fix_for_it() {
         &[
             crate::topology::Member {
                 id: "door",
+                stands_for: None,
                 confined: false,
                 publishes: true,
                 inside: None,
@@ -169,6 +170,7 @@ fn the_doors_upstream_address_is_the_one_the_projects_networks_fix_for_it() {
             },
             crate::topology::Member {
                 id: "jellyfin",
+                stands_for: None,
                 confined: false,
                 publishes: true,
                 inside: None,

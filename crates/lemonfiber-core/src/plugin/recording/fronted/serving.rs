@@ -73,6 +73,12 @@ pub(super) fn serves(
                 .adapter()
                 .map_or_else(|| started.image.clone(), str::to_owned),
             binds,
+            env: started
+                .env
+                .iter()
+                .chain(&prepared.given.adapter)
+                .cloned()
+                .collect(),
             ..started
         }
     };
@@ -98,7 +104,12 @@ pub(super) fn serves(
     let beside = (!alone).then(|| adapting(None));
     let serve = Serve {
         reaching,
-        env: settled.env.iter().chain(&prepared.env).cloned().collect(),
+        env: settled
+            .env
+            .iter()
+            .chain(&prepared.given.upstream)
+            .cloned()
+            .collect(),
         holds: beside
             .iter()
             .filter(|adapter| adapter.inside)

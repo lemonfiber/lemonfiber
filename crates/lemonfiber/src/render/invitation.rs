@@ -176,7 +176,8 @@ fn withdrawals(mut lines: Lines, report: &Invitation) -> Lines {
     lines
 }
 
-/// Said where the account was made but the request service could not be told of it.
+/// Said where the account was made and the request service has not taken them up: it could
+/// not be reached, or it was asked and did not make their account.
 ///
 /// **The invitation is not held back for this.** The account somebody watches with is
 /// on the media server and stands from the moment it is made — nothing has to be
@@ -186,9 +187,9 @@ fn withdrawals(mut lines: Lines, report: &Invitation) -> Lines {
 ///
 /// It says there is nothing to undo, because the obvious fear on reading this is that
 /// half a thing was made and somebody must go and tidy it up.
-const NOT_ASKING_YET: &str = "The request service could not be reached, so they can \
+const NOT_ASKING_YET: &str = "The request service has not taken them up, so they can \
     watch but cannot ask for anything yet. Nothing is half-made and nothing needs \
-    undoing — invite them again once it is up and they will be able to ask.";
+    undoing — invite them again and it is asked once more.";
 
 /// Where the address works, said beside the address rather than under it.
 ///

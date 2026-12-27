@@ -41,7 +41,7 @@ pub(super) const RECORDED: &str = "recorded files";
 
 /// What the step that gives a service each secret its environment names is called where
 /// it fails.
-const ENVIRONMENT: &str = "environment";
+pub(super) const ENVIRONMENT: &str = "environment";
 
 /// What one served service answered each of its requests, scrubbed.
 pub(super) async fn answers(
@@ -83,7 +83,7 @@ pub(super) async fn answers(
         .settings(placed, recorder.random)
         .map_err(failing(STAND_INS))?;
     let mut minted = Vec::new();
-    let minting = Minting::at(root, recorder.random);
+    let minting = Minting::at(root, recorder.random, service.secrets);
     let mut secrets = known(copies.written().chain(copy.written()), &stand_ins);
     let siblings = copies
         .serves(

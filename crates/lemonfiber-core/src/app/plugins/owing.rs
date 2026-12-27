@@ -1,7 +1,10 @@
 //! The proofs an install or an update owed a service it held back, asked by the act that
 //! gives the last of what that service waits for and starts it.
 
+use std::collections::BTreeSet;
 use std::path::Path;
+
+use lemonfiber_contract::capabilities::network::egress;
 
 use crate::plugin::{Installed, Mark, MarkedProof, Proving, Stands, Verdict};
 use crate::stack::compose::Action;
@@ -50,6 +53,7 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
         return owing;
     };
     let deadline = ctx.seams.clock.now() + ctx.patience;
+    let unmanaged = crate::seed::run::unmanaged_here(ctx);
     let (mut kept, mut marked) = (false, false);
     for one in register.installed().to_vec() {
         let ours: Vec<String> = one
@@ -62,11 +66,16 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
         if due.is_empty() {
             continue;
         }
-        let _ = crate::seed::run::securing_installed(ctx, &one, deadline).await;
+        let guard_left = one.services.iter().any(|placed| {
+            placed.answers(egress::CAPABILITY, egress::MAJOR) && unmanaged.contains(&placed.service)
+        });
+        if !guard_left {
+            let _ = crate::seed::run::securing_installed(ctx, &one, deadline).await;
+        }
         let mut proved = Vec::new();
         for proof in due {
             proved.push(Proving {
-                came_to: Some(came_to(ctx, &stack, &one, &proof, deadline).await),
+                came_to: Some(came_to(ctx, &stack, (&one, &unmanaged), &proof, deadline).await),
                 ..proof
             });
         }
@@ -204,11 +213,12 @@ fn due(one: &Installed, started: &[String]) -> Vec<Proving> {
         .collect()
 }
 
-/// What asking `proof`, one of `one`'s, came to.
+/// What asking `proof`, one of `one`'s, came to. A service of `unmanaged` is asked what it
+/// speaks and claimed by nobody, since the operator keeps it.
 async fn came_to(
     ctx: &Ctx,
     stack: &Path,
-    one: &Installed,
+    (one, unmanaged): (&Installed, &BTreeSet<String>),
     proof: &Proving,
     deadline: std::time::SystemTime,
 ) -> Verdict {
@@ -220,7 +230,14 @@ async fn came_to(
         return unproven("its service is not in the record of what is installed");
     };
     if proof.proof == crate::plugin::speaking(&placed.service).proof {
-        return proving::spoken(ctx, stack, one, placed, deadline).await;
+        return if unmanaged.contains(&placed.service) {
+            proving::conforming(ctx, stack, one, placed, deadline)
+                .await
+                .err()
+                .unwrap_or(Verdict::Passed)
+        } else {
+            proving::spoken(ctx, stack, one, placed, deadline).await
+        };
     }
     if let Some(run) = one.run_proofs.iter().find(|run| run.proof == proof.proof) {
         return reproving::rerun(ctx, one, run).await;

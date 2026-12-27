@@ -383,10 +383,7 @@ fn overriding(overrides: &[Overriding], recorded: bool) -> Lines {
 fn container(one: &Installed) -> Lines {
     let mut lines = Lines::default();
     lines.spaced("    The container lemonfiber writes for it, from that and from nothing else:");
-    for line in one
-        .project_entries(&lemonfiber_core::project::Reading::bare())
-        .lines()
-    {
+    for line in one.preview().lines() {
         lines.put(format!("      {line}"));
     }
     lines

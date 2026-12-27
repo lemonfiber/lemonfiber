@@ -30,17 +30,17 @@
 //! declaration stops lemonfiber writing on its own account:
 //!
 //! - a materialised stack file beneath a declared name is not written, on any run;
-//! - a service with a declared name is not seeded, and is reported as observed rather
-//!   than wired;
+//! - a service with a declared name is written by nothing lemonfiber does on its own
+//!   account, neither at the service itself nor through an adapter in front of it, and is
+//!   reported as observed rather than wired;
 //! - a setting with a declared name is refused by `config set`, with the reason the
-//!   operator gave.
+//!   operator gave;
+//! - a repair that would write a declared area is refused, confirmed or not, with this as
+//!   the reason.
 //!
-//! It does **not** stop a repair the operator confirms. A repair is consented to one at
-//! a time, by name, after being shown what it would do, and it is already held back
-//! from anything lemonfiber did not write and still owns — so what would be gained by
-//! refusing it here is a second opinion about a decision somebody has just taken. That
-//! is a deliberate limit rather than an oversight, and it is stated where the setting is
-//! described so that nobody reads this as a promise it does not make.
+//! It does **not** stop what the operator asks for by name: a title fetched, a member
+//! invited, a credential replaced, a change of lemonfiber's put back. Each is their act,
+//! and lemonfiber only carries it out.
 //!
 //! # What makes an entry a declaration, and why the bar is lower here
 //!
@@ -57,6 +57,9 @@
 //! An entry with no `=` at all declares nothing, and that is the one silence left. It
 //! is a syntax error rather than a judgement about somebody's wording, and it reads as
 //! one where the setting is shown back to them.
+
+/// Why lemonfiber leaves an area alone, as every write it does not make says it.
+pub(crate) const UNWRITTEN: &str = "you declared this unmanaged, so lemonfiber does not write it";
 
 /// Every area declared unmanaged, as pairs of name and reason.
 ///

@@ -93,7 +93,7 @@ impl<'a> Copies<'a> {
 
     /// Each sibling's container as lemonfiber runs it, run as `operator`, each secret its
     /// environment names the value `secrets` holds for it or one minted now and kept there,
-    /// and each setting declaring a stand-in given one from `stand_ins`.
+    /// and each setting its stand-in from `stand_ins` or its default.
     pub(super) fn serves(
         &self,
         minting: &Minting<'_>,

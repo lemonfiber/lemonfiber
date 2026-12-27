@@ -433,6 +433,11 @@ pub(crate) fn read(ctx: &Ctx) -> Result<Register, Box<Problem>> {
     }
 }
 
+/// [`read`], or a record of nothing where it cannot be read.
+pub(crate) fn read_or_empty(ctx: &Ctx) -> Register {
+    read(ctx).unwrap_or_else(|_| Register::empty())
+}
+
 /// The services of every installed plugin that sit in one of the stack's profiles,
 /// or none where the record cannot be read.
 pub(crate) fn profiled(ctx: &Ctx) -> Vec<crate::plugin::Profiled> {

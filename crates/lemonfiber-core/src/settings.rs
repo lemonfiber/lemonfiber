@@ -8,6 +8,7 @@ mod forming;
 pub(crate) mod kept;
 pub(crate) mod legacy;
 mod listing;
+pub(crate) mod opening;
 pub(crate) mod own;
 pub(crate) mod readers;
 mod recorded;

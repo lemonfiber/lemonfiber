@@ -69,7 +69,7 @@ fn never_having_asked_for_anything_is_said_rather_than_left_blank() {
     };
     // Bound once: an argument only evaluated on failure is a line nothing runs.
     let text = removal(&never).text();
-    assert!(text.contains("no account there to take"), "{text}");
+    assert!(text.contains("holds no account for them"), "{text}");
     // The same report twice is the same report — held here so the equality the
     // machine-readable contract rests on is exercised rather than only derived.
     assert_eq!(never, never.clone(), "two readings of one removal differ");

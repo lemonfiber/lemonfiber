@@ -1,5 +1,5 @@
 use super::{
-    never_asked_here, no_limit_named, no_reason_given, nobody_called, nothing_agreed,
+    no_limit_named, no_reason_given, nobody_called, not_held_there, nothing_agreed,
     nothing_to_decide, sooner_than_the_reminder, unreachable, NEVER_HERE, NOBODY, NOTHING_AGREED,
     NOT_WAITING, NO_LIMIT, NO_REASON, TOO_SOON, UNREACHABLE,
 };
@@ -69,7 +69,7 @@ fn nobody_by_that_name_is_refused_with_the_household_named() {
 /// nothing happened would not know whether they are limited or not.
 #[test]
 fn somebody_who_has_never_signed_in_is_not_a_fault() {
-    let problem = never_asked_here("ana");
+    let problem = not_held_there("ana");
 
     assert_eq!(problem.code, NEVER_HERE);
     assert_eq!(problem.severity, Severity::Warning);

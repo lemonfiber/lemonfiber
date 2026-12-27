@@ -18,6 +18,7 @@ use crate::config::{store, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY};
 use crate::credential::Propagation;
 use crate::ports::service::{IndexerProtocol, TorznabApi};
 use crate::seed::{State, Wiring};
+use crate::unmanaged::UNWRITTEN;
 use crate::wiring::{Filler, Fillers, Withheld, INDEXER_KEY};
 
 /// What the operator's indexer is said to be where its name is another's too.
@@ -196,18 +197,29 @@ fn withholds(fillers: &Fillers, indexer: &Filler) -> Option<Withheld> {
     fillers.withholds(INDEXER_KEY, fillers.fronting(indexer).unwrap_or(indexer))
 }
 
+/// What the indexer search called `name` is said to be among what reads the operator's
+/// indexer.
+fn consumer(name: &str) -> String {
+    format!("{name}, the indexer aggregator")
+}
+
 /// The operator's indexer handed to the indexer search at once, as a `config set` of its
 /// address, key or protocol does, and the indexer search reported as it stands: nothing
 /// where there is no indexer search or the settings hold no indexer.
 pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation> {
-    let Some((indexer, _)) = fillers.filling(search::CAPABILITY) else {
+    let Some(configured) = configured(ctx).0 else {
         return Vec::new();
     };
-    let consumer = format!("{}, the indexer aggregator", indexer.name);
-    let given = match configured(ctx).0 {
-        None => return Vec::new(),
-        Some(Err(reason)) => return vec![Propagation::failed(&consumer, &reason)],
-        Some(Ok(given)) => given,
+    let Some((indexer, _)) = fillers.filling(search::CAPABILITY) else {
+        return INDEXER_KEY
+            .left_alone(fillers)
+            .map(|name| Propagation::failed(&consumer(name), UNWRITTEN))
+            .collect();
+    };
+    let consumer = consumer(&indexer.name);
+    let given = match configured {
+        Err(reason) => return vec![Propagation::failed(&consumer, &reason)],
+        Ok(given) => given,
     };
     if let Some(withheld) = withholds(fillers, indexer) {
         return vec![Propagation::failed(

@@ -152,13 +152,13 @@ services:
     user: 1000:1000
     environment:
       TZ: Europe/Amsterdam
-    ports:
-    - 0.0.0.0:5056:8080
     volumes:
     - ./config/decline:/config
-    networks:
-    - link__decline__jellyfin
-    - own__decline
+    network_mode: service:decline-fence
+    depends_on:
+      decline-fence:
+        condition: service_healthy
+        restart: true
     security_opt:
     - no-new-privileges:true
     cap_drop:
@@ -174,16 +174,14 @@ services:
     user: 1000:1000
     environment:
       TZ: Europe/Amsterdam
-    ports:
-    - 0.0.0.0:8096:8096
-    - 0.0.0.0:8920:8920
     volumes:
     - ./config/door:/config:ro
     - ./mounts/door/state:/state
-    networks:
-      ask__door__media.serve__jellyfin:
-        ipv4_address: 10.80.96.18
-      own__door: {}
+    network_mode: service:door-fence
+    depends_on:
+      door-fence:
+        condition: service_healthy
+        restart: true
     security_opt:
     - no-new-privileges:true
     cap_drop:
@@ -193,14 +191,18 @@ services:
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
     profiles:
-    - lemonfiber.unfenced
+    - search
     restart: unless-stopped
     environment:
       LOG_LEVEL: info
       TZ: Europe/Amsterdam
     volumes:
     - ./config/flaresolverr:/config
-    network_mode: none
+    network_mode: service:flaresolverr-fence
+    depends_on:
+      flaresolverr-fence:
+        condition: service_healthy
+        restart: true
     security_opt:
     - no-new-privileges:true
     cap_drop:
@@ -678,3 +680,93 @@ services:
     - SETUID
     - KILL
     pids_limit: 1024
+  decline-fence:
+    image: ghcr.io/lemonfiber/fence:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    profiles:
+    - media
+    restart: unless-stopped
+    command:
+    - stack
+    dns_search:
+    - .
+    environment:
+      LEMONFIBER_FENCE_HOST_ADDRESSES: 10.80.94.97,10.80.240.9
+      LEMONFIBER_FENCE_NAMES: jellyfin
+      LEMONFIBER_FENCE_NETWORKS: 10.80.94.96/29=10.80.94.97,10.80.240.8/29=10.80.240.9
+      TZ: Europe/Amsterdam
+    ports:
+    - 0.0.0.0:5056:8080
+    volumes: []
+    networks:
+      link__decline__jellyfin:
+        aliases:
+        - decline
+      own__decline:
+        aliases:
+        - decline
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    cap_add:
+    - NET_ADMIN
+    pids_limit: 1024
+    read_only: true
+    mem_limit: 32m
+  door-fence:
+    image: ghcr.io/lemonfiber/fence:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    profiles:
+    - media
+    restart: unless-stopped
+    command:
+    - stack
+    dns_search:
+    - .
+    environment:
+      LEMONFIBER_FENCE_HOST_ADDRESSES: 10.80.25.137,10.80.96.17
+      LEMONFIBER_FENCE_NAMES: jellyfin
+      LEMONFIBER_FENCE_NETWORKS: 10.80.96.16/28=10.80.96.17,10.80.25.136/29=10.80.25.137
+      TZ: Europe/Amsterdam
+    ports:
+    - 0.0.0.0:8096:8096
+    - 0.0.0.0:8920:8920
+    volumes: []
+    networks:
+      ask__door__media.serve__jellyfin:
+        ipv4_address: 10.80.96.18
+        aliases:
+        - door
+      own__door:
+        aliases:
+        - door
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    cap_add:
+    - NET_ADMIN
+    pids_limit: 1024
+    read_only: true
+    mem_limit: 32m
+  flaresolverr-fence:
+    image: ghcr.io/lemonfiber/fence:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    profiles:
+    - search
+    restart: unless-stopped
+    environment:
+      LEMONFIBER_FENCE_HOST_ADDRESSES: 203.0.113.7
+      TZ: Europe/Amsterdam
+    volumes: []
+    networks:
+      own__flaresolverr-fence:
+        aliases:
+        - flaresolverr
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    cap_add:
+    - NET_ADMIN
+    pids_limit: 1024
+    read_only: true
+    mem_limit: 32m

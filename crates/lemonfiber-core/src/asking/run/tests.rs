@@ -97,9 +97,19 @@ fn refusing(tag: &str, broken: Vec<&'static str>) -> Ctx {
 /// The transport these run against, with the broken rules ahead of the working
 /// ones — the first rule whose fragment the address holds is the one that answers.
 fn answering(tag: &str, broken: Vec<(&'static str, Answer)>) -> Ctx {
+    let once = broken
+        .into_iter()
+        .map(|(route, answer)| (route, vec![answer]))
+        .collect();
+    answering_in_turn(tag, once).0
+}
+
+/// As [`answering`], each broken rule giving its answers in turn and the last again, beside
+/// the transport they were asked over.
+fn answering_in_turn(tag: &str, broken: Vec<(&'static str, Vec<Answer>)>) -> (Ctx, Arc<Fake>) {
     use request_service::{answered, intake, taken};
     let mut routes = broken;
-    routes.extend(vec![
+    let working = vec![
         (media::identity("household"), media::answered(&accounts())),
         (media::identity("libraries"), Answer::reply(200, "[]")),
         (media::identity("ratings"), Answer::reply(200, "[]")),
@@ -141,16 +151,22 @@ fn answering(tag: &str, broken: Vec<(&'static str, Answer)>) -> Ctx {
         (intake("set_quota"), taken()),
         (intake("approves_own"), taken()),
         (intake("set_notices"), taken()),
+        (intake("link_members"), taken()),
         ("", Answer::reply(200, "[]")),
-    ]);
-    let transport = Fake::by_path(routes);
+    ];
+    routes.extend(
+        working
+            .into_iter()
+            .map(|(route, answer)| (route, vec![answer])),
+    );
+    let transport = Fake::by_path_in_turn(routes);
     let dir_scratch = lemonfiber_fixtures::scratch::Scratch::named(&format!("asking-{tag}"));
     let dir = dir_scratch.to_path_buf();
     let _ = std::fs::create_dir_all(&dir);
     let mut context = a_context()
         .holding(dir_scratch)
         .build()
-        .with_http(transport);
+        .with_http(transport.clone());
     context.settings.env_file = Some(dir.join(".env"));
     let _ = crate::app::targets::record_secret(
         &context,
@@ -162,7 +178,7 @@ fn answering(tag: &str, broken: Vec<(&'static str, Answer)>) -> Ctx {
     context.seams.engine =
         Arc::new(media::running().alongside(request_service::REQUESTS.running()));
     request_service::REQUESTS.moved_in(&context);
-    context
+    (context, transport)
 }
 
 mod allowances;

@@ -46,6 +46,9 @@ pub const PROCESSES: u32 = 64;
 /// switch reads as on opens it too.
 pub const OPEN: &str = "on";
 
+/// What a setting an `opens` names holds while the operator set none.
+pub const CLOSED: &str = "off";
+
 /// What separates the hosts in [`HOSTS`].
 const BETWEEN: &str = ",";
 

@@ -57,9 +57,17 @@ pub(super) struct Gathered {
     pub(super) mismatched: BTreeMap<String, String>,
     /// Whether something could not be read, so the list may be short.
     pub(super) incomplete: bool,
+    /// Every service the operator declared unmanaged, by id, with each adapter that writes
+    /// one: read, and never acted on.
+    pub(super) unmanaged: BTreeSet<String>,
 }
 
 impl Gathered {
+    /// Whether the operator declared any of `services` unmanaged.
+    pub(super) fn leaves_alone<'s>(&self, services: impl IntoIterator<Item = &'s String>) -> bool {
+        services.into_iter().any(|one| self.unmanaged.contains(one))
+    }
+
     /// Every category a client files outside the curator's folder, said in one sentence;
     /// nothing where none is.
     pub(super) fn mismatch(&self) -> Option<String> {
@@ -76,7 +84,10 @@ impl Gathered {
 /// What every curator and download client on this machine says of the queue; nothing
 /// where the stack cannot be read.
 pub(super) async fn gathered(ctx: &Ctx) -> Gathered {
-    let mut gathered = Gathered::default();
+    let mut gathered = Gathered {
+        unmanaged: crate::seed::run::unmanaged_here(ctx),
+        ..Gathered::default()
+    };
     let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
         gathered.incomplete = true;
         return gathered;

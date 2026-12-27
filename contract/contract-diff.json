@@ -162,6 +162,7 @@
       "Failed",
       "GrantReport",
       "GuardQuestion",
+      "HouseholdRemoval",
       "Indexer",
       "Inventory",
       "Invitation",
@@ -181,6 +182,7 @@
       "PluginSharing",
       "Provider",
       "QualityReport",
+      "Reader",
       "RegisteredDeviceKey",
       "RegisteredPushEndpoint",
       "ResetReport",
@@ -339,7 +341,8 @@
     "changed": [
       "ASK-11",
       "PLUGIN-47",
-      "PUSH-3"
+      "PUSH-3",
+      "QUOTA-7"
     ]
   },
   "events": {

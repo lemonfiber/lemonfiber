@@ -651,3 +651,20 @@ async fn an_aggregator_only_asked_what_it_would_take_is_not_reported_updated() {
         .expected(SEARCH, &format!("source key: {YOURS}"))
         .is_none());
 }
+
+#[tokio::test]
+async fn a_config_set_hands_an_unmanaged_indexer_search_nothing_and_says_it_was_not_updated() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("operators-unmanaged");
+    let http = indexing(Answer::reply(200, CAPS), answered(&IndexerAdded::Changed));
+    let fillers = beside(&project, 5).leaving([SEARCH.to_owned()].into());
+
+    let (reached, _) = set_over(&project, &fillers, (http.clone(), &settings(TORRENTS, ""))).await;
+
+    assert!(
+        matches!(reached.as_slice(), [one] if one.consumer.contains("the indexer aggregator")
+            && matches!(&one.reach, crate::credential::Reach::Failed { detail }
+                if detail == crate::unmanaged::UNWRITTEN)),
+        "{reached:?}"
+    );
+    assert!(handed_yours(&http).is_empty());
+}
