@@ -350,6 +350,35 @@ fn read_up(core: &Core) -> bool {
     checks.iter().any(|check| check == TUNNEL) && !checks.iter().any(|check| check == TUNNEL_UP)
 }
 
+/// `substitution` with what `peer` answers entered for it: where it dials the peer, and the
+/// key the peer minted for it under each of `minted`.
+fn entered(substitution: &Substitution, minted: &[String], peer: &Peer) -> Substitution {
+    let answered = Answered::ALL.iter().map(|one| {
+        (
+            format!("{}{NAMESPACED}{}", substitution.plugin, one.name()),
+            one.value(peer),
+        )
+    });
+    Substitution {
+        configured: vec![(
+            lemonfiber_core::config::VPN_KEY.to_owned(),
+            lemonfiber_core::wizard::on_off(true),
+        )],
+        settings: substitution
+            .settings
+            .iter()
+            .cloned()
+            .chain(answered)
+            .collect(),
+        secrets: minted
+            .iter()
+            .map(|secret| (secret.clone(), peer.minted.clone()))
+            .collect(),
+        after_what_it_stands_in_for: false,
+        ..substitution.clone()
+    }
+}
+
 /// Run `substitution`, an egress guard, live through a stack this build sets up beneath
 /// `root`, torrenting what `asked` asks for, with each of `minted`, the secrets it waits
 /// for that the peer mints, entered as the key the peer minted for it.
@@ -367,30 +396,7 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
     let Ok(peer) = peer else {
         return;
     };
-    let answered = Answered::ALL.iter().map(|one| {
-        (
-            format!("{}{NAMESPACED}{}", substitution.plugin, one.name()),
-            one.value(&peer),
-        )
-    });
-    let substitution = Substitution {
-        configured: vec![(
-            lemonfiber_core::config::VPN_KEY.to_owned(),
-            lemonfiber_core::wizard::on_off(true),
-        )],
-        settings: substitution
-            .settings
-            .iter()
-            .cloned()
-            .chain(answered)
-            .collect(),
-        secrets: minted
-            .iter()
-            .map(|secret| (secret.clone(), peer.minted.clone()))
-            .collect(),
-        after_what_it_stands_in_for: false,
-        ..substitution.clone()
-    };
+    let substitution = entered(substitution, minted, &peer);
     let substitutions = std::slice::from_ref(&substitution);
     let Some(core) = started(root, asked.forms, TORRENT.protocol, substitutions) else {
         return;

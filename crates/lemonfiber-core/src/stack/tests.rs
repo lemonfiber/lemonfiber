@@ -239,7 +239,7 @@ fn a_stack_asking_for_a_newer_binary_is_refused_naming_it() {
 }
 
 /// One of every way a stack fails to be read.
-fn every_failure() -> [Failure; 9] {
+fn every_failure() -> [Failure; 10] {
     [
         Failure::Unreadable {
             path: "/tmp/x/stack.toml".into(),
