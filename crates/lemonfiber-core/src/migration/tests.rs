@@ -24,6 +24,7 @@ pub(crate) fn container(project: &str, service: &str, ports: &[u16]) -> Containe
         networks: Vec::new(),
         inside: None,
         image_id: String::new(),
+        one_off: false,
     }
 }
 

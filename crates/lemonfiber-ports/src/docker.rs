@@ -130,6 +130,8 @@ pub struct Container {
     pub inside: Option<String>,
     /// The engine's id for the image it runs.
     pub image_id: String,
+    /// Whether it runs one command of its service once, beside the service's own container.
+    pub one_off: bool,
 }
 
 /// One host path mounted into a container, and where it lands inside it.

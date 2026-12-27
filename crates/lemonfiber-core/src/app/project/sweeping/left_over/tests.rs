@@ -30,12 +30,14 @@ async fn only_what_nothing_declares_is_left_over() {
         "theirs",
         "readarr",
         "elsewhere",
+        "once",
     ])
     .await;
     for container in &mut held {
         if container.service == "elsewhere" {
             "another".clone_into(&mut container.project);
         }
+        container.one_off = container.service == "once";
     }
 
     let left: Vec<&str> = of(&ctx, &held, &topology, &["theirs".to_owned()])

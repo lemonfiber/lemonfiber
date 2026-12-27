@@ -89,6 +89,9 @@ pub(super) fn inside(mode: &str) -> Option<String> {
     mode.strip_prefix(INSIDE).map(str::to_owned)
 }
 
+/// The label Compose puts on a container of a command run once, holding `True` there.
+const ONE_OFF_LABEL: &str = "com.docker.compose.oneoff";
+
 /// One container as the port describes them.
 pub(super) fn describe(summary: ContainerSummary) -> Container {
     let labels = summary.labels.unwrap_or_default();
@@ -109,6 +112,9 @@ pub(super) fn describe(summary: ContainerSummary) -> Container {
             .as_deref()
             .and_then(inside),
         image_id: summary.image_id.unwrap_or_default(),
+        one_off: labels
+            .get(ONE_OFF_LABEL)
+            .is_some_and(|held| held.eq_ignore_ascii_case("true")),
     }
 }
 

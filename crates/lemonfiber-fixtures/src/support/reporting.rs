@@ -130,6 +130,7 @@ impl Reporting {
                         .find(|one| one.strip_suffix("-fence") == Some(*service))
                         .map(|fence| format!("id-{fence}")),
                     image_id: format!("image-{service}"),
+                    one_off: false,
                 })
                 .collect(),
             reachable: true,

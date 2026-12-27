@@ -11,7 +11,8 @@ use crate::topology::{block, Block, Topology};
 const NAMED_BY: usize = 12;
 
 /// Each of `containers` of the project whose service `topology` places neither itself nor
-/// beside a service it places, and `theirs` does not name.
+/// beside a service it places, and `theirs` does not name, but for one of a command run
+/// once.
 pub(super) fn of<'a>(
     ctx: &Ctx,
     containers: &'a [Container],
@@ -24,6 +25,7 @@ pub(super) fn of<'a>(
         .filter(|container| {
             let service = container.service.as_str();
             container.project == ctx.settings.project
+                && !container.one_off
                 && !placed(service)
                 && !theirs.iter().any(|named| named == service)
                 && ![crate::egress::SUFFIX, crate::fence::SUFFIX]

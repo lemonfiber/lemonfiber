@@ -28,6 +28,7 @@ fn container(service: &str, lifecycle: Lifecycle, health: Health) -> Container {
         networks: Vec::new(),
         inside: None,
         image_id: String::new(),
+        one_off: false,
     }
 }
 

@@ -22,6 +22,7 @@ fn container(project: &str, service: &str) -> Container {
         networks: Vec::new(),
         inside: None,
         image_id: String::new(),
+        one_off: false,
     }
 }
 
