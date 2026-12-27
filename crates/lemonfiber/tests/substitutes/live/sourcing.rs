@@ -109,7 +109,16 @@ pub fn run(root: &std::path::Path, asked: &Asked, substitution: &Substitution) {
     grabbed(&core, &site, asked);
 
     undone(&core);
-    step(&core.agreed(&["plugin", "remove", PLUGIN]), "plugin remove");
+    let removed = core.agreed(&["plugin", "remove", PLUGIN]);
+    let listed = core.run(&["plugin", "installed"], "");
+    step(&listed, "plugin installed");
+    assert!(
+        !strings_under(&listed.said, "plugin")
+            .iter()
+            .any(|one| one == PLUGIN),
+        "{PLUGIN} is still installed:\n{}",
+        removed.printed
+    );
     step(&core.run(&["seed"], ""), "seed after the removal");
     let held = indexers(&key, port);
     assert!(
