@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use lemonfiber_core::ports::docker::ENTRY_LABEL;
 use serde_json::Value;
 
-use super::core::Core;
+use super::core::{Core, Ran};
 use super::guarding::docker;
 use super::{http, ports_held, started_by, step, waited, USENET};
 
@@ -227,10 +227,24 @@ fn entries(container: &Value) -> Result<BTreeMap<String, String>, String> {
         .collect())
 }
 
-/// Hold every container of `after` to being created as this build writes its service, what
+/// The service `up` says it left out of the project it wrote, whose container from before
+/// still runs: the pass service, which runs this build's own published image, where none
+/// was published.
+fn left_out(up: &Ran) -> Option<&'static str> {
+    std::iter::once(&up.said)
+        .chain(up.said.as_array().into_iter().flatten())
+        .any(|said| {
+            said.pointer("/data/passing")
+                .is_some_and(|why| !why.is_null())
+        })
+        .then_some(lemonfiber_core::pass::SERVICE)
+}
+
+/// Hold every container of `after`, but one of a service `left_out` of the project this
+/// build writes, to being created as this build writes its service, what
 /// the door published `before` to being published by its fence at every address the door
 /// kept, and each service behind a fence to running inside it and publishing nothing.
-fn behind_fences(before: &Value, after: &BTreeMap<String, Value>) {
+fn behind_fences(before: &Value, after: &BTreeMap<String, Value>, left_out: Option<&str>) {
     let services: Vec<&String> = after.keys().collect();
     let fence = after.get(&format!("{DOOR}{FENCE}"));
     assert!(fence.is_some(), "no fence of {DOOR} among {services:?}");
@@ -245,10 +259,15 @@ fn behind_fences(before: &Value, after: &BTreeMap<String, Value>) {
     let entries = entries(fence);
     assert!(entries.is_ok(), "{entries:?}");
     let entries = entries.unwrap_or_default();
+    assert!(
+        left_out.is_none_or(|service| !entries.contains_key(service)),
+        "{left_out:?} is said to be left out and is written"
+    );
     let stale: Vec<&String> = after
         .iter()
         .filter(|(service, container)| {
-            label(container, ENTRY_LABEL).as_ref() != entries.get(*service)
+            left_out != Some(service.as_str())
+                && label(container, ENTRY_LABEL).as_ref() != entries.get(*service)
         })
         .map(|(service, _)| service)
         .collect();
@@ -326,7 +345,9 @@ pub fn run(release: &Path, root: &Path) {
 
     let after = running("this build");
     assert!(port.is_some_and(answers), "the {DOOR} behind its fence");
-    behind_fences(&door, &after);
+    let left_out = left_out(&up);
+    println!("This build leaves out {left_out:?}.");
+    behind_fences(&door, &after, left_out);
     step(&core.run(&["seed"], ""), "seed");
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
