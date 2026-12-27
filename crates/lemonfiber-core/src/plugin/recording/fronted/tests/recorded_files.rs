@@ -181,3 +181,36 @@ async fn a_replaced_starting_file_holds_the_secret_the_adapter_presents_in_each_
         "the plugin's own starting files are left as shipped"
     );
 }
+
+#[tokio::test]
+async fn a_replacement_that_is_not_there_fails_the_upstream_and_the_adapter_at_its_own_step() {
+    for (absent, step) in [
+        ("recording/jellyfin.conf", "starting files"),
+        (
+            "recording/jellyfin-adapter.conf",
+            "adapter's starting files",
+        ),
+    ] {
+        let at = source("fronted-replaced-absent", &replacing());
+        written(
+            &at,
+            &[
+                ("config/jellyfin/app.conf", "dht=true"),
+                ("config/jellyfin-adapter/app.conf", "told=false"),
+                ("recording/jellyfin.conf", "dht=false"),
+                ("recording/jellyfin-adapter.conf", "told=true"),
+            ],
+        );
+        let _ = std::fs::remove_file(at.join(absent));
+        let serving = engine();
+
+        let read = recorded(&at, &serving, &answering(), Some(7)).await;
+
+        let failed = failed_at(&read);
+        assert!(
+            matches!(failed.first(), Some((at, why)) if at == step && why.contains(absent)),
+            "{failed:?}"
+        );
+        assert!(serving.asked().is_empty());
+    }
+}

@@ -107,3 +107,47 @@ async fn a_rehearsal_sibling_is_served_over_the_file_that_replaces_its_starting_
     assert!(!laid.is_empty(), "{:?}", serving.mounted());
     assert!(laid.iter().all(|bytes| bytes == b"recorded"), "{laid:?}");
 }
+
+#[tokio::test]
+async fn a_rehearsal_sibling_naming_its_upstreams_key_is_served_holding_the_key_the_adapter_presents(
+) {
+    let manifest = rehearsing().replace(
+        "fronts      = \"jellyfin\"\n",
+        "fronts      = \"jellyfin\"\nupstream    = { api_key = { secret = \"upstream-key\" } }\n",
+    ) + "\n[[secret]]\nid     = \"upstream-key\"\nof     = \"jellyfin\"\nminted = true\nwhy    = \
+         \"The key the adapter signs in to Jellyfin with\"\n";
+    let at = source("fronted-rehearsal-keyed", &manifest);
+    for service in ["jellyfin", "jellyfin-rehearsal"] {
+        let directory = at.join("config").join(service);
+        let _ = std::fs::create_dir_all(&directory);
+        let _ = std::fs::write(directory.join("app.conf"), "key={{secret:upstream-key}}");
+    }
+    let serving = Serves::on(49153).besides(Ok(adapter(Some(49154))));
+
+    let read = recorded(&at, &serving, &answering(), Some(7)).await;
+
+    assert_eq!(failed_at(&read), Vec::new());
+    let mounted = serving.mounted();
+    let holding = |ends: &str| -> Vec<String> {
+        mounted
+            .iter()
+            .filter(|(path, _)| path.ends_with(ends))
+            .map(|(_, bytes)| String::from_utf8_lossy(bytes).into_owned())
+            .collect()
+    };
+    let handed: serde_json::Value = holding("/upstream.json")
+        .first()
+        .and_then(|text| serde_json::from_str(text).ok())
+        .unwrap_or_default();
+    let key = handed
+        .pointer("/api_key")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    assert!(!key.is_empty(), "{handed}");
+    let held = holding("/app.conf");
+    assert!(held.len() > 1, "{held:?}");
+    assert!(
+        held.iter().all(|text| *text == format!("key={key}")),
+        "{held:?}"
+    );
+}
