@@ -289,6 +289,20 @@ fn the_bcrypt_form_is_a_salted_cost_ten_hash_of_the_value_that_verifies() {
     );
 }
 
+#[test]
+fn a_secret_with_no_value_is_written_as_nothing_in_every_form_and_never_hashed() {
+    let none = |_: &str| Some(String::new());
+    assert_eq!(
+        super::written(
+            b"plain=<{{secret:api-key}}> pbkdf2=<{{secret:api-key|pbkdf2}}> \
+              bcrypt=<{{secret:api-key|bcrypt}}>",
+            &none,
+            &Chance::cycling(),
+        ),
+        Ok(b"plain=<> pbkdf2=<> bcrypt=<>".to_vec())
+    );
+}
+
 /// A value bcrypt would not hash whole is refused rather than cut short, whether the file
 /// is written or one line of it replaced, and the refusal never quotes the value.
 #[test]
