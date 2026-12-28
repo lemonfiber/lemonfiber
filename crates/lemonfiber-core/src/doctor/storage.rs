@@ -41,6 +41,12 @@ use crate::error::codes::storage::ROOT_ABSENT;
 use crate::error::codes::storage::ROOT_UNWRITABLE;
 pub use space::LOW_SPACE_FLOOR;
 
+/// Why nothing is said of who owns a file where the engine maps owners away.
+pub(super) const MAPPED_AWAY: &str = "Docker maps file ownership on this platform, so the \
+     host's permissions do not gate the services";
+
+pub(super) use findings::writable;
+
 use findings::{
     copying, linked, service_skipped, service_unverified, service_verdict, unconfirmed, NAS,
 };
@@ -191,10 +197,7 @@ impl StorageCheck {
     /// containers and the finding is skipped rather than guessed at.
     async fn permissions(&self, real: &Path) -> Finding {
         if self.environment != Environment::LinuxNative {
-            return service_skipped(
-                "Docker maps file ownership on this platform, so the host's permissions do not \
-                 gate the services",
-            );
+            return service_skipped(MAPPED_AWAY);
         }
         let Some((uid, gid)) = self.service_user else {
             return service_skipped("the user the services run as is not configured yet");

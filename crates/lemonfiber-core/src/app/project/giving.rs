@@ -8,6 +8,7 @@
 //! [`Confined`]: crate::ports::filesystem::Confined
 
 use std::collections::BTreeMap;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use lemonfiber_contract::adapter::{EVENTS_KEY_FILE, KEY_FILE, REQUEST_KEY_FILE, UPSTREAM_FILE};
@@ -150,13 +151,16 @@ fn variables(ctx: &Ctx, bringing: Option<&Installed>) -> BTreeMap<String, IdVari
 }
 
 /// Whether lemonfiber keeps a file of its own in `source`, a directory mounted into a
-/// service.
+/// service, or may not look whether it does.
 pub(super) fn keeps_in(ctx: &Ctx, source: &Path) -> bool {
     WRITTEN
         .into_iter()
         .map(str::to_owned)
         .chain(crate::certificate::declared::files(ctx))
-        .any(|file| std::fs::symlink_metadata(source.join(file)).is_ok())
+        .any(|file| {
+            std::fs::symlink_metadata(source.join(file))
+                .map_or_else(|why| why.kind() == ErrorKind::PermissionDenied, |_| true)
+        })
 }
 
 /// Each directory on the way from `source` to `file` beneath it, and the file itself.

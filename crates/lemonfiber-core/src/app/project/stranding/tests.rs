@@ -6,9 +6,12 @@ use lemonfiber_fixtures::probing::Probing;
 use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_manifest::container::UserMode;
 
-use super::{changing, commands, stranded, Stranded};
+use super::{changing, commands, locked_out, stranded, Stranded};
 use crate::app::Ctx;
 use crate::config::{PGID_KEY, PUID_KEY};
+use crate::doctor::stranded::StrandedCheck;
+use crate::doctor::{Check as _, Verdict};
+use crate::error::codes::storage::FILES_OUT_OF_REACH;
 use crate::platform::Environment;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::filesystem::Ownership;
@@ -158,22 +161,104 @@ async fn a_service_that_does_not_run_is_given_its_files_and_neither_stopped_nor_
     assert!(said.contains(&typed), "{said}");
 }
 
-#[tokio::test]
-async fn a_service_lemonfiber_keeps_its_own_files_beside_is_said_to_be_out_of_its_reach() {
-    let (ctx, project) = machine("stranding-kept", Environment::LinuxNative, Some(1000));
+/// `ctx`'s project holding a key of lemonfiber's beside the shelf's files, and who owns it.
+fn keeping(project: &Path) -> Option<u32> {
     let kept = project.join("config/shelf").join(KEY_FILE);
     assert!(std::fs::write(kept, "").is_ok());
-    let owner = crate::plugin::adapting::owner(&project).map(|owner| owner.0);
+    crate::plugin::adapting::owner(project).map(|owner| owner.0)
+}
 
-    let said = changing(&ctx, PUID_KEY, "1005", false)
+#[tokio::test]
+async fn what_lemonfiber_can_no_longer_do_is_said_before_anything_else() {
+    let (ctx, project) = machine("stranding-kept", Environment::LinuxNative, Some(1000));
+    let mine = keeping(&project);
+
+    let said = changing(&ctx, PUID_KEY, "4005", false)
         .await
         .unwrap_or_default();
 
     assert_eq!(
-        said.contains("in the directories of shelf: it can neither read nor renew them"),
-        owner.is_some_and(|uid| uid != 0),
+        said.starts_with("With the services running as 4005 and lemonfiber as")
+            && said.contains("the keys and certificates it keeps for: shelf."),
+        mine.is_some_and(|uid| uid != 0),
         "{said}"
     );
+    assert!(said.contains("These services start as 4005:1000"), "{said}");
+}
+
+#[tokio::test]
+async fn nothing_is_lost_where_the_services_run_as_the_user_lemonfiber_is() {
+    let (ctx, project) = machine("stranding-same", Environment::LinuxNative, Some(1000));
+    let mine = keeping(&project).unwrap_or_default();
+
+    assert_eq!(locked_out(&ctx, Some(mine)), None);
+}
+
+/// What the doctor says of the services' own files on `ctx`.
+async fn examined(ctx: &Ctx) -> Option<Verdict> {
+    let check = StrandedCheck::new(ctx.clone());
+    assert_eq!(check.category(), crate::doctor::Category::Storage);
+    let reported = check.reports().map(|one| one.check);
+    let found = check.run().await.into_iter().next()?;
+    assert_eq!(reported.as_deref(), Some(found.check.as_str()));
+    Some(found.verdict)
+}
+
+#[tokio::test]
+async fn the_doctor_names_who_cannot_write_its_own_files_and_what_to_type() {
+    let (ctx, _) = machine("stranding-doctor", Environment::LinuxNative, Some(1002));
+
+    let verdict = examined(&ctx).await;
+
+    let Some(Verdict::Fail(problem)) = verdict else {
+        unreachable!("{verdict:?}");
+    };
+    assert_eq!(problem.code, FILES_OUT_OF_REACH);
+    assert!(
+        problem.summary.contains("another user owns: shelf"),
+        "{problem:?}"
+    );
+    let typed = problem
+        .remedies
+        .last()
+        .and_then(|one| one.detail.as_deref());
+    assert!(
+        typed.is_some_and(|typed| typed.contains("sudo chown -hR 1000:1000")),
+        "{problem:?}"
+    );
+}
+
+#[tokio::test]
+async fn the_doctor_says_which_keys_lemonfiber_cannot_read_after_a_change_by_hand() {
+    let (ctx, project) = machine("stranding-hand", Environment::LinuxNative, Some(4005));
+    let mine = keeping(&project);
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    assert!(std::fs::write(env, "PUID=4005\nPGID=1000\n").is_ok());
+
+    let verdict = examined(&ctx).await;
+
+    let said = match &verdict {
+        Some(Verdict::Fail(problem)) => problem.summary.contains("it keeps for: shelf"),
+        _ => false,
+    };
+    assert_eq!(said, mine.is_some_and(|uid| uid != 0), "{verdict:?}");
+}
+
+#[tokio::test]
+async fn the_doctor_finds_nothing_wrong_skips_or_says_it_could_not_read() {
+    let (fine, _) = machine("stranding-fine", Environment::LinuxNative, Some(1000));
+    let (mapped, _) = machine("stranding-skipped", Environment::MacOs, Some(1002));
+    let (unread, _) = machine("stranding-unsaid", Environment::LinuxNative, None);
+
+    assert!(matches!(examined(&fine).await, Some(Verdict::Pass { .. })));
+    assert!(matches!(
+        examined(&mapped).await,
+        Some(Verdict::Skipped { .. })
+    ));
+    assert!(matches!(
+        examined(&unread).await,
+        Some(Verdict::Unverified { .. })
+    ));
 }
 
 #[tokio::test]

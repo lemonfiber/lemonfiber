@@ -5,7 +5,8 @@
 //! hands its files over itself as it starts, and only where the engine leaves a file's owner
 //! as it is. A directory is judged by its own owner alone: what is in it is the service's.
 
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 
 use lemonfiber_manifest::container::UserMode;
 use schemars::JsonSchema;
@@ -44,21 +45,14 @@ pub(crate) async fn stranded(
     services: &[String],
     to: Option<(u32, u32)>,
 ) -> Vec<Stranded> {
-    let (Some(directory), Some(to)) = (super::directory(ctx), to.or_else(|| super::operated(ctx)))
-    else {
+    let Some(to) = to.or_else(|| super::operated(ctx)) else {
         return Vec::new();
     };
-    if !ctx.environment.ownership_is_real() {
-        return Vec::new();
-    }
-    let named = operators(ctx);
     let mut found: Vec<Stranded> = Vec::new();
-    for (source, service) in holders(&super::held(ctx).unwrap_or_default()) {
-        let asked = services.is_empty() || services.contains(&service);
-        if !asked || !named.contains(&service) {
+    for (path, service) in theirs_to_hold(ctx) {
+        if !services.is_empty() && !services.contains(&service) {
             continue;
         }
-        let path = directory.join(source.strip_prefix("./").unwrap_or(&source));
         let Some(owned) = theirs(ctx, &path, to.0).await else {
             continue;
         };
@@ -86,6 +80,24 @@ pub(crate) async fn stranded(
         one.commands = commands(std::slice::from_ref(one), &running, &[]);
     }
     found
+}
+
+/// Each directory of a service that runs as the operator's ids from its first moment, with
+/// that service; none where the engine maps owners away.
+fn theirs_to_hold(ctx: &Ctx) -> Vec<(PathBuf, String)> {
+    let directory = super::directory(ctx).filter(|_| ctx.environment.ownership_is_real());
+    let Some(directory) = directory else {
+        return Vec::new();
+    };
+    let named = operators(ctx);
+    holders(&super::held(ctx).unwrap_or_default())
+        .into_iter()
+        .filter(|(_, service)| named.contains(service))
+        .map(|(source, service)| {
+            let beneath = source.strip_prefix("./").unwrap_or(&source);
+            (directory.join(beneath), service)
+        })
+        .collect()
 }
 
 /// Whether `path` is another user's than `uid`, as `true`, or its owner cannot be read, as
@@ -131,7 +143,7 @@ async fn running(ctx: &Ctx, found: &[Stranded]) -> Vec<String> {
 /// The commands that give each directory of `stranded` to the user its service runs as:
 /// those of `running` stopped, the owners changed without following a link, `then`, and
 /// those started again; nothing where there is no directory to give.
-pub(crate) fn commands(stranded: &[Stranded], running: &[String], then: &[String]) -> Vec<String> {
+fn commands(stranded: &[Stranded], running: &[String], then: &[String]) -> Vec<String> {
     let given = stranded.iter().filter(|one| !one.directories.is_empty());
     let Some(first) = given.clone().next() else {
         return Vec::new();
@@ -158,38 +170,51 @@ pub(crate) fn commands(stranded: &[Stranded], running: &[String], then: &[String
         .collect()
 }
 
-/// What lemonfiber can no longer do once `stranded` belongs to another user than the one it
-/// runs as, which owns the stack: nothing where that is root, who reads every file, or where
-/// it keeps nothing of its own in any of those directories.
-fn locked_out(ctx: &Ctx, stranded: &[Stranded]) -> Option<String> {
+/// What lemonfiber cannot do while the services run as `uid`, or as the operator's ids where
+/// that is nothing, and it runs as another user, the one owning the stack: nothing where
+/// that is root, who reads every file, or where it keeps nothing in a directory of theirs.
+pub(crate) fn locked_out(ctx: &Ctx, uid: Option<u32>) -> Option<String> {
+    let uid = uid.or_else(|| Some(super::operated(ctx)?.0))?;
     let mine = owner(&super::directory(ctx)?)?.0;
-    let kept: Vec<&str> = stranded
-        .iter()
-        .filter(|one| ![0, one.uid].contains(&mine))
-        .filter(|one| {
-            let mut directories = one.directories.iter().map(Path::new);
-            directories.any(|path| super::giving::keeps_in(ctx, path))
-        })
-        .map(|one| one.service.as_str())
+    if [0, uid].contains(&mine) {
+        return None;
+    }
+    let kept: BTreeSet<String> = theirs_to_hold(ctx)
+        .into_iter()
+        .filter(|(path, _)| super::giving::keeps_in(ctx, path))
+        .map(|(_, service)| service)
         .collect();
-    (!kept.is_empty()).then(|| {
+    let named = kept.into_iter().collect::<Vec<_>>().join(", ");
+    (!named.is_empty()).then(|| {
         format!(
-            ". lemonfiber itself runs as {mine} and keeps files only their owner reads in the \
-             directories of {}: it can neither read nor renew them once they are another \
-             user's, so leave these ids at {mine} unless lemonfiber runs as root",
-            kept.join(", ")
+            "With the services running as {uid} and lemonfiber as {mine}, lemonfiber can neither \
+             read nor renew the keys and certificates it keeps for: {named}. lemonfiber seed \
+             cannot finish their wiring until both are the same user or lemonfiber runs as root"
         )
     })
 }
 
-/// What changing `key` to `value` leaves each service that starts as that user with, and
-/// the commands that let it read its files again: those to type instead of agreeing, or,
-/// where the change is `made`, those still to type; nothing where it strands none.
+/// What changing `key` to `value` stops working: first what lemonfiber cannot do any more,
+/// then what it leaves each service that starts as that user with, and the commands that
+/// let it read its files again; nothing where it stops nothing.
 pub(crate) async fn changing(ctx: &Ctx, key: &str, value: &str, made: bool) -> Option<String> {
     if ![crate::config::PUID_KEY, crate::config::PGID_KEY].contains(&key) {
         return None;
     }
     let to = super::giving::operated_with(ctx, Some((key, value)))?;
+    [
+        locked_out(ctx, Some(to.0)),
+        left(ctx, (key, value), to, made).await,
+    ]
+    .into_iter()
+    .flatten()
+    .reduce(|lost, left| format!("{lost}. {left}"))
+}
+
+/// What a change of `key` to `value`, after which the services run as `to`, leaves each of
+/// them with, and the commands to type: those to type instead of agreeing, or, where the
+/// change is `made`, those still to type; nothing where it strands none.
+async fn left(ctx: &Ctx, (key, value): (&str, &str), to: (u32, u32), made: bool) -> Option<String> {
     let stranded = stranded(ctx, &[], Some(to)).await;
     let setting = format!(
         "lemonfiber config set {key} {} --confirm",
@@ -210,9 +235,13 @@ pub(crate) async fn changing(ctx: &Ctx, key: &str, value: &str, made: bool) -> O
     Some(format!(
         "These services start as {uid}:{gid} over files another user owns, and cannot read them: \
          {named}. {how}: {typed}. They change the owner of those services' own directories, and \
-         of nothing in your library{}",
-        locked_out(ctx, &stranded).unwrap_or_default()
+         of nothing in your library"
     ))
+}
+
+/// The commands that give every directory of `stranded` back, in one list to type in order.
+pub(crate) async fn giving_back(ctx: &Ctx, stranded: &[Stranded]) -> Vec<String> {
+    commands(stranded, &running(ctx, stranded).await, &[])
 }
 
 #[cfg(test)]
