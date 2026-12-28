@@ -174,13 +174,7 @@ pub(crate) async fn update(
         // still sees the version being replaced, which is what keeps the machine on
         // one version or the other at every moment of the run.
         Came::Held => match recorded(ctx, &held, &was, &coming, &mut account).await {
-            Ok((after, unsettled)) => {
-                let installs = claimed(ctx, &coming, account, &after, offer).await?;
-                return Ok(Installs {
-                    unsettled,
-                    ..installs
-                });
-            }
+            Ok(done) => return claimed(ctx, &coming, account, done, offer).await,
             Err(stopped) => stopped,
         },
         // A recipe that did not hold ends the update with a problem, once the new
@@ -238,14 +232,17 @@ async fn claimed(
     ctx: &Ctx,
     coming: &Coming<'_>,
     mut account: Update,
-    after: &Register,
+    (after, unsettled): (Register, Vec<crate::model::Unsettled>),
     offer: String,
 ) -> Result<Installs, Box<Problem>> {
     let (manifest, stack) = (coming.manifest, coming.stack_manifest);
     super::guarding::journalled(ctx, stack, coming.would)?;
     let ran = super::claimed::recorded(ctx, manifest, coming.would, stack).await?;
     account.install.recipes_ran.extend(ran);
-    Ok(answering(after.installed().to_vec(), account, offer))
+    Ok(Installs {
+        unsettled,
+        ..answering(after.installed().to_vec(), account, offer)
+    })
 }
 
 /// The account as it stands before anything is done: what would go back is not yet
