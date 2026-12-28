@@ -142,7 +142,8 @@ async fn waited(
     match outcome {
         Err(problem) => {
             raised(ctx, &problem.summary, NOTHING_CAME_BACK);
-            let said = Some(problem.summary.as_str());
+            let said = problem.with_why();
+            let said = Some(said.as_str());
             kept::verified(ctx, BootOutcome::Failed, None, BootTunnel::NotChecked, said).await;
             Err(problem)
         }

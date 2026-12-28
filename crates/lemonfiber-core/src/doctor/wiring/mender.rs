@@ -187,7 +187,7 @@ async fn mended(mender: &WiringMender, repair: &Repair) -> Attempt {
             leaving: format!(
                 "{} would not take the category, and kept the one it had — {}",
                 managed.name,
-                failure.problem().summary
+                failure.problem().with_why()
             ),
         },
     }

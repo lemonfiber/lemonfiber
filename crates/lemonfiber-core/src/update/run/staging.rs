@@ -400,7 +400,7 @@ fn unrestored(cause: &Problem) -> String {
          and only what moved is up again — lemonfiber up brings the rest of the stack back. \
          The update itself is done: every service above moved and answered its own probe, so \
          there is nothing here to roll back",
-        cause.summary
+        cause.with_why()
     )
 }
 
@@ -441,7 +441,7 @@ async fn readied(ctx: &Ctx, step: &Step, service: &[String]) -> Result<(), Box<P
 async fn one(ctx: &Ctx, manifest: &Manifest, step: &Step) -> (Ending, Option<String>) {
     let service = std::slice::from_ref(&step.change.service);
     if let Err(refused) = readied(ctx, step, service).await {
-        return (Ending::NotFetched, Some(refused.summary));
+        return (Ending::NotFetched, Some(refused.with_why()));
     }
     match ctx.seams.runner.run(&step.argv).await {
         Err(failure) => (Ending::NotFetched, Some(failure.to_string())),

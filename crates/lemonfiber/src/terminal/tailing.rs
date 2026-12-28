@@ -217,7 +217,7 @@ async fn kept(ctx: &Ctx, asked: Exporting) -> String {
         }
         _ => answered
             .err()
-            .map(|problem| problem.summary)
+            .map(|problem| problem.with_why())
             .unwrap_or_default(),
     }
 }

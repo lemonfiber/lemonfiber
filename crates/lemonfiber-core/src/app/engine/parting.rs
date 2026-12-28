@@ -50,7 +50,7 @@ pub(crate) async fn ran(
         restarts: Vec::new(),
         offer: None,
     };
-    super::before(ctx, &action, &named).map_err(|refused| refused.summary.clone())?;
+    super::before(ctx, &action, &named).map_err(|refused| refused.with_why())?;
     let command = build(&plan, &ctx.settings, stack, &action, ctx.environment);
     let before = super::Containers::read(ctx).await;
     let ran = match super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command))

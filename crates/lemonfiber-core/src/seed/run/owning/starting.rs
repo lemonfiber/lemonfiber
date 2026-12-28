@@ -70,7 +70,7 @@ impl Asked {
 pub(crate) fn claimable_parts(ctx: &Ctx) -> Result<Vec<String>, String> {
     let fillers = crate::seed::run::read_watched(ctx)
         .map(|(watched, _)| watched.addressed)
-        .map_err(|problem| problem.summary)?;
+        .map_err(|problem| problem.with_why())?;
     Ok(claimables(&fillers)
         .map(|one| one.part.id.clone())
         .collect())
@@ -93,7 +93,7 @@ pub(crate) async fn held_among(
 ) -> Result<(Vec<String>, Vec<String>), String> {
     let fillers = crate::seed::run::read_watched(ctx)
         .map(|(watched, _)| watched.addressed)
-        .map_err(|problem| problem.summary)?;
+        .map_err(|problem| problem.with_why())?;
     let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
     let (at, mut rereading) = (ctx.stamp(), false);
     let (mut held, mut revoked) = (Vec::new(), Vec::new());
@@ -140,7 +140,7 @@ pub(crate) async fn claimed_at_start(
     started: &[String],
     (unready, revoked): (Option<&str>, &[String]),
 ) -> Result<Vec<Asked>, String> {
-    let (watched, _) = crate::seed::run::read_watched(ctx).map_err(|problem| problem.summary)?;
+    let (watched, _) = crate::seed::run::read_watched(ctx).map_err(|problem| problem.with_why())?;
     let (installed, fillers) = (watched.installed, watched.addressed);
     let fronting = |claimable: &Claimable<'_>| {
         started.contains(&claimable.part.id) || started.contains(&claimable.speaker.id)

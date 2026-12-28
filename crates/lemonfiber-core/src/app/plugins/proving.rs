@@ -150,7 +150,7 @@ pub(crate) async fn up(
     )
     .await
     {
-        return Some(refused.summary);
+        return Some(refused.with_why());
     }
     match pulled(ctx, &invocation(ctx, &addressed, stack, &start)).await {
         Ok(output) if output.succeeded() => None,

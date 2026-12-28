@@ -237,7 +237,7 @@ async fn closing(ctx: &Ctx, after: u32, interval: Duration) -> CameTo {
                 crate::autostart::run::load(now).halted()
             }
             Err(problem) => {
-                came_to.missed(&problem.summary, reason(problem));
+                came_to.missed(&problem.with_why(), reason(problem));
                 false
             }
         };

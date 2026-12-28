@@ -114,7 +114,7 @@ pub async fn replacing(
     told(ctx, &made.fingerprint).await;
     let (pairing, unpaired) = match paired(ctx).await {
         Ok(pairing) => (Some(pairing), None),
-        Err(why) => (None, Some(why.summary)),
+        Err(why) => (None, Some(why.with_why())),
     };
     Ok(Replacement {
         replaced: true,

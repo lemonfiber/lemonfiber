@@ -95,7 +95,7 @@ pub(crate) async fn paused(ctx: &Ctx, services: &[String]) -> Result<(), String>
     let action = Action::Stop(services.to_vec());
     let invocation = crate::app::engine::invocation_proving(ctx, &action)
         .await
-        .map_err(|problem| problem.summary)?;
+        .map_err(|problem| problem.with_why())?;
     match ctx.seams.runner.run(&invocation.command).await {
         Ok(output) if output.succeeded() => Ok(()),
         Ok(refused) => {

@@ -125,7 +125,7 @@ async fn to_client(answer: Option<u16>, client: Option<&dyn torrent::Fills>) -> 
 
 /// A service's failure, in the words it is said in.
 fn said(failure: &crate::ports::service::Failure) -> String {
-    failure.problem().summary
+    failure.problem().with_why()
 }
 
 /// Journal `change` where there is one, answering why it could not be where it could not.

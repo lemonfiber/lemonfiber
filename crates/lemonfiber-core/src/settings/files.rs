@@ -249,7 +249,7 @@ pub(crate) fn cleared(
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
     let register = match crate::app::plugins::read(ctx) {
         Ok(register) => register,
-        Err(why) => return vec![(PathBuf::from(&going.plugin), why.summary)],
+        Err(why) => return vec![(PathBuf::from(&going.plugin), why.with_why())],
     };
     let going = register.holds(&going.plugin).unwrap_or(going).clone();
     let installed: Vec<Installed> = register
