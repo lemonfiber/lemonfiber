@@ -282,6 +282,7 @@ async fn moved(
     taking: &[Step],
 ) -> Result<Ran, Box<Problem>> {
     fetched(ctx, taking).await;
+    let _rested = crate::app::scheduled::rested(ctx, claim, OPERATION, None).await?;
     let before = engine::Containers::read(ctx).await;
     let interrupts = stopping::every(&before);
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;

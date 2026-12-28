@@ -176,7 +176,7 @@ async fn a_backup_of_a_service_that_keeps_nothing_here_is_refused_and_writes_no_
 }
 
 /// The name of everything in `directory`.
-fn beneath(directory: &Path) -> Vec<String> {
+pub(super) fn beneath(directory: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(directory)
         .into_iter()
         .flatten()
@@ -188,7 +188,7 @@ fn beneath(directory: &Path) -> Vec<String> {
 }
 
 /// The removal `tier` names, read and then agreed to over `machine`.
-async fn taken_off(machine: &Machine, tier: Tier) -> Uninstall {
+pub(super) async fn taken_off(machine: &Machine, tier: Tier) -> Uninstall {
     let read = dispatch(Command::Uninstall(Removing::surveying(tier)), &machine.ctx).await;
     let Ok(Outcome::Uninstall(read)) = read else {
         unreachable!("the removal was not read: {read:?}")
@@ -413,4 +413,29 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
     let machine = machine.anew(10);
     let _ = machine.taken(None).await;
     assert!(!before.exists(), "it is counted again once it is put back");
+}
+
+/// A restore replaces what each service's runs left and leaves the locks beside it alone, so
+/// one that is held is still the one a run asks for.
+#[tokio::test]
+async fn a_restore_of_the_whole_stack_leaves_the_lock_of_a_run_in_force() {
+    let machine = Machine::laid_out("whole-run-lock", false);
+    let config = machine.scratch.path().join("cfg/lemonfiber");
+    let left = config.join("scheduled/recyclarr.json");
+    write(&left, "archived");
+    let lock = config.join("run-locks/recyclarr.lock");
+    write(&lock, "");
+    let taken = machine.taken(None).await;
+    write(&left, "current");
+    let held = std::fs::File::options().write(true).open(&lock);
+    assert!(held.as_ref().is_ok_and(|held| held.try_lock().is_ok()));
+
+    let _ = machine.put_back(&PathBuf::from(&taken.archive)).await;
+
+    assert_eq!(
+        std::fs::read_to_string(&left).ok().as_deref(),
+        Some("archived")
+    );
+    let asked = std::fs::File::options().write(true).open(&lock);
+    assert!(asked.is_ok_and(|asked| asked.try_lock().is_err()));
 }

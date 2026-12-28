@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::app::hosting::renewing;
 use crate::app::plugins::aside::{mended_under, still_kept};
-use crate::app::{engine, project, quiesced, Ctx};
+use crate::app::{engine, project, quiesced, scheduled, Ctx};
 use crate::archive::Archiving;
 use crate::backup::{self, Grounds, Relocation, Scope};
 use crate::config::paths::Paths;
@@ -56,6 +56,7 @@ pub(super) async fn put_back(
     asked: &Asked<'_>,
     is_whole: bool,
 ) -> Result<Report, Box<Problem>> {
+    let _rested = scheduled::rested(ctx, claim, RESTORE, None).await?;
     if !is_whole {
         mended_under(ctx, claim).await?;
     }

@@ -292,6 +292,7 @@ fn a_removal(
             agreement: String::new(),
         },
         removal,
+        still_going: Vec::new(),
     }
 }
 

@@ -3,6 +3,7 @@
   "variants": [
     "\"container\"",
     "\"image\"",
+    "\"job\"",
     "\"network\"",
     "\"path\""
   ]

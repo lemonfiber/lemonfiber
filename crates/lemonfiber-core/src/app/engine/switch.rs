@@ -164,7 +164,10 @@ async fn stopped(
         .map_err(|err| Box::new(err.problem()))?;
     report.status = output.status;
     report.compose_said = super::failing::said(ctx, &output);
-    halted::after(ctx, &Action::Stop(leaving_behind.to_vec()), leaving_behind).await;
+    let stopped = Action::Stop(leaving_behind.to_vec());
+    halted::after(ctx, &stopped, leaving_behind).await;
+    report.still_going =
+        crate::app::scheduled::still_going(ctx, &[], &stopped, leaving_behind).await;
     Ok(output.succeeded())
 }
 
@@ -239,6 +242,7 @@ async fn moving(
         restarts: Vec::new(),
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
+        still_going: Vec::new(),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
         unwatched: sweep.unwatched(beside.passing.as_deref()),

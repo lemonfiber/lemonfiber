@@ -462,7 +462,8 @@ pub(super) fn a_reckoning() -> lemonfiber_core::space::Reckoning {
 
 /// A removal with every optional half of the shape filled: a line going and a
 /// line kept, something beside the library, a volume worth a note, a download
-/// still coming down, something left behind, and a reading that is short.
+/// still coming down, something left behind, a run that goes on, and a reading that is
+/// short.
 pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
     use lemonfiber_core::uninstall::{
         Coming, Confidence, Foreign, Item, Left, Manifest, Outside, Removal, Sort, Tier, Uninstall,
@@ -525,6 +526,15 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 by_hand: "rm -rf '/srv/media/media/tv'".to_owned(),
             }],
         },
+        still_going: vec![a_run_going()],
+    }
+}
+
+/// A run of a scheduled service that goes on after a stop.
+pub(super) fn a_run_going() -> lemonfiber_core::model::StillGoing {
+    lemonfiber_core::model::StillGoing {
+        service: "configarr".to_owned(),
+        stop: "docker stop 1a2b3c4d5e6f".to_owned(),
     }
 }
 

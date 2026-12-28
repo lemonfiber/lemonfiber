@@ -28,6 +28,7 @@ use lemonfiber_core::uninstall::{Removal, Tier};
 use lemonfiber_fixtures::erasing::Erasing;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::pulled::Pulled;
+use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::{spoke, Recording, Reporting, Scripted, SeedFs};
 use lemonfiber_fixtures::walking::Walking;
 
@@ -104,10 +105,16 @@ impl Reader for Kept {
     }
 }
 
+/// Where the machine keeps lemonfiber's files: its configuration in a directory of the test's
+/// own, since the locks a removal takes are real files.
+fn layout() -> Paths {
+    Paths::rooted(Scratch::of_this_test().path(), Path::new("/data"))
+}
+
 /// The same machine, with somewhere to keep what a removal captures first.
 fn kept(ctx: Ctx) -> Ctx {
     ctx.with_archives(Archiving {
-        paths: Paths::rooted(Path::new("/cfg"), Path::new("/data")),
+        paths: layout(),
         vault: Arc::new(Kept) as Arc<dyn Vault>,
     })
 }
@@ -142,11 +149,12 @@ fn running(heard: &Arc<Heard>, runner: Arc<dyn Runner>) -> Ctx {
             })))
             .settings(Settings {
                 project: "lemonfiber".to_owned(),
-                env_file: Some(PathBuf::from("/cfg/lemonfiber/.env")),
+                env_file: Some(layout().env_file()),
                 stack_dir: Some(PathBuf::from("/data/lemonfiber/stack")),
                 data_root: Some(PathBuf::from("/srv/media")),
                 ..Settings::default()
             })
+            .holding(Scratch::of_this_test())
             .build()
             .with_images(Pulled::holding(Vec::new()))
             .with_occupancy(Walking::holding(Vec::new()))
@@ -260,8 +268,8 @@ async fn a_removal_the_platform_refused_comes_back_with_the_way_to_finish_it() {
     assert_eq!(
         eraser.left_standing(),
         vec![(
-            PathBuf::from("/cfg/lemonfiber"),
-            vec![PathBuf::from("/cfg/lemonfiber/lifecycle.lock")]
+            layout().config_dir().to_path_buf(),
+            vec![layout().config_dir().join(lemonfiber_core::app::LOCKFILE)]
         )],
         "the lock stands while the directory it lies in will not go"
     );

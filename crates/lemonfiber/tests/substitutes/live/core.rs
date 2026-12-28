@@ -2,7 +2,7 @@
 //! its own configuration and data directories, every answer read as JSON.
 
 use std::ffi::OsStr;
-use std::io::Write as _;
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -122,6 +122,18 @@ impl Core {
     /// what it said.
     #[must_use]
     pub fn withholding(&self, args: &[&str], typed: &str, withheld: &[&str]) -> Ran {
+        self.heard(args, (typed, withheld), &mut |_| ())
+    }
+
+    /// As [`Self::withholding`], handing `hearing` each line it prints on standard output as
+    /// it prints it.
+    #[must_use]
+    pub fn heard(
+        &self,
+        args: &[&str],
+        (typed, withheld): (&str, &[&str]),
+        hearing: &mut dyn FnMut(&str),
+    ) -> Ran {
         let child = Command::new(&self.program)
             .arg("--json")
             .args(self.dirs())
@@ -140,15 +152,36 @@ impl Core {
         if let Some(mut stdin) = child.stdin.take() {
             let _ = stdin.write_all(typed.as_bytes());
         }
-        let Ok(output) = child.wait_with_output() else {
+        let complaining = child.stderr.take().map(|mut stderr| {
+            std::thread::spawn(move || {
+                let mut said = Vec::new();
+                let _ = stderr.read_to_end(&mut said);
+                String::from_utf8_lossy(&said).into_owned()
+            })
+        });
+        let mut stdout = String::new();
+        for line in child
+            .stdout
+            .take()
+            .into_iter()
+            .flat_map(|stdout| BufReader::new(stdout).split(b'\n'))
+            .map_while(Result::ok)
+        {
+            let line = String::from_utf8_lossy(&line);
+            hearing(&line);
+            stdout.push_str(&line);
+            stdout.push('\n');
+        }
+        let stderr = complaining
+            .and_then(|complaining| complaining.join().ok())
+            .unwrap_or_default();
+        let Ok(status) = child.wait() else {
             return Ran {
                 succeeded: false,
                 said: serde_json::Value::Null,
                 printed: shown(format!("{args:?}: no output"), withheld),
             };
         };
-        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
         let said = serde_json::from_str(stdout.trim()).unwrap_or_else(|_| documents(&stdout));
         let held = secrets_in(&said);
         let every: Vec<&str> = withheld
@@ -157,7 +190,7 @@ impl Core {
             .chain(held.iter().map(String::as_str))
             .collect();
         let ran = Ran {
-            succeeded: output.status.success(),
+            succeeded: status.success(),
             printed: shown(
                 format!("$ lemonfiber {}\n{stdout}\n{stderr}", args.join(" ")),
                 &every,

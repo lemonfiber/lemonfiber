@@ -26,9 +26,9 @@ use lemonfiber_core::scheduled::kept::ScheduledRun;
 use lemonfiber_words::glossary::Vocabulary;
 
 use built::{
-    a_credential_inventory, a_front_door, a_reckoning, a_removal, a_repair, a_settings_report,
-    a_setup_part_way, a_shared_line, a_stack, a_substitution, a_walk, a_word, an_update, manifest,
-    plan, what_is_wired, what_leaves, where_this_copy_stands,
+    a_credential_inventory, a_front_door, a_reckoning, a_removal, a_repair, a_run_going,
+    a_settings_report, a_setup_part_way, a_shared_line, a_stack, a_substitution, a_walk, a_word,
+    an_update, manifest, plan, what_is_wired, what_leaves, where_this_copy_stands,
 };
 use configured::the_configuration;
 use installed::what_is_installed;
@@ -105,6 +105,7 @@ fn running() -> Vec<Outcome> {
             passing: None,
             unwatched: None,
             left_over: Vec::new(),
+            still_going: vec![a_run_going()],
             fencing: None,
             unfenced: Vec::new(),
             outside_fence: Vec::new(),

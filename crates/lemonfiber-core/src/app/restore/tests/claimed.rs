@@ -350,6 +350,8 @@ mod unwritable {
         let locks = Arc::new(lemonfiber_fixtures::remembering::Remembering::default());
         let ctx = recorded("restore-claimed-unwritable", &vault)
             .with_filesystem(locks as Arc<dyn crate::ports::FileSystem>);
+        let kept = crate::app::scheduled::records(&ctx).unwrap_or_default();
+        assert!(std::fs::create_dir_all(crate::scheduled::kept::locks(&kept)).is_ok());
         let unwritable = Unwritable::beside(&ctx);
 
         let restoration = restored(&ctx).await;

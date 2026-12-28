@@ -40,6 +40,7 @@ impl Grounds {
                 paths.copying(),
                 paths.restoring(),
                 paths.config_dir().join(LOCKFILE),
+                paths.run_locks(),
             ],
             project: paths.stack(),
             own: false,

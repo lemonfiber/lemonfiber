@@ -62,6 +62,7 @@ pub mod keying;
 pub mod listed;
 pub mod located;
 pub mod machine;
+pub mod managing;
 pub mod metadata;
 pub mod mounted;
 pub mod networked;
