@@ -205,7 +205,7 @@ pub enum ClaimedAt {
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
 )]
 #[serde(deny_unknown_fields)]
-pub struct Claim {
+pub struct ClaimMade {
     /// The SHA-256 of the invitation's secret, in lower-case hexadecimal.
     pub token: String,
     /// The media server's id for the account.
@@ -240,7 +240,7 @@ pub struct CodeUsed {
 #[serde(deny_unknown_fields)]
 pub struct Claims {
     /// Every claim, oldest first.
-    pub claims: Vec<Claim>,
+    pub claims: Vec<ClaimMade>,
     /// Every one-time code used, oldest first.
     pub codes: Vec<CodeUsed>,
 }

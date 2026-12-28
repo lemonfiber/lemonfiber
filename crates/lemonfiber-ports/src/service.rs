@@ -102,7 +102,7 @@ pub use declaring::{
     TokenField, Undeclarable, BASE, ITEM, MAY, PLAY, SPACE, SPACE_MOST, STREAM_NAME, TOKEN,
 };
 pub use declining::{
-    ActedOn, Claim, Claimed, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined,
+    ActedOn, ClaimMade, Claimed, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined,
     Declining, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut,
     LockedOuts, TakenBack, UnreadLock,
 };
