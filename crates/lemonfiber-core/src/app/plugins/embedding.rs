@@ -28,7 +28,7 @@ pub(crate) async fn from_this_build(
     consent: Consent,
 ) -> Result<Installs, Box<Problem>> {
     let errand = Errand::Install { signers: &[] };
-    Box::pin(under(ctx, claim, plugin, errand, &consent)).await
+    Box::pin(over(ctx, Some(claim), plugin, errand, &consent)).await
 }
 
 /// Update the installed plugin `plugin` to the tree this build carries of it, as
@@ -47,19 +47,41 @@ pub(crate) async fn updated_from_this_build(
         plugin,
         signers: &[],
     };
-    Box::pin(under(ctx, claim, plugin, errand, &consent)).await
+    Box::pin(over(ctx, Some(claim), plugin, errand, &consent)).await
 }
 
-/// Carry `errand` out over the tree this build carries of `plugin`, for an act that holds the
-/// stack.
+/// What installing `plugin` from the tree this build carries of it, or updating it to that
+/// where `updating`, reads as. Nothing is acted on.
+///
+/// # Errors
+///
+/// Every refusal the reading of an install or an update makes.
+pub(crate) async fn read_from_this_build(
+    ctx: &Ctx,
+    plugin: &str,
+    updating: bool,
+) -> Result<Installs, Box<Problem>> {
+    let errand = if updating {
+        Errand::Update {
+            plugin,
+            signers: &[],
+        }
+    } else {
+        Errand::Install { signers: &[] }
+    };
+    Box::pin(over(ctx, None, plugin, errand, &Consent::default())).await
+}
+
+/// Carry `errand` out over the tree this build carries of `plugin`, under `claim` where it
+/// acts.
 ///
 /// # Errors
 ///
 /// Where this build carries none, where the record cannot be read, and every refusal the
 /// errand makes.
-async fn under(
+async fn over(
     ctx: &Ctx,
-    claim: &Claim,
+    claim: Option<&Claim>,
     plugin: &str,
     errand: Errand<'_>,
     consent: &Consent,
@@ -68,7 +90,7 @@ async fn under(
     let Some(pinned) = pinned(plugin) else {
         return Err(Box::new(super::cataloguing::not_catalogued(plugin)));
     };
-    embedded(ctx, held, pinned, (errand, Some(claim)), consent).await
+    embedded(ctx, held, pinned, (errand, claim), consent).await
 }
 
 /// What installing the plugin `plugin` the bundle installs from the tree this build

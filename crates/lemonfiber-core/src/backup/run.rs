@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::archive::{Archive, Archiving, Fault, Found};
+use crate::archive::{Archive, Archiving, Fault, Found, Space};
 use crate::backup::{self, Grounds, Item, Manifest, Pace, Part, Plan, Ran, Retention, Scope};
 use crate::copying::{Meter, Starting, What};
 use crate::error::Problem;
