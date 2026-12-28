@@ -124,6 +124,20 @@ pub(crate) fn settings_recorded(ctx: &crate::app::Ctx, recorded: &[(&str, &str)]
     });
 }
 
+/// What `job` keeps of its wakes: whether it ever completed one, and why its last came to
+/// nothing where it did.
+pub(crate) fn woke(ctx: &crate::app::Ctx, job: &str) -> (bool, Option<String>) {
+    let kept: serde_json::Value = crate::app::targets::beside_env(ctx, crate::config::paths::WAKES)
+        .and_then(|directory| std::fs::read(directory.join(format!("{job}.json"))).ok())
+        .and_then(|text| serde_json::from_slice(&text).ok())
+        .unwrap_or_default();
+    let why = kept
+        .pointer("/missed/why")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
+    (kept.get("completed").is_some(), why)
+}
+
 /// `plugin`, installed on `ctx`, recorded instead at the newest copy an earlier release
 /// shipped of it, then as `change` makes it.
 #[track_caller]
@@ -181,6 +195,7 @@ pub(crate) fn a_plugin_act(plugin: &str, landed: bool) -> crate::plugin::Install
             taking: Vec::new(),
             granting: Vec::new(),
             sharing: Vec::new(),
+            restarts: Vec::new(),
             waiting: Vec::new(),
             secured: None,
         })),

@@ -152,4 +152,20 @@ codes! {
         remedy: "Invite the person under a name of their own.",
         household: fault,
     }
+    /// Said where the media server the household watches from holds none of the accounts
+    /// lemonfiber makes.
+    ///
+    /// An invitation there would be an account in another media server, and the address of
+    /// one the household does not reach.
+    SIGNS_IN_ITSELF = "INVITE-12" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The media server the household watches from keeps its own accounts, so \
+            nobody can be invited to it from here. Nothing was made. Accounts there already \
+            are in another media server stay as they are.",
+        remedy: "Have them make their account in that media server, or choose the media \
+            server the invited accounts are in.",
+        household: fault,
+    }
 }

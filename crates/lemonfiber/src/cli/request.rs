@@ -404,9 +404,9 @@ pub enum Request {
     },
     /// Remove everything lemonfiber keeps on this machine.
     ///
-    /// The two directories and everything under them. Your library, your downloads
-    /// and the containers are not lemonfiber's and are never touched. Because it
-    /// throws work away it lists what would go and does nothing until `--confirm`.
+    /// The two directories and everything under them, the services' own files and the
+    /// backups too. Your library, your downloads and the containers stay. It makes no backup,
+    /// is refused while a service runs, and only lists what would go until `--confirm`.
     Forget {
         /// Go ahead and remove it, having seen what would go.
         #[arg(long)]
@@ -499,16 +499,9 @@ pub enum Request {
         #[arg(long, value_name = "SERVICE")]
         service: Option<String>,
     },
-    /// Gather everything a person helping you would ask for, with every value not
-    /// named safe replaced by a stand-in.
-    ///
-    /// A bare run writes nothing. It collects, redacts, and reads the result back
-    /// looking for anything that still resembles a credential, then says what the
-    /// bundle would hold and how large it is — so the decision to make a file worth
-    /// attaching to a public thread is taken after seeing what goes in it. Run it
-    /// again with `--write` to produce it.
-    ///
-    /// Nothing is ever sent anywhere. The bundle is written here and stays here.
+    /// Gather everything a person helping you would ask for, with what looks like a
+    /// password or a key replaced by a stand-in.
+    #[command(long_about = super::serving::SUPPORT)]
     Support(Asked),
     /// Serve the web interface, for as long as you leave it running.
     ///

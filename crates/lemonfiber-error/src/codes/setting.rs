@@ -170,9 +170,10 @@ codes! {
         status: 409,
         leaves: Validation,
         since: "0.20.0",
-        meaning: "No service is waiting for that secret now: none needs it to start, or the \
-            settings it is asked under do not hold what it needs. A value is entered only for \
-            a secret a service waits for, so nothing was changed.",
+        meaning: "No service is waiting for that secret now, and no adapter runs without it: \
+            none needs it to start, or the settings it is asked under do not hold what it \
+            needs. A value is entered only for a secret a service waits for or an adapter can \
+            be handed, so nothing was changed.",
         remedy: "List the services held back, and what each waits for, with lemonfiber \
             settings.",
         household: fault,
@@ -186,6 +187,20 @@ codes! {
         meaning: "The value entered is empty or spans more than one line, which no secret is \
             held as. Nothing was changed.",
         remedy: "Enter the value again, on one line.",
+        household: fault,
+    }
+    /// Raised where a setting naming more addresses a service answers at holds an entry that is
+    /// not one.
+    NO_ADDRESS = "SETTING-16" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A setting naming more addresses a service answers at holds an entry that is \
+            not a host name or an IP address, with or without a port. The service is not told \
+            that entry, so a page opened there does not fill in; every other address keeps \
+            working. The message names the setting and the entry.",
+        remedy: "Record the setting again with lemonfiber settings set, each address as a host \
+            name or an IP address, with or without a port, and a comma between them.",
         household: fault,
     }
 }

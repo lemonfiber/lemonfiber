@@ -82,6 +82,9 @@ fn assess(baseline: u64, current: Presence) -> Availability {
     }
 }
 
+/// Why a wake came to nothing where nothing said whether a data location is there.
+const UNASKED: &str = "This machine did not say whether the data location is still there.";
+
 /// A data location a watch guards, and the volume it is held to.
 struct Guarded<'a> {
     root: PathBuf,
@@ -121,6 +124,8 @@ struct Guarding<'a> {
 /// What a look at every guarded location found.
 enum Look {
     Holding,
+    /// This machine would not say of one of them whether it is there.
+    Unsaid,
     /// One of them did not answer in time.
     Silent,
     Lost(PathBuf, Loss),
@@ -140,9 +145,14 @@ impl Guarding<'_> {
                 .looking
                 .answer(|| async move { drives.presence(&root).await })
                 .await;
+            let unsaid = matches!(presence, Some(Presence::Unknown));
             match presence.map(|presence| assess(one.volume, presence)) {
                 None => look = Look::Silent,
-                Some(Availability::Holding) => {}
+                Some(Availability::Holding) => {
+                    if unsaid && matches!(look, Look::Holding) {
+                        look = Look::Unsaid;
+                    }
+                }
                 Some(Availability::Lost(loss)) => {
                     let here = named == Some(one.root.as_path());
                     if replaced && !here && !used(ctx, &one.root).await {
@@ -203,11 +213,12 @@ async fn watch_until_lost(
     let mut readings = Readings::default();
     loop {
         tokio::time::sleep(interval).await;
-        match guarding.look(held.ctx()).await {
+        let unasked = match guarding.look(held.ctx()).await {
             Look::Lost(root, loss) => return (root, loss),
             Look::Silent => continue,
-            Look::Holding => {}
-        }
+            Look::Holding => None,
+            Look::Unsaid => Some(UNASKED),
+        };
         let now = held.ctx().seams.clock.now();
         let due: Vec<Paced> = BESIDE
             .into_iter()
@@ -224,20 +235,18 @@ async fn watch_until_lost(
         }
         guarding.follow(held.ctx()).await;
         for paced in due {
-            beside(held.ctx(), paced).await;
+            beside(held, paced, unasked).await;
         }
     }
 }
 
-/// Do the one thing `paced` names.
-async fn beside(ctx: &Ctx, paced: Paced) {
+/// Do the one thing `paced` names, checking in with why the wake came to nothing where it did.
+async fn beside(held: &mut Held<'_>, paced: Paced, unasked: Option<&'static str>) {
     match paced {
-        Paced::Forwarded => super::forwarding::watched(ctx).await,
-        Paced::Healed => super::healing::paced(ctx).await,
-        Paced::Forgotten => crate::seed::run::forget_settled(ctx).await,
-        _ => {
-            super::watcher::checking::checked_in(ctx, super::watcher::covering::GUARD).await;
-        }
+        Paced::Forwarded => super::forwarding::watched(held.ctx()).await,
+        Paced::Healed => super::healing::paced(held.ctx()).await,
+        Paced::Forgotten => crate::seed::run::forget_settled(held.ctx()).await,
+        _ => held.came_to(unasked).await,
     }
 }
 

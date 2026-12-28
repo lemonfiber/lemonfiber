@@ -134,14 +134,14 @@ pub use setup::SetupAction;
 pub use engine::{
     claimed, diagnose, in_flight_report, offline, pull_progress, released, start_progress, started,
     unstarted, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed, LogsReport,
-    Offline, Unfinished, Waiting, INSTALL_REFUSALS,
+    Offline, Unfinished, Waiting, INSTALL_REFUSALS, LOCKFILE,
 };
 pub use notify::{notify, Notified, CHANNEL_CHECK};
 pub use walkthrough::{walkthrough, worth_offering};
 // Named at the import, since the module and the variant take the arm past a line.
 use self_update::standing as stands;
 
-pub use scheduled::REFUSALS as SCHEDULED_REFUSALS;
+pub use {invite::REFUSALS as INVITE_REFUSALS, scheduled::REFUSALS as SCHEDULED_REFUSALS};
 // The data-location watch is a self-contained feature in its own module; these
 // are the names the rest of the crate and the binary reach it by.
 pub use watch::{supervise, WATCH};
@@ -340,16 +340,14 @@ async fn mended(
 
 /// Carry out a command.
 ///
-/// What it takes away is said before anything is taken, and here rather than in
-/// the arm that does it: an operation stating its own cost is an operation that
-/// can be added without one, and the length is only any use to somebody who has
-/// not yet decided.
+/// What it takes away is said before anything is taken, and here rather than in the arm that
+/// does it: an operation stating its own cost is an operation that can be added without one,
+/// and the length is only any use to somebody who has not yet decided.
 ///
 /// # Errors
 ///
-/// Returns the [`Problem`] a surface should render when the command could not
-/// be carried out, and the [`Problem`] that says so where a rehearsal was asked
-/// for and this command cannot give one.
+/// Returns the [`Problem`] a surface should render when the command could not be carried out,
+/// and the one that says so where a rehearsal was asked for and this command cannot give one.
 pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     rehearsal::permitted(&command, ctx)?;
     let ctx = &ctx.as_it_stands(!rehearsal::unsettled(&command)).await?;
@@ -361,7 +359,9 @@ pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Proble
         // about the run the operator is in the middle of asking for.
         disturbance::said(&command, ctx).await;
     }
-    Box::pin(routed(rehearsal::carried(command, ctx), &ctx.acting()))
+    let acting = ctx.acting();
+    let routed = Box::pin(routed(rehearsal::carried(command, ctx), &acting));
+    crate::listener::during(&acting, routed)
         .await
         .map(|outcome| match (ctx.dry_run, reported) {
             (false, _) => outcome,
@@ -493,7 +493,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         } => mended(ctx, &consent, disruptive).await,
         Command::Undo { run } => undone(ctx, run).await,
         Command::Credentials(asked) => inventoried(ctx, asked).await,
-        Command::Stored => stored::listing(ctx).map(Outcome::Stored),
+        Command::Stored => stored::listing(ctx).await.map(Outcome::Stored),
         Command::Plugins(_) | Command::PluginCatalogue => plugins::routed(ctx, command).await,
         Command::Authoring(asked) => authoring::answered(ctx, asked).await,
         Command::Password => password::set(ctx).await,
@@ -531,8 +531,8 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Served(asked) => served::serving(ctx, asked).await.map(Outcome::Served),
         Command::InFlight { forms, services } => Ok(interrupted(ctx, &forms, &services).await),
         Command::Serving => served::settled(ctx).map(Outcome::Served),
-        Command::Seed => seed::seed(ctx, false).await.map(Outcome::Seed),
-        Command::Adopt => seed::seed(ctx, true).await.map(Outcome::Seed),
+        Command::Seed => seed::seeded(ctx, false).await.map(Outcome::Seed),
+        Command::Adopt => seed::seeded(ctx, true).await.map(Outcome::Seed),
         Command::Uninstall(how) => uninstall::uninstall(ctx, how).await.map(Outcome::Uninstall),
         Command::Reset { agreement } => reset::reset(ctx, agreement).await.map(Outcome::Reset),
         Command::Setup(action) => setup::setup(ctx, action).await.map(Outcome::Wizard),

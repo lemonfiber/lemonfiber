@@ -1,3 +1,5 @@
+mod answered;
+
 use axum::body::Body;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse as _, Response};
@@ -69,11 +71,8 @@ fn held(ctx: &Ctx) -> Option<String> {
         .filter(|condition| condition.cleared.is_none())
         .map(|condition| {
             format!(
-                "{} {} {} {}",
-                condition.check,
-                condition.summary,
-                condition.meaning,
-                condition.remedies.join(" ")
+                "{} {} {} {:?}",
+                condition.check, condition.summary, condition.meaning, condition.remedies
             )
         })
 }

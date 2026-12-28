@@ -24,12 +24,12 @@ use lemonfiber_fixtures::ports::Following;
 use lemonfiber_fixtures::stack::LIBRARY;
 use lemonfiber_fixtures::support::{spoke, Keyed, Reporting};
 
-/// A start whose Compose ended on this status, over services the engine reports this
-/// way, with the budget a real start is given.
+/// A start whose Compose ended on this status, every image it needs fetched, over services
+/// the engine reports this way, with the budget a real start is given.
 fn ctx(status: i32, lifecycle: Lifecycle, health: Health) -> Ctx {
     lemonfiber_testing::a_context()
         .runner(Keyed::answering(
-            vec![("rm", Ok(spoke("")))],
+            vec![("rm", Ok(spoke(""))), ("pull", Ok(spoke("")))],
             Ok(Output {
                 status: Some(status),
                 stdout: String::new(),

@@ -80,7 +80,7 @@ fn machine(name: &str, overlay: Option<&str>) -> (Ctx, PathBuf) {
         })
         .holding(held)
         .build()
-        .with_patience(Duration::from_secs(180));
+        .with_patience(Duration::ZERO);
     (ctx, directory)
 }
 

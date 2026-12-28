@@ -51,6 +51,8 @@ pub(crate) async fn agreed(
         return Ok(Agreed::No);
     };
     crate::render::moving::installing(&plan.installing, None).print();
+    crate::render::moving::restarting(&plan.restarts).print();
+    crate::engine::name_coming_down(ctx, &plan.restarts).await;
     if !is_yes(&ask(ASK_TO_INSTALL)) {
         return Ok(Agreed::No);
     }

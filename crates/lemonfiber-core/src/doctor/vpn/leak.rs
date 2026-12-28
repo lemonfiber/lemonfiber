@@ -159,8 +159,11 @@ fn isolated(pair: &Pair) -> Problem {
         format!("{} has no connectivity", pair.client_name),
         "The tunnel is up but the client could not reach the internet through it. \
          Nothing is leaking, but torrents will not transfer until it can.",
-        Remedy::new("Confirm the client uses the VPN container's network")
-            .with_detail(format!("network_mode: service:{}", pair.gateway)),
+        Remedy::new(
+            "Start the stack again, which puts the client back in the VPN's network where it lost \
+             it",
+        )
+        .with_detail("lemonfiber up"),
     )
     .in_state(crate::error::State::Guided)
 }

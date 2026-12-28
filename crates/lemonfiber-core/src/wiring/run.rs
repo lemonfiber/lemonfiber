@@ -129,6 +129,12 @@ async fn substituting(
         (installed.installed(), installed.installed()),
         (&held, &held.recorded(&substitution.setting)),
     );
+    let signing_in = signing_in(
+        ctx,
+        &manifest,
+        &installed,
+        &held.recorded(&substitution.setting),
+    );
     let reading = |applied, unran, guards| SubstitutionReport {
         rehearsed: false,
         substitution: substitution.clone(),
@@ -138,6 +144,7 @@ async fn substituting(
         unran,
         guards,
         ended: ending.clone(),
+        signing_in: signing_in.clone(),
     };
     let Some(answered) = filling.agreement.as_deref() else {
         return Ok(reading(false, Vec::new(), rehearsed(ctx, &manifest).await));
@@ -203,6 +210,19 @@ async fn substituting(
 
     let unran = carried_out(ctx, &stack, &substitution).await;
     Ok(reading(true, unran, taken(ctx, &manifest).await))
+}
+
+/// What `chosen` would mean for who signs in and who can be invited, where it leaves the
+/// household watching from a media server that holds none of the accounts lemonfiber makes.
+fn signing_in(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &crate::plugin::Register,
+    chosen: &super::Chosen,
+) -> Option<String> {
+    let fillers = super::Fillers::of(manifest, installed.installed(), chosen, None);
+    crate::app::invite::itself::here(ctx, manifest, &fillers)
+        .map(|apart| format!("{}.", apart.said()))
 }
 
 /// What `substitution` moves, moved in the project in `stack`: each part it stops with its

@@ -7,6 +7,7 @@ use lemonfiber_ports::service::Handed;
 use super::restarting::Restarting;
 use crate::app::targets::{spoken, Spoken};
 use crate::app::Ctx;
+use crate::listener::Drawing;
 use crate::ports::service::Applied;
 use crate::seed::{State, Wiring};
 use crate::wiring::Fillers;
@@ -48,6 +49,7 @@ pub(super) async fn seed_renderer(ctx: &Ctx, fillers: &Fillers, whole: bool) -> 
 /// installed cannot be read, or nothing fills `metrics.render`.
 pub(crate) async fn rerender(ctx: &Ctx) -> Option<State> {
     let (_, _, fillers) = super::managed(ctx)?;
+    let _served = Box::pin(super::listening::served(ctx, Drawing::First)).await;
     seed_renderer(ctx, &fillers, true)
         .await
         .map(|wiring| wiring.state)

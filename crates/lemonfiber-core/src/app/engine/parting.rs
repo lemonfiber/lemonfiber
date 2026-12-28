@@ -47,6 +47,7 @@ pub(crate) async fn ran(
         running: Running::Unasked,
         vanished: Vec::new(),
         installing: Vec::new(),
+        restarts: Vec::new(),
         offer: None,
     };
     if running {

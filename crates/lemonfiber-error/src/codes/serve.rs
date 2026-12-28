@@ -104,4 +104,17 @@ codes! {
         remedy: "Ask the run serving the web interface, at the address lemonfiber ui printed.",
         household: fault,
     }
+    /// Raised where a service of the stack that reaches the core does not.
+    CORE_UNREACHED = "SERVE-10" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Some services tell lemonfiber what happened, or draw the metrics it keeps. They \
+            reach it at an address only containers on this machine use, and that address does \
+            not answer them. The stack works; those services tell nothing and draw nothing \
+            until it does.",
+        remedy: "Have the address served for as long as this machine runs, with lemonfiber hosting \
+            install metrics.",
+        household: fault,
+    }
 }

@@ -8,7 +8,8 @@
 //! read before they agree is that their library survives, and putting it below the
 //! list is putting it where a long list buries it.
 
-use lemonfiber_core::uninstall::{Item, Manifest, Removal, Uninstall};
+use lemonfiber_core::instant::Instant;
+use lemonfiber_core::uninstall::{Backups, Item, Manifest, Removal, Uninstall};
 use lemonfiber_error::plural::s;
 use lemonfiber_words::bytes::humanize;
 
@@ -24,6 +25,9 @@ pub(crate) fn removal(report: &Uninstall) -> Lines {
 /// The list, and everything an operator reads before deciding on it.
 fn manifest(manifest: &Manifest) -> Lines {
     let mut lines = Lines::default();
+    if let Some(left) = manifest.backups.as_ref().filter(|left| left.alone) {
+        lines.put(only(left));
+    }
     lines.put(format!("Removing `{}` takes:", manifest.tier.name()));
     lines.put(format!("  {}", manifest.removes));
     lines.spaced("And leaves:");
@@ -118,6 +122,55 @@ fn waiting(manifest: &Manifest) -> Lines {
     if let Some(backup) = &manifest.backup {
         lines.spaced(backup.clone());
     }
+    if let Some(backups) = &manifest.backups {
+        lines.extend(staying(backups));
+    }
+    lines
+}
+
+/// That the backups are all that is left, where they are.
+pub(super) fn only(left: &Backups) -> String {
+    format!(
+        "Only your backups are left of what lemonfiber keeps on this machine, in {}: {} \
+         archive{}, {}.",
+        left.at,
+        left.archives,
+        s(left.archives),
+        humanize(left.bytes)
+    )
+}
+
+/// The backups that stay, what they hold, how one is put back and how they are removed.
+fn staying(backups: &Backups) -> Lines {
+    let mut lines = Lines::default();
+    lines.spaced(format!(
+        "Your backups stay in {}: {} archive{}, {}. They hold credentials, so keep them as \
+         private as those.",
+        backups.at,
+        backups.archives,
+        s(backups.archives),
+        humanize(backups.bytes)
+    ));
+    if let Some(newest) = &backups.newest {
+        lines.put(format!(
+            "  to put this machine back on a new install: lemonfiber restore {newest}"
+        ));
+        lines.put(format!(
+            "  that one is the newest, made {} UTC",
+            backups
+                .newest_made
+                .and_then(Instant::calendar)
+                .unwrap_or_default()
+        ));
+    }
+    for one in &backups.marked {
+        lines.put(format!(
+            "  stays for sure when a new install prunes its own: {}, made {} UTC",
+            one.name,
+            one.made.calendar().unwrap_or_default()
+        ));
+    }
+    lines.put(format!("  to remove them for good: {}", backups.by_hand));
     lines
 }
 
@@ -167,19 +220,31 @@ fn became(removal: &Removal) -> Lines {
             gone,
             credentials,
             not_backed_up,
+            backups,
         } => {
             lines.extend(went(gone, credentials));
             lines.extend(unkept(*not_backed_up));
-            lines.spaced("Everything listed is gone.");
+            if let Some(left) = backups {
+                lines.extend(staying(left));
+            }
+            lines.spaced(if gone.is_empty() {
+                "There was nothing else of lemonfiber's to remove."
+            } else {
+                "Everything listed as going is gone."
+            });
         }
         Removal::Partial {
             gone,
             credentials,
             not_backed_up,
+            backups,
             left,
         } => {
             lines.extend(went(gone, credentials));
             lines.extend(unkept(*not_backed_up));
+            if let Some(left) = backups {
+                lines.extend(staying(left));
+            }
             lines.spaced("These could not be removed:");
             for one in left {
                 lines.put(format!("  {}", one.name));

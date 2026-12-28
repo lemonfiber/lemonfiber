@@ -11,6 +11,8 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use crate::app::hosting::waking::{reason, Waking};
+use crate::app::watcher::covering::Job;
 use crate::config::paths::{SECRETS, SETTINGS};
 use crate::config::store::Failure;
 use crate::config::{Settings, Surroundings};
@@ -133,21 +135,29 @@ impl Ctx {
     }
 }
 
-/// The wakes of a job that goes on, each with the settings as they stand at it.
+/// The wakes of a job that goes on, each with the settings as they stand at it, and what
+/// each came to kept.
 pub(crate) struct Wakes<'a> {
     ctx: &'a Ctx,
     /// Why the last wake was left out, where it was.
     unread: Option<String>,
+    /// What the job keeps of them.
+    waking: Waking<'a>,
 }
 
 impl<'a> Wakes<'a> {
-    /// The wakes of a job `ctx` started.
-    pub(crate) fn of(ctx: &'a Ctx) -> Self {
-        Self { ctx, unread: None }
+    /// The wakes of `job`, which `ctx` began.
+    pub(crate) async fn of(ctx: &'a Ctx, job: Job) -> Self {
+        Self {
+            ctx,
+            unread: None,
+            waking: Waking::begun(ctx, job).await,
+        }
     }
 
     /// The context this wake goes by, or nothing where its settings cannot be read. The
-    /// wake is then left out, which is said once for as long as the reason stays the same.
+    /// wake is then left out, which is kept as one that came to nothing and said once for
+    /// as long as the reason stays the same.
     pub(crate) async fn next(&mut self) -> Option<Arc<Ctx>> {
         let read = self.ctx.as_it_stands(true).await;
         self.taken(read).await
@@ -161,6 +171,7 @@ impl<'a> Wakes<'a> {
                 Some(now)
             }
             Err(problem) => {
+                self.waking.missed(reason(&problem));
                 if self.unread.as_ref() != Some(&problem.summary) {
                     self.ctx
                         .narrator
@@ -173,6 +184,14 @@ impl<'a> Wakes<'a> {
                 }
                 None
             }
+        }
+    }
+
+    /// The wake that went by `now` came to what it is for, or to nothing for `why`.
+    pub(crate) async fn came_to(&mut self, now: &Ctx, why: Option<&'static str>) {
+        match why {
+            None => self.waking.completed(now).await,
+            Some(why) => self.waking.missed(why),
         }
     }
 }

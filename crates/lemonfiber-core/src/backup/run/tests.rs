@@ -14,6 +14,8 @@ use crate::error::codes::backup::{
 use crate::instant::Instant;
 use crate::ports::docker::{Health, Lifecycle};
 
+mod held;
+
 async fn capturing(archive: &Arc<FakeArchive>) -> Result<Report, Box<crate::error::Problem>> {
     capture(
         &archiving(archive),
@@ -166,6 +168,47 @@ async fn a_capture_prunes_the_oldest_backups_past_the_keep_count() {
         archive.removes(),
         vec!["lemonfiber-full-1782864000.tar.gz".to_owned()]
     );
+}
+
+/// An archive a removal noted stays beyond the count, and so does every other while what
+/// was noted cannot be read.
+#[tokio::test]
+async fn an_archive_noted_before_a_removal_is_passed_over_and_an_unread_note_prunes_nothing() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("spared");
+    let layout = crate::config::paths::Paths::rooted(scratch.path(), scratch.path());
+    let dir = layout.backups();
+    assert!(std::fs::create_dir_all(&dir).is_ok());
+    let archive = Arc::new(FakeArchive {
+        existing: Ok(vec![
+            full(Instant::from_seconds(1)),
+            full(Instant::from_seconds(2)),
+            full(Instant::from_seconds(3)),
+        ]),
+        ..FakeArchive::roomy()
+    });
+    let pruned = || async {
+        super::surplus(
+            &dir,
+            Retention::keeping(1),
+            &Scope::WholeStack,
+            FRESH,
+            archive.as_ref(),
+        )
+        .await
+    };
+    for _ in 0..2 {
+        assert!(super::spared::note(&dir, "lemonfiber-full-1.tar.gz").is_ok());
+    }
+    assert_eq!(
+        std::fs::read_to_string(dir.join(super::spared::NOTED)).ok(),
+        Some("lemonfiber-full-1.tar.gz\n".to_owned())
+    );
+    assert_eq!(pruned().await, ["lemonfiber-full-2.tar.gz"]);
+
+    super::spared::settled(&dir);
+    assert!(std::fs::create_dir(dir.join(super::spared::NOTED)).is_ok());
+    assert_eq!(pruned().await, Vec::<String>::new());
+    assert!(super::spared::note(&dir, "lemonfiber-full-1.tar.gz").is_err());
 }
 
 #[tokio::test]
@@ -549,8 +592,16 @@ async fn finding_nothing_where_the_engine_will_not_say_what_ran_proves_nothing()
         absent: vec![services(&ctx).join("sonarr")],
         ..FakeArchive::roomy()
     });
-    let refused = super::behind(&keeping(ctx, &vault), Some("sonarr".to_owned())).await;
-    assert_eq!(refused.err().map(|problem| problem.code), Some(NOT_READ));
+    let ctx = keeping(ctx, &vault);
+    let claim = crate::app::engine::claimed(&ctx, "uninstall").await;
+    let refused = match &claim {
+        Ok(claim) => super::behind(&ctx, claim, Some("sonarr".to_owned())).await,
+        Err(_) => unreachable!("nothing holds the stack"),
+    };
+    assert_eq!(
+        refused.err().map(|problem| problem.code),
+        Some(STILL_RUNNING)
+    );
 }
 
 #[tokio::test]
@@ -569,7 +620,9 @@ async fn what_the_last_start_ran_and_mounts_its_own_directory_has_run() {
         )))
         .build();
     let known = ["radarr", "sonarr"].map(str::to_owned).into();
-    let ran = |started: super::started::Started| started.services.into_keys().collect::<Vec<_>>();
+    let ran = |started: Option<std::collections::BTreeMap<String, crate::backup::Ran>>| {
+        started.unwrap_or_default().into_keys().collect::<Vec<_>>()
+    };
     let entry = |name: &str, profile: &str, from: &str, scale: &str| {
         format!(
             "  {name}:\n    profiles: [{profile}]\n    volumes: ['./config/{from}:/config']\n{scale}"

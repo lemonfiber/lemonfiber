@@ -388,6 +388,11 @@ pub fn derived(
         networks.insert(name.clone(), internal(fixed.map(|fixed| fixed.subnet)));
         join(&name, &asker, fixed.map(|fixed| fixed.asker));
         join(&name, &reached, fixed.and_then(|fixed| fixed.reached));
+        if fixed.is_some_and(|fixed| fixed.past_an_adapter) {
+            if let Some(upstream) = fronted(members, ask.reached, &host) {
+                join(&name, &upstream, None);
+            }
+        }
     }
     if let Some(guard) = guard.as_deref().filter(|_| pass) {
         let name = named(&["pass", &called(guard)]);
@@ -436,6 +441,15 @@ fn placed_of(
     placed
 }
 
+/// The upstream the service `reached` fronts, where it is an adapter.
+fn fronted(members: &[Member<'_>], reached: &str, host: &dyn Fn(&str) -> String) -> Option<String> {
+    members
+        .iter()
+        .find(|member| member.id == reached)
+        .and_then(|member| member.fronts)
+        .map(host)
+}
+
 /// The upstream of the adapter `ask` reaches, where the same asker's ask of the same
 /// capability reaches that upstream too: the one network both are joined on, so an ask
 /// holding a fixed subnet holds it once.
@@ -445,11 +459,7 @@ fn fronted_beside(
     settled: &BTreeSet<(String, &str, String)>,
     host: &dyn Fn(&str) -> String,
 ) -> Option<String> {
-    let upstream = members
-        .iter()
-        .find(|member| member.id == ask.reached)
-        .and_then(|member| member.fronts)
-        .map(host)?;
+    let upstream = fronted(members, ask.reached, host)?;
     settled
         .contains(&(host(ask.asker), ask.capability, upstream.clone()))
         .then_some(upstream)
@@ -464,6 +474,9 @@ struct Fixing {
     asker: Ipv4Addr,
     /// The reached service's address, where it holds one.
     reached: Option<Ipv4Addr>,
+    /// Whether the asker reaches the upstream of an adapter the ask reaches as well, which
+    /// joins the same network.
+    past_an_adapter: bool,
 }
 
 /// What an ask's network fixes: the door's asks of the proxy and of the media server,
@@ -477,11 +490,13 @@ fn fixing(guard: Option<&str>, asker: &str, capability: &str) -> Option<Fixing> 
             subnet: PROXY_SUBNET,
             asker: DOOR_ON_PROXY,
             reached: Some(PROXY_ON_PROXY),
+            past_an_adapter: false,
         }),
         serve::CAPABILITY => Some(Fixing {
             subnet: MEDIA_SUBNET,
             asker: DOOR_ON_MEDIA,
             reached: None,
+            past_an_adapter: true,
         }),
         _ => None,
     }

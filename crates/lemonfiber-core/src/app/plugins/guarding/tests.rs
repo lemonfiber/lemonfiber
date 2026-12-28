@@ -357,7 +357,7 @@ fn updating(confirm: bool) -> crate::update::run::Asked {
         approved: Vec::new(),
         service: Some(UNMOVED.to_owned()),
         confirm,
-        wait: crate::app::Waiting::Never,
+        underway: crate::update::run::Underway::Unsaid,
         offer: None,
     }
 }

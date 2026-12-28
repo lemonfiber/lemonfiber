@@ -1,5 +1,6 @@
 use super::{load, save};
 use crate::alert::{Alert, Moment, Outbox};
+use crate::error::Remedy;
 use crate::test_support::a_context;
 
 /// A context whose environment file is in an emptied scratch directory.
@@ -30,7 +31,7 @@ fn alert(check: &str) -> Alert {
         severity: crate::error::Severity::Warning,
         summary: "something happened".to_owned(),
         meaning: "something came of it".to_owned(),
-        remedies: vec!["do this".to_owned()],
+        remedies: vec![Remedy::new("do this")],
         affected: vec![check.to_owned()],
         exit: None,
     }

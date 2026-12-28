@@ -19,7 +19,7 @@ use lemonfiber_core::model::{
     FormsReport, HistoryReport, HostingReport, HouseholdReport, ImportReport, LifecycleReport,
     MigrationReport, MusicReport, ProvenanceReport, QualityReport, RemovedService, ReplaceReport,
     ResetReport, RunHealth, RunReport, ScheduledService, ServiceProvenance, StatusReport,
-    StuckReport, SupervisionReport, TraceReport, UpgradeReport, VersionReport,
+    StuckReport, TraceReport, UpgradeReport, VersionReport,
 };
 use lemonfiber_core::scheduled::kept::ScheduledRun;
 use lemonfiber_words::glossary::Vocabulary;
@@ -34,7 +34,7 @@ use installed::what_is_installed;
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
-use watched::{a_subtitle_finder, a_watcher};
+use watched::{a_guard_that_stopped, a_subtitle_finder, a_watcher};
 use watching::{a_play, a_tune, the_channels, the_guide};
 
 /// One sample of every outcome, so each kind's description can be held against
@@ -96,6 +96,7 @@ fn running() -> Vec<Outcome> {
             unvetted: None,
             moves: Vec::new(),
             installing: Vec::new(),
+            restarts: Vec::new(),
             swept: Vec::new(),
             networks_created: Vec::new(),
             networks_recreated: Vec::new(),
@@ -135,22 +136,7 @@ fn running() -> Vec<Outcome> {
             held: Some("a run of it is still going".to_owned()),
         }),
         Outcome::Wizard(a_setup_part_way()),
-        Outcome::Watch(SupervisionReport {
-            rehearsed: false,
-            forms: vec!["media".to_owned()],
-            reason: "the data location went away".to_owned(),
-            stopped: true,
-            services: vec!["sonarr".to_owned()],
-            unstopped: vec![lemonfiber_core::model::Unstopped {
-                service: "jellyfin".to_owned(),
-                because: "it had not stopped after 60 seconds".to_owned(),
-            }],
-            outside: vec![lemonfiber_core::model::Outside {
-                service: "prowlarr".to_owned(),
-                command: vec!["docker".to_owned(), "stop".to_owned(), "0f1e2d".to_owned()],
-            }],
-            would: None,
-        }),
+        Outcome::Watch(a_guard_that_stopped()),
         Outcome::Upkeep(lemonfiber_core::app::upkeep::UpkeepReport {
             line: Some(a_shared_line()),
             unread: Some("the download client would not answer".to_owned()),

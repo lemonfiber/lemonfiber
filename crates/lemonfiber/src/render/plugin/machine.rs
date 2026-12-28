@@ -73,6 +73,7 @@ pub(crate) fn installs(report: &Installs) -> Lines {
         lines.extend(answering::taking(&install.taking, acted));
         lines.extend(answering::sharing(&install.sharing, acted));
         lines.extend(answering::granting(&install.would, acted));
+        lines.extend(answering::offered(&install.would));
         lines.extend(crate::render::credentials::ended(
             &install.ended,
             install.recorded,
@@ -81,6 +82,7 @@ pub(crate) fn installs(report: &Installs) -> Lines {
         lines.extend(container(&install.would));
         lines.extend(crate::render::waiting::waiting(&install.waiting));
         lines.extend(awaiting(&install.awaits));
+        lines.extend(restarting(&install.restarts, acted));
         if let Some(put_back) = &install.reversed {
             lines.extend(reversal(put_back));
         }
@@ -175,6 +177,23 @@ fn changes(made: &[Changing], recorded: bool) -> Lines {
                 placeholder.named()
             ));
         }
+    }
+    lines
+}
+
+/// The `services` of other parts the act starts again, or would; nothing where there are none.
+fn restarting(services: &[String], acted: bool) -> Lines {
+    let mut lines = Lines::default();
+    if !services.is_empty() {
+        lines.spaced(format!(
+            "    {} {}",
+            if acted {
+                "Started again:"
+            } else {
+                "Would start again:"
+            },
+            services.join(", ")
+        ));
     }
     lines
 }

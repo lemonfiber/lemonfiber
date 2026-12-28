@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The directory the backups lie in, which a removal leaves with everything in it.",
+  "type": "object",
+  "properties": {
+    "alone": {
+      "description": "Whether they were all that was left of what lemonfiber keeps on this machine when\nthis was read.",
+      "type": "boolean"
+    },
+    "archives": {
+      "description": "How many archives it holds.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "at": {
+      "description": "Where it is.",
+      "type": "string"
+    },
+    "by_hand": {
+      "description": "How to remove the directory for good, by hand.",
+      "type": "string"
+    },
+    "bytes": {
+      "description": "What everything in it occupies.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "marked": {
+      "description": "Each archive a new install leaves when it prunes its own, by name.",
+      "type": "array",
+      "items": {
+        "$ref": "UninstallMarked.json"
+      }
+    },
+    "newest": {
+      "description": "The archive made last, where there is one: what a new install is given back from.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "newest_made": {
+      "description": "When that one was made.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "at",
+    "archives",
+    "bytes",
+    "marked",
+    "alone",
+    "by_hand"
+  ]
+}

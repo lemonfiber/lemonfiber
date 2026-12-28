@@ -10,12 +10,13 @@ use tokio::runtime::Handle;
 
 use crate::config::store::Failure;
 use crate::error::{Diagnose as _, Problem};
-use crate::model::{Outside, Unstopped};
+use crate::model::{Unguarded, Unstopped};
 use crate::ports::docker::{Container, Lifecycle};
 use crate::stack::compose::Action;
 
 use super::super::ctx::Wakes;
 use super::super::engine::{invocation, lifecycle};
+use super::super::watcher::covering::GUARD;
 use super::super::Ctx;
 use super::asking::Asking;
 use super::recording;
@@ -50,7 +51,7 @@ impl<'a> Held<'a> {
         Self {
             run,
             forms,
-            wakes: Wakes::of(run),
+            wakes: Wakes::of(run, GUARD).await,
             reading: Asking::new(),
             last: Reading {
                 services: reached(run, forms).await,
@@ -86,6 +87,12 @@ impl<'a> Held<'a> {
         }
     }
 
+    /// The wake that went by the settings now held came to what it is for, or to nothing for
+    /// `why`.
+    pub(super) async fn came_to(&mut self, why: Option<&'static str>) {
+        self.wakes.came_to(&self.last.ctx, why).await;
+    }
+
     /// Stop every service the forms come to, now that `lost` is, and what came of it.
     ///
     /// Through the project while the settings can be read. Otherwise, and for what that left
@@ -114,7 +121,7 @@ impl<'a> Held<'a> {
             outside: beside
                 .iter()
                 .filter(|one| lies_on(one, lost))
-                .map(|one| Outside {
+                .map(|one| Unguarded {
                     service: one.service.clone(),
                     command: stopping(ctx, one),
                 })
@@ -160,7 +167,7 @@ pub(super) struct Halt {
     /// Each service that was left running, with why.
     pub(super) unstopped: Vec<Unstopped>,
     /// Each service outside the forms that still mounts what was lost.
-    pub(super) outside: Vec<Outside>,
+    pub(super) outside: Vec<Unguarded>,
 }
 
 /// The services of `containers`, without each that is among `unstopped`.

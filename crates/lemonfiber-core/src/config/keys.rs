@@ -201,7 +201,7 @@ pub(crate) const VPN_PORT_FORWARDING_KEY: &str = "VPN_PORT_FORWARDING";
 pub(crate) const MEDIA_SERVER_MODE_KEY: &str = "MEDIA_SERVER_MODE";
 
 /// The `https` address the stack's services reach the core's web surface at to tell it
-/// what happened, where `host.docker.internal` and the port it was served on are not.
+/// what happened, in place of `host.docker.internal` and the port kept for them.
 pub const EVENTS_ADDRESS_KEY: &str = "LEMONFIBER_EVENTS_ADDRESS";
 
 /// The address the household's own links are pointed at.

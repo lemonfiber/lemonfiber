@@ -179,10 +179,11 @@ async fn removing_configuration_destroys_the_credentials_and_names_them() {
     assert_eq!(
         eraser.asked(),
         vec![
+            PathBuf::from("/data/lemonfiber"),
+            PathBuf::from("/cfg/lemonfiber/lifecycle.lock"),
             PathBuf::from("/cfg/lemonfiber"),
-            PathBuf::from("/data/lemonfiber")
         ],
-        "the two directories everything sits under, and nothing inside them twice"
+        "the two directories everything sits under, and the lock last of what is in them"
     );
 }
 

@@ -94,13 +94,18 @@ pub(crate) async fn republished_since(ctx: &Ctx, before: &[Installed]) {
     }
 }
 
+/// The id of the proxy; nothing where the stack or the record of what is installed cannot be
+/// read, or nothing is one.
+pub(crate) fn proxying(ctx: &Ctx) -> Option<String> {
+    let (_, _, fillers) = super::managed(ctx)?;
+    fillers.proxy().map(|proxy| proxy.id.clone())
+}
+
 /// Create the proxy's container again where the ports the project publishes on it for the
 /// services only it reaches are others than it runs with, as installing, updating or
 /// removing a plugin leaves them, and wait until it answers; say why where it did not.
 pub(crate) async fn republished(ctx: &Ctx) {
-    let proxy = super::managed(ctx)
-        .and_then(|(_, _, fillers)| fillers.proxy().map(|proxy| proxy.id.clone()));
-    let Some(proxy) = proxy else {
+    let Some(proxy) = proxying(ctx) else {
         return;
     };
     if !crate::app::project::outdated(ctx, &proxy).await {

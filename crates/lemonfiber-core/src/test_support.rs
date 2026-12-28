@@ -28,7 +28,7 @@ pub(crate) use unwritable::Unwritable;
 mod recording;
 pub(crate) use recording::{
     a_plugin_act, aged, drive_gone, env_at, env_without_password, filed, given_secret, held_secret,
-    left_for_the_drive, recorded_as, settings_recorded,
+    left_for_the_drive, recorded_as, settings_recorded, woke,
 };
 
 #[path = "../../lemonfiber-testing/src/adapted.rs"]
@@ -59,6 +59,7 @@ pub mod usenet;
 
 pub(crate) mod collecting;
 mod crossing;
+pub(crate) mod every_alert;
 mod filled;
 pub(crate) use crossing::{a_crossing_reader, a_grant, a_trusted_crossing_reader, crossing_stack};
 pub(crate) use filled::{stack_fillers, stack_fillers_choosing};

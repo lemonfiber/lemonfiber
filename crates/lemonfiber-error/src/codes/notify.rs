@@ -111,4 +111,15 @@ codes! {
         remedy: "Wire the stack again, so the service is handed its key.",
         household: fault,
     }
+    /// Raised where alerts wait for a run that sends them.
+    ALERTS_WAITING = "NOTIFY-11" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Alerts are sent to the places you chose while the web interface runs. These were \
+            raised while it did not, so they are kept, each with the time it happened, and none \
+            was sent yet.",
+        remedy: "Start the web interface with lemonfiber ui, which sends them.",
+        household: fault,
+    }
 }

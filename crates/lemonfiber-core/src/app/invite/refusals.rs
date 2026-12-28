@@ -16,6 +16,25 @@ pub(crate) fn no_media_server() -> crate::error::Problem {
     )
 }
 
+/// Said where the media server chosen signs the household in itself, so there is no account
+/// an invitation could be for.
+pub(crate) fn signs_in_itself(itself: &crate::model::SignsInItself) -> crate::error::Problem {
+    let make = crate::error::Remedy::new("Have them make their account in that media server");
+    crate::error::Problem::new(
+        crate::error::codes::invite::SIGNS_IN_ITSELF,
+        "nobody can be invited to the media server chosen here",
+        itself.said.clone(),
+        match &itself.address {
+            Some(address) => make.with_detail(address),
+            None => make,
+        },
+    )
+    .or_try(
+        crate::error::Remedy::new("Or choose the media server the invited accounts are in")
+            .with_detail("lemonfiber wiring"),
+    )
+}
+
 /// Said where the invitation is for nobody: the name is blank, or only spaces.
 ///
 /// The media server refuses this too, in its own words, which are `400` and a link

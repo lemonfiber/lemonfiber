@@ -283,6 +283,52 @@ fn an_ask_reaching_an_adapter_beside_its_upstream_is_the_upstreams_network_alone
     assert!(names(&alone, "door").contains(&"ask__door__proxy.front__caddy-adapter".to_owned()));
 }
 
+/// The guard passes a request on to the media server itself, so one an adapter fronts is on
+/// the network of the guard's ask beside its adapter, which nothing else joins, and any
+/// other service asking the same reaches the adapter alone.
+#[test]
+fn the_guard_reaches_the_media_server_an_adapter_fronts_and_no_other_asker_does() {
+    let door = Member {
+        confined: true,
+        publishes: true,
+        ..member("door")
+    };
+    let adapter = Member {
+        confined: true,
+        fronts: Some("library"),
+        ..member("library-adapter")
+    };
+    let members = [door, member("library"), adapter, member("reader")];
+    let asks = [
+        ask("door", MEDIA_SERVE, "library-adapter"),
+        ask("reader", MEDIA_SERVE, "library-adapter"),
+    ];
+    let guards = "ask__door__media.serve__library-adapter".to_owned();
+    let readers = "ask__reader__media.serve__library-adapter".to_owned();
+    let everyone = |topology: &Topology, network: &str| {
+        joined(topology)
+            .remove(network)
+            .unwrap_or_default()
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+
+    let topology = derived(&members, &asks, &[], Some("door"), false);
+    assert_eq!(
+        everyone(&topology, &guards),
+        ["door", "library", "library-adapter"]
+    );
+    assert_eq!(on(&topology, "library").get(&guards), Some(&None));
+    assert_eq!(
+        on(&topology, "door").get(&guards),
+        Some(&Some(DOOR_ON_MEDIA))
+    );
+    assert_eq!(everyone(&topology, &readers), ["library-adapter", "reader"]);
+
+    let unguarded = derived(&members, &asks, &[], None, false);
+    assert_eq!(everyone(&unguarded, &guards), ["door", "library-adapter"]);
+}
+
 #[test]
 fn no_network_joins_services_that_no_rule_joins() {
     let adapter = Member {

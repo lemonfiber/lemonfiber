@@ -110,6 +110,8 @@ pub struct Hosted {
     pub about: String,
     /// How often the manager starts it.
     pub cadence: Cadence,
+    /// Whether a run of it may end by itself with its work done.
+    pub ends: bool,
 }
 
 /// What the manager says about a name it may or may not hold.
@@ -151,6 +153,8 @@ pub struct Held {
     pub program: Option<Program>,
     /// The whole command line that definition runs, as one string to show.
     pub runs: Option<String>,
+    /// The words after the program on that command line, each its own.
+    pub arguments: Vec<String>,
     /// Where that definition writes the command's words.
     pub output: Option<PathBuf>,
 }
@@ -164,6 +168,7 @@ impl Held {
             definition: None,
             program: None,
             runs: None,
+            arguments: Vec::new(),
             output: None,
         }
     }

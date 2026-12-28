@@ -77,7 +77,7 @@ pub(crate) const QUALITY_PRUNE: &str = "LEMONFIBER_QUALITY_PRUNE";
 pub(crate) const DEFAULT_QUALITY_PRUNE: bool = false;
 
 /// Whether a browser may be woken through its vendor's push service.
-pub(crate) const BROWSER_PUSH: &str = "LEMONFIBER_BROWSER_PUSH";
+pub const BROWSER_PUSH: &str = "LEMONFIBER_BROWSER_PUSH";
 
 /// Whether a browser may be woken where nothing is recorded.
 pub(crate) const DEFAULT_BROWSER_PUSH: bool = false;
@@ -230,10 +230,16 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
         return crate::plex_link::refusal(value);
     }
     if name == DOMAIN {
-        return (!is_domain(value)).then(|| {
-            format!(
+        if !is_domain(value) {
+            return Some(format!(
                 "{name} is the domain the household's names are under, labels of letters, \
                  digits and hyphens joined by dots, and {value} is not one"
+            ));
+        }
+        return crate::door::named_domain(Some(value)).is_none().then(|| {
+            format!(
+                "no network resolves a name under {value}: example, test, invalid and \
+                 localhost are kept for examples, tests and this machine alone"
             )
         });
     }
