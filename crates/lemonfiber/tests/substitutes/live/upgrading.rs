@@ -637,8 +637,8 @@ fn backed_up(core: &Core) {
         .unwrap_or_default();
     println!("{path} holds:\n{held}");
     for file in [
-        "services/sonarr/config.xml",
-        "services/sonarr/sonarr.db",
+        "services/jellyfin/data/jellyfin.db",
+        "services/seerr/settings.json",
         "config/.env",
     ] {
         assert!(held.lines().any(|line| line == file), "{file} is not in it");
