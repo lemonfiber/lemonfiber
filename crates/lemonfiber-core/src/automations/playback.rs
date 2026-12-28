@@ -9,6 +9,7 @@ use futures_util::future::OptionFuture;
 use lemonfiber_contract::capabilities::media::serve;
 
 use super::kept;
+use crate::app::ctx::Wakes;
 use crate::app::needing::Needed;
 use crate::app::{Ctx, Hostable, Outcome};
 use crate::error::Problem;
@@ -115,11 +116,12 @@ pub(crate) async fn answered(
 /// Where the record cannot be read or written.
 async fn recorded(ctx: &Ctx) -> Result<(), Box<Problem>> {
     let mut last = None;
+    let mut wakes = Wakes::of(ctx);
     loop {
         rested(last).await;
         let began = tokio::time::Instant::now();
         last = Some(began);
-        if let Some(now) = ctx.at_a_wake().await {
+        if let Some(now) = wakes.next().await {
             woken(&now, began).await?;
         }
     }

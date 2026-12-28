@@ -48,19 +48,40 @@ impl Ctx {
         }
         Ok(Arc::new(now))
     }
+}
 
-    /// This context as one wake of a job that goes on finds its settings, or nothing where
-    /// they cannot be read: that is said, and the wake does nothing.
-    pub(crate) async fn at_a_wake(&self) -> Option<Arc<Self>> {
-        match self.as_it_stands(true).await {
-            Ok(now) => Some(now),
+/// The wakes of a job that goes on, each with the settings as they stand at it.
+pub(crate) struct Wakes<'a> {
+    ctx: &'a Ctx,
+    /// Why the last wake was left out, where it was.
+    unread: Option<String>,
+}
+
+impl<'a> Wakes<'a> {
+    /// The wakes of a job `ctx` started.
+    pub(crate) fn of(ctx: &'a Ctx) -> Self {
+        Self { ctx, unread: None }
+    }
+
+    /// The context this wake goes by, or nothing where its settings cannot be read. The
+    /// wake is then left out, which is said once for as long as the reason stays the same.
+    pub(crate) async fn next(&mut self) -> Option<Arc<Ctx>> {
+        match self.ctx.as_it_stands(true).await {
+            Ok(now) => {
+                self.unread = None;
+                Some(now)
+            }
             Err(problem) => {
-                self.narrator
-                    .say(&format!(
-                        "nothing was done at this wake: {}",
-                        problem.summary
-                    ))
-                    .await;
+                if self.unread.as_ref() != Some(&problem.summary) {
+                    self.ctx
+                        .narrator
+                        .say(&format!(
+                            "nothing is done at a wake until this is put right: {}",
+                            problem.summary
+                        ))
+                        .await;
+                    self.unread = Some(problem.summary);
+                }
                 None
             }
         }

@@ -14,6 +14,7 @@ use crate::bandwidth::Sharing;
 use crate::model::UpdateReport;
 
 use super::command::BandwidthAsked;
+use super::ctx::Wakes;
 use super::watcher::checking::checked_in;
 use super::watcher::covering::UPKEEP;
 use super::Ctx;
@@ -45,8 +46,9 @@ pub(crate) async fn upkeep(ctx: &Ctx, interval: Duration) -> UpkeepReport {
     if ctx.dry_run {
         return woken(ctx).await;
     }
+    let mut wakes = Wakes::of(ctx);
     loop {
-        if let Some(now) = ctx.at_a_wake().await {
+        if let Some(now) = wakes.next().await {
             drop(woken(&now).await);
             checked_in(&now, UPKEEP).await;
         }

@@ -20,6 +20,7 @@ use crate::model::{SupervisionReport, Vigil};
 use crate::ports::filesystem::{Presence, Volume};
 use crate::stack::compose::Action;
 
+use super::ctx::Wakes;
 use super::engine::{invocation, lifecycle};
 use super::Ctx;
 use crate::error::codes::watch::{ALREADY_GONE, NOTHING_TO_WATCH};
@@ -102,6 +103,7 @@ async fn watch_until_lost(
     interval: Duration,
 ) -> Loss {
     let mut readings = Readings::default();
+    let mut wakes = Wakes::of(ctx);
     loop {
         tokio::time::sleep(interval).await;
         let standing = volume.presence(&guarded.root).await;
@@ -119,7 +121,7 @@ async fn watch_until_lost(
         for paced in &due {
             readings.read(*paced, now);
         }
-        let Some(ctx) = ctx.at_a_wake().await else {
+        let Some(ctx) = wakes.next().await else {
             continue;
         };
         guarded = followed(&ctx, volume, guarded).await;

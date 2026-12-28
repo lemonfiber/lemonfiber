@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use lemonfiber_metrics::day::Day;
 
+use crate::app::ctx::Wakes;
 use crate::app::{Ctx, Hostable, Outcome};
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -216,6 +217,7 @@ async fn scraping_on(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     let mut held = None;
     let mut open = store::Open::default();
     let mut last = None;
+    let mut wakes = Wakes::of(ctx);
     loop {
         rested(last).await;
         last = Some(tokio::time::Instant::now());
@@ -223,7 +225,7 @@ async fn scraping_on(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
             held = store.as_deref().and_then(store::held);
         }
         let kept = store.as_deref().filter(|_| held.is_some());
-        if let Some(now) = ctx.at_a_wake().await {
+        if let Some(now) = wakes.next().await {
             woken(&now, kept, &mut open).await;
         }
     }
