@@ -59,12 +59,9 @@ pub(crate) fn carry_out(
     // files live is the machine setup has not run on, which is the very refusal every
     // other record raises — reused rather than restated, so an operator meets one
     // sentence about it rather than two.
-    let (Some(paths), Some(stack)) = (
-        crate::app::targets::layout(ctx),
-        super::super::project::directory(ctx),
-    ) else {
-        return Err(Box::new(crate::config::store::Failure::Nowhere.problem()));
-    };
+    let (paths, stack) = crate::app::targets::layout(ctx)
+        .zip(super::super::project::directory(ctx))
+        .ok_or_else(|| Box::new(crate::config::store::Failure::Nowhere.problem()))?;
     let journal = paths.journal();
 
     for write in planned {

@@ -83,18 +83,17 @@ pub(super) async fn reversing(
 /// What a reversal of `would` that was `refused` came to: nothing to put back where its run
 /// wrote nothing, and otherwise what stands of it, with why.
 fn unreversed(would: &Installed, refused: crate::error::Problem) -> Reversal {
-    if refused.code == crate::error::codes::undo::NO_SUCH_RUN {
-        return Reversal::default();
-    }
+    let wrote = refused.code != crate::error::codes::undo::NO_SUCH_RUN;
     let said: Vec<String> = [refused.meaning]
         .into_iter()
         .chain(refused.detail)
         .collect();
+    let standing = Left {
+        target: would.plugin.clone(),
+        because: format!("it could not be put back whole: {}", said.join(" ")),
+    };
     Reversal {
-        left: vec![Left {
-            target: would.plugin.clone(),
-            because: format!("it could not be put back whole: {}", said.join(" ")),
-        }],
+        left: wrote.then_some(standing).into_iter().collect(),
         ..Reversal::default()
     }
 }
