@@ -153,7 +153,12 @@ must(ran("seed"), "seed")
 if sys.argv[1] == "setup":
     print(docker("ps", "--format", "{{.Names}} {{.Status}}")); sys.exit("setup only, nothing proved")
 
+there = {one for one in under(must(ran("plugin", "installed"), "listing what is installed"), "plugin") if isinstance(one, str)}
+print("installed already:", sorted(there))
 for one in SERVICES:
+    if one in there:
+        print(f"  {one} came with the form and is not installed again")
+        continue
     code, _ = agreed("plugin", "install", one)
     held(f"{one} is installed", code == 0)
 must(ran("seed"), "seed after the services")
@@ -215,7 +220,7 @@ def ask(expr, instant=True, minutes=15):
     return status, result.get("error"), series
 
 
-FIRST = {"gatus": "gatus_results_total", "caddy": "caddy_http_requests_total", "traefik": "traefik_config_last_reload_success",
+FIRST = {"gatus": "gatus_results_total", "caddy": "caddy_config_last_reload_successful", "traefik": "traefik_config_last_reload_success",
          "unpackerr": "unpackerr_gauges", "autobrr": "autobrr_filter_enabled_total", "navidrome": "db_model_totals",
          "jellyfin": "lemonfiber_jellyfin_library_items"}
 running = docker("ps", "--format", "{{.Names}}")
@@ -296,7 +301,9 @@ held("a panel is drawn from the store", drawn > 0, f"{drawn} of {panels} queries
 def beside():
     """Each number as the service's own page says it and as Grafana answers it, for somebody to compare by eye."""
     lines = ["# The numbers, from each service itself and through Grafana", "",
-             "Read within seconds of each other. A counter may have moved in between.", ""]
+             "Read within seconds of each other. A counter may have moved in between.", "",
+             "Navidrome's and Jellyfin's own page is their adapter's, which Grafana's number comes from too. What proves those two is",
+             "the one track and the one film the run put in the library: `media` 1 and `film` 1.", ""]
     for title in sorted(step.SEVEN):
         if f"lemonfiber-{step.SEVEN[title][0]}-1" not in docker("ps", "--format", "{{.Names}}").splitlines():
             continue

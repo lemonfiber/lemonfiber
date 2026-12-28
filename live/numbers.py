@@ -1,5 +1,5 @@
 """The numbers the generated dashboards hold, read twice: through Grafana, and from each service itself."""
-import json, math, pathlib, re, time, urllib.error, urllib.request, wave
+import json, math, os, pathlib, re, time, urllib.error, urllib.request, wave
 
 SEVEN = {
     "autobrr": ("autobrr", 9074, ("autobrr_irc_enabled_total", "autobrr_irc_connected_total", "autobrr_irc_healthy_total",
@@ -17,6 +17,7 @@ MEDIA = pathlib.Path("/work/media/media")
 SAMPLE = re.compile(r'^([a-zA-Z_:][\w:]*)(?:\{(.*)\})?\s+(\S+)(?:\s+-?\d+)?$')
 LABEL = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
 ASKED = 20
+TARGETS_OWN = ("job", "instance")
 
 
 def under(node, key):
@@ -78,6 +79,11 @@ def one(ask, expr):
     return value if number(value) else None
 
 
+def kept_as(labels):
+    """`labels` as the store keeps them: one the target sets itself stands under exported_."""
+    return {(f"exported_{key}" if key in TARGETS_OWN else key, value) for key, value in labels}
+
+
 def differing(ask, before, after):
     """Each sample on both pages the store holds no value for between the two."""
     kept = {}
@@ -91,7 +97,7 @@ def differing(ask, before, after):
             continue
         low, high = sorted((early, late))
         slack = 1e-9 * max(1.0, abs(high))
-        values = [value for own, value in kept[name] if labels <= own]
+        values = [value for own, value in kept[name] if kept_as(labels) <= own]
         if not any(low - slack <= value <= high + slack for value in values):
             wrong.append((name, sorted(labels), early, values, late))
     return wrong
@@ -198,6 +204,16 @@ def judged(title, ask, boards, held, docker, began):
     return told
 
 
+def summed(told, absent):
+    """What was read of each service, said also where the time ran out before the last."""
+    print("NUMBERS PER SERVICE")
+    for title, series in told.items():
+        for name, seen in series.items():
+            print(f"  {title} {name}: {json.dumps(seen)}")
+    print("NOT IN THIS RUN:", absent or "none")
+    print("NOT READ TO THE END:", [title for title in SEVEN if title not in told and title not in absent] or "none")
+
+
 def read(ask, boards, held, docker, ran, began=None):
     running = set(docker("ps", "--format", "{{.Names}}").splitlines())
     _, said = ran("metrics", "show")
@@ -205,18 +221,18 @@ def read(ask, boards, held, docker, ran, began=None):
                if isinstance(one, dict) and one.get("state") != "unmonitored"}
     print("the core reads:", sorted(sharing))
     told, absent = {}, []
-    for title, (service, _, _) in SEVEN.items():
-        if f"lemonfiber-{service}-1" not in running or not {title, service} & sharing:
-            absent.append(title)
-            continue
-        try:
-            given(title, ask, held, docker)
-            told[title] = judged(title, ask, boards, held, docker, began)
-        except Exception as why:
-            held(f"{title}: its numbers were read to the end", False, repr(why))
+    try:
+        for title, (service, _, _) in SEVEN.items():
+            if f"lemonfiber-{service}-1" not in running or not {title, service} & sharing:
+                absent.append(title)
+                continue
+            try:
+                given(title, ask, held, docker)
+                told[title] = judged(title, ask, boards, held, docker, began)
+            except Exception as why:
+                held(f"{title}: its numbers were read to the end", False, repr(why))
+    finally:
+        summed(told, absent)
     held("a service of the seven shares its numbers", bool(told))
-    print("NUMBERS PER SERVICE")
-    for title, series in told.items():
-        for name, seen in series.items():
-            print(f"  {title} {name}: {json.dumps(seen)}")
-    print("NOT IN THIS RUN:", absent or "none, all seven were read")
+    if "traefik" in os.environ.get("PROOF_SERVICES", "").split():
+        held("all seven share their numbers", not absent, absent)
