@@ -316,7 +316,7 @@ async fn taken_off(machine: &Machine, tier: Tier) -> Uninstall {
     let Ok(Outcome::Uninstall(read)) = read else {
         unreachable!("the removal was not read: {read:?}")
     };
-    let agreement = Some(read.manifest.agreement).filter(|_| tier == Tier::Media);
+    let agreement = (tier == Tier::Media).then_some(read.manifest.agreement);
     let asked = Removing::surveying(tier)
         .confirmed(true)
         .agreeing(agreement);
@@ -495,7 +495,7 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
         .iter()
         .map(|one| backups.join(&one.name))
         .collect();
-    assert_eq!(marked, [before.clone()]);
+    assert_eq!(marked, std::slice::from_ref(&before));
     let made = left.marked.first().map(|one| one.made.clone());
     assert!(made.as_ref().is_some_and(|made| !made.is_empty()));
     assert_eq!(made, left.newest_made);
