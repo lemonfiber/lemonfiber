@@ -81,7 +81,12 @@ const UNDO: &str = "undo of a plugin update";
 /// [`undone`], holding the stack while it works.
 async fn alone(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> {
     let claim = engine::claimed(ctx, UNDO).await?;
-    let undone = Box::pin(put_back(&ctx.holding(), change)).await;
+    let holding = &ctx.holding();
+    let undone = Box::pin(async {
+        super::aside::mended(holding).await?;
+        put_back(holding, change).await
+    })
+    .await;
     engine::released(claim).await;
     undone
 }

@@ -81,9 +81,13 @@ pub(crate) struct Aside {
 ///
 /// # Errors
 ///
-/// Where nothing can be kept here.
+/// Where nothing can be kept here, or an update that was cut off before this one still keeps
+/// what describes its version, which may be the only copy of that version's data.
 pub(super) fn begun(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
     let at = coming(ctx, plugin).ok_or_else(|| Box::new(Failure::Nowhere.problem()))?;
+    if at.join(ABOUT).try_exists().unwrap_or(true) {
+        return Err(Box::new(refused::unsettled(plugin)));
+    }
     let _ = std::fs::remove_dir_all(&at);
     lemonfiber_platform::fs::private_directory(&at, true)
         .map_err(|why| Box::new(unwritten(&at, &why).problem()))
