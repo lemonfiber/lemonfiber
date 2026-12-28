@@ -10,9 +10,9 @@ use lemonfiber_manifest::Manifest;
 use lemonfiber_ports::registry::{is_digest, Image, Tagged, Unanswerable};
 
 use super::super::Ctx;
-use crate::config::store;
 use crate::config::REACH_REGISTRY_KEY;
 use crate::pass::{renewed_as, File, Key, Paths, Renewals, Renewed, KEY_BYTES, PINNED, SERVICE};
+use crate::ports::filesystem::Readable;
 use crate::project::entry::service_config_dir;
 use crate::stack::RUNNING;
 
@@ -44,7 +44,7 @@ pub(crate) async fn readied(ctx: &Ctx, manifest: &Manifest) -> Option<String> {
     if let Err(why) = made(ctx, &directory) {
         return Some(why);
     }
-    kept(&directory.join(PINNED), &pin?).err()
+    kept(ctx, &directory, &directory.join(PINNED), &pin?).err()
 }
 
 /// What the pass service is left without, where no image of this build is pinned.
@@ -131,10 +131,17 @@ fn made(ctx: &Ctx, directory: &Path) -> Result<(), String> {
             .and_then(|bytes| <[u8; KEY_BYTES]>::try_from(bytes).ok())
             .map(Key::of)
             .ok_or("no randomness could be drawn for the pass service's key")?;
-        kept(&configuration.join(File::Key.name()), &key.written())?;
+        kept(
+            ctx,
+            directory,
+            &configuration.join(File::Key.name()),
+            &key.written(),
+        )?;
     }
     if reading(File::Paths).is_none() {
         kept(
+            ctx,
+            directory,
             &configuration.join(File::Paths.name()),
             &Paths::of(Vec::new(), Vec::new()).written(),
         )?;
@@ -211,7 +218,7 @@ fn changed(ctx: &Ctx, change: impl FnOnce(&mut Renewals)) -> bool {
         .and_then(|text| Renewals::read(&text).ok())
         .unwrap_or_else(Renewals::none);
     change(&mut renewals);
-    kept(&at, &renewals.written()).is_ok()
+    kept(ctx, &directory, &at, &renewals.written()).is_ok()
 }
 
 /// The pass service's configuration directory beneath the project directory `directory`.
@@ -219,9 +226,13 @@ fn configuration(directory: &Path) -> PathBuf {
     service_config_dir(directory, SERVICE)
 }
 
-/// Write `text` to `path` owner-only, or say why it was not written.
-fn kept(path: &Path, text: &str) -> Result<(), String> {
-    store::write(path, text).map_err(|failure| failure.to_string())
+/// Write `text` to `path` beneath the project directory `directory` through no link, for the
+/// user the pass service runs as alone, or say why it was not written.
+fn kept(ctx: &Ctx, directory: &Path, path: &Path, text: &str) -> Result<(), String> {
+    ctx.seams
+        .confined
+        .replaced(path, directory, text.as_bytes(), Readable::Private)
+        .map_err(|fault| fault.message)
 }
 
 #[cfg(test)]

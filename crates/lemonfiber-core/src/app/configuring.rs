@@ -286,7 +286,14 @@ async fn applying(
     }
 
     let review = weighed(ctx, &held, key, value, asked.confirmed).await;
-    let consequence = stated(ctx, &review, &held, key, value);
+    let mut consequence = stated(ctx, &review, &held, key, value);
+    if review.differs() {
+        let stranding = super::project::changing(ctx, key, value, review.writes()).await;
+        consequence = [consequence, stranding]
+            .into_iter()
+            .flatten()
+            .reduce(|said, more| format!("{said}. {more}"));
+    }
     let mut file = held;
     if review.writes() {
         let journal = path.with_file_name(crate::config::paths::JOURNAL);
