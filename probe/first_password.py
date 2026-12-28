@@ -83,6 +83,34 @@ def measure():
     dated = lambda: [x.get("DateLastActivity") for x in (lambda said: said.get("Items", []) if isinstance(said, dict) else [])(call("/Devices", token=KEY)[1]) if x.get("LastUserName") == "ana"]
     mine = signed("ana", word, "phone")[1]; first = dated(); time.sleep(200); used = call(f"/Users/{who}", token=mine, device="phone")[0]; time.sleep(3)
     seen("PERSON a token's date before and after a use, more than three minutes apart", (first, used, dated()))
+    chief = next(x for x in call("/Users", token=KEY)[1] if x["Name"] == OWNER); who = chief["Id"]
+    seen("OWNER as the first run made it: limits, hidden", {k: v for k, v in chief["Policy"].items() if "ogin" in k or "ock" in k or "idden" in k})
+    seen("OWNER is named to anybody at the sign-in page", OWNER in str(call("/Users/Public")[1]))
+    held = signed(OWNER, OWNER_WORD, "adapter")[1]
+    if KIND == "jellyfin":
+        answers = wrongs(OWNER, 12); one = user(who)["Policy"]
+        seen("OWNER twelve wrong ones: answers, off, count, limit, right password, the open session", (sorted(set(answers)), one["IsDisabled"], one["InvalidLoginAttemptCount"], one["LoginAttemptsBeforeLockout"], signed(OWNER, OWNER_WORD, "other")[0], alive(held, who)))
+    else:
+        inside = subprocess.check_output(["docker", "inspect", "server", "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}"], text=True).strip()
+        def elsewhere(word):
+            said = subprocess.run(["docker", "run", "--rm", "curlimages/curl:8.11.1", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-m", "20", "-X", "POST", "-H", "Content-Type: application/json", "-H", 'X-Emby-Authorization: Emby Client="other", Device="other", DeviceId="other", Version="1"', "-d", json.dumps({"Username": OWNER, "Pw": word}), f"http://{inside}:8096/Users/AuthenticateByName"], capture_output=True, text=True).stdout.strip()
+            return int(said or 0)
+        def opens(after):
+            began = time.time()
+            while time.time() - began < after:
+                if signed(OWNER, OWNER_WORD, "waiting")[0] == 200: return round(time.time() - began)
+                time.sleep(5)
+            return f"not within {after}"
+        def stood(): one = user(who); return {k: v for k, v in one["Policy"].items() if k in ("IsDisabled", "InvalidLoginAttemptCount", "LockedOutDate")} if isinstance(one, dict) and "Policy" in one else one
+        seen("OWNER the right password from another address, before any wrong one", elsewhere(OWNER_WORD))
+        first = [elsewhere("wrong") for _ in range(12)]
+        seen("OWNER twelve wrong ones from another address: answers, then from here: right password on a new device, the open session, the key, how it stands", (first, signed(OWNER, OWNER_WORD, "fresh")[0], alive(held, who), call("/System/Info", token=KEY)[0], stood()))
+        seen("OWNER the right password opens again after so many seconds, tried every five", opens(300)); seen("OWNER how it stands after that", stood())
+        wrongs(OWNER, 12); time.sleep(40); wrongs(OWNER, 3)
+        seen("OWNER locked again, three more wrong ones after forty seconds: opens after so many more seconds", opens(300))
+        wrongs(OWNER, 12); wrote = policy(who, LockedOutDate=0, InvalidLoginAttemptCount=0)
+        seen("OWNER locked, then the date taken off with the key: write, right password at once, how it stands", (wrote, signed(OWNER, OWNER_WORD, "fresh")[0], stood()))
+        seen("OWNER its log", [(e["Type"], e["Date"][11:19]) for e in call("/System/ActivityLog/Entries?limit=60", token=KEY)[1].get("Items", []) if "lock" in e["Type"].lower()])
     if KIND == "emby": return
     gone = "Jellyfin.Server.Implementations.Users.InvalidAuthProvider"
     for cleared in (False, True):
@@ -94,7 +122,7 @@ def measure():
         seen(f"HELD nine wrong ones while held, lifted with the count {'cleared' if cleared else 'left'}: count while held, off after one wrong one, right password", (during, user(who)["Policy"]["IsDisabled"], signed(f"held{cleared}", word)[0]))
 KIND = "jellyfin"
 import inspect, re, sys, traceback
-ASKED = {"emby": 10, "jellyfin": 12}
+ASKED = {"emby": 19, "jellyfin": 15}
 stopped, short = False, []
 for VERSION in IMAGES:
     KIND = "emby" if VERSION == "emby" else "jellyfin"; ANSWERED.clear()
