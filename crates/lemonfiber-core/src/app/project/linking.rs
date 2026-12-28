@@ -60,7 +60,7 @@ pub(crate) fn unlinked(ctx: &Ctx, addressed: &[String]) -> Result<(), Box<Proble
                 .collect();
             super::sourcing::sourced(ctx, &directory, &starting)?;
             let sources: Vec<PathBuf> = starting.into_iter().map(|(_, source)| source).collect();
-            super::giving::given(ctx, &directory, &text, &sources)
+            super::giving::given(ctx, (&directory, &text), &sources, None)
         }
         [(whose, path), ..] => Err(Box::new(refused(whose, path, &linked))),
     }

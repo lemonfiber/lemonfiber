@@ -3,8 +3,9 @@
 
 use std::collections::BTreeMap;
 
+use lemonfiber_manifest::container::IdVariables;
+
 use super::document::is_a_source;
-use crate::config::{PGID_KEY, PUID_KEY};
 
 /// One service's mount of one directory of the configuration or mount tree.
 struct Mounted {
@@ -19,9 +20,14 @@ struct Mounted {
 /// The user and group each directory a service of the document `text` mounts from the
 /// configuration or mount tree belongs to, by the directory as the engine is handed it:
 /// those of the service that writes there, the one the directory is named for before any
-/// other, and of the first that reads there where none writes. A service whose entry names
-/// no user of its own runs as `otherwise`.
-pub(crate) fn belonging(text: &str, otherwise: (u32, u32)) -> BTreeMap<String, (u32, u32)> {
+/// other, and of the first that reads there where none writes. A service runs as its entry's
+/// user, or as the pair its entry holds in the variables `named` gives it, or else as
+/// `otherwise`.
+pub(crate) fn belonging(
+    text: &str,
+    otherwise: (u32, u32),
+    named: &BTreeMap<String, IdVariables>,
+) -> BTreeMap<String, (u32, u32)> {
     let mut mounts: BTreeMap<String, Vec<Mounted>> = BTreeMap::new();
     let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
     let services = document
@@ -29,7 +35,7 @@ pub(crate) fn belonging(text: &str, otherwise: (u32, u32)) -> BTreeMap<String, (
         .and_then(serde_norway::Value::as_mapping);
     for (name, entry) in services.into_iter().flatten() {
         let service = name.as_str().unwrap_or_default();
-        let to = runs_as(entry).unwrap_or(otherwise);
+        let to = runs_as(entry, named.get(service)).unwrap_or(otherwise);
         let volumes = entry
             .get("volumes")
             .and_then(serde_norway::Value::as_sequence);
@@ -61,12 +67,15 @@ pub(crate) fn belonging(text: &str, otherwise: (u32, u32)) -> BTreeMap<String, (
 }
 
 /// The user and group the service whose entry is `entry` runs as, where the entry says: its
-/// container's user, or the pair its image is handed.
-fn runs_as(entry: &serde_norway::Value) -> Option<(u32, u32)> {
+/// container's user, or the pair its image is handed in `variables`.
+fn runs_as(entry: &serde_norway::Value, variables: Option<&IdVariables>) -> Option<(u32, u32)> {
     let id = |text: &str| text.parse::<u32>().ok();
-    let named = |key: &str| id(entry.get("environment")?.get(key)?.as_str()?);
+    let held = |key: &str| id(entry.get("environment")?.get(key)?.as_str()?);
     entry.get("user").map_or_else(
-        || named(PUID_KEY).zip(named(PGID_KEY)),
+        || {
+            let variables = variables?;
+            held(&variables.uid_env).zip(held(&variables.gid_env))
+        },
         |user| {
             let (uid, gid) = user.as_str()?.split_once(':')?;
             id(uid).zip(id(gid))

@@ -175,8 +175,8 @@ pub(super) fn service_verdict(root: &Path, owner: Ownership, uid: u32, gid: u32)
                     "Give the service user ownership of the data location, or write access",
                 )
                 .with_detail(format!(
-                    "sudo chown -R {uid}:{gid} '{}'",
-                    root.display().to_string().replace('\'', r"'\''")
+                    "sudo chown -R {uid}:{gid} {}",
+                    crate::shell::posix(&root.display().to_string())
                 )),
             )
             .in_state(State::Guided),

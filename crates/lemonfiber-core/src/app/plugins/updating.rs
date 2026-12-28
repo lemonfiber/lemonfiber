@@ -362,7 +362,7 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
                         crate::plugin::first_party::TRUSTED,
                     )
                 })
-                .and_then(|()| carry_out(ctx, &coming.would.plugin, coming.stamp, &planned))
+                .and_then(|()| carry_out(ctx, coming.would, coming.stamp, &planned))
         });
     if let Err(why) = put {
         return Came::from(why);

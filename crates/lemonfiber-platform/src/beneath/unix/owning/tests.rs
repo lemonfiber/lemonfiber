@@ -10,6 +10,9 @@ use crate::scratch::Scratch;
 /// A service's user and group.
 const SERVICE: (u32, u32) = (1000, 1001);
 
+/// The variable that says these tests are to be run by root.
+const BY_ROOT: &str = "LEMONFIBER_TESTED_BY_ROOT";
+
 /// `at` as the platform reads it, as though `uid` and `gid` owned it.
 fn owned_by(at: &Path, (uid, gid): (u32, u32)) -> Option<Stat> {
     lstat(at).ok().map(|mut found| {
@@ -160,6 +163,10 @@ fn a_directory_handed_to_a_service_and_all_written_into_it_after_are_the_service
     let (_dir, root, outside) = stack();
     let us = owner(&root);
     let as_root = us.is_some_and(|(uid, _)| uid == 0);
+    assert!(
+        as_root || std::env::var_os(BY_ROOT).is_none(),
+        "{BY_ROOT} says root runs this, and root does not"
+    );
     let service = root.join("config/service");
     let link = service.join("planted");
     assert!(symlink(&outside, &link).is_ok());

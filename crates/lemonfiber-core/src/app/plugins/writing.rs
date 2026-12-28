@@ -51,10 +51,11 @@ use super::{NOWHERE, UNWRITABLE};
 /// whatever was made before the failure, so what did land is reversible.
 pub(crate) fn carry_out(
     ctx: &Ctx,
-    plugin: &str,
+    installed: &Installed,
     stamp: Instant,
     planned: &[crate::plugin::Write],
 ) -> Result<(), Box<Problem>> {
+    let plugin = installed.plugin.as_str();
     // Where the record of these writes goes. A machine that cannot say where its own
     // files live is the machine setup has not run on, which is the very refusal every
     // other record raises — reused rather than restated, so an operator meets one
@@ -83,7 +84,7 @@ pub(crate) fn carry_out(
                 }
                 made_whole(ctx, plugin, stamp, &journal, (&write.path, beneath), None)?;
                 let made = std::slice::from_ref(&write.path);
-                super::super::project::given(ctx, &stack, &project, made)?;
+                super::super::project::given(ctx, (&stack, &project), made, Some(installed))?;
             }
             crate::plugin::Lands::Document { previous, text } => {
                 crate::app::recover::journalled(

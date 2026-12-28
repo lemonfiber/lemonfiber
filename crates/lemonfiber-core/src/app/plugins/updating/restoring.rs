@@ -38,7 +38,7 @@ pub(super) async fn restored(
     let startable = networked && super::super::planned::fenced(ctx, was, &asked).is_ok();
     let placed = super::super::writing::unlinked(ctx, was, stack).is_ok()
         && super::super::planned::writes(ctx, was, stack, None)
-            .and_then(|planned| carry_out(ctx, &was.plugin, stamp, &planned))
+            .and_then(|planned| carry_out(ctx, was, stamp, &planned))
             .is_ok();
     let running = placed && startable && proving::up(ctx, was, stack, &held).await.is_none();
     Restored {

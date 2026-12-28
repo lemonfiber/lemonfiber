@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use lemonfiber_fixtures::rooted::{Handed, Rooted};
+use lemonfiber_manifest::container::{IdVariables, UserMode};
 
 use super::super::linking::unlinked;
 use super::{given, operated};
@@ -176,7 +177,7 @@ fn a_rehearsal_gives_nothing() {
     assert!(std::fs::create_dir_all(&source).is_ok());
     ctx.dry_run = true;
 
-    assert!(given(&ctx, &project, PROJECT, &[source]).is_ok());
+    assert!(given(&ctx, (&project, PROJECT), &[source], None).is_ok());
 
     assert!(handed.all().is_empty());
 }
@@ -194,4 +195,48 @@ fn the_services_run_as_the_ids_set_and_as_nobody_known_where_neither_says() {
     assert_eq!(operated(&ctx), None);
     assert!(std::fs::write(&env, "PUID=1004\nPGID=1005\n").is_ok());
     assert_eq!(operated(&ctx), Some((1004, 1005)));
+}
+
+/// A service whose image reads its ids from variables of its own names, as an install of it
+/// and a start of it once installed each find it.
+#[test]
+fn a_service_with_id_variables_of_its_own_names_is_given_its_directory_as_the_operator() {
+    let project_text = r#"
+services:
+  viewer:
+    environment:
+      UID: "1005"
+      GID: "1006"
+    volumes:
+      - ./config/viewer:/config
+"#;
+    let mut viewer = crate::test_support::a_placed("viewer", &[], None);
+    viewer.fields.user_mode = Some(UserMode::IdsIn(IdVariables {
+        uid_env: "UID".to_owned(),
+        gid_env: "GID".to_owned(),
+    }));
+    let brought = crate::test_support::an_installed("viewing", vec![viewer]);
+    for recorded in [false, true] {
+        let handed = Handed::default();
+        let (ctx, project) = machine(&format!("giving-named-{recorded}"), &handed);
+        let source = project.join("config/viewer");
+        assert!(std::fs::create_dir_all(&source).is_ok());
+        if recorded {
+            let mut register = crate::plugin::Register::empty();
+            assert!(register.record(brought.clone()).is_ok());
+            let kept = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
+            assert!(std::fs::write(kept, register.to_json().unwrap_or_default()).is_ok());
+        }
+        let bringing = (!recorded).then_some(&brought);
+
+        let given = given(
+            &ctx,
+            (&project, project_text),
+            std::slice::from_ref(&source),
+            bringing,
+        );
+
+        assert!(given.is_ok(), "{given:?}");
+        assert_eq!(handed.all().get(&source), Some(&(1005, 1006)), "{recorded}");
+    }
 }
