@@ -81,8 +81,8 @@ pub(super) fn begun(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
         return Err(Box::new(refused::unsettled(plugin)));
     }
     let _ = std::fs::remove_dir_all(&at);
-    lemonfiber_platform::fs::private_directory(&at, true)
-        .map_err(|why| refusing(unwritten(&at, &why)))
+    lemonfiber_platform::fs::private_directory(&at, true).map_err(|why| unwritten(&at, &why))?;
+    Ok(())
 }
 
 /// The moment an update that begins now is journalled under: now, or the first second after
@@ -102,14 +102,9 @@ pub(super) fn moment(ctx: &Ctx) -> Instant {
     at
 }
 
-/// What an update is refused with for `why`.
-fn refusing(why: Failure) -> Box<Problem> {
-    Box::new(why.problem())
-}
-
-/// What it is refused with on a machine lemonfiber keeps nothing of its own on.
+/// What an update is refused with on a machine lemonfiber keeps nothing of its own on.
 fn nowhere() -> Box<Problem> {
-    refusing(Failure::Nowhere)
+    Failure::Nowhere.into()
 }
 
 /// The failure for `at`, which would not take what was written there.
@@ -206,7 +201,7 @@ async fn filled(
         state.insert(placed.service.clone(), held);
     }
     let shipped = super::kept::root(ctx, &was.plugin).unwrap_or_default();
-    copied(&shipped, &into.join(SHIPPED)).map_err(refusing)?;
+    copied(&shipped, &into.join(SHIPPED))?;
     let aside = Aside {
         stamp,
         was: was.clone(),
@@ -215,10 +210,10 @@ async fn filled(
         credentials: credentials(ctx, was)?,
         state,
     };
-    flushed(into).map_err(refusing)?;
-    synced(crate::within::directory_of(into)).map_err(refusing)?;
+    flushed(into)?;
+    synced(crate::within::directory_of(into))?;
     record::keep(Some(&into.join(ABOUT)), &aside)?;
-    synced(into).map_err(refusing)?;
+    synced(into)?;
     Ok(aside)
 }
 
