@@ -428,7 +428,7 @@ async fn what_is_owed_is_delivered_by_the_next_run() {
             one.owing = vec![
                 crate::push::Saying {
                     title: "lemonfiber".to_owned(),
-                    says: "Something stopped".to_owned(),
+                    says: crate::alert::Outside::written("Something stopped"),
                 };
                 2
             ];

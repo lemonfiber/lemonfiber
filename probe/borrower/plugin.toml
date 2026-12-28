@@ -1,0 +1,44 @@
+schema_version = 1
+
+[plugin]
+id          = "borrower"
+name        = "Borrower"
+version     = "1.0.0"
+description = "Holds a key of the curator, so a grant can be given and ended"
+without_it  = "Nothing is lost"
+upstream    = "https://github.com/Unpackerr/unpackerr"
+license     = "MIT"
+forms       = ["full"]
+
+[[service]]
+id          = "borrower"
+name        = "Borrower"
+image       = "ghcr.io/hotio/unpackerr"
+digest      = "sha256:724c702e81727e3d90c42cf2b3d900674203906a6d135ba07416c9a3f9f67fbb"
+tag         = "release-0.15.2"
+listens     = 5656
+health      = { kind = "container" }
+criticality = "optional"
+memory_mib  = 50
+reaches     = ""
+asks_for    = "Nothing."
+user_mode   = "puid-env"
+
+[service.env]
+UN_WEBSERVER_METRICS     = "true"
+UN_WEBSERVER_LISTEN_ADDR = "0.0.0.0:5656"
+BORROWED                 = { secret = "curator" }
+
+[[secret]]
+id  = "curator"
+of  = "sonarr"
+why = "Holds the curator's key, so that ending the grant can be seen"
+
+[[proof]]
+id      = "borrower.metrics"
+service = "borrower"
+title   = "It answers its metrics"
+request = { method = "GET", path = "/metrics" }
+expect  = { status = 200, content_type = "text/plain; version=0.0.4", body_starts_with = "# HELP go_gc_duration_seconds" }
+fixture = "recordings/metrics.json"
+why     = "It answers nothing else over HTTP."

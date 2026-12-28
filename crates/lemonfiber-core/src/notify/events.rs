@@ -7,15 +7,13 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::alert::{Named, Outside};
 use crate::app::Ctx;
 use crate::config::paths::NOTIFY_EVENTS;
 use crate::error::codes::notify::EVENTS_REFUSED;
 use crate::error::Severity;
 use crate::error::{Problem, Remedy, State};
 use crate::ports::digest::sha256;
-
-/// The most of anything a service says that is passed on.
-const SAID_MOST: usize = 200;
 
 /// The digest of the key each service tells the core with, by the service's id.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -174,36 +172,41 @@ fn heard(ctx: &Ctx, presented: &str, event: &Event) -> Result<String, Box<Proble
 }
 
 /// The event kind `event` is wanted by, how serious it is, and what it says: never the
-/// title, nor the reason a curator gave for one, since it may be one a member asked for,
-/// and only a problem a service raised about itself in its own words.
-fn told(service: &str, event: &Event) -> (&'static str, Severity, String) {
-    match event.event {
+/// title, the reason a curator gave for one, or what a service said of itself, any of which
+/// may name what a member asked for.
+pub(super) fn told(service: &str, event: &Event) -> (&'static str, Severity, Outside) {
+    let (kind, severity, words) = match event.event {
         Happened::Imported => (
             "import.succeeded",
             Severity::Advisory,
-            format!("{service} brought a title into the library"),
+            "brought a title into the library",
         ),
         Happened::Added => (
             "import.succeeded",
             Severity::Advisory,
-            format!("{service} has a new title in its library"),
+            "has a new title in its library",
         ),
         Happened::Failed => (
             "import.failed",
             Severity::Warning,
-            format!("{service} could not fetch or import a title"),
+            "could not fetch or import a title",
         ),
         Happened::Health if event.cleared => (
             "service.health",
             Severity::Advisory,
-            format!("{service} cleared: {}", cut(&event.name)),
+            "says a problem it had is over",
         ),
         Happened::Health => (
             "service.health",
             Severity::Warning,
-            format!("{service}: {}", cut(&event.name)),
+            "says something is wrong with it; its own page says what",
         ),
-    }
+    };
+    (
+        kind,
+        severity,
+        Outside::about(&Named::keyed(service), words),
+    )
 }
 
 /// The notification kind `event` is told as: a failure or a health problem as a problem,
@@ -213,14 +216,6 @@ const fn notification(event: &Event) -> crate::alert::Notification {
         Happened::Failed | Happened::Health => crate::alert::Notification::Problem,
         Happened::Imported | Happened::Added => crate::alert::Notification::Completion,
     }
-}
-
-/// `said` cut short, with no credential in it.
-fn cut(said: &str) -> String {
-    crate::error::withheld::without_credentials(said.trim())
-        .chars()
-        .take(SAID_MOST)
-        .collect()
 }
 
 /// The refusal of an event no service was handed the key for.

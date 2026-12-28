@@ -440,7 +440,7 @@ async fn the_services_own_files_are_measured_on_a_line_of_their_own() {
             .build(),
     );
     let kept = crate::app::targets::project_directory(&ctx.stack, None)
-        .map(|project| project.join(super::SERVICE_FILES).join("sonarr/sonarr.db"))
+        .map(|project| super::services_config_dir(&project).join("sonarr/sonarr.db"))
         .unwrap_or_default();
     let mut tree = a_tree();
     tree.push(Occupant {

@@ -89,7 +89,7 @@ pub(crate) fn read(ctx: &Ctx, id: &str, owner: Option<&str>) -> Result<Wake, Box
         .map(|said| Wake {
             id: said.id.clone(),
             title: said.title.clone(),
-            says: said.says.clone(),
+            says: said.says.as_str().to_owned(),
             sent: Instant::from_seconds(said.at),
         })
         .ok_or_else(|| {

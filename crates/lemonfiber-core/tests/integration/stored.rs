@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
-use lemonfiber_core::archive::{Archive, Archiving, Fault as ArchiveFault, Reader, Space};
+use lemonfiber_core::archive::{Archive, Archiving, Fault as ArchiveFault, Found, Reader, Space};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::stored::{Removal, Stored};
@@ -33,6 +33,9 @@ impl Archive for Unasked {
         Err(ArchiveFault::new("unused"))
     }
 
+    async fn found(&self, _items: &[Item]) -> Result<Vec<Found>, ArchiveFault> {
+        Err(ArchiveFault::new("unused"))
+    }
     async fn write(
         &self,
         _dest: &Path,
