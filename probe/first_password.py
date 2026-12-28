@@ -1,7 +1,8 @@
 import concurrent.futures as cf, json, re, secrets, subprocess, threading, time, urllib.error, urllib.request
 IMAGES = {"12.4": "docker.io/jellyfin/jellyfin:12.4"}
 OWNER, OWNER_WORD = "owner", secrets.token_urlsafe(24)
-def seen(what, answer): print(f"SEEN {VERSION}: {what}: {answer}", flush=True)
+ANSWERED, UNREACHED = [], []
+def seen(what, answer): ANSWERED.append(what); print(f"SEEN {VERSION}: {what}: {answer}", flush=True)
 def call(path, method="GET", body=None, token=None, device="probe", timeout=60):
     said = f'MediaBrowser Client="probe", Device="{device}", DeviceId="{device}", Version="1"' + (f', Token="{token}"' if token and KIND == "jellyfin" else "")
     headers = {"Content-Type": "application/json", ("Authorization" if KIND == "jellyfin" else "X-Emby-Authorization"): said if KIND == "jellyfin" else said.replace("MediaBrowser", "Emby")}
@@ -10,7 +11,7 @@ def call(path, method="GET", body=None, token=None, device="probe", timeout=60):
     try:
         with urllib.request.urlopen(asked, timeout=timeout) as got: status, text = got.status, got.read().decode()
     except urllib.error.HTTPError as why: status, text = why.code, why.read().decode()
-    except OSError as why: return 0, str(why)
+    except OSError as why: UNREACHED.append((path, str(why))); return 0, str(why)
     try: return status, json.loads(text)
     except ValueError: return status, text[:200]
 def signed(name, word, device="probe"):
@@ -29,18 +30,25 @@ def made(name, word, at_once=True):
     return status, who
 def ready(name):
     word = secrets.token_urlsafe(24); _, who = made(name, word)
-    call(f"/Users/{who}/Password", "POST", {"NewPw": word}, token=KEY); return who, word
+    call(f"/Users/{who}/Password", "POST", {"NewPw": word}, token=KEY)
+    assert signed(name, word)[0] == 200, f"{name} does not sign in with the password it was given"
+    return who, word
 def start():
     global AT, KEY
     subprocess.run(["docker", "run", "-d", "--name", "server", "-p", "127.0.0.1:18096:8096", IMAGES[VERSION]], check=True, stdout=subprocess.DEVNULL)
     AT = "http://127.0.0.1:18096"; KEY = None
-    for _ in range(120):
-        if call("/System/Info/Public")[0] == 200: break
+    for _ in range(180):
+        status, said = call("/System/Info/Public")
+        if status == 200 and isinstance(said, dict) and said.get("Version"): break
         time.sleep(1)
+    else: raise SystemExit("the server never said its version")
+    UNREACHED.clear()
     seen("version", call("/System/Info/Public")[1].get("Version"))
     for _ in range(60):
-        if call("/Startup/User")[0] == 200: break
+        status, said = call("/Startup/User")
+        if status == 200 and isinstance(said, dict): break
         time.sleep(1)
+    else: raise SystemExit("the first run never answered")
     call("/Startup/User", "POST", {"Name": OWNER, "Password": OWNER_WORD}); seen("first run completes", call("/Startup/Complete", "POST")[0])
     for _ in range(30):
         status, token = signed(OWNER, OWNER_WORD)
@@ -119,9 +127,14 @@ def measure():
     with cf.ThreadPoolExecutor(32) as pool: list(pool.map(guess, range(32)))
     seen("wrong passwords answered a second, 32 at once, no lock", round(count[0] / (time.time() - began), 1))
 KIND = "jellyfin"
+import inspect, re, sys, traceback
+ASKED = len(re.findall(r"(?<!def )\bseen\(", inspect.getsource(start) + inspect.getsource(measure)))
+stopped = False
 for VERSION in IMAGES:
     try: start(); measure()
-    except Exception as why:
-        import traceback; print(f"STOPPED {VERSION}: {why!r}\n{traceback.format_exc()[-1500:]}", flush=True)
+    except BaseException as why:
+        stopped = True; print(f"STOPPED {VERSION}: {why!r}\n{traceback.format_exc()[-1500:]}", flush=True)
         print(subprocess.run(["docker", "logs", "--tail", "25", "server"], capture_output=True, text=True).stdout[-3000:], flush=True)
     subprocess.run(["docker", "rm", "-fv", "server"], stdout=subprocess.DEVNULL)
+print(f"ASKED {ASKED}, ANSWERED {len(ANSWERED)}, UNREACHED {UNREACHED[:5]}")
+sys.exit(1 if stopped or len(ANSWERED) != ASKED * len(IMAGES) or UNREACHED else 0)
