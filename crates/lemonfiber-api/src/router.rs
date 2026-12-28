@@ -254,6 +254,7 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
     // media server coming back is all it takes for somebody it could not vouch for.
     let at_the_door = for_the_stack || DOORS.contains(&request.uri().path());
     if !at_the_door {
+        crate::faulted::checked(&serving.ctx, &knocking);
         if let Some(refused) = refused(&knocking) {
             return refused;
         }
