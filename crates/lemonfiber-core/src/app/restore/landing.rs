@@ -57,10 +57,10 @@ pub(super) async fn put_back(
     asked: &Asked<'_>,
     is_whole: bool,
 ) -> Result<Report, Box<Problem>> {
-    let _rested = scheduled::rested(ctx, claim, RESTORE, None).await?;
     if !is_whole {
         mended_under(ctx, claim).await?;
     }
+    let _rested = scheduled::rested(ctx, claim, RESTORE, None).await?;
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
     let restored = restored(ctx, archives, asked).await?;
     let owed = followed(ctx, archives, is_whole, &restored.landed.revoked.devices).await;
