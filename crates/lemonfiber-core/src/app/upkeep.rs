@@ -14,6 +14,7 @@ use crate::bandwidth::Sharing;
 use crate::model::UpdateReport;
 
 use super::command::BandwidthAsked;
+use super::ctx::Wakes;
 use super::watcher::checking::checked_in;
 use super::watcher::covering::UPKEEP;
 use super::Ctx;
@@ -42,12 +43,15 @@ pub struct UpkeepReport {
 /// A rehearsal looks once and does not wait, because what it is asked is what a wake
 /// would keep and not what will happen in an hour. Nothing else ends it.
 pub(crate) async fn upkeep(ctx: &Ctx, interval: Duration) -> UpkeepReport {
+    if ctx.dry_run {
+        return woken(ctx).await;
+    }
+    let mut wakes = Wakes::of(ctx);
     loop {
-        let woke = woken(ctx).await;
-        if ctx.dry_run {
-            return woke;
+        if let Some(now) = wakes.next().await {
+            drop(woken(&now).await);
+            checked_in(&now, UPKEEP).await;
         }
-        checked_in(ctx, UPKEEP).await;
         tokio::time::sleep(interval).await;
     }
 }
