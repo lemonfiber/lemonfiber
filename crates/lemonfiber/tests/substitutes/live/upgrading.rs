@@ -29,8 +29,11 @@ pub const RELEASE: &str = "UPGRADE_RELEASE";
 /// build is given it.
 const STUCK: &str = "UPGRADE_STUCK";
 
-/// The form the stack runs.
-const FORM: &str = "library";
+/// The forms the stack runs: the household's library, and the proxy its names lead through.
+const FORMS: [&str; 2] = ["library", "proxy"];
+
+/// The start of the stack in them.
+const UP: [&str; 3] = ["up", FORMS[0], FORMS[1]];
 
 /// The service that publishes a port and keeps an address of its own, behind a fence.
 const DOOR: &str = "door";
@@ -416,6 +419,7 @@ fn behind(ran: &Ran, pointer: &str) -> BTreeMap<String, String> {
 fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
     let read = core.run(&["update", "stack"], "");
     step(&read, "an update read");
+    println!("As it is shown:\n{}", core.shown(&["update", "stack"]));
     assert_eq!(&behind(&read, "/data/moves"), named, "what is behind");
     let begun = Instant::now();
     let approvals: Vec<&str> = listed(&read, "/data/moves")
@@ -509,7 +513,7 @@ fn started_again(core: &Core, root: &Path, left_out: Option<&str>) {
         .keys()
         .map(|service| (service, written(root, service)))
         .collect();
-    step(&core.approved_installs(&["up", FORM]), "a second up");
+    step(&core.approved_installs(&UP), "a second up");
     let second = running("this build", left_out);
     let (was, is) = (since(&first), since(&second));
     let moved: Vec<String> = first
@@ -530,6 +534,21 @@ fn started_again(core: &Core, root: &Path, left_out: Option<&str>) {
         "a second up created or started a container again:\n{}",
         moved.join("\n\n")
     );
+}
+
+/// Each service of `updated` that another container runs than did in `after`.
+fn created<'a>(
+    after: &BTreeMap<String, Value>,
+    updated: &'a BTreeMap<String, Value>,
+) -> BTreeSet<&'a str> {
+    let id = |held: &BTreeMap<String, Value>, service: &str| {
+        held.get(service).map(|one| at(one, "/Id").to_owned())
+    };
+    updated
+        .keys()
+        .map(String::as_str)
+        .filter(|service| id(after, service) != id(updated, service))
+        .collect()
 }
 
 /// Which container runs each service, and since when.
@@ -555,7 +574,7 @@ fn stuck(root: &Path) {
         return;
     };
     let before = running("the release", None);
-    let up = Core::of(Path::new(&release), root).approved_installs(&["up", FORM]);
+    let up = Core::of(Path::new(&release), root).approved_installs(&UP);
     assert!(!up.succeeded, "it is not stuck:\n{}", up.printed);
     let after = running("the release between", None);
     assert_eq!(since(&before), since(&after), "the start that failed");
@@ -571,7 +590,7 @@ fn stuck(root: &Path) {
 /// At the first step that does not come to what it should, naming it and what was said.
 pub fn run(release: &Path, root: &Path) {
     let released = Core::of(release, root);
-    let Some(released) = started_by(released, root, (&[FORM], &[], false), USENET.protocol, &[])
+    let Some(released) = started_by(released, root, (&FORMS, &[], false), USENET.protocol, &[])
     else {
         return;
     };
@@ -595,7 +614,7 @@ pub fn run(release: &Path, root: &Path) {
 
     let core = Core::beneath(root);
     let watched = port.map(Watched::on);
-    let up = core.approved_installs(&["up", FORM]);
+    let up = core.approved_installs(&UP);
     let away = watched.map(Watched::away).unwrap_or_default();
     assert!(
         up.succeeded,
@@ -638,6 +657,7 @@ pub fn run(release: &Path, root: &Path) {
         took.as_secs_f64()
     );
     let updated = running("this build, updated", left_out);
+    println!("The update created {:?} again.", created(&after, &updated));
     kept_whole(&after, &updated);
     on_its_networks(&updated, left_out);
     step(&core.run(&["seed"], ""), "seed");
