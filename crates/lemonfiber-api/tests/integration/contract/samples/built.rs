@@ -726,6 +726,13 @@ pub(super) fn a_word() -> Term {
 /// comparison needs of one.
 pub(super) fn manifest() -> lemonfiber_core::backup::Manifest {
     lemonfiber_core::backup::Manifest {
+        releases: vec![lemonfiber_core::backup::Release {
+            service: "jellyfin".to_owned(),
+            called: "10.11.11".to_owned(),
+            digest: Some("sha256:aefb67e6".to_owned()),
+            plugin: Some("jellyfin".to_owned()),
+            version: Some("1.4.0".to_owned()),
+        }],
         schema: lemonfiber_core::backup::SCHEMA,
         product_version: "0.1.0".to_owned(),
         created_at: Instant::EPOCH,

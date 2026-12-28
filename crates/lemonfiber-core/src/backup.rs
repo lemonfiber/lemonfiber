@@ -176,6 +176,9 @@ pub struct Manifest {
     pub sensitive: bool,
     /// What is inside, for a listing shown before anything is overwritten.
     pub members: Vec<Member>,
+    /// The release of each service whose files it holds; one that is not here is not known.
+    #[serde(default)]
+    pub releases: Vec<Release>,
 }
 
 /// One entry in an archive's contents listing.
@@ -308,6 +311,7 @@ impl Manifest {
             scope: plan.scope.clone(),
             sensitive: plan.sensitive,
             members,
+            releases: Vec::new(),
         }
     }
 
@@ -358,6 +362,7 @@ fn contained(path: &str) -> bool {
 mod compatibility;
 mod grounds;
 mod planned;
+pub(crate) mod releases;
 mod retention;
 pub mod run;
 
@@ -367,6 +372,7 @@ use planned::area;
 pub(crate) use planned::part;
 pub(crate) use planned::returning;
 pub use planned::{destinations, plan, restored_areas, Area, Part, Plan, Ran, Served};
+pub use releases::{Crossing, Release};
 pub use retention::Retention;
 
 #[cfg(test)]

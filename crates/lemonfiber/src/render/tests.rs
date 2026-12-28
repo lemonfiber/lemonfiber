@@ -32,6 +32,7 @@ use lemonfiber_words::glossary::Vocabulary;
 /// An archive's own account of itself, holding nothing.
 fn an_archive() -> Manifest {
     Manifest {
+        releases: Vec::new(),
         schema: SCHEMA,
         product_version: "0.8.0".to_owned(),
         created_at: Instant::from_seconds(1_785_369_600),
@@ -473,6 +474,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
         Outcome::Restore(Restoration {
             rehearsed: false,
             would: Preview {
+                crossing: None,
                 manifest: an_archive(),
                 downgrade: false,
                 relocation: None,

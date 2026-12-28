@@ -19,7 +19,9 @@ use serde::Serialize;
 
 use crate::archive::Reader;
 use crate::backup::run::Named;
-use crate::backup::{self, Compatibility, Grounds, Manifest, Relocation, Scope, SCHEMA};
+use crate::backup::{
+    self, releases, Compatibility, Crossing, Grounds, Manifest, Release, Relocation, Scope, SCHEMA,
+};
 use crate::error::Problem;
 
 use super::{engine, Ctx};
@@ -50,7 +52,8 @@ pub(crate) use whole::mended;
 
 use landing::{put_back, Asked};
 use refusals::{
-    by_hand, corrupt, incompatible, not_kept_here, not_ours, nowhere, too_new, unsafe_paths,
+    by_hand, corrupt, incompatible, newer_data, not_kept_here, not_ours, nowhere, too_new,
+    unsafe_paths,
 };
 
 /// What a restore is called where it holds the stack, and where it is refused.
@@ -68,6 +71,9 @@ pub struct Preview {
     pub downgrade: bool,
     /// The data-root difference, where the archive was taken against another one.
     pub relocation: Option<Relocation>,
+    /// That the files of the one service it puts back are of another release than the one that
+    /// is to read them, or that this is not known.
+    pub crossing: Option<Crossing>,
     /// What this listing is, so consent given for it can name which listing it read.
     ///
     /// Carried on every listing rather than only on the ones that would re-point
@@ -220,6 +226,7 @@ pub async fn run(
         env!("CARGO_PKG_VERSION"),
         SCHEMA,
         &current_root,
+        &releases::running(ctx),
         vault,
     )
     .await
@@ -284,12 +291,14 @@ fn kept(dir: &Path, name: &str) -> Option<PathBuf> {
 /// # Errors
 ///
 /// Returns a [`Problem`] where the archive cannot be read, was written by a newer
-/// lemonfiber, is in an unrestorable format, or holds an escaping member.
+/// lemonfiber, is in an unrestorable format, holds an escaping member, or holds the files of a
+/// service at a later release than `running` says this machine has of it.
 pub async fn inspect(
     archive: &Path,
     current_version: &str,
     current_schema: u32,
     current_root: &Path,
+    running: &[Release],
     reader: &dyn Reader,
 ) -> Result<Preview, Box<Problem>> {
     let manifest = reader
@@ -314,8 +323,16 @@ pub async fn inspect(
         }
     };
 
+    let crossing = match &manifest.scope {
+        Scope::Service { name } => match releases::standing(name, &manifest.releases, running) {
+            releases::Standing::Same => None,
+            releases::Standing::Crosses(crossing) => Some(crossing),
+            releases::Standing::Newer(was, now) => return Err(Box::new(newer_data(was, now))),
+        },
+        Scope::WholeStack | Scope::Existing { .. } => None,
+    };
     let relocation = backup::relocation(&manifest, current_root);
-    Ok(listing(manifest, downgrade, relocation))
+    Ok(listing(manifest, downgrade, relocation, crossing))
 }
 
 /// One listing, naming itself.
@@ -324,12 +341,18 @@ pub async fn inspect(
 /// cannot come apart: a listing assembled anywhere else could carry a name for a
 /// different reading of the same archive, and a consent checked against that would
 /// be checked against nothing.
-fn listing(manifest: Manifest, downgrade: bool, relocation: Option<Relocation>) -> Preview {
-    let agreement = agreement(&manifest, downgrade, relocation.as_ref());
+fn listing(
+    manifest: Manifest,
+    downgrade: bool,
+    relocation: Option<Relocation>,
+    crossing: Option<Crossing>,
+) -> Preview {
+    let agreement = agreement(&manifest, downgrade, relocation.as_ref(), crossing.as_ref());
     Preview {
         manifest,
         downgrade,
         relocation,
+        crossing,
         agreement,
     }
 }
@@ -347,7 +370,12 @@ fn listing(manifest: Manifest, downgrade: bool, relocation: Option<Relocation>) 
 /// list two different restores where the data root changed in between — which is
 /// the substitution an operator has no way to notice afterwards, because what comes
 /// back with a finished restore is the second listing.
-fn agreement(manifest: &Manifest, downgrade: bool, relocation: Option<&Relocation>) -> String {
+fn agreement(
+    manifest: &Manifest,
+    downgrade: bool,
+    relocation: Option<&Relocation>,
+    crossing: Option<&Crossing>,
+) -> String {
     let created = manifest.created_at.to_string();
     let mut words: Vec<&str> = Vec::new();
     match &manifest.scope {
@@ -379,6 +407,20 @@ fn agreement(manifest: &Manifest, downgrade: bool, relocation: Option<&Relocatio
     if let Some(relocation) = relocation {
         words.push(&relocation.was);
         words.push(&relocation.now);
+    }
+    if let Some(crossing) = crossing {
+        words.push(crossing.was.as_deref().unwrap_or("of no known release"));
+        words.push(
+            crossing
+                .now
+                .as_deref()
+                .unwrap_or("read by no known release"),
+        );
+        words.push(if crossing.is_older {
+            "earlier"
+        } else {
+            "another"
+        });
     }
     crate::agreement::over(&words)
 }

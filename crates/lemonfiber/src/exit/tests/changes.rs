@@ -28,7 +28,9 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
     use lemonfiber_core::backup::{Manifest, Scope, SCHEMA};
 
     let would = Preview {
+        crossing: None,
         manifest: Manifest {
+            releases: Vec::new(),
             schema: SCHEMA,
             product_version: "0.7.0".to_owned(),
             created_at: Instant::from_seconds(1_785_369_600),

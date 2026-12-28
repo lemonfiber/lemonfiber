@@ -119,6 +119,7 @@ pub(super) async fn restored(
         asked.version,
         asked.schema,
         asked.root,
+        &backup::releases::running(ctx),
         vault,
     )
     .await?;
