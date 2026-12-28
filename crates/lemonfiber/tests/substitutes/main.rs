@@ -537,6 +537,14 @@ fn an_update_that_carried_a_database_forward_is_undone_with_the_data_of_before_i
     live::undoing::run(&scratch("undo"), (&earlier, &later));
 }
 
+#[test]
+fn a_service_behind_a_fence_reaches_the_core_alone_and_only_while_the_operator_lets_it() {
+    let Some(tree) = std::env::var_os(live::letting::TREE).map(PathBuf::from) else {
+        return;
+    };
+    live::letting::run(&scratch("let-through"), &tree);
+}
+
 /// The directory `arm` runs its stack beneath, emptied of any earlier run's.
 fn scratch(arm: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!("lemonfiber-arm-{arm}"));

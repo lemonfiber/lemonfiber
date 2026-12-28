@@ -50,6 +50,18 @@ pub struct Core {
     data: PathBuf,
 }
 
+/// One run of it going on beside the rest, ended with this.
+pub struct Running(Option<std::process::Child>);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        if let Some(child) = &mut self.0 {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
 /// A run that panics says what the install kept against each adapter as it fails.
 impl Drop for Core {
     fn drop(&mut self) {
@@ -151,6 +163,22 @@ impl Core {
         };
         println!("{}", ran.printed);
         ran
+    }
+
+    /// Start it with `args` and leave it running for as long as what is answered is held.
+    ///
+    /// # Panics
+    ///
+    /// Where it cannot be started.
+    #[must_use]
+    pub fn running(&self, args: &[&str]) -> Running {
+        let child = Command::new(&self.program)
+            .args(self.dirs())
+            .args(args)
+            .stdin(Stdio::null())
+            .spawn();
+        assert!(child.is_ok(), "{args:?}: {child:?}");
+        Running(child.ok())
     }
 
     /// Every answer an installed plugin's adapter gave outside its contract that the

@@ -20,6 +20,7 @@ pub mod guarding;
 mod http;
 mod hydra;
 mod importing;
+pub mod letting;
 mod member;
 mod news;
 pub mod serving;
