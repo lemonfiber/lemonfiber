@@ -22,7 +22,7 @@ pub(super) async fn found(ctx: &Ctx) -> BootTunnel {
 
 /// What `findings` of the tunnel come to: not established where one failed or warned,
 /// held where one passed, and otherwise not checked.
-fn established(findings: &[crate::doctor::Finding]) -> BootTunnel {
+pub(super) fn established(findings: &[crate::doctor::Finding]) -> BootTunnel {
     let named: Vec<&str> = findings
         .iter()
         .filter(|finding| matches!(finding.verdict, Verdict::Fail(_) | Verdict::Warn(_)))

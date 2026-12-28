@@ -119,12 +119,23 @@ fn guarding() -> Offline {
     }
 }
 
+/// What answering `offer` with each of `approved` comes to over that install, with the stack
+/// held.
+async fn answering(
+    ctx: &crate::app::Ctx,
+    offer: Option<&str>,
+    approved: &[String],
+) -> Result<super::Answered, Box<Problem>> {
+    let claim = crate::app::engine::claimed(ctx, "up").await?;
+    answer(ctx, &claim, guarding(), offer, approved).await
+}
+
 #[tokio::test]
 async fn a_start_answering_the_offer_without_a_shape_its_install_takes_is_refused_before_it_installs(
 ) {
     let ctx = crate::test_support::a_context().build();
 
-    let said = answer(&ctx, guarding(), Some("the-offer"), &[]).await;
+    let said = answering(&ctx, Some("the-offer"), &[]).await;
 
     let Err(problem) = said else {
         unreachable!("an install whose shape was not approved is refused")
@@ -147,7 +158,7 @@ async fn a_start_approving_a_shape_no_install_on_offer_takes_is_refused_before_i
         "render@jellyfin".to_owned(),
     ];
 
-    let said = answer(&ctx, guarding(), Some("the-offer"), &given).await;
+    let said = answering(&ctx, Some("the-offer"), &given).await;
 
     let Err(problem) = said else {
         unreachable!("an approval naming nothing on offer is refused")
@@ -165,7 +176,7 @@ async fn a_start_approving_a_shape_no_install_on_offer_takes_is_refused_before_i
 async fn a_start_answering_no_offer_leaves_the_installs_on_offer_whatever_it_approves() {
     let ctx = crate::test_support::a_context().build();
 
-    let said = answer(&ctx, guarding(), None, &[]).await;
+    let said = answering(&ctx, None, &[]).await;
 
     let Ok(super::Answered::Unanswered(offline)) = said else {
         unreachable!("a start answering no offer leaves the installs on offer")

@@ -209,9 +209,15 @@ fn a_tunnel_is_held_where_a_check_of_it_passed_and_not_checked_where_none_did() 
         reason: "no tunnel".to_owned(),
     });
     assert_eq!(
-        super::super::found(&[passed, skipped.clone()]),
+        super::super::tunnel::established(&[passed, skipped.clone()]),
         BootTunnel::Held
     );
-    assert_eq!(super::super::found(&[skipped]), BootTunnel::NotChecked);
-    assert_eq!(super::super::found(&[]), BootTunnel::NotChecked);
+    assert_eq!(
+        super::super::tunnel::established(&[skipped]),
+        BootTunnel::NotChecked
+    );
+    assert_eq!(
+        super::super::tunnel::established(&[]),
+        BootTunnel::NotChecked
+    );
 }
