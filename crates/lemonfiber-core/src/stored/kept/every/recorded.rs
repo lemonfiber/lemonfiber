@@ -251,6 +251,15 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::metrics_renderer,
     },
     Entry {
+        accessor: "stack_listener",
+        what: "where the stack's services reach the core",
+        why: "The port drawn for them, which stays the same from run to run, the address the \
+              container engine gives this machine, which command last served them there, and \
+              why none does where one could not.",
+        secret: false,
+        at: Paths::stack_listener,
+    },
+    Entry {
         accessor: "expiring",
         what: "how long a request may wait for a decision",
         why: "What the household agreed about requests nobody rules on: how long one waits \

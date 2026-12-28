@@ -2,9 +2,10 @@
 //! service, one declaring egress or one taking `render`: its addresses and the group
 //! owning its render devices.
 
-use lemonfiber_manifest::Service;
+use lemonfiber_manifest::{Manifest, Service};
 
 use super::super::Ctx;
+use crate::listener::{Drawing, Served};
 use crate::plugin::Installed;
 use crate::project::Guarded;
 
@@ -15,6 +16,34 @@ pub(crate) struct Asked {
     pub(crate) fencing: Option<String>,
     /// Why the group owning its render devices was not asked or kept.
     pub(crate) rendering: Option<String>,
+    /// What serves the listener the stack's services reach the core at, for as long as this
+    /// is held, or why nothing does; nothing where nothing needs it.
+    pub(crate) listening: Option<Result<Served, String>>,
+}
+
+impl Asked {
+    /// Hand what serves the listener to the act `ctx` carries out, which lets go of it as it
+    /// ends.
+    pub(crate) fn let_go(self, ctx: &Ctx) {
+        ctx.act.hold(self.listening);
+    }
+}
+
+/// Have the listener served before the project `manifest` and `installed` come to is written,
+/// where a service in them reaches the core, so a fence written with it is open from its
+/// first start, a port drawn as `drawing` says. A rehearsal has nothing served.
+pub(crate) async fn listening(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    installed: &[Installed],
+    drawing: Drawing,
+) -> Option<Result<Served, String>> {
+    if ctx.dry_run {
+        return None;
+    }
+    Box::pin(crate::listener::readied(ctx, manifest, installed, drawing))
+        .await
+        .transpose()
 }
 
 /// Ask the engine's host what starting `stack`'s and `installed`'s services reads of it,
@@ -30,5 +59,6 @@ pub(crate) async fn asked(
     Asked {
         fencing: Box::pin(super::fencing::readied(ctx, guarded, image)).await,
         rendering: Box::pin(super::rendering::readied(ctx, stack, installed, image)).await,
+        listening: None,
     }
 }

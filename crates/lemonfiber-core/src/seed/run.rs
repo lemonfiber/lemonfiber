@@ -10,6 +10,7 @@ use std::path::Path;
 use crate::app::targets::project_directory;
 use crate::app::Ctx;
 use crate::error::{Diagnose, Problem};
+use crate::listener::Drawing;
 
 mod again;
 mod aggregators;
@@ -57,6 +58,7 @@ mod watching;
 // The request service's connection to the media server, held at the request gate's route
 // to it.
 mod linking;
+mod listening;
 // The request service linked to Plex in the mode PLEX_LINK_MODE names.
 mod handing;
 mod plex_linking;
@@ -116,13 +118,16 @@ pub(crate) async fn reinstalled(ctx: &Ctx) {
 /// Wire the stack, and try each connection the pass found not answering again after the
 /// rest of it, as [`again::UNANSWERED`] allows: a service still starting when it was
 /// reached answers within it. Once the passes are done, each claim recipe whose part
-/// answers `Ours` and that has not held since its plugin was installed or updated runs.
+/// answers `Ours` and that has not held since its plugin was installed or updated runs. The
+/// listener the stack's services reach the core at is served throughout.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
+    let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
     let first = Box::pin(pass(ctx, adopt)).await?;
     let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;
     report
         .wirings
         .extend(crate::app::plugins::claimed::seeded(ctx).await);
+    report.wirings.extend(listening::left(ctx, served).await);
     Ok(report)
 }
 

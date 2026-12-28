@@ -62,7 +62,8 @@ pub async fn diagnose(
 /// The checks only a diagnosis runs, each running an image: whether the engine holds a
 /// fence's rules, and every run proof an installed plugin declares; beside them, whether
 /// each service behind a fence runs behind it, which an install that starts one service
-/// leaves as it found it, and what is left of services the stack no longer has.
+/// leaves as it found it, what is left of services the stack no longer has, whether the
+/// services that reach the core do, and whether alerts wait to be sent.
 fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
     let running = crate::doctor::proved::Running {
         program: Arc::clone(&ctx.seams.program),
@@ -88,10 +89,21 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         ctx.clone(),
         crate::app::project::placed_on(ctx, &stack.manifest, &stack.installed),
     );
+    let listening = crate::doctor::listening::ListeningCheck::new(
+        ctx.clone(),
+        lemonfiber_bundled::FENCE,
+        crate::listener::reaching(&stack.installed),
+    );
+    let undelivered = crate::doctor::undelivered::UndeliveredCheck::new(
+        crate::notify::backends::at(ctx),
+        ctx.seconds(),
+    );
     [
         Box::new(fence) as Box<dyn Check>,
         Box::new(unfenced),
         Box::new(left_over),
+        Box::new(listening),
+        Box::new(undelivered),
     ]
     .into_iter()
     .chain(

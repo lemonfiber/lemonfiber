@@ -11,7 +11,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Request, State};
-use axum::http::header;
+use axum::http::{header, HeaderMap};
 use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::Router;
@@ -27,7 +27,7 @@ use crate::guard::{Arrived, Binding, Presented, Token, TOKEN_HEADER};
 use crate::jobs::Jobs;
 use crate::read::kept::Kept;
 use crate::refusal::Refusal;
-use crate::routing::{Rehearsable, Route, Serves};
+use crate::routing::{Commanding, Rehearsable, Route, Serves};
 use crate::serve::admitted;
 use crate::spoken::{for_audience, Audience};
 
@@ -98,6 +98,12 @@ impl Serving {
             answered: Arc::default(),
             own,
         }
+    }
+}
+
+impl Commanding for Serving {
+    fn ctx(&self) -> &Ctx {
+        &self.ctx
     }
 }
 
@@ -186,30 +192,44 @@ pub fn served() -> Vec<Route> {
 /// The paths that open without a credential: the sign-in door, where a caller holding a
 /// password and nothing else carries none by definition, the door a member signs in at by
 /// a code, holding nothing yet but the handle the core gave them, the door a key minted as a claim
-/// is collected at, by a program holding nothing but the claim, and the door a service
-/// tells the core what happened at, holding nothing but the key the core minted for it.
-/// The doors a renderer reads the metrics store at open the same way, holding nothing but
-/// the key minted for it, and are told apart by [`crate::metrics_query::reads_the_store`].
-const DOORS: [&str; 4] = [
+/// is collected at, by a program holding nothing but the claim. The doors
+/// [`for_the_stack`] open the same way, to a service holding nothing but the key the core
+/// minted for it.
+const DOORS: [&str; 3] = [
     crate::admission::SESSION,
     crate::admission::coded::CODE,
     crate::keys::COLLECTING,
-    crate::notify_events::EVENTS,
 ];
 
-/// Whether a container on this machine reaches the door `path` by `host.docker.internal`
-/// with `method`: where a service tells the core what happened, and where a renderer reads
-/// the metrics store.
-fn from_a_container(method: &str, path: &str) -> bool {
-    match method {
-        "POST" => path == crate::notify_events::EVENTS || crate::metrics_query::takes_a_form(path),
-        "GET" => crate::metrics_query::reads_the_store(path),
-        _ => false,
-    }
+/// Whether `path` is a door a service of the stack reaches the core at: where one tells it
+/// what happened, and where a renderer reads the metrics store. A container reaches both on
+/// the listener of its own, and this surface answers them only at the address the operator
+/// wrote down for them.
+fn for_the_stack(path: &str) -> bool {
+    path == crate::notify_events::EVENTS || crate::metrics_query::reads_the_store(path)
+}
+
+/// What a request at one of [`for_the_stack`]'s doors is refused with, where it is: this
+/// surface has no such door where the operator wrote down no address for it, and answers it
+/// by the host that address names and by no page.
+fn unaddressed(ctx: &Ctx, headers: &HeaderMap) -> Option<Refusal> {
+    let Some(written) = ctx.settings.events_address.as_deref() else {
+        return Some(Refusal::NoEndpoint);
+    };
+    let said = |name: header::HeaderName| headers.get(name).and_then(|value| value.to_str().ok());
+    (!crate::guard::told_at(said(header::HOST), said(header::ORIGIN), written))
+        .then_some(Refusal::Elsewhere)
 }
 
 /// Let a request through, or turn it away before a handler runs.
 async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -> Response {
+    let for_the_stack = for_the_stack(request.uri().path());
+    let unaddressed = for_the_stack
+        .then(|| unaddressed(&serving.ctx, request.headers()))
+        .flatten();
+    if let Some(refusal) = unaddressed {
+        return refusal.answered();
+    }
     // The one path that opens without a token, because a caller holding a password
     // and nothing else carries none by definition. The other half of the guard still
     // applies to it below, which is what stops a page the operator happens to be
@@ -232,8 +252,7 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
     // Said as what it is, rather than folded into the silence below. The sign-in door
     // stays open to all of them, since none is about the password offered there: a
     // media server coming back is all it takes for somebody it could not vouch for.
-    let at_the_door = DOORS.contains(&request.uri().path())
-        || crate::metrics_query::reads_the_store(request.uri().path());
+    let at_the_door = for_the_stack || DOORS.contains(&request.uri().path());
     if !at_the_door {
         if let Some(refused) = refused(&knocking) {
             return refused;
@@ -244,19 +263,10 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
         Knocking::Nobody | Knocking::Unconfirmed | Knocking::Held(_) | Knocking::Exposed => None,
     };
     let known = at_the_door || caller.is_some();
-    let method = request.method().as_str();
-    let told = from_a_container(method, request.uri().path());
-    let headers = request.headers();
-    let said = |name: header::HeaderName| headers.get(name).and_then(|value| value.to_str().ok());
-    let addressed = if told
-        && crate::guard::told_from_a_container(
-            said(header::HOST),
-            said(header::ORIGIN),
-            &serving.bound,
-        ) {
+    let addressed = if for_the_stack {
         Ok(())
     } else {
-        admitted(known, headers, &serving.bound)
+        admitted(known, request.headers(), &serving.bound)
     };
     match addressed {
         Ok(()) => {

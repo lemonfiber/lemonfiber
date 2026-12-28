@@ -336,6 +336,12 @@
         "why": "The digest of the renderer's key, so a query of the metrics is answered only to the renderer without the key itself being kept."
       },
       {
+        "at": "/srv/lemonfiber/stack-listener.json",
+        "secret": false,
+        "what": "where the stack's services reach the core",
+        "why": "The port drawn for them, which stays the same from run to run, the address the container engine gives this machine, which command last served them there, and why none does where one could not."
+      },
+      {
         "at": "/srv/lemonfiber/expiring.json",
         "secret": false,
         "what": "how long a request may wait for a decision",
