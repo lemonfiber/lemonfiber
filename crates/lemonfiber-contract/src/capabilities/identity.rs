@@ -9,8 +9,8 @@
 //! by a code the outside service holding the accounts issues.
 
 use lemonfiber_ports::service::{
-    Allowed, Certificate, Household, Invited, MediaServer, Member, NamedLibrary, Session,
-    SignInCode, Signed, Unrated,
+    Allowed, Certificate, HoldAside, Household, Invited, MediaServer, Member, NamedLibrary,
+    Session, SignInCode, Signed, Unrated,
 };
 use lemonfiber_ports::Instant;
 
@@ -95,8 +95,11 @@ crate::contract! {
                 id: invited(),
                 password: Placeholder::Minted.written(),
             };
-            /// Lift a lock or an ended one-time code off an account, and change nothing else.
-            fn unhold(str id: &str) -> () where since = 3, asks = Asked { id: invited() };
+            /// Put back what a hold set aside of an account no password opens, and change nothing else.
+            fn unhold(str id: &str, refer aside: &HoldAside as HoldAside) -> () where since = 3, asks = Asked {
+                id: invited(),
+                aside: HoldAside { provider: "own".to_owned(), allowed: 5 },
+            };
             /// When each invitation since a moment was sent.
             fn when_invited(value since: Instant) -> Vec<Invited> where asks = Asked {
                 since: LONG_AGO,

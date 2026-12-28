@@ -10,7 +10,7 @@
 
 use async_trait::async_trait;
 
-use super::{Failure, Medium};
+use super::{Failure, HoldAside, Medium};
 
 use crate::instant::Instant;
 
@@ -168,13 +168,14 @@ pub trait Household: Send + Sync {
     /// [`Failure::Unsupported`] where an outside service holds the accounts.
     async fn reset(&self, id: &str, password: &str) -> Result<(), Failure>;
 
-    /// Put the account's own way of signing in, and the wrong passwords it allows, back where
-    /// they hold a lock or an ended one-time code, and change nothing else.
+    /// Put back what a hold set `aside` of an account no password opens, and change nothing
+    /// else, nor anything on an account that is not held.
     ///
     /// # Errors
     ///
-    /// Returns [`Failure`] when the server is unreachable or refuses.
-    async fn unhold(&self, id: &str) -> Result<(), Failure>;
+    /// Returns [`Failure`] when the server is unreachable or refuses, or where what was set
+    /// aside is a provider that takes no password or one the server does not name.
+    async fn unhold(&self, id: &str, aside: &HoldAside) -> Result<(), Failure>;
 
     /// Set the first password on an account nobody has claimed, signed in as that account
     /// with the empty password it holds, and never as the administrator.

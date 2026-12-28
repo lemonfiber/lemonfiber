@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Access, Allowed, Certificate, Failure, Household, Invited, Member, NamedLibrary, Session,
-    SignInCode, Signed,
+    Access, Allowed, Certificate, Failure, HoldAside, Household, Invited, Member, NamedLibrary,
+    Session, SignInCode, Signed,
 };
 
 /// The name a household that does not answer, or refuses, is reported under.
@@ -177,7 +177,7 @@ impl Household for Recognising {
         unasked()
     }
 
-    async fn unhold(&self, _: &str) -> Result<(), Failure> {
+    async fn unhold(&self, _: &str, _: &HoldAside) -> Result<(), Failure> {
         unasked()
     }
 
