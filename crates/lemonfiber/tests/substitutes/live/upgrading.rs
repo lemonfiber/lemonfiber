@@ -617,6 +617,36 @@ fn stuck(root: &Path) {
     println!("A start by the release between failed and changed no container.");
 }
 
+/// Back up the stack the release set up as the first thing this build does with it, and put it
+/// back.
+fn backed_up(core: &Core) {
+    let running = core.run(&["backup"], "");
+    println!("While it runs: {}\n{}", running.succeeded, running.printed);
+    step(&core.run(&["down", "--yes"], ""), "down");
+    let backup = core.run(&["backup"], "");
+    step(&backup, "a backup");
+    println!("{}", backup.printed);
+    let path = documents(&backup)
+        .find_map(|one| one.pointer("/data/path").and_then(Value::as_str))
+        .unwrap_or_default()
+        .to_owned();
+    let held = std::process::Command::new("tar")
+        .args(["-tzf", &path])
+        .output()
+        .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+        .unwrap_or_default();
+    println!("{path} holds:\n{held}");
+    for file in [
+        "services/sonarr/config.xml",
+        "services/sonarr/sonarr.db",
+        "config/.env",
+    ] {
+        assert!(held.lines().any(|line| line == file), "{file} is not in it");
+    }
+    step(&core.run(&["restore", &path], ""), "a restore of it");
+    step(&core.approved_installs(&["up", FORM]), "the stack after it");
+}
+
 /// A stack the lemonfiber at `release` sets up beneath `root`, held to running whole, then
 /// started by this build under the same settings, which prints how long the door was away
 /// and what every container holds in memory at rest.
@@ -649,6 +679,10 @@ pub fn run(release: &Path, root: &Path) {
     stuck(root);
 
     let core = Core::beneath(root);
+    if std::env::var_os("BACKUP_FIRST").is_some() {
+        backed_up(&core);
+        return;
+    }
     let watched = port.map(Watched::on);
     let up = core.approved_installs(&["up", FORM]);
     let away = watched.map(Watched::away).unwrap_or_default();
