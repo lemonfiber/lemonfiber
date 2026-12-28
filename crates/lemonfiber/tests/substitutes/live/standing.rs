@@ -53,7 +53,7 @@ const RUN: &str = "lemonfiber-tidying-run";
 /// How many seconds that run goes for where nothing ends it.
 const GOES_FOR: &str = "1800";
 
-/// What the update says once it waits for that run.
+/// What an operation that needs the files still says once it waits for that run.
 pub(super) const WAITING: &str = "waiting for a run of tidying to end";
 
 /// How long every container may take to run and be healthy.
