@@ -35,6 +35,9 @@ const FORM: &str = "library";
 /// The service that publishes a port and keeps an address of its own, behind a fence.
 const DOOR: &str = "door";
 
+/// The media server.
+const MEDIA: &str = "jellyfin";
+
 /// What the id of the fence of a service ends with after the service's.
 const FENCE: &str = "-fence";
 
@@ -605,6 +608,29 @@ fn since(held: &BTreeMap<String, Value>) -> BTreeMap<&str, (&str, &str)> {
         .collect()
 }
 
+/// Hold the engine to starting a service that is stopped where it is asked to restart it:
+/// why nothing may restart a service while its files are copied or put back.
+///
+/// # Panics
+///
+/// Where the media server does not stop, or does not run once it was restarted.
+fn restarted_from_a_stop() {
+    let state = || {
+        containers().ok().and_then(|held| {
+            held.get(MEDIA)
+                .map(|one| at(one, "/State/Status").to_owned())
+        })
+    };
+    let told = |action: &str| docker(&["compose", "--project-name", "lemonfiber", action, MEDIA]);
+
+    let stopped = told("stop");
+    assert!(stopped.is_ok(), "{stopped:?}");
+    assert_eq!(state().as_deref(), Some("exited"), "{MEDIA} was stopped");
+    let restarted = told("restart");
+    assert!(restarted.is_ok(), "{restarted:?}");
+    assert_eq!(state().as_deref(), Some("running"), "{MEDIA} was restarted");
+}
+
 /// Start the stack beneath `root` with the release [`STUCK`] names, where it names one, held
 /// to failing and to leaving what runs running.
 ///
@@ -708,6 +734,7 @@ pub fn run(release: &Path, root: &Path) {
     assert!(broken.is_empty(), "the update broke {broken:?}");
 
     started_again(&core, root, left_out);
+    restarted_from_a_stop();
     assert!(
         behind(&core.run(&["update", "stack"], ""), "/data/moves").is_empty(),
         "a plugin is still behind"
