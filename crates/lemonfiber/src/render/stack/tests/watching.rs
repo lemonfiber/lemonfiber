@@ -3,7 +3,7 @@
 use super::super::*;
 use crate::render::fixtures::*;
 use lemonfiber_core::docker::{Condition, State};
-use lemonfiber_core::model::{StatusReport, SupervisionReport};
+use lemonfiber_core::model::{StatusReport, SupervisionReport, Vigil};
 use lemonfiber_core::stack::closure::{Filtered, Footprint, Running};
 
 #[test]
