@@ -4,9 +4,14 @@
     "forms": [
       "library"
     ],
+    "outside": [],
     "reason": "the data location is no longer present",
     "rehearsed": false,
+    "services": [
+      "jellyfin"
+    ],
     "stopped": true,
+    "unstopped": [],
     "would": null
   },
   "kind": "watch"
