@@ -17,7 +17,7 @@ use super::super::super::aside::{self, Aside, Returning};
 use super::super::super::going_back::cannot;
 use super::super::super::proving;
 use crate::app::putting_back::Noted;
-use crate::app::staying::{household, left_on, switched_off, Out, Staying};
+use crate::app::staying::{came_open, household, left_on, switched_off, Out, Staying};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::plugin::Installed;
@@ -250,11 +250,13 @@ async fn removed(
     for (member, out) in among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
-            Out::Gone | Out::Off => server.suspend(&member.id).await,
+            Out::Gone | Out::Off | Out::Open => server.suspend(&member.id).await,
         };
         kept_out.map_err(|why| format!("{}: {why}", member.name))?;
-        if out == Out::Gone {
-            said.push(switched_off(member, &would.plugin, UNDONE));
+        match out {
+            Out::Gone => said.push(switched_off(member, &would.plugin, UNDONE)),
+            Out::Open => said.push(came_open(member, &would.plugin, UNDONE)),
+            Out::Removed | Out::Off => {}
         }
     }
     Ok(said)

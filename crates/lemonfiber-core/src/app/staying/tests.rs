@@ -56,6 +56,50 @@ fn where_the_service_did_not_say_only_whoever_is_noted_is_told_apart() {
     assert!(Staying::default().tells_nobody_apart());
 }
 
+/// Somebody known as `id` who has set no password.
+fn invited(id: &str) -> Member {
+    media::member(id, id, false)
+}
+
+/// An account without a password in the older data opens to anybody who knows its name, so it
+/// comes back open only where it still has none now.
+#[test]
+fn an_account_that_had_no_password_yet_comes_back_open_only_where_it_still_has_none() {
+    let mut shut = invited("shut");
+    shut.access.disabled = true;
+    let older = [
+        invited("claimed"),
+        invited("waiting"),
+        shut,
+        invited("off"),
+        invited("removed"),
+        invited("gone"),
+    ];
+    let now = vec![
+        somebody("claimed", false),
+        invited("waiting"),
+        somebody("shut", false),
+        somebody("off", true),
+    ];
+    let (open, removed) = (Some(Out::Open), Some(Out::Removed));
+    let (off, gone) = (Some(Out::Off), Some(Out::Gone));
+    for (now, told) in [
+        (Some(now), [open, None, None, off, removed, gone]),
+        (None, [open, open, None, open, removed, open]),
+    ] {
+        let staying = Staying {
+            now,
+            removed: vec!["removed".to_owned()],
+        };
+        assert_eq!(older.each_ref().map(|one| staying.out(one)), told);
+    }
+    let said = super::came_open(&invited("ada"), "jellyfin", "the backup was restored").because;
+    assert!(
+        said.contains("came back without a password") && said.contains("lemonfiber reissue ada"),
+        "{said}"
+    );
+}
+
 /// Each of `older` whom `staying` tells apart, by identity, with why.
 fn told(staying: &Staying, older: &[Member]) -> Vec<(String, Out)> {
     let among = staying.among(older);

@@ -31,6 +31,9 @@ pub(crate) enum Out {
     Gone,
     /// In it, with their account switched off.
     Off,
+    /// In it, as far as can be told, and without a password in the older data alone: anybody
+    /// who knows their name would sign in.
+    Open,
 }
 
 /// Everybody of the older data who does not belong in the household.
@@ -80,8 +83,9 @@ impl Staying {
         }
     }
 
-    /// Why `member` of the older data does not belong in the household, where they do not:
-    /// never the account lemonfiber signs in with, nor one the older data holds switched off.
+    /// Why `member` of the older data does not belong in the household as that data holds them,
+    /// where they do not: never the account lemonfiber signs in with, nor one the older data
+    /// holds switched off. One it holds without a password stays only where they have none now.
     fn out(&self, member: &Member) -> Option<Out> {
         if member.access.administrator && member.name.eq_ignore_ascii_case(MEDIA_SERVER_ADMIN_USER)
         {
@@ -89,13 +93,16 @@ impl Staying {
         }
         let now = self.now.as_ref().map(|all| {
             let found = all.iter().find(|one| one.id == member.id);
-            found.map(|one| one.access.disabled)
+            found.map(|one| (one.access.disabled, one.claimed))
         });
+        let is_open = !member.claimed && !member.access.disabled;
         match now {
-            Some(Some(true)) if !member.access.disabled => Some(Out::Off),
+            Some(Some((true, _))) if !member.access.disabled => Some(Out::Off),
+            Some(Some((_, true))) if is_open => Some(Out::Open),
             Some(Some(_)) => None,
             _ if self.removed.contains(&member.id) => Some(Out::Removed),
             Some(None) if !member.access.disabled => Some(Out::Gone),
+            None if is_open => Some(Out::Open),
             _ => None,
         }
     }
@@ -143,6 +150,21 @@ pub(crate) fn switched_off(member: &Member, plugin: &str, came: &str) -> Noted {
              holds their account, so it is switched off. Where that is a mistake, run \
              lemonfiber reissue {name} to switch it on again with everything in it, and they \
              choose a new password{role}"
+        ),
+    }
+}
+
+/// What is said of `member`, whose account in `plugin` is switched off since the older data
+/// that `came` brought back holds it without a password, with the step that switches it on.
+pub(crate) fn came_open(member: &Member, plugin: &str, came: &str) -> Noted {
+    let name = &member.name;
+    Noted {
+        target: name.clone(),
+        because: format!(
+            "when {came}, their account in {plugin} came back without a password, as it was \
+             before they chose one, and anybody who knows the name could have signed in, so it \
+             is switched off. Run lemonfiber reissue {name} to switch it on again with \
+             everything in it, and they choose a new password"
         ),
     }
 }
