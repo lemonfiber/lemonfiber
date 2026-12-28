@@ -56,7 +56,8 @@ impl SignedIn {
 impl SigningIn<'_> {
     /// Sign the household in, the administrator's password being `password`.
     pub(super) async fn done(&self, password: &str) -> SignedIn {
-        let from = self.elsewhere().await;
+        let held = self.held().await;
+        let from = held.as_ref().filter(|held| self.left(held)).cloned();
         let moved = from.is_some();
         if self.ctx.dry_run {
             return SignedIn {
@@ -79,8 +80,13 @@ impl SigningIn<'_> {
             Err(Failure::Unauthorised { .. }) => true,
             Err(failure) => return resting(crate::seed::unreached(&failure), owing),
         };
+        // Set up and reaching no media server at all is how a move cut off part way leaves it.
+        let moved = moved || (!fresh && held.as_ref().is_some_and(|held| held.host.is_empty()));
+        let at = held
+            .filter(|_| !fresh && !moved)
+            .unwrap_or_else(|| self.at());
         if !fresh && !moved && owing.is_none() {
-            return SignedIn::unowed(self.wired(password).await);
+            return SignedIn::unowed(self.wired(password, &at).await);
         }
         if moved {
             let taken = owed::replaced(self.ctx, self.server).await;
@@ -95,7 +101,9 @@ impl SigningIn<'_> {
             return resting(state, None);
         }
         let in_force = self.server.recorded_password(self.ctx);
-        let mut identity = self.wired(in_force.as_deref().unwrap_or(password)).await;
+        let mut identity = self
+            .wired(in_force.as_deref().unwrap_or(password), &at)
+            .await;
         if moved && identity.state == State::AlreadyWired {
             identity.state = State::Wired;
         }
@@ -109,7 +117,7 @@ impl SigningIn<'_> {
     /// What signing in would come to, the household coming from the media server at `from`
     /// where it comes from another.
     async fn rehearsed(&self, password: &str, from: Option<&Endpoint>) -> Wiring {
-        let mut identity = self.wired(password).await;
+        let mut identity = self.wired(password, &self.at()).await;
         if let (Some(from), State::AlreadyWired) = (from, &identity.state) {
             identity.state = State::WouldWire {
                 yours: Some(crate::seed::reached_at(from)),
@@ -119,10 +127,9 @@ impl SigningIn<'_> {
         identity
     }
 
-    /// The request service signed in through the server with `password`, and its setup
-    /// finished where it is not.
-    async fn wired(&self, password: &str) -> Wiring {
-        let at = self.at();
+    /// The request service signed in through the server, which it reaches at `at`, with
+    /// `password`, and its setup finished where it is not.
+    async fn wired(&self, password: &str, at: &Endpoint) -> Wiring {
         crate::seed::wire_request_identity(
             self.requests,
             self.pairing.protocol.clone(),
@@ -156,20 +163,23 @@ impl SigningIn<'_> {
         }
     }
 
-    /// Where the request service reaches a media server that is not this one, where it does.
-    /// Behind the gate that is any address but the server's own; without it, only one of a
-    /// media server installed here, since the operator may name the same server otherwise.
-    async fn elsewhere(&self) -> Option<Endpoint> {
-        let held = self.requests.media_server_link().await.ok()?.at;
-        if held.host.is_empty() || held == self.at() || held == direct(self.pairing) {
-            return None;
+    /// Where the request service reaches its media server now, where it can say.
+    async fn held(&self) -> Option<Endpoint> {
+        Some(self.requests.media_server_link().await.ok()?.at)
+    }
+
+    /// Whether `held` is where the request service reaches a media server that is not this
+    /// one. Behind the gate that is any address but the server's own; without it, only one of
+    /// a media server installed here, since the operator may name the same server otherwise.
+    fn left(&self, held: &Endpoint) -> bool {
+        if held.host.is_empty() || *held == self.at() || *held == direct(self.pairing) {
+            return false;
         }
-        let left = self.gate
+        self.gate
             || super::left::others(self.fillers, self.server)
                 .iter()
                 .filter_map(|other| other.pairing.as_ref())
-                .any(|pairing| held == direct(pairing));
-        left.then_some(held)
+                .any(|pairing| *held == direct(pairing))
     }
 
     /// Point the request service at the server under a credential made for it there.

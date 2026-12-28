@@ -82,7 +82,7 @@ codes! {
     }
     /// Raised where a password the request service was signed in with was not replaced
     /// after, so it still opens the media server.
-    STILL_OPENS = "CRED-8" {
+    STILL_OPENS = "CRED-9" {
         severity: Warning,
         status: 500,
         since: "0.20.0",
