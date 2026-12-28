@@ -5389,6 +5389,24 @@
           }
         ]
       },
+      "DataLocation": {
+        "description": "The data location restored settings name.",
+        "properties": {
+          "path": {
+            "description": "Where it is.",
+            "type": "string"
+          },
+          "there": {
+            "description": "Whether it is there on this machine now.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "there"
+        ],
+        "type": "object"
+      },
       "DecisionKey": {
         "description": "The setting an answer setup writes is held in.",
         "oneOf": [
@@ -19700,6 +19718,17 @@
       "Restoration": {
         "description": "What a restore said: what it would overwrite, and whether it did.\n\nThe listing is present either way, and that is the point of the shape. It is not\na separate request a surface may or may not make — it is the half of a restore\nthat happens before anything is overwritten, so every answer carries it and an\nanswer that overwrote nothing is one whose `done` is absent.",
         "properties": {
+          "data_location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataLocation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The data location the restored settings name, and whether it is there. Absent where\nthe archive holds no settings or names none."
+          },
           "done": {
             "anyOf": [
               {
