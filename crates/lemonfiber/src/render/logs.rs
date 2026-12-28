@@ -1,6 +1,6 @@
 //! What reading the logs came to, and where an export of them went.
 
-use lemonfiber_core::app::exporting::{Exported, UNREPLACED};
+use lemonfiber_core::app::exporting::Exported;
 use lemonfiber_error::plural::s;
 
 use super::Lines;
@@ -23,11 +23,15 @@ pub(super) fn read(lines: u64) -> Lines {
 /// on one line, as the viewer shows it among the lines it reads.
 pub(crate) fn exported(report: &Exported) -> Lines {
     let mut said = Lines::default();
-    if report.rehearsed {
-        said.put(format!("would be written to {}. {UNREPLACED}", report.path));
+    let written = if report.rehearsed {
+        "would be written"
     } else {
-        said.put(format!("written to {}. {UNREPLACED}", report.path));
-    }
+        "written"
+    };
+    said.put(format!(
+        "{written} to {}. {}",
+        report.path, report.unreplaced
+    ));
     said
 }
 

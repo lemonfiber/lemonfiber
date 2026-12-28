@@ -93,6 +93,7 @@ async fn the_lines_a_selection_reads_are_narrowed_and_written_beneath_the_stack(
         Some(Outcome::Surfaced(Answer::Exported(Exported {
             path: path.display().to_string(),
             rehearsed: false,
+            unreplaced: crate::app::exporting::UNREPLACED.to_owned(),
         })))
     );
     assert_eq!(
@@ -135,6 +136,7 @@ async fn a_rehearsed_selection_says_where_it_would_go_and_writes_nothing() {
         Some(Outcome::Surfaced(Answer::Exported(Exported {
             path: path.display().to_string(),
             rehearsed: true,
+            unreplaced: crate::app::exporting::UNREPLACED.to_owned(),
         })))
     );
     assert_eq!(files.at(&path), None);

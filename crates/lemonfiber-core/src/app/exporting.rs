@@ -31,6 +31,8 @@ pub struct Exported {
     pub path: String,
     /// Whether it only said where it would have written.
     pub rehearsed: bool,
+    /// What can still be in it, as every surface says it.
+    pub unreplaced: String,
 }
 
 pub(super) async fn exported(ctx: &Ctx, asked: Exporting) -> Result<Exported, Box<Problem>> {
@@ -48,6 +50,7 @@ pub(super) async fn exported(ctx: &Ctx, asked: Exporting) -> Result<Exported, Bo
         return Ok(Exported {
             path: shown,
             rehearsed: true,
+            unreplaced: UNREPLACED.to_owned(),
         });
     }
     ctx.seams.filesystem.write(&path, &said).await;
@@ -57,6 +60,7 @@ pub(super) async fn exported(ctx: &Ctx, asked: Exporting) -> Result<Exported, Bo
     Ok(Exported {
         path: shown,
         rehearsed: false,
+        unreplaced: UNREPLACED.to_owned(),
     })
 }
 

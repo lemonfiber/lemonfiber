@@ -40,6 +40,7 @@ fn terms(revealed: &[&str], filenames: Filenames) -> Terms {
         window: "the last 200 lines of each service".to_owned(),
         filenames,
         revealed: revealed.iter().map(|field| (*field).to_owned()).collect(),
+        ..Terms::default()
     }
 }
 
