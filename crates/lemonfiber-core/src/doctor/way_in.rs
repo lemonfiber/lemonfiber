@@ -27,6 +27,11 @@ const TITLE: &str = "The household reaches the media server";
 /// media server it cannot reach, so what it says then is what is read.
 const WITHIN: Duration = Duration::from_secs(8);
 
+/// How long the answer may take where what every service is doing waits for it: a page
+/// answered at once where all is well, so a reading asked for because something is wrong is
+/// not held up by what is wrong.
+pub(crate) const AT_A_GLANCE: Duration = Duration::from_secs(2);
+
 /// One of the two services on the way, with how it stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Standing {
@@ -123,9 +128,9 @@ impl WayIn {
         })
     }
 
-    /// What keeps the household out, asked for now over `http`; nothing where they get in,
-    /// or where either service is not up to be judged.
-    pub(crate) async fn shut(&self, http: &dyn Http) -> Option<Shut> {
+    /// What keeps the household out, asked for now over `http` and answered `within` that
+    /// long; nothing where they get in, or where either service is not up to be judged.
+    pub(crate) async fn shut(&self, http: &dyn Http, within: Duration) -> Option<Shut> {
         if self.waiting().is_some() {
             return None;
         }
@@ -135,7 +140,7 @@ impl WayIn {
             headers: Vec::new(),
             body: None,
             pinned: None,
-            deadline: Some(WITHIN),
+            deadline: Some(within),
         };
         match http.send(&asked).await {
             Ok(answer) => self.guard.as_ref().and_then(|_| Shut::said(answer.status)),
@@ -235,7 +240,7 @@ impl WayInCheck {
                 ),
             };
         }
-        match way.shut(self.http.as_ref()).await {
+        match way.shut(self.http.as_ref(), WITHIN).await {
             None => Verdict::Pass {
                 note: Some(way.guard.as_ref().map_or_else(
                     || format!("{} answers", way.server.name),

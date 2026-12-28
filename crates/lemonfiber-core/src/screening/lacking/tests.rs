@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{lacking, Lacking};
+use super::{installing, lacking, Lacking};
 use crate::app::Ctx;
 use crate::pass::{File, Key, KEY_BYTES, SERVICE};
 use crate::ports::docker::{Health, Lifecycle};
@@ -95,6 +95,40 @@ async fn the_first_part_missing_is_what_is_lacking() {
         let ctx = household(tag, domain, keyed, engine);
         assert_eq!(lacking(&ctx).await, Some(said), "{tag}");
         assert!(!said.said().is_empty());
-        assert!(!said.remedy().action.is_empty());
     }
+}
+
+#[test]
+fn every_way_out_names_the_command_that_takes_it() {
+    for (lacks, command) in [
+        (
+            Lacking::Route(Unrouted::Unread),
+            "lemonfiber plugin installed",
+        ),
+        (
+            Lacking::Route(Unrouted::Proxy),
+            "lemonfiber plugin install caddy",
+        ),
+        (
+            Lacking::Route(Unrouted::Guard),
+            "lemonfiber plugin install door",
+        ),
+        (
+            Lacking::Route(Unrouted::Domain),
+            "lemonfiber settings set domain=<domain>",
+        ),
+        (Lacking::Pass, "lemonfiber up"),
+        (Lacking::Answer, "lemonfiber doctor"),
+    ] {
+        let remedy = lacks.remedy();
+        assert!(!remedy.action.is_empty(), "{lacks:?}");
+        assert_eq!(remedy.detail.as_deref(), Some(command), "{lacks:?}");
+    }
+}
+
+#[test]
+fn a_part_this_build_does_not_carry_is_named_without_a_command() {
+    let remedy = installing("Install it", "nothing.fills");
+    assert_eq!(remedy.action, "Install it");
+    assert_eq!(remedy.detail, None);
 }

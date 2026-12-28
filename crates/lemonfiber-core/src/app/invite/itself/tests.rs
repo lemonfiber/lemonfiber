@@ -91,6 +91,30 @@ async fn an_invitation_to_it_is_refused_before_anything_is_asked() {
     assert!(http.requests().is_empty(), "{:?}", http.requests());
 }
 
+#[test]
+fn a_refusal_with_no_address_to_send_them_to_still_says_what_to_do() {
+    let refused = crate::app::invite::refusals::signs_in_itself(&crate::model::SignsInItself {
+        said: "People sign in there themselves.".to_owned(),
+        address: None,
+    });
+    assert_eq!(refused.meaning, "People sign in there themselves.");
+    let ways: Vec<(&str, Option<&str>)> = refused
+        .remedies
+        .iter()
+        .map(|remedy| (remedy.action.as_str(), remedy.detail.as_deref()))
+        .collect();
+    assert_eq!(
+        ways,
+        [
+            ("Have them make their account in that media server", None),
+            (
+                "Or choose the media server the invited accounts are in",
+                Some("lemonfiber wiring")
+            ),
+        ]
+    );
+}
+
 #[tokio::test]
 async fn the_operators_reading_says_where_an_account_is_made_and_a_members_does_not() {
     let (ctx, _) = watching("reading", "navidrome");

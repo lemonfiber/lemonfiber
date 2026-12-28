@@ -5,6 +5,7 @@ use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Verdict};
 use crate::error::{Problem, Remedy};
+use crate::ports::service::Member;
 use crate::screening::Lacking;
 
 /// The name this check and anything answering it share.
@@ -22,6 +23,21 @@ pub(crate) enum Household {
     Nobody,
     /// The media server would not say.
     Unread,
+}
+
+impl Household {
+    /// Whether anybody but whoever runs the media server is among the `accounts` it holds,
+    /// where it said which.
+    #[must_use]
+    pub(crate) fn of(accounts: Option<&[Member]>) -> Self {
+        match accounts {
+            None => Self::Unread,
+            Some(accounts) if accounts.iter().any(|one| !one.access.administrator) => {
+                Self::Somebody
+            }
+            Some(_) => Self::Nobody,
+        }
+    }
 }
 
 /// What a browser lacks to play anything, and who is there to miss it.

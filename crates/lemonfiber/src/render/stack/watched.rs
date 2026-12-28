@@ -17,11 +17,11 @@ pub(in crate::render) fn watch(report: &SupervisionReport) -> Lines {
     let mut lines = Lines::default();
     lines.put(format!("the watch ended: {}", report.reason));
     if report.stopped {
-        lines.put(format!("stopped: {}", report.forms.join(", ")));
+        lines.put(format!("stopped: {}", naming(&report.forms)));
     } else {
         lines.put(format!(
             "could not stop {} — check the services by hand",
-            report.forms.join(", ")
+            naming(&report.forms)
         ));
     }
     if !report.services.is_empty() {
@@ -57,7 +57,7 @@ fn kept(would: &Vigil, forms: &[String]) -> Lines {
     lines
 }
 
-/// The forms a watch would stop, or what naming none of them means.
+/// The forms a watch stops, or what naming none of them means.
 ///
 /// Said rather than left as an empty list, because a line ending in nothing reads as a
 /// guard that would stop nothing at all — which is the opposite of what naming no form

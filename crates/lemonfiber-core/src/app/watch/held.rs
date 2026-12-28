@@ -140,7 +140,7 @@ impl<'a> Held<'a> {
 
     async fn brought_down(&self) -> bool {
         let action = Action::Stop(Vec::new());
-        let stopping = lifecycle(self.ctx(), self.forms, &action);
+        let stopping = Box::pin(lifecycle(self.ctx(), self.forms, &action));
         matches!(
             tokio::time::timeout(PROJECT, stopping).await,
             Ok(Ok(report)) if report.status == Some(0)
