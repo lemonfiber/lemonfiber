@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::app::hosting::renewing;
 use crate::app::plugins::aside::{mended_under, still_kept};
-use crate::app::{engine, quiesced, Ctx};
+use crate::app::{engine, project, quiesced, Ctx};
 use crate::archive::Archiving;
 use crate::backup::{self, Grounds, Relocation, Scope};
 use crate::config::paths::Paths;
@@ -74,6 +74,11 @@ pub(super) async fn put_back(
         .unsettled
         .map_or(Ok(()), |why| Err(still_kept(ctx, why)))?;
     report.set_aside = owed?;
+    let services = match &report.scope {
+        Scope::Service { name } => vec![name.clone()],
+        Scope::WholeStack | Scope::Existing { .. } => Vec::new(),
+    };
+    (report.stranded, report.give_back) = project::given_back(ctx, &services).await;
     Ok(report)
 }
 
@@ -178,6 +183,8 @@ pub(super) async fn restored(
             undeleted: Vec::new(),
             restarted: Vec::new(),
             outdated: Vec::new(),
+            stranded: Vec::new(),
+            give_back: Vec::new(),
         },
         discarded: copy.discarded(),
         landed,

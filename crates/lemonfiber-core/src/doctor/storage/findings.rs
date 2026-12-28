@@ -3,6 +3,8 @@
 //! One function per verdict, so the words an operator reads for a given state have a
 //! single definition rather than being assembled at each site.
 
+use std::path::Path;
+
 use super::{finding, pair, Finding, Ownership, Problem, Remedy, State, StorageFacts, Verdict};
 use crate::error::codes::storage::{COPYING_SINCE_DEGRADED, COPY_ONLY, DEGRADED, SERVICE_DENIED};
 use crate::ports::filesystem::FsKind;
@@ -133,7 +135,7 @@ pub(super) fn copy_mode(facts: &StorageFacts) -> Verdict {
 /// The classes do not fall back on each other: a file owned by the user is
 /// judged on its owner bits alone, even where the group or other bits would be
 /// more permissive, because that is how the kernel decides it.
-pub(super) fn writable(owner: Ownership, uid: u32, gid: u32) -> bool {
+pub(in crate::doctor) fn writable(owner: Ownership, uid: u32, gid: u32) -> bool {
     const OWNER_WRITE: u32 = 0o200;
     const GROUP_WRITE: u32 = 0o020;
     const OTHER_WRITE: u32 = 0o002;
@@ -151,8 +153,9 @@ pub(super) fn writable(owner: Ownership, uid: u32, gid: u32) -> bool {
     }
 }
 
-/// The service-facing permission finding, once ownership is known.
-pub(super) fn service_verdict(owner: Ownership, uid: u32, gid: u32) -> Finding {
+/// The service-facing permission finding of the data location at `root`, once ownership is
+/// known.
+pub(super) fn service_verdict(root: &Path, owner: Ownership, uid: u32, gid: u32) -> Finding {
     let verdict = if writable(owner, uid, gid) {
         Verdict::Pass {
             note: Some(format!("writable by the services ({uid}:{gid})")),
@@ -171,7 +174,10 @@ pub(super) fn service_verdict(owner: Ownership, uid: u32, gid: u32) -> Finding {
                 Remedy::new(
                     "Give the service user ownership of the data location, or write access",
                 )
-                .with_detail(format!("chown -R {uid}:{gid} the data location")),
+                .with_detail(format!(
+                    "sudo chown -R {uid}:{gid} {}",
+                    crate::shell::posix(&root.display().to_string())
+                )),
             )
             .in_state(State::Guided),
         )

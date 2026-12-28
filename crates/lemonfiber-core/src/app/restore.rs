@@ -45,6 +45,7 @@ pub use reviving::Again;
 pub use settled::{Became, CoreKeySettled};
 
 pub use super::hosting::renewing::Outdated;
+pub use super::project::Stranded;
 pub(crate) use whole::mended;
 
 use landing::{put_back, Asked};
@@ -111,6 +112,12 @@ pub struct Report {
     /// lemonfiber's own were put back: the web console, where one runs, and each hosted command
     /// that could not be started again.
     pub outdated: Vec<Outdated>,
+    /// Each service whose own files came back as another user's than it runs as, or as whose
+    /// could not be read: such a service cannot use them.
+    pub stranded: Vec<Stranded>,
+    /// The commands that give those files to the user each service runs as, to type in this
+    /// order before the stack is started.
+    pub give_back: Vec<String>,
     /// What became of the keys the core made its services: each dropped where lemonfiber's own
     /// configuration was put back, and each a service restored alone came back with that was
     /// replaced since, or of which that cannot be told.

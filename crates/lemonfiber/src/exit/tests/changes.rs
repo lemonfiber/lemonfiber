@@ -68,6 +68,8 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
                 restarted: Vec::new(),
                 outdated: Vec::new(),
                 core_keys: Vec::new(),
+                stranded: Vec::new(),
+                give_back: Vec::new(),
                 core_keys_unread: None,
             }),
         }))),
