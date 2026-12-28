@@ -1,5 +1,5 @@
 name: probe-stack-listener
-# What a restore of a whole backup brings back, on a real media server.
+# What the first seed of a fresh install makes of a real media server, several times over.
 on:
   push:
     branches: [probe/stack-listener]
@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   live:
-    name: what a restore brings back
+    name: a fresh install, several times
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -23,8 +23,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Built
         run: cargo build --locked -p lemonfiber
-      - name: Restored
-        run: python3 probe/restored.py
+      - name: Installed afresh
+        run: python3 probe/fresh.py
       - name: What the containers said
         if: failure()
         run: |
