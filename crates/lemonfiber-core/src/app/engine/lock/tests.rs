@@ -103,6 +103,30 @@ async fn a_step_finished_after_the_claim_was_taken_away_leaves_the_other_ones() 
     assert_eq!(files.at(&lockfile()).as_deref(), Some("1\n1\nup"));
 }
 
+/// Whoever waits is told what for as it begins to, and that it waits no more once the stack is
+/// its own; one that never waits is told neither.
+#[tokio::test(start_paused = true)]
+async fn what_is_waited_for_is_noted_and_taken_back() {
+    let files = Arc::new(Remembering::default());
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let ctx = ctx(&files).with_narrator(heard.clone() as Arc<dyn crate::ports::Narrator>);
+    let first = claimed(&ctx, "seed").await;
+    let first = first.unwrap_or_else(|why| unreachable!("nothing holds it: {why:?}"));
+    assert!(heard.waited().is_empty());
+
+    let (second, ()) = tokio::join!(claimed(&ctx, "down"), async {
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        released(first).await;
+    });
+
+    assert!(second.is_ok());
+    let waited = heard.waited();
+    assert!(
+        matches!(waited.as_slice(), [Some(what), None] if what.contains("(seed)")),
+        "{waited:?}"
+    );
+}
+
 /// What an operation that holds the stack carries out is part of it, and never waits for it.
 #[tokio::test(start_paused = true)]
 async fn an_operation_within_one_that_holds_the_stack_does_not_wait_for_it() {

@@ -11,6 +11,7 @@ mod source_tree;
 mod spelling;
 
 mod a_frame_awaits_nothing;
+mod a_holder_never_waits_for_itself;
 mod a_latch_is_settled_once;
 mod a_port_is_faked_in_one_place;
 mod a_surface_reaches_the_core_through_dispatch;

@@ -201,6 +201,8 @@ pub struct Work {
     pub action: String,
     /// Where it got to.
     pub standing: Standing,
+    /// What it waits for before it can begin, while it does.
+    pub waiting: Option<String>,
 }
 
 /// One piece of work and everything the register keeps about it.
@@ -339,7 +341,14 @@ impl Jobs {
             let (name, action) = (name.clone(), action.clone());
             tokio::spawn(async move {
                 let standing = doing.await;
-                held.lock().await.landed(&name, Work { action, standing });
+                held.lock().await.landed(
+                    &name,
+                    Work {
+                        action,
+                        standing,
+                        waiting: None,
+                    },
+                );
             })
         };
         register.making_room();
@@ -351,6 +360,7 @@ impl Jobs {
                 work: Work {
                     action,
                     standing: Standing::Running,
+                    waiting: None,
                 },
                 lease,
                 ends: Some(running.abort_handle()),
@@ -364,6 +374,15 @@ impl Jobs {
                 forgotten: false,
             },
         );
+    }
+
+    /// Write down what the running work `job` names waits for, or that it waits no more.
+    pub(crate) async fn waits(&self, job: &str, waiting: Option<&str>) {
+        let mut register = self.0.lock().await;
+        let running = register.held.get_mut(job);
+        if let Some(entry) = running.filter(|one| one.work.standing == Standing::Running) {
+            entry.work.waiting = waiting.map(str::to_owned);
+        }
     }
 
     /// The work a name stands for, or nothing for a name this run never handed out,
@@ -474,6 +493,7 @@ fn ended(entry: &mut Held, why: Ending) -> Work {
             ends.abort();
         }
         entry.work.standing = Standing::Ended(why);
+        entry.work.waiting = None;
     }
     entry.work.clone()
 }

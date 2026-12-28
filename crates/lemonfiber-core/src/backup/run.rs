@@ -212,7 +212,7 @@ pub async fn capture(
 /// has nowhere it knows to keep an archive, or for any reason [`capture`] gives.
 pub async fn backup(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Problem>> {
     let claim = engine::claimed(ctx, BACKUP).await?;
-    let taken = alone(ctx, &claim, service).await;
+    let taken = alone(&ctx.holding(&claim), &claim, service).await;
     engine::released(claim).await;
     taken
 }
@@ -395,7 +395,7 @@ pub async fn existing(
     host_paths: &[String],
 ) -> Result<Report, Box<Problem>> {
     let claim = engine::claimed(ctx, BACKUP).await?;
-    let taken = taking_over(ctx, &claim, project, host_paths).await;
+    let taken = taking_over(&ctx.holding(&claim), &claim, project, host_paths).await;
     engine::released(claim).await;
     taken
 }

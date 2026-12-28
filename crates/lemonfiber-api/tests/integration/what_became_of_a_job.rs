@@ -20,6 +20,7 @@ use axum::http::{header, StatusCode};
 use axum::Extension;
 use lemonfiber_api::admission::Caller;
 use lemonfiber_api::events::live::Live;
+use lemonfiber_api::events::saying::Saying;
 use lemonfiber_api::guard::Token;
 use lemonfiber_api::jobs::ended::Ending;
 use lemonfiber_api::jobs::{accepted, leased, routes, Job, Jobs, Lease, Standing, A_JOB};
@@ -27,6 +28,7 @@ use lemonfiber_api::router::Serving;
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, QualityAction};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::filesystem::{Presence, Volume};
+use lemonfiber_core::ports::Narrator as _;
 use lemonfiber_fixtures::mounted::Drive;
 use lemonfiber_fixtures::ports::{Chance, Idle, Stopped};
 
@@ -329,6 +331,37 @@ async fn work_still_going_is_answered_with_the_name_it_was_started_under() {
     assert!(body.contains(r#""kind":"job""#), "{body}");
     assert!(body.contains(job.as_str()), "{body}");
     assert!(body.contains(r#""action":"up""#), "{body}");
+}
+
+/// Work that waits for the operation holding the stack says what it waits for to whoever asks
+/// after it, and no more once it waits no more or has ended.
+#[tokio::test]
+async fn work_that_waits_for_the_stack_says_what_for_until_it_does_not() {
+    let jobs = Jobs::default();
+    let job = watching(&jobs, there()).await;
+    let live = Arc::new(Live::opening(Stopped::at(0)));
+    let saying = Saying::for_job(live, job.as_str()).noting(&jobs);
+
+    let (_, before) = asked(jobs.clone(), job.as_str()).await;
+    saying
+        .waits(Some("another lemonfiber run is seeding"))
+        .await;
+    let (status, during) = asked(jobs.clone(), job.as_str()).await;
+    saying.waits(None).await;
+    let (_, after) = asked(jobs.clone(), job.as_str()).await;
+    saying.waits(Some("something else")).await;
+    let _ = over("DELETE", jobs.clone(), job.as_str()).await;
+    saying.waits(Some("something else again")).await;
+    let (_, ended) = asked(jobs, job.as_str()).await;
+
+    assert_eq!(status, 202);
+    assert!(
+        during.contains(r#""waiting":"another lemonfiber run is seeding""#),
+        "{during}"
+    );
+    for without in [before, after, ended] {
+        assert!(!without.contains("waiting"), "{without}");
+    }
 }
 
 #[tokio::test]

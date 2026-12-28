@@ -81,7 +81,7 @@ pub(super) async fn remove(
     }
 
     let claim = crate::app::engine::claimed(ctx, REMOVAL).await?;
-    let removed = removed(ctx, &claim, tier, manifest).await;
+    let removed = removed(&ctx.holding(&claim), &claim, tier, manifest).await;
     crate::app::engine::released(claim).await;
     removed
 }

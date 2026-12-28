@@ -10,7 +10,6 @@ use std::path::Path;
 use crate::app::targets::project_directory;
 use crate::app::Ctx;
 use crate::error::{Diagnose, Problem};
-use crate::listener::Drawing;
 
 mod again;
 mod aggregators;

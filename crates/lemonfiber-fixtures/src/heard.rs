@@ -22,6 +22,8 @@ pub struct Heard {
     arrived: Mutex<Vec<[String; 3]>>,
     /// Each member let go of.
     removed: Mutex<Vec<String>>,
+    /// Each thing the run waited for before it could begin, and each end of a wait.
+    waited: Mutex<Vec<Option<String>>>,
     /// What it asks as each line is said, where it watches something.
     watching: Option<Watched>,
     /// What that answered for each line said.
@@ -48,6 +50,15 @@ impl Heard {
         self.said
             .lock()
             .map(|said| said.clone())
+            .unwrap_or_default()
+    }
+
+    /// Each thing the run waited for before it could begin, and nothing for each end of a wait.
+    #[must_use]
+    pub fn waited(&self) -> Vec<Option<String>> {
+        self.waited
+            .lock()
+            .map(|waited| waited.clone())
             .unwrap_or_default()
     }
 
@@ -103,6 +114,10 @@ impl Heard {
 impl Narrator for Heard {
     async fn say(&self, said: &str) {
         say(self, said);
+    }
+
+    async fn waits(&self, waiting: Option<&str>) {
+        crate::noted(&self.waited, waiting.map(str::to_owned));
     }
 
     async fn pulled(&self, line: &str) {
