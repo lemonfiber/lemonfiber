@@ -101,6 +101,7 @@ mod settled;
 pub mod setup;
 pub(crate) mod showing;
 pub mod standing;
+pub(crate) mod staying;
 pub mod support;
 pub mod surfacing;
 pub mod switched;
