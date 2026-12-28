@@ -89,6 +89,28 @@ def measure():
     who, word = ready("again"); policy(who, LoginAttemptsBeforeLockout=5); wrongs("again", 5); policy(who, IsDisabled=True)
     seen("LOCKED, then written off again while it was off: count, its log", (user(who)["Policy"]["InvalidLoginAttemptCount"], log_of(who)))
     who, word = ready("mostly"); policy(who, LoginAttemptsBeforeLockout=5); wrongs("mostly", 4); policy(who, IsDisabled=True); seen("FOUR wrong ones, then switched off by the operator: count, its log", (user(who)["Policy"]["InvalidLoginAttemptCount"], log_of(who)))
+    def looked(since): return [(e["Type"], str(e["UserId"]).replace("-", "") in LOCKED) for e in call(f"/System/ActivityLog/Entries?type=UserLockedOut&minDate={since}", token=KEY)[1].get("Items", [])]
+    LOCKED, found = set(), []
+    for n in range(10):
+        who, word = ready(f"look{n}"); policy(who, LoginAttemptsBeforeLockout=5); LOCKED.add(who); since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 1)); time.sleep(1.5)
+        answers = wrongs(f"look{n}", 7); began = time.time(); one = looked(since); found.append((answers, len(one), all(b for _, b in one), round(time.time() - began, 3)))
+    seen("LOOK right after the refused sign-in, only lock entries asked for: answers, entries found, all ours, seconds", found)
+    seen("LOOK the right password on a locked account answers", signed("look0", word)[0])
+    who, word = ready("current"); policy(who, LoginAttemptsBeforeLockout=5); mine = signed("current", word, "phone")[1]
+    seen("WRONG CURRENT PASSWORD six times in a change: answers, off, count, log", ([call(f"/Users/{who}/Password", "POST", {"CurrentPw": "wrong", "NewPw": "x" * 12}, token=mine, device="phone")[0] for _ in range(6)], user(who)["Policy"]["IsDisabled"], user(who)["Policy"]["InvalidLoginAttemptCount"], log_of(who)[-2:]))
+    who, word = ready("tried"); policy(who, LoginAttemptsBeforeLockout=5); wrongs("tried", 2); before = user(who)
+    answer = signed("tried", "")[0]; after = user(who); wrote = policy(who, InvalidLoginAttemptCount=after["Policy"]["InvalidLoginAttemptCount"] - 1); last = user(who)
+    seen("TRY with no password on an account that has one: answer, count before, after, written back; anything else changed", (answer, before["Policy"]["InvalidLoginAttemptCount"], after["Policy"]["InvalidLoginAttemptCount"], wrote, last["Policy"]["InvalidLoginAttemptCount"], [k for k in before if before[k] != last.get(k)], signed("tried", word)[0]))
+    status, who = made("none", "", False); before = user(who); answer, held = signed("none", "")[0:2]; after = user(who)
+    seen("TRY on an account made with none: made, answer, what it changed, the session ended", (status, answer, [k for k in before if before[k] != after.get(k)], call("/Sessions/Logout", "POST", token=held)[0] if answer == 200 else None, alive(held, who) if answer == 200 else None))
+    status, who = made("chief", secrets.token_urlsafe(24)); word = "the-chief-has-this-one"; call(f"/Users/{who}/Password", "POST", {"NewPw": word}, token=KEY)
+    policy(who, IsAdministrator=True, LoginAttemptsBeforeLockout=5); wrongs("chief", 5); locked = user(who)["Policy"]
+    held = policy(who, IsDisabled=False, InvalidLoginAttemptCount=0, LoginAttemptsBeforeLockout=-1, AuthenticationProviderId=gone); during = signed("chief", word)[0]; lifted = policy(who, LoginAttemptsBeforeLockout=5, AuthenticationProviderId=locked["AuthenticationProviderId"])
+    seen("ADMINISTRATOR locked, held, lifted: off, write, right password meanwhile, write, right password after, still administrator", (locked["IsDisabled"], held, during, lifted, signed("chief", word)[0], user(who)["Policy"]["IsAdministrator"]))
+    call("/Auth/Keys?App=second", "POST", token=KEY); second = lambda: next(k for k in call("/Auth/Keys", token=KEY)[1]["Items"] if k["AppName"] == "second")
+    dates = [second().get("DateLastActivity")]; other = second()["AccessToken"]
+    for _ in range(3): call("/System/ActivityLog/Entries?limit=1", token=other); dates.append(second().get("DateLastActivity")); time.sleep(70)
+    seen("KEY last used, before and after each of three uses 70 s apart", dates)
     whole = call("/System/ActivityLog/Entries?limit=500", token=KEY)[1]; seen("every kind its log holds, and one lock entry whole", (sorted({e["Type"] for e in whole["Items"]}), next((e for e in whole["Items"] if "Lock" in e["Type"]), None)))
     seen("the clock the entry is dated by, against ours", (next((e["Date"] for e in whole["Items"]), None), time.strftime("%H:%M:%S", time.gmtime())))
     began, count = time.time(), [0]; who, word = ready("open"); policy(who, LoginAttemptsBeforeLockout=-1)
