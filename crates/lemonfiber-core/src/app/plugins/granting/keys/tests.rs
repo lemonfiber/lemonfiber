@@ -1,0 +1,93 @@
+use super::dropped;
+use crate::app::Ctx;
+use crate::automations::metrics_query;
+use crate::config::paths::{METRICS_RENDERER, NOTIFY_EVENTS};
+use crate::notify::events::{minted, Keyed};
+use crate::plugin::Installed;
+use crate::ports::digest::sha256;
+use crate::test_support::letting::{a_renderer, RENDERER_ADAPTER};
+use crate::test_support::{a_context, a_placed, an_installed};
+
+/// The renderer's key.
+const DRAWING: &str = "a-key-minted-for-the-renderer-alone";
+
+/// A service of another plugin that tells the core what happened.
+const CURATOR: &str = "sonarr-adapter";
+
+/// The plugin that brings [`CURATOR`], speaking `speaks`.
+fn a_curator(speaks: &[&str]) -> Installed {
+    let mut adapter = a_placed(CURATOR, &[], Some(8080));
+    adapter.speaks = speaks.iter().map(|one| (*one).to_owned()).collect();
+    an_installed("sonarr", vec![a_placed("sonarr", &[], None), adapter])
+}
+
+/// A machine that made the curator and the renderer a key each.
+fn machine(name: &str) -> Ctx {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new(name);
+    let env = dir.join(".env");
+    let drawn = serde_json::json!({
+        "schema": 1,
+        "written_by": "0.1.0",
+        "key": sha256(DRAWING),
+        "of": RENDERER_ADAPTER,
+    });
+    assert!(std::fs::write(dir.join(METRICS_RENDERER), drawn.to_string()).is_ok());
+    let mut ctx = a_context().holding(dir).build();
+    ctx.settings.env_file = Some(env);
+    assert!(minted(&ctx, CURATOR).is_ok());
+    ctx
+}
+
+/// Whether the curator's key works, and whether the renderer's does.
+fn working(ctx: &Ctx) -> (bool, bool) {
+    let told = crate::app::targets::beside_env(ctx, NOTIFY_EVENTS)
+        .and_then(|at| crate::settings::kept::read::<Keyed>(&at).ok())
+        .is_some_and(|kept| kept.keys.contains_key(CURATOR));
+    (told, metrics_query::holds(ctx, DRAWING))
+}
+
+#[test]
+fn each_plugin_that_goes_takes_its_own_key_and_no_other() {
+    let ctx = machine("keys-dropped-renderer");
+    assert_eq!(working(&ctx), (true, true));
+    assert!(dropped(&ctx, &a_renderer(), None).is_ok());
+    assert_eq!(working(&ctx), (true, false));
+
+    let ctx = machine("keys-dropped-curator");
+    let curator = a_curator(&["library.curate@1"]);
+    assert!(dropped(&ctx, &curator, None).is_ok());
+    assert_eq!(working(&ctx), (false, true));
+}
+
+#[test]
+fn a_service_that_stays_keeps_its_key_for_as_long_as_it_asks_for_one() {
+    let ctx = machine("keys-dropped-updated");
+    let was = a_curator(&["library.curate@1"]);
+
+    assert!(dropped(&ctx, &was, Some(&a_curator(&["library.curate@1.4"]))).is_ok());
+    assert_eq!(working(&ctx), (true, true));
+
+    assert!(dropped(&ctx, &was, Some(&a_curator(&[]))).is_ok());
+    assert_eq!(working(&ctx), (false, true));
+}
+
+#[test]
+fn a_key_that_cannot_be_taken_away_is_said_to_work_and_only_of_a_service_that_has_one() {
+    let ctx = machine("keys-dropped-unread");
+    let at = crate::app::targets::beside_env(&ctx, NOTIFY_EVENTS).unwrap_or_default();
+    assert!(std::fs::write(&at, "{").is_ok());
+
+    let refused = dropped(&ctx, &a_renderer(), None).err();
+
+    assert!(
+        refused.is_some_and(|problem| problem.meaning.contains(RENDERER_ADAPTER)
+            && problem.meaning.contains("still opens")),
+        "the refusal names no service"
+    );
+    assert_eq!(
+        working(&ctx),
+        (false, false),
+        "the key that could be taken away was left"
+    );
+    assert!(dropped(&ctx, &a_curator(&[]), None).is_ok());
+}

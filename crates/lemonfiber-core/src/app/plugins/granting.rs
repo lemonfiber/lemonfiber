@@ -528,6 +528,7 @@ fn crossing(would: &Installed) -> impl Iterator<Item = &crate::plugin::Secret> {
     })
 }
 
+pub(crate) mod keys;
 mod lapses;
 mod operators;
 pub(crate) mod reaching;

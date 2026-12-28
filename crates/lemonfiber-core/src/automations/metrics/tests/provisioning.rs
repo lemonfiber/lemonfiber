@@ -206,17 +206,28 @@ async fn a_renderers_key_is_forgotten_with_its_service_and_no_other() {
 }
 
 #[tokio::test]
-async fn a_key_nobody_is_named_for_is_forgotten_with_any_service() {
+async fn a_key_nobody_is_named_for_opens_nothing_and_is_made_again() {
     let ctx = machine("forgotten-unnamed", true);
-    let _ = provisioned(&ctx, &Held::default(), &dashboards("up"), false).await;
+    let held = Held::default();
+    let _ = provisioned(&ctx, &held, &dashboards("up"), false).await;
+    let keys = || -> Vec<String> {
+        held.asked()
+            .iter()
+            .map(|asked| asked.datasource.key.clone())
+            .collect()
+    };
+    let works = || keys().last().is_some_and(|key| renderer::holds(&ctx, key));
+    assert!(works());
     let at = renderer::at(&ctx).unwrap_or_else(|| unreachable!());
     let _ = crate::settings::kept::changed(&at, &mut |kept: &mut Keyed| {
         kept.of = None;
         Ok(())
     });
+    assert!(!works());
 
-    assert!(renderer::forgotten(&ctx, &["perses"]).is_ok());
-    assert_eq!(kept(&ctx), Keyed::default());
+    let _ = provisioned(&ctx, &held, &dashboards("up"), false).await;
+    assert_eq!(keys().len(), 2);
+    assert!(works());
 }
 
 #[tokio::test]

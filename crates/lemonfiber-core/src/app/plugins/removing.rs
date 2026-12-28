@@ -124,6 +124,7 @@ pub(crate) async fn remove(
     }
 
     super::super::project::unedited(ctx)?;
+    super::granting::keys::dropped(ctx, &going, None)?;
     ctx.narrator
         .say(&interrupting(&going.plugin, &interrupts))
         .await;

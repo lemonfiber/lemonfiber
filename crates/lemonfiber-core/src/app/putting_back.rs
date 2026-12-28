@@ -323,6 +323,7 @@ async fn carried_out(
         });
     }
     let reading = read.map_err(|why| Box::new(unread(at, why)))?;
+    leaving::keyless(ctx, run, (at, containers))?;
     let stopping = &reading.stopping;
     if let Err(refused) = Box::pin(halted(ctx, changes, run, (at, stopping))).await {
         return Box::pin(brought_back(ctx, Err(refused), stopping, noted)).await;

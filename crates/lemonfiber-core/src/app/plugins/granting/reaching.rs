@@ -208,9 +208,7 @@ pub(crate) fn keys_ended(
     if services.is_empty() {
         return Ok(());
     }
-    crate::notify::events::forgotten(ctx, &services)
-        .and_then(|()| crate::automations::renderer_forgotten(ctx, &services))
-        .map_err(|failure| Box::new(failure.problem()))
+    super::keys::stopped(ctx, &services).map_err(|failure| Box::new(failure.problem()))
 }
 
 /// The grants of `one` letting its services reach the core.

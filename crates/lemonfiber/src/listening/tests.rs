@@ -28,6 +28,7 @@ fn machine(named: &str) -> (Ctx, Kept) {
         "schema": 1,
         "written_by": "0.1.0",
         "key": sha256(KEY),
+        "of": "grafana",
     });
     let _ = std::fs::write(dir.join("metrics-renderer.json"), kept.to_string());
     let ctx = lemonfiber_testing::context::a_context()

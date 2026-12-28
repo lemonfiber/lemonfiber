@@ -114,8 +114,8 @@ pub(super) async fn provisioned(
     Ok(answered)
 }
 
-/// Forget the renderer's key where one of `services` was provisioned with it, or where whose it
-/// is was not kept, so what it asks from now on is refused until it is provisioned again.
+/// Forget the renderer's key where one of `services` was provisioned with it, so what it asks
+/// from now on is refused until it is provisioned again.
 ///
 /// # Errors
 ///
@@ -125,7 +125,7 @@ pub(crate) fn forgotten(ctx: &Ctx, services: &[&str]) -> Result<(), crate::confi
         return Ok(());
     };
     crate::settings::kept::changed(&path, &mut |kept: &mut Keyed| {
-        if kept.of.as_deref().is_none_or(|of| services.contains(&of)) {
+        if kept.of.as_deref().is_some_and(|of| services.contains(&of)) {
             *kept = Keyed::default();
         }
         Ok(())
@@ -162,11 +162,12 @@ pub(super) async fn admitted(
     Ok(())
 }
 
-/// Whether `presented` is the key the renderer was minted.
+/// Whether `presented` is the key the renderer was minted: none where whose it is was not kept.
 pub(super) fn holds(ctx: &Ctx, presented: &str) -> bool {
     let presented = sha256(presented);
     at(ctx)
         .and_then(|path| crate::settings::kept::read::<Keyed>(&path).ok())
+        .filter(|kept| kept.of.is_some())
         .and_then(|kept| kept.key)
         .is_some_and(|digest| crate::ports::digest::same(&digest, &presented))
 }
