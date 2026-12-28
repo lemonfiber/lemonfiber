@@ -12,11 +12,16 @@ use rustix::fs::{
     Mode, OFlags, RawMode, RenameFlags, Stat, CWD,
 };
 use rustix::io::Errno;
+use rustix::process::geteuid;
 
 use super::{
     ends, staging, steps, unmoved, unpacked, unread, unremoved, unwritten, Kept, Lies, Refusal,
 };
 use crate::fs::{PERMISSION_BITS, SHARED_DIRECTORY};
+
+mod owning;
+pub use owning::{handed, rooted};
+use owning::{inherited, own};
 
 /// Why a move is refused where what it found is not what it looked at.
 const REPLACED: &str = "something else was put in its place";
@@ -40,6 +45,9 @@ pub fn make(path: &Path, within: &Path) -> Result<(), Refusal> {
 ///
 /// [`Refusal::Escaped`] where a link stands at its name or it names no file; the
 /// platform's words where a step or the open is refused otherwise.
+///
+/// Where the writer is root, a file of root's in a directory of somebody else's is given to
+/// them.
 pub fn created(path: &Path, within: &Path, mode: u32) -> Result<File, Refusal> {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(Refusal::Escaped);
@@ -48,7 +56,7 @@ pub fn created(path: &Path, within: &Path, mode: u32) -> Result<File, Refusal> {
     let flags =
         OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
     openat(&here, name, flags, permitted(mode))
-        .map(File::from)
+        .and_then(|file| inherited(&file, &here).map(|()| File::from(file)))
         .map_err(|error| match error {
             Errno::LOOP => Refusal::Escaped,
             error => Refusal::Said(error.to_string()),
@@ -68,13 +76,30 @@ fn opened_made(path: &Path, within: &Path) -> Result<OwnedFd, Refusal> {
     };
     let mut here = openat(CWD, within, opening, Mode::empty()).map_err(unmade)?;
     for name in steps(path, within)? {
-        match mkdirat(&here, name, permitted(SHARED_DIRECTORY)) {
-            Ok(()) | Err(Errno::EXIST) => {}
-            Err(error) => return Err(unmade(error)),
-        }
-        here = openat(&here, name, opening | OFlags::NOFOLLOW, Mode::empty()).map_err(unmade)?;
+        here = stepped(&here, name, opening, Some(SHARED_DIRECTORY)).map_err(unmade)?;
     }
     Ok(here)
+}
+
+/// The directory `name` in the one `here` holds, opened with `opening` and never through a
+/// link; made first with the mode `making` names where it is not there, and then given to
+/// whoever the one it is made in belongs to, as [`inherited`] gives it.
+fn stepped(
+    here: &OwnedFd,
+    name: &OsStr,
+    opening: OFlags,
+    making: Option<u32>,
+) -> rustix::io::Result<OwnedFd> {
+    let made = match making.map(|mode| mkdirat(here, name, permitted(mode))) {
+        None | Some(Err(Errno::EXIST)) => false,
+        Some(Ok(())) => true,
+        Some(Err(error)) => return Err(error),
+    };
+    let next = openat(here, name, opening | OFlags::NOFOLLOW, Mode::empty())?;
+    if made {
+        inherited(&next, here)?;
+    }
+    Ok(next)
 }
 
 /// Where `path` lies beneath `within`: each directory on the way opened through the handle
@@ -170,13 +195,7 @@ fn opening() -> OFlags {
 fn walked_from(root: &OwnedFd, names: &[&OsStr], making: bool) -> rustix::io::Result<OwnedFd> {
     let mut here = openat(root, ".", opening(), Mode::empty())?;
     for name in names {
-        if making {
-            match mkdirat(&here, *name, permitted(SHARED_DIRECTORY)) {
-                Ok(()) | Err(Errno::EXIST) => {}
-                Err(error) => return Err(error),
-            }
-        }
-        here = openat(&here, *name, opening() | OFlags::NOFOLLOW, Mode::empty())?;
+        here = stepped(&here, name, opening(), making.then_some(SHARED_DIRECTORY))?;
     }
     Ok(here)
 }
@@ -224,6 +243,8 @@ pub fn made(path: &Path, within: &Path, kept: Kept) -> Result<(), Refusal> {
 /// # Errors
 ///
 /// Where a step is refused as [`made`] refuses one, or the write or the rename fails.
+///
+/// Where the writer is root, the file is given to whoever the directory it is in belongs to.
 pub fn replaced(path: &Path, within: &Path, contents: &[u8], kept: Kept) -> Result<(), Refusal> {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(unwritten(path, "it names no file"));
@@ -241,8 +262,9 @@ pub fn replaced(path: &Path, within: &Path, contents: &[u8], kept: Kept) -> Resu
     let file = openat(&here, &staging, created, permitted(kept.file))
         .map(File::from)
         .map_err(|error| unwritten(path, &error.to_string()))?;
-    let written = (&file)
-        .write_all(contents)
+    let written = inherited(&file, &here)
+        .map_err(std::io::Error::from)
+        .and_then(|()| (&file).write_all(contents))
         .and_then(|()| file.sync_all())
         .and_then(|()| renameat(&here, &staging, &here, name).map_err(std::io::Error::from))
         .map_err(|error| error.to_string());
@@ -328,31 +350,21 @@ fn walked(
         Err(Errno::NOENT) if !making => return Ok(None),
         Err(error) => return Err(refused(error)),
     };
+    let whose = fstat(&here).map_err(refused)?.st_uid;
     for name in steps(path, within)? {
-        if making {
-            match mkdirat(&here, name, permitted(kept.directory)) {
-                Ok(()) | Err(Errno::EXIST) => {}
-                Err(error) => return Err(refused(error)),
-            }
-        }
-        here = match openat(&here, name, opening | OFlags::NOFOLLOW, Mode::empty()) {
+        here = match stepped(&here, name, opening, making.then_some(kept.directory)) {
             Ok(next) => next,
             Err(Errno::NOENT) if !making => return Ok(None),
             Err(error) => return Err(refused(error)),
         };
         if kept.owned {
-            owned(&here).map_err(|why| unmade(path, within, why))?;
+            let held = fstat(&here).map_err(refused)?.st_uid;
+            own(held, geteuid().as_raw(), whose)
+                .then_some(())
+                .ok_or_else(|| unmade(path, within, "it is somebody else's"))?;
         }
     }
     Ok(Some(here))
-}
-
-/// Whether the directory `here` holds is the writer's own.
-fn owned(here: &OwnedFd) -> Result<(), &'static str> {
-    fstat(here)
-        .is_ok_and(|stat| stat.st_uid == rustix::process::geteuid().as_raw())
-        .then_some(())
-        .ok_or("it is somebody else's")
 }
 
 /// What a step refused for, in words: a link where a directory or file was expected, or
@@ -408,9 +420,9 @@ pub fn unpacked_file(
         OFlags::RDWR | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         permitted(mode),
     )
-    .map(File::from)
+    .and_then(|made| inherited(&made, &here).map(|()| File::from(made)))
     .map_err(std::io::Error::from)
-    .and_then(|mut opened| opened.write_all(contents))
+    .and_then(|mut made| made.write_all(contents))
     .map_err(|error| unpacked(root, &names, &error.to_string()))
 }
 
@@ -421,11 +433,7 @@ fn unpacked_walk(root: &Path, names: &[&OsStr], mode: u32) -> Result<OwnedFd, Re
     let unmade = |error: Errno| unpacked(root, names, &error.to_string());
     let mut here = openat(CWD, root, opening | OFlags::NOFOLLOW, Mode::empty()).map_err(unmade)?;
     for name in names {
-        match mkdirat(&here, *name, permitted(mode)) {
-            Ok(()) | Err(Errno::EXIST) => {}
-            Err(error) => return Err(unmade(error)),
-        }
-        here = openat(&here, *name, opening | OFlags::NOFOLLOW, Mode::empty()).map_err(unmade)?;
+        here = stepped(&here, name, opening, Some(mode)).map_err(unmade)?;
     }
     Ok(here)
 }

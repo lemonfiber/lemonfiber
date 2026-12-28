@@ -65,6 +65,14 @@ fn listing_the_credentials_is_a_question_and_a_replacement_that_did_not_happen_i
         ))),
         success()
     );
+    assert_ne!(
+        asked(Inventory::of(Vec::new()).after(Rotation::landed(
+            "Sonarr API key",
+            "the new one answered",
+            vec![Propagation::failed("Seerr", "it did not come up again")],
+        ))),
+        success()
+    );
     // A key the service replaced and that did not answer kept nothing, and is the
     // one failure a script most has to act on.
     assert_ne!(
@@ -87,6 +95,47 @@ fn listing_the_credentials_is_a_question_and_a_replacement_that_did_not_happen_i
         ))),
         success()
     );
+}
+
+/// A reveal that shows no value was asked for one and gave none, whichever of its reasons
+/// it was, and the error stream says which.
+#[test]
+fn a_reveal_that_shows_no_value_is_refused_saying_why() {
+    use crate::exit::unshown;
+    use lemonfiber_core::credential::{Inventory, Revealed, REVEALED, SHOULDER};
+
+    let revealing = |value: Option<&str>, warning: &str| {
+        Inventory::of(Vec::new()).showing(Revealed {
+            name: "Indexer API key".to_owned(),
+            value: value.map(str::to_owned),
+            warning: warning.to_owned(),
+        })
+    };
+    let asked =
+        |inventory: &Inventory| format!("{:?}", settled(&Outcome::Credentials(inventory.clone())));
+    let refused = crate::exit::shown(std::process::ExitCode::from(crate::exit::VALIDATION));
+
+    for (warning, said) in [
+        (SHOULDER, "`--confirm`"),
+        (
+            "Nothing here is called that.",
+            "Nothing here is called that.",
+        ),
+        ("There is nothing recorded.", "There is nothing recorded."),
+    ] {
+        let inventory = revealing(None, warning);
+        assert_eq!(asked(&inventory), refused, "{warning}");
+        let why = unshown(&inventory).unwrap_or_default();
+        assert!(
+            why.starts_with("No value was shown for Indexer API key: ") && why.contains(said),
+            "{why}"
+        );
+    }
+
+    let shown = revealing(Some("a value"), REVEALED);
+    assert_eq!(asked(&shown), success());
+    assert_eq!(unshown(&shown), None);
+    assert_eq!(unshown(&Inventory::of(Vec::new())), None);
 }
 
 /// Accounting for the disk is a question, however bad the answer is; a cleanup

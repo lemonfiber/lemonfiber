@@ -92,8 +92,9 @@ fn machine(
     )
 }
 
-/// A machine holding `installed`, whose engine runs each of their services and publishes
-/// them as `forwarded`, and whose transport answers as `http` does.
+/// A machine holding `installed` beside a stack that declares no exporter, whose engine runs
+/// each of their services and publishes them as `forwarded`, and whose transport answers as
+/// `http` does.
 fn machine_of(
     name: &str,
     installed: Vec<crate::plugin::Installed>,
@@ -108,6 +109,7 @@ fn machine_of(
     let engine =
         Reporting::holding(&services, Lifecycle::Running, Health::Healthy).forwarding(forwarded);
     let mut ctx = crate::test_support::a_context()
+        .over(crate::test_support::unmetered())
         .engine(Arc::new(engine))
         .build()
         .with_http(http);
