@@ -1,0 +1,43 @@
+name: probe-metrics-services
+# Every plugin declaring metrics installed from its branch, scraped, and its dashboard read.
+on:
+  push:
+    branches: [probe/metrics-services]
+permissions:
+  contents: read
+concurrency:
+  group: probe-metrics-services
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: scraped and drawn
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Built
+        run: cargo build --locked -p lemonfiber
+      - name: The plugins
+        run: |
+          set -euo pipefail
+          mkdir trees
+          while read -r plugin commit; do
+            git clone -q "https://github.com/lemonfiber-plugins/${plugin}.git" "trees/${plugin}"
+            git -C "trees/${plugin}" checkout -q "${commit}"
+          done < probe/plugins.txt
+      - name: Scraped and drawn
+        run: python3 probe/metrics.py $(awk '{print "trees/" $1}' probe/plugins.txt)
+      - name: What the containers said
+        if: failure()
+        run: |
+          for container in $(docker ps -aq); do
+            echo "::group::$(docker inspect --format '{{.Name}}' "${container}")"
+            docker logs --tail 40 "${container}" 2>&1 | sed -E 's/[A-Za-z0-9+\/]{24,}/<withheld>/g' || true
+            echo "::endgroup::"
+          done
