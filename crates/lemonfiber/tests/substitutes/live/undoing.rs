@@ -27,7 +27,7 @@ const FORMS: [&str; 1] = ["library"];
 const PLUGIN: &str = "songs";
 
 /// The service whose data the update carries forward, and its database.
-const SERVICE: &str = "navidrome";
+const SERVICE: &str = "songs";
 const DATABASE: &str = "navidrome.db";
 
 /// The newest step its database was carried forward by.

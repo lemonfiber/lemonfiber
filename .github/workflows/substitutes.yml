@@ -307,15 +307,20 @@ jobs:
           ref: 4a629062a43816d1932d4a2419b462be33501725
           path: .undo/later
           persist-credentials: false
-      # The build carries a plugin of this id and installs that one alone, so each checkout
-      # is given an id of its own.
-      - name: An id no plugin this build carries has
+      # The build carries this plugin and runs it in the same stack, so each checkout is given
+      # ids and a port of its own.
+      - name: Ids and a port no plugin this build carries has
         if: env.RUNS == 'true'
         run: |
           set -euo pipefail
           for release in earlier later; do
-            sed --in-place '0,/^id  *= "navidrome"$/s//id = "songs"/' ".undo/${release}/plugin.toml"
-            grep --line-regexp --fixed-strings 'id = "songs"' ".undo/${release}/plugin.toml"
+            manifest=".undo/${release}/plugin.toml"
+            sed --in-place --regexp-extended \
+              --expression 's/"navidrome(-adapter)?"/"songs\1"/' \
+              --expression '/^replaces +=/d' \
+              --expression 's/^(port +=) 4533$/\1 4534/' "${manifest}"
+            test "$(grep --count --extended-regexp '^id += "songs(-adapter)?"$' "${manifest}")" = 3
+            grep --extended-regexp '^port += 4534$' "${manifest}"
           done
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         if: env.RUNS == 'true'
