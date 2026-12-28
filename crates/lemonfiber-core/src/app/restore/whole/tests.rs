@@ -116,7 +116,7 @@ impl Machine {
         .iter()
         .flat_map(|within| std::fs::read_dir(within).into_iter().flatten().flatten())
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| crate::held::switching::is_ours(name))
+        .filter(|name| Place::is_ours(name))
         .collect()
     }
 }

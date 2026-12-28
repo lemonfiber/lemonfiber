@@ -28,16 +28,6 @@ const KEPT: &str = "kept";
 /// The record of a switch inside a directory.
 const RECORD: &str = ".switching";
 
-/// Whether `name` is one a switch gives beside or in a directory it puts back, and so
-/// nothing a service or an operator keeps there.
-#[must_use]
-pub fn is_ours(name: &str) -> bool {
-    name == RECORD
-        || name
-            .rsplit_once('.')
-            .is_some_and(|(_, what)| is_given(what))
-}
-
 /// Whether `what` is what a switch adds to the name of a directory, a moment included.
 fn is_given(what: &str) -> bool {
     [RESTORING, REPLACED].contains(&what)
@@ -73,6 +63,44 @@ struct Record {
 }
 
 impl Place {
+    /// Whether `name` is one a switch gives beside or in a directory it puts back, and so
+    /// nothing a service or an operator keeps there.
+    #[must_use]
+    pub fn is_ours(name: &str) -> bool {
+        name == RECORD
+            || name
+                .rsplit_once('.')
+                .is_some_and(|(_, what)| is_given(what))
+    }
+
+    /// Put right what an act cut off at any point left at each of `places`: what it had only
+    /// staged is let go, what it had replaced goes back where its place is empty or a record says
+    /// how, and is kept otherwise. `time` names what is set aside.
+    ///
+    /// # Errors
+    ///
+    /// What the platform said where one of them cannot be read or renamed.
+    pub fn found(places: &[Self], time: u64) -> Result<Found> {
+        let mut found = Found::default();
+        for place in places {
+            let replaced = place.named(REPLACED);
+            if let Some(record) = place.recorded()? {
+                place.unwound(&record)?;
+            } else if there(&replaced) {
+                if !there(&place.at) {
+                    std::fs::rename(&replaced, &place.at)?;
+                } else if !place.is_within() || std::fs::remove_dir(&replaced).is_err() {
+                    let kept = place.aside(KEPT, time);
+                    std::fs::rename(&replaced, &kept)?;
+                    found.kept.push(kept);
+                }
+            }
+            dropped(place, time)?;
+            found.discarded.extend(place.every(DISCARDED)?);
+        }
+        Ok(found)
+    }
+
     /// The directory `at`, which is a mount point where `mounted`.
     #[must_use]
     pub const fn new(at: PathBuf, mounted: bool) -> Self {
@@ -149,14 +177,19 @@ impl Place {
             .unwrap_or(first)
     }
 
-    /// Every path of `what` set aside at any time.
+    /// Every path of `what` set aside at any time: none where the directory they would lie in is
+    /// not there.
     fn every(&self, what: &str) -> Result<Vec<PathBuf>> {
         let stem = self.named(&format!("{what}-"));
         let (Some(among), Some(stem)) = (stem.parent(), stem.file_name()) else {
             return Ok(Vec::new());
         };
         let stem = stem.to_string_lossy().into_owned();
-        let mut found: Vec<PathBuf> = names(among)?
+        let among_them = match names(among) {
+            Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
+            read => read?,
+        };
+        let mut found: Vec<PathBuf> = among_them
             .into_iter()
             .filter(|name| name.to_string_lossy().starts_with(&stem))
             .map(|name| among.join(name))
@@ -271,34 +304,6 @@ pub struct Found {
     pub kept: Vec<PathBuf>,
     /// What nothing needs any more.
     pub discarded: Vec<PathBuf>,
-}
-
-/// Put right what an act cut off at any point left at each of `places`: what it had only
-/// staged is let go, what it had replaced goes back where its place is empty or a record says
-/// how, and is kept otherwise. `time` names what is set aside.
-///
-/// # Errors
-///
-/// What the platform said where one of them cannot be read or renamed.
-pub fn found(places: &[Place], time: u64) -> Result<Found> {
-    let mut found = Found::default();
-    for place in places {
-        let replaced = place.named(REPLACED);
-        if let Some(record) = place.recorded()? {
-            place.unwound(&record)?;
-        } else if there(&replaced) {
-            if !there(&place.at) {
-                std::fs::rename(&replaced, &place.at)?;
-            } else if !place.is_within() || std::fs::remove_dir(&replaced).is_err() {
-                let kept = place.aside(KEPT, time);
-                std::fs::rename(&replaced, &kept)?;
-                found.kept.push(kept);
-            }
-        }
-        dropped(place, time)?;
-        found.discarded.extend(place.every(DISCARDED)?);
-    }
-    Ok(found)
 }
 
 /// Rename the staged copy of `place` as one nothing needs, where there is one.

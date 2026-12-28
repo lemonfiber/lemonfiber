@@ -20,7 +20,7 @@ pub mod switching;
 
 use entries::{copied, Measured, Taken, Tree};
 use returning::Differs;
-use switching::{found, switch, Place, Switched, Unswitched};
+use switching::{switch, Place, Switched, Unswitched};
 
 /// One of a service's own directories: where it lies, and what a copy calls it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -280,7 +280,7 @@ pub async fn stage(
     };
     for directory in &staged.service.directories {
         let place = &directory.place;
-        let left = found(std::slice::from_ref(place), time)
+        let left = Place::found(std::slice::from_ref(place), time)
             .map_err(|error| Refused::here(place.at(), &error))?;
         staged.earlier.extend(left.kept);
         staged.discarded.extend(left.discarded);

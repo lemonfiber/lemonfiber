@@ -14,7 +14,7 @@ use crate::backup::{returning, Area, Grounds};
 use crate::copying::Meter;
 use crate::error::Problem;
 use crate::held::entries::Tree;
-use crate::held::switching::{found, Place};
+use crate::held::switching::Place;
 use crate::held::{deleted, measured, stage, Directory, Service, Staged};
 use crate::ports::docker::Owner;
 
@@ -108,7 +108,7 @@ impl Copy {
             return Ok(staged);
         }
         let refused = |why: std::io::Error| Box::new(not_switched(config, &why));
-        let left = found(std::slice::from_ref(&place), time).map_err(refused)?;
+        let left = Place::found(std::slice::from_ref(&place), time).map_err(refused)?;
         self.beside.earlier.extend(left.kept);
         self.beside.discarded.extend(left.discarded);
         lemonfiber_platform::fs::private_directory(&staged, true).map_err(refused)?;
