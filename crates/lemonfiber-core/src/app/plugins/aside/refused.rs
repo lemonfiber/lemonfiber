@@ -55,6 +55,7 @@ pub(super) fn cut_off(was: &Installed, to: &Installed, why: &str) -> Problem {
         Remedy::new("Or take the plugin off the machine")
             .with_detail(format!("lemonfiber plugin remove {plugin}")),
     )
+    .or_try(whole())
     .with_detail(why.to_owned())
 }
 
@@ -78,6 +79,7 @@ pub(super) fn unrecorded(aside: &super::Aside, (record, kept): (&Path, &Path)) -
             "Put {record} back from a copy of it, then ask again"
         )),
     )
+    .or_try(whole())
     .or_try(Remedy::new(format!(
         "Or, where no copy is left, move {kept} somewhere safe and install your plugins again; \
          {plugin}'s data is in it, under state"
@@ -97,6 +99,7 @@ pub(super) fn unfinished(was: &Installed, to: &Installed, why: Problem) -> Probl
          tries to finish it again.",
         Remedy::new("Fix what stands in the way, then ask again"),
     )
+    .or_try(whole())
     .with_detail(why.detail.unwrap_or(why.summary))
 }
 
@@ -109,6 +112,7 @@ pub(super) fn unsettled(plugin: &str) -> Problem {
          next command puts it back or says what stands in the way.",
         Remedy::new("Ask again"),
     )
+    .or_try(whole())
 }
 
 /// Why `back` did not put everything back, in one line.
@@ -119,6 +123,28 @@ pub(super) fn left(back: &Reversal) -> String {
         .map(|one| format!("{}: {}", one.target, one.because))
         .collect();
     said.join("; ")
+}
+
+/// The way on that leaves an update that was cut off behind.
+fn whole() -> Remedy {
+    Remedy::new("Or restore a whole backup, which leaves that update behind")
+        .with_detail("lemonfiber restore")
+}
+
+/// What an update of `plugin` that was cut off kept, at `at`, could not be moved out of the way
+/// for `why` once a whole backup was back.
+pub(super) fn unmoved(plugin: &str, at: &Path, why: &std::io::Error) -> Problem {
+    let at = at.display();
+    Problem::new(
+        CUT_OFF,
+        format!("The backup is back, and what an update of {plugin} kept could not be moved away"),
+        format!(
+            "That update was cut off before the restore. What it kept is still in {at}, and the \
+             next command would put it over the data just restored."
+        ),
+        Remedy::new(format!("Move {at} somewhere else before anything else")),
+    )
+    .with_detail(why.to_string())
 }
 
 /// What is said of an update of `plugin` that was cut off before it changed anything of it.

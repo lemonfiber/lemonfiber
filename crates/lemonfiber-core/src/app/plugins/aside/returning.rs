@@ -10,7 +10,7 @@ use crate::plugin::seeding::shipped_by;
 use crate::plugin::{Installed, Secret};
 use crate::ports::filesystem::{Beneath, Fault, Readable};
 
-use super::{Aside, ABOUT, COMING, SHIPPED};
+use super::{Aside, ABOUT, COMING, LEFT, SHIPPED};
 
 /// A version kept, and where it is.
 pub(in crate::app::plugins) struct Returning<'a> {
@@ -34,7 +34,10 @@ pub(super) fn every(ctx: &Ctx) -> Vec<PathBuf> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|one| !one.file_name().to_string_lossy().ends_with(COMING))
+        .filter(|one| {
+            let name = one.file_name().to_string_lossy().into_owned();
+            !name.ends_with(COMING) && !name.contains(LEFT)
+        })
         .map(|one| one.path())
         .collect()
 }

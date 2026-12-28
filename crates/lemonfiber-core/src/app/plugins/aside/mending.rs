@@ -117,7 +117,7 @@ pub(crate) async fn halfway(ctx: &Ctx) {
 }
 
 /// The directory of each update that has not held.
-fn begun(ctx: &Ctx) -> Vec<PathBuf> {
+pub(super) fn begun(ctx: &Ctx) -> Vec<PathBuf> {
     super::root(ctx)
         .and_then(|root| std::fs::read_dir(root).ok())
         .into_iter()
@@ -129,7 +129,7 @@ fn begun(ctx: &Ctx) -> Vec<PathBuf> {
 }
 
 /// The plugin whose update began at `at`.
-fn plugin_of(at: &Path) -> String {
+pub(super) fn plugin_of(at: &Path) -> String {
     let name = at.file_name().unwrap_or_default().to_string_lossy();
     name.trim_end_matches(COMING).to_owned()
 }

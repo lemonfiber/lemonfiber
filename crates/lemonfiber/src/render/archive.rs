@@ -131,6 +131,14 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
                     relocation.was, relocation.now
                 ));
             }
+            for one in &done.set_aside {
+                lines.put(format!(
+                    "An update of {} was cut off before this restore, so nothing of it is put \
+                     back. What it kept is in {}: delete that directory once you are sure you \
+                     do not need it.",
+                    one.plugin, one.at
+                ));
+            }
             lines.extend(next_steps());
             lines
         }
