@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{Shut, Standing, WayIn, WayInCheck, CHECK};
+use super::{Shut, Standing, WayIn, WayInCheck, CHECK, WITHIN};
 use crate::docker::State;
-use crate::doctor::{Check as _, Finding, Verdict};
+use crate::doctor::{Category, Check as _, Finding, Verdict};
 use crate::error::codes::library::SHUT_OUT;
 
 fn way(guard: State, server: State) -> WayIn {
@@ -79,7 +79,7 @@ async fn a_household_kept_out_is_a_failure_naming_the_media_server_and_the_way_o
 #[tokio::test]
 async fn a_guard_nothing_answers_at_keeps_the_household_out() {
     let up = way(State::Running, State::Healthy);
-    let shut = up.shut(Fake::by_path(Vec::new()).as_ref()).await;
+    let shut = up.shut(Fake::by_path(Vec::new()).as_ref(), WITHIN).await;
     assert!(
         matches!(shut, Some(Shut::Silent(_) | Shut::Unanswered)),
         "{shut:?}"
@@ -113,7 +113,7 @@ async fn a_service_not_up_yet_is_said_and_nothing_is_asked() {
             unreachable!("{finding:?}");
         };
         assert!(reason.starts_with(said), "{reason}");
-        assert_eq!(way(guard, server).shut(http.as_ref()).await, None);
+        assert_eq!(way(guard, server).shut(http.as_ref(), WITHIN).await, None);
         assert!(http.requests().is_empty());
     }
 }
@@ -169,4 +169,19 @@ async fn a_media_server_open_to_the_household_is_asked_itself() {
 
     let waiting = found(&answering(200), Ok(open(State::Starting))).await;
     assert!(matches!(waiting.verdict, Verdict::Skipped { .. }));
+}
+
+/// A guard that takes the asking and never answers keeps the household out as one that says
+/// the media server did not answer it.
+#[tokio::test(start_paused = true)]
+async fn a_guard_that_never_answers_keeps_the_household_out() {
+    let up = way(State::Running, State::Healthy);
+    let shut = up.shut(Fake::late().as_ref(), WITHIN).await;
+    assert_eq!(shut, Some(Shut::Unanswered));
+}
+
+#[test]
+fn it_is_a_services_check() {
+    let check = WayInCheck::new(answering(200), Err(String::new()));
+    assert_eq!(check.category(), Category::Services);
 }

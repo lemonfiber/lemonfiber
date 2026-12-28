@@ -4,7 +4,7 @@ use super::super::Ctx;
 use crate::docker::{
     condition, condition_of_the_stack, survey_beside, undeclared_beside, Condition, Service, State,
 };
-use crate::doctor::way_in::WayIn;
+use crate::doctor::way_in::{WayIn, AT_A_GLANCE};
 use crate::error::{Diagnose, Problem};
 use crate::model::StatusReport;
 use crate::stack::closure::resolve;
@@ -115,7 +115,8 @@ async fn shut_out(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, surveyed:
     let Some(way) = way_in(ctx, manifest, surveyed) else {
         return;
     };
-    if way.shut(ctx.seams.http.as_ref()).await.is_none() {
+    let shut = way.shut(ctx.seams.http.as_ref(), AT_A_GLANCE).await;
+    if shut.is_none() {
         return;
     }
     for asked in surveyed.iter_mut().filter(|one| one.id == way.asked_at()) {

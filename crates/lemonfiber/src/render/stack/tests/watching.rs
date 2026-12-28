@@ -17,6 +17,22 @@ fn a_watch_reports_whether_it_stopped_what_it_guarded() {
 }
 
 #[test]
+fn a_watch_over_no_form_named_says_it_was_the_whole_stack() {
+    for (stopped, said) in [
+        (true, "stopped: the whole stack"),
+        (false, "could not stop the whole stack — check"),
+    ] {
+        let whole = SupervisionReport {
+            stopped,
+            forms: Vec::new(),
+            ..a_watch()
+        };
+        let text = watch(&whole).text();
+        assert!(text.contains(said), "{text}");
+    }
+}
+
+#[test]
 fn a_watch_names_each_service_it_stopped_and_each_it_could_not() {
     let part = SupervisionReport {
         stopped: false,

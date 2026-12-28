@@ -252,3 +252,21 @@ async fn a_guard_the_household_does_not_get_through_is_unhealthy_whatever_the_en
         assert_ne!(stack, Some(crate::docker::Condition::Active), "{answered}");
     }
 }
+
+/// The household's way in is asked beside the services with a wait of its own, so a guard
+/// that hangs does not hold up the reading that says so.
+#[tokio::test(start_paused = true)]
+async fn a_guard_that_hangs_is_unhealthy_without_holding_the_status_up() {
+    let up = Reporting::holding(&["door", "jellyfin"], Lifecycle::Running, Health::Healthy);
+    let ctx = watching(up).with_http(Fake::late());
+    let asked = tokio::time::Instant::now();
+
+    let report = dispatch(Command::Status { forms: Vec::new() }, &ctx).await;
+
+    assert!(asked.elapsed() < std::time::Duration::from_secs(3));
+    let guard = stated(report).and_then(|services| {
+        let guard = services.into_iter().find(|(id, _)| id == "door");
+        guard.map(|(_, state)| state)
+    });
+    assert_eq!(guard, Some(ServiceState::Unhealthy));
+}

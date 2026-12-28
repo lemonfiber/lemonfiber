@@ -1,5 +1,9 @@
 //! What a browser lacks to play anything from this stack.
 
+use lemonfiber_bundled::PINNED;
+use lemonfiber_contract::capabilities::proxy::front;
+use lemonfiber_contract::capabilities::stream::guard;
+
 use crate::app::Ctx;
 use crate::error::codes::play::{NO_BROWSER_ROUTE, PASSLESS};
 use crate::error::{Code, Remedy};
@@ -52,8 +56,12 @@ impl Lacking {
                 Remedy::new("Read what is wrong with the stack or the record of its plugins")
                     .with_detail("lemonfiber plugin installed")
             }
-            Self::Route(Unrouted::Proxy) => Remedy::new("Install the household's proxy"),
-            Self::Route(Unrouted::Guard) => Remedy::new("Install the door plugin"),
+            Self::Route(Unrouted::Proxy) => {
+                installing("Install the household's proxy", front::CAPABILITY)
+            }
+            Self::Route(Unrouted::Guard) => {
+                installing("Install the door plugin", guard::CAPABILITY)
+            }
             Self::Route(Unrouted::Domain) => Remedy::new(
                 "Record a domain whose addresses point at this machine",
             )
@@ -67,6 +75,20 @@ impl Lacking {
             .with_detail("lemonfiber up"),
             Self::Answer => Remedy::new("Check that Docker runs").with_detail("lemonfiber doctor"),
         }
+    }
+}
+
+/// The way out `action` says, with the command installing the part this build carries that
+/// fills `capability`, where it carries one.
+fn installing(action: &str, capability: &str) -> Remedy {
+    let remedy = Remedy::new(action);
+    let part = PINNED.iter().find(|part| part.fills.contains(&capability));
+    match part {
+        Some(part) => remedy.with_detail(format!(
+            "lemonfiber plugin install {}",
+            part.first_party.plugin
+        )),
+        None => remedy,
     }
 }
 

@@ -154,11 +154,7 @@ async fn here(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Household 
     let Some(server) = crate::app::targets::identity(ctx, manifest).await else {
         return Household::Unread;
     };
-    match server.household().await {
-        Err(_) => Household::Unread,
-        Ok(accounts) if accounts.iter().any(|one| !one.access.administrator) => Household::Somebody,
-        Ok(_) => Household::Nobody,
-    }
+    Household::of(server.household().await.ok().as_deref())
 }
 
 /// How the request service is linked to Plex, built when it runs, so the media server is

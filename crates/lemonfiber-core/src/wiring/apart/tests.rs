@@ -2,7 +2,7 @@ use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_manifest::Manifest;
 
-use super::apart;
+use super::{apart, Apart};
 use crate::wiring::{Chosen, Fillers};
 
 /// Every server the bundle holds that fills `capability`, as the adapter that fills it and
@@ -61,6 +61,31 @@ fn the_two_are_apart_exactly_where_they_are_not_one_server() {
         }
     }
     assert!(one > 0 && other > 0, "{one} together and {other} apart");
+}
+
+/// A server watched from where nothing holds the accounts is said without one to keep.
+#[test]
+fn a_household_with_no_accounts_elsewhere_is_told_of_none() {
+    let manifest = Manifest::from_toml(lemonfiber_bundled::STACK).ok();
+    let installed = crate::test_support::adapted::installed_parts();
+    let said = manifest.and_then(|manifest| {
+        let fillers = Fillers::of(&manifest, &installed, &Chosen::read(None), None);
+        let watched = fillers
+            .filling(serve::CAPABILITY)
+            .map(|(filler, _)| filler)?;
+        let alone = Apart {
+            watched,
+            accounts: None,
+        };
+        Some((watched.name.clone(), alone.said()))
+    });
+    assert!(
+        said.as_ref().is_some_and(|(watched, said)| {
+            said.contains(&format!("an account made in {watched} itself"))
+                && said.ends_with("nobody can be invited from lemonfiber")
+        }),
+        "{said:?}"
+    );
 }
 
 /// The words name the server to sign in to, and say that nobody loses an account.

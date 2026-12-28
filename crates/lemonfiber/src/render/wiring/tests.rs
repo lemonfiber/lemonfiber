@@ -340,6 +340,17 @@ fn a_reading_says_it_changed_nothing_and_how_to_answer_it() {
     );
 }
 
+/// Where the household signs in differently after it, the operator reads that beside it.
+#[test]
+fn a_substitution_says_where_the_household_signs_in_after_it() {
+    let signing_in = "The household signs in there with an account of its own.";
+    let said = substituted(&SubstitutionReport {
+        signing_in: Some(signing_in.to_owned()),
+        ..substituting(false, Vec::new())
+    });
+    assert!(said.text().contains(signing_in), "{}", said.text());
+}
+
 /// A rehearsal says it was one, and still gives the name to answer with.
 #[test]
 fn a_rehearsal_says_it_wrote_nothing() {
