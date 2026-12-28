@@ -1,12 +1,12 @@
-name: probe-gitlink-4
+name: probe-gitlink-5
 # What the contract and the golden project are generated as, on the branch that asks.
 on:
   push:
-    branches: [probe/gitlink-metrics-4]
+    branches: [probe/gitlink-metrics-5]
 permissions:
   contents: read
 concurrency:
-  group: probe-gitlink-4
+  group: probe-gitlink-5
   cancel-in-progress: true
 
 jobs:
@@ -22,7 +22,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: probe-gitlink-4
+          key: probe-gitlink-5
       - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
         with:
           tool: cargo-llvm-cov,cargo-nextest,just
