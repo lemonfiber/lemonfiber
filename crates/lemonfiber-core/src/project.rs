@@ -207,15 +207,7 @@ pub fn generated(
         name: literal(reading.name),
         services: Services(entries),
         networks: document::networks(&topology, reading.name),
-        volumes: document::library(reading.nfs, taken)
-            .into_iter()
-            .chain(document::waiting(
-                reading
-                    .fence
-                    .and_then(|image| crate::fence::volume(reading.name, image)),
-                units.iter().any(|unit| unit.awaits.is_some()),
-            ))
-            .collect(),
+        volumes: volumes(&units, taken, reading),
     };
     Project {
         text: document::yaml(&document),
@@ -228,6 +220,25 @@ pub fn generated(
         owing: owing.into_iter().map(|one| one.service).collect(),
         waiting,
     }
+}
+
+/// Every volume the project declares: the library's, where one of `units` has it `taken`,
+/// and the one holding the program any of them waits behind.
+fn volumes(
+    units: &[Unit<'_>],
+    taken: bool,
+    reading: &Reading<'_>,
+) -> BTreeMap<&'static str, document::Volume> {
+    let held = reading
+        .fence
+        .and_then(|image| crate::fence::volume(reading.name, image));
+    document::library(reading.nfs, taken)
+        .into_iter()
+        .chain(document::waiting(
+            held,
+            units.iter().any(|unit| unit.awaits.is_some()),
+        ))
+        .collect()
 }
 
 /// Every service the project writes before the fence or egress written beside any: the

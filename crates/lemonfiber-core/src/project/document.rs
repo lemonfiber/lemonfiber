@@ -230,7 +230,7 @@ pub(super) fn waiting(
 
 /// What the local driver is told to mount.
 #[derive(Debug, Serialize)]
-struct Mounted {
+pub(crate) struct Mounted {
     /// The filesystem.
     #[serde(rename = "type")]
     kind: &'static str,

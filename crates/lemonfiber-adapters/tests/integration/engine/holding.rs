@@ -7,8 +7,7 @@ use super::fake;
 use lemonfiber_adapters::Daemon;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::docker::{
-    Endpoint, EngineVolumes as _, Failure, Images as _, Joining, Networks as _, Uncopied,
-    VolumeCopy,
+    Endpoint, EngineVolumes as _, Failure, Images as _, Joining, Networks, Uncopied, VolumeCopy,
 };
 
 /// Two networks the project made, and one Compose did not name.
@@ -59,7 +58,7 @@ async fn a_network_is_taken_away_after_every_container_on_it_is_disconnected() {
         ],
     );
 
-    let removed = Daemon::at(&engine.socket).removed("lemonfiber_old").await;
+    let removed = Networks::removed(&Daemon::at(&engine.socket), "lemonfiber_old").await;
 
     assert!(removed.is_ok(), "{removed:?}");
     let asked = engine.asked_for();
@@ -116,18 +115,21 @@ async fn a_network_the_engine_will_not_let_go_of_is_said_to_be_refused() {
         ],
     );
 
-    assert!(Daemon::at(&refusing.socket)
-        .removed("lemonfiber_old")
-        .await
-        .is_err());
-    assert!(Daemon::at(&kept.socket)
-        .removed("lemonfiber_old")
-        .await
-        .is_err());
-    assert!(Daemon::at(&unknown.socket)
-        .removed("lemonfiber_old")
-        .await
-        .is_err());
+    assert!(
+        Networks::removed(&Daemon::at(&refusing.socket), "lemonfiber_old")
+            .await
+            .is_err()
+    );
+    assert!(
+        Networks::removed(&Daemon::at(&kept.socket), "lemonfiber_old")
+            .await
+            .is_err()
+    );
+    assert!(
+        Networks::removed(&Daemon::at(&unknown.socket), "lemonfiber_old")
+            .await
+            .is_err()
+    );
     assert!(Daemon::at(&unknown.socket)
         .networks("lemonfiber")
         .await
