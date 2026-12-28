@@ -96,7 +96,7 @@ def compared(when, before, after):
                 fields.setdefault(k, []).append((before["items"][i][k], after["items"][i][k]))
     seen(f"{when}: item fields that moved, how many, one of them", {k: (len(v), v[0]) for k, v in fields.items()})
     lost = {k: (v, after["watched"].get(k)) for k, v in before["watched"].items() if v != after["watched"].get(k)}
-    seen(f"{when}: watched states that differ, of how many, some", (len(lost), len(before["watched"]), list(lost.items())[:4]))
+    seen(f"{when}: watched states that differ, of how many, some", (len(lost), len(before["watched"]), [((before["items"].get(k.split(" ")[1]) or {}).get("Type"), (before["items"].get(k.split(" ")[1]) or {}).get("Name"), k, *w) for k, w in list(lost.items())[:6]]))
     seen(f"{when}: visible to each", {k: (before[k], after.get(k)) for k in before if k.startswith("visible")})
 
 

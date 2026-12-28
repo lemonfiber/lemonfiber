@@ -5,16 +5,44 @@ on:
     branches: [probe/jellyfin-12]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: probe-jellyfin-12-${{ github.sha }}
   cancel-in-progress: false
 jobs:
-  off:
-    name: wrong passwords on an account that is switched off
+  overwritten:
+    name: a seed while the start-up page answers
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 probe/off.py
+      - name: The build with 10.11.11, from the run that made it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 60); do
+            gh run download 52373076509 -R "${GITHUB_REPOSITORY}" -n bin -D bin && break
+            sleep 60
+          done
+          chmod +x bin/*
+      - run: python3 probe/overwritten.py
+      - name: What the containers said
+        if: failure()
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            echo "::group::$(docker inspect --format '{{.Name}}' "${container}")"
+            docker logs --tail 40 "${container}" 2>&1 | sed -E 's/[A-Za-z0-9+\/]{24,}/<withheld>/g' || true
+            echo "::endgroup::"
+          done
+  small:
+    name: a small used server moved, each entry that differs named
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 probe/converting.py 60 4
