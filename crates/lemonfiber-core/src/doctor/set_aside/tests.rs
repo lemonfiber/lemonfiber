@@ -10,6 +10,7 @@ fn machine(name: &str) -> (Ctx, std::path::PathBuf) {
     let ctx = a_context()
         .settings(crate::config::Settings {
             env_file: Some(env.to_path_buf()),
+            stack_dir: Some(env.with_file_name("data").join("stack")),
             ..crate::config::Settings::default()
         })
         .holding(env)

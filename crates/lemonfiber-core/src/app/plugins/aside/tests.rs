@@ -41,6 +41,7 @@ fn an_update_whose_directory_cannot_be_made_does_not_begin() {
     let ctx = crate::test_support::a_context()
         .settings(crate::config::Settings {
             env_file: Some(env_file.to_path_buf()),
+            stack_dir: Some(env_file.with_file_name("data").join("stack")),
             ..crate::config::Settings::default()
         })
         .holding(env_file)

@@ -51,7 +51,8 @@ fn every(ctx: &Ctx) -> u32 {
 }
 
 /// Ask every curator and media server here `among` says to tell the core what happened, each
-/// where `told` says it reaches the core, or leave it as `told` says where it does not.
+/// where `told` says it reaches the core, or leave it as `told` says where it does not. None
+/// that the operator's choices take out of its form is asked, since it does not run.
 pub(super) async fn seed_events(
     ctx: &Ctx,
     fillers: &Fillers,
@@ -60,7 +61,7 @@ pub(super) async fn seed_events(
 ) -> Vec<Wiring> {
     let speakers: Vec<(&Filler, &'static str, u32)> = fillers
         .services()
-        .filter(|one| among(one))
+        .filter(|one| among(one) && !fillers.passed_over(one))
         .filter_map(|one| {
             crate::notify::events::TOLD_OVER
                 .into_iter()

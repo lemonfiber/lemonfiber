@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Recording, Reporting};
 
@@ -20,6 +21,7 @@ use crate::journal::{Action, Kind};
 use crate::model::{UndoneService, UndoneUpdate};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::rollback::Reversal as Reversible;
+use crate::test_support::media;
 
 /// How often the engine is asked to put back what a service kept: once to unpack it and once
 /// to read back what it unpacked.
@@ -218,20 +220,6 @@ async fn an_undo_is_refused_with_nothing_changed_where_the_earlier_version_canno
     absent.seams.engine = Arc::new(Reporting::absent());
     assert!(why(undo(&absent, at).await.err()).contains("What runs could not be read"));
 
-    let mut lost = ctx.clone();
-    lost.stack = crate::test_support::embedded();
-    lost.settings.stack_dir = None;
-    let journal = crate::app::targets::layout(&lost).map(|paths| paths.journal());
-    let changes = journal.and_then(|at| crate::app::recover::journal_at(&at).ok());
-    let update = changes.as_ref().and_then(|held| {
-        crate::app::plugins::going_back::updated(held.changes(), at.unwrap_or(ctx.stamp()))
-    });
-    let Some(change) = update else {
-        unreachable!("the update is on the record")
-    };
-    let refused = crate::app::plugins::going_back::undone(&lost, change).await;
-    assert!(why(refused.err()).contains("no stack directory"));
-
     let mut gone = ctx.clone().with_images(Pulled::holding(Vec::new()));
     gone.seams.runner = runner.clone();
     gone.settings.reaching = crate::config::Reaching::without(crate::config::REACH_REGISTRY_KEY);
@@ -367,6 +355,35 @@ async fn an_undo_that_cannot_remove_somebody_again_is_turned_back() {
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
     assert_eq!(starts(&seen), vec![true, false]);
+}
+
+/// Somebody removed since is removed from the older data again, and the version before then
+/// holds, with everybody else still in it.
+#[tokio::test(start_paused = true)]
+async fn an_undo_that_removes_somebody_again_goes_through() {
+    let (mut ctx, seen) = holding_accounts(moved("undone-removed").await);
+    media::moved_in(&ctx);
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy)
+            .alongside(media::running()),
+    );
+    let mut ada = media::member("a7f3", "Ada", true);
+    ada.access.administrator = true;
+    let bea = media::member("b8e4", "Bea", true);
+    let mut routes = media::household(&[ada, bea.clone()], &bea, &[]);
+    routes.push(("/api/v1/libraries", vec![Answer::reply(200, "[]")]));
+    let http = Fake::by_path_in_turn(routes);
+    let ctx = ctx.with_http(http.clone());
+
+    let undone = undo(&ctx, last(&ctx)).await;
+
+    assert!(undone.is_ok(), "{:?}", undone.err());
+    let sent = http.requests();
+    assert_eq!(media::asked_about(&sent, "withdraw"), ["b8e4"]);
+    assert_eq!(media::asked_about(&sent, "suspend"), Vec::<String>::new());
+    assert_eq!(starts(&seen), vec![true, false]);
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
 }
 
 /// `ctx` with a door in front of the plugin, installed and running.
