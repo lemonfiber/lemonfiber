@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A service whose own files belong to another user than the one it runs as.",
+  "type": "object",
+  "properties": {
+    "commands": {
+      "description": "The commands that give them back to it, in the order they are typed in, which stop and\nstart it where it runs; none where every such directory could not be read.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "directories": {
+      "description": "Each directory of its own another user owns.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "gid": {
+      "description": "The group it runs as.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    },
+    "uid": {
+      "description": "The user it runs as.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "unread": {
+      "description": "Each directory of its own whose owner could not be read.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "service",
+    "uid",
+    "gid",
+    "directories",
+    "unread",
+    "commands"
+  ]
+}

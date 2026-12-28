@@ -409,6 +409,21 @@ fn a_member_removed() -> Outcome {
     })
 }
 
+/// A backup of everything that left nothing out.
+fn a_backup_of_everything() -> Outcome {
+    Outcome::Backup(Capture {
+        path: std::path::PathBuf::from("/data/lemonfiber/backups/full.tar.gz"),
+        scope: Scope::WholeStack,
+        sensitive: false,
+        missing: Vec::new(),
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
+        pruned: Vec::new(),
+        pace: lemonfiber_core::backup::Pace::of(1_024),
+        rehearsed: false,
+    })
+}
+
 /// The second half of the list above.
 fn the_rest_of_them() -> Vec<Outcome> {
     vec![
@@ -445,17 +460,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
         Outcome::Glossary(Vocabulary {
             words: vec![a_term()],
         }),
-        Outcome::Backup(Capture {
-            path: std::path::PathBuf::from("/data/lemonfiber/backups/full.tar.gz"),
-            scope: Scope::WholeStack,
-            sensitive: false,
-            missing: Vec::new(),
-            left_out: Vec::new(),
-            access_lists: lemonfiber_core::backup::run::AccessLists::default(),
-            pruned: Vec::new(),
-            pace: lemonfiber_core::backup::Pace::of(1_024),
-            rehearsed: false,
-        }),
+        a_backup_of_everything(),
         // Nothing gathered, nothing revealed and nothing written: the answer a
         // bare run gives, which is the one with every optional paragraph absent.
         Outcome::Bundle(Bundle {

@@ -30,17 +30,16 @@ fn secret(turns: u8) -> Secret {
 
 /// The key `name` of `secret`, revoked where `revoked`.
 fn key(name: &str, secret: &Secret, revoked: Option<Instant>) -> Record {
-    Record {
-        revoked,
-        ..Record::minted(
-            name,
-            Scope::Read,
-            Purpose::Other,
-            secret,
-            Instant::from_seconds(1),
-            Minter::Operator,
-        )
-    }
+    let mut record = Record::minted(
+        name,
+        Scope::Read,
+        Purpose::Other,
+        secret,
+        Instant::from_seconds(1),
+        Minter::Operator,
+    );
+    record.revoked = revoked;
+    record
 }
 
 /// A configuration directory that stands and a staged copy of it a backup held, each holding the
@@ -373,7 +372,7 @@ async fn what_a_restore_revokes_is_in_the_journal_it_put_back_and_a_claim_is_tol
     let told: Vec<String> = crate::app::outbox::load(&restoring.ctx())
         .history()
         .into_iter()
-        .map(|alert| alert.summary.to_string())
+        .map(|alert| alert.summary.clone())
         .collect();
     assert!(
         matches!(told.as_slice(), [one] if one.contains("named ha was revoked")),

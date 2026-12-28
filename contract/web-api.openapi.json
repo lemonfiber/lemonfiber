@@ -20401,6 +20401,13 @@
             "description": "The lemonfiber version the archive was written by.",
             "type": "string"
           },
+          "give_back": {
+            "description": "The commands that give those files to the user each service runs as, to type in this\norder before the stack is started.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "keys_again": {
             "description": "Each key an operator made for a program that opens what it opened again, where this\nmachine kept no record to tell whether it was revoked since; empty where it did, since\nevery key revoked before the restore is revoked after it.",
             "items": {
@@ -20451,6 +20458,13 @@
             },
             "type": "array"
           },
+          "stranded": {
+            "description": "Each service whose own files came back as another user's than it runs as, or as whose\ncould not be read: such a service cannot use them.",
+            "items": {
+              "$ref": "#/components/schemas/Stranded"
+            },
+            "type": "array"
+          },
           "undeleted": {
             "description": "What this restore replaced and could not delete, which the next one tries again.",
             "items": {
@@ -20470,6 +20484,8 @@
           "undeleted",
           "restarted",
           "outdated",
+          "stranded",
+          "give_back",
           "core_keys"
         ],
         "type": "object"
@@ -25604,6 +25620,57 @@
           "preset",
           "caution",
           "instead"
+        ],
+        "type": "object"
+      },
+      "Stranded": {
+        "description": "A service whose own files belong to another user than the one it runs as.",
+        "properties": {
+          "commands": {
+            "description": "The commands that give them back to it, in the order they are typed in, which stop and\nstart it where it runs; none where every such directory could not be read.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "directories": {
+            "description": "Each directory of its own another user owns.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "gid": {
+            "description": "The group it runs as.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          },
+          "uid": {
+            "description": "The user it runs as.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unread": {
+            "description": "Each directory of its own whose owner could not be read.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "service",
+          "uid",
+          "gid",
+          "directories",
+          "unread",
+          "commands"
         ],
         "type": "object"
       },
