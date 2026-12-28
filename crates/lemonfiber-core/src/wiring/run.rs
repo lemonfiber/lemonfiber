@@ -8,6 +8,9 @@
 //! for the same reason: an operator told afterwards that something stopped being
 //! filled has been told about a thing they can no longer choose.
 
+mod bringing;
+mod unserved;
+
 use crate::error::{Problem, Remedy};
 use crate::settings::restarting::Unrestarted;
 
@@ -118,7 +121,7 @@ async fn substituting(
         &filling.capability,
         &filling.service,
     )
-    .map_err(|refused| Box::new(problem(&refused)))?;
+    .map_err(|refused| Box::new(problem(ctx, &refused, (&manifest, installed.installed()))))?;
     substitution.why = reason.map(str::to_owned);
 
     let standing = offer(&substitution);
@@ -355,7 +358,11 @@ fn reasonable(said: &str) -> Result<(), Box<Problem>> {
 ///
 /// Each is a different mistake with a different next step, so each gets
 /// its own code and its own remedy rather than one "that did not work".
-fn problem(refused: &Refused) -> Problem {
+fn problem(
+    ctx: &Ctx,
+    refused: &Refused,
+    (manifest, installed): (&lemonfiber_manifest::Manifest, &[crate::plugin::Installed]),
+) -> Problem {
     let listing = Remedy::new("See what this stack wires to what").with_detail("lemonfiber wiring");
     match refused {
         Refused::NoSuchService(service) => Problem::new(
@@ -419,6 +426,11 @@ fn problem(refused: &Refused) -> Problem {
             Remedy::new("Choose a curator that files every media type the other one files")
                 .with_detail("lemonfiber wiring"),
         ),
+        Refused::LeavesUnserved {
+            service,
+            filler,
+            media,
+        } => unserved::problem(ctx, (manifest, installed), (service, filler), media),
     }
 }
 
