@@ -14,6 +14,9 @@ use crate::{Code, Problem, Remedy};
 /// What a fault of the stack is said as to the household.
 pub const FAULT: &str = "This isn't working right now, and whoever runs the house has been told.";
 
+/// How a sentence says the operator has been told, in every sentence that does.
+pub const TOLD: &str = "whoever runs the house has been told";
+
 /// What a household member is told to do about a fault of the stack.
 pub const FAULT_REMEDY: &str = "Try again a little later.";
 
@@ -24,7 +27,8 @@ pub struct Words {
     pub said: &'static str,
     /// What the member can do about it.
     pub remedy: &'static str,
-    /// Whether it is a fault of the stack rather than anything the member did or can change.
+    /// Whether it is a fault of the stack whose words say the operator has been told, so
+    /// telling a member them is what tells the operator.
     pub fault: bool,
 }
 
@@ -37,7 +41,7 @@ impl Words {
             Some(Household::Said { said, remedy }) => Self {
                 said,
                 remedy,
-                fault: false,
+                fault: said.contains(TOLD),
             },
             Some(Household::Fault) | None => Self {
                 said: FAULT,

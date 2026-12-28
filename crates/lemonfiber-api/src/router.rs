@@ -235,6 +235,7 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
     let at_the_door = DOORS.contains(&request.uri().path())
         || crate::metrics_query::reads_the_store(request.uri().path());
     if !at_the_door {
+        crate::faulted::checked(&serving.ctx, &knocking);
         if let Some(refused) = refused(&knocking) {
             return refused;
         }

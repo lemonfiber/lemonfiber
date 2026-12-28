@@ -11,11 +11,11 @@
 
 use axum::http::StatusCode;
 use axum::response::Response;
-use lemonfiber_core::app::Outcome;
+use lemonfiber_core::app::{Outcome, Told};
 use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_core::model::Envelope;
 use lemonfiber_error::household;
-use lemonfiber_error::Problem;
+use lemonfiber_error::{Code, Problem};
 
 use crate::admission::{Caller, RETRY_AFTER};
 use crate::read::enveloped;
@@ -44,14 +44,27 @@ impl Audience {
         }
     }
 
-    /// `outcome` as this audience is answered with it.
+    /// `outcome` as this audience is answered with it, and the fault of the stack it tells
+    /// a household member of.
     #[must_use]
-    pub fn outcome(self, outcome: Outcome) -> Outcome {
+    pub fn outcome(self, outcome: Outcome) -> Told {
+        let told = |outcome| Told {
+            outcome,
+            fault: None,
+        };
         match self {
-            Self::Operator => outcome,
-            Self::Key => outcome.for_a_key(),
+            Self::Operator => told(outcome),
+            Self::Key => told(outcome.for_a_key()),
             Self::Household => outcome.for_household(),
         }
+    }
+
+    /// The fault of the stack `problem` is, where this audience is told the operator has
+    /// been told of it.
+    #[must_use]
+    pub fn fault(self, problem: &Problem) -> Option<Code> {
+        (self == Self::Household && household::Words::of(problem.code).fault)
+            .then_some(problem.code)
     }
 
     /// `problem` as this audience is answered with it.
@@ -67,6 +80,10 @@ impl Audience {
 /// The problem a refusal was answered with, carried on its response.
 #[derive(Debug, Clone)]
 pub(crate) struct Refused(pub(crate) Problem);
+
+/// The fault of the stack an answer told a household member of, carried on its response.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Met(pub(crate) Code);
 
 /// A refusal at `status`, in the envelope every refusal arrives in, carrying its problem
 /// and, where it says how long to wait before trying again, `Retry-After`.
@@ -93,6 +110,9 @@ pub(crate) fn for_audience(audience: Audience, mut response: Response) -> Respon
     let spoken = household::spoken(&problem);
     let rebuilt = enveloped(response.status(), Envelope::new(ERROR, &spoken).to_json());
     *response.body_mut() = rebuilt.into_body();
+    if let Some(code) = audience.fault(&problem) {
+        response.extensions_mut().insert(Met(code));
+    }
     response.extensions_mut().insert(Refused(spoken));
     response
 }

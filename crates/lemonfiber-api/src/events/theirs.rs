@@ -15,11 +15,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use axum::http::Method;
+use lemonfiber_core::app::{dispatch, Command, Ctx, MemberCall, Outcome, Told};
 use lemonfiber_core::model::kind::Kind;
 use lemonfiber_core::model::{HeldReport, HouseholdReport, PlayingReport};
 use lemonfiber_error::household::Obstacle;
-use lemonfiber_error::Problem;
+use lemonfiber_error::{Code, Problem};
 use tokio::sync::Mutex;
 use tokio::time::Instant;
 
@@ -27,7 +28,7 @@ use super::live::Gathers;
 use super::wire::{EventKind, Rendered};
 use crate::admission::Caller;
 use crate::entitled::{their_household, their_playing, their_shelf};
-use crate::read::table::A_SHELF;
+use crate::read::table::{A_SHELF, HELD, PLAYING, REQUESTS};
 
 /// How often what a member is playing is read again while they listen.
 ///
@@ -114,11 +115,16 @@ impl Theirs {
             read.extend(self.answered(reading).await);
         }
         let mut said = Vec::new();
-        for rendered in read {
+        for (reading, rendered, met) in read {
             let previous = heard
                 .said
                 .insert(rendered.kind(), rendered.said().to_owned());
             if joined || previous.as_deref() != Some(rendered.said()) {
+                MemberCall {
+                    operation: &format!("{} {}", Method::GET, reading.read()),
+                    met,
+                }
+                .observed(&self.ctx);
                 said.push(rendered);
             }
         }
@@ -126,15 +132,18 @@ impl Theirs {
     }
 
     /// One reading, narrowed to the member and worded for them, as the event it is said
-    /// as. Nothing where the answer will not render.
-    async fn answered(&self, reading: Reading) -> Option<Rendered> {
+    /// as, with the fault of the stack it tells them of. Nothing where the answer will not
+    /// render.
+    async fn answered(&self, reading: Reading) -> Option<(Reading, Rendered, Option<Code>)> {
         let outcome = match dispatch(reading.theirs(&self.member).polled(), &self.ctx).await {
             Ok(outcome) => outcome,
             Err(problem) => reading.unread(&problem),
         };
         let event = reading.event();
-        let outcome = outcome.for_household();
-        Rendered::of(event, &outcome).filter(|_| outcome.kind() == event.kind())
+        let Told { outcome, fault } = outcome.for_household();
+        Rendered::of(event, &outcome)
+            .filter(|_| outcome.kind() == event.kind())
+            .map(|rendered| (reading, rendered, fault))
     }
 }
 
@@ -156,6 +165,15 @@ impl Reading {
             Self::Household => EventKind::Household,
             Self::Held => EventKind::Held,
             Self::Playing => EventKind::Playing,
+        }
+    }
+
+    /// Where a member asks for the reading themselves.
+    const fn read(self) -> &'static str {
+        match self {
+            Self::Household => REQUESTS,
+            Self::Held => HELD,
+            Self::Playing => PLAYING,
         }
     }
 

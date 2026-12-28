@@ -1,5 +1,5 @@
-use super::{spoken, Obstacle, Words, FAULT, FAULT_REMEDY};
-use crate::codes::{play, serve, wish, Household};
+use super::{spoken, Obstacle, Words, FAULT, FAULT_REMEDY, TOLD};
+use crate::codes::{every_declared, play, serve, wish, Household};
 use crate::{Code, Problem, Remedy, State, Stepped};
 
 /// A fault of the stack reads as not working right now, with whoever runs the house told.
@@ -14,7 +14,7 @@ fn a_fault_of_the_stack_says_it_is_not_working_and_the_house_has_been_told() {
     );
 }
 
-/// A code with words of its own is told in them, and is not a fault.
+/// A code with words of its own is told in them, and is no fault where they say nobody was told.
 #[test]
 fn a_code_with_words_of_its_own_is_told_in_them() {
     let declared = wish::ALREADY_HERE.declaration();
@@ -94,4 +94,23 @@ fn an_obstacle_is_worded_by_its_code_for_whoever_reads_it() {
             remedy: words.remedy.to_owned(),
         }
     );
+}
+
+/// Every sentence that says the operator has been told is a fault, which is what tells them,
+/// and says it in the words that make it one.
+#[test]
+fn a_sentence_that_says_the_operator_was_told_tells_them() {
+    let promised: Vec<_> = every_declared()
+        .into_iter()
+        .map(|declared| (declared.code(), Words::of(declared.code())))
+        .filter(|(_, words)| words.said.replace("being told", "").contains(" told"))
+        .collect();
+    assert!(promised
+        .iter()
+        .any(|(code, words)| words.said != FAULT && *code == play::SERVER_SILENT));
+    for (code, words) in promised {
+        assert!(words.fault, "{code} says it was told and tells nobody");
+        assert!(words.said.contains(TOLD), "{code}: {}", words.said);
+    }
+    assert!(FAULT.contains(TOLD));
 }
