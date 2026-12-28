@@ -26,6 +26,7 @@
           "output": null,
           "runs": null,
           "standing": "not-hosted",
+          "takes_forms": true,
           "wakes": null
         },
         {
@@ -38,6 +39,7 @@
           "output": null,
           "runs": null,
           "standing": "not-hosted",
+          "takes_forms": false,
           "wakes": null
         },
         {
@@ -50,6 +52,7 @@
           "output": null,
           "runs": null,
           "standing": "not-hosted",
+          "takes_forms": false,
           "wakes": null
         },
         {
@@ -62,6 +65,7 @@
           "output": null,
           "runs": null,
           "standing": "not-hosted",
+          "takes_forms": false,
           "wakes": null
         },
         {
@@ -74,6 +78,7 @@
           "output": null,
           "runs": null,
           "standing": "not-hosted",
+          "takes_forms": false,
           "wakes": null
         },
         {
@@ -86,6 +91,7 @@
           "output": null,
           "runs": null,
           "standing": "not-hosted",
+          "takes_forms": false,
           "wakes": null
         },
         {
@@ -98,6 +104,7 @@
           "output": null,
           "runs": null,
           "standing": "not-hosted",
+          "takes_forms": false,
           "wakes": null
         }
       ],

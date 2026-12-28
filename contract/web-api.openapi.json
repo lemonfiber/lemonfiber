@@ -8730,6 +8730,10 @@
             "$ref": "#/components/schemas/Hosting",
             "description": "What stands between it and the machine."
           },
+          "takes_forms": {
+            "description": "Whether it is installed with the forms it is to watch over, whether or not it is\ninstalled now.",
+            "type": "boolean"
+          },
           "wakes": {
             "anyOf": [
               {
@@ -8746,7 +8750,8 @@
           "name",
           "guarantees",
           "command",
-          "standing"
+          "standing",
+          "takes_forms"
         ],
         "type": "object"
       },

@@ -54,6 +54,12 @@
       ],
       "required": true
     },
+    "takes_forms": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
     "wakes": {
       "type": [
         "anyOf(null,ref:HostedWakes)"
