@@ -10,7 +10,7 @@ const FAULTS = new Set(["console.error", "console.warning", "PAGEERROR", "reques
 const say = (kind, what) => { if (FAULTS.has(kind) && !allowed(`${at} ${kind} ${what}`)) { faults += 1; kind = `FAULT ${kind}`; } const l = `[${at}] ${kind}: ${hush(what).slice(0, 700)}\n`; appendFileSync(`${OUT}/found.txt`, l); process.stdout.write(l); };
 const cli = (...a) => { try { return execFileSync(BIN, a, { encoding: "utf8", timeout: 600000, stdio: ["ignore", "pipe", "pipe"] }); } catch (e) { say("CLI", `${a.join(" ")} -> ${e.status} ${e.stdout} ${e.stderr}`); return e.stdout ?? ""; } };
 function agreed(...a) {
-  const said = cli(...a, "--json"); const offer = /"offer":\s*"([^"]+)"/.exec(said)?.[1];
+  const said = cli(...a, "--json"); const offer = /"(?:offer|agreement)":\s*"([^"]+)"/.exec(said)?.[1];
   return offer === undefined ? said : cli(...a, "--json", "--offer", offer);
 }
 const HOUSE = "house.test", LAN = process.env.LAN ?? "172.17.0.1";
@@ -89,16 +89,12 @@ async function agree(page) {
   await yes.click();
 }
 await phase("household address", async () => {
-  say("cli", String(agreed("settings", "set", `lan-host=${LAN}`)).slice(0, 300));
-  say("cli", String(cli("config", "set", "LAN_BIND", LAN, "--confirm")).slice(0, 300));
-  say("cli", String(cli("config", "set", "DOMAIN", HOUSE, "--confirm")).slice(0, 500));
+  const made = JSON.parse(agreed("settings", "set", `lan-host=${LAN}`, `domain=${HOUSE}`) || "{}").data?.change;
+  if (made?.applied !== true) say("DRIVER", `the household address was not recorded: ${JSON.stringify(made ?? null).slice(0, 400)}`);
+  cli("config", "set", "LAN_BIND", LAN, "--confirm");
 });
 await phase("start", async () => {
-  await press(page, "Start the stack"); await page.waitForTimeout(15000); await shot(page, "start-asked");
-  if (await act(page, "Yes, install").count() === 0) {
-    say("DRIVER", `the wizard asked no yes: ${(await page.locator(".records").innerText()).slice(0, 300)}`);
-    await press(page, "Open the console"); await page.waitForTimeout(4000); await press(page, "Start your whole stack");
-  }
+  await press(page, "Start the stack");
   await agree(page);
   const wizard = await page.locator(".records").count() > 0;
   say("came to", (await settle(page, wizard ? ".records" : ".asked", 40)).slice(0, 1500));
@@ -115,6 +111,16 @@ async function look(page, path, name) {
   if (await page.locator("main, h1, h2").count() === 0) say("DRIVER", "the page drew nothing");
 }
 for (const p of PLACES) await phase(`operator ${p}`, () => look(page, p, `operator${p.replaceAll("/", "-")}`));
+await phase("keeping the guard running", async () => {
+  const rehearse = async (body) => {
+    const r = await fetch(`${AT}/api/actions/hosting-install`, { method: "POST", headers: { [HEADER]: TOKEN, "content-type": "application/json" }, body: JSON.stringify({ ...body, dry_run: true }) });
+    let said = await r.json();
+    for (let i = 0; i < 20 && said.data?.job !== undefined; i += 1) { await page.waitForTimeout(1000); said = await (await fetch(`${AT}/api/jobs/${said.data.job}`, { headers: { [HEADER]: TOKEN } })).json(); }
+    return JSON.stringify(said.kind === "error" ? [said.data.code, said.data.summary] : said.data?.changed ?? said).slice(0, 500);
+  };
+  say("with no forms", await rehearse({ kept: "watch" }));
+  say("with a form", await rehearse({ kept: "watch", forms: ["library"] }));
+});
 await phase("what the core lists", async () => {
   const names = ["service", "check", "id", "name", "key", "setting", "secret", "plugin", "capability", "reference", "setting"];
   for (const path of ["status", "services", "forms", "checks", "storage", "requests", "held", "playing", "hosting", "front-door", "stack", "notify", "news", "stuck", "automations", "subtitles", "cross-seed", "announce", "cleanup", "metrics", "boot", "watcher", "queue", "config", "quality", "explain", "backups", "outbound", "provenance", "catalogue", "stored", "uninstall?tier=everything", "space", "bandwidth", "clients", "alerts", "credentials", "history", "update", "plugins", "plugins/catalogue", "wiring", "settings", "settled", "in-flight"]) {
@@ -134,13 +140,34 @@ await phase("what the core lists", async () => {
   }
 });
 let person;
+const ADMIN = process.env.MEDIA_ADMIN ?? "admin", JELLY = `http://${LAN}:8096`, THEIRS = `m-${PASSWORD.split("").reverse().join("")}`;
+const CLIENT = 'MediaBrowser Client="drive", Device="drive", DeviceId="drive0001", Version="1"';
+const asked = (path, token, method = "GET", body = undefined) => fetch(JELLY + path, { method, headers: { "content-type": "application/json", authorization: `${CLIENT}, Token="${token}"` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+async function signed(name, secret) {
+  const r = await fetch(`${JELLY}/Users/AuthenticateByName`, { method: "POST", headers: { "content-type": "application/json", authorization: CLIENT }, body: JSON.stringify({ Username: name, Pw: secret }) });
+  if (!r.ok) { say("DRIVER", `the media server refused ${name}: ${r.status}`); return undefined; }
+  const { AccessToken, User } = await r.json(); signed.id = User.Id; return AccessToken;
+}
 await phase("a film", async () => {
   const name = "Drive Fixture (2026)";
   say("ffmpeg", docker("exec", "lemonfiber-jellyfin-1", "/usr/lib/jellyfin-ffmpeg/ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24:duration=60", "-f", "lavfi", "-i", "sine=duration=60", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "/tmp/film.mp4"));
   mkdirSync(`${DATA}/media/movies/${name}`, { recursive: true });
   say("copied", docker("cp", "lemonfiber-jellyfin-1:/tmp/film.mp4", `${DATA}/media/movies/${name}/${name}.mp4`));
-  for (let i = 0; i < 10; i += 1) { cli("walkthrough", "Drive Fixture"); if (cli("held", "--defaults", "--json").includes("Drive Fixture")) break; await page.waitForTimeout(15000); }
-  say("held", cli("held", "--defaults", "--json").slice(0, 400)); say("front door", cli("front-door", "--json").slice(0, 700));
+  const shown = JSON.parse(cli("credentials", "--reveal", "IDENTITY_SOURCE_ADMIN_PASSWORD", "--confirm", "--json") || "{}").data ?? {};
+  const secret = shown.value ?? shown.revealed?.value;
+  if (typeof secret !== "string") return say("DRIVER", `the media server's password was not given: ${Object.keys(shown)}`);
+  console.log(`::add-mask::${secret}`);
+  const admin = await signed(ADMIN, secret);
+  if (admin === undefined) return;
+  const folders = await (await asked("/Library/VirtualFolders", admin)).json();
+  say("libraries", JSON.stringify(folders.map((one) => [one.Name, one.Locations])));
+  say("scan", (await asked("/Library/Refresh", admin, "POST")).status);
+  for (let i = 0; i < 24; i += 1) {
+    await page.waitForTimeout(5000);
+    const found = await (await asked("/Items?recursive=true&includeItemTypes=Movie", admin)).json();
+    if (found.TotalRecordCount > 0) return say("scanned", found.Items.map((one) => one.Name).join(", "));
+  }
+  say("DRIVER", "the library never held the film");
 });
 await phase("inviting from the page", async () => {
   await look(page, "/requests", "before-invite");
@@ -148,15 +175,15 @@ await phase("inviting from the page", async () => {
   await page.getByLabel(/name/i).first().fill("ann"); await press(page, "Preview the offer"); await page.waitForTimeout(8000); await shot(page, "invite-read");
   await press(page, "Offer to ann"); await page.waitForTimeout(15000); await shot(page, "invited");
   const said = JSON.parse(cli("invite", "ann", "--json") || "{}").data ?? {}; say("invited", JSON.stringify({ ...said, join: said.join ? "<a link>" : null }).slice(0, 600));
-  const jelly = new URL(said.address).origin, auth = 'MediaBrowser Client="drive", Device="drive", DeviceId="drive0001", Version="1"';
-  const inn = await fetch(`${jelly}/Users/AuthenticateByName`, { method: "POST", headers: { "content-type": "application/json", authorization: auth }, body: JSON.stringify({ Username: "ann", Pw: "" }) });
-  say("claimed", `${inn.status}`); const { AccessToken, User } = await inn.json();
-  const set = await fetch(`${jelly}/Users/Password?userId=${User.Id}`, { method: "POST", headers: { "content-type": "application/json", authorization: `${auth}, Token="${AccessToken}"` }, body: JSON.stringify({ CurrentPw: "", NewPw: PASSWORD }) });
-  say("password", `${set.status}`);
+  const token = await signed("ann", "");
+  if (token === undefined) return;
+  const set = await asked(`/Users/Password?userId=${signed.id}`, token, "POST", { CurrentPw: "", NewPw: THEIRS });
+  if (!set.ok) say("DRIVER", `the member's password was refused: ${set.status}`);
 });
 await phase("member signs in", async () => {
   person = await fresh(); await person.goto(AT); await person.waitForLoadState("networkidle");
-  await person.getByLabel("Your name").fill("ann"); await person.getByLabel("Your password").fill(PASSWORD); await press(person, "Sign in"); await person.waitForTimeout(8000); await shot(person, "member");
+  await person.getByLabel("Your name").fill("ann"); await person.getByLabel("Your password").fill(THEIRS); await press(person, "Sign in"); await person.waitForTimeout(8000);
+  if (await person.getByLabel("Your password").count() > 0) say("DRIVER", "the member did not get in"); await shot(person, "member");
 });
 expected.push(/member \/(checks|storage|logs|settings)/);
 for (const p of ["/", "/held", "/find", ...PLACES.slice(1)]) await phase(`member ${p}`, () => look(person, p, `member${p.replaceAll("/", "-")}`));
@@ -168,6 +195,10 @@ await phase("member plays", async () => {
   await act(person, "Play").click(); await person.waitForTimeout(25000); await shot(person, "playing");
   const v = await person.evaluate(() => { const one = document.querySelector("video"); return one === null ? null : { t: one.currentTime, ready: one.readyState, error: one.error?.message ?? null }; });
   say("video", JSON.stringify(v)); if (v === null || v.t < 1) say("DRIVER", `nothing played: ${(await person.locator("dialog").innerText().catch(() => "")).slice(0, 300)}`);
+  if (v !== null) {
+    const picture = person.locator("video"), first = await picture.screenshot(); await person.waitForTimeout(2500);
+    if (first.equals(await picture.screenshot())) say("DRIVER", "the picture does not move"); else say("picture", "moves");
+  }
   await person.keyboard.press("Escape");
 });
 await phase("signing out", async () => {
