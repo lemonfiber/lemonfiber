@@ -275,7 +275,7 @@ pub async fn backup(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Pr
 
 /// Capture this run's configuration, for a caller that has already stopped the stack.
 ///
-/// The whole of [`backup`] except the proving, which is the one part a caller that did the
+/// The whole of [`backup()`] except the proving, which is the one part a caller that did the
 /// stopping itself has already done. A removal stops every service as its first step and
 /// then destroys what cannot be made again; asking the engine a second time whether the
 /// stack is down would be asking it about the stop this same run just performed, and on a

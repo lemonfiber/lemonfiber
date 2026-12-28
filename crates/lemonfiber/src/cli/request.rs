@@ -88,6 +88,7 @@ pub enum Request {
         forms: Vec<String>,
     },
     /// Report what each service is actually doing.
+    #[command(visible_alias = "status")]
     Ps {
         /// The forms to report on; none reports the whole stack.
         forms: Vec<String>,
