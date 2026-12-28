@@ -22,6 +22,14 @@
       "description": "The lemonfiber version that wrote it, checked against the one restoring.",
       "type": "string"
     },
+    "releases": {
+      "description": "The release of each service whose files it holds; one that is not here is not known.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "BackupRelease.json"
+      }
+    },
     "schema": {
       "description": "The archive format, checked before anything inside is trusted.",
       "type": "integer",

@@ -24,6 +24,12 @@
       ],
       "required": true
     },
+    "releases": {
+      "type": [
+        "array[ref:BackupRelease]"
+      ],
+      "required": false
+    },
     "schema": {
       "type": [
         "integer/uint32"

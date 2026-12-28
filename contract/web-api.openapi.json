@@ -2009,6 +2009,14 @@
             "description": "The lemonfiber version that wrote it, checked against the one restoring.",
             "type": "string"
           },
+          "releases": {
+            "default": [],
+            "description": "The release of each service whose files it holds; one that is not here is not known.",
+            "items": {
+              "$ref": "#/components/schemas/BackupRelease"
+            },
+            "type": "array"
+          },
           "schema": {
             "description": "The archive format, checked before anything inside is trusted.",
             "format": "uint32",
@@ -2032,6 +2040,45 @@
           "scope",
           "sensitive",
           "members"
+        ],
+        "type": "object"
+      },
+      "BackupRelease": {
+        "description": "The release of one service.",
+        "properties": {
+          "called": {
+            "description": "What its image calls the release.",
+            "type": "string"
+          },
+          "digest": {
+            "description": "The digest that fixes what runs, where one does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plugin": {
+            "description": "The plugin that brought it, or nothing where the stack did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version of what brought it, or nothing where the operator's own stack did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "service",
+          "called"
         ],
         "type": "object"
       },
@@ -18020,6 +18067,17 @@
             "description": "What this listing is, so consent given for it can name which listing it read.\n\nCarried on every listing rather than only on the ones that would re-point\nsomething: a surface that has to look for it is a surface that can fail to\nfind it, and a restore that would overwrite the same configuration in place\nis still one somebody may agree to.",
             "type": "string"
           },
+          "crossing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestoreCrossing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That the files of the one service it puts back are of another release than the one that\nis to read them, or that this is not known."
+          },
           "downgrade": {
             "description": "Whether the archive is old enough that a compatibility warning applies.",
             "type": "boolean"
@@ -20356,6 +20414,33 @@
         "required": [
           "would",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "RestoreCrossing": {
+        "description": "That a service's files are of another release than the one that is to read them.",
+        "properties": {
+          "is_older": {
+            "description": "Whether the files are of the earlier of the two. Where not, which is the earlier cannot\nbe told.",
+            "type": "boolean"
+          },
+          "now": {
+            "description": "The release that is to read them, where it is known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "was": {
+            "description": "The release the files are of, as its image calls it, where the archive says.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "is_older"
         ],
         "type": "object"
       },

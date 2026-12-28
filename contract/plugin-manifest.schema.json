@@ -603,6 +603,10 @@
       "description": "What runs.\n\nDeclared in the stack manifest's service vocabulary, restricted to these fields.\nThe restriction is the substance of it: the set of fields *is* the set of things a\nplugin may ask for, so \"what can this plugin reach\" is answerable from the format\nrather than from the instance.",
       "type": "object",
       "properties": {
+        "accounts_at": {
+          "description": "The host outside the stack that holds the accounts it answers `identity.source@1` for,\na DNS name its `reaches` names too; left out where its plugin's own data holds\nthem. Undoing an update of the plugin then keeps nobody out, and the recordings of\n`whoever` and `claim` have to answer `unsupported`.",
+          "type": ["string", "null"]
+        },
         "accounts_in": {
           "description": "The other services of its plugin whose mount trees keep the accounts that decide who\nholds it, each by id: declared only on a service a speaker of `owner.claim@1` claims.",
           "type": "array",
