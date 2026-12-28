@@ -15,7 +15,7 @@
 
 use std::sync::Arc;
 
-use crate::docker::{Engine, EngineVolumes, Images, Locations, Networks};
+use crate::docker::{Engine, EngineVolumes, Images, Locations, Networks, Trees};
 use crate::filesystem::{Confined, Eraser, Volume};
 use crate::hosting::Host;
 use crate::http::{Http, Sessions};
@@ -55,6 +55,8 @@ pub struct Seams {
     /// How the engine is asked which volumes it keeps for a service, and how one is
     /// copied out.
     pub engine_volumes: Arc<dyn EngineVolumes>,
+    /// How a service's own directories are read and written with the owner of each file.
+    pub trees: Arc<dyn Trees>,
     /// How the engine is asked whether a path is on the machine it runs on.
     ///
     /// Apart from the engine for the reason the image listing is: one guard asks it
