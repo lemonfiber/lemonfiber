@@ -4,6 +4,7 @@ use crate::backup::{Manifest, Relocation, Scope};
 /// A listing of one archive, re-pointing onto `now`.
 fn listed(now: &str) -> Preview {
     let manifest = Manifest {
+        releases: Vec::new(),
         schema: crate::backup::SCHEMA,
         product_version: "0.8.0".to_owned(),
         created_at: crate::instant::Instant::from_seconds(1_787_270_400),

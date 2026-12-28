@@ -13,10 +13,11 @@
 use std::path::{Path, PathBuf};
 
 use crate::archive::Fault;
+use crate::backup::releases::Release;
 use crate::backup::{Grounds, Relocation};
 use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::restore::{
-    CLAIM_UNFORGOTTEN, CORRUPT, INCOMPATIBLE, NEEDS_REPOINT, NOT_KEPT_HERE, NOT_OURS,
+    CLAIM_UNFORGOTTEN, CORRUPT, INCOMPATIBLE, NEEDS_REPOINT, NEWER_DATA, NOT_KEPT_HERE, NOT_OURS,
     NOT_REPOINTED, NOT_RESTORED, NOWHERE_KEPT, TOO_NEW, UNSAFE,
 };
 use crate::error::{Problem, Remedy, State};
@@ -163,6 +164,30 @@ pub(crate) fn too_new(archive: &str, current: &str) -> Problem {
     )
     .in_state(State::Guided)
     .with_detail(format!("the backup is {archive}, this is {current}"))
+}
+
+/// The refusal for files of `was`, a later release of a service than `now`, which this machine
+/// runs.
+pub(crate) fn newer_data(was: &Release, now: &Release) -> Problem {
+    let service = &was.service;
+    let remedy = match &now.plugin {
+        Some(plugin) => Remedy::new(format!("Update {plugin} first, then restore"))
+            .with_detail(format!("lemonfiber plugin update {plugin}")),
+        None => Remedy::new("Update lemonfiber first, then restore"),
+    };
+    Problem::new(
+        NEWER_DATA,
+        format!(
+            "This backup holds the files of {service} {}, and this machine runs {service} {}",
+            was.called, now.called
+        ),
+        format!(
+            "A release often cannot read what a later one wrote, and {service} might not start or \
+             lose some of it. Nothing was stopped and nothing was changed."
+        ),
+        remedy,
+    )
+    .in_state(State::Guided)
 }
 
 /// The problem for an archive in a format this build cannot restore.

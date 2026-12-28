@@ -162,3 +162,50 @@ async fn a_record_of_plugins_that_does_not_read_is_said_and_names_no_key() {
 
     assert!(settled.keys.is_empty() && settled.unread.is_some());
 }
+
+#[tokio::test]
+async fn a_renderer_whose_key_does_not_read_is_untold_with_why() {
+    let ctx = machine("settled-undrawn");
+    let at = crate::app::targets::beside_env(&ctx, METRICS_RENDERER).unwrap_or_default();
+    assert!(std::fs::write(at, "{").is_ok());
+
+    let keys = Settled::replaced(&ctx, RENDERER_ADAPTER).await.keys;
+
+    assert!(
+        matches!(keys.as_slice(), [one] if one.became == Became::Untold
+            && one.why.as_ref().is_some_and(|why| why.contains(METRICS_RENDERER))),
+        "{keys:?}"
+    );
+}
+
+/// A key file that leads elsewhere is not read.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_key_file_that_is_a_link_is_untold_and_not_followed() {
+    let ctx = machine("settled-linked");
+    let key = minted(&ctx, TELLING).unwrap_or_default();
+    let held = crate::app::project::directory(&ctx).unwrap_or_default();
+    let elsewhere = held.join("elsewhere");
+    assert!(std::fs::write(&elsewhere, &key).is_ok());
+    let at = held.join("config").join(TELLING).join(EVENTS_KEY_FILE);
+    assert!(std::os::unix::fs::symlink(&elsewhere, at).is_ok());
+
+    assert_eq!(
+        said(&ctx, TELLING).await,
+        [(TELLING.to_owned(), Opens::Events, Became::Untold)]
+    );
+}
+
+/// Which services lost a key is said even where what gives them another does not read.
+#[tokio::test]
+async fn services_whose_keys_were_dropped_are_named_where_the_plugins_do_not_read() {
+    let ctx = machine("settled-dropped-unread");
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
+    assert!(std::fs::write(at.unwrap_or_default(), "{").is_ok());
+
+    let settled =
+        Settled::dropped(&ctx, vec![(TELLING.to_owned(), Opens::Events)], Vec::new()).await;
+
+    assert!(settled.keys.is_empty());
+    assert!(settled.unread.is_some_and(|why| why.contains(TELLING)));
+}

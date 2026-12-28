@@ -25,7 +25,7 @@ use crate::seed::run::owning::Replaced;
 use crate::{device_keys, keys};
 use lemonfiber_platform::fs::{sync_everything, write_owner_only};
 
-use super::copy::{emptied, Copy};
+use super::copy::emptied;
 use super::refusals::{astray, not_switched, unmended, unrestored};
 use super::refused::Refused;
 use super::RESTORE;
@@ -74,19 +74,19 @@ pub(super) struct Landed {
     pub(super) revoked: Revoked,
 }
 
-/// Put `copy` in the place of what it replaces, or leave all of that as it was.
+/// Put the copy staged at each of `places` in its place, or leave all of them as they were.
 ///
 /// # Errors
 ///
 /// Returns the refusal, and whether anything is left where it does not belong.
 pub(super) fn switched(
     paths: &Paths,
-    copy: &Copy,
+    places: Vec<Place>,
     forgot: Option<Replaced>,
     is_whole: bool,
     revoked: Revoked,
 ) -> Result<Landed, Refused> {
-    let (at, places) = (paths.restoring(), copy.places());
+    let at = paths.restoring();
     let mut record = Record {
         stage: Stage::Switching,
         before: places.iter().map(Before::of).collect(),

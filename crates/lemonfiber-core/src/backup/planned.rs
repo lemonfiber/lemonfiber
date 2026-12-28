@@ -264,6 +264,14 @@ pub struct Area {
     pub is_served: bool,
 }
 
+impl Area {
+    /// Whether a service could be called `name`.
+    #[must_use]
+    pub fn names_a_service(name: &str) -> bool {
+        lemonfiber_manifest::container::is_label(name)
+    }
+}
+
 /// Each area holding services' own directories, with where on this machine they lie.
 fn served(grounds: &Grounds) -> [Area; 2] {
     [

@@ -65,6 +65,8 @@ pub(crate) struct FakeArchive {
     pub(crate) carrying: bool,
     /// The settings it holds, where it holds any.
     pub(crate) settings: Option<Held>,
+    /// The file of keys it holds, where it holds one.
+    pub(crate) keys: Option<String>,
 }
 
 /// The settings an archive holds.
@@ -76,6 +78,41 @@ pub(crate) enum Held {
 }
 
 impl FakeArchive {
+    /// What an unpacking of `src` into `areas` leaves beside them.
+    fn set_beside(&self, src: &Path, areas: &[Area]) -> Result<Beside, Fault> {
+        self.extract.clone()?;
+        if let Some(spoiled) = &self.spoiling {
+            let _ = std::fs::write(spoiled, "not a baseline");
+        }
+        self.reached(src, areas.iter().map(|area| area.within.clone()).collect());
+        let mut beside = Beside::default();
+        if self.carrying {
+            beside.served = carried::served(src);
+        }
+        if self.unplaced {
+            let nowhere = PathBuf::from("/lemonfiber/no/such/place");
+            beside.places.push(Place::new(nowhere, false));
+        }
+        let ours = areas.iter().find(|area| area.within == "config");
+        if let (Some(settings), Some(area)) = (&self.settings, ours) {
+            let place = Place::merged(area.target.clone());
+            let at = place.staged().join(".env");
+            let _ = std::fs::create_dir_all(place.staged());
+            let _ = match settings {
+                Held::Text(text) => std::fs::write(at, text),
+                Held::Unwritable => std::fs::create_dir(at),
+            };
+            beside.places.push(place);
+        }
+        if let (Some(keys), Some(area)) = (&self.keys, ours) {
+            let place = Place::merged(area.target.clone());
+            let _ = std::fs::create_dir_all(place.staged());
+            let _ = std::fs::write(place.staged().join(crate::keys::FILE), keys);
+            beside.places.push(place);
+        }
+        Ok(beside)
+    }
+
     /// An archive with ample room where every operation succeeds and no older backups
     /// exist to prune, holding a whole-stack manifest this build can restore.
     pub(crate) fn roomy() -> Self {
@@ -99,6 +136,7 @@ impl FakeArchive {
             spoiling: None,
             unplaced: false,
             settings: None,
+            keys: None,
             carrying: false,
         }
     }
@@ -256,38 +294,11 @@ impl Reader for FakeArchive {
         _time: u64,
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<Beside, Fault> {
-        self.extract.clone()?;
-        if let Some(spoiled) = &self.spoiling {
-            let _ = std::fs::write(spoiled, "not a baseline");
-        }
-        self.reached(src, areas.iter().map(|area| area.within.clone()).collect());
-        let mut beside = Beside::default();
-        if self.carrying {
-            beside.served = carried::served(src);
-        }
-        if self.unplaced {
-            let nowhere = PathBuf::from("/lemonfiber/no/such/place");
-            beside.places.push(Place::new(nowhere, false));
-        }
-        let ours = areas.iter().find(|area| area.within == "config");
-        if let (Some(settings), Some(area)) = (&self.settings, ours) {
-            let place = Place::merged(area.target.clone());
-            let at = place.staged().join(".env");
-            let _ = std::fs::create_dir_all(place.staged());
-            let _ = match settings {
-                Held::Text(text) => std::fs::write(at, text),
-                Held::Unwritable => std::fs::create_dir(at),
-            };
-            beside.places.push(place);
-        }
-        Ok(beside)
+        self.set_beside(src, areas)
     }
 
     fn opening(&self, src: &Path) -> Opening {
-        if self.carrying {
-            return carried::opening(src);
-        }
-        Arc::new(|| Err(std::io::Error::other("a fake archive holds no bytes")))
+        carried::opening(src)
     }
 }
 

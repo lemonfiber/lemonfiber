@@ -383,6 +383,11 @@ fn a_restoration() -> lemonfiber_core::app::restore::Restoration {
     lemonfiber_core::app::restore::Restoration {
         rehearsed: false,
         would: lemonfiber_core::app::restore::Preview {
+            crossing: Some(lemonfiber_core::backup::Crossing {
+                was: Some("10.11.11".to_owned()),
+                now: Some("12.4".to_owned()),
+                is_older: true,
+            }),
             manifest: manifest(),
             downgrade: false,
             relocation: None,

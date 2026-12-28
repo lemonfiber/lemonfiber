@@ -164,7 +164,10 @@ async fn what_a_whole_restore_cannot_move_away_is_said() {
 /// be, with nothing unpacked.
 #[tokio::test(start_paused = true)]
 async fn a_restore_of_one_service_waits_for_the_update_to_be_settled() {
-    let (ctx, archive) = stopped(stuck("restored-one").await, |_| ());
+    let ctx = stuck("restored-one").await;
+    let trees = Arc::clone(&ctx.seams.trees);
+    let (mut ctx, archive) = stopped(ctx, |_| ());
+    ctx.seams.trees = trees;
     let mut vault = FakeArchive::of_service("sonarr");
     vault.extract = Err(Fault::new("the disk is full"));
     let vault = Arc::new(vault);

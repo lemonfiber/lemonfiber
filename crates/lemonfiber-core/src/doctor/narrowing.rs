@@ -10,7 +10,7 @@
 //! kept anywhere.
 //!
 //! A few bundled ids begin with what the machine is asked to do rather than with a family,
-//! [`APART`], and are resolved the way a contributed one is.
+//! `APART`, and are resolved the way a contributed one is.
 //!
 //! A contributed one does not, and cannot. It is namespaced with the plugin that
 //! declared it — `comics:catalogue` — because what a plugin's row belongs to is the

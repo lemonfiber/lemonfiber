@@ -97,6 +97,57 @@ async fn a_backup_of_everything_holds_each_file_once_without_what_is_rebuilt_and
     }
 }
 
+/// On a machine that has neither lemonfiber's configuration nor the project yet, a backup of
+/// everything goes back whole.
+#[tokio::test]
+async fn a_backup_of_everything_goes_back_where_nothing_was_set_up() {
+    let machine = Machine::laid_out("onto-nothing", false);
+    let report = machine.taken(None).await;
+    let configuration = machine.scratch.path().join("cfg/lemonfiber");
+    let every = || (beneath(&machine.project), beneath(&configuration));
+    let kept = ["config/sonarr/config.xml", "config/radarr/config.xml"];
+    let before = kept.map(|path| machine.read(path));
+    for gone in [&machine.project, &configuration] {
+        assert!(std::fs::remove_dir_all(gone).is_ok(), "{}", gone.display());
+    }
+    assert_eq!(every(), (Vec::new(), Vec::new()));
+
+    let _ = machine.put_back(&report.path).await;
+
+    assert_eq!(kept.map(|path| machine.read(path)), before);
+    assert!(before.iter().all(Option::is_some), "{before:?}");
+    assert_eq!(
+        std::fs::read_to_string(configuration.join(".env")).ok(),
+        Some("PUID=1000\n".to_owned())
+    );
+    assert_eq!(machine.aside(), Vec::<String>::new());
+}
+
+/// A service's directory or a file of the stack that leads nowhere is not left out in silence.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_link_that_leads_nowhere_refuses_the_backup_naming_it() {
+    for (name, path) in [
+        ("lost-service", "config/sonarr"),
+        ("lost-file", "compose.generated.yml"),
+    ] {
+        let machine = Machine::laid_out(name, false);
+        let at = machine.project.join(path);
+        let gone = std::fs::remove_dir_all(&at).or_else(|_| std::fs::remove_file(&at));
+        assert!(gone.is_ok(), "{path}");
+        assert!(std::os::unix::fs::symlink("/lemonfiber/nowhere", &at).is_ok());
+
+        let refused = backup(&machine.ctx, None).await.err();
+
+        assert!(
+            refused
+                .as_ref()
+                .is_some_and(|problem| format!("{problem:?}").contains(path)),
+            "{refused:?}"
+        );
+    }
+}
+
 /// The archive at `path` written again as one of the format before.
 #[cfg(unix)]
 fn of_the_format_before(path: &Path) {
@@ -111,7 +162,10 @@ fn of_the_format_before(path: &Path) {
     for (name, mut header, text) in held {
         let text = if name == "manifest.json" {
             let mut manifest: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-            manifest["schema"] = (lemonfiber_core::backup::SCHEMA - 1).into();
+            let Some(schema) = manifest.get_mut("schema") else {
+                unreachable!("the manifest names no format")
+            };
+            *schema = (lemonfiber_core::backup::SCHEMA - 1).into();
             manifest.to_string()
         } else {
             text

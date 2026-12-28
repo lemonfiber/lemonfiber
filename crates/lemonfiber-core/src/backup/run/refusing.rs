@@ -1,5 +1,7 @@
 //! What a capture is refused with where it has nowhere to go, nothing to hold or no room.
 
+use std::path::PathBuf;
+
 use crate::app::{project, quiesced, Ctx};
 use crate::archive::{Fault, Space};
 use crate::backup::Scope;
@@ -34,14 +36,14 @@ pub(super) fn nowhere_to_keep() -> Problem {
 /// are, so they can be copied by hand.
 pub(super) fn unproven(ctx: &Ctx) -> Problem {
     let refused = quiesced::unproven(STILL_RUNNING, BACKUP);
-    match project::directory(ctx) {
-        Some(project) => refused.with_detail(format!(
+    let named = |refused: Problem, project: PathBuf| {
+        refused.with_detail(format!(
             "The services' own files are in {} and {}",
             services_config_dir(&project).display(),
             services_mount_dir(&project).display()
-        )),
-        None => refused,
-    }
+        ))
+    };
+    project::directory(ctx).into_iter().fold(refused, named)
 }
 
 /// The refusal for a capture that found no file to copy.

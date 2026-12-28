@@ -34,6 +34,7 @@ async fn captured(
         product_version: "0.3.0",
         at: Instant::from_seconds(1_785_369_600),
         data_root: "/srv/media",
+        releases: &[],
     };
     let archives = archiving(archive);
     capture(&archives, &hands, plan, stamp, taking, &unkept()).await

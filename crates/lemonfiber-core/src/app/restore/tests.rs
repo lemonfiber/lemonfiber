@@ -80,6 +80,7 @@ async fn inspecting(
         "0.3.0",
         SCHEMA,
         Path::new(current_root),
+        &[],
         reader.as_ref(),
     )
     .await
@@ -189,6 +190,7 @@ async fn a_much_older_archive_is_previewed_as_a_downgrade_and_still_restores() {
         "2.0.0",
         SCHEMA,
         Path::new("/srv/media"),
+        &[],
         reader.as_ref(),
     )
     .await
@@ -439,6 +441,7 @@ async fn as_listed(ctx: &Ctx) -> String {
 /// or not, and holding `members`.
 fn an_archive(scope: Scope, sensitive: bool, members: Vec<Member>) -> crate::backup::Manifest {
     crate::backup::Manifest {
+        releases: Vec::new(),
         schema: SCHEMA,
         product_version: CURRENT.to_owned(),
         created_at: crate::instant::Instant::from_seconds(1_785_369_600),
@@ -669,6 +672,8 @@ fn pixel_stands(device_keys: &Path) -> bool {
 
 mod claimed;
 mod device_keys;
+mod releases;
+mod turned_back;
 
 /// A restore onto a machine with no data location of its own takes the archive's, says which
 /// and whether it is there, and writes no other over it, whether or not a re-point is

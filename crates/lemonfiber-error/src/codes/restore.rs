@@ -156,4 +156,16 @@ codes! {
             beside it.",
         household: fault,
     }
+    /// Raised when an archive holds a service's files of a later release than the one this
+    /// machine runs.
+    NEWER_DATA = "RESTORE-15" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The archive holds the files of a service at a later release than the one this \
+            machine runs, which may not be able to read them. Nothing was stopped and nothing was \
+            changed. The message names both releases.",
+        remedy: "Update what brings that service first, as the message says, then restore.",
+        household: fault,
+    }
 }

@@ -176,6 +176,9 @@ pub struct Manifest {
     pub sensitive: bool,
     /// What is inside, for a listing shown before anything is overwritten.
     pub members: Vec<Member>,
+    /// The release of each service whose files it holds; one that is not here is not known.
+    #[serde(default)]
+    pub releases: Vec<Release>,
 }
 
 /// One entry in an archive's contents listing.
@@ -308,6 +311,7 @@ impl Manifest {
             scope: plan.scope.clone(),
             sensitive: plan.sensitive,
             members,
+            releases: Vec::new(),
         }
     }
 
@@ -330,18 +334,12 @@ impl Manifest {
             .map(|member| member.archive_path.clone())
             .collect();
         if let Scope::Service { name } = &self.scope {
-            if !names_a_service(name) {
+            if !Area::names_a_service(name) {
                 escaping.push(name.clone());
             }
         }
         escaping
     }
-}
-
-/// Whether a service could be called `name`.
-#[must_use]
-pub fn names_a_service(name: &str) -> bool {
-    lemonfiber_manifest::container::is_label(name)
 }
 
 /// Whether an archive-relative path stays within the tree it is unpacked into: a
@@ -358,6 +356,7 @@ fn contained(path: &str) -> bool {
 mod compatibility;
 mod grounds;
 mod planned;
+pub(crate) mod releases;
 mod retention;
 pub mod run;
 
@@ -367,6 +366,7 @@ use planned::area;
 pub(crate) use planned::part;
 pub(crate) use planned::returning;
 pub use planned::{destinations, plan, restored_areas, Area, Part, Plan, Ran, Served};
+pub use releases::{Crossing, Release};
 pub use retention::Retention;
 
 #[cfg(test)]

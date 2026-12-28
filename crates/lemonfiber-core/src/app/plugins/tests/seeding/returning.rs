@@ -4,6 +4,7 @@
 use lemonfiber_fixtures::pulled::Pulled;
 
 use super::super::speaking::{released_at, UPSTREAM};
+use super::super::updating::keeping::{files_in, rewritten};
 use super::replacing::{installed, rotating, settled, starting_of};
 use super::*;
 use crate::app::putting_back::undo;
@@ -108,15 +109,13 @@ async fn a_key_only_the_old_data_holds_refuses_the_undo_naming_it() {
 async fn a_restored_file_the_key_cannot_be_written_into_puts_the_newer_version_back() {
     let (ctx, _, at) = replaced_since("returning-line").await;
     let copy = crate::app::targets::layout(&ctx)
-        .map(|paths| {
-            paths
-                .earlier()
-                .join("komga/state/komga.tar.gz/config/komga")
-        })
+        .map(|paths| paths.earlier().join("komga/state/komga.tar.gz"))
         .unwrap_or_default();
+    let starting = "config/komga/application.yml";
+    assert!(files_in(&copy).contains_key(starting));
     let large = "#".repeat(1024 * 1024 + 1);
     for text in ["server: {}\n", large.as_str()] {
-        assert!(std::fs::write(copy.join("application.yml"), text).is_ok());
+        rewritten(&copy, starting, Some(text));
 
         let refused = undo(&ctx, at).await.err();
 
@@ -130,7 +129,7 @@ async fn a_restored_file_the_key_cannot_be_written_into_puts_the_newer_version_b
         assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
     }
 
-    assert!(std::fs::remove_file(copy.join("application.yml")).is_ok());
+    rewritten(&copy, starting, None);
     assert!(undo(&ctx, at).await.is_ok());
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
 }

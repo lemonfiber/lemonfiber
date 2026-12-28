@@ -20,7 +20,7 @@ pub mod switching;
 
 use entries::{copied, Measured, Taken, Tree};
 use returning::Differs;
-use switching::{found, switch, Place, Switched, Unswitched};
+use switching::{switch, Place, Switched, Unswitched};
 
 /// One of a service's own directories: where it lies, and what a copy calls it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,13 +117,17 @@ impl Service {
     }
 }
 
-/// What a copy of `service` comes to, each of whose directories is there: nothing is copied.
+/// What a copy of `service` comes to, each of whose directories is there: nothing is copied, and
+/// the engine is not asked for a service that has none.
 ///
 /// # Errors
 ///
 /// Where the engine does not hand the directories over.
 pub async fn measured(engine: &dyn Trees, service: &Service) -> Result<Measured, Unmoved> {
     let trees = service.trees();
+    if trees.is_empty() {
+        return Ok(Measured::default());
+    }
     taking(engine, &service.owner, &service.places(), move |from| {
         entries::measured(from, &trees)
     })
@@ -280,7 +284,7 @@ pub async fn stage(
     };
     for directory in &staged.service.directories {
         let place = &directory.place;
-        let left = found(std::slice::from_ref(place), time)
+        let left = Place::found(std::slice::from_ref(place), time)
             .map_err(|error| Refused::here(place.at(), &error))?;
         staged.earlier.extend(left.kept);
         staged.discarded.extend(left.discarded);

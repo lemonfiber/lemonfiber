@@ -13,6 +13,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::{forge, install, regular, scratch, unmetered, write_file};
 use crate::archive::staging::has_room;
+use crate::archive::unpack::{remove_any, unpacking};
 use crate::archive::Tar;
 
 /// The moment everything here is set aside at.
@@ -322,4 +323,43 @@ fn an_archive_is_opened_from_its_beginning_each_time() {
         assert!(opened.is_ok_and(|bytes| bytes > 0));
     }
     assert!(Tar.opening(Path::new("/lemonfiber/no/such"))().is_err());
+}
+
+/// An archive that names an area as a file is refused.
+#[tokio::test]
+async fn a_file_where_an_area_belongs_is_refused() {
+    let (_root, paths, dest) = archived("staged-area-file", |builder| {
+        regular(builder, "config", b"a file");
+    });
+
+    let refused = staged(&dest, &everywhere(&paths)).await;
+
+    assert!(refused.is_err_and(|fault| fault.message.contains("where an area belongs")));
+}
+
+/// A file, a directory and nothing at all are each gone afterwards.
+#[test]
+fn whatever_lies_at_a_path_is_removed() {
+    let root = scratch("removed-any");
+    write_file(&root.join("file"), "text");
+    write_file(&root.join("directory/within"), "text");
+
+    for name in ["file", "directory", "nothing"] {
+        let at = root.join(name);
+        assert!(remove_any(&at).is_ok() && !at.exists(), "{name}");
+    }
+}
+
+/// A stream that cannot be read is the archive's fault, and anything else this machine's.
+#[test]
+fn a_failure_to_unpack_is_told_from_an_archive_that_does_not_read() {
+    use std::io::ErrorKind::{PermissionDenied, StorageFull, UnexpectedEof};
+
+    for (kind, writing) in [
+        (UnexpectedEof, false),
+        (StorageFull, true),
+        (PermissionDenied, true),
+    ] {
+        assert_eq!(unpacking(kind.into()).writing, writing, "{kind:?}");
+    }
 }

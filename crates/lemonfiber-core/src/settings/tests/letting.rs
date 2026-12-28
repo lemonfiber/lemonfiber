@@ -331,10 +331,12 @@ async fn a_key_of_a_service_let_through_is_renewed_by_a_seed_until_its_approval_
 
 /// What the credentials list says of the keys on `machine`: each, and why some are missing.
 async fn listed(machine: &Machine) -> (Vec<CoreKey>, Option<String>) {
-    match crate::app::credentials::credentials(&machine.ctx, crate::app::Asking::Read).await {
-        Ok(listed) => (listed.keys, listed.keys_unread),
-        Err(refused) => unreachable!("{refused:?}"),
-    }
+    crate::app::credentials::credentials(&machine.ctx, crate::app::Asking::Read)
+        .await
+        .map_or_else(
+            |refused| unreachable!("{refused:?}"),
+            |listed| (listed.keys, listed.keys_unread),
+        )
 }
 
 /// What the credentials command answers a revoke of `named` reaching the core, over `agreement`.

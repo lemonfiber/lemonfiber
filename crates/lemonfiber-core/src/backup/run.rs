@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::archive::Archiving;
-use crate::backup::{self, Grounds, Manifest, Pace, Plan, Retention, Scope};
+use crate::backup::{self, Grounds, Manifest, Pace, Plan, Release, Retention, Scope};
 use crate::copying::Starting;
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -114,15 +114,19 @@ pub struct Stamp<'a> {
     pub at: Instant,
     /// The data root it is taken against.
     pub data_root: &'a str,
+    /// The release of every service this machine runs.
+    pub releases: &'a [Release],
 }
 
 impl<'a> Stamp<'a> {
-    /// What this run of `ctx` writes down, against `data_root`.
-    fn of(ctx: &Ctx, data_root: &'a str) -> Self {
+    /// What this run of `ctx`, whose services are of `releases`, writes down against
+    /// `data_root`.
+    fn of(ctx: &Ctx, data_root: &'a str, releases: &'a [Release]) -> Self {
         Self {
             product_version: env!("CARGO_PKG_VERSION"),
             at: ctx.stamp(),
             data_root,
+            releases,
         }
     }
 }
@@ -182,7 +186,12 @@ pub(crate) async fn capture(
         .fold(0, u64::saturating_add);
     let space = roomy(archive, &dir, &plan, taken).await?;
 
-    let manifest = Manifest::describe(&plan, stamp.product_version, stamp.at, stamp.data_root);
+    let described = Manifest::describe(&plan, stamp.product_version, stamp.at, stamp.data_root);
+    let holds = |one: &&Release| plan.services.iter().any(|held| held.name == one.service);
+    let manifest = Manifest {
+        releases: stamp.releases.iter().filter(holds).cloned().collect(),
+        ..described
+    };
     let name = archive_name(&scope, stamp.at);
     let dest = dir.join(&name);
     let pruned = if taking.rehearsing {
@@ -231,7 +240,7 @@ pub async fn backup(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Pr
 ///
 /// # Errors
 ///
-/// What [`backup`] returns, but for the stack being held.
+/// What [`backup()`] returns, but for the stack being held.
 pub async fn within(
     ctx: &Ctx,
     claim: &Claim,
@@ -267,7 +276,7 @@ pub async fn behind(
         .ok_or_else(|| Box::new(nowhere_to_keep()))?;
 
     let scope = match service {
-        Some(name) if super::names_a_service(&name) => Scope::Service { name },
+        Some(name) if super::Area::names_a_service(&name) => Scope::Service { name },
         Some(name) => return Err(Box::new(nothing_to_keep(&Scope::Service { name }))),
         None => Scope::WholeStack,
     };
@@ -287,7 +296,7 @@ pub async fn behind(
         archives,
         &Hands::of(ctx),
         plan,
-        Stamp::of(ctx, &data_root),
+        Stamp::of(ctx, &data_root, &crate::backup::releases::running(ctx)),
         Taking::of(Retention::keeping(KEEP), ctx.dry_run),
         &Starting::of(ctx),
     )
@@ -393,7 +402,7 @@ async fn taking_over(
             &Scope::existing(project, host_paths),
             &[],
         ),
-        Stamp::of(ctx, &data_root(ctx)),
+        Stamp::of(ctx, &data_root(ctx), &[]),
         Taking::of(Retention::keeping(KEEP), ctx.dry_run),
         &Starting::of(ctx),
     )

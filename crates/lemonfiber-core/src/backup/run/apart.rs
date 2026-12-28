@@ -38,10 +38,7 @@ impl AccessLists {
             looked: SAYS_ACCESS_LISTS,
             ..Self::default()
         };
-        if !lists.looked {
-            return lists;
-        }
-        for one in services {
+        for one in services.iter().filter(|_| SAYS_ACCESS_LISTS) {
             let mut read = Read::default();
             for directory in &one.service.directories {
                 let (at, tree) = (directory.place.at(), &directory.tree);

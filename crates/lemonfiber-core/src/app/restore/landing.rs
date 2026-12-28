@@ -117,6 +117,7 @@ pub(super) async fn restored(
         asked.version,
         asked.schema,
         asked.root,
+        &backup::releases::running(ctx),
         vault,
     )
     .await?;
@@ -149,16 +150,12 @@ pub(super) async fn restored(
         preview.relocation.as_ref(),
     );
     let placed = match readied.and_then(|revoked| Ok((revoked, forgetting::done(owed)?))) {
-        Ok((revoked, forgot)) => switched(paths, &copy, forgot, is_whole, revoked),
+        Ok((revoked, forgot)) => switched(paths, copy.places(), forgot, is_whole, revoked),
         Err(refused) => Err(refused.into()),
     };
     let landed = match placed {
         Ok(landed) => landed,
-        Err(refused) if refused.overwrote => return Err(still_kept(ctx, refused.problem)),
-        Err(refused) => {
-            copy.let_go(ctx).await;
-            return Err(refused.problem);
-        }
+        Err(refused) => return Err(turned_back(ctx, &copy, refused).await),
     };
     let (keys, unsettled) = match Refused::settled(keyed(ctx, paths, standing).await) {
         Ok(keys) => (keys, None),
@@ -190,6 +187,16 @@ pub(super) async fn restored(
         landed,
         unsettled,
     })
+}
+
+/// The refusal of a restore whose `copy` did not take its place, as `refused` says: the copy goes
+/// where nothing was replaced, and stays where something could not be put back.
+pub(super) async fn turned_back(ctx: &Ctx, copy: &Copy, refused: Refused) -> Box<Problem> {
+    if refused.overwrote {
+        return still_kept(ctx, refused.problem);
+    }
+    copy.let_go(ctx).await;
+    refused.problem
 }
 
 /// What became of the keys `standing` corrected, now that files they are in were replaced.

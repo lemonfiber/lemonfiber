@@ -1,4 +1,4 @@
-use super::{closed, lapsed_unseen, offered, recorded, run_out, Offer, Offered, Offers};
+use super::{closed, lapsed_unseen, offered, run_out, Offer, Offered, Offers, Seen};
 use crate::instant::Instant;
 use crate::ports::service::{Access, Invited, Member};
 
@@ -37,7 +37,7 @@ fn names(spent: &[Offered]) -> Vec<&str> {
 }
 
 #[test]
-fn only_the_accounts_somebody_could_still_claim_are_invitations() {
+fn only_the_accounts_somebody_could_still_claim_are_judged() {
     let switched_off = Member {
         access: Access {
             disabled: true,
@@ -59,9 +59,11 @@ fn only_the_accounts_somebody_could_still_claim_are_invitations() {
         switched_off,
         runs_the_server,
     ];
-    let records = [invited("1", Some(on("2026-08-29T09:00:00.0000000Z")))];
+    let offers: Offers = [("1".to_owned(), offer("2026-08-29T09:00:00Z"))]
+        .into_iter()
+        .collect();
 
-    let waiting = offered(household, &records, &Offers::new());
+    let waiting = offered(household, &[], &offers);
 
     assert_eq!(
         names(&waiting),
@@ -69,37 +71,36 @@ fn only_the_accounts_somebody_could_still_claim_are_invitations() {
         "an account nobody can claim was read as an invitation"
     );
     assert_eq!(
-        waiting.first().and_then(|o| o.at),
-        Some(on("2026-08-29T09:00:00.0000000Z"))
-    );
-    assert!(
-        waiting.get(1).is_some_and(|o| o.at.is_none()),
-        "an invitation nothing records was given a date anyway"
+        waiting.iter().map(|one| one.at).collect::<Vec<_>>(),
+        [Some(on("2026-08-29T09:00:00Z")), None],
+        "an account this program never offered was given a date"
     );
 }
 
-/// The one the sweep used to leave alone: an invitation nobody can date has run out.
-///
-/// The server's record is bounded and can be pushed along, so an account that fell out
-/// of it would otherwise stand claimable for good. A record that is missing and one
-/// carrying no date are the same answer — nothing dates it.
+/// An account this program never offered does not run out, however old it is, whether
+/// anybody has signed in to it, and whatever the media server remembers of it.
 #[test]
-fn an_invitation_that_cannot_be_dated_has_run_out() {
+fn an_account_this_program_never_offered_does_not_run_out() {
+    let signed_in = Member {
+        last_seen: Some(Instant::from_seconds(1_772_359_200)),
+        ..member("3", "cy", false)
+    };
     let household = vec![
         member("1", "ana", false),
         member("2", "bo", false),
-        member("3", "cy", false),
+        signed_in,
     ];
-    let records = [invited("2", None)];
+    let records = [
+        invited("1", Some(on("2026-01-04T09:00:00Z"))),
+        invited("2", None),
+        invited("3", Some(on("2026-01-04T09:00:00Z"))),
+    ];
 
     let waiting = offered(household, &records, &Offers::new());
     let spent = run_out(&waiting, on("2026-08-27T09:00:00Z"));
 
-    assert_eq!(
-        names(&spent.withdrawn),
-        ["ana", "bo", "cy"],
-        "an invitation nothing could date was left standing"
-    );
+    assert_eq!(names(&waiting), ["ana", "bo", "cy"]);
+    assert_eq!(spent.every().count(), 0, "{spent:?}");
 }
 
 #[test]
@@ -142,7 +143,7 @@ fn a_reset_that_runs_out_is_switched_off_rather_than_removed() {
         },
         Offered {
             member: member("2", "bo", false),
-            at: None,
+            at: Some(on("2026-08-01T09:00:00Z")),
         },
     ];
 
@@ -159,68 +160,37 @@ fn a_reset_that_runs_out_is_switched_off_rather_than_removed() {
     );
 }
 
-/// An account offered again is dated by the later offer, not by its making.
-///
-/// **The window only exists because of this.** A reset writes a second record
-/// against an account that already carries one for being made, and the two can be
-/// months apart. Read as the first, every reset invitation is expired the instant it
-/// is made and the next `invite` takes it back.
-///
-/// Both entries are what `jellyfin/jellyfin:10.10.3` actually records: `UserCreated`
-/// when the account is made, `UserPasswordChanged` when a password moves on or off.
+/// An account whose password moved after it was offered is somebody's now: a member who
+/// claimed it and took the password off again is not an invitation that ran out.
 #[test]
-fn an_account_offered_again_is_dated_by_the_later_offer() {
-    let household = vec![member("1", "ana", false)];
+fn an_account_whose_password_moved_since_the_offer_does_not_run_out() {
+    let household = vec![
+        member("1", "ana", false),
+        member("2", "bo", false),
+        member("3", "cy", false),
+    ];
+    let offers: Offers = ["1", "2", "3"]
+        .into_iter()
+        .map(|id| (id.to_owned(), offer("2026-08-01T09:00:00Z")))
+        .collect();
     let records = [
-        invited("1", Some(on("2026-01-04T09:00:00.0000000Z"))),
-        invited("1", Some(on("2026-08-30T10:00:00.0000000Z"))),
+        invited("1", Some(on("2026-08-01T21:00:00Z"))),
+        invited("2", Some(on("2026-08-01T09:00:02Z"))),
+        invited("3", Some(on("2026-01-04T09:00:00Z"))),
     ];
 
-    let waiting = offered(household, &records, &Offers::new());
-
-    assert_eq!(
-        waiting.first().and_then(|o| o.at),
-        Some(on("2026-08-30T10:00:00.0000000Z")),
-        "the invitation was dated by when the account was made rather than by when \
-         it was last offered"
-    );
-    assert_eq!(
-        run_out(&waiting, on("2026-08-27T09:00:00Z"))
-            .every()
-            .count(),
-        0,
-        "an account offered two days ago was taken back as an eight-month-old \
-         invitation nobody claimed"
-    );
-}
-
-/// What this program recorded offering dates an invitation the server no longer does.
-///
-/// The server's record can be pushed along until an offer falls out of it; the one kept
-/// here cannot, so an invitation it covers keeps its window.
-#[test]
-fn an_offer_recorded_here_dates_what_the_server_forgot() {
-    let household = vec![member("1", "ana", false), member("2", "bo", false)];
-    let offers: Offers = [
-        ("1".to_owned(), offer("2026-08-30T10:00:00Z")),
-        ("2".to_owned(), offer("2026-01-04T09:00:00Z")),
-    ]
-    .into_iter()
-    .collect();
-    let records = [invited("2", Some(on("2026-08-30T11:00:00.0000000Z")))];
-
     let waiting = offered(household, &records, &offers);
+    let spent = run_out(&waiting, on("2026-08-27T09:00:00Z"));
 
     assert_eq!(
-        waiting.first().and_then(|o| o.at),
-        Some(on("2026-08-30T10:00:00Z")),
-        "an offer recorded here was ignored"
+        waiting
+            .iter()
+            .map(|one| one.at.is_some())
+            .collect::<Vec<_>>(),
+        [false, true, true],
+        "only a password moved well after the offer ends it"
     );
-    assert_eq!(
-        waiting.get(1).and_then(|o| o.at),
-        Some(on("2026-08-30T11:00:00.0000000Z")),
-        "the later of the two dates was not the one taken"
-    );
+    assert_eq!(names(&spent.withdrawn), ["bo", "cy"]);
 }
 
 /// An offer made at `offered` that runs out at `lapses`.
@@ -231,86 +201,74 @@ fn lasting(offered: &str, lapses: &str) -> Offer {
     }
 }
 
-/// The record keeps the offers still out, and the one just made.
-#[test]
-fn the_record_keeps_only_the_offers_still_out() {
-    let household = vec![member("1", "ana", false), member("2", "bo", true)];
-    let offers: Offers = [
-        ("1".to_owned(), offer("2026-08-01T10:00:00Z")),
-        (
-            "2".to_owned(),
-            lasting("2026-08-29T10:00:00Z", "2026-08-31T10:00:00Z"),
-        ),
-        ("3".to_owned(), offer("2026-08-01T10:00:00Z")),
-    ]
-    .into_iter()
-    .collect();
-
-    let kept = recorded(offers, &household, "4", offer("2026-08-30T10:00:00Z"));
-
-    assert_eq!(
-        kept.keys().map(String::as_str).collect::<Vec<_>>(),
-        ["1", "4"],
-        "a claimed or removed account was kept, or the new offer was not"
-    );
+/// The names left on `offers` once what `household` closes is taken off, as `before` was on
+/// record when it was read, on the thirtieth of August.
+fn left(offers: &Offers, before: &Offers, household: &[Member]) -> Vec<String> {
+    let mut held = offers.clone();
+    let seen = Seen {
+        household,
+        offers: before,
+    };
+    closed(&mut held, &seen, on("2026-08-30T10:00:00Z"));
+    held.into_keys().collect()
 }
 
-/// An account claimed only after its offer ran out is kept on the record, so offering
-/// somebody else does not clear it and admit whoever claimed it.
-#[test]
-fn an_account_claimed_after_its_offer_ran_out_stays_on_the_record() {
-    let household = vec![member("2", "bo", true)];
-    let offers: Offers = [(
-        "2".to_owned(),
-        lasting("2026-08-01T10:00:00Z", "2026-08-03T10:00:00Z"),
-    )]
-    .into_iter()
-    .collect();
-
-    let kept = recorded(offers, &household, "4", offer("2026-08-30T10:00:00Z"));
-
-    assert_eq!(
-        kept.keys().map(String::as_str).collect::<Vec<_>>(),
-        ["2", "4"],
-        "an offer claimed after it ran out was cleared by the next one"
-    );
+/// Offers of `each`, made and lapsing when it says.
+fn offers(each: &[(&str, &str, &str)]) -> Offers {
+    each.iter()
+        .map(|(id, offered, lapses)| ((*id).to_owned(), lasting(offered, lapses)))
+        .collect()
 }
 
+/// An offer is closed where its account is gone or was claimed in time. One claimed only
+/// after it ran out stays, so nothing admits whoever claimed it.
 #[test]
 fn an_offer_taken_up_in_time_is_closed_and_one_still_out_is_not() {
-    let household = vec![
+    let household = [
         member("1", "ana", true),
         member("2", "bo", false),
         member("3", "cy", true),
     ];
-    let offers: Offers = [
-        (
-            "1".to_owned(),
-            lasting("2026-08-29T10:00:00Z", "2026-08-31T10:00:00Z"),
-        ),
-        (
-            "2".to_owned(),
-            lasting("2026-08-29T10:00:00Z", "2026-08-31T10:00:00Z"),
-        ),
-        (
-            "3".to_owned(),
-            lasting("2026-08-01T10:00:00Z", "2026-08-03T10:00:00Z"),
-        ),
-        (
-            "9".to_owned(),
-            lasting("2026-08-29T10:00:00Z", "2026-08-31T10:00:00Z"),
-        ),
-    ]
-    .into_iter()
-    .collect();
-
-    let open = closed(offers, &household, on("2026-08-30T10:00:00Z"));
+    let offers = offers(&[
+        ("1", "2026-08-29T10:00:00Z", "2026-08-31T10:00:00Z"),
+        ("2", "2026-08-29T10:00:00Z", "2026-08-31T10:00:00Z"),
+        ("3", "2026-08-01T10:00:00Z", "2026-08-03T10:00:00Z"),
+        ("9", "2026-08-29T10:00:00Z", "2026-08-31T10:00:00Z"),
+    ]);
 
     assert_eq!(
-        open.keys().map(String::as_str).collect::<Vec<_>>(),
+        left(&offers, &offers, &household),
         ["2", "3"],
         "the record did not keep exactly the unclaimed offer and the one claimed late"
     );
+}
+
+/// An offer recorded or changed since the household was read is not one that reading can
+/// close, whether its account was not there yet or was still claimed then.
+#[test]
+fn an_offer_recorded_since_the_household_was_read_stays() {
+    let household = [member("1", "ana", true)];
+    let before = offers(&[("1", "2026-08-28T10:00:00Z", "2026-08-30T09:00:00Z")]);
+    let since = offers(&[
+        ("1", "2026-08-29T10:00:00Z", "2026-08-31T10:00:00Z"),
+        ("4", "2026-08-29T10:00:00Z", "2026-08-31T10:00:00Z"),
+    ]);
+
+    assert_eq!(left(&since, &before, &household), ["1", "4"]);
+    assert!(left(&since, &since, &household).is_empty());
+}
+
+/// An offer recorded a moment before the household was read stays: a reset is written down
+/// before its password comes off, so its account still reads as claimed.
+#[test]
+fn an_offer_recorded_a_moment_ago_stays() {
+    let household = [member("1", "ana", true), member("2", "bo", true)];
+    let offers = offers(&[
+        ("1", "2026-08-30T09:59:58Z", "2026-09-01T09:59:58Z"),
+        ("2", "2026-08-30T09:00:00Z", "2026-09-01T09:00:00Z"),
+    ]);
+
+    assert_eq!(left(&offers, &offers, &household), ["1"]);
 }
 
 #[test]

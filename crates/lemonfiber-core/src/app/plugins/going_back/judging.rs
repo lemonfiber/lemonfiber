@@ -51,8 +51,8 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
         at: &at,
     };
     let manifest = shipped(change, &returning)?;
-    let stack = crate::app::project::directory(ctx)
-        .ok_or_else(|| cannot(&change.target, "This machine has no stack directory", SETUP))?;
+    let homeless = cannot(&change.target, "This machine has no stack directory", SETUP);
+    let stack = crate::app::project::directory(ctx).ok_or(homeless)?;
     crate::app::project::unedited(ctx)?;
     let running = ctx.seams.engine.list(&ctx.settings.project).await;
     running.map_err(|why| {

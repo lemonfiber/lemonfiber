@@ -526,3 +526,34 @@ async fn a_file_of_the_cores_keys_that_does_not_read_is_said_with_why() {
         landed.settled
     );
 }
+
+/// A copy without lemonfiber's configuration has no key to correct, and one with something a hold
+/// would be taken on that cannot go is a fault.
+#[tokio::test]
+async fn a_copy_is_corrected_only_where_it_holds_the_configuration() {
+    let restoring = restoring("reviving-elsewhere", None, None);
+    let standing = restoring.standing().await;
+    let elsewhere = restoring.config.join("elsewhere");
+
+    assert!(standing
+        .staged(&[(elsewhere.clone(), elsewhere.clone())])
+        .is_ok());
+    assert!(standing
+        .staged(&[(restoring.config.clone(), elsewhere)])
+        .is_ok());
+    assert_eq!(of_the_core(&restoring.copy), Some(1));
+
+    let held = restoring.copy.join("keys.json.lock/in-the-way");
+    assert!(std::fs::create_dir_all(held).is_ok());
+    assert!(restoring.staged(&standing).is_err());
+}
+
+/// Keys that could not be read once everything was in place leave a restore that overwrote.
+#[test]
+fn a_restore_whose_keys_do_not_read_afterwards_is_said_to_have_overwritten() {
+    let unread = crate::app::restore::refusals::corrupt(&crate::archive::Fault::new("cut short"));
+
+    let refused = Refused::settled(Err(Box::new(unread))).err();
+
+    assert!(refused.is_some_and(|refused| refused.overwrote));
+}
