@@ -78,6 +78,7 @@ pub mod receiving;
 pub mod registered;
 pub mod remembering;
 pub mod rendering;
+pub mod rooted;
 pub mod scratch;
 pub mod serving;
 pub mod shelved;

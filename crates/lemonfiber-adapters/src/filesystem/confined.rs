@@ -79,6 +79,14 @@ impl Confined for Disk {
     fn removed(&self, path: &Path, within: &Path) -> Result<(), Fault> {
         beneath::removed(path, within).map_err(|refusal| fault(refusal, path, within))
     }
+
+    fn rooted(&self, path: &Path, within: &Path) -> bool {
+        beneath::rooted(path, within)
+    }
+
+    fn handed(&self, path: &Path, within: &Path, (uid, gid): (u32, u32)) -> Result<(), Fault> {
+        beneath::handed(path, within, uid, gid).map_err(|refusal| fault(refusal, path, within))
+    }
 }
 
 /// What an opened handle turned out to be, against the name it was opened by.

@@ -291,7 +291,7 @@ fn a_start_that_ended_before_it_settled_refuses_for_each_part_it_stopped_unclaim
         refused.detail,
         Some(
             "trackarr, claimed through trackarr-adapter: nobody holds it; the start then ended \
-             before it settled: the start fell over"
+             before it settled: the start fell over: it fell over"
                 .to_owned()
         )
     );

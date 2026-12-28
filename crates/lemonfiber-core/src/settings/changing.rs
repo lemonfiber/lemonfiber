@@ -90,9 +90,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     let overwrites = writing::regenerated(ctx, &manifest, &register, &chosen, &after)?;
     let waiting = super::run::waiting_after(ctx, &manifest, installed, &changing);
     let (starts, deferred) = starting(ctx, (&manifest, installed), &regenerates, &waiting).await;
-    let restarts = restarting::running(ctx, &unstarted(&regenerates, &starts))
-        .await
-        .unwrap_or_default();
+    let (restarts, unread) = restarting::reading(ctx, &unstarted(&regenerates, &starts)).await;
     let standing = offer(&settings, &regenerates, &restarts, &starts);
     let mut change = SettingChange {
         settings,
@@ -102,7 +100,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         deferred,
         applied: false,
         agreement: standing.clone(),
-        unrestarted: None,
+        unrestarted: unread,
         proved: Vec::new(),
         stopped: Vec::new(),
         unstopped: Vec::new(),
@@ -120,7 +118,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     };
     let moved = crate::agreement::differs(answered, &standing, &OFFERED);
     if !moved.is_empty() {
-        return Err(Box::new(offer_moved(&changing, &moved, &standing)));
+        return Err(Box::new(offer_moved(&changing, &moved, &change)));
     }
     if ctx.dry_run {
         return Ok(only_read(ctx, &manifest, installed, change).await);
@@ -210,8 +208,8 @@ async fn written(
     };
     change.applied = true;
     let addressed = [change.restarts.clone(), change.starts.clone()].concat();
-    let mut first;
-    (change.unrestarted, first) = restarting::first_started(ctx, &addressed).await;
+    let (unrestarted, mut first) = restarting::first_started(ctx, &addressed).await;
+    change.unrestarted = restarting::both(change.unrestarted.take(), unrestarted);
     if let Some(seeded) = seeded {
         first.unclaimed.extend(seeded.stopped);
         first.unstopped.extend(seeded.unstopped);
@@ -513,9 +511,13 @@ fn already(asked: &BTreeMap<&str, Option<&str>>) -> Problem {
     .in_state(State::Guided)
 }
 
-fn offer_moved(changing: &BTreeMap<&str, Option<&str>>, moved: &[&str], standing: &str) -> Problem {
+fn offer_moved(
+    changing: &BTreeMap<&str, Option<&str>>,
+    moved: &[&str],
+    standing: &SettingChange,
+) -> Problem {
     let setting = listed(changing);
-    Problem::new(
+    let refusal = Problem::new(
         SETTINGS_MOVED,
         format!("That change was agreed to against a different reading of {setting}"),
         format!(
@@ -524,9 +526,13 @@ fn offer_moved(changing: &BTreeMap<&str, Option<&str>>, moved: &[&str], standing
             moved.join(" and ")
         ),
         Remedy::new("Read the change again, and answer the name it prints")
-            .with_detail(format!("the offer standing now is {standing}")),
+            .with_detail(format!("the offer standing now is {}", standing.agreement)),
     )
-    .in_state(State::Guided)
+    .in_state(State::Guided);
+    match &standing.unrestarted {
+        Some(unread) => refusal.with_detail(unread),
+        None => refusal,
+    }
 }
 
 #[cfg(test)]

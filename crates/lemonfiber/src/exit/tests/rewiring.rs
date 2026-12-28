@@ -49,8 +49,8 @@ fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come
 }
 
 #[test]
-fn a_setting_changed_and_left_unrestarted_is_a_failure() {
-    let report = |unrestarted: Option<&str>| {
+fn a_setting_changed_and_left_unrestarted_is_a_failure_and_a_reading_that_says_so_is_not() {
+    let report = |unrestarted: Option<&str>, applied: bool| {
         Outcome::Settings(lemonfiber_core::model::SettingsReport {
             settings: Vec::new(),
             secrets: Vec::new(),
@@ -66,7 +66,7 @@ fn a_setting_changed_and_left_unrestarted_is_a_failure() {
                 }],
                 regenerates: vec!["gluetun".to_owned()],
                 restarts: vec!["gluetun".to_owned()],
-                applied: true,
+                applied,
                 agreement: String::new(),
                 unrestarted: unrestarted.map(str::to_owned),
                 proved: Vec::new(),
@@ -88,18 +88,22 @@ fn a_setting_changed_and_left_unrestarted_is_a_failure() {
         })
     };
     assert_eq!(
-        shown(settled(&report(None))),
+        shown(settled(&report(None, true))),
         shown(std::process::ExitCode::SUCCESS)
     );
     assert_eq!(
-        shown(settled(&report(Some("the engine is not running")))),
+        shown(settled(&report(Some("the engine is not running"), true))),
         shown(std::process::ExitCode::from(FAILURE))
+    );
+    assert_eq!(
+        shown(settled(&report(Some("what runs could not be read"), false))),
+        shown(std::process::ExitCode::SUCCESS)
     );
 }
 
 #[test]
-fn a_secret_entered_and_left_unrestarted_is_a_failure() {
-    let report = |unrestarted: Option<&str>| {
+fn a_secret_entered_and_left_unrestarted_is_a_failure_and_a_rehearsal_that_says_so_is_not() {
+    let report = |unrestarted: Option<&str>, held: bool| {
         Outcome::Settings(lemonfiber_core::model::SettingsReport {
             settings: Vec::new(),
             secrets: Vec::new(),
@@ -109,7 +113,7 @@ fn a_secret_entered_and_left_unrestarted_is_a_failure() {
                 whose: lemonfiber_core::model::Owner::Namespace {
                     namespace: "gluetun".to_owned(),
                 },
-                held: true,
+                held,
                 restarts: Vec::new(),
                 starts: vec!["gluetun".to_owned()],
                 deferred: Vec::new(),
@@ -129,12 +133,16 @@ fn a_secret_entered_and_left_unrestarted_is_a_failure() {
         })
     };
     assert_eq!(
-        shown(settled(&report(None))),
+        shown(settled(&report(None, true))),
         shown(std::process::ExitCode::SUCCESS)
     );
     assert_eq!(
-        shown(settled(&report(Some("the engine is not running")))),
+        shown(settled(&report(Some("the engine is not running"), true))),
         shown(std::process::ExitCode::from(FAILURE))
+    );
+    assert_eq!(
+        shown(settled(&report(Some("what runs could not be read"), false))),
+        shown(std::process::ExitCode::SUCCESS)
     );
 }
 
@@ -205,9 +213,9 @@ fn a_secret_whose_owed_proofs_did_not_hold_or_went_unasked_is_a_failure() {
 }
 
 #[test]
-fn a_setting_refused_by_name_is_a_validation_failure() {
+fn a_setting_refused_by_name_is_a_validation_failure_and_one_a_reader_missed_a_failure() {
     use lemonfiber_core::reconfigure::{Consent, Review};
-    let report = |review: Option<Review>| {
+    let reaching = |review: Option<Review>, consumers| {
         Outcome::Config(lemonfiber_core::model::ConfigReport {
             settings: Vec::new(),
             decisions: Vec::new(),
@@ -217,9 +225,10 @@ fn a_setting_refused_by_name_is_a_validation_failure() {
             rehearsed: false,
             consequence: None,
             review,
-            consumers: Vec::new(),
+            consumers,
         })
     };
+    let report = |review| reaching(review, Vec::new());
     let consent = Consent {
         settled: true,
         rehearsing: false,
@@ -236,4 +245,9 @@ fn a_setting_refused_by_name_is_a_validation_failure() {
             shown(std::process::ExitCode::SUCCESS)
         );
     }
+    let fell = lemonfiber_core::credential::Propagation::failed("gluetun", "it did not come up");
+    assert_eq!(
+        shown(settled(&reaching(Some(proposed()), vec![fell]))),
+        shown(std::process::ExitCode::from(FAILURE))
+    );
 }

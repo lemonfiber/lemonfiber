@@ -253,18 +253,40 @@ pub(super) fn pausing(report: &lemonfiber_core::bandwidth::Pauses) -> ExitCode {
 
 /// The exit code a question about the credentials earns.
 ///
-/// Only a rotation that was asked for and did not land is a failure. A reading is a
-/// question; a reveal either printed or said why it did not; a rehearsal was never
-/// asked to replace anything; and a rotation that landed but left a consumer waiting
+/// A rotation that was asked for and did not land, or that did not reach everything that reads
+/// it, is a failure, and a reveal that showed no value earns `VALIDATION`: it was asked for one
+/// value and gave none, and a script that read that as done would go on with nothing. A reading
+/// is a question; a rehearsal was never asked to replace anything; and a rotation that landed
+/// but left a consumer waiting
 /// on a restart is reported in words rather than as a failure, because nothing went
 /// wrong — the operator has one more command to run and the report names it.
 pub(super) fn rotating(inventory: &lemonfiber_core::credential::Inventory) -> ExitCode {
+    if unshown(inventory).is_some() {
+        return ExitCode::from(VALIDATION);
+    }
     match &inventory.rotated {
-        Some(rotated) if rotated.failed() => ExitCode::from(FAILURE),
+        Some(rotated) if rotated.failed() || !rotated.stranded().is_empty() => {
+            ExitCode::from(FAILURE)
+        }
         // No rotation was asked for, one was only rehearsed, or one landed. None is a
         // fault, so they answer alike rather than through arms saying the same thing.
         None | Some(_) => ExitCode::SUCCESS,
     }
+}
+
+/// Why the value a reveal asked for was not shown, as the error stream says it, or nothing
+/// where it was shown or none was asked for.
+pub(crate) fn unshown(inventory: &lemonfiber_core::credential::Inventory) -> Option<String> {
+    let revealed = inventory
+        .revealed
+        .as_ref()
+        .filter(|revealed| revealed.value.is_none())?;
+    let why = if revealed.warning == lemonfiber_core::credential::SHOULDER {
+        "it is shown once `--confirm` says you have read the warning."
+    } else {
+        &revealed.warning
+    };
+    Some(format!("No value was shown for {}: {why}", revealed.name))
 }
 
 /// The exit code an accounting of the disk earns.

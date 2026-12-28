@@ -112,6 +112,8 @@ mod signing;
 mod pinning;
 mod planned;
 pub(crate) use planned::beside;
+mod surveyed;
+pub(crate) use surveyed::{beside_waiting, read_beside};
 mod colliding;
 mod forming;
 mod twice;

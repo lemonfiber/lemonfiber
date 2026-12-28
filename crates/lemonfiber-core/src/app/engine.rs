@@ -483,7 +483,7 @@ async fn worked(
         if output.succeeded() {
             settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
         } else {
-            fell_short_into(ctx, &manifest, &mut report).await;
+            fell_short_into(ctx, &manifest, &mut report, &addressed).await;
             report.first = first::started(ctx, &held, &addressed).await;
         }
     }
