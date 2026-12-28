@@ -215,7 +215,7 @@ async fn filled(
     let mut state = BTreeMap::new();
     for placed in moved(was, to) {
         let copy = copy_of(into, &placed.service);
-        let held = state::out(ctx, stack, placed, (&copy, stamp)).await?;
+        let held = state::out(ctx, stack, placed, &copy).await?;
         state.insert(placed.service.clone(), held);
     }
     let shipped = super::kept::root(ctx, &was.plugin).unwrap_or_default();
@@ -444,7 +444,7 @@ async fn returned(ctx: &Ctx, aside: &Aside, stack: &Path) -> Vec<Left> {
     let mut missing = Vec::new();
     for (service, held) in &aside.state {
         let copy = copy_of(&kept, service);
-        if let Err(why) = state::back(ctx, stack, (service, held), &copy).await {
+        if let Err(why) = state::back(ctx, stack, (service, held), (&copy, &[])).await {
             missing.push(Left {
                 target: service.clone(),
                 because: format!("its data from before the update could not be put back: {why}"),

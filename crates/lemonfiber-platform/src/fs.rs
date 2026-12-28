@@ -365,6 +365,55 @@ pub fn volume(_at: &Path, _meta: &Metadata) -> Option<u64> {
     Some(0)
 }
 
+/// Whether something is mounted at the directory `at`, itself no link: it cannot be renamed
+/// then.
+#[must_use]
+pub fn is_mount_point(at: &Path) -> bool {
+    let on = |path: &Path| {
+        std::fs::symlink_metadata(path)
+            .ok()
+            .and_then(|meta| volume(path, &meta))
+    };
+    is_mount_root(at)
+        || at
+            .parent()
+            .is_some_and(|above| on(at).is_some() && on(at) != on(above))
+}
+
+/// Whether the kernel says that a mount begins at `at`, one of the same volume included.
+#[cfg(target_os = "linux")]
+fn is_mount_root(at: &Path) -> bool {
+    use rustix::fs::{statx, AtFlags, StatxAttributes, StatxFlags, CWD};
+    statx(CWD, at, AtFlags::SYMLINK_NOFOLLOW, StatxFlags::empty())
+        .is_ok_and(|read| read.stx_attributes.contains(StatxAttributes::MOUNT_ROOT))
+}
+
+/// Nothing, where the platform does not say it of a directory.
+#[cfg(not(target_os = "linux"))]
+const fn is_mount_root(_at: &Path) -> bool {
+    false
+}
+
+/// Whether this platform says that a file has an access list.
+pub const SAYS_ACCESS_LISTS: bool = cfg!(target_os = "linux");
+
+/// Whether the file or directory at `at` has an access list, one its new files begin with
+/// included. A link has none.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn has_access_list(at: &Path) -> bool {
+    ["system.posix_acl_access", "system.posix_acl_default"]
+        .into_iter()
+        .any(|list| rustix::fs::lgetxattr_query(at, list).is_ok_and(|size| size > 0))
+}
+
+/// Never, where the platform does not say it.
+#[cfg(not(target_os = "linux"))]
+#[must_use]
+pub const fn has_access_list(_at: &Path) -> bool {
+    false
+}
+
 /// The file at `at`, read as `meta`, as Unix numbers it: its inode and how many names
 /// point at it.
 #[cfg(unix)]

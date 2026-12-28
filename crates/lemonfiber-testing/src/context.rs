@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::platform::Environment;
-use lemonfiber_core::ports::docker::{Engine, EngineVolumes, Images, Networks};
+use lemonfiber_core::ports::docker::{Engine, EngineVolumes, Images, Networks, Trees};
 use lemonfiber_core::ports::http::Http;
 use lemonfiber_core::ports::process::Runner;
 use lemonfiber_core::ports::{Clock, FileSystem};
@@ -106,6 +106,7 @@ pub struct Context {
     images: Option<Arc<dyn Images>>,
     networks: Option<Arc<dyn Networks>>,
     engine_volumes: Option<Arc<dyn EngineVolumes>>,
+    trees: Option<Arc<dyn Trees>>,
     http: Option<Arc<dyn Http>>,
     stack: Source,
     settings: Settings,
@@ -128,6 +129,7 @@ pub fn a_context() -> Context {
         images: None,
         networks: None,
         engine_volumes: None,
+        trees: None,
         http: None,
         stack,
         settings: Settings::default(),
@@ -207,6 +209,14 @@ impl Context {
         self
     }
 
+    /// The engine a service's own directories are handed over by, with the owner of each
+    /// file, where a test does not ask who owns them.
+    #[must_use]
+    pub fn trees(mut self, trees: Arc<dyn Trees>) -> Self {
+        self.trees = Some(trees);
+        self
+    }
+
     /// The stack it reads.
     #[must_use]
     pub fn over(mut self, stack: Source) -> Self {
@@ -263,6 +273,9 @@ impl Context {
             engine_volumes: self
                 .engine_volumes
                 .unwrap_or_else(|| lemonfiber_fixtures::volumed::Volumed::none()),
+            trees: self
+                .trees
+                .unwrap_or_else(|| lemonfiber_fixtures::handing::Handing::willing()),
             http: self
                 .http
                 .unwrap_or_else(|| lemonfiber_fixtures::http::Fake::silent()),

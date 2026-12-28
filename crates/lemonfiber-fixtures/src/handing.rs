@@ -7,15 +7,15 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use lemonfiber_platform::fs::{numbered, set_mode_at};
+use lemonfiber_platform::fs::{numbered, owned, set_mode_at};
 use lemonfiber_ports::docker::{Failure, Giving, Owner, Taking, Trees, Unmoved, TREES};
 use tar::EntryType;
 
 /// The owner, the group and the mode of a file, by number.
 pub type Owned = (u64, u64, u32);
 
-/// Who owns what nobody gave to anybody.
-const NOBODYS: Owned = (1000, 1000, 0o644);
+/// Who owns what nobody gave to anybody, which has the mode it has on the disk.
+const NOBODYS: (u64, u64) = (1000, 1000);
 
 /// The fake.
 #[derive(Debug, Default)]
@@ -65,7 +65,7 @@ impl Handing {
         number(path)
             .zip(self.owners.lock().ok())
             .and_then(|(file, owners)| owners.get(&file).copied())
-            .unwrap_or(NOBODYS)
+            .unwrap_or_else(|| (NOBODYS.0, NOBODYS.1, mode(path)))
     }
 
     /// Each service whose directories were reached, and whether they were written.
@@ -144,10 +144,10 @@ impl Handing {
             let header = entry.header().clone();
             if header.entry_type() == EntryType::Directory {
                 std::fs::create_dir_all(&at)?;
-                set_mode_at(&at, header.mode()? & 0o777)?;
             } else {
                 std::io::copy(&mut entry, &mut std::fs::File::create(&at)?)?;
             }
+            set_mode_at(&at, header.mode()? & 0o777)?;
             let user = self.mapped.unwrap_or(header.uid()?);
             self.give(&at, (user, header.gid()?, header.mode()?));
         }
@@ -159,6 +159,14 @@ impl Handing {
 fn number(path: &Path) -> Option<u64> {
     let meta = std::fs::symlink_metadata(path).ok()?;
     Some(numbered(path, &meta).file)
+}
+
+/// The mode the platform gives the file at `path`, or an everyday one where it gives none.
+fn mode(path: &Path) -> u32 {
+    std::fs::symlink_metadata(path)
+        .ok()
+        .and_then(|meta| owned(&meta))
+        .map_or(0o755, |owned| owned.mode & 0o7777)
 }
 
 /// What went wrong on this machine, as the engine's client says it.

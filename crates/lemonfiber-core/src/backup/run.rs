@@ -13,12 +13,13 @@
 //! block of a backup rather than a command run against a running stack.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use serde::Serialize;
 
 use crate::archive::{Archive, Archiving, Fault, Found};
 use crate::backup::{self, Grounds, Item, Manifest, Pace, Part, Plan, Ran, Retention, Scope};
-use crate::copying::Starting;
+use crate::copying::{Meter, Starting, What};
 use crate::error::Problem;
 use crate::instant::Instant;
 
@@ -147,7 +148,13 @@ pub async fn capture(
     }
     let (plan, missing) = plan.holding(held, &empty);
 
-    let space = roomy(archive, &dir, &plan).await?;
+    let space = archive
+        .space(&dir, &plan.items)
+        .await
+        .map_err(|fault| Box::new(not_measured(&fault)))?;
+    if !space.fits(HEADROOM) {
+        return Err(Box::new(no_room(space)));
+    }
 
     let manifest = Manifest::describe(&plan, product_version, stamp, data_root);
     let name = archive_name(&scope, stamp);
@@ -163,7 +170,17 @@ pub async fn capture(
             rehearsed: true,
         });
     }
-    packed(archive, (&dest, &manifest), &plan, space, starting).await?;
+    let meter = starting.begin(What::Backup, scope.clone(), space.needed, plan.areas());
+    let written = archive
+        .write(
+            &dest,
+            &manifest,
+            &plan.items,
+            Arc::clone(&meter) as Arc<dyn Meter>,
+        )
+        .await;
+    drop(meter);
+    written.map_err(|fault| Box::new(not_written(&fault)))?;
 
     let pruned = prune(&dir, taking.retention, &scope, &name, archive).await;
 
@@ -286,22 +303,15 @@ async fn held(archive: &dyn Archive, plan: &Plan) -> Result<(Vec<Item>, Vec<Item
         .filter(|(part, found)| **found == Found::Empty && part.service.is_some())
         .map(|(part, _)| part.item.clone())
         .collect();
-    Ok((filled(archive, &plan.items).await?, empty))
-}
-
-/// Each of `items` that holds a file to copy.
-///
-/// # Errors
-///
-/// Returns the refusal where one could not be read.
-async fn filled(archive: &dyn Archive, items: &[Item]) -> Result<Vec<Item>, Box<Problem>> {
-    let found = archive.found(items).await;
-    let found = found.map_err(|fault| Box::new(unread::shut(&fault)))?;
-    let held = items.iter().zip(found);
-    Ok(held
+    let found = archive.found(&plan.items).await.map_err(refused)?;
+    let held = plan
+        .items
+        .iter()
+        .zip(found)
         .filter(|(_, found)| *found == Found::Held)
         .map(|(item, _)| item.clone())
-        .collect())
+        .collect();
+    Ok((held, empty))
 }
 
 /// Every path beneath a service's configuration directory `known` says it rebuilds, as the
@@ -492,16 +502,14 @@ async fn surplus(
 }
 
 mod refusing;
+pub(crate) mod room;
 pub(crate) mod spared;
 mod started;
 mod unread;
-mod writing;
 
 pub use refusing::REFUSALS;
-use refusing::{nothing_to_keep, nowhere_to_keep};
+use refusing::{no_room, not_measured, not_written, nothing_to_keep, nowhere_to_keep};
 use started::started;
-pub(crate) use writing::set_aside;
-use writing::{packed, roomy};
 
 #[cfg(test)]
 mod tests;

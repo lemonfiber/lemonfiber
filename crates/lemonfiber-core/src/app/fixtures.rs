@@ -50,8 +50,6 @@ pub(crate) struct FakeArchive {
     pub(crate) remove: Result<(), Fault>,
     pub(crate) manifest: Result<Manifest, Fault>,
     pub(crate) extract: Result<(), Fault>,
-    /// How many archives it unpacks before unpacking comes to what `extract` says.
-    pub(crate) unpacks: usize,
     pub(crate) written: Mutex<Vec<PathBuf>>,
     pub(crate) removed: Mutex<Vec<String>>,
     pub(crate) extracted: Mutex<Vec<PathBuf>>,
@@ -65,7 +63,7 @@ pub(crate) struct FakeArchive {
     /// A file made a directory once what runs before the commit has run, so nothing can
     /// be written there.
     pub(crate) blocking: Option<PathBuf>,
-    /// Whether what it is asked to write is copied there, and put back when it is unpacked.
+    /// Whether an archive is a directory whose files are put back when it is unpacked.
     pub(crate) carrying: bool,
 }
 
@@ -86,7 +84,6 @@ impl FakeArchive {
             remove: Ok(()),
             manifest: Ok(manifest_of(CURRENT, SCHEMA)),
             extract: Ok(()),
-            unpacks: 0,
             written: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
             extracted: Mutex::new(Vec::new()),
@@ -98,7 +95,7 @@ impl FakeArchive {
         }
     }
 
-    /// The same archive, copying the files it is asked to write and putting them back.
+    /// The same archive, putting back the files of the directory it is asked to unpack.
     pub(crate) fn carrying() -> Self {
         Self {
             carrying: true,
@@ -177,15 +174,6 @@ impl FakeArchive {
         }
         self.write.clone()
     }
-
-    /// [`Self::record`], with each of `items` copied to `dest` where it carries its files.
-    fn carried_out(&self, dest: &Path, items: &[Item]) -> Result<(), Fault> {
-        self.record(dest)?;
-        if self.carrying {
-            carried::out(dest, items);
-        }
-        Ok(())
-    }
 }
 
 /// The version a test restores against unless it is about a version gap.
@@ -210,8 +198,6 @@ impl Archive for FakeArchive {
                 Found::Absent
             } else if self.empty.contains(&item.source) {
                 Found::Empty
-            } else if self.carrying {
-                carried::found(item)
             } else {
                 Found::Held
             }
@@ -224,10 +210,10 @@ impl Archive for FakeArchive {
         &self,
         dest: &Path,
         _manifest: &Manifest,
-        items: &[Item],
+        _items: &[Item],
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<(), Fault> {
-        self.carried_out(dest, items)
+        self.record(dest)
     }
     async fn write_files(&self, dest: &Path, _files: &[(String, String)]) -> Result<(), Fault> {
         self.record(dest)
@@ -274,9 +260,11 @@ fn unpacked(
     targets: &[(String, PathBuf)],
     ready: crate::archive::Ready,
 ) -> Result<(), Fault> {
-    let sound = archive.extractions().len() < archive.unpacks;
-    let failing = archive.extract.as_ref();
-    if !sound && failing.is_err_and(|fault| !fault.committed) {
+    if archive
+        .extract
+        .as_ref()
+        .is_err_and(|fault| !fault.committed)
+    {
         return archive.extract.clone();
     }
     if let Some(spoiled) = &archive.spoiling {
@@ -347,9 +335,7 @@ fn extract(archive: &FakeArchive, src: &Path, targets: &[(String, PathBuf)]) -> 
         .aimed
         .lock()
         .map(|mut aimed| aimed.push(targets.iter().map(|(within, _)| within.clone()).collect()));
-    if archive.extractions().len() > archive.unpacks {
-        archive.extract.clone()?;
-    }
+    archive.extract.clone()?;
     if archive.carrying {
         carried::back(src, targets);
     }
