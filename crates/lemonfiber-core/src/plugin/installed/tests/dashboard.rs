@@ -7,7 +7,7 @@ fn a_service_shows_the_dashboard_line_and_icon_its_wiring_names_or_its_own() {
     let named = installed(|manifest| {
         for wiring in &mut manifest.wirings {
             wiring.dashboard_description = Some("Comics".to_owned());
-            wiring.dashboard_icon = Some("mdi-book-open".to_owned());
+            wiring.dashboard_icon = Some("kavita.png".to_owned());
         }
     });
     let one = placed(named.as_ref(), "komga");
@@ -17,7 +17,7 @@ fn a_service_shows_the_dashboard_line_and_icon_its_wiring_names_or_its_own() {
     );
     assert_eq!(
         one.as_ref().and_then(|one| one.icon.as_deref()),
-        Some("mdi-book-open")
+        Some("kavita.png")
     );
 
     let own = placed(whole().as_ref(), "komga");

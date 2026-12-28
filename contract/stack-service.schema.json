@@ -86,7 +86,7 @@
         },
         "hidden": {"description": "Whether it has no entry.", "type": "boolean"},
         "icon": {
-          "description": "The icon it shows, from the dashboard's own icon set.",
+          "description": "The picture it shows, by its file name in the set this build carries.",
           "type": ["string", "null"]
         }
       },
