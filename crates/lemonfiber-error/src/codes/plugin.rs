@@ -524,7 +524,7 @@ codes! {
     }
     /// Raised where a plugin is asked nothing of a capability, since it answered outside that
     /// contract.
-    OUTSIDE_ITS_CONTRACT = "PLUGIN-57" {
+    OUTSIDE_ITS_CONTRACT = "PLUGIN-60" {
         severity: Error,
         status: 500,
         since: "0.20.0",
