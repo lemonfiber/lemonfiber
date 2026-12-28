@@ -26,20 +26,24 @@ pub(crate) async fn up(
     up_from(ctx, installed, stack, held, None).await
 }
 
-/// [`up`], from the project written at `project` in place of the stack's own where one is.
+/// [`up`], from the project `files` write in place of the stack's own where they are given,
+/// with nothing that runs inside the network of one of its services and no label saying what
+/// each container was created from, so the next start creates it again.
 pub(crate) async fn up_from(
     ctx: &Ctx,
     installed: &Installed,
     stack: &Path,
     held: &[String],
-    project: Option<&Path>,
+    files: Option<&[String]>,
 ) -> Option<String> {
     let addressed = Addressed::of(ctx, installed);
-    let services = addressed.but(held);
+    let mut services = addressed.but(held);
     if services.is_empty() {
         return None;
     }
-    let services = crate::app::project::with_running_insiders(ctx, &services).await;
+    if files.is_none() {
+        services = crate::app::project::with_running_insiders(ctx, &services).await;
+    }
     let start = Action::Start(services.clone());
     if let Err(refused) = readied(
         ctx,
@@ -51,13 +55,11 @@ pub(crate) async fn up_from(
     {
         return Some(refused.summary);
     }
-    let own = stack.join(crate::project::FILE).display().to_string();
-    let mut command = invocation(ctx, &addressed, stack, &start);
-    for (word, at) in command.iter_mut().zip(project.into_iter().cycle()) {
-        if *word == own {
-            *word = at.display().to_string();
-        }
-    }
+    let own = invocation(ctx, &addressed, stack, &start);
+    let command = match files {
+        Some(files) => crate::stack::compose::read_from(own, files),
+        None => own,
+    };
     match pulled(ctx, &command).await {
         Ok(output) if output.succeeded() => None,
         Ok(refused) => Some(format!(

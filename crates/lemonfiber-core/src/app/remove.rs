@@ -14,7 +14,7 @@
 //! removing anybody, and the removal reads it again when it runs and refuses where
 //! anything moved, so a yes agrees to the cost that was read.
 
-use crate::app::Ctx;
+use crate::app::{engine, Ctx};
 use crate::error::codes::remove::REMOVAL_MOVED;
 use crate::model::{HouseholdRemoval, Revoked};
 use crate::ports::service::Member;
@@ -29,13 +29,38 @@ const OFFERED: [&str; 3] = [
 /// Remove somebody from the household, or — until its offer is answered — say what that
 /// would cost.
 ///
+/// A removal that goes ahead holds the stack, so it meets no update half-way, whose data of
+/// before may still come back with them in it.
+///
 /// # Errors
 ///
 /// Returns a [`Problem`](crate::error::Problem) where the stack has no media server,
 /// where it will not answer, where nobody is named, where nobody by that name is here,
-/// where the account named administers the server, or where the offer answered is not
-/// the one a reading makes now.
+/// where the account named administers the server, where the offer answered is not the one
+/// a reading makes now, or where another operation holds the stack longer than this waits.
 pub(crate) async fn remove(
+    ctx: &Ctx,
+    name: String,
+    agreement: Option<&str>,
+) -> Result<HouseholdRemoval, Box<crate::error::Problem>> {
+    if agreement.is_none() {
+        return asked(ctx, name, None).await;
+    }
+    let claim = engine::claimed(ctx, REMOVING).await?;
+    let removed = Box::pin(async {
+        super::plugins::aside::mended_under(ctx, &claim).await?;
+        asked(ctx, name, agreement).await
+    })
+    .await;
+    engine::released(claim).await;
+    removed
+}
+
+/// What a removal is called where it holds the stack.
+const REMOVING: &str = "removal of a household member";
+
+/// [`remove`], with the stack held where it goes ahead.
+async fn asked(
     ctx: &Ctx,
     name: String,
     agreement: Option<&str>,
@@ -84,11 +109,13 @@ pub(crate) async fn remove(
     }
 
     crate::screening::leaving(ctx, &manifest, &member.id).await;
+    cost.findings
+        .extend(super::plugins::aside::withdrawn(ctx, &member.id));
     if server.withdraw(&member.id).await.is_err() {
+        super::plugins::aside::stays(ctx, &member.id);
         return Err(Box::new(would_not_remove(&member.name)));
     }
     crate::screening::grants::forgotten(ctx, &member.id);
-    super::plugins::aside::withdrawn(ctx, &member.id);
     ctx.narrator.removed(&member.id).await;
     let revoked =
         also_from_the_request_service(asking.as_ref(), &cost.held, &mut cost.findings).await;

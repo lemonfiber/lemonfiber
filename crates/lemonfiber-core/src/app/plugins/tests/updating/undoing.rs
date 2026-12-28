@@ -308,6 +308,11 @@ async fn an_update_with_no_earlier_version_kept_cannot_be_undone() {
     let said = why(undo(&ctx, first).await.err());
     assert!(said.contains("a later update of it stands"), "{said}");
 
+    let about = root(&ctx).join("komga/about.json");
+    assert!(std::fs::write(about, "{").is_ok());
+    let said = why(undo(&ctx, last(&ctx)).await.err());
+    assert!(said.contains("cannot be read"), "{said}");
+
     assert!(std::fs::remove_dir_all(root(&ctx).join("komga")).is_ok());
     assert!(why(undo(&ctx, last(&ctx)).await.err()).contains("is not kept"));
 

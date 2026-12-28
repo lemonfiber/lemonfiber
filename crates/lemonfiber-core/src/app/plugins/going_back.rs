@@ -23,6 +23,7 @@ mod judging;
 mod refused;
 
 use judging::{judged, Judged};
+pub(super) use refused::cannot;
 
 /// The change on `changes` that says a plugin was updated at `at`: nothing where the run of
 /// that moment updated none, or moved one of the stack's own guards, which is never undone.
@@ -122,7 +123,11 @@ async fn put_back(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> 
     };
     let versions = (&judged.now, &mut judged.would);
     match swapped(ctx, &swapping, versions, &mut judged.account).await? {
-        Swapped::On(_) => Ok(reported(&judged, update, false)),
+        Swapped::On(_, said) => {
+            let mut undone = reported(&judged, update, false);
+            undone.noted.extend(said);
+            Ok(undone)
+        }
         Swapped::Back(shut) => Err(Box::new(refused::unheld(change, &judged.account, &shut))),
     }
 }
