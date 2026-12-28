@@ -96,6 +96,28 @@ pub fn handed_over(
     into.finish()
 }
 
+/// Write `bytes` into `into` as the content of `file`, one of `trees`' files, changed last at
+/// `mtime`: its owner, group and mode stay as the copy put them back.
+///
+/// # Errors
+///
+/// Where `into` cannot be written.
+pub fn replaced(
+    file: &Entry,
+    bytes: &[u8],
+    trees: &[Tree],
+    mtime: u64,
+    into: &mut dyn Write,
+) -> Result<()> {
+    let mut into = tar::Builder::new(into);
+    if let Some(engines) = engines_name(&file.name, trees)? {
+        let mut header = plain(file, mtime);
+        header.set_size(bytes.len() as u64);
+        into.append_data(&mut header, engines, bytes)?;
+    }
+    into.finish()
+}
+
 /// The first thing about a staged copy that is not as the copy it was made from has it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Differs {
@@ -108,7 +130,8 @@ pub struct Differs {
 }
 
 /// Hold `found`, read back from where `kept` was unpacked, to `kept`: by name, size, owner,
-/// group and mode, the set-user and set-group bits of a file expected to be gone.
+/// group and mode, the set-user and set-group bits of a file expected to be gone, and nothing
+/// there that is neither a file nor a directory.
 #[must_use]
 pub fn compared(kept: &Taken, found: &Taken) -> Option<Differs> {
     let by_name = |taken: &Taken, put_back: bool| -> BTreeMap<PathBuf, Said> {
@@ -118,6 +141,13 @@ pub fn compared(kept: &Taken, found: &Taken) -> Option<Differs> {
             .map(|entry| (entry.name.clone(), Said::of(entry, put_back)))
             .collect()
     };
+    if let Some(link) = found.apart.first() {
+        return Some(Differs {
+            name: link.clone(),
+            kept: said(None),
+            found: "neither a file nor a directory".to_owned(),
+        });
+    }
     let (kept, found) = (by_name(kept, true), by_name(found, false));
     kept.keys()
         .chain(found.keys())

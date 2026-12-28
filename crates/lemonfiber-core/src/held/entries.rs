@@ -196,6 +196,24 @@ pub fn copied<W: Write>(
     }
 }
 
+/// The content of the one file the engine's archive `from` of `trees` holds as `name`.
+///
+/// # Errors
+///
+/// Where it cannot be read, or holds no such file.
+pub fn content(from: &mut dyn Read, trees: &[Tree], name: &Path) -> Result<Vec<u8>> {
+    for entry in tar::Archive::new(from).entries()? {
+        let mut entry = entry?;
+        let met = Met::of(&entry, trees)?;
+        if met.is_some_and(|met| met.kind == Kind::File && met.name == name) {
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes)?;
+            return Ok(bytes);
+        }
+    }
+    Err(unknown(name))
+}
+
 /// Append `entry` to `into` with its bytes from `body`, changed last when `header` says.
 fn written<W: Write>(
     into: &mut tar::Builder<W>,

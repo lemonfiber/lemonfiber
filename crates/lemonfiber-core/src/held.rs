@@ -192,6 +192,59 @@ pub struct Staged {
     pub earlier: Vec<PathBuf>,
     /// What nothing needs any more, left by such an act.
     pub discarded: Vec<PathBuf>,
+    /// The moment it was staged at.
+    time: u64,
+}
+
+impl Staged {
+    /// The file the copy holds as `name`.
+    fn file(&self, name: &Path) -> Result<&entries::Entry, Refused> {
+        self.kept
+            .entries
+            .iter()
+            .find(|entry| entry.name == name && entry.size.is_some())
+            .ok_or_else(|| Refused::Here {
+                at: name.to_path_buf(),
+                why: "the copy holds no such file".to_owned(),
+            })
+    }
+
+    /// The content of the one file the copy holds as `name`, as it is staged.
+    ///
+    /// # Errors
+    ///
+    /// Where the copy holds no such file, and where the engine does not hand it over.
+    pub async fn read(&self, engine: &dyn Trees, name: &Path) -> Result<Vec<u8>, Refused> {
+        let (name, trees) = (self.file(name)?.name.clone(), self.service.trees());
+        let staged = self.service.staged();
+        Ok(taking(engine, &self.service.owner, &staged, move |from| {
+            entries::content(from, &trees, &name)
+        })
+        .await?)
+    }
+
+    /// Put `bytes` in the one file the copy holds as `name`, before it is switched. It keeps its
+    /// owner, group and mode, and no link is followed: a staged copy holds none.
+    ///
+    /// # Errors
+    ///
+    /// Where the copy holds no such file, and where the engine does not unpack it.
+    pub async fn write(
+        &self,
+        engine: &dyn Trees,
+        name: &Path,
+        bytes: Vec<u8>,
+    ) -> Result<(), Refused> {
+        let (file, trees, time) = (self.file(name)?.clone(), self.service.trees(), self.time);
+        engine
+            .write(
+                &self.service.owner,
+                &self.service.staged(),
+                Box::new(move |into| returning::replaced(&file, &bytes, &trees, time, into)),
+            )
+            .await?;
+        Ok(())
+    }
 }
 
 /// Stage what the kept archive `opening` holds of `service` beside what it is to replace, at
@@ -222,6 +275,7 @@ pub async fn stage(
         kept,
         earlier: Vec::new(),
         discarded: Vec::new(),
+        time,
     };
     for directory in &staged.service.directories {
         let place = &directory.place;

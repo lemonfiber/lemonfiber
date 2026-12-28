@@ -172,6 +172,23 @@ fn the_first_difference_is_named_with_both_values() {
 }
 
 #[test]
+fn a_link_where_a_copy_was_unpacked_is_a_difference() {
+    let kept = the_services();
+    let found = Taken {
+        apart: vec![PathBuf::from("services/sonarr/shortcut")],
+        ..the_services()
+    };
+    assert_eq!(
+        compared(&kept, &found),
+        Some(Differs {
+            name: PathBuf::from("services/sonarr/shortcut"),
+            kept: "nothing".to_owned(),
+            found: "neither a file nor a directory".to_owned(),
+        })
+    );
+}
+
+#[test]
 fn every_directory_and_no_file_is_handed_over_to_be_emptied() {
     let mut held = the_services();
     held.entries.push(entry("elsewhere", None, 0, 0o700));

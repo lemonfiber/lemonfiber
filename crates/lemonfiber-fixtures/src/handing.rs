@@ -162,7 +162,7 @@ fn number(path: &Path) -> Option<u64> {
 }
 
 /// What went wrong on this machine, as the engine's client says it.
-fn here(error: std::io::Error) -> Unmoved {
+fn here(error: &std::io::Error) -> Unmoved {
     Unmoved::Here {
         reason: error.to_string(),
     }
@@ -180,11 +180,12 @@ impl Trees for Handing {
         let mut archive = tar::Builder::new(Vec::new());
         for (place, tree) in trees.iter().enumerate() {
             let name = Path::new(TREES).join(place.to_string());
-            self.packed(&mut archive, &name, tree).map_err(here)?;
+            self.packed(&mut archive, &name, tree)
+                .map_err(|error| here(&error))?;
         }
-        let archive = archive.into_inner().map_err(here)?;
+        let archive = archive.into_inner().map_err(|error| here(&error))?;
         let mut reading: &mut dyn Read = &mut &*archive;
-        taking(&mut reading).map_err(here)
+        taking(&mut reading).map_err(|error| here(&error))
     }
 
     async fn write(
@@ -196,8 +197,8 @@ impl Trees for Handing {
         self.answers(owner, true)?;
         let mut archive = Vec::new();
         let mut writing: &mut dyn Write = &mut archive;
-        giving(&mut writing).map_err(here)?;
-        self.unpacked(&archive, trees).map_err(here)
+        giving(&mut writing).map_err(|error| here(&error))?;
+        self.unpacked(&archive, trees).map_err(|error| here(&error))
     }
 
     async fn swept(&self, _project: &str) -> std::result::Result<(), Failure> {

@@ -308,3 +308,37 @@ async fn what_the_operator_may_not_empty_is_handed_over_first_and_answered_where
     let open = std::fs::Permissions::from_mode(0o700);
     let _ = std::fs::set_permissions(second.join("inside"), open);
 }
+
+#[tokio::test]
+async fn one_file_of_a_staged_copy_is_read_and_replaced_and_keeps_its_owner() {
+    let (scratch, engine, service) = laid_out("one-file");
+    let archive = copy(&engine, &service).await;
+    let Ok(staged) = stage(engine.as_ref(), &service, &archive, TIME, Arc::new(Unread)).await
+    else {
+        unreachable!("the engine unpacks it")
+    };
+    let database = Path::new("services/sonarr/db");
+
+    let before = staged.read(engine.as_ref(), database).await;
+    let wrote = staged.write(engine.as_ref(), database, b"rows and more".to_vec());
+    assert!(wrote.await.is_ok());
+
+    assert_eq!(before.ok(), Some(b"rows".to_vec()));
+    let there = scratch.path().join("config/sonarr.restoring/db");
+    assert_eq!(text(&there).as_deref(), Some("rows and more"));
+    assert_eq!(engine.owner(&there), (1000, 1000, 0o600));
+    let untouched = scratch.path().join("config/sonarr/db");
+    assert_eq!(text(&untouched).as_deref(), Some("rows"));
+
+    for name in ["services/sonarr/none", "services/sonarr"] {
+        let read = staged.read(engine.as_ref(), Path::new(name)).await;
+        assert!(matches!(read, Err(Refused::Here { .. })), "{name}");
+        let wrote = staged.write(engine.as_ref(), Path::new(name), Vec::new());
+        assert!(matches!(wrote.await, Err(Refused::Here { .. })), "{name}");
+    }
+    engine.stopping_after(0);
+    let read = staged.read(engine.as_ref(), database).await;
+    assert!(matches!(read, Err(Refused::Unmoved(_))));
+    let wrote = staged.write(engine.as_ref(), database, Vec::new());
+    assert!(matches!(wrote.await, Err(Refused::Unmoved(_))));
+}

@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use lemonfiber_fixtures::scratch::Scratch;
 use tar::EntryType;
 
-use super::{copied, measured, Entry, Measured, Tree};
+use super::{content, copied, measured, Entry, Measured, Tree};
 use crate::copying::Meter;
 
 /// What a copy told of its bytes.
@@ -269,4 +269,12 @@ fn what_was_not_asked_for_and_a_name_of_nothing_are_refused() {
             "{said}"
         );
     }
+}
+
+#[test]
+fn one_file_is_read_by_the_name_a_copy_gives_it() {
+    let archive = a_service();
+    let read = |name: &str| content(&mut &*archive, &trees(), Path::new(name));
+    assert_eq!(read("services/sonarr/db").ok(), Some(b"rows".to_vec()));
+    assert!(read("services/sonarr/none").is_err());
 }
