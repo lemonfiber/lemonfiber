@@ -3,7 +3,7 @@
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
     Access, Allowed, Certificate, Failure, Household, Invited, MediaServer, Member, NamedLibrary,
-    Session, SignInCode, Signed, Unrated,
+    Opening, Session, SignInCode, Signed, Unrated,
 };
 
 use super::{Upstream, SERVICE};
@@ -129,6 +129,15 @@ impl Household for Upstream {
             code: "4XQZ".to_owned(),
             approve_at: "https://accounts.example/link".to_owned(),
             lapses_at: lemonfiber_ports::Instant::from_seconds(1_791_533_700),
+        })
+    }
+    async fn opens_without_password(&self, id: &str) -> Result<Opening, Failure> {
+        Ok(match id {
+            "a7f3" => Opening::Asks,
+            "b8e4" => Opening::Opens,
+            _ => Opening::Untried {
+                why: "it is switched off".to_owned(),
+            },
         })
     }
     async fn signed_by_code(&self, id: &str) -> Result<Option<Signed>, Failure> {

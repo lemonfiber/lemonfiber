@@ -13,6 +13,9 @@ use super::Ctx;
 use crate::config::MEDIA_SERVER_ADMIN_USER;
 use crate::plugin::{Installed, Placed};
 use crate::ports::service::Member;
+pub(crate) use opening::Openings;
+
+mod opening;
 
 /// Who was in the household before older data of it comes back.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,10 +24,12 @@ pub(crate) struct Staying {
     pub(crate) now: Option<Vec<Member>>,
     /// Everybody noted as removed since that data was copied, by identity.
     pub(crate) removed: Vec<String>,
+    /// Which of them opened without a password then, where that was tried.
+    pub(crate) opens: Openings,
 }
 
 /// What somebody of the older data was before it came back.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Out {
     /// Removed by lemonfiber.
     Removed,
@@ -37,6 +42,9 @@ pub(crate) enum Out {
     Open,
     /// In it, and with a password in the older data that was taken off since.
     Reset,
+    /// In it, and whether their account in the older data asks for a password could not be
+    /// told, for this reason.
+    Untold(String),
 }
 
 /// Everybody of the older data who does not belong in the household.
@@ -52,6 +60,9 @@ pub(crate) struct Among<'a> {
     /// Each who stays whatever is said of them, whom the older data holds without the password
     /// they have, or may have: nobody but this machine may reach the service until one is set.
     pub(crate) unlocked: Vec<&'a Member>,
+    /// Each who stays with the password of the older data, of whom could not be told whether it
+    /// was taken off since.
+    pub(crate) unsure: Vec<&'a Member>,
     /// Whether anybody but whoever is noted as removed could be told apart.
     pub(crate) is_told: bool,
 }
@@ -64,24 +75,65 @@ impl Staying {
             .await
             .map(|(_, all)| all)
             .filter(|all| all.iter().any(|one| one.access.administrator));
-        Self { now, removed }
+        Self {
+            now,
+            removed,
+            opens: Openings::default(),
+        }
     }
 
-    /// Everybody of `older`, every account the older data holds, who does not belong in the
-    /// household. Where no account the service held before is one of them by its identity, it
-    /// had been set up anew since, and what it said of who is in it tells nothing of them.
-    pub(crate) fn among<'a>(&self, older: &'a [Member]) -> Among<'a> {
+    /// The same, with each account that is switched on in `running`, the version installed,
+    /// tried once without a password, but lemonfiber's own and one whose invitation nobody took
+    /// up yet.
+    pub(crate) async fn trying(
+        mut self,
+        ctx: &Ctx,
+        manifest: &Manifest,
+        running: &Installed,
+    ) -> Self {
+        if let Some((server, now)) = super::targets::identity(ctx, manifest)
+            .await
+            .zip(self.now.as_ref())
+        {
+            self.opens = Openings::tried(ctx, (running, server.as_ref()), now.iter()).await;
+        }
+        self
+    }
+
+    /// Each of `older` whom it matters of whether the older data opens their account without a
+    /// password: whoever is not kept out for another reason.
+    pub(crate) fn asks_of<'a>(&self, older: &'a [Member]) -> impl Iterator<Item = &'a Member> {
+        let telling = self.telling(older);
+        older.iter().filter(move |member| {
+            !matches!(
+                telling.out(member, &Openings::default()),
+                Some(Out::Removed | Out::Gone | Out::Off)
+            )
+        })
+    }
+
+    /// The same, counting what the service said of who is in the household as no answer where
+    /// no account it held is one of `older` by its identity.
+    fn telling(&self, older: &[Member]) -> Self {
         let known = |now: &Vec<Member>| {
             now.iter()
                 .any(|one| older.iter().any(|member| member.id == one.id))
         };
-        let telling = Self {
+        Self {
             now: self.now.clone().filter(known),
-            removed: self.removed.clone(),
-        };
+            ..self.clone()
+        }
+    }
+
+    /// Everybody of `older`, every account the older data holds, who does not belong in the
+    /// household, `opens` saying which of them that data opens without a password. Where no
+    /// account the service held before is one of them by its identity, it had been set up anew
+    /// since, and what it said of who is in it tells nothing of them.
+    pub(crate) fn among<'a>(&self, older: &'a [Member], opens: &Openings) -> Among<'a> {
+        let telling = self.telling(older);
         let mut out: Vec<_> = older
             .iter()
-            .filter_map(|member| Some((member, telling.out(member)?)))
+            .filter_map(|member| Some((member, telling.out(member, opens)?)))
             .collect();
         let last = last_administering(older, &out);
         out.retain(|(one, _)| last.is_none_or(|last| last.id != one.id));
@@ -92,12 +144,21 @@ impl Staying {
             left.next().filter(|_| left.next().is_none())
         };
         let stays = |one: &Member| is_own(one) || only.is_some_and(|only| only.id == one.id);
-        let is_bare = |one: &&Member| !one.claimed && !one.access.disabled;
-        let had_none = |one: &&Member| {
+        let is_bare = |one: &&Member| !one.access.disabled && opens.asks(one) != Ok(true);
+        let had = |one: &Member| {
             let now = telling.now.as_ref();
             let now = now.and_then(|all| all.iter().find(|now| now.id == one.id));
-            now.is_some_and(|now| !now.claimed)
+            now.and_then(|now| telling.opens.asks(now).ok())
         };
+        let had_none = |one: &&Member| opens.asks(one) == Ok(false) && had(one) == Some(false);
+        let is_unsure = |one: &&Member| {
+            telling.now.is_some()
+                && !one.access.disabled
+                && opens.asks(one) == Ok(true)
+                && had(one).is_none()
+        };
+        let unsure = older.iter().filter(is_unsure);
+        let unsure = unsure.filter(|one| !is_among(&out, one)).collect();
         let staying = older.iter().filter(is_bare).filter(|one| stays(one));
         let (bare, unlocked) = staying.partition(had_none);
         Among {
@@ -105,33 +166,47 @@ impl Staying {
             last,
             bare,
             unlocked,
+            unsure,
             is_told: telling.now.is_some(),
         }
     }
 
     /// Why `member` of the older data does not belong in the household as that data holds them,
     /// where they do not: never the account lemonfiber signs in with, nor one the older data
-    /// holds switched off. Where only one of the two has a password on it, they do not either.
-    fn out(&self, member: &Member) -> Option<Out> {
+    /// holds switched off. Where only one of the two has a password on it, they do not either,
+    /// nor where the older data's could not be told.
+    fn out(&self, member: &Member, opens: &Openings) -> Option<Out> {
         if is_own(member) {
             return None;
         }
-        let now = self.now.as_ref().map(|all| {
-            let found = all.iter().find(|one| one.id == member.id);
-            found.map(|one| (one.access.disabled, one.claimed))
-        });
-        let is_open = !member.claimed && !member.access.disabled;
+        let is_on = !member.access.disabled;
+        let now = self.now.as_ref();
+        let now = now.map(|all| all.iter().find(|one| one.id == member.id));
         match now {
-            Some(Some((true, _))) if !member.access.disabled => Some(Out::Off),
-            Some(Some((_, true))) if is_open => Some(Out::Open),
-            Some(Some((false, false))) if member.claimed && !member.access.disabled => {
-                Some(Out::Reset)
-            }
+            Some(Some(now)) if is_on => self.unlike(now, opens.asks(member)),
             Some(Some(_)) => None,
             _ if self.removed.contains(&member.id) => Some(Out::Removed),
-            Some(None) if !member.access.disabled => Some(Out::Gone),
-            None if is_open => Some(Out::Open),
-            _ => None,
+            _ if !is_on => None,
+            Some(None) => Some(Out::Gone),
+            None => match opens.asks(member) {
+                Ok(true) => None,
+                Ok(false) => Some(Out::Open),
+                Err(why) => Some(Out::Untold(why.to_owned())),
+            },
+        }
+    }
+
+    /// Why somebody who is in the household as `now` says does not belong in it as the older
+    /// data holds them, `asks` being whether that data asks them for a password.
+    fn unlike(&self, now: &Member, asks: Result<bool, &str>) -> Option<Out> {
+        if now.access.disabled {
+            return Some(Out::Off);
+        }
+        match (asks, self.opens.asks(now)) {
+            (Err(why), _) => Some(Out::Untold(why.to_owned())),
+            (Ok(false), Ok(false)) | (Ok(true), Ok(true) | Err(_)) => None,
+            (Ok(false), _) => Some(Out::Open),
+            (Ok(true), Ok(false)) => Some(Out::Reset),
         }
     }
 }
@@ -160,11 +235,15 @@ fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option
     {
         return None;
     }
-    [Out::Off, Out::Gone, Out::Reset, Out::Open, Out::Removed]
-        .into_iter()
-        .find_map(|why| {
-            out.iter()
-                .find(|(one, said)| *said == why && administers(one))
+    out.iter()
+        .filter(|(one, _)| administers(one))
+        .min_by_key(|(_, why)| match why {
+            Out::Off => 0,
+            Out::Gone => 1,
+            Out::Reset => 2,
+            Out::Open => 3,
+            Out::Untold(_) => 4,
+            Out::Removed => 5,
         })
         .map(|(one, _)| *one)
 }
@@ -244,6 +323,34 @@ pub(crate) fn came_open(member: &Member, plugin: &str, came: &str) -> Noted {
     }
 }
 
+/// What is said of `member`, whose account in `plugin` is switched off since it could not be
+/// told, for `why`, whether the older data that `came` brought back asks a password of them.
+pub(crate) fn came_untold(member: &Member, plugin: &str, came: &str, why: &str) -> Noted {
+    let (name, role) = (&member.name, role_lost(member, plugin));
+    Noted {
+        target: name.clone(),
+        because: format!(
+            "when {came}, whether their account in {plugin} came back with a password could \
+             not be told ({why}), so it is switched off. Run lemonfiber reissue {name} to switch \
+             it on again with everything in it, and they choose a new password{role}"
+        ),
+    }
+}
+
+/// What is said of `member`, who stays in `plugin` with the password the older data that `came`
+/// brought back holds, of whom could not be told whether it was taken off since.
+pub(crate) fn left_unsure(member: &Member, plugin: &str, came: &str) -> Noted {
+    let name = &member.name;
+    Noted {
+        target: name.clone(),
+        because: format!(
+            "whether the password of their account in {plugin} was taken off before {came} \
+             could not be told, so the one that account came back with may be an older one. \
+             Where it must not count any more, run lemonfiber reissue {name}"
+        ),
+    }
+}
+
 /// What is said of `member`, whose account in `plugin` is switched off since the older data
 /// that `came` brought back holds the password that was taken off it.
 pub(crate) fn came_back_reset(member: &Member, plugin: &str, came: &str) -> Noted {
@@ -275,8 +382,8 @@ pub(crate) fn left_bare(member: &Member, plugin: &str) -> Noted {
 pub(crate) fn unlocked(unlocked: &[&Member], plugin: &str) -> String {
     let names: Vec<&str> = unlocked.iter().map(|one| one.name.as_str()).collect();
     format!(
-        "{} administers {plugin} and came back without a password, so anybody who knows that \
-         name could manage it",
+        "{} administers {plugin} and came back without a password, or lemonfiber could not tell, \
+         so anybody who knows that name could manage it",
         names.join(", ")
     )
 }

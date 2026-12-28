@@ -46,6 +46,9 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
         format!("{:?}", source.sign_in_by_code("phone").await),
         format!("{:?}", source.signed_by_code("code-for-phone").await),
         format!("{:?}", source.signed_by_code("code-for-tablet").await),
+        format!("{:?}", source.opens_without_password("a7f3").await),
+        format!("{:?}", source.opens_without_password("b8e4").await),
+        format!("{:?}", source.opens_without_password("off").await),
     ]
 }
 

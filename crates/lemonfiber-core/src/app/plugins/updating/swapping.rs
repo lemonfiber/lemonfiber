@@ -115,7 +115,7 @@ async fn moved(
     let (standing, before) = verifying::looked(ctx).await?;
 
     let staying = match swapping.returning {
-        Some(returning) => closed::staying(ctx, returning, swapping.stack_manifest).await?,
+        Some(returning) => closed::tried(ctx, returning, swapping.stack_manifest).await?,
         None => None,
     };
     aside::begun(ctx, &was.plugin)?;

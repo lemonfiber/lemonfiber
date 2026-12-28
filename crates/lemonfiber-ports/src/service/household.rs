@@ -54,6 +54,23 @@ pub struct SignInCode {
     pub lapses_at: Instant,
 }
 
+/// Whether an account opens without a password, as signing in to it once told.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(tag = "told", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Opening {
+    /// It opens without one: anybody who knows its name can sign in.
+    Opens,
+    /// It asks for one.
+    Asks,
+    /// It was not tried, or the try told nothing.
+    Untried {
+        /// Why not, in words an operator reads.
+        why: String,
+    },
+}
+
 /// Making and withdrawing the accounts a household signs in with.
 ///
 /// Apart from the media server's setup because it is a different errand entirely:
@@ -149,6 +166,22 @@ pub trait Household: Send + Sync {
     /// Returns [`Failure`] when the service is unreachable or refuses, and
     /// [`Failure::Unsupported`] where the source holds its accounts itself.
     async fn signed_by_code(&self, id: &str) -> Result<Option<Signed>, Failure>;
+
+    /// Whether the account opens without a password, told by signing in to it once without
+    /// one, never by what the server reports of it.
+    ///
+    /// The session a try opens is ended at once. An account that is switched off or locked is
+    /// left untried, and no try locks one: the wrong passwords counted against it stand
+    /// afterwards as they stood before, also where the try was cut off.
+    ///
+    /// **A try that opens leaves the mark of a sign-in**: the account counts as seen from then
+    /// on, so an invitation nobody took up yet is never to be tried.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the server is unreachable or refuses, and
+    /// [`Failure::Unsupported`] where the source holds its accounts elsewhere.
+    async fn opens_without_password(&self, id: &str) -> Result<Opening, Failure>;
 
     /// Make an account somebody can claim by setting a password on it.
     ///
