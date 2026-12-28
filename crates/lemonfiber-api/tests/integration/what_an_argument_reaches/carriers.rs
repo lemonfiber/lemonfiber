@@ -19,6 +19,7 @@ use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::ports::service::Unrated;
 use lemonfiber_core::repair::run::Consent;
 use lemonfiber_core::uninstall::Tier;
+use lemonfiber_core::update::run::Underway;
 
 mod plugins;
 use plugins::{
@@ -106,7 +107,12 @@ fn carries_wait(command: &Command) -> bool {
             ..
         })
     ) || matches!(command, Command::Uninstall(asked) if asked.waiting == Waiting::ForTheDownloads)
-        || matches!(command, Command::Update(asked) if asked.wait == Waiting::ForTheDownloads)
+        || matches!(command, Command::Update(asked) if asked.underway == Underway::Finishes)
+}
+
+/// Whether the command interrupts what is still coming down.
+fn carries_interrupt(command: &Command) -> bool {
+    matches!(command, Command::Update(asked) if asked.underway == Underway::Interrupted)
 }
 
 fn carries_services(command: &Command) -> bool {
@@ -337,6 +343,10 @@ fn give_services(given: &mut Arguments) {
 
 fn give_wait(given: &mut Arguments) {
     given.wait = Waiting::ForTheDownloads;
+}
+
+fn give_interrupt(given: &mut Arguments) {
+    given.interrupt = true;
 }
 
 fn give_preset(given: &mut Arguments) {
@@ -641,10 +651,11 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 76] = [
+pub(super) const SWEEPS: [Sweep; 77] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
+    ("interrupt", give_interrupt, carries_interrupt),
     ("service", give_service, carries_service),
     ("key", give_key, carries_key),
     ("secret", give_secret, carries_secret),

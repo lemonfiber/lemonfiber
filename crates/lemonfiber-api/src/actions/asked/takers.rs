@@ -326,6 +326,12 @@ pub const TAKES_SERVICES: &[&str] = &["up", "down", "restart", "logs-export"];
 /// the same word, and the wait happens inside the change for the same reason.
 pub const TAKES_WAITING: &[&str] = &["config-set", "down", "uninstall", "update"];
 
+/// The action whose command carries whether to interrupt what is still coming down.
+///
+/// An update alone: it is refused while anything is, unless it is told to wait or told
+/// this. Every other action of [`TAKES_WAITING`] goes ahead where no wait is asked for.
+pub const TAKES_INTERRUPTING: &[&str] = &["update"];
+
 /// The action whose command carries which of the four removals it is about.
 ///
 /// An uninstall and nothing else, and it is required rather than optional: a removal

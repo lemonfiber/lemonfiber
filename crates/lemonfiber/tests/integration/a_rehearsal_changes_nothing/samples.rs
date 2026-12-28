@@ -407,7 +407,7 @@ fn over_what_this_machine_keeps() -> Vec<(&'static str, Command)> {
                 approved: Vec::new(),
                 service: None,
                 confirm: true,
-                wait: Waiting::Never,
+                underway: lemonfiber_core::update::run::Underway::Unsaid,
                 offer: None,
             }),
         ),

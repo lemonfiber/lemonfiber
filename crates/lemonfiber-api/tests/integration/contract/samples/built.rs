@@ -51,6 +51,7 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         )],
         changes: vec![change.clone()],
         in_flight: vec!["Ubuntu.iso (94%)".to_owned()],
+        interrupted: vec!["Debian.iso (12%)".to_owned()],
         confirmed: true,
         changelog: lemonfiber_core::changelog::Notes::unread(),
         backup: Some("/home/op/.local/share/lemonfiber/backups/one.tar.gz".to_owned()),

@@ -24,7 +24,7 @@ use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::docker::{Engine, Health, Image, Lifecycle};
 use lemonfiber_core::ports::process::Runner;
-use lemonfiber_core::update::run::Asked;
+use lemonfiber_core::update::run::{Asked, Underway};
 use lemonfiber_core::update::{Applied, Ending, Reversal};
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::http::Fake;
@@ -167,7 +167,7 @@ fn asking(confirm: bool, wait: Waiting) -> Command {
         approved: Vec::new(),
         service: None,
         confirm,
-        wait,
+        underway: Underway::asked(wait, false),
         offer: None,
     })
 }

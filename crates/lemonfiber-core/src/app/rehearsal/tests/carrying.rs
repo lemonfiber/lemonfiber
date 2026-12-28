@@ -24,7 +24,7 @@ fn a_rehearsal_carries_the_confirmable_commands_without_their_yes() {
             approved: Vec::new(),
             service: None,
             confirm: true,
-            wait: Waiting::Never,
+            underway: update::Underway::Unsaid,
             offer: None,
         }),
         Command::Restore(Restoring {

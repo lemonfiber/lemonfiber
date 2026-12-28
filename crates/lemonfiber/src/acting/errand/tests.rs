@@ -262,6 +262,7 @@ fn an_update(coming: &[&str]) -> Outcome {
         state: lemonfiber_core::update::State::UpdatesAvailable,
         changes: Vec::new(),
         in_flight: coming.iter().map(|one| (*one).to_owned()).collect(),
+        interrupted: Vec::new(),
         confirmed: false,
         backup: None,
         stack_edits: Vec::new(),

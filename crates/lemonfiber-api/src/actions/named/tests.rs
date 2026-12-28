@@ -17,6 +17,7 @@ fn everything(confirm: bool) -> Arguments {
         forms: vec!["tv".to_owned()],
         services: vec!["sonarr".to_owned()],
         wait: true.into(),
+        interrupt: false,
         service: Some("sonarr".to_owned()),
         name: Some("ana".to_owned()),
         device: Some("a-phone-0123".to_owned()),

@@ -15,7 +15,7 @@ use lemonfiber_core::ports::docker::Engine;
 use lemonfiber_core::ports::filesystem::{FsKind, StorageFacts};
 use lemonfiber_core::ports::process::Runner;
 use lemonfiber_core::space::Room;
-use lemonfiber_core::update::run::Asked;
+use lemonfiber_core::update::run::{Asked, Underway};
 use lemonfiber_core::update::State;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::pulled::Pulled;
@@ -207,7 +207,7 @@ async fn a_run_answering_another_offer_is_refused_before_anything_stops() {
         approved: Vec::new(),
         service: None,
         confirm: true,
-        wait: Waiting::Never,
+        underway: Underway::Unsaid,
         offer: Some("another".to_owned()),
     });
 

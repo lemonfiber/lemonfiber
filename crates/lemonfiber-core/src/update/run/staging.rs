@@ -28,9 +28,9 @@ use crate::journal::{Change as Journalled, Kind};
 use crate::stack::compose::Action;
 use crate::update::{self, Applied, Change, Ending, Reversal};
 
-use crate::app::{engine, Ctx, Waiting};
+use crate::app::{engine, Ctx};
 
-use super::{named, resting, still_transferring, Report};
+use super::{named, resting, still_transferring, Report, Underway};
 use crate::space::run as space;
 
 /// The operation a stack update is recorded under.
@@ -50,7 +50,7 @@ pub(super) async fn apply(
     ctx: &Ctx,
     manifest: &Manifest,
     (changes, bringing): (Vec<Change>, bool),
-    wait: Waiting,
+    underway: Underway,
 ) -> Result<Report, Box<Problem>> {
     // First, and of the confirmed run alone: this is the one lifecycle path that does
     // not go through the prelude every other one shares, and it moves services on the
@@ -77,12 +77,15 @@ pub(super) async fn apply(
 
     // Asked before anything stops, because stopping is what would interrupt them.
     let active = named(&engine::in_flight(ctx, &[], &[]).await);
-    if !active.is_empty() {
-        if wait != Waiting::ForTheDownloads {
-            return Err(Box::new(still_transferring(&active)));
+    let (active, interrupted) = match underway {
+        _ if active.is_empty() => (active, Vec::new()),
+        Underway::Unsaid => return Err(Box::new(still_transferring(&active))),
+        Underway::Finishes => {
+            engine::drained(ctx, &[], &[]).await;
+            (active, Vec::new())
         }
-        engine::drained(ctx, &[], &[]).await;
-    }
+        Underway::Interrupted => (Vec::new(), active),
+    };
 
     // Before anything is pulled rather than after: a fetch that runs out of disk
     // part-way reads as the update being broken rather than as the disk being full.
@@ -121,6 +124,7 @@ pub(super) async fn apply(
         state: update::state(&changes, &applied),
         changes,
         in_flight: active,
+        interrupted,
         confirmed: true,
         backup: Some(backup),
         stack_edits: edits,

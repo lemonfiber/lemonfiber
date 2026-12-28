@@ -217,7 +217,7 @@ fn updating(
         approved,
         service: service.map(str::to_owned),
         confirm,
-        wait: crate::app::Waiting::Never,
+        underway: crate::update::run::Underway::Unsaid,
         offer: None,
     }
 }

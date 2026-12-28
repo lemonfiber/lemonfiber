@@ -49,7 +49,9 @@ fn read(report: &Report, telling: bool) -> Lines {
             lines.extend(step(change));
         }
     }
-    lines.extend(transfers(&report.in_flight));
+    if !report.confirmed {
+        lines.extend(transfers(&report.in_flight));
+    }
     if current && report.moves.is_empty() && report.moved.is_empty() {
         lines.extend(super::moving::guards(&report.guards));
         return lines;
@@ -143,12 +145,19 @@ fn transfers(active: &[String]) -> Lines {
         lines.put(format!("  {one}"));
     }
     lines.put("Let them finish first with:  lemonfiber update stack --confirm --wait");
+    lines.put("Interrupt them with:  lemonfiber update stack --confirm --interrupt");
     lines
 }
 
 /// What the run itself did: the backup it took, each service, and where it stopped.
 fn carried(report: &Report) -> Lines {
     let mut lines = Lines::default();
+    if !report.interrupted.is_empty() {
+        lines.spaced("Interrupted, and not certain to resume where they left off:");
+    }
+    for one in &report.interrupted {
+        lines.put(format!("  {}", plain(one)));
+    }
     if let Some(Room::Unverified { reason }) = &report.pulled_into {
         lines.spaced(format!(
             "Room for the new images was not checked before they were fetched: {reason}."

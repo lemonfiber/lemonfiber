@@ -68,6 +68,9 @@ Options:
       --wait
           Let anything still downloading finish before the services are stopped
 
+      --interrupt
+          Interrupt anything still downloading, rather than being refused over it
+
       --offer <NAME>
           The offer being answered, as the rehearsal printed it. An update carrying one is refused where the steps it would take are no longer those
 

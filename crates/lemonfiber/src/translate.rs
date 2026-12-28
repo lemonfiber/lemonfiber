@@ -27,7 +27,7 @@ use lemonfiber_core::ports::service::{CuratorId, SubtitledItem};
 use lemonfiber_core::push::run::Asked as Pushing;
 use lemonfiber_core::quality::Preset;
 use lemonfiber_core::uninstall::Tier;
-use lemonfiber_core::update::run::Asked as Updating;
+use lemonfiber_core::update::run::{Asked as Updating, Underway};
 use lemonfiber_ports::media::offered;
 
 use crate::exit::USAGE;
@@ -427,7 +427,7 @@ pub(crate) fn walked(words: &[String]) -> Command {
 /// Which of the two things that can be moved forward was named, as the core carries it.
 ///
 /// Apart from the arm that reads it for the reason the bundle beside it is: the stack's
-/// three fields spelled out twice is nine lines of the one function that has to stay
+/// fields spelled out twice are more lines of the one function that has to stay
 /// readable, and the wait is the flag a teardown spells the same way.
 ///
 /// The two go to different commands rather than to one carrying a mode. What each
@@ -440,12 +440,13 @@ pub(crate) fn moving(object: UpdateCommand) -> Command {
             service,
             confirm,
             wait,
+            interrupt,
             offer,
             approved,
         } => Command::Update(Updating {
             service,
             confirm,
-            wait: wait.into(),
+            underway: Underway::asked(wait.into(), interrupt),
             offer,
             approved,
         }),

@@ -47,14 +47,40 @@ pub struct Asked {
     pub service: Option<String>,
     /// Whether the operator agreed to the steps being taken.
     pub confirm: bool,
-    /// Whether anything still downloading is let finish first.
-    pub wait: Waiting,
+    /// What becomes of anything still downloading.
+    pub underway: Underway,
     /// The offer a rehearsal answered, where the update carries one back: refused where
     /// the steps it would take are no longer those. None acts as without one.
     pub offer: Option<String>,
     /// Every approval the moves in place on offer list, given apart from the offer, each
     /// as its install's reading names it.
     pub approved: Vec<String>,
+}
+
+/// What a confirmed update does about what is still coming down, which stopping the stack
+/// for the backup would interrupt.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Underway {
+    /// Nothing was said: the run is refused, naming each and both ways out.
+    #[default]
+    Unsaid,
+    /// Let each finish first.
+    Finishes,
+    /// Interrupt each.
+    Interrupted,
+}
+
+impl Underway {
+    /// What asking to `wait` and asking to `interrupt` come to, a wait asked for standing
+    /// before an interruption.
+    #[must_use]
+    pub const fn asked(wait: Waiting, interrupt: bool) -> Self {
+        match (wait, interrupt) {
+            (Waiting::ForTheDownloads, _) => Self::Finishes,
+            (Waiting::Never, true) => Self::Interrupted,
+            (Waiting::Never, false) => Self::Unsaid,
+        }
+    }
 }
 
 /// What updating the stack would change, or what a run of it came to.
@@ -68,6 +94,10 @@ pub struct Report {
     /// What the download clients are still working on, named so an operator can
     /// tell whether the thing they have been waiting for is among them.
     pub in_flight: Vec<String>,
+    /// Each download the run interrupted, as it was asked to, named as `in_flight` names
+    /// one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interrupted: Vec<String>,
     /// Whether the steps were agreed to, or only shown.
     pub confirmed: bool,
     /// Where the backup taken before anything moved was written.
@@ -166,6 +196,7 @@ impl Report {
             state: update::state(&changes, &[]),
             changes,
             in_flight,
+            interrupted: Vec::new(),
             confirmed,
             backup: None,
             stack_edits: Vec::new(),
@@ -235,7 +266,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
             ctx,
             &manifest,
             (changes, bringing),
-            asked.wait,
+            asked.underway,
         ))
         .await?
     } else {
@@ -428,7 +459,8 @@ fn left_down(down: &[String], cause: Problem) -> Problem {
     .caused_by(cause)
 }
 
-/// The refusal for a run that would interrupt what is still coming down.
+/// The refusal for a run that would interrupt what is still coming down and was not told
+/// what to do about it.
 ///
 /// Refused rather than reported and carried out. The wait is the offer, and an
 /// offer nothing stops the run from walking past is not one — a torrent at ninety-four
@@ -443,6 +475,10 @@ fn still_transferring(active: &[String]) -> Problem {
          where it left off. Nothing has been pulled, stopped or changed.",
         Remedy::new("Let them finish first, then update")
             .with_detail("lemonfiber update stack --confirm --wait"),
+    )
+    .or_try(
+        Remedy::new("Or interrupt them and update now")
+            .with_detail("lemonfiber update stack --confirm --interrupt"),
     )
     .in_state(State::Guided)
     .with_detail(active.join("\n"))
