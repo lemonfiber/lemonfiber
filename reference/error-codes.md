@@ -380,6 +380,7 @@ that it is a fault of the stack.
 | `NOTIFY-8` | `NOT_OFFERED` | error | 1 | 400 | 0.18.0 | Raised when a member chooses a back-end that is not offered to members. | That way of being told isn't offered to everybody. Choose from the ones offered. |
 | `NOTIFY-9` | `NO_SUCH_WAKE` | error | 1 | 404 | 0.18.0 | Raised when a phone confirms a wake nobody sent it. | The house sent this phone nothing to confirm. Nothing needs doing. |
 | `NOTIFY-10` | `EVENTS_REFUSED` | error | 1 | 401 | 0.18.0 | Raised when an event arrives without the key the core gave its sender. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `NOTIFY-11` | `ALERTS_WAITING` | warning | 1 | 409 | 0.20.0 | Raised where alerts wait for a run that sends them. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PAIR` — pairing a phone with the stack
 
@@ -649,6 +650,7 @@ that it is a fault of the stack.
 | `SERVE-7` | `NO_JOB_NAME` | error | 1 | 500 | 0.17.0 | Raised when this machine will not supply the randomness a job is named with. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SERVE-8` | `UNANSWERED` | error | 1 | 500 | 0.18.0 | Raised when an action's work ended before it had an answer to give. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SERVE-9` | `NOT_SERVING` | error | 1 | 500 | 0.18.0 | Raised when how the web surface is served is asked of a run that is not serving it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `SERVE-10` | `CORE_UNREACHED` | warning | 1 | 409 | 0.20.0 | Raised where a service of the stack that reaches the core does not. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SETTING` — the settings a service reads
 

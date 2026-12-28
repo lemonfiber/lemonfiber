@@ -39,6 +39,7 @@ lemonfiber-words = { workspace = true }
 # server; the core cannot, and the api crate does not choose an address.
 lemonfiber-api = { workspace = true }
 # The archive and the directory it is kept in, made private to their owner.
+lemonfiber-pinned = { workspace = true }
 lemonfiber-platform = { workspace = true }
 axum = { workspace = true }
 hyper = { workspace = true }

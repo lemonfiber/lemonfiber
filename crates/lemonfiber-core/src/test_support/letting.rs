@@ -65,22 +65,7 @@ pub(crate) fn a_renderer_let_through() -> Installed {
 
 /// Keep that a run has served the core's listener on `port` of `ctx`'s machine.
 pub(crate) fn listened(ctx: &Ctx, port: u16) {
-    let at = if ctx.environment.resolves_host_gateway() {
-        "127.0.0.1"
-    } else {
-        GATEWAY
-    };
-    let kept = serde_json::json!({
-        "schema": 1,
-        "written_by": "0.0.1",
-        "wanted": true,
-        "port": port,
-        "gateway": GATEWAY,
-        "served": format!("{at}:{port}"),
-    });
-    if let Some(path) = crate::app::targets::beside_env(ctx, crate::config::paths::STACK_LISTENER) {
-        let _ = std::fs::write(path, kept.to_string());
-    }
+    crate::listener::tests::serving_on(ctx, port);
 }
 
 /// Record `installed` alone as what is installed on `ctx`'s machine.

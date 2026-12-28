@@ -146,7 +146,7 @@ fn the_host_gateway_is_written_only_for_a_service_that_tells_the_core_what_happe
     let mut telling: Vec<String> = installed
         .iter()
         .flat_map(|part| &part.services)
-        .filter(|placed| crate::notify::events::tells(&placed.speaks))
+        .filter(|placed| crate::notify::events::tells(&placed.speaks).is_some())
         .map(|placed| placed.service.clone())
         .collect();
     telling.sort();

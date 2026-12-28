@@ -60,6 +60,7 @@ pub(super) async fn seed_renderer(
 /// installed cannot be read, or nothing fills `metrics.render`.
 pub(crate) async fn rerender(ctx: &Ctx) -> Option<State> {
     let (_, _, fillers) = super::managed(ctx)?;
+    let _served = Box::pin(super::listening::served(ctx)).await;
     let reaching = every_here(ctx).ok()?;
     seed_renderer(ctx, &fillers, &reaching, true)
         .await

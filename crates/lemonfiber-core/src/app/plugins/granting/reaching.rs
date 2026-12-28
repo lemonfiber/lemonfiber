@@ -366,7 +366,7 @@ pub(crate) async fn connected(
         Err(why) => (Some(why), None),
         Ok(None) => (None, None),
         Ok(Some(served)) => {
-            let closed = served.opening.as_ref().err().cloned();
+            let closed = crate::listener::opening(ctx).err();
             let ending = crate::listener::outlasting(ctx, served).await.err();
             (closed, ending.map(|why| unanswered(plugin, &wirings, &why)))
         }

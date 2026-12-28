@@ -62,7 +62,8 @@ pub async fn diagnose(
 /// The checks only a diagnosis runs, each running an image: whether the engine holds a
 /// fence's rules, and every run proof an installed plugin declares; beside them, whether
 /// each service behind a fence runs behind it, which an install that starts one service
-/// leaves as it found it, and what is left of services the stack no longer has.
+/// leaves as it found it, what is left of services the stack no longer has, whether the
+/// services that reach the core do, and whether alerts wait to be sent.
 fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
     let running = crate::doctor::proved::Running {
         program: Arc::clone(&ctx.seams.program),
@@ -88,10 +89,21 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         ctx.clone(),
         crate::app::project::placed_on(ctx, &stack.manifest, &stack.installed),
     );
+    let listening = crate::doctor::listening::ListeningCheck::new(
+        ctx.clone(),
+        lemonfiber_bundled::FENCE,
+        let_reach(ctx, stack),
+    );
+    let undelivered = crate::doctor::undelivered::UndeliveredCheck::new(
+        crate::notify::backends::at(ctx),
+        ctx.seconds(),
+    );
     [
         Box::new(fence) as Box<dyn Check>,
         Box::new(unfenced),
         Box::new(left_over),
+        Box::new(listening),
+        Box::new(undelivered),
     ]
     .into_iter()
     .chain(
@@ -445,6 +457,20 @@ fn waiting_on_the_operator(
             crate::app::plugins::granting::OperatorsWaiting::of(ctx, manifest),
         ))),
     ]
+}
+
+/// Each installed service handed the listener's address that its fence, where it has one, may let
+/// through: one the operator does not let reach the core is named by a check of its own.
+fn let_reach(ctx: &Ctx, stack: &Stack) -> Vec<String> {
+    let held_off: Vec<String> =
+        crate::app::plugins::granting::reaching::every(ctx, &stack.manifest, &stack.installed)
+            .into_iter()
+            .filter(|one| !one.granted)
+            .filter_map(|one| one.grant.reaching().map(str::to_owned))
+            .collect();
+    let mut given = crate::listener::reaching(&stack.installed);
+    given.retain(|service| !held_off.contains(service));
+    given
 }
 
 /// How the household reaches what the stack's proxy fronts: what each service declaring

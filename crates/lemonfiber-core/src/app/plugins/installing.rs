@@ -151,6 +151,7 @@ pub(super) async fn install(
     let mut recorded = false;
     let mut recipes_ran = Vec::new();
     let mut awaits = Vec::new();
+    let mut core = None;
 
     if acting {
         // Every value a recipe asks the operator for is given, and nothing else is,
@@ -222,6 +223,13 @@ pub(super) async fn install(
             awaits = took_up(ctx, &stack_manifest, &would, (stack, path)).await?;
             recipes_ran
                 .extend(claimed::recorded(ctx, &read.manifest, &would, &stack_manifest).await?);
+            if awaits.is_empty() && would.asks_for_the_core().is_some() {
+                let listening = asked.listening.transpose();
+                core =
+                    Some(super::granting::reaching::connected(ctx, &would.plugin, listening).await);
+            } else {
+                asked.let_go(ctx).await;
+            }
         } else {
             put_back = Some(uninstalled(ctx, &would, stack, stamp).await);
         }
@@ -252,6 +260,7 @@ pub(super) async fn install(
             reversed: put_back,
             recipes_ran,
             awaits,
+            core,
             ended,
             taking,
         })),

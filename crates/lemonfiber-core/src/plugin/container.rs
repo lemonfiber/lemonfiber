@@ -115,7 +115,7 @@ pub(crate) fn unit<'a>(
         dns_search: &[],
         hostname: fields.container_hostname.as_deref(),
         granted: &[],
-        reaches_host: reaches_the_core(installed, placed).is_some(),
+        reaches_host: reaches_host(installed, placed),
         schedule: fields.schedule.as_ref(),
         carried: None,
     }
@@ -145,6 +145,12 @@ pub(crate) fn reaches_the_core(installed: &Installed, placed: &Placed) -> Option
         renders(installed, placed)
             .then_some(lemonfiber_contract::capabilities::metrics::render::CAPABILITY)
     })
+}
+
+/// Whether `placed`, a service of `installed`, is given the name containers reach this
+/// machine by: it tells the core what happened, or draws its metrics.
+pub(crate) fn reaches_host(installed: &Installed, placed: &Placed) -> bool {
+    reaches_the_core(installed, placed).is_some()
 }
 
 /// Whether `placed` speaks `metrics.render`, or is the upstream a service of `installed`

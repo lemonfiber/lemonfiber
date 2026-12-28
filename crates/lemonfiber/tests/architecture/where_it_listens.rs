@@ -120,6 +120,12 @@ const LISTENS: &[(&str, &str)] = &[
          never into anything released",
     ),
     (
+        "crates/lemonfiber/src/listening.rs",
+        "the two doors the stack's own containers reach the core at, on the one address the core \
+         names for them — this machine's loopback, or the engine's gateway to it — always \
+         encrypted, serving no page and no action and taking only the keys minted for them",
+    ),
+    (
         "crates/lemonfiber/src/passing.rs",
         "the pass service answering the stream guard, in its own container, at the one \
          address the core gives it on the network it shares with the guard alone",

@@ -531,6 +531,30 @@
           "note": null,
           "outcome": "pass"
         }
+      },
+      {
+        "category": "services",
+        "check": "services.core-reached",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Whether the stack's services reach lemonfiber",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "no service tells lemonfiber what happened or draws its metrics"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.alerts-waiting",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Alerts waiting to be sent",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
       }
     ],
     "overall": "broken",

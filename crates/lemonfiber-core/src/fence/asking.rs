@@ -38,8 +38,9 @@ pub(crate) const GATEWAY: &str = "gateway";
 /// What the engine is asked when it is asked where a container reaches its host.
 const REACHING: &str = "where a container reaches it";
 
-/// The exit the fence image answers `fence nftables` and `fence gateway` with where the container it ran in
-/// could not hold the rules, or was given no one address, having written why.
+/// The exit the fence image answers `fence nftables` and `fence gateway` with where the
+/// container it ran in could not hold the rules, or was given no one address, having
+/// written why.
 const UNHELD: i64 = 1;
 
 /// How long the engine is given to run it.
@@ -49,7 +50,7 @@ const WITHIN: Duration = Duration::from_secs(60);
 const READ_AT_MOST: usize = 256 * 1024;
 
 /// The memory it is held to, in bytes.
-const MEMORY: i64 = 64 * MEBIBYTE;
+pub(crate) const MEMORY: i64 = 64 * MEBIBYTE;
 
 /// The engine the fence image is run on, and whether it fetches the image first.
 #[derive(Clone, Copy)]
@@ -70,9 +71,7 @@ pub(crate) struct Engine<'a> {
 pub(crate) async fn pinned(engine: Engine<'_>, image: Option<&str>) -> Result<(), Unshown> {
     match image {
         Some(image) => probed(engine, image, &[]).await,
-        None => Err(Unshown::Unasked(
-            "this build pins no fence image".to_owned(),
-        )),
+        None => Err(Unshown::Unasked(UNPINNED.to_owned())),
     }
 }
 
@@ -123,9 +122,10 @@ pub(crate) struct Gateway {
 ///
 /// # Errors
 ///
-/// Why it is not known: the engine was not asked, gives the host no one IPv4 address, or
+/// Why it is not known: the engine gives the host no one IPv4 address, or was not asked or
 /// answered nothing that can be read.
-pub(crate) async fn gateway(engine: Engine<'_>, image: &str) -> Result<Gateway, String> {
+pub(crate) async fn gateway(engine: Engine<'_>, image: Option<&str>) -> Result<Gateway, Unshown> {
+    let image = image.ok_or_else(|| Unshown::Unasked(UNPINNED.to_owned()))?;
     let named = Joined::HostNamed(crate::notify::events::HOST.to_owned());
     let ran = ran(
         engine,
@@ -135,21 +135,30 @@ pub(crate) async fn gateway(engine: Engine<'_>, image: &str) -> Result<Gateway, 
         (&[], MEMORY),
         REACHING,
     )
-    .await?;
+    .await
+    .map_err(Unshown::Unasked)?;
     match ran.ended {
         Ended::Exited(0) => {
-            let said = text(ran.stdout)?;
+            let said = text(ran.stdout).map_err(Unshown::Unasked)?;
             read_gateway(&said).ok_or_else(|| {
-                format!(
+                Unshown::Unasked(format!(
                     "asked {REACHING}, the engine answered {:?} rather than an address",
                     said.trim()
-                )
+                ))
             })
         }
-        Ended::Exited(UNHELD) => Err(text(ran.stdout)?.trim().to_owned()),
-        ended => Err(unanswered(ended, REACHING)),
+        Ended::Exited(UNHELD) => Err(Unshown::Cannot(
+            text(ran.stdout)
+                .map_err(Unshown::Unasked)?
+                .trim()
+                .to_owned(),
+        )),
+        ended => Err(Unshown::Unasked(unanswered(ended, REACHING))),
     }
 }
+
+/// Why nothing is asked of a fence where this build pins none.
+const UNPINNED: &str = "this build pins no fence image";
 
 /// What `fence gateway` wrote: the address on its first line, and on a second why a fence
 /// stays closed to it, where it does.
