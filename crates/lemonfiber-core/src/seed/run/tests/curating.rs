@@ -340,6 +340,17 @@ async fn seed_leaves_each_curators_already_present_download_clients() {
         .iter()
         .all(|wiring| wiring.state == crate::seed::State::Unmanaged);
     assert!(none_rewired, "a present client is left, not re-registered");
+    let completed: Vec<&str> = report
+        .wirings
+        .iter()
+        .map(|wiring| wiring.connection.as_str())
+        .filter(|connection| connection.contains(super::COMPLETED))
+        .collect();
+    assert_eq!(
+        completed.len(),
+        4,
+        "each client's folder into the two curators that take one: {completed:?}"
+    );
 }
 
 #[tokio::test]

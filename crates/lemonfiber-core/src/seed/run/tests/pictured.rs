@@ -116,9 +116,9 @@ fn applied(http: &Fake) -> String {
         .unwrap_or_default()
 }
 
-#[tokio::test(start_paused = true)]
-async fn an_entry_names_a_picture_the_dashboard_was_given() {
-    let http = Fake::by_path(vec![
+/// A dashboard showing nothing yet, taking whatever list it is applied.
+fn showing_nothing() -> Arc<Fake> {
+    Fake::by_path(vec![
         (
             "/lemonfiber/dashboard.show/v1/panels",
             Answer::reply(200, r#"{"groups":[],"widgets":[]}"#),
@@ -127,7 +127,12 @@ async fn an_entry_names_a_picture_the_dashboard_was_given() {
             "/lemonfiber/dashboard.show/v1/apply",
             Answer::reply(204, ""),
         ),
-    ]);
+    ])
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_entry_names_a_picture_the_dashboard_was_given() {
+    let http = showing_nothing();
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let ctx = recorded("pictured-panels", page(), PAGE, http.clone(), runner, true);
     let installed = [page()];
@@ -171,4 +176,60 @@ async fn where_what_is_installed_cannot_be_read_neither_is_given_and_both_say_so
             .all(|wiring| matches!(wiring.state, State::Failed { .. })),
         "{wirings:?}"
     );
+}
+
+/// The dashboard as an earlier release installed it, saying nothing of pictures, its own
+/// entry naming an icon from the sets its page asks for.
+fn earlier() -> Installed {
+    let mut plugin = page();
+    for placed in &mut plugin.services {
+        placed.fields.pictures = None;
+        placed.icon = Some("mdi-television".to_owned());
+    }
+    plugin
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_dashboard_installed_before_pictures_keeps_running_and_shows_the_icons_it_showed() {
+    let http = showing_nothing();
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let ctx = recorded(
+        "pictured-earlier",
+        earlier(),
+        PAGE,
+        http.clone(),
+        runner.clone(),
+        true,
+    );
+    let installed = [
+        earlier(),
+        crate::test_support::contracted("reader", "reader", "books.read"),
+    ];
+    let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+    let fillers = fillers_trusting(
+        Vec::new(),
+        &installed,
+        &directory,
+        &crate::test_support::first_party(PAGE),
+    );
+    let read = crate::app::plugins::read(&ctx);
+    assert!(read.is_ok_and(|register| register.holds(PAGE).is_some()));
+
+    let started =
+        crate::app::project::picturing::renewed(&ctx, (&installed, None), &[], &[], |gone| gone)
+            .await;
+    let wirings = seed_page(&ctx, &[], &installed, &fillers).await;
+
+    assert!(started.is_ok());
+    assert!(
+        matches!(wirings.as_slice(), [panels]
+            if panels.connection == "The dashboard's panels" && panels.state == State::Wired),
+        "{wirings:?}"
+    );
+    let sent = applied(&http);
+    assert!(sent.contains("mdi-television"), "{sent}");
+    assert!(sent.contains("reader.png"), "{sent}");
+    assert!(!sent.contains("generic.png"), "{sent}");
+    assert_eq!(restarts(&runner), 0);
+    assert!(!directory.join("mounts").join(PAGE).exists());
 }
