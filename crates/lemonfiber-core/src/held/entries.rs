@@ -17,7 +17,7 @@ use crate::copying::Meter;
 use crate::ports::docker::TREES;
 
 /// The set-user and set-group bits of a mode.
-const RAISED: u32 = 0o6000;
+pub(super) const RAISED: u32 = 0o6000;
 
 /// One of the directories the engine was asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -323,9 +323,9 @@ fn plain(path: &Path) -> Result<PathBuf> {
 }
 
 /// A reader whose bytes are told to a [`Meter`] as they are read.
-struct Metered<'meter, R> {
-    inner: R,
-    meter: &'meter dyn Meter,
+pub(super) struct Metered<'meter, R> {
+    pub(super) inner: R,
+    pub(super) meter: &'meter dyn Meter,
 }
 
 impl<R: Read> Read for Metered<'_, R> {

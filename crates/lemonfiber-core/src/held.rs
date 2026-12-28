@@ -5,4 +5,5 @@
 //! act is then switched by renames, or none is.
 
 pub mod entries;
+pub mod returning;
 pub mod switching;
