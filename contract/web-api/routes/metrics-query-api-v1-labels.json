@@ -4,5 +4,11 @@
     "path": "/api/metrics/query/api/v1/labels",
     "body": false,
     "kinds": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/metrics/query/api/v1/labels",
+    "body": false,
+    "kinds": []
   }
 ]
