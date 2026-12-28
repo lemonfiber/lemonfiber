@@ -95,17 +95,21 @@ pub(crate) fn sources(text: &str) -> Vec<(String, String)> {
                 .into_iter()
                 .flatten()
                 .filter_map(|volume| volume.as_str()?.split(':').next())
-                .filter(|source| {
-                    [CONFIGURATION_TREE, MOUNT_TREE].iter().any(|tree| {
-                        source
-                            .strip_prefix("./")
-                            .and_then(|beneath| beneath.strip_prefix(tree))
-                            .is_some_and(|rest| rest.starts_with('/'))
-                    })
-                })
+                .filter(|source| is_a_source(source))
                 .map(move |source| (service.clone(), source.replace("$$", "$")))
         })
         .collect()
+}
+
+/// Whether a mount's `source` lies in the configuration or mount tree beneath the project
+/// directory.
+pub(super) fn is_a_source(source: &str) -> bool {
+    [CONFIGURATION_TREE, MOUNT_TREE].iter().any(|tree| {
+        source
+            .strip_prefix("./")
+            .and_then(|beneath| beneath.strip_prefix(tree))
+            .is_some_and(|rest| rest.starts_with('/'))
+    })
 }
 
 /// Each service of the document `text` in one of `profiles`, or in none, which every one of

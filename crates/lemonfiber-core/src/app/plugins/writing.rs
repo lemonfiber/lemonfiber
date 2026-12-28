@@ -66,6 +66,14 @@ pub(crate) fn carry_out(
         return Err(Box::new(crate::config::store::Failure::Nowhere.problem()));
     };
     let journal = paths.journal();
+    let project = planned
+        .iter()
+        .find_map(|write| match &write.lands {
+            crate::plugin::Lands::Document { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .or_else(|| super::super::project::held(ctx))
+        .unwrap_or_default();
 
     for write in planned {
         match &write.lands {
@@ -74,6 +82,8 @@ pub(crate) fn carry_out(
                     return Err(Box::new(unwritable(&write.path, LINKED)));
                 }
                 made_whole(ctx, plugin, stamp, &journal, (&write.path, beneath), None)?;
+                let made = std::slice::from_ref(&write.path);
+                super::super::project::given(ctx, &stack, &project, made)?;
             }
             crate::plugin::Lands::Document { previous, text } => {
                 crate::app::recover::journalled(
@@ -93,12 +103,6 @@ pub(crate) fn carry_out(
             }
             crate::plugin::Lands::Key => {
                 keyed(ctx, plugin, stamp, &journal, (&write.path, &stack))?;
-                for path in [Some(write.path.as_path()), write.path.parent()]
-                    .into_iter()
-                    .flatten()
-                {
-                    handed_over(path, &stack)?;
-                }
             }
             crate::plugin::Lands::Secrets(variables) => {
                 let text = crate::settings::text(ctx, variables)
@@ -130,22 +134,10 @@ pub(crate) fn carry_out(
                     &write.path,
                     (fields, awaited),
                 )?;
-                handed_over(&write.path, &stack)?;
             }
         }
     }
     Ok(())
-}
-
-/// `path`, written for an adapter, handed to the user the adapter runs as.
-///
-/// # Errors
-///
-/// Where it could not be handed over, since an adapter that cannot read its own key
-/// cannot be asked anything.
-fn handed_over(path: &Path, stack: &Path) -> Result<(), Box<Problem>> {
-    crate::plugin::adapting::handed_over(path, stack)
-        .map_err(|why| Box::new(unwritable(path, &why)))
 }
 
 /// Why a path beneath the stack directory is not written to.

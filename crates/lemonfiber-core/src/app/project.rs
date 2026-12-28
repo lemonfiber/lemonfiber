@@ -8,6 +8,7 @@ mod coming;
 mod converging;
 mod copying;
 mod fencing;
+mod giving;
 mod handing;
 mod host;
 mod linking;
@@ -52,6 +53,7 @@ pub(crate) use copying::{pending as copies, Copies};
 pub(crate) use fencing::{asked_inside, shown as fences_shown};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
+pub(crate) use giving::{given, operated};
 pub(crate) use host::{asked as host_asked, Asked};
 pub(crate) use linking::unlinked;
 pub(crate) use moving::{beneath as moved_beneath, moved};

@@ -201,7 +201,7 @@ impl StorageCheck {
         };
         match self.filesystem.ownership(real).await {
             None => service_unverified(),
-            Some(owner) => service_verdict(owner, uid, gid),
+            Some(owner) => service_verdict(real, owner, uid, gid),
         }
     }
 

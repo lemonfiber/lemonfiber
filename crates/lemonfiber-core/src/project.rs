@@ -5,6 +5,7 @@
 //! A pure function of the stack's manifest, the plugin register, the operator's filler
 //! choices and what [`Reading`] answers. Nothing here touches the disk or the engine.
 
+pub(crate) mod belonging;
 pub(crate) mod document;
 mod egressing;
 pub mod entry;
