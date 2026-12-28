@@ -12212,10 +12212,10 @@
           },
           "interrupts": {
             "description": "Each service of its own that taking it stops, running or not: after an update's backup,\nonce more until the new copy runs. Empty where an update did not read it.",
-            "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "type": "array"
           },
           "plugin": {
             "description": "The plugin the bundle installs.",
@@ -24154,10 +24154,10 @@
           },
           "interrupts": {
             "description": "Each running service the update stops and starts again, counted in [`Self::offer`]: every\none while its backup is made, the updated ones among them, and where it makes none each a\nmove in place takes the place of.",
-            "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "type": "array"
           },
           "left_stopped": {
             "description": "Each service the run had to start and stopped again, since it did not run before.",
