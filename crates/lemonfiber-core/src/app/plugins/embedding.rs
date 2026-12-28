@@ -16,7 +16,7 @@ use crate::app::Ctx;
 use crate::error::{Diagnose as _, Problem};
 
 /// One part's act within a larger one, its type kept from the larger one's.
-type Acting<'a> = BoxFuture<'a, Result<Installs, Box<Problem>>>;
+pub(crate) type Acting<'a> = BoxFuture<'a, Result<Installs, Box<Problem>>>;
 
 /// Install the plugin `plugin` the bundle installs from the tree this build carries,
 /// answering `consent`, for an act that holds the stack, with no guard moved beside it:
@@ -25,14 +25,14 @@ type Acting<'a> = BoxFuture<'a, Result<Installs, Box<Problem>>>;
 /// # Errors
 ///
 /// Every refusal an install makes.
-pub(crate) async fn from_this_build(
-    ctx: &Ctx,
-    claim: &Claim,
-    plugin: &str,
+pub(crate) fn from_this_build<'a>(
+    ctx: &'a Ctx,
+    claim: &'a Claim,
+    plugin: &'a str,
     consent: Consent,
-) -> Result<Installs, Box<Problem>> {
+) -> Acting<'a> {
     let errand = Errand::Install { signers: &[] };
-    Box::pin(over(ctx, Some(claim), plugin, errand, &consent)).await
+    Box::pin(async move { over(ctx, Some(claim), plugin, errand, &consent).await })
 }
 
 /// Update the installed plugin `plugin` to the tree this build carries of it, as
@@ -41,17 +41,17 @@ pub(crate) async fn from_this_build(
 /// # Errors
 ///
 /// Every refusal an update makes.
-pub(crate) async fn updated_from_this_build(
-    ctx: &Ctx,
-    claim: &Claim,
-    plugin: &str,
+pub(crate) fn updated_from_this_build<'a>(
+    ctx: &'a Ctx,
+    claim: &'a Claim,
+    plugin: &'a str,
     consent: Consent,
-) -> Result<Installs, Box<Problem>> {
+) -> Acting<'a> {
     let errand = Errand::Update {
         plugin,
         signers: &[],
     };
-    Box::pin(over(ctx, Some(claim), plugin, errand, &consent)).await
+    Box::pin(async move { over(ctx, Some(claim), plugin, errand, &consent).await })
 }
 
 /// What installing `plugin` from the tree this build carries of it, or updating it to that
@@ -60,11 +60,11 @@ pub(crate) async fn updated_from_this_build(
 /// # Errors
 ///
 /// Every refusal the reading of an install or an update makes.
-pub(crate) async fn read_from_this_build(
-    ctx: &Ctx,
-    plugin: &str,
+pub(crate) fn read_from_this_build<'a>(
+    ctx: &'a Ctx,
+    plugin: &'a str,
     updating: bool,
-) -> Result<Installs, Box<Problem>> {
+) -> Acting<'a> {
     let errand = if updating {
         Errand::Update {
             plugin,
@@ -73,7 +73,7 @@ pub(crate) async fn read_from_this_build(
     } else {
         Errand::Install { signers: &[] }
     };
-    Box::pin(over(ctx, None, plugin, errand, &Consent::default())).await
+    Box::pin(async move { over(ctx, None, plugin, errand, &Consent::default()).await })
 }
 
 /// Carry `errand` out over the tree this build carries of `plugin`, under `claim` where it
