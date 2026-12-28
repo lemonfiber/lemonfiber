@@ -1,0 +1,95 @@
+//! An update undone after the key it did not touch was replaced: the data comes back with the
+//! key of then, and is given the one held now.
+
+use super::replacing::{installed, rotating, settled, starting_of};
+use super::*;
+use crate::app::putting_back::undo;
+use crate::journal::Kind;
+
+/// The seeded plugin's next version, on another image, its starting file shipped as
+/// `starting`.
+fn following(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
+    let at = source(name, &moved_on(&seeded()));
+    let _ = std::fs::create_dir_all(at.join("config/komga"));
+    let _ = std::fs::write(
+        at.join("config/komga/application.yml"),
+        "komga:\n  api-key: {{secret:upstream-key}}\n",
+    );
+    at
+}
+
+/// `manifest` a version on, on another image.
+fn moved_on(manifest: &str) -> String {
+    manifest
+        .replace(r#"version     = "1.2.0""#, r#"version     = "1.3.0""#)
+        .replace(PINNED, REPINNED)
+}
+
+/// The machine updated, its key replaced since, with the key of before the update and the
+/// update's stamp.
+async fn replaced_since(name: &str) -> (Ctx, String, Option<Instant>) {
+    let (mut ctx, before) = installed(name).await;
+    let done = update(updating(&ctx, &following(&format!("{name}-next"))).await);
+    assert_eq!(done.map(|one| one.install.recorded), Some(true));
+    let at = journalled(&ctx)
+        .iter()
+        .find(|change| matches!(change.kind, Kind::Updated { .. }))
+        .map(|change| change.at);
+    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
+    let _ = rotating(&ctx).await;
+    assert_ne!(minted(&ctx), Some(before.clone()));
+    (ctx, before, at)
+}
+
+#[tokio::test(start_paused = true)]
+async fn data_put_back_is_given_the_key_held_now() {
+    let (ctx, before, at) = replaced_since("returning-key").await;
+
+    let back = undo(&ctx, at).await;
+
+    assert!(back.is_ok(), "{back:?}");
+    let now = minted(&ctx).unwrap_or_default();
+    assert_ne!(now, before);
+    assert_eq!(
+        std::fs::read_to_string(starting_of(&ctx)).ok(),
+        Some(settled(&now))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_key_only_the_old_data_holds_refuses_the_undo_naming_it() {
+    let (ctx, _, at) = replaced_since("returning-data").await;
+    let shipped = crate::app::targets::layout(&ctx)
+        .map(|paths| paths.earlier().join("komga/shipped/config/komga"));
+    assert!(shipped.is_some_and(|at| std::fs::remove_dir_all(at).is_ok()));
+
+    let refused = undo(&ctx, at).await.err();
+
+    assert!(refused.is_some_and(|one| one.meaning.contains("komga:upstream-key")));
+}
+
+/// A starting file the data brings back through a link, or whose line is gone, stops the
+/// undo, and the version it was to replace is on again.
+#[tokio::test(start_paused = true)]
+async fn a_restored_file_the_key_cannot_be_written_into_puts_the_newer_version_back() {
+    let (ctx, _, at) = replaced_since("returning-line").await;
+    let copy = crate::app::targets::layout(&ctx)
+        .map(|paths| {
+            paths
+                .earlier()
+                .join("komga/state/komga.tar.gz/config/komga")
+        })
+        .unwrap_or_default();
+    assert!(std::fs::write(copy.join("application.yml"), "server: {}\n").is_ok());
+
+    let refused = undo(&ctx, at).await.err();
+
+    assert!(refused
+        .and_then(|one| one.detail)
+        .is_some_and(|why| why.contains("application.yml could not be written")));
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
+
+    assert!(std::fs::remove_file(copy.join("application.yml")).is_ok());
+    assert!(undo(&ctx, at).await.is_ok());
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+}

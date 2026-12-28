@@ -1,6 +1,7 @@
-//! What an installed plugin is run with again once its source may be gone: its starting files, the manifest its demand recipes are read from and the pictures
-//! it ships for its own services, kept beside the install record once the install holds and
-//! taken away with the plugin.
+//! What an installed plugin is run with again once its source may be gone: its starting
+//! files, the manifest its demand recipes are read from and the pictures it ships for its own
+//! services, kept beside the install record once the install holds and taken away with the
+//! plugin.
 
 use std::path::{Path, PathBuf};
 

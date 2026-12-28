@@ -21,18 +21,18 @@ use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::{Failure, Output, Runner};
 
 /// What the service holds before the update, and what the newer version makes of it.
-const EARLIER: &str = "written by 1.2.0";
-const NEWER: &str = "carried forward by 1.3.0";
+pub(super) const EARLIER: &str = "written by 1.2.0";
+pub(super) const NEWER: &str = "carried forward by 1.3.0";
 
 /// Where the versions kept are.
-fn root(ctx: &Ctx) -> PathBuf {
+pub(super) fn root(ctx: &Ctx) -> PathBuf {
     crate::app::targets::layout(ctx)
         .map(|paths| paths.earlier())
         .unwrap_or_default()
 }
 
 /// Every version kept, by its directory's name.
-fn kept(ctx: &Ctx) -> Vec<String> {
+pub(super) fn kept(ctx: &Ctx) -> Vec<String> {
     let mut kept: Vec<String> = std::fs::read_dir(root(ctx))
         .into_iter()
         .flatten()
@@ -45,18 +45,18 @@ fn kept(ctx: &Ctx) -> Vec<String> {
 }
 
 /// The service's own database.
-fn database(ctx: &Ctx) -> PathBuf {
+pub(super) fn database(ctx: &Ctx) -> PathBuf {
     crate::plugin::configuration(&stack_of(ctx), "komga").join("database.sqlite")
 }
 
 /// What it holds.
-fn held(ctx: &Ctx) -> Option<String> {
+pub(super) fn held(ctx: &Ctx) -> Option<String> {
     std::fs::read_to_string(database(ctx)).ok()
 }
 
 /// A machine with version 1.2.0 installed, whose service has written its database, a file
 /// lemonfiber writes again beside it, and a starting file as shipped.
-async fn machine(name: &str) -> Ctx {
+pub(super) async fn machine(name: &str) -> Ctx {
     let mut ctx = proving(
         name,
         Arc::new(Recording::answering(Ok(spoke("")))),
@@ -97,7 +97,7 @@ fn cut_off(ctx: &Ctx) {
 }
 
 /// What an update to 1.3.0 came to.
-async fn updated(ctx: &Ctx, name: &str) -> Option<crate::plugin::Update> {
+pub(super) async fn updated(ctx: &Ctx, name: &str) -> Option<crate::plugin::Update> {
     update(updating(ctx, &source(&format!("{name}-next"), &next())).await)
 }
 
@@ -393,23 +393,4 @@ async fn removing_a_plugin_that_was_updated_takes_the_version_kept_with_it() {
 
     assert_eq!(gone.map(|one| one.removed), Some(true));
     assert_eq!(kept(&ctx), Vec::<String>::new());
-}
-
-#[tokio::test]
-async fn an_update_is_not_put_back_as_a_run_of_files() {
-    let ctx = machine("kept-undone").await;
-    assert!(updated(&ctx, "kept-undone").await.is_some());
-    let run = journalled(&ctx)
-        .iter()
-        .find(|change| matches!(change.kind, Kind::Updated { .. }))
-        .map(|change| change.at);
-
-    let refused = crate::app::putting_back::undo(&ctx, run).await.err();
-
-    assert_eq!(
-        refused.map(|one| one.code.to_string()).as_deref(),
-        Some("UNDO-3")
-    );
-    assert!(document(&ctx).contains(REPINNED));
-    assert_eq!(held(&ctx).as_deref(), Some(NEWER));
 }

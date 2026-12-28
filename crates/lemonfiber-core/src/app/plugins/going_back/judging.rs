@@ -196,13 +196,20 @@ fn granted(
     };
     let (given, ended) = (of_the_update(true), of_the_update(false));
     let trusted = crate::plugin::first_party::TRUSTED;
-    super::super::granting::asked(ctx, stack, without.installed(), would, trusted)
+    let asked = super::super::granting::asked(ctx, stack, without.installed(), would, trusted);
+    again(&asked, &now.granted, (&given, &ended))
+}
+
+/// Of `asked`, what the version coming back is granted: each `held` that the update did not
+/// give, and each the update ended.
+fn again(asked: &[Grant], held: &[Grant], (given, ended): (&[Grant], &[Grant])) -> Vec<Grant> {
+    let alike = |grants: &[Grant], one: &Grant| grants.iter().find(|it| it.alike(one)).cloned();
+    asked
         .iter()
-        .filter_map(|asked| {
-            let alike = |grants: &[Grant]| grants.iter().find(|one| one.alike(asked)).cloned();
-            alike(&now.granted)
-                .filter(|_| alike(&given).is_none())
-                .or_else(|| alike(&ended))
+        .filter_map(|one| {
+            alike(held, one)
+                .filter(|_| alike(given, one).is_none())
+                .or_else(|| alike(ended, one))
         })
         .collect()
 }
@@ -269,3 +276,6 @@ pub(super) async fn fetched(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

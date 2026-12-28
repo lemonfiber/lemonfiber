@@ -60,10 +60,9 @@ pub(super) async fn withdrawn(
 
 /// Whether a service of `installed` holds the household's accounts.
 pub(in crate::app::plugins) fn holds_accounts(installed: &Installed) -> bool {
-    installed
-        .provides
-        .iter()
-        .any(|provided| provided == source::CAPABILITY)
+    let provided = |capability: &String| capability == source::CAPABILITY;
+    let mut services = installed.services.iter();
+    services.any(|placed| placed.provides.iter().any(provided))
 }
 
 /// [`withdrawn`], with the services started from the project written at `at`.
@@ -119,3 +118,6 @@ async fn answering(
         tokio::time::sleep(POLL).await;
     }
 }
+
+#[cfg(test)]
+mod tests;
