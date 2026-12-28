@@ -217,7 +217,7 @@ pub(crate) fn settled(settled: &CoreKeySettled) -> Lines {
 /// What the service of `key` cannot do until it has a new one, and what gives it one.
 fn until(key: &CoreKey) -> Lines {
     let mut lines = Lines::default();
-    let Some(plugin) = &key.plugin else {
+    let Some(letting_through) = key.letting_through() else {
         lines.put("  Nothing installed here brings it, so it gets no new one.");
         return lines;
     };
@@ -231,10 +231,7 @@ fn until(key: &CoreKey) -> Lines {
         }
         Renewed::LettingThrough => lines.put(format!(
             "  It gets a new one once you let it through again: {}.",
-            plain(&lemonfiber_core::plugin::grant_command(
-                plugin,
-                lemonfiber_core::plugin::CORE
-            ))
+            plain(&letting_through)
         )),
         Renewed::Seed => {
             lines.put("  lemonfiber seed gives it a new one.");

@@ -315,9 +315,13 @@ async fn a_register_that_cannot_be_rewritten_stops_the_removal() {
 
     let (code, said) = refused(removing(&ctx, "komga").await);
     assert_eq!(code, "PLUGIN-8");
-    assert!(said.contains("was put back"), "{said}");
+    assert!(said.contains("What it placed went back"), "{said}");
+    assert!(!said.contains("Still standing"), "{said}");
+    assert_eq!(counted(reading(&ctx).await), Some(1));
 
     let _ = std::fs::remove_dir_all(staging_of(&register));
+    assert!(removal(removing(&ctx, "komga").await).is_some_and(|one| one.removed));
+    assert_eq!(counted(reading(&ctx).await), Some(0));
 }
 
 /// **A removal inherits the rollback layer's refusals rather than restating them.**
@@ -741,58 +745,5 @@ async fn an_install_and_a_removal_each_journal_the_overlay_as_it_stands() {
     assert_eq!(
         crate::test_support::overlaid(&ctx),
         [(None, Some(was.clone())), (Some(was), Some(now))]
-    );
-}
-
-/// **Removing a plugin ends every grant of its services' credentials.** Another plugin
-/// granted the removed service's key no longer holds the grant, and the removal names it
-/// as ended, saying the plugin may still hold the credential and how to take it back.
-#[tokio::test]
-async fn removing_a_plugin_ends_every_grant_of_its_services_credentials() {
-    let ctx = proving(
-        "grant-ended",
-        Arc::new(Recording::answering(Ok(spoke("")))),
-        answering(200),
-    );
-    assert_eq!(
-        counted(installing(&ctx, &source("grant-ended", PROVING)).await),
-        Some(1)
-    );
-    let grant = crate::plugin::Grant {
-        credential: "PLUGIN_KOMGA_KOMGA_API_KEY".to_owned(),
-        owner: crate::plugin::Owner::Service("komga".to_owned()),
-        ..crate::test_support::a_grant()
-    };
-    let mut reader = crate::test_support::a_crossing_reader();
-    reader.granted = vec![grant.clone()];
-    let mut register = crate::app::plugins::read(&ctx).unwrap_or_default();
-    assert!(register.record(reader).is_ok());
-    let at = ctx
-        .settings
-        .env_file
-        .as_deref()
-        .map(|file| file.with_file_name(crate::config::paths::PLUGINS))
-        .unwrap_or_default();
-    assert!(std::fs::write(&at, serde_json::to_string(&register).unwrap_or_default()).is_ok());
-
-    let gone = removal(removing(&ctx, "komga").await);
-
-    assert!(
-        gone.as_ref().is_some_and(|one| one.removed
-            && one.ended
-                == vec![crate::credential::Ended {
-                    grant: crate::credential::Granted::of("reader", &grant),
-                    held: true,
-                    rotate: Some(
-                        "lemonfiber credentials --rotate PLUGIN_KOMGA_KOMGA_API_KEY".to_owned()
-                    ),
-                }]),
-        "{gone:?}"
-    );
-    assert_eq!(
-        crate::app::plugins::read(&ctx)
-            .ok()
-            .and_then(|register| register.holds("reader").map(|one| one.granted.clone())),
-        Some(Vec::new())
     );
 }

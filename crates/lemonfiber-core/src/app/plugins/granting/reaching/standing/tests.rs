@@ -18,7 +18,7 @@ fn machine(name: &str, installed: &Installed, port: Option<u16>) -> Ctx {
         .settings(crate::config::Settings {
             env_file: Some(env.to_path_buf()),
             companion: env.parent().map(std::path::Path::to_path_buf),
-            stack_dir: Some(stack.clone()),
+            stack_dir: Some(stack),
             ..crate::config::Settings::default()
         })
         .engine(std::sync::Arc::new(
@@ -30,12 +30,12 @@ fn machine(name: &str, installed: &Installed, port: Option<u16>) -> Ctx {
         ))
         .holding(env)
         .build();
-    let _ = std::fs::create_dir_all(&stack);
     recorded(&ctx, installed.clone());
     if let Some(port) = port {
         listened(&ctx, port);
     }
-    crate::test_support::fencing::kept(&ctx, &stack, installed);
+    let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+    crate::test_support::fencing::kept(&ctx, &directory, installed);
     written(&ctx, installed);
     ctx
 }

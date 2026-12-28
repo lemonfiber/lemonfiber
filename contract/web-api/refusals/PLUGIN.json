@@ -257,7 +257,7 @@
   "PLUGIN-8": {
     "name": "UNRECORDABLE",
     "status": 500,
-    "description": "The wiring went down and the record of what is installed did not."
+    "description": "The record of what is installed could not be written, for an install or for a removal."
   },
   "PLUGIN-9": {
     "name": "UNPROVED",

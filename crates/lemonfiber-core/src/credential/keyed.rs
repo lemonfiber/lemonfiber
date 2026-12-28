@@ -69,12 +69,11 @@ impl CoreKey {
     /// What gives its service another, as a clause says it.
     #[must_use]
     pub fn renewal(&self) -> String {
-        match (self.renewed, &self.plugin) {
+        match (self.renewed, self.letting_through()) {
             (Renewed::Seed, _) => format!("{} seed gives it one", crate::PRODUCT),
-            (Renewed::LettingThrough, Some(plugin)) => format!(
-                "it gets one once you let it through its fence: {}",
-                crate::plugin::grant_command(plugin, crate::plugin::CORE)
-            ),
+            (Renewed::LettingThrough, Some(command)) => {
+                format!("it gets one once you let it through its fence: {command}")
+            }
             (Renewed::Nothing | Renewed::LettingThrough, None) => {
                 "nothing installed here brings it, so it gets none".to_owned()
             }
@@ -82,6 +81,15 @@ impl CoreKey {
                 "you declared it unmanaged, so lemonfiber makes it none".to_owned()
             }
         }
+    }
+
+    /// The command that lets its plugin reach the core again; none where nothing installed here
+    /// brings its service.
+    #[must_use]
+    pub fn letting_through(&self) -> Option<String> {
+        self.plugin
+            .as_deref()
+            .map(|plugin| crate::plugin::grant_command(plugin, crate::plugin::CORE))
     }
 
     /// What declares its service unmanaged, so no seed makes it another key.

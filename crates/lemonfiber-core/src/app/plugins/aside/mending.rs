@@ -209,7 +209,10 @@ async fn settled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
         let_in(ctx, aside).await;
         Ok(())
     } else {
-        Err(refused(&left(&back)))
+        let refused = refused(&left(&back));
+        Err(crate::app::plugins::granting::keys::unkeyed(
+            ctx, was, refused,
+        ))
     }
 }
 
