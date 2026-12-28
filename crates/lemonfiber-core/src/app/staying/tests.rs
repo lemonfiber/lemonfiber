@@ -92,6 +92,7 @@ fn a_server_set_up_anew_tells_nobody_apart() {
 #[test]
 fn a_server_with_another_administrator_still_tells_who_left() {
     let older = [
+        administrator("own", "admin"),
         administrator("old-admin", "Carl"),
         somebody("in", false),
         somebody("gone", false),
@@ -107,6 +108,41 @@ fn a_server_with_another_administrator_still_tells_who_left() {
     assert!(staying.among(&older).is_told);
     let gone = ["old-admin", "gone"].map(|id| (id.to_owned(), Out::Gone));
     assert_eq!(told(&staying, &older), gone);
+}
+
+/// One who administers the older data stays where nobody else who does is left, somebody
+/// lemonfiber removed only where there is no other, and an account switched off counts as none.
+#[test]
+fn the_last_who_administers_the_server_stays() {
+    let carl = administrator("carl", "Carl");
+    let dora = administrator("dora", "Dora");
+    let mut off = administrator("evan", "Evan");
+    let is_in = somebody("in", false);
+    let last = |now: &[&Member], removed: &[&str], older: &[&Member]| {
+        let owned = |all: &[&Member]| all.iter().map(|one| (*one).clone()).collect::<Vec<_>>();
+        let staying = Staying {
+            now: Some(owned(now)),
+            removed: removed.iter().map(|id| (*id).to_owned()).collect(),
+        };
+        let older = owned(older);
+        let stays = staying.among(&older).last.map(|one| one.id.clone());
+        (stays, told(&staying, &older))
+    };
+    let out = |id: &str, why| (id.to_owned(), why);
+
+    let (stays, gone) = last(&[&is_in], &[], &[&carl, &is_in]);
+    assert_eq!((stays.as_deref(), gone), (Some("carl"), Vec::new()));
+
+    let (stays, gone) = last(&[&is_in], &["carl"], &[&carl, &dora, &is_in]);
+    assert_eq!(stays.as_deref(), Some("dora"));
+    assert_eq!(gone, [out("carl", Out::Removed)]);
+
+    let (stays, gone) = last(&[&is_in, &dora], &[], &[&carl, &dora, &is_in]);
+    assert_eq!((stays, gone), (None, vec![out("carl", Out::Gone)]));
+
+    off.access.disabled = true;
+    let (stays, _) = last(&[&is_in], &[], &[&carl, &off, &is_in]);
+    assert_eq!(stays.as_deref(), Some("carl"));
 }
 
 /// Who a media server holding `members` says is in the household.
