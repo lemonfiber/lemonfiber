@@ -25,7 +25,7 @@ use crate::ports::service::{AppKeys, Declining, KeyHeld};
 use crate::wiring::Fillers;
 
 /// What the key is recorded as.
-pub(super) const SETTING: &str = "decline/jellyfin.key";
+pub(crate) const SETTING: &str = "decline/jellyfin.key";
 
 /// What the inventory calls it.
 const NAME: &str = "Media server decline key";

@@ -1,0 +1,274 @@
+//! Every `lemonfiber …` the product tells somebody to type is one the command line takes.
+//!
+//! A remedy naming a command nobody can type is worse than none: it is followed, and
+//! refused. So each command named in the words this product ships, and in the pages kept
+//! beside it, is walked through the declarations the binary parses with: each word a
+//! subcommand, a value its argument takes or a flag it declares.
+//!
+//! Prose names the product too, and prose is not judged. A command is one where it stands in
+//! backticks, where it is a remedy's detail, where `run`, `Run` or `with` introduces it, or
+//! where its first word is a command's.
+
+use std::fs;
+
+use clap::{Arg, Command, CommandFactory as _};
+use lemonfiber::cli::Cli;
+
+use crate::plain_language::shipped_prose;
+use crate::source_tree::{sources, workspace_root};
+
+/// What a command begins with.
+const NAMED: &str = "lemonfiber ";
+
+/// How a message writes the same in a literal that names the product by its constant.
+const PRODUCT: &str = "{PRODUCT} ";
+
+/// What introduces a command in a sentence.
+const INTRODUCED: [&str; 3] = ["run ", "Run ", "with "];
+
+/// What names a service's first run, and introduces no command.
+const FIRST_RUN: &str = "first run ";
+
+/// What a remedy's detail is given by, which is a command where it begins as one.
+const DETAIL: &str = "with_detail(";
+
+/// The words a sentence goes on with after a command that has commands of its own.
+const GOING_ON: [&str; 3] = ["and", "lists", "to"];
+
+/// The pages naming commands, beside the sources, relative to the workspace root. What each
+/// release changed names the commands of its day, and is not among them.
+const PAGES: [&str; 6] = [
+    "README.md",
+    "reference/commands.md",
+    "reference/commands",
+    "reference/error-codes.md",
+    ".docs",
+    "packaging",
+];
+
+/// The command line as the binary parses with it.
+fn command_line() -> Command {
+    let mut command = Cli::command();
+    command.build();
+    command
+}
+
+/// Why `said`, the words after the product's name, is no command `line` takes; nothing where
+/// it is one, or where a sentence goes on after one, unless `whole` says every word is typed.
+fn refused(line: &Command, said: &str, whole: bool) -> Option<String> {
+    let mut command = line;
+    let mut filled = 0;
+    let mut words = said.split_whitespace();
+    while let Some(written) = words.next() {
+        let word = ended(written);
+        if word.is_empty() {
+            return None;
+        }
+        if let Some(flag) = word.strip_prefix("--") {
+            let name = flag.split('=').next().unwrap_or(flag);
+            let Some(argument) = command
+                .get_arguments()
+                .find(|one| one.get_long() == Some(name))
+            else {
+                return Some(format!("{} has no --{name}", command.get_name()));
+            };
+            if argument.get_action().takes_values() && !flag.contains('=') {
+                let ends = words.next().is_none_or(|value| ended(value) != value);
+                if ends {
+                    return None;
+                }
+            }
+        } else if let Some(within) = command.find_subcommand(word) {
+            command = within;
+            filled = 0;
+        } else if let Some(argument) = command.get_positionals().nth(filled) {
+            if let Some(why) = untaken(argument, word) {
+                return Some(why);
+            }
+            if !many(argument) {
+                filled += 1;
+            }
+        } else if stands_for_another(word) {
+            return None;
+        } else if whole || (command.has_subcommands() && !GOING_ON.contains(&word)) {
+            return Some(format!("{} takes no {word}", command.get_name()));
+        } else {
+            return None;
+        }
+        if word != written {
+            return None;
+        }
+    }
+    None
+}
+
+/// Why `argument` does not take `word`, where it takes only values it names.
+fn untaken(argument: &Arg, word: &str) -> Option<String> {
+    let values = argument.get_possible_values();
+    let taken = values.is_empty()
+        || stands_for_another(word)
+        || values.iter().any(|one| one.matches(word, false));
+    (!taken).then(|| format!("{} takes no {word}", argument.get_id()))
+}
+
+/// Whether `argument` takes more than one value.
+fn many(argument: &Arg) -> bool {
+    argument
+        .get_num_args()
+        .is_some_and(|range| range.max_values() > 1)
+        || matches!(argument.get_action(), clap::ArgAction::Append)
+}
+
+/// `word` without what ends a sentence or a part of one after it.
+fn ended(word: &str) -> &str {
+    word.trim_end_matches([',', '.', ';', ':', ')'])
+}
+
+/// Whether `word` stands where whoever types it writes a value of their own.
+fn stands_for_another(word: &str) -> bool {
+    word.starts_with(['{', '<', '[', '"', '\\'])
+}
+
+/// Every command `said` names, with whether every word of it is typed, `detail` saying it is
+/// a remedy's.
+fn named_in<'a>(line: &Command, said: &'a str, detail: bool) -> Vec<(&'a str, bool)> {
+    said.match_indices(NAMED)
+        .filter_map(|(at, _)| {
+            let before = said.get(..at)?;
+            let after = said.get(at + NAMED.len()..)?;
+            let after = after.split(NAMED).next().unwrap_or(after);
+            if before.ends_with('`') {
+                return Some((after.split('`').next().unwrap_or(after), true));
+            }
+            let first = ended(after.split_whitespace().next()?);
+            let introduced = INTRODUCED.iter().any(|word| before.ends_with(word))
+                && !before.ends_with(FIRST_RUN);
+            let begins = before.is_empty() || before.ends_with(' ');
+            let commanded = first.starts_with("--") || line.find_subcommand(first).is_some();
+            (introduced || (detail && before.is_empty()) || (begins && commanded))
+                .then_some((after, false))
+        })
+        .collect()
+}
+
+/// Every command `said` names that `line` does not take, each with why, and how many it
+/// names.
+fn judged(line: &Command, said: &str, detail: bool) -> (usize, Vec<String>) {
+    let said = said.replace(PRODUCT, NAMED);
+    let named = named_in(line, &said, detail);
+    let wrong = named
+        .iter()
+        .filter_map(|(command, whole)| {
+            refused(line, command, *whole).map(|why| format!("{NAMED}{command} ({why})"))
+        })
+        .collect();
+    (named.len(), wrong)
+}
+
+/// The Markdown pages at `path` or beneath it, by their path.
+fn pages(path: &std::path::Path, found: &mut Vec<(String, String)>) {
+    if path.is_dir() {
+        for entry in fs::read_dir(path).into_iter().flatten().flatten() {
+            pages(&entry.path(), found);
+        }
+    } else if path.extension().is_some_and(|extension| extension == "md") {
+        let Ok(text) = fs::read_to_string(path) else {
+            unreachable!("{} was just listed", path.display());
+        };
+        found.push((path.display().to_string(), text));
+    }
+}
+
+#[test]
+fn every_command_a_message_names_is_one_the_command_line_takes() {
+    let line = command_line();
+    let sources = sources();
+    let mut named = 0;
+    let mut wrong = Vec::new();
+    for (path, number, said) in shipped_prose() {
+        let detail = sources
+            .get(std::path::Path::new(&path))
+            .into_iter()
+            .flat_map(|text| text.lines().skip(number.saturating_sub(2)).take(2))
+            .any(|written| written.contains(DETAIL));
+        let (count, found) = judged(&line, &said, detail);
+        named += count;
+        wrong.extend(
+            found
+                .into_iter()
+                .map(|one| format!("{path}:{number}: {one}")),
+        );
+    }
+    assert!(named > 200, "{named} commands were found in every message");
+    assert_eq!(wrong, Vec::<String>::new(), "commands nobody can type");
+}
+
+#[test]
+fn every_command_a_page_names_is_one_the_command_line_takes() {
+    let line = command_line();
+    let mut read = Vec::new();
+    for page in PAGES {
+        pages(&workspace_root().join(page), &mut read);
+    }
+    let mut named = 0;
+    let mut wrong = Vec::new();
+    for (path, text) in &read {
+        for (at, written) in text.lines().enumerate() {
+            for quoted in written.split('`').skip(1).step_by(2) {
+                if let Some(command) = quoted.strip_prefix(NAMED) {
+                    named += 1;
+                    if let Some(why) = refused(&line, command, true) {
+                        wrong.push(format!("{path}:{}: {NAMED}{command} ({why})", at + 1));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        named > 100,
+        "{named} commands were found in {} pages",
+        read.len()
+    );
+    assert_eq!(wrong, Vec::<String>::new(), "commands nobody can type");
+}
+
+#[test]
+fn a_command_that_is_none_is_found_and_prose_naming_the_product_is_not() {
+    let line = command_line();
+    for (said, detail) in [
+        ("`lemonfiber fly`", false),
+        ("Run lemonfiber fly, then ask again.", false),
+        ("Check it is running with lemonfiber fly.", false),
+        ("lemonfiber fly", true),
+        ("lemonfiber credentials rotate", true),
+        (
+            "Replace it with lemonfiber credentials rotate, and look again.",
+            false,
+        ),
+        ("lemonfiber seed --adopt keeps yours", false),
+        ("`{PRODUCT} hosting install everything`", false),
+        ("`lemonfiber version twice`", false),
+    ] {
+        assert_eq!(judged(&line, said, detail).1.len(), 1, "{said}");
+    }
+    for (said, detail) in [
+        ("lemonfiber stops it again", false),
+        ("so lemonfiber holds no key", false),
+        ("`lemonfiber hosting install metrics`", false),
+        ("Run lemonfiber household to see who is here.", false),
+        (
+            "lemonfiber status says whether it is, and lemonfiber up starts it.",
+            false,
+        ),
+        ("lemonfiber config set {} <address>", true),
+        ("`{PRODUCT} settings set lan-host=<address>`", false),
+        ("`lemonfiber up --service {service}`", false),
+        ("lemonfiber seed, and look again", true),
+    ] {
+        assert_eq!(
+            judged(&line, said, detail).1,
+            Vec::<String>::new(),
+            "{said}"
+        );
+    }
+}

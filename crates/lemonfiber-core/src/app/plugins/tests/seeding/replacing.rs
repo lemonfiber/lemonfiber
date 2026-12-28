@@ -123,7 +123,7 @@ async fn a_replacement_a_file_naming_it_could_not_take_is_not_called_replaced() 
             &rotation.settled,
             Settled::ReplacedUnproven { detail }
                 if detail.contains("komga-adapter")
-                    && detail.contains("lemonfiber credentials rotate komga upstream-key")
+                    && detail.contains("lemonfiber credentials --rotate \"komga upstream-key\"")
         )),
         "{rotated:?}"
     );
