@@ -258,8 +258,11 @@ fn whoever_is_switched_off_is_told_how_they_come_back() {
         assert!(said.contains("run lemonfiber reissue Bob"), "{said}");
     }
     let role = "make them administrator again in jellyfin";
+    let by_hand = "Switching it on in jellyfin itself lets";
+    assert!(of_bob.contains(by_hand) && of_ada.contains(by_hand));
     for said in [super::came_open, super::came_back_reset] {
         let of = |who| said(who, "jellyfin", "the backup was restored").because;
+        assert!(of(&bob).contains(by_hand) && of(&ada).contains(by_hand));
         assert!(of(&bob).contains(role) && !of(&ada).contains(role));
     }
     assert!(of_bob.contains(role) && !of_ada.contains(role), "{of_bob}");

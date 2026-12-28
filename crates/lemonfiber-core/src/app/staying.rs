@@ -175,8 +175,9 @@ fn role_lost(member: &Member, plugin: &str) -> String {
         return String::new();
     }
     format!(
-        ". They administered {plugin} and come back as a member, so make them administrator \
-         again in {plugin}"
+        ". They administered {plugin} and come back as a member: make them administrator again \
+         in {plugin} once they have chosen a new password, and not before, since reissue takes \
+         no administrator"
     )
 }
 
@@ -224,7 +225,8 @@ pub(crate) fn switched_off(member: &Member, plugin: &str, came: &str) -> Noted {
             "they were not in the household any more when {came}, and the data that came back \
              holds their account, so it is switched off. Where that is a mistake, run \
              lemonfiber reissue {name} to switch it on again with everything in it, and they \
-             choose a new password{role}"
+             choose a new password. Switching it on in {plugin} itself lets the password they \
+             had then open it again{role}"
         ),
     }
 }
@@ -239,7 +241,8 @@ pub(crate) fn came_open(member: &Member, plugin: &str, came: &str) -> Noted {
             "when {came}, their account in {plugin} came back without a password, as it was \
              before they chose one, and anybody who knows the name could have signed in, so it \
              is switched off. Run lemonfiber reissue {name} to switch it on again with \
-             everything in it, and they choose a new password{role}"
+             everything in it, and they choose a new password. Switching it on in {plugin} \
+             itself lets anybody in who knows the name{role}"
         ),
     }
 }
@@ -254,7 +257,8 @@ pub(crate) fn came_back_reset(member: &Member, plugin: &str, came: &str) -> Note
             "when {came}, their account in {plugin} came back with the password that had been \
              taken off it since, so it is switched off and that password opens nothing. Run \
              lemonfiber reissue {name} to switch it on again with everything in it, and they \
-             choose a new password{role}"
+             choose a new password. Switching it on in {plugin} itself lets that password open \
+             it again{role}"
         ),
     }
 }

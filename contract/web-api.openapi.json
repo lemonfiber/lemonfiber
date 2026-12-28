@@ -27235,6 +27235,13 @@
             },
             "type": "array"
           },
+          "unsettled": {
+            "description": "Each step that follows putting these changes back and did not come through.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
           "update": {
             "anyOf": [
               {

@@ -36,6 +36,12 @@
       ],
       "required": true
     },
+    "unsettled": {
+      "type": [
+        "array[ref:Unsettled]"
+      ],
+      "required": false
+    },
     "update": {
       "type": [
         "anyOf(null,ref:UndoneUpdate)"
