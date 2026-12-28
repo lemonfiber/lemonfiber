@@ -56,7 +56,7 @@ fn the_highest_minor_of_a_major_is_its_newest_operation_or_case() {
     let media = super::capabilities::all()
         .into_iter()
         .find(|capability| capability.name == "media.serve");
-    assert_eq!(media.map(|capability| capability.highest_minor()), Some(10));
+    assert_eq!(media.map(|capability| capability.highest_minor()), Some(11));
 }
 
 #[test]
@@ -68,6 +68,10 @@ fn the_highest_minor_of_a_major_counts_the_fields_its_operations_gained() {
             .map(|capability| capability.highest_minor())
     };
     assert_eq!(highest("books.curate"), Some(2));
+    assert_eq!(highest("identity.source"), Some(3));
+    assert_eq!(highest("invite.decline"), Some(1));
+    assert_eq!(highest("request.intake"), Some(4));
+    assert_eq!(highest("stream.guard"), Some(1));
     assert_eq!(highest("music.curate"), Some(2));
     assert_eq!(highest("subtitles.fetch"), Some(3));
     assert_eq!(highest("library.curate"), Some(11));

@@ -99,10 +99,12 @@ pub use curator_id::{CuratorId, TextFrom, SUBTITLE_TEXT_IDS, TEXT_IDS};
 pub use declaring::{
     joined, spelled_as_a_space, Addressee, Answered, Answers, Bound, BytePath, Declared, Declaring,
     Held, InQuery, LivePath, Locations, Naming, Ports, Presentation, Question, Statuses, Token,
-    Undeclarable, BASE, ITEM, MAY, PLAY, SPACE, SPACE_MOST, STREAM_NAME, TOKEN,
+    TokenField, Undeclarable, BASE, ITEM, MAY, PLAY, SPACE, SPACE_MOST, STREAM_NAME, TOKEN,
 };
 pub use declining::{
-    Claimed, Declinable, Declined, Declining, Invitations, KeyHeld, Lapsed, LeftBecause, TakenBack,
+    ActedOn, Claim, Claimed, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined,
+    Declining, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut,
+    LockedOuts, TakenBack,
 };
 pub use encrypting::Encrypting;
 pub use extracting::{Curated, Extracting, Extraction};
@@ -119,7 +121,7 @@ pub use gating::{
     Admitted, GateEntry, GateOutcome, GateRecord, Gated, Gating, PlexLink, PlexMember, Target,
     PLEX_PORT,
 };
-pub use guarding::{Guarded, Guarding, Presented};
+pub use guarding::{Guarded, Guarding, Presented, Tried};
 pub use household::{
     Access, Allowed, Certificate, Household, Invited, Member, NamedLibrary, Playback, Session,
     SignInCode, Signed, Unrated,

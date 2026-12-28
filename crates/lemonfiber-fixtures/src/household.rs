@@ -169,7 +169,15 @@ impl Household for Recognising {
         household(self)
     }
 
-    async fn invite(&self, _: &str) -> Result<Member, Failure> {
+    async fn invite(&self, _: &str, _: Option<&str>) -> Result<Member, Failure> {
+        unasked()
+    }
+
+    async fn reset(&self, _: &str, _: &str) -> Result<(), Failure> {
+        unasked()
+    }
+
+    async fn unhold(&self, _: &str) -> Result<(), Failure> {
         unasked()
     }
 

@@ -175,6 +175,7 @@ pub(crate) fn declared() -> Declared {
             shape: HEX.to_owned(),
             parameters: TOKEN_PARAMETERS.map(str::to_owned).to_vec(),
             headers: Vec::new(),
+            fields: Vec::new(),
         },
         locations: Locations {
             stream: format!("{BASE}{}", streamed_at(ITEM)),

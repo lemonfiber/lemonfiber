@@ -201,6 +201,10 @@ impl Requests for RequestSetup {
         Ok(())
     }
 
+    async fn end_sessions(&self) -> Result<(), Failure> {
+        Ok(())
+    }
+
     async fn minted_as(&self) -> Result<String, Failure> {
         Ok("Seerr".to_owned())
     }

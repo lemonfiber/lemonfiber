@@ -129,6 +129,7 @@ async fn routed_out<R: RoutingOut>(service: &R) -> Vec<String> {
         format!("{:?}", service.route_out().await),
         format!("{:?}", service.set_route_out(&route).await),
         format!("{:?}", service.set_route_out(&unproxied).await),
+        format!("{:?}", service.end_sessions().await),
     ]
 }
 
@@ -176,7 +177,7 @@ async fn a_request_service_answers_and_is_told_through_its_contract_as_it_is_in_
         [
             "identity", "link", "approval", "remove", "tell", "add", "move", "test", "relink",
             "asking", "quota", "quota", "approves", "decide", "release", "notices", "ask", "ask",
-            "route", "route"
+            "route", "route", "ended"
         ]
     );
 }

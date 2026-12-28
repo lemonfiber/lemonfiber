@@ -55,7 +55,16 @@ impl Household for Upstream {
     async fn standing(&self, signed: &Signed) -> Result<bool, Failure> {
         Ok(signed.id == "ana" && signed.token == "token")
     }
-    async fn invite(&self, name: &str) -> Result<Member, Failure> {
+    async fn reset(&self, id: &str, password: &str) -> Result<(), Failure> {
+        self.tell(format!("reset {id} {}", password.len()));
+        Ok(())
+    }
+    async fn unhold(&self, id: &str) -> Result<(), Failure> {
+        self.tell(format!("unhold {id}"));
+        Ok(())
+    }
+    async fn invite(&self, name: &str, password: Option<&str>) -> Result<Member, Failure> {
+        self.tell(format!("invite {name} {:?}", password.map(str::len)));
         Ok(Member {
             name: name.to_owned(),
             ..Member::default()

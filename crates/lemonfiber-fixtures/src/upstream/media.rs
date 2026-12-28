@@ -10,7 +10,8 @@ use lemonfiber_ports::service::{
     Furnishing, Heard, Hearing, Held, Holds, HowFar, Image, Item, ItemDetail, ItemProgress,
     Library, Listing, LivePath, Locations, Medium, Naming, OutsideAccount, OutsideServer, Picture,
     Playback, Played, PlayedItem, Ports, Presentation, Programme, Question, Recounting, Reporting,
-    Screening, SeasonDetail, SeriesHeld, Statuses, Streaming, Token, Tuned, Tuning, Upkeep,
+    Screening, SeasonDetail, SeriesHeld, Statuses, Streaming, Token, TokenField, Tuned, Tuning,
+    Upkeep,
 };
 
 use super::Upstream;
@@ -266,6 +267,11 @@ pub fn declared() -> Declared {
             shape: "^[A-Z]{8}$".to_owned(),
             parameters: vec!["pass".to_owned()],
             headers: Vec::new(),
+            fields: vec![TokenField {
+                header: "Authorization".to_owned(),
+                schemes: vec!["MediaBrowser".to_owned(), "Emby".to_owned()],
+                field: "Token".to_owned(),
+            }],
         },
         locations: Locations {
             stream: "{base}/films/{item}/reel".to_owned(),

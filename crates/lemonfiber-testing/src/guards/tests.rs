@@ -51,7 +51,10 @@ fn invitations() -> Invitations {
             name: "ana".to_owned(),
             issued: 1,
             lapses: 2,
+            sealed: None,
+            code: false,
         }],
+        least: None,
     }
 }
 
@@ -149,7 +152,7 @@ async fn the_decline_service_holds_and_answers_what_it_was_handed() {
     assert_eq!(decline.refusals().await.ok(), Some(refusals));
     assert_eq!(decline.lapses().await.ok(), Some(lapses));
     assert_eq!(decline.page().await.ok().as_deref(), Some(PAGE));
-    assert!(decline.hold("other", &[]).await.is_ok());
+    assert!(decline.hold("other", &[], None).await.is_ok());
     assert_eq!(
         decline.held().await.ok().flatten().map(|held| held.key),
         Some(lemonfiber_core::ports::digest::sha256("other"))
@@ -175,7 +178,7 @@ async fn a_decline_service_refusing_an_operation_answers_it_with_a_refusal() {
         "lapses",
         "page",
     ]);
-    assert!(decline.hold("key", &[]).await.is_err());
+    assert!(decline.hold("key", &[], None).await.is_err());
     assert!(decline.held().await.is_err());
     assert!(decline.apply_invitations(&invitations()).await.is_err());
     assert!(decline.refusals().await.is_err());

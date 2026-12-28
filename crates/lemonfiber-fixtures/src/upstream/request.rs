@@ -147,6 +147,10 @@ impl Requests for Upstream {
         self.tell(format!("relink {at:?} {key}"));
         Ok(())
     }
+    async fn end_sessions(&self) -> Result<(), Failure> {
+        self.tell("ended every session".to_owned());
+        Ok(())
+    }
     async fn minted_as(&self) -> Result<String, Failure> {
         Ok("Seerr".to_owned())
     }

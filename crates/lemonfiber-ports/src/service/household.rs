@@ -150,12 +150,31 @@ pub trait Household: Send + Sync {
     /// [`Failure::Unsupported`] where the source holds its accounts itself.
     async fn signed_by_code(&self, id: &str) -> Result<Option<Signed>, Failure>;
 
-    /// Make an account somebody can claim by setting a password on it.
+    /// Make an account somebody can claim, holding `password` from the moment it can be signed
+    /// in to, or as soon after as the server allows; none where no password is asked for.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the server is unreachable or refuses. Where the account was
+    /// made and did not get its password, it is taken back.
+    async fn invite(&self, name: &str, password: Option<&str>) -> Result<Member, Failure>;
+
+    /// Give an account `password` in place of the one it has and end every session it has.
+    /// It is proved by a sign-in that is ended again.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the server is unreachable or refuses, and
+    /// [`Failure::Unsupported`] where an outside service holds the accounts.
+    async fn reset(&self, id: &str, password: &str) -> Result<(), Failure>;
+
+    /// Put the account's own way of signing in, and the wrong passwords it allows, back where
+    /// they hold a lock or an ended one-time code, and change nothing else.
     ///
     /// # Errors
     ///
     /// Returns [`Failure`] when the server is unreachable or refuses.
-    async fn invite(&self, name: &str) -> Result<Member, Failure>;
+    async fn unhold(&self, id: &str) -> Result<(), Failure>;
 
     /// Set the first password on an account nobody has claimed, signed in as that account
     /// with the empty password it holds, and never as the administrator.

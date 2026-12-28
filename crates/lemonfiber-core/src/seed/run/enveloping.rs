@@ -183,6 +183,7 @@ pub(super) fn enveloped(fillers: &Fillers, served: &Filler, declared: Declared) 
         adapter: served.fronts.is_some().then(|| address(served)),
         proxy: PROXY_ON_PROXY.to_string(),
         pass: format!("http://{}{PATH}", SocketAddr::from((PASS_ON_PASS, PORT))),
+        kept_out: Vec::new(),
     }
 }
 

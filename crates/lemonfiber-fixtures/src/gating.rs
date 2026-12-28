@@ -10,8 +10,8 @@ use std::sync::{Mutex, PoisonError};
 use async_trait::async_trait;
 use lemonfiber_ports::digest::sha256;
 use lemonfiber_ports::service::{
-    Admitted, Declined, Declining, Failure, GateEntry, GateRecord, Gated, Gating, Invitations,
-    KeyHeld, Lapsed,
+    ActedOn, Admitted, Claiming, Claims, Declined, Declining, Failure, GateEntry, GateRecord,
+    Gated, Gating, Invitations, KeyHeld, Lapsed, LockedOuts,
 };
 
 /// What the request gate's refusals name it as.
@@ -160,6 +160,8 @@ impl Gating for Gate {
 pub struct Decline {
     /// The key it was handed and the certificates it accepts, the key itself.
     key: Mutex<Option<(String, Vec<String>)>>,
+    /// The media server it was last told it acts on.
+    server: Mutex<Option<ActedOn>>,
     /// The key it answers it holds whatever it is handed, where a test fixes that.
     fixed: Option<String>,
     /// The invitations it was last handed.
@@ -170,7 +172,13 @@ pub struct Decline {
     refusals: Vec<Declined>,
     /// The invitations it took back, or looked at and left, as their windows closed.
     lapses: Vec<Lapsed>,
-    /// Where it serves the page an invitation is declined on.
+    /// What it answers a claim with.
+    claiming: Option<Claiming>,
+    /// The claims it recorded.
+    claims: Claims,
+    /// The accounts the media server locked.
+    locks: LockedOuts,
+    /// Where it serves the page an invitation is answered on.
     page: String,
     /// The operations it refuses.
     refused: BTreeSet<&'static str>,
@@ -224,6 +232,21 @@ impl Decline {
         self
     }
 
+    /// The same service, answering every claim with `claiming` and `claims` as those made.
+    #[must_use]
+    pub fn claiming(mut self, claiming: Claiming, claims: Claims) -> Self {
+        self.claiming = Some(claiming);
+        self.claims = claims;
+        self
+    }
+
+    /// The same service, answering that the media server locked `locks`.
+    #[must_use]
+    pub fn locking(mut self, locks: LockedOuts) -> Self {
+        self.locks = locks;
+        self
+    }
+
     /// The same service, serving its page at `page`.
     #[must_use]
     pub fn paging(mut self, page: &str) -> Self {
@@ -269,9 +292,15 @@ fn handed(service: &Decline, invitations: &Invitations) -> Result<(), Failure> {
 
 #[async_trait]
 impl Declining for Decline {
-    async fn hold(&self, key: &str, pins: &[String]) -> Result<(), Failure> {
+    async fn hold(
+        &self,
+        key: &str,
+        pins: &[String],
+        server: Option<ActedOn>,
+    ) -> Result<(), Failure> {
         refusal(DECLINE, &self.refused, "hold")?;
         write(&self.key, Some((key.to_owned(), pins.to_vec())));
+        write(&self.server, server.or_else(|| read(&self.server)));
         Ok(())
     }
 
@@ -280,6 +309,7 @@ impl Declining for Decline {
         Ok(read(&self.key).map(|(key, pins)| KeyHeld {
             key: sha256(self.fixed.as_deref().unwrap_or(&key)),
             pins,
+            server: read(&self.server),
         }))
     }
 
@@ -295,6 +325,21 @@ impl Declining for Decline {
     async fn lapses(&self) -> Result<Vec<Lapsed>, Failure> {
         refusal(DECLINE, &self.refused, "lapses")?;
         Ok(self.lapses.clone())
+    }
+
+    async fn claim(&self, _: &str, _: &str) -> Result<Claiming, Failure> {
+        refusal(DECLINE, &self.refused, "claim")?;
+        Ok(self.claiming.unwrap_or(Claiming::NotOpen))
+    }
+
+    async fn claims(&self) -> Result<Claims, Failure> {
+        refusal(DECLINE, &self.refused, "claims")?;
+        Ok(self.claims.clone())
+    }
+
+    async fn locks(&self) -> Result<LockedOuts, Failure> {
+        refusal(DECLINE, &self.refused, "locks")?;
+        Ok(self.locks.clone())
     }
 
     async fn page(&self) -> Result<String, Failure> {

@@ -63,7 +63,9 @@ async fn every_other_question_is_refused() {
     let household = Recognising::knowing("a7f3");
     let allowed = Allowed::default();
 
-    assert!(household.invite("ana").await.is_err());
+    assert!(household.invite("ana", None).await.is_err());
+    assert!(household.reset("a7f3", "interim").await.is_err());
+    assert!(household.unhold("a7f3").await.is_err());
     assert!(household.claim("ana", "pw", "device").await.is_err());
     assert!(household.unclaim("a7f3").await.is_err());
     assert!(Household::withdraw(&*household, "a7f3").await.is_err());

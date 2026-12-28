@@ -2,7 +2,7 @@
 //! household signs in with.
 //!
 //! Its first-run setup; the household's accounts, who somebody is by name and password,
-//! and whether a signed-in account still stands; invitations made, taken back and
+//! and whether a signed-in account still stands; invitations made, reset, taken back and
 //! withdrawn; the libraries and the certificates an account's limits are said in, and the
 //! country they are named for; what one account may watch; switching an account off; the
 //! devices signed in to one; whether a new device signs in by a code; and a member signed in
@@ -75,8 +75,13 @@ crate::contract! {
                     token: earlier("whoever", "/token"),
                 },
             };
-            /// Make an account for somebody invited.
-            fn invite(str name: &str) -> Member where asks = Asked { name: INVITED.to_owned() };
+            /// Make an account for somebody invited, holding a password where one is given.
+            fn invite(
+                str name: &str,
+                #[serde(default, skip_serializing_if = "Option::is_none")]
+                #[schemars(transform = lemonfiber_ports::service::since::<3>)]
+                opt_str password: Option<&str>,
+            ) -> Member where asks = Asked { name: INVITED.to_owned(), password: None };
             /// Set the first password on an unclaimed account, signed in as it.
             fn claim(str name: &str, str password: &str, str device: &str) -> bool where asks = Asked {
                 name: INVITED.to_owned(),
@@ -85,6 +90,13 @@ crate::contract! {
             };
             /// Take an unclaimed invitation back.
             fn unclaim(str id: &str) -> () where asks = Asked { id: invited() };
+            /// Give an account a password in place of its own, ending every session it has.
+            fn reset(str id: &str, str password: &str) -> () where since = 3, asks = Asked {
+                id: invited(),
+                password: Placeholder::Minted.written(),
+            };
+            /// Lift a lock or an ended one-time code off an account, and change nothing else.
+            fn unhold(str id: &str) -> () where since = 3, asks = Asked { id: invited() };
             /// When each invitation since a moment was sent.
             fn when_invited(value since: Instant) -> Vec<Invited> where asks = Asked {
                 since: LONG_AGO,
