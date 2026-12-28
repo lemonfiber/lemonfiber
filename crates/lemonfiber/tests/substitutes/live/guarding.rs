@@ -8,8 +8,9 @@
 //! reads its tunnel up, the client runs in its network namespace, what the client sends
 //! outside the stack arrives through the tunnel from the guard's address in it, and no name
 //! it looks up leaves this machine but through the tunnel. The guard is killed while the
-//! client sends, and brought up again: the client keeps no way out, has none of its own, and
-//! sends through the tunnel again once it is restarted. The peer is then taken down while the
+//! client sends: the client keeps no way out and has none of its own. The start that brings
+//! the guard back, a restart of the guard alone and a changed setting of it each leave the
+//! client sending through the tunnel again. The peer is then taken down while the
 //! client sends: nothing more arrives, and it reaches and looks up nothing outside. Last the
 //! guard is held back while it runs, and taking the stack down leaves no container of it.
 //!
@@ -574,7 +575,7 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
     let Some(guard) = guard else {
         return;
     };
-    held_to_its_promise(&core, asked.forms, &guard);
+    held_to_its_promise(&core, asked.forms, &guard, None);
     undone(&core);
     taken_down_held_back(&core, &substitution, &guard);
 }
@@ -602,7 +603,8 @@ pub fn run_bundled(root: &Path, asked: &Asked) {
         return;
     };
     carried(root, &core, asked, &TORRENT, &[]);
-    held_to_its_promise(&core, asked.forms, &guard);
+    let changed = format!("{plugin}{NAMESPACED}addresses={GUARD_ADDRESS}/{PREFIX}");
+    held_to_its_promise(&core, asked.forms, &guard, Some(&changed));
     undone(&core);
 }
 
@@ -629,12 +631,13 @@ fn told(plugin: &str, peer: &Peer) -> Told {
 
 /// `guard`, running with its tunnel up on the stack `core` started with `forms`, held to
 /// carrying what the torrent client sends and looks up through its tunnel alone: while it
-/// runs, killed and brought up again, and with the peer it dials gone.
+/// runs, killed and brought up again, restarted alone, with a setting of it `changed`, and
+/// with the peer it dials gone.
 ///
 /// # Panics
 ///
 /// At the first of these it does not hold to, naming it.
-fn held_to_its_promise(core: &Core, forms: &[&str], guard: &str) {
+fn held_to_its_promise(core: &Core, forms: &[&str], guard: &str, changed: Option<&str>) {
     let client = bundled_for(torrent::CAPABILITY).map(|(_, client)| client);
     let heard = Heard::listening();
     let outward = outward();
@@ -668,15 +671,26 @@ fn held_to_its_promise(core: &Core, forms: &[&str], guard: &str) {
         &core.approved_installs(&up),
         "up after the guard was killed",
     );
-    held.only_through_the_tunnel();
-    let restart: Vec<&str> = std::iter::once("restart")
-        .chain(forms.first().copied())
-        .chain([client.as_str()])
-        .collect();
-    step(&core.agreed(&restart), "the torrent client restarted");
     drop(sending);
     held.joined();
     held.through_the_tunnel("back");
+
+    let restart: Vec<&str> = std::iter::once("restart")
+        .chain(forms.first().copied())
+        .chain([guard])
+        .collect();
+    step(&core.agreed(&restart), "the guard alone restarted");
+    held.joined();
+    held.through_the_tunnel("restarted");
+
+    if let Some(changed) = changed {
+        step(
+            &core.agreed(&["settings", "set", changed]),
+            "a setting of the guard changed",
+        );
+        held.joined();
+        held.through_the_tunnel("changed");
+    }
 
     let sending = held.sending();
     let gone = Peer::gone();
