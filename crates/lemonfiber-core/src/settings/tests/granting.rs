@@ -4,6 +4,7 @@ use crate::config::store;
 use crate::instant::Instant;
 use crate::journal::Kind;
 use crate::plugin::{Grant, Installed, Register};
+use crate::ports::docker::{Health, Lifecycle};
 use crate::settings::Resolved;
 use crate::test_support::a_grant as the_grant;
 use lemonfiber_fixtures::support::Reporting;
@@ -197,7 +198,7 @@ async fn a_revoke_writes_the_credential_out_of_a_reader_that_is_not_running() {
     let machine = granting_on(
         "granted-revoked-stopped",
         reader(vec![the_grant()]),
-        Reporting::absent(),
+        Reporting::holding(&[], Lifecycle::Running, Health::Healthy),
     );
     let file = machine.env.with_file_name("env").join("reader.env");
     assert!(store::write(&file, "SONARR_KEY=series-key\n").is_ok());
@@ -628,6 +629,29 @@ async fn an_undone_grant_ends_it_and_writes_the_credential_out() {
 
     assert!(undone.is_ok(), "{undone:?}");
     assert!(recorded(&machine).is_empty());
+    assert!(std::fs::read_to_string(&file).is_ok_and(|text| !text.contains("series-key")));
+}
+
+/// Where what runs cannot be read, a revoke says so instead of saying nothing of a restart.
+#[tokio::test]
+async fn a_revoke_that_cannot_read_what_runs_says_nothing_was_restarted_and_why() {
+    let machine = granting_on(
+        "granted-revoked-unread",
+        reader(vec![the_grant()]),
+        Reporting::absent(),
+    );
+    let file = handed(&machine);
+    let read = crate::app::plugins::granting::revoke(&machine.ctx, "reader", CROSSING, None).await;
+    let agreement = read.map(|(read, _)| read.agreement).unwrap_or_default();
+
+    let ended =
+        crate::app::plugins::granting::revoke(&machine.ctx, "reader", CROSSING, Some(&agreement))
+            .await;
+
+    assert!(ended.is_ok_and(|(ended, _)| ended.ended
+        && ended
+            .unrestarted
+            .is_some_and(|why| why.contains("what runs could not be read"))));
     assert!(std::fs::read_to_string(&file).is_ok_and(|text| !text.contains("series-key")));
 }
 
