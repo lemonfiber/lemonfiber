@@ -617,9 +617,21 @@ fn stuck(root: &Path) {
     println!("A start by the release between failed and changed no container.");
 }
 
-/// Back up the stack the release set up as the first thing this build does with it, and put it
-/// back.
-fn backed_up(core: &Core) {
+/// What the file at `path` is: whose, with what mode and how large, or nothing where it is not
+/// there. Asked as root, since a service's files are its own.
+fn stood(path: &Path) -> Option<String> {
+    let read = std::process::Command::new("sudo")
+        .args(["-n", "stat", "-c", "%u:%g %a %s"])
+        .arg(path)
+        .output()
+        .ok()?;
+    let said = String::from_utf8_lossy(&read.stdout).trim().to_owned();
+    (read.status.success() && !said.is_empty()).then_some(said)
+}
+
+/// Back up the stack the release set up as the first thing this build does with it, take a
+/// service's files away, and put the backup back.
+fn backed_up(core: &Core, root: &Path) {
     let running = core.run(&["backup"], "");
     println!("While it runs: {}\n{}", running.succeeded, running.printed);
     step(&core.run(&["down", "--yes"], ""), "down");
@@ -643,8 +655,40 @@ fn backed_up(core: &Core) {
     ] {
         assert!(held.lines().any(|line| line == file), "{file} is not in it");
     }
-    step(&core.run(&["restore", &path], ""), "a restore of it");
-    step(&core.approved_installs(&["up", FORM]), "the stack after it");
+    let files = [
+        "stack/config/jellyfin/data/jellyfin.db",
+        "stack/config/seerr/settings.json",
+    ]
+    .map(|file| root.join("data/lemonfiber").join(file));
+    let before = files.each_ref().map(|file| stood(file));
+    println!("Before: {before:?}");
+    assert!(
+        before.iter().all(Option::is_some),
+        "a file is not where it is mounted from"
+    );
+    for file in &files {
+        let gone = std::process::Command::new("sudo")
+            .args(["-n", "rm"])
+            .arg(file)
+            .status();
+        assert!(
+            gone.is_ok_and(|status| status.success()),
+            "{}",
+            file.display()
+        );
+    }
+    let restored = core.run(&["restore", &path], "");
+    step(&restored, "a restore of it");
+    println!("{}", restored.printed);
+    let after = files.each_ref().map(|file| stood(file));
+    assert_eq!(after, before, "the files as they came back");
+    let up = core.approved_installs(&["up", FORM]);
+    step(&up, "the stack after it");
+    let runs = running("this build after a restore", left_out(&up));
+    println!(
+        "After the restore {} containers run and are healthy.",
+        runs.len()
+    );
 }
 
 /// A stack the lemonfiber at `release` sets up beneath `root`, held to running whole, then
@@ -680,7 +724,7 @@ pub fn run(release: &Path, root: &Path) {
 
     let core = Core::beneath(root);
     if std::env::var_os("BACKUP_FIRST").is_some() {
-        backed_up(&core);
+        backed_up(&core, root);
         return;
     }
     let watched = port.map(Watched::on);

@@ -33,7 +33,7 @@ jobs:
       - name: Generated files
         if: always()
         run: |
-          just contract; just surface; just codes; just reference
+          just contract; just surface; just codes; just reference; just plugin-schema; just extension-points
           git add -A -N .; git diff --binary > generated.patch; git diff --stat
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
