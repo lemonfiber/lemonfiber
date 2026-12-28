@@ -219,6 +219,19 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             raised: Vec::new(),
             earlier: Vec::new(),
             undeleted: Vec::new(),
+            restarted: vec!["metrics".to_owned()],
+            outdated: vec![
+                Outdated {
+                    name: "watch".to_owned(),
+                    command: "lemonfiber hosting install watch".to_owned(),
+                    why: Some("it is busy".to_owned()),
+                },
+                Outdated {
+                    name: "ui".to_owned(),
+                    command: "lemonfiber ui".to_owned(),
+                    why: None,
+                },
+            ],
             core_keys: Vec::new(),
             core_keys_unread: None,
         }),
@@ -260,6 +273,8 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             raised: Vec::new(),
             earlier: Vec::new(),
             undeleted: Vec::new(),
+            restarted: Vec::new(),
+            outdated: Vec::new(),
             core_keys: Vec::new(),
             core_keys_unread: None,
         }),
@@ -283,6 +298,8 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
         raised: Vec::new(),
         earlier: Vec::new(),
         undeleted: Vec::new(),
+        restarted: Vec::new(),
+        outdated: Vec::new(),
         core_keys: Vec::new(),
         core_keys_unread: None,
     };
@@ -524,6 +541,8 @@ fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
             raised: Vec::new(),
             earlier: Vec::new(),
             undeleted: Vec::new(),
+            restarted: Vec::new(),
+            outdated: Vec::new(),
             core_keys: [Became::Dropped, Became::Replaced, Became::Untold]
                 .into_iter()
                 .map(settled)
@@ -577,6 +596,8 @@ fn a_restore_names_what_it_did_not_give_back_and_what_it_left_beside() {
             relocated: None,
             keys_again: Vec::new(),
             claims_revoked: Vec::new(),
+            restarted: Vec::new(),
+            outdated: Vec::new(),
             core_keys: Vec::new(),
             core_keys_unread: None,
             set_aside: Vec::new(),

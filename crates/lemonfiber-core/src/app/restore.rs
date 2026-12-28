@@ -43,6 +43,8 @@ pub use copy::Earlier;
 pub use location::DataLocation;
 pub use reviving::Again;
 pub use settled::{Became, CoreKeySettled};
+
+pub use super::hosting::renewing::Outdated;
 pub(crate) use whole::mended;
 
 use landing::{put_back, Asked};
@@ -102,6 +104,13 @@ pub struct Report {
     pub earlier: Vec<Earlier>,
     /// What this restore replaced and could not delete, which the next one tries again.
     pub undeleted: Vec<PathBuf>,
+    /// Each command this machine keeps running that was started again once lemonfiber's own
+    /// settings were put back, by name.
+    pub restarted: Vec<String>,
+    /// Each command that goes on with the settings and the certificate it started with, once
+    /// lemonfiber's own were put back: the web console, where one runs, and each hosted command
+    /// that could not be started again.
+    pub outdated: Vec<Outdated>,
     /// What became of the keys the core made its services: each dropped where lemonfiber's own
     /// configuration was put back, and each a service restored alone came back with that was
     /// replaced since, or of which that cannot be told.

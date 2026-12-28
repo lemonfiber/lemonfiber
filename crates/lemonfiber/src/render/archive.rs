@@ -232,18 +232,43 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
                 ));
             }
             lines.extend(located(report));
-            if done.scope == Scope::WholeStack {
-                lines.put(CONSOLE);
-            }
+            lines.extend(running(done));
             lines.extend(next_steps());
             lines
         }
     }
 }
 
-/// What is said of a console that ran meanwhile, once lemonfiber's own settings were put back.
-const CONSOLE: &str = "A web console that is running goes on with the settings and the \
-                       certificate it started with: stop lemonfiber ui and start it again.";
+/// What became of lemonfiber's own commands that ran while its settings were put back.
+fn running(done: &Restored) -> Lines {
+    let mut lines = Lines::default();
+    if !done.restarted.is_empty() {
+        lines.put(format!(
+            "Started again, so they go by what was put back: {}.",
+            done.restarted.join(", ")
+        ));
+    }
+    for one in &done.outdated {
+        if one.name == "ui" {
+            lines.put(format!(
+                "A web console that is running goes on with the settings and the certificate it \
+                 started with: stop it and run {} again.",
+                one.command
+            ));
+            continue;
+        }
+        let why = one
+            .why
+            .as_ref()
+            .map(|why| format!(" ({})", plain(why)))
+            .unwrap_or_default();
+        lines.put(format!(
+            "{} runs on with the settings it started with{why}. Start it again: {}",
+            one.name, one.command
+        ));
+    }
+    lines
+}
 
 /// What a restore did with the keys the backup held.
 fn keyed(done: &Restored) -> Lines {

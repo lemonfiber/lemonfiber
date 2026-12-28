@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::app::hosting::renewing;
 use crate::app::plugins::aside::{mended_under, still_kept};
 use crate::app::{engine, quiesced, Ctx};
 use crate::archive::Archiving;
@@ -63,6 +64,12 @@ pub(super) async fn put_back(
     let owed = followed(ctx, archives, is_whole, &restored.landed.revoked.devices).await;
     let mut report = restored.report;
     report.undeleted = restored.landed.settled(ctx, restored.discarded).await;
+    if is_whole {
+        let renewed = renewing::renewed(ctx).await;
+        report.restarted = renewed.restarted;
+        report.outdated = renewed.outdated;
+        report.outdated.push(renewing::console());
+    }
     restored
         .unsettled
         .map_or(Ok(()), |why| Err(still_kept(ctx, why)))?;
@@ -169,6 +176,8 @@ pub(super) async fn restored(
             raised: copy.raised(),
             earlier: copy.earlier(ctx).await,
             undeleted: Vec::new(),
+            restarted: Vec::new(),
+            outdated: Vec::new(),
         },
         discarded: copy.discarded(),
         landed,

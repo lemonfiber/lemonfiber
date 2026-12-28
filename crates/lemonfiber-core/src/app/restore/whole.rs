@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::app::hosting::renewing;
 use crate::app::plugins::aside::{overtaken, SetAside};
 use crate::app::rehearsal::Rehearsal;
 use crate::app::{engine, Command, Ctx};
@@ -260,6 +261,15 @@ async fn put_right(ctx: &Ctx, archives: &Archiving) -> Result<(), Box<Problem>> 
     let owed = followed(ctx, archives, record.is_whole, devices).await;
     landed.settled(ctx, Vec::new()).await;
     ctx.narrator.say(FINISHED).await;
+    if record.is_whole {
+        for one in renewing::standing_on(ctx).await {
+            let said = format!(
+                "{} still runs as it did before it: {}",
+                one.name, one.command
+            );
+            ctx.narrator.say(&said).await;
+        }
+    }
     owed.map(|_| ()).and(told)
 }
 
