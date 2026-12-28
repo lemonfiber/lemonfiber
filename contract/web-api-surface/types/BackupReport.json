@@ -1,5 +1,11 @@
 {
   "fields": {
+    "missing": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "pace": {
       "type": [
         "ref:Pace"

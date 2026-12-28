@@ -42,15 +42,19 @@ pub(crate) fn started(ctx: &Ctx, started: &BTreeSet<String>, text: &str) -> Resu
 ///
 /// Where the file cannot be read or written.
 pub(crate) fn kept(ctx: &Ctx, text: &str) -> Result<(), Failure> {
-    let last = super::held_as(ctx, FILE)
-        .map(|held| read(&held))
-        .unwrap_or_default();
-    let stack = last
+    let stack = last(ctx)
         .into_iter()
         .filter(|profile| !crate::plugin::is_a_plugins(profile))
         .chain(joining(ctx))
         .collect();
     written(ctx, &stack, text)
+}
+
+/// The profiles of the last start, none where nothing says there was one.
+pub(crate) fn last(ctx: &Ctx) -> BTreeSet<String> {
+    super::held_as(ctx, FILE)
+        .map(|held| read(&held))
+        .unwrap_or_default()
 }
 
 /// The own profile of every installed plugin joining a form the last start ran, none where
