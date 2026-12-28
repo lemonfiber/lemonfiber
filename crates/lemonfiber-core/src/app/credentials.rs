@@ -16,6 +16,7 @@
 
 pub(crate) mod certifying;
 mod declining;
+pub(crate) use declining::SETTING as DECLINE_KEY;
 mod gating;
 mod minting;
 pub(crate) use minting::upstream_anew;
