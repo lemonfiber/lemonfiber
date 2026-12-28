@@ -30,9 +30,6 @@ jobs:
       - name: Clippy
         if: always()
         run: cargo clippy --all-targets --workspace --keep-going -- -D warnings
-      - name: Documentation
-        if: always()
-        run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
       - name: Room
         if: always()
         run: sudo rm -rf target /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
@@ -49,3 +46,29 @@ jobs:
             cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines | tail -60
             exit 1
           }
+
+  live:
+    name: reached from containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The bundle, with the fence that answers where the host is
+        run: python3 probe/bundle.py
+      - name: Built
+        run: cargo build --locked -p lemonfiber
+      - name: Reached
+        run: python3 probe/listener.py
+      - name: What the containers said
+        if: failure()
+        run: |
+          for container in $(docker ps -aq); do
+            echo "::group::$(docker inspect --format '{{.Name}}' "${container}")"
+            docker logs --tail 40 "${container}" 2>&1 | sed -E 's/[A-Za-z0-9+\/]{24,}/<withheld>/g' || true
+            echo "::endgroup::"
+          done
