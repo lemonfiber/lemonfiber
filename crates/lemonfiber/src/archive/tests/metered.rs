@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use lemonfiber_core::archive::{Archive, Reader};
-use lemonfiber_core::backup::{self, Manifest, Scope};
+use lemonfiber_core::backup::{self, Grounds, Manifest, Scope};
 use lemonfiber_core::copying::Meter;
 use lemonfiber_fixtures::ports::STAMPED;
 
@@ -76,7 +76,7 @@ async fn a_capture_tells_its_meter_each_entry_and_every_byte_the_room_check_meas
         &paths.service_config().join("radarr/radarr.db"),
         &"r".repeat(5000),
     );
-    let plan = backup::plan(&paths, &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let dest = paths.backups().join("metered.tar.gz");
     let told = Arc::new(Told::default());
@@ -111,7 +111,7 @@ async fn a_capture_tells_its_meter_each_entry_and_every_byte_the_room_check_meas
 async fn a_restore_tells_its_meter_the_whole_first_and_then_all_of_it() {
     let root = scratch("metered-restore");
     let paths = install(&root);
-    let plan = backup::plan(&paths, &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let dest = paths.backups().join("metered.tar.gz");
     assert!(Tar
@@ -124,7 +124,7 @@ async fn a_restore_tells_its_meter_the_whole_first_and_then_all_of_it() {
     let extracted = Tar
         .extract(
             &dest,
-            &backup::destinations(&restored),
+            &backup::destinations(&Grounds::carried(&restored)),
             Arc::clone(&told) as Arc<dyn Meter>,
         )
         .await;

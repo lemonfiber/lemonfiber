@@ -26,7 +26,7 @@ use lemonfiber_manifest::container::{is_target, PICTURES};
 
 use super::container::Reading;
 use super::installed::{Installed, Placed};
-use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
+use crate::project::entry::{service_config_dir, MOUNT_TREE};
 
 /// One thing an install puts on the machine.
 ///
@@ -196,7 +196,7 @@ impl Accounts {
 /// Where one of a plugin's services keeps its own configuration.
 #[must_use]
 pub fn configuration(stack: &Path, service: &str) -> PathBuf {
-    stack.join(CONFIGURATION_TREE).join(service)
+    service_config_dir(stack, service)
 }
 
 /// Everything installing this plugin writes, in the order it is written.
