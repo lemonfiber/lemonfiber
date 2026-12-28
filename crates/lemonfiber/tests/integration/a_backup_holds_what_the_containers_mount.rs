@@ -507,7 +507,7 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
         .map(|one| backups.join(&one.name))
         .collect();
     assert_eq!(marked, std::slice::from_ref(&before));
-    let made = left.marked.first().map(|one| one.made);
+    let made = left.marked.first().and_then(|one| one.made);
     assert!(made.is_some());
     assert_eq!(made, left.newest_made);
 
