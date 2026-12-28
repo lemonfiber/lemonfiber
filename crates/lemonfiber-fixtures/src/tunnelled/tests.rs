@@ -9,6 +9,7 @@ async fn an_unheld_container_refuses_an_exec_and_its_stats_end_at_once() {
         fake.exec("id-elsewhere", &[]).await,
         Err(Failure::NoSuchContainer { name }) if name == "id-elsewhere"
     ));
+    assert_eq!(fake.rootless().await.ok(), Some(None));
     let stats = fake.stats("stack").await;
     assert!(stats.is_ok_and(|mut receiver| receiver.try_recv().is_err()));
 }

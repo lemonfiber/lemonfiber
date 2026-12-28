@@ -69,6 +69,10 @@ impl Engine for Inside {
         self.inner.list(project).await
     }
 
+    async fn rootless(&self) -> Result<Option<bool>, Failure> {
+        self.inner.rootless().await
+    }
+
     async fn exec(&self, container: &str, argv: &[String]) -> Result<ExecOutput, Failure> {
         executed(self, container, argv).await
     }

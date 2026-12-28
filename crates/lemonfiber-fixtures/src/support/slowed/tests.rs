@@ -34,6 +34,7 @@ async fn stats_and_logs_answer_as_the_engine_beneath() {
 
     assert_eq!(line.as_deref(), Some("started"));
     assert!(engine.stats("lemonfiber").await.is_ok());
+    assert_eq!(engine.rootless().await.ok(), Some(None));
     assert!(slowed(Reporting::absent())
         .logs("lemonfiber", &[], query)
         .await

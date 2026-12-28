@@ -28,6 +28,10 @@ impl Engine for Slowed {
         self.engine.list(project).await
     }
 
+    async fn rootless(&self) -> Result<Option<bool>, EngineFailure> {
+        self.engine.rootless().await
+    }
+
     async fn exec(&self, container: &str, argv: &[String]) -> Result<ExecOutput, EngineFailure> {
         tokio::time::sleep(self.inside).await;
         self.engine.exec(container, argv).await

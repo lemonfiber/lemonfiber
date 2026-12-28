@@ -506,9 +506,7 @@ pub trait Engine: Send + Sync {
     /// # Errors
     ///
     /// Returns [`Failure::Unreachable`] when the engine cannot be reached.
-    async fn rootless(&self) -> Result<Option<bool>, Failure> {
-        Ok(None)
-    }
+    async fn rootless(&self) -> Result<Option<bool>, Failure>;
 
     /// Run a command inside a running container and collect what it wrote.
     ///

@@ -287,6 +287,10 @@ impl Engine for Machine {
         list(self, project).await
     }
 
+    async fn rootless(&self) -> Result<Option<bool>, EngineFailure> {
+        Ok(None)
+    }
+
     async fn exec(&self, container: &str, _argv: &[String]) -> Result<ExecOutput, EngineFailure> {
         Err(EngineFailure::NoSuchContainer {
             name: container.to_owned(),

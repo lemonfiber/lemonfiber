@@ -9,6 +9,7 @@ async fn it_runs_nothing_inside_and_its_stats_and_logs_end_at_once() {
         machine.exec("web", &[]).await,
         Err(EngineFailure::NoSuchContainer { name }) if name == "web"
     ));
+    assert_eq!(machine.rootless().await.ok(), Some(None));
     let stats = machine.stats("stack").await;
     assert!(stats.is_ok_and(|mut receiver| receiver.try_recv().is_err()));
     let query = LogQuery {

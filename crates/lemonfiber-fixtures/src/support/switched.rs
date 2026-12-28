@@ -35,6 +35,10 @@ impl Engine for Switched {
         self.now().list(project).await
     }
 
+    async fn rootless(&self) -> Result<Option<bool>, EngineFailure> {
+        self.now().rootless().await
+    }
+
     async fn exec(&self, container: &str, argv: &[String]) -> Result<ExecOutput, EngineFailure> {
         self.now().exec(container, argv).await
     }

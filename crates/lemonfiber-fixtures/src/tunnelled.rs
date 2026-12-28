@@ -207,6 +207,10 @@ impl Engine for Fake {
         list(self, _project)
     }
 
+    async fn rootless(&self) -> Result<Option<bool>, Failure> {
+        Ok(None)
+    }
+
     async fn exec(&self, container: &str, argv: &[String]) -> Result<ExecOutput, Failure> {
         exec(self, container, argv).await
     }

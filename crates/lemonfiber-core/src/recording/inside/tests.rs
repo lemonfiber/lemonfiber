@@ -13,10 +13,7 @@ fn answering(output: ExecOutput) -> Arc<dyn Engine> {
 #[tokio::test]
 async fn what_is_not_a_command_is_the_engines_own_answer() {
     let inside = Inside::around(
-        answering(ExecOutput {
-            status: Some(0),
-            stdout: String::new(),
-        }),
+        Arc::new(Reporting::holding(&[], Lifecycle::Running, Health::Healthy).rootless(true)),
         Arc::new(Ledger::at(std::path::PathBuf::from(
             "/lemonfiber/nowhere/outbound.log",
         ))),
@@ -26,6 +23,7 @@ async fn what_is_not_a_command_is_the_engines_own_answer() {
         .list("lemonfiber")
         .await
         .is_ok_and(|listed| listed.is_empty()));
+    assert_eq!(inside.rootless().await.ok(), Some(Some(true)));
     assert!(inside.stats("lemonfiber").await.is_ok());
     assert!(inside
         .logs("lemonfiber", &[], LogQuery::recent(1))
