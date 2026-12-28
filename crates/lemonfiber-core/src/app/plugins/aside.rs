@@ -278,10 +278,8 @@ fn copied(from: &Path, into: &Path) -> Result<(), Failure> {
         path: from.to_path_buf(),
         reason: why.to_string(),
     };
-    if !from.exists() {
-        return Ok(());
-    }
-    for entry in std::fs::read_dir(from).map_err(unread)? {
+    let entries = from.exists().then(|| std::fs::read_dir(from));
+    for entry in entries.transpose().map_err(unread)?.into_iter().flatten() {
         let entry = entry.map_err(unread)?;
         let kind = entry.file_type().map_err(unread)?;
         let to = into.join(entry.file_name());

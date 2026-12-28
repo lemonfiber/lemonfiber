@@ -17,6 +17,12 @@
         "ref:Scope"
       ],
       "required": true
+    },
+    "set_aside": {
+      "type": [
+        "array[ref:RestoreSetAside]"
+      ],
+      "required": true
     }
   },
   "variants": []

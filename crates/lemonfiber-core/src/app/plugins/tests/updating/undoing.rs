@@ -389,7 +389,9 @@ async fn an_undo_that_removes_somebody_again_goes_through() {
     assert_eq!(media::asked_about(&sent, "withdraw"), ["b8e4"]);
     assert_eq!(media::asked_about(&sent, "suspend"), Vec::<String>::new());
     assert_eq!(starts(&seen), vec![true, false]);
-    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    let register = crate::app::plugins::read_or_empty(&ctx);
+    let version = register.holds("komga").map(|one| one.version.as_str());
+    assert_eq!(version, Some("1.2.0"));
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
 }
 
