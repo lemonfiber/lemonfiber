@@ -4,14 +4,16 @@
 //! and each substitution put in place, seeded again and proved.
 
 use super::core::{strings_under, Core};
-use super::{bridged, data_location, ports_held, step, Substitution, APPLIED};
+use super::door::Behind;
+use super::{bridged, data_location, ports_held, step, trees, Substitution, APPLIED};
 
 /// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
 /// it fetches over, its household tier published on the address the household reaches it
 /// at and on loopback rather than on every interface, which the runner's own listeners
 /// share, seeded, and each of
 /// `substitutions` put in place once it is first seeded, seeded again and each one's
-/// adapters proved. Nothing where the household has no address to reach it at.
+/// adapters proved, the household's address held each time to being answered by the media
+/// server behind it. Nothing where the household has no address to reach it at.
 ///
 /// # Panics
 ///
@@ -137,7 +139,15 @@ pub(super) fn started_with(
         ports_held()
     );
     step(&core.run(&["seed"], ""), "seed");
+    if let Some(behind) = Behind::of(&core, forms, &[]) {
+        behind.answers();
+    }
     substituted(&core, substitutions);
+    if !substitutions.is_empty() {
+        if let Some(behind) = Behind::of(&core, forms, &trees(substitutions)) {
+            behind.answers();
+        }
+    }
     Some(core)
 }
 
