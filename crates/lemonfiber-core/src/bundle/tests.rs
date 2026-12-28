@@ -206,7 +206,10 @@ fn the_first_page_states_what_was_done_to_the_bundle() {
         page.contains("Logs: the last 200 lines of each service."),
         "{page}"
     );
-    assert!(page.contains("Media filenames: replaced."), "{page}");
+    assert!(
+        page.contains("Media filenames: replaced, except the part before a space in one."),
+        "{page}"
+    );
     assert!(
         !page.contains("IN THE CLEAR"),
         "nothing was revealed: {page}"
@@ -547,4 +550,19 @@ fn an_integration_key_quoted_in_a_log_line_is_replaced() {
     let said = prose(&line, &marks(salt()), &Terms::default());
     assert!(!said.contains(secret.as_str()), "{said}");
     assert!(!said.contains(&"a7".repeat(32)), "{said}");
+}
+
+#[test]
+fn the_first_page_says_what_was_not_replaced_before_it_lists_what_it_holds() {
+    let page = Contents::default().manifest();
+    let (told, listed) = (page.find(super::UNREPLACED), page.find("Holds:"));
+    assert!(told.is_some() && told < listed, "{page}");
+}
+
+#[test]
+fn a_filename_with_a_space_in_it_loses_only_its_end_which_the_first_page_says() {
+    let terms = terms(&[], Filenames::Replaced);
+    let said = prose("imported Zilverschip Boven.mkv", &marks(salt()), &terms);
+    assert!(said.contains("Zilverschip"), "{said}");
+    assert!(!said.contains("Boven"), "{said}");
 }

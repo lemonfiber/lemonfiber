@@ -19,6 +19,7 @@ use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::backup::run::Report as Capture;
 use lemonfiber_core::backup::Scope;
+use lemonfiber_core::bundle::UNREPLACED;
 use lemonfiber_core::copying::Copied;
 use lemonfiber_words::bytes::humanize;
 
@@ -235,6 +236,7 @@ fn described(report: &Bundle) -> Lines {
     if let Some(at) = &report.would_go {
         lines.spaced(format!("It would be written to {}.", at.display()));
     }
+    lines.spaced(UNREPLACED);
     lines.spaced("Nothing has been written. Run `lemonfiber support --write` to produce it.");
     lines
 }
@@ -250,8 +252,8 @@ fn written(report: &Bundle, path: &Path) -> Lines {
     for (name, _) in report.contents.files() {
         lines.put(format!("  {name}"));
     }
-    lines
-        .spaced("Nothing has left this machine. Read it before you send it, and send it yourself.");
+    lines.spaced(UNREPLACED);
+    lines.spaced("Nothing has left this machine. You send it yourself.");
     lines
 }
 
