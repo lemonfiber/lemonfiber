@@ -483,6 +483,41 @@ async fn an_undo_cut_off_with_the_door_stopped_starts_it_again() {
         .any(|line| line.contains("door: it did not come up again")));
 }
 
+/// A machine that restarted while an undo held the door stopped lets the household in again at
+/// its boot, with nobody there to ask it.
+#[tokio::test(start_paused = true)]
+async fn the_start_of_a_boot_starts_the_door_an_undo_had_stopped() {
+    let mut ctx = behind_a_door(moved("undone-shut-boot").await);
+    let at = root(&ctx);
+    assert!(std::fs::rename(at.join("komga"), at.join("komga.coming")).is_ok());
+    let about = at.join("komga.coming/about.json");
+    let text = std::fs::read_to_string(&about).unwrap_or_default();
+    let shut = text.replace("\"shut\":[]", "\"shut\":[\"door\"]");
+    assert_ne!(shut, text);
+    assert!(std::fs::write(&about, shut).is_ok());
+    let mut returning = crate::autostart::Returning::default().answering(true);
+    returning.started(&["library".to_owned()]);
+    crate::autostart::run::save(&ctx, &returning);
+    let seen = Arc::new(Recording::answering(Ok(spoke(""))));
+    ctx.seams.runner = seen.clone();
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["komga", DOOR], Lifecycle::Running, Health::Healthy).waking_after(3),
+    );
+
+    let _ = dispatch(Command::AtBoot, &ctx).await;
+
+    let first = seen
+        .seen()
+        .into_iter()
+        .find(|argv| argv.iter().any(|word| word == "up"));
+    assert!(
+        first.is_some_and(|argv| argv.iter().any(|word| word == DOOR)),
+        "{:?}",
+        seen.seen()
+    );
+    assert_eq!(kept(&ctx), vec!["komga"]);
+}
+
 /// Somebody removed from the household is noted in the version kept that holds its
 /// accounts, and in no other.
 #[tokio::test]
