@@ -352,7 +352,20 @@ async fn an_upstream_whose_data_location_is_not_there_is_not_to_be_written_to() 
         upstream: id.to_owned(),
         ..restarting()
     };
-    assert_eq!(upstream("sonarr").startable(&ctx).await, Ok(()));
+    let filing = crate::plugin::Placed {
+        takes_data: true,
+        ..crate::test_support::a_placed("filing", &[], None)
+    };
+    let asking = crate::test_support::a_placed("asking", &[], None);
+    let mut register = crate::plugin::Register::empty();
+    let recorded = register.record(crate::test_support::an_installed(
+        "library",
+        vec![filing, asking],
+    ));
+    assert!(recorded.is_ok());
+    let at = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(at.as_deref(), &register).is_ok());
+    assert_eq!(upstream("filing").startable(&ctx).await, Ok(()));
 
     ctx.settings.data_root = Some(std::path::PathBuf::from("/Volumes/media"));
     ctx.seams.volume = Arc::new(lemonfiber_fixtures::mounted::Drive::settling(vec![
@@ -360,8 +373,8 @@ async fn an_upstream_whose_data_location_is_not_there_is_not_to_be_written_to() 
     ]));
 
     assert!(
-        matches!(upstream("sonarr").startable(&ctx).await, Err(State::Skipped { reason })
+        matches!(upstream("filing").startable(&ctx).await, Err(State::Skipped { reason })
             if reason.starts_with("nothing was changed") && reason.contains("/Volumes/media"))
     );
-    assert_eq!(upstream("prowlarr").startable(&ctx).await, Ok(()));
+    assert_eq!(upstream("asking").startable(&ctx).await, Ok(()));
 }
