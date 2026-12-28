@@ -38,7 +38,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
           npm init -y >/dev/null
           npm i --ignore-scripts @playwright/test@1.66.1 >/dev/null
-          npx playwright install --with-deps chromium >/dev/null
+          npx playwright install chrome >/dev/null
       - name: Drive
         run: |
           set -euo pipefail
