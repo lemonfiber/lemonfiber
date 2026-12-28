@@ -93,3 +93,19 @@ async fn a_restored_file_the_key_cannot_be_written_into_puts_the_newer_version_b
     assert!(undo(&ctx, at).await.is_ok());
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
 }
+
+/// A key only the version kept declares is held while that version is, and goes with it.
+#[tokio::test(start_paused = true)]
+async fn a_key_the_newer_version_no_longer_has_is_held_until_the_older_one_goes() {
+    let name = "returning-dropped";
+    let (ctx, key) = installed(name).await;
+    let next = source("returning-dropped-next", &moved_on(&speaking()));
+    let done = update(updating(&ctx, &next).await);
+    assert_eq!(done.map(|one| one.install.recorded), Some(true));
+    assert_eq!(minted(&ctx), Some(key));
+
+    crate::test_support::settings_recorded(&ctx, &[("LEMONFIBER_PLUGIN_UNDO_DAYS", "0")]);
+    crate::app::plugins::aside::swept(&ctx);
+
+    assert_eq!(minted(&ctx), None);
+}

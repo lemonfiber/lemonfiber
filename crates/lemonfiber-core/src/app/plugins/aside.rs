@@ -278,11 +278,11 @@ pub(super) fn held(ctx: &Ctx, aside: &Aside) {
     let plugin = &aside.was.plugin;
     let days = crate::settings::plugin_undo_days(ctx);
     if let Some((from, into)) = coming(ctx, plugin).zip(root(ctx).map(|root| root.join(plugin))) {
-        let _ = std::fs::remove_dir_all(&into);
-        if days != Some(0) {
-            let _ = std::fs::rename(&from, into);
+        expiring::gone(ctx, &into, Some(&aside.was));
+        if days == Some(0) {
+            expiring::gone(ctx, &from, None);
         }
-        let _ = std::fs::remove_dir_all(from);
+        let _ = std::fs::rename(&from, into);
     }
 }
 
