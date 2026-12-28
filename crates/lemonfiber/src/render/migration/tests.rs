@@ -238,6 +238,33 @@ fn a_refusal_to_adopt_is_the_only_thing_said() {
     assert!(!text.contains("would:"), "{text}");
 }
 
+#[test]
+fn an_adoption_names_each_path_its_backup_does_not_hold() {
+    let applied = AdoptReport {
+        project: Some("media".to_owned()),
+        stance: Stance::Applied,
+        not_backed_up: vec!["/srv/empty".to_owned()],
+        ..AdoptReport::default()
+    };
+    let text = adoption(&applied).text();
+    assert!(
+        text.contains("not backed up, because no file was there to copy:"),
+        "{text}"
+    );
+    assert!(text.contains("  /srv/empty"), "{text}");
+    assert!(text.contains("no backup was made"), "{text}");
+
+    let kept = AdoptReport {
+        backed_up: Some("/data/existing-media.tar.gz".into()),
+        ..applied
+    };
+    let text = adoption(&kept).text();
+    assert!(
+        text.contains("backed up to /data/existing-media.tar.gz"),
+        "{text}"
+    );
+}
+
 /// What it would do, and what to back up, before anything is written.
 #[test]
 fn a_rehearsal_names_the_upgrade_and_where_to_back_it_up() {

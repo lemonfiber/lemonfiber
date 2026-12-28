@@ -9,7 +9,7 @@ use std::fs::{self, File};
 use std::path::{Component, Path, PathBuf};
 
 use flate2::read::GzDecoder;
-use lemonfiber_core::archive::Fault;
+use lemonfiber_core::archive::{Fault, Found};
 
 use lemonfiber_core::copying::Meter;
 
@@ -75,7 +75,7 @@ pub(super) fn stage(
             // Nothing but `.`: the archive's own root marker, not a member.
             continue;
         };
-        let Some((_, _, staging)) = plan
+        let Some((_, target, staging)) = plan
             .iter()
             .find(|(within, _, _)| normalized.starts_with(within))
         else {
@@ -87,6 +87,19 @@ pub(super) fn stage(
                 ),
             ));
         };
+        let rest: PathBuf = components.collect();
+        let lands = target.join(&rest);
+        if plan.iter().any(|(_, other, _)| {
+            other != target && other.starts_with(target) && lands.starts_with(other)
+        }) {
+            return Err(Fault::refused(
+                &normalized,
+                format!(
+                    "the archive entry {} would be written where another area is restored",
+                    normalized.display()
+                ),
+            ));
+        }
         match entry.header().entry_type() {
             tar::EntryType::Regular | tar::EntryType::Directory => {}
             other => {
@@ -101,7 +114,6 @@ pub(super) fn stage(
         }
 
         meter.writing(&normalized.to_string_lossy());
-        let rest: PathBuf = components.collect();
         let out = staging.join(&rest);
         if entry.header().entry_type() == tar::EntryType::Directory {
             fs::create_dir_all(&out).map_err(unwritten(&out))?;
@@ -127,14 +139,11 @@ pub(super) fn contained(path: &Path) -> bool {
             .all(|component| matches!(component, Component::Normal(_) | Component::CurDir))
 }
 
-/// The staging sibling a target area is unpacked into before it is swapped over
-/// the target — beside it, so the rename that swaps it stays on one filesystem.
+/// The directory a target area is unpacked into before it is swapped over the target —
+/// inside it, so the rename that swaps it stays on one filesystem wherever the target is
+/// mounted or linked to, and nothing is written beside a directory the operator keeps.
 pub(super) fn staging_for(target: &Path) -> PathBuf {
-    let name = target.file_name().map_or_else(
-        || STAGING.to_owned(),
-        |name| name.to_string_lossy().into_owned(),
-    );
-    target.with_file_name(format!("{name}.{STAGING}"))
+    target.join(format!(".{STAGING}"))
 }
 
 /// A process-unique temporary name for an archive being written, beside its
@@ -207,6 +216,82 @@ pub(super) fn left_aside(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
     Ok(())
 }
 
+/// Refuse an archive that staged no file at all.
+pub(super) fn something(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
+    for (_, _, staging) in plan {
+        if holds(staging, &[]).map_err(unwritten(staging))? == Found::Held {
+            return Ok(());
+        }
+    }
+    Err(Fault::new("the archive holds no file to restore"))
+}
+
+/// What `source` holds: a file where it is one, or where it is a directory with one anywhere
+/// beneath it, apart from what `left_out` names. A link is followed for `source` itself and for nothing beneath
+/// it.
+///
+/// An error where that could not be settled: something could not be read, a link leads
+/// nowhere, or nothing but links was found.
+pub(super) fn holds(source: &Path, left_out: &[PathBuf]) -> std::io::Result<Found> {
+    match fs::metadata(source) {
+        Ok(meta) if meta.is_dir() => holds_beneath(source, left_out),
+        Ok(meta) if meta.is_file() => Ok(Found::Held),
+        Ok(_) => Ok(Found::Empty),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let standing = source
+                .ancestors()
+                .find(|path| path.symlink_metadata().is_ok());
+            standing.map_or(Ok(()), |path| path.metadata().map(|_| ()))?;
+            Ok(Found::Absent)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+/// `error`, met opening `dir`, naming it and whose it is.
+fn shut(dir: &Path, error: &std::io::Error) -> std::io::Error {
+    let whose = fs::metadata(dir)
+        .ok()
+        .and_then(|meta| lemonfiber_platform::fs::owned(&meta))
+        .map(|owned| {
+            format!(
+                ", owned by user {} and group {} with mode {:o}",
+                owned.uid,
+                owned.gid,
+                owned.mode & 0o7777
+            )
+        })
+        .unwrap_or_default();
+    std::io::Error::new(error.kind(), format!("{}{whose}: {error}", dir.display()))
+}
+
+/// Whether a file lies anywhere beneath `dir`, apart from what `left_out` names. An error
+/// where only a link does.
+fn holds_beneath(dir: &Path, left_out: &[PathBuf]) -> std::io::Result<Found> {
+    let mut linked = None;
+    for entry in fs::read_dir(dir).map_err(|error| shut(dir, &error))? {
+        let entry = entry?;
+        if left_out.contains(&entry.path()) {
+            continue;
+        }
+        let kind = entry.file_type()?;
+        if kind.is_file()
+            || (kind.is_dir() && holds_beneath(&entry.path(), left_out)? == Found::Held)
+        {
+            return Ok(Found::Held);
+        }
+        if kind.is_symlink() {
+            linked = Some(entry.path());
+        }
+    }
+    linked.map_or(Ok(Found::Empty), |link| {
+        Err(std::io::Error::other(format!(
+            "{} is a link, and a backup follows none",
+            link.display()
+        )))
+    })
+}
+
 /// The total size of a file, or of everything beneath a directory, apart from what
 /// `left_out` names.
 ///
@@ -226,7 +311,12 @@ pub(super) fn tree_size(path: &Path, left_out: &[PathBuf]) -> u64 {
     if !meta.is_dir() {
         return 0;
     }
-    let Ok(entries) = fs::read_dir(path) else {
+    beneath(path, left_out)
+}
+
+/// The total size of everything in the directory `dir`, apart from what `left_out` names.
+pub(super) fn beneath(dir: &Path, left_out: &[PathBuf]) -> u64 {
+    let Ok(entries) = fs::read_dir(dir) else {
         return 0;
     };
     entries
