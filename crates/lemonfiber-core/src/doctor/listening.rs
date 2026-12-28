@@ -9,7 +9,7 @@ use crate::app::Ctx;
 use crate::error::codes::serve::CORE_UNREACHED;
 use crate::error::{Problem, Remedy};
 use crate::fence::asking::Engine;
-use crate::listener::{answers, reached, reached_inside, Inside};
+use crate::listener::{answers, opening, reached, reached_inside, Inside};
 use crate::ports::docker::{Container, Lifecycle};
 
 /// The name this check and anything answering it share.
@@ -87,11 +87,15 @@ impl ListeningCheck {
             }
         }
         if !unreached.is_empty() {
+            let closed = opening(&self.ctx)
+                .err()
+                .map(|why| format!(". No fence is opened to it: {why}"))
+                .unwrap_or_default();
             return Verdict::Warn(Problem::declared(
                 CORE_UNREACHED,
                 format!(
                     "lemonfiber answers on port {port} of this machine, and these services do not \
-                     reach it from inside their own networks: {}",
+                     reach it from inside their own networks: {}{closed}",
                     unreached.join("; ")
                 ),
             ));

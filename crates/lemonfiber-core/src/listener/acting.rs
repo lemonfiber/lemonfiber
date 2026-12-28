@@ -7,7 +7,7 @@ use tokio::time::Instant;
 
 use super::holding::{held_elsewhere, looked, Look, Standing};
 use super::record::{self, Holder};
-use super::{answers, Opening, HOSTED};
+use super::{answers, HOSTED};
 use crate::app::{Ctx, Hostable};
 use crate::config::held::Hold;
 
@@ -27,9 +27,6 @@ const WAITING: &str = "waiting for the address the stack's services reach the co
 /// The listener served for one act: by this run until this is dropped, or by the run that
 /// holds it.
 pub(crate) struct Served {
-    /// What a fence is handed, or why a fence is handed nothing though the listener is
-    /// served.
-    pub(crate) opening: Result<Opening, String>,
     /// What this run serves with, where it does.
     standing: Standing,
     /// That an act has the listener served, for a run that would find nothing here needing
@@ -47,10 +44,8 @@ pub(crate) struct Served {
 pub(crate) async fn served(ctx: &Ctx) -> Result<Served, String> {
     let mut standing = Standing::default();
     if ctx.dry_run {
-        let kept = record::read(ctx)?;
-        kept.reached(ctx)?;
+        record::read(ctx)?.reached(ctx)?;
         return Ok(Served {
-            opening: kept.opening(ctx),
             standing,
             _acting: None,
         });
@@ -71,7 +66,6 @@ pub(crate) async fn served(ctx: &Ctx) -> Result<Served, String> {
         let kept = record::read(ctx)?;
         if (standing.serves() || held_elsewhere(ctx)) && kept.reached(ctx).is_ok() {
             return Ok(Served {
-                opening: kept.opening(ctx),
                 standing,
                 _acting: acting,
             });

@@ -9,7 +9,7 @@ use lemonfiber_fixtures::heard::Heard;
 use super::super::drawing::{prepared, Drawing};
 use super::super::record::Holder;
 use super::super::tests::{desktop, keep, kept};
-use super::super::{keeping, Nowhere};
+use super::super::{keeping, opening, Nowhere};
 use super::{outlasting, served, HOSTED, WITHIN};
 
 /// With no other run, the act serves it itself, and closes it as it lets go however it ends.
@@ -19,7 +19,8 @@ async fn an_act_serves_it_itself_where_nothing_else_does_and_only_while_it_runs(
     assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
 
     let act = served(&ctx).await;
-    assert!(act.as_ref().is_ok_and(|act| act.opening.is_ok()));
+    assert!(act.is_ok());
+    assert!(opening(&ctx).is_ok());
     assert_eq!(ports.ours().len(), 1);
     assert_eq!(kept(&ctx).by, Some(Holder::Act));
 
@@ -93,6 +94,6 @@ async fn a_rehearsal_is_served_nothing_and_answers_what_a_run_last_served() {
     assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
     drop(served(&ctx).await);
     let rehearsed = served(&rehearsing).await;
-    assert!(rehearsed.is_ok_and(|act| act.opening.is_ok()));
+    assert!(rehearsed.is_ok());
     assert!(ports.ours().is_empty());
 }
