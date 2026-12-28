@@ -16,7 +16,7 @@ function agreed(...a) {
 const HOUSE = "house.home.arpa", LAN = process.env.LAN ?? "172.17.0.1";
 const browser = await chromium.launch({ channel: "chrome", args: [`--host-resolver-rules=MAP *.${HOUSE} ${LAN}`, "--autoplay-policy=no-user-gesture-required"] });
 const POSTER = /^[^?]*\/api\/(askable|requests)\/[^/?]+\/poster(\?|$)/, blank = new Set(), unpictured = [];
-const expected = [];
+const expected = [], streamed = new Map();
 const allowed = (line) => expected.some((one) => one.test(line));
 async function fresh() {
   const context = await browser.newContext({ viewport: { width: 1280, height: 1600 }, ignoreHTTPSErrors: true });
@@ -28,6 +28,7 @@ async function fresh() {
   page.on("response", async (r) => {
     const url = r.url(), when = at;
     if (/\/api\/actions\/(play|tune)$/.test(url)) say("unlocated", JSON.stringify((await r.json().catch(() => ({}))).data?.unlocated ?? null));
+    if (at === "member plays" && !url.startsWith(AT)) { const one = new URL(url), of = `${one.origin} ${/\.(m3u8|ts|m4s|mp4|aac)$/.exec(one.pathname)?.[1] ?? "other"} ${r.status()} ${r.headers()["content-type"] ?? ""}`; streamed.set(of, (streamed.get(of) ?? 0) + 1); }
     if (r.status() < 400) return;
     const said = await r.text().catch(() => "");
     if (r.status() === 404 && r.request().method() === "GET" && POSTER.test(url) && JSON.parse(said || "{}").data?.code === "WISH-13") { blank.add(url); return say("no picture", url); }
@@ -302,7 +303,11 @@ await phase("member plays", async () => {
     const picture = person.locator("video"), first = await picture.screenshot(); await person.waitForTimeout(2500);
     if (first.equals(await picture.screenshot())) say("DRIVER", "the picture does not move"); else say("picture", "moves");
   }
-  await person.keyboard.press("Escape");
+  say("sound", JSON.stringify(await person.evaluate(() => { const one = document.querySelector("video"); return one === null ? null : { decodedAudioBytes: one.webkitAudioDecodedByteCount, decodedVideoBytes: one.webkitVideoDecodedByteCount, muted: one.muted, volume: one.volume, from: one.currentSrc.slice(0, 80) }; })));
+  if ((await person.evaluate(() => document.querySelector("video")?.webkitAudioDecodedByteCount ?? 0)) < 1) say("DRIVER", "no sound was decoded");
+  for (const [of, times] of streamed) say("streamed from", `${of} (${times} times)`);
+  if (streamed.size === 0) say("DRIVER", "no stream was asked for at another address than the page's");
+  await shot(person, "played"); await person.keyboard.press("Escape");
 });
 expected.push(/^a refusal a member sees (HTTP|console\.error)/);
 await phase("a refusal a member sees", async () => {
@@ -332,6 +337,21 @@ await phase("a backup restored over settings nobody can read", async () => {
   renameSync(env, `${env}.aside`); say("restored", cli("restore", `${kept}/${archive}`).slice(-1200));
   if (before === undefined || root() !== before) say("DRIVER", `the restored data location is ${JSON.stringify(root())}, not ${JSON.stringify(before)}`);
   say("up again", cli("up").slice(-600));
+});
+expected.push(/^a refusal an operator meets alone (HTTP|console\.error)/);
+await phase("a refusal an operator meets alone", async () => {
+  const kept = `${process.env.XDG_DATA_HOME}/lemonfiber/backups`; mkdirSync(kept, { recursive: true }); chmodSync(kept, 0o500);
+  const own = await fresh(); await own.goto(AT); await own.waitForLoadState("networkidle");
+  await own.getByLabel("Your password").fill(PASSWORD); await press(own, "Sign in"); await own.waitForTimeout(4000);
+  await look(own, "/storage", "before-removal");
+  await own.getByText("Remove the configuration too", { exact: true }).first().click(); await press(own, "List what goes"); await own.waitForTimeout(10000); await shot(own, "removal-listed");
+  await press(own, "Yes, remove it");
+  const panel = own.getByRole("status", { name: "Removal requests" }); let said = "";
+  for (let i = 0; i < 60; i += 1) { await own.waitForTimeout(5000); said = await panel.innerText(); if (/could not be taken|REFUSED|FINISHED|STOPPED SHORT|ENDED EARLY/i.test(said.split("Leave as is").at(-1))) break; }
+  await shot(own, "removal-refused"); say("the operator reads", said.replaceAll("\n", " / ").slice(0, 700));
+  const ways = await panel.getByRole("list", { name: "Ways out" }).getByRole("listitem").allInnerTexts(); say("ways out", ways.join(" | ").replaceAll("\n", " "));
+  if (ways.length < 2 || !ways.some((one) => one.includes("lemonfiber up"))) say("MISSING", "both ways out of a removal whose backup could not be taken, one with its command");
+  chmodSync(kept, 0o700);
 });
 for (const [when, url] of unpictured) if (!blank.has(url)) { at = when; say("console.error", `404 @ ${url}`); }
 watching.kill();
