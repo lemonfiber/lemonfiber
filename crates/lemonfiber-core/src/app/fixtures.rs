@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use lemonfiber_fixtures::ports::STAMPED;
 
-use crate::archive::{Archive, Archiving, Fault, Reader, Space};
-use crate::backup::{self, Existing, Item, Manifest, Scope, SCHEMA};
+use crate::archive::{Archive, Archiving, Fault, Found, Reader, Space};
+use crate::backup::{self, Existing, Grounds, Item, Manifest, Scope, SCHEMA};
 use crate::config::paths::Paths;
 use crate::instant::Instant;
 use crate::test_support::a_context;
@@ -39,6 +39,12 @@ pub(crate) fn paths() -> Paths {
 /// that could answer the same question differently.
 pub(crate) struct FakeArchive {
     pub(crate) space: Result<Space, Fault>,
+    /// Each source that is not there.
+    pub(crate) absent: Vec<PathBuf>,
+    /// Each source that is there and holds no file to copy.
+    pub(crate) empty: Vec<PathBuf>,
+    /// What reading the sources fails with, where it does.
+    pub(crate) unread: Option<Fault>,
     pub(crate) write: Result<(), Fault>,
     pub(crate) existing: Result<Vec<Existing>, Fault>,
     pub(crate) remove: Result<(), Fault>,
@@ -70,6 +76,9 @@ impl FakeArchive {
                 needed: 10,
                 available: ROOMY,
             }),
+            absent: Vec::new(),
+            empty: Vec::new(),
+            unread: None,
             write: Ok(()),
             existing: Ok(Vec::new()),
             remove: Ok(()),
@@ -108,7 +117,7 @@ impl FakeArchive {
         let scope = Scope::Service {
             name: name.to_owned(),
         };
-        let plan = backup::plan(&paths(), &scope, &[]);
+        let plan = backup::plan(&Grounds::carried(&paths()), &scope, &[]);
         Self {
             manifest: Ok(Manifest::describe(&plan, CURRENT, STAMPED, "/srv/media")),
             ..Self::roomy()
@@ -181,7 +190,7 @@ pub(crate) const CURRENT: &str = "0.3.0";
 
 /// A whole-stack manifest taken against `/srv/media`, as an archive carries one.
 fn manifest_of(version: &str, schema: u32) -> Manifest {
-    let plan = backup::plan(&paths(), &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]);
     let mut manifest = Manifest::describe(&plan, version, STAMPED, "/srv/media");
     manifest.schema = schema;
     manifest
@@ -191,6 +200,20 @@ fn manifest_of(version: &str, schema: u32) -> Manifest {
 impl Archive for FakeArchive {
     async fn space(&self, _dir: &Path, _items: &[Item]) -> Result<Space, Fault> {
         self.space.clone()
+    }
+    async fn found(&self, items: &[Item]) -> Result<Vec<Found>, Fault> {
+        let look = |item: &Item| {
+            if self.absent.contains(&item.source) {
+                Found::Absent
+            } else if self.empty.contains(&item.source) {
+                Found::Empty
+            } else {
+                Found::Held
+            }
+        };
+        self.unread
+            .clone()
+            .map_or_else(|| Ok(items.iter().map(look).collect()), Err)
     }
     async fn write(
         &self,

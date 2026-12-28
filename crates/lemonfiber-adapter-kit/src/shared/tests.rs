@@ -525,3 +525,36 @@ async fn when_a_plain_file_was_last_written_is_read_and_a_link_is_refused() {
         Err(Unshared::Linked("planted.json".to_owned()))
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_is_removed_a_link_without_what_it_leads_to_and_a_directory_is_refused() {
+    let directories = Directories::new("removed");
+    let shared = Shared::at(&directories.shared);
+    let target = directories.outside.join("target");
+    assert!(std::fs::write(&target, "theirs").is_ok());
+    assert!(symlink(&target, directories.shared.join("linked")).is_ok());
+    assert!(std::fs::create_dir(directories.shared.join("within")).is_ok());
+    let within = shared.beneath(named("within"));
+    assert_eq!(
+        within.write(&named("one.json"), b"1".to_vec(), 0o600).await,
+        Ok(())
+    );
+
+    assert_eq!(within.remove(&named("one.json")).await, Ok(()));
+    assert_eq!(within.names().await, Ok(Vec::new()));
+    assert_eq!(within.remove(&named("one.json")).await, Ok(()));
+    assert_eq!(shared.remove(&named("linked")).await, Ok(()));
+    assert!(!directories.shared.join("linked").is_symlink());
+    assert_eq!(directories.outside(), "theirs");
+    assert_eq!(
+        shared.remove(&named("within")).await,
+        Err(Unshared::Linked("within".to_owned()))
+    );
+    assert_eq!(
+        shared
+            .beneath(named("nowhere"))
+            .remove(&named("one.json"))
+            .await,
+        Ok(())
+    );
+}

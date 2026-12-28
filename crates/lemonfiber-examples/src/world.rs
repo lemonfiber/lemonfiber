@@ -35,6 +35,9 @@ use serde_json::{json, Value};
 /// Where every world writes the repository's stack, beneath its own directory.
 const STACK: &str = "stack";
 
+/// What a service keeps in its mount tree beneath every world's stack.
+const MOUNTED: &str = "mounts/audiobookshelf/metadata/items/cover.jpg";
+
 /// The digest every image a world records as installed is pinned at.
 pub(crate) const DIGEST: &str =
     "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945";
@@ -90,6 +93,13 @@ impl World {
         let stack = root.join(STACK);
         let admission = state.join("admission");
         lemonfiber_fixtures::stack::directory_into(&stack);
+        let settled = RUNNING
+            .iter()
+            .map(|service| configuration(&stack, service).join("settings"));
+        for held in settled.chain([stack.join(MOUNTED)]) {
+            let _ = held.parent().map(std::fs::create_dir_all);
+            let _ = std::fs::write(held, "kept");
+        }
         let settings = Settings {
             env_file: Some(root.join(".env")),
             stack_dir: Some(stack.clone()),

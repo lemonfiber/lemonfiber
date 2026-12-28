@@ -183,7 +183,7 @@ fn found(ctx: &Ctx, at: &Path, plugin: &str) -> Option<Result<Found, String>> {
 /// beneath that directory.
 fn beneath<'a>(stack: &Path, at: &'a Path) -> Option<(String, &'a Path)> {
     let within = at
-        .strip_prefix(stack.join(crate::project::entry::CONFIGURATION_TREE))
+        .strip_prefix(crate::project::entry::services_config_dir(stack))
         .ok()?;
     let mut components = within.components();
     let service = Some(components.next()?).filter(|first| matches!(first, Component::Normal(_)))?;

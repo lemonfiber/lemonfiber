@@ -32,7 +32,7 @@ use std::sync::Arc;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use lemonfiber_core::archive::{Archive, Reader};
-use lemonfiber_core::backup::{self, Item, Manifest, Scope};
+use lemonfiber_core::backup::{self, Grounds, Item, Manifest, Scope};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::copying::Meter;
 use lemonfiber_fixtures::ports::STAMPED;
@@ -71,7 +71,7 @@ fn install(root: &Path) -> Paths {
 async fn a_backup_written_reads_its_manifest_and_unpacks_its_contents_back() {
     let root = scratch("round-trip");
     let paths = install(&root);
-    let plan = backup::plan(&paths, &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let dest = paths.backups().join("backup.tar.gz");
 
@@ -91,7 +91,7 @@ async fn a_backup_written_reads_its_manifest_and_unpacks_its_contents_back() {
 
     // Restore onto a fresh, empty layout and confirm each area came back.
     let restored = install_empty(&scratch("round-trip-into"));
-    let targets = backup::destinations(&restored);
+    let targets = backup::destinations(&Grounds::carried(&restored));
     assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
     assert_eq!(
         fs::read_to_string(restored.env_file()).ok().as_deref(),
@@ -143,7 +143,7 @@ async fn restoring_one_service_leaves_the_others_untouched() {
 
     let tar = Tar;
     let plan = backup::plan(
-        &paths,
+        &Grounds::carried(&paths),
         &Scope::Service {
             name: "sonarr".to_owned(),
         },
@@ -163,7 +163,7 @@ async fn restoring_one_service_leaves_the_others_untouched() {
     );
 
     let targets = backup::restored_areas(
-        &paths,
+        &Grounds::carried(&paths),
         &Scope::Service {
             name: "sonarr".to_owned(),
         },
@@ -281,7 +281,7 @@ async fn a_bundle_is_not_written_over_one_already_there() {
 async fn a_backup_is_not_written_over_one_already_there() {
     let root = scratch("no-overwrite");
     let paths = install(&root);
-    let plan = backup::plan(&paths, &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let dest = paths.backups().join("backup.tar.gz");
 
@@ -302,7 +302,7 @@ async fn a_backup_is_not_written_over_one_already_there() {
 async fn backups_are_listed_and_pruned() {
     let root = scratch("list");
     let paths = install(&root);
-    let plan = backup::plan(&paths, &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let tar = Tar;
     for name in ["lemonfiber-full-a.tar.gz", "lemonfiber-full-b.tar.gz"] {
@@ -388,24 +388,20 @@ fn regular(builder: &mut tar::Builder<GzEncoder<File>>, path: &str, data: &[u8])
 }
 
 #[test]
-fn a_path_with_no_final_name_still_gets_a_staging_sibling() {
+fn an_area_is_staged_inside_its_target_and_an_archive_beside_its_destination() {
     use super::{staging_for, write_staging};
-    // A target that ends in `..` has no file name to build a sibling from, so a
-    // fixed one stands in rather than the path being left un-staged.
-    let odd = Path::new("/srv/media/..");
-    assert!(staging_for(odd).to_string_lossy().contains("restoring"));
-    assert!(write_staging(odd).to_string_lossy().contains("backup"));
-    // The ordinary case names the sibling after the target itself.
     let plain = Path::new("/srv/config");
-    assert!(staging_for(plain)
-        .to_string_lossy()
-        .ends_with("config.restoring"));
+    assert_eq!(staging_for(plain), Path::new("/srv/config/.restoring"));
+    // A destination that ends in `..` has no file name to build a sibling from, so a
+    // fixed one stands in.
+    let odd = Path::new("/srv/media/..");
+    assert!(write_staging(odd).to_string_lossy().contains("backup"));
     assert!(write_staging(plain).to_string_lossy().contains("config."));
 }
 
 #[test]
 fn what_cannot_be_measured_contributes_nothing_rather_than_stopping_the_count() {
-    use super::tree_size;
+    use super::unpack::tree_size;
     let root = scratch("tree-size");
     // Absent: nothing to measure, and the estimate simply omits it.
     assert_eq!(tree_size(&root.join("absent"), &[]), 0);
@@ -429,7 +425,7 @@ fn what_cannot_be_measured_contributes_nothing_rather_than_stopping_the_count() 
 fn a_directory_that_will_not_open_contributes_nothing() {
     use std::os::unix::fs::PermissionsExt;
 
-    use super::tree_size;
+    use super::unpack::tree_size;
     let root = scratch("unreadable");
     write_file(&root.join("shut/inside"), "12345");
     let shut = root.join("shut");
@@ -467,7 +463,7 @@ async fn a_directory_item_is_packed_whole_and_comes_back() {
         label: "services".to_owned(),
         left_out: Vec::new(),
     }];
-    let plan = backup::plan(&paths, &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     assert!(tar
         .write(&dest, &manifest, &items, unmetered())
@@ -476,7 +472,7 @@ async fn a_directory_item_is_packed_whole_and_comes_back() {
 
     let back = scratch("dir-item-back");
     let restored = install(&back);
-    let targets = backup::destinations(&restored);
+    let targets = backup::destinations(&Grounds::carried(&restored));
     assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
     assert!(restored.service_config().join("sonarr/config.xml").exists());
 }
@@ -497,7 +493,7 @@ async fn an_archive_root_marker_is_not_taken_for_a_member() {
     });
 
     let tar = Tar;
-    let targets = backup::destinations(&restored);
+    let targets = backup::destinations(&Grounds::carried(&restored));
     assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
     // The leading `./` was dropped rather than the entry being skipped, so the
     // member landed where its area says — the partial-restore hazard.
@@ -516,7 +512,7 @@ async fn a_nested_entry_has_its_parents_made_for_it() {
     });
 
     let tar = Tar;
-    let targets = backup::destinations(&restored);
+    let targets = backup::destinations(&Grounds::carried(&restored));
     assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
     assert!(restored
         .service_config()
@@ -538,7 +534,7 @@ async fn a_staging_left_by_an_interrupted_restore_is_cleared_first() {
     write_file(&stale_file, "half a restore");
 
     let tar = Tar;
-    let targets = backup::destinations(&restored);
+    let targets = backup::destinations(&Grounds::carried(&restored));
     assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
     assert!(!stale_dir.join("left-over").exists());
 }
@@ -569,7 +565,7 @@ async fn an_entry_that_would_escape_its_area_is_refused() {
     });
 
     let tar = Tar;
-    let targets = backup::destinations(&restored);
+    let targets = backup::destinations(&Grounds::carried(&restored));
     let refused = tar.extract(&dest, &targets, unmetered()).await;
     assert!(
         refused.is_err_and(|fault| fault.message.contains("outside its area")),
@@ -603,7 +599,7 @@ async fn a_symlink_entry_is_refused() {
     });
 
     let tar = Tar;
-    let targets = backup::destinations(&restored);
+    let targets = backup::destinations(&Grounds::carried(&restored));
     assert!(
         tar.extract(&dest, &targets, unmetered()).await.is_err(),
         "a symlink entry is refused rather than followed"
@@ -618,7 +614,7 @@ async fn an_entry_in_an_unknown_area_is_refused() {
     let _ = forge(&dest, |builder| regular(builder, "secrets/leak", b"x"));
 
     let tar = Tar;
-    let targets = backup::destinations(&restored);
+    let targets = backup::destinations(&Grounds::carried(&restored));
     assert!(
         tar.extract(&dest, &targets, unmetered()).await.is_err(),
         "an area this build does not know is refused, not written to a guess"
@@ -638,7 +634,7 @@ async fn a_missing_manifest_is_reported() {
 async fn the_space_check_reports_a_need_and_a_free_figure() {
     let root = scratch("space");
     let paths = install(&root);
-    let plan = backup::plan(&paths, &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let tar = Tar;
     let space = tar.space(&paths.backups(), &plan.items).await;
     assert!(
@@ -666,7 +662,7 @@ async fn an_archive_is_no_more_readable_than_the_settings_it_carries() {
 
     let root = scratch("mode");
     let paths = install(&root);
-    let plan = backup::plan(&paths, &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let dest = paths.backups().join("backup.tar.gz");
     let written = Tar.write(&dest, &manifest, &plan.items, unmetered()).await;
@@ -728,7 +724,7 @@ fn a_typical_configuration_is_well_inside_what_a_minute_allows() {
 async fn the_room_check_counts_the_bytes_that_are_really_there() {
     let root = scratch("weighed");
     let paths = install(&root);
-    let plan = backup::plan(&paths, &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
 
     let measured = Tar.space(&paths.backups(), &plan.items).await;
     let on_disk: u64 = ["DATA_ROOT=/srv/media\n", "<Config/>", "services: {}"]
@@ -745,9 +741,7 @@ async fn the_room_check_counts_the_bytes_that_are_really_there() {
 }
 
 mod committed;
-/// A link planted in a directory a container writes to is not followed into the
-/// archive, and is not kept as a link either: what it points at stays out of a file the
-/// operator keeps and restores, and the files beside it are captured as ever.
+mod holding;
 mod leaving;
 mod metered;
 mod refused;
