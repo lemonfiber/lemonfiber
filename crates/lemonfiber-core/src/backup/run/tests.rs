@@ -187,16 +187,12 @@ async fn an_archive_noted_before_a_removal_is_passed_over_and_an_unread_note_pru
         ..FakeArchive::roomy()
     });
     let pruned = || async {
-        let archives = crate::archive::Archiving {
-            paths: layout.clone(),
-            vault: Arc::clone(&archive) as Arc<dyn crate::archive::Archive>,
-        };
         super::surplus(
-            &archives.paths.backups(),
+            &dir,
             Retention::keeping(1),
             &Scope::WholeStack,
             FRESH,
-            archives.vault.as_ref(),
+            archive.as_ref(),
         )
         .await
     };
@@ -621,7 +617,9 @@ async fn what_the_last_start_ran_and_mounts_its_own_directory_has_run() {
         )))
         .build();
     let known = ["radarr", "sonarr"].map(str::to_owned).into();
-    let ran = |started: super::started::Started| started.services.into_keys().collect::<Vec<_>>();
+    let ran = |started: Option<std::collections::BTreeMap<String, crate::backup::Ran>>| {
+        started.unwrap_or_default().into_keys().collect::<Vec<_>>()
+    };
     let entry = |name: &str, profile: &str, from: &str, scale: &str| {
         format!(
             "  {name}:\n    profiles: [{profile}]\n    volumes: ['./config/{from}:/config']\n{scale}"

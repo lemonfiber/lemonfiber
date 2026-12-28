@@ -316,7 +316,7 @@ async fn taken_off(machine: &Machine, tier: Tier) -> Uninstall {
     let Ok(Outcome::Uninstall(read)) = read else {
         unreachable!("the removal was not read: {read:?}")
     };
-    let agreement = Some(read.manifest.agreement).filter(|_| tier.needs_its_own_agreement());
+    let agreement = Some(read.manifest.agreement).filter(|_| tier == Tier::Media);
     let asked = Removing::surveying(tier)
         .confirmed(true)
         .agreeing(agreement);

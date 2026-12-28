@@ -612,7 +612,7 @@ async fn a_tree_is_emptied_but_for_what_is_named_in_it() {
         assert!(!dir.join(gone).exists(), "{gone}");
     }
     let absent = Disk
-        .erase_leaving(&dir.join("never-there"), &[kept.clone()])
+        .erase_leaving(&dir.join("never-there"), std::slice::from_ref(&kept))
         .await;
     assert!(absent.is_ok(), "{absent:?}");
 }
