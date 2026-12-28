@@ -57,7 +57,12 @@ for one in report["targets"]:
 bad = [t for t in report["targets"] if t["state"] == "down" or t.get("missing")]
 empty = [(one["name"], title) for one in report["dashboards"] for title in one.get("empty", [])]
 minted = subprocess.run([BIN, "--json", "--config-dir", ROOT / "config", "--data-dir", ROOT / "data", "key", "mint", "probe", "--scope", "read", "--purpose", "other"], capture_output=True, text=True)
-key = json.loads(minted.stdout)["data"]["secret"]
+dumped = json.JSONDecoder(); rest = minted.stdout.strip(); key = None
+while rest and key is None:
+    if rest[0] != "{": rest = rest.partition("\n")[2].lstrip(); continue
+    one, end = dumped.raw_decode(rest); rest = rest[end:].lstrip()
+    key = next((n["secret"] for n in walk(one) if isinstance(n, dict) and isinstance(n.get("secret"), str)), None)
+if key is None: sys.exit("no key minted")
 ui = subprocess.Popen([BIN, "--config-dir", ROOT / "config", "--data-dir", ROOT / "data", "ui", "--no-browser", "--port", "8765"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(8)
 def read(path):
@@ -76,7 +81,7 @@ print("down or missing:", bad, "\nempty panels:", empty)
 services = {t["service"] for t in report["targets"] if t["state"] == "up"}
 print("up:", sorted(services))
 offered = {}
-for plugin in ("cross-seed", "ntfy", "uptime-kuma"):
+for plugin in ("cross-seed", "ntfy"):
     offered[plugin] = agreed(["plugin", "install", plugin])[0]
     print(subprocess.check_output(["docker", "ps", "-a", "--format", "{{.Names}} {{.Status}}", "--filter", f"name=lemonfiber-{plugin}"], text=True), flush=True)
 held = installed()

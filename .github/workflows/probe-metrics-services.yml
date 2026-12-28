@@ -26,7 +26,7 @@ jobs:
       - name: Built
         run: cargo build --locked -p lemonfiber
       - name: Scraped and drawn
-        run: python3 probe/metrics.py unpackerr autobrr gatus traefik
+        run: python3 probe/metrics.py unpackerr autobrr gatus caddy traefik
       - name: What the containers said
         if: failure()
         run: |
@@ -60,6 +60,25 @@ jobs:
       - name: Clippy over the arms
         if: ${{ !cancelled() && matrix.run == 'every-offered-plugin' }}
         run: cargo clippy -p lemonfiber --all-targets -- -D warnings
+      - name: Whether the guard shuts a network out that it joined while it ran
+        if: ${{ failure() && matrix.run == 'bundled-egress-guard' }}
+        env:
+          TOOLS: docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+        run: |
+          state() {
+            docker inspect -f 'guard started {{.State.StartedAt}}' lemonfiber-gluetun-1
+            docker inspect -f '{{range $n, $e := .NetworkSettings.Networks}}{{$n}} {{$e.IPAddress}}/{{$e.IPPrefixLen}}{{println}}{{end}}' lemonfiber-gluetun-1
+            docker exec lemonfiber-gluetun-1 iptables -S INPUT
+            docker inspect -f 'adapter on {{range $n, $e := .NetworkSettings.Networks}}{{$n}} {{end}}' lemonfiber-qbittorrent-adapter-1
+            for address in $(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' lemonfiber-gluetun-1); do
+              docker run --rm --network container:lemonfiber-qbittorrent-adapter-1 "${TOOLS}" sh -c "nc -z -w 4 ${address} 8081 && echo '${address}:8081 reached from the adapter' || echo '${address}:8081 not reached from the adapter'"
+            done
+          }
+          echo "== as up left it"; state
+          docker network inspect $(docker inspect -f '{{range $n, $e := .NetworkSettings.Networks}}{{$n}} {{end}}' lemonfiber-gluetun-1) -f '{{.Name}} made {{.Created}}'
+          docker restart lemonfiber-gluetun-1 && sleep 20 && docker restart lemonfiber-qbittorrent-1 && sleep 25
+          echo "== the guard and the client started again"; state
+          target/debug/lemonfiber --json --config-dir /tmp/lemonfiber-arm-bundled-egress-guard/config --data-dir /tmp/lemonfiber-arm-bundled-egress-guard/data seed | python3 -c 'import json,sys; print([(w["connection"], w["state"]["state"]) for w in json.loads(sys.stdin.read())["data"]["wirings"] if "qBittorrent" in w["connection"]])'
       - name: What the containers said
         if: failure()
         run: |
