@@ -118,27 +118,83 @@ pub struct Change {
     pub because: String,
 }
 
+/// What an update of a plugin leaves to go back to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Earlier {
+    /// The earlier version with its data, for as long as the history holds the update.
+    WhileHeld,
+    /// The earlier version with its data, for this many days at most.
+    ForDays(u32),
+    /// Nothing, as the operator keeps no earlier version.
+    KeepsNone,
+    /// Nothing an undo puts back, as the earlier version was withdrawn.
+    Withdrawn,
+    /// Nothing, as the plugin is one of lemonfiber's own guards.
+    Guard,
+}
+
+impl Earlier {
+    /// What an update leaves of a plugin that is one of lemonfiber's own guards where `guard`
+    /// says so, whose earlier version was withdrawn where `withdrawn` does, and is otherwise
+    /// kept for `days`, as the operator set it.
+    pub(crate) const fn of(guard: bool, withdrawn: bool, days: Option<u32>) -> Self {
+        match days {
+            _ if guard => Self::Guard,
+            _ if withdrawn => Self::Withdrawn,
+            None => Self::WhileHeld,
+            Some(0) => Self::KeepsNone,
+            Some(days) => Self::ForDays(days),
+        }
+    }
+}
+
 impl Change {
-    /// This step where an update of a plugin takes it, which keeps the version it is
-    /// standing on, with its data, for `days`, or for as long as the history holds the update
-    /// where no days are named: undoing the update walks it back. One refused, or of an
-    /// update that keeps nothing, stays as it is.
+    /// This step where an update of a plugin takes it, which leaves `earlier` to go back to:
+    /// whether it can be undone, until when and what that sets aside, or what leads back
+    /// instead. One refused stays as it is.
     #[must_use]
-    pub(crate) fn undoable_for(self, days: Option<u32>) -> Self {
-        let kept = match days {
-            _ if self.refused => return self,
-            Some(0) => return self,
-            Some(1) => "for 1 day".to_owned(),
-            Some(days) => format!("for {days} days"),
-            None => "for as long as the history holds the update".to_owned(),
+    pub(crate) fn leaving(self, earlier: Earlier) -> Self {
+        if self.refused {
+            return self;
+        }
+        let (target, current) = (&self.target, &self.current);
+        let undone = |kept: &str| {
+            format!(
+                "{target} may migrate its state on first start, so {current} is kept with its \
+                 data {kept}: undoing the update in that time puts both back as they were just \
+                 before it, and sets aside what was stored since"
+            )
+        };
+        let (irreversible, because) = match earlier {
+            Earlier::WhileHeld => (false, undone("for as long as the history holds the update")),
+            Earlier::ForDays(1) => (false, undone("for 1 day at most")),
+            Earlier::ForDays(days) => (false, undone(&format!("for {days} days at most"))),
+            Earlier::KeepsNone => (
+                true,
+                format!(
+                    "{target} may migrate its state on first start, and no earlier version of a \
+                     plugin is kept, as you set it: only restoring the backup made before \
+                     anything opens it leads back to {current}"
+                ),
+            ),
+            Earlier::Withdrawn => (
+                true,
+                format!(
+                    "{target} may migrate its state on first start, and {current} was withdrawn, \
+                     so undoing the update does not put it back"
+                ),
+            ),
+            Earlier::Guard => (
+                true,
+                format!(
+                    "{target} may migrate its state on first start, and one of lemonfiber's own \
+                     guards is not put back on {current}"
+                ),
+            ),
         };
         Self {
-            irreversible: false,
-            because: format!(
-                "{} may migrate its state on first start, so {} is kept with its data {kept}, \
-                 and undoing the update puts both back",
-                self.target, self.current
-            ),
+            irreversible,
+            because,
             ..self
         }
     }
@@ -208,8 +264,8 @@ pub(crate) fn change(service: &str, standing: &str, target: &str) -> Option<Chan
             true,
             false,
             format!(
-                "{target} migrates its state on first start, and returning to {standing} \
-                 afterwards is not possible — so a backup is taken before anything opens it"
+                "{target} migrates its state on first start: only restoring the backup made \
+                 before anything opens it leads back to {standing}"
             ),
         ),
         Standing::Later => (

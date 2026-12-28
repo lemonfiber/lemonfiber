@@ -60,6 +60,13 @@ fn behind(one: &MoveOffered, from: &str) -> Lines {
     for change in &one.changes {
         lines.extend(crate::render::update::step(change));
     }
+    if one
+        .changes
+        .iter()
+        .any(|step| !step.irreversible && !step.refused)
+    {
+        lines.put("Once it is updated, `lemonfiber history` shows the update and what undoes it.");
+    }
     lines.extend(crate::render::plugin::taking(&one.taking, false));
     lines
 }
