@@ -14,6 +14,7 @@ mod linking;
 mod mounting;
 mod moving;
 mod networking;
+pub(crate) mod outside;
 pub(crate) mod passing;
 pub(crate) mod picturing;
 mod preparing;
@@ -46,7 +47,7 @@ use crate::wiring::Chosen;
 pub(crate) use alongside::{activating, alongside, fence_beside};
 use coming::awaited;
 pub(crate) use coming::coming;
-pub(crate) use converging::{overlays, renewed, running_with_insiders};
+pub(crate) use converging::{outdated, overlays, renewed, running_with_insiders};
 pub(crate) use copying::{pending as copies, Copies};
 pub(crate) use fencing::{asked_inside, shown as fences_shown};
 #[cfg(test)]
@@ -59,10 +60,11 @@ pub(crate) use networking::{
 };
 pub(crate) use passing::readied as pass_readied;
 pub(crate) use preparing::prepared;
+pub(crate) use profiled::last as last_profiles;
 pub(crate) use rendering::unrendered;
 pub(crate) use retiring::{retired, still_there};
 pub(crate) use secrets::written as secrets_written;
-pub(crate) use sweeping::{swept, unwritten_taken_down, Sweep};
+pub(crate) use sweeping::{strays, swept, unwritten_taken_down, Sweep};
 
 /// The operation what the project's own upkeep changes is journalled under.
 pub(crate) const OPERATION: &str = "project";

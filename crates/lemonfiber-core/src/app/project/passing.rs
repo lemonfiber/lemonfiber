@@ -13,7 +13,7 @@ use super::super::Ctx;
 use crate::config::store;
 use crate::config::REACH_REGISTRY_KEY;
 use crate::pass::{renewed_as, File, Key, Paths, Renewals, Renewed, KEY_BYTES, PINNED, SERVICE};
-use crate::project::entry::CONFIGURATION_TREE;
+use crate::project::entry::service_config_dir;
 use crate::stack::RUNNING;
 
 /// Make the pass service's files and pin its image, where a guard is filled, the pin last
@@ -216,7 +216,7 @@ fn changed(ctx: &Ctx, change: impl FnOnce(&mut Renewals)) -> bool {
 
 /// The pass service's configuration directory beneath the project directory `directory`.
 fn configuration(directory: &Path) -> PathBuf {
-    directory.join(CONFIGURATION_TREE).join(SERVICE)
+    service_config_dir(directory, SERVICE)
 }
 
 /// Write `text` to `path` owner-only, or say why it was not written.

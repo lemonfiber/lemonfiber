@@ -65,7 +65,7 @@
       ]
     },
     "guards": {
-      "description": "Each of lemonfiber's own guards this act moved onto its plugin, or on a rehearsal\nwould move, for good and with no yes of its own; one it could not move stays on\noffer and says why.",
+      "description": "Each of lemonfiber's own guards this act moved onto its plugin or brought to this\nrelease's copy of it, or on a rehearsal would, for good and with no yes of its own; one it could not move stays on\noffer and says why.",
       "type": "array",
       "items": {
         "$ref": "StackMoveTaken.json"
@@ -85,8 +85,15 @@
         "$ref": "UpInstallOffered.json"
       }
     },
+    "left_over": {
+      "description": "Each container of the project whose service neither the project nor the operator's\noverlay declares, which lemonfiber leaves alone. Empty for every action but a start.",
+      "type": "array",
+      "items": {
+        "$ref": "LeftOver.json"
+      }
+    },
     "moves": {
-      "description": "Each part this release installs as a plugin that the stack still runs as its own\nservice: a move in place on offer, named by every start and taken by none.",
+      "description": "Each part this release installs as a plugin that the stack still runs as its own\nservice, a move in place on offer, and each plugin installed at another copy than\nthis release's, an update of it on offer: named by every start and taken by none.",
       "type": "array",
       "items": {
         "$ref": "MoveOffered.json"
@@ -112,6 +119,13 @@
         "string",
         "null"
       ]
+    },
+    "outside_fence": {
+      "description": "Each running service the project places behind a fence that this act left running\noutside it, since it does not reach the service or holds it back. Empty for every\naction but a start and a restart, and on a rehearsal.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     },
     "passing": {
       "description": "Why the pass service is left out of the project a start writes, where the stream\nguard is filled and it is. Absent for every other action.",
@@ -262,6 +276,13 @@
         {
           "type": "null"
         }
+      ]
+    },
+    "unwatched": {
+      "description": "What it means for the household that this start takes the pass service's container\naway, or on a rehearsal would, because the project no longer runs one: in words, with\nwhy. Absent for every other action.",
+      "type": [
+        "string",
+        "null"
       ]
     },
     "waiting": {

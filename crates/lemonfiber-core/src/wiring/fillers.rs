@@ -237,7 +237,7 @@ impl Fillers {
             installed,
             chosen,
             project,
-            crate::plugin::first_party::EMBEDDED,
+            crate::plugin::first_party::TRUSTED,
         )
     }
 

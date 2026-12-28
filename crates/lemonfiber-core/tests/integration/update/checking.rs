@@ -5,15 +5,17 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{dispatch, Ctx, Waiting};
+use lemonfiber_core::app::{dispatch, Command, Ctx, Waiting};
 use lemonfiber_core::archive::{Archiving, Vault};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::error::codes::space::HALTED;
+use lemonfiber_core::error::codes::update::UPDATE_MOVED;
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::ports::docker::Engine;
 use lemonfiber_core::ports::filesystem::{FsKind, StorageFacts};
 use lemonfiber_core::ports::process::Runner;
 use lemonfiber_core::space::Room;
+use lemonfiber_core::update::run::Asked;
 use lemonfiber_core::update::State;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::pulled::Pulled;
@@ -193,4 +195,29 @@ async fn a_run_whose_engine_store_nothing_could_measure_says_so_rather_than_that
         ),
         "{report:?}"
     );
+}
+
+/// A yes given to an offer that no longer stands moves nothing.
+#[tokio::test]
+async fn a_run_answering_another_offer_is_refused_before_anything_stops() {
+    let machine = Machine::coming(Coming::Answering);
+    let archive = Kept::writing(true);
+    let context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
+    let asked = Command::Update(Asked {
+        approved: Vec::new(),
+        service: None,
+        confirm: true,
+        wait: Waiting::Never,
+        offer: Some("another".to_owned()),
+    });
+
+    let refused = dispatch(asked, &context).await.err();
+
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(UPDATE_MOVED),
+        "{refused:?}"
+    );
+    assert_eq!(archive.written(), 0);
+    assert!(machine.asked().is_empty(), "{:?}", machine.asked());
 }

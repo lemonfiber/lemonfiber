@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "not_backed_up": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
     "state": {
       "type": [
         "const:\"complete\"",

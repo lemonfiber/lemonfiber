@@ -4,14 +4,20 @@ use lemonfiber_core::app::plugins::MoveOffered;
 use lemonfiber_core::app::InstallOffered;
 use lemonfiber_core::model::LifecycleReport;
 use lemonfiber_core::update::run::Moved;
+use lemonfiber_words::text::plain;
 
 use super::Lines;
 
-/// Each part this release runs as a plugin that the stack still runs itself, with the
-/// reading that takes the move, or nothing where none is on offer.
+/// Each part this release runs as a plugin that the stack still runs itself and each plugin
+/// installed at another copy than this release's, with the reading that takes them, or
+/// nothing where none is on offer.
 pub(crate) fn offered(moves: &[MoveOffered]) -> Lines {
     let mut lines = Lines::default();
     for one in moves {
+        if let Some(from) = &one.from {
+            lines.extend(behind(one, from));
+            continue;
+        }
         lines.spaced(format!(
             "On offer: this release runs {} as a plugin, and it still runs as the stack's own \
              service. Moving it keeps its container, configuration, data and credentials; \
@@ -28,6 +34,33 @@ pub(crate) fn offered(moves: &[MoveOffered]) -> Lines {
         }
         lines.extend(crate::render::plugin::taking(&one.taking, false));
     }
+    lines
+}
+
+/// A plugin installed at `from`, another copy than this release's, with what updating it
+/// changes.
+fn behind(one: &MoveOffered, from: &str) -> Lines {
+    let mut lines = Lines::default();
+    let shipped = one
+        .shipped_in
+        .as_ref()
+        .map(|release| format!(", as lemonfiber {release} shipped it"))
+        .unwrap_or_default();
+    lines.spaced(format!(
+        "On offer: {} is installed at {from}{shipped}, and this release ships a newer copy. It \
+         keeps running as it is until then; `lemonfiber update stack` shows the update, and \
+         confirming it brings the plugin along.",
+        plain(&one.plugin),
+    ));
+    if let Some(why) = &one.withdrawn {
+        lines.put(format!(
+            "Its copy was withdrawn, so it is handed no credential until it is updated: {why}"
+        ));
+    }
+    for change in &one.changes {
+        lines.extend(crate::render::update::step(change));
+    }
+    lines.extend(crate::render::plugin::taking(&one.taking, false));
     lines
 }
 
@@ -104,10 +137,15 @@ fn answering(report: &LifecycleReport) -> Option<(&str, &str)> {
         .map(|offer| (report.action.as_str(), offer))
 }
 
-/// Each move in place a confirmed update took, or could not, with why.
+/// Each move in place and each update of a plugin a confirmed update took, or could not,
+/// with why.
 pub(crate) fn moved(moved: &[Moved]) -> Lines {
     let mut lines = Lines::default();
     for one in moved {
+        if let Some(from) = &one.from {
+            lines.extend(brought_along(one, from));
+            continue;
+        }
         lines.spaced(match &one.why {
             None if one.taken => format!(
                 "Moved: {} now runs as its plugin in the place of the stack's own {}.",
@@ -125,11 +163,33 @@ pub(crate) fn moved(moved: &[Moved]) -> Lines {
     lines
 }
 
-/// Each of lemonfiber's own guards a run moved onto its plugin for good, has still to
-/// move, or could not move, with why.
+/// A plugin installed at `from` that a run updated to this release's copy, has still to
+/// update, or could not update, with why.
+fn brought_along(one: &Moved, from: &str) -> Lines {
+    let mut lines = Lines::default();
+    let plugin = plain(&one.plugin);
+    lines.spaced(match &one.why {
+        None if one.taken => {
+            format!("Updated: {plugin} runs the copy this release ships, in place of {from}.")
+        }
+        None => format!(
+            "To update: {plugin}, installed at {from}, moves to the copy this release ships with \
+             the next run that leaves the stack running, for good and with no yes of its own."
+        ),
+        Some(why) => format!("Not updated: {plugin} stays at {from}, because {why}."),
+    });
+    lines
+}
+
+/// Each of lemonfiber's own guards a run moved onto its plugin or to this release's copy of
+/// it for good, has still to move, or could not move, with why.
 pub(crate) fn guards(guards: &[Moved]) -> Lines {
     let mut lines = Lines::default();
     for one in guards {
+        if let Some(from) = &one.from {
+            lines.extend(brought_along(one, from));
+            continue;
+        }
         lines.spaced(match &one.why {
             None if one.taken => format!(
                 "Moved for good: {} now runs as its plugin in the place of the stack's own {}. \

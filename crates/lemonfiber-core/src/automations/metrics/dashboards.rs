@@ -1,5 +1,6 @@
 //! The curated dashboards, generated from the stack's definition: one a service declaring an
-//! exporter, a panel a series it declares, and the `stack` dashboard of every target's own
+//! exporter, named after the service it fronts where it is an adapter, a panel a series it
+//! declares, and the `stack` dashboard of every target's own
 //! series. Each is written as a file of its own, and a file changed by hand is told apart from
 //! one the core wrote by the digest kept of what it wrote.
 
@@ -50,13 +51,13 @@ pub(super) fn generated(
             .collect(),
     });
     for target in &targets.scraped {
-        if target.service == STACK {
+        if target.drawn_as == STACK {
             continue;
         }
         let counted = counters.get(&target.service);
         dashboards.push(Dashboard {
-            name: target.service.clone(),
-            title: target.service.clone(),
+            name: target.drawn_as.clone(),
+            title: target.drawn_as.clone(),
             panels: target
                 .metrics
                 .series

@@ -65,7 +65,7 @@ pub(crate) async fn pending(ctx: &Ctx, manifest: &Manifest) -> Copies {
         let moved = crate::project::moving(
             installed.installed(),
             &service.id,
-            crate::plugin::first_party::EMBEDDED,
+            crate::plugin::first_party::TRUSTED,
         )
         .and_then(|part| {
             part.services

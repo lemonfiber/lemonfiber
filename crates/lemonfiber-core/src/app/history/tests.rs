@@ -222,7 +222,7 @@ fn a_guard_moved_in_place_reads_as_moved_for_good() {
             service: "decline".to_owned(),
             release: "0.18.0".to_owned(),
         }),
-        "moved decline onto its plugin for good, in 0.18.0"
+        "moved decline onto its plugin as 0.18.0 ships it, for good"
     );
 }
 

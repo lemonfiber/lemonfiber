@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use axum::http::StatusCode;
 use lemonfiber_api::contract::Contract;
 use lemonfiber_core::agreement::MOVED;
-use lemonfiber_error::codes::{self, plugin, quota, setting};
+use lemonfiber_error::codes::{self, plugin, quota, setting, stack};
 use lemonfiber_error::Code;
 
 /// A generator names a value per refusal after the name it is declared under, so two
@@ -44,10 +44,11 @@ fn a_claim_that_collects_nothing_is_listed_as_unauthorised() {
 /// The codes at a status of the client's own making that no request on this surface is
 /// answered with: an arrangement for closing requests is made at a shell, and a check a
 /// plugin contributed, a proof that runs a plugin's image or asks its service, a move in
-/// place on offer, the standing notice of the Plex link's `owner` mode and a credential of
-/// the operator's waiting for its grant are each said inside a diagnosis rather than
-/// refusing one.
-const ANSWERED_ELSEWHERE: [Code; 9] = [
+/// place on offer, the standing notice of the Plex link's `owner` mode, a credential of the
+/// operator's waiting for its grant, a service running outside its fence and a container
+/// left of a service nothing declares are each said inside a diagnosis rather than refusing
+/// one.
+const ANSWERED_ELSEWHERE: [Code; 11] = [
     quota::NOTHING_AGREED,
     quota::TOO_SOON,
     plugin::CONTRIBUTED_FAILED,
@@ -57,6 +58,8 @@ const ANSWERED_ELSEWHERE: [Code; 9] = [
     setting::HELD_BACK,
     setting::OWNER_HELD,
     plugin::GRANT_WAITING,
+    stack::OUTSIDE_FENCE,
+    stack::LEFT_OVER,
 ];
 
 /// A code at a status of the client's own making is one a client branches on, so each
