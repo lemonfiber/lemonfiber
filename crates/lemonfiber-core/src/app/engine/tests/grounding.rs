@@ -102,7 +102,7 @@ const BEFORE: [(&str, &str, &str); 20] = [
     ),
     (
         "app/plugins/installing.rs",
-        "grounded::over_a_plugin(",
+        "startable(ctx, &would",
         "super::minting::minted(",
     ),
     (

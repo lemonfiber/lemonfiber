@@ -64,6 +64,17 @@ fn cleared(ctx: &Ctx, would: &Installed, stack: &Path, stamp: Instant) -> Result
     writing::begun(ctx, would, stamp)
 }
 
+/// Refuse to start the services of `would` that do not wait where this machine would resolve
+/// their mounts somewhere else, or where one mounts a data location that is not there.
+///
+/// # Errors
+///
+/// Why none is to be started.
+async fn startable(ctx: &Ctx, would: &Installed, waiting: &[String]) -> Result<(), Box<Problem>> {
+    super::super::engine::verified(ctx).await?;
+    super::super::engine::grounded::over_a_plugin(ctx, would, |id| !waiting.contains(id)).await
+}
+
 /// Settle what installing this source decides, write the plugin's wiring, and record
 /// it.
 ///
@@ -160,9 +171,7 @@ pub(super) async fn install(
         // An install starts containers, so it owes the pre-flight every start does,
         // and owes it before anything is written: a machine that would resolve the
         // plugin's mounts somewhere else is refused with nothing to put back.
-        super::super::engine::verified(ctx).await?;
-        super::super::engine::grounded::over_a_plugin(ctx, &would, |id| !waiting.contains(id))
-            .await?;
+        startable(ctx, &would, &waiting).await?;
 
         // Read before a byte of it is written, and that order is the whole of what
         // makes the second reading mean anything. What this has to tell apart is a
