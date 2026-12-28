@@ -182,6 +182,36 @@ async fn a_backup_is_taken_before_configuration_is_destroyed() {
     );
 }
 
+/// A removal whose backup is not made removes nothing, says that what it stopped stays
+/// stopped, and gives the way to start it.
+#[tokio::test]
+async fn a_removal_without_its_backup_says_the_stack_stays_stopped() {
+    let vault = Arc::new(crate::app::fixtures::FakeArchive {
+        write: Err(crate::archive::Fault::new("read-only filesystem")),
+        ..crate::app::fixtures::FakeArchive::roomy()
+    });
+    let ctx = crate::app::fixtures::keeping(a_machine(), &vault);
+    let agreement = read(&ctx, Tier::Configuration)
+        .await
+        .map(|manifest| manifest.agreement);
+    let asked = Removing::surveying(Tier::Configuration)
+        .confirmed(true)
+        .agreeing(agreement.filter(|_| Tier::Configuration.needs_its_own_agreement()));
+
+    let problem = uninstall(&ctx, asked).await.err();
+
+    assert!(
+        problem.as_ref().is_some_and(|one| {
+            one.meaning.contains("stays stopped")
+                && one
+                    .remedies
+                    .iter()
+                    .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber up"))
+        }),
+        "{problem:?}"
+    );
+}
+
 /// An image another project's container is standing on is listed, marked
 /// with why it is kept, and left out of the total.
 #[tokio::test]
@@ -460,4 +490,67 @@ async fn a_rehearsal_takes_the_agreement_and_touches_nothing() {
 
     assert_eq!(removal, Some(Removal::Confirmed));
     assert_eq!(eraser.asked(), Vec::<PathBuf>::new());
+}
+
+/// Where no file is there to capture there is nothing to lose, so the removal goes on
+/// without an archive.
+#[tokio::test]
+async fn a_machine_with_no_file_to_capture_is_removed_without_a_backup() {
+    let mut vault = crate::app::fixtures::FakeArchive::roomy();
+    let machine = running(Lifecycle::Running, Health::Healthy)
+        .with_images(Pulled::holding(Vec::new()))
+        .with_eraser(Erasing::willing());
+    let grounds = crate::backup::Grounds::of(&machine, &crate::app::fixtures::paths());
+    vault.empty = crate::backup::plan(&grounds, &crate::backup::Scope::WholeStack, &[])
+        .items
+        .into_iter()
+        .map(|item| item.source)
+        .collect();
+    let vault = Arc::new(vault);
+    let ctx = crate::app::fixtures::keeping(machine, &vault);
+
+    let removal = confirmed(&ctx, Tier::Configuration).await;
+
+    assert!(
+        removal.is_some_and(|removal| matches!(
+            removal,
+            Removal::Complete {
+                not_backed_up: true,
+                ..
+            } | Removal::Partial {
+                not_backed_up: true,
+                ..
+            }
+        )),
+        "the removal does not say it made no backup"
+    );
+    assert!(vault.writes().is_empty());
+}
+
+/// A directory a service that has run mounts and that is not where the backup looks is a
+/// directory not found, so nothing is removed.
+#[tokio::test]
+async fn a_removal_whose_backup_finds_a_running_services_directory_gone_removes_nothing() {
+    let eraser = Erasing::willing();
+    let machine = running(Lifecycle::Running, Health::Healthy)
+        .with_images(Pulled::holding(Vec::new()))
+        .with_eraser(Arc::clone(&eraser) as Arc<dyn Eraser>);
+    let grounds = crate::backup::Grounds::of(&machine, &crate::app::fixtures::paths());
+    let whole = crate::backup::plan(&grounds, &crate::backup::Scope::WholeStack, &[]);
+    let vault = Arc::new(crate::app::fixtures::FakeArchive {
+        absent: whole
+            .items
+            .into_iter()
+            .map(|item| item.source)
+            .chain([grounds.service("sonarr")])
+            .collect(),
+        ..crate::app::fixtures::FakeArchive::roomy()
+    });
+    let ctx = crate::app::fixtures::keeping(machine, &vault);
+
+    let removal = confirmed(&ctx, Tier::Configuration).await;
+
+    assert_eq!(removal, None, "the removal went on");
+    assert_eq!(eraser.asked(), Vec::<PathBuf>::new());
+    assert!(vault.writes().is_empty());
 }

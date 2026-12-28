@@ -582,6 +582,7 @@ fn entry_in(text: &str) -> String {
 }
 
 mod awaiting;
+mod behind;
 mod browsing;
 mod building;
 mod cataloguing;

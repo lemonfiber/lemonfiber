@@ -50,7 +50,7 @@ use lemonfiber::carried::STACK;
 use lemonfiber::cli::Cli;
 use lemonfiber_core::app::rehearsal::{keeps_its_own_record, Rehearsal};
 use lemonfiber_core::app::{dispatch, Command, Ctx};
-use lemonfiber_core::archive::{Archive, Archiving, Fault, Reader, Space, Vault};
+use lemonfiber_core::archive::{Archive, Archiving, Fault, Found, Reader, Space, Vault};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::{Protocols, Settings};
@@ -240,6 +240,9 @@ impl Archive for Vaulting {
         })
     }
 
+    async fn found(&self, items: &[Item]) -> Result<Vec<Found>, Fault> {
+        Ok(vec![Found::Held; items.len()])
+    }
     async fn write(
         &self,
         dest: &Path,

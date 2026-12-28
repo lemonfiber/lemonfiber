@@ -111,11 +111,11 @@ pub(super) fn moving(report: &lemonfiber_core::update::run::Report) -> ExitCode 
                 .exit(),
         ),
         _ if !report.first.unstopped.is_empty() => ExitCode::from(FAILURE),
-        // `Updated` is the update having succeeded, which is not the same fact as the
+        // The word is what the update came to, which is not the same fact as the
         // stack being up. A run brings back everything it took down for the capture,
         // and a start that would not run leaves that undone and says so here — so a
         // script reading this would otherwise go on against services that are down.
-        State::Updated if report.halted.is_some() => ExitCode::from(FAILURE),
+        _ if report.halted.is_some() => ExitCode::from(FAILURE),
         State::Current | State::UpdatesAvailable | State::Updated => ExitCode::SUCCESS,
     }
 }

@@ -8,7 +8,7 @@ use super::kept::Kept;
 use super::pacing::Stopwatch;
 use super::run::{read, Starting};
 use super::{Copied, Copying, Meter as _, Running, State, What, EXISTING_PART};
-use crate::backup::{self, Scope};
+use crate::backup::{self, Grounds, Scope};
 use crate::config::paths::Paths;
 use crate::instant::{Instant, MINUTE};
 
@@ -20,7 +20,7 @@ fn paths(scratch: &Scratch) -> Paths {
 }
 
 fn whole_stack(paths: &Paths) -> Vec<(String, String)> {
-    backup::plan(paths, &Scope::WholeStack, &[]).areas()
+    backup::plan(&Grounds::carried(paths), &Scope::WholeStack, &[]).areas()
 }
 
 fn starting(stopwatch: &Arc<Waited>, limit: Option<u64>) -> Starting {
@@ -226,7 +226,7 @@ fn a_key_is_told_no_job_and_of_an_existing_setup_neither_its_project_its_trees_n
     let paths = paths(&scratch);
     let stopwatch = Waited::started();
     let scope = Scope::existing("media", &["/srv/media/sonarr".to_owned()]);
-    let areas = backup::plan(&paths, &scope, &[]).areas();
+    let areas = backup::plan(&Grounds::carried(&paths), &scope, &[]).areas();
     let meter =
         starting(&stopwatch, None)
             .kept_under(&paths)
@@ -430,7 +430,7 @@ fn an_entry_is_named_by_its_area_and_by_its_service_inside_the_services_area() {
     assert_eq!(part("configured/x"), None);
 
     let one = backup::plan(
-        &paths,
+        &Grounds::carried(&paths),
         &Scope::Service {
             name: "sonarr".to_owned(),
         },

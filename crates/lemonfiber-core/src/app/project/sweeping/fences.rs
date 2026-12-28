@@ -29,7 +29,7 @@ pub(super) async fn of(
     if named.is_empty() {
         return Vec::new();
     }
-    let fences = images(ctx).await;
+    let fences = images(ctx, lemonfiber_bundled::FENCE).await;
     named
         .into_iter()
         .filter(|container| fences.contains(&container.image_id))
@@ -66,9 +66,9 @@ pub(in crate::app::project) async fn standing_unfenced(
         .collect()
 }
 
-/// The engine's id for each image on this machine in the repository this build's fence is in.
-async fn images(ctx: &Ctx) -> BTreeSet<String> {
-    let repository = lemonfiber_bundled::FENCE.map(crate::fence::repository);
+/// The engine's id for each image on this machine in the repository `of` is in.
+pub(super) async fn images(ctx: &Ctx, of: Option<&str>) -> BTreeSet<String> {
+    let repository = of.map(crate::fence::repository);
     let held = ctx.seams.images.images().await.unwrap_or_default();
     let mut ids = BTreeSet::new();
     for tag in held

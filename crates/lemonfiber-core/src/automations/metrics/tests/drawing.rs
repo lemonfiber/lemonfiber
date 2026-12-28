@@ -64,6 +64,21 @@ fn the_stack_dashboard_comes_first_and_each_target_has_one_drawing_a_counter_as_
 }
 
 #[test]
+fn a_dashboard_is_named_and_titled_as_its_target_is_drawn_and_counted_as_it_is_scraped() {
+    let mut targets = scraped(&[SONARR]);
+    for target in &mut targets.scraped {
+        "sonarr".clone_into(&mut target.drawn_as);
+    }
+    let generated = dashboards::generated(&targets, &counted(SONARR, "sonarr_queue_total"));
+    let sonarr = generated.get(1).unwrap_or_else(|| unreachable!());
+    assert_eq!(
+        (sonarr.name.as_str(), sonarr.title.as_str()),
+        ("sonarr", "sonarr")
+    );
+    assert_eq!(queries(sonarr), vec!["rate(sonarr_queue_total[5m])"]);
+}
+
+#[test]
 fn a_dashboard_changed_by_hand_is_kept_and_reported_until_it_is_written_whole_again() {
     let kept = Scratch::new("metrics-dashboards-drift");
     let directory = kept.join("dashboards");

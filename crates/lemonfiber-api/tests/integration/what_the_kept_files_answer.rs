@@ -35,7 +35,7 @@ use lemonfiber_api::events::live::Live;
 use lemonfiber_api::guard::Token;
 use lemonfiber_api::jobs::Jobs;
 use lemonfiber_api::router::Serving;
-use lemonfiber_core::archive::{Archive, Archiving, Fault, Reader, Space};
+use lemonfiber_core::archive::{Archive, Archiving, Fault, Found, Reader, Space};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::instant::Instant;
@@ -70,6 +70,9 @@ fn unasked() -> Fault {
 impl Archive for Kept {
     /// Where the disk stands, where the room went, and what could be got back.
     async fn space(&self, _dir: &Path, _items: &[Item]) -> Result<Space, Fault> {
+        Err(unasked())
+    }
+    async fn found(&self, _items: &[Item]) -> Result<Vec<Found>, Fault> {
         Err(unasked())
     }
     async fn write(

@@ -22,7 +22,7 @@ use async_trait::async_trait;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
-use lemonfiber_core::archive::{Archive, Fault, Reader, Ready, Space};
+use lemonfiber_core::archive::{Archive, Fault, Found, Reader, Ready, Space};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::copying::Meter;
 use lemonfiber_core::instant::Instant;
@@ -30,8 +30,8 @@ use lemonfiber_core::instant::Instant;
 /// Where the manifest rides inside the archive.
 const MANIFEST: &str = "manifest.json";
 
-/// The suffix a half-written or being-swapped area carries while it is staged, so
-/// an interrupted restore leaves it beside the target rather than over it.
+/// The name a half-written archive ends in, and an area being restored is staged under
+/// inside its target.
 const STAGING: &str = "restoring";
 
 /// How hard an archive is compressed: the fastest level there is.
@@ -45,8 +45,8 @@ const LEVEL: Compression = Compression::fast();
 mod unpack;
 
 use unpack::{
-    aside_of, fault, free_bytes, left_aside, remove_any, stage, staging_for, tree_size, unwritten,
-    write_staging,
+    aside_of, beneath, fault, free_bytes, holds, left_aside, remove_any, something, stage,
+    staging_for, unwritten, write_staging,
 };
 
 /// A backup archive on the local filesystem, as a gzip-compressed tar.
@@ -206,12 +206,56 @@ fn held(
     builder.append_data(&mut header, name, body)
 }
 
-/// Where on this machine each path an item leaves out is.
+/// Where on this machine each path an item leaves out is, and where a restore stopped
+/// part-way would have left what it had staged there.
 fn skipped(item: &Item) -> Vec<PathBuf> {
     item.left_out
         .iter()
         .map(|path| item.source.join(path))
+        .chain([staging_for(&item.source)])
         .collect()
+}
+
+/// The bytes `item` comes to, its own source followed where it is a link.
+fn weighed(item: &Item) -> u64 {
+    if item.source.is_dir() {
+        beneath(&item.source, &skipped(item))
+    } else {
+        fs::metadata(&item.source).map_or(0, |meta| meta.len())
+    }
+}
+
+/// What each of `items` holds to copy.
+fn looked(items: &[Item]) -> Result<Vec<Found>, Fault> {
+    items
+        .iter()
+        .map(|item| {
+            let said = |error: std::io::Error| fault(format!("{}: {error}", item.source.display()));
+            holds(&item.source, &skipped(item)).map_err(said)
+        })
+        .collect()
+}
+
+/// What `items` name, each appended under its own path inside the archive.
+///
+/// A link beneath one is never followed: these are directories containers write to, and a link planted
+/// in one would carry whatever it points at into an archive the operator keeps and
+/// restores.
+fn packed(
+    builder: &mut tar::Builder<GzEncoder<File>>,
+    items: &[Item],
+    meter: &dyn Meter,
+) -> std::io::Result<()> {
+    builder.follow_symlinks(false);
+    for item in items {
+        let at = Path::new(&item.archive_path);
+        if fs::metadata(&item.source)?.is_dir() {
+            walked(builder, at, &item.source, &skipped(item), meter)?;
+        } else {
+            file_metered(builder, &fs::canonicalize(&item.source)?, at, meter)?;
+        }
+    }
+    Ok(())
 }
 
 /// One archive operation, on a thread that is allowed to block.
@@ -291,8 +335,8 @@ fn extracted(
     ready: Ready,
 ) -> Result<(), Fault> {
     meter.whole(unpacked(src)?);
-    // Each area is unpacked into a staging sibling of its target first; the
-    // targets are not touched until every entry has been read and found safe,
+    // Each area is unpacked into a staging directory inside its target first; what the
+    // targets hold is not touched until every entry has been read and found safe,
     // so a corrupt or hostile archive is refused with nothing overwritten.
     let plan: Vec<(&str, &Path, PathBuf)> = targets
         .iter()
@@ -307,6 +351,7 @@ fn extracted(
     }
 
     let staged = stage(src, &plan, meter)
+        .and_then(|()| something(&plan))
         .and_then(|()| left_aside(&plan))
         .and_then(|()| ready());
     if let Err(error) = staged {
@@ -335,7 +380,7 @@ fn cleared(plan: &[(&str, &Path, PathBuf)]) {
 ///
 /// Replacing children rather than the whole area keeps a single-service restore from
 /// wiping the other services, and every rename stays on one filesystem, since the staging
-/// is a sibling of its target.
+/// is inside its target.
 fn committed(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
     let said = |began: bool, path: &Path| {
         let path = path.to_path_buf();
@@ -346,7 +391,6 @@ fn committed(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
         if !staging.exists() {
             continue;
         }
-        fs::create_dir_all(target).map_err(said(began, target))?;
         for child in fs::read_dir(staging).map_err(said(began, staging))? {
             let child = child.map_err(said(began, staging))?;
             let landed = target.join(child.file_name());
@@ -377,20 +421,19 @@ fn marked(fault: Fault, began: bool) -> Fault {
 impl Archive for Tar {
     async fn space(&self, dir: &Path, items: &[Item]) -> Result<Space, Fault> {
         let dir = dir.to_path_buf();
-        let sources: Vec<(PathBuf, Vec<PathBuf>)> = items
-            .iter()
-            .map(|item| (item.source.clone(), skipped(item)))
-            .collect();
+        let items = items.to_vec();
         away(move || {
             Ok(Space {
-                needed: sources
-                    .iter()
-                    .map(|(source, left_out)| tree_size(source, left_out))
-                    .sum(),
+                needed: items.iter().map(weighed).sum(),
                 available: free_bytes(&dir),
             })
         })
         .await
+    }
+
+    async fn found(&self, items: &[Item]) -> Result<Vec<Found>, Fault> {
+        let items = items.to_vec();
+        away(move || looked(&items)).await
     }
 
     async fn write(
@@ -407,22 +450,7 @@ impl Archive for Tar {
             atomically(&dest, "backup", |builder| {
                 let json = serde_json::to_vec(&manifest).map_err(std::io::Error::other)?;
                 held(builder, MANIFEST, json.as_slice())?;
-
-                // A missing source is left out rather than failing the capture: a stack
-                // an operator runs from their own directory, or a service that has not
-                // written its configuration yet, is simply not in the archive.
-                //
-                // A link is never followed: these are directories containers write to,
-                // and a link planted in one would carry whatever it points at into an
-                // archive the operator keeps and restores.
-                builder.follow_symlinks(false);
-                for item in &items {
-                    if item.source.is_dir() {
-                        let at = Path::new(&item.archive_path);
-                        walked(builder, at, &item.source, &skipped(item), meter.as_ref())?;
-                    }
-                }
-                Ok(())
+                packed(builder, &items, meter.as_ref())
             })
         })
         .await

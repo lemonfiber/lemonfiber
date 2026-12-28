@@ -82,7 +82,16 @@ async fn a_restore_of_the_whole_stack_forgets_who_holds_every_part_before_unpack
 
     assert_eq!(restoration, Ok(true));
     assert_eq!(held(&ctx), [None, None]);
-    assert_eq!(whole.aims(), [["services", "stack", "config"]]);
+    assert_eq!(
+        whole.aims(),
+        [[
+            "services",
+            "stack/compose.generated.yml",
+            "stack/.env",
+            "stack/mounts",
+            "config",
+        ]]
+    );
 }
 
 #[tokio::test]

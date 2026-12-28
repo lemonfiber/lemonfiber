@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "A move in place the bundle offers: the plugin and the stack's own service of its id it\nwould take the place of.",
+  "description": "What an update of the stack brings to the copy this build pins: a part taking the place\nof the stack's own service of its id, or, where [`Self::from`] says so, a plugin\ninstalled at another copy.",
   "type": "object",
   "properties": {
     "approvals": {
@@ -10,8 +10,22 @@
         "type": "string"
       }
     },
+    "changes": {
+      "description": "Each service the update moves to another version of what it runs, with what taking\nthat step means, where an update read it.",
+      "type": "array",
+      "items": {
+        "$ref": "UpdateChange.json"
+      }
+    },
     "configured_by": {
       "description": "The part's adapter that writes the configuration the service reads, where one does:\nit runs only once the move is taken, so until then the service starts without what\nthat configuration holds, the credentials it reaches other services with included.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "from": {
+      "description": "The version installed, where the plugin is installed at another copy than the one\nthis build pins and is updated rather than moved in place.",
       "type": [
         "string",
         "null"
@@ -22,8 +36,15 @@
       "type": "string"
     },
     "service": {
-      "description": "The stack's own service it would take the place of, under the same container name,\nconfiguration directory, data and names.",
+      "description": "The stack's own service it would take the place of, under the same container name,\nconfiguration directory, data and names; for a plugin installed already, its first\nservice.",
       "type": "string"
+    },
+    "shipped_in": {
+      "description": "The lemonfiber release the installed copy came with, where one pinned it.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "taking": {
       "description": "Every service its install has take a privileged shape, with what the shape gives,\nwhere an update read its install.",
@@ -31,6 +52,13 @@
       "items": {
         "$ref": "PluginTaking.json"
       }
+    },
+    "withdrawn": {
+      "description": "Why the installed copy is not trusted any more, where it was withdrawn: it is handed\nno credential until it is updated.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

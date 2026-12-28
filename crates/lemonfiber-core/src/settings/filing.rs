@@ -10,7 +10,7 @@ use crate::config::store::{self, Failure};
 use crate::config::{DATA_ROOT_KEY, NAS_EXPORT_KEY, NAS_HOST_KEY};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
-use crate::plugin::first_party::{holds, EMBEDDED};
+use crate::plugin::first_party::{holds, TRUSTED};
 use crate::plugin::Installed;
 
 use super::legacy;
@@ -382,7 +382,7 @@ fn earlier(ctx: &Ctx) -> Vec<Earlier> {
             register
                 .installed()
                 .iter()
-                .filter(|one| holds(EMBEDDED, one))
+                .filter(|one| holds(TRUSTED, one))
                 .flat_map(crate::plugin::earlier::of)
                 .collect::<Vec<_>>()
         })

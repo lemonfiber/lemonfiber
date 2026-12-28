@@ -374,7 +374,7 @@ pub fn substitute(
         manifest,
         installed,
         (capability, &[]),
-        crate::plugin::first_party::EMBEDDED,
+        crate::plugin::first_party::TRUSTED,
     )
     .into_iter()
     .map(|one| one.service)
