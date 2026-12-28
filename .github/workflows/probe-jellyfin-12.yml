@@ -1,0 +1,20 @@
+name: probe-jellyfin-12
+# What moves with Jellyfin 12, measured on throwaway containers.
+on:
+  push:
+    branches: [probe/jellyfin-12]
+permissions:
+  contents: read
+concurrency:
+  group: probe-jellyfin-12-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  accounts:
+    name: accounts with and without a password
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 probe/accounts.py
