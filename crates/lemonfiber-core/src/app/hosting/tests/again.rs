@@ -137,7 +137,10 @@ async fn a_refused_reinstall_says_what_becomes_of_the_one_that_was_there() {
         };
         manager.refuse_next("Job failed", left);
         let ctx = a_machine(Arc::clone(&manager));
-        let forms = Vec::new();
+        let forms = match what {
+            Hostable::Watch => vec!["tv".to_owned()],
+            _ => Vec::new(),
+        };
 
         let refused = hosting(&ctx, Keeping::Install { what, forms }).await.err();
 

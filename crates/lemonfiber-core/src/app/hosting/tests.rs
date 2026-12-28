@@ -40,7 +40,7 @@ fn a_machine(manager: Arc<Fake>) -> Ctx {
 /// beside an install rather than reported by one, and a machine with nowhere to
 /// keep it would read back the default whatever had been asked for.
 fn recording(name: &str, manager: Arc<Fake>) -> Ctx {
-    let dir = lemonfiber_fixtures::scratch::Scratch::unmade(&format!("hosting-{name}"));
+    let dir = lemonfiber_fixtures::scratch::Scratch::new(&format!("hosting-{name}"));
     machine(
         Settings {
             env_file: Some(dir.join(".env")),

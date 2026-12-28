@@ -232,7 +232,7 @@ async fn a_guard_keeps_whether_it_could_ask_after_the_drive() {
             (false, Some(super::UNASKED.to_owned())),
         ),
     ] {
-        let held = Scratch::named(named);
+        let held = Scratch::new(named);
         let mut ctx = watching(Ok(spoke("")), Some("/data"));
         ctx.settings.env_file = Some(held.join(".env"));
         let drive = Drive::playing(vec![Presence::On(9), seen, Presence::Gone]);

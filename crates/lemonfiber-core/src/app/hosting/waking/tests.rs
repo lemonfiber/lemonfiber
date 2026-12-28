@@ -20,7 +20,7 @@ const FULL: &str = "It was full.";
 /// A machine awake for a hundred seconds, keeping its records in a directory of its own,
 /// whose clock follows the runtime's.
 fn machine(named: &str) -> Ctx {
-    let scratch = Scratch::named(&format!("waking-{named}"));
+    let scratch = Scratch::new(&format!("waking-{named}"));
     let mut ctx = a_context().build().with_started(Arc::new(Woken {
         at: Some(1),
         awake: Some(100),
@@ -142,6 +142,28 @@ async fn a_rehearsal_and_a_machine_with_nothing_configured_keep_nothing() {
     Waking::begun(&bare, METRICS).await.missed(DOWN);
     assert_eq!(place(&bare, METRICS), None);
     forget(&bare, METRICS);
+}
+
+#[tokio::test(start_paused = true)]
+async fn settings_that_are_gone_are_not_put_back_empty_by_what_a_job_keeps() {
+    let mut ctx = machine("gone");
+    let settings = ctx
+        .settings
+        .env_file
+        .as_deref()
+        .map(|env| env.with_file_name("settings"))
+        .unwrap_or_default();
+    ctx.settings.env_file = Some(settings.join(".env"));
+
+    let mut run = Waking::begun(&ctx, METRICS).await;
+    run.missed(DOWN);
+    assert!(!settings.exists());
+
+    assert!(std::fs::create_dir(&settings).is_ok());
+    let back = ctx.seconds();
+    run.completed(&ctx).await;
+    assert_eq!(completed(&ctx), Some(back));
+    assert_eq!(kept(&ctx, METRICS).missed, None);
 }
 
 /// What a failure says of this house stays out of what is kept.

@@ -156,13 +156,16 @@ impl<'a> Waking<'a> {
         self.written.elapsed() >= EVERY
     }
 
-    /// Write what is kept, best effort; nothing on a rehearsal.
+    /// Write what is kept, best effort; nothing on a rehearsal, and nothing while the
+    /// directory the settings are in is gone, which writing would put back empty.
     fn write(&mut self) {
         self.written = tokio::time::Instant::now();
         if self.ctx.dry_run {
             return;
         }
-        if let Some(at) = place(self.ctx, self.job) {
+        let at = place(self.ctx, self.job)
+            .filter(|at| at.ancestors().nth(2).is_some_and(std::path::Path::is_dir));
+        if let Some(at) = at {
             let text = serde_json::to_string(&self.kept).unwrap_or_default();
             let _ = crate::config::store::write(&at, &text);
         }
