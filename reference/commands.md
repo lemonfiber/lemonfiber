@@ -20,7 +20,7 @@ Commands:
   restart         Restart services without touching the rest
   run             Run a run-and-exit service where one of its times fell due since its last run
   pull            Fetch newer images without applying them
-  ps              Report what each service is actually doing
+  ps              Report what each service is actually doing [alias: status]
   logs            Show what services are saying
   config          Read or change one setting
   alerts          Choose how much lemonfiber tells you about, in plain language

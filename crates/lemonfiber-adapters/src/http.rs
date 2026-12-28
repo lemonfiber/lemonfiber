@@ -84,7 +84,7 @@ impl Web {
     /// A redirect is never followed, and that is a security decision rather than a
     /// simplification: a request here carries the service's credential in
     /// `X-Api-Key`, or an indexer's in the query, and a hop would carry both to
-    /// whatever host the answer named. See [`no_redirect`].
+    /// whatever host the answer named. See `no_redirect`.
     #[must_use]
     pub fn new() -> Self {
         // Building only fails if the TLS backend cannot initialise, which the bundled

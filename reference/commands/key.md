@@ -57,7 +57,7 @@ Options:
           Print machine-readable output
 
       --scope <SCOPE>
-          What it admits: read, act or member:<account>
+          What it admits: read, act or `member:<account>`
 
       --dry-run
           Say what would happen, and change nothing

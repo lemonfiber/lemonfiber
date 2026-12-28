@@ -151,7 +151,7 @@ async fn administrator_rotated(
     let inventory = asked(
         &ctx,
         Asking::Rotate {
-            credential: "media server administrator".to_owned(),
+            credential: IDENTITY_SOURCE_ADMIN_PASSWORD_KEY.to_owned(),
             agreement: None,
         },
     )

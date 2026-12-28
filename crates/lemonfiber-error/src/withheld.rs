@@ -302,7 +302,7 @@ pub fn withheld(line: &str) -> String {
 /// often a sentence as a setting, and a sentence's first colon is punctuation: taking
 /// the clause in front of it as the name of what follows withholds the message instead
 /// of the credential, and the message is what the operator came for. A sentence goes to
-/// [`withheld_within`] instead.
+/// `withheld_within` instead.
 ///
 /// Which names keep their values is the one question this cannot answer for itself, so
 /// `vouched_for` answers it, and the surface decides which answer it gets. A settings

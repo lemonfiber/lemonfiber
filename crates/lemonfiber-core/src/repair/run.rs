@@ -9,7 +9,7 @@
 //! been declined, what has been tried too often and which findings share a cause are all
 //! settled before this module sees them. What is here is the running of it.
 //!
-//! How much of it a run was given consent for is [`consent`]'s, which is the half a
+//! How much of it a run was given consent for is `consent`'s, which is the half a
 //! surface with no terminal to hold a question open in has to send with the request.
 
 mod attempts;
@@ -108,10 +108,10 @@ pub struct Report {
 /// Offer what can be put right, carry out what is confirmed, and prove each one.
 ///
 /// `confirm` is asked once per repair, and only where the stance says to ask — an
-/// unattended run was confirmed by the flag that made it unattended. It is a closure for
-/// the reason [`crate::app::forwarding::push`] takes one: the deciding belongs to whichever
-/// surface is running this, and the sequence belongs here. Synchronous, because deciding
-/// is: a surface that must wait on something to answer can wait before calling this.
+/// unattended run was confirmed by the flag that made it unattended. It is a closure
+/// because the deciding belongs to whichever surface is running this, and the sequence
+/// belongs here. Synchronous, because deciding is: a surface that
+/// must wait on something to answer can wait before calling this.
 ///
 /// Taken as a trait object rather than by type, so there is one of this function however
 /// many surfaces call it — a generic would be copied per call site, and the copy nothing
