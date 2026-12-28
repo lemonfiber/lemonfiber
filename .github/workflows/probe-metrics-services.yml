@@ -26,7 +26,7 @@ jobs:
       - name: Built
         run: cargo build --locked -p lemonfiber
       - name: Scraped and drawn
-        run: python3 probe/metrics.py unpackerr autobrr gatus caddy traefik
+        run: python3 probe/metrics.py unpackerr autobrr gatus traefik
       - name: What the containers said
         if: failure()
         run: |

@@ -51,9 +51,11 @@ except subprocess.TimeoutExpired: print("scraped for 170 seconds", flush=True)
 run(["metrics", "prove"])
 _, said = run(["metrics", "show"])
 report = next(n for n in walk(said) if isinstance(n, dict) and "targets" in n and "dashboards" in n)
-print(json.dumps({k: report[k] for k in ("state", "proof", "targets", "dashboards") if k in report}, indent=1))
+print("state:", report["state"], "proof:", json.dumps(report["proof"]))
+for one in report["targets"]:
+    if one["state"] != "unmonitored": print(json.dumps(one))
 bad = [t for t in report["targets"] if t["state"] == "down" or t.get("missing")]
-empty = [(one["name"], title) for one in report["dashboards"] for title in one["empty"]]
+empty = [(one["name"], title) for one in report["dashboards"] for title in one.get("empty", [])]
 minted = subprocess.run([BIN, "--json", "--config-dir", ROOT / "config", "--data-dir", ROOT / "data", "key", "mint", "probe", "--scope", "read", "--purpose", "other"], capture_output=True, text=True)
 key = json.loads(minted.stdout)["data"]["secret"]
 ui = subprocess.Popen([BIN, "--config-dir", ROOT / "config", "--data-dir", ROOT / "data", "ui", "--no-browser", "--port", "8765"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
