@@ -100,6 +100,56 @@ fn an_account_that_had_no_password_yet_comes_back_open_only_where_it_still_has_n
     );
 }
 
+/// A password taken off an account since the older data was copied opens it no more, and where
+/// nobody says who has one now, an account that has one stays as it is.
+#[test]
+fn a_password_taken_off_since_does_not_come_back() {
+    let taken = |now: Option<Vec<Member>>| {
+        let staying = Staying {
+            now,
+            removed: Vec::new(),
+        };
+        staying.out(&somebody("ada", false))
+    };
+    assert_eq!(taken(Some(vec![invited("ada")])), Some(Out::Reset));
+    assert_eq!(taken(None), None);
+    let said = super::came_back_reset(&somebody("ada", false), "jellyfin", "it came").because;
+    assert!(said.contains("that password opens nothing"), "{said}");
+}
+
+/// The account lemonfiber signs in with and the last who administers the server stay on, and
+/// are named where the older data holds them without a password.
+#[test]
+fn who_always_stays_is_named_where_they_have_no_password() {
+    let bare = |id: &str, name: &str| {
+        let mut one = administrator(id, name);
+        one.claimed = false;
+        one
+    };
+    let staying = Staying {
+        now: Some(vec![
+            administrator("own", "admin"),
+            administrator("carl", "Carl"),
+        ]),
+        removed: Vec::new(),
+    };
+    let named = |older: &[Member]| {
+        let among = staying.among(older);
+        let bare: Vec<String> = among.bare.iter().map(|one| one.id.clone()).collect();
+        (bare, among.last.map(|one| one.id.clone()), among.out.len())
+    };
+
+    let own = [bare("own", "admin"), somebody("in", false)];
+    assert_eq!(named(&own), (vec!["own".to_owned()], None, 1));
+    let last = [bare("carl", "Carl")];
+    assert_eq!(
+        named(&last),
+        (vec!["carl".to_owned()], Some("carl".to_owned()), 0)
+    );
+    let said = super::left_bare(&bare("carl", "Carl"), "jellyfin", "it came").because;
+    assert!(said.contains("set a password on it in jellyfin"), "{said}");
+}
+
 /// Each of `older` whom `staying` tells apart, by identity, with why.
 fn told(staying: &Staying, older: &[Member]) -> Vec<(String, Out)> {
     let among = staying.among(older);

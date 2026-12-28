@@ -34,6 +34,8 @@ pub(crate) enum Out {
     /// In it, as far as can be told, and without a password in the older data alone: anybody
     /// who knows their name would sign in.
     Open,
+    /// In it, and with a password in the older data that was taken off since.
+    Reset,
 }
 
 /// Everybody of the older data who does not belong in the household.
@@ -43,6 +45,8 @@ pub(crate) struct Among<'a> {
     pub(crate) out: Vec<(&'a Member, Out)>,
     /// Who does not either, and stays as the last who administers that service.
     pub(crate) last: Option<&'a Member>,
+    /// Each who stays whatever is said of them, and whom the older data holds without a password.
+    pub(crate) bare: Vec<&'a Member>,
     /// Whether anybody but whoever is noted as removed could be told apart.
     pub(crate) is_told: bool,
 }
@@ -76,19 +80,22 @@ impl Staying {
             .collect();
         let last = last_administering(older, &out);
         out.retain(|(one, _)| last.is_none_or(|last| last.id != one.id));
+        let stays = |one: &Member| is_own(one) || last.is_some_and(|last| last.id == one.id);
+        let is_bare = |one: &&Member| !one.claimed && !one.access.disabled;
+        let bare = older.iter().filter(is_bare).filter(|one| stays(one));
         Among {
             out,
             last,
+            bare: bare.collect(),
             is_told: telling.now.is_some(),
         }
     }
 
     /// Why `member` of the older data does not belong in the household as that data holds them,
     /// where they do not: never the account lemonfiber signs in with, nor one the older data
-    /// holds switched off. One it holds without a password stays only where they have none now.
+    /// holds switched off. Where only one of the two has a password on it, they do not either.
     fn out(&self, member: &Member) -> Option<Out> {
-        if member.access.administrator && member.name.eq_ignore_ascii_case(MEDIA_SERVER_ADMIN_USER)
-        {
+        if is_own(member) {
             return None;
         }
         let now = self.now.as_ref().map(|all| {
@@ -99,6 +106,9 @@ impl Staying {
         match now {
             Some(Some((true, _))) if !member.access.disabled => Some(Out::Off),
             Some(Some((_, true))) if is_open => Some(Out::Open),
+            Some(Some((false, false))) if member.claimed && !member.access.disabled => {
+                Some(Out::Reset)
+            }
             Some(Some(_)) => None,
             _ if self.removed.contains(&member.id) => Some(Out::Removed),
             Some(None) if !member.access.disabled => Some(Out::Gone),
@@ -113,6 +123,11 @@ impl Staying {
     }
 }
 
+/// Whether `member` is the account lemonfiber signs in with.
+fn is_own(member: &Member) -> bool {
+    member.access.administrator && member.name.eq_ignore_ascii_case(MEDIA_SERVER_ADMIN_USER)
+}
+
 /// Whoever of `out` has to stay for one of `older` to be left who administers the service:
 /// nobody where another does, and somebody lemonfiber removed only where nobody else is.
 fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option<&'a Member> {
@@ -121,7 +136,7 @@ fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option
     if older.iter().any(|one| administers(one) && !leaves(one)) {
         return None;
     }
-    [Out::Off, Out::Gone, Out::Removed]
+    [Out::Off, Out::Gone, Out::Reset, Out::Open, Out::Removed]
         .into_iter()
         .find_map(|why| {
             out.iter()
@@ -165,6 +180,34 @@ pub(crate) fn came_open(member: &Member, plugin: &str, came: &str) -> Noted {
              before they chose one, and anybody who knows the name could have signed in, so it \
              is switched off. Run lemonfiber reissue {name} to switch it on again with \
              everything in it, and they choose a new password"
+        ),
+    }
+}
+
+/// What is said of `member`, whose account in `plugin` is switched off since the older data
+/// that `came` brought back holds the password that was taken off it.
+pub(crate) fn came_back_reset(member: &Member, plugin: &str, came: &str) -> Noted {
+    let name = &member.name;
+    Noted {
+        target: name.clone(),
+        because: format!(
+            "when {came}, their account in {plugin} came back with the password that had been \
+             taken off it since, so it is switched off and that password opens nothing. Run \
+             lemonfiber reissue {name} to switch it on again with everything in it, and they \
+             choose a new password"
+        ),
+    }
+}
+
+/// What is said of `member`, whose account in `plugin` is on without a password since `came`
+/// brought the older data back, as one that is never switched off.
+pub(crate) fn left_bare(member: &Member, plugin: &str, came: &str) -> Noted {
+    Noted {
+        target: member.name.clone(),
+        because: format!(
+            "when {came}, their account came back without a password. It administers {plugin} \
+             and is never switched off, so set a password on it in {plugin} at once: anybody \
+             who knows the name can sign in"
         ),
     }
 }
