@@ -323,6 +323,16 @@ impl Problem {
         self
     }
 
+    /// What happened and, where it is known, the technical reason: for an answer that holds
+    /// one sentence of this problem and not the problem.
+    #[must_use]
+    pub fn with_why(&self) -> String {
+        match &self.detail {
+            Some(why) => format!("{}: {why}", self.summary),
+            None => self.summary.clone(),
+        }
+    }
+
     /// Say that asking again is refused for `left`, in whole seconds and never less than one.
     #[must_use]
     pub fn waiting(mut self, left: std::time::Duration) -> Self {
