@@ -155,7 +155,7 @@ fn running() -> Vec<Outcome> {
         // Every optional half filled, so the shape is compared whole: a version to
         // move to, one asked for, a command, a probe that answered, and the
         // sentence a downgrade is owed.
-        Outcome::Update(an_update()),
+        Outcome::from(an_update()),
         Outcome::SelfUpdate(where_this_copy_stands()),
         Outcome::Uninstall(a_removal()),
     ]
