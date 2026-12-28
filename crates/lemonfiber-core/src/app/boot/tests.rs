@@ -739,6 +739,7 @@ async fn the_forms_a_switch_named_are_the_ones_a_restart_brings_back() {
     let (settings, dir) = settings_at("switched");
     let settings = Settings {
         protocols: Protocols::both(),
+        stack_dir: Some(dir.join("stack")),
         ..settings
     };
     let named = |form: &str| vec![form.to_owned()];
@@ -751,7 +752,7 @@ async fn the_forms_a_switch_named_are_the_ones_a_restart_brings_back() {
     let services: Vec<&str> = planned.iter().map(String::as_str).collect();
     let engine = Reporting::holding(&services, Lifecycle::Running, Health::Healthy);
     let ctx = ctx_answering(settings, plugged_in(1_000), Arc::new(engine), spoke("")).holding(dir);
-    crate::test_support::adapted::parts_recorded(&ctx);
+    crate::test_support::every_part_has_run(&ctx);
     asked(&ctx, &Returning::default().answering(true));
 
     let started = |command: crate::app::Command, form: &'static str| {

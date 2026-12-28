@@ -1,6 +1,6 @@
 //! The household's proxy, applied a route for every household service of every plugin.
 
-use super::super::following::{reinstalled, rerouted};
+use super::super::following::{reinstalled, rerouted, unasked};
 use super::super::fronting::{refront, republished, seed_routes, served};
 use super::*;
 use crate::instant::Instant;
@@ -615,7 +615,19 @@ async fn a_proxy_that_runs_and_is_not_asked_is_left_and_one_that_does_not_run_is
         crate::ports::docker::Health::None,
     ));
 
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-unanswered");
+    let unanswered = proxied_beside(&project, refusing(), installed(true));
+
+    let closed = unasked(&unanswered, "proxy.front", 1).await;
     let outside = rerouted(&ctx).await;
+
+    assert!(
+        closed.as_ref().is_some_and(|(why, remedy)| {
+            why == "proxy runs and could not be asked"
+                && remedy.detail.as_deref() == Some("lemonfiber seed")
+        }),
+        "{closed:?}"
+    );
 
     assert!(
         outside.as_ref().is_some_and(|one| {

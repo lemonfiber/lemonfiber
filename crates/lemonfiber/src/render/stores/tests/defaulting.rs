@@ -2,7 +2,7 @@
 
 use lemonfiber_core::model::{ReaderDefault, SettingChange, SettingDefault};
 
-use super::{change, reader};
+use super::change;
 
 fn moving(value: Option<&str>, was: Option<&str>, default: SettingDefault) -> SettingChange {
     let mut one = change(value, true);

@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 
 use crate::app::Ctx;
 use crate::platform::Environment;
-use crate::ports::hosting::Held;
 
 use super::Hostable;
 
@@ -58,8 +57,8 @@ pub(crate) async fn standing(ctx: &Ctx) -> Result<Vec<Job>, String> {
         let Some(what) = does(&name) else {
             continue;
         };
-        let held = hosting.standing(&name).await;
-        let output = held.unwrap_or_else(|_| Held::absent()).output;
+        let held = hosting.standing(&name).await.ok();
+        let output = held.and_then(|held| held.output);
         jobs.push(Job {
             elsewhere: elsewhere(ctx, &name, output.as_deref()).await,
             name,
