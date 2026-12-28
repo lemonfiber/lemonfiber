@@ -254,10 +254,7 @@ async fn a_member_removed_since_is_noted_with_the_data_that_would_bring_them_bac
 
     let about = root(&ctx).join("komga/about.json");
     let text = std::fs::read_to_string(&about).unwrap_or_default();
-    let holding = text.replace(
-        "\"provides\":[\"media.serve\"",
-        "\"provides\":[\"identity.source\"",
-    );
+    let holding = text.replace("\"provides\":[]", "\"provides\":[\"identity.source\"]");
     assert_ne!(holding, text);
     assert!(std::fs::write(&about, holding).is_ok());
     aside::withdrawn(&ctx, "b8e4");

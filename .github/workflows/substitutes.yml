@@ -273,3 +273,69 @@ jobs:
             docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
             echo "::endgroup::"
           done
+
+  undo:
+    name: undo-an-update
+    needs: scope
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RUNS: ${{ needs.scope.result != 'success' || needs.scope.outputs.proves == 'true' }}
+    steps:
+      - name: Why the undo does not run
+        if: env.RUNS != 'true'
+        run: echo "::notice title=The undo is skipped::Nothing it reads changed in this pull request."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUNS == 'true'
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: The plugin at Navidrome 0.65.0
+        if: env.RUNS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber-plugins/navidrome
+          ref: 976d1cd649d07bcdfa0c3496d2c3d0fc10703481
+          path: .undo/earlier
+          persist-credentials: false
+      - name: The plugin at Navidrome 0.66.0, which carries the database forward
+        if: env.RUNS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber-plugins/navidrome
+          ref: 4a629062a43816d1932d4a2419b462be33501725
+          path: .undo/later
+          persist-credentials: false
+      # The build carries a plugin of this id and installs that one alone, so each checkout
+      # is given an id of its own.
+      - name: An id no plugin this build carries has
+        if: env.RUNS == 'true'
+        run: |
+          set -euo pipefail
+          for release in earlier later; do
+            sed --in-place '0,/^id  *= "navidrome"$/s//id = "songs"/' ".undo/${release}/plugin.toml"
+            grep --line-regexp --fixed-strings 'id = "songs"' ".undo/${release}/plugin.toml"
+          done
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        if: env.RUNS == 'true'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: env.RUNS == 'true'
+      - name: The undo
+        if: env.RUNS == 'true'
+        env:
+          UNDO_EARLIER: ${{ github.workspace }}/.undo/earlier
+          UNDO_LATER: ${{ github.workspace }}/.undo/later
+        run: cargo test -p lemonfiber --test substitutes -- --nocapture
+      - name: What every container said, where the undo failed, anything token-like withheld
+        if: failure()
+        env:
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${name}"
+            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
+            echo "::endgroup::"
+          done
