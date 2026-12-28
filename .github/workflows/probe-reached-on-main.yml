@@ -57,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: [proxy-front, quality-sync]
+        arm: [proxy-front, quality-sync, dashboard-show]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
