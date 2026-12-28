@@ -95,7 +95,8 @@ pub struct SecretEntered {
     /// next start of a form holding it starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub deferred: Vec<String>,
-    /// Why the services it restarts or starts were not, where they were not.
+    /// Why the services it restarts or starts were not, or could not be on a reading that
+    /// writes nothing, where that is so.
     pub unrestarted: Option<String>,
     /// Each claim the first start of a service it starts asked, as a seed reports one: a
     /// part somebody else holds reads as refused and was left running. On a rehearsal, each
@@ -208,7 +209,8 @@ pub struct SettingChange {
     pub applied: bool,
     /// What this reading names itself, part by part.
     pub agreement: String,
-    /// Why the services it restarts were not restarted, where they were not.
+    /// Why the services it restarts were not restarted, or could not be on a reading that
+    /// writes nothing, where that is so.
     pub unrestarted: Option<String>,
     /// The services held back once the change is made, each with what it waits for.
     pub waiting: Vec<Waiting>,

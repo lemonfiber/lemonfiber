@@ -65,6 +65,14 @@ fn listing_the_credentials_is_a_question_and_a_replacement_that_did_not_happen_i
         ))),
         success()
     );
+    assert_ne!(
+        asked(Inventory::of(Vec::new()).after(Rotation::landed(
+            "Sonarr API key",
+            "the new one answered",
+            vec![Propagation::failed("Seerr", "it did not come up again")],
+        ))),
+        success()
+    );
     // A key the service replaced and that did not answer kept nothing, and is the
     // one failure a script most has to act on.
     assert_ne!(

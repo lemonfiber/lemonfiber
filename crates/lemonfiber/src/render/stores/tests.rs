@@ -667,6 +667,32 @@ fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
             .map(String::as_str),
         Some("The value is kept, and what reads it was not restarted: the engine did not answer")
     );
+    let unread = said(&entered(false, true, Some("the engine did not answer")));
+    assert_eq!(
+        unread.get(1).map(String::as_str),
+        Some("  restarts     nothing")
+    );
+    assert_eq!(
+        unread.last().map(String::as_str),
+        Some("What reads it could not be restarted: the engine did not answer")
+    );
+}
+
+#[test]
+fn a_change_read_while_what_runs_is_not_known_says_so_before_it_is_made() {
+    let mut read = change(None, false);
+    read.restarts = Vec::new();
+    read.unrestarted = Some("the engine did not answer".to_owned());
+    let said = super::settings(&SettingsReport {
+        change: Some(read),
+        ..listing()
+    })
+    .text();
+    assert!(said.contains("  restarts     nothing\n"), "{said}");
+    assert!(
+        said.contains("What reads it could not be restarted: the engine did not answer"),
+        "{said}"
+    );
 }
 
 #[test]
