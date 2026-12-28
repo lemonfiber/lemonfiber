@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::Ctx;
 use crate::config::paths::UNCONNECTED as RECORD;
+use crate::error::Problem;
 use crate::seed::Report;
 use crate::PRODUCT;
 
@@ -15,9 +16,21 @@ struct Record {
     connections: usize,
 }
 
+/// Wire the stack as [`super::seed`] does, and keep how many connections are left to be made
+/// for a later start to say.
+///
+/// # Errors
+///
+/// What [`super::seed`] refuses.
+pub(crate) async fn seeded(ctx: &Ctx, adopt: bool) -> Result<Report, Box<Problem>> {
+    let report = Box::pin(super::seed(ctx, adopt)).await?;
+    kept(ctx, &report);
+    Ok(report)
+}
+
 /// Keep how many connections `report` leaves to be made, where that changed and the pass
 /// was not a rehearsal.
-pub(super) fn kept(ctx: &Ctx, report: &Report) {
+fn kept(ctx: &Ctx, report: &Report) {
     let left = Record {
         connections: report.outstanding().len(),
     };

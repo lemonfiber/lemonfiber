@@ -201,7 +201,7 @@ async fn written(
         crate::automations::turned_off(ctx)?;
     }
     let seeded = if changing.contains_key(crate::plex_link::SETTING) {
-        Box::pin(crate::seed::run::seed(ctx, false)).await.ok()
+        Box::pin(crate::seed::run::seeded(ctx, false)).await.ok()
     } else {
         None
     };

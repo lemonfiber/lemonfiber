@@ -53,6 +53,7 @@ mod showing;
 mod subtitles;
 mod taken_back;
 pub(crate) mod unconnected;
+pub(crate) use unconnected::seeded;
 // The outside watcher's monitors, one under lemonfiber's own tag for each thing it covers.
 mod watching;
 // The request service's connection to the media server, held at the request gate's route
@@ -117,15 +118,13 @@ pub(crate) async fn reinstalled(ctx: &Ctx) {
 /// Wire the stack, and try each connection the pass found not answering again after the
 /// rest of it, as [`again::UNANSWERED`] allows: a service still starting when it was
 /// reached answers within it. Once the passes are done, each claim recipe whose part
-/// answers `Ours` and that has not held since its plugin was installed or updated runs. How
-/// many connections are left to be made is kept for a later start to say.
+/// answers `Ours` and that has not held since its plugin was installed or updated runs.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
     let first = Box::pin(pass(ctx, adopt)).await?;
     let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;
     report
         .wirings
         .extend(crate::app::plugins::claimed::seeded(ctx).await);
-    unconnected::kept(ctx, &report);
     Ok(report)
 }
 
