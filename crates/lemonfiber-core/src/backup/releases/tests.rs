@@ -56,12 +56,16 @@ fn what_cannot_be_ordered_is_said_to_be_unknown_and_never_guessed() {
 
     for other in [another, own, odd] {
         assert_eq!(
-            standing("jellyfin", std::slice::from_ref(&other), &[ours.clone()]),
+            standing(
+                "jellyfin",
+                std::slice::from_ref(&other),
+                std::slice::from_ref(&ours)
+            ),
             crosses(Some(&other.called), Some("one"), false)
         );
     }
     assert_eq!(
-        standing("jellyfin", &[], &[ours.clone()]),
+        standing("jellyfin", &[], std::slice::from_ref(&ours)),
         crosses(None, Some("one"), false)
     );
     assert_eq!(
