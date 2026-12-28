@@ -120,19 +120,28 @@ async fn a_command_is_refused_where_its_settings_cannot_be_read() {
     }
 }
 
-/// How often `job` said that its wakes are left out, over its first wake and the next.
+/// How often `job` said that its wakes are left out, where the settings beneath `paths`
+/// can be read at its first wake and no longer at the next.
 async fn left_out<T>(
     heard: &Heard,
+    paths: &Paths,
     every: std::time::Duration,
     job: impl std::future::Future<Output = T>,
 ) -> usize {
+    let _ = std::fs::remove_dir(paths.env_file());
+    let mut job = std::pin::pin!(job);
+    let first = tokio::time::timeout(every / 2, &mut job).await;
+    assert!(first.is_err(), "the job goes on");
     let before = heard.said().len();
-    assert!(
-        tokio::time::timeout(every + every / 2, job).await.is_err(),
-        "the job goes on"
-    );
-    heard.said()[before..]
+    assert!(!heard.said().iter().any(|line| line.starts_with(LEFT_OUT)));
+
+    unreadable(&paths.env_file());
+    let next = tokio::time::timeout(every, &mut job).await;
+    assert!(next.is_err(), "the job goes on");
+    heard
+        .said()
         .iter()
+        .skip(before)
         .filter(|line| line.starts_with(LEFT_OUT))
         .count()
 }
@@ -140,32 +149,33 @@ async fn left_out<T>(
 /// How a wake left out is said.
 const LEFT_OUT: &str = "nothing is done at a wake until this is put right: Your settings";
 
-/// Every job that goes on reads the settings at each of its wakes, does nothing at the ones
-/// it cannot read them for, and says so once.
+/// The context of a job, and what it says.
+fn telling(ctx: &Ctx) -> (Arc<Heard>, Ctx) {
+    let heard = Arc::new(Heard::default());
+    let mut ctx = ctx.clone();
+    ctx.narrator = heard.clone();
+    (heard, ctx)
+}
+
+/// Every job that goes on reads the settings at each of its wakes, not only at its first,
+/// and leaves out the ones it cannot read them for.
 #[tokio::test(start_paused = true)]
 async fn a_job_that_goes_on_reads_its_settings_at_every_wake() {
-    let (_held, paths, mut ctx) = unset("jobs");
-    unreadable(&paths.env_file());
-    let heard = Arc::new(Heard::default());
-    ctx.narrator = heard.clone();
+    use crate::automations::{metrics, playback, MetricsAction, PlaybackStatsAction};
+    let (_held, paths, ctx) = unset("jobs");
 
+    let (heard, at) = telling(&ctx);
     let every = crate::app::upkeep::WAKING;
-    let upkeep = crate::app::upkeep::upkeep(&ctx, every);
-    assert_eq!(left_out(&heard, every, upkeep).await, 1);
+    let upkeep = crate::app::upkeep::upkeep(&at, every);
+    assert_eq!(left_out(&heard, &paths, every, upkeep).await, 1);
 
-    let scraping = crate::automations::metrics::answered(
-        &ctx,
-        crate::automations::metrics::MetricsAction::Scrape,
-    );
-    let every = crate::automations::metrics::WAKE;
-    assert_eq!(left_out(&heard, every, scraping).await, 1);
+    let (heard, at) = telling(&ctx);
+    let scraping = metrics::answered(&at, MetricsAction::Scrape);
+    assert_eq!(left_out(&heard, &paths, metrics::WAKE, scraping).await, 1);
 
-    let recording = crate::automations::playback::answered(
-        &ctx,
-        crate::automations::playback::PlaybackStatsAction::Record,
-    );
-    let every = crate::automations::playback::WAKE;
-    assert_eq!(left_out(&heard, every, recording).await, 1);
+    let (heard, at) = telling(&ctx);
+    let recording = playback::answered(&at, PlaybackStatsAction::Record);
+    assert_eq!(left_out(&heard, &paths, playback::WAKE, recording).await, 1);
 }
 
 /// A wake left out is said once while its reason stands, and again where it comes back
