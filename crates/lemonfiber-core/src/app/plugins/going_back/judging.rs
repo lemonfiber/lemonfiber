@@ -176,21 +176,23 @@ fn granted(
     let journal = crate::app::targets::layout(ctx)
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
         .unwrap_or_default();
-    let of_the_update = |give: bool| -> Vec<Grant> {
-        journal
-            .changes()
-            .iter()
-            .filter(|change| change.at == update.at && change.operation == update.operation)
-            .filter_map(|change| match &change.kind {
-                Kind::Granted { grant, given, .. } if *given == give => Some(grant.clone()),
-                _ => None,
-            })
-            .collect()
-    };
-    let (given, ended) = (of_the_update(true), of_the_update(false));
+    let given = moved(journal.changes(), update, true);
+    let ended = moved(journal.changes(), update, false);
     let trusted = crate::plugin::first_party::TRUSTED;
     let asked = super::super::granting::asked(ctx, stack, without.installed(), would, trusted);
     again(&asked, &now.granted, (&given, &ended))
+}
+
+/// Each grant that `update` gave, or each it ended where not `give`, as `changes` say.
+fn moved(changes: &[Change], update: &Change, give: bool) -> Vec<Grant> {
+    changes
+        .iter()
+        .filter(|change| change.at == update.at && change.operation == update.operation)
+        .filter_map(|change| match &change.kind {
+            Kind::Granted { grant, given, .. } if *given == give => Some(grant.clone()),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Of `asked`, what the version coming back is granted: each `held` that the update did not

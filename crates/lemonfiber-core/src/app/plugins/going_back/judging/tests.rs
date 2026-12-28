@@ -1,5 +1,5 @@
 use super::super::refused::withdrawn_since;
-use super::{again, sentence};
+use super::{again, moved, sentence};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::plugin::Grant;
@@ -32,10 +32,9 @@ fn an_undone_update_puts_its_own_grants_back_and_keeps_what_was_given_since() {
     assert_eq!(back, vec![grant("kept"), grant("ended")]);
 }
 
-/// A version withdrawn since its update is not put back on, and why it was is said.
-#[test]
-fn a_version_withdrawn_since_is_named_with_why() {
-    let update = Change {
+/// An update of komga, as the journal says it.
+fn updated() -> Change {
+    Change {
         at: Instant::from_seconds(1),
         operation: crate::plugin::owner("komga"),
         target: "komga".to_owned(),
@@ -43,7 +42,37 @@ fn a_version_withdrawn_since_is_named_with_why() {
             previous: "1.0.0".to_owned(),
             current: "1.1.0".to_owned(),
         },
+    }
+}
+
+/// What the journal says an update moved is each grant of its own run and no other's.
+#[test]
+fn the_grants_an_update_moved_are_those_of_its_own_run() {
+    let update = updated();
+    let change = |at: u64, credential: &str, given: bool| Change {
+        at: Instant::from_seconds(at),
+        kind: Kind::Granted {
+            plugin: "komga".to_owned(),
+            grant: grant(credential),
+            given,
+        },
+        ..update.clone()
     };
+    let changes = [
+        update.clone(),
+        change(1, "given", true),
+        change(1, "ended", false),
+        change(2, "later", true),
+    ];
+
+    assert_eq!(moved(&changes, &update, true), vec![grant("given")]);
+    assert_eq!(moved(&changes, &update, false), vec![grant("ended")]);
+}
+
+/// A version withdrawn since its update is not put back on, and why it was is said.
+#[test]
+fn a_version_withdrawn_since_is_named_with_why() {
+    let update = updated();
     let was = crate::test_support::an_installed("komga", Vec::new());
 
     let refused = withdrawn_since(&update, &was, "it leaks its key");
