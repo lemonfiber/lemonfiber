@@ -491,13 +491,6 @@ fn a_device_key_is_named_as_a_key_is() {
         "the restart of recyclarr"
     );
     assert_eq!(
-        described(&change(Kind::Updated {
-            previous: "1.2.0".to_owned(),
-            current: "1.3.0".to_owned(),
-        })),
-        "the move to 1.3.0"
-    );
-    assert_eq!(
         described(&change(Kind::MovedInPlace {
             service: "decline".to_owned(),
             release: "0.18.0".to_owned(),
@@ -521,6 +514,20 @@ fn a_device_key_is_named_as_a_key_is() {
         })),
         "the ask music-1"
     );
+}
+
+#[test]
+fn an_update_of_a_plugin_is_named_as_a_move() {
+    let updated = Change {
+        at: Instant::EPOCH,
+        operation: crate::plugin::owner("komga"),
+        target: "komga".to_owned(),
+        kind: Kind::Updated {
+            previous: "1.2.0".to_owned(),
+            current: "1.3.0".to_owned(),
+        },
+    };
+    assert_eq!(described(&updated), "the move to 1.3.0");
 }
 
 #[test]
