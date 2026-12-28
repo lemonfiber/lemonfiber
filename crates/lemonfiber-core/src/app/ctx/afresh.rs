@@ -4,7 +4,6 @@
 //! set up, is walked through setup, and goes on serving it. What setup wrote, and what
 //! any later change writes, is what the next command is carried out against.
 
-use std::borrow::Cow;
 use std::sync::Arc;
 
 use crate::config::{Settings, Surroundings};
@@ -20,16 +19,16 @@ impl Ctx {
     }
 
     /// This context with its settings as they stand now, what the operator wrote to the
-    /// environment file filed first where `filing` says so, and itself where it reads them
-    /// from nowhere.
-    pub(crate) async fn as_it_stands(&self, filing: bool) -> Cow<'_, Self> {
+    /// environment file filed first where `filing` says so, and as it holds them where it
+    /// reads them from nowhere.
+    pub(crate) async fn as_it_stands(&self, filing: bool) -> Arc<Self> {
         if filing {
             self.filed().await;
         }
-        let Some(around) = &self.around else {
-            return Cow::Borrowed(self);
-        };
         let mut now = self.clone();
+        let Some(around) = &self.around else {
+            return Arc::new(now);
+        };
         now.settings = Settings::read(Some(self), around);
         if now.settings.reaching != self.settings.reaching {
             now.validator = live(
@@ -38,7 +37,7 @@ impl Ctx {
                 now.settings.reaching.clone(),
             );
         }
-        Cow::Owned(now)
+        Arc::new(now)
     }
 }
 
