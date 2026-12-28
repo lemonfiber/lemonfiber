@@ -125,6 +125,39 @@ impl Handing {
         Ok(())
     }
 
+    /// Hand `taking` what `trees` hold, as `owner`.
+    fn read_out(
+        &self,
+        owner: &Owner,
+        trees: &[PathBuf],
+        taking: Taking,
+    ) -> std::result::Result<(), Unmoved> {
+        self.answers(owner, false)?;
+        let mut archive = tar::Builder::new(Vec::new());
+        for (place, tree) in trees.iter().enumerate() {
+            let name = Path::new(TREES).join(place.to_string());
+            self.packed(&mut archive, &name, tree)
+                .map_err(|error| here(&error))?;
+        }
+        let archive = archive.into_inner().map_err(|error| here(&error))?;
+        let mut reading: &mut dyn Read = &mut &*archive;
+        taking(&mut reading).map_err(|error| here(&error))
+    }
+
+    /// Unpack what `giving` writes over `trees`, as `owner`.
+    fn written_in(
+        &self,
+        owner: &Owner,
+        trees: &[PathBuf],
+        giving: Giving,
+    ) -> std::result::Result<(), Unmoved> {
+        self.answers(owner, true)?;
+        let mut archive = Vec::new();
+        let mut writing: &mut dyn Write = &mut archive;
+        giving(&mut writing).map_err(|error| here(&error))?;
+        self.unpacked(&archive, trees).map_err(|error| here(&error))
+    }
+
     /// Unpack `archive` over `trees`.
     fn unpacked(&self, archive: &[u8], trees: &[PathBuf]) -> Result<()> {
         for entry in tar::Archive::new(archive).entries()? {
@@ -184,16 +217,7 @@ impl Trees for Handing {
         trees: &[PathBuf],
         taking: Taking,
     ) -> std::result::Result<(), Unmoved> {
-        self.answers(owner, false)?;
-        let mut archive = tar::Builder::new(Vec::new());
-        for (place, tree) in trees.iter().enumerate() {
-            let name = Path::new(TREES).join(place.to_string());
-            self.packed(&mut archive, &name, tree)
-                .map_err(|error| here(&error))?;
-        }
-        let archive = archive.into_inner().map_err(|error| here(&error))?;
-        let mut reading: &mut dyn Read = &mut &*archive;
-        taking(&mut reading).map_err(|error| here(&error))
+        self.read_out(owner, trees, taking)
     }
 
     async fn write(
@@ -202,11 +226,7 @@ impl Trees for Handing {
         trees: &[PathBuf],
         giving: Giving,
     ) -> std::result::Result<(), Unmoved> {
-        self.answers(owner, true)?;
-        let mut archive = Vec::new();
-        let mut writing: &mut dyn Write = &mut archive;
-        giving(&mut writing).map_err(|error| here(&error))?;
-        self.unpacked(&archive, trees).map_err(|error| here(&error))
+        self.written_in(owner, trees, giving)
     }
 
     async fn swept(&self, _project: &str) -> std::result::Result<(), Failure> {

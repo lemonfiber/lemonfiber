@@ -146,9 +146,9 @@ impl Daemon {
                 // decode. See the client library's note in
                 // `.docs/architecture/engine-api.md` on what it does with the
                 // answer today.
-                match tokio::time::timeout(ANSWERS, docker.negotiate_version()).await {
+                match tokio::time::timeout(refusal::ANSWERS, docker.negotiate_version()).await {
                     Ok(answered) => answered.map_err(|error| failed(target, &error)),
-                    Err(_) => Err(refusal::classify(target, &unanswered())),
+                    Err(_) => Err(refusal::classify(target, &refusal::unanswered())),
                 }
             })
             .await
@@ -315,19 +315,6 @@ const NOT_FOUND: u16 = 404;
 
 /// How long a request may take before the engine counts as unreachable.
 const TIMEOUT: u64 = 30;
-
-/// How long the engine has to say which version it speaks before it counts as not
-/// there: a running daemon answers at once, and a socket that accepts and never
-/// answers would otherwise hold every caller for the whole request timeout.
-const ANSWERS: std::time::Duration = std::time::Duration::from_secs(5);
-
-/// What an engine that never said which version it speaks is reported as.
-fn unanswered() -> String {
-    format!(
-        "the container engine did not answer within {} seconds",
-        ANSWERS.as_secs()
-    )
-}
 
 /// Build a client for wherever this run's engine is.
 ///
