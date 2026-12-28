@@ -88,6 +88,7 @@ fn a_move_on_offer_names_the_part_and_the_reading_that_takes_it() {
 fn a_move_whose_adapter_configures_the_part_says_it_starts_without_that() {
     let said = offered(&[MoveOffered {
         taking: Vec::new(),
+        interrupts: Vec::new(),
         approvals: Vec::new(),
         plugin: "unpackerr".to_owned(),
         service: "unpackerr".to_owned(),
