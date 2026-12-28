@@ -33,16 +33,23 @@ pub(crate) fn asking(report: &Report) -> Lines {
 /// where `telling` says so.
 fn read(report: &Report, telling: bool) -> Lines {
     let mut lines = Lines::default();
-    let current = report.state == State::Current;
-    if current {
+    let services = report.services();
+    let current = services == State::Current;
+    let behind = report.moves.iter().any(|one| one.from.is_some());
+    if current && behind {
+        lines.put(
+            "Every service the stack runs itself is on the version this build of lemonfiber pins, \
+             and what is installed from an earlier release is not:",
+        );
+    } else if current {
         lines.put("Every service is on the version this build of lemonfiber pins.");
     } else {
-        lines.put(heading(report.state));
+        lines.put(heading(services));
         for change in &report.changes {
             lines.extend(step(change));
         }
-        lines.extend(transfers(&report.in_flight));
     }
+    lines.extend(transfers(&report.in_flight));
     if current && report.moves.is_empty() && report.moved.is_empty() {
         lines.extend(super::moving::guards(&report.guards));
         return lines;
@@ -59,13 +66,23 @@ fn read(report: &Report, telling: bool) -> Lines {
         // know which services moved, and this would be between them and it.
         lines.extend(super::changelog::brought(&report.changelog));
         if telling {
-            lines.spaced("Take them with:  lemonfiber update stack --confirm");
+            let approving: String = report
+                .moves
+                .iter()
+                .flat_map(|one| &one.approvals)
+                .flat_map(|approval| [" --approve ", approval.as_str()])
+                .collect();
+            lines.spaced(format!(
+                "Take them with:  lemonfiber update stack --confirm{}",
+                plain(&approving)
+            ));
         }
     }
     lines
 }
 
-/// The line the report opens with, which is the one word it came to.
+/// The line the report opens with: the one word the stack's own services came to. What is
+/// installed beside them is said after it.
 fn heading(state: State) -> &'static str {
     match state {
         State::Current | State::UpdatesAvailable => {
@@ -80,7 +97,7 @@ fn heading(state: State) -> &'static str {
 }
 
 /// One step, with the size of it and what taking it means.
-fn step(change: &Change) -> Lines {
+pub(super) fn step(change: &Change) -> Lines {
     let mut lines = Lines::default();
     lines.put(format!(
         "  {}  {} to {}  ({})",
@@ -155,6 +172,13 @@ fn carried(report: &Report) -> Lines {
     }
     for one in &report.stayed_down {
         lines.put(format!("  {}", plain(&one.because)));
+    }
+    if !report.left_stopped.is_empty() {
+        lines.spaced(format!(
+            "Stopped again, since it did not run before the update: {}. `lemonfiber up` with the \
+             name of a form starts what that form holds.",
+            plain(&report.left_stopped.join(", "))
+        ));
     }
     if !report.held.is_empty() {
         lines.spaced(format!(

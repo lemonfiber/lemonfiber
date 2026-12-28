@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A container the engine holds for the project of a service neither the project nor the\noperator's overlay declares.",
+  "type": "object",
+  "properties": {
+    "cut_off": {
+      "description": "Whether a start takes away the network it runs on, because a network of the project\nneeds its addresses.",
+      "type": "boolean"
+    },
+    "remove": {
+      "description": "The command that removes it.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The service the engine reports it under.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "remove"
+  ]
+}

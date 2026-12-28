@@ -95,3 +95,52 @@ async fn an_installed_service_behind_a_fence_starts_and_leaves_with_it() {
         }
     }
 }
+
+/// A project on disk that holds no fence for it, as an earlier release writes one, has the
+/// service taken off without naming the fence, which the engine would refuse.
+#[tokio::test]
+async fn a_service_whose_fence_the_project_on_disk_does_not_hold_leaves_without_it() {
+    let mut lookup = crate::test_support::a_placed("lookup", &[], Some(5055));
+    lookup.fields.posture = lemonfiber_manifest::container::Posture::Confined;
+    let installed = crate::test_support::an_installed("looking", vec![lookup]);
+    let runner = crate::test_support::egress::ran();
+    let ctx = crate::test_support::egress::recorded(
+        "proving-unfenced-on-disk",
+        installed.clone(),
+        "lookup",
+        Fake::silent(),
+        runner.clone(),
+        false,
+    );
+    let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+    crate::test_support::fencing::kept(&ctx, &directory, &installed);
+    let removed = |project: &str| {
+        let _ = std::fs::write(directory.join(crate::project::FILE), project);
+        let (ctx, installed, directory) = (&ctx, &installed, &directory);
+        async move { super::super::proving::removed(ctx, installed, directory).await }
+    };
+
+    assert!(removed("services:\n  lookup: { profiles: [looking] }\n").await);
+    assert!(removed("services:\n  lookup: {}\n  lookup-fence: {}\n").await);
+    assert!(removed("services:\n  another: {}\n").await);
+
+    let named: Vec<Vec<String>> = runner
+        .seen()
+        .into_iter()
+        .map(|argv| argv.into_iter().skip_while(|word| word != "--").collect())
+        .collect();
+    let of = |services: &[&str]| -> Vec<String> {
+        std::iter::once("--")
+            .chain(services.iter().copied())
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(
+        named,
+        vec![
+            of(&["lookup"]),
+            of(&["lookup", "lookup-fence"]),
+            of(&["lookup"])
+        ]
+    );
+}

@@ -41,6 +41,10 @@ fn moving(plugin: &str, approvals: &[&str]) -> MoveOffered {
         plugin: plugin.to_owned(),
         service: plugin.to_owned(),
         configured_by: None,
+        from: None,
+        shipped_in: None,
+        withdrawn: None,
+        changes: Vec::new(),
         taking: Vec::new(),
         approvals: approvals.iter().map(|one| (*one).to_owned()).collect(),
     }
@@ -60,6 +64,7 @@ fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
         halted: None,
         held: Vec::new(),
         stayed_down: Vec::new(),
+        left_stopped: Vec::new(),
         changelog: crate::render::fixtures::notes("0.4.0"),
         offer: "the-offer".to_owned(),
         unvetted: None,
