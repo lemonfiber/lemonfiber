@@ -33,7 +33,7 @@ impl Resolved {
             ctx,
             manifest,
             installed,
-            crate::plugin::first_party::EMBEDDED,
+            crate::plugin::first_party::TRUSTED,
         )
     }
 

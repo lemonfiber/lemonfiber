@@ -159,7 +159,7 @@ pub(crate) fn asked_again(
     would: &mut Installed,
     stamp: Instant,
 ) -> (Vec<Grant>, Vec<Grant>) {
-    let trusted = crate::plugin::first_party::EMBEDDED;
+    let trusted = crate::plugin::first_party::TRUSTED;
     let (named, kept) = renamed(
         asked(ctx, stack, without.installed(), would, trusted),
         &was.granted,
@@ -447,7 +447,7 @@ pub(crate) fn waiting(
     stack: &Manifest,
     installed: &[Installed],
 ) -> Vec<(String, Grant)> {
-    let trusted = crate::plugin::first_party::EMBEDDED;
+    let trusted = crate::plugin::first_party::TRUSTED;
     installed
         .iter()
         .flat_map(|one| {

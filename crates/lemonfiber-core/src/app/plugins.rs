@@ -86,7 +86,7 @@ mod newest;
 pub(crate) mod claimed;
 mod following;
 pub(crate) use browsing::routed;
-pub(crate) use embedding::{from_this_build, read_after};
+pub(crate) use embedding::{from_this_build, read_after, updated_from_this_build};
 pub(crate) use following::diagnosed;
 // Installing from a directory: what it settles, its offer, and its writes and proofs.
 mod installing;
@@ -248,8 +248,14 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
         action,
         Asked::Installed | Asked::Recorded | Asked::Prove { .. } | Asked::Run { .. }
     );
-    let installs = Box::pin(asked(ctx, action)).await?;
-    let guards = Box::pin(guarding::carried(ctx, action, &installs)).await;
+    let before = read_or_empty(ctx).installed().to_vec();
+    let installs = Box::pin(asked(ctx, action)).await;
+    let guards = match &installs {
+        Ok(installs) => Box::pin(guarding::carried(ctx, action, installs)).await,
+        Err(_) => Vec::new(),
+    };
+    Box::pin(crate::seed::run::republished_since(ctx, &before)).await;
+    let installs = installs?;
     Ok(Installs {
         unvetted: crate::overlay::unvetted(ctx).filter(|_| starts),
         guards,
@@ -258,8 +264,9 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
     })
 }
 
-/// What is installed, or what installing one came to, with no guard moved beside it:
-/// the entry point a move itself installs through.
+/// What is installed, or what installing one came to, with no guard moved beside it and
+/// the proxy's ports left to the act it is part of: the entry point a move itself installs
+/// through.
 ///
 /// # Errors
 ///

@@ -86,6 +86,40 @@ pub(crate) async fn refront(ctx: &Ctx) -> Option<State> {
         .map(|wiring| wiring.state)
 }
 
+/// Bring the ports the proxy publishes up to date, once, where what is installed is no longer
+/// `before`: what an act that installs, updates or removes plugins owes when it ends.
+pub(crate) async fn republished_since(ctx: &Ctx, before: &[Installed]) {
+    if crate::app::plugins::read_or_empty(ctx).installed() != before {
+        republished(ctx).await;
+    }
+}
+
+/// Create the proxy's container again where the ports the project publishes on it for the
+/// services only it reaches are others than it runs with, as installing, updating or
+/// removing a plugin leaves them, and wait until it answers; say why where it did not.
+pub(crate) async fn republished(ctx: &Ctx) {
+    let proxy = super::managed(ctx)
+        .and_then(|(_, _, fillers)| fillers.proxy().map(|proxy| proxy.id.clone()));
+    let Some(proxy) = proxy else {
+        return;
+    };
+    if !crate::app::project::outdated(ctx, &proxy).await {
+        return;
+    }
+    let named = [proxy];
+    let brought = crate::settings::restarting::brought_up(ctx, &named, &[]);
+    if let Err(why) = Box::pin(brought).await {
+        ctx.narrator
+            .say(&format!(
+                "the ports {} publishes could not be brought up to date: {}. The next start \
+                 tries it again",
+                named.concat(),
+                why.said()
+            ))
+            .await;
+    }
+}
+
 /// Every route the proxy serves now: none where nothing speaks `proxy.front` or it does
 /// not answer.
 pub(crate) async fn served(ctx: &Ctx) -> Vec<Route> {

@@ -85,7 +85,7 @@ pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
-pub(crate) use fronting::{refront, served};
+pub(crate) use fronting::{refront, republished_since, served};
 use identity::seed_request_identity;
 pub(crate) use managing::{managed_telling, managed_wirings};
 pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};

@@ -288,7 +288,7 @@ async fn a_rehearsal_sibling_over_a_record_that_cannot_be_read_restarts_nothing(
 #[tokio::test(start_paused = true)]
 async fn a_claim_restart_that_leaves_a_held_sibling_says_so() {
     let runner = ran();
-    let mut ctx = machine("restarting-claim-held-sibling", runner.clone());
+    let mut ctx = machine("restarting-claim-said-sibling", runner.clone());
     sibling_owing(&ctx);
     let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
     ctx.narrator = heard.clone();

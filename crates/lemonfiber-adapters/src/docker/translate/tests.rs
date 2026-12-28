@@ -1,6 +1,6 @@
 use bollard::models::{MountPoint, PortSummary};
 
-use super::{mounted, published};
+use super::{inside, mounted, published};
 
 /// One port as the engine reports it.
 fn reported(ip: Option<&str>, public: Option<u16>) -> PortSummary {
@@ -90,4 +90,13 @@ fn a_mount_with_no_host_path_is_not_somewhere_on_this_machine() {
         point(Some("/srv/sonarr"), None),
     ])
     .is_empty());
+}
+
+/// A container run in the network of another names that container, and one on networks of its
+/// own names none.
+#[test]
+fn a_container_in_the_network_of_another_names_the_other() {
+    assert_eq!(inside("container:abc123").as_deref(), Some("abc123"));
+    assert_eq!(inside("lemonfiber_default"), None);
+    assert_eq!(inside("host"), None);
 }

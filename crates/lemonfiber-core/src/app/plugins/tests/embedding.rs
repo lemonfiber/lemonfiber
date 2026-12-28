@@ -320,6 +320,7 @@ async fn a_confirmed_update_takes_the_move_and_a_rehearsal_only_names_it() {
         Some(vec![crate::update::run::Moved {
             plugin: BUNDLED.to_owned(),
             service: BUNDLED.to_owned(),
+            from: None,
             taken: true,
             why: None,
         }]),

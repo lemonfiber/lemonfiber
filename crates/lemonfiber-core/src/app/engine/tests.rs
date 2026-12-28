@@ -254,6 +254,7 @@ async fn a_rehearsed_start_takes_nothing_away() {
 }
 
 mod grounding;
+mod left_over;
 mod sweeping;
 mod unfenced;
 

@@ -20,6 +20,7 @@ use super::super::Ctx;
 use crate::error::codes::stack::NETWORK_NOT_MADE;
 use crate::error::{Problem, Remedy};
 use crate::fence::{Answered, NETWORKS_HELD};
+use crate::model::LeftOver;
 use crate::project::document::{named, shaped};
 use crate::topology::{block, Topology};
 
@@ -38,12 +39,28 @@ pub(crate) struct Networking {
     /// Each service whose container was on a network created again, which a start creates
     /// again.
     pub(crate) displaced: Vec<String>,
+    /// Each service the project no longer declares whose container ran on a network taken
+    /// away here.
+    pub(crate) cut_off: Vec<String>,
 }
 
 impl Networking {
     /// Every network taken away: each before one was created, and each `sweep` holds.
     pub(crate) fn swept_with(&self, sweep: &super::Sweep) -> Vec<String> {
-        self.swept.iter().chain(&sweep.networks).cloned().collect()
+        self.swept.iter().chain(sweep.taken()).cloned().collect()
+    }
+
+    /// Each container `sweep` found left over, cut off where either took its network away.
+    pub(crate) fn left_over(&self, sweep: &super::Sweep) -> Vec<LeftOver> {
+        sweep
+            .left_over
+            .iter()
+            .cloned()
+            .map(|one| LeftOver {
+                cut_off: one.cut_off || self.cut_off.contains(&one.service),
+                ..one
+            })
+            .collect()
     }
 }
 
@@ -61,9 +78,15 @@ pub(crate) async fn ensured(ctx: &Ctx, topology: &Topology) -> Result<Networking
     let sweep = if ctx.dry_run {
         super::Sweep::default()
     } else {
-        super::swept(ctx, topology).await
+        super::swept(ctx, topology).await.sparing_passes()
     };
     sweep.taken_away(ctx).await;
+    networking.cut_off = sweep
+        .left_over
+        .iter()
+        .filter(|one| one.cut_off)
+        .map(|one| one.service.clone())
+        .collect();
     let held = listed(ctx, project).await?;
     networking.swept = sweep
         .networks
