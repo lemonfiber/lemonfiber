@@ -421,16 +421,16 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
 async fn a_restore_of_the_whole_stack_leaves_the_lock_of_a_run_in_force() {
     let machine = Machine::laid_out("whole-run-lock", false);
     let config = machine.scratch.path().join("cfg/lemonfiber");
-    let left = config.join("scheduled/recyclarr.json");
+    let left = config.join("scheduled/tidying.json");
     write(&left, "archived");
-    let lock = config.join("run-locks/recyclarr.lock");
+    let lock = config.join("run-locks/tidying.lock");
     write(&lock, "");
     let taken = machine.taken(None).await;
     write(&left, "current");
     let held = std::fs::File::options().write(true).open(&lock);
     assert!(held.as_ref().is_ok_and(|held| held.try_lock().is_ok()));
 
-    let _ = machine.put_back(&PathBuf::from(&taken.archive)).await;
+    let _ = machine.put_back(&taken.path).await;
 
     assert_eq!(
         std::fs::read_to_string(&left).ok().as_deref(),
