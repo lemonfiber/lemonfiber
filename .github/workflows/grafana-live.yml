@@ -22,6 +22,8 @@ jobs:
       run: ${{ steps.read.outputs.run }}
       artifact: ${{ steps.read.outputs.artifact }}
       services: ${{ steps.read.outputs.services }}
+      commit: ${{ steps.read.outputs.commit }}
+      bundle: ${{ steps.read.outputs.bundle }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,13 +34,41 @@ jobs:
           import json, re, sys
           said = json.load(open("run.json"))
           if not (isinstance(said["real"], bool) and isinstance(said["run"], int) and re.fullmatch(r"[A-Za-z0-9_-]+", said["artifact"])
-                  and all(re.fullmatch(r"[a-z0-9-]+", one) for one in said["services"])):
+                  and all(re.fullmatch(r"[a-z0-9-]+", one) for one in said["services"])
+                  and all(re.fullmatch(r"[0-9a-f]{40}", said[one]) for one in ("commit", "bundle"))):
               sys.exit("run.json does not say what it should")
-          print(f"real={str(said['real']).lower()}\nrun={said['run']}\nartifact={said['artifact']}\nservices={' '.join(said['services'])}")
+          print(f"real={str(said['real']).lower()}\nrun={said['run']}\nartifact={said['artifact']}\nservices={' '.join(said['services'])}\ncommit={said['commit']}\nbundle={said['bundle']}")
           PY
 
-  proof:
+  build:
     needs: settings
+    if: needs.settings.outputs.run == '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.settings.outputs.commit }}
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: The bundle this program embeds
+        env:
+          BUNDLE: ${{ needs.settings.outputs.bundle }}
+        run: |
+          set -euo pipefail
+          git -C assets/plugins fetch --depth 1 https://github.com/lemonfiber/lemonfiber-plugins.git "$BUNDLE"
+          git -C assets/plugins checkout --detach "$BUNDLE"
+      - run: cargo build --locked --release -p lemonfiber
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ needs.settings.outputs.artifact }}
+          path: target/release/lemonfiber
+          retention-days: 3
+
+  proof:
+    needs: [settings, build]
+    if: always() && needs.settings.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: ${{ needs.settings.outputs.real == 'true' && 240 || 10 }}
     continue-on-error: ${{ needs.settings.outputs.real != 'true' }}
@@ -49,7 +79,7 @@ jobs:
       - name: The lemonfiber another run built
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN: ${{ needs.settings.outputs.run }}
+          RUN: ${{ needs.settings.outputs.run == '0' && github.run_id || needs.settings.outputs.run }}
           ARTIFACT: ${{ needs.settings.outputs.artifact }}
         run: |
           set -euo pipefail

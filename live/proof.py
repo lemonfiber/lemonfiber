@@ -186,12 +186,19 @@ must(ran("seed"), "seed after gatus")
 scraping_since = time.time()
 scraping = subprocess.Popen(["lemonfiber", *DIRS, "metrics", "scrape"], stdout=open(ROOT / "scrape.log", "w"), stderr=subprocess.STDOUT)
 _, said = ran("plugin", "install", "grafana", quiet=True)
-offers = [one for one in under(said, "offer") if isinstance(one, str)]
+offers = [one for key in ("offer", "agreement") for one in under(said, key) if isinstance(one, str)]
+held("installing Grafana is offered before it is done", bool(offers))
 code, said = ran("plugin", "install", "grafana", *(["--offer", offers[0]] if offers else []), quiet=True)
 codes = [one for one in under(said, "code") if isinstance(one, str)]
 held("Grafana is not installed while the core is not approved", code != 0 and "PLUGIN-58" in codes, codes)
 held("the refusal left no Grafana behind", "grafana" not in docker("ps", "-a", "--format", "{{.Names}}"))
-installed = must(agreed("plugin", "install", "grafana"), "installing grafana")
+answer = agreed("plugin", "install", "grafana")
+for many in under(answer[1], "proofs"):
+    for one in many if isinstance(many, list) else []:
+        came = one.get("came_to") if isinstance(one, dict) else None
+        if came and came.get("outcome") != "passed":
+            print(f"  the install's proof {one.get('proof')}: {json.dumps(came)[:1500]}")
+installed = must(answer, "installing grafana")
 core = [one for one in under(installed, "core") if isinstance(one, dict)]
 print("  core:", withheld(json.dumps(core))[:2500])
 held("the fence to the core is open", bool(core) and not any(one.get("closed") for one in core))

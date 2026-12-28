@@ -2,7 +2,7 @@
 
 Never merged. A push runs the workflow with what `run.json` says:
 
-- `run`, `commit` and `artifact`: the run of this repository whose artifact holds the Linux `lemonfiber`, the commit it ran on, and that artifact's name.
+- `run`, `commit` and `artifact`: the run of this repository whose artifact holds the Linux `lemonfiber`, the commit it ran on, and that artifact's name. A `run` of 0 builds that commit here, with `bundle` in it.
 - `bundle`: the commit of lemonfiber-plugins that program embeds.
 - `services`: the plugins installed beside the `library` form, for the numbers they share.
 - `real`: `true` runs `live/proof.py`. `false` rehearses every step around it and starts nothing.

@@ -20,8 +20,9 @@ def said(*args, within=20):
 
 
 settings = json.load(open("run.json"))
-code, text = said("gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{settings['run']}", "-q", ".head_sha")
-need("the program is the one of the commit asked for", code == 0 and text == settings["commit"], text[:80])
+if settings["run"]:
+    code, text = said("gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{settings['run']}", "-q", ".head_sha")
+    need("the program is the one of the commit asked for", code == 0 and text == settings["commit"], text[:80])
 for args in (["--version"], ["metrics", "scrape", "--help"], ["credentials", "revoke", "--help"], ["plugin", "install", "--help"]):
     code, text = said("lemonfiber", *args)
     need(f"lemonfiber {' '.join(args)}", code == 0, text.splitlines()[0][:80] if text else "")

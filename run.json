@@ -1,8 +1,14 @@
 {
   "real": true,
-  "run": 52345377445,
+  "run": 0,
   "commit": "4a5cdc4a36f78a7b048201f61302c63f67f8920e",
   "artifact": "lemonfiber-linux-x86_64",
-  "bundle": "4afeb14603937eabd9f9a51ea706e1ee83701ac4",
-  "services": ["unpackerr", "autobrr", "gatus", "caddy", "traefik"]
+  "bundle": "0c553efd17c75b76e8a19d062817fe006ece9ce4",
+  "services": [
+    "unpackerr",
+    "autobrr",
+    "gatus",
+    "caddy",
+    "traefik"
+  ]
 }
