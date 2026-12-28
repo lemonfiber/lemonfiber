@@ -117,10 +117,10 @@ async fn a_volume_whose_image_is_fetched_on_a_later_try_is_copied_and_journalled
     assert!(cache(&project).join("kept").exists());
     assert_eq!(heard.said().len(), 2, "{:?}", heard.said());
     let journalled = journal(&ctx);
-    let copies = journalled
+    let kept = journalled
         .iter()
         .filter(|change| matches!(change.kind, Kind::Copied { .. }));
-    assert_eq!(copies.count(), 1, "{journalled:?}");
+    assert_eq!(kept.count(), 1, "{journalled:?}");
 }
 
 #[tokio::test(start_paused = true)]
