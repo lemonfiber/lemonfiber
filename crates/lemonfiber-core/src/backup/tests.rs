@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use lemonfiber_fixtures::ports::STAMPED;
 
 use super::{
-    area, plan, relocation, restored_areas, Compatibility, Existing, Item, Manifest, Member, Pace,
-    Plan, Retention, Scope, SCHEMA,
+    area, plan, relocation, restored_areas, Compatibility, Existing, Grounds, Item, Manifest,
+    Member, Pace, Plan, Retention, Scope, SCHEMA,
 };
 use crate::config::paths::Paths;
 use crate::instant::Instant;
@@ -18,7 +18,7 @@ fn paths() -> Paths {
 }
 
 fn whole_stack_plan() -> Plan {
-    plan(&paths(), &Scope::WholeStack, &[])
+    plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[])
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn a_whole_stack_capture_takes_the_expected_state_baseline() {
     // capture takes whole, so it is carried along by construction — this guards
     // that the baseline stays under the captured area rather than drifting out.
     let paths = paths();
-    let plan = plan(&paths, &Scope::WholeStack, &[]);
+    let plan = plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let config = plan
         .items
         .iter()
@@ -54,7 +54,7 @@ fn a_whole_stack_capture_takes_the_expected_state_baseline() {
 #[test]
 fn a_whole_stack_capture_reads_from_the_install_layout() {
     let paths = paths();
-    let plan = plan(&paths, &Scope::WholeStack, &[]);
+    let plan = plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let sources: Vec<PathBuf> = plan.items.iter().map(|item| item.source.clone()).collect();
     assert_eq!(
         sources,
@@ -89,7 +89,7 @@ fn a_whole_stack_capture_excludes_the_media_library_by_construction() {
 fn a_single_service_capture_takes_only_that_service() {
     let paths = paths();
     let plan = plan(
-        &paths,
+        &Grounds::carried(&paths),
         &Scope::Service {
             name: "sonarr".to_owned(),
         },
@@ -128,12 +128,13 @@ fn what_a_service_rebuilds_is_left_out_of_the_capture_and_nothing_else_is() {
         left_out(area::CONFIG).is_empty(),
         "lemonfiber's own configuration is taken whole"
     );
-    assert!(
-        left_out(area::STACK).is_empty(),
-        "the materialised stack is taken whole"
+    assert_eq!(
+        left_out(area::STACK),
+        [PathBuf::from("config")],
+        "the stack is taken without what the services area takes"
     );
     let unnamed = plan(
-        &paths(),
+        &Grounds::carried(&paths()),
         &Scope::Service {
             name: "seerr".to_owned(),
         },
@@ -149,7 +150,7 @@ fn what_a_manifest_says_its_service_rebuilds_is_left_out_beside_the_table() {
         ("sonarr".to_owned(), "logs".to_owned()),
         ("komga".to_owned(), "../elsewhere".to_owned()),
     ];
-    let whole = plan(&paths(), &Scope::WholeStack, &declared);
+    let whole = plan(&Grounds::carried(&paths()), &Scope::WholeStack, &declared);
     let services = whole
         .items
         .iter()
@@ -159,7 +160,7 @@ fn what_a_manifest_says_its_service_rebuilds_is_left_out_beside_the_table() {
     assert!(services.contains(&PathBuf::from("komga/cache/thumbnails")));
     assert_eq!(services.len(), super::REBUILT.len() + 1, "{services:?}");
     let one = plan(
-        &paths(),
+        &Grounds::carried(&paths()),
         &Scope::Service {
             name: "komga".to_owned(),
         },
@@ -174,7 +175,7 @@ fn what_a_manifest_says_its_service_rebuilds_is_left_out_beside_the_table() {
 #[test]
 fn restore_writes_each_area_back_to_where_the_capture_read_it_and_the_configuration_last() {
     let paths = paths();
-    let places: Vec<(String, PathBuf)> = super::destinations(&paths);
+    let places: Vec<(String, PathBuf)> = super::destinations(&Grounds::carried(&paths));
     assert_eq!(
         places,
         vec![
@@ -218,7 +219,7 @@ fn a_manifest_describes_the_plan_it_was_built_from() {
 #[test]
 fn a_manifest_round_trips_through_json() {
     let plan = plan(
-        &paths(),
+        &Grounds::carried(&paths()),
         &Scope::Service {
             name: "radarr".to_owned(),
         },
@@ -351,6 +352,12 @@ fn a_restore_to_a_different_data_root_is_offered_a_re_point() {
 }
 
 #[test]
+fn a_machine_with_no_data_root_keeps_the_archives_own() {
+    let manifest = manifest_of("0.3.0", SCHEMA);
+    assert_eq!(relocation(&manifest, Path::new("")), None);
+}
+
+#[test]
 fn a_trailing_slash_on_the_data_root_is_not_a_relocation() {
     // The same place spelled with a trailing separator is the same root, and
     // must not raise a re-point the operator then has to wave away.
@@ -366,7 +373,7 @@ fn a_clean_whole_stack_manifest_escapes_nothing() {
 #[test]
 fn a_clean_single_service_manifest_escapes_nothing() {
     let plan = plan(
-        &paths(),
+        &Grounds::carried(&paths()),
         &Scope::Service {
             name: "sonarr".to_owned(),
         },
@@ -394,7 +401,7 @@ fn a_single_service_name_that_is_more_than_one_segment_is_caught() {
     // `a/b` would leave the single service's own directory when joined on
     // restore, so the scope itself is refused.
     let plan = plan(
-        &paths(),
+        &Grounds::carried(&paths()),
         &Scope::Service {
             name: "a/b".to_owned(),
         },
@@ -422,7 +429,7 @@ fn a_single_service_name_not_shaped_as_a_service_id_is_caught() {
         long.as_str(),
     ] {
         let plan = plan(
-            &paths(),
+            &Grounds::carried(&paths()),
             &Scope::Service {
                 name: name.to_owned(),
             },
@@ -438,7 +445,7 @@ fn a_single_service_name_shaped_as_the_manifest_takes_a_label_is_not_caught() {
     let longest = "s".repeat(63);
     for name in ["sonarr", "2fauth", "1password-connect", longest.as_str()] {
         let plan = plan(
-            &paths(),
+            &Grounds::carried(&paths()),
             &Scope::Service {
                 name: name.to_owned(),
             },
@@ -456,7 +463,7 @@ fn a_restore_of_one_service_writes_that_service_alone_of_the_stack_every_area_an
         name: "sonarr".to_owned(),
     };
     let areas = |scope: &Scope| -> Vec<String> {
-        restored_areas(&paths(), scope)
+        restored_areas(&Grounds::carried(&paths()), scope)
             .into_iter()
             .map(|(within, _)| within)
             .collect()
@@ -536,7 +543,7 @@ fn a_capture_of_an_existing_setup_reads_the_host_paths_it_was_given() {
         "media",
         &["/srv/their-media".to_owned(), "/mnt/tv".to_owned()],
     );
-    let made = plan(&paths(), &scope, &[]);
+    let made = plan(&Grounds::carried(&paths()), &scope, &[]);
 
     assert_eq!(
         made.items
@@ -569,7 +576,7 @@ fn two_trees_with_the_same_last_name_do_not_land_on_one_archive_path() {
         "media",
         &["/srv/config".to_owned(), "/mnt/other/config".to_owned()],
     );
-    let made = plan(&paths(), &scope, &[]);
+    let made = plan(&Grounds::carried(&paths()), &scope, &[]);
     let mut seen: Vec<&str> = made
         .items
         .iter()
@@ -584,7 +591,7 @@ fn two_trees_with_the_same_last_name_do_not_land_on_one_archive_path() {
 /// to, so the area a restore would aim at is absent from the destinations.
 #[test]
 fn the_existing_area_is_not_somewhere_a_restore_can_write() {
-    let targets = super::destinations(&paths());
+    let targets = super::destinations(&Grounds::carried(&paths()));
     assert!(
         !targets.iter().any(|(area, _)| area == area::EXISTING),
         "{targets:?}"
@@ -596,7 +603,7 @@ fn the_existing_area_is_not_somewhere_a_restore_can_write() {
 #[test]
 fn an_archive_of_a_setup_we_do_not_manage_is_refused_with_its_paths_named() {
     let scope = Scope::existing("media", &["/srv/their-media".to_owned()]);
-    let made = plan(&paths(), &scope, &[]);
+    let made = plan(&Grounds::carried(&paths()), &scope, &[]);
     let manifest = Manifest::describe(&made, "0.3.0", STAMPED, "/srv/media");
 
     assert_eq!(
@@ -613,9 +620,14 @@ fn an_archive_of_a_setup_we_do_not_manage_is_refused_with_its_paths_named() {
 #[test]
 fn a_foreign_archive_is_refused_even_where_every_version_agrees() {
     let scope = Scope::existing("media", &["/srv/their-media".to_owned()]);
-    let manifest = Manifest::describe(&plan(&paths(), &scope, &[]), "0.3.0", STAMPED, "/srv/media");
+    let manifest = Manifest::describe(
+        &plan(&Grounds::carried(&paths()), &scope, &[]),
+        "0.3.0",
+        STAMPED,
+        "/srv/media",
+    );
     let whole = Manifest::describe(
-        &plan(&paths(), &Scope::WholeStack, &[]),
+        &plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]),
         "0.3.0",
         STAMPED,
         "/srv/media",
@@ -640,8 +652,12 @@ fn a_foreign_archive_is_refused_even_where_every_version_agrees() {
 #[test]
 fn a_foreign_archive_in_an_unreadable_format_is_refused_for_the_format() {
     let scope = Scope::existing("media", &["/srv/their-media".to_owned()]);
-    let mut manifest =
-        Manifest::describe(&plan(&paths(), &scope, &[]), "0.3.0", STAMPED, "/srv/media");
+    let mut manifest = Manifest::describe(
+        &plan(&Grounds::carried(&paths()), &scope, &[]),
+        "0.3.0",
+        STAMPED,
+        "/srv/media",
+    );
     manifest.schema = SCHEMA + 1;
 
     assert_eq!(
@@ -687,3 +703,5 @@ fn a_reading_carries_what_it_was_judged_against() {
     let pace = Pace::of(7);
     assert_eq!((pace.moved, pace.budget), (7, super::BUDGET));
 }
+
+mod grounds;

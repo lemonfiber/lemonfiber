@@ -11,7 +11,7 @@
 //! their own `app` submodule, and the watch is a self-contained feature with its
 //! own codes, its own loss taxonomy, and one entry point (`supervise`).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use crate::dashboard::pace::{Paced, Readings};
@@ -76,98 +76,50 @@ fn assess(baseline: u64, current: Presence) -> Availability {
     }
 }
 
-/// The data location a watch guards, and the volume it is held to.
-struct Guarded {
-    root: PathBuf,
-    volume: u64,
-}
-
-/// What a watch does beside guarding, each at its own pace.
-const BESIDE: [Paced; 4] = [
-    Paced::Forwarded,
-    Paced::Healed,
-    Paced::Forgotten,
-    Paced::CheckedIn,
-];
+/// Why a wake came to nothing where nothing said whether the data location is there.
+const UNASKED: &str = "This machine did not say whether the data location is still there.";
 
 /// Poll the data root until it is lost, and say how it was lost, passing the forwarded
 /// port on and checking in to its heartbeat each minute while it holds.
-///
-/// What it does beside the poll reads the settings again, and where they name another data
-/// location that is there, that one is guarded from then on. Where they cannot be read, the
-/// location guarded so far goes on being guarded and nothing else is done.
 async fn watch_until_lost(
     ctx: &Ctx,
     volume: &dyn Volume,
-    mut guarded: Guarded,
+    root: &Path,
+    baseline: u64,
     interval: Duration,
 ) -> Loss {
     let mut readings = Readings::default();
     let mut wakes = Wakes::of(ctx, super::watcher::covering::GUARD).await;
     loop {
         tokio::time::sleep(interval).await;
-        let standing = volume.presence(&guarded.root).await;
-        if let Availability::Lost(loss) = assess(guarded.volume, standing) {
+        let standing = volume.presence(root).await;
+        if let Availability::Lost(loss) = assess(baseline, standing) {
             return loss;
         }
         let now = ctx.seams.clock.now();
-        let due: Vec<Paced> = BESIDE
-            .into_iter()
-            .filter(|paced| readings.due(*paced, now))
-            .collect();
-        if due.is_empty() {
-            continue;
+        if readings.due(Paced::Forwarded, now) {
+            readings.read(Paced::Forwarded, now);
+            super::forwarding::watched(ctx).await;
         }
-        for paced in &due {
-            readings.read(*paced, now);
+        if readings.due(Paced::Healed, now) {
+            readings.read(Paced::Healed, now);
+            super::healing::paced(ctx).await;
         }
-        let Some(ctx) = wakes.next().await else {
-            continue;
-        };
-        guarded = followed(&ctx, volume, guarded).await;
-        for paced in due {
-            if paced == Paced::CheckedIn {
-                let unasked = matches!(standing, Presence::Unknown);
-                wakes.came_to(&ctx, unasked.then_some(UNASKED)).await;
-            } else {
-                beside(&ctx, paced).await;
-            }
+        if readings.due(Paced::Forgotten, now) {
+            readings.read(Paced::Forgotten, now);
+            crate::seed::run::forget_settled(ctx).await;
         }
-    }
-}
-
-/// Why a wake came to nothing where nothing said whether the data location is there.
-const UNASKED: &str = "This machine did not say whether the data location is still there.";
-
-/// What to guard from now on: the location the settings name where it is there, and
-/// otherwise what was guarded so far.
-async fn followed(ctx: &Ctx, volume: &dyn Volume, guarded: Guarded) -> Guarded {
-    let named = ctx.settings.data_root.as_deref();
-    let Some(root) = named.filter(|root| *root != guarded.root) else {
-        return guarded;
-    };
-    match volume.presence(root).await {
-        Presence::On(volume) => Guarded {
-            root: root.to_path_buf(),
-            volume,
-        },
-        Presence::Gone | Presence::Unknown => guarded,
-    }
-}
-
-/// Do the one thing beside guarding that `paced` names.
-async fn beside(ctx: &Ctx, paced: Paced) {
-    match paced {
-        Paced::Forwarded => super::forwarding::watched(ctx).await,
-        Paced::Healed => super::healing::paced(ctx).await,
-        _ => crate::seed::run::forget_settled(ctx).await,
+        if readings.due(Paced::CheckedIn, now) {
+            readings.read(Paced::CheckedIn, now);
+            let unasked = matches!(standing, Presence::Unknown);
+            wakes.came_to(ctx, unasked.then_some(UNASKED)).await;
+        }
     }
 }
 
 /// Watch the data root while the given forms run, and stop them the moment it is
 /// lost — never restarting it, because whether the state that came back is
-/// trustworthy is the operator's call, not this one's. Where the settings went with the
-/// drive, the stop goes by the ones the watch began with.
+/// trustworthy is the operator's call, not this one's.
 ///
 /// # Errors
 ///
@@ -202,13 +154,7 @@ pub async fn supervise(
         return would_watch(ctx, root, forms, interval).await;
     }
 
-    let guarded = Guarded {
-        root: root.to_path_buf(),
-        volume: baseline,
-    };
-    let loss = watch_until_lost(ctx, volume, guarded, interval).await;
-    let now = ctx.as_it_stands(false).await.ok();
-    let ctx = now.as_deref().unwrap_or(ctx);
+    let loss = watch_until_lost(ctx, volume, root, baseline, interval).await;
 
     // The stop is attempted whatever its outcome: the data root is gone either
     // way, and reporting that the services could not be stopped is more use than

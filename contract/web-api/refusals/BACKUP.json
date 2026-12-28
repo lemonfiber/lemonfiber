@@ -1,0 +1,7 @@
+{
+  "BACKUP-8": {
+    "name": "NOTHING_TO_KEEP",
+    "status": 409,
+    "description": "Raised when a capture finds no file to copy."
+  }
+}

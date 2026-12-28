@@ -42,6 +42,7 @@ fn a_large_capture_explains_the_wait_and_a_small_one_stays_quiet() {
             path: PathBuf::from("/data/lemonfiber/backups/full.tar.gz"),
             scope: Scope::WholeStack,
             sensitive: false,
+            missing: Vec::new(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(moved),
             rehearsed: false,
@@ -63,6 +64,7 @@ fn a_capture_says_where_it_went_and_how_private_it_is() {
         path: PathBuf::from("/data/lemonfiber/backups/full.tar.gz"),
         scope: Scope::WholeStack,
         sensitive: true,
+        missing: Vec::new(),
         pruned: vec!["older.tar.gz".to_owned()],
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -73,6 +75,24 @@ fn a_capture_says_where_it_went_and_how_private_it_is() {
     assert!(said.contains("Pruned 1 older backup(s)"), "{said}");
 }
 
+#[test]
+fn a_capture_says_what_was_not_there_to_copy() {
+    let said = backup(&Capture {
+        path: PathBuf::from("/data/lemonfiber/backups/full.tar.gz"),
+        scope: Scope::WholeStack,
+        sensitive: true,
+        missing: vec!["radarr configuration".to_owned()],
+        pruned: Vec::new(),
+        pace: lemonfiber_core::backup::Pace::of(1_024),
+        rehearsed: false,
+    })
+    .text();
+    assert!(
+        said.contains("Not in it, because no file was there to copy: radarr configuration."),
+        "{said}"
+    );
+}
+
 /// A rehearsal says the same things in the tense that is true of them, and names
 /// the archives retention would drop rather than only counting them.
 #[test]
@@ -81,6 +101,7 @@ fn a_rehearsed_capture_says_where_it_would_go_and_what_it_would_drop() {
         path: PathBuf::from("/data/lemonfiber/backups/full.tar.gz"),
         scope: Scope::WholeStack,
         sensitive: true,
+        missing: Vec::new(),
         pruned: vec!["older.tar.gz".to_owned()],
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: true,
@@ -111,6 +132,7 @@ fn a_capture_before_a_takeover_names_the_setup_it_was_taken_from() {
         path: PathBuf::from("/data/lemonfiber/backups/existing-media.tar.gz"),
         scope: Scope::existing("media", &["/srv/their-media".to_owned()]),
         sensitive: true,
+        missing: Vec::new(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -127,6 +149,7 @@ fn a_capture_of_one_service_names_it_and_says_nothing_it_need_not() {
             name: "sonarr".to_owned(),
         },
         sensitive: false,
+        missing: Vec::new(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -147,6 +170,7 @@ fn a_restore_that_has_touched_nothing_lists_what_it_would_overwrite() {
             relocation: Some(moved()),
             agreement: "5c3a1d20".to_owned(),
         },
+        data_location: None,
         done: None,
     })
     .text();
@@ -169,6 +193,7 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             relocation: Some(moved()),
             agreement: "5c3a1d20".to_owned(),
         },
+        data_location: None,
         done: Some(Restored {
             scope: Scope::WholeStack,
             from_version: "0.6.0".to_owned(),
@@ -192,6 +217,7 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             relocation: None,
             agreement: "5c3a1d20".to_owned(),
         },
+        data_location: None,
         done: Some(Restored {
             scope: Scope::WholeStack,
             from_version: "0.7.0".to_owned(),
@@ -200,6 +226,40 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
     })
     .text();
     assert!(!said.contains("Re-pointed"), "{said}");
+}
+
+/// The location a restore leaves the settings naming is said before it and after it, with
+/// what to do where it is not there.
+#[test]
+fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
+    let restored = Restored {
+        scope: Scope::WholeStack,
+        from_version: "0.7.0".to_owned(),
+        relocated: None,
+    };
+    for done in [None, Some(restored)] {
+        for (there, words) in [
+            (true, "is /srv/media, which is there."),
+            (false, "lemonfiber config set DATA_ROOT <path>"),
+        ] {
+            let said = restoration(&Restoration {
+                rehearsed: false,
+                would: Preview {
+                    manifest: manifest(),
+                    downgrade: false,
+                    relocation: None,
+                    agreement: "5c3a1d20".to_owned(),
+                },
+                data_location: Some(lemonfiber_core::app::restore::DataLocation {
+                    path: "/srv/media".to_owned(),
+                    there,
+                }),
+                done: done.clone(),
+            })
+            .text();
+            assert!(said.contains(words), "{said}");
+        }
+    }
 }
 
 /// A bundle holding one file, with whatever terms and gaps a test needs.

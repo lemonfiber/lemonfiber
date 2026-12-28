@@ -226,3 +226,60 @@ async fn a_seed_over_a_secret_store_nobody_can_read_asks_no_service_anything() {
     );
     assert!(asked.requests().is_empty());
 }
+
+/// Settings this run has found are not taken for settings nobody made once they are gone,
+/// each file of them on its own and the directory they are kept in.
+#[tokio::test]
+async fn settings_that_are_gone_are_not_those_of_a_machine_nobody_set_up() {
+    for name in [".env", SETTINGS, SECRETS] {
+        let (_held, paths, ctx) = unset(&format!("gone-{}", name.trim_matches('.')));
+        written(&paths, &format!("{DATA_ROOT_KEY}=/srv/media"));
+        assert_eq!(root(&ctx).await, Some(PathBuf::from("/srv/media")));
+        let file = paths.env_file().with_file_name(name);
+        assert!(file.exists() || std::fs::write(&file, "{}").is_ok());
+        let _ = ctx.as_it_stands(true).await;
+
+        assert!(std::fs::remove_file(&file).is_ok());
+        let refused = dispatch(Command::Version, &ctx).await.err();
+
+        assert!(
+            refused
+                .as_ref()
+                .is_some_and(|problem| problem.code == CONFIG_UNREADABLE
+                    && problem.summary.contains("no longer there")
+                    && problem.summary.contains(&file.display().to_string())),
+            "{name}: {refused:?}"
+        );
+        assert!(!file.exists(), "nothing is written in its place");
+    }
+}
+
+/// A run that goes on without its settings goes by them again once they are back.
+#[tokio::test]
+async fn settings_that_come_back_are_gone_by_again() {
+    let (held, paths, ctx) = unset("back");
+    written(&paths, &format!("{DATA_ROOT_KEY}=/srv/media"));
+    assert_eq!(root(&ctx).await, Some(PathBuf::from("/srv/media")));
+
+    let aside = held.join("aside");
+    assert!(std::fs::rename(paths.config_dir(), &aside).is_ok());
+    assert!(ctx.as_it_stands(true).await.is_err());
+    assert!(!paths.config_dir().exists(), "nothing is made in its place");
+
+    assert!(std::fs::rename(&aside, paths.config_dir()).is_ok());
+    assert_eq!(root(&ctx).await, Some(PathBuf::from("/srv/media")));
+}
+
+/// Settings the run itself removed are those of a machine nobody has set up from then on.
+#[tokio::test]
+async fn settings_this_run_removed_leave_a_machine_nobody_set_up() {
+    let (_held, paths, ctx) = unset("removed");
+    written(&paths, &format!("{DATA_ROOT_KEY}=/srv/media"));
+    assert_eq!(root(&ctx).await, Some(PathBuf::from("/srv/media")));
+
+    assert!(std::fs::remove_dir_all(paths.config_dir()).is_ok());
+    ctx.unset();
+
+    assert!(ctx.as_it_stands(false).await.is_ok());
+    assert_eq!(root(&ctx).await, None);
+}

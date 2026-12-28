@@ -39,6 +39,17 @@ impl Space {
     }
 }
 
+/// What was found where an item is copied from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Found {
+    /// At least one file.
+    Held,
+    /// It is there, and holds no file.
+    Empty,
+    /// Nothing is there.
+    Absent,
+}
+
 /// An archive operation could not be completed, in the platform's own words.
 ///
 /// One shape for every refusal, as with a filesystem fault: the executor decides
@@ -137,6 +148,13 @@ pub trait Archive: Send + Sync {
     /// not read.
     async fn space(&self, dir: &Path, items: &[Item]) -> Result<Space, Fault>;
 
+    /// What each of `items` holds to copy, apart from what it leaves out, in the order given.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Fault`] where one that is there could not be read.
+    async fn found(&self, items: &[Item]) -> Result<Vec<Found>, Fault>;
+
     /// Write an archive at `dest` holding `manifest` and each item's tree.
     ///
     /// Atomic against failure: `dest` is left either the complete archive or
@@ -147,8 +165,8 @@ pub trait Archive: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Returns a [`Fault`] where the archive could not be created or written, or
-    /// where one already exists at `dest`.
+    /// Returns a [`Fault`] where the archive could not be created or written, where an
+    /// item is not there, or where one already exists at `dest`.
     ///
     /// Each entry is told to `meter` as it is written, and each file's bytes as they are
     /// read into the archive, so the copy's reading follows it and its limit holds it.
@@ -231,7 +249,8 @@ pub trait Reader: Send + Sync {
     /// guessed place: each names the path inside the archive an entry must lie under,
     /// and a restore of one service names that service's alone. One outside them is
     /// refused rather than silently dropped, so a partial restore is never mistaken
-    /// for a complete one.
+    /// for a complete one. So is one of an area that would land in a directory another
+    /// area restores, and an archive holding no file at all.
     ///
     /// Atomic against failure, as [`Archive::write`] is: it stages the contents and
     /// swaps them into place, so a fault part-way leaves the prior configuration

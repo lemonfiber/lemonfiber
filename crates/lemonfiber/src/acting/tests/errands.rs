@@ -27,6 +27,7 @@ fn a_capture() -> backup::Report {
         path: PathBuf::from("/data/lemonfiber/backups/lemonfiber-full-1.tar.gz"),
         scope: Scope::WholeStack,
         sensitive: false,
+        missing: Vec::new(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -347,6 +348,7 @@ fn a_restoration(relocation: Option<Relocation>) -> Restoration {
             relocation,
             agreement: "what this listing named itself".to_owned(),
         },
+        data_location: None,
         done: None,
     }
 }

@@ -14,7 +14,7 @@ use super::Ctx;
 use crate::app::targets::{spoken, Spoken};
 use crate::pass::{File, PATH, PORT, SERVICE};
 use crate::ports::service::{Declared, Declaring, Guarded, Guarding};
-use crate::project::entry::CONFIGURATION_TREE;
+use crate::project::entry::service_config_dir;
 use crate::seed::{State, Wiring};
 use crate::topology::{PASS_ON_PASS, PROXY_ON_PROXY};
 use crate::wiring::{Filler, Fillers};
@@ -213,10 +213,7 @@ async fn applied(ctx: &Ctx, guarding: &dyn Guarding, envelope: Guarded) -> State
 /// gives them, where it holds others.
 fn live(ctx: &Ctx, project: &Path, declared: &Declared) -> State {
     let wanted = crate::pass::told(declared).written();
-    let at = project
-        .join(CONFIGURATION_TREE)
-        .join(SERVICE)
-        .join(File::Paths.name());
+    let at = service_config_dir(project, SERVICE).join(File::Paths.name());
     let held = crate::within::read_unlinked(ctx.seams.confined.as_ref(), &at, project)
         .ok()
         .flatten();

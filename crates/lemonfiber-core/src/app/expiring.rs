@@ -219,7 +219,8 @@ const UNCLOSED: &str = "The request service would not close a request that waite
 /// period the operator has since withdrawn or replaced is applying one nobody currently
 /// agrees to, so the arrangement is re-read on every wake and any disagreement ends the
 /// run. It is also how a second run replaces a first: the write that arranges the new
-/// period is the one that stops the old one.
+/// period is the one that stops the old one. While the settings cannot be read the record
+/// says nothing either, so the run goes on.
 ///
 /// A rehearsal looks once and does not wait, because what it is asked is which requests a
 /// period reaches and not what will happen in an hour.
@@ -252,7 +253,8 @@ async fn closing(ctx: &Ctx, after: u32, interval: Duration) -> CameTo {
         // matter of the record: an operator who withdrew the arrangement an hour ago has
         // withdrawn it from this run too, and one who replaced the period has replaced it
         // here rather than started a second run beside this one.
-        arranged = arrangement::load(ctx).after() == Some(after);
+        arranged =
+            ctx.as_it_stands(false).await.is_err() || arrangement::load(ctx).after() == Some(after);
     }
     came_to
 }

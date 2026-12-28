@@ -58,6 +58,12 @@ pub(crate) fn backup(report: &Capture) -> Lines {
              Keep it as private as the secrets inside it.",
         );
     }
+    if !report.missing.is_empty() {
+        lines.put(format!(
+            "Not in it, because no file was there to copy: {}.",
+            report.missing.join(", ")
+        ));
+    }
     if !report.pruned.is_empty() {
         lines.put(format!(
             "{} {} older backup(s): {}.",
@@ -111,7 +117,11 @@ pub(crate) fn kept(listing: &Listing) -> Lines {
 /// What a restore would overwrite, or what it put back.
 pub(crate) fn restoration(report: &Restoration) -> Lines {
     match &report.done {
-        None => would(&report.would),
+        None => {
+            let mut lines = would(&report.would);
+            lines.extend(located(report));
+            lines
+        }
         Some(done) => {
             let mut lines = Lines::default();
             lines.put(format!(
@@ -125,10 +135,28 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
                     relocation.was, relocation.now
                 ));
             }
+            lines.extend(located(report));
             lines.extend(next_steps());
             lines
         }
     }
+}
+
+/// The data location the restored settings name, with what to do where it is not there.
+fn located(report: &Restoration) -> Lines {
+    let mut lines = Lines::default();
+    if let Some(location) = &report.data_location {
+        lines.put(if location.there {
+            format!("The data location is {}, which is there.", location.path)
+        } else {
+            format!(
+                "The data location is {}, which is not there. Connect the drive it is on, or \
+                 name where it is now: lemonfiber config set DATA_ROOT <path>",
+                location.path
+            )
+        });
+    }
+    lines
 }
 
 /// The archive's own account of itself, read before anything is overwritten.
