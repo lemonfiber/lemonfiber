@@ -187,14 +187,56 @@ async fn a_scrape_that_changes_the_dashboards_hands_them_to_the_renderer_and_the
         true,
     );
     assert!(shown(&ctx, MetricsAction::Regenerate).await.is_some());
-    let provisioned = || asked_at(&http.requests(), PROVISION).len();
-    assert_eq!(provisioned(), 1);
+    assert_eq!(provisioned(&http), 1);
     let kept = store::at(&ctx).unwrap_or_else(|| unreachable!());
     let mut open = store::Open::default();
 
     woken(&ctx, Some(&kept), &mut open).await;
-    assert_eq!(provisioned(), 2);
+    assert_eq!(provisioned(&http), 2);
 
     woken(&ctx, Some(&kept), &mut open).await;
-    assert_eq!(provisioned(), 2);
+    assert_eq!(provisioned(&http), 2);
+}
+
+/// Each time the renderer was asked to be provisioned over `http`.
+fn provisioned(http: &Fake) -> usize {
+    asked_at(&http.requests(), PROVISION).len()
+}
+
+#[tokio::test]
+async fn a_renderer_that_refuses_is_asked_again_only_once_the_dashboards_change_or_on_regenerating()
+{
+    let (_project, ctx, http) = rendering(
+        "metrics-rendered-refusing",
+        vec![
+            (PROVISION, refused(Kind::Refused)),
+            (DASHBOARDS, answered(&Vec::<Dashboard>::new())),
+        ],
+        true,
+    );
+    assert!(shown(&ctx, MetricsAction::Regenerate).await.is_some());
+    let kept = store::at(&ctx).unwrap_or_else(|| unreachable!());
+    let mut open = store::Open::default();
+    let asked = provisioned(&http);
+    woken(&ctx, Some(&kept), &mut open).await;
+    assert_eq!(provisioned(&http), asked + 1);
+    woken(&ctx, Some(&kept), &mut open).await;
+    woken(&ctx, Some(&kept), &mut open).await;
+    assert_eq!(provisioned(&http), asked + 1);
+
+    let later = Fake::by_path(vec![
+        (
+            ":49153/metrics",
+            Answer::reply(200, "sonarr_up{zone=\"a\"} 1\nsonarr_up{zone=\"b\"} 1\n"),
+        ),
+        (PROVISION, refused(Kind::Refused)),
+        (DASHBOARDS, answered(&Vec::<Dashboard>::new())),
+    ]);
+    let ctx = ctx.with_http(later.clone());
+    woken(&ctx, Some(&kept), &mut open).await;
+    woken(&ctx, Some(&kept), &mut open).await;
+    assert_eq!(provisioned(&later), 1);
+
+    assert!(shown(&ctx, MetricsAction::Regenerate).await.is_some());
+    assert_eq!(provisioned(&later), 2);
 }

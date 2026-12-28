@@ -9,7 +9,7 @@ use lemonfiber_metrics::exposition;
 use lemonfiber_metrics::labels::{self, Labels, NAME};
 use serde::{Deserialize, Serialize};
 
-use super::lines::named_by;
+use super::lines::Named;
 use super::targets::Target;
 use crate::app::Ctx;
 use crate::ports::http::{Method, Request};
@@ -37,8 +37,8 @@ pub(super) const DURATION: &str = "scrape_duration_seconds";
 pub(super) struct Emitted {
     /// Whether it is typed `counter`.
     pub(super) counter: bool,
-    /// The labels that tell its lines apart; none where it has one line.
-    pub(super) named_by: Vec<String>,
+    /// What its lines are named by.
+    pub(super) named: Named,
 }
 
 /// What a page says of every series its target declares, by the series' name.
@@ -114,11 +114,11 @@ fn declared(
                 .collect();
             let named = before
                 .and_then(|before| before.get(series))
-                .map(|before| before.named_by.as_slice())
-                .unwrap_or_default();
+                .map(|before| before.named.onto(&lines))
+                .unwrap_or_else(|| Named::default().onto(&lines));
             let emitted = Emitted {
                 counter: exposition::kind_of(kinds, series) == exposition::Kind::Counter,
-                named_by: named_by(&lines, named),
+                named,
             };
             (series.clone(), emitted)
         })

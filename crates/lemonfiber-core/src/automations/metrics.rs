@@ -257,14 +257,21 @@ async fn rested(last: Option<tokio::time::Instant>) {
 
 /// One wake: every target scraped at once and, where there is a store `kept` to, what each
 /// read appended to its day's file, why each that failed did kept, the dashboards it changes
-/// written and handed to the renderer, and every day older than the days kept deleted.
+/// written and handed to the renderer, and every day older than the days kept deleted. The
+/// dashboards stay as they are where what is in the stack here could not be read.
 ///
 /// Answers why it came to nothing where it did: a target that does not answer is no such
 /// reason, since what it failed by is kept for the reading to say.
 async fn woken(ctx: &Ctx, kept: Option<&Path>, open: &mut store::Open) -> Option<&'static str> {
     let (targets, mut why) = match targets::of(ctx).await {
         Ok(targets) => (targets, None),
-        Err(problem) => (Targets::default(), Some(reason(&problem))),
+        Err(problem) => (
+            Targets {
+                unread: true,
+                ..Targets::default()
+            },
+            Some(reason(&problem)),
+        ),
     };
     let at = ctx.seams.clock.now();
     let now = Instant::of(at);
@@ -293,10 +300,12 @@ async fn woken(ctx: &Ctx, kept: Option<&Path>, open: &mut store::Open) -> Option
                 emitted.insert(target.service.clone(), read);
             }
         }
-        emitted.retain(|service, _| targets.scraped.iter().any(|one| &one.service == service));
+        if let Ok(every) = targets::every(ctx) {
+            emitted.retain(|service, _| every.scraped.iter().any(|one| &one.service == service));
+        }
         store::keep_failed(store, &failed);
         store::keep_emitted(store, &emitted);
-        if let Some(directory) = dashboards_at(ctx) {
+        if let Some(directory) = dashboards_at(ctx).filter(|_| !targets.unread) {
             let generated = dashboards::generated(&targets, &emitted);
             if dashboards::write(&directory, store, &generated, false).unwrap_or(false) {
                 crate::seed::run::follow(ctx).await;

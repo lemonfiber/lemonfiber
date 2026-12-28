@@ -2,15 +2,17 @@
 
 use std::collections::BTreeMap;
 
+use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::service::{Dashboard, Panel};
 
+use super::super::lines::Named;
 use super::super::reading::Kept;
 use super::super::scraping::{Declared, Emitted};
 use super::super::targets::Targets;
 use super::super::{dashboards, drawing, proving, store, woken, MetricsAction};
 use super::{answered, exporting, shown, target, RADARR, SONARR};
-use crate::app::Outcome;
+use crate::app::{Ctx, Outcome};
 use crate::automations::kept::Came;
 use crate::error::codes::metrics::{NO_SUCH_DASHBOARD, NO_SUCH_RANGE};
 use crate::model::{MetricsTarget, ProofState, TargetState};
@@ -21,7 +23,7 @@ fn scraped(services: &[&str]) -> Targets {
             .iter()
             .map(|service| target(service, service))
             .collect(),
-        unmonitored: Vec::new(),
+        ..Targets::default()
     }
 }
 
@@ -35,7 +37,10 @@ fn emitted(
 ) -> BTreeMap<String, Declared> {
     let emitted = Emitted {
         counter,
-        named_by: named_by.iter().map(|label| (*label).to_owned()).collect(),
+        named: Named {
+            by: named_by.iter().map(|label| (*label).to_owned()).collect(),
+            ..Named::default()
+        },
     };
     BTreeMap::from([(
         service.to_owned(),
@@ -308,7 +313,7 @@ async fn a_wake_keeps_the_counters_writes_the_dashboards_and_the_read_names_what
     let said = store::emitted(&kept).remove(SONARR).unwrap_or_default();
     assert_eq!(
         said.iter()
-            .map(|(series, said)| (series.as_str(), said.counter, said.named_by.len()))
+            .map(|(series, said)| (series.as_str(), said.counter, said.named.by.len()))
             .collect::<Vec<_>>(),
         vec![("sonarr_gone", false, 0), ("sonarr_queue_total", true, 0)]
     );
@@ -347,6 +352,51 @@ async fn a_wake_keeps_the_counters_writes_the_dashboards_and_the_read_names_what
         .why
         .as_deref()
         .is_some_and(|why| why.contains(&format!("{RADARR} did not answer its last scrape"))));
+}
+
+/// `ctx` whose Sonarr exporter answers `page`.
+fn answering(ctx: &Ctx, page: &'static str) -> Ctx {
+    ctx.clone().with_http(Fake::by_path(vec![(
+        ":49153/metrics",
+        Answer::reply(200, page),
+    )]))
+}
+
+#[tokio::test]
+async fn what_named_the_lines_outlasts_a_restart_and_what_cannot_be_read_changes_no_dashboard() {
+    let (project, ctx) = exporting("metrics-dashboards-named");
+    let kept = store::at(&ctx).unwrap_or_else(|| unreachable!());
+    let file = crate::app::targets::layout(&ctx).map_or_else(
+        || project.join("nowhere"),
+        |paths| paths.metrics_dashboards().join(format!("{SONARR}.json")),
+    );
+    let drawn = || std::fs::read_to_string(&file).unwrap_or_default();
+    let calm = answering(
+        &ctx,
+        "sonarr_queue_total{name=\"a\"} 1\nsonarr_queue_total{name=\"b\"} 1\n",
+    );
+    let odd = answering(
+        &ctx,
+        "sonarr_queue_total{name=\"a\"} 1\nsonarr_queue_total{name=\"a\",kind=\"x\"} 1\n\
+         sonarr_queue_total{name=\"b\"} 1\n",
+    );
+    let mut silent = calm.clone();
+    silent.seams.engine = std::sync::Arc::new(crate::test_support::Reporting::absent());
+    let mut stackless = calm.clone();
+    stackless.stack = crate::test_support::nowhere();
+
+    woken(&calm, Some(&kept), &mut store::Open::default()).await;
+    assert!(drawn().contains("max by (name) (sonarr_queue_total)"));
+    woken(&odd, Some(&kept), &mut store::Open::default()).await;
+    let settled = drawn();
+    let named = store::emitted(&kept);
+    assert!(settled.contains("max by (kind, name) (sonarr_queue_total)"));
+
+    for now in [&calm, &silent, &stackless, &calm, &odd] {
+        woken(now, Some(&kept), &mut store::Open::default()).await;
+        assert_eq!(drawn(), settled);
+        assert_eq!(store::emitted(&kept), named);
+    }
 }
 
 #[tokio::test]

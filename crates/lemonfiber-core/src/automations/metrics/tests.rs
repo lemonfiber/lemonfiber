@@ -437,7 +437,7 @@ fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh_and
     };
     let scraped = Targets {
         scraped: vec![target(SONARR, SONARR)],
-        unmonitored: Vec::new(),
+        ..Targets::default()
     };
     let fresh = Some(10_000 - 60);
     for (targets, listed, writable, whole, expected) in [

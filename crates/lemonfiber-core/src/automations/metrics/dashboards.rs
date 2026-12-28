@@ -101,13 +101,13 @@ pub(super) fn generated(targets: &Targets, emitted: &BTreeMap<String, Declared>)
 /// line for each value of the labels that tell its lines apart, or of its target where it has
 /// one line; as it is stored where nothing was `emitted` of it yet.
 fn query(series: &str, emitted: Option<&Emitted>) -> String {
-    let Some(Emitted { counter, named_by }) = emitted else {
+    let Some(Emitted { counter, named }) = emitted else {
         return series.to_owned();
     };
-    let by = if named_by.is_empty() {
+    let by = if named.by.is_empty() {
         JOB.to_owned()
     } else {
-        named_by.join(", ")
+        named.by.join(", ")
     };
     if *counter {
         format!("sum by ({by}) (rate({series}[{RATE_WINDOW}])) * {A_MINUTE}")

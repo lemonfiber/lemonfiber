@@ -51,6 +51,9 @@ pub(super) struct Targets {
     pub(super) scraped: Vec<Target>,
     /// Each service declaring no exporter and fronted by none that does, by its id.
     pub(super) unmonitored: Vec<String>,
+    /// Whether the engine could not say which containers there are, so one that belongs here
+    /// may be left out.
+    pub(super) unread: bool,
 }
 
 /// The targets of what is in the stack here.
@@ -61,7 +64,11 @@ pub(super) struct Targets {
 pub(super) async fn of(ctx: &Ctx) -> Result<Targets, Box<Problem>> {
     let (watched, _) = crate::seed::run::read_watched(ctx)?;
     let here = crate::app::here::here(ctx, &watched).await?;
-    placed(ctx, &here.narrowing(watched))
+    let targets = placed(ctx, &here.narrowing(watched))?;
+    Ok(Targets {
+        unread: here.unread.is_some(),
+        ..targets
+    })
 }
 
 /// The targets of every service the stack declares and what is installed brings, in the
