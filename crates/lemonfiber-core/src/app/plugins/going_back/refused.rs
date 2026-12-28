@@ -21,7 +21,11 @@ pub(in crate::app::plugins) fn cannot(
 
 /// What brings a version of `plugin` on that is not kept.
 pub(super) fn from_source(plugin: &str) -> String {
-    format!("Install the version you want with lemonfiber plugin update {plugin} and its source")
+    format!(
+        "Install the version you want with lemonfiber plugin update {plugin} and its source. An \
+         earlier one starts on the data {plugin} has now, which it may not be able to read; it is \
+         taken off again where it does not hold"
+    )
 }
 
 /// Refuse to put `was`, the version `change` replaced, back where it was `withdrawn` since.
