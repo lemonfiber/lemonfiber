@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use super::backends::{self, Backend, Held, Kept, Owed};
 use super::sending::{self, Message, Sent};
+use super::standing::{self, Goes};
 use crate::alert::{Alert, Named, Notification, Outside};
 use crate::app::Ctx;
 use crate::error::Severity;
@@ -119,6 +120,7 @@ fn owe(kept: &mut Kept, alerts: &[Alert], services: &BTreeSet<Named>, now: u64) 
                     urgent: alert.severity >= Severity::Error,
                     at: now,
                     attempts: 0,
+                    to: None,
                     next: None,
                 });
             }
@@ -154,6 +156,7 @@ pub(crate) fn owe_now(ctx: &Ctx, kind: Notification, summary: &Outside, urgent: 
                 urgent,
                 at: now,
                 attempts: 0,
+                to: None,
                 next: None,
             });
         }
@@ -180,6 +183,7 @@ pub(crate) fn ready(ctx: &Ctx, member: &str) {
                 urgent: false,
                 at: now,
                 attempts: 0,
+                to: Some(member.to_owned()),
                 next: None,
             });
         }
@@ -187,8 +191,24 @@ pub(crate) fn ready(ctx: &Ctx, member: &str) {
     });
 }
 
+/// Take `member`, by their account's id, off every back-end they receive on, with what is
+/// still owed them, as they leave the household.
+pub(crate) fn forgotten(ctx: &Ctx, member: &str) {
+    let Some(path) = configured_at(ctx) else {
+        return;
+    };
+    let _ = backends::changed(&path, &mut |kept: &mut Kept| {
+        for one in &mut kept.backends {
+            one.receivers.retain(|receiver| receiver != member);
+            one.owed.retain(|owed| owed.to.as_deref() != Some(member));
+        }
+        Ok(())
+    });
+}
+
 /// How many messages raised at `before` or earlier, in seconds since the Unix epoch, the
-/// back-ends kept at `path` are owed and were never sent, a back-end held back left out.
+/// back-ends kept at `path` are owed and were never tried or put off, a back-end held back
+/// left out.
 ///
 /// # Errors
 ///
@@ -200,7 +220,7 @@ pub(crate) fn untried(path: &Path, before: u64) -> Result<usize, String> {
         .iter()
         .filter(|one| !matches!(one.proof, BackendProof::Held(_)))
         .flat_map(|one| &one.owed)
-        .filter(|owed| owed.attempts == 0 && owed.at <= before)
+        .filter(|owed| owed.attempts == 0 && owed.next.is_none() && owed.at <= before)
         .count())
 }
 
@@ -222,9 +242,23 @@ fn worded(owed: &Owed, now: u64) -> Outside {
     owed.summary.happened(owed.at)
 }
 
-/// Send `id` everything it is owed, oldest first, until one fails or nothing is due.
+/// Send `id` everything it is owed, oldest first, until one fails or nothing is due; what is
+/// owed a member only while their account stands and is on.
 async fn delivered(ctx: &Ctx, path: &Path, id: &str) {
     while let Some((backend, owed)) = next_due(path, id, super::now(ctx)) {
+        let goes = ctx.dashboarding.standing.of(ctx, owed.to.as_deref()).await;
+        if goes != Goes::Out {
+            let written = backends::changed(path, &mut |kept: &mut Kept| {
+                for one in kept.backends.iter_mut().filter(|one| one.id == id) {
+                    unsent(one, &owed, goes, super::now(ctx));
+                }
+                Ok(())
+            });
+            if written.is_err() {
+                return;
+            }
+            continue;
+        }
         let held = backends::held(ctx, &backend);
         let message = Message {
             kind: owed.kind,
@@ -245,6 +279,22 @@ async fn delivered(ctx: &Ctx, path: &Path, id: &str) {
             return;
         }
     }
+}
+
+/// Drop `owed` from what `backend` is owed where it `goes` nowhere, and otherwise put it off
+/// for a minute, said among its failures and counted as no attempt.
+fn unsent(backend: &mut Backend, owed: &Owed, goes: Goes, now: u64) {
+    if goes == Goes::Nowhere {
+        backend.owed.retain(|one| one != owed);
+        return;
+    }
+    let next = now.saturating_add(MINUTE);
+    for one in &mut backend.owed {
+        if *one == *owed {
+            one.next = Some(next);
+        }
+    }
+    standing::waiting(&mut backend.failures, MOST_FAILURES, now);
 }
 
 /// What became of a message `sent` to `backend`: confirmed where its history shows it

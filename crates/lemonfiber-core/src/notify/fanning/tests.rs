@@ -17,6 +17,7 @@ use crate::notify::backends::{self, Backend, Kept, Owed};
 use crate::notify::configuring::{asked, Adding, Asked};
 use crate::ports::http::{Http, Method};
 
+mod household;
 mod leaving;
 
 const NOW: u64 = 1_793_000_000;
@@ -66,6 +67,7 @@ fn owed(summary: &'static str) -> Owed {
         urgent: false,
         at: NOW,
         attempts: 0,
+        to: None,
         next: None,
     }
 }

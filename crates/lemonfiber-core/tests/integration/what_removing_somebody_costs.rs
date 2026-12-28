@@ -667,3 +667,58 @@ async fn somebody_removed_has_the_sessions_the_core_opened_for_them_ended_and_fo
         Some(&serde_json::json!(["0c"]))
     );
 }
+
+/// Confirmed, the phones they registered and their place among those a service tells are
+/// taken away with what each still owed them, and nobody else's is touched.
+#[tokio::test]
+async fn somebody_removed_is_told_nothing_more_and_nobody_else_is_forgotten() {
+    let env = recorded_admin("told-nothing-more");
+    let phones = env.with_file_name(lemonfiber_core::config::paths::PUSH_ENDPOINTS);
+    let services = env.with_file_name("notify-backends.json");
+    let phone = |name: &str, owner: &str| {
+        serde_json::json!({
+            "name": name, "endpoint": "https://push.example/a", "p256dh": "a", "auth": "b",
+            "registered": 0, "owner": owner,
+            "owing": [{ "title": "lemonfiber", "says": "Something you asked for is ready" }],
+        })
+    };
+    let owed = |to: &str| {
+        serde_json::json!({
+            "kind": "ready", "summary": "Something you asked for is ready", "urgent": false,
+            "at": 1, "to": to,
+        })
+    };
+    let _ = std::fs::write(
+        &phones,
+        serde_json::json!({ "endpoints": [phone("hers", "9"), phone("theirs", "5")] }).to_string(),
+    );
+    let _ = std::fs::write(
+        &services,
+        serde_json::json!({ "backends": [{
+            "id": "house", "kind": "ntfy", "url": "http://ntfy.home", "chosen_by": "operator",
+            "members": "ntfy", "receivers": ["9", "5"], "attempts": 3, "delays": [1],
+            "proof": "unproven", "owed": [owed("9"), owed("5")], "added": 1,
+        }] })
+        .to_string(),
+    );
+    let ctx = context(&env, answering());
+    let kept = |path: &std::path::Path| -> serde_json::Value {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    };
+
+    let _ = confirmed(&ctx, "ana").await;
+
+    let (phones, services) = (kept(&phones), kept(&services));
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+    assert_eq!(phones.pointer("/endpoints/0/name"), Some(&"theirs".into()));
+    assert_eq!(phones.pointer("/endpoints/1"), None);
+    assert_eq!(
+        services.pointer("/backends/0/receivers"),
+        Some(&serde_json::json!(["5"]))
+    );
+    assert_eq!(services.pointer("/backends/0/owed/0/to"), Some(&"5".into()));
+    assert_eq!(services.pointer("/backends/0/owed/1"), None);
+}
