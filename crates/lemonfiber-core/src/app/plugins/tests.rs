@@ -610,6 +610,7 @@ mod seeding;
 mod signing;
 mod speaking;
 mod standing;
+mod staying;
 mod updating;
 mod writing;
 
