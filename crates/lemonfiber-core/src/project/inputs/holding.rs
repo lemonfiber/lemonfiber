@@ -3,6 +3,7 @@
 
 use super::{Egressed, Fenced, Standing};
 use crate::fence::Rules;
+use crate::topology::Core;
 
 /// Each service another publishing service runs inside, marked as publishing: what the one
 /// inside it publishes is written on its entry.
@@ -25,13 +26,13 @@ fn opening(members: &mut [Standing]) {
     loop {
         let hosts: Vec<String> = members
             .iter()
-            .filter(|standing| standing.opened)
+            .filter(|standing| standing.core.let_through())
             .filter_map(|standing| standing.inside.clone())
             .collect();
         let mut more = false;
         for standing in members.iter_mut() {
-            if !standing.opened && hosts.contains(&standing.id) {
-                standing.opened = true;
+            if !standing.core.let_through() && hosts.contains(&standing.id) {
+                standing.core = Core::LetThrough;
                 more = true;
             }
         }
@@ -54,7 +55,8 @@ pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
     let mut fenced = Vec::new();
     let mut written = Vec::new();
     for standing in members.iter_mut() {
-        let opened = std::mem::take(&mut standing.opened);
+        let core = std::mem::replace(&mut standing.core, Core::Refused);
+        let opened = core.let_through();
         let publishing = standing.publishes && standing.inside.is_none();
         let Some(rules) = Rules::holding(standing.confined && publishing, standing.fence) else {
             continue;
@@ -79,7 +81,7 @@ pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
             fence: None,
             egress_for: None,
             egress: None,
-            opened,
+            core,
             siblings: None,
             joined: false,
         });
@@ -125,7 +127,7 @@ pub(super) fn egresses(
                 fence: None,
                 egress_for: Some(standing.id.clone()),
                 egress: None,
-                opened: false,
+                core: Core::Refused,
                 siblings: None,
                 joined: false,
             });

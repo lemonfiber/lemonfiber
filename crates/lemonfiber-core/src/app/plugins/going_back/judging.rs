@@ -83,16 +83,16 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
     account.install.waiting =
         super::super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
     Ok(Judged {
+        held,
         now,
         would,
-        at,
         aside,
+        at,
         manifest,
         stack,
         stack_manifest,
         missing,
         account,
-        held,
     })
 }
 

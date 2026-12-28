@@ -46,6 +46,7 @@ fn read(capabilities: Vec<Claiming>, refusals: Vec<Violation>) -> Claimed {
             says: "The settings are not readable by the household".to_owned(),
             about: None,
         }],
+        reaching: Vec::new(),
     }
 }
 

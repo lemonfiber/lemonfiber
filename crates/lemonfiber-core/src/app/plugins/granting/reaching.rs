@@ -366,9 +366,10 @@ async fn connected(ctx: &Ctx, plugin: &str) -> CoreReached {
 }
 
 /// [`connected`] for `would`, which an act has just put on and recorded; nothing where none of
-/// its services is let reach the core.
-pub(crate) async fn let_in(ctx: &Ctx, would: &Installed) -> Option<CoreReached> {
-    would.asks_for_the_core()?;
+/// its services is let reach the core, or none of them runs, waiting for one of the forms
+/// `awaits`.
+pub(crate) async fn let_in(ctx: &Ctx, would: &Installed, awaits: &[String]) -> Option<CoreReached> {
+    would.asks_for_the_core().filter(|_| awaits.is_empty())?;
     Some(connected(ctx, &would.plugin).await)
 }
 

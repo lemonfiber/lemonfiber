@@ -124,7 +124,7 @@ async fn put_back(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> 
         Some(_) => {
             let would = &judged.would;
             let mut noted = noted;
-            let reached = super::granting::reaching::let_in(ctx, would).await;
+            let reached = super::granting::reaching::let_in(ctx, would, &[]).await;
             noted.extend(reached.and_then(|core| core.closed).map(|because| Noted {
                 target: would.plugin.clone(),
                 because,

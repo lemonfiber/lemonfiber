@@ -346,6 +346,7 @@ fn given(given: bool, restarts: &[&str]) -> lemonfiber_core::credential::Given {
         agreement: "1a2b3c4d".to_owned(),
         given,
         unrestarted: None,
+        core: None,
     }
 }
 
@@ -616,6 +617,7 @@ fn the_operators_own_credential_is_said_as_theirs() {
             agreement: "1a2b3c4d".to_owned(),
             given: true,
             unrestarted: None,
+            core: None,
         }),
     );
     let revoking = drawn(Inventory::of(Vec::new()).revoking(

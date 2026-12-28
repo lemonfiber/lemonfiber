@@ -90,7 +90,7 @@ pub struct Member<'a> {
     pub egressed: bool,
     /// Whether it is a fence the operator lets a service behind it reach the core through,
     /// which gives it a route off the host whatever its posture.
-    pub opened: bool,
+    pub core: Core,
     /// Where it stands on its plugin's one network of joined siblings.
     pub joins: Joins<'a>,
 }
@@ -102,7 +102,24 @@ impl Member<'_> {
     const fn translated(&self) -> bool {
         (!self.confined && !self.egressed && !self.joins.joined())
             || self.egress_for.is_some()
-            || self.opened
+            || self.core.let_through()
+    }
+}
+
+/// Whether the operator lets a service reach the core from behind a fence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Core {
+    /// Not, or it is behind none.
+    Refused,
+    /// It does.
+    LetThrough,
+}
+
+impl Core {
+    /// Whether it is let through.
+    #[must_use]
+    pub const fn let_through(self) -> bool {
+        matches!(self, Self::LetThrough)
     }
 }
 

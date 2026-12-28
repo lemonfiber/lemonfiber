@@ -221,9 +221,7 @@ pub(super) async fn install(
             awaits = took_up(ctx, &stack_manifest, &would, (stack, path)).await?;
             recipes_ran
                 .extend(claimed::recorded(ctx, &read.manifest, &would, &stack_manifest).await?);
-            if awaits.is_empty() {
-                core = super::granting::reaching::let_in(ctx, &would).await;
-            }
+            core = super::granting::reaching::let_in(ctx, &would, &awaits).await;
         } else {
             put_back = Some(uninstalled(ctx, &would, stack, stamp).await);
         }
