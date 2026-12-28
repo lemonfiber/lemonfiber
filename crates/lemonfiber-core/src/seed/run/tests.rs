@@ -338,13 +338,18 @@ fn broken(wirings: &[Wiring]) -> Option<String> {
     }
 }
 
-/// The wirings whose connection registers a download client into a curator.
+/// What the connection of a wiring handing a curator a client's completed folder holds.
+const COMPLETED: &str = "'s completed folder into ";
+
+/// The wirings whose connection registers a download client into a curator, those handing
+/// one the client's completed folder left out.
 fn download_client_wirings(report: &crate::seed::Report) -> Vec<&crate::seed::Wiring> {
     report
         .wirings
         .iter()
         .filter(|wiring| {
             wiring.connection.contains("into ")
+                && !wiring.connection.contains(COMPLETED)
                 && !matches!(wiring.state, crate::seed::State::Unmatched { .. })
         })
         .collect()
@@ -753,6 +758,7 @@ mod proxies;
 mod publishing;
 mod pulling;
 mod quality;
+mod reached;
 mod recounting;
 mod rendering;
 mod replacing;

@@ -7,7 +7,9 @@
 use std::process::Command;
 
 use super::core::Core;
-use super::{bridged, container, declared, started_with, step, undone, Substitution, USENET};
+use super::{
+    bridged, container, declared, started_with, step, substituted, undone, Substitution, USENET,
+};
 
 /// The domain the household's names are put under, so a name the proxy answers is known
 /// before the stack is started: one a home network resolves, since the proxy publishes its
@@ -49,7 +51,8 @@ enum Serves {
         /// What its JSON answer carries.
         carries: &'static str,
     },
-    /// The page's configuration, from the dashboard's own port.
+    /// The page's configuration, from the dashboard's own port, and the page as a browser
+    /// draws it.
     Shown {
         /// The path asked for.
         path: &'static str,
@@ -75,7 +78,9 @@ pub const FRONTED: Part = Part {
     },
 };
 
-/// The dashboard, proved through the page it serves holding the media server's entry.
+/// The dashboard, proved through the page it serves holding the media server's entry, and,
+/// for it and for the one it stands in for, a browser drawing every picture on the page from
+/// the stack alone and finding every service that runs up.
 pub const SHOWN: Part = Part {
     forms: &["full"],
     connection: Connection::Named("The dashboard's panels"),
@@ -114,17 +119,28 @@ pub const WATCHED: Part = Part {
 ///
 /// At the first step that does not come to what it should, naming it and what was said.
 pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
-    let Some(core) = started_with(
-        root,
-        (
-            part.forms,
-            &[(lemonfiber_manifest::container::DOMAIN, DOMAIN)],
-        ),
-        USENET.protocol,
-        std::slice::from_ref(substitution),
-    ) else {
+    let household = bridged();
+    assert!(household.is_some(), "no address the household reaches");
+    let Some(household) = household else {
         return;
     };
+    let answering = answering(part.serves, &substitution.stands_in_for, &household);
+    let settings: Vec<(&str, &str)> =
+        std::iter::once((lemonfiber_manifest::container::DOMAIN, DOMAIN))
+            .chain(
+                answering
+                    .iter()
+                    .map(|(setting, host)| (setting.as_str(), host.as_str())),
+            )
+            .collect();
+    let Some(core) = started_with(root, (part.forms, &settings), USENET.protocol, &[]) else {
+        return;
+    };
+    if let Serves::Shown { entry, .. } = part.serves {
+        let drawn = drawn(&substitution.stands_in_for, &household, entry.1, &[]);
+        assert!(drawn.is_ok(), "{}: {drawn:?}", substitution.stands_in_for);
+    }
+    substituted(&core, std::slice::from_ref(substitution));
     for service in substitution.passed_over() {
         assert!(
             !running(&service),
@@ -133,14 +149,27 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
         );
     }
     held(&core, part.connection);
-    let household = bridged();
-    assert!(household.is_some(), "no address the household reaches");
-    let Some(household) = household else {
-        return;
-    };
     let served = served(part.serves, substitution, &household, &core);
     assert!(served.is_ok(), "{substitution:?}: {served:?}");
     undone(&core);
+}
+
+/// The setting naming the hosts the dashboard `plugin` answers and what it is given to
+/// answer at `household`, where `serves` has its page loaded there and it answers this
+/// machine's own name alone until told another.
+fn answering(serves: Serves, plugin: &str, household: &str) -> Option<(String, String)> {
+    let Serves::Shown { .. } = serves else {
+        return None;
+    };
+    let port = super::published(plugin, plugin)?;
+    let alone = format!("localhost:{port}");
+    declared(plugin, plugin, "env")?
+        .as_table()?
+        .values()
+        .find(|value| value.get("default").and_then(toml::Value::as_str) == Some(alone.as_str()))?
+        .get("setting")?
+        .as_str()
+        .map(|setting| (setting.to_owned(), format!("{household}:{port}")))
 }
 
 /// Every connection `connection` names in the report of a seed run again, held to there
@@ -236,13 +265,76 @@ fn served(
             let answered = fetched(&format!("http://{household}:{port}{path}"), &[])?;
             let titles = titles(&answered)?;
             if titles.contains(&named) {
-                Ok(())
+                let stopped = substitution.passed_over();
+                drawn(&substitution.plugin, household, service, &stopped)
             } else {
                 Err(format!("no entry {named} among {titles:?}"))
             }
         }
         Serves::Held => Ok(()),
         Serves::Watched => watched(core, &substitution.plugin),
+    }
+}
+
+/// The browser the page is loaded in, which the runner's image carries.
+const BROWSER: &str = "google-chrome";
+
+/// What a browser asked and drew of the page the dashboard `plugin` serves `household`, held
+/// to it asking no other host for anything, drawing every picture it shows, drawing the one
+/// of `service`, and each service it asks whether it is up, but one of `stopped`, coming back
+/// up.
+///
+/// # Errors
+///
+/// What it asked, left undrawn or found down, or why the page could not be loaded.
+fn drawn(plugin: &str, household: &str, service: &str, stopped: &[String]) -> Result<(), String> {
+    let port =
+        super::published(plugin, plugin).ok_or_else(|| format!("{plugin} publishes no port"))?;
+    let page = format!("http://{household}:{port}/");
+    let loaded = Command::new("node")
+        .arg(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/substitutes/live/page.mjs"),
+        )
+        .args([BROWSER, &page])
+        .output()
+        .map_err(|why| format!("node: {why}"))?;
+    let said = String::from_utf8_lossy(&loaded.stdout);
+    let read: serde_json::Value = serde_json::from_str(said.trim()).map_err(|why| {
+        format!(
+            "{page}: {why}: {said}{}",
+            String::from_utf8_lossy(&loaded.stderr)
+        )
+    })?;
+    let named = |field: &str| -> Vec<&str> {
+        read.get(field)
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+            .collect()
+    };
+    let picture = format!("{service}.png");
+    let down: Vec<&str> = named("down")
+        .into_iter()
+        .filter(|check| {
+            !stopped
+                .iter()
+                .any(|one| check.contains(&format!("//{one}:")))
+        })
+        .collect();
+    if named("up").is_empty() || !down.is_empty() {
+        return Err(format!("{page} finds {down:?} down: {read}"));
+    }
+    if named("outside").is_empty()
+        && named("undrawn").is_empty()
+        && named("drawn").iter().any(|at| at.contains(&picture))
+    {
+        Ok(())
+    } else {
+        Err(format!(
+            "{page} shows no {picture} from the stack alone: {read}"
+        ))
     }
 }
 
@@ -331,14 +423,19 @@ fn json_carrying(answered: &str, key: &str) -> Result<(), String> {
         .ok_or_else(|| format!("no {key} in {answered}"))
 }
 
-/// The title of every entry in every section of the dashboard's page.
+/// The title of every entry in every section of the dashboard's page, which is JSON beneath
+/// the comment it may open with.
 ///
 /// # Errors
 ///
 /// Where the page does not read as JSON.
 fn titles(page: &str) -> Result<Vec<String>, String> {
+    let json: String = page
+        .lines()
+        .skip_while(|line| line.starts_with('#'))
+        .collect();
     let page: serde_json::Value =
-        serde_json::from_str(page).map_err(|why| format!("{why}: {page}"))?;
+        serde_json::from_str(&json).map_err(|why| format!("{why}: {page}"))?;
     Ok(page
         .get("sections")
         .and_then(serde_json::Value::as_array)

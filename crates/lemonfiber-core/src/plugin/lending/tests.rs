@@ -281,8 +281,8 @@ fn told() -> Option<(crate::plugin::Installed, crate::plugin::Placed)> {
         .find(|one| one.first_party.plugin == TELEVISION.plugin)?
         .copy
         .replacen(
-            "[[service]]\nid          = \"sonarr\"\n",
-            "[[service]]\nid          = \"sonarr\"\nstand_ins   = { \"mirror.sonarr.tv\" = \"mirror.json\" }\n",
+            "stand_ins   = { ",
+            "stand_ins   = { \"mirror.sonarr.tv\" = \"mirror.json\", ",
             1,
         )
         .replacen(
