@@ -286,37 +286,14 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     published::retire_keys(ctx, &fillers).await;
     wirings.extend(crossing::unhanded(ctx, &manifest, &installed, &fillers));
 
-    // The subtitle finder, told which curators to watch. Until it is, it has nothing
-    // to look at, and a household gets subtitles for nothing — which looks exactly
-    // like releases that happen to have none.
-    wirings.extend(ctx.step(subtitles::seed_subtitles(ctx, &fillers)).await);
-    wirings.extend(ctx.step(quality::seed_quality(ctx, &fillers)).await);
-    wirings.extend(ctx.step(routing_out::seed_route_out(ctx, &fillers)).await);
-
     wirings.extend(
-        fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, &baseline).await,
-    );
-    wirings.extend(
-        ctx.step(showing::seed_page(
+        seed_surroundings(
             ctx,
-            &manifest.services,
-            &installed,
+            (&manifest.services, &installed, &watched),
             &fillers,
-        ))
+            &baseline,
+        )
         .await,
-    );
-    wirings.extend(
-        ctx.step(watching::seed_watcher(ctx, &watched, &fillers))
-            .await,
-    );
-    wirings.extend(
-        ctx.step(rendering::seed_renderer(ctx, &fillers, false))
-            .await,
-    );
-    let told_at = crate::notify::events::address(ctx);
-    wirings.extend(
-        ctx.step(recounting::seed_events(ctx, &fillers, told_at))
-            .await,
     );
 
     // Persist what this pass recorded as the baseline a later run compares against —
@@ -347,6 +324,47 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         stopped: shut.stopped,
         unstopped: shut.left,
     })
+}
+
+/// What reads the wired stack: the subtitle finder, the quality sync, the way out, the proxy,
+/// the dashboard, the outside watcher, the renderer and what hears of its events.
+async fn seed_surroundings(
+    ctx: &Ctx,
+    (services, installed, watched): (
+        &[lemonfiber_manifest::Service],
+        &[crate::plugin::Installed],
+        &Watched,
+    ),
+    fillers: &crate::wiring::Fillers,
+    baseline: &crate::baseline::Baseline,
+) -> Vec<crate::seed::Wiring> {
+    let mut wirings = Vec::new();
+    // The subtitle finder, told which curators to watch. Until it is, it has nothing
+    // to look at, and a household gets subtitles for nothing — which looks exactly
+    // like releases that happen to have none.
+    wirings.extend(ctx.step(subtitles::seed_subtitles(ctx, fillers)).await);
+    wirings.extend(ctx.step(quality::seed_quality(ctx, fillers)).await);
+    wirings.extend(ctx.step(routing_out::seed_route_out(ctx, fillers)).await);
+
+    wirings.extend(fronting::seed_routes(ctx, services, installed, fillers, baseline).await);
+    wirings.extend(
+        ctx.step(showing::seed_page(ctx, services, installed, fillers))
+            .await,
+    );
+    wirings.extend(
+        ctx.step(watching::seed_watcher(ctx, watched, fillers))
+            .await,
+    );
+    wirings.extend(
+        ctx.step(rendering::seed_renderer(ctx, fillers, false))
+            .await,
+    );
+    let told_at = crate::notify::events::address(ctx);
+    wirings.extend(
+        ctx.step(recounting::seed_events(ctx, fillers, told_at))
+            .await,
+    );
+    wirings
 }
 
 /// The curators the request service hands a request to. Without this the household can
