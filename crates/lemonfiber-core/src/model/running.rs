@@ -19,6 +19,20 @@ pub struct Forwarded {
     pub pushed: bool,
 }
 
+/// A container the engine holds for the project of a service neither the project nor the
+/// operator's overlay declares.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct LeftOver {
+    /// The service the engine reports it under.
+    pub service: String,
+    /// The command that removes it.
+    pub remove: String,
+    /// Whether a start takes away the network it runs on, because a network of the project
+    /// needs its addresses.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cut_off: bool,
+}
+
 /// What a lifecycle command did, or would have done.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct LifecycleReport {
@@ -113,11 +127,12 @@ pub struct LifecycleReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unvetted: Option<Unvetted>,
     /// Each part this release installs as a plugin that the stack still runs as its own
-    /// service: a move in place on offer, named by every start and taken by none.
+    /// service, a move in place on offer, and each plugin installed at another copy than
+    /// this release's, an update of it on offer: named by every start and taken by none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub moves: Vec<crate::app::plugins::MoveOffered>,
-    /// Each of lemonfiber's own guards this act moved onto its plugin, or on a rehearsal
-    /// would move, for good and with no yes of its own; one it could not move stays on
+    /// Each of lemonfiber's own guards this act moved onto its plugin or brought to this
+    /// release's copy of it, or on a rehearsal would, for good and with no yes of its own; one it could not move stays on
     /// offer and says why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guards: Vec<crate::update::run::Moved>,
@@ -145,6 +160,15 @@ pub struct LifecycleReport {
     /// guard is filled and it is. Absent for every other action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passing: Option<String>,
+    /// What it means for the household that this start takes the pass service's container
+    /// away, or on a rehearsal would, because the project no longer runs one: in words, with
+    /// why. Absent for every other action.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwatched: Option<String>,
+    /// Each container of the project whose service neither the project nor the operator's
+    /// overlay declares, which lemonfiber leaves alone. Empty for every action but a start.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_over: Vec<LeftOver>,
     /// Why the addresses of the engine's host were not asked or not kept for a fence, where
     /// a service is fenced and they were not; on a rehearsal, that a start asks the engine
     /// first. Absent for every other action.
@@ -154,6 +178,11 @@ pub struct LifecycleReport {
     /// words naming it and why. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unfenced: Vec<String>,
+    /// Each running service the project places behind a fence that this act left running
+    /// outside it, since it does not reach the service or holds it back. Empty for every
+    /// action but a start and a restart, and on a rehearsal.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outside_fence: Vec<String>,
     /// Each service declaring egress a start holds back because no egress can be written
     /// for it, in words naming it and why. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

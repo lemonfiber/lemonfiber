@@ -1,0 +1,8 @@
+# Every copy of a plugin an earlier release pinned that must not be trusted any more. A
+# plugin installed at one is a third party's until `lemonfiber update stack` replaces it, and
+# the doctor names it with the reason.
+#
+# [[withdrawn]]
+# id      = "the plugin's id"
+# release = "a release whose bundle pinned the copy"
+# reason  = "why, in words an operator reads"

@@ -157,6 +157,9 @@ pub struct AdoptReport {
     /// mounted nothing worth capturing. Present on an adoption that went through,
     /// because an operator told a backup was taken is owed the path to it.
     pub backed_up: Option<std::path::PathBuf>,
+    /// The host paths of those the capture does not hold, because no file was there to
+    /// copy.
+    pub not_backed_up: Vec<String>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     ///
     /// Said in a field of its own so that a rehearsal is never told from the real run by

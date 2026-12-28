@@ -23,6 +23,12 @@ mod conforming;
 /// Where the catalogue holding the default bundle lives, from this crate.
 const CATALOGUE: &str = "../../assets/plugins";
 
+/// What earlier releases pinned, generated from their tags, from this crate.
+const EARLIER: &str = "earlier.toml";
+
+/// Every copy withdrawn from what earlier releases pinned, from this crate.
+const WITHDRAWN: &str = "withdrawn.toml";
+
 /// Where what runs of the stack is written, beneath this build's output.
 const CARRIED: &str = "stack";
 
@@ -31,6 +37,7 @@ fn main() {
     let catalogue = Path::new(env!("CARGO_MANIFEST_DIR")).join(CATALOGUE);
     let notices = pictures(&catalogue, &out);
     let held = bundle(&catalogue, &out);
+    earlier(Path::new(env!("CARGO_MANIFEST_DIR")), &held, &out);
     let unpassed = conforming::unpassed(
         &catalogue.join(lemonfiber_bundle::COPIES),
         held.iter().map(|one| one.pin.id.as_str()),
@@ -51,6 +58,71 @@ fn main() {
         (&held, &notices),
         &out,
     );
+}
+
+/// What earlier releases pinned of each plugin in `held`, read from the list and the
+/// withdrawals at `from`, written as Rust into `earlier.rs` in `out`.
+fn earlier(from: &Path, held: &[lemonfiber_bundle::Held], out: &Path) {
+    let read = |file: &str| {
+        let at = from.join(file);
+        println!("cargo::rerun-if-changed={}", at.display());
+        std::fs::read_to_string(&at).unwrap_or_else(|unread| {
+            refuse(
+                "what earlier releases pinned cannot be read",
+                &unread.to_string(),
+                &at,
+            )
+        })
+    };
+    let pins: Vec<lemonfiber_bundle::Pin> = held.iter().map(|one| one.pin.clone()).collect();
+    let copies = lemonfiber_bundle::earlier(&read(EARLIER), &read(WITHDRAWN), &pins)
+        .unwrap_or_else(|refused| {
+            refuse(
+                "what earlier releases pinned is not what a build can carry",
+                &refused.to_string(),
+                from,
+            )
+        });
+    let (mut every, mut trusted) = (String::new(), String::new());
+    for one in held {
+        let _ = writeln!(trusted, "    {},", first_party(one));
+    }
+    for one in &copies {
+        let named = named(&one.id, &one.manifest, &one.tree);
+        let _ = writeln!(
+            every,
+            "    Earlier {{ first_party: {named}, release: {:?}, withdrawn: {:?} }},",
+            one.release, one.withdrawn
+        );
+        if one.withdrawn.is_none() {
+            let _ = writeln!(trusted, "    {named},");
+        }
+    }
+    let text = format!(
+        "/// Every copy the bundle of an earlier release pinned of a plugin this build pins.\n\
+         pub const EARLIER: &[Earlier] = &[\n{every}];\n\n\
+         /// Every copy an installed plugin is trusted as first-party at: each this build\n\
+         /// pins, then each an earlier release pinned that was not withdrawn.\n\
+         pub const TRUSTED: &[FirstParty] = &[\n{trusted}];\n"
+    );
+    if let Err(unwritten) = std::fs::write(out.join("earlier.rs"), text) {
+        eprintln!("error: what earlier releases pinned could not be written: {unwritten}");
+        exit(1);
+    }
+}
+
+/// `one`'s id and digests as the Rust that names them.
+fn first_party(one: &lemonfiber_bundle::Held) -> String {
+    named(
+        &one.pin.id,
+        &one.digest(),
+        one.pin.tree.as_deref().unwrap_or_default(),
+    )
+}
+
+/// A plugin's id and digests as the Rust that names them.
+fn named(id: &str, manifest: &str, tree: &str) -> String {
+    format!("FirstParty {{ plugin: {id:?}, manifest: {manifest:?}, tree: {tree:?} }}")
 }
 
 /// The stack the bundle at `catalogue` declares, with each part it installs kept as its
@@ -172,15 +244,10 @@ fn rust(
     copies: &Path,
 ) -> String {
     let mut pinned = String::new();
-    let mut first_party = String::new();
+    let mut listed = String::new();
     for one in held {
-        let trusted = format!(
-            "FirstParty {{ plugin: {:?}, manifest: {:?}, tree: {:?} }}",
-            one.pin.id,
-            one.digest(),
-            one.pin.tree.as_deref().unwrap_or_default()
-        );
-        let _ = writeln!(first_party, "    {trusted},");
+        let trusted = first_party(one);
+        let _ = writeln!(listed, "    {trusted},");
         let _ = writeln!(
             pinned,
             "    Pinned {{ first_party: {trusted}, origin: {:?}, release: {:?}, revision: {:?}, fills: &{:?}, copy: {:?}, stage: {}, profile: {:?}, files: &[{}], keys: &[{}] }},",
@@ -199,7 +266,7 @@ fn rust(
         "/// Every first-party plugin the bundle pins, with the copy of its manifest.\n\
          pub const PINNED: &[Pinned] = &[\n{pinned}];\n\n\
          /// Every first-party plugin this build embeds, by id and manifest digest.\n\
-         pub const FIRST_PARTY: &[FirstParty] = &[\n{first_party}];\n\n\
+         pub const FIRST_PARTY: &[FirstParty] = &[\n{listed}];\n\n\
          /// The image a fence runs, pinned by its digest, where the bundle pins one.\n\
          pub const FENCE: Option<&str> = {fence:?};\n\n\
          /// The image an egress runs, pinned by its digest, where the bundle pins one.\n\

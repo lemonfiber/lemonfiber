@@ -58,7 +58,7 @@ use crate::spoken::Audience;
 const FAILED: StatusCode = StatusCode::INTERNAL_SERVER_ERROR;
 
 /// The reads this surface answers: every read [`OFFERED`] names, each carried out by
-/// [`reading`] under its own name, and the ones that answer with something other than
+/// `reading` under its own name, and the ones that answer with something other than
 /// an envelope.
 #[must_use]
 pub fn routes() -> Serves<Serving> {

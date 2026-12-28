@@ -399,3 +399,39 @@ async fn a_start_on_an_engine_that_lists_no_containers_is_decided_by_the_rules_u
         ]
     );
 }
+
+/// A start of one service leaves every other running as it was, and names each of them that
+/// runs outside the fence the project places it behind; the doctor fails for them until one
+/// start puts them behind it.
+#[tokio::test]
+async fn a_start_of_one_service_names_each_other_still_outside_its_fence() {
+    let machine = Machine::running("unheld-outside", &[FENCED, UNCLAIMED], &Proving::fencing());
+    let start = Action::Start(vec![UNCLAIMED.to_owned()]);
+
+    let report = Box::pin(crate::app::engine::lifecycle(&machine.ctx, &form(), &start)).await;
+    let narrowing = crate::doctor::Narrowing::parse("services.outside-fence");
+    let found = Box::pin(crate::app::engine::diagnose(
+        &machine.ctx,
+        &narrowing.unwrap_or_else(|| unreachable!("a check is named by its identifier")),
+        false,
+    ))
+    .await;
+
+    assert_eq!(
+        report
+            .as_ref()
+            .ok()
+            .map(|report| report.outside_fence.clone()),
+        Some(vec![FENCED.to_owned()]),
+        "{report:?}"
+    );
+    assert!(
+        found
+            .as_ref()
+            .is_ok_and(|report| report.findings.iter().any(|one| matches!(
+                &one.verdict,
+                crate::doctor::Verdict::Fail(problem) if problem.summary.contains(FENCED)
+            ))),
+        "{found:?}"
+    );
+}

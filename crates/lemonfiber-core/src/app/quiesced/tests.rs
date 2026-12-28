@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{required, stack, Stack};
+use super::{of, required, Stack};
 use crate::app::Ctx;
 use crate::error::Code;
 use crate::ports::docker::{Engine, Health, Lifecycle};
@@ -23,14 +23,14 @@ fn engine(lifecycle: Lifecycle) -> Arc<dyn Engine> {
 #[tokio::test]
 async fn a_stack_with_nothing_running_may_be_touched() {
     let ctx = ctx(engine(Lifecycle::Exited));
-    assert_eq!(stack(&ctx).await, Stack::Stopped);
+    assert_eq!(of(&ctx, &ctx.settings.project).await, Stack::Stopped);
     assert!(required(&ctx, ASKED, "backup").await.is_ok());
 }
 
 #[tokio::test]
 async fn a_running_stack_is_refused_and_told_to_stop_first() {
     let ctx = ctx(engine(Lifecycle::Running));
-    assert_eq!(stack(&ctx).await, Stack::Running);
+    assert_eq!(of(&ctx, &ctx.settings.project).await, Stack::Running);
     let refusal = required(&ctx, ASKED, "backup")
         .await
         .err()
@@ -45,11 +45,22 @@ async fn a_running_stack_is_refused_and_told_to_stop_first() {
 }
 
 #[tokio::test]
+async fn a_paused_or_restarting_stack_is_refused_as_a_running_one() {
+    for lifecycle in [Lifecycle::Paused, Lifecycle::Restarting] {
+        let ctx = ctx(engine(lifecycle));
+        assert!(
+            required(&ctx, ASKED, "backup").await.is_err(),
+            "{lifecycle:?}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn an_engine_that_will_not_answer_is_refused_as_firmly_as_a_running_stack() {
     // Failing closed: unable to prove nothing is writing is not the same as
     // knowing nothing is, and only one of the two is safe to act on.
     let ctx = ctx(Arc::new(Reporting::absent()));
-    assert_eq!(stack(&ctx).await, Stack::Unknown);
+    assert_eq!(of(&ctx, &ctx.settings.project).await, Stack::Unknown);
     let refusal = required(&ctx, ASKED, "restore")
         .await
         .err()

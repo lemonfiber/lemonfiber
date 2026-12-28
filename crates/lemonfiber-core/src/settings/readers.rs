@@ -215,7 +215,8 @@ pub(crate) fn texts(needs: &choices::Needs) -> BTreeMap<String, Vec<String>> {
         .collect()
 }
 
-/// Every setting and secret `manifest`'s services and `installed`'s read, with what each
+/// Every setting and secret `installed`'s services, and those of `manifest` the project still
+/// writes an entry for, read, with what each
 /// reference needs and every value a setting accepts, as `recorded` says what each
 /// setting holds.
 pub(crate) fn readers(
@@ -224,7 +225,7 @@ pub(crate) fn readers(
     recorded: &dyn Fn(&str) -> Option<String>,
 ) -> Readers {
     let mut readers = Readers::default();
-    for service in &manifest.services {
+    for service in crate::project::written(manifest, installed) {
         let container = service.container();
         readers.add(container.id, container.namespace, container.env, recorded);
         if let Some(schedule) = &service.schedule {

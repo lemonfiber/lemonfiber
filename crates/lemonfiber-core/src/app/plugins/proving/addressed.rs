@@ -35,6 +35,25 @@ impl Addressed {
         }
     }
 
+    /// What it addresses of the project on disk: each service of `installed`, and what is
+    /// written beside them where that project declares it, since the engine refuses to take
+    /// anything away where one it is named is not declared; everything where none is on disk.
+    pub(super) fn standing(&self, ctx: &Ctx, installed: &Installed) -> Vec<String> {
+        let declared =
+            crate::app::project::held(ctx).map(|text| crate::project::document::declared(&text));
+        self.services
+            .iter()
+            .filter(|service| {
+                declared.as_ref().is_none_or(|all| all.contains(service))
+                    || installed
+                        .services
+                        .iter()
+                        .any(|placed| placed.service == **service)
+            })
+            .cloned()
+            .collect()
+    }
+
     /// What it addresses but each of `held` and the egress and the fence written beside each of
     /// them.
     pub(super) fn but(&self, held: &[String]) -> Vec<String> {

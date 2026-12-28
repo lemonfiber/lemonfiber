@@ -313,6 +313,11 @@ stack-moved:
     python3 scripts/what_the_stack_moved_on.py --self-test
     python3 scripts/what_the_stack_moved_on.py
 
+# What the bundle of each earlier release pinned, written from the released tags. A
+# plugin installed at one of those copies stays trusted until the stack is updated.
+earlier:
+    python3 scripts/what_earlier_releases_pinned.py --write
+
 # `scripts/` decides whether a tagged build can be trusted, whether the installer
 # places the binary it verified, and whether each job runs the compiler the manifest
 # promises. Several prove their own claims against a tree that has lost one, which is
@@ -339,6 +344,7 @@ scripts:
     python3 scripts/the_gate_a_tag_must_pass.py --self-test
     python3 scripts/verify_dist_installer.py --self-test
     python3 scripts/the_installer_refuses_what_it_cannot_check.py --self-test
+    python3 scripts/what_earlier_releases_pinned.py --self-test
     python3 scripts/the_templates_name_the_image.py --self-test
     python3 scripts/the_templates_name_the_image.py --check
     python3 scripts/the_tag_a_shell_never_sees.py --self-test

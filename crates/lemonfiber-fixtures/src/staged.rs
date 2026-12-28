@@ -155,7 +155,8 @@ impl Machine {
         self
     }
 
-    /// The same machine, with Compose refusing the start that puts the stack back.
+    /// The same machine, with Compose refusing the start that puts the stack back: the
+    /// second one naming a service, or the second invocation that names none.
     ///
     /// The run has finished by then and every step of it has succeeded, so this is
     /// the stack failing to come back rather than the update failing.
@@ -202,7 +203,9 @@ impl Machine {
             exit: None,
             entry: None,
             networks: Vec::new(),
+            inside: None,
             image_id: String::new(),
+            one_off: false,
         }
     }
 
@@ -255,10 +258,24 @@ fn run(fake: &Machine, argv: &[String]) -> Result<Output, RunFailure> {
             .and_then(|mut said| said.take())
             .unwrap_or_else(|| Ok(spoke("")));
     };
+    if argv.iter().any(|word| word == "stop") {
+        let _ = fake
+            .started
+            .lock()
+            .map(|mut started| started.retain(|one| !argv.contains(one)));
+        return Ok(spoke(""));
+    }
     if let Some(said) = fake.start.lock().ok().and_then(|mut start| start.take()) {
         return said;
     }
-    if let Ok(mut started) = fake.started.lock() {
+    let again = fake.started().contains(&service);
+    if let Some(said) = again
+        .then(|| fake.bringing_back.lock().ok()?.take())
+        .flatten()
+    {
+        return said;
+    }
+    if let Some(mut started) = fake.started.lock().ok().filter(|_| !again) {
         started.push(service);
     }
     Ok(spoke(""))

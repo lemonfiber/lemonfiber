@@ -167,12 +167,8 @@ pub(crate) async fn up(
 /// leave more behind than one that carried on and said what it could not do.
 pub(crate) async fn removed(ctx: &Ctx, installed: &Installed, stack: &Path) -> bool {
     let addressed = Addressed::of(ctx, installed);
-    let command = invocation(
-        ctx,
-        &addressed,
-        stack,
-        &Action::Remove(addressed.services.clone()),
-    );
+    let standing = addressed.standing(ctx, installed);
+    let command = invocation(ctx, &addressed, stack, &Action::Remove(standing));
     matches!(ctx.seams.runner.run(&command).await, Ok(output) if output.succeeded())
 }
 

@@ -17,6 +17,7 @@ use rustls::crypto::{verify_tls12_signature, verify_tls13_signature, CryptoProvi
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{CertificateError, DigitallySignedStruct, SignatureScheme};
 
+pub mod certificate;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fake;
 mod https;
@@ -118,6 +119,11 @@ impl ServerCertVerifier for Pinned {
 /// reachable, or where TLS could not be set up.
 #[must_use]
 pub fn client(pins: &[String], within: Option<Duration>) -> Option<reqwest::Client> {
+    building(pins, within)?.build().ok()
+}
+
+/// What [`client`] builds its client from; nothing where it builds none.
+fn building(pins: &[String], within: Option<Duration>) -> Option<reqwest::ClientBuilder> {
     if pins.is_empty() {
         return None;
     }
@@ -136,12 +142,10 @@ pub fn client(pins: &[String], within: Option<Duration>) -> Option<reqwest::Clie
         .https_only(true)
         .redirect(reqwest::redirect::Policy::none())
         .no_proxy();
-    match within {
+    Some(match within {
         Some(within) => builder.timeout(within),
         None => builder,
-    }
-    .build()
-    .ok()
+    })
 }
 
 /// Whether a handshake to `base` presents exactly the certificate whose SHA-256 is `pin`,
@@ -150,11 +154,25 @@ pub fn client(pins: &[String], within: Option<Duration>) -> Option<reqwest::Clie
 /// Any answer the server makes over that handshake counts, whatever its status: the
 /// question is what it presents, not what it serves.
 pub async fn presents(base: &Https, pin: &str, within: Duration) -> bool {
-    let asked = client(&[pin.to_owned()], Some(within))
-        .map(|client| client.head(base.as_url().clone()).send());
-    futures_util::future::OptionFuture::from(asked)
-        .await
-        .is_some_and(|answered| answered.is_ok())
+    presented(base, pin, within).await.is_some()
+}
+
+/// The DER encoding of the certificate a handshake to `base` presents, where its SHA-256 is
+/// `pin`, the server given `within` to answer; nothing where it presents another or none.
+///
+/// It is read as [`presents`] reads it, for a caller handing the certificate to what trusts
+/// a whole one rather than its SHA-256.
+pub async fn presented(base: &Https, pin: &str, within: Duration) -> Option<Vec<u8>> {
+    let client = building(&[pin.to_owned()], Some(within))?
+        .tls_info(true)
+        .build()
+        .ok()?;
+    let answered = client.head(base.as_url().clone()).send().await.ok()?;
+    answered
+        .extensions()
+        .get::<reqwest::tls::TlsInfo>()?
+        .peer_certificate()
+        .map(<[u8]>::to_vec)
 }
 
 #[cfg(test)]

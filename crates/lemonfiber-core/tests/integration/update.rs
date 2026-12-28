@@ -18,11 +18,13 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use lemonfiber_core::app::{Command, Ctx, Outcome, Waiting};
-use lemonfiber_core::archive::{Archive, Archiving, Fault as ArchiveFault, Reader, Space, Vault};
+use lemonfiber_core::archive::{
+    Archive, Archiving, Fault as ArchiveFault, Found, Reader, Space, Vault,
+};
 use lemonfiber_core::backup::{Existing, Item, Manifest as BackupManifest};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
-use lemonfiber_core::ports::docker::{Engine, Image};
+use lemonfiber_core::ports::docker::{Engine, Health, Image, Lifecycle};
 use lemonfiber_core::ports::process::Runner;
 use lemonfiber_core::update::run::Asked;
 use lemonfiber_core::update::{Applied, Ending, Reversal};
@@ -30,6 +32,7 @@ use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::staged::{Coming, Machine};
+use lemonfiber_fixtures::support::Reporting;
 
 /// A version of the curator behind the one the manifest pins.
 const CURATOR_BEHIND: &str = "4.0.14";
@@ -71,6 +74,9 @@ impl Archive for Kept {
             needed: 0,
             available: 1 << 30,
         })
+    }
+    async fn found(&self, items: &[Item]) -> Result<Vec<Found>, ArchiveFault> {
+        Ok(vec![Found::Held; items.len()])
     }
     async fn write(
         &self,
@@ -125,6 +131,15 @@ fn pulled(image: &str, tag: &str) -> Image {
         bytes: 1,
         projects: vec!["lemonfiber".to_owned()],
     }
+}
+
+/// `machine`, running `services` until the run stops the stack.
+fn running(machine: Arc<Machine>, services: &[&str]) -> Arc<Machine> {
+    machine.beside(Arc::new(Reporting::holding(
+        services,
+        Lifecycle::Running,
+        Health::Healthy,
+    )))
 }
 
 /// The images a stack standing behind its pins would report.

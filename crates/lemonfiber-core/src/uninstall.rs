@@ -13,7 +13,7 @@
 //! disk cannot be spent on another.
 //!
 //! What this module holds is the vocabulary and the judgements over it. Gathering the
-//! facts is [`crate::uninstall::run`], which is where the engine, the filesystem and
+//! facts is `crate::uninstall::run`, which is where the engine, the filesystem and
 //! the walk are reached.
 
 mod foreign;
@@ -183,6 +183,9 @@ pub enum Removal {
         gone: Vec<String>,
         /// The credentials this destroyed, said rather than left to be inferred.
         credentials: Vec<String>,
+        /// Whether no backup was made of the configuration this destroyed, because no file
+        /// of it was there to copy.
+        not_backed_up: bool,
     },
     /// Some of it could not be removed, and each of those is named with how to
     /// finish it by hand.
@@ -191,6 +194,9 @@ pub enum Removal {
         gone: Vec<String>,
         /// The credentials this destroyed.
         credentials: Vec<String>,
+        /// Whether no backup was made of the configuration this destroyed, because no file
+        /// of it was there to copy.
+        not_backed_up: bool,
         /// What is still there, and how to remove it.
         left: Vec<Left>,
     },

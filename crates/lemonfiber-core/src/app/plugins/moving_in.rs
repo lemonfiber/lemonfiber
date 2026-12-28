@@ -1,5 +1,6 @@
-//! The parts the bundle installs that this stack still runs as its own service: each a
-//! move in place on offer, where the service has run on this machine.
+//! The parts the bundle installs that this stack still runs as its own service, each a move
+//! in place on offer where the service has run on this machine; and the plugins installed at
+//! another copy than the one this build pins, each an update of it on offer.
 
 use std::path::PathBuf;
 
@@ -14,15 +15,32 @@ use crate::doctor::moving::Offers;
 use crate::error::Problem;
 use crate::plugin::Installed;
 
-/// A move in place the bundle offers: the plugin and the stack's own service of its id it
-/// would take the place of.
+/// What an update of the stack brings to the copy this build pins: a part taking the place
+/// of the stack's own service of its id, or, where [`Self::from`] says so, a plugin
+/// installed at another copy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct MoveOffered {
     /// The plugin the bundle installs.
     pub plugin: String,
     /// The stack's own service it would take the place of, under the same container name,
-    /// configuration directory, data and names.
+    /// configuration directory, data and names; for a plugin installed already, its first
+    /// service.
     pub service: String,
+    /// The version installed, where the plugin is installed at another copy than the one
+    /// this build pins and is updated rather than moved in place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    /// The lemonfiber release the installed copy came with, where one pinned it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shipped_in: Option<String>,
+    /// Why the installed copy is not trusted any more, where it was withdrawn: it is handed
+    /// no credential until it is updated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub withdrawn: Option<String>,
+    /// Each service the update moves to another version of what it runs, with what taking
+    /// that step means, where an update read it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<crate::update::Change>,
     /// The part's adapter that writes the configuration the service reads, where one does:
     /// it runs only once the move is taken, so until then the service starts without what
     /// that configuration holds, the credentials it reaches other services with included.
@@ -60,9 +78,36 @@ pub fn offered(
             approvals: Vec::new(),
             plugin: one.first_party.plugin.to_owned(),
             service: one.first_party.plugin.to_owned(),
+            from: None,
+            shipped_in: None,
+            withdrawn: None,
+            changes: Vec::new(),
             configured_by: configuring(one.copy, one.first_party.plugin),
         })
         .collect()
+}
+
+/// Every plugin of `installed` this build pins at another copy, each an update on offer.
+fn behind(installed: &[Installed]) -> impl Iterator<Item = MoveOffered> + '_ {
+    installed.iter().filter_map(|one| {
+        let behind = crate::plugin::first_party::behind(one)?;
+        Some(MoveOffered {
+            plugin: one.plugin.clone(),
+            service: one
+                .services
+                .iter()
+                .find(|placed| placed.service == one.plugin)
+                .or_else(|| one.services.first())
+                .map_or_else(|| one.plugin.clone(), |placed| placed.service.clone()),
+            from: Some(one.version.clone()),
+            shipped_in: behind.release.map(str::to_owned),
+            withdrawn: behind.withdrawn.map(str::to_owned),
+            changes: Vec::new(),
+            configured_by: None,
+            taking: Vec::new(),
+            approvals: Vec::new(),
+        })
+    })
 }
 
 /// Every part `pinned` installs whose plugin is not among `installed`.
@@ -136,12 +181,19 @@ fn configuring(copy: &str, service: &str) -> Option<String> {
 /// plugin already installed would be one nothing can take.
 ///
 /// lemonfiber's own guards are not among them: they move with the next act that keeps
-/// the stack running ([`super::guarding`]), never with an update's yes.
+/// the stack running ([`super::guarding`]), never with an update's yes. One installed at
+/// another copy whose capability the operator gave to another filler is, since no such act
+/// updates it.
 pub(crate) async fn on_offer(ctx: &Ctx, manifest: &Manifest) -> Vec<MoveOffered> {
+    let chosen = crate::app::targets::chosen_fillers(ctx);
     all_on_offer(ctx, manifest)
         .await
         .into_iter()
-        .filter(|offered| !super::guarding::guards(&offered.plugin))
+        .filter(|offered| {
+            !super::guarding::guards(&offered.plugin)
+                || (offered.from.is_some()
+                    && super::guarding::left_to_an_update(&offered.plugin, &chosen))
+        })
         .collect()
 }
 
@@ -155,7 +207,9 @@ pub(crate) async fn all_on_offer(ctx: &Ctx, manifest: &Manifest) -> Vec<MoveOffe
 async fn here(ctx: &Ctx, services: &[Service]) -> Result<Vec<MoveOffered>, Box<Problem>> {
     let register = super::read(ctx)?;
     let ran = Ran::here(ctx).await;
-    Ok(offered(PINNED, services, register.installed(), &ran))
+    let mut every = offered(PINNED, services, register.installed(), &ran);
+    every.extend(behind(register.installed()));
+    Ok(every)
 }
 
 /// This machine's moves on offer against a stack's services, read each time it is asked.
