@@ -92,28 +92,43 @@ pub(super) fn giving(given: &Given, rehearsed: bool) -> Lines {
     lines
 }
 
-/// Every key of `keys`: whose it is, what it opens, and what stops it.
-pub(super) fn keyed(keys: &[CoreKey]) -> Lines {
+/// Every key of `keys`: whose it is, what it opens, and what stops it; and why some may be
+/// missing, where `unread` says.
+pub(super) fn keyed(keys: &[CoreKey], unread: Option<&str>) -> Lines {
     let mut lines = Lines::default();
-    if keys.is_empty() {
-        return lines;
+    if !keys.is_empty() {
+        lines.spaced("Keys lemonfiber made for a service, which open one thing each:");
     }
-    lines.spaced("Keys lemonfiber made for a plugin's service, which open one thing each:");
     for key in keys {
-        let left = if key.managed {
-            ""
-        } else {
-            ", and you declared it unmanaged, so it gets no other"
+        let left = match (&key.plugin, key.managed) {
+            (None, _) => ", though nothing installed here brings it",
+            (Some(_), true) => "",
+            (Some(_), false) => ", and you declared it unmanaged, so it gets no other",
         };
         lines.put(format!(
-            "  {} of the plugin {}, to {}{left}; {} drops it",
-            plain(&key.service),
-            plain(&key.plugin),
+            "  {}, to {}{left}; {} drops it",
+            whose(key),
             key.purpose(),
             plain(&key.revoke)
         ));
     }
+    if let Some(why) = unread {
+        lines.spaced(format!(
+            "Some keys lemonfiber made for a service could not be read, so they are not listed \
+             and open nothing until they can be: {}",
+            plain(why)
+        ));
+    }
     lines
+}
+
+/// The service `key` was made for, and its plugin where one brings it.
+fn whose(key: &CoreKey) -> String {
+    let service = plain(&key.service);
+    match &key.plugin {
+        Some(plugin) => format!("{service} of the plugin {}", plain(plugin)),
+        None => service,
+    }
 }
 
 /// What stopping a plugin reaching lemonfiber came to, or would come to, and how the reading is
@@ -133,10 +148,9 @@ pub(super) fn revoking(revoked: &Revoked, rehearsed: bool) -> Lines {
         }
         for key in &revoked.keys {
             lines.spaced(format!(
-                "This drops the key lemonfiber made for {} of {}: it opens nothing from then on, \
-                 so lemonfiber can no longer {} through it until it has a new one.",
-                plain(&key.service),
-                plain(&key.plugin),
+                "This drops the key lemonfiber made for {}: it opens nothing from then on, so \
+                 lemonfiber can no longer {} through it until it has a new one.",
+                whose(key),
                 stops(key.opens == Opens::Metrics)
             ));
         }
@@ -171,6 +185,10 @@ fn dropped(key: &CoreKey, fenced: bool) -> Lines {
         "The old key of {} opens nothing any more.",
         plain(&key.service)
     ));
+    let Some(plugin) = &key.plugin else {
+        lines.put("  Nothing installed here brings it, so it gets no new one.");
+        return lines;
+    };
     lines.put(format!(
         "  Until it has a new one, lemonfiber can no longer {} through it.",
         stops(key.opens == Opens::Metrics)
@@ -183,7 +201,7 @@ fn dropped(key: &CoreKey, fenced: bool) -> Lines {
         lines.put(format!(
             "  It gets a new one once you let it through again: {}.",
             plain(&lemonfiber_core::plugin::grant_command(
-                &key.plugin,
+                plugin,
                 lemonfiber_core::plugin::CORE
             ))
         ));

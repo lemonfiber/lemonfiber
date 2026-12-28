@@ -9,17 +9,28 @@ use lemonfiber_contract::capabilities::{library::curate, metrics::render};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "CredentialCoreKey")]
 pub struct CoreKey {
-    /// The plugin that brings the service.
-    pub plugin: String,
+    /// The plugin that brings the service; absent where nothing installed here does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin: Option<String>,
     /// The service it was made for.
     pub service: String,
     /// What it opens.
     pub opens: Opens,
     /// Whether lemonfiber manages the service, so the next seed makes it a new key once this
-    /// one is dropped and it may reach the core.
+    /// one is dropped and it may reach the core; false where nothing installed here brings it.
     pub managed: bool,
-    /// The command that drops every such key of the plugin.
+    /// The command that drops it, with every other such key of the plugin, or by the service's
+    /// name where nothing installed here brings it.
     pub revoke: String,
+}
+
+/// Every key the core made that the files of keys hold.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CoreKeys {
+    /// Each of them.
+    pub held: Vec<CoreKey>,
+    /// Why some could not be read, where a file of keys could not.
+    pub unread: Option<String>,
 }
 
 /// What a key the core made opens.

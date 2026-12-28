@@ -4,48 +4,110 @@
 use lemonfiber_contract::capabilities::metrics::render;
 use lemonfiber_manifest::Manifest;
 
+use crate::app::putting_back::Noted;
 use crate::app::Ctx;
 use crate::config::store::Failure;
-use crate::credential::{CoreKey, Opens};
+use crate::credential::{CoreKey, CoreKeys, Opens};
 use crate::error::{Diagnose as _, Problem};
 use crate::plugin::{Installed, CORE};
 
-/// Every key the core made for a service of `installed`, beside `stack`, that opens anything.
+/// What a service put back without the key it asks lemonfiber something with needs.
+const KEYLESS: &str = "it holds no key lemonfiber answers to: lemonfiber seed makes it one";
+
+/// What such a service is left as where the operator declared it unmanaged.
+const KEYLESS_BY_HAND: &str = "it holds no key lemonfiber answers to, and you declared it \
+                               unmanaged, so lemonfiber makes it none";
+
+/// Every key the core made that opens anything, by what the files of keys hold, whether or not
+/// a plugin of `installed`, beside `stack`, brings its service: with why each file that could not
+/// be read could not.
+pub(crate) fn held(ctx: &Ctx, stack: &Manifest, installed: &[Installed]) -> CoreKeys {
+    let unmanaged = crate::seed::run::unmanaged(ctx, stack, installed);
+    let files = [
+        (crate::notify::events::keyed(ctx), Opens::Events),
+        (crate::automations::renderer_keyed(ctx), Opens::Metrics),
+    ];
+    let mut held = Vec::new();
+    let mut unread = Vec::new();
+    for (services, opens) in files {
+        match services {
+            Ok(services) => held.extend(services.into_iter().map(|service| {
+                let plugin = bringing(installed, &service);
+                CoreKey {
+                    managed: plugin.is_some() && !unmanaged.contains(&service),
+                    revoke: crate::plugin::revoke_command(plugin.unwrap_or(&service), CORE),
+                    plugin: plugin.map(str::to_owned),
+                    service,
+                    opens,
+                }
+            })),
+            Err(failure) => {
+                let problem = failure.problem();
+                unread.extend(
+                    [Some(problem.summary), problem.detail]
+                        .into_iter()
+                        .flatten(),
+                );
+            }
+        }
+    }
+    CoreKeys {
+        held,
+        unread: (!unread.is_empty()).then(|| unread.join(": ")),
+    }
+}
+
+/// The plugin of `installed` that brings `service`.
+fn bringing<'a>(installed: &'a [Installed], service: &str) -> Option<&'a str> {
+    installed
+        .iter()
+        .find(|one| one.services.iter().any(|placed| placed.service == service))
+        .map(|one| one.plugin.as_str())
+}
+
+/// Each key `named` drops: every one of the plugin of that name, and the one of a service of that
+/// name nothing installed here brings.
 ///
 /// # Errors
 ///
 /// Where the keys cannot be read.
-pub(crate) fn held(
+pub(crate) fn of(
     ctx: &Ctx,
-    stack: &Manifest,
-    installed: &[Installed],
+    (stack, installed): (&Manifest, &[Installed]),
+    named: &str,
 ) -> Result<Vec<CoreKey>, Box<Problem>> {
-    let unread = |failure: Failure| Box::new(failure.problem());
-    let telling = crate::notify::events::keyed(ctx).map_err(unread)?;
-    let drawing = crate::automations::renderer_keyed(ctx).map_err(unread)?;
-    let unmanaged = crate::seed::run::unmanaged(ctx, stack, installed);
-    let mut held = Vec::new();
-    for one in installed {
-        for service in one.services.iter().map(|placed| &placed.service) {
-            let opening = [
-                (telling.contains(service), Opens::Events),
-                (drawing.as_ref() == Some(service), Opens::Metrics),
-            ];
-            held.extend(
-                opening
-                    .into_iter()
-                    .filter(|(keyed, _)| *keyed)
-                    .map(|(_, opens)| CoreKey {
-                        plugin: one.plugin.clone(),
-                        service: service.clone(),
-                        opens,
-                        managed: !unmanaged.contains(service),
-                        revoke: crate::plugin::revoke_command(&one.plugin, CORE),
-                    }),
-            );
-        }
-    }
+    crate::notify::events::keyed(ctx)
+        .and_then(|_| crate::automations::renderer_keyed(ctx))
+        .map_err(|failure| Box::new(failure.problem()))?;
+    let mut held = held(ctx, stack, installed).held;
+    held.retain(|key| key.plugin.as_deref().unwrap_or(&key.service) == named);
     Ok(held)
+}
+
+/// What is said of each service of `was`, put back, that is without a key it asks something with:
+/// only a seed makes it one.
+pub(crate) fn wanting(ctx: &Ctx, was: &Installed) -> Vec<Noted> {
+    let telling = crate::notify::events::keyed(ctx).unwrap_or_default();
+    let drawing = crate::automations::renderer_keyed(ctx).unwrap_or_default();
+    let unmanaged = crate::seed::run::unmanaged_here(ctx);
+    asking(was)
+        .into_iter()
+        .filter(|(service, opens)| {
+            let keyed = match opens {
+                Opens::Events => &telling,
+                Opens::Metrics => &drawing,
+            };
+            !keyed.iter().any(|one| one == service)
+        })
+        .map(|(service, _)| Noted {
+            target: service.to_owned(),
+            because: if unmanaged.contains(service) {
+                KEYLESS_BY_HAND.to_owned()
+            } else {
+                KEYLESS.to_owned()
+            },
+        })
+        .collect()
 }
 
 /// Stop every key of `services`, at every door, whatever became of the one before.

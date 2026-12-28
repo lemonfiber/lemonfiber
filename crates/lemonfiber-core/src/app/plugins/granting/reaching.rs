@@ -258,8 +258,7 @@ pub(crate) async fn revoke(
     let one = register.holds(plugin);
     let ending = held(one);
     let stack = writing::stack_manifest(ctx)?;
-    let mut keys = super::keys::held(ctx, &stack, register.installed())?;
-    keys.retain(|key| key.plugin == plugin);
+    let keys = super::keys::of(ctx, (&stack, register.installed()), plugin)?;
     if ending.is_empty() && keys.is_empty() {
         return Err(Box::new(no_grant(plugin, CORE, one, &[])));
     }

@@ -173,3 +173,27 @@ async fn an_update_to_a_version_without_the_service_stops_its_key() {
     assert!(!tells(&ctx, &key).await);
     assert!(draws(&ctx));
 }
+
+#[tokio::test(start_paused = true)]
+async fn an_update_put_back_once_its_key_went_says_that_a_seed_makes_another() {
+    let (ctx, key) = installed("keyless-put-back").await;
+    let register = record_of(&ctx);
+    let locked = unrewritable(&register);
+
+    let failed = update(updating(&ctx, &source("keyless-put-back-next", &next())).await);
+
+    let _ = std::fs::remove_dir_all(staging_of(&register));
+    assert!(locked);
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    assert!(!tells(&ctx, &key).await);
+    let noted = failed
+        .and_then(|one| one.install.reversed)
+        .map(|back| back.noted)
+        .unwrap_or_default();
+    assert!(
+        noted
+            .iter()
+            .any(|one| one.target == TELLING && one.because.contains("lemonfiber seed")),
+        "{noted:?}"
+    );
+}

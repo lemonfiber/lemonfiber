@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use super::changing::{machine, running, Machine};
 use crate::app::plugins::granting::{grant, revoke};
-use crate::credential::{GrantState, Granted};
+use crate::credential::{CoreKey, GrantState, Granted, Inventory, Opens};
 use crate::instant::Instant;
 use crate::journal::Kind;
 use crate::notify::events::minted;
@@ -321,28 +321,45 @@ async fn undoing_a_revoke_lets_it_through_again_and_undoing_that_stops_its_keys_
     assert!(!opened(&machine));
 }
 
-/// What the credentials list of `machine`'s keys says.
-async fn listed(machine: &Machine) -> Option<Vec<crate::credential::CoreKey>> {
+/// What the credentials list says of the keys on `machine`: each, and why some are missing.
+async fn listed(machine: &Machine) -> (Vec<CoreKey>, Option<String>) {
     crate::app::credentials::credentials(&machine.ctx, crate::app::Asking::Read)
         .await
-        .map(|listed| listed.keys)
-        .ok()
+        .map(|listed| (listed.keys, listed.keys_unread))
+        .unwrap_or_else(|refused| unreachable!("{refused:?}"))
 }
 
-/// What the credentials command answers a revoke of the renderer reaching the core, over
-/// `agreement`.
-async fn revoking(
-    machine: &Machine,
-    agreement: Option<String>,
-) -> Option<crate::credential::Inventory> {
+/// What the credentials command answers a revoke of `named` reaching the core, over `agreement`.
+async fn revoking(machine: &Machine, named: &str, agreement: Option<String>) -> Option<Inventory> {
     let asked = crate::app::Asking::Revoke {
-        plugin: RENDERER.to_owned(),
+        plugin: named.to_owned(),
         credential: "core".to_owned(),
         agreement,
     };
     crate::app::credentials::credentials(&machine.ctx, asked)
         .await
         .ok()
+}
+
+/// The key the core made for the renderer's adapter to tell it what happened.
+fn telling(managed: bool) -> CoreKey {
+    CoreKey {
+        plugin: Some(RENDERER.to_owned()),
+        service: RENDERER_ADAPTER.to_owned(),
+        opens: Opens::Events,
+        managed,
+        revoke: format!("lemonfiber credentials revoke {RENDERER} core"),
+    }
+}
+
+/// The key of a service nothing installed brings.
+fn orphaned() -> CoreKey {
+    CoreKey {
+        plugin: None,
+        service: "another".to_owned(),
+        revoke: "lemonfiber credentials revoke another core".to_owned(),
+        ..telling(false)
+    }
 }
 
 #[tokio::test]
@@ -352,30 +369,27 @@ async fn a_key_is_listed_and_dropped_without_an_approval_whether_or_not_it_is_ma
         if unmanaged {
             machine.ctx.settings.unmanaged = vec![(RENDERER.to_owned(), "by hand".to_owned())];
         }
-        assert_eq!(listed(&machine).await, Some(Vec::new()));
+        assert_eq!(listed(&machine).await, (Vec::new(), None));
         assert!(minted(&machine.ctx, RENDERER_ADAPTER).is_ok());
         assert!(minted(&machine.ctx, "another").is_ok());
-        let key = crate::credential::CoreKey {
-            plugin: RENDERER.to_owned(),
-            service: RENDERER_ADAPTER.to_owned(),
-            opens: crate::credential::Opens::Events,
-            managed: !unmanaged,
-            revoke: "lemonfiber credentials revoke charts core".to_owned(),
-        };
-        assert_eq!(listed(&machine).await, Some(vec![key.clone()]), "{name}");
+        let key = telling(!unmanaged);
+        assert_eq!(
+            listed(&machine).await,
+            (vec![orphaned(), key.clone()], None),
+            "{name}"
+        );
 
-        let read = revoking(&machine, None).await;
-        let read = read.and_then(|read| Some((read.revoked?, read.keys)));
-        let Some((read, keys)) = read else {
+        let read = revoking(&machine, RENDERER, None).await;
+        let Some(read) = read.and_then(|read| read.revoked) else {
             unreachable!("{name}: nothing was offered")
         };
         assert!(!read.ended && read.grant.is_none() && read.restarts.is_empty());
-        assert_eq!((read.keys, keys), (vec![key.clone()], vec![key.clone()]));
+        assert_eq!(read.keys.as_slice(), std::slice::from_ref(&key));
         assert_eq!(keyed(&machine), ["another", RENDERER_ADAPTER]);
 
-        let ended = revoking(&machine, Some(read.agreement)).await;
+        let ended = revoking(&machine, RENDERER, Some(read.agreement)).await;
         assert!(
-            ended.is_some_and(|ended| ended.keys.is_empty()
+            ended.is_some_and(|ended| ended.keys == [orphaned()]
                 && ended
                     .revoked
                     .is_some_and(|revoked| revoked.ended && revoked.keys == [key])),
@@ -387,18 +401,43 @@ async fn a_key_is_listed_and_dropped_without_an_approval_whether_or_not_it_is_ma
 }
 
 #[tokio::test]
-async fn keys_that_cannot_be_read_refuse_the_list_rather_than_reading_as_none() {
+async fn a_key_of_a_service_nothing_here_brings_is_dropped_by_the_command_its_line_names() {
+    let machine = holding("letting-orphaned", &a_renderer());
+    assert!(minted(&machine.ctx, RENDERER_ADAPTER).is_ok());
+    assert!(minted(&machine.ctx, "another").is_ok());
+
+    let read = revoking(&machine, "another", None).await;
+    let offer = read
+        .and_then(|read| read.revoked)
+        .map(|read| read.agreement);
+    assert!(offer.is_some());
+    let ended = revoking(&machine, "another", offer).await;
+
+    assert!(ended
+        .and_then(|ended| ended.revoked)
+        .is_some_and(|revoked| revoked.ended && revoked.keys == [orphaned()]));
+    assert_eq!(keyed(&machine), [RENDERER_ADAPTER]);
+}
+
+#[tokio::test]
+async fn keys_that_cannot_be_read_are_said_so_and_only_dropping_them_is_refused() {
     let machine = holding("letting-keys-unread", &a_renderer());
-    for file in [
-        crate::config::paths::NOTIFY_EVENTS,
-        crate::config::paths::METRICS_RENDERER,
-    ] {
-        let at = machine.env.with_file_name(file);
-        assert!(std::fs::write(&at, "{").is_ok());
-        assert_eq!(listed(&machine).await, None, "{file}");
-        assert!(std::fs::remove_file(&at).is_ok());
-    }
-    assert_eq!(listed(&machine).await, Some(Vec::new()));
+    assert!(minted(&machine.ctx, RENDERER_ADAPTER).is_ok());
+    let at = machine
+        .env
+        .with_file_name(crate::config::paths::METRICS_RENDERER);
+    assert!(std::fs::write(&at, "{").is_ok());
+
+    let (keys, unread) = listed(&machine).await;
+
+    assert_eq!(keys, [telling(true)]);
+    assert!(
+        unread
+            .as_ref()
+            .is_some_and(|why| why.contains(crate::config::paths::METRICS_RENDERER)),
+        "{unread:?}"
+    );
+    assert!(revoking(&machine, RENDERER, None).await.is_none());
 }
 
 #[tokio::test]
@@ -415,11 +454,11 @@ async fn the_renderers_key_is_listed_as_reading_the_numbers() {
         .with_file_name(crate::config::paths::METRICS_RENDERER);
     assert!(std::fs::write(&at, drawn.to_string()).is_ok());
 
-    let keys = listed(&machine).await.unwrap_or_default();
+    let (keys, _) = listed(&machine).await;
 
-    assert!(
-        matches!(keys.as_slice(), [key] if key.opens == crate::credential::Opens::Metrics
-            && key.service == RENDERER_ADAPTER),
-        "{keys:?}"
-    );
+    let drawing = CoreKey {
+        opens: Opens::Metrics,
+        ..telling(true)
+    };
+    assert_eq!(keys, [drawing]);
 }

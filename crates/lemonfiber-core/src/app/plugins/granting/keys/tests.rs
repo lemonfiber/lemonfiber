@@ -1,4 +1,4 @@
-use super::dropped;
+use super::{dropped, wanting};
 use crate::app::Ctx;
 use crate::automations::metrics_query;
 use crate::config::paths::{METRICS_RENDERER, NOTIFY_EVENTS};
@@ -96,4 +96,28 @@ fn a_key_that_cannot_be_taken_away_is_named_and_costs_no_other_plugin_its_remova
     );
     assert!(dropped(&ctx, &a_renderer(), None).is_ok());
     assert!(dropped(&ctx, &a_curator(&[]), None).is_ok());
+}
+
+#[test]
+fn a_service_put_back_without_its_key_is_said_to_need_a_seed_unless_it_is_not_managed() {
+    let mut ctx = machine("keys-wanting");
+    let was = a_curator(&["library.curate@1"]);
+    assert!(wanting(&ctx, &was).is_empty());
+    assert!(dropped(&ctx, &was, None).is_ok());
+
+    let noted = wanting(&ctx, &was);
+    assert!(
+        matches!(noted.as_slice(), [one] if one.target == CURATOR
+            && one.because.contains("lemonfiber seed makes it one")),
+        "{noted:?}"
+    );
+
+    crate::test_support::letting::recorded(&ctx, was.clone());
+    ctx.settings.unmanaged = vec![(CURATOR.to_owned(), "by hand".to_owned())];
+    let noted = wanting(&ctx, &was);
+    assert!(
+        matches!(noted.as_slice(), [one] if one.because.contains("makes it none")),
+        "{noted:?}"
+    );
+    assert!(wanting(&ctx, &a_curator(&[])).is_empty());
 }

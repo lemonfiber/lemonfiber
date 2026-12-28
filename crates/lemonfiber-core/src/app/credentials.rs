@@ -67,7 +67,6 @@ pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, B
     )
     .numbered(crate::app::targets::ordinals(ctx));
     let held = reading::taken(ctx, &manifest.services, &fillers, installed).await;
-    let keys = super::plugins::granting::keys::held(ctx, &manifest, installed)?;
 
     let inventory = match asked {
         Asking::Read => Inventory::of(held),
@@ -85,9 +84,7 @@ pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, B
                     .await?;
             let held = reading::taken(ctx, &manifest.services, &fillers, after.installed()).await;
             return Ok(
-                granted(ctx, &manifest, after.installed(), Inventory::of(held))
-                    .revoking(revoked)
-                    .keyed(keys),
+                granted(ctx, &manifest, after.installed(), Inventory::of(held)).revoking(revoked),
             );
         }
         Asking::Grant {
@@ -99,12 +96,8 @@ pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, B
                 super::plugins::granting::grant(ctx, &plugin, &credential, agreement.as_deref())
                     .await?;
             let held = reading::taken(ctx, &manifest.services, &fillers, after.installed()).await;
-            let keys = super::plugins::granting::keys::held(ctx, &manifest, after.installed())
-                .unwrap_or(keys);
             return Ok(
-                granted(ctx, &manifest, after.installed(), Inventory::of(held))
-                    .giving(given)
-                    .keyed(keys),
+                granted(ctx, &manifest, after.installed(), Inventory::of(held)).giving(given),
             );
         }
         Asking::Rotate {
@@ -124,12 +117,12 @@ pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, B
             .await?
         }
     };
-    Ok(granted(ctx, &manifest, installed, inventory).keyed(keys))
+    Ok(granted(ctx, &manifest, installed, inventory))
 }
 
 /// `inventory` listing every grant the plugins of `installed` hold and every credential
-/// one of them waits for a grant of; a grant whose service is gone or passed over is ended,
-/// and listed as neither.
+/// one of them waits for a grant of, and every key the core made; a grant whose service is gone
+/// or passed over is ended, and listed as neither.
 fn granted(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -152,7 +145,9 @@ fn granted(
             .iter()
             .any(|(plugin, grant)| *one == crate::credential::Granted::of(plugin, grant))
     });
-    inventory
+    inventory.keyed(super::plugins::granting::keys::held(
+        ctx, manifest, installed,
+    ))
 }
 
 /// The inventory with one value printed, or with the reason there is nothing to print.

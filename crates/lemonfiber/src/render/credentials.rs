@@ -47,7 +47,10 @@ pub(crate) fn listing(inventory: &Inventory) -> Lines {
     }
     lines.extend(granted_elsewhere(inventory));
     lines.extend(reaching::listed(&inventory.grants));
-    lines.extend(reaching::keyed(&inventory.keys));
+    lines.extend(reaching::keyed(
+        &inventory.keys,
+        inventory.keys_unread.as_deref(),
+    ));
     lines.extend(advisories(inventory));
     lines.extend(protection(inventory));
     if let Some(rotated) = &inventory.rotated {

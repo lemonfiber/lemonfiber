@@ -24,11 +24,20 @@ fn grant(service: &str, approved: bool) -> Granted {
 /// The key of `service` of the plugin `charts`, which opens `opens`.
 fn key(service: &str, opens: Opens, managed: bool) -> CoreKey {
     CoreKey {
-        plugin: "charts".to_owned(),
+        plugin: Some("charts".to_owned()),
         service: service.to_owned(),
         opens,
         managed,
         revoke: "lemonfiber credentials revoke charts core".to_owned(),
+    }
+}
+
+/// The key of a service nothing installed brings.
+fn orphan() -> CoreKey {
+    CoreKey {
+        plugin: None,
+        revoke: "lemonfiber credentials revoke gone core".to_owned(),
+        ..key("gone", Opens::Events, false)
     }
 }
 
@@ -194,10 +203,14 @@ fn what_connecting_came_to_names_each_connection() {
 
 #[test]
 fn each_key_is_listed_by_whose_it_is_what_it_opens_and_what_drops_it() {
-    let text = keyed(&[
-        key("charts-adapter", Opens::Metrics, true),
-        key("teller", Opens::Events, false),
-    ])
+    let text = keyed(
+        &[
+            key("charts-adapter", Opens::Metrics, true),
+            key("teller", Opens::Events, false),
+            orphan(),
+        ],
+        None,
+    )
     .text();
 
     for said in [
@@ -205,10 +218,18 @@ fn each_key_is_listed_by_whose_it_is_what_it_opens_and_what_drops_it() {
          credentials revoke charts core drops it",
         "teller of the plugin charts, to tell lemonfiber what happened, and you declared it \
          unmanaged, so it gets no other; lemonfiber credentials revoke charts core drops it",
+        "  gone, to tell lemonfiber what happened, though nothing installed here brings it; \
+         lemonfiber credentials revoke gone core drops it",
     ] {
         assert!(text.contains(said), "{said}: {text}");
     }
-    assert!(keyed(&[]).text().is_empty());
+    assert!(keyed(&[], None).text().is_empty());
+    let unread = keyed(&[], Some("the file is damaged")).text();
+    assert!(
+        unread.contains("could not be read, so they are not listed")
+            && unread.contains("the file is damaged"),
+        "{unread}"
+    );
 }
 
 #[test]
@@ -219,7 +240,7 @@ fn a_key_dropped_without_an_approval_says_what_stopped_until_when_and_how_to_kee
         in_order(
             &read,
             &[
-                "This drops the key lemonfiber made for teller of charts",
+                "This drops the key lemonfiber made for teller of the plugin charts",
                 "Nothing has been changed",
                 "--offer an-offer"
             ]
@@ -249,6 +270,14 @@ fn a_key_no_seed_replaces_says_so() {
     let ended = revoking(&unfenced(key("teller", Opens::Events, false), true), false).text();
     assert!(ended.contains("makes it no new one"), "{ended}");
     assert!(!ended.contains("lemonfiber seed"), "{ended}");
+
+    let gone = revoking(&unfenced(orphan(), true), false).text();
+    assert!(
+        gone.contains("The old key of gone opens nothing any more")
+            && gone.contains("Nothing installed here brings it")
+            && !gone.contains("unmanaged"),
+        "{gone}"
+    );
 
     let fenced = revoking(&revoked(true), false).text();
     assert!(

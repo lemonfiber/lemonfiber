@@ -197,6 +197,10 @@ async fn settled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
         .await;
     let (back, restored) = put_back(ctx, aside, &register, &stack).await;
     if restored.placed {
+        for noted in &back.noted {
+            let said = format!("{}: {}", noted.target, noted.because);
+            ctx.narrator.say(&said).await;
+        }
         let_in(ctx, aside).await;
         Ok(())
     } else {

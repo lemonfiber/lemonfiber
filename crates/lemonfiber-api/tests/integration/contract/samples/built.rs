@@ -119,13 +119,16 @@ pub(super) fn a_credential_inventory() -> Inventory {
         value: Some(format!("{}{}", "the-", "value-itself")),
         warning: lemonfiber_core::credential::REVEALED.to_owned(),
     })
-    .keyed(vec![lemonfiber_core::credential::CoreKey {
-        plugin: "sonarr".to_owned(),
-        service: "sonarr-adapter".to_owned(),
-        opens: lemonfiber_core::credential::Opens::Events,
-        managed: true,
-        revoke: "lemonfiber credentials revoke sonarr core".to_owned(),
-    }])
+    .keyed(lemonfiber_core::credential::CoreKeys {
+        held: vec![lemonfiber_core::credential::CoreKey {
+            plugin: Some("sonarr".to_owned()),
+            service: "sonarr-adapter".to_owned(),
+            opens: lemonfiber_core::credential::Opens::Events,
+            managed: true,
+            revoke: "lemonfiber credentials revoke sonarr core".to_owned(),
+        }],
+        unread: Some("a file of keys could not be read".to_owned()),
+    })
 }
 
 /// A copy of lemonfiber a shell installer put here, with a newer one released and
