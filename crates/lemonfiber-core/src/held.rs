@@ -14,6 +14,7 @@ use crate::copying::Meter;
 use crate::ports::docker::{Owner, Trees, Unmoved};
 
 pub mod entries;
+pub mod passage;
 pub mod returning;
 pub mod switching;
 
