@@ -372,7 +372,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lemonfiber-plugins/navidrome
-          ref: 4a629062a43816d1932d4a2419b462be33501725
+          ref: eae0779a32cb780144e6ff913b8e898a201a57d6
           path: .let-through
           persist-credentials: false
       # The build carries this plugin and runs it in the same stack, so the checkout is given

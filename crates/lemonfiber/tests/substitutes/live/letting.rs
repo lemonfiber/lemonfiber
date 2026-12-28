@@ -109,15 +109,13 @@ pub fn run(root: &Path, tree: &Path) {
         &core.agreed(&["credentials", "revoke", PLUGIN, "core"]),
         "revoke",
     );
+    let revoked = newest(&core);
     nothing(&reached, "once revoked");
     let seeded = core.run(&["seed"], "");
     assert!(seeded.printed.contains("not-granted"), "{}", seeded.printed);
     nothing(&reached, "once seeded after the revoke");
 
-    step(
-        &core.run(&["undo", &newest(&core)], ""),
-        "the revoke undone",
-    );
+    step(&core.run(&["undo", &revoked], ""), "the revoke undone");
     only_the_core(&reached, "once the revoke is undone");
     step(&core.run(&["undo", &newest(&core)], ""), "the undo undone");
     nothing(&reached, "once the undo is undone");
