@@ -347,6 +347,44 @@ async fn data_is_not_put_back_under_a_container_that_still_runs() {
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
 }
 
+/// A machine that restarted in the middle of an update has it put back by the start of its
+/// boot, which waits for the engine first; an engine that never comes is said as that, and a
+/// version that cannot be put back is a boot that failed.
+#[tokio::test(start_paused = true)]
+async fn the_start_of_a_boot_puts_an_update_that_was_cut_off_back() {
+    let stuck = |vault: &mut FakeArchive| vault.extract = Err(Fault::new("the disk is full"));
+    let ctx = archived(machine("kept-booted").await, stuck).with_http(answering(503));
+    assert!(updated(&ctx, "kept-booted").await.is_some());
+    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    let mut returning = crate::autostart::Returning::default().answering(true);
+    returning.started(&["library".to_owned()]);
+    crate::autostart::run::save(&ctx, &returning);
+
+    let mut absent = ctx.clone();
+    absent.seams.engine = Arc::new(Reporting::absent());
+    let nothing = dispatch(Command::AtBoot, &absent).await;
+    assert!(nothing.is_ok(), "{nothing:?}");
+    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+
+    let refused = dispatch(Command::AtBoot, &ctx).await.err();
+    assert_eq!(
+        refused.map(|one| one.code.to_string()).as_deref(),
+        Some("UPDATE-8")
+    );
+    assert!(crate::app::conditions::load(&ctx)
+        .get(crate::app::boot::CHECK)
+        .is_some());
+
+    let mut waking = archived(ctx, |_| ());
+    waking.seams.engine = Arc::new(
+        Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy).waking_after(3),
+    );
+    let _ = dispatch(Command::AtBoot, &waking).await;
+    assert_eq!(held(&waking).as_deref(), Some(EARLIER));
+    assert!(!document(&waking).contains(REPINNED));
+    assert_eq!(kept(&waking), Vec::<String>::new());
+}
+
 #[tokio::test]
 async fn an_update_cut_off_once_it_was_recorded_is_finished() {
     let ctx = machine("kept-finished").await;
