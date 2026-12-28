@@ -600,7 +600,7 @@ fn a_setting_is_written_as_the_operator_recorded_it_and_as_its_default_otherwise
 /// order it names the services in too, so no container is created again for it.
 #[test]
 fn the_project_names_the_services_in_one_order_whichever_plugin_it_is_written_for() {
-    let ctx = ctx("ordered");
+    let ctx = ctx("one-order");
     let plugins = ["indexers", "requests", "subtitles"].map(|plugin| {
         crate::test_support::an_installed(
             plugin,

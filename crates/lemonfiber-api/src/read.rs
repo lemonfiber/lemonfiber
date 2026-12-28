@@ -34,6 +34,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use axum::Extension;
 use lemonfiber_core::app::{dispatch, Command, Ctx, Doorway, Outcome};
+use lemonfiber_core::household::Told;
 use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_core::model::Envelope;
 use lemonfiber_error::{Code, Problem};
@@ -49,7 +50,7 @@ use crate::refusal::{Refusal, UNRENDERED};
 use crate::router::Serving;
 use crate::routing::Serves;
 use crate::serve::{answered, carrying, JSON};
-use crate::spoken::Audience;
+use crate::spoken::{Audience, Met};
 
 /// The status a read that this machine could not answer is refused with.
 ///
@@ -210,13 +211,19 @@ pub(crate) async fn rendered(ctx: &Ctx, command: Command, audience: Audience) ->
 }
 
 /// What a command came to, worded for `audience`.
-fn answered_for(answered: Result<Outcome, Box<Problem>>, audience: Audience) -> Reply {
+pub(crate) fn answered_for(answered: Result<Outcome, Box<Problem>>, audience: Audience) -> Reply {
     match answered {
-        Ok(outcome) => Reply::of(
-            StatusCode::OK,
-            audience.outcome(outcome).envelope().to_json(),
-        ),
-        Err(problem) => failed(&audience.problem(&problem)),
+        Ok(outcome) => {
+            let Told { outcome, fault } = audience.outcome(outcome);
+            Reply {
+                met: fault,
+                ..Reply::of(StatusCode::OK, outcome.envelope().to_json())
+            }
+        }
+        Err(problem) => Reply {
+            met: audience.fault(&problem),
+            ..failed(&audience.problem(&problem))
+        },
     }
 }
 
@@ -235,6 +242,8 @@ pub struct Reply {
     pub body: Option<String>,
     /// How many seconds to wait before trying again, where the refusal says.
     pub retry_after: Option<u64>,
+    /// The fault of the stack it tells a household member of, where it does.
+    pub met: Option<Code>,
 }
 
 impl Reply {
@@ -245,6 +254,7 @@ impl Reply {
             status,
             body,
             retry_after: None,
+            met: None,
         }
     }
 
@@ -256,6 +266,9 @@ impl Reply {
             response
                 .headers_mut()
                 .insert(RETRY_AFTER, axum::http::HeaderValue::from(seconds));
+        }
+        if let Some(code) = self.met {
+            response.extensions_mut().insert(Met(code));
         }
         response
     }

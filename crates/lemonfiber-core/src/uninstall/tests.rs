@@ -134,3 +134,28 @@ fn a_reading_that_could_not_be_completed_says_what_it_could_not_read() {
         .first()
         .is_some_and(|why| why.contains("engine")));
 }
+
+/// The archives a new install leaves are listed by name, whatever order the directory gives
+/// them in, and one it would prune is not among them.
+#[test]
+fn the_archives_a_new_install_leaves_are_listed_by_name() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("backups-marked");
+    let paths = crate::config::paths::Paths::rooted(&scratch, &scratch);
+    let at = paths.backups();
+    assert!(std::fs::create_dir_all(&at).is_ok());
+    for name in ["c", "a", "d", "b"] {
+        assert!(std::fs::write(at.join(format!("{name}.tar.gz")), name).is_ok());
+    }
+    let noted = "d.tar.gz\nb.tar.gz\na.tar.gz\n";
+    assert!(std::fs::write(at.join(crate::backup::run::spared::NOTED), noted).is_ok());
+
+    let standing = super::Backups::standing(&paths, String::new());
+
+    let marked: Vec<&str> = standing
+        .marked
+        .iter()
+        .map(|one| one.name.as_str())
+        .collect();
+    assert_eq!(marked, ["a.tar.gz", "b.tar.gz", "d.tar.gz"]);
+    assert_eq!(standing.archives, 4);
+}

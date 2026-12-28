@@ -21,7 +21,7 @@ use serde_json::Value;
 
 use super::core::{Core, Ran};
 use super::guarding::docker;
-use super::{http, ports_held, started_by, step, waited, USENET};
+use super::{household_answered, http, ports_held, started_by, step, waited, USENET};
 
 /// The variable naming the released lemonfiber the stack is set up by.
 pub const RELEASE: &str = "UPGRADE_RELEASE";
@@ -694,6 +694,7 @@ pub fn run(release: &Path, root: &Path) {
     kept_whole(&after, &updated);
     on_its_networks(&updated, left_out);
     refronted(&core, root);
+    household_answered(&core, &FORMS, &[]);
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
     let broken: Vec<_> = fails.difference(&failed).collect();
