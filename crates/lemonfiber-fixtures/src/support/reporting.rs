@@ -323,6 +323,17 @@ impl Reporting {
         self
     }
 
+    /// The same engine, holding `service` in the network of the container `id`.
+    #[must_use]
+    pub fn within(mut self, service: &str, id: &str) -> Self {
+        for container in &mut self.containers {
+            if container.service == service {
+                container.inside = Some(id.to_owned());
+            }
+        }
+        self
+    }
+
     /// The same engine, answering every command run inside a container with `output`.
     #[must_use]
     pub fn answering_exec(mut self, output: ExecOutput) -> Self {

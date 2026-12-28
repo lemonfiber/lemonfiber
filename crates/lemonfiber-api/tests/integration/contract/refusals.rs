@@ -48,7 +48,7 @@ fn a_claim_that_collects_nothing_is_listed_as_unauthorised() {
 /// operator's waiting for its grant, a service running outside its fence and a container
 /// left of a service nothing declares are each said inside a diagnosis rather than refusing
 /// one.
-const ANSWERED_ELSEWHERE: [Code; 11] = [
+const ANSWERED_ELSEWHERE: [Code; 12] = [
     quota::NOTHING_AGREED,
     quota::TOO_SOON,
     plugin::CONTRIBUTED_FAILED,
@@ -60,6 +60,7 @@ const ANSWERED_ELSEWHERE: [Code; 11] = [
     plugin::GRANT_WAITING,
     stack::OUTSIDE_FENCE,
     stack::LEFT_OVER,
+    stack::LEFT_BEHIND,
 ];
 
 /// A code at a status of the client's own making is one a client branches on, so each

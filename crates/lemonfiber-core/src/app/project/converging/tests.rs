@@ -742,26 +742,6 @@ async fn a_fence_that_will_not_be_created_again_refuses_the_start_naming_it() {
     }
 }
 
-#[tokio::test]
-async fn what_stops_with_a_service_is_every_running_one_inside_its_network_through_a_chain() {
-    let runner = obeying();
-    let running = [
-        ("fence", None, &["lemonfiber_a"][..]),
-        ("crawler", None, &[][..]),
-        ("helper", None, &[][..]),
-        ("tv", None, &["lemonfiber_a"][..]),
-    ];
-    let ctx = machine("insiders", FENCED, &running, (&Networked::none(), &runner));
-    let stopping = |named: &'static str| {
-        let ctx = &ctx;
-        async move { super::running_with_insiders(ctx, &[named.to_owned()]).await }
-    };
-
-    assert_eq!(stopping("fence").await, ["crawler", "fence", "helper"]);
-    assert_eq!(stopping("tv").await, ["tv"]);
-    assert!(stopping("absent").await.is_empty());
-}
-
 /// Only a running container labelled with another digest than the project gives its service
 /// is outdated: one that matches, one labelled with none and one that is stopped are not.
 #[tokio::test]
@@ -783,3 +763,5 @@ async fn a_service_is_outdated_where_its_running_container_is_labelled_with_anot
     let unwritten = crate::test_support::a_context().build();
     assert!(!super::outdated(&unwritten, "web").await);
 }
+
+mod guarded;

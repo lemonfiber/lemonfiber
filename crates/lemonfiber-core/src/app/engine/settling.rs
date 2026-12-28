@@ -291,6 +291,7 @@ pub(crate) async fn settled_into(
     report: &mut LifecycleReport,
     (addressed, before): (&[String], &Containers),
 ) -> Result<(), Box<Problem>> {
+    crate::app::project::behind::rejoined(ctx, addressed).await;
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
     let (first, halted) = super::first::halting(ctx, before, addressed).await;
     let waited = (addressed, report.waiting.as_slice(), &halted);

@@ -75,6 +75,7 @@
     },
     "port_conflicts": [],
     "rehearsed": false,
+    "restarts": [],
     "services": [],
     "stack_edits": [],
     "status": null

@@ -522,6 +522,18 @@
       },
       {
         "category": "services",
+        "check": "services.left-behind",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Services in a network that is gone",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.left-over",
         "origin": {
           "origin": "bundled"

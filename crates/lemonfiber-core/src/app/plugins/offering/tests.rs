@@ -239,6 +239,32 @@ fn an_install_or_update_whose_asks_moved_is_refused_naming_that_part_alone() {
 }
 
 #[test]
+fn an_install_or_update_that_would_start_others_again_is_refused_naming_that_part_alone() {
+    let would = crate::test_support::an_installed("komga", Vec::new());
+    let was = Standing::default();
+    let more = Standing {
+        restarts: vec!["guard".to_owned()],
+        ..Standing::default()
+    };
+    assert_eq!(
+        crate::agreement::differs(
+            &super::installing("aaaa", &would, &[], &was),
+            &super::installing("aaaa", &would, &[], &more),
+            &INSTALLING
+        ),
+        vec!["what it would start again"]
+    );
+    assert_eq!(
+        crate::agreement::differs(
+            &super::updating("aaaa", &would, &would, &[], &was),
+            &super::updating("aaaa", &would, &would, &[], &more),
+            &UPDATING
+        ),
+        vec!["what it would start again"]
+    );
+}
+
+#[test]
 fn an_approval_given_where_nothing_is_on_offer_is_refused_as_asked_by_nothing() {
     let said = none_stray(&[], &["render@jellyfin".to_owned()]);
 

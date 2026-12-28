@@ -46,6 +46,25 @@ pub(crate) fn writes(
         .reading(|reading| crate::plugin::writes(installed, stack, reading, starting, project)))
 }
 
+/// The project as installing each of `parts` leaves it, and each of its networks that is taken
+/// away and created again for it; nothing where the stack or the record of what is installed
+/// cannot be read.
+pub(crate) async fn ending(ctx: &Ctx, parts: &[Installed]) -> Option<(String, Vec<String>)> {
+    let manifest = super::writing::stack_manifest(ctx).ok()?;
+    let mut every = super::read(ctx).ok()?.installed().to_vec();
+    every.retain(|one| !parts.iter().any(|part| part.plugin == one.plugin));
+    every.extend(parts.iter().cloned());
+    let resolved = Resolved::of(ctx, Some(&manifest), &every);
+    let text = generated(ctx, &manifest, &every, &resolved).text;
+    let topology = super::super::project::placed_on(ctx, &manifest, &every);
+    let rehearsing = ctx.clone().rehearsing();
+    let recreated = super::super::project::networks_ensured(&rehearsing, &topology)
+        .await
+        .map(|networking| networking.recreated)
+        .unwrap_or_default();
+    Some((text, recreated))
+}
+
 /// Ask the engine's host what starting `installed`'s services reads of it, and keep each
 /// answer where the project reads it: what a fence or an egress needs where the project
 /// written with it holds one, and nothing for either where the stack or the register
