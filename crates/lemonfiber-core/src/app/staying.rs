@@ -46,7 +46,8 @@ pub(crate) struct Among<'a> {
     pub(crate) out: Vec<(&'a Member, Out)>,
     /// Who does not either, and stays as the last who administers that service.
     pub(crate) last: Option<&'a Member>,
-    /// Each who stays whatever is said of them and has no password, as before.
+    /// Lemonfiber's own account and the only one left that administers that service, where it
+    /// has no password, as before.
     pub(crate) bare: Vec<&'a Member>,
     /// Each who stays whatever is said of them, whom the older data holds without the password
     /// they have, or may have: nobody but this machine may reach the service until one is set.
@@ -84,7 +85,13 @@ impl Staying {
             .collect();
         let last = last_administering(older, &out);
         out.retain(|(one, _)| last.is_none_or(|last| last.id != one.id));
-        let stays = |one: &Member| is_own(one) || last.is_some_and(|last| last.id == one.id);
+        let only = {
+            let mut left = older
+                .iter()
+                .filter(|one| administers(one) && !is_among(&out, one));
+            left.next().filter(|_| left.next().is_none())
+        };
+        let stays = |one: &Member| is_own(one) || only.is_some_and(|only| only.id == one.id);
         let is_bare = |one: &&Member| !one.claimed && !one.access.disabled;
         let had_none = |one: &&Member| {
             let now = telling.now.as_ref();
@@ -134,12 +141,23 @@ fn is_own(member: &Member) -> bool {
     member.access.administrator && member.name.eq_ignore_ascii_case(MEDIA_SERVER_ADMIN_USER)
 }
 
+/// Whether `member` administers the service, switched on.
+fn administers(member: &Member) -> bool {
+    member.access.administrator && !member.access.disabled
+}
+
+/// Whether `member` is one of `out`.
+fn is_among(out: &[(&Member, Out)], member: &Member) -> bool {
+    out.iter().any(|(gone, _)| gone.id == member.id)
+}
+
 /// Whoever of `out` has to stay for one of `older` to be left who administers the service:
 /// nobody where another does, and somebody lemonfiber removed only where nobody else is.
 fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option<&'a Member> {
-    let administers = |one: &Member| one.access.administrator && !one.access.disabled;
-    let leaves = |one: &Member| out.iter().any(|(gone, _)| gone.id == one.id);
-    if older.iter().any(|one| administers(one) && !leaves(one)) {
+    if older
+        .iter()
+        .any(|one| administers(one) && !is_among(out, one))
+    {
         return None;
     }
     [Out::Off, Out::Gone, Out::Reset, Out::Open, Out::Removed]

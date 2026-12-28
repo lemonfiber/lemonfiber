@@ -70,7 +70,7 @@ pub fn gathered_within(stack: usize) -> Result<Examples, Vec<String>> {
     std::thread::Builder::new()
         .stack_size(stack)
         .spawn(gathering)
-        .and_then(|thread| thread.join().map_err(|_| std::io::ErrorKind::Other.into()))
+        .and_then(|thread| thread.join().or(Err(std::io::ErrorKind::Other.into())))
         .unwrap_or(Err(vec![NO_THREAD.to_owned()]))
 }
 
