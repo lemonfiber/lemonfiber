@@ -94,7 +94,7 @@ async fn removing_shut(ctx: &Ctx, gone: &[&str]) -> Option<(Result<(), String>, 
         was,
         claimed: Vec::new(),
         credentials: BTreeMap::new(),
-        state: Vec::new(),
+        state: BTreeMap::new(),
         withdrawn: gone.iter().map(|id| (*id).to_owned()).collect(),
         shut: Vec::new(),
     };

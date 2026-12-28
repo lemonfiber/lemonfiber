@@ -92,7 +92,6 @@ async fn moved(
 ) -> Result<Swapped, Box<Problem>> {
     let (held, stack, stamp) = (swapping.held, swapping.stack, swapping.stamp);
     let (at, whose) = (crate::plugin::owner(&was.plugin), leaving(ctx, was, stack));
-    let _alone = aside::alone(ctx, &was.plugin)?;
     if swapping.returning.is_none() {
         aside::swept(ctx);
     }
@@ -107,6 +106,8 @@ async fn moved(
     // already failing.
     let (standing, before) = verifying::looked(ctx).await?;
 
+    aside::begun(ctx, &was.plugin)?;
+
     // Said after the last thing that can still refuse and before the first thing that
     // stops, so the sentence is never about a stop that did not happen.
     ctx.narrator.say(swapping.saying).await;
@@ -114,6 +115,7 @@ async fn moved(
     // The installed version comes off. Where its containers will not, nothing else has
     // been touched yet, and that is the last point at which that can be said.
     if !proving::removed(ctx, was, stack).await {
+        aside::dropped(ctx, &was.plugin);
         return Err(Box::new(stuck(was)));
     }
     let aside = &keeping(ctx, (was, would), held, stack, stamp).await?;
@@ -125,8 +127,11 @@ async fn moved(
         Ok(went_back) => account.went_back = went_back,
         Err(why) => {
             account.stopped = Some(untaken(was, *why));
-            account.restored = Some(restored(ctx, (was, held.installed()), stack, stamp).await);
-            aside::dropped(ctx, aside);
+            let back = restored(ctx, (was, held.installed()), stack, stamp).await;
+            if back.placed {
+                aside::dropped(ctx, &was.plugin);
+            }
+            account.restored = Some(back);
             return Ok(Swapped::Back(Vec::new()));
         }
     }

@@ -10,7 +10,6 @@ mod kept;
 pub mod pacing;
 pub mod run;
 
-pub(crate) use kept::locked;
 pub use run::Starting;
 
 /// Whether a copy is a backup or a restore.

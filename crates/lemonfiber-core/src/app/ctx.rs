@@ -44,6 +44,8 @@ pub struct Ctx {
     pub dry_run: bool,
     /// Whether this run takes the stack from whatever already claimed it.
     pub force: bool,
+    /// Whether the act this is carried by holds the stack already.
+    pub(crate) holds: bool,
     /// Every part this run installs, as each is recorded once it is.
     pub coming: Arc<Vec<crate::plugin::Installed>>,
     /// Every port the run reaches the world through, as the surface handed them.
@@ -205,6 +207,7 @@ impl Ctx {
         Self {
             dry_run: false,
             force: false,
+            holds: false,
             coming: Arc::default(),
             validator: live(
                 &seams.http,

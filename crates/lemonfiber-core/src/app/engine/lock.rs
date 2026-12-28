@@ -142,7 +142,7 @@ pub async fn claimed(ctx: &Ctx, doing: &str) -> Result<Claim, Box<Problem>> {
     let Some(path) = lockfile(ctx) else {
         return Ok(Claim(None));
     };
-    if ctx.dry_run {
+    if ctx.dry_run || ctx.holds {
         return Ok(Claim(None));
     }
     if ctx.force {

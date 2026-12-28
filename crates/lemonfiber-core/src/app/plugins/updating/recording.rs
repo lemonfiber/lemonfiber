@@ -4,6 +4,9 @@ use futures_util::future::BoxFuture;
 
 use super::swapping::{Came, Coming};
 use crate::app::Ctx;
+use crate::credential::Ended;
+use crate::error::Problem;
+use crate::instant::Instant;
 use crate::plugin::{Installed, Register, Update};
 
 /// Record the new version in place of the one it replaced, and put the front door in
@@ -46,35 +49,40 @@ pub(super) async fn recorded(
         crate::seed::run::owning::carried(ctx, (was, would), &opened);
     }
     account.install.ended = super::super::granting::unkept(was, &would.granted);
-    let (lapsed, _) = super::super::granting::ending_now(
-        ctx,
-        coming.stack_manifest,
-        held.installed(),
-        after.installed(),
-    );
-    let (lapsed, _) = super::super::granting::ended(ctx, &mut after, &lapsed, coming.stamp).await?;
+    let run = (coming.stack_manifest, coming.stamp);
+    let lapsed = finished(ctx, (was, would), (held, &mut after), run).await?;
     account.install.ended.extend(lapsed);
-    brought_in(ctx, was, would).await;
     super::super::aside::held(ctx, coming.aside);
     account.install.awaits =
         super::super::proving::waiting(ctx, coming.stack_manifest, would, coming.stack).await;
     Ok(after)
 }
 
-/// Bring what lemonfiber runs and shows for a plugin in step with `would`, recorded in place
-/// of `was`: its scheduled runs, what was kept against it, and the routes and monitors of
-/// what is installed.
-pub(in crate::app::plugins) fn brought_in<'a>(
+/// Finish the update of `was` to `would` once the record holds it: end each grant lapsing
+/// between the record `before` and the one `after`, against the stack's manifest and
+/// journalled under `run`'s stamp, and bring what lemonfiber runs and shows for the plugin in
+/// step, its scheduled runs, what was kept against it, and the routes and monitors of what is
+/// installed. Answers each grant it ended.
+///
+/// # Errors
+///
+/// Where a grant could not be ended.
+pub(in crate::app::plugins) fn finished<'a>(
     ctx: &'a Ctx,
-    was: &'a Installed,
-    would: &'a Installed,
-) -> BoxFuture<'a, ()> {
+    (was, would): (&'a Installed, &'a Installed),
+    (before, after): (&'a Register, &'a mut Register),
+    (manifest, stamp): (&'a lemonfiber_manifest::Manifest, Instant),
+) -> BoxFuture<'a, Result<Vec<Ended>, Box<Problem>>> {
+    use super::super::granting::{ended, ending_now};
     use crate::app::{hosting, scheduled};
     Box::pin(async move {
+        let (lapsed, _) = ending_now(ctx, manifest, before.installed(), after.installed());
+        let (lapsed, _) = ended(ctx, after, &lapsed, stamp).await?;
         hosting::runs_withdrawn(ctx, &crate::scheduled::dropped(was, would)).await;
         hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
         scheduled::owe(ctx, std::slice::from_ref(would), None);
         let _ = super::super::conformance::cleared(ctx, &would.plugin);
         crate::seed::run::reinstalled(ctx).await;
+        Ok(lapsed)
     })
 }

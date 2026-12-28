@@ -2,7 +2,9 @@
 //!
 //! The one place a service's own directories are copied for it: its configuration
 //! directory, but what it rebuilds and the credentials an adapter reads its upstream's
-//! with, which are written again from the secret store; and its mount tree.
+//! with, which are written again from the secret store; and its mount tree. A tree that
+//! holds no file, or is not there, is copied into no archive, and what is there in its place
+//! when the rest comes back goes.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -17,7 +19,8 @@ use crate::instant::Instant;
 use crate::plugin::{configuration, mount_tree, Placed};
 use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
 
-/// Copy what `placed` keeps beneath `stack` into an archive at `into`, taken at `stamp`.
+/// Copy what `placed` keeps beneath `stack` into an archive at `into`, taken at `stamp`: each
+/// of its trees that held a file, with no archive made where none did.
 ///
 /// # Errors
 ///
@@ -28,7 +31,7 @@ pub(super) async fn out(
     stack: &Path,
     placed: &Placed,
     (into, stamp): (&Path, Instant),
-) -> Result<(), Box<Problem>> {
+) -> Result<Vec<String>, Box<Problem>> {
     let service = placed.service.as_str();
     let declared: Vec<(String, String)> = placed
         .fields
@@ -55,12 +58,19 @@ pub(super) async fn out(
             },
         ],
         sensitive: true,
+        parts: Vec::new(),
+        unproven: false,
     };
-    crate::backup::run::set_aside(ctx, &plan, into, stamp).await
+    let held = crate::backup::run::set_aside(ctx, plan, into, stamp).await?;
+    Ok([CONFIGURATION_TREE, MOUNT_TREE]
+        .into_iter()
+        .filter(|tree| held.contains(&within(tree, service)))
+        .map(ToOwned::to_owned)
+        .collect())
 }
 
-/// Put what `service` kept, copied into the archive at `from`, back beneath `stack` in place
-/// of what is there.
+/// Put what `service` kept, whose trees `held` are copied into the archive at `from`, back
+/// beneath `stack` in place of what is there, with any other tree of it taken away.
 ///
 /// # Errors
 ///
@@ -68,17 +78,46 @@ pub(super) async fn out(
 pub(super) async fn back(
     ctx: &Ctx,
     stack: &Path,
-    service: &str,
+    (service, held): (&str, &[String]),
+    from: &Path,
+) -> Result<(), String> {
+    if !held.is_empty() {
+        unpacked(ctx, stack, (service, held), from).await?;
+    }
+    let others = [CONFIGURATION_TREE, MOUNT_TREE]
+        .into_iter()
+        .filter(|tree| !held.iter().any(|one| one == tree));
+    for tree in others {
+        let at = stack.join(tree).join(service);
+        super::gone(&at).map_err(|why| format!("{}: {why}", at.display()))?;
+    }
+    Ok(())
+}
+
+/// Put the trees `held` of `service` in the archive at `from` in place of what is there.
+///
+/// # Errors
+///
+/// Why they could not be.
+async fn unpacked(
+    ctx: &Ctx,
+    stack: &Path,
+    (service, held): (&str, &[String]),
     from: &Path,
 ) -> Result<(), String> {
     let archives = ctx
         .archives
         .as_ref()
         .ok_or("this run has nowhere it keeps archives")?;
-    let trees = [CONFIGURATION_TREE, MOUNT_TREE];
-    let targets = trees.map(|tree| (within(tree, service), stack.join(tree)));
-    let parts = trees.map(|tree| (within(tree, service), format!("{service} configuration")));
-    let meter = Starting::of(ctx).begin(What::Restore, scoped(service), 0, parts.to_vec());
+    let targets: Vec<(String, PathBuf)> = held
+        .iter()
+        .map(|tree| (within(tree, service), stack.join(tree)))
+        .collect();
+    let parts = targets
+        .iter()
+        .map(|(area, _)| (area.clone(), format!("{service} configuration")))
+        .collect();
+    let meter = Starting::of(ctx).begin(What::Restore, scoped(service), 0, parts);
     archives
         .vault
         .extract(from, &targets, meter as Arc<dyn Meter>)

@@ -93,7 +93,7 @@ pub(crate) async fn answering(
     // surface was given, because that is the word the next run to ask is shown and it
     // has to mean something to somebody who did not type it.
     let claim = lock::claimed(ctx, action.name()).await?;
-    let outcome = worked(ctx, forms, action, offer, approved, leaving_held).await;
+    let outcome = worked(&ctx.holding(), forms, action, offer, approved, leaving_held).await;
     lock::released(claim).await;
     outcome
 }

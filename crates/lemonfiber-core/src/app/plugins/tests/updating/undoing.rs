@@ -10,7 +10,7 @@ use super::super::{
     answering, document, installing, journalled, next, on, project_of, removing, source, updating,
     PINNED, PROVING, REPINNED,
 };
-use super::keeping::{held, kept, machine, root, updated, EARLIER, NEWER};
+use super::keeping::{held, kept, machine, made, root, updated, EARLIER, NEWER};
 use crate::app::plugins::aside;
 use crate::app::putting_back::{undo, Reversal};
 use crate::app::{dispatch, Command, Ctx};
@@ -128,6 +128,7 @@ async fn an_undone_update_brings_the_earlier_version_back_with_its_data_and_can_
     assert!(noted(&back).contains("seed"), "{back:?}");
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
     assert!(document(&ctx).contains(PINNED) && !document(&ctx).contains(REPINNED));
+    assert!(!made(&ctx).exists());
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
     assert_eq!(kept(&ctx), vec!["komga"]);
 
@@ -405,7 +406,7 @@ async fn an_undo_that_cannot_be_turned_back_keeps_the_household_out_until_it_is(
     let refused = dispatch(start(), &ctx).await.err();
     assert_eq!(
         refused.map(|one| one.code.to_string()).as_deref(),
-        Some("UPDATE-8")
+        Some("UPDATE-7")
     );
     assert_eq!(starts(&seen), vec![true]);
 
@@ -516,6 +517,46 @@ async fn the_start_of_a_boot_starts_the_door_an_undo_had_stopped() {
         seen.seen()
     );
     assert_eq!(kept(&ctx), vec!["komga"]);
+}
+
+/// Where the version an undo took off cannot go back either, a boot starts the rest and leaves
+/// what leads the household to it stopped.
+#[tokio::test(start_paused = true)]
+async fn the_start_of_a_boot_leaves_the_door_of_an_undo_that_is_stuck_stopped() {
+    let mut vault = crate::app::fixtures::FakeArchive::carrying();
+    vault.extract = Err(crate::archive::Fault::new("the disk is full"));
+    let mut ctx = behind_a_door(moved("undone-shut-out").await)
+        .with_archives(crate::app::fixtures::archiving(&Arc::new(vault)));
+    let mut register = crate::app::plugins::read_or_empty(&ctx);
+    let at = root(&ctx);
+    assert!(std::fs::rename(at.join("komga"), at.join("komga.coming")).is_ok());
+    let about = at.join("komga.coming/about.json");
+    let text = std::fs::read_to_string(&about).unwrap_or_default();
+    let shut = text.replace("\"shut\":[]", "\"shut\":[\"door\"]");
+    assert_ne!(shut, text);
+    assert!(std::fs::write(&about, &shut).is_ok());
+    let kept: Option<aside::Aside> = serde_json::from_str(&shut).ok();
+    register.forget("komga");
+    assert!(kept.is_some_and(|one| register.record(one.was).is_ok()));
+    let record = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(record.as_deref(), &register).is_ok());
+    let mut returning = crate::autostart::Returning::default().answering(true);
+    returning.started(&["library".to_owned()]);
+    crate::autostart::run::save(&ctx, &returning);
+    let seen = Arc::new(Recording::answering(Ok(spoke(""))));
+    ctx.seams.runner = seen.clone();
+
+    let booted = dispatch(Command::AtBoot, &ctx).await;
+
+    assert!(booted.is_ok(), "{booted:?}");
+    let ups: Vec<Vec<String>> = seen
+        .seen()
+        .into_iter()
+        .filter(|argv| argv.iter().any(|word| word == "up"))
+        .collect();
+    assert!(!ups.is_empty());
+    let started = |service: &str| ups.iter().flatten().any(|word| word == service);
+    assert!(!started(DOOR) && !started("komga"), "{ups:?}");
 }
 
 /// Somebody removed from the household is noted in the version kept that holds its

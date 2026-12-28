@@ -9,7 +9,7 @@
 use futures_util::future::BoxFuture;
 
 use crate::app::putting_back::{Noted, Reversal};
-use crate::app::Ctx;
+use crate::app::{engine, Ctx};
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::journal::{Action, Change, Kind, Undo};
@@ -46,7 +46,7 @@ pub(crate) fn undoable(ctx: &Ctx, changes: &[Change], change: &Change) -> Option
 fn comes_to(aside: &Aside) -> UndoneUpdate {
     let accounts = holds_accounts(&aside.was);
     let service = |placed: &Placed| {
-        let returns = aside.state.contains(&placed.service);
+        let returns = aside.state.contains_key(&placed.service);
         UndoneService {
             service: placed.service.clone(),
             goes_back_to: returns.then_some(aside.stamp),
@@ -72,7 +72,18 @@ pub(crate) fn undone<'a>(
     ctx: &'a Ctx,
     change: &'a Change,
 ) -> BoxFuture<'a, Result<Reversal, Box<Problem>>> {
-    Box::pin(put_back(ctx, change))
+    Box::pin(alone(ctx, change))
+}
+
+/// What an undo of an update is called where it holds the stack.
+const UNDO: &str = "undo of a plugin update";
+
+/// [`undone`], holding the stack while it works.
+async fn alone(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> {
+    let claim = engine::claimed(ctx, UNDO).await?;
+    let undone = Box::pin(put_back(&ctx.holding(), change)).await;
+    engine::released(claim).await;
+    undone
 }
 
 /// [`undone`], step by step.

@@ -1,22 +1,10 @@
 //! What an update that could not keep the version it takes off, or one cut off, is refused
-//! with.
+//! with, and what is said of one cut off.
 
 use crate::app::putting_back::Reversal;
-use crate::error::codes::update::{ANOTHER_RUNS, BACKUP_NOT_MADE, CAPTURE_LEFT_IT_DOWN, CUT_OFF};
-use crate::error::{Problem, Remedy, State};
+use crate::error::codes::update::{BACKUP_NOT_MADE, CAPTURE_LEFT_IT_DOWN, CUT_OFF};
+use crate::error::{Problem, Remedy};
 use crate::plugin::{Installed, Restored};
-
-/// An update of `plugin` while another update of a plugin runs.
-pub(super) fn busy(plugin: &str) -> Problem {
-    Problem::new(
-        ANOTHER_RUNS,
-        format!("Another update of a plugin is running, so {plugin} was not updated"),
-        "Nothing was changed. One update runs at a time, since each keeps the version it \
-         replaces until it holds.",
-        Remedy::new("Wait for it to finish, then ask again"),
-    )
-    .in_state(State::Guided)
-}
 
 /// `was`, which could not be kept for `why`, left installed: running again as `restored`
 /// says, or named as down.
@@ -68,6 +56,22 @@ pub(super) fn cut_off(was: &Installed, to: &Installed, why: &str) -> Problem {
     .with_detail(why.to_owned())
 }
 
+/// The update of `was` to `to` was cut off once the record named `to`, and what is left of it
+/// could not be done for `why`.
+pub(super) fn unfinished(was: &Installed, to: &Installed, why: &Problem) -> Problem {
+    Problem::new(
+        CUT_OFF,
+        format!(
+            "An update of {} from {} to {} was cut off, and could not be finished yet",
+            was.plugin, was.version, to.version
+        ),
+        "Nothing was started. The version the update brought is installed, and the next command \
+         tries to finish it again.",
+        Remedy::new("Fix what stands in the way, then ask again"),
+    )
+    .with_detail(why.detail.clone().unwrap_or_else(|| why.summary.clone()))
+}
+
 /// Why `back` did not put everything back, in one line.
 pub(super) fn left(back: &Reversal) -> String {
     let said: Vec<String> = back
@@ -76,4 +80,22 @@ pub(super) fn left(back: &Reversal) -> String {
         .map(|one| format!("{}: {}", one.target, one.because))
         .collect();
     said.join("; ")
+}
+
+/// What is said of an update of `plugin` that was cut off before it changed anything of it.
+pub(super) fn unbegun(plugin: &str) -> String {
+    format!(
+        "an update of {plugin} was cut off before it changed anything: its version is the one \
+         it was, and what the update stopped of it stays down until lemonfiber up starts it"
+    )
+}
+
+/// What a backup made while `aside`'s update stands half-way says of it.
+pub(super) fn half_way(aside: &super::Aside) -> String {
+    let (plugin, was, to) = (&aside.was.plugin, &aside.was.version, &aside.to.version);
+    format!(
+        "an update of {plugin} from {was} to {to} was cut off, and this backup holds its data as \
+         it stands: lemonfiber up puts {was} back with its data from before the update, or says \
+         what stands in the way"
+    )
 }

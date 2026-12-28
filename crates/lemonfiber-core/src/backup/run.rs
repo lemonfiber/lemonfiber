@@ -17,16 +17,14 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::archive::{Archive, Archiving, Fault, Space};
-use crate::backup::{self, Manifest, Pace, Plan, Retention, Scope};
+use crate::archive::{Archive, Archiving, Fault, Found};
+use crate::backup::{self, Grounds, Item, Manifest, Pace, Part, Plan, Ran, Retention, Scope};
 use crate::copying::{Meter, Starting, What};
-use crate::error::{Problem, Remedy, State};
+use crate::error::Problem;
 use crate::instant::Instant;
 
 use crate::app::{quiesced, Ctx};
-use crate::error::codes::backup::{
-    NOT_MEASURED, NOT_WRITTEN, NOWHERE_TO_KEEP, NO_ROOM, STILL_RUNNING,
-};
+use crate::error::codes::backup::STILL_RUNNING;
 
 /// Bytes kept free beyond the estimate, so a capture never spends the last of the
 /// disk it exists to protect.
@@ -76,6 +74,10 @@ pub struct Report {
     pub scope: Scope,
     /// Whether it carries credentials, and so must be handled as sensitive.
     pub sensitive: bool,
+    /// What the backup does not hold because no file of it was there to copy, each part as
+    /// a listing names it. For a setup taken over, each is the host path it was looked for
+    /// at.
+    pub missing: Vec<String>,
     /// The older backups retention pruned, oldest first — or would prune.
     pub pruned: Vec<String>,
     /// What the capture moved, against what a capture is meant to stay inside.
@@ -118,8 +120,10 @@ pub struct Report {
 ///
 /// # Errors
 ///
-/// Returns a [`Problem`] where the room could not be measured, where it would not
-/// fit, or where the archive could not be written. A failure to list or prune
+/// Returns a [`Problem`] where something the plan names could not be read, or is not there
+/// though what has run keeps its files in it, where nothing it names holds a file to copy, where the room
+/// could not be measured, where it would not fit, or where the archive could not be
+/// written. A failure to list or prune
 /// older archives is not one of these: the capture has succeeded by then.
 pub async fn capture(
     archives: &Archiving,
@@ -134,6 +138,16 @@ pub async fn capture(
     let scope = plan.scope.clone();
     let dir = paths.backups();
 
+    let (held, empty) = held(archive, &plan).await?;
+    if held.is_empty() {
+        return Err(Box::new(if plan.unproven {
+            unread::unasked()
+        } else {
+            nothing_to_keep(&scope)
+        }));
+    }
+    let (plan, missing) = plan.holding(held, &empty);
+
     let space = roomy(archive, &dir, &plan).await?;
 
     let manifest = Manifest::describe(&plan, product_version, stamp, data_root);
@@ -144,6 +158,7 @@ pub async fn capture(
             path: dest,
             scope: manifest.scope,
             sensitive: manifest.sensitive,
+            missing,
             pruned: surplus(&dir, taking.retention, &scope, &name, archive).await,
             pace: Pace::of(space.needed),
             rehearsed: true,
@@ -157,6 +172,7 @@ pub async fn capture(
         path: dest,
         scope: manifest.scope,
         sensitive: manifest.sensitive,
+        missing,
         pruned,
         pace: Pace::of(space.needed),
         rehearsed: false,
@@ -208,25 +224,34 @@ async fn packed(
 
 /// Write what `plan` copies into an archive at `dest`, taken at `stamp`: the room for it
 /// measured first, and nothing pruned, since whoever asked decides how long it is kept.
+/// Answers where in the archive each item that held a file lies, with none written where no
+/// item did.
 ///
 /// # Errors
 ///
-/// Where this run has nowhere it knows to keep an archive, the room could not be measured
-/// or is not there, or the archive could not be written.
+/// Where this run has nowhere it knows to keep an archive, an item that is there could not
+/// be read, the room could not be measured or is not there, or the archive could not be
+/// written.
 pub(crate) async fn set_aside(
     ctx: &Ctx,
-    plan: &Plan,
+    plan: Plan,
     dest: &Path,
     stamp: Instant,
-) -> Result<(), Box<Problem>> {
+) -> Result<Vec<String>, Box<Problem>> {
     let archives = ctx
         .archives
         .as_ref()
         .ok_or_else(|| Box::new(nowhere_to_keep()))?;
     let archive = archives.vault.as_ref();
-    let space = roomy(archive, crate::within::directory_of(dest), plan).await?;
-    let manifest = Manifest::describe(plan, env!("CARGO_PKG_VERSION"), stamp, data_root(ctx));
-    packed(archive, (dest, &manifest), plan, space, &Starting::of(ctx)).await
+    let held = filled(archive, &plan.items).await?;
+    let (plan, _) = plan.holding(held, &[]);
+    if plan.items.is_empty() {
+        return Ok(Vec::new());
+    }
+    let space = roomy(archive, crate::within::directory_of(dest), &plan).await?;
+    let manifest = Manifest::describe(&plan, env!("CARGO_PKG_VERSION"), stamp, data_root(ctx));
+    packed(archive, (dest, &manifest), &plan, space, &Starting::of(ctx)).await?;
+    Ok(plan.areas().into_iter().map(|(area, _)| area).collect())
 }
 
 /// Capture this run's configuration, refusing while anything may be writing to a
@@ -267,12 +292,24 @@ pub async fn behind(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Pr
         .ok_or_else(|| Box::new(nowhere_to_keep()))?;
 
     let scope = match service {
-        Some(name) => Scope::Service { name },
+        Some(name) if lemonfiber_manifest::container::is_label(&name) => Scope::Service { name },
+        Some(name) => return Err(Box::new(nothing_to_keep(&Scope::Service { name }))),
         None => Scope::WholeStack,
     };
     let data_root = data_root(ctx);
 
-    let plan = backup::plan(&archives.paths, &scope, &rebuilt(ctx));
+    let grounds = Grounds::of(ctx, &archives.paths);
+    let known = known(ctx);
+    let declared = rebuilt(&known);
+    let known = known.into_iter().map(|(service, _)| service).collect();
+    let started = started(ctx, &known).await;
+    let plan = backup::plan(&grounds, &scope, &declared).proven_by(
+        &grounds,
+        &known,
+        &declared,
+        &started.services,
+        started.asked,
+    );
     capture(
         archives,
         plan,
@@ -285,9 +322,59 @@ pub async fn behind(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Pr
     .await
 }
 
-/// Every path beneath a service's configuration directory its manifest says it rebuilds,
-/// the stack's services' and every installed plugin's, as the service and the path.
-fn rebuilt(ctx: &Ctx) -> Vec<(String, String)> {
+/// Each item of `plan` that holds a file to copy, and each service of it that is there and
+/// holds none.
+///
+/// # Errors
+///
+/// Returns the refusal where one could not be read, or where a part that has run is not
+/// there.
+async fn held(archive: &dyn Archive, plan: &Plan) -> Result<(Vec<Item>, Vec<Item>), Box<Problem>> {
+    let refused = |fault: Fault| Box::new(unread::shut(&fault));
+    let looked_for: Vec<Item> = plan.parts.iter().map(|part| part.item.clone()).collect();
+    let judged = archive.found(&looked_for).await.map_err(refused)?;
+    let parts = || plan.parts.iter().zip(&judged);
+    let gone: Vec<(&Part, &Ran)> = parts()
+        .filter(|(_, found)| **found == Found::Absent)
+        .filter_map(|(part, _)| part.ran.as_ref().map(|ran| (part, ran)))
+        .collect();
+    if let Some((first, ran)) = gone.first() {
+        return Err(Box::new(unread::gone(first, ran, &gone)));
+    }
+    let empty = parts()
+        .filter(|(part, found)| **found == Found::Empty && part.service.is_some())
+        .map(|(part, _)| part.item.clone())
+        .collect();
+    Ok((filled(archive, &plan.items).await?, empty))
+}
+
+/// Each of `items` that holds a file to copy.
+///
+/// # Errors
+///
+/// Returns the refusal where one could not be read.
+async fn filled(archive: &dyn Archive, items: &[Item]) -> Result<Vec<Item>, Box<Problem>> {
+    let found = archive.found(items).await;
+    let found = found.map_err(|fault| Box::new(unread::shut(&fault)))?;
+    let held = items.iter().zip(found);
+    Ok(held
+        .filter(|(_, found)| *found == Found::Held)
+        .map(|(item, _)| item.clone())
+        .collect())
+}
+
+/// Every path beneath a service's configuration directory `known` says it rebuilds, as the
+/// service and the path.
+fn rebuilt(known: &[(String, Vec<String>)]) -> Vec<(String, String)> {
+    known
+        .iter()
+        .flat_map(|(service, paths)| paths.iter().map(|path| (service.clone(), path.clone())))
+        .collect()
+}
+
+/// Every service of the stack and of every installed plugin, with each path beneath its
+/// configuration directory its manifest says it rebuilds.
+fn known(ctx: &Ctx) -> Vec<(String, Vec<String>)> {
     let stack: Vec<(String, Vec<String>)> = ctx
         .stack
         .checked_manifest(ctx.today())
@@ -309,11 +396,7 @@ fn rebuilt(ctx: &Ctx) -> Vec<(String, String)> {
                 .collect()
         })
         .unwrap_or_default();
-    stack
-        .into_iter()
-        .chain(installed)
-        .flat_map(|(service, paths)| paths.into_iter().map(move |path| (service.clone(), path)))
-        .collect()
+    stack.into_iter().chain(installed).collect()
 }
 
 /// The data root this machine is on, as the manifest records it.
@@ -361,7 +444,11 @@ pub async fn existing(
 
     capture(
         archives,
-        backup::plan(&archives.paths, &Scope::existing(project, host_paths), &[]),
+        backup::plan(
+            &Grounds::of(ctx, &archives.paths),
+            &Scope::existing(project, host_paths),
+            &[],
+        ),
         env!("CARGO_PKG_VERSION"),
         ctx.stamp(),
         &data_root(ctx),
@@ -369,22 +456,6 @@ pub async fn existing(
         &Starting::of(ctx),
     )
     .await
-}
-
-/// The refusal for a run that cannot say where its own files go.
-///
-/// Resolving the configuration home is the surface's half of this, and a machine
-/// that will not answer leaves no backups directory to name. Refused rather than
-/// written to a guessed path: a backup nobody can find again is not a backup.
-fn nowhere_to_keep() -> Problem {
-    Problem::new(
-        NOWHERE_TO_KEEP,
-        "This run has nowhere it knows to keep a backup",
-        "An archive is written into lemonfiber's own directory, and this machine would not say \
-         where that is. Nothing was written.",
-        Remedy::new("Set a home directory for this user and run it again"),
-    )
-    .in_state(State::Guided)
 }
 
 /// The name that marks an archive's scope in its filename, so retention can tell a
@@ -467,42 +538,13 @@ async fn surplus(
         .collect()
 }
 
-/// The problem for a capture that will not fit the disk.
-fn no_room(space: Space) -> Problem {
-    Problem::new(
-        NO_ROOM,
-        "There is not enough room for a backup",
-        "A backup is written to the same disk it protects, and this one would not fit with room to spare. Nothing was captured.",
-        Remedy::new("Free some space on the backups volume, or lower how many backups are kept"),
-    )
-    .with_detail(format!(
-        "needs about {} bytes, {} free",
-        space.needed, space.available
-    ))
-}
+mod refusing;
+mod started;
+mod unread;
 
-/// The problem for an archive that could not be written.
-fn not_written(fault: &Fault) -> Problem {
-    Problem::new(
-        NOT_WRITTEN,
-        "The backup could not be written",
-        "The capture was stopped part-way. A configuration backup is what makes the rest recoverable, so this is worth fixing before a risky change.",
-        Remedy::new("Check the backups volume is writable and try again"),
-    )
-    .with_detail(fault.message.clone())
-}
-
-/// The problem for a capture whose room could not be measured.
-fn not_measured(fault: &Fault) -> Problem {
-    Problem::new(
-        NOT_MEASURED,
-        "The room for a backup could not be measured",
-        "lemonfiber checks a backup will fit before it starts one, and could not read the space this time. Nothing was captured.",
-        Remedy::new("Check the backups location is reachable and try again"),
-    )
-    .in_state(State::Guided)
-    .with_detail(fault.message.clone())
-}
+pub use refusing::REFUSALS;
+use refusing::{no_room, not_measured, not_written, nothing_to_keep, nowhere_to_keep};
+use started::started;
 
 #[cfg(test)]
 mod tests;

@@ -6,12 +6,12 @@
 //! for each plugin, in a directory of lemonfiber's own that no backup copies.
 //!
 //! While an update runs, what it keeps stands under a name of its own, so the version kept
-//! before it stays until the update holds. What describes it is written last: a directory
-//! holding that file is one whose update began writing, and one found with no update running
-//! is an update that was cut off ([`mending`]).
+//! before it stays until the update holds. That directory is made before anything stops, and
+//! what describes the version is written into it last, once all of it is on the disk: a
+//! directory holding that file is one whose update began writing. An update holds the stack
+//! while it runs, so one found by an act that holds it was cut off ([`mending`]).
 
 use std::collections::BTreeMap;
-use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use futures_util::future::BoxFuture;
@@ -32,7 +32,7 @@ mod returning;
 mod state;
 
 pub(crate) use expiring::swept;
-pub(crate) use mending::mended;
+pub(crate) use mending::{halfway, mended, unmended, Unmended};
 pub(super) use refused::unkept;
 pub(super) use returning::{earlier, given_back, only_held_in_data, Returning};
 
@@ -52,9 +52,6 @@ const STATE: &str = "state";
 /// What the copy of one service ends with.
 const COPY: &str = "tar.gz";
 
-/// The lock an update holds while it runs.
-const LOCK: &str = "moving.lock";
-
 /// The version of a plugin an update took off, and the one it brought.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Aside {
@@ -68,34 +65,28 @@ pub(crate) struct Aside {
     pub(crate) claimed: Vec<String>,
     /// The keyed fingerprint of each credential lemonfiber held for its services, by name.
     pub(crate) credentials: BTreeMap<String, String>,
-    /// Each service what it keeps was copied of.
-    pub(crate) state: Vec<String>,
     /// Each household member removed since that copy was made, by the identity the service
     /// that holds the accounts knows them by.
     pub(crate) withdrawn: Vec<String>,
     /// Each service that leads the household on, stopped until the undo of an update holds or
     /// is turned back.
     pub(crate) shut: Vec<String>,
+    /// Each service what it keeps was copied of, with each of its trees that held a file;
+    /// one not named held none, or was not there.
+    pub(crate) state: BTreeMap<String, Vec<String>>,
 }
 
-/// Held while an update of a plugin runs, so nothing takes what it keeps for one cut off.
-#[derive(Debug)]
-pub(crate) struct Alone {
-    _lock: File,
-}
-
-/// Held for one update of `plugin`.
+/// Say on the disk that an update of `plugin` begins, before anything of it stops, so the
+/// next act finds it wherever it is cut off.
 ///
 /// # Errors
 ///
-/// Where nothing can be kept here, or another update runs.
-pub(super) fn alone(ctx: &Ctx, plugin: &str) -> Result<Alone, Box<Problem>> {
-    let at = root(ctx).ok_or_else(|| Box::new(Failure::Nowhere.problem()))?;
+/// Where nothing can be kept here.
+pub(super) fn begun(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
+    let at = coming(ctx, plugin).ok_or_else(|| Box::new(Failure::Nowhere.problem()))?;
+    let _ = std::fs::remove_dir_all(&at);
     lemonfiber_platform::fs::private_directory(&at, true)
-        .map_err(|why| Box::new(unwritten(&at, &why).problem()))?;
-    crate::copying::locked(&at, LOCK)
-        .map(|lock| Alone { _lock: lock })
-        .ok_or_else(|| Box::new(refused::busy(plugin)))
+        .map_err(|why| Box::new(unwritten(&at, &why).problem()))
 }
 
 /// The moment an update that begins now is journalled under: now, or the first second after
@@ -121,6 +112,30 @@ fn unwritten(at: &Path, why: &std::io::Error) -> Failure {
         path: at.to_path_buf(),
         reason: why.to_string(),
     }
+}
+
+/// Flush the directory `at` and every one beneath it to the disk, so what was written into
+/// them survives a power cut.
+///
+/// # Errors
+///
+/// Where one could not be read or flushed.
+fn flushed(at: &Path) -> Result<(), Failure> {
+    for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            flushed(&entry.path())?;
+        }
+    }
+    synced(at)
+}
+
+/// Flush the directory `at` alone.
+///
+/// # Errors
+///
+/// Where it could not be.
+fn synced(at: &Path) -> Result<(), Failure> {
+    lemonfiber_platform::fs::sync_directory(at).map_err(|why| unwritten(at, &why))
 }
 
 /// Where the version kept of each plugin is.
@@ -165,7 +180,6 @@ pub(super) async fn kept(
 ) -> Result<Aside, Box<Problem>> {
     let into =
         coming(ctx, &versions.0.plugin).ok_or_else(|| Box::new(Failure::Nowhere.problem()))?;
-    let _ = std::fs::remove_dir_all(&into);
     let made = filled(ctx, versions, stack, (&into, stamp)).await;
     if made.is_err() {
         let _ = std::fs::remove_dir_all(&into);
@@ -180,10 +194,11 @@ async fn filled(
     stack: &Path,
     (into, stamp): (&Path, Instant),
 ) -> Result<Aside, Box<Problem>> {
-    let mut state = Vec::new();
+    let mut state = BTreeMap::new();
     for placed in moved(was, to) {
-        state::out(ctx, stack, placed, (&copy_of(into, &placed.service), stamp)).await?;
-        state.push(placed.service.clone());
+        let copy = copy_of(into, &placed.service);
+        let held = state::out(ctx, stack, placed, (&copy, stamp)).await?;
+        state.insert(placed.service.clone(), held);
     }
     let shipped = super::kept::root(ctx, &was.plugin).unwrap_or_default();
     copied(&shipped, &into.join(SHIPPED)).map_err(|why| Box::new(why.problem()))?;
@@ -197,7 +212,10 @@ async fn filled(
         withdrawn: Vec::new(),
         shut: Vec::new(),
     };
+    flushed(into).map_err(|why| Box::new(why.problem()))?;
+    synced(crate::within::directory_of(into)).map_err(|why| Box::new(why.problem()))?;
     record::keep(Some(&into.join(ABOUT)), &aside)?;
+    synced(into).map_err(|why| Box::new(why.problem()))?;
     Ok(aside)
 }
 
@@ -277,7 +295,8 @@ pub(super) fn journalled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
 }
 
 /// The update of `aside` held: what it kept takes the place of the version kept before it,
-/// or goes at once where the operator keeps none.
+/// or goes at once where the operator keeps none. What cannot take that place stays where it
+/// is, for the next act to finish.
 pub(super) fn held(ctx: &Ctx, aside: &Aside) {
     let plugin = &aside.was.plugin;
     let days = crate::settings::plugin_undo_days(ctx);
@@ -328,9 +347,9 @@ pub(super) fn shutting(ctx: &Ctx, aside: &Aside, shut: &[String]) -> Result<(), 
     record::keep(about.as_deref(), &noted)
 }
 
-/// Take away what the update of `aside` kept, the version it took off being on again.
-pub(super) fn dropped(ctx: &Ctx, aside: &Aside) {
-    let _ = coming(ctx, &aside.was.plugin).map(std::fs::remove_dir_all);
+/// Take away what an update of `plugin` kept, the version it was to replace being on.
+pub(super) fn dropped(ctx: &Ctx, plugin: &str) {
+    let _ = coming(ctx, plugin).map(std::fs::remove_dir_all);
 }
 
 /// Take `aside`'s new version off and put the version kept back on with its data, `names`
@@ -354,31 +373,58 @@ async fn on_again(
     stack: &Path,
 ) -> (Reversal, Restored) {
     let was = &aside.was;
+    if let Some(left) = unnamed(ctx, aside, names) {
+        return (left, missing(was));
+    }
     let mut back =
         super::unupdated(ctx, (&aside.to, was, &aside.claimed), stack, aside.stamp).await;
-    let _ = record::keep(super::kept_at(ctx).as_deref(), names);
     let stands = super::reversing::stands(&back, &was.plugin) && !aside.state.is_empty();
-    let missing = if stands {
+    let unreturned = if stands {
         Vec::new()
     } else {
         returned(ctx, aside, stack).await
     };
-    let whole = !stands && missing.is_empty();
-    back.left.extend(missing);
+    let whole = !stands && unreturned.is_empty();
+    back.left.extend(unreturned);
     if !whole {
-        let restored = Restored {
-            version: was.version.clone(),
-            placed: false,
-            running: false,
-        };
-        return (back, restored);
+        return (back, missing(was));
     }
     let restored =
         super::updating::restored(ctx, (was, names.installed()), stack, aside.stamp).await;
     if restored.placed {
-        dropped(ctx, aside);
+        dropped(ctx, &was.plugin);
     }
     (back, restored)
+}
+
+/// `was`, not on the machine again.
+fn missing(was: &Installed) -> Restored {
+    Restored {
+        version: was.version.clone(),
+        placed: false,
+        running: false,
+    }
+}
+
+/// Have the record hold `names` again, before anything of the newer version is taken off, so
+/// it never names a version that is gone: where it could not be written, what stays as it is
+/// for it.
+fn unnamed(ctx: &Ctx, aside: &Aside, names: &Register) -> Option<Reversal> {
+    if super::read(ctx).is_ok_and(|now| now == *names) {
+        return None;
+    }
+    let why = record::keep(super::kept_at(ctx).as_deref(), names).err()?;
+    Some(Reversal {
+        left: vec![Left {
+            target: aside.was.plugin.clone(),
+            because: format!(
+                "it stays at {}, which the record of what is installed names, since that could \
+                 not be written: {}",
+                aside.to.version, why.meaning
+            ),
+        }],
+        ..Reversal::default()
+    })
 }
 
 /// Put back what `aside` kept of what its services keep, and of what it shipped: each that
@@ -386,8 +432,9 @@ async fn on_again(
 async fn returned(ctx: &Ctx, aside: &Aside, stack: &Path) -> Vec<Left> {
     let kept = coming(ctx, &aside.was.plugin).unwrap_or_default();
     let mut missing = Vec::new();
-    for service in &aside.state {
-        if let Err(why) = state::back(ctx, stack, service, &copy_of(&kept, service)).await {
+    for (service, held) in &aside.state {
+        let copy = copy_of(&kept, service);
+        if let Err(why) = state::back(ctx, stack, (service, held), &copy).await {
             missing.push(Left {
                 target: service.clone(),
                 because: format!("its data from before the update could not be put back: {why}"),
@@ -395,7 +442,33 @@ async fn returned(ctx: &Ctx, aside: &Aside, stack: &Path) -> Vec<Left> {
         }
     }
     let shipped = super::kept::root(ctx, &aside.was.plugin).unwrap_or_default();
-    let _ = std::fs::remove_dir_all(&shipped);
-    let _ = copied(&kept.join(SHIPPED), &shipped);
+    if let Err(why) = replaced(&kept.join(SHIPPED), &shipped) {
+        missing.push(Left {
+            target: aside.was.plugin.clone(),
+            because: format!("what it shipped could not be put back: {why}"),
+        });
+    }
     missing
+}
+
+/// Copy everything beneath `from` into `into`, in place of what is there.
+///
+/// # Errors
+///
+/// Where what is there could not be taken away, or anything not be copied.
+fn replaced(from: &Path, into: &Path) -> Result<(), Failure> {
+    gone(into).map_err(|why| unwritten(into, &why))?;
+    copied(from, into)
+}
+
+/// Take the directory `at` away, where it is there.
+///
+/// # Errors
+///
+/// Where it could not be.
+fn gone(at: &Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(at) {
+        Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
+        _ => Ok(()),
+    }
 }

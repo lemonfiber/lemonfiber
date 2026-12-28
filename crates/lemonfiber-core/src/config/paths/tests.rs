@@ -191,6 +191,15 @@ fn every_location_is_distinct() {
 }
 
 #[test]
+fn each_services_configuration_lies_where_the_project_mounts_it_from() {
+    let paths = Paths::rooted(Path::new("/tmp/a"), Path::new("/tmp/b"));
+    assert_eq!(
+        paths.service_config(),
+        Path::new("/tmp/b/lemonfiber/stack/config")
+    );
+}
+
+#[test]
 fn the_layout_does_not_depend_on_where_the_bases_are() {
     let elsewhere = Paths::rooted(Path::new("/tmp/a"), Path::new("/tmp/b"));
     assert_eq!(elsewhere.env_file(), Path::new("/tmp/a/lemonfiber/.env"));

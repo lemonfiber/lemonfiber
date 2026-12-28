@@ -3,21 +3,21 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{
-    backup, capture, existing as capture_existing, Report, Taking, NOT_MEASURED, NOT_WRITTEN,
-    NOWHERE_TO_KEEP, NO_ROOM, STILL_RUNNING,
-};
+use super::{backup, capture, existing as capture_existing, Report, Taking, STILL_RUNNING};
 use crate::app::fixtures::{archiving, keeping, paths, unkept, FakeArchive};
 use crate::app::Ctx;
 use crate::archive::{Fault, Space};
-use crate::backup::{Existing, Retention, Scope};
+use crate::backup::{Existing, Grounds, Retention, Scope};
+use crate::error::codes::backup::{
+    NOTHING_TO_KEEP, NOT_MEASURED, NOT_READ, NOT_WRITTEN, NOWHERE_TO_KEEP, NO_ROOM,
+};
 use crate::instant::Instant;
 use crate::ports::docker::{Health, Lifecycle};
 
 async fn capturing(archive: &Arc<FakeArchive>) -> Result<Report, Box<crate::error::Problem>> {
     capture(
         &archiving(archive),
-        crate::backup::plan(&paths(), &Scope::WholeStack, &[]),
+        crate::backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]),
         "0.3.0",
         Instant::from_seconds(1_785_369_600),
         "/srv/media",
@@ -34,7 +34,7 @@ async fn rehearsing(
 ) -> Result<Report, Box<crate::error::Problem>> {
     capture(
         &archiving(archive),
-        crate::backup::plan(&paths(), &Scope::WholeStack, &[]),
+        crate::backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]),
         "0.3.0",
         Instant::from_seconds(1_785_369_600),
         "/srv/media",
@@ -124,7 +124,7 @@ async fn a_single_service_capture_is_named_for_its_service() {
     let report = capture(
         &archiving(&archive),
         crate::backup::plan(
-            &paths(),
+            &Grounds::carried(&paths()),
             &Scope::Service {
                 name: "sonarr".to_owned(),
             },
@@ -182,7 +182,7 @@ async fn retention_keeps_each_scope_on_its_own_count() {
     });
     let report = capture(
         &archiving(&archive),
-        crate::backup::plan(&paths(), &Scope::WholeStack, &[]),
+        crate::backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]),
         "0.3.0",
         Instant::from_seconds(1_785_369_600),
         "/srv/media",
@@ -218,7 +218,7 @@ async fn the_archive_just_written_is_never_pruned() {
     // the fresh archive — so the guard, not the count, is what saves it.
     let report = capture(
         &archiving(&archive),
-        crate::backup::plan(&paths(), &Scope::WholeStack, &[]),
+        crate::backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]),
         "0.3.0",
         Instant::from_seconds(1_785_369_600),
         "/srv/media",
@@ -300,7 +300,7 @@ async fn an_old_backup_that_will_not_delete_is_left_and_the_capture_still_succee
     // names nothing pruned even though the removal was attempted.
     let report = capture(
         &archiving(&archive),
-        crate::backup::plan(&paths(), &Scope::WholeStack, &[]),
+        crate::backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]),
         "0.3.0",
         Instant::from_seconds(1_785_369_600),
         "/srv/media",
@@ -375,6 +375,234 @@ async fn a_capture_of_one_service_records_that_scope() {
             name: "sonarr".to_owned()
         })
     );
+}
+
+/// The directory every service of the test context's stack keeps its configuration in.
+fn services(ctx: &Ctx) -> PathBuf {
+    crate::app::project::directory(ctx)
+        .map(|project| project.join("config"))
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn a_capture_of_one_service_with_no_file_is_refused_and_writes_nothing() {
+    let ctx = stopped();
+    let empty = Arc::new(FakeArchive {
+        empty: vec![services(&ctx).join("sonarr")],
+        ..FakeArchive::roomy()
+    });
+    for name in ["sonarr", "../sonarr", "Sonarr", ""] {
+        let refused = backup(&keeping(ctx.clone(), &empty), Some(name.to_owned())).await;
+        assert_eq!(
+            refused.err().map(|problem| problem.code),
+            Some(NOTHING_TO_KEEP),
+            "{name:?}"
+        );
+    }
+    assert!(empty.writes().is_empty());
+}
+
+#[tokio::test]
+async fn a_capture_of_the_whole_stack_names_what_was_not_there_and_is_refused_where_nothing_was() {
+    let ctx = stopped();
+    let services = services(&ctx);
+    let part = Arc::new(FakeArchive {
+        empty: vec![services.clone()],
+        ..FakeArchive::roomy()
+    });
+    let report = backup(&keeping(ctx.clone(), &part), None)
+        .await
+        .map_err(|problem| problem.code);
+    assert_eq!(
+        report.map(|report| report.missing),
+        Ok(vec!["service configuration".to_owned()])
+    );
+
+    let grounds = crate::backup::Grounds::of(&ctx, &paths());
+    let none = Arc::new(FakeArchive {
+        empty: crate::backup::plan(&grounds, &Scope::WholeStack, &[])
+            .items
+            .into_iter()
+            .map(|item| item.source)
+            .collect(),
+        ..FakeArchive::roomy()
+    });
+    let refused = backup(&keeping(ctx, &none), None).await;
+    assert_eq!(
+        refused.err().map(|problem| problem.code),
+        Some(NOTHING_TO_KEEP)
+    );
+    assert!(none.writes().is_empty());
+}
+
+#[tokio::test]
+async fn a_service_that_has_run_and_whose_directory_is_not_there_refuses_each_capture_of_it() {
+    let ctx = stopped();
+    let gone = services(&ctx).join("sonarr");
+    let vault = Arc::new(FakeArchive {
+        absent: vec![gone.clone()],
+        ..FakeArchive::roomy()
+    });
+    for service in [Some("sonarr".to_owned()), None] {
+        let refused = backup(&keeping(ctx.clone(), &vault), service.clone())
+            .await
+            .err();
+        assert_eq!(
+            refused.as_ref().map(|problem| problem.code),
+            Some(NOT_READ),
+            "{service:?}"
+        );
+        let said = format!("{refused:?}");
+        assert!(said.contains(&gone.display().to_string()), "{said}");
+    }
+    assert!(vault.writes().is_empty());
+}
+
+#[tokio::test]
+async fn a_service_that_holds_nothing_is_named_beside_those_that_hold_files() {
+    let ctx = stopped();
+    let services = services(&ctx);
+    let vault = Arc::new(FakeArchive {
+        empty: vec![services.join("radarr")],
+        absent: vec![services.join("lidarr")],
+        ..FakeArchive::roomy()
+    });
+    let report = backup(&keeping(ctx, &vault), None)
+        .await
+        .map_err(|problem| problem.code);
+    assert_eq!(
+        report.map(|report| report.missing),
+        Ok(vec!["radarr configuration".to_owned()])
+    );
+}
+
+#[test]
+fn each_reason_files_are_not_there_gives_a_way_out_of_its_own() {
+    use crate::backup::{Item, Part, Ran};
+    let told = |service: Option<&str>, ran: Ran| {
+        let one = Part {
+            item: Item {
+                source: PathBuf::from("/data/config/sonarr"),
+                archive_path: "services/sonarr".to_owned(),
+                label: "sonarr configuration".to_owned(),
+                left_out: Vec::new(),
+            },
+            service: service.map(str::to_owned),
+            ran: None,
+        };
+        let problem = super::unread::gone(&one, &ran, &[(&one, &ran)]);
+        assert_eq!(problem.code, NOT_READ);
+        problem
+            .remedies
+            .into_iter()
+            .map(|way| format!("{} {}", way.action, way.detail.unwrap_or_default()))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let contained = |recorded| Ran::Contained {
+        id: "4f53cda18c2b".to_owned(),
+        recorded,
+    };
+    let start = "lemonfiber up --service sonarr";
+
+    let recorded = told(Some("sonarr"), Ran::Recorded);
+    assert!(recorded.contains(start), "{recorded}");
+    assert!(recorded.contains("lemonfiber switch"), "{recorded}");
+
+    let held = told(Some("sonarr"), contained(false));
+    for way in [
+        "put them back",
+        start,
+        "begins anew",
+        "docker rm 4f53cda18c2b",
+    ] {
+        assert!(held.contains(way), "{way}: {held}");
+    }
+    let running = told(Some("sonarr"), contained(true));
+    assert!(!running.contains("docker rm"), "{running}");
+
+    let theirs = told(None, Ran::Theirs);
+    assert!(theirs.contains("from its own setup"), "{theirs}");
+    assert!(!theirs.contains("lemonfiber up"), "{theirs}");
+}
+
+#[tokio::test]
+async fn a_service_that_never_ran_and_has_no_directory_leaves_nothing_to_copy() {
+    let ctx = stopped();
+    let vault = Arc::new(FakeArchive {
+        absent: vec![services(&ctx).join("lidarr")],
+        ..FakeArchive::roomy()
+    });
+    let refused = backup(&keeping(ctx, &vault), Some("lidarr".to_owned())).await;
+    assert_eq!(
+        refused.err().map(|problem| problem.code),
+        Some(NOTHING_TO_KEEP)
+    );
+}
+
+#[tokio::test]
+async fn finding_nothing_where_the_engine_will_not_say_what_ran_proves_nothing() {
+    let ctx = crate::test_support::a_context()
+        .engine(Arc::new(Reporting::absent()))
+        .build();
+    let vault = Arc::new(FakeArchive {
+        absent: vec![services(&ctx).join("sonarr")],
+        ..FakeArchive::roomy()
+    });
+    let refused = super::behind(&keeping(ctx, &vault), Some("sonarr".to_owned())).await;
+    assert_eq!(refused.err().map(|problem| problem.code), Some(NOT_READ));
+}
+
+#[tokio::test]
+async fn what_the_last_start_ran_and_mounts_its_own_directory_has_run() {
+    let scratch = crate::app::fixtures::scratch("backup-started");
+    let project = scratch.path().join("stack");
+    assert!(std::fs::create_dir_all(&project).is_ok());
+    let ctx = crate::test_support::a_context()
+        .engine(Arc::new(Reporting::holding(
+            &["radarr", "somebody-elses"],
+            Lifecycle::Exited,
+            Health::None,
+        )))
+        .over(crate::stack::Source::External(Box::leak(
+            project.clone().into_boxed_path(),
+        )))
+        .build();
+    let known = ["radarr", "sonarr"].map(str::to_owned).into();
+    let ran = |started: super::started::Started| started.services.into_keys().collect::<Vec<_>>();
+    let entry = |name: &str, profile: &str, from: &str, scale: &str| {
+        format!(
+            "  {name}:\n    profiles: [{profile}]\n    volumes: ['./config/{from}:/config']\n{scale}"
+        )
+    };
+    let text = [
+        "services:\n".to_owned(),
+        entry("sonarr", "tv", "sonarr", ""),
+        entry("lidarr", "music", "lidarr", ""),
+        entry("sonarr-adapter", "tv", "sonarr", ""),
+        entry("recyclarr", "tv", "recyclarr", "    scale: 0\n"),
+    ]
+    .concat();
+    assert!(std::fs::write(project.join(crate::project::FILE), text).is_ok());
+
+    assert_eq!(ran(super::started(&ctx, &known).await), ["radarr"]);
+
+    assert!(std::fs::write(project.join(".env"), "COMPOSE_PROFILES=tv\n").is_ok());
+    assert_eq!(
+        ran(super::started(&ctx, &known).await),
+        ["radarr", "sonarr"]
+    );
+}
+
+#[tokio::test]
+async fn a_capture_whose_sources_cannot_be_read_is_refused() {
+    let archive = Arc::new(FakeArchive {
+        unread: Some(Fault::new("permission denied")),
+        ..FakeArchive::roomy()
+    });
+    let refusal = capturing(&archive).await.err().map(|problem| problem.code);
+    assert_eq!(refusal, Some(NOT_READ));
+    assert!(archive.writes().is_empty());
 }
 
 #[tokio::test]
@@ -500,7 +728,7 @@ fn what_an_installed_plugins_service_rebuilds_is_read_as_that_service_and_the_pa
         })
         .build();
 
-    let rebuilt = super::rebuilt(&ctx);
+    let rebuilt = super::rebuilt(&super::known(&ctx));
 
     assert_eq!(
         rebuilt,

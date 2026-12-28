@@ -46,6 +46,10 @@
             "type": "string"
           }
         },
+        "not_backed_up": {
+          "description": "Whether no backup was made of the configuration this destroyed, because no file\nof it was there to copy.",
+          "type": "boolean"
+        },
         "state": {
           "type": "string",
           "const": "complete"
@@ -54,7 +58,8 @@
       "required": [
         "state",
         "gone",
-        "credentials"
+        "credentials",
+        "not_backed_up"
       ]
     },
     {
@@ -82,6 +87,10 @@
             "$ref": "UninstallLeft.json"
           }
         },
+        "not_backed_up": {
+          "description": "Whether no backup was made of the configuration this destroyed, because no file\nof it was there to copy.",
+          "type": "boolean"
+        },
         "state": {
           "type": "string",
           "const": "partial"
@@ -91,6 +100,7 @@
         "state",
         "gone",
         "credentials",
+        "not_backed_up",
         "left"
       ]
     }
