@@ -120,7 +120,7 @@ pub struct Ctx {
     /// What the operator chose.
     pub settings: Settings,
     /// Where the settings are read again from as each command begins, where they are.
-    pub around: Option<Arc<crate::config::Surroundings>>,
+    pub around: Option<Arc<afresh::Around>>,
     /// Which of the four environments this is.
     ///
     /// Supplied rather than decided here. Telling Docker Engine from Docker

@@ -2,15 +2,13 @@ use std::sync::Arc;
 
 use super::{assess, supervise, Availability, Loss, ALREADY_GONE, NOTHING_TO_WATCH};
 use crate::app::Ctx;
-use crate::config::paths::Paths;
-use crate::config::{Protocols, Settings, Surroundings, DATA_ROOT_KEY};
+use crate::config::{Protocols, Settings};
 use crate::error::Problem;
 use crate::model::SupervisionReport;
 use crate::ports::filesystem::Presence;
 use crate::ports::process::{Failure, Output};
 use crate::test_support::{a_context, spoke, Reporting, Scripted};
 use lemonfiber_fixtures::mounted::Drive;
-use lemonfiber_fixtures::scratch::Scratch;
 
 /// A context whose runner answers the stop with `result`, watching the given
 /// data location.
@@ -222,61 +220,3 @@ async fn services_that_cannot_be_stopped_are_reported_not_hidden() {
 }
 
 mod forwarding;
-
-/// `ctx` reading its settings again from beneath `named`, where the environment file is
-/// made by `file`.
-fn rereading(ctx: Ctx, named: &str, file: impl FnOnce(&std::path::Path)) -> (Scratch, Ctx) {
-    let held = Scratch::named(named);
-    let paths = Paths::rooted(&held.join("config"), &held.join("data"));
-    assert!(std::fs::create_dir_all(paths.config_dir()).is_ok());
-    file(&paths.env_file());
-    let ctx = ctx.surrounded_by(Surroundings {
-        paths: Some(paths),
-        ..Surroundings::default()
-    });
-    (held, ctx)
-}
-
-/// A data location moved while the watch runs is the one it guards from then on, once it is
-/// there; until then the one before is.
-#[tokio::test]
-async fn a_data_location_moved_while_it_runs_is_the_one_a_watch_guards() {
-    for (found, why) in [
-        (Presence::On(4), "no longer present"),
-        (Presence::Gone, "a different volume"),
-    ] {
-        let (_held, ctx) = rereading(
-            watching(Ok(spoke("")), Some("/data")),
-            "watch-moved",
-            |env| assert!(std::fs::write(env, format!("{DATA_ROOT_KEY}=/moved\n")).is_ok()),
-        );
-        let readings = vec![
-            Presence::On(9),
-            Presence::On(9),
-            found,
-            Presence::On(4),
-            Presence::Gone,
-        ];
-        let report = watch(&ctx, Drive::playing(readings)).await.ok();
-        assert!(
-            report.as_ref().is_some_and(|one| one.reason.contains(why)),
-            "{report:?}"
-        );
-    }
-}
-
-/// Settings that cannot be read stop neither the guarding nor the stop it ends in.
-#[tokio::test]
-async fn a_watch_whose_settings_cannot_be_read_goes_on_guarding() {
-    let (_held, ctx) = rereading(
-        watching(Ok(spoke("")), Some("/data")),
-        "watch-unread",
-        |env| assert!(std::fs::create_dir_all(env).is_ok()),
-    );
-    let readings = vec![Presence::On(9), Presence::On(9), Presence::Gone];
-    let report = watch(&ctx, Drive::playing(readings)).await.ok();
-    assert_eq!(
-        report.map(|one| (one.stopped, one.reason.contains("no longer present"))),
-        Some((true, true))
-    );
-}

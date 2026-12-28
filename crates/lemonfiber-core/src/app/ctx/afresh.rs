@@ -4,20 +4,86 @@
 //! set up, is walked through setup, and goes on serving it. What setup wrote, and what
 //! any later change writes, is what the next command is carried out against, and what the
 //! next wake of a job that goes on for months is. Settings that cannot be read are never
-//! taken for settings nobody made: the command is refused, and the wake does nothing.
+//! taken for settings nobody made, and neither are settings this run has found and that
+//! are gone: the command is refused, and the wake does nothing.
 
-use std::sync::Arc;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
 
+use crate::config::paths::{SECRETS, SETTINGS};
+use crate::config::store::Failure;
 use crate::config::{Settings, Surroundings};
 use crate::error::{Diagnose as _, Problem};
 
 use super::{live, Ctx};
 
+/// Where a run reads its settings again from, with each file of them it has found there.
+pub struct Around {
+    of: Surroundings,
+    found: Mutex<BTreeSet<PathBuf>>,
+}
+
+impl Around {
+    fn new(of: Surroundings) -> Self {
+        let around = Self {
+            of,
+            found: Mutex::default(),
+        };
+        around.forgotten();
+        around
+    }
+
+    /// Every file the settings are kept in.
+    fn files(&self) -> Vec<PathBuf> {
+        let env = self
+            .of
+            .paths
+            .as_ref()
+            .map(crate::config::paths::Paths::env_file);
+        env.map(|env| {
+            let beside = [SETTINGS, SECRETS].map(|name| env.with_file_name(name));
+            [env].into_iter().chain(beside).collect()
+        })
+        .unwrap_or_default()
+    }
+
+    /// Hold every file that is there as found.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::Vanished`] for one that was found before and is not there.
+    fn standing(&self) -> Result<(), Failure> {
+        let mut found = self.found.lock().unwrap_or_else(PoisonError::into_inner);
+        for file in self.files() {
+            match file.try_exists() {
+                Ok(true) => {
+                    found.insert(file);
+                }
+                Ok(false) if found.contains(&file) => {
+                    return Err(Failure::Vanished { path: file });
+                }
+                Ok(false) | Err(_) => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Hold as found only what is there now.
+    fn forgotten(&self) {
+        self.found
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+        let _ = self.standing();
+    }
+}
+
 impl Ctx {
     /// The same context, reading its settings again from `around` as each command begins.
     #[must_use]
     pub fn surrounded_by(mut self, around: Surroundings) -> Self {
-        self.around = Some(Arc::new(around));
+        self.around = Some(Arc::new(Around::new(around)));
         self
     }
 
@@ -28,8 +94,10 @@ impl Ctx {
     ///
     /// # Errors
     ///
-    /// Returns a [`Problem`] where a file they are kept in is there and cannot be read.
+    /// Returns a [`Problem`] where a file they are kept in is there and cannot be read, or
+    /// was there earlier in this run and is not any more.
     pub(crate) async fn as_it_stands(&self, filing: bool) -> Result<Arc<Self>, Box<Problem>> {
+        self.standing()?;
         if filing {
             self.filed().await;
         }
@@ -37,8 +105,9 @@ impl Ctx {
         let Some(around) = &self.around else {
             return Ok(Arc::new(now));
         };
-        now.settings =
-            Settings::as_they_stand(self, around).map_err(|failure| Box::new(failure.problem()))?;
+        now.settings = Settings::as_they_stand(self, &around.of)
+            .map_err(|failure| Box::new(failure.problem()))?;
+        self.standing()?;
         if now.settings.reaching != self.settings.reaching {
             now.validator = live(
                 &now.seams.http,
@@ -47,6 +116,20 @@ impl Ctx {
             );
         }
         Ok(Arc::new(now))
+    }
+
+    /// Take the settings this run removed for settings nobody made.
+    pub(crate) fn unset(&self) {
+        if let Some(around) = &self.around {
+            around.forgotten();
+        }
+    }
+
+    fn standing(&self) -> Result<(), Box<Problem>> {
+        self.around
+            .as_ref()
+            .map_or(Ok(()), |around| around.standing())
+            .map_err(|failure| Box::new(failure.problem()))
     }
 }
 
