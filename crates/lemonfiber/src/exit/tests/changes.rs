@@ -200,7 +200,7 @@ fn moved(
     halted: Option<&str>,
     first: lemonfiber_core::model::FirstStart,
 ) -> String {
-    shown(settled(&Outcome::Update(
+    shown(settled(&Outcome::from(
         lemonfiber_core::update::run::Report {
             rehearsed: false,
             state,

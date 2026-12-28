@@ -116,20 +116,14 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     (change.claimed, change.proved, change.unasked) =
         (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
     let Some(answered) = asked.agreement else {
-        return Ok(SettingsReport {
-            guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
-            ..super::listing::report(ctx, &manifest, installed, Some(change))
-        });
+        return Ok(only_read(ctx, &manifest, installed, change).await);
     };
     let moved = crate::agreement::differs(answered, &standing, &OFFERED);
     if !moved.is_empty() {
         return Err(Box::new(offer_moved(&changing, &moved, &standing)));
     }
     if ctx.dry_run {
-        return Ok(SettingsReport {
-            guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
-            ..super::listing::report(ctx, &manifest, installed, Some(change))
-        });
+        return Ok(only_read(ctx, &manifest, installed, change).await);
     }
     let overwrites =
         writing::networked(ctx, &manifest, &register, &chosen, after, overwrites).await?;
@@ -140,6 +134,19 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         guards,
         ..super::listing::report(ctx, &manifest, installed, Some(change))
     })
+}
+
+/// What `change` would come to, with each guard it would move, and nothing written.
+async fn only_read(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &[Installed],
+    change: SettingChange,
+) -> SettingsReport {
+    SettingsReport {
+        guards: crate::app::plugins::guarding::rehearsed(ctx, manifest).await,
+        ..super::listing::report(ctx, manifest, installed, Some(change))
+    }
 }
 
 /// Write `change`: journalled, recorded, the entries it regenerates overwritten, and what
