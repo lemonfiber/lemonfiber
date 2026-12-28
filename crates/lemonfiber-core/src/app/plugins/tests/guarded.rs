@@ -1,6 +1,9 @@
 //! Starting and removing a plugin's service with the egress or the fence written beside it.
 
+use lemonfiber_fixtures::support::Reporting;
+
 use super::*;
+use crate::ports::docker::{Health, Lifecycle};
 
 /// An installed plugin's service declaring egress is started with the egress written beside
 /// it, and taken back off the machine with it.
@@ -143,4 +146,61 @@ async fn a_service_whose_fence_the_project_on_disk_does_not_hold_leaves_without_
             of(&["lookup"])
         ]
     );
+}
+
+/// What runs in the network of a plugin's service starts with it, on an install and on an
+/// update: the start takes its container away with the one whose network it is in.
+#[tokio::test]
+async fn an_installed_or_updated_guard_brings_what_runs_in_its_network() {
+    const PROJECT: &str = "\
+services:
+  guard:
+    image: guard:2
+    profiles: [guarding]
+  client:
+    image: client:1
+    profiles: [torrent]
+    network_mode: service:guard
+";
+    let guard = crate::test_support::a_placed("guard", &[], Some(5055));
+    let installed = crate::test_support::an_installed("guarding", vec![guard]);
+    for (name, updated) in [("installed", false), ("updated", true)] {
+        let runner = crate::test_support::egress::ran();
+        let mut ctx = crate::test_support::egress::recorded(
+            &format!("proving-insiders-{name}"),
+            installed.clone(),
+            "guard",
+            Fake::silent(),
+            runner.clone(),
+            false,
+        );
+        ctx.seams.engine = Arc::new(
+            Reporting::holding(&["client"], Lifecycle::Running, Health::Healthy)
+                .within("client", "id-guard"),
+        );
+        let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+        let _ = std::fs::write(directory.join(crate::project::FILE), PROJECT);
+
+        if updated {
+            assert_eq!(
+                super::super::proving::up(&ctx, &installed, &directory, &[]).await,
+                None
+            );
+        } else {
+            let stamp = (ctx.stamp(), &[][..]);
+            let started =
+                super::super::proving::started(&ctx, &installed, &directory, stamp, &[]).await;
+            assert!(started.is_ok(), "{started:?}");
+        }
+
+        assert!(
+            runner.seen().iter().any(|argv| {
+                ["up", "guard", "client"]
+                    .iter()
+                    .all(|word| argv.iter().any(|said| said == word))
+            }),
+            "{name}: {:?}",
+            runner.seen()
+        );
+    }
 }

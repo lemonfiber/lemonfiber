@@ -15,10 +15,12 @@ impl Ctx {
         self
     }
 
-    /// The same context for one act of its own, which has given up no image.
+    /// The same context for one act of its own, which has given up no image and has
+    /// the listener served with nothing yet.
     pub(crate) fn acting(&self) -> Arc<Self> {
         let mut acting = self.clone();
         acting.given_up = Arc::default();
+        acting.act = Arc::default();
         Arc::new(acting)
     }
 

@@ -3,6 +3,7 @@
 //! names is declared `with`: such a service runs only beside the one it names. A start or a
 //! restart carries none the stack holds back.
 
+use crate::app::Ctx;
 use crate::plugin::Installed;
 use crate::stack::compose::Action;
 
@@ -29,6 +30,19 @@ pub(super) fn carried(
         }
         other => other.clone(),
     }
+}
+
+/// `action`, where it is a start naming services, naming too every service running now inside
+/// the network of one of them: the start takes its container away with the one whose network
+/// it is in, and nothing else brings it back. None `project` holds back is added.
+pub(super) async fn joined(ctx: &Ctx, action: Action, project: &crate::project::Project) -> Action {
+    let named = match action {
+        Action::Start(named) if !named.is_empty() => named,
+        other => return other,
+    };
+    let mut all = crate::app::project::with_running_insiders(ctx, &named).await;
+    all.retain(|service| named.contains(service) || !super::holding::held(project, service));
+    Action::Start(all)
 }
 
 /// `named`, and each service of `installed` declared `with` one of them, and, where

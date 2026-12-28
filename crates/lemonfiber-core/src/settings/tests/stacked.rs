@@ -392,6 +392,7 @@ fn keeping(plugin: &str, was: &str) -> crate::plugin::Installed {
             needs: lemonfiber_manifest::container::choices::Needs::new(),
             one_of: None,
             description: None,
+            reached_at: false,
         }),
     );
     let mut installed = crate::test_support::an_installed(plugin, vec![placed]);

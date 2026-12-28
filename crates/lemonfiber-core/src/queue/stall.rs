@@ -128,7 +128,12 @@ impl Stall {
     /// can test.
     #[must_use]
     pub fn remedies(self) -> [String; 2] {
-        let each = match self {
+        self.advice().map(str::to_owned)
+    }
+
+    /// [`Self::remedies`], as they are written.
+    pub(crate) const fn advice(self) -> [&'static str; 2] {
+        match self {
             Self::RedownloadLoop => [
                 "stop the item before it spends more of the allowance, then fix the import",
                 "check the curator's history for the same item arriving repeatedly",
@@ -157,8 +162,7 @@ impl Stall {
                 "leave it — something still arriving needs patience rather than intervention",
                 "check whether something else is using the connection",
             ],
-        };
-        each.map(str::to_owned)
+        }
     }
 
     /// The first thing to try — the most likely of the two.

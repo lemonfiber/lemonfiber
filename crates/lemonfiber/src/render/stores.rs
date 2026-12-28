@@ -55,6 +55,9 @@ fn setting_lines(setting: &SettingRead) -> Lines {
     if let Some(description) = &setting.description {
         lines.put(format!("    for       {description}"));
     }
+    if let Some(note) = &setting.note {
+        lines.put(format!("    note      {note}"));
+    }
     if setting.readers.is_empty() {
         lines.put("    reads     nothing in the stack; the core reads it");
     }

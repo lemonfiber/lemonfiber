@@ -20,7 +20,7 @@ use crate::error::{Problem, Remedy, State};
 use crate::ports::digest::sha256;
 use crate::wiring::Fillers;
 
-/// Where on the web surface the renderer reads the store.
+/// Where the renderer reads the store, on the listener containers reach.
 pub const QUERY: &str = "/api/metrics/query";
 
 /// The digest of the key the renderer reads with, where one was minted, and the datasource
@@ -141,7 +141,7 @@ pub(super) async fn admitted(
 }
 
 /// Whether `presented` is the key the renderer was minted.
-fn holds(ctx: &Ctx, presented: &str) -> bool {
+pub(super) fn holds(ctx: &Ctx, presented: &str) -> bool {
     let presented = sha256(presented);
     at(ctx)
         .and_then(|path| crate::settings::kept::read::<Keyed>(&path).ok())

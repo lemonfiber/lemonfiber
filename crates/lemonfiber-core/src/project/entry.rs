@@ -7,10 +7,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use lemonfiber_manifest::container::choices;
-use lemonfiber_manifest::container::{
-    Checked, Mount, Posture, Setting, Shape, UrlOf, UserMode, Value,
-};
+use lemonfiber_manifest::container::{Checked, Mount, Posture, Shape, UrlOf, UserMode, Value};
 use serde::Serialize;
 
 use crate::config::storage::Export;
@@ -27,6 +24,7 @@ mod mounting;
 mod publishing;
 mod running_as;
 mod sharing;
+mod valued;
 
 pub(crate) use keeping::{service_config_dir, services_config_dir, CONFIGURATION_TREE, MOUNT_TREE};
 pub use mounting::Library;
@@ -36,6 +34,8 @@ pub use publishing::Tier;
 pub(super) use publishing::{stack_published, stack_publishes};
 pub(crate) use running_as::{operated_ids, OperatedIds};
 use sharing::host_named;
+use valued::valued;
+pub(crate) use valued::{met, set};
 
 /// What a service's `network_mode` starts with where it runs inside another's network.
 pub(crate) const INSIDE: &str = "service:";
@@ -185,6 +185,8 @@ pub struct Values<'a> {
     pub setting: &'a dyn Fn(&str) -> Option<String>,
     /// The address the named service's ask reaches, where something fills it.
     pub address: &'a dyn Fn(&str, &UrlOf) -> Option<String>,
+    /// Every address the household reaches the given service at.
+    pub reached: &'a dyn Fn(&Unit<'_>) -> Vec<String>,
     /// The group that owns the host's render devices, where the host has them.
     pub render_group: Option<u32>,
     /// The NFS export the library is kept on, where it is kept on one.
@@ -499,41 +501,6 @@ fn operated(values: &Values<'_>, key: &str, fallback: &str) -> String {
             .filter(|value| !value.is_empty())
             .unwrap_or_else(|| fallback.to_owned()),
     )
-}
-
-/// What one variable is written as, or nothing where it has no value to write: a secret,
-/// an address nothing fills, or a setting whose needs the other settings leave unmet.
-fn valued(unit: &Unit<'_>, value: &Value, values: &Values<'_>) -> Option<String> {
-    match value {
-        Value::Constant(constant) => Some(constant.text()),
-        Value::Setting(setting) => set(unit.env, setting, values.setting),
-        Value::Url(url) => (values.address)(unit.id, url),
-        Value::Secret(_) => None,
-    }
-}
-
-/// What the reference `setting` is written as in a service whose environment is `env`,
-/// `given` answering the value each setting is given: its default where it is given none,
-/// and nothing where its needs are unmet.
-pub(crate) fn set(
-    env: &BTreeMap<String, Value>,
-    setting: &Setting,
-    given: &dyn Fn(&str) -> Option<String>,
-) -> Option<String> {
-    met(env, &setting.needs, given)
-        .then(|| given(&setting.setting).unwrap_or_else(|| setting.default.text()))
-}
-
-/// Whether `needs` is met in a service whose environment is `env`, `given` answering the
-/// value each setting is given and its default holding where it is given none.
-pub(crate) fn met(
-    env: &BTreeMap<String, Value>,
-    needs: &choices::Needs,
-    given: &dyn Fn(&str) -> Option<String>,
-) -> bool {
-    choices::met(needs, &|named| {
-        given(named).or_else(|| choices::defaulted(env, named))
-    })
 }
 
 /// A value Compose reads back as exactly itself.

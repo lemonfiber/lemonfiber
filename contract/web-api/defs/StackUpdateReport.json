@@ -10,6 +10,10 @@
         "$ref": "UpdateApplied.json"
       }
     },
+    "backs_up": {
+      "description": "Whether the update makes a backup before anything moves, or would once confirmed:\neverything running stops for as long as that takes.",
+      "type": "boolean"
+    },
     "backup": {
       "description": "Where the backup taken before anything moved was written.",
       "type": [
@@ -67,6 +71,20 @@
         "type": "string"
       }
     },
+    "interrupted": {
+      "description": "Each download the run interrupted, as it was asked to, named as `in_flight` names\none.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "interrupts": {
+      "description": "Each running service the update stops and starts again, counted in [`Self::offer`]: every\none while its backup is made, the updated ones among them, and where it makes none each a\nmove in place takes the place of.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "left_stopped": {
       "description": "Each service the run had to start and stopped again, since it did not run before.",
       "type": "array",
@@ -89,7 +107,7 @@
       }
     },
     "offer": {
-      "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, named so that an update carrying it back takes those\nsteps or is refused.",
+      "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, and each service the update stops, named so that an update\ncarrying it back takes those steps and stops those services or is refused.",
       "type": "string"
     },
     "proved": {
@@ -98,6 +116,13 @@
       "items": {
         "$ref": "PluginProving.json"
       }
+    },
+    "proxy": {
+      "description": "The one of [`Self::interrupts`] that answers at the household's names, where one does:\nnone of them answers while it is stopped.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "pulled_into": {
       "description": "Where the container engine keeps what the run pulled, as read before the pull:\nnothing for a run that pulled nothing.",
@@ -183,6 +208,7 @@
     "state",
     "changes",
     "in_flight",
+    "backs_up",
     "confirmed",
     "stack_edits",
     "applied",

@@ -1,5 +1,6 @@
 //! A wake that cannot be drawn, sealed or carried is a failure, never a message sent.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -7,7 +8,8 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::phones::{a_phone_key, a_phone_secret};
 use lemonfiber_fixtures::ports::Chance;
 
-use super::{delivered, woke};
+use super::{carried, delivered, saying, woke};
+use crate::alert::{Moment, Outside};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::instant::Instant;
@@ -24,7 +26,7 @@ fn record(auth: &str) -> Record {
         registered: Instant::EPOCH,
         owing: vec![Saying {
             title: "lemonfiber".to_owned(),
-            says: "Something stopped".to_owned(),
+            says: Outside::written("Something stopped"),
         }],
         owner: None,
         wakes: Vec::new(),
@@ -146,4 +148,25 @@ async fn nothing_is_sent_where_no_id_can_be_drawn_for_a_wake() {
         .and_then(|kept| kept.endpoints.into_iter().next())
         .map(|one| one.wakes);
     assert_eq!(wakes, Some(Vec::new()));
+}
+
+/// The message a push service carries holds the wake's id and the endpoint's own name, and
+/// the words a phone then reads from the stack are those every other delivery carries.
+#[test]
+fn a_wake_carries_no_name_and_is_read_in_words_that_hold_none() {
+    use crate::test_support::every_alert::{kinds, naming, NAMES};
+
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&carried(&readable(), "w1")).ok(),
+        Some(serde_json::json!({ "wake": true, "id": "w1", "name": "pixel" }))
+    );
+    for kind in kinds() {
+        for moment in [Moment::Onset, Moment::Resolved] {
+            let read = saying(&naming(&kind, moment), &BTreeSet::new());
+            for name in NAMES {
+                assert!(!read.says.as_str().contains(name), "{kind} tells {name}");
+                assert!(!read.title.contains(name), "{kind} is titled {name}");
+            }
+        }
+    }
 }

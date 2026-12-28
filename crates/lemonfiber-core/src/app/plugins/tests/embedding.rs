@@ -175,6 +175,29 @@ async fn a_move_put_back_starts_the_stack_service_again_where_the_stack_runs() {
     }
 }
 
+/// The secrets file the stack wrote for a service a part moves in place of holds what it held
+/// once that move fails.
+#[tokio::test]
+async fn a_move_put_back_leaves_the_stack_services_secrets_file_as_it_was() {
+    let serving = Arc::new(Serving::listing("", MANIFEST));
+    let mut ctx =
+        unmoved("embedded-secrets", &serving).with_http(lemonfiber_fixtures::http::Fake::silent());
+    ctx.seams.engine = Arc::new(Reporting::holding(&[], Lifecycle::Running, Health::Healthy));
+    let file = ctx
+        .settings
+        .env_file
+        .as_deref()
+        .map(|env| env.with_file_name("env").join("prowlarr.env"))
+        .unwrap_or_default();
+    let theirs = "# the stack's\nPROWLARR__AUTH__APIKEY=\"the stack's\"\nTZ=UTC\n";
+    assert!(crate::config::store::write(&file, theirs).is_ok());
+
+    let install = report(from_git(&ctx, "prowlarr").await).and_then(|one| one.install);
+
+    assert_eq!(install.map(|one| one.recorded), Some(false));
+    assert_eq!(read(&file), theirs);
+}
+
 /// A failed install beside a plugin already installed takes away the directory its own
 /// container filled and leaves the installed plugin's.
 #[tokio::test]
@@ -217,7 +240,7 @@ fn updating(
         approved,
         service: service.map(str::to_owned),
         confirm,
-        wait: crate::app::Waiting::Never,
+        underway: crate::update::run::Underway::Unsaid,
         offer: None,
     }
 }

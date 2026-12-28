@@ -161,23 +161,25 @@ pub fn host_is_here(host: Option<&str>, at: &Binding) -> bool {
     host.is_some_and(|host| names_here(host, at))
 }
 
-/// Whether a request is a container on this machine telling the core what happened or
-/// reading its metrics: it names `host.docker.internal` at this server's port, and no page
-/// sent it.
-///
-/// Only the door a service tells the core what happened at and the doors a renderer reads
-/// the metrics store at answer to that name, which is the name a container reaches this
-/// machine by and never one a page is served under.
+/// Whether a request is a service of the stack reaching the core at the address `written`
+/// the operator wrote down for it: it names that address's host, and its port where that is
+/// not the one its scheme goes without, and no page sent it.
 #[must_use]
-pub fn told_from_a_container(host: Option<&str>, origin: Option<&str>, at: &Binding) -> bool {
-    origin.is_none()
-        && host
-            .and_then(|host| host.rsplit_once(':'))
-            .is_some_and(|(name, port)| {
-                name.eq_ignore_ascii_case(lemonfiber_core::notify::events::HOST)
-                    && port.parse::<u16>().is_ok_and(|port| port == at.port)
-            })
+pub fn told_at(host: Option<&str>, origin: Option<&str>, written: &str) -> bool {
+    let named = written
+        .strip_prefix("https://")
+        .map(|rest| rest.trim_end_matches('/'))
+        .unwrap_or_default();
+    let bare = |name: &str| {
+        name.strip_suffix(HTTPS_PORT)
+            .unwrap_or(name)
+            .to_ascii_lowercase()
+    };
+    origin.is_none() && !named.is_empty() && host.is_some_and(|host| bare(host) == bare(named))
 }
+
+/// The port an `https` address goes without, as a host is written with it.
+const HTTPS_PORT: &str = ":443";
 
 /// Whether a request's `Origin` names the address this server is listening on.
 ///

@@ -14,6 +14,16 @@
         "null"
       ]
     },
+    "forms": {
+      "description": "The forms the installed guard on the data location guards; none for every other\ncommand, and where the guard is not installed.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
     "guarantees": {
       "description": "What it does for as long as it runs, in one sentence.",
       "type": "string"
@@ -46,12 +56,28 @@
     "standing": {
       "description": "What stands between it and the machine.",
       "$ref": "Hosting.json"
+    },
+    "takes_forms": {
+      "description": "Whether it is installed with the forms it is to watch over, whether or not it is\ninstalled now.",
+      "type": "boolean"
+    },
+    "wakes": {
+      "description": "How it wakes, for an installed command that wakes on a rhythm.",
+      "anyOf": [
+        {
+          "$ref": "HostedWakes.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
     "name",
     "guarantees",
     "command",
-    "standing"
+    "standing",
+    "takes_forms"
   ]
 }

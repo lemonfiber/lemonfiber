@@ -193,6 +193,8 @@ enum Given {
     Repeating(Vec<u8>),
     /// One byte repeated to the length asked for, a different byte on every ask.
     Turning(AtomicU8),
+    /// Exactly these bytes, once what is given beside them has been done.
+    Meanwhile(Vec<u8>, Box<dyn Fn() + Send + Sync>),
 }
 
 /// Randomness a test chose, rather than any that varies between runs.
@@ -227,6 +229,13 @@ impl Chance {
     pub const fn turning(first: u8) -> Self {
         Self(Given::Turning(AtomicU8::new(first)))
     }
+
+    /// Exactly these bytes, `done` first on every ask: what happens on the machine between
+    /// one step of a run and the next.
+    #[must_use]
+    pub fn meanwhile(bytes: Vec<u8>, done: impl Fn() + Send + Sync + 'static) -> Self {
+        Self(Given::Meanwhile(bytes, Box::new(done)))
+    }
 }
 
 impl Random for Chance {
@@ -242,6 +251,10 @@ impl Random for Chance {
             ),
             Given::Repeating(bytes) => Some(bytes.iter().copied().cycle().take(n).collect()),
             Given::Turning(next) => Some(vec![next.fetch_add(1, Ordering::SeqCst); n]),
+            Given::Meanwhile(bytes, done) => {
+                done();
+                Some(bytes.clone())
+            }
         }
     }
 }

@@ -229,6 +229,15 @@ pub(super) const CHOSEN: &[Entry] = &[
         at: Paths::scheduled,
     },
     Entry {
+        accessor: "wakes",
+        what: "when each job this machine keeps running last did its work",
+        why: "When each hosted job started, when it last completed a wake, and why the last \
+              one that came to nothing did, in words of lemonfiber's own. It is how the \
+              checks tell a job that hangs from one that is only waiting for its next wake.",
+        secret: false,
+        at: Paths::wakes,
+    },
+    Entry {
         accessor: "watcher",
         what: "the monitors lemonfiber made in the outside watcher",
         why: "The id the watcher answered for each monitor lemonfiber provisioned, what each \

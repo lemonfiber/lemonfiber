@@ -141,8 +141,7 @@ pub(crate) async fn ended(
     }
     crate::app::record::keep(crate::app::plugins::kept_at(ctx).as_deref(), after)?;
     crate::settings::files::reread_now(ctx, &Holding::Withheld)?;
-    let running = crate::settings::running(ctx, &restarts).await;
-    let unrestarted = crate::settings::restarted(ctx, &running).await;
+    let unrestarted = crate::settings::restarted_where_running(ctx, &restarts).await;
     Ok((
         ending
             .iter()

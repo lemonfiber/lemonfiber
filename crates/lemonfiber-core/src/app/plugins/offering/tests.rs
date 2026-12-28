@@ -2,9 +2,16 @@ use super::{
     acting, answered, judged, none_stray, Consent, Standing, INSTALLING, NOTHING_ON_OFFER, UPDATING,
 };
 
-/// An offer of five parts, as an install names one.
+/// An offer of six parts, as an install names one.
 fn standing() -> String {
-    crate::agreement::parted(&[&["plugin"], &["writes"], &["contests"], &["asks"], &["a@b"]])
+    crate::agreement::parted(&[
+        &["plugin"],
+        &["writes"],
+        &["contests"],
+        &["asks"],
+        &["a@b"],
+        &["restarts"],
+    ])
 }
 
 /// What the run is refused with, by code.
@@ -58,6 +65,7 @@ fn an_offer_that_moved_is_refused_naming_only_the_part_that_did() {
             &["contests"],
             &["asks"],
             &["a@b"],
+            &["restarts"],
         ])),
         approved: vec!["a@b".to_owned()],
         declined: Vec::new(),
@@ -235,6 +243,32 @@ fn an_install_or_update_whose_asks_moved_is_refused_naming_that_part_alone() {
     assert_eq!(
         crate::agreement::differs(&before, &after, &UPDATING),
         vec!["what it would ask for"]
+    );
+}
+
+#[test]
+fn an_install_or_update_that_would_start_others_again_is_refused_naming_that_part_alone() {
+    let would = crate::test_support::an_installed("komga", Vec::new());
+    let was = Standing::default();
+    let more = Standing {
+        restarts: vec!["guard".to_owned()],
+        ..Standing::default()
+    };
+    assert_eq!(
+        crate::agreement::differs(
+            &super::installing("aaaa", &would, &[], &was),
+            &super::installing("aaaa", &would, &[], &more),
+            &INSTALLING
+        ),
+        vec!["what it would start again"]
+    );
+    assert_eq!(
+        crate::agreement::differs(
+            &super::updating("aaaa", &would, &would, &[], &was),
+            &super::updating("aaaa", &would, &would, &[], &more),
+            &UPDATING
+        ),
+        vec!["what it would start again"]
     );
 }
 

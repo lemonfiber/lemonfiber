@@ -114,51 +114,94 @@ async fn started(ctx: &Ctx, surface: &dyn Surface) -> Result<ExitCode, ExitCode>
     .await;
     let outcome = dispatched(Command::Up { forms, offer }, ctx).await?;
     render(&outcome, false);
-    wire(ctx, condition(&outcome)).await;
+    let unfinished = wire(ctx, condition(&outcome)).await;
     for line in afterwards(ctx).await {
         say!("{line}");
+    }
+    if let Some(Unfinished { ended, said }) = unfinished {
+        say!("\n{said}");
+        return Ok(ended.unwrap_or_else(|| settled(&outcome)));
     }
     // The offer is the last thing setup does, and it needs to know what the stack
     // actually settled to — which is right here, and nowhere else afterwards.
     Ok(first_content::offer(ctx, surface, condition(&outcome), settled(&outcome)).await)
 }
 
-/// Connect the services that came up to each other, as `seed` does, and say how each
-/// connection went.
+/// What wiring at the end of setup left to be done.
+#[derive(Debug)]
+struct Unfinished {
+    /// The exit the wiring ended with; none where nothing came up to wire, which the start
+    /// answers for.
+    ended: Option<ExitCode>,
+    /// The last line setup says: what is not connected yet, and the command that finishes it.
+    said: String,
+}
+
+/// Connect the services that came up to each other, as `seed` does, say how each
+/// connection went, and answer what is left to be done where anything is.
 ///
 /// The same command `seed` dispatches rather than a second walk of the wiring, so what
-/// setup connects and what a later `seed` would are one answer. A stack that did not
-/// start has nothing answering to wire, and saying so names the command that finishes
-/// the job once it is up. A connection that could not be made is reported in the
-/// seed's own words and does not undo the setup that is otherwise done: running `seed`
-/// again picks up where this left off.
-async fn wire(ctx: &Ctx, started: Option<Condition>) -> Wired {
+/// setup connects and what a later `seed` would are one answer, a service still starting
+/// waited for as `seed` waits for it. A stack that did not start has nothing answering to
+/// wire.
+async fn wire(ctx: &Ctx, started: Option<Condition>) -> Option<Unfinished> {
     if matches!(started, None | Some(Condition::Inactive)) {
-        say!("\nNothing was wired, because nothing came up. `{PRODUCT} seed` wires the services once they are running.");
-        return Wired::NothingCameUp;
+        return Some(Unfinished {
+            ended: None,
+            said: format!(
+                "Nothing was wired, because nothing came up. `{PRODUCT} seed` wires the \
+                 services once they are running."
+            ),
+        });
     }
     say!("\nConnecting the services to each other.");
     match dispatch(Command::Seed, ctx).await {
         Ok(outcome) => {
             render(&outcome, false);
-            Wired::Seeded
+            left(&outcome).map(|said| Unfinished {
+                ended: Some(settled(&outcome)),
+                said,
+            })
         }
-        Err(problem) => {
-            complain(&problem);
-            Wired::Refused
-        }
+        Err(problem) => Some(Unfinished {
+            ended: Some(complain(&problem)),
+            said: format!(
+                "Setup is not finished: no service is connected to another yet. Put right what \
+                 is said above, then run `{PRODUCT} seed` to finish it."
+            ),
+        }),
     }
 }
 
-/// How wiring at the end of setup went, as far as setup itself goes on from it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Wired {
-    /// Nothing was running, so nothing was asked.
-    NothingCameUp,
-    /// The seed ran, and reported each connection itself.
-    Seeded,
-    /// The seed was refused before it connected anything, and said why.
-    Refused,
+/// What a wiring left to be done and the command that finishes it, or nothing where it
+/// left nothing.
+fn left(outcome: &Outcome) -> Option<String> {
+    let Outcome::Seed(report) = outcome else {
+        return None;
+    };
+    let unconnected: Vec<&str> = report
+        .outstanding()
+        .iter()
+        .map(|wiring| wiring.connection.as_str())
+        .collect();
+    let running: Vec<&str> = report
+        .unstopped
+        .iter()
+        .map(|one| one.service.as_str())
+        .collect();
+    let what = match (unconnected.is_empty(), running.is_empty()) {
+        (true, true) => return None,
+        (false, _) => format!("not connected yet: {}", unconnected.join(", ")),
+        (true, false) => format!("still running unclaimed: {}", running.join(", ")),
+    };
+    let first = if report.blocked().is_empty() {
+        "Run"
+    } else {
+        "Settle what is refused or in conflict above, then run"
+    };
+    Some(format!(
+        "Setup is not finished — {what}. {first} `{PRODUCT} seed` to finish it."
+    ))
 }
 
 /// What setup says once the stack it started is up, in the order it says it.

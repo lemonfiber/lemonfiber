@@ -66,9 +66,9 @@ pub(super) async fn reversing(
 ) -> Reversal {
     let off = super::proving::removed(ctx, would, stack).await;
     super::super::project::picturing::cleared(ctx, would);
-    let mut back = super::super::putting_back::undo(ctx, Some(stamp))
+    let mut back = super::super::putting_back::unwound(ctx, stamp)
         .await
-        .unwrap_or_default();
+        .unwrap_or_else(|refused| unreversed(would, *refused));
     if !off {
         back.left.push(still_running(&would.plugin));
     }
@@ -80,8 +80,55 @@ pub(super) async fn reversing(
     back
 }
 
+/// What a reversal of `would` that was `refused` came to: nothing to put back where its run
+/// wrote nothing, and otherwise what stands of it, with why.
+fn unreversed(would: &Installed, refused: crate::error::Problem) -> Reversal {
+    let wrote = refused.code != crate::error::codes::undo::NO_SUCH_RUN;
+    let said: Vec<String> = [refused.meaning]
+        .into_iter()
+        .chain(refused.detail)
+        .collect();
+    let standing = Left {
+        target: would.plugin.clone(),
+        because: format!("it could not be put back whole: {}", said.join(" ")),
+    };
+    Reversal {
+        left: wrote.then_some(standing).into_iter().collect(),
+        ..Reversal::default()
+    }
+}
+
+/// What the machine holds now, read off what the putting back actually did.
+///
+/// Written after the reversal rather than beside the failure, because a sentence
+/// written where the failure is raised is a promise about work that has not happened
+/// yet — and on the run where the reversal cannot finish it is false in exactly the
+/// place an operator would act on it.
+///
+/// One sentence for every refusal that puts the install back, so two refusals cannot
+/// describe the same machine differently.
+pub(crate) fn left_behind(back: &Reversal) -> String {
+    let removed = naming(back);
+    if back.left.is_empty() {
+        return format!(
+            "The install was put back, and nothing is recorded as installed.{removed} \
+             lemonfiber history says what went back."
+        );
+    }
+    let standing = back
+        .left
+        .iter()
+        .map(|one| format!("{} — {}", one.target, one.because))
+        .collect::<Vec<_>>()
+        .join("; ");
+    format!(
+        "The install was put back as far as it could go, and nothing is recorded as installed. \
+         Still standing: {standing}.{removed}"
+    )
+}
+
 /// What a reversal leaves standing where `plugin`'s container would not come off.
-pub(super) fn still_running(plugin: &str) -> Left {
+pub(crate) fn still_running(plugin: &str) -> Left {
     Left {
         target: plugin.to_owned(),
         because: "its container could not be taken off the machine, so it may still be \

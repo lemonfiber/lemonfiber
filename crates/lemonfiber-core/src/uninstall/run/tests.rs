@@ -194,4 +194,5 @@ fn left(removal: &Removal) -> Vec<Left> {
 // --- Rehearsal and reading ----------------------------------------------------
 
 mod agreeing;
+mod leaving;
 mod reading;

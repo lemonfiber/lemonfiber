@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::{confirmed, sent};
 use crate::alert::Notification;
+use crate::alert::Outside;
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::error::codes::notify::NO_SUCH_WAKE;
@@ -32,7 +33,7 @@ fn said(id: &str, at: u64) -> Said {
     Said {
         id: id.to_owned(),
         title: "lemonfiber".to_owned(),
-        says: "Something stopped".to_owned(),
+        says: Outside::written("Something stopped"),
         at,
     }
 }

@@ -199,7 +199,9 @@ try {
     await new Promise((resolve) => setTimeout(resolve, ASKED_EVERY_MS));
   }
   const checked = (up) =>
-    [...checks].filter(([, came]) => came === up).map(([address]) => decodeURIComponent(address));
+    [...checks].filter(([, came]) => came === up).map(([address]) =>
+      decodeURIComponent(address.replaceAll('+', ' ')),
+    );
   const at = (drawn) => [
     ...new Set(pictures.filter((one) => one.drawn === drawn).map((one) => one.at)),
   ];

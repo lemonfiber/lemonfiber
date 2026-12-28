@@ -121,7 +121,7 @@ async fn a_dispatched_update_serialises_under_its_own_kind() {
             approved: Vec::new(),
             service: None,
             confirm: false,
-            wait: Waiting::Never,
+            underway: crate::update::run::Underway::Unsaid,
             offer: None,
         }),
         &ctx,

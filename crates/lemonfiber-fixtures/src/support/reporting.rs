@@ -197,6 +197,15 @@ impl Reporting {
         self
     }
 
+    /// The same engine, with every container running one command of its service once.
+    #[must_use]
+    pub fn running_once(mut self) -> Self {
+        for container in &mut self.containers {
+            container.one_off = true;
+        }
+        self
+    }
+
     /// The same engine, also holding everything another one holds.
     ///
     /// For the machine that is running two Compose projects at once, which is the only
@@ -320,6 +329,17 @@ impl Reporting {
     #[must_use]
     pub fn with_line(mut self, line: LogLine) -> Self {
         self.said.push(line);
+        self
+    }
+
+    /// The same engine, holding `service` in the network of the container `id`.
+    #[must_use]
+    pub fn within(mut self, service: &str, id: &str) -> Self {
+        for container in &mut self.containers {
+            if container.service == service {
+                container.inside = Some(id.to_owned());
+            }
+        }
         self
     }
 
