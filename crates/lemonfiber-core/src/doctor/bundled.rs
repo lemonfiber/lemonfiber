@@ -74,6 +74,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "storage.mode",
     "storage.permissions",
     "storage.quality-headroom",
+    "storage.services-space",
     "storage.single-mount",
     "storage.space",
     "vpn.egress-match",

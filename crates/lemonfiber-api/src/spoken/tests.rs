@@ -127,6 +127,7 @@ fn logged() -> [Outcome; 2] {
             disturbs: Disturbances::all(lemonfiber_core::app::PATIENCE),
             waiting: Vec::new(),
             marked: Vec::new(),
+            low: Vec::new(),
             scheduled: vec![ScheduledService {
                 id: "configarr".to_owned(),
                 name: "Configarr".to_owned(),
@@ -240,6 +241,7 @@ fn marked() -> [Outcome; 2] {
             disturbs: Disturbances::all(lemonfiber_core::app::PATIENCE),
             waiting: Vec::new(),
             marked: marks,
+            low: Vec::new(),
             scheduled: Vec::new(),
         }),
         Outcome::Plugins(lemonfiber_core::plugin::Installs {

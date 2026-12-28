@@ -409,6 +409,9 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(autostart),
         Box::new(bindings),
         Box::new(storage),
+        Box::new(crate::doctor::services_room::ServicesRoomCheck::new(
+            ctx.clone(),
+        )),
         Box::new(vpn),
         Box::new(credentials),
         Box::new(indexer),

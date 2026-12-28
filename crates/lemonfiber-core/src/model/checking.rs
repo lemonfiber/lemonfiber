@@ -181,6 +181,10 @@ pub struct StatusReport {
     /// Beside the services, as what waits is, because a service stopped again may have no
     /// container to be listed by.
     pub marked: Vec<crate::plugin::Mark>,
+    /// Each disk that is low, fullest first: the films', and the one the services keep their
+    /// configuration and databases on. One disk holding both is in it once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub low: Vec<crate::space::Volume>,
     /// What the services amount to, as one word.
     ///
     /// For the whole stack, counted over what the active forms hold and whatever else

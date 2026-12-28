@@ -84,6 +84,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         filtered,
         waiting,
         marked,
+        low: crate::space::run::low(ctx).await,
         condition,
         undeclared: undeclared_beside(&manifest, &beside, &containers, &halted)
             .into_iter()

@@ -500,6 +500,7 @@ fn a_status_report_leads_with_the_condition() {
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
+        low: Vec::new(),
     };
     let text = status(&report).text();
     assert!(text.starts_with("running, and something needs attention"));
@@ -578,6 +579,7 @@ fn a_container_the_stack_never_declared_is_shown_with_an_unknown_description() {
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
+        low: Vec::new(),
     };
     let text = status(&report).text();
 
@@ -615,6 +617,7 @@ fn a_stranger_that_failed_is_worded_without_an_exit_code_to_quote() {
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
+        low: Vec::new(),
     };
     let text = status(&report).text();
 
@@ -641,6 +644,7 @@ fn a_stack_with_nothing_strange_running_says_nothing_about_strangers() {
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
+        low: Vec::new(),
     };
 
     assert!(!status(&report).text().contains("does not declare"));

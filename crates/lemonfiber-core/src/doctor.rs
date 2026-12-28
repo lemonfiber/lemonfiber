@@ -53,6 +53,7 @@ pub mod releases;
 pub(crate) mod requested;
 pub mod scheduled;
 pub mod seasons;
+pub(crate) mod services_room;
 pub mod storage;
 pub mod telling;
 pub(crate) mod undelivered;
