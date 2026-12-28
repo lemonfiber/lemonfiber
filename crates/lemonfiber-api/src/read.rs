@@ -171,7 +171,7 @@ async fn answering(
 async fn granted(serving: &Serving, caller: &Caller, command: Command) -> Response {
     // A page reads again and again, and a service that refuses a password counts every time
     // it is asked with it.
-    let ctx = serving.ctx.clone().by_itself();
+    let ctx = Ctx::clone(&serving.ctx).by_itself();
     match command {
         // A member's household is the operator's whole reading narrowed to them,
         // so it is kept a few seconds rather than read again at every asking —
