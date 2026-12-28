@@ -2,6 +2,7 @@
 //! networks and volumes a project left it.
 
 use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
 
 use super::Failure;
 
@@ -31,6 +32,23 @@ pub struct Image {
     pub projects: Vec<String>,
 }
 
+/// What a container of an image runs where nothing else is asked for.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Start {
+    /// The program and the arguments it always starts with.
+    pub entrypoint: Vec<String>,
+    /// What follows them, or the whole of what runs where there is no entrypoint.
+    pub command: Vec<String>,
+}
+
+impl Start {
+    /// Whether it names nothing to run.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.entrypoint.is_empty() && self.command.is_empty()
+    }
+}
+
 /// Listing the images an engine has pulled, and who is standing on each.
 ///
 /// A trait of its own rather than another method on [`Engine`](super::Engine), for the reason the
@@ -54,6 +72,15 @@ pub trait Images: Send + Sync {
     ///
     /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
     async fn identified(&self, reference: &str) -> Result<Option<String>, Failure>;
+
+    /// How a container of the image `reference` names starts, pulling the image first where
+    /// this machine holds none and `pull`, or none where it holds none still.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unreachable`] when the engine cannot be reached, refuses, or cannot
+    /// pull the image.
+    async fn started(&self, reference: &str, pull: bool) -> Result<Option<Start>, Failure>;
 
     /// Where the engine keeps what it pulls, as it reports its own root directory, or
     /// none where it does not say.
@@ -233,6 +260,21 @@ pub trait EngineVolumes: Send + Sync {
     ///
     /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
     async fn kept(&self, name: &str) -> Result<bool, Failure>;
+
+    /// The name of each volume the engine keeps whose name starts with `prefix`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
+    async fn starting(&self, prefix: &str) -> Result<Vec<String>, Failure>;
+
+    /// Take the volume `name` away, where no container holds it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses, as it
+    /// does while a container holds the volume.
+    async fn removed(&self, name: &str) -> Result<(), Failure>;
 
     /// Copy every plain file and directory the volume `copy` names holds to where it says,
     /// through a container that is created to reach the volume and never started. The

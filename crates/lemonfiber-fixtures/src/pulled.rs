@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use lemonfiber_ports::docker::{Failure, Image, Images};
+use lemonfiber_ports::docker::{Failure, Image, Images, Start};
 
 /// An engine that has pulled exactly these images, or one that will not say.
 pub struct Pulled {
@@ -15,6 +15,7 @@ pub struct Pulled {
     unreachable: Option<String>,
     identified: Vec<(String, String)>,
     root: Option<String>,
+    starts: Option<Start>,
 }
 
 impl Pulled {
@@ -26,6 +27,7 @@ impl Pulled {
             unreachable: None,
             identified: Vec::new(),
             root: None,
+            starts: Some(init()),
         })
     }
 
@@ -37,6 +39,7 @@ impl Pulled {
             unreachable: None,
             identified: Vec::new(),
             root: Some(root.to_owned()),
+            starts: Some(init()),
         })
     }
 
@@ -55,6 +58,19 @@ impl Pulled {
                 .map(|(reference, id)| ((*reference).to_owned(), (*id).to_owned()))
                 .collect(),
             root: None,
+            starts: Some(init()),
+        })
+    }
+
+    /// An engine holding no image, and none it could pull, so it says of none how it starts.
+    #[must_use]
+    pub fn startless() -> Arc<Self> {
+        Arc::new(Self {
+            held: Vec::new(),
+            unreachable: None,
+            identified: Vec::new(),
+            root: None,
+            starts: None,
         })
     }
 
@@ -66,6 +82,7 @@ impl Pulled {
             unreachable: Some(reason.to_owned()),
             identified: Vec::new(),
             root: None,
+            starts: Some(init()),
         })
     }
 
@@ -95,8 +112,20 @@ impl Images for Pulled {
         })
     }
 
+    async fn started(&self, _: &str, _: bool) -> Result<Option<Start>, Failure> {
+        listed(self).map(|_| self.starts.clone())
+    }
+
     async fn kept_at(&self) -> Result<Option<String>, Failure> {
         listed(self).map(|_| self.root.clone())
+    }
+}
+
+/// How a container of any image this fixture holds or pulls starts: its own init.
+fn init() -> Start {
+    Start {
+        entrypoint: vec!["/init".to_owned()],
+        command: Vec::new(),
     }
 }
 

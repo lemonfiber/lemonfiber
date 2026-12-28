@@ -12,6 +12,7 @@ use lemonfiber_ports::program::{Ended, Joined, Program as _, Run, Unran};
 fn run(within: Duration) -> Run {
     Run {
         image: "ghcr.io/recyclarr/recyclarr@sha256:9c6c".to_owned(),
+        program: None,
         args: vec!["--version".to_owned()],
         env: vec!["TZ=UTC".to_owned()],
         user: Some("1000:1000".to_owned()),

@@ -1,7 +1,7 @@
 //! Running an image's own program once, in a container of its own.
 //!
 //! Every container this starts is new, from the image the caller names by digest, with
-//! no mount but the one directory it is handed, and removed when the run ends whatever it
+//! no mount but the one directory or volume it is handed, and removed when the run ends whatever it
 //! came to. A proof's run joins no network and pulls no image. The runs of the fence image
 //! pull the image they pin: the one asking whether the engine's containers can hold a
 //! fence's rules joins no network and is given `NET_ADMIN` back, and the one that reads
@@ -22,7 +22,9 @@ pub const LEFT_BEHIND: Duration = Duration::from_secs(600);
 pub struct Run {
     /// The image, as `image@sha256:…`.
     pub image: String,
-    /// Each argument handed to the image's entrypoint.
+    /// The program run in place of the image's own entrypoint, where one is.
+    pub program: Option<String>,
+    /// Each argument handed to the program.
     pub args: Vec<String>,
     /// Its whole environment, as `NAME=value`.
     pub env: Vec<String>,
@@ -69,15 +71,32 @@ pub enum Joined {
     Namespace(String),
 }
 
-/// A directory on the engine's machine, mounted at a path inside the container.
+/// What is mounted at a path inside the container.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bound {
-    /// The directory mounted.
-    pub source: PathBuf,
+    /// What is mounted.
+    pub source: Source,
     /// Where it lands inside the container.
     pub target: String,
     /// Whether the container may only read it.
     pub read_only: bool,
+}
+
+/// What a run mounts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    /// A directory on the engine's machine.
+    Directory(PathBuf),
+    /// A volume the engine keeps, made for the project where it keeps none by that name, and
+    /// filled from what the image holds at the mount's path where it is empty.
+    Volume {
+        /// Its name.
+        name: String,
+        /// The project it is made for.
+        project: String,
+        /// The name the project declares it under.
+        declared: String,
+    },
 }
 
 /// What a run came to.

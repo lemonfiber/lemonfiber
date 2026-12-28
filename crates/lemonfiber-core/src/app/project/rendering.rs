@@ -12,7 +12,7 @@ use super::fencing::{engine, kept};
 use crate::fence::asking::answered;
 use crate::fence::RENDER_HELD;
 use crate::plugin::Installed;
-use crate::ports::program::{Bound, Joined};
+use crate::ports::program::{Bound, Joined, Source};
 
 /// The argument the fence image answers its host's render group under.
 pub(crate) const ASKED: &str = "render-group";
@@ -73,7 +73,7 @@ fn renders(stack: &[Service], installed: &[Installed]) -> bool {
 /// mounted read-only: the group owning them, or none where the host holds none.
 async fn asked(ctx: &Ctx, image: &str) -> Result<Option<u32>, String> {
     let devices = Bound {
-        source: RENDER_DEVICE.into(),
+        source: Source::Directory(RENDER_DEVICE.into()),
         target: RENDER_DEVICE.to_owned(),
         read_only: true,
     };

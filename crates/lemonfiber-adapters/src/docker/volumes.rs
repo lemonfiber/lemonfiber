@@ -30,6 +30,18 @@ impl EngineVolumes for Daemon {
         kept(self, name).await
     }
 
+    async fn starting(&self, prefix: &str) -> Result<Vec<String>, Failure> {
+        starting(self, prefix).await
+    }
+
+    async fn removed(&self, name: &str) -> Result<(), Failure> {
+        self.client()
+            .await?
+            .remove_volume(name, None::<bollard::query_parameters::RemoveVolumeOptions>)
+            .await
+            .map_err(|error| self.refused(&error))
+    }
+
     async fn copied(&self, copy: &VolumeCopy<'_>) -> Result<(), Uncopied> {
         let archive = handed_over(self, copy).await?;
         crate::filesystem::unpacked(&archive, copy.into, copy.within).map_err(|fault| {
@@ -50,6 +62,25 @@ async fn kept(daemon: &Daemon, name: &str) -> Result<bool, Failure> {
         }) => Ok(false),
         Err(error) => Err(daemon.refused(&error)),
     }
+}
+
+/// The name of each volume the engine keeps whose name starts with `prefix`.
+async fn starting(daemon: &Daemon, prefix: &str) -> Result<Vec<String>, Failure> {
+    let listed = daemon
+        .client()
+        .await?
+        .list_volumes(None::<bollard::query_parameters::ListVolumesOptions>)
+        .await
+        .map_err(|error| daemon.refused(&error))?;
+    let mut names: Vec<String> = listed
+        .volumes
+        .unwrap_or_default()
+        .into_iter()
+        .map(|volume| volume.name)
+        .filter(|name| name.starts_with(prefix))
+        .collect();
+    names.sort();
+    Ok(names)
 }
 
 /// The archive of the volume `copy` names, read through a container that is created for it,

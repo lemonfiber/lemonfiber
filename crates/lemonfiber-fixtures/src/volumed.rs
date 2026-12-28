@@ -17,6 +17,7 @@ pub struct Volumed {
     silent: bool,
     unfetched: Mutex<VecDeque<String>>,
     copied: Mutex<Vec<(String, String)>>,
+    removed: Mutex<Vec<String>>,
 }
 
 impl Volumed {
@@ -53,6 +54,7 @@ impl Volumed {
             silent: false,
             unfetched: Mutex::new(reasons.iter().map(|&reason| reason.to_owned()).collect()),
             copied: Mutex::new(Vec::new()),
+            removed: Mutex::default(),
         })
     }
 
@@ -68,6 +70,7 @@ impl Volumed {
             silent: false,
             unfetched: Mutex::default(),
             copied: Mutex::new(Vec::new()),
+            removed: Mutex::default(),
         })
     }
 
@@ -80,7 +83,17 @@ impl Volumed {
             silent: true,
             unfetched: Mutex::default(),
             copied: Mutex::new(Vec::new()),
+            removed: Mutex::default(),
         })
+    }
+
+    /// Every volume taken away, in order.
+    #[must_use]
+    pub fn taken_away(&self) -> Vec<String> {
+        self.removed
+            .lock()
+            .map(|removed| removed.clone())
+            .unwrap_or_default()
     }
 
     /// Every volume copied out, with the image it was reached through, in order.
@@ -97,6 +110,29 @@ impl Volumed {
 impl EngineVolumes for Volumed {
     async fn kept(&self, name: &str) -> Result<bool, Failure> {
         self.keeps(name)
+    }
+
+    async fn starting(&self, prefix: &str) -> Result<Vec<String>, Failure> {
+        self.keeps(prefix)?;
+        let gone = self.taken_away();
+        Ok(self
+            .held
+            .iter()
+            .map(|(name, _)| name.clone())
+            .filter(|name| name.starts_with(prefix) && !gone.contains(name))
+            .collect())
+    }
+
+    async fn removed(&self, name: &str) -> Result<(), Failure> {
+        if self.refusing {
+            return Err(failed(format!("{name} is in use")));
+        }
+        self.keeps(name)?;
+        let _ = self
+            .removed
+            .lock()
+            .map(|mut removed| removed.push(name.to_owned()));
+        Ok(())
     }
 
     async fn copied(&self, copy: &VolumeCopy<'_>) -> Result<(), Uncopied> {

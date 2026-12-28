@@ -36,6 +36,7 @@ const LIMITED: &str = "error from registry: retry-after: 871.419µs, allowed: 44
 fn run(image: &str) -> Run {
     Run {
         image: image.to_owned(),
+        program: None,
         args: Vec::new(),
         env: Vec::new(),
         user: None,

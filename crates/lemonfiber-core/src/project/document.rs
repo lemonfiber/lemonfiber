@@ -186,18 +186,46 @@ pub(super) struct Document {
     /// Every network, by name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) networks: BTreeMap<String, Declared>,
-    /// The library's volume, where it is kept on an NFS export and something takes it.
+    /// The library's volume, where it is kept on an NFS export and something takes it, and
+    /// the one holding the program services inside another's network wait behind.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) volumes: BTreeMap<&'static str, Volume>,
 }
 
 /// A named volume the document declares.
 #[derive(Debug, Serialize)]
-pub(crate) struct Volume {
-    /// The driver that mounts it.
-    driver: &'static str,
-    /// What the driver is told.
-    driver_opts: Mounted,
+#[serde(untagged)]
+pub(crate) enum Volume {
+    /// One a driver mounts from elsewhere.
+    Driven {
+        /// The driver that mounts it.
+        driver: &'static str,
+        /// What the driver is told.
+        driver_opts: Mounted,
+    },
+    /// One the engine keeps under this name.
+    Kept {
+        /// Its name.
+        name: String,
+    },
+}
+
+/// The volume holding the program the services inside another's network wait behind, kept
+/// under `name`, where `awaited` says one of them is written with it.
+pub(super) fn waiting(
+    name: Option<String>,
+    awaited: bool,
+) -> impl Iterator<Item = (&'static str, Volume)> {
+    name.filter(|_| awaited)
+        .map(|name| {
+            (
+                crate::fence::VOLUME,
+                Volume::Kept {
+                    name: literal(&name),
+                },
+            )
+        })
+        .into_iter()
 }
 
 /// What the local driver is told to mount.
@@ -218,7 +246,7 @@ pub(crate) fn library(nfs: Option<&Export>, taken: bool) -> BTreeMap<&'static st
         .map(|export| {
             (
                 LIBRARY_VOLUME,
-                Volume {
+                Volume::Driven {
                     driver: "local",
                     driver_opts: Mounted {
                         kind: "nfs",

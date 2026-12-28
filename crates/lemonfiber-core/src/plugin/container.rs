@@ -118,6 +118,7 @@ pub(crate) fn unit<'a>(
         reaches_host: reaches_host(installed, placed),
         schedule: fields.schedule.as_ref(),
         carried: None,
+        awaits: None,
     }
 }
 

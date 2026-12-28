@@ -32,7 +32,7 @@ use tokio_stream::StreamExt as _;
 
 use lemonfiber_ports::docker::{
     Container, Destination, Engine, ExecOutput, Failure, Image, Images, Lifecycle, Locations,
-    LogLine, LogQuery, Mount, Presence, Reach, Stats, Stream, Target,
+    LogLine, LogQuery, Mount, Presence, Reach, Start, Stats, Stream, Target,
 };
 use lemonfiber_ports::program::Unran;
 use lemonfiber_ports::serving::{Answering, Network, Serve, Served, Serving, StandIn, Standing};
@@ -272,6 +272,10 @@ impl Images for Daemon {
         identified(self, reference).await
     }
 
+    async fn started(&self, reference: &str, pull: bool) -> Result<Option<Start>, Failure> {
+        started(self, reference, pull).await
+    }
+
     async fn kept_at(&self) -> Result<Option<String>, Failure> {
         let docker = self.client().await?;
         let info = docker.info().await.map_err(|error| self.refused(&error))?;
@@ -282,6 +286,35 @@ impl Images for Daemon {
 /// The engine's id for the image `reference` names on `daemon`'s machine, or none where it
 /// names none there.
 async fn identified(daemon: &Daemon, reference: &str) -> Result<Option<String>, Failure> {
+    Ok(inspected(daemon, reference)
+        .await?
+        .and_then(|inspected| inspected.id))
+}
+
+/// How a container of the image `reference` names starts, pulling the image first where the
+/// engine holds none and `pull`; none where it holds none still.
+async fn started(daemon: &Daemon, reference: &str, pull: bool) -> Result<Option<Start>, Failure> {
+    let mut held = inspected(daemon, reference).await?;
+    if held.is_none() && pull {
+        volumes::pulled(daemon.client().await?, reference)
+            .await
+            .map_err(|error| daemon.refused(&error))?;
+        held = inspected(daemon, reference).await?;
+    }
+    Ok(held.map(|held| {
+        let config = held.config.unwrap_or_default();
+        Start {
+            entrypoint: config.entrypoint.unwrap_or_default(),
+            command: config.cmd.unwrap_or_default(),
+        }
+    }))
+}
+
+/// What the engine says of the image `reference` names, or none where it holds none.
+async fn inspected(
+    daemon: &Daemon,
+    reference: &str,
+) -> Result<Option<bollard::models::ImageInspect>, Failure> {
     let docker = daemon.client().await?;
     match docker
         .inspect_image(
@@ -290,7 +323,7 @@ async fn identified(daemon: &Daemon, reference: &str) -> Result<Option<String>, 
         )
         .await
     {
-        Ok(inspected) => Ok(inspected.id),
+        Ok(inspected) => Ok(Some(inspected)),
         Err(bollard::errors::Error::DockerResponseServerError {
             status_code: NOT_FOUND,
             ..

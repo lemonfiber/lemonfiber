@@ -155,7 +155,8 @@ codes! {
             lemonfiber makes a new pair.",
         household: fault,
     }
-    /// Raised where a start names a fenced service no fence can be written for.
+    /// Raised where a start names a service that runs only in a closed network and cannot be
+    /// held to one.
     SERVICE_UNFENCED = "STACK-15" {
         severity: Error,
         status: 409,
@@ -165,10 +166,13 @@ codes! {
             inside a fence lemonfiber writes beside it, which refuses every connection it opens \
             to a private address or to the host, or, holding it inside the stack, to anything \
             outside the stack's own networks. No fence can be written for it here, so it was \
-            not started: starting it unfenced would let it reach what its fence refuses.",
+            not started: starting it unfenced would let it reach what its fence refuses. Or it \
+            runs inside another service's network, a fence's or a VPN guard's, and the program \
+            that holds it back until that network is closed could not be put ahead of its own \
+            start.",
         remedy: "The message names why. Where the engine's host was not asked its addresses, \
-            check the container engine is running and the fence's image can be fetched, then \
-            start again.",
+            check the container engine is running and can fetch the fence's image and the \
+            service's own, then start again.",
         household: fault,
     }
     /// Raised where a network of the project could not be listed, created or taken away

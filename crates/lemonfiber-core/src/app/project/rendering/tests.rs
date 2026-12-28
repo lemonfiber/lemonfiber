@@ -85,7 +85,7 @@ async fn the_engines_host_is_asked_its_render_group_holding_its_devices_read_onl
     assert_eq!(
         run.bound,
         Some(Bound {
-            source: RENDER_DEVICE.into(),
+            source: crate::ports::program::Source::Directory(RENDER_DEVICE.into()),
             target: RENDER_DEVICE.to_owned(),
             read_only: true,
         })

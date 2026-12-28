@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use crate::config::storage::Export;
 use crate::model::MovedReport;
 use crate::platform::Environment;
+use crate::ports::docker::Start;
 
 /// What the project's values are read from beyond the manifest and the register.
 pub struct Reading<'a> {
@@ -41,6 +42,13 @@ pub struct Reading<'a> {
     /// Whether the engine's containers held the rules a fence installs, as the engine
     /// last answered.
     pub nftables: bool,
+    /// How each image a service inside another's network runs starts, by the image, as the
+    /// engine last answered; none where no engine is asked, and each such service is then
+    /// written with its image's own start and nothing ahead of it.
+    pub starts: Option<&'a BTreeMap<String, Start>>,
+    /// Whether the volume holding the program that waits ahead of such a service was last
+    /// shown to hold it whole.
+    pub program: bool,
     /// Where every service and network is placed once each part being installed is, where
     /// any is: what each fence is handed from its first start.
     pub coming: Option<&'a crate::topology::Topology>,
@@ -76,6 +84,8 @@ impl Reading<'_> {
             host: &[],
             networks: &NO_NETWORKS,
             nftables: false,
+            starts: None,
+            program: false,
             coming: None,
             owner: None,
             machine: None,

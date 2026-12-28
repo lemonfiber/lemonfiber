@@ -281,6 +281,7 @@ pub(crate) async fn ran(
 ) -> Result<Ran, String> {
     let run = Run {
         image: image.to_owned(),
+        program: None,
         args: args.iter().map(|one| (*one).to_owned()).collect(),
         env: Vec::new(),
         user: None,

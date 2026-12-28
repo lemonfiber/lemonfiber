@@ -236,6 +236,7 @@ impl Written {
             reaches_host: false,
             schedule: None,
             carried: None,
+            awaits: None,
         }
     }
 }

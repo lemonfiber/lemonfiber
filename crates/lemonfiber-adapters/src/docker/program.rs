@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime};
 use bollard::container::LogOutput;
 use bollard::models::{
     ContainerCreateBody, ContainerSummary, HostConfig, HostConfigLogConfig, Mount, MountType,
+    MountVolumeOptions,
 };
 use bollard::query_parameters::{
     AttachContainerOptionsBuilder, ListContainersOptionsBuilder, RemoveContainerOptionsBuilder,
@@ -15,12 +16,15 @@ use bollard::query_parameters::{
 use bollard::Docker;
 use tokio_stream::StreamExt as _;
 
-use lemonfiber_ports::program::{Ended, Joined, Ran, Run, Unran, LEFT_BEHIND};
+use lemonfiber_ports::program::{Bound, Ended, Joined, Ran, Run, Source, Unran, LEFT_BEHIND};
 
 use super::{wording, Daemon};
 
 /// The label every proof's container carries, and nothing else this build starts.
 pub(super) const PROOF_LABEL: &str = "app.lemonfiber.proof";
+
+/// The label Compose knows a volume of a project by.
+const VOLUME_LABEL: &str = "com.docker.compose.volume";
 
 /// The network a proof's container is held to: none.
 const NO_NETWORK: &str = "none";
@@ -74,6 +78,7 @@ pub(super) async fn ran(daemon: &Daemon, run: &Run) -> Result<Ran, Unran> {
 pub(super) fn body(run: &Run) -> ContainerCreateBody {
     ContainerCreateBody {
         image: Some(run.image.clone()),
+        entrypoint: run.program.clone().map(|program| vec![program]),
         cmd: Some(run.args.clone()),
         env: Some(run.env.clone()),
         user: run.user.clone(),
@@ -105,21 +110,40 @@ pub(super) fn body(run: &Run) -> ContainerCreateBody {
                 typ: Some(NO_LOGS.to_owned()),
                 config: None,
             }),
-            mounts: Some(
-                run.bound
-                    .iter()
-                    .map(|bound| Mount {
-                        typ: Some(MountType::BIND),
-                        source: Some(bound.source.display().to_string()),
-                        target: Some(bound.target.clone()),
-                        read_only: Some(bound.read_only),
-                        ..Mount::default()
-                    })
-                    .collect(),
-            ),
+            mounts: Some(run.bound.iter().map(mounted).collect()),
             ..HostConfig::default()
         }),
         ..ContainerCreateBody::default()
+    }
+}
+
+/// What the engine is asked to mount for `bound`.
+fn mounted(bound: &Bound) -> Mount {
+    let (typ, source, volume_options) = match &bound.source {
+        Source::Directory(directory) => (MountType::BIND, directory.display().to_string(), None),
+        Source::Volume {
+            name,
+            project,
+            declared,
+        } => (
+            MountType::VOLUME,
+            name.clone(),
+            Some(MountVolumeOptions {
+                labels: Some(HashMap::from([
+                    (super::PROJECT_LABEL.to_owned(), project.clone()),
+                    (VOLUME_LABEL.to_owned(), declared.clone()),
+                ])),
+                ..MountVolumeOptions::default()
+            }),
+        ),
+    };
+    Mount {
+        typ: Some(typ),
+        source: Some(source),
+        target: Some(bound.target.clone()),
+        read_only: Some(bound.read_only),
+        volume_options,
+        ..Mount::default()
     }
 }
 

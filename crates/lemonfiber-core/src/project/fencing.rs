@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_manifest::container::{Constant, Posture, UserMode, Value};
 
-use super::entry::{literal, Unit};
+use super::entry::{literal, Awaits, Unit};
 use super::inputs::Inputs;
 use super::{Project, Reading, REPLACED, UNFENCED};
 use crate::fence::{Rules, Unfenced};
@@ -46,9 +46,15 @@ impl Project {
 }
 
 impl<'a> Fencing<'a> {
-    /// What `inputs`' fenced services come to, placed as `topology` places them, as
-    /// `reading` answers what a fence needs.
-    pub(super) fn of(inputs: &Inputs, topology: &Topology, reading: &Reading<'a>) -> Self {
+    /// What `inputs`' fenced services, and every other that runs inside another's network, come
+    /// to, placed as `topology` places them and running `images`, as `reading` answers what a
+    /// fence and the program each waits behind need.
+    pub(super) fn of(
+        inputs: &Inputs,
+        topology: &Topology,
+        reading: &Reading<'a>,
+        images: &BTreeMap<&str, &str>,
+    ) -> Self {
         let ends: Vec<&Topology> = std::iter::once(topology).chain(reading.coming).collect();
         let mut unfenced = BTreeMap::new();
         let mut fences = Vec::new();
@@ -68,7 +74,7 @@ impl<'a> Fencing<'a> {
             } else if fenced.rules == Rules::Inward && networks.is_none() {
                 Some(Unfenced::Unread)
             } else {
-                None
+                unawaited(&fenced.service, reading, images)
             };
             if let (None, Some(id)) = (&why, &fenced.fence) {
                 fences.push(Fence {
@@ -86,6 +92,19 @@ impl<'a> Fencing<'a> {
                 unfenced.insert(fenced.service.clone(), why.unwrap_or(Unfenced::Taken));
             }
         }
+        for (service, placed) in &topology.placed {
+            let inside = matches!(placed, Placed::Inside(_));
+            if inside
+                && !inputs
+                    .fenced
+                    .iter()
+                    .any(|fenced| fenced.service == *service)
+            {
+                if let Some(why) = unawaited(service, reading, images) {
+                    unfenced.insert(service.clone(), why);
+                }
+            }
+        }
         Self {
             unfenced,
             fences,
@@ -98,6 +117,28 @@ impl<'a> Fencing<'a> {
     pub(super) fn held_back<'u>(&self, mut unit: Unit<'u>) -> Unit<'u> {
         if unit.held != Some(REPLACED) && self.unfenced.contains_key(unit.id) {
             unit.held = Some(UNFENCED);
+        }
+        unit
+    }
+
+    /// `unit`, its program held back until the network `topology` places it inside is closed,
+    /// where it is placed inside one and the engine said how its image starts; `guards`
+    /// answers the port the service holding that network listens on, and a fence none.
+    pub(super) fn awaited<'u>(
+        &self,
+        mut unit: Unit<'u>,
+        topology: &Topology,
+        reading: &Reading<'_>,
+        guards: &dyn Fn(&str) -> Option<u16>,
+    ) -> Unit<'u> {
+        if let Placed::Inside(host) = self.placed(unit.id, topology) {
+            unit.awaits = reading
+                .starts
+                .and_then(|starts| starts.get(&unit.image))
+                .map(|start| Awaits {
+                    port: guards(&host),
+                    start: start.clone(),
+                });
         }
         unit
     }
@@ -183,8 +224,30 @@ impl Fence {
             reaches_host: false,
             schedule: None,
             carried: None,
+            awaits: None,
         }
     }
+}
+
+/// Why nothing could hold `service` back until its network is closed, where nothing could, as
+/// `reading` answers and `images` has it run; nothing where no engine is asked.
+fn unawaited(
+    service: &str,
+    reading: &Reading<'_>,
+    images: &BTreeMap<&str, &str>,
+) -> Option<Unfenced> {
+    let starts = reading.starts?;
+    if reading.fence.is_none() {
+        return Some(Unfenced::Unpinned);
+    }
+    if !reading.program {
+        return Some(Unfenced::Unprogrammed);
+    }
+    let known = images
+        .get(service)
+        .and_then(|image| starts.get(*image))
+        .is_some_and(|start| !start.is_empty());
+    (!known).then_some(Unfenced::Unstartable)
 }
 
 /// Each network the fence `fence` joins as `topology` places it, as `reading` answers it,

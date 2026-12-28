@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use bollard::container::LogOutput;
 use bollard::models::{ContainerSummary, ContainerWaitResponse, MountType};
-use lemonfiber_ports::program::{Bound, Joined, Run, Unran};
+use lemonfiber_ports::program::{Bound, Joined, Run, Source, Unran};
 
 use lemonfiber_ports::program::LEFT_BEHIND;
 
@@ -13,6 +13,7 @@ use super::{body, left_behind, read, status, uncreated, unstarted, PROOF_LABEL, 
 fn run() -> Run {
     Run {
         image: "ghcr.io/recyclarr/recyclarr@sha256:9c6c".to_owned(),
+        program: None,
         args: vec!["--version".to_owned()],
         env: vec!["TZ=UTC".to_owned()],
         user: Some("1000:1000".to_owned()),
@@ -23,7 +24,7 @@ fn run() -> Run {
         read_only: true,
         memory: Some(256 * 1024 * 1024),
         bound: Some(Bound {
-            source: PathBuf::from("/tmp/copy"),
+            source: Source::Directory(PathBuf::from("/tmp/copy")),
             target: "/config".to_owned(),
             read_only: false,
         }),
@@ -32,6 +33,51 @@ fn run() -> Run {
         network: Joined::Nothing,
         pull: false,
     }
+}
+
+#[test]
+fn a_run_handed_a_volume_has_it_made_for_its_project_and_filled_from_the_image() {
+    let handed = Run {
+        bound: Some(Bound {
+            source: Source::Volume {
+                name: "lemonfiber_fence-abc".to_owned(),
+                project: "lemonfiber".to_owned(),
+                declared: "fence".to_owned(),
+            },
+            target: "/lemonfiber".to_owned(),
+            read_only: true,
+        }),
+        ..run()
+    };
+    let config = body(&handed).host_config.unwrap_or_default();
+    let mounts = config.mounts.unwrap_or_default();
+    assert_eq!(mounts.len(), 1);
+    let mount = mounts.first().cloned().unwrap_or_default();
+    assert_eq!(mount.typ, Some(MountType::VOLUME));
+    assert_eq!(mount.source.as_deref(), Some("lemonfiber_fence-abc"));
+    assert_eq!(mount.target.as_deref(), Some("/lemonfiber"));
+    assert_eq!(mount.read_only, Some(true));
+    let options = mount.volume_options.clone().unwrap_or_default();
+    assert_eq!(options.no_copy, None);
+    let labels = options.labels.unwrap_or_default();
+    assert_eq!(
+        labels.get("com.docker.compose.project").map(String::as_str),
+        Some("lemonfiber")
+    );
+    assert_eq!(
+        labels.get("com.docker.compose.volume").map(String::as_str),
+        Some("fence")
+    );
+}
+
+#[test]
+fn a_run_of_another_program_names_it_in_place_of_the_images_own() {
+    assert_eq!(body(&run()).entrypoint, None);
+    let other = Run {
+        program: Some("iptables".to_owned()),
+        ..run()
+    };
+    assert_eq!(body(&other).entrypoint, Some(vec!["iptables".to_owned()]));
 }
 
 #[test]

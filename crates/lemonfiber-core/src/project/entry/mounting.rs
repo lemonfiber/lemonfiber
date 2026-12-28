@@ -1,7 +1,7 @@
 //! What a service's entry mounts: the library where it asked for it, its own configuration
 //! directory, the directory of the service it fronts and of its rehearsal sibling, and each
 //! path from its own mount tree and the pictures its page shows, each only where the model
-//! allows it.
+//! allows it; and the program it waits behind, where it runs inside another's network.
 
 use lemonfiber_manifest::container::{
     is_source, is_target, lies_inside, shares_a_source, Mount, CONFIGURATION, PICTURES,
@@ -93,6 +93,11 @@ pub(super) fn volumes(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
         unit.pictures
             .filter(|to| is_target(to, takes_data))
             .map(|to| mounted(&format!("./{MOUNT_TREE}/{service}/{PICTURES}"), to, true)),
+    );
+    volumes.extend(
+        unit.awaits
+            .as_ref()
+            .map(|_| mounted(crate::fence::VOLUME, crate::fence::WAITING_IN, true)),
     );
     volumes
 }

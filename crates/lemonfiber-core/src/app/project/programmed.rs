@@ -1,0 +1,159 @@
+//! The program that holds a service back until the network it runs in is closed: put in place
+//! before a start writes a project holding such a service, and taken away once nothing runs it.
+//!
+//! The engine fills a volume of its own from the fence image, named after that image's digest,
+//! and the image itself then says whether the volume holds its very program. One that does not
+//! is taken away and filled again, so no service starts with half a program. How each such
+//! service's image starts is asked of the engine too, and kept by the image, whose digest
+//! answers the same for good.
+
+use std::collections::BTreeMap;
+
+use super::super::Ctx;
+use super::fencing::{engine, kept};
+use crate::fence::asking::answered;
+use crate::fence::{PROGRAM, PROGRAM_HELD, STARTS_HELD, VOLUME, WAITING_IN};
+use crate::ports::docker::Start;
+use crate::ports::program::{Bound, Joined, Source};
+
+/// What the engine is asked when it is asked for the waiting program.
+const ASKING: &str = "whether the program that waits for a closed network is in place";
+
+/// Put the program of the fence `image` in place and have the engine say how each of `images`
+/// starts, keeping each answer where the project reads it; say why one is not, where it is
+/// not. A rehearsal asks and keeps nothing, and so does a project with no such service.
+pub(super) async fn readied(ctx: &Ctx, images: &[String], image: Option<&str>) -> Option<String> {
+    if ctx.dry_run || images.is_empty() {
+        return None;
+    }
+    let image = image?;
+    let directory = super::directory(ctx)?;
+    let stands = placed(ctx, image).await;
+    let text = if stands.is_ok() { image } else { "" };
+    let unkept = kept(&directory.join(PROGRAM_HELD), text).err();
+    let (starts, unread) = asked(ctx, images).await;
+    let written = serde_json::to_string(&starts)
+        .map_err(|why| why.to_string())
+        .and_then(|text| kept(&directory.join(STARTS_HELD), &text));
+    stands.err().or(unkept).or(unread).or(written.err())
+}
+
+/// Have the volume of the fence `image` hold its program, filling it again once where it does
+/// not.
+///
+/// # Errors
+///
+/// Why it still does not.
+async fn placed(ctx: &Ctx, image: &str) -> Result<(), String> {
+    let name = crate::fence::volume(&ctx.settings.project, image)
+        .ok_or_else(|| format!("{image} is pinned by no digest a volume can be named after"))?;
+    if holds(ctx, image, &name).await.is_ok() {
+        return Ok(());
+    }
+    if matches!(ctx.seams.engine_volumes.kept(&name).await, Ok(true)) {
+        ctx.seams
+            .engine_volumes
+            .removed(&name)
+            .await
+            .map_err(|why| format!("{name} holds another program and could not go: {why}"))?;
+    }
+    holds(ctx, image, &name).await
+}
+
+/// Whether the volume `name`, made and filled from `image` where the engine keeps none, holds
+/// that image's program.
+///
+/// # Errors
+///
+/// Why it does not, or was not shown to.
+async fn holds(ctx: &Ctx, image: &str, name: &str) -> Result<(), String> {
+    let bound = Bound {
+        source: Source::Volume {
+            name: name.to_owned(),
+            project: ctx.settings.project.clone(),
+            declared: VOLUME.to_owned(),
+        },
+        target: WAITING_IN.to_owned(),
+        read_only: true,
+    };
+    let said = answered(
+        engine(ctx),
+        image,
+        PROGRAM,
+        (Joined::Nothing, Some(bound)),
+        ASKING,
+    )
+    .await?;
+    if crate::fence::holds(&said) {
+        return Ok(());
+    }
+    Err(format!(
+        "asked {ASKING}, the engine answered {:?}",
+        said.trim()
+    ))
+}
+
+/// How each of `images` starts, as it was kept or as the engine answers now, and why one is
+/// not known, where one is not.
+async fn asked(ctx: &Ctx, images: &[String]) -> (BTreeMap<String, Start>, Option<String>) {
+    let mut held = starts(ctx);
+    held.retain(|image, _| images.contains(image));
+    let mut unread = None;
+    for image in images {
+        if held.contains_key(image) {
+            continue;
+        }
+        let pull = ctx.fetching().is_some();
+        let why = match ctx.seams.images.started(image, pull).await {
+            Ok(Some(start)) if !start.is_empty() => {
+                held.insert(image.clone(), start);
+                continue;
+            }
+            Ok(Some(_)) => "its image names nothing to run".to_owned(),
+            Ok(None) => "the engine holds no such image".to_owned(),
+            Err(why) => why.to_string(),
+        };
+        unread.get_or_insert(format!("how {image} starts is not known: {why}"));
+    }
+    (held, unread)
+}
+
+/// How each image a waiting service runs starts, as the engine last answered.
+pub(crate) fn starts(ctx: &Ctx) -> BTreeMap<String, Start> {
+    super::held_as(ctx, STARTS_HELD)
+        .and_then(|held| serde_json::from_str(&held).ok())
+        .unwrap_or_default()
+}
+
+/// Whether the volume was last shown to hold the program of the fence this build pins.
+pub(crate) fn held(ctx: &Ctx) -> bool {
+    super::held_as(ctx, PROGRAM_HELD)
+        .is_some_and(|held| Some(held.as_str()) == lemonfiber_bundled::FENCE)
+}
+
+/// Take away each volume of an earlier fence's program that no container holds any more. One
+/// still held stays, and the next start asks again.
+pub(crate) async fn unused(ctx: &Ctx) {
+    let ours = lemonfiber_bundled::FENCE
+        .and_then(|image| crate::fence::volume(&ctx.settings.project, image));
+    emptied(ctx, ours.as_deref()).await;
+}
+
+/// Take away every volume holding a waiting program, as nothing of the project runs any more.
+pub(crate) async fn taken_down(ctx: &Ctx) {
+    emptied(ctx, None).await;
+}
+
+/// Take away each volume holding a waiting program for the project but `ours`, by its name.
+async fn emptied(ctx: &Ctx, ours: Option<&str>) {
+    let prefix = crate::fence::volumes(&ctx.settings.project);
+    let volumes = &ctx.seams.engine_volumes;
+    for name in volumes.starting(&prefix).await.unwrap_or_default() {
+        if Some(name.as_str()) != ours {
+            let _ = volumes.removed(&name).await;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

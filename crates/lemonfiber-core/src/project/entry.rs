@@ -17,6 +17,7 @@ use crate::topology::Placed;
 use checking::Healthcheck;
 use joined::Joined;
 
+mod awaiting;
 mod checking;
 mod joined;
 mod keeping;
@@ -168,7 +169,12 @@ pub struct Unit<'a> {
     pub schedule: Option<&'a lemonfiber_manifest::schedule::Schedule>,
     /// How it reaches outside the machine, where an egress is written beside it.
     pub carried: Option<Carried>,
+    /// What it waits for before its own program starts, where it runs inside another's
+    /// network.
+    pub awaits: Option<Awaits>,
 }
+
+pub use awaiting::Awaits;
 
 /// How a service declaring egress reaches outside the machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -220,6 +226,10 @@ pub struct Entry {
     /// The names it resolves to this machine.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     extra_hosts: Vec<String>,
+    /// The program that waits for its network, ahead of its image's own entrypoint, where it
+    /// runs inside another's.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    entrypoint: Vec<String>,
     /// The arguments its image's program is run with, where not the image's own.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     command: Vec<String>,
@@ -365,7 +375,11 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
         } else {
             Vec::new()
         },
-        command: unit.command.iter().map(|word| literal(word)).collect(),
+        entrypoint: awaiting::entrypoint(unit),
+        command: awaiting::command(unit)
+            .iter()
+            .map(|word| literal(word))
+            .collect(),
         healthcheck: unit.checked.as_ref().map(Healthcheck::of),
         dns_search: unit
             .dns_search

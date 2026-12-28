@@ -60,6 +60,7 @@ impl Proving {
         Self::commanded(
             vec![
                 ("nftables", Self::exited(0, "held\n")),
+                ("program", Self::exited(0, "held\n")),
                 ("addresses", Self::exited(0, "192.168.65.254\n")),
             ],
             Err(Unran::Unreachable {

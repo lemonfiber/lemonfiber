@@ -16,7 +16,7 @@ use super::recorded::RunResult;
 use super::Verdict;
 use crate::app::Ctx;
 use crate::config::{DEFAULT_ZONE, ZONE_KEY};
-use crate::ports::program::{Bound, Ended, Joined, Program, Run, Unran};
+use crate::ports::program::{Bound, Ended, Joined, Program, Run, Source, Unran};
 use crate::project::entry::{configuration, DROPPED, KEPT, OPERATOR_FALLBACK, PROCESSES, SECURITY};
 
 pub(crate) use throwaway::{
@@ -181,6 +181,7 @@ pub(crate) fn settled(
     } = contained(placed, operator);
     Run {
         image: image.to_owned(),
+        program: None,
         args: run.args.clone(),
         env,
         user,
@@ -191,7 +192,7 @@ pub(crate) fn settled(
         read_only,
         memory,
         bound: configured.map(|source| Bound {
-            source: source.to_path_buf(),
+            source: Source::Directory(source.to_path_buf()),
             target: configuration(&placed.config_path).to_owned(),
             read_only: false,
         }),

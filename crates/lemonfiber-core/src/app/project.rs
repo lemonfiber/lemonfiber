@@ -21,6 +21,7 @@ pub(crate) mod passing;
 pub(crate) mod picturing;
 mod preparing;
 mod profiled;
+mod programmed;
 mod rendering;
 mod retiring;
 mod secrets;
@@ -228,6 +229,11 @@ pub(crate) fn networks_answered(
 pub(crate) fn nftables_held(ctx: &Ctx) -> bool {
     held_as(ctx, crate::fence::NFTABLES_HELD).is_some_and(|held| crate::fence::holds(&held))
 }
+
+pub(crate) use programmed::{
+    held as program_held, starts as starts_answered, taken_down as programs_taken_down,
+    unused as programs_unused,
+};
 
 /// What the project holds on disk, where it is there.
 pub(crate) fn held(ctx: &Ctx) -> Option<String> {

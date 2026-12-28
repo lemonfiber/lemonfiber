@@ -5,6 +5,7 @@
 use lemonfiber_manifest::Manifest;
 
 use crate::plugin::Installed;
+use crate::topology::Placed;
 use crate::wiring::Chosen;
 
 /// The services a project writes behind a fence or beside an egress.
@@ -12,6 +13,9 @@ use crate::wiring::Chosen;
 pub struct Guarded {
     /// Each service written behind a fence, or held back for want of one.
     pub fenced: Vec<String>,
+    /// The image of each service written inside another's network, whose program waits until
+    /// that network is closed.
+    pub inside: Vec<String>,
     /// Each service declaring egress.
     pub egressed: Vec<String>,
 }
@@ -28,7 +32,25 @@ pub fn guarded(
     setting: &dyn Fn(&str) -> Option<String>,
 ) -> Guarded {
     let inputs = super::inputs::read(manifest, installed, chosen, pass, setting);
+    let topology = inputs.topology();
+    let stacked = super::written(manifest, installed)
+        .map(|service| (service.id.as_str(), service.reference()));
+    let placed = installed
+        .iter()
+        .flat_map(|one| &one.services)
+        .map(|placed| {
+            let image = crate::plugin::program::pinned(placed);
+            (placed.service.as_str(), image)
+        });
+    let mut inside: Vec<String> = stacked
+        .chain(placed)
+        .filter(|(id, _)| matches!(topology.placed.get(*id), Some(Placed::Inside(_))))
+        .map(|(_, image)| image)
+        .collect();
+    inside.sort();
+    inside.dedup();
     Guarded {
+        inside,
         fenced: inputs
             .fenced
             .iter()

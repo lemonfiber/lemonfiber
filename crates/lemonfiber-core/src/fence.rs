@@ -136,6 +136,53 @@ pub const RENDER_HELD: &str = "fence.render-group";
 /// engine last answered it, one to a line: its declared name, subnet, gateway and id.
 pub const NETWORKS_HELD: &str = "fence.networks";
 
+/// The argument the fence's program waits under for its network to be held, ahead of the
+/// port the guard answers on and the program it then becomes.
+pub const WAIT: &str = "wait";
+
+/// What the waiting program is given as the port of a guard that answers on none.
+pub const PORTLESS: &str = "-";
+
+/// The argument the fence image answers under whether the volume mounted at [`WAITING_IN`]
+/// holds its very program.
+pub const PROGRAM: &str = "program";
+
+/// Where the volume holding the waiting program is mounted in each service it stands ahead
+/// of, and what it fills from in the fence image.
+pub const WAITING_IN: &str = "/lemonfiber";
+
+/// The waiting program there.
+pub const WAITING: &str = "/lemonfiber/fence";
+
+/// The name the project declares that volume under.
+pub const VOLUME: &str = "fence";
+
+/// The file beneath the project directory holding the fence image whose program the engine
+/// last showed the volume to hold, and nothing where it did not.
+pub const PROGRAM_HELD: &str = "fence.program";
+
+/// The file beneath the project directory holding how each image a waiting service runs
+/// starts, by the image's digest, as the engine last answered.
+pub const STARTS_HELD: &str = "fence.starts";
+
+/// How many characters of a digest a volume's name carries.
+const TOLD_APART: usize = 12;
+
+/// What the name of every volume holding a waiting program in `project` starts with.
+#[must_use]
+pub fn volumes(project: &str) -> String {
+    format!("{project}_{VOLUME}-")
+}
+
+/// The volume holding the waiting program of the fence `image` in `project`, named after its
+/// digest, or none where the image is pinned by none.
+#[must_use]
+pub fn volume(project: &str, image: &str) -> Option<String> {
+    let (_, digest) = image.rsplit_once("@sha256:")?;
+    let told: String = digest.chars().take(TOLD_APART).collect();
+    (told.len() == TOLD_APART).then(|| format!("{}{told}", volumes(project)))
+}
+
 /// The memory a fence is held to, in MiB.
 pub const MEMORY_MIB: u32 = 32;
 
@@ -400,12 +447,21 @@ pub enum Unfenced {
     /// The subnet and gateway of a network it is held inside could not be read from the
     /// engine, so a fence could not pass only what is inside them.
     Unread,
+    /// The program that holds it back until its network is held is not known to stand whole
+    /// in the volume it is mounted from.
+    Unprogrammed,
+    /// How its image starts could not be read from the engine, so nothing could be written
+    /// ahead of it.
+    Unstartable,
 }
 
 impl Unfenced {
     /// Whether it is for want of what the engine answers a run of the fence's image.
     pub(crate) const fn unanswered(self) -> bool {
-        matches!(self, Self::Unheld | Self::Unaddressed)
+        matches!(
+            self,
+            Self::Unheld | Self::Unaddressed | Self::Unprogrammed | Self::Unstartable
+        )
     }
 
     /// Why `service` is not started, in words naming it.
@@ -418,7 +474,8 @@ impl Unfenced {
                 of(service)
             ),
             Self::Unpinned => format!(
-                "{service} is fenced, and this build's bundle pins no image for its fence to run"
+                "{service} runs only in a network a fence's image closes or waits for, and this \
+                 build's bundle pins none"
             ),
             Self::Unheld => format!(
                 "{service} is fenced, and the engine's containers were not shown to hold the \
@@ -427,6 +484,14 @@ impl Unfenced {
             Self::Unaddressed => format!(
                 "{service} is fenced, and the addresses of the engine's host are not known, so \
                  its fence could not refuse them"
+            ),
+            Self::Unprogrammed => format!(
+                "{service} runs inside another service's network, and the program that holds it \
+                 back until that network is closed could not be put in place"
+            ),
+            Self::Unstartable => format!(
+                "{service} runs inside another service's network, and the engine did not say how \
+                 its image starts, so nothing could hold it back until that network is closed"
             ),
             Self::Unread => format!(
                 "{service} is held inside the stack, and the subnet and gateway of a network it \

@@ -59,7 +59,9 @@ pub(crate) async fn asked(
     let image = lemonfiber_bundled::FENCE;
     super::naming::readied(ctx, stack, installed).await;
     Asked {
-        fencing: Box::pin(super::fencing::readied(ctx, guarded, image)).await,
+        fencing: Box::pin(super::fencing::readied(ctx, guarded, image))
+            .await
+            .or(Box::pin(super::programmed::readied(ctx, &guarded.inside, image)).await),
         rendering: Box::pin(super::rendering::readied(ctx, stack, installed, image)).await,
         listening: None,
     }

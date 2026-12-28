@@ -300,6 +300,7 @@ pub(crate) async fn settled_into(
         Err(problem) => return Err(super::first::carried(problem, &first)),
     };
     super::recreated::answered(ctx, manifest, before, &halted).await;
+    crate::app::project::programs_unused(ctx).await;
     report.first = first;
     report.condition = Some(condition(&settled));
     report.services = settled;

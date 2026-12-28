@@ -39,13 +39,15 @@ pub(super) fn refused(service: &str, why: crate::fence::Unfenced) -> Box<Problem
         Problem::new(
             SERVICE_UNFENCED,
             format!(
-                "{service} is fenced, and no fence can be written for it, so it was not started"
+                "{service} runs only in a closed network, and it could not be held to one, so it \
+                 was not started"
             ),
-            "It runs only inside the fence lemonfiber writes beside it, which refuses it \
-             the host's own addresses and every private address its rules do not pass.",
+            "Its network is one a fence lemonfiber writes beside it closes to the host's own \
+             addresses and every private address its rules do not pass, or one its guard closes \
+             to everything but the tunnel; its program is held back until that has happened.",
             Remedy::new(
-                "Where the engine's host was not asked its addresses, check the container \
-                 engine is running and the fence's image can be fetched, then start again",
+                "Check the container engine is running and can fetch the fence's image and the \
+                 service's own, then start again",
             ),
         )
         .with_detail(why.why(service)),

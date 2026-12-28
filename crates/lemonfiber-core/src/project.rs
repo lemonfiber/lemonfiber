@@ -17,6 +17,7 @@ mod hosted;
 mod housed;
 mod inputs;
 pub mod overlay;
+mod passing;
 mod profiled;
 mod proxying;
 mod reading;
@@ -44,6 +45,7 @@ use housed::Housed;
 pub(crate) use inputs::filler as placed_at;
 use inputs::Inputs;
 pub(crate) use inputs::{declared, moved_in_place, moving, pass_taken, written, written_trusting};
+use passing::pass_unit;
 pub use profiled::stopping;
 use profiled::{replaced_by, started_together, waiting_for};
 
@@ -133,7 +135,12 @@ pub fn generated(
     let owing = held::owing(installed, &topology);
     let waiting = held::waiting(manifest, installed, reading, &topology, &owing);
     let replaced = crate::wiring::replaced(manifest, installed, chosen);
-    let fencing = fencing::Fencing::of(&inputs, &topology, reading);
+    let written = every_unit(manifest, installed, &inputs, &topology, reading);
+    let images: BTreeMap<&str, &str> = written
+        .iter()
+        .map(|unit| (unit.id, unit.image.as_str()))
+        .collect();
+    let fencing = fencing::Fencing::of(&inputs, &topology, reading, &images);
     let egressing = egressing::Egressing::of(&inputs, reading);
     let placed = |id: &str| {
         egressing
@@ -153,7 +160,8 @@ pub fn generated(
         owner: reading.owner,
     };
     let proxying = proxying::Proxying::of((manifest, installed, chosen), reading.setting);
-    let mut units: Vec<Unit<'_>> = every_unit(manifest, installed, &inputs, &topology, reading)
+    let guards = |id: &str| listening(manifest, installed, id);
+    let mut units: Vec<Unit<'_>> = written
         .into_iter()
         .map(|unit| match &proxying {
             Some(proxying) => proxying.published(unit),
@@ -164,6 +172,7 @@ pub fn generated(
         .map(|unit| replaced_by(unit, &replaced))
         .map(|unit| fencing.held_back(unit))
         .map(|unit| egressing.held_back(unit))
+        .map(|unit| fencing.awaited(unit, &topology, reading, &guards))
         .collect();
     let fences = fencing.units(&units);
     let egresses = egressing.units(&units);
@@ -198,7 +207,15 @@ pub fn generated(
         name: literal(reading.name),
         services: Services(entries),
         networks: document::networks(&topology, reading.name),
-        volumes: document::library(reading.nfs, taken),
+        volumes: document::library(reading.nfs, taken)
+            .into_iter()
+            .chain(document::waiting(
+                reading
+                    .fence
+                    .and_then(|image| crate::fence::volume(reading.name, image)),
+                units.iter().any(|unit| unit.awaits.is_some()),
+            ))
+            .collect(),
     };
     Project {
         text: document::yaml(&document),
@@ -366,56 +383,6 @@ pub(crate) fn profile_of(manifest: &Manifest, installed: &[Installed], id: &str)
         })
 }
 
-/// Nothing in the environment of the pass service, which reads only its own files.
-static UNSET: BTreeMap<String, Value> = BTreeMap::new();
-
-/// The pass service, running `image` with the guard's profile at its address on the
-/// network it shares with the guard, where an image is pinned and a guard is filled.
-fn pass_unit<'a>(
-    manifest: &Manifest,
-    installed: &[Installed],
-    inputs: &Inputs,
-    topology: &Topology,
-    image: Option<&str>,
-) -> Option<Unit<'a>> {
-    let image = image.filter(|_| inputs.pass)?;
-    let at = topology.pass()?;
-    let profile = profile_of(manifest, installed, inputs.guard.as_deref()?)?;
-    Some(Unit {
-        id: crate::pass::SERVICE,
-        profile,
-        held: None,
-        image: literal(image),
-        published: Vec::new(),
-        contract: None,
-        exporter: None,
-        library: crate::project::entry::Library::Apart,
-        config_path: Some(crate::pass::CONFIGURATION),
-        config_ro: true,
-        mounts: &[],
-        pictures: None,
-        shares: None,
-        rehearses: None,
-        tmpfs: &[],
-        env: &UNSET,
-        user: UserMode::Uid,
-        posture: lemonfiber_manifest::container::Posture::Confined,
-        mem_limit_mib: Some(crate::pass::MEMORY_MIB),
-        processes: crate::project::entry::PROCESSES,
-        shape: None,
-        secrets_file: None,
-        command: crate::pass::command(at),
-        checked: None,
-        waits: Vec::new(),
-        dns_search: &[],
-        hostname: None,
-        granted: &[],
-        reaches_host: false,
-        schedule: None,
-        carried: None,
-    })
-}
-
 /// Whether a journalled change is a write of the project.
 pub(crate) fn is_written(change: &crate::journal::Change) -> bool {
     match &change.kind {
@@ -486,6 +453,7 @@ fn stack_unit<'a>(service: &'a Service, reading: &Reading<'_>) -> Unit<'a> {
         reaches_host: false,
         schedule: service.schedule.as_ref(),
         carried: None,
+        awaits: None,
     }
 }
 

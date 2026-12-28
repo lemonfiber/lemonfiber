@@ -448,6 +448,7 @@ async fn worked(
     if let Some(topology) = down {
         super::project::unwritten_taken_down(ctx, &topology).await;
         super::project::networks_taken_down(ctx, &topology).await;
+        super::project::programs_taken_down(ctx).await;
     }
 
     // What the operator has just asked for, written down before anything is waited

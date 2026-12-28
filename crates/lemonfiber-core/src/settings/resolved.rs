@@ -23,6 +23,8 @@ pub(crate) struct Resolved {
     host: Vec<std::net::IpAddr>,
     networks: BTreeMap<String, crate::fence::Answered>,
     nftables: bool,
+    starts: BTreeMap<String, crate::ports::docker::Start>,
+    program: bool,
     coming: Option<crate::topology::Topology>,
     entering: Option<String>,
     machine: Option<String>,
@@ -59,6 +61,8 @@ impl Resolved {
             host: crate::app::project::host_addresses(ctx),
             networks: crate::app::project::networks_answered(ctx),
             nftables: crate::app::project::nftables_held(ctx),
+            starts: crate::app::project::starts_answered(ctx),
+            program: crate::app::project::program_held(ctx),
             coming: manifest
                 .and_then(|manifest| crate::app::project::coming(ctx, manifest, installed)),
             entering: None,
@@ -204,6 +208,8 @@ impl Resolved {
             host: &self.host,
             networks: &self.networks,
             nftables: self.nftables,
+            starts: Some(&self.starts),
+            program: self.program,
             coming: self.coming.as_ref(),
             held: &|name| {
                 self.entering.as_deref() == Some(name) || self.recorded.holds_secret(name)

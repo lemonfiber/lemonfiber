@@ -143,7 +143,7 @@ fn a_confined_run_has_no_network_capability_or_writable_root_and_only_the_consta
     assert_eq!(
         asked.bound,
         Some(Bound {
-            source: copy.to_path_buf(),
+            source: crate::ports::program::Source::Directory(copy.to_path_buf()),
             target: "/config".to_owned(),
             read_only: false,
         })
