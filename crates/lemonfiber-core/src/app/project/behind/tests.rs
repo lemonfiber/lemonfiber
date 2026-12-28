@@ -211,3 +211,27 @@ async fn a_service_that_will_not_be_created_again_is_said_with_why() {
         narrator.said()
     );
 }
+
+/// A service left behind whose image is not here and cannot be fetched is left as it is, and
+/// said with why.
+#[tokio::test]
+async fn a_service_whose_image_cannot_be_fetched_is_not_taken_away() {
+    let runner = Arc::new(Recording::answering(Ok(refused("manifest unknown"))));
+    let addresses = [("id-guard", HELD), ("id-client", GONE), ("id-helper", HELD)];
+    let (mut ctx, narrator) = machine("unfetched", up(), &addresses, &runner);
+    ctx.seams.images = lemonfiber_fixtures::pulled::Pulled::identifying(&[]);
+
+    rejoined(&ctx, &["client".to_owned()]).await;
+
+    let ran = runner.seen();
+    assert!(
+        matches!(ran.as_slice(), [only] if only.iter().any(|word| word == "pull")),
+        "{ran:?}"
+    );
+    let said = narrator.said();
+    assert!(
+        said.iter()
+            .any(|line| line.contains("client could not be started again: manifest unknown")),
+        "{said:?}"
+    );
+}

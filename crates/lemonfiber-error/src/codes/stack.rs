@@ -186,18 +186,20 @@ codes! {
             the network and why.",
         household: fault,
     }
-    /// Raised where a container a start creates again could not be taken away first.
+    /// Raised where a container a start creates again could not be taken away first, or an
+    /// image the start needs could not be fetched before that.
     CONTAINER_NOT_RENEWED = "STACK-17" {
         severity: Error,
         status: 500,
         since: "0.18.0",
-        meaning: "lemonfiber decides which containers a start creates again and takes each \
-            away before the start, so the program running the project creates it from the \
-            project as written. One could not be taken away, so nothing was started: starting \
-            now would leave it running as it was created, outside the fence or on the image \
-            the project no longer names.",
-        remedy: "Check the container engine is running, then start again. The message names \
-            the services and why.",
+        meaning: "lemonfiber decides which containers a start creates again, fetches each image \
+            the start needs that is not here, and only then takes each of them away, so the \
+            program running the project creates it from the project as written. Where an image \
+            could not be fetched, every container is as it was. Where one could not be taken \
+            away, nothing was started: starting now would leave it running as it was created, \
+            outside the fence or on the image the project no longer names.",
+        remedy: "Check the container engine is running and the image's registry can be reached, \
+            then start again. The message names the services and why.",
         household: fault,
     }
     /// Raised where a start names a service declaring egress no egress can be written for.

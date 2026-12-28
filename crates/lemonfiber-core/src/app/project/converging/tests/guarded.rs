@@ -165,33 +165,147 @@ async fn a_guard_is_left_as_it_is_while_a_start_still_installs() {
     );
 }
 
-/// Where a registry keeps back the image a guard is created again on, that is tried again as
-/// a start's own fetch is, and refused in the end for the rate limit.
-#[tokio::test(start_paused = true)]
-async fn a_guard_whose_image_a_registry_keeps_back_is_refused_for_the_rate_limit() {
-    let limited = "error from registry: retry-after: 29.087µs, allowed: 44000/minute";
-    let runner = Keyed::answering(vec![("up", Ok(refused(limited)))], Ok(spoke("")));
+/// A machine whose guard is on one of its two networks, holding the images `here` names, whose
+/// program running the project answers a fetch as `fetching` does and anything else as done.
+fn owing_a_guard(
+    name: &str,
+    here: &[(&str, &str)],
+    fetching: Result<lemonfiber_ports::process::Output, Failure>,
+) -> (Ctx, Arc<Keyed>) {
+    let runner = Keyed::answering(vec![("pull", fetching)], Ok(spoke("")));
     let running: [Running<'_>; 2] = [("guard", None, &["lemonfiber_a"]), ("client", None, &[])];
     let networks = Networked::none();
     let document = guarded(GRANTED);
-    let mut ctx = machine("kept-back", &document, &running, (&networks, &obeying()));
+    let mut ctx = machine(name, &document, &running, (&networks, &obeying()));
     ctx.seams.runner = runner.clone();
+    ctx.seams.images = Pulled::identifying(here);
+    (ctx, runner)
+}
 
-    let came_to = super::super::renewed(&ctx, &["tv".to_owned()], &[], |_| Vec::new()).await;
+/// What bringing the containers of `ctx` up to date for a start of `tv` is refused with.
+async fn refusal_of(ctx: &Ctx) -> Option<Box<crate::error::Problem>> {
+    super::super::renewed(ctx, &["tv".to_owned()], &[], |_| Vec::new())
+        .await
+        .err()
+}
 
-    assert_eq!(
-        came_to.map_err(|problem| (problem.code, problem.detail)),
-        Err((
-            crate::error::codes::life::PULL_THROTTLED,
-            Some(limited.to_owned())
-        ))
+/// How many of `ran` carry `word`.
+fn carrying(ran: &[Vec<String>], word: &str) -> usize {
+    ran.iter()
+        .filter(|argv| argv.iter().any(|said| said == word))
+        .count()
+}
+
+/// Where a registry keeps back the image a guard is created again on, the fetch is tried again
+/// and refused for the rate limit, and the guard and what runs inside it stay as they are.
+#[tokio::test(start_paused = true)]
+async fn a_guard_whose_image_a_registry_keeps_back_is_left_running() {
+    let limited = "error from registry: retry-after: 29.087µs, allowed: 44000/minute";
+    let here = [("client:1", "image-client"), ("tv:1", "image-tv")];
+    let (ctx, runner) = owing_a_guard("kept-back", &here, Ok(refused(limited)));
+
+    let problem = refusal_of(&ctx).await;
+
+    let ran = runner.seen();
+    assert_eq!(carrying(&ran, "pull"), 4, "{ran:?}");
+    assert_eq!(ran.len(), 4, "nothing but the fetches ran: {ran:?}");
+    assert!(
+        problem.as_ref().is_some_and(|problem| {
+            problem.code == crate::error::codes::life::PULL_THROTTLED
+                && problem.detail.as_deref() == Some(limited)
+                && problem
+                    .meaning
+                    .contains("the containers of client, guard are as they were")
+        }),
+        "{problem:?}"
     );
-    let ups = runner
-        .seen()
-        .iter()
-        .filter(|argv| argv.iter().any(|word| word == "up"))
-        .count();
-    assert_eq!(ups, 4, "{:?}", runner.seen());
+}
+
+/// Where fetching the image a guard is created again on fails for another reason, or is
+/// switched off, nothing is taken away either, and the refusal says which it was.
+#[tokio::test]
+async fn a_guard_whose_image_cannot_be_fetched_is_left_running() {
+    let here = [("client:1", "image-client"), ("tv:1", "image-tv")];
+    let (ctx, runner) = owing_a_guard("unknown", &here, Ok(refused("manifest unknown")));
+
+    let unknown = refusal_of(&ctx).await;
+
+    assert_eq!(runner.seen().len(), 1, "{:?}", runner.seen());
+    assert!(
+        unknown.as_ref().is_some_and(|problem| {
+            problem.code == crate::error::codes::stack::CONTAINER_NOT_RENEWED
+                && problem
+                    .summary
+                    .starts_with("The images of guard could not be fetched")
+                && problem.detail.as_deref() == Some("manifest unknown")
+        }),
+        "{unknown:?}"
+    );
+
+    let (mut ctx, runner) = owing_a_guard("switched-off", &here, Ok(spoke("")));
+    ctx.settings.reaching = crate::config::Reaching::without(crate::config::REACH_REGISTRY_KEY);
+
+    let off = refusal_of(&ctx).await;
+
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+    assert_eq!(
+        off.map(|problem| problem.code),
+        Some(crate::app::REGISTRY_REFUSED)
+    );
+}
+
+/// With every image on this machine no registry is asked, and one fetched is fetched before
+/// the guard is taken away.
+#[tokio::test]
+async fn a_guards_image_is_fetched_first_and_only_where_it_is_not_here() {
+    let all = [
+        ("guard:1", "image-guard"),
+        ("client:1", "image-client"),
+        ("tv:1", "image-tv"),
+    ];
+    for (name, here, fetches) in [("all-here", &all[..], 0), ("guard-away", &all[1..], 1)] {
+        let (ctx, runner) = owing_a_guard(name, here, Ok(spoke("")));
+
+        let problem = refusal_of(&ctx).await;
+
+        let ran = runner.seen();
+        assert!(problem.is_none(), "{name}: {problem:?}");
+        assert_eq!(carrying(&ran, "pull"), fetches, "{name}: {ran:?}");
+        assert!(
+            ran.get(fetches)
+                .is_some_and(|argv| taken(std::slice::from_ref(argv))),
+            "{name}: {ran:?}"
+        );
+    }
+}
+
+/// A container the start itself creates again is left as it is too where its new image, or that
+/// of another service of the start, cannot be fetched.
+#[tokio::test]
+async fn a_container_the_start_reaches_is_left_running_where_an_image_cannot_be_fetched() {
+    let runner = Keyed::answering(
+        vec![("pull", Ok(refused("manifest unknown")))],
+        Ok(spoke("")),
+    );
+    for (name, here) in [
+        ("own", vec![("web:1", "image-web")]),
+        ("beside", vec![("tv:1", "image-tv")]),
+    ] {
+        let running: [Running<'_>; 1] = [("tv", Some("another"), &["lemonfiber_a"])];
+        let networks = Networked::none();
+        let mut ctx = machine(name, FIRST, &running, (&networks, &obeying()));
+        ctx.seams.runner = runner.clone();
+        ctx.seams.images = Pulled::identifying(&here);
+
+        let scope = ["tv".to_owned(), "web".to_owned()];
+        let came_to = super::super::renewed(&ctx, &scope, &[], |gone| {
+            std::iter::once("rm".to_owned()).chain(gone).collect()
+        })
+        .await;
+
+        assert!(came_to.is_err(), "{name}");
+        assert_eq!(carrying(&runner.seen(), "rm"), 0, "{name}");
+    }
 }
 
 /// The act of a start of `starting`, whose own service is `more`.

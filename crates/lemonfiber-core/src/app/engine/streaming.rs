@@ -327,7 +327,7 @@ fn pulls(line: &str) -> bool {
 /// arrives: every line of a pull, and of a start those [`PULLING`] names. The lines it keeps
 /// are every one that is not about pulling, so what a command that fails said last is known,
 /// and those [`super::registry::decides`] reads to decide whether the command runs again.
-pub(super) async fn narrated(
+pub(crate) async fn narrated(
     ctx: &Ctx,
     command: &[String],
     starting: bool,

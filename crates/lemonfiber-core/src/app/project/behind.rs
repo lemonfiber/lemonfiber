@@ -13,8 +13,8 @@ use std::net::IpAddr;
 use futures_util::future::BoxFuture;
 use lemonfiber_ports::docker::{Container, Health};
 
-use super::converging::{placed_inside, running, Placing};
-use super::handing::obeyed;
+use super::converging::{fetched, placed_inside, running, Placing};
+use super::handing;
 use crate::app::Ctx;
 use crate::fence::asking::{within, Engine};
 
@@ -162,16 +162,18 @@ async fn healed(ctx: &Ctx, addressed: &[String]) {
     if again.is_empty() {
         return;
     }
-    for command in super::handing::commands(ctx, &again) {
-        if let Err(why) = obeyed(ctx, &command).await {
-            ctx.narrator
-                .say(&format!(
-                    "{} could not be started again: {why}",
-                    again.join(", ")
-                ))
-                .await;
-            return;
-        }
+    let came_to = match fetched(ctx, &again, &[]).await {
+        Ok(()) => handing::recreated(ctx, &again).await,
+        refused => refused,
+    };
+    if let Err(problem) = came_to {
+        ctx.narrator
+            .say(&format!(
+                "{} could not be started again: {}",
+                again.join(", "),
+                problem.detail.unwrap_or(problem.summary)
+            ))
+            .await;
     }
 }
 

@@ -29,6 +29,7 @@ mod estimating;
 mod failing;
 mod fenced;
 mod fetching;
+pub(crate) use fetching::{refusal as fetching_refusal, refused as fetching_refused};
 pub(crate) mod first;
 mod gate;
 mod grounded;
@@ -76,8 +77,8 @@ pub(crate) use invoking::{invocation, invocation_proving, started_alone};
 pub use lock::{claimed, released, Claim};
 pub use recreated::Containers;
 pub(crate) use recreated::{came_up_within, every_filler};
-pub(crate) use streaming::read as read_logs;
 pub use streaming::{logs, pull_progress, start_progress, started, LogsReport};
+pub(crate) use streaming::{narrated, read as read_logs};
 // Reached only by the tests that drive the decision directly rather than through a
 // whole run — which is the right level for it, since which checks name a service is a
 // separate question from what happens to a finding that does.
