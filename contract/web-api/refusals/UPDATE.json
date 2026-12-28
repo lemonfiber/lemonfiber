@@ -15,11 +15,6 @@
     "description": "Raised when the stack came down for a backup that was not made, and runs again."
   },
   "UPDATE-7": {
-    "name": "ANOTHER_RUNS",
-    "status": 409,
-    "description": "Raised when a plugin is updated while another update of one runs."
-  },
-  "UPDATE-8": {
     "name": "CUT_OFF",
     "status": 500,
     "description": "Raised when an update of a plugin that was cut off could not be put back."
