@@ -99,6 +99,7 @@ async fn script<R: Requests + Approving + Addressing + Noticing + Searching + Ro
         format!("{:?}", service.set_quota("3", None).await),
         format!("{:?}", service.approves_own("3", false).await),
         format!("{:?}", service.decide(11, true).await),
+        format!("{:?}", service.may_ask("3").await),
         format!("{:?}", service.hold_requests("3").await),
         format!(
             "{:?}",

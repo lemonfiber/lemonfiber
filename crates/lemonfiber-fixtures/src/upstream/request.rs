@@ -193,6 +193,11 @@ impl Approving for Upstream {
         self.tell(format!("decide {request} {approve}"));
         Ok(())
     }
+    async fn may_ask(&self, id: &str) -> Result<Holding, Failure> {
+        Ok(Holding {
+            taken: 16 + id.len() as u64,
+        })
+    }
     async fn hold_requests(&self, id: &str) -> Result<Holding, Failure> {
         Ok(Holding {
             taken: id.len() as u64,
