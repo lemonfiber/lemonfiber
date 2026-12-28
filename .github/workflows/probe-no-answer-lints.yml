@@ -1,0 +1,29 @@
+name: probe-no-answer-lints
+# The core where no answer is not a wrong one: whether it compiles, tests included, and what clippy says.
+on:
+  push:
+    branches: [probe/no-answer-lints]
+permissions:
+  contents: read
+concurrency:
+  group: probe-no-answer-lints
+  cancel-in-progress: true
+jobs:
+  lints:
+    name: clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -p lemonfiber-error -p lemonfiber-contract -p lemonfiber-fixtures -p lemonfiber-core -p lemonfiber-api -p lemonfiber -- -D warnings
+      - run: cargo test --locked -p lemonfiber-core --lib -- credentials:: conformance filled
+      - run: cargo test --locked -p lemonfiber --lib codes::
+      - run: cargo test --locked -p lemonfiber-api --test integration what_a_client_is_told
