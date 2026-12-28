@@ -294,12 +294,12 @@ pub async fn supervise(
         guarded: vec![Guarded::new(root.to_path_buf(), baseline)],
         coming: Asking::new(),
     };
-    let (gone, loss) = watch_until_lost(&mut held, guarding, interval).await;
+    let (gone, loss) = Box::pin(watch_until_lost(&mut held, guarding, interval)).await;
 
     // The stop is attempted whatever its outcome: the data root is gone either
     // way, and reporting that the services could not be stopped is more use than
     // refusing to report the loss at all.
-    let halt = held.stop(&gone).await;
+    let halt = Box::pin(held.stop(&gone)).await;
 
     Ok(SupervisionReport {
         rehearsed: false,
