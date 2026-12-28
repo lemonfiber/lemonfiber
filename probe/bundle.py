@@ -11,9 +11,6 @@ for line in pathlib.Path("probe/plugins.txt").read_text().split("\n"):
     plugin, commit = line.split(); at = pathlib.Path("trees") / plugin
     subprocess.run(["git", "clone", "-q", f"https://github.com/lemonfiber-plugins/{plugin}.git", str(at)], check=True)
     git(at, "checkout", "-q", commit)
-    if plugin == "autobrr":
-        named = at / "plugin.toml"; before = named.read_text()
-        named.write_text(before.replace('id  = "tracker-keys"\n', 'id  = "tracker-keys"\nminted = true\n')); assert named.read_text() != before
     manifest = tree.manifest_of(at); files = tree.read(at, manifest)
     into = root / "bundle/plugins" / plugin; shutil.rmtree(into)
     for path, content in files:
