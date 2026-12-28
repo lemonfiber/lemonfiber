@@ -7,6 +7,9 @@ use std::time::Duration;
 /// How long one call may take.
 const PATIENCE: Duration = Duration::from_secs(60);
 
+/// The address a service on this machine alone answers at.
+const LOOPBACK: &str = "127.0.0.1";
+
 /// What a service answered: its status and its body.
 #[derive(Debug)]
 pub struct Answered {
@@ -113,7 +116,8 @@ pub fn call_signed_in(
 /// cookie.
 pub fn signed_in(port: u16, path: &str, form: &str) -> Result<String, String> {
     let (head, _) = exchanged(
-        ("POST", port, path),
+        (LOOPBACK, port),
+        ("POST", path),
         "Content-Type: application/x-www-form-urlencoded",
         form,
         PATIENCE,
@@ -141,7 +145,8 @@ fn sent(
     patience: Duration,
 ) -> Result<Answered, String> {
     let (head, body) = exchanged(
-        (method, port, path),
+        (LOOPBACK, port),
+        (method, path),
         &format!("{presented}\r\nContent-Type: application/json"),
         body.unwrap_or_default(),
         patience,
@@ -152,20 +157,41 @@ fn sent(
     })
 }
 
-/// `method` on `path` of the service on loopback at `port`, with `headers` and `sent`,
+/// `method` on `path` of the service at `at`, an address of this machine and a port,
+/// presenting `headers`, each ending its line, and sending `body` as JSON.
+///
+/// # Errors
+///
+/// Where the service cannot be reached or answers nothing HTTP.
+pub fn call_at(
+    at: (&str, u16),
+    asking: (&str, &str),
+    headers: &str,
+    body: &str,
+) -> Result<Answered, String> {
+    let headers = format!("{headers}Content-Type: application/json");
+    let (head, body) = exchanged(at, asking, &headers, body, PATIENCE)?;
+    Ok(Answered {
+        status: status_of(&head),
+        body,
+    })
+}
+
+/// `method` on `path` of the service at `address` and `port`, with `headers` and `sent`,
 /// waiting up to `patience`: the head it answered and its body, unchunked.
 fn exchanged(
-    (method, port, path): (&str, u16, &str),
+    (address, port): (&str, u16),
+    (method, path): (&str, &str),
     headers: &str,
     sent: &str,
     patience: Duration,
 ) -> Result<(String, String), String> {
-    let mut stream = TcpStream::connect(("127.0.0.1", port))
-        .map_err(|why| format!("127.0.0.1:{port}: {why}"))?;
+    let mut stream =
+        TcpStream::connect((address, port)).map_err(|why| format!("{address}:{port}: {why}"))?;
     let _ = stream.set_read_timeout(Some(patience));
     write!(
         stream,
-        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{headers}\r\n\
+        "{method} {path} HTTP/1.1\r\nHost: {address}:{port}\r\n{headers}\r\n\
          Content-Length: {}\r\nConnection: close\r\n\r\n{sent}",
         sent.len()
     )
