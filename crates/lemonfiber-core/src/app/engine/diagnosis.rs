@@ -109,6 +109,7 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         Box::new(listening),
         Box::new(undelivered),
         Box::new(crate::doctor::stranded::StrandedCheck::new(ctx.clone())),
+        Box::new(crate::doctor::left_by_root::LeftByRootCheck::of(ctx)),
     ]
     .into_iter()
     .chain(

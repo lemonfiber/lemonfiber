@@ -142,4 +142,18 @@ codes! {
             The message names the opt-out and what the outside service answered.",
         household: fault,
     }
+    /// Raised where a file or directory of root's stands in a directory of lemonfiber's own
+    /// that belongs to somebody else.
+    LEFT_BY_ROOT = "CONFIG-13" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "Something run as root, lemonfiber with sudo for one, left a file of root's \
+            among lemonfiber's own. A file only its owner may read is then out of reach of \
+            whoever runs lemonfiber, so its settings, records or secrets cannot be read or \
+            changed.",
+        remedy: "Give what is named back to whoever the directory it is in belongs to, with the \
+            command the diagnosis gives.",
+        household: fault,
+    }
 }

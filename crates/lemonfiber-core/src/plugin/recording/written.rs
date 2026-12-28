@@ -127,8 +127,8 @@ pub(super) fn written(
                 return Ok(false);
             }
             at.parent()
-                .map_or(Ok(()), std::fs::create_dir_all)
-                .and_then(|()| std::fs::write(&at, text))
+                .map_or(Ok(()), lemonfiber_platform::fs::shared_directory)
+                .and_then(|()| lemonfiber_platform::fs::write_shared(&at, text.as_bytes()))
                 .map(|()| true)
         });
     match made {

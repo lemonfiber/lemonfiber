@@ -129,6 +129,7 @@ pub(super) fn read(path: &Path, within: &Path) -> Beneath {
 /// still have the create leave a new, empty file where it leads; nothing is written into
 /// it, and the write is refused.
 pub(super) fn overwrite(path: &Path, within: &Path, contents: &[u8]) -> Result<(), Fault> {
+    let _ = fs::prepared(path, fs::SHARED_FILE);
     let file = match options(Use::Write).open(path) {
         Ok(file) => file,
         Err(_) if unopened(path) == Beneath::Escaped => return Err(Fault::escaped(path, within)),
@@ -217,7 +218,7 @@ fn options(purpose: Use) -> std::fs::OpenOptions {
     let mut options = std::fs::OpenOptions::new();
     match purpose {
         Use::Read => options.read(true),
-        Use::Write => options.write(true).create(true),
+        Use::Write => options.write(true),
     };
     fs::unfollowed_unwaiting(&mut options);
     options

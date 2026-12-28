@@ -118,13 +118,8 @@ fn trimmed(file: &mut std::fs::File) -> std::io::Result<()> {
 /// The record opened to be appended to, created owner-only where the platform
 /// tracks a file mode.
 fn opened(at: &Path) -> std::io::Result<std::fs::File> {
-    lemonfiber_platform::fs::owner_only(
-        std::fs::OpenOptions::new()
-            .read(true)
-            .append(true)
-            .create(true),
-    )
-    .open(at)
+    lemonfiber_platform::fs::prepared(at, lemonfiber_platform::fs::OWNER_FILE)?;
+    std::fs::File::options().read(true).append(true).open(at)
 }
 
 #[cfg(test)]

@@ -64,6 +64,23 @@ pub static BUNDLED: Carried = Carried {
     files: &lemonfiber_bundled::CARRIED,
 };
 
+/// Every file `dir` carries, written beneath `into` with the directories above it.
+fn extracted(dir: &Dir<'_>, into: &Path) -> std::io::Result<()> {
+    for entry in dir.entries() {
+        let at = into.join(entry.path());
+        match entry {
+            DirEntry::Dir(inner) => {
+                lemonfiber_platform::fs::shared_directory(&at)?;
+                extracted(inner, into)?;
+            }
+            DirEntry::File(file) => {
+                lemonfiber_platform::fs::write_shared(&at, file.contents())?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Where the stack lemonfiber operates is read from.
 #[derive(Debug, Clone, Copy)]
 pub enum Source {
@@ -145,8 +162,8 @@ impl Source {
                     path: into.to_path_buf(),
                     reason: err.to_string(),
                 };
-                std::fs::create_dir_all(into).map_err(unwritable)?;
-                carried.files.extract(into).map_err(unwritable)?;
+                lemonfiber_platform::fs::shared_directory(into).map_err(unwritable)?;
+                extracted(carried.files, into).map_err(unwritable)?;
                 Ok(into.to_path_buf())
             }
         }

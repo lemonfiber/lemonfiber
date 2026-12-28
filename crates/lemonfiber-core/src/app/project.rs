@@ -334,7 +334,7 @@ pub(crate) fn kept(ctx: &Ctx, text: &str) -> Result<(), Failure> {
 fn kept_as(ctx: &Ctx, name: &str, text: &str) -> Result<(), Failure> {
     let directory = directory(ctx).ok_or(Failure::NowhereToWrite)?;
     let target = directory.join(name);
-    std::fs::create_dir_all(&directory)
+    lemonfiber_platform::fs::shared_directory(&directory)
         .and_then(|()| {
             crate::within::write_unlinked(
                 ctx.seams.confined.as_ref(),

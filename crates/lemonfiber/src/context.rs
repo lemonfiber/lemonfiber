@@ -216,7 +216,7 @@ pub(crate) fn remember(words: &[&str], rehearsing: bool) {
         return;
     }
     if let Some(text) = known.to_json() {
-        let _ = std::fs::write(&path, text);
+        let _ = lemonfiber_platform::fs::write_shared(&path, text.as_bytes());
     }
 }
 

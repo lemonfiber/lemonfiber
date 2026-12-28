@@ -27,8 +27,10 @@ pub(crate) fn kept(ctx: &Ctx, installed: &Installed, source: &Path) {
         return;
     };
     let _ = std::fs::remove_dir_all(&into);
-    if std::fs::create_dir_all(&into).is_ok() {
-        let _ = std::fs::copy(source.join(MANIFEST), into.join(MANIFEST));
+    if lemonfiber_platform::fs::shared_directory(&into).is_ok() {
+        let _ = std::fs::read(source.join(MANIFEST)).and_then(|manifest| {
+            lemonfiber_platform::fs::write_shared(&into.join(MANIFEST), &manifest)
+        });
         pictures_kept(ctx, source, &into.join(PICTURES));
     }
     for service in proved(installed, source) {
@@ -48,11 +50,12 @@ fn pictures_kept(ctx: &Ctx, source: &Path, into: &Path) {
         .ok()
         .and_then(|read| shipped(ctx, &read.manifest, source).ok())
         .unwrap_or_default();
-    if shipped.is_empty() || std::fs::create_dir_all(into).is_err() {
+    if shipped.is_empty() || lemonfiber_platform::fs::shared_directory(into).is_err() {
         return;
     }
     for (service, bytes) in shipped {
-        let _ = std::fs::write(into.join(format!("{service}.png")), bytes);
+        let at = into.join(format!("{service}.png"));
+        let _ = lemonfiber_platform::fs::write_shared(&at, &bytes);
     }
 }
 

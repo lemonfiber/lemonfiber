@@ -8,8 +8,8 @@ use std::path::Path;
 
 use rustix::fd::OwnedFd;
 use rustix::fs::{
-    fstat, fsync, mkdirat, openat, renameat, renameat_with, statat, unlinkat, AtFlags, FileType,
-    Mode, OFlags, RawMode, RenameFlags, Stat, CWD,
+    fstat, mkdirat, openat, renameat_with, statat, unlinkat, AtFlags, FileType, Mode, OFlags,
+    RawMode, RenameFlags, Stat, CWD,
 };
 use rustix::io::Errno;
 use rustix::process::geteuid;
@@ -19,7 +19,10 @@ use super::{
 };
 use crate::fs::{PERMISSION_BITS, SHARED_DIRECTORY};
 
+mod begun;
 mod owning;
+pub use begun::{created as begun, directory, written};
+use begun::{new, put};
 pub use owning::{handed, rooted};
 use owning::{inherited, own};
 
@@ -251,29 +254,8 @@ pub fn replaced(path: &Path, within: &Path, contents: &[u8], kept: Kept) -> Resu
     };
     let here = walked(parent, within, kept, true)?
         .ok_or(unwritten(path, "the directory it is in could not be made"))?;
-    let staging = staging(name);
-    let created = OFlags::RDWR
-        | OFlags::CREATE
-        | OFlags::EXCL
-        | OFlags::NOFOLLOW
-        | OFlags::NONBLOCK
-        | OFlags::CLOEXEC;
-    let _ = unlinkat(&here, &staging, AtFlags::empty());
-    let file = openat(&here, &staging, created, permitted(kept.file))
-        .map(File::from)
-        .map_err(|error| unwritten(path, &error.to_string()))?;
-    let written = inherited(&file, &here)
-        .map_err(std::io::Error::from)
-        .and_then(|()| (&file).write_all(contents))
-        .and_then(|()| file.sync_all())
-        .and_then(|()| renameat(&here, &staging, &here, name).map_err(std::io::Error::from))
-        .map_err(|error| error.to_string());
-    if let Err(why) = written {
-        let _ = unlinkat(&here, &staging, AtFlags::empty());
-        return Err(unwritten(path, &why));
-    }
-    let _ = fsync(&here);
-    Ok(())
+    put(&here, (name, &staging(name)), contents, kept.file)
+        .map_err(|error| unwritten(path, &error.to_string()))
 }
 
 /// What `path` holds, reached through no link, where it is a plain file no larger than
@@ -414,16 +396,10 @@ pub fn unpacked_file(
 ) -> Result<(), Refusal> {
     let names = [above, &[last]].concat();
     let here = unpacked_walk(root, above, PERMISSION_BITS)?;
-    openat(
-        &here,
-        last,
-        OFlags::RDWR | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        permitted(mode),
-    )
-    .and_then(|made| inherited(&made, &here).map(|()| File::from(made)))
-    .map_err(std::io::Error::from)
-    .and_then(|mut made| made.write_all(contents))
-    .map_err(|error| unpacked(root, &names, &error.to_string()))
+    new(&here, last, mode)
+        .map_err(std::io::Error::from)
+        .and_then(|mut made| made.write_all(contents))
+        .map_err(|error| unpacked(root, &names, &error.to_string()))
 }
 
 /// The directory `names` lead to beneath `root`, each step made where it is missing and

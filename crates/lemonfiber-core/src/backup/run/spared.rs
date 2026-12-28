@@ -34,10 +34,9 @@ pub(crate) fn note(dir: &Path, name: &str) -> Result<()> {
     if spared(dir)?.contains(name) {
         return Ok(());
     }
-    let mut noted = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(dir.join(NOTED))?;
+    let at = dir.join(NOTED);
+    lemonfiber_platform::fs::prepared(&at, lemonfiber_platform::fs::SHARED_FILE)?;
+    let mut noted = std::fs::File::options().append(true).open(at)?;
     noted.write_all(format!("{name}\n").as_bytes())?;
     noted.sync_all()
 }

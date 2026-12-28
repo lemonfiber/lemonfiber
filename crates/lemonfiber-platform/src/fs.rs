@@ -53,11 +53,31 @@ pub struct Numbered {
 /// # Errors
 ///
 /// Where the platform refuses the create.
+///
+/// Where the writer is root, each belongs to whoever the directory it is made in does.
+#[cfg(unix)]
 pub fn directory(at: &Path, parents: bool, mode: u32) -> io::Result<()> {
-    let mut builder = std::fs::DirBuilder::new();
-    builder.recursive(parents);
-    with_mode(&mut builder, mode);
-    builder.create(at)
+    crate::beneath::directory(at, parents, mode)
+}
+
+/// Make the directory `at`, and every one missing above it where `parents` says so.
+///
+/// # Errors
+///
+/// Where the platform refuses the create.
+#[cfg(not(unix))]
+pub fn directory(at: &Path, parents: bool, _mode: u32) -> io::Result<()> {
+    std::fs::DirBuilder::new().recursive(parents).create(at)
+}
+
+/// Make the directory `at` and every one missing above it, as [`directory`] makes one with
+/// [`SHARED_DIRECTORY`].
+///
+/// # Errors
+///
+/// Where the platform refuses the create.
+pub fn shared_directory(at: &Path) -> io::Result<()> {
+    directory(at, true, SHARED_DIRECTORY)
 }
 
 /// Make the directory `at` private to its owner, as [`directory`] makes one with
@@ -93,15 +113,6 @@ pub fn unfollowed_unwaiting(options: &mut OpenOptions) -> &mut OpenOptions {
 pub fn same_file(file: &File, path: &Path) -> bool {
     same(file, path)
 }
-
-#[cfg(unix)]
-fn with_mode(builder: &mut std::fs::DirBuilder, mode: u32) {
-    use std::os::unix::fs::DirBuilderExt as _;
-    builder.mode(mode);
-}
-
-#[cfg(not(unix))]
-fn with_mode(_builder: &mut std::fs::DirBuilder, _mode: u32) {}
 
 #[cfg(unix)]
 fn made_as(options: &mut OpenOptions, mode: u32) -> &mut OpenOptions {
@@ -170,30 +181,6 @@ pub fn set_mode_at(_at: &Path, _mode: u32) -> io::Result<()> {
     Ok(())
 }
 
-/// Flush the directory `at`, so a rename into it survives a power cut and not only the
-/// bytes it moved; nothing where a directory cannot be opened to be flushed, and the
-/// platform's own rename is what there is.
-///
-/// # Errors
-///
-/// Where the directory would not open or flush.
-#[cfg(unix)]
-pub fn sync_directory(at: &Path) -> io::Result<()> {
-    File::open(at).and_then(|directory| directory.sync_all())
-}
-
-/// Flush the directory `at`, so a rename into it survives a power cut and not only the
-/// bytes it moved; nothing where a directory cannot be opened to be flushed, and the
-/// platform's own rename is what there is.
-///
-/// # Errors
-///
-/// Where the directory would not open or flush.
-#[cfg(not(unix))]
-pub fn sync_directory(_at: &Path) -> io::Result<()> {
-    Ok(())
-}
-
 /// Write `bytes` whole beside `at` and move them into place, owner-only, or leave `at` as
 /// it was.
 ///
@@ -221,39 +208,82 @@ pub fn sync_directory(_at: &Path) -> io::Result<()> {
 ///
 /// Where the staging file cannot be created, written or flushed, or not moved into place.
 pub fn write_owner_only(at: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut staging = at.file_name().unwrap_or_default().to_os_string();
+    staging.push(".writing");
+    staged(at, &staging, bytes)
+}
+
+/// `bytes` written owner-only as `staging` beside `at` and moved into place.
+#[cfg(unix)]
+fn staged(at: &Path, staging: &OsStr, bytes: &[u8]) -> io::Result<()> {
+    crate::beneath::written(at, staging, bytes, OWNER_FILE)
+}
+
+/// `bytes` written owner-only as `staging` beside `at` and moved into place.
+#[cfg(not(unix))]
+fn staged(at: &Path, staging: &OsStr, bytes: &[u8]) -> io::Result<()> {
     use std::io::Write as _;
-    let (staging, mut file) = staged(at)?;
+    let staging = at.with_file_name(staging);
+    let _ = std::fs::remove_file(&staging);
+    let mut file = created(&staging, OWNER_FILE)?;
     let moved = file
         .write_all(bytes)
-        .and_then(|()| set_mode(&file, OWNER_FILE))
         .and_then(|()| file.sync_all())
         .and_then(|()| std::fs::rename(&staging, at));
     if moved.is_err() {
         let _ = std::fs::remove_file(&staging);
-        return moved;
     }
-    let parent = at
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let _ = sync_directory(parent);
-    Ok(())
+    moved
 }
 
-/// The staging file beside `at`: its name cleared of whatever was there, and a file
-/// created new under it.
-fn staged(at: &Path) -> io::Result<(PathBuf, File)> {
-    let mut name = at.file_name().unwrap_or_default().to_os_string();
-    name.push(".writing");
-    let staging = at.with_file_name(name);
-    let _ = std::fs::remove_file(&staging);
-    created(&staging).map(|file| (staging, file))
+/// Write `bytes` at `at`, anybody's to read, over what is there or in a file made as
+/// [`created`] makes one.
+///
+/// # Errors
+///
+/// Where the file cannot be made or written.
+pub fn write_shared(at: &Path, bytes: &[u8]) -> io::Result<()> {
+    prepared(at, SHARED_FILE)?;
+    std::fs::write(at, bytes)
 }
 
-/// A file made new at `at`, owner-only from the moment it exists where the platform
-/// tracks a file mode.
-fn created(at: &Path) -> io::Result<File> {
-    owner_only(OpenOptions::new().write(true).create_new(true)).open(at)
+/// Make the file `at` with `mode` and nothing in it, as [`created`] makes one, where nothing
+/// is there; what is there is left as it is.
+///
+/// # Errors
+///
+/// Where it is not there and cannot be made.
+pub fn prepared(at: &Path, mode: u32) -> io::Result<()> {
+    match created(at, mode) {
+        Err(error) if error.kind() != io::ErrorKind::AlreadyExists => Err(error),
+        _ => Ok(()),
+    }
+}
+
+/// The file `at`, made new with `mode` from the moment it exists, refusing whatever stands
+/// at its name, a link included. Where the writer is root, it belongs to whoever the
+/// directory it is in does.
+///
+/// # Errors
+///
+/// Where something is there or the platform refuses.
+#[cfg(unix)]
+pub fn created(at: &Path, mode: u32) -> io::Result<File> {
+    crate::beneath::begun(at, mode)
+}
+
+/// The file `at`, made new, refusing whatever stands at its name.
+///
+/// # Errors
+///
+/// Where something is there or the platform refuses.
+#[cfg(not(unix))]
+pub fn created(at: &Path, _mode: u32) -> io::Result<File> {
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(at)
 }
 
 /// When the file `meta` reads last changed, in nanoseconds since the epoch: its change
@@ -473,6 +503,43 @@ pub fn plain_files(root: &Path, left_out: fn(&OsStr) -> bool) -> io::Result<Vec<
         }
     }
     Ok(files)
+}
+
+/// Everything of root's in a directory of somebody else's beneath the directory `at`, or `at`
+/// itself, each with whoever that directory belongs to, as `whose` reads an owner; leaving out
+/// each of `apart`, and what is beneath anything named. No link is followed.
+#[must_use]
+pub fn left_by_root(
+    at: &Path,
+    apart: &[PathBuf],
+    whose: fn(&Metadata) -> Option<Owned>,
+) -> Vec<(PathBuf, Owned)> {
+    let owner = |at: &Path| {
+        std::fs::symlink_metadata(at)
+            .ok()
+            .and_then(|meta| whose(&meta))
+    };
+    let mut found = Vec::new();
+    let mut directories = vec![(at.to_path_buf(), at.parent().and_then(owner))];
+    while let Some((here, above)) = directories.pop() {
+        let Some(own) = owner(&here).filter(|_| !apart.contains(&here)) else {
+            continue;
+        };
+        if own.uid == 0 {
+            found.extend(
+                above
+                    .filter(|above| above.uid != 0)
+                    .map(|above| (here, above)),
+            );
+            continue;
+        }
+        if std::fs::symlink_metadata(&here).is_ok_and(|meta| meta.is_dir()) {
+            let beneath = std::fs::read_dir(&here).into_iter().flatten().flatten();
+            directories.extend(beneath.map(|entry| (entry.path(), Some(own))));
+        }
+    }
+    found.sort_by(|(one, _), (other, _)| one.cmp(other));
+    found
 }
 
 #[cfg(windows)]

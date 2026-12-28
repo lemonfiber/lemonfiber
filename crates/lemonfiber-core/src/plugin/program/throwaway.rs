@@ -67,7 +67,7 @@ pub(crate) fn keep(from: Starting<'_>, root: &Path) -> Result<(), String> {
     }
     .at();
     let _ = std::fs::remove_dir_all(&into);
-    std::fs::create_dir_all(&into)
+    fs::shared_directory(&into)
         .and_then(|()| {
             files
                 .iter()
@@ -79,8 +79,8 @@ pub(crate) fn keep(from: Starting<'_>, root: &Path) -> Result<(), String> {
 /// `bytes` written at `at`, its directory made where it is not there.
 fn put(at: &Path, bytes: &[u8]) -> std::io::Result<()> {
     at.parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::write(at, bytes))
+        .map_or(Ok(()), fs::shared_directory)
+        .and_then(|()| fs::write_shared(at, bytes))
 }
 
 /// The SHA-256 of `bytes`, in lower-case hexadecimal.

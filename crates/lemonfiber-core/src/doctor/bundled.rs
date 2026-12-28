@@ -33,6 +33,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "config.credential-permissions",
     "config.download-client",
     "config.household-telling",
+    "config.left-by-root",
     "config.overlay",
     "config.overlay-retired",
     "credentials.",

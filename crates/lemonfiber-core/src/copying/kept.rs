@@ -68,11 +68,9 @@ pub(super) fn reading(dir: &Path) -> PathBuf {
 /// The lock under `dir`, held, or nothing where another copy holds it or it cannot be opened.
 pub(super) fn held(dir: &Path) -> Option<File> {
     lemonfiber_platform::fs::private_directory(dir, true).ok()?;
-    let file = lemonfiber_platform::fs::owner_only(
-        File::options().create(true).truncate(false).write(true),
-    )
-    .open(dir.join(LOCK))
-    .ok()?;
+    let at = dir.join(LOCK);
+    lemonfiber_platform::fs::prepared(&at, lemonfiber_platform::fs::OWNER_FILE).ok()?;
+    let file = File::options().write(true).open(at).ok()?;
     for _ in 0..TRIES {
         match file.try_lock() {
             Err(TryLockError::WouldBlock) => std::thread::sleep(BETWEEN),

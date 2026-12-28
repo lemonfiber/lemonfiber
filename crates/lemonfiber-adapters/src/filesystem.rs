@@ -45,11 +45,7 @@ impl FileSystem for Disk {
     /// Created new, which the kernel refuses where anything is at the name — a link
     /// included, so nothing a link points at is created or emptied through it.
     async fn touch(&self, path: &Path) -> Result<(), Fault> {
-        tokio::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(path)
-            .await
+        fs::created(path, fs::SHARED_FILE)
             .map(drop)
             .map_err(|error| fault(&error))
     }
@@ -131,16 +127,9 @@ impl FileSystem for Disk {
 /// nobody.
 async fn claimed(path: &Path, contents: &str) -> Result<bool, Fault> {
     if let Some(parent) = path.parent() {
-        tokio::fs::create_dir_all(parent)
-            .await
-            .map_err(|error| fault(&error))?;
+        fs::shared_directory(parent).map_err(|error| fault(&error))?;
     }
-    let opened = tokio::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .await;
-    match opened {
+    match fs::created(path, fs::SHARED_FILE).map(tokio::fs::File::from_std) {
         Ok(file) => filled(file, path, contents).await,
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
         Err(error) => Err(fault(&error)),
@@ -173,7 +162,7 @@ where
 /// part-way through leaves the old file or the new one rather than a part of either. On a
 /// thread that may block, because the write is flushed to the disk.
 async fn written(path: &Path, contents: &str) {
-    made_room_for(path).await;
+    made_room_for(path);
     let (path, contents) = (path.to_path_buf(), contents.to_owned());
     let _ =
         tokio::task::spawn_blocking(move || fs::write_owner_only(&path, contents.as_bytes())).await;
@@ -184,9 +173,9 @@ async fn written(path: &Path, contents: &str) {
 /// Best-effort on purpose: a directory that cannot be made is a write that is about
 /// to fail and say so itself, which is a better answer than one from here about a
 /// directory the caller never mentioned.
-async fn made_room_for(path: &Path) {
+fn made_room_for(path: &Path) {
     if let Some(parent) = path.parent() {
-        let _ = tokio::fs::create_dir_all(parent).await;
+        let _ = fs::shared_directory(parent);
     }
 }
 

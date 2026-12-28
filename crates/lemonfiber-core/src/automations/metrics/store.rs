@@ -113,7 +113,7 @@ pub(super) fn days_between(
 pub(super) fn writable(store: &Path) -> bool {
     let probe = store.join(PROBE);
     let written = lemonfiber_platform::fs::private_directory(store, true).is_ok()
-        && std::fs::write(&probe, b"").is_ok();
+        && lemonfiber_platform::fs::write_owner_only(&probe, b"").is_ok();
     let _ = std::fs::remove_file(&probe);
     written
 }
@@ -244,10 +244,8 @@ impl Open {
 /// cut back to its last whole block where one was cut short.
 fn opened(directory: &Path, path: &Path) -> std::io::Result<Day> {
     lemonfiber_platform::fs::private_directory(directory, true)?;
-    let mut options = std::fs::OpenOptions::new();
-    options.read(true).write(true).create(true).truncate(false);
-    lemonfiber_platform::fs::owner_only(&mut options);
-    let file = options.open(path)?;
+    lemonfiber_platform::fs::prepared(path, lemonfiber_platform::fs::OWNER_FILE)?;
+    let file = std::fs::File::options().read(true).write(true).open(path)?;
     let bytes = std::fs::read(path)?;
     let day = Day::read(&bytes);
     let whole = u64::try_from(day.whole()).unwrap_or(u64::MAX);

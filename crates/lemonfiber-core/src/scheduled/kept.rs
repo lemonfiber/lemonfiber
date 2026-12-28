@@ -82,7 +82,7 @@ pub(crate) fn write(
     service: &str,
     kept: &Kept,
 ) -> Result<(), Box<crate::error::Problem>> {
-    std::fs::create_dir_all(directory).map_err(|why| {
+    lemonfiber_platform::fs::shared_directory(directory).map_err(|why| {
         Box::new(crate::error::Diagnose::problem(
             &crate::config::store::Failure::NotWritten {
                 path: directory.to_path_buf(),
@@ -124,12 +124,10 @@ pub(crate) fn tail(said: &str) -> Vec<String> {
 ///
 /// Where the lock file cannot be opened.
 pub(crate) fn locked(directory: &Path, service: &str) -> std::io::Result<Option<File>> {
-    std::fs::create_dir_all(directory)?;
-    let file = File::options()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(directory.join(format!("{service}.lock")))?;
+    lemonfiber_platform::fs::shared_directory(directory)?;
+    let at = directory.join(format!("{service}.lock"));
+    lemonfiber_platform::fs::prepared(&at, lemonfiber_platform::fs::SHARED_FILE)?;
+    let file = File::options().write(true).open(at)?;
     match file.try_lock() {
         Err(TryLockError::WouldBlock) => Ok(None),
         locked => locked.map(|()| Some(file)).map_err(std::io::Error::from),

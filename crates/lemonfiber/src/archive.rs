@@ -166,18 +166,12 @@ impl<R: Read> Read for Metered<'_, R> {
 ///
 /// The mode goes on at creation rather than after, so the bytes are never even briefly
 /// world-readable — the same reason the core's configuration store opens the settings
-/// file this way. A `.tar.gz` of a configuration directory holds everything that
+/// file this way — and the owner with it, before the archive takes its name. A `.tar.gz` of a configuration directory holds everything that
 /// directory holds, so the container has to be as private as the tightest thing inside
 /// it; the entry modes below say what an extracted file gets and say nothing about who
 /// may read the archive.
 fn own_file(path: &Path) -> std::io::Result<File> {
-    lemonfiber_platform::fs::owner_only(
-        fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true),
-    )
-    .open(path)
+    lemonfiber_platform::fs::created(path, lemonfiber_platform::fs::OWNER_FILE)
 }
 
 /// The directory archives are kept in, private to its owner.

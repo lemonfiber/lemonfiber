@@ -48,8 +48,6 @@ fn held_at(at: &Path) -> std::io::Result<File> {
 }
 
 fn opened(at: &Path) -> std::io::Result<File> {
-    let mut options = File::options();
-    options.read(true).write(true).create(true).truncate(false);
-    fs::owner_only(&mut options);
-    fs::unfollowed_unwaiting(&mut options).open(at)
+    fs::prepared(at, fs::OWNER_FILE)?;
+    fs::unfollowed_unwaiting(File::options().read(true).write(true)).open(at)
 }

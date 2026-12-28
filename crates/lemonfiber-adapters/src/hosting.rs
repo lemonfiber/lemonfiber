@@ -62,8 +62,9 @@ impl Host for Unhosted {
 /// branch nothing can reach is a line no test can cover.
 fn put(at: &Path, text: &str) -> Result<(), Failure> {
     let parent = at.parent().unwrap_or(at);
-    std::fs::create_dir_all(parent).map_err(|error| unwritable(at, &error))?;
-    std::fs::write(at, text).map_err(|error| unwritable(at, &error))
+    lemonfiber_platform::fs::shared_directory(parent).map_err(|error| unwritable(at, &error))?;
+    lemonfiber_platform::fs::write_shared(at, text.as_bytes())
+        .map_err(|error| unwritable(at, &error))
 }
 
 /// The definition as it stands, or nothing where none is installed.

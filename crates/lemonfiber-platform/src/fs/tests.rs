@@ -3,8 +3,8 @@ use std::path::PathBuf;
 
 use super::{
     changed, directory, numbered, owned, owner_only, plain_files, private_directory, same_file,
-    set_mode, set_mode_at, sync_directory, unfollowed_unwaiting, volume, write_owner_only,
-    OWNER_DIRECTORY, OWNER_FILE, PERMISSION_BITS, SHARED_FILE,
+    set_mode, set_mode_at, unfollowed_unwaiting, volume, write_owner_only, OWNER_DIRECTORY,
+    OWNER_FILE, PERMISSION_BITS, SHARED_FILE,
 };
 use crate::scratch::Scratch;
 
@@ -129,15 +129,6 @@ fn a_file_written_has_changed_since_the_epoch() {
     let meta = std::fs::metadata(&at);
 
     assert!(meta.is_ok_and(|meta| changed(&meta).is_some_and(|at| at > 0)));
-}
-
-#[test]
-fn a_directory_is_flushed_and_one_not_there_is_said() {
-    let dir = Scratch::new("fs");
-
-    assert!(sync_directory(dir.path()).is_ok());
-    #[cfg(unix)]
-    assert!(sync_directory(&dir.path().join("absent")).is_err());
 }
 
 #[cfg(unix)]
@@ -411,8 +402,8 @@ fn a_link_at_the_staging_name_is_never_created_through() {
     let nowhere = dir.path().join("made-by-a-link");
     assert!(std::os::unix::fs::symlink(&nowhere, &dangling).is_ok());
 
-    assert!(super::created(&staging).is_err());
-    assert!(super::created(&dangling).is_err());
+    assert!(super::created(&staging, super::OWNER_FILE).is_err());
+    assert!(super::created(&dangling, super::OWNER_FILE).is_err());
     assert_eq!(
         std::fs::read_to_string(&operator).ok().as_deref(),
         Some("SECRET=kept\n")
@@ -421,4 +412,56 @@ fn a_link_at_the_staging_name_is_never_created_through() {
         !nowhere.exists(),
         "a dangling link made nothing where it pointed"
     );
+}
+
+/// Root for a file of four bytes and for a directory with nothing in it, and somebody else
+/// for the rest.
+fn four_bytes_are_roots(meta: &std::fs::Metadata) -> Option<super::Owned> {
+    let root = meta.is_file() && meta.len() == 4;
+    Some(super::Owned {
+        uid: if root { 0 } else { 1000 },
+        gid: if root { 0 } else { 1001 },
+        mode: OWNER_FILE,
+    })
+}
+
+#[test]
+fn what_root_left_in_a_directory_of_somebody_elses_is_found_and_nothing_apart_is() {
+    let dir = Scratch::new("left");
+    let root = dir.path().join("config");
+    for (at, held) in [
+        ("settings", "root"),
+        ("theirs", "theirs"),
+        ("deeper/key", "root"),
+    ] {
+        let at = root.join(at);
+        assert!(super::shared_directory(at.parent().unwrap_or(&root)).is_ok());
+        assert!(super::write_shared(&at, held.as_bytes()).is_ok());
+    }
+    let apart = [root.join("stack")];
+    assert!(super::shared_directory(&apart[0]).is_ok());
+    assert!(super::write_shared(&apart[0].join("service"), b"root").is_ok());
+
+    let found = super::left_by_root(&root, &apart, four_bytes_are_roots);
+
+    let named: Vec<_> = found.iter().map(|(at, _)| at.clone()).collect();
+    assert_eq!(named, [root.join("deeper/key"), root.join("settings")]);
+    assert!(found.iter().all(|(_, to)| (to.uid, to.gid) == (1000, 1001)));
+    let alone = super::left_by_root(&root.join("settings"), &[], four_bytes_are_roots);
+    assert_eq!(alone.len(), 1);
+    assert!(super::left_by_root(&root.join("none"), &[], four_bytes_are_roots).is_empty());
+}
+
+#[test]
+fn a_file_is_prepared_once_and_left_as_it_is_after() {
+    let dir = Scratch::new("prepared");
+    let at = dir.path().join("lock");
+
+    assert!(super::prepared(&at, OWNER_FILE).is_ok());
+    assert!(std::fs::write(&at, "held").is_ok());
+    assert!(super::prepared(&at, OWNER_FILE).is_ok());
+
+    assert_eq!(std::fs::read_to_string(&at).ok().as_deref(), Some("held"));
+    assert!(super::prepared(&dir.path().join("none/lock"), OWNER_FILE).is_err());
+    assert!(super::created(&at, OWNER_FILE).is_err());
 }

@@ -7,11 +7,13 @@
 
 use std::fs::{self, File};
 use std::path::{Component, Path, PathBuf};
+use std::time::{Duration, UNIX_EPOCH};
 
 use flate2::read::GzDecoder;
 use lemonfiber_core::archive::{Fault, Found};
 
 use lemonfiber_core::copying::Meter;
+use lemonfiber_platform::fs::{created, shared_directory, OWNER_DIRECTORY};
 
 use super::{Metered, MANIFEST, STAGING};
 
@@ -37,16 +39,6 @@ pub(super) fn stage(
         inner: GzDecoder::new(file),
         meter,
     });
-    // Force every extracted file to owner-only access. A backup's own permission
-    // bits are not trusted: a hostile or tampered archive could store a
-    // secret-bearing file — `config/.env` carries the VPN key and provider
-    // passwords — group- or world-readable or -writable, defeating the 0600 the
-    // rest of the code enforces. The mask clears every group and other bit as each
-    // entry is written (the applied mode is `(archive_mode & 0o777) & !0o077`, owner
-    // bits only), so nothing lands more open than owner-only whatever the archive
-    // claimed; the services reclaim the config permissions they need on the `up` the
-    // restore mandates afterwards.
-    archive.set_mask(0o077);
     for entry in archive.entries().map_err(fault)? {
         let mut entry = entry.map_err(fault)?;
         let path = entry.path().map_err(fault)?.into_owned();
@@ -116,18 +108,32 @@ pub(super) fn stage(
         meter.writing(&normalized.to_string_lossy());
         let out = staging.join(&rest);
         if entry.header().entry_type() == tar::EntryType::Directory {
-            fs::create_dir_all(&out).map_err(unwritten(&out))?;
+            shared_directory(&out).map_err(unwritten(&out))?;
         } else {
             // Statement-level rather than `if let`: a joined path always has a
             // parent, so the absent arm would be a line no test could reach.
             out.parent()
-                .map_or(Ok(()), fs::create_dir_all)
+                .map_or(Ok(()), shared_directory)
                 .map_err(unwritten(&out))?;
-            entry.unpack(&out).map_err(unpacking)?;
+            put(&mut entry, &out).map_err(unpacking)?;
         }
     }
     std::io::copy(&mut archive.into_inner(), &mut std::io::sink()).map_err(fault)?;
     Ok(())
+}
+
+/// `entry` written as the file `out`, made new, with the time it was last changed.
+///
+/// Its owner's bits alone are kept of the mode the archive says, so nothing lands readable
+/// or writable by anybody else whatever the archive claimed: `config/.env` carries the VPN
+/// key and provider passwords.
+fn put(entry: &mut tar::Entry<'_, impl std::io::Read>, out: &Path) -> std::io::Result<()> {
+    let mode = entry.header().mode()? & OWNER_DIRECTORY;
+    let changed = Duration::from_secs(entry.header().mtime()?);
+    let _ = fs::remove_file(out);
+    let mut made = created(out, mode)?;
+    std::io::copy(entry, &mut made)?;
+    made.set_modified(UNIX_EPOCH + changed)
 }
 
 /// Whether an archive-relative path stays within the tree it unpacks into: a
