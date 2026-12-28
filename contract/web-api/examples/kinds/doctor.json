@@ -69,30 +69,6 @@
       },
       {
         "category": "environment",
-        "check": "environment.rootless",
-        "origin": {
-          "origin": "bundled"
-        },
-        "title": "An engine that runs as root",
-        "verdict": {
-          "outcome": "skipped",
-          "reason": "the engine does not say whether it is rootless"
-        }
-      },
-      {
-        "category": "config",
-        "check": "config.service-user",
-        "origin": {
-          "origin": "bundled"
-        },
-        "title": "The services run as an ordinary user",
-        "verdict": {
-          "note": null,
-          "outcome": "pass"
-        }
-      },
-      {
-        "category": "environment",
         "check": "environment.autostart",
         "origin": {
           "origin": "bundled"
@@ -415,6 +391,30 @@
           "severity": "warning",
           "state": "guided",
           "summary": "Moving jellyfin, prowlarr, qbittorrent, radarr, sonarr onto its plugin is on offer"
+        }
+      },
+      {
+        "category": "environment",
+        "check": "environment.rootless",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "An engine that runs as root",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "the engine does not say whether it is rootless"
+        }
+      },
+      {
+        "category": "config",
+        "check": "config.service-user",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "The services run as an ordinary user",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
         }
       },
       {
