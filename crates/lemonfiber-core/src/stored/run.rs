@@ -208,7 +208,7 @@ fn stays(summary: &str, off: &[String], command: &str) -> Problem {
         String::new()
     } else {
         format!(
-            " Taken off already: {}. One is put back with lemonfiber hosting install and its name.",
+            " Taken off already: {}. To put one back: lemonfiber hosting install <name>.",
             off.join(", ")
         )
     };
