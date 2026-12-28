@@ -38,6 +38,20 @@ jobs:
           name: ten
           path: bin/ten
           retention-days: 5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber-plugins/jellyfin
+          ref: e0186ef34efd07ac095dc42229851b2d0ccee359
+          path: plugin
+          persist-credentials: false
+      - name: The bundle's Jellyfin plugin, every case recorded from 12.4
+        run: |
+          sed -i -e 's/sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db/sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771/' -e 's/"10.11.11"/"12.4"/' plugin/plugin.toml
+          docker pull -q docker.io/jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+          docker build -q -t jellyfin-adapter:pr plugin
+          bin/ten plugin record plugin --adapter jellyfin-adapter:pr
+          git -C plugin status --short
+          git -C plugin --no-pager diff -U0 -- conformance fixtures | grep -E '^[-+]' | grep -v recorded_from | cut -c1-300
       - name: With 12.4
         run: |
           python3 probe/pinned.py
