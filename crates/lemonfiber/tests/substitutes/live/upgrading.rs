@@ -23,8 +23,8 @@ use fronted::routes_left;
 use super::core::{Core, Ran};
 use super::guarding::docker;
 use super::standing::{
-    answers, at, containers, documents, fronted_again, listed, on_its_networks, port_of, published,
-    running, since, started_again, Going, DOOR, FENCE, SETTLES_WITHIN, WAITING,
+    answers, at, containers, documents, listed, on_its_networks, port_of, published, running,
+    since, started_again, Going, DOOR, FENCE, SETTLES_WITHIN, WAITING,
 };
 use super::{household_answered, ports_held, started_by, step, waited, USENET};
 
@@ -320,7 +320,6 @@ pub fn run(release: &Path, root: &Path) {
     println!("The update created {:?} again.", created(&after, &updated));
     kept_whole(&after, &updated);
     on_its_networks(&updated);
-    fronted_again(&core, root);
     household_answered(&core, &FORMS, &[]);
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");

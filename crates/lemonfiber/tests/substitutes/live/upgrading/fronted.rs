@@ -10,7 +10,7 @@ use super::{at, documents, listed};
 
 /// Hold `update` to having updated the stack and left the proxy's routes, and no other step,
 /// to the operator: 0.19.2 wrote the proxy a configuration its adapter reads as edited by
-/// hand, which [`fronted_again`](super::fronted_again) puts right.
+/// hand.
 ///
 /// # Panics
 ///

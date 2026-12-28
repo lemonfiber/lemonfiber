@@ -469,7 +469,7 @@ fn routes(seeded: &Ran) -> Vec<&str> {
 ///
 /// Where there is no table to delete, where a seed fails, where no table is written, or where
 /// the routes are not applied once and then in place.
-pub(super) fn fronted_again(core: &Core, root: &Path) {
+fn fronted_again(core: &Core, root: &Path) {
     let table = configuration(&stack_of(root), PROXY).join(TABLE);
     let deleted = std::fs::remove_file(&table);
     assert!(deleted.is_ok(), "{}: {deleted:?}", table.display());
