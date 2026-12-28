@@ -56,7 +56,7 @@ fn machine(
 ) -> (Ctx, Arc<Heard>) {
     let dir = Scratch::new(&format!("behind-{name}"));
     let _ = std::fs::write(dir.join(crate::project::FILE), PROJECT);
-    let narrator = Arc::new(Speaking::default());
+    let narrator = Arc::new(Heard::default());
     let mut ctx = crate::test_support::a_context()
         .runner(runner.clone())
         .engine(Arc::new(engine))
