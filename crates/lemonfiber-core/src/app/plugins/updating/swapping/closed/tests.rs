@@ -333,6 +333,31 @@ async fn a_media_server_set_up_anew_switches_nobody_off() {
     assert_eq!(media::asked_about(&http.requests(), "withdraw"), ["b8e4"]);
 }
 
+/// The last account that administers the media server is left on, and said with why.
+#[tokio::test(start_paused = true)]
+async fn the_last_who_administers_the_media_server_is_left_on_and_said() {
+    let (ctx, _) = house("closed-last", true);
+    let bea = media::member("b8e4", "Bea", true);
+    let mut ada = media::member("a7f3", "Ada", true);
+    ada.access.administrator = true;
+    let http = Fake::by_path_in_turn(media::household(&[ada, bea.clone()], &bea, &[]));
+    let ctx = ctx.with_http(http.clone());
+    let staying = Staying {
+        now: Some(vec![bea]),
+        removed: Vec::new(),
+    };
+
+    let came = keeping_out(&ctx, &staying).await;
+
+    assert!(
+        came.as_ref().is_some_and(|(came, out)| came.is_ok()
+            && out.said.iter().any(|one| one.target == "Ada"
+                && one.because.contains("the last account that administers"))),
+        "{came:?}"
+    );
+    assert!(media::asked_about(&http.requests(), "suspend").is_empty());
+}
+
 /// Whoever administers the media server is switched on again there, where no invitation of
 /// lemonfiber's reaches them.
 #[test]
