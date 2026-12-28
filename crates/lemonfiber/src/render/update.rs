@@ -74,10 +74,13 @@ fn read(report: &Report, telling: bool) -> Lines {
                 .flat_map(|one| &one.approvals)
                 .flat_map(|approval| [" --approve ", approval.as_str()])
                 .collect();
-            lines.spaced(format!(
-                "Take them with:  lemonfiber update stack --confirm{}",
-                plain(&approving)
-            ));
+            lines.spaced(
+                [
+                    "Take them with:  lemonfiber update stack --confirm",
+                    &plain(&approving),
+                ]
+                .concat(),
+            );
         }
     }
     lines
