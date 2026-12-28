@@ -264,7 +264,7 @@ arm           = "proxy-front"
 capability    = "proxy.front"
 plugin        = "traefik"
 origin        = "https://github.com/lemonfiber-plugins/traefik"
-revision      = "73758dd4266e38d5e18cc51411166d071165210e"
+revision      = "211007549e5ed33f1715ccfdd0c5b04ca0277571"
 stands_in_for = "caddy"
 claimed       = true
 
@@ -273,7 +273,7 @@ arm           = "dashboard-show"
 capability    = "dashboard.show"
 plugin        = "dashy"
 origin        = "https://github.com/lemonfiber-plugins/dashy"
-revision      = "ac6c55b91d82ec2b5a8a903d8403aaace4b6930d"
+revision      = "ecf1287cafa6e053df7146ae7407dad5af4ac885"
 stands_in_for = "homepage"
 claimed       = true
 
@@ -291,7 +291,7 @@ arm           = "status-watch"
 capability    = "status.watch"
 plugin        = "gatus"
 origin        = "https://github.com/lemonfiber-plugins/gatus"
-revision      = "16952b254700caaf97bc3e7964e5fcb5df974e83"
+revision      = "da036fe4170710a3fc0f186abf7799fc58341359"
 stands_in_for = "uptime-kuma"
 claimed       = true
 
