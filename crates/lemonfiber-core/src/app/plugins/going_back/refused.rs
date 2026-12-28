@@ -20,10 +20,21 @@ pub(super) fn from_source(plugin: &str) -> String {
     format!("Install the version you want with lemonfiber plugin update {plugin} and its source")
 }
 
-/// `was`, the version `change` replaced, was withdrawn since for `why`.
-pub(super) fn withdrawn_since(change: &Change, was: &Installed, why: &str) -> Box<Problem> {
+/// Refuse to put `was`, the version `change` replaced, back where it was `withdrawn` since.
+///
+/// # Errors
+///
+/// Why it was withdrawn, where it was.
+pub(super) fn withdrawn_since(
+    change: &Change,
+    was: &Installed,
+    withdrawn: Option<&str>,
+) -> Result<(), Box<Problem>> {
+    let Some(why) = withdrawn else {
+        return Ok(());
+    };
     let why = format!("{} {} was withdrawn: {why}", was.plugin, was.version);
-    cannot(change, &why, from_source(&was.plugin))
+    Err(cannot(change, &why, from_source(&was.plugin)))
 }
 
 /// What `account` leaves of a plugin whose version could not be put back whole.

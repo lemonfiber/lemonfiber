@@ -141,12 +141,6 @@ fn reported(judged: &Judged, update: UndoneUpdate, rehearsed: bool) -> Reversal 
             ),
         });
     }
-    let new = |one: &Installed, other: &Installed| {
-        let held = one.granted.iter();
-        held.filter(|grant| !other.granted.iter().any(|it| it.alike(grant)))
-            .cloned()
-            .collect::<Vec<_>>()
-    };
     Reversal {
         reversed: vec![Undo {
             target: would.plugin.clone(),
@@ -159,13 +153,7 @@ fn reported(judged: &Judged, update: UndoneUpdate, rehearsed: bool) -> Reversal 
         noted,
         update: Some(update),
         rehearsed,
-        ended: new(now, would)
-            .iter()
-            .map(|grant| crate::credential::Ended::of(&now.plugin, grant))
-            .collect(),
-        given: new(would, now)
-            .iter()
-            .map(|grant| crate::credential::Granted::of(&now.plugin, grant))
-            .collect(),
+        ended: super::granting::unkept(now, &would.granted),
+        given: super::granting::given_since(would, &now.granted),
     }
 }

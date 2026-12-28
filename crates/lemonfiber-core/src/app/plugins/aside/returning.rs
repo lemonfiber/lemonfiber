@@ -8,7 +8,7 @@ use crate::app::{record, Ctx};
 use crate::instant::Instant;
 use crate::plugin::seeding::shipped_by;
 use crate::plugin::{Installed, Secret};
-use crate::ports::filesystem::{Beneath, Readable};
+use crate::ports::filesystem::{Beneath, Fault, Readable};
 
 use super::{Aside, ABOUT, COMING, SHIPPED};
 
@@ -82,7 +82,7 @@ pub(in crate::app::plugins) fn only_held_in_data(
 
 /// Whether the service `secret` is of reads it from its environment or from a starting file
 /// as `was` shipped it at `shipped`.
-fn reads(was: &Installed, secret: &Secret, shipped: &Path) -> bool {
+pub(super) fn reads(was: &Installed, secret: &Secret, shipped: &Path) -> bool {
     let from_its_environment = was
         .services
         .iter()
@@ -154,10 +154,11 @@ fn reseeded(ctx: &Ctx, returning: &Returning<'_>, stack: &Path) -> Result<(), St
                 value,
                 random,
             )
-            .map_err(&refused)?;
-            confined
-                .written(&at, stack, &written.unwrap_or_default(), Readable::Owner)
-                .map_err(|fault| refused(fault.message))?;
+            .map_err(Fault::new)
+            .and_then(|text| {
+                confined.written(&at, stack, &text.unwrap_or_default(), Readable::Owner)
+            });
+            written.map_err(|fault| refused(fault.message))?;
         }
     }
     Ok(())

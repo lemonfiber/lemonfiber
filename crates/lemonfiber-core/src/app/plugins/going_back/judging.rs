@@ -135,7 +135,7 @@ fn kept(
         ));
     };
     let withdrawn = crate::plugin::first_party::behind(&aside.was).and_then(|one| one.withdrawn);
-    withdrawn.map_or(Ok(()), |why| Err(withdrawn_since(change, &aside.was, why)))?;
+    withdrawn_since(change, &aside.was, withdrawn)?;
     Ok((now.clone(), aside, at))
 }
 
