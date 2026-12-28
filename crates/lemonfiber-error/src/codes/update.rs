@@ -13,7 +13,7 @@ codes! {
     /// Raised when the service an update was narrowed to is not one the stack declares.
     NO_SUCH_SERVICE = "UPDATE-2" {
         severity: Error,
-        status: 500,
+        status: 404,
         since: "0.14.0",
         meaning: "An update was narrowed to one service by a name the stack does not declare. A \
             name matching nothing would otherwise read as a stack already up to date, so it is \

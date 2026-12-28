@@ -260,6 +260,31 @@ async fn a_yes_given_before_another_service_ran_is_refused() {
     assert!(!ran(&machine, "stop"));
 }
 
+/// A run of a service on its schedule that is going while the update is read is neither named
+/// nor counted, as the update does not stop it, so the yes given then stands once it ended.
+#[tokio::test]
+async fn a_run_that_is_going_leaves_the_offer_as_it_is_without_it() {
+    let machine = Machine::coming(Coming::Answering);
+    let archive = Arc::new(FakeArchive::roomy());
+    let ctx = behind("update-behind-once", (&machine, &archive), |_| ());
+    let once = Reporting::holding(&["recyclarr"], Lifecycle::Running, Health::None).running_once();
+    let kept = || Reporting::holding(&[PART], Lifecycle::Running, Health::Healthy);
+    let mut read = Vec::new();
+    for engine in [kept().alongside(once), kept()] {
+        let _ = Arc::clone(&machine).beside(Arc::new(engine));
+        let report = Box::pin(update(&ctx, asking())).await;
+        read.push(report.map(|report| (report.offer, report.interrupts)).ok());
+    }
+
+    let named: Vec<&[String]> = read
+        .iter()
+        .flatten()
+        .map(|(_, interrupts)| interrupts.as_slice())
+        .collect();
+    assert_eq!(named, [[PART.to_owned()], [PART.to_owned()]]);
+    assert_eq!(read.first(), read.last());
+}
+
 /// A service that keeps falling over and coming back is the same service on every reading, so
 /// the yes given to one reading stands for the next.
 #[tokio::test]

@@ -42,7 +42,7 @@ use crate::error::codes::update::{
 
 /// Each refusal of an update a client branches on by its code, beside the one for an offer that
 /// has moved.
-pub const REFUSALS: [Code; 1] = [STILL_TRANSFERRING];
+pub const REFUSALS: [Code; 2] = [NO_SUCH_SERVICE, STILL_TRANSFERRING];
 
 /// What was asked of an update.
 #[derive(Debug, Clone, PartialEq, Eq)]

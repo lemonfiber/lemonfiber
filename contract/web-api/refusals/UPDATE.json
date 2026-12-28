@@ -1,4 +1,9 @@
 {
+  "UPDATE-2": {
+    "name": "NO_SUCH_SERVICE",
+    "status": 404,
+    "description": "Raised when the service an update was narrowed to is not one the stack declares."
+  },
   "UPDATE-3": {
     "name": "STILL_TRANSFERRING",
     "status": 409,
