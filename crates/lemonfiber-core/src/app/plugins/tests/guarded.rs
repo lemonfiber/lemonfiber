@@ -1,6 +1,9 @@
 //! Starting and removing a plugin's service with the egress or the fence written beside it.
 
+use lemonfiber_fixtures::support::Reporting;
+
 use super::*;
+use crate::ports::docker::{Health, Lifecycle};
 
 /// An installed plugin's service declaring egress is started with the egress written beside
 /// it, and taken back off the machine with it.
