@@ -575,3 +575,24 @@ async fn asks_the_core_keeps_that_cannot_be_read_are_a_wake_missed_and_said_why(
     assert!(came_to.missed >= 1);
     assert!(came_to.why.is_some());
 }
+
+/// A look whose settings cannot be read closes nothing, and says why.
+#[tokio::test]
+async fn a_look_whose_settings_cannot_be_read_came_to_nothing() {
+    let held = lemonfiber_fixtures::scratch::Scratch::named("expiring-unread");
+    let paths = crate::config::paths::Paths::rooted(&held.join("config"), &held.join("data"));
+    assert!(std::fs::create_dir_all(paths.env_file()).is_ok());
+    let ctx = a_context()
+        .build()
+        .surrounded_by(crate::config::Surroundings {
+            paths: Some(paths),
+            ..crate::config::Surroundings::default()
+        });
+
+    let came_to = closing(&ctx, 30, Duration::ZERO).await;
+
+    assert_eq!((came_to.closed, came_to.missed), (0, 1));
+    assert!(came_to
+        .why
+        .is_some_and(|why| why.starts_with("Your settings at")));
+}

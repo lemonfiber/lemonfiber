@@ -31,7 +31,7 @@ mod tests;
 use targets::{Target, Targets};
 
 /// How long the scraper waits between scrapes.
-const WAKE: Duration = Duration::from_secs(30);
+pub(crate) const WAKE: Duration = Duration::from_secs(30);
 
 /// How many scrape intervals may pass with no sample before the pipeline is stale.
 const STALE_AFTER: u64 = 2;
@@ -223,7 +223,9 @@ async fn scraping_on(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
             held = store.as_deref().and_then(store::held);
         }
         let kept = store.as_deref().filter(|_| held.is_some());
-        woken(ctx, kept, &mut open).await;
+        if let Some(now) = ctx.at_a_wake().await {
+            woken(&now, kept, &mut open).await;
+        }
     }
 }
 

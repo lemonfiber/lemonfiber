@@ -42,12 +42,14 @@ pub struct UpkeepReport {
 /// A rehearsal looks once and does not wait, because what it is asked is what a wake
 /// would keep and not what will happen in an hour. Nothing else ends it.
 pub(crate) async fn upkeep(ctx: &Ctx, interval: Duration) -> UpkeepReport {
+    if ctx.dry_run {
+        return woken(ctx).await;
+    }
     loop {
-        let woke = woken(ctx).await;
-        if ctx.dry_run {
-            return woke;
+        if let Some(now) = ctx.at_a_wake().await {
+            drop(woken(&now).await);
+            checked_in(&now, UPKEEP).await;
         }
-        checked_in(ctx, UPKEEP).await;
         tokio::time::sleep(interval).await;
     }
 }
