@@ -152,6 +152,18 @@
         }
       },
       {
+        "category": "storage",
+        "check": "storage.services-space",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Free space for the services' own files",
+        "verdict": {
+          "note": "3.0 TiB free at /srv/lemonfiber/stack/config",
+          "outcome": "pass"
+        }
+      },
+      {
         "category": "vpn",
         "check": "vpn",
         "origin": {
@@ -425,6 +437,18 @@
           "origin": "bundled"
         },
         "title": "Your credentials a third-party plugin is not handed",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.standing",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Services on their feet",
         "verdict": {
           "note": null,
           "outcome": "pass"
