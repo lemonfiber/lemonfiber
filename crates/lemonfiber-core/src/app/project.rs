@@ -26,6 +26,7 @@ mod rendering;
 mod retiring;
 mod secrets;
 mod sourcing;
+mod stranding;
 mod sweeping;
 
 use std::collections::BTreeSet;
@@ -70,6 +71,7 @@ pub(crate) use profiled::last as last_profiles;
 pub(crate) use rendering::unrendered;
 pub(crate) use retiring::{retired, still_there};
 pub(crate) use secrets::written as secrets_written;
+pub(crate) use stranding::changing;
 pub(crate) use sweeping::{strays, swept, unwritten_taken_down, Sweep};
 
 /// The operation what the project's own upkeep changes is journalled under.

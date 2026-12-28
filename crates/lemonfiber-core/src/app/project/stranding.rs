@@ -1,0 +1,183 @@
+//! The services whose own files belong to another user than the one they run as: said with
+//! the commands that give them back, before a change of `PUID` or `PGID` and after a restore.
+//!
+//! Only a service that runs as that user from its first moment is named, since any other
+//! hands its files over itself as it starts, and only where the engine leaves a file's owner
+//! as it is. A directory is judged by its own owner alone: what is in it is the service's.
+
+use std::path::{Path, PathBuf};
+
+use lemonfiber_manifest::container::UserMode;
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use super::super::Ctx;
+use crate::plugin::user_of;
+use crate::project::belonging::holders;
+
+/// A service whose own files belong to another user than the one it runs as.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Stranded {
+    /// The service.
+    pub service: String,
+    /// The user it runs as.
+    pub uid: u32,
+    /// The group it runs as.
+    pub gid: u32,
+    /// Each directory of its own another user owns.
+    pub directories: Vec<String>,
+    /// Each directory of its own whose owner could not be read.
+    pub unread: Vec<String>,
+    /// The commands that give them back to it, in the order they are typed in; none where
+    /// every such directory could not be read.
+    pub commands: Vec<String>,
+}
+
+/// Each service among `services`, or among all where it is empty, whose own directories
+/// belong to another user than `to`, which it runs as, or than the operator's ids where `to`
+/// is nothing.
+///
+/// Reads the project and the owners from the disk, starts nothing and holds nothing.
+pub(crate) async fn stranded(
+    ctx: &Ctx,
+    services: &[String],
+    to: Option<(u32, u32)>,
+) -> Vec<Stranded> {
+    let (Some(directory), Some(to)) = (super::directory(ctx), to.or_else(|| super::operated(ctx)))
+    else {
+        return Vec::new();
+    };
+    if !ctx.environment.ownership_is_real() {
+        return Vec::new();
+    }
+    let named = operators(ctx);
+    let mut found: Vec<Stranded> = Vec::new();
+    for (source, service) in holders(&super::held(ctx).unwrap_or_default()) {
+        let asked = services.is_empty() || services.contains(&service);
+        if !asked || !named.contains(&service) {
+            continue;
+        }
+        let path = directory.join(source.strip_prefix("./").unwrap_or(&source));
+        let Some(owned) = theirs(ctx, &path, to.0).await else {
+            continue;
+        };
+        if !found.iter().any(|one| one.service == service) {
+            found.push(Stranded {
+                service: service.clone(),
+                uid: to.0,
+                gid: to.1,
+                directories: Vec::new(),
+                unread: Vec::new(),
+                commands: Vec::new(),
+            });
+        }
+        for one in found.iter_mut().filter(|one| one.service == service) {
+            let kept = if owned {
+                &mut one.directories
+            } else {
+                &mut one.unread
+            };
+            kept.push(path.display().to_string());
+        }
+    }
+    for one in &mut found {
+        one.commands = commands(std::slice::from_ref(one), &[]);
+    }
+    found
+}
+
+/// Whether `path` is another user's than `uid`, as `true`, or its owner cannot be read, as
+/// `false`; nothing where it is `uid`'s or is not there.
+async fn theirs(ctx: &Ctx, path: &Path, uid: u32) -> Option<bool> {
+    if std::fs::symlink_metadata(path).is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound)
+    {
+        return None;
+    }
+    let owner = ctx.seams.filesystem.ownership(path).await;
+    owner.map_or(Some(false), |owner| (owner.uid != uid).then_some(true))
+}
+
+/// Every service, the stack's and each installed plugin's, that runs as the operator's ids
+/// from its first moment.
+fn operators(ctx: &Ctx) -> Vec<String> {
+    let stack = ctx.stack.checked_manifest(ctx.today()).ok();
+    let own = stack
+        .iter()
+        .flat_map(|manifest| &manifest.services)
+        .filter(|service| {
+            UserMode::of(service.user_mode.as_ref(), false, service.posture) == UserMode::Uid
+        })
+        .map(|service| service.id.clone());
+    let register = crate::app::plugins::read_or_empty(ctx);
+    let brought = register
+        .installed()
+        .iter()
+        .flat_map(|plugin| &plugin.services)
+        .filter(|placed| placed.speaks.is_empty() && user_of(placed) == UserMode::Uid)
+        .map(|placed| placed.service.clone());
+    own.chain(brought).collect()
+}
+
+/// The commands that give each directory of `stranded` to the user its service runs as:
+/// the services stopped, the owners changed without following a link, `then`, and the
+/// services started; nothing where there is no directory to give.
+pub(crate) fn commands(stranded: &[Stranded], then: &[String]) -> Vec<String> {
+    let given: Vec<&Stranded> = stranded
+        .iter()
+        .filter(|one| !one.directories.is_empty())
+        .collect();
+    let Some(first) = given.first() else {
+        return Vec::new();
+    };
+    let services: String = given
+        .iter()
+        .map(|one| format!(" --service {}", one.service))
+        .collect();
+    let directories: String = given
+        .iter()
+        .flat_map(|one| &one.directories)
+        .map(|path| format!(" {}", crate::shell::posix(path)))
+        .collect();
+    let mut typed = vec![
+        format!("lemonfiber down{services}"),
+        format!("sudo chown -hR {}:{}{directories}", first.uid, first.gid),
+    ];
+    typed.extend(then.iter().cloned());
+    typed.push(format!("lemonfiber up{services}"));
+    typed
+}
+
+/// What changing `key` to `value` leaves each service that starts as that user with, and
+/// the commands that let it read its files again: those to type instead of agreeing, or,
+/// where the change is `made`, those still to type; nothing where it strands none.
+pub(crate) async fn changing(ctx: &Ctx, key: &str, value: &str, made: bool) -> Option<String> {
+    if ![crate::config::PUID_KEY, crate::config::PGID_KEY].contains(&key) {
+        return None;
+    }
+    let to = super::giving::operated_with(ctx, Some((key, value)))?;
+    let stranded = stranded(ctx, &[], Some(to)).await;
+    let setting = format!(
+        "lemonfiber config set {key} {} --confirm",
+        crate::shell::posix(value)
+    );
+    let then = if made { Vec::new() } else { vec![setting] };
+    let typed = commands(&stranded, &then);
+    if typed.is_empty() {
+        return None;
+    }
+    let named: Vec<&str> = stranded.iter().map(|one| one.service.as_str()).collect();
+    let (named, (uid, gid), typed) = (named.join(", "), to, typed.join("; "));
+    let how = if made {
+        "Type these in order"
+    } else {
+        "Rather than agreeing now, type these in order, which makes the change too"
+    };
+    Some(format!(
+        "These services start as {uid}:{gid} over files another user owns, and cannot read them: \
+         {named}. {how}: {typed}. They change the owner of those services' own directories, and \
+         of nothing in your library"
+    ))
+}
+
+#[cfg(test)]
+mod tests;

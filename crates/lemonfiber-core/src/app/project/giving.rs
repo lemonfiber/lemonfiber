@@ -108,12 +108,20 @@ pub(crate) fn given(
 /// `PGID`, each falling back to who the stack directory's services run as; nothing where
 /// neither names one.
 pub(crate) fn operated(ctx: &Ctx) -> Option<(u32, u32)> {
-    let file = ctx
+    operated_with(ctx, None)
+}
+
+/// The same, once `change`, a setting and its value, is written.
+pub(super) fn operated_with(ctx: &Ctx, change: Option<(&str, &str)>) -> Option<(u32, u32)> {
+    let mut file = ctx
         .settings
         .env_file
         .as_deref()
         .and_then(|file| crate::config::store::read(file).ok())
         .unwrap_or_default();
+    if let Some((key, value)) = change {
+        file.set(key, value);
+    }
     let owner = super::directory(ctx).as_deref().and_then(running_as);
     let ids =
         crate::project::entry::operated_ids(&|key: &str| file.get(key).map(str::to_owned), owner);

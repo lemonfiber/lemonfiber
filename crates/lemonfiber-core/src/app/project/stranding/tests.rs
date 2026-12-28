@@ -1,0 +1,166 @@
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use lemonfiber_fixtures::probing::Probing;
+use lemonfiber_manifest::container::UserMode;
+
+use super::{changing, commands, stranded, Stranded};
+use crate::app::Ctx;
+use crate::config::{PGID_KEY, PUID_KEY};
+use crate::platform::Environment;
+use crate::ports::filesystem::Ownership;
+use crate::project::FILE;
+use crate::test_support::Holds as _;
+
+/// A shelf that starts as the operator's ids, its adapter, and a reader whose image hands
+/// its files over itself.
+const PROJECT: &str = r#"
+services:
+  shelf:
+    user: "1000:1000"
+    volumes:
+      - /srv/media:/data
+      - ./config/shelf:/config
+      - ./mounts/shelf/cache:/cache
+      - ./mounts/shelf/never-made:/never
+  shelf-adapter:
+    user: "1000:1000"
+    volumes:
+      - ./config/shelf-adapter:/config
+  reader:
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+    volumes:
+      - ./config/reader:/config
+"#;
+
+/// A machine in `environment` running [`PROJECT`], every file on it `owner`'s, whose
+/// environment file names 1000 for both ids; and where the project directory is.
+fn machine(name: &str, environment: Environment, owner: Option<u32>) -> (Ctx, PathBuf) {
+    let env = crate::test_support::env_without_password(name);
+    let project = env.with_file_name("stack");
+    for made in [
+        "config/shelf",
+        "config/shelf-adapter",
+        "config/reader",
+        "mounts/shelf/cache",
+    ] {
+        assert!(std::fs::create_dir_all(project.join(made)).is_ok());
+    }
+    assert!(std::fs::write(project.join(FILE), PROJECT).is_ok());
+    assert!(std::fs::write(&env, "PUID=1000\nPGID=1000\n").is_ok());
+    let mut ctx = crate::test_support::a_context()
+        .over(crate::test_support::embedded())
+        .build()
+        .with_filesystem(Arc::new(Probing {
+            owner: owner.map(|uid| Ownership {
+                uid,
+                gid: uid,
+                mode: 0o755,
+            }),
+            ..Probing::linking()
+        }));
+    ctx.environment = environment;
+    ctx.settings.stack_dir = Some(project.clone());
+    ctx.settings.env_file = Some(env.to_path_buf());
+    let mut shelf = crate::test_support::a_placed("shelf", &[], None);
+    shelf.fields.user_mode = Some(UserMode::Uid);
+    let mut adapter = crate::test_support::a_placed("shelf-adapter", &[], None);
+    adapter.speaks = vec!["library.serve@1".to_owned()];
+    let reader = crate::test_support::a_placed("reader", &[], None);
+    let mut register = crate::plugin::Register::empty();
+    let brought = crate::test_support::an_installed("shelving", vec![shelf, adapter, reader]);
+    assert!(register.record(brought).is_ok());
+    let kept = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
+    assert!(std::fs::write(kept, register.to_json().unwrap_or_default()).is_ok());
+    (ctx.holding(env), project)
+}
+
+/// `path` beneath `project` as it is said.
+fn shown(project: &Path, path: &str) -> String {
+    project.join(path).display().to_string()
+}
+
+#[tokio::test]
+async fn a_change_of_user_names_what_it_strands_and_the_commands_in_an_order_that_works() {
+    let (ctx, project) = machine("stranding-said", Environment::LinuxNative, Some(1000));
+
+    let said = changing(&ctx, PUID_KEY, "1005", false)
+        .await
+        .unwrap_or_default();
+
+    let typed = format!(
+        "lemonfiber down --service shelf; sudo chown -hR 1005:1000 '{}' '{}'; \
+         lemonfiber config set PUID '1005' --confirm; lemonfiber up --service shelf",
+        shown(&project, "config/shelf"),
+        shown(&project, "mounts/shelf/cache"),
+    );
+    assert!(said.contains(&typed), "{said}");
+    assert!(said.contains("another user owns, and cannot read them: shelf."));
+    for unnamed in ["adapter", "reader", "/srv/media", "never-made"] {
+        assert!(!said.contains(unnamed), "{unnamed}: {said}");
+    }
+}
+
+#[tokio::test]
+async fn a_change_already_made_is_said_with_what_is_still_to_type() {
+    let (ctx, _) = machine("stranding-made", Environment::LinuxNative, Some(1000));
+
+    let said = changing(&ctx, PUID_KEY, "1005", true)
+        .await
+        .unwrap_or_default();
+
+    assert!(said.contains("Type these in order: lemonfiber down"));
+    assert!(!said.contains("config set"), "{said}");
+}
+
+#[tokio::test]
+async fn nothing_is_said_where_nobody_is_stranded() {
+    let (linux, _) = machine("stranding-none", Environment::LinuxNative, Some(1000));
+    let (mapped, _) = machine("stranding-mapped", Environment::MacOs, Some(1000));
+
+    assert_eq!(changing(&linux, PUID_KEY, "1000", false).await, None);
+    assert_eq!(changing(&linux, PGID_KEY, "1005", false).await, None);
+    assert_eq!(changing(&linux, "TZ", "Europe/Paris", false).await, None);
+    assert_eq!(changing(&mapped, PUID_KEY, "1005", false).await, None);
+}
+
+#[tokio::test]
+async fn an_owner_that_cannot_be_read_is_said_and_gives_no_command() {
+    let (ctx, project) = machine("stranding-unread", Environment::LinuxNative, None);
+
+    let found = stranded(&ctx, &[], None).await;
+
+    assert_eq!(
+        found,
+        [Stranded {
+            service: "shelf".to_owned(),
+            uid: 1000,
+            gid: 1000,
+            directories: Vec::new(),
+            unread: ["config/shelf", "mounts/shelf/cache"]
+                .map(|path| shown(&project, path))
+                .to_vec(),
+            commands: Vec::new(),
+        }]
+    );
+    assert!(commands(&found, &[]).is_empty());
+}
+
+#[tokio::test]
+async fn only_the_services_asked_for_are_judged_by_the_ids_in_force() {
+    let (ctx, _) = machine("stranding-asked", Environment::LinuxNative, Some(1002));
+
+    assert!(stranded(&ctx, &["reader".to_owned()], None)
+        .await
+        .is_empty());
+
+    let found = stranded(&ctx, &["shelf".to_owned()], None).await;
+    assert_eq!(found.len(), 1);
+    assert!(found.iter().all(|one| {
+        one.commands.first().map(String::as_str) == Some("lemonfiber down --service shelf")
+            && one.commands.last().map(String::as_str) == Some("lemonfiber up --service shelf")
+            && one.commands.len() == 3
+    }));
+}
