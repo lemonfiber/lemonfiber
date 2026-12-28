@@ -9,54 +9,66 @@ use std::path::{Path, PathBuf};
 
 use lemonfiber_bundled::{Pinned, Stage, PINNED};
 
-use super::{fetching, Consent, Errand, Installs, Register};
+use super::{fetching, holding, Consent, Errand, Installs, Register};
+use crate::app::engine::Claim;
 use crate::app::Ctx;
 use crate::error::{Diagnose as _, Problem};
 
 /// Install the plugin `plugin` the bundle installs from the tree this build carries,
-/// answering `consent`, with no guard moved beside it: without its offer, the reading
-/// that names it.
+/// answering `consent`, for an act that holds the stack, with no guard moved beside it:
+/// without its offer, the reading that names it.
 ///
 /// # Errors
 ///
 /// Every refusal an install makes.
 pub(crate) async fn from_this_build(
     ctx: &Ctx,
+    claim: &Claim,
     plugin: &str,
     consent: Consent,
 ) -> Result<Installs, Box<Problem>> {
-    Box::pin(super::unguarded(
-        ctx,
-        &super::Asked::Install {
-            source: crate::plugin::Source::Name(plugin.to_owned()),
-            signers: Vec::new(),
-            consent,
-        },
-    ))
-    .await
+    let errand = Errand::Install { signers: &[] };
+    Box::pin(under(ctx, claim, plugin, errand, &consent)).await
 }
 
-/// Update the installed plugin `plugin` to the tree this build carries of it, answering
-/// `consent`, with no guard moved beside it: without its offer, the reading that names it.
+/// Update the installed plugin `plugin` to the tree this build carries of it, as
+/// [`from_this_build`] installs it.
 ///
 /// # Errors
 ///
 /// Every refusal an update makes.
 pub(crate) async fn updated_from_this_build(
     ctx: &Ctx,
+    claim: &Claim,
     plugin: &str,
     consent: Consent,
 ) -> Result<Installs, Box<Problem>> {
-    Box::pin(super::unguarded(
-        ctx,
-        &super::Asked::Update {
-            plugin: plugin.to_owned(),
-            source: crate::plugin::Source::Name(plugin.to_owned()),
-            signers: Vec::new(),
-            consent,
-        },
-    ))
-    .await
+    let errand = Errand::Update {
+        plugin,
+        signers: &[],
+    };
+    Box::pin(under(ctx, claim, plugin, errand, &consent)).await
+}
+
+/// Carry `errand` out over the tree this build carries of `plugin`, for an act that holds the
+/// stack.
+///
+/// # Errors
+///
+/// Where this build carries none, where the record cannot be read, and every refusal the
+/// errand makes.
+async fn under(
+    ctx: &Ctx,
+    claim: &Claim,
+    plugin: &str,
+    errand: Errand<'_>,
+    consent: &Consent,
+) -> Result<Installs, Box<Problem>> {
+    let held = super::read(ctx)?;
+    let Some(pinned) = pinned(plugin) else {
+        return Err(Box::new(super::cataloguing::not_catalogued(plugin)));
+    };
+    embedded(ctx, held, pinned, (errand, Some(claim)), consent).await
 }
 
 /// What installing the plugin `plugin` the bundle installs from the tree this build
@@ -99,7 +111,8 @@ fn installed_among<'a>(pins: &'a [Pinned], id: &str) -> Option<&'a Pinned> {
 }
 
 /// Carry an errand out over `pinned`'s tree, written where a fetch would have checked it
-/// out and removed again afterwards.
+/// out and removed again afterwards; under the claim beside it, where the act it is part of
+/// holds the stack.
 ///
 /// # Errors
 ///
@@ -109,7 +122,7 @@ pub(super) async fn embedded(
     ctx: &Ctx,
     held: Register,
     pinned: &Pinned,
-    errand: Errand<'_>,
+    (errand, claim): (Errand<'_>, Option<&Claim>),
     consent: &Consent,
 ) -> Result<Installs, Box<Problem>> {
     let Some(into) = fetching::checkout(ctx, pinned.revision) else {
@@ -130,7 +143,12 @@ pub(super) async fn embedded(
         vouched: None,
         pinned: Some(keys.as_slice()),
     };
-    let result = super::holding::carried(ctx, held, &into, Some(&from), errand, consent).await;
+    let result = match claim {
+        Some(claim) => {
+            holding::under(ctx, claim, held, (&into, Some(&from)), errand, consent).await
+        }
+        None => holding::carried(ctx, held, &into, Some(&from), errand, consent).await,
+    };
     taken_away(&into, &outermost);
     result
 }

@@ -232,7 +232,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         None
     };
     let guards = if asked.confirm {
-        crate::app::plugins::guarding::taken(ctx, &manifest).await
+        crate::app::plugins::guarding::taken_alone(ctx, &manifest).await
     } else {
         crate::app::plugins::guarding::rehearsed(ctx, &manifest).await
     };
@@ -251,7 +251,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         Report::proposed(changes, active, false)
     };
     let moved = if asked.confirm && !ctx.dry_run && left_whole(&report) {
-        Box::pin(moving::taken(ctx, &moving_in, &asked.approved)).await
+        Box::pin(moving::taken_alone(ctx, &moving_in, &asked.approved)).await
     } else {
         Vec::new()
     };

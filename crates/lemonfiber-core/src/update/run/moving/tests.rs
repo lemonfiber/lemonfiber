@@ -1,4 +1,4 @@
-use super::{held, stepped, taken, updates, Read, UNRECORDED};
+use super::{held, stepped, taken_alone, updates, Read, UNRECORDED};
 use crate::app::plugins::MoveOffered;
 use crate::doctor::{Category, Finding, Verdict};
 use crate::plugin::{Changed, Restored, Update, Verification};
@@ -43,7 +43,7 @@ async fn a_move_whose_approval_was_not_given_is_left_on_offer_naming_it() {
         changes: Vec::new(),
     }];
 
-    let moved = taken(&ctx, &read, &[]).await;
+    let moved = taken_alone(&ctx, &read, &[]).await;
 
     let [one] = moved.as_slice() else {
         unreachable!("one move was offered, so one is said: {moved:?}")
@@ -83,7 +83,7 @@ async fn an_update_to_an_earlier_version_than_a_service_has_been_through_is_not_
             .collect(),
     };
 
-    let moved = taken(&ctx, &[reading("3.3.0")], &[]).await;
+    let moved = taken_alone(&ctx, &[reading("3.3.0")], &[]).await;
 
     let [one] = moved.as_slice() else {
         unreachable!("one update was offered, so one is said: {moved:?}")

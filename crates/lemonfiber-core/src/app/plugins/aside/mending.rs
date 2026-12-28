@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 
 use futures_util::future::BoxFuture;
 
+use crate::app::engine::{self, Claim};
 use crate::app::plugins::updating::{finished, opened};
-use crate::app::{engine, record, Ctx};
+use crate::app::{record, Ctx};
 use crate::error::Problem;
 use crate::plugin::{Installed, Register};
 use crate::seed::run::owning;
@@ -45,28 +46,50 @@ pub(crate) fn unmended(ctx: &Ctx) -> BoxFuture<'_, Result<Vec<Unmended>, Box<Pro
 /// As [`unmended`], and where one could not be put back, naming its plugin and what stands in
 /// the way.
 pub(crate) async fn mended(ctx: &Ctx) -> Result<(), Box<Problem>> {
-    let first = unmended(ctx).await?.into_iter().next();
+    first(unmended(ctx).await?)
+}
+
+/// [`mended`], for an act that holds the stack.
+///
+/// # Errors
+///
+/// Where one could not be put back, naming its plugin and what stands in the way.
+pub(crate) async fn mended_under(ctx: &Ctx, claim: &Claim) -> Result<(), Box<Problem>> {
+    first(settling(ctx, claim).await)
+}
+
+/// The first of `unmended`, as a refusal.
+fn first(unmended: Vec<Unmended>) -> Result<(), Box<Problem>> {
+    let first = unmended.into_iter().next();
     first.map_or(Ok(()), |one| Err(one.why))
 }
 
-/// [`unmended`], each in turn.
+/// [`unmended`], holding the stack where any update began.
 async fn all_settled(ctx: &Ctx) -> Result<Vec<Unmended>, Box<Problem>> {
-    let mut unmended = Vec::new();
     if ctx.dry_run || begun(ctx).is_empty() {
-        return Ok(unmended);
+        return Ok(Vec::new());
     }
     let claim = engine::claimed(ctx, MENDING).await?;
-    let holding = &ctx.holding();
-    for at in begun(holding) {
-        if let Err(why) = one_settled(holding, &at).await {
-            unmended.push(Unmended {
-                services: services(holding, &at),
-                why,
-            });
-        }
-    }
+    let unmended = settling(ctx, &claim).await;
     engine::released(claim).await;
     Ok(unmended)
+}
+
+/// Settle each update that was cut off, in turn, with the stack held: each that could not be.
+fn settling<'a>(ctx: &'a Ctx, _claim: &'a Claim) -> BoxFuture<'a, Vec<Unmended>> {
+    Box::pin(async move {
+        let mut unmended = Vec::new();
+        let begun = if ctx.dry_run { Vec::new() } else { begun(ctx) };
+        for at in begun {
+            if let Err(why) = one_settled(ctx, &at).await {
+                unmended.push(Unmended {
+                    services: services(ctx, &at),
+                    why,
+                });
+            }
+        }
+        unmended
+    })
 }
 
 /// Settle the update that began at `at`.

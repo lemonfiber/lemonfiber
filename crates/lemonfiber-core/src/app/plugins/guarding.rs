@@ -10,9 +10,11 @@ use lemonfiber_manifest::Manifest;
 use super::following::diagnosed;
 use super::moving_in::MoveOffered;
 use super::Asked;
+use crate::app::engine::Claim;
 use crate::app::Ctx;
 use crate::journal::{Change, Kind};
 use crate::plugin::{Installed, Installs};
+use crate::update::run::moving::{self, reading};
 use crate::update::run::Moved;
 
 /// The capabilities a guard fills.
@@ -70,27 +72,33 @@ pub(crate) async fn on_offer(ctx: &Ctx, manifest: &Manifest) -> Vec<MoveOffered>
         .collect()
 }
 
-/// Move every guard on offer, or on a rehearsal read each move and take none.
+/// Move every guard on offer, for an act that holds the stack, or on a rehearsal read each
+/// move and take none.
 ///
 /// A move taken is the guard's install, or its update where it is installed at another
 /// copy, journalled as its own run; one refused stays on offer for the next act, saying
 /// why.
-pub(crate) async fn taken(ctx: &Ctx, manifest: &Manifest) -> Vec<Moved> {
+pub(crate) async fn taken(ctx: &Ctx, claim: &Claim, manifest: &Manifest) -> Vec<Moved> {
     if ctx.dry_run {
         return rehearsed(ctx, manifest).await;
     }
-    let offered = on_offer(ctx, manifest).await;
-    if offered.is_empty() {
-        return Vec::new();
+    let read = reading(ctx, on_offer(ctx, manifest).await).await;
+    moving::taken(ctx, claim, &read, &[]).await
+}
+
+/// [`taken`], for an act that does not hold the stack, which is held for the moves.
+pub(crate) async fn taken_alone(ctx: &Ctx, manifest: &Manifest) -> Vec<Moved> {
+    if ctx.dry_run {
+        return rehearsed(ctx, manifest).await;
     }
-    let read = crate::update::run::moving::reading(ctx, offered).await;
-    crate::update::run::moving::taken(ctx, &read, &[]).await
+    let read = reading(ctx, on_offer(ctx, manifest).await).await;
+    moving::taken_alone(ctx, &read, &[]).await
 }
 
 /// Every guard move on offer, each read as its install would go and none taken: what an
 /// act's rehearsal shows.
 pub(crate) async fn rehearsed(ctx: &Ctx, manifest: &Manifest) -> Vec<Moved> {
-    crate::update::run::moving::reading(ctx, on_offer(ctx, manifest).await)
+    reading(ctx, on_offer(ctx, manifest).await)
         .await
         .into_iter()
         .map(|one| Moved {
@@ -128,7 +136,7 @@ pub(super) async fn carried(ctx: &Ctx, action: &Asked, installs: &Installs) -> V
     };
     match (on_a_guard, consent.agreement.is_some()) {
         (false, false) => rehearsed(ctx, &manifest).await,
-        (false, true) if ctx.dry_run || landed(installs) => taken(ctx, &manifest).await,
+        (false, true) if ctx.dry_run || landed(installs) => taken_alone(ctx, &manifest).await,
         _ => Vec::new(),
     }
 }

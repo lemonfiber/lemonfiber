@@ -265,17 +265,6 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
     })
 }
 
-/// What is installed, or what installing one came to, with no guard moved beside it and
-/// the proxy's ports left to the act it is part of: the entry point a move itself installs
-/// through.
-///
-/// # Errors
-///
-/// As [`plugins`].
-pub(crate) async fn unguarded(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
-    Box::pin(asked(ctx, action)).await
-}
-
 /// What is installed, or what installing, updating or removing one came to.
 async fn asked(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
     let held = read(ctx)?;
@@ -354,7 +343,14 @@ async fn sourced(
             let errand = errand.unsigned();
             match embedding::pinned(name) {
                 Some(pinned) => {
-                    Box::pin(embedding::embedded(ctx, held, pinned, errand, consent)).await
+                    Box::pin(embedding::embedded(
+                        ctx,
+                        held,
+                        pinned,
+                        (errand, None),
+                        consent,
+                    ))
+                    .await
                 }
                 None => Box::pin(cataloguing::resolved(ctx, held, name, errand, consent)).await,
             }

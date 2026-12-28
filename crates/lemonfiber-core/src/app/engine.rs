@@ -176,10 +176,11 @@ fn named(action: &Action) -> Option<Vec<String>> {
 /// Each guard move the stack `forms` resolve against takes.
 async fn guards_moved(
     ctx: &Ctx,
+    claim: &Claim,
     forms: &[String],
 ) -> Result<Vec<crate::update::run::Moved>, Box<Problem>> {
     let (manifest, _) = resolved(ctx, forms)?;
-    Ok(crate::app::plugins::guarding::taken(ctx, &manifest).await)
+    Ok(crate::app::plugins::guarding::taken(ctx, claim, &manifest).await)
 }
 
 /// Everything a lifecycle command settles before anything runs: the manifest, the
@@ -191,6 +192,7 @@ async fn guards_moved(
 /// command is the only part that differs, so it is the only part that is not here.
 async fn readied(
     ctx: &Ctx,
+    claim: &Claim,
     forms: &[String],
     action: &Action,
     leaving_held: bool,
@@ -210,7 +212,7 @@ async fn readied(
     // Before the project is composed, so what it writes already holds each guard moved
     // onto its plugin.
     let guards = if keeps_running(action) {
-        guards_moved(ctx, forms).await?
+        guards_moved(ctx, claim, forms).await?
     } else {
         Vec::new()
     };
@@ -364,16 +366,18 @@ pub(crate) async fn booted(
 /// The operation itself, with the stack already claimed for it.
 async fn worked(
     ctx: &Ctx,
+    claim: &Claim,
     forms: &[String],
     action: &Action,
     offer: Option<&str>,
     approved: &[String],
     leaving_held: bool,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    let installed = match before_start::installed(ctx, forms, action, (offer, approved)).await? {
-        ControlFlow::Break(unstarted) => return Ok(unstarted),
-        ControlFlow::Continue(installed) => installed,
-    };
+    let installed =
+        match before_start::installed(ctx, claim, forms, action, (offer, approved)).await? {
+            ControlFlow::Break(unstarted) => return Ok(unstarted),
+            ControlFlow::Continue(installed) => installed,
+        };
     let Readied {
         manifest,
         command,
@@ -383,7 +387,7 @@ async fn worked(
         renewal,
         addressed,
         action,
-    } = readied(ctx, forms, action, leaving_held).await?;
+    } = readied(ctx, claim, forms, action, leaving_held).await?;
     let action = &action;
     offered::answered(action, (&mut report, &addressed), offer)?;
 

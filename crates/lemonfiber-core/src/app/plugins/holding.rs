@@ -7,7 +7,8 @@
 use std::path::Path;
 
 use super::{aside, fetching, installing, read, removing, updating, Consent, Errand};
-use crate::app::{engine, Ctx};
+use crate::app::engine::{self, Claim};
+use crate::app::Ctx;
 use crate::error::Problem;
 use crate::plugin::{Installs, Register};
 
@@ -43,14 +44,30 @@ pub(super) async fn carried(
         Errand::Update { .. } => UPDATE,
     };
     let claim = engine::claimed(ctx, doing).await?;
-    let ctx = &ctx.holding();
     let done = Box::pin(async {
-        aside::mended(ctx).await?;
+        aside::mended_under(ctx, &claim).await?;
         over(ctx, read(ctx)?, path, from, errand, consent).await
     })
     .await;
     engine::released(claim).await;
     done
+}
+
+/// Carry an errand out over `source`, for an act that holds the stack and read the record
+/// `held` while it did.
+///
+/// # Errors
+///
+/// Every refusal the errand makes.
+pub(super) async fn under(
+    ctx: &Ctx,
+    _claim: &Claim,
+    held: Register,
+    (path, from): (&Path, Option<&fetching::Fetched<'_>>),
+    errand: Errand<'_>,
+    consent: &Consent,
+) -> Result<Installs, Box<Problem>> {
+    over(ctx, held, path, from, errand, consent).await
 }
 
 /// The errand itself.
@@ -93,7 +110,6 @@ pub(super) async fn removed(
         return Box::pin(removing::remove(ctx, held, plugin, consent)).await;
     }
     let claim = engine::claimed(ctx, REMOVE).await?;
-    let ctx = &ctx.holding();
     let done = Box::pin(async { removing::remove(ctx, read(ctx)?, plugin, consent).await }).await;
     engine::released(claim).await;
     done

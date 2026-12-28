@@ -32,7 +32,7 @@ mod returning;
 mod state;
 
 pub(crate) use expiring::swept;
-pub(crate) use mending::{halfway, mended, unmended, Unmended};
+pub(crate) use mending::{halfway, mended, mended_under, unmended, Unmended};
 pub(super) use refused::unkept;
 pub(super) use returning::{earlier, given_back, only_held_in_data, Returning};
 
