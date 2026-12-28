@@ -232,11 +232,18 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
                 ));
             }
             lines.extend(located(report));
+            if done.scope == Scope::WholeStack {
+                lines.put(CONSOLE);
+            }
             lines.extend(next_steps());
             lines
         }
     }
 }
+
+/// What is said of a console that ran meanwhile, once lemonfiber's own settings were put back.
+const CONSOLE: &str = "A web console that is running goes on with the settings and the \
+                       certificate it started with: stop lemonfiber ui and start it again.";
 
 /// What a restore did with the keys the backup held.
 fn keyed(done: &Restored) -> Lines {

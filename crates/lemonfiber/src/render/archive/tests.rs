@@ -227,6 +227,10 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
     assert!(said.contains("Restored the whole stack"), "{said}");
     assert!(said.contains("Re-pointed the data root"), "{said}");
     assert!(
+        said.contains("stop lemonfiber ui and start it again"),
+        "{said}"
+    );
+    assert!(
         said.contains("An update of komga was cut off")
             && said.contains("/data/plugin-earlier/komga.left-1: delete that directory"),
         "{said}"
