@@ -251,7 +251,7 @@ impl Reader for FakeArchive {
         targets: &[(String, PathBuf)],
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<(), Fault> {
-        unpacked(self, src, targets, Box::new(|| Ok(())))
+        unpacked(self, src, targets, Box::new(|_| Ok(())))
     }
 
     async fn extract_when(
@@ -282,7 +282,7 @@ fn unpacked(
     if let Some(spoiled) = &archive.spoiling {
         let _ = std::fs::write(spoiled, "not a baseline");
     }
-    ready()?;
+    ready(&[])?;
     if let Some(blocked) = &archive.blocking {
         let _ = std::fs::remove_file(blocked);
         let _ = std::fs::create_dir_all(blocked);

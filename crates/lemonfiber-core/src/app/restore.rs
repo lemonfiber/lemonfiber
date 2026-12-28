@@ -33,10 +33,12 @@ mod forgetting;
 mod location;
 mod naming;
 mod refusals;
+mod reviving;
 
 use crate::error::codes::restore::STILL_RUNNING;
 pub use consent::Consent;
 pub use location::DataLocation;
+pub use reviving::Again;
 
 use refusals::{
     corrupt, incompatible, left_behind, needs_repoint, not_kept_here, not_ours, not_repointed,
@@ -74,6 +76,13 @@ pub struct Report {
     pub from_version: String,
     /// The data root that was re-pointed, where the restore accepted one.
     pub relocated: Option<Relocation>,
+    /// Each key an operator made for a program that opens what it opened again, where this
+    /// machine kept no record to tell whether it was revoked since; empty where it did, since
+    /// every key revoked before the restore is revoked after it.
+    pub keys_again: Vec<Again>,
+    /// Whether the keys the core made its services were dropped, so none tells it what happened
+    /// and its numbers are not drawn until a seed makes them others.
+    pub reseeding: bool,
 }
 
 /// Which archive a restore is from.
@@ -127,6 +136,10 @@ pub struct Restoration {
 /// it verifies again, proves the yes was for the listing that stands now, proves the
 /// stack is stopped, unpacks, and points the restored settings at this machine's
 /// data root where a re-point was accepted.
+///
+/// No key taken away since the backup opens anything after it: each key made for a program that
+/// was revoked before the restore is revoked after it, and the keys the core made its services
+/// are dropped, corrected in the staged copy before anything is overwritten.
 ///
 /// Every device key is revoked once the unpacking has moved anything over what it
 /// restores, whether it then lands or fails part-way; a restore refused before that
@@ -469,7 +482,8 @@ async fn restored(
 
     naming::known(ctx, &preview.manifest.scope)?;
     let targets = backup::restored_areas(&Grounds::of(ctx, paths), &preview.manifest.scope);
-    let (ready, forgot) = forgetting::forgetting(ctx, &preview.manifest.scope)?;
+    let (forgetting, forgot) = forgetting::forgetting(ctx, &preview.manifest.scope)?;
+    let (standing, ready) = reviving::standing(ctx, paths, &targets, forgetting).await?;
     let meter = Starting::of(ctx).begin(
         What::Restore,
         preview.manifest.scope.clone(),
@@ -485,10 +499,19 @@ async fn restored(
         )
         .await;
     drop(meter);
+    let overwrote = extracted
+        .as_ref()
+        .map_or_else(|fault| fault.committed, |()| true);
+    let landed = standing.filter(|_| overwrote).map(|one| one.landed());
     if let Some(refusal) = forgot.refusal() {
         return Err(Box::new(refusal).into());
     }
     extracted.map_err(|fault| unlanded(&fault, &forgot))?;
+    let landed = landed.transpose().map_err(|problem| Refused {
+        problem,
+        overwrote: true,
+    })?;
+    let reviving::Landed { again, reseeding } = landed.unwrap_or_default();
 
     let Preview {
         manifest,
@@ -499,6 +522,8 @@ async fn restored(
         scope: manifest.scope,
         from_version: manifest.product_version,
         relocated: relocation,
+        keys_again: again,
+        reseeding,
     })
 }
 

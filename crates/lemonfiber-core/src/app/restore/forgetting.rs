@@ -61,7 +61,7 @@ pub(super) fn forgetting(ctx: &Ctx, scope: &Scope) -> Result<(Ready, Forgot), Bo
         replaced: Arc::new(OnceLock::new()),
     };
     let (refusal, replaced) = (Arc::clone(&forgot.refusal), Arc::clone(&forgot.replaced));
-    let ready: Ready = Box::new(move || {
+    let ready: Ready = Box::new(move |_| {
         let Some(left) = left else {
             return Ok(());
         };

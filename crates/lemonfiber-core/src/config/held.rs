@@ -32,6 +32,11 @@ impl Drop for Hold {
     }
 }
 
+pub(crate) fn holds(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().ends_with(SUFFIX))
+}
+
 pub(crate) fn beside(path: &Path) -> PathBuf {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(SUFFIX);

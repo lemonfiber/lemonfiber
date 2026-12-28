@@ -71,7 +71,8 @@ impl Grounds {
     }
 
     /// What lies inside the configuration directory and is copied apart or not at all, as
-    /// paths relative to it: the stack, the backups themselves and the reading of a copy.
+    /// paths relative to it: the stack, the backups themselves, the reading of a copy and every
+    /// file a hold is taken on.
     pub(super) fn beside_configuration(&self) -> Vec<PathBuf> {
         self.apart
             .iter()
@@ -79,6 +80,18 @@ impl Grounds {
             .filter_map(|path| path.strip_prefix(&self.configuration).ok())
             .filter(|path| !path.as_os_str().is_empty())
             .map(Path::to_path_buf)
+            .chain(self.held())
+            .collect()
+    }
+
+    /// Each file of the configuration directory a hold is taken on, by name.
+    fn held(&self) -> Vec<PathBuf> {
+        std::fs::read_dir(&self.configuration)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|entry| crate::config::held::holds(&entry.path()))
+            .map(|entry| PathBuf::from(entry.file_name()))
             .collect()
     }
 

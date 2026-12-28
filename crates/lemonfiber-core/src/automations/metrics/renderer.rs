@@ -145,6 +145,15 @@ pub(crate) fn keyed(ctx: &Ctx) -> Result<Vec<String>, crate::config::store::Fail
     Ok(kept.key.and(kept.of).into_iter().collect())
 }
 
+/// Have the file at `path` hold no key, whatever it holds.
+///
+/// # Errors
+///
+/// Where it cannot be written.
+pub(crate) fn emptied(path: &std::path::Path) -> Result<(), crate::config::store::Failure> {
+    crate::settings::kept::emptied::<Keyed>(path)
+}
+
 /// Where the digest is kept, where anywhere is configured.
 pub(super) fn at(ctx: &Ctx) -> Option<PathBuf> {
     crate::app::targets::beside_env(ctx, METRICS_RENDERER)

@@ -23,7 +23,7 @@ use super::{
 };
 use refused::{
     bad_name, members_may_not_mint, name_held, name_taken, no_secret, no_such_key, no_such_member,
-    not_a_purpose, not_a_scope, not_for_yourself, nowhere, unasked, unkept,
+    not_a_purpose, not_a_scope, not_for_yourself, nowhere, unasked,
 };
 
 /// What was asked of the keys.
@@ -441,6 +441,7 @@ mod heard;
 mod minting;
 mod proving;
 mod refused;
+pub(crate) use refused::unkept;
 
 pub use minting::mint;
 use minting::{added, held, prepared, Prepared};

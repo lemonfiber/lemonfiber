@@ -198,6 +198,8 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             scope: Scope::WholeStack,
             from_version: "0.6.0".to_owned(),
             relocated: Some(moved()),
+            keys_again: Vec::new(),
+            reseeding: false,
         }),
     })
     .text();
@@ -222,6 +224,8 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             scope: Scope::WholeStack,
             from_version: "0.7.0".to_owned(),
             relocated: None,
+            keys_again: Vec::new(),
+            reseeding: false,
         }),
     })
     .text();
@@ -236,6 +240,8 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
         scope: Scope::WholeStack,
         from_version: "0.7.0".to_owned(),
         relocated: None,
+        keys_again: Vec::new(),
+        reseeding: false,
     };
     for done in [None, Some(restored)] {
         for (there, words) in [
@@ -394,4 +400,37 @@ fn an_archive_answer_is_said_through_its_own_lines_and_nothing_else_is() {
     ))
     .text()
     .is_empty());
+}
+
+#[test]
+fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
+    let said = restoration(&Restoration {
+        rehearsed: false,
+        would: Preview {
+            manifest: manifest(),
+            downgrade: false,
+            relocation: None,
+            agreement: "5c3a1d20".to_owned(),
+        },
+        data_location: None,
+        done: Some(Restored {
+            scope: Scope::WholeStack,
+            from_version: "0.7.0".to_owned(),
+            relocated: None,
+            keys_again: vec![lemonfiber_core::app::restore::Again {
+                name: "ha".to_owned(),
+                revoke: "lemonfiber key revoke ha".to_owned(),
+            }],
+            reseeding: true,
+        }),
+    })
+    .text();
+    assert!(
+        said.contains("until lemonfiber seed makes them new ones"),
+        "{said}"
+    );
+    assert!(
+        said.contains("ha; lemonfiber key revoke ha revokes it"),
+        "{said}"
+    );
 }

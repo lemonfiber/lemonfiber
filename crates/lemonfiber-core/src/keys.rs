@@ -286,6 +286,13 @@ impl Record {
         self.pending.is_some() && self.revoked.is_none()
     }
 
+    /// Whether this is the key `other` is: minted with the same secret, or as the same claim.
+    fn is_same(&self, other: &Self) -> bool {
+        let claim = |one: &Self| one.pending.as_ref().map(|pending| pending.digest.clone());
+        (self.digest.is_some() && self.digest == other.digest)
+            || (claim(self).is_some() && claim(self) == claim(other))
+    }
+
     /// Whether this key has been revoked.
     #[must_use]
     pub const fn is_revoked(&self) -> bool {
@@ -325,6 +332,31 @@ impl Kept {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(_) => Err(Unkept::Unreadable(path.to_path_buf())),
         }
+    }
+
+    /// These keys, as a backup holds them, once a restore begun at `now` puts them back over
+    /// `today`'s: each revoked today is revoked, known by what it was minted as and never by its
+    /// name, one waiting to be collected is revoked, since it may have been collected since, and
+    /// each revoked today that the backup does not hold is kept.
+    #[must_use]
+    pub(crate) fn restored_over(mut self, today: Self, now: Instant) -> Self {
+        let revoked: Vec<Record> = today.keys.into_iter().filter(Record::is_revoked).collect();
+        for record in &mut self.keys {
+            if record.is_revoked() {
+                continue;
+            }
+            let then = revoked
+                .iter()
+                .find(|one| one.is_same(record))
+                .and_then(|one| one.revoked);
+            record.revoked = then.or_else(|| record.pending.as_ref().map(|_| now));
+        }
+        for record in revoked {
+            if !self.keys.iter().any(|one| one.is_same(&record)) {
+                self.keys.push(record);
+            }
+        }
+        self
     }
 
     /// Write them, owner-only.

@@ -14,13 +14,14 @@
 use std::path::Path;
 
 use lemonfiber_core::app::archives::Listing;
-use lemonfiber_core::app::restore::{Preview, Restoration};
+use lemonfiber_core::app::restore::{Preview, Report as Restored, Restoration};
 use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::backup::run::Report as Capture;
 use lemonfiber_core::backup::Scope;
 use lemonfiber_core::copying::Copied;
 use lemonfiber_words::bytes::humanize;
+use lemonfiber_words::text::plain;
 
 use super::Lines;
 
@@ -135,11 +136,37 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
                     relocation.was, relocation.now
                 ));
             }
+            lines.extend(keyed(done));
             lines.extend(located(report));
             lines.extend(next_steps());
             lines
         }
     }
+}
+
+/// What a restore did with the keys the backup held.
+fn keyed(done: &Restored) -> Lines {
+    let mut lines = Lines::default();
+    if done.reseeding {
+        lines.put(
+            "The keys lemonfiber made for its services were dropped: none of them tells it what \
+             happened, and its numbers are not drawn, until lemonfiber seed makes them new ones.",
+        );
+    }
+    if !done.keys_again.is_empty() {
+        lines.put(
+            "These keys work again. This machine kept no record of them, so whether you revoked \
+             one since the backup cannot be told:",
+        );
+        for key in &done.keys_again {
+            lines.put(format!(
+                "  {}; {} revokes it",
+                plain(&key.name),
+                plain(&key.revoke)
+            ));
+        }
+    }
+    lines
 }
 
 /// The data location the restored settings name, with what to do where it is not there.

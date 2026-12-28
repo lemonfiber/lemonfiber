@@ -103,6 +103,15 @@ pub(crate) fn forgotten(ctx: &Ctx, services: &[&str]) -> Result<(), crate::confi
     })
 }
 
+/// Have the file of keys at `path` hold none, whatever it holds.
+///
+/// # Errors
+///
+/// Where it cannot be written.
+pub(crate) fn emptied(path: &std::path::Path) -> Result<(), crate::config::store::Failure> {
+    crate::settings::kept::emptied::<Keyed>(path)
+}
+
 /// An event a service posted, the key it presented, and where it came from.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Telling {

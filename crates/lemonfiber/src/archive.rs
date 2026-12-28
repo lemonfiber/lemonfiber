@@ -355,7 +355,7 @@ fn extracted(
     let staged = stage(src, &plan, meter)
         .and_then(|()| something(&plan))
         .and_then(|()| left_aside(&plan))
-        .and_then(|()| ready());
+        .and_then(|()| ready(&beside(&plan)));
     if let Err(error) = staged {
         cleared(&plan);
         return Err(error);
@@ -366,6 +366,13 @@ fn extracted(
             cleared(&plan);
         }
     })
+}
+
+/// Each directory `plan` replaces, with where its copy is staged.
+fn beside(plan: &[(&str, &Path, PathBuf)]) -> Vec<(PathBuf, PathBuf)> {
+    plan.iter()
+        .map(|(_, target, staging)| (target.to_path_buf(), staging.clone()))
+        .collect()
 }
 
 /// Remove every staging of `plan`, whatever shape it is in.
@@ -496,7 +503,7 @@ impl Reader for Tar {
         targets: &[(String, PathBuf)],
         meter: Arc<dyn Meter>,
     ) -> Result<(), Fault> {
-        self.extract_when(src, targets, meter, Box::new(|| Ok(())))
+        self.extract_when(src, targets, meter, Box::new(|_| Ok(())))
             .await
     }
 

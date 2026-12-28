@@ -28,6 +28,18 @@ pub(crate) fn read<T: DeserializeOwned + Default>(path: &Path) -> Result<T, Fail
     text_at(path)?.map_or_else(|| Ok(T::default()), |text| body(path, &text))
 }
 
+pub(crate) fn emptied<T: Serialize + Default>(path: &Path) -> Result<(), Failure> {
+    let stamped = Stamped {
+        schema: SCHEMA,
+        written_by: RUNNING.to_owned(),
+        body: T::default(),
+    };
+    store::write(
+        path,
+        &serde_json::to_string_pretty(&stamped).unwrap_or_default(),
+    )
+}
+
 pub(crate) fn changed<T>(
     path: &Path,
     change: &mut dyn FnMut(&mut T) -> Result<(), Failure>,

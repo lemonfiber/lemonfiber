@@ -3,7 +3,7 @@
 
 use std::fs;
 
-use lemonfiber_core::archive::Reader;
+use lemonfiber_core::archive::{Reader, Ready};
 use lemonfiber_core::backup::{self, Grounds, Scope};
 use lemonfiber_core::config::paths::Paths;
 
@@ -43,7 +43,7 @@ async fn a_restore_of_the_whole_stack_ends_with_the_archives_baseline_where_it_c
     ] {
         let (root, paths) = whole(name, carried);
         let forgotten = paths.config_dir().join("baseline.json");
-        let ready = Box::new(move || {
+        let ready: Ready = Box::new(move |_| {
             fs::write(&forgotten, "forgotten")
                 .map_err(|_| lemonfiber_core::archive::Fault::new("unwritten"))
         });
@@ -94,7 +94,7 @@ mod failing {
                 &root.join("whole.tar.gz"),
                 &targets,
                 unmetered(),
-                Box::new(move || {
+                Box::new(move |_| {
                     fs::set_permissions(&shut, fs::Permissions::from_mode(0o555))
                         .map_err(|_| lemonfiber_core::archive::Fault::new("left writable"))
                 }),
