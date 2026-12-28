@@ -41,6 +41,7 @@ fn a_machine_with_nothing_configured_stands_with_every_predicate_off() {
             switched_off: Vec::new(),
             told: false,
             waiting: false,
+            wakes_browsers: false,
             members_mint: false,
             reaches: Vec::new(),
             plays_from: None,

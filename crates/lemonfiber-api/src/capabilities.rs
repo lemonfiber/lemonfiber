@@ -193,6 +193,10 @@ pub fn declared(standing: &StackStanding, caller: &Caller) -> Capabilities {
                 (path.to_owned(), standing)
             }),
     );
+    capabilities.insert(
+        crate::push_endpoints::PUSH_KEY.to_owned(),
+        waking(standing, caller),
+    );
     let scope = Scope::of(caller);
     Capabilities {
         stack: standing.stack.clone(),
@@ -203,6 +207,16 @@ pub fn declared(standing: &StackStanding, caller: &Caller) -> Capabilities {
             Vec::new()
         },
         capabilities,
+    }
+}
+
+/// What subscribing a browser to be woken comes to for `caller`: a member may only while
+/// this stack wakes browsers.
+fn waking(standing: &StackStanding, caller: &Caller) -> Standing {
+    match crate::push_endpoints::owner(caller) {
+        Err(_) => Standing::Unpermitted,
+        Ok(Some(_)) if !standing.wakes_browsers => Standing::Unconfigured,
+        Ok(_) => Standing::Available,
     }
 }
 
