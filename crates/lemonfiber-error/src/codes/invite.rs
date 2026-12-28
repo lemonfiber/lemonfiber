@@ -113,16 +113,15 @@ codes! {
     }
     /// Said where the offer could not be written down.
     ///
-    /// An invitation runs out a set time after it is offered, and one this machine has no
-    /// date for is taken back the next time anybody is invited — so an offer that could
-    /// not be dated is not made.
+    /// An invitation runs out a set time after it is offered, and lemonfiber takes back only
+    /// the ones it wrote down — so an offer that could not be written down is not made.
     UNRECORDED = "INVITE-9" {
         severity: Error,
         status: 500,
         since: "0.17.0",
         meaning: "When they were offered an account could not be written down, so it was not \
-            offered. An invitation runs out a set time after it is offered, and one this machine \
-            has no date for is taken back the next time anybody is invited.",
+            offered. An invitation runs out a set time after it is offered, and lemonfiber takes \
+            back only the ones it wrote down.",
         remedy: "Check the configuration directory can be written, then run this again.",
         household: fault,
     }

@@ -19,11 +19,11 @@
       ]
     },
     "claimed": {
-      "description": "Whether somebody has set a password on the account. False is an invitation\nnobody has taken up rather than a member who is not here.",
+      "description": "Whether somebody has set a password on the account. False is an invitation\nnobody has taken up, or an account lemonfiber did not offer, told apart by\n`standing`.",
       "type": "boolean"
     },
     "last_seen": {
-      "description": "When the media server last saw them. Absent where nobody has ever signed in,\nwhich is exactly the unclaimed invitations.",
+      "description": "When the media server last saw them. Absent where nobody has ever signed in.",
       "anyOf": [
         {
           "$ref": "Instant.json"
