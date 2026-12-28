@@ -67,8 +67,8 @@ pub(crate) fn unseedable(ctx: &Ctx, changes: &[Change], change: &Change) -> Opti
 ///
 /// # Errors
 ///
-/// Why what runs could not be read, where one of `run` replaced a secret lemonfiber minted,
-/// which a service may be running on.
+/// Why what runs could not be read, where one of `run` replaced a secret lemonfiber minted
+/// or a credential of a service, which a service may be running on.
 pub(crate) async fn read_by(
     ctx: &Ctx,
     run: &[&Change],
@@ -89,8 +89,9 @@ pub(crate) async fn read_by(
     let replaced = run.iter().any(|change| {
         matches!(
             &change.kind,
-            Kind::Secret { from, previous: Some(_), .. }
+            Kind::Secret { name, from, previous: Some(_), .. }
                 if from == crate::settings::Source::Minted.as_str()
+                    || crate::settings::legacy::of_a_service(name)
         )
     });
     if owners.is_empty() && (leaving.is_some() || !replaced) {
