@@ -213,6 +213,28 @@ async fn a_restore_onto_a_different_data_root_waits_for_the_re_point_to_be_accep
     assert!(reader.extractions().is_empty(), "nothing was unpacked");
 }
 
+/// A machine whose settings file was moved aside names no data root, so a restore writes the
+/// archive's back and none over it.
+#[tokio::test]
+async fn a_restore_onto_a_machine_with_no_data_root_keeps_the_archives_own() {
+    for accepted in [false, true] {
+        let reader = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
+        let report = restore(
+            &archive(),
+            &archiving(&reader),
+            "0.3.0",
+            SCHEMA,
+            Path::new(""),
+            accepted,
+            &stopped(),
+        )
+        .await
+        .map_err(|problem| *problem);
+        assert_eq!(report.map(|report| report.relocated), Ok(None));
+        assert_eq!(reader.extractions(), vec![archive()]);
+    }
+}
+
 #[tokio::test]
 async fn a_restore_onto_a_different_data_root_proceeds_once_re_pointing_is_accepted() {
     let reader = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
