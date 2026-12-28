@@ -72,6 +72,17 @@ pub(super) fn unfinished(was: &Installed, to: &Installed, why: &Problem) -> Prob
     .with_detail(why.detail.clone().unwrap_or_else(|| why.summary.clone()))
 }
 
+/// An update of `plugin` while one cut off before it still keeps the version it took off.
+pub(super) fn unsettled(plugin: &str) -> Problem {
+    Problem::new(
+        CUT_OFF,
+        format!("An earlier update of {plugin} was cut off, and is not settled yet"),
+        "Nothing was changed. The version from before that update is kept with its data, and the \
+         next command puts it back or says what stands in the way.",
+        Remedy::new("Ask again"),
+    )
+}
+
 /// Why `back` did not put everything back, in one line.
 pub(super) fn left(back: &Reversal) -> String {
     let said: Vec<String> = back

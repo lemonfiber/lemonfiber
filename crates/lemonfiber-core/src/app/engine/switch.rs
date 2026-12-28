@@ -61,7 +61,12 @@ pub(crate) async fn switch(
     // invocations it runs, because a run waiting behind it is shown that word and
     // "down" would be half of what is in the way.
     let claim = lock::claimed(ctx, SWITCH).await?;
-    let outcome = answered(&ctx.holding(), forms, agreed).await;
+    let holding = &ctx.holding();
+    let outcome = async {
+        crate::app::plugins::aside::mended(holding).await?;
+        answered(holding, forms, agreed).await
+    }
+    .await;
     lock::released(claim).await;
     outcome
 }

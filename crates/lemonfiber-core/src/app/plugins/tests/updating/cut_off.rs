@@ -7,7 +7,9 @@ use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::remembering::Remembering;
 use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 
-use super::super::{answering, document, on, record_of, stack_of, REPINNED};
+use super::super::{
+    answering, document, next, on, record_of, source, stack_of, updating, REPINNED,
+};
 use super::keeping::{archived, cut_off, held, kept, machine, root, updated, EARLIER, NEWER};
 use crate::app::fixtures::FakeArchive;
 use crate::app::plugins::aside::{self, Aside};
@@ -294,4 +296,53 @@ async fn a_backup_goes_ahead_and_names_what_stands_half_way() {
         .iter()
         .any(|line| line.contains("this backup holds its data as it stands")));
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
+}
+
+/// What an update that was cut off keeps is never cleared for the next one: that is refused
+/// with every file of it where it was.
+#[tokio::test]
+async fn an_update_does_not_begin_over_what_one_cut_off_keeps() {
+    let ctx = stuck("kept-over").await;
+    let at = root(&ctx).join("komga.coming");
+
+    let refused = aside::begun(&ctx, "komga").err();
+
+    assert_eq!(
+        refused.map(|why| why.code.to_string()).as_deref(),
+        Some("UPDATE-7")
+    );
+    assert!(at.join("about.json").exists());
+    assert!(at.join("shipped/config/komga/start.yml").exists());
+    let data = at.join("state/komga.tar.gz/config/komga/database.sqlite");
+    assert_eq!(std::fs::read_to_string(data).ok().as_deref(), Some(EARLIER));
+}
+
+/// An update cut off after an act looked and before it held the stack is settled once it
+/// does, and the act goes no further where it cannot be.
+#[tokio::test]
+async fn an_update_cut_off_while_an_act_waited_for_the_stack_is_settled_first() {
+    let mut ctx = stuck("kept-late").await;
+    let at = source("kept-late-next", &next());
+    let code = |why: Box<crate::error::Problem>| why.code.to_string();
+    let forms = ["library".to_owned()];
+
+    let update = updating(&ctx, &at).await.err().map(code);
+    let up = engine::up(&ctx, &forms, None).await.err().map(code);
+    let switch = engine::switched(&ctx, &forms, None).await.err().map(code);
+
+    let every = [update.as_deref(), up.as_deref(), switch.as_deref()];
+    assert_eq!(every, [Some("UPDATE-7"); 3]);
+    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+
+    let heard = Arc::new(Heard::default());
+    ctx.narrator = heard.clone();
+    let ctx = archived(ctx, |_| ());
+    assert!(updating(&ctx, &at).await.is_ok());
+
+    assert!(heard
+        .said()
+        .iter()
+        .any(|line| line.contains("1.2.0 is put back on, with its data")));
+    assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
 }

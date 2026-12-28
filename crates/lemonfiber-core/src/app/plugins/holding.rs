@@ -1,11 +1,12 @@
 //! An act on a plugin that was agreed to, holding the stack while it works.
 //!
-//! The record of what is installed is read again once the stack is held, since the act
-//! waited for may have written it.
+//! Once the stack is held, an update that was cut off is settled and the record of what is
+//! installed is read again, since the act waited for may have left the one and written the
+//! other.
 
 use std::path::Path;
 
-use super::{fetching, installing, read, removing, updating, Consent, Errand};
+use super::{aside, fetching, installing, read, removing, updating, Consent, Errand};
 use crate::app::{engine, Ctx};
 use crate::error::Problem;
 use crate::plugin::{Installs, Register};
@@ -24,8 +25,8 @@ const REMOVE: &str = "plugin remove";
 ///
 /// # Errors
 ///
-/// Where another act holds the stack longer than this one waits, where the record cannot be
-/// read, and every refusal the errand makes.
+/// Where another act holds the stack longer than this one waits, where an update that was cut
+/// off cannot be settled, where the record cannot be read, and every refusal the errand makes.
 pub(super) async fn carried(
     ctx: &Ctx,
     held: Register,
@@ -43,7 +44,11 @@ pub(super) async fn carried(
     };
     let claim = engine::claimed(ctx, doing).await?;
     let ctx = &ctx.holding();
-    let done = Box::pin(async { over(ctx, read(ctx)?, path, from, errand, consent).await }).await;
+    let done = Box::pin(async {
+        aside::mended(ctx).await?;
+        over(ctx, read(ctx)?, path, from, errand, consent).await
+    })
+    .await;
     engine::released(claim).await;
     done
 }
@@ -71,11 +76,13 @@ async fn over(
     }
 }
 
-/// Take `plugin` off, as [`carried`] carries an errand out.
+/// Take `plugin` off, holding the stack as [`carried`] does. An update of it that was cut off
+/// goes with it rather than being settled.
 ///
 /// # Errors
 ///
-/// As [`carried`], and every refusal a removal makes.
+/// Where another act holds the stack longer than this one waits, where the record cannot be
+/// read, and every refusal a removal makes.
 pub(super) async fn removed(
     ctx: &Ctx,
     held: Register,
