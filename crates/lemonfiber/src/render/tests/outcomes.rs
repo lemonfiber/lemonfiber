@@ -493,6 +493,7 @@ fn a_removal_says_which_of_what_went_was_a_job() {
                 by_hand: "lemonfiber hosting remove boot".to_owned(),
             }],
         },
+        still_going: Vec::new(),
     };
     let said = answer(&Outcome::Uninstall(report), false).text();
     assert!(said.contains("  the job watch\n  /srv/config\n"), "{said}");
