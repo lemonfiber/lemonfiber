@@ -401,7 +401,7 @@
         "why": "The project Compose is pointed at and every service's starting files, written out of the stack description this build carries. Any run that starts something writes them again."
       },
       {
-        "at": "/srv/lemonfiber/config",
+        "at": "/srv/lemonfiber/stack/config",
         "secret": true,
         "what": "each service's own configuration",
         "why": "The directories the containers mount and write their own settings, databases and API keys into. What is in them is theirs rather than lemonfiber's, and this is the largest thing here by far."

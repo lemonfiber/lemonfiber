@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::backup::{self, Scope};
+use lemonfiber_core::backup::{self, Grounds, Scope};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::copying::pacing::Stopwatch;
 use lemonfiber_core::copying::{Meter as _, Starting, What};
@@ -159,7 +159,7 @@ async fn copying(seen: &mut Seen) -> Option<()> {
         What::Backup,
         Scope::WholeStack,
         2 << 30,
-        backup::plan(&paths, &Scope::WholeStack, &[]).areas(),
+        backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]).areas(),
     );
     meter.writing("services/sonarr");
     stopwatch.pass(Duration::from_secs(14));

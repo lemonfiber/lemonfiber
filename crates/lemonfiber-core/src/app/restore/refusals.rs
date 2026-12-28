@@ -185,7 +185,10 @@ pub(crate) fn incompatible(detail: &str) -> Problem {
         INCOMPATIBLE,
         "This backup is not in a format this lemonfiber can restore",
         "Restoring it could leave the configuration in a state neither version expects, so it is refused. Nothing was touched.",
-        Remedy::new("Restore it with the lemonfiber version that made it"),
+        Remedy::new(
+            "Restore it with the lemonfiber version that made it, or take its files out by hand \
+             with tar -xzf",
+        ),
     )
     .in_state(State::Guided)
     .with_detail(detail.to_owned())
