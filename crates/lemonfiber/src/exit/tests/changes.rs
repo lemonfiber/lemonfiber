@@ -45,6 +45,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
         shown(settled(&Outcome::Restore(Restoration {
             rehearsed: false,
             would: would.clone(),
+            data_location: None,
             done: None,
         }))),
         shown(std::process::ExitCode::from(VALIDATION))
@@ -53,6 +54,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
         shown(settled(&Outcome::Restore(Restoration {
             rehearsed: false,
             would,
+            data_location: None,
             done: Some(Restored {
                 scope: Scope::WholeStack,
                 from_version: "0.7.0".to_owned(),
@@ -463,6 +465,7 @@ fn installed(
             taking: Vec::new(),
             granting: Vec::new(),
             sharing: Vec::new(),
+            restarts: Vec::new(),
             waiting: Vec::new(),
             secured: None,
         })),
@@ -637,6 +640,7 @@ fn an_update_that_did_not_hold_exits_as_a_refusal() {
                     taking: Vec::new(),
                     granting: Vec::new(),
                     sharing: Vec::new(),
+                    restarts: Vec::new(),
                     waiting: Vec::new(),
                     secured: None,
                 },

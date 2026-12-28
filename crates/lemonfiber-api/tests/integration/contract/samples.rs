@@ -25,9 +25,9 @@ use lemonfiber_core::scheduled::kept::ScheduledRun;
 use lemonfiber_words::glossary::Vocabulary;
 
 use built::{
-    a_credential_inventory, a_front_door, a_reckoning, a_removal, a_repair, a_settings_report,
-    a_setup_part_way, a_shared_line, a_stack, a_substitution, a_walk, a_word, an_update, manifest,
-    plan, what_is_wired, what_leaves, where_this_copy_stands,
+    a_credential_inventory, a_front_door, a_reckoning, a_removal, a_repair, a_run_going,
+    a_settings_report, a_setup_part_way, a_shared_line, a_stack, a_substitution, a_walk, a_word,
+    an_update, manifest, plan, what_is_wired, what_leaves, where_this_copy_stands,
 };
 use configured::the_configuration;
 use installed::what_is_installed;
@@ -96,16 +96,14 @@ fn running() -> Vec<Outcome> {
             unvetted: None,
             moves: Vec::new(),
             installing: Vec::new(),
+            restarts: Vec::new(),
             swept: Vec::new(),
             networks_created: Vec::new(),
             networks_recreated: Vec::new(),
             passing: None,
             unwatched: None,
             left_over: Vec::new(),
-            still_going: vec![lemonfiber_core::model::StillGoing {
-                service: "configarr".to_owned(),
-                stop: "docker stop 1a2b3c4d5e6f".to_owned(),
-            }],
+            still_going: vec![a_run_going()],
             fencing: None,
             unfenced: Vec::new(),
             outside_fence: Vec::new(),
@@ -393,6 +391,24 @@ fn viewing() -> Vec<Outcome> {
     ]
 }
 
+/// A backup read before it is restored, onto a machine without its data location.
+fn a_restoration() -> lemonfiber_core::app::restore::Restoration {
+    lemonfiber_core::app::restore::Restoration {
+        rehearsed: false,
+        would: lemonfiber_core::app::restore::Preview {
+            manifest: manifest(),
+            downgrade: false,
+            relocation: None,
+            agreement: "5c3a1d20".to_owned(),
+        },
+        data_location: Some(lemonfiber_core::app::restore::DataLocation {
+            path: "/srv/media".to_owned(),
+            there: false,
+        }),
+        done: None,
+    }
+}
+
 /// What keeping, moving and accounting for things answers with.
 fn keeping() -> Vec<Outcome> {
     vec![
@@ -419,16 +435,7 @@ fn keeping() -> Vec<Outcome> {
             path: None,
             would_go: None,
         }),
-        Outcome::Restore(lemonfiber_core::app::restore::Restoration {
-            rehearsed: false,
-            would: lemonfiber_core::app::restore::Preview {
-                manifest: manifest(),
-                downgrade: false,
-                relocation: None,
-                agreement: "5c3a1d20".to_owned(),
-            },
-            done: None,
-        }),
+        Outcome::Restore(a_restoration()),
         Outcome::Archives(lemonfiber_core::app::archives::Listing {
             archives: vec!["lemonfiber-full-1.tar.gz".to_owned()],
         }),

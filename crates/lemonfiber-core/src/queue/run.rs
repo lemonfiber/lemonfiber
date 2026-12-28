@@ -264,7 +264,7 @@ fn fault_for(item: &Item, stall: Stall, shared: Option<(&str, usize)>) -> Fault 
         |(cause, items)| format!("{items} downloads are blocked: {cause}"),
     );
     let mut fault = Fault::new(
-        &format!("{CHECK}.{}", kind_of(stall)),
+        &kind_for(stall),
         severity,
         &summary,
         stall.means(),
@@ -274,6 +274,11 @@ fn fault_for(item: &Item, stall: Stall, shared: Option<(&str, usize)>) -> Fault 
         fault = fault.or_else(&remedy);
     }
     fault
+}
+
+/// The kind of alert a download stuck as `stall` raises.
+pub(crate) fn kind_for(stall: Stall) -> String {
+    format!("{CHECK}.{}", kind_of(stall))
 }
 
 /// The event kind a category is, so four items stuck the same way are one alert.

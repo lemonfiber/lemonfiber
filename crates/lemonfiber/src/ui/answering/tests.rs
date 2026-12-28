@@ -19,6 +19,7 @@ const TIGHT: Limits = Limits {
         kept_for_here: 0,
     },
     let_go: Duration::from_millis(300),
+    lives: None,
 };
 
 /// A surface with one route that answers, one that never finishes, one that reads
@@ -196,6 +197,30 @@ async fn a_connection_past_the_ceiling_is_closed() {
         "a connection past the ceiling was held"
     );
     assert!(holding.iter().all(Result::is_ok));
+}
+
+/// A connection that lives no longer than it is given is ended with a request still under way
+/// on it, and one that may live as long as it likes is not.
+#[tokio::test]
+async fn a_connection_given_a_life_ends_with_it() {
+    for (lives, ends) in [(Some(Duration::from_millis(200)), true), (None, false)] {
+        let limits = Limits {
+            headers_within: Duration::from_secs(10),
+            lives,
+            ..TIGHT
+        };
+        let Some((at, _stop, _running)) = serving(limits).await else {
+            unreachable!("a loopback socket could not be bound");
+        };
+        let Ok(mut stream) = TcpStream::connect(at).await else {
+            unreachable!("the socket did not accept");
+        };
+        assert!(stream
+            .write_all(b"GET /forever HTTP/1.1\r\nhost: here\r\n\r\n")
+            .await
+            .is_ok());
+        assert_eq!(closed(&mut stream, Duration::from_secs(1)).await, ends);
+    }
 }
 
 /// A body promised and sent a byte at a time is cut off rather than waited for.

@@ -35,11 +35,12 @@ const CONTAINER: IpAddr = IpAddr::V4(std::net::Ipv4Addr::new(172, 17, 0, 6));
 
 /// A surface whose renderer was minted [`KEY`].
 fn a_machine(named: &str) -> axum::Router {
-    a_machine_drawing(named, Chance::exactly(None))
+    a_machine_drawing(named, Chance::exactly(None), Some(ADDRESSED))
 }
 
-/// The same, drawing its secrets from `random`.
-fn a_machine_drawing(named: &str, random: Chance) -> axum::Router {
+/// The same, drawing its secrets from `random`, whose operator wrote down the host
+/// `addressed` for the stack's services, or none.
+fn a_machine_drawing(named: &str, random: Chance, addressed: Option<&str>) -> axum::Router {
     let admission = keeping(&format!("renderer-{named}"));
     let mut ctx = world(Some(admission.to_path_buf()), random);
     let env = a_directory(&format!("renderer-env-{named}")).within(".env");
@@ -53,16 +54,17 @@ fn a_machine_drawing(named: &str, random: Chance) -> axum::Router {
         let _ = fs::write(dir.join("metrics-renderer.json"), kept.to_string());
     }
     ctx.settings.env_file = Some(env.to_path_buf());
+    ctx.settings.events_address = addressed.map(|host| format!("https://{host}/"));
     let admitting = unhoused();
     surface(ctx.holding(env).holding(admission), &admitting).0
 }
 
-/// What a container reaching this machine by name says it is reaching.
-fn from_a_container() -> Vec<(&'static str, String)> {
-    vec![(
-        "host",
-        format!("{}:{PORT}", lemonfiber_core::notify::events::HOST),
-    )]
+/// The host the operator wrote down for the stack's services in these cases.
+const ADDRESSED: &str = "lemonfiber.example:8471";
+
+/// What a service told that address says it is reaching.
+fn addressed() -> Vec<(&'static str, String)> {
+    vec![("host", ADDRESSED.to_owned())]
 }
 
 /// What the surface answers `GET` of `path` carrying `headers` and `key`, from `from`, with
@@ -117,7 +119,7 @@ async fn sent(
 async fn asked(router: &axum::Router, path: &str) -> (StatusCode, String) {
     let (status, said, _) = fetched(
         router.clone(),
-        (path, &from_here()),
+        (path, &addressed()),
         Some(KEY),
         (HERE, false),
     )
@@ -133,7 +135,7 @@ async fn the_renderers_key_asks_instant_and_range_queries_as_prometheus_answers_
         router.clone(),
         (
             &format!("{INSTANT}?query=vector(1)+%2B+vector(2)&time=60&query=ignored"),
-            &from_here(),
+            &addressed(),
         ),
         Some(KEY),
         (HERE, false),
@@ -220,15 +222,15 @@ async fn without_the_renderers_key_or_over_a_connection_that_may_not_carry_it_no
     let path = format!("{INSTANT}?query=vector(1)");
 
     let (unkeyed, said, _) =
-        fetched(router.clone(), (&path, &from_here()), None, (HERE, false)).await;
+        fetched(router.clone(), (&path, &addressed()), None, (HERE, false)).await;
     let (guessed, _, _) = fetched(
         router.clone(),
-        (&path, &from_here()),
+        (&path, &addressed()),
         Some("guessed"),
         (HERE, false),
     )
     .await;
-    let (clear, _, _) = fetched(router, (&path, &from_here()), Some(KEY), (NEXT_DOOR, false)).await;
+    let (clear, _, _) = fetched(router, (&path, &addressed()), Some(KEY), (NEXT_DOOR, false)).await;
 
     assert_eq!(unkeyed, StatusCode::UNAUTHORIZED, "{said}");
     assert!(said.contains("AUTOMATION-2"), "{said}");
@@ -236,35 +238,44 @@ async fn without_the_renderers_key_or_over_a_connection_that_may_not_carry_it_no
     assert_ne!(clear, StatusCode::OK);
 }
 
+/// By the address written down and over TLS alone, never by the name containers use, by
+/// loopback's or from a page.
 #[tokio::test]
-async fn a_container_naming_this_machine_reads_over_tls_and_a_page_does_not() {
-    let router = a_machine("container");
+async fn the_metrics_are_read_here_only_at_the_address_written_down() {
+    let router = a_machine("addressed");
     let path = format!("{INSTANT}?query=vector(1)");
-    let name = format!("{}:{PORT}", lemonfiber_core::notify::events::HOST);
+    let container = format!("{}:{PORT}", lemonfiber_core::notify::events::HOST);
     let paged = vec![
-        ("host", name.clone()),
-        ("origin", format!("https://{name}")),
+        ("host", ADDRESSED.to_owned()),
+        ("origin", format!("https://{ADDRESSED}")),
     ];
 
     let (read, said, _) = fetched(
         router.clone(),
-        (&path, &from_a_container()),
+        (&path, &addressed()),
         Some(KEY),
         (CONTAINER, true),
     )
     .await;
     let (clear, _, _) = fetched(
         router.clone(),
-        (&path, &from_a_container()),
+        (&path, &addressed()),
         Some(KEY),
         (CONTAINER, false),
     )
     .await;
-    let (from_a_page, _, _) = fetched(router, (&path, &paged), Some(KEY), (CONTAINER, true)).await;
-
     assert_eq!(read, StatusCode::OK, "{said}");
     assert_ne!(clear, StatusCode::OK);
-    assert_ne!(from_a_page, StatusCode::OK);
+    for elsewhere in [vec![("host", container)], from_here(), paged, Vec::new()] {
+        let (status, said, _) = fetched(
+            router.clone(),
+            (&path, &elsewhere),
+            Some(KEY),
+            (CONTAINER, true),
+        )
+        .await;
+        assert!(status.is_client_error(), "{elsewhere:?}: {status} {said}");
+    }
 }
 
 #[tokio::test]
@@ -286,7 +297,7 @@ async fn the_renderers_key_opens_no_other_door() {
         .await;
         let (contained, _, _) = fetched(
             router.clone(),
-            (path, &from_a_container()),
+            (path, &addressed()),
             Some(KEY),
             (CONTAINER, true),
         )
@@ -304,7 +315,7 @@ async fn posted(
     key: Option<&str>,
     headers: &[(&'static str, String)],
 ) -> (StatusCode, String) {
-    let mut every = from_a_container();
+    let mut every = addressed();
     every.push(("content-type", kind.to_owned()));
     every.extend(headers.iter().cloned());
     let (status, said, _) = sent(
@@ -357,7 +368,7 @@ async fn a_form_is_taken_with_the_renderers_key_alone_and_never_with_a_session()
         ("session-cookie", Some("guessed")),
     ] {
         let named = format!("posted-{carried}-{}", key.is_some());
-        let router = a_machine_drawing(&named, Chance::cycling());
+        let router = a_machine_drawing(&named, Chance::cycling(), Some(ADDRESSED));
         let opened = crate::door::asked(
             router.clone(),
             "POST",
@@ -382,10 +393,34 @@ async fn a_form_is_taken_with_the_renderers_key_alone_and_never_with_a_session()
     }
 
     let router = a_machine("posted-by-a-page");
-    let name = format!("{}:{PORT}", lemonfiber_core::notify::events::HOST);
-    let paged = [("origin", format!("https://{name}"))];
+    let paged = [("origin", format!("https://{ADDRESSED}"))];
     let (from_a_page, _) = posted(&router, form, Some(KEY), &paged).await;
     assert_ne!(from_a_page, StatusCode::OK);
+}
+
+/// With no address written down for the stack's services the surface has no such door,
+/// whichever way a query is asked and by whatever name.
+#[tokio::test]
+async fn with_no_address_written_down_no_query_is_answered_here_either_way() {
+    let router = a_machine_drawing("unaddressed", Chance::exactly(None), None);
+    let container = format!("{}:{PORT}", lemonfiber_core::notify::events::HOST);
+    for name in [vec![("host", container)], addressed(), from_here()] {
+        let headers = [name.clone(), vec![("content-type", FORM.to_owned())]].concat();
+        for (method, path) in [
+            ("POST", INSTANT.to_owned()),
+            ("GET", format!("{INSTANT}?query=vector(1)")),
+        ] {
+            let (status, said, _) = sent(
+                router.clone(),
+                (method, &path, &headers),
+                Body::from("query=vector(1)"),
+                Some(KEY),
+                (CONTAINER, true),
+            )
+            .await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{method} {name:?}: {said}");
+        }
+    }
 }
 
 #[tokio::test]
@@ -417,7 +452,7 @@ async fn a_body_that_is_no_form_or_a_form_too_large_is_refused() {
 #[tokio::test]
 async fn no_other_method_and_no_label_posted_is_answered() {
     let router = a_machine("methods");
-    let headers = [from_here(), vec![("content-type", FORM.to_owned())]].concat();
+    let headers = [addressed(), vec![("content-type", FORM.to_owned())]].concat();
 
     for (method, path) in [
         ("PUT", INSTANT),

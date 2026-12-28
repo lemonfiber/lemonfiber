@@ -28,8 +28,8 @@ pub(crate) mod written;
 pub use lemonfiber_ports::fingerprint::fingerprint;
 
 pub use granting::{Ended, Given, GrantState, Granted, Revoked};
-pub(crate) use held::account;
 pub(crate) use held::MEDIA_SERVER_ADMIN_PASSWORD_NAME;
+pub(crate) use held::{account, names_an_account};
 pub use held::{
     catalogue, read_by_lemonfiber, Consumer, Entry, Needed, Origin, Reached, CATALOGUE,
     VPN_PRIVATE_KEY,

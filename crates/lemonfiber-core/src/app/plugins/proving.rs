@@ -30,7 +30,7 @@ mod readying;
 mod restarting;
 mod waiting;
 
-pub(in crate::app::plugins) use addressed::Addressed;
+pub(in crate::app::plugins) use addressed::{addressing, Addressed};
 pub(super) use asking::answering;
 pub(super) use healthy::passed;
 pub(super) use inside::asked_inside;
@@ -88,6 +88,7 @@ pub(crate) async fn started(
     if services.is_empty() {
         return Ok(());
     }
+    let services = crate::app::project::with_running_insiders(ctx, &services).await;
     let start = Action::Start(services.clone());
     let command = invocation(ctx, &addressed, stack, &start);
     let answered = match readied(
@@ -139,6 +140,7 @@ pub(crate) async fn up(
     if services.is_empty() {
         return None;
     }
+    let services = crate::app::project::with_running_insiders(ctx, &services).await;
     let start = Action::Start(services.clone());
     if let Err(refused) = readied(
         ctx,
@@ -193,6 +195,7 @@ pub(super) fn invocation(
         running: crate::stack::closure::Running::Unasked,
         vanished: Vec::new(),
         installing: Vec::new(),
+        restarts: Vec::new(),
         offer: None,
     };
     build(&plan, &ctx.settings, stack, action, ctx.environment)

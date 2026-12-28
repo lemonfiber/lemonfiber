@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "note": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "readers": {
       "type": [
         "array[ref:Reader]"

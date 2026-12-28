@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 
 use lemonfiber_words::setting::{reads_as_off, reads_as_on};
 
+use super::env::EnvFile;
 use super::paths::Paths;
+use super::store::Failure;
 use super::{
     data_root_from_env, events_address_from_env, exposed_from_env, front_door_from_env,
     household_domain_from_env, household_host_from_env, indexer_from_env, ip_echo_from_env,
@@ -15,7 +17,8 @@ use super::{
 };
 use crate::app::Ctx;
 use crate::ports::docker::Target;
-use crate::settings::legacy::{overlaid, unstored};
+use crate::settings::legacy::{answered, overlaid, unstored};
+use crate::settings::Stores;
 
 /// What only the surface starting a run knows about where it runs.
 #[derive(Debug, Clone, Default)]
@@ -39,34 +42,53 @@ impl Settings {
     /// records hold over it where there is a run to read them through.
     #[must_use]
     pub fn read(run: Option<&Ctx>, around: &Surroundings) -> Self {
+        let env_file = around.paths.as_ref().map(Paths::env_file);
+        Self::of(&recorded(run, env_file.as_deref()), around)
+    }
+
+    /// The settings `run` holds now: the env file's, with what its records hold over it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] where the env file or one of the records is there and cannot be
+    /// read.
+    pub(crate) fn as_they_stand(run: &Ctx, around: &Surroundings) -> Result<Self, Failure> {
+        let file = around.paths.as_ref().map_or_else(
+            || Ok(EnvFile::default()),
+            |paths| store::read(&paths.env_file()),
+        )?;
+        Ok(Self::of(&answered(&Stores::read(run)?, file), around))
+    }
+
+    /// The settings `recorded` holds, for a run `around` describes.
+    fn of(recorded: &EnvFile, around: &Surroundings) -> Self {
         let paths = around.paths.as_ref();
         let env_file = paths.map(Paths::env_file);
-        let recorded = recorded(run, env_file.as_deref());
         Self {
-            project: project_from_env(&recorded),
-            quiet: quiet_from_env(&recorded),
+            project: project_from_env(recorded),
+            quiet: quiet_from_env(recorded),
             overlays: crate::overlay::layered(env_file.as_deref()),
-            protocols: Protocols::from_env(&recorded),
-            vpn_declined: vpn_declined_from_env(&recorded),
-            ip_echo: ip_echo_from_env(&recorded),
-            data_root: data_root_from_env(&recorded),
-            nfs: nfs_from_env(&recorded),
+            protocols: Protocols::from_env(recorded),
+            vpn_declined: vpn_declined_from_env(recorded),
+            ip_echo: ip_echo_from_env(recorded),
+            data_root: data_root_from_env(recorded),
+            nfs: nfs_from_env(recorded),
             storage_state: paths.map(Paths::storage_state),
-            service_user: service_user_from_env(&recorded),
-            port_forward: port_forward_from_env(&recorded),
-            indexer: indexer_from_env(&recorded),
+            service_user: service_user_from_env(recorded),
+            port_forward: port_forward_from_env(recorded),
+            indexer: indexer_from_env(recorded),
             admission: paths.map(Paths::admission),
             companion: paths.map(Paths::companion),
             host_locale: around.host_locale.clone(),
             host_zone: crate::zone::Zone::host(),
-            household_host: household_host_from_env(&recorded),
-            events_address: events_address_from_env(&recorded),
-            household_domain: household_domain_from_env(&recorded),
-            exposed: exposed_from_env(&recorded),
-            unmanaged: unmanaged_from_env(&recorded),
-            front_door: front_door_from_env(&recorded),
-            reaching: Reaching::from_env(&recorded),
-            provider_host: provider_host_from_env(&recorded),
+            household_host: household_host_from_env(recorded),
+            events_address: events_address_from_env(recorded),
+            household_domain: household_domain_from_env(recorded),
+            exposed: exposed_from_env(recorded),
+            unmanaged: unmanaged_from_env(recorded),
+            front_door: front_door_from_env(recorded),
+            reaching: Reaching::from_env(recorded),
+            provider_host: provider_host_from_env(recorded),
             program: around.program.clone(),
             hosted: paths.map(Paths::hosted),
             home: around.home.clone(),
@@ -132,7 +154,7 @@ impl Ctx {
     }
 }
 
-fn recorded(run: Option<&Ctx>, env_file: Option<&Path>) -> super::env::EnvFile {
+fn recorded(run: Option<&Ctx>, env_file: Option<&Path>) -> EnvFile {
     env_file
         .and_then(|path| store::read(path).ok())
         .map(|file| match run {

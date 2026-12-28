@@ -16,8 +16,7 @@ use lemonfiber_core::notify::events::{Event, Happened, Telling};
 use crate::guard::Arrived;
 use crate::read::went_wrong;
 use crate::refusal::Refusal;
-use crate::router::Serving;
-use crate::routing::{Serves, Taking};
+use crate::routing::{Commanding, Serves, Taking};
 
 /// Where a service tells the core what happened.
 pub const EVENTS: &str = "/api/notify/events";
@@ -32,7 +31,7 @@ pub(crate) fn body() -> (&'static str, schemars::Schema) {
 
 /// The route, answering as the command it reaches does.
 #[must_use]
-pub fn routes() -> Serves<Serving> {
+pub fn routes<S: Commanding>() -> Serves<S> {
     let telling = Telling {
         presented: String::new(),
         event: Event {
@@ -45,12 +44,12 @@ pub fn routes() -> Serves<Serving> {
         from: None,
     };
     let answered = Command::Surface(Surfacing::Told(telling)).answered_under();
-    Serves::new().post(EVENTS, told, Taking::Body, answered)
+    Serves::new().post(EVENTS, told::<S>, Taking::Body, answered)
 }
 
 /// One event, taken where the key it came with is one the core handed a service.
-async fn told(
-    State(serving): State<Serving>,
+async fn told<S: Commanding>(
+    State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
     given: Result<Json<Event>, JsonRejection>,
@@ -72,7 +71,7 @@ async fn told(
         event,
         from: Some(arrived.from),
     };
-    match dispatch(Command::Surface(Surfacing::Told(telling)), &serving.ctx).await {
+    match dispatch(Command::Surface(Surfacing::Told(telling)), serving.ctx()).await {
         Ok(_) => StatusCode::NO_CONTENT.into_response(),
         Err(problem) => went_wrong(&problem),
     }

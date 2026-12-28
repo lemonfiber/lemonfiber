@@ -10,6 +10,10 @@
     "data": {
       "caveat": "A user service runs while you are logged in. Surviving a logout needs lingering turned on for your account, which is a setting on the account rather than on this service — lemonfiber does not turn it on for you.",
       "changed": {
+        "forms": [
+          "library"
+        ],
+        "forms_before": null,
         "installed": true,
         "name": "watch",
         "rehearsed": false,
@@ -22,72 +26,99 @@
         {
           "command": "lemonfiber watch",
           "definition": "/services/lemonfiber-watch",
+          "forms": [
+            "library"
+          ],
           "guarantees": "stops the stack if the data location disappears",
           "missing": null,
           "name": "watch",
           "output": "/srv/lemonfiber/hosted/watch.log",
           "runs": "watch library",
-          "standing": "hosted"
+          "standing": "hosted",
+          "takes_forms": true,
+          "wakes": {
+            "every_s": 60,
+            "grace_s": 600,
+            "state": "unknown"
+          }
         },
         {
           "command": "lemonfiber household expiring",
           "definition": null,
+          "forms": null,
           "guarantees": "closes requests nobody has ruled on, and tells whoever asked why",
           "missing": null,
           "name": "expiring",
           "output": null,
           "runs": null,
-          "standing": "not-hosted"
+          "standing": "not-hosted",
+          "takes_forms": false,
+          "wakes": null
         },
         {
           "command": "lemonfiber upkeep",
           "definition": null,
+          "forms": null,
           "guarantees": "learns what the line carries and looks for a newer lemonfiber, every hour",
           "missing": null,
           "name": "upkeep",
           "output": null,
           "runs": null,
-          "standing": "not-hosted"
+          "standing": "not-hosted",
+          "takes_forms": false,
+          "wakes": null
         },
         {
           "command": "lemonfiber up --at-boot",
           "definition": null,
+          "forms": null,
           "guarantees": "brings the stack back after this machine restarts, and says so if it could not",
           "missing": null,
           "name": "boot",
           "output": null,
           "runs": null,
-          "standing": "not-hosted"
+          "standing": "not-hosted",
+          "takes_forms": false,
+          "wakes": null
         },
         {
           "command": "lemonfiber playback-stats record",
           "definition": null,
+          "forms": null,
           "guarantees": "records what the media server plays, for playback statistics",
           "missing": null,
           "name": "playback",
           "output": null,
           "runs": null,
-          "standing": "not-hosted"
+          "standing": "not-hosted",
+          "takes_forms": false,
+          "wakes": null
         },
         {
           "command": "lemonfiber metrics scrape",
           "definition": null,
-          "guarantees": "scrapes each exporter the stack declares, and keeps what it reads",
+          "forms": null,
+          "guarantees": "scrapes each exporter the stack declares and keeps what it reads, and answers the stack's services that reach lemonfiber",
           "missing": null,
           "name": "metrics",
           "output": null,
           "runs": null,
-          "standing": "not-hosted"
+          "standing": "not-hosted",
+          "takes_forms": false,
+          "wakes": null
         },
         {
           "command": "lemonfiber run recyclarr",
           "definition": null,
+          "forms": null,
           "guarantees": "runs recyclarr at the times its schedule names",
           "missing": null,
           "name": "run-recyclarr",
           "output": null,
           "runs": null,
-          "standing": "not-hosted"
+          "standing": "not-hosted",
+          "takes_forms": false,
+          "wakes": null
         }
       ],
       "instruction": null,

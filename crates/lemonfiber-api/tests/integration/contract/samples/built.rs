@@ -295,6 +295,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
                 environment: Some("VPN_COUNTRIES".to_owned()),
                 choices: None,
                 description: Some("The countries the tunnel's server is picked from.".to_owned()),
+                note: None,
             },
             SettingRead {
                 name: "LEMONFIBER_GUIDE_HOURS".to_owned(),
@@ -308,6 +309,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
                     "How many hours ahead the live TV guide shows each channel's programmes."
                         .to_owned(),
                 ),
+                note: None,
             },
         ],
         secrets: vec![SecretRead {
@@ -507,10 +509,15 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 by_hand: "rm -rf '/srv/media/media/tv'".to_owned(),
             }],
         },
-        still_going: vec![lemonfiber_core::model::StillGoing {
-            service: "configarr".to_owned(),
-            stop: "docker stop 1a2b3c4d5e6f".to_owned(),
-        }],
+        still_going: vec![a_run_going()],
+    }
+}
+
+/// A run of a scheduled service that goes on after a stop.
+pub(super) fn a_run_going() -> lemonfiber_core::model::StillGoing {
+    lemonfiber_core::model::StillGoing {
+        service: "configarr".to_owned(),
+        stop: "docker stop 1a2b3c4d5e6f".to_owned(),
     }
 }
 
@@ -705,6 +712,7 @@ pub(super) fn plan() -> Plan {
         running: lemonfiber_core::stack::closure::Running::Unasked,
         vanished: Vec::new(),
         installing: Vec::new(),
+        restarts: Vec::new(),
         offer: None,
     }
 }

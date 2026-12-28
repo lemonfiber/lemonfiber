@@ -40,7 +40,7 @@ fn a_machine(manager: Arc<Fake>) -> Ctx {
 /// beside an install rather than reported by one, and a machine with nowhere to
 /// keep it would read back the default whatever had been asked for.
 fn recording(name: &str, manager: Arc<Fake>) -> Ctx {
-    let dir = lemonfiber_fixtures::scratch::Scratch::unmade(&format!("hosting-{name}"));
+    let dir = lemonfiber_fixtures::scratch::Scratch::new(&format!("hosting-{name}"));
     machine(
         Settings {
             env_file: Some(dir.join(".env")),
@@ -380,6 +380,7 @@ fn every_answer_a_manager_can_give_becomes_one_of_the_six_states() {
             present: true,
         }),
         runs: Some("lemonfiber watch".to_owned()),
+        arguments: vec!["watch".to_owned()],
         output: None,
     };
     assert_eq!(settled(&Held::absent()), Hosting::NotHosted);
@@ -669,3 +670,5 @@ async fn a_job_on_a_platform_with_no_manager_is_listed_as_unsupported() {
         Some(Hosting::Unsupported)
     );
 }
+
+mod again;

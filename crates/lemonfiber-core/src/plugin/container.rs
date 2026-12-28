@@ -115,7 +115,7 @@ pub(crate) fn unit<'a>(
         dns_search: &[],
         hostname: fields.container_hostname.as_deref(),
         granted: &[],
-        reaches_host: crate::notify::events::tells(&placed.speaks) || renders(installed, placed),
+        reaches_host: reaches_host(installed, placed),
         schedule: fields.schedule.as_ref(),
         carried: None,
     }
@@ -136,6 +136,12 @@ fn waits(installed: &Installed, placed: &Placed) -> Vec<String> {
         })
         .cloned()
         .collect()
+}
+
+/// Whether `placed`, a service of `installed`, is given the name containers reach this
+/// machine by: it tells the core what happened, or draws its metrics.
+pub(crate) fn reaches_host(installed: &Installed, placed: &Placed) -> bool {
+    crate::notify::events::tells(&placed.speaks) || renders(installed, placed)
 }
 
 /// Whether `placed` speaks `metrics.render`, or is the upstream a service of `installed`

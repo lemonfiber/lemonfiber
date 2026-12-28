@@ -319,6 +319,52 @@ fn a_service_answering_its_health_over_http_is_checked_where_the_stack_reaches_i
     assert_eq!(check("radarr"), Some(None));
 }
 
+/// Every set of plugins the bundle comes to on a machine: none, every part it installs, and
+/// each plugin it offers on its own.
+fn machines() -> Vec<Vec<Installed>> {
+    let offered = lemonfiber_bundled::PINNED
+        .iter()
+        .filter(|one| one.stage == Some(lemonfiber_bundled::Stage::Offered))
+        .filter_map(|one| lemonfiber_plugin::Manifest::from_toml(one.copy).ok())
+        .map(|manifest| vec![Installed::of(&manifest)]);
+    [Vec::new(), crate::test_support::adapted::installed_parts()]
+        .into_iter()
+        .chain(offered)
+        .collect()
+}
+
+#[test]
+fn every_entry_of_a_service_answering_its_health_over_http_is_given_a_check() {
+    let services = carried();
+    let mut met = 0;
+    for installed in machines() {
+        let shown = listed(&services, &installed);
+        let placed: Vec<_> = installed.iter().flat_map(|one| &one.services).collect();
+        let answering = services
+            .iter()
+            .filter(|one| !placed.iter().any(|placed| placed.service == one.id))
+            .filter(|one| {
+                one.health
+                    .as_ref()
+                    .is_some_and(|health| health.kind == lemonfiber_manifest::HealthKind::Http)
+            })
+            .map(|one| one.name.as_str())
+            .chain(
+                placed
+                    .iter()
+                    .filter(|placed| placed.health.is_some())
+                    .map(|placed| placed.called()),
+            );
+        for name in answering {
+            if let Some(entry) = entry(&shown, name) {
+                met += 1;
+                assert!(entry.check.is_some(), "{name} is given no check");
+            }
+        }
+    }
+    assert!(met > 1, "{met}");
+}
+
 #[test]
 fn the_dashboard_is_told_every_host_an_entry_is_checked_at_and_no_other() {
     let services = changed(carried(), "sonarr", |one| one.health = None);

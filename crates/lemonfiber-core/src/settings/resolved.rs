@@ -25,6 +25,8 @@ pub(crate) struct Resolved {
     nftables: bool,
     coming: Option<crate::topology::Topology>,
     entering: Option<String>,
+    machine: Option<String>,
+    environment: crate::platform::Environment,
 }
 
 impl Resolved {
@@ -60,6 +62,8 @@ impl Resolved {
             coming: manifest
                 .and_then(|manifest| crate::app::project::coming(ctx, manifest, installed)),
             entering: None,
+            machine: crate::app::project::machine_name(ctx),
+            environment: ctx.environment,
             files: files_of(ctx),
             nfs: ctx.settings.nfs.clone(),
             fillers: manifest.map(|manifest| {
@@ -205,6 +209,8 @@ impl Resolved {
                 self.entering.as_deref() == Some(name) || self.recorded.holds_secret(name)
             },
             owner: self.owner,
+            machine: self.machine.as_deref(),
+            environment: self.environment,
         })
     }
 }

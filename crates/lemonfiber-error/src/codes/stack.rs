@@ -186,18 +186,20 @@ codes! {
             the network and why.",
         household: fault,
     }
-    /// Raised where a container a start creates again could not be taken away first.
+    /// Raised where a container a start creates again could not be taken away first, or an
+    /// image the start needs could not be fetched before that.
     CONTAINER_NOT_RENEWED = "STACK-17" {
         severity: Error,
         status: 500,
         since: "0.18.0",
-        meaning: "lemonfiber decides which containers a start creates again and takes each \
-            away before the start, so the program running the project creates it from the \
-            project as written. One could not be taken away, so nothing was started: starting \
-            now would leave it running as it was created, outside the fence or on the image \
-            the project no longer names.",
-        remedy: "Check the container engine is running, then start again. The message names \
-            the services and why.",
+        meaning: "lemonfiber decides which containers a start creates again, fetches each image \
+            the start needs that is not here, and only then takes each of them away, so the \
+            program running the project creates it from the project as written. Where an image \
+            could not be fetched, every container is as it was. Where one could not be taken \
+            away, nothing was started: starting now would leave it running as it was created, \
+            outside the fence or on the image the project no longer names.",
+        remedy: "Check the container engine is running and the image's registry can be reached, \
+            then start again. The message names the services and why.",
         household: fault,
     }
     /// Raised where a start names a service declaring egress no egress can be written for.
@@ -316,6 +318,19 @@ codes! {
             because it may hold something you want to keep.",
         remedy: "Look whether you still need what it holds, then remove it with the command \
             named beside it.",
+        household: fault,
+    }
+    /// Raised where a service running in another's network was left in one that is gone.
+    LEFT_BEHIND = "STACK-26" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Each of these services runs in the network of another, and that other was \
+            started again, after a crash for one, without them. They still run, on a network \
+            that is gone: they reach nothing and nothing reaches them. Nothing leaks. The \
+            message names each and whose network it lost.",
+        remedy: "Run lemonfiber up, which starts each of them again in the network they belong \
+            in.",
         household: fault,
     }
 }

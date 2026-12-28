@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use super::{Paths, METRICS_RENDERER};
+use super::{Paths, METRICS_RENDERER, STACK_LISTENER};
 
 impl Paths {
     /// Where the record of viewing is kept: a file a day, and what the recorder keeps of
@@ -30,5 +30,11 @@ impl Paths {
     #[must_use]
     pub fn metrics_renderer(&self) -> PathBuf {
         self.config.join(METRICS_RENDERER)
+    }
+
+    /// Where the port and the address the stack's services reach the core at are kept.
+    #[must_use]
+    pub fn stack_listener(&self) -> PathBuf {
+        self.config.join(STACK_LISTENER)
     }
 }

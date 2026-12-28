@@ -185,7 +185,12 @@ async fn a_minted_plugin_secret_is_lemonfibers_and_rotating_it_holds_a_new_one()
         "pluginminted",
         &WITH_A_SECRET.replace(r#""of": "komga","#, r#""of": "komga", "minted": true,"#),
     );
-    let ctx = ctx(env.to_path_buf(), Files::empty(), silent());
+    let mut ctx = ctx(env.to_path_buf(), Files::empty(), silent());
+    ctx.seams.engine = std::sync::Arc::new(lemonfiber_fixtures::support::Reporting::holding(
+        &[],
+        lemonfiber_core::ports::docker::Lifecycle::Running,
+        lemonfiber_core::ports::docker::Health::Healthy,
+    ));
 
     let listed = asked(&ctx, Asking::Read).await;
     let line = listed
