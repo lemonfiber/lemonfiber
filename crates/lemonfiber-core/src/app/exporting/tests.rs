@@ -62,6 +62,7 @@ async fn an_export_is_redacted_as_a_bundle_is_and_written_beside_where_the_viewe
     assert!(!written.contains("letmein"), "{written}");
     assert!(written.contains("/api/v3/series?"), "{written}");
     assert!(written.ends_with("done\n"), "{written:?}");
+    assert!(written.starts_with(super::UNREPLACED), "{written:?}");
 }
 
 #[tokio::test]

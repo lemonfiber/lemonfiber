@@ -17,6 +17,10 @@ pub struct RawLogs {
     #[arg(long, short)]
     pub follow: bool,
     /// Read them on a screen that can be scrolled back and filtered.
+    ///
+    /// `e` there writes what is in view to a file, with passwords and keys replaced.
+    /// Titles, names of people and devices, and addresses are not, so read all of it
+    /// before you share it.
     #[arg(long, conflicts_with = "follow")]
     pub watch: bool,
     /// How many existing lines to begin with.
