@@ -37,6 +37,7 @@ pub mod letting;
 pub mod level;
 pub mod outsized;
 pub(crate) mod run;
+pub(crate) mod starting;
 pub mod survey;
 pub mod tally;
 pub mod unpacked;

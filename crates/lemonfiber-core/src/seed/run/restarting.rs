@@ -184,7 +184,7 @@ async fn restart_as(ctx: &Ctx, id: &str, chooser: Chooser) -> Result<(), String>
     crate::app::project::unlinked(ctx, &[id.to_owned()]).map_err(|refused| refused.summary)?;
     crate::app::engine::admitted(ctx, &Action::Restart(vec![id.to_owned()]), None, chooser)
         .map_err(|refused| refused.summary)?;
-    crate::app::room::to_start_again(ctx, &[id.to_owned()], None)
+    crate::space::starting::to_start_again(ctx, &[id.to_owned()], None)
         .await
         .map_err(|refused| refused.summary)?;
     journalled(

@@ -156,7 +156,7 @@ fn needing(ctx: &Ctx, services: &[String]) -> Vec<(String, u64)> {
     };
     register
         .iter()
-        .flat_map(|register| register.installed())
+        .flat_map(crate::plugin::Register::installed)
         .flat_map(|plugin| &plugin.services)
         .filter_map(declared)
         .collect()

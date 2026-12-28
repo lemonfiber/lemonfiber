@@ -103,7 +103,7 @@ pub(crate) async fn renewed(
     if going.is_empty() {
         return Ok(());
     }
-    crate::app::room::to_start_again(ctx, &going, None).await?;
+    crate::space::starting::to_start_again(ctx, &going, None).await?;
     fetched(ctx, &going, scope).await?;
     for guard in &rebuilt {
         ctx.narrator.say(&rebuilding(guard)).await;

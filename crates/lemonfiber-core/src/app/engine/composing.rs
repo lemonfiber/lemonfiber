@@ -217,7 +217,7 @@ pub(super) async fn compose(
     let command = build(&acting, &ctx.settings, &stack, action, ctx.environment);
     let addressed = touched(action, &acting, &project);
     if matches!(action, Action::Restart(_)) {
-        crate::app::room::to_start_again(ctx, &addressed, None).await?;
+        crate::space::starting::to_start_again(ctx, &addressed, None).await?;
     }
     Ok(Composed {
         manifest,

@@ -257,7 +257,7 @@ pub(crate) async fn halt(
     services: &[String],
     wait: Waiting,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    if let Some(short) = crate::app::room::once_stopped(ctx, services).await {
+    if let Some(short) = crate::space::starting::once_stopped(ctx, services).await {
         ctx.narrator.say(&short).await;
     }
     stopped(ctx, forms, services, wait, &Action::Stop(services.to_vec())).await
