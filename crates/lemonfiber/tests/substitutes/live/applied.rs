@@ -170,6 +170,12 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
     let [before, after] = part.metered;
     let metered = super::metered::held(&core, before, &[]);
     assert!(metered.is_ok(), "{metered:?}");
+    let forms = active(&core);
+    assert!(
+        !forms.is_empty(),
+        "no form reads as up over {:?}",
+        part.forms
+    );
     substituted(&core, std::slice::from_ref(substitution));
     for service in substitution.passed_over() {
         assert!(
@@ -178,12 +184,25 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
             substitution.stands_in_for
         );
     }
+    assert_eq!(active(&core), forms, "the forms up are others since");
     held(&core, part.connection);
     let served = served(part.serves, substitution, &household, &core);
     assert!(served.is_ok(), "{substitution:?}: {served:?}");
     let metered = super::metered::held(&core, after, &substitution.passed_over());
     assert!(metered.is_ok(), "{metered:?}");
     undone(&core);
+}
+
+/// Every form `core` reads as up, and nothing where its status names none.
+fn active(core: &Core) -> Vec<String> {
+    core.run(&["status"], "")
+        .said
+        .pointer("/data/active_forms")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|form| form.as_str().map(str::to_owned))
+        .collect()
 }
 
 /// The setting naming the hosts the dashboard `plugin` answers and what it is given to

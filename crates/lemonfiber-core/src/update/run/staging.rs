@@ -476,7 +476,7 @@ async fn answering(ctx: &Ctx, manifest: &Manifest, service: &str) -> (Ending, Op
         .map(|one| one.profile.clone())
         .collect();
     let deadline = ctx.seams.clock.now() + ctx.patience;
-    let beside = crate::app::plugins::profiled(ctx);
+    let beside = crate::app::plugins::read_beside(ctx, manifest);
     loop {
         let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
             return (
