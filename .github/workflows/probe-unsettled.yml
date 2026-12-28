@@ -1,0 +1,82 @@
+name: probe-unsettled
+on:
+  push:
+    branches: [probe/unsettled]
+permissions:
+  contents: read
+concurrency:
+  group: probe-unsettled
+  cancel-in-progress: true
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
+  BENEATH: 3ec7c04b975e125270ea164081399e6e317d5c68
+jobs:
+  compiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - name: Clippy over the whole workspace
+        run: cargo clippy --all-targets --workspace --locked --keep-going -- -D warnings
+      - name: The change beneath it, on its own
+        if: "!cancelled()"
+        run: |
+          set -euo pipefail
+          git checkout -q --detach -f "$BENEATH"
+          git submodule update -q --init --recursive
+          cargo check --workspace --all-targets --locked --keep-going
+  judged:
+    needs: compiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        with:
+          tool: cargo-nextest
+      - name: Generated, beneath and whole
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/generated"; mkdir -p "$out"
+          here=$(git rev-parse HEAD)
+          failed=0
+          for one in beneath:$BENEATH whole:$here; do
+            name=${one%%:*}; sha=${one#*:}
+            git reset -q --hard; git checkout -q --detach -f "$sha"; git submodule update -q --init --recursive
+            (
+              set -e
+              cargo run --quiet --locked --example codes -p lemonfiber -- json > "$RUNNER_TEMP/codes"; cp "$RUNNER_TEMP/codes" contract/codes.json
+              cargo run --quiet --locked --example codes -p lemonfiber -- reference > "$RUNNER_TEMP/codes"; cp "$RUNNER_TEMP/codes" reference/error-codes.md
+              cargo run --quiet --locked --example reference -p lemonfiber
+              cargo run --quiet --locked --example contract -p lemonfiber-api
+              cargo run --quiet --locked --example surface -p lemonfiber-api
+            ) > "$out/$name.log" 2>&1 || { failed=1; echo "== $name FAILED"; }
+            git add -A contract reference
+            git diff --cached --binary -- contract reference > "$out/$name.patch"
+            echo "== $name"; tail -20 "$out/$name.log"; git diff --cached --stat -- contract reference | tail -60
+          done
+          exit $failed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: generated
+          path: ${{ runner.temp }}/generated
+          retention-days: 3
+      - name: Tests
+        if: "!cancelled()"
+        run: cargo nextest run --locked --workspace --no-fail-fast --status-level fail --final-status-level fail
