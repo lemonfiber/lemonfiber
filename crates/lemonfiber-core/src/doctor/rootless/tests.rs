@@ -17,7 +17,7 @@ async fn found(engine: Reporting) -> Option<Verdict> {
 
 #[tokio::test]
 async fn a_rootless_engine_is_a_failure_naming_it_and_the_way_out() {
-    let verdict = found(Reporting::default().rootless(true)).await;
+    let verdict = found(Reporting::default().saying_rootless(true)).await;
 
     let Some(Verdict::Fail(problem)) = verdict else {
         unreachable!("a rootless engine is a failure, not {verdict:?}");
@@ -33,7 +33,7 @@ async fn a_rootless_engine_is_a_failure_naming_it_and_the_way_out() {
 #[tokio::test]
 async fn an_ordinary_engine_passes_and_one_that_does_not_say_is_no_reason_to_stop() {
     assert!(matches!(
-        found(Reporting::default().rootless(false)).await,
+        found(Reporting::default().saying_rootless(false)).await,
         Some(Verdict::Pass { .. })
     ));
     assert!(matches!(

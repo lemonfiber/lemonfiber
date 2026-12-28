@@ -99,7 +99,7 @@ fn up() -> Command {
 #[tokio::test]
 async fn no_start_or_switch_changes_anything_on_a_rootless_engine() {
     let mut machine = Machine::running("unheld-rootless", &[PLAIN], &Proving::fencing());
-    machine.ctx.seams.engine = Arc::new(running(&[PLAIN]).rootless(true));
+    machine.ctx.seams.engine = Arc::new(running(&[PLAIN]).saying_rootless(true));
     let switch = Command::Switch {
         forms: form(),
         offer: None,

@@ -369,7 +369,7 @@ impl Reporting {
 
     /// The same engine, saying whether it is rootless.
     #[must_use]
-    pub const fn rootless(mut self, rootless: bool) -> Self {
+    pub const fn saying_rootless(mut self, rootless: bool) -> Self {
         self.rootless = Some(rootless);
         self
     }

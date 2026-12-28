@@ -15,7 +15,7 @@ fn before() -> Reporting {
 fn after() -> Reporting {
     Reporting::holding(&["radarr"], Lifecycle::Running, Health::Healthy)
         .saying("radarr", "started")
-        .rootless(true)
+        .saying_rootless(true)
 }
 
 /// Whether each answer of `engine` came back, in the order list, exec, stats, logs, and

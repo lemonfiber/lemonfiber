@@ -13,7 +13,9 @@ fn answering(output: ExecOutput) -> Arc<dyn Engine> {
 #[tokio::test]
 async fn what_is_not_a_command_is_the_engines_own_answer() {
     let inside = Inside::around(
-        Arc::new(Reporting::holding(&[], Lifecycle::Running, Health::Healthy).rootless(true)),
+        Arc::new(
+            Reporting::holding(&[], Lifecycle::Running, Health::Healthy).saying_rootless(true),
+        ),
         Arc::new(Ledger::at(std::path::PathBuf::from(
             "/lemonfiber/nowhere/outbound.log",
         ))),
