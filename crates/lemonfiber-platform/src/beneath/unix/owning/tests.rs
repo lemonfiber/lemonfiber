@@ -1,10 +1,11 @@
 use std::os::unix::fs::{symlink, MetadataExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 
+use rustix::fd::AsFd as _;
 use rustix::fs::{lstat, Stat};
 
 use super::super::super::{created, handed, made, make, replaced, rooted, Kept, Refusal};
-use super::{goes_to, hand, handable, handing, heir, own};
+use super::{goes_to, hand, handable, handed_by, handing, heir, own, passed_on, unopened};
 use crate::scratch::Scratch;
 
 /// A service's user and group.
@@ -114,6 +115,8 @@ fn what_is_handed_over_is_what_was_opened_and_a_refusal_names_it() {
     };
 
     assert_eq!(goes_to(&opened, &opened), Ok(None));
+    assert_eq!(passed_on(opened.as_fd(), None), Ok(()));
+    assert_eq!(passed_on(opened.as_fd(), Some(us)), Ok(()));
     assert_eq!(hand(&service, &opened, us), Ok(()));
     assert_eq!(owner(&service), Some(us));
 
@@ -125,6 +128,49 @@ fn what_is_handed_over_is_what_was_opened_and_a_refusal_names_it() {
             matches!(&refused, Err(Refusal::Said(why)) if why.contains("was not handed to 0:0")),
             "{refused:?}"
         );
+    }
+}
+
+/// A directory of root's that anybody may open is root's to hand over and nobody else's.
+#[test]
+fn what_is_roots_is_opened_and_only_root_hands_it_over() {
+    let (_dir, root, _) = stack();
+    let service = root.join("config/service");
+    let as_root = owner(&service).is_some_and(|(uid, _)| uid == 0);
+    let (usr, top) = (Path::new("/usr"), Path::new("/"));
+    assert!(matches!(handing(usr, top), Ok(Some(_))));
+
+    let (path, within) = if as_root {
+        (service.as_path(), root.as_path())
+    } else {
+        (usr, top)
+    };
+    assert_eq!(handed_by(false, path, within, SERVICE), Ok(()));
+    let handed = handed_by(true, path, within, SERVICE);
+    if as_root {
+        assert_eq!(handed, Ok(()));
+        assert_eq!(owner(path), Some(SERVICE));
+    } else {
+        assert!(
+            matches!(&handed, Err(Refusal::Said(why)) if why.contains("was not handed to 1000:1001")),
+            "{handed:?}"
+        );
+    }
+}
+
+#[test]
+fn what_cannot_be_opened_says_why_and_a_link_is_an_escape() {
+    let (_dir, root, _) = stack();
+    let unnamed = handing(&root.join("n".repeat(300)), &root);
+    assert!(matches!(&unnamed, Err(Refusal::Said(why)) if why.contains("was not opened")));
+    assert_eq!(unopened(&root, rustix::io::Errno::LOOP), Refusal::Escaped);
+
+    let as_root = owner(&root).is_some_and(|(uid, _)| uid == 0);
+    for shut in ["/root", "/private/var/root"].map(Path::new) {
+        if !as_root && owner(shut).is_some() {
+            let refused = handing(shut, Path::new("/"));
+            assert!(matches!(&refused, Err(Refusal::Said(why)) if why.contains("was not opened")));
+        }
     }
 }
 
