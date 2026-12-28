@@ -40,6 +40,7 @@ fn moving(plugin: &str, approvals: &[&str]) -> MoveOffered {
     MoveOffered {
         plugin: plugin.to_owned(),
         service: plugin.to_owned(),
+        interrupts: Vec::new(),
         configured_by: None,
         from: None,
         shipped_in: None,
@@ -58,6 +59,9 @@ fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
         changes,
         in_flight: Vec::new(),
         interrupted: Vec::new(),
+        interrupts: Vec::new(),
+        proxy: None,
+        backs_up: false,
         confirmed: false,
         backup: None,
         stack_edits: Vec::new(),

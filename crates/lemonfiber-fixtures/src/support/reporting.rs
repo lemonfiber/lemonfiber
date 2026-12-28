@@ -197,6 +197,15 @@ impl Reporting {
         self
     }
 
+    /// The same engine, with every container running one command of its service once.
+    #[must_use]
+    pub fn running_once(mut self) -> Self {
+        for container in &mut self.containers {
+            container.one_off = true;
+        }
+        self
+    }
+
     /// The same engine, also holding everything another one holds.
     ///
     /// For the machine that is running two Compose projects at once, which is the only

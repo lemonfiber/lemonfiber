@@ -50,6 +50,7 @@ fn read(report: &Report, telling: bool) -> Lines {
         }
     }
     if !report.confirmed {
+        lines.extend(stopping(report));
         lines.extend(transfers(&report.in_flight));
     }
     if current && report.moves.is_empty() && report.moved.is_empty() {
@@ -135,6 +136,28 @@ fn size(jump: Jump) -> &'static str {
         Jump::Patch => "patch",
         Jump::Untellable => "size unknown",
     }
+}
+
+/// What the update stops and starts again, each service by name, and what that means for whoever
+/// opens one by its name.
+fn stopping(report: &Report) -> Lines {
+    let mut lines = Lines::default();
+    if report.interrupts.is_empty() {
+        return lines;
+    }
+    lines.spaced(if report.backs_up {
+        "Everything running stops while the backup is made, and starts again after it:"
+    } else {
+        "Taking them stops these, and starts them again:"
+    });
+    lines.put(format!("  {}", plain(&report.interrupts.join(", "))));
+    if let Some(proxy) = &report.proxy {
+        lines.put(format!(
+            "While {} is stopped, nothing answers at the names your household opens.",
+            plain(proxy)
+        ));
+    }
+    lines
 }
 
 /// What is still coming down, where anything is.

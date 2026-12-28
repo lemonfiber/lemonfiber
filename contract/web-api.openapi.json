@@ -12202,6 +12202,13 @@
               "null"
             ]
           },
+          "interrupts": {
+            "description": "Each service of its own that taking it stops, running or not: after an update's backup,\nonce more until the new copy runs. Empty where an update did not read it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "plugin": {
             "description": "The plugin the bundle installs.",
             "type": "string"
@@ -24054,6 +24061,10 @@
             },
             "type": "array"
           },
+          "backs_up": {
+            "description": "Whether the update makes a backup before anything moves, or would once confirmed:\neverything running stops for as long as that takes.",
+            "type": "boolean"
+          },
           "backup": {
             "description": "Where the backup taken before anything moved was written.",
             "type": [
@@ -24118,6 +24129,13 @@
             },
             "type": "array"
           },
+          "interrupts": {
+            "description": "Each running service the update stops and starts again, counted in [`Self::offer`]: every\none while its backup is made, the updated ones among them, and where it makes none each a\nmove in place takes the place of.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "left_stopped": {
             "description": "Each service the run had to start and stopped again, since it did not run before.",
             "items": {
@@ -24140,7 +24158,7 @@
             "type": "array"
           },
           "offer": {
-            "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, named so that an update carrying it back takes those\nsteps or is refused.",
+            "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, and each service the update stops, named so that an update\ncarrying it back takes those steps and stops those services or is refused.",
             "type": "string"
           },
           "proved": {
@@ -24149,6 +24167,13 @@
               "$ref": "#/components/schemas/PluginProving"
             },
             "type": "array"
+          },
+          "proxy": {
+            "description": "The one of [`Self::interrupts`] that answers at the household's names, where one does:\nnone of them answers while it is stopped.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "pulled_into": {
             "anyOf": [
@@ -24234,6 +24259,7 @@
           "state",
           "changes",
           "in_flight",
+          "backs_up",
           "confirmed",
           "stack_edits",
           "applied",

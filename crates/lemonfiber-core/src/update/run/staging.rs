@@ -30,7 +30,7 @@ use crate::update::{self, Applied, Change, Ending, Reversal};
 
 use crate::app::{engine, Ctx};
 
-use super::{named, resting, still_transferring, Report, Underway};
+use super::{named, resting, still_transferring, stopping, Report, Underway};
 use crate::space::run as space;
 
 /// The operation a stack update is recorded under.
@@ -60,20 +60,17 @@ pub(super) async fn apply(
     // for rather than outside it.
     engine::verified(ctx).await?;
 
-    let taking = ordered(manifest, &changes);
-    if taking.is_empty() && !bringing {
-        return Ok(Report::proposed(changes, Vec::new(), true));
-    }
-    // Built while nothing has been touched, so a stack that cannot be resolved or
-    // written stops the run before the first service is stopped rather than after a
-    // backup has been taken and half of them have moved.
-    let (taking, held) = steps(ctx, manifest, taking).await?;
+    let (held, taking) = taken(ctx, manifest, &changes);
     if taking.is_empty() && !bringing {
         return Ok(Report {
             held,
             ..Report::proposed(changes, Vec::new(), true)
         });
     }
+    // Built while nothing has been touched, so a stack that cannot be resolved or
+    // written stops the run before the first service is stopped rather than after a
+    // backup has been taken and half of them have moved.
+    let taking = steps(ctx, taking).await?;
 
     // Asked before anything stops, because stopping is what would interrupt them.
     let active = named(&engine::in_flight(ctx, &[], &[]).await);
@@ -105,6 +102,7 @@ pub(super) async fn apply(
         halted,
         first,
         stayed_down,
+        interrupts,
     } = run?;
 
     // Recorded before the report is built, so a run that is reported is a run that is
@@ -125,6 +123,9 @@ pub(super) async fn apply(
         changes,
         in_flight: active,
         interrupted,
+        interrupts,
+        proxy: None,
+        backs_up: true,
         confirmed: true,
         backup: Some(backup),
         stack_edits: edits,
@@ -173,6 +174,18 @@ fn recorded(applied: &[Applied], backup: &str, at: Instant) -> Vec<Journalled> {
         .collect()
 }
 
+/// Whether a confirmed run over `changes` stops the stack for its backup: there is a step it
+/// takes, or it is `bringing` a plugin along.
+pub(super) fn stops(ctx: &Ctx, manifest: &Manifest, changes: &[Change], bringing: bool) -> bool {
+    bringing || !taken(ctx, manifest, changes).1.is_empty()
+}
+
+/// Each service one of `changes` moves that the stack holds back, which no run takes, and
+/// every change a run takes.
+fn taken(ctx: &Ctx, manifest: &Manifest, changes: &[Change]) -> (Vec<String>, Vec<Change>) {
+    held_apart(ordered(manifest, changes), engine::held_now(ctx, manifest))
+}
+
 /// The changes worth taking, in the order the manifest declares their services.
 ///
 /// A step lemonfiber refuses is left out rather than attempted: the database has
@@ -206,18 +219,12 @@ struct Step {
     renewal: engine::Renewal,
 }
 
-/// Each change with the invocation that takes it, or why none could be built; and each
-/// service a change moves that the stack holds back, which no step takes.
+/// Each change with the invocation that takes it, or why none could be built.
 ///
 /// # Errors
 ///
 /// Returns the [`Problem`] for a stack that cannot be resolved or written.
-async fn steps(
-    ctx: &Ctx,
-    manifest: &Manifest,
-    taking: Vec<Change>,
-) -> Result<(Vec<Step>, Vec<String>), Box<Problem>> {
-    let (held, taking) = held_apart(taking, engine::held_now(ctx, manifest));
+async fn steps(ctx: &Ctx, taking: Vec<Change>) -> Result<Vec<Step>, Box<Problem>> {
     let mut steps = Vec::with_capacity(taking.len());
     for change in taking {
         let started = Action::Start(vec![change.service.clone()]);
@@ -228,7 +235,7 @@ async fn steps(
             renewal: invocation.renewal,
         });
     }
-    Ok((steps, held))
+    Ok(steps)
 }
 
 /// Each service of `taking` that `held` says the stack holds back, and every change to
@@ -257,6 +264,8 @@ struct Ran {
     first: crate::model::FirstStart,
     /// Each service the run stopped that is held back from every start, and why.
     stayed_down: Vec<crate::model::Unran>,
+    /// Each service the run stopped for the backup.
+    interrupts: Vec<String>,
 }
 
 /// Stop, capture, and move — the three that must happen in that order — then start again
@@ -270,6 +279,7 @@ async fn moved(
 ) -> Result<Ran, Box<Problem>> {
     fetched(ctx, taking).await;
     let before = engine::Containers::read(ctx).await;
+    let interrupts = stopping::every(&before);
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;
     // The safety net, and a precondition rather than an offer: a capture that will
     // not write is a refusal here, so nothing opens its state on a newer binary
@@ -290,7 +300,7 @@ async fn moved(
         .iter()
         .map(|step| step.change.service.clone())
         .collect();
-    let returning = engine::returning(ctx, manifest, before.living());
+    let returning = engine::returning(ctx, manifest, interrupts.iter().cloned());
     let halted = if halted.is_some() || returning.is_empty() {
         halted
     } else {
@@ -314,6 +324,7 @@ async fn moved(
         halted,
         first,
         stayed_down: engine::held_among(ctx, manifest, stopped),
+        interrupts,
     })
 }
 

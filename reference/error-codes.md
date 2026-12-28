@@ -784,8 +784,8 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `UPDATE-1` | `NOT_CHECKED` | error | 1 | 500 | 0.14.0 | Raised when what this machine has pulled could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `UPDATE-2` | `NO_SUCH_SERVICE` | error | 1 | 500 | 0.14.0 | Raised when the service an update was narrowed to is not one the stack declares. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `UPDATE-3` | `STILL_TRANSFERRING` | warning | 1 | 500 | 0.14.0 | Raised when transfers are still in flight and the run was not asked to wait. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `UPDATE-2` | `NO_SUCH_SERVICE` | error | 1 | 404 | 0.14.0 | Raised when the service an update was narrowed to is not one the stack declares. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `UPDATE-3` | `STILL_TRANSFERRING` | warning | 1 | 409 | 0.14.0 | Raised when transfers are still in flight and the run was told neither to wait nor to interrupt them. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UPDATE-4` | `CAPTURE_LEFT_IT_DOWN` | error | 1 | 500 | 0.14.0 | Raised when the stack came down for a backup that was not made, and something of it would not start again. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UPDATE-5` | `UPDATE_MOVED` | warning | 1 | 400 | 0.18.0 | Raised where an update names an offer that is not the one a fresh look at the releases builds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UPDATE-6` | `BACKUP_NOT_MADE` | error | 1 | 500 | 0.20.0 | Raised when the stack came down for a backup that was not made, and runs again. | A fault of the stack: not working right now, with whoever runs the house told. |
