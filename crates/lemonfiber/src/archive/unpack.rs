@@ -122,7 +122,8 @@ pub(super) fn stage(
     Ok(())
 }
 
-/// `entry` written as the file `out`, made new, with the time it was last changed.
+/// `entry` written as the file `out`, made new, with the time it was last changed where the
+/// machine can hold it.
 ///
 /// Its owner's bits alone are kept of the mode the archive says, so nothing lands readable
 /// or writable by anybody else whatever the archive claimed: `config/.env` carries the VPN
@@ -133,7 +134,9 @@ fn put(entry: &mut tar::Entry<'_, impl std::io::Read>, out: &Path) -> std::io::R
     let _ = fs::remove_file(out);
     let mut made = created(out, mode)?;
     std::io::copy(entry, &mut made)?;
-    made.set_modified(UNIX_EPOCH + changed)
+    UNIX_EPOCH
+        .checked_add(changed)
+        .map_or(Ok(()), |at| made.set_modified(at))
 }
 
 /// Whether an archive-relative path stays within the tree it unpacks into: a
