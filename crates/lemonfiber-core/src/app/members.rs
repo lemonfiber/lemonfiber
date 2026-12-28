@@ -42,7 +42,7 @@ pub fn vouched_for(ctx: &Ctx, id: &str) -> bool {
         return false;
     }
     if let Some(taken_up) = offers.get(id) {
-        let _ = record::changed(ctx, RECORD, |held: &mut Offers| {
+        let _ = record::changed(ctx, RECORD, &mut |held: &mut Offers| {
             held.retain(|one, offer| one != id || offer != taken_up);
         });
     }
@@ -69,10 +69,10 @@ pub fn claim_spent(ctx: &Ctx, id: &str) {
     let Some(spent) = offers.get(id).and_then(|offer| offer.claim.as_ref()) else {
         return;
     };
-    let _ = record::changed(ctx, RECORD, |held: &mut Offers| {
-        if let Some(offer) = held.get_mut(id) {
-            offer.claim.take_if(|claim| &*claim == spent);
-        }
+    let _ = record::changed(ctx, RECORD, &mut |held: &mut Offers| {
+        let _ = held
+            .get_mut(id)
+            .and_then(|offer| offer.claim.take_if(|claim| &*claim == spent));
     });
 }
 

@@ -118,16 +118,16 @@ pub(crate) fn keep<T: Serialize + DeserializeOwned>(
 /// Change the record kept beside the environment file, held from the reading to the writing,
 /// so what another act wrote to it in between is changed rather than written over.
 ///
-/// What `change` answers is handed back. A record it leaves as it was is not written.
+/// A record `change` leaves as it was is not written.
 ///
 /// # Errors
 ///
 /// Where there is nowhere configured to keep it, or it cannot be held, read or written.
-pub(crate) fn changed<T, Said>(
+pub(crate) fn changed<T>(
     ctx: &Ctx,
     name: &str,
-    change: impl FnOnce(&mut T) -> Said,
-) -> Result<Said, Box<Problem>>
+    change: &mut dyn FnMut(&mut T),
+) -> Result<(), Box<Problem>>
 where
     T: Clone + Default + PartialEq + Serialize + DeserializeOwned,
 {
@@ -140,11 +140,11 @@ where
     })?;
     let before: T = read(Some(&path))?;
     let mut value = before.clone();
-    let said = change(&mut value);
-    if value != before {
-        keep(Some(&path), &value)?;
+    change(&mut value);
+    if value == before {
+        return Ok(());
     }
-    Ok(said)
+    keep(Some(&path), &value)
 }
 
 /// Why the record at `path` may not be written over, where it may not.

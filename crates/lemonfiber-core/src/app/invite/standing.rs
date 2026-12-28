@@ -162,21 +162,20 @@ pub(crate) async fn take_back(
     let now = run_out(&due, ctx.hours_ago(HOURS_TO_CLAIM));
     for Offered { member, .. } in now.withdrawn {
         let done = server.withdraw(&member.id).await.is_ok();
-        let said = if done {
-            &mut taken.withdrawn
-        } else {
-            &mut taken.refused
-        };
-        said.push(member.name);
+        filed(member.name, done, &mut taken.withdrawn, &mut taken.refused);
     }
     for Offered { member, .. } in now.suspended {
         let done = server.suspend(&member.id).await.is_ok();
-        let said = if done {
-            &mut taken.suspended
-        } else {
-            &mut taken.refused
-        };
-        said.push(member.name);
+        filed(member.name, done, &mut taken.suspended, &mut taken.refused);
     }
     taken
+}
+
+/// File `name` under what became of it.
+fn filed(name: String, done: bool, gone: &mut Vec<String>, refused: &mut Vec<String>) {
+    if done {
+        gone.push(name);
+    } else {
+        refused.push(name);
+    }
 }

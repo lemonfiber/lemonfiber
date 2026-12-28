@@ -28,15 +28,15 @@ pub(super) fn recorded_now(ctx: &Ctx, held: &Held, member: &Member) -> bool {
         decline: None,
         claim: None,
     };
-    crate::app::record::changed(ctx, RECORD, |offers: &mut Offers| {
-        if let Some(household) = &held.household {
-            let seen = Seen {
-                household,
-                offers: &held.offers,
-            };
-            closed(offers, &seen, offer.offered);
+    let seen = held.household.as_ref().map(|household| Seen {
+        household,
+        offers: &held.offers,
+    });
+    crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
+        if let Some(seen) = &seen {
+            closed(offers, seen, offer.offered);
         }
-        offers.insert(member.id.clone(), offer);
+        offers.insert(member.id.clone(), offer.clone());
     })
     .is_ok()
 }

@@ -326,62 +326,9 @@ async fn a_plugin_speaking_no_contract_is_not_asked_even_standing_in() {
     }
 }
 
-/// A decline service keeping every table it is handed. While it takes the first, an offer to
-/// `bo` is recorded.
-struct Interrupted {
-    ctx: crate::app::Ctx,
-    tables: std::sync::Mutex<Vec<Vec<String>>>,
-}
-
-#[async_trait::async_trait]
-impl crate::ports::service::Declining for Interrupted {
-    async fn hold(&self, _: &str, _: &[String]) -> Result<(), crate::ports::service::Failure> {
-        unreachable!("handing the invitations over holds no key")
-    }
-
-    async fn held(
-        &self,
-    ) -> Result<Option<crate::ports::service::KeyHeld>, crate::ports::service::Failure> {
-        unreachable!("handing the invitations over asks for no key")
-    }
-
-    async fn apply_invitations(
-        &self,
-        table: &crate::ports::service::Invitations,
-    ) -> Result<(), crate::ports::service::Failure> {
-        let named = table.invitations.iter().map(|one| one.name.clone());
-        if let Ok(mut tables) = self.tables.lock() {
-            tables.push(named.collect());
-        }
-        let _ = crate::app::record::changed(&self.ctx, super::RECORD, |offers: &mut Offers| {
-            offers.insert("11".to_owned(), offer(Some("bo-token")));
-        });
-        Ok(())
-    }
-
-    async fn refusals(
-        &self,
-    ) -> Result<Vec<crate::ports::service::Declined>, crate::ports::service::Failure> {
-        unreachable!("handing the invitations over asks for no refusal")
-    }
-
-    async fn lapses(
-        &self,
-    ) -> Result<Vec<crate::ports::service::Lapsed>, crate::ports::service::Failure> {
-        unreachable!("handing the invitations over asks for no lapse")
-    }
-
-    async fn page(&self) -> Result<String, crate::ports::service::Failure> {
-        unreachable!("handing the invitations over asks for no page")
-    }
-}
-
-/// The tables a decline service is handed for `ana`'s offer, with the media server answering
-/// who is in the household with `household`, and an offer to `bo` recorded in between.
-async fn tables_handed_over(
-    tag: &str,
-    household: lemonfiber_fixtures::http::Answer,
-) -> (Option<()>, Vec<Vec<String>>) {
+/// Whom a decline service is handed for `ana`'s offer, with the media server answering who is
+/// in the household with `household`, and an offer to `bo` recorded in between.
+async fn handed_over(tag: &str, household: lemonfiber_fixtures::http::Answer) -> Vec<String> {
     use crate::test_support::media;
     let scratch = lemonfiber_fixtures::scratch::Scratch::named(&format!("handed-over-{tag}"));
     let _ = std::fs::create_dir_all(&scratch);
@@ -404,20 +351,24 @@ async fn tables_handed_over(
     let Some(server) = crate::app::members::household(&ctx).await else {
         unreachable!("a stack whose media server moved in has a household")
     };
-    let service = Interrupted {
-        ctx,
-        tables: std::sync::Mutex::default(),
-    };
+    let both: Offers = ana
+        .into_iter()
+        .chain([("11".to_owned(), offer(Some("bo-token")))])
+        .collect();
+    let record = scratch.join(super::RECORD);
+    let service = Decline::default()
+        .meanwhile(move || assert!(crate::app::record::keep(Some(&record), &both).is_ok()));
 
-    let handed = super::handed_over(
-        &service.ctx,
-        server.as_ref(),
-        &service,
-        &member("9", "ana", false),
-    )
-    .await;
+    let handed =
+        super::handed_over(&ctx, server.as_ref(), &service, &member("9", "ana", false)).await;
 
-    (handed, service.tables.into_inner().unwrap_or_default())
+    let table = service.invitations();
+    assert_eq!(handed.is_some(), table.is_some());
+    table
+        .into_iter()
+        .flat_map(|table| table.invitations)
+        .map(|one| one.name)
+        .collect()
 }
 
 /// An offer recorded while the table is handed over is in the one handed over last.
@@ -425,23 +376,17 @@ async fn tables_handed_over(
 async fn an_offer_recorded_meanwhile_is_handed_over_too() {
     let household = crate::test_support::media::answered(&[member("11", "bo", false)]);
 
-    let (handed, tables) = tables_handed_over("meanwhile", household).await;
+    let mut handed = handed_over("meanwhile", household).await;
+    handed.sort();
 
-    assert!(handed.is_some());
-    assert_eq!(
-        tables.iter().map(Vec::len).collect::<Vec<_>>(),
-        [1, 2],
-        "{tables:?}"
-    );
+    assert_eq!(handed, ["ana", "bo"]);
 }
 
 /// With no household to read, the service keeps the table it holds rather than one that
 /// names nobody else.
 #[tokio::test]
 async fn nothing_is_handed_over_where_the_household_cannot_be_read() {
-    let (handed, tables) =
-        tables_handed_over("unread", crate::test_support::media::refusing()).await;
+    let handed = handed_over("unread", crate::test_support::media::refusing()).await;
 
-    assert!(handed.is_none());
-    assert!(tables.is_empty(), "{tables:?}");
+    assert!(handed.is_empty(), "{handed:?}");
 }

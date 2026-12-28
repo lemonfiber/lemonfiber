@@ -252,7 +252,7 @@ fn close_taken_up(ctx: &Ctx, seen: &Seen<'_>, removed: &BTreeMap<String, String>
         ..*seen
     };
     let now = ctx.stamp();
-    let _ = crate::app::record::changed(ctx, RECORD, |offers: &mut Offers| {
+    let _ = crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
         closed(offers, &seen, now);
     });
 }

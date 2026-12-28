@@ -124,25 +124,30 @@ fn keeping_in(scratch: &lemonfiber_fixtures::scratch::Scratch) -> crate::app::Ct
         .build()
 }
 
-/// What another act wrote is what is changed, and what `change` answers comes back.
+/// What another act wrote is what is changed, and a record left as it was is not written.
 #[test]
 fn a_change_is_made_to_the_record_as_it_stands() {
     let scratch = lemonfiber_fixtures::scratch::Scratch::named("record-changed");
     let ctx = keeping_in(&scratch);
     for each in ["one", "two"] {
-        let said = changed(&ctx, "record.json", |held: &mut BTreeSet<String>| {
-            held.insert(each.to_owned())
+        let said = changed(&ctx, "record.json", &mut |held: &mut BTreeSet<String>| {
+            held.insert(each.to_owned());
         });
-        assert!(said.is_ok_and(|inserted| inserted));
+        assert!(said.is_ok());
     }
+    let record = scratch.join("record.json");
+    assert!(std::fs::write(&record, r#"[ "one", "two" ]"#).is_ok());
 
-    let left = changed(&ctx, "record.json", |held: &mut BTreeSet<String>| {
-        held.clone()
+    let mut left = Vec::new();
+    let said = changed(&ctx, "record.json", &mut |held: &mut BTreeSet<String>| {
+        left.extend(held.iter().cloned());
     });
 
+    assert!(said.is_ok());
+    assert_eq!(left, ["one", "two"]);
     assert_eq!(
-        left.unwrap_or_default().into_iter().collect::<Vec<_>>(),
-        ["one", "two"]
+        std::fs::read_to_string(&record).unwrap_or_default(),
+        r#"[ "one", "two" ]"#
     );
 }
 
@@ -151,8 +156,8 @@ fn a_change_is_made_to_the_record_as_it_stands() {
 #[test]
 fn a_record_that_cannot_be_held_or_read_is_not_changed() {
     let change = |ctx: &crate::app::Ctx| {
-        changed(ctx, "record.json", |held: &mut BTreeSet<String>| {
-            held.insert("one".to_owned())
+        changed(ctx, "record.json", &mut |held: &mut BTreeSet<String>| {
+            held.insert("one".to_owned());
         })
     };
     let nowhere = crate::test_support::a_context()

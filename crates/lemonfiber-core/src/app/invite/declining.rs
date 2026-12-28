@@ -201,10 +201,12 @@ pub(super) async fn issued(
     let service = service(&manifest.services)?;
     let declining = asked(ctx, &crate::app::targets::fillers_here(ctx, manifest)).await?;
     let token = minted(ctx)?;
-    crate::app::record::changed(ctx, RECORD, |offers: &mut Offers| {
-        with_token(offers, &member.id, &token)
+    let mut tokened = None;
+    crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
+        tokened = with_token(offers, &member.id, &token);
     })
-    .ok()??;
+    .ok()?;
+    tokened?;
     handed_over(ctx, server, declining.as_ref(), member).await?;
     address(ctx, service, declining.as_ref(), &token).await
 }

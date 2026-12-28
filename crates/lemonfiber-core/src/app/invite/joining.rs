@@ -56,11 +56,12 @@ pub(super) async fn joining(ctx: &Ctx, member: &Member, standing: InvitationStan
 /// the offer lapses; nothing where any step could not be taken.
 fn claimed(ctx: &Ctx, member: &str) -> Option<(Instant, Option<String>)> {
     let token = super::declining::minted(ctx)?;
-    let expires = crate::app::record::changed(ctx, RECORD, |offers: &mut Offers| {
-        with_claim(offers, member, &token)
+    let mut lapses = None;
+    crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
+        lapses = with_claim(offers, member, &token);
     })
-    .ok()??;
-    Some((expires, Some(token)))
+    .ok()?;
+    lapses.map(|lapses| (lapses, Some(token)))
 }
 
 /// Put `token`'s hash on `member`'s offer, which must already be recorded, and say when that

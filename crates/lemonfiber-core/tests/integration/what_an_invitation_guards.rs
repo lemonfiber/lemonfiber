@@ -83,7 +83,7 @@ struct Answers {
     /// Putting an account where its person can claim it: the new offer's, or `fay`'s
     /// after a reset.
     readying: Answer,
-    /// Taking an account back.
+    /// Taking an account back: removing it, or switching it off.
     taking_back: Answer,
     /// Narrowing `ed`, whose offer still stands.
     narrowing: Answer,
@@ -111,7 +111,11 @@ fn a_server(answers: Answers) -> Arc<Fake> {
     let mut routes = vec![
         (media::identity("when_invited"), vec![answers.recorded]),
         (media::identity("claimable"), vec![answers.readying]),
-        (media::identity("withdraw"), vec![answers.taking_back]),
+        (
+            media::identity("withdraw"),
+            vec![answers.taking_back.clone()],
+        ),
+        (media::identity("suspend"), vec![answers.taking_back]),
         (media::identity("allow"), vec![answers.narrowing]),
         (media::identity("invite"), vec![media::answered(&dee)]),
     ];
@@ -639,23 +643,14 @@ async fn an_invitation_that_could_not_be_taken_back_is_said() {
         unreachable!("the household was read");
     };
 
-    assert!(
-        report
-            .noted
-            .iter()
-            .any(|finding| finding
-                .starts_with("bo's invitation ran out and could not be taken back")),
-        "{:?}",
-        report.noted
-    );
-    assert!(
-        report
-            .noted
-            .iter()
-            .all(|finding| !finding.starts_with("cy's")),
-        "{:?}",
-        report.noted
-    );
+    for name in ["bo", "cy"] {
+        let said = format!("{name}'s invitation ran out and could not be taken back");
+        assert!(
+            report.noted.iter().any(|note| note.starts_with(&said)),
+            "{name}: {:?}",
+            report.noted
+        );
+    }
 }
 
 /// `fay` was offered an account and has claimed it in time; `owner`'s offer ran out and

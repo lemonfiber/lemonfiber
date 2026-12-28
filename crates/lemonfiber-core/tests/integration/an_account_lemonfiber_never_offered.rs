@@ -180,7 +180,8 @@ fn inviting(name: &str) -> Command {
 
 /// Neither of them is taken back by a reading of the household, by a member reading their
 /// own, or by an invitation to somebody else, whether the record is empty, cannot be read
-/// or names somebody else.
+/// or names somebody else. The account an invitation makes and cannot write down is `4`,
+/// which it takes back itself.
 #[tokio::test]
 async fn nothing_takes_back_an_account_lemonfiber_never_offered() {
     let elsewhere = offered_in_january(&["12"]);
@@ -201,7 +202,9 @@ async fn nothing_takes_back_an_account_lemonfiber_never_offered() {
             )
             .await;
 
-            assert!(ran.taken().is_empty(), "{record:?}: {:?}", ran.taken());
+            let mut taken = ran.taken();
+            taken.retain(|id| id != "4");
+            assert!(taken.is_empty(), "{record:?}: {taken:?}");
         }
     }
 }
