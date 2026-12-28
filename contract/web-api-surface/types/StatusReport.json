@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "low": {
+      "type": [
+        "array[ref:Volume]"
+      ],
+      "required": false
+    },
     "marked": {
       "type": [
         "array[ref:PluginMark]"

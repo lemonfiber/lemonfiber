@@ -409,9 +409,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(autostart),
         Box::new(bindings),
         Box::new(storage),
-        Box::new(crate::doctor::services_room::ServicesRoomCheck::new(
-            ctx.clone(),
-        )),
         Box::new(vpn),
         Box::new(credentials),
         Box::new(indexer),
@@ -438,9 +435,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(moves),
     ];
     checks.extend(waiting_on_the_operator(ctx, manifest));
-    checks.push(Box::new(crate::doctor::standing::StandingCheck::new(
-        ctx.clone(),
-    )));
+    checks.extend(on_their_feet(ctx));
     checks.push(Box::new(permissions));
     checks.push(Box::new(overlay));
     checks.extend(reached_through_the_proxy(ctx, stack));
@@ -464,6 +459,17 @@ fn waiting_on_the_operator(
         Box::new(crate::doctor::withheld::WithheldCheck::new(Arc::new(
             crate::app::plugins::granting::OperatorsWaiting::of(ctx, manifest),
         ))),
+    ]
+}
+
+/// Whether each service stays up, and whether the disk they keep their own files on has room
+/// for one to start again.
+fn on_their_feet(ctx: &Ctx) -> [Box<dyn Check>; 2] {
+    [
+        Box::new(crate::doctor::standing::StandingCheck::new(ctx.clone())),
+        Box::new(crate::doctor::services_room::ServicesRoomCheck::new(
+            ctx.clone(),
+        )),
     ]
 }
 

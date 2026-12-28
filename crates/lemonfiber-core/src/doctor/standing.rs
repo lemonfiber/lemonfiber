@@ -40,6 +40,20 @@ impl StandingCheck {
         Self { ctx, again: AGAIN }
     }
 
+    /// What the services come to, with what the disk says where one is down.
+    async fn judged(&self) -> Verdict {
+        let read = self.read().await;
+        let is_down = read
+            .as_ref()
+            .is_some_and(|services| services.iter().any(down));
+        let because = if is_down {
+            crate::space::run::no_room_to_start(&self.ctx).await
+        } else {
+            None
+        };
+        verdict(read.as_deref(), because.as_deref())
+    }
+
     /// The services as they stand, looked at again while one starts and none has fallen, and
     /// nothing where they cannot be read.
     async fn read(&self) -> Option<Vec<Service>> {
@@ -71,18 +85,11 @@ impl Check for StandingCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
-        let read = self.read().await;
-        let because = match &read {
-            Some(services) if services.iter().any(down) => {
-                crate::space::run::no_room_to_start(&self.ctx).await
-            }
-            _ => None,
-        };
         vec![Finding::in_category(
             Category::Services,
             CHECK,
             TITLE,
-            verdict(read.as_deref(), because.as_deref()),
+            self.judged().await,
         )]
     }
 }

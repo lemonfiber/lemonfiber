@@ -6316,6 +6316,43 @@
           }
         ]
       },
+      "Down": {
+        "description": "A service a start brought up that did not stay up.",
+        "properties": {
+          "because": {
+            "description": "What the disk it keeps its files on says of it, where that is too full to start on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "What it is called in front of an operator.",
+            "type": "string"
+          },
+          "restarting": {
+            "description": "Whether it keeps being started again, rather than having stopped with an error.",
+            "type": "boolean"
+          },
+          "said": {
+            "description": "The last lines it wrote, each value the secret store holds withheld.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "name",
+          "restarting"
+        ],
+        "type": "object"
+      },
       "Downloader": {
         "description": "One download client, and whether it is paused.",
         "properties": {
@@ -10207,6 +10244,13 @@
               }
             ],
             "description": "What those services amount to, as one word."
+          },
+          "down": {
+            "description": "Each service this start brought up that did not stay up. Where one is named, the start\ndid not succeed.",
+            "items": {
+              "$ref": "#/components/schemas/Down"
+            },
+            "type": "array"
           },
           "fencing": {
             "description": "Why the addresses of the engine's host were not asked or not kept for a fence, where\na service is fenced and they were not; on a rehearsal, that a start asks the engine\nfirst. Absent for every other action.",
@@ -24523,6 +24567,13 @@
             "description": "The forms asked about; empty means the whole stack was.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "low": {
+            "description": "Each disk that is low, fullest first: the films', and the one the services keep their\nconfiguration and databases on. One disk holding both is in it once.",
+            "items": {
+              "$ref": "#/components/schemas/Volume"
             },
             "type": "array"
           },
