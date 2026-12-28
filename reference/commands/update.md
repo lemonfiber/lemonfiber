@@ -71,17 +71,17 @@ Options:
       --interrupt
           Interrupt anything still downloading, rather than being refused over it
 
-      --offer <NAME>
-          The offer being answered, as the rehearsal printed it. An update carrying one is refused where the steps it would take are no longer those
-
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one
 
-      --approve <VALUE@DESTINATION>
-          A privileged shape a move in place would have a service take, or anything else its install's reading lists to approve, approved as itself apart from the offer, as `SHAPE@SERVICE`. Once for each
-
       --config-dir <PATH>
           Keep lemonfiber's own configuration under a directory of your own
+
+      --offer <NAME>
+          The offer being answered, as the rehearsal printed it. An update carrying one is refused where the steps it would take are no longer those
+
+      --approve <VALUE@DESTINATION>
+          A privileged shape a move in place would have a service take, or anything else its install's reading lists to approve, approved as itself apart from the offer, as `SHAPE@SERVICE`. Once for each
 
       --data-dir <PATH>
           Keep lemonfiber's own data under a directory of your own

@@ -23931,6 +23931,13 @@
             },
             "type": "array"
           },
+          "interrupted": {
+            "description": "Each download the run interrupted, as it was asked to, named as `in_flight` names\none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "left_stopped": {
             "description": "Each service the run had to start and stopped again, since it did not run before.",
             "items": {
@@ -40875,6 +40882,11 @@
                   "confirm": {
                     "default": false,
                     "description": "Whether a cost the action would incur was agreed to in advance.",
+                    "type": "boolean"
+                  },
+                  "interrupt": {
+                    "default": false,
+                    "description": "Whether anything still downloading is interrupted, which an update asks to be told.",
                     "type": "boolean"
                   },
                   "offer": {
