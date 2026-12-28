@@ -60,6 +60,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
                 from_version: "0.7.0".to_owned(),
                 relocated: None,
                 keys_again: Vec::new(),
+                claims_revoked: Vec::new(),
                 reseeding: false,
             }),
         }))),

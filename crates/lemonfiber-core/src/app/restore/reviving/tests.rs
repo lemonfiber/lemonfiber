@@ -3,12 +3,17 @@ use std::path::{Path, PathBuf};
 use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::Standing;
+use super::{amended, Landed, Standing};
+use crate::app::restore::refused::Refused;
+use crate::app::Ctx;
 use crate::config::paths::{METRICS_RENDERER, NOTIFY_EVENTS};
+use crate::error::Problem;
 use crate::instant::Instant;
+use crate::journal::Kind;
 use crate::keys::{Claim, Kept, Minter, Purpose, Record, Scope, Secret, FILE};
 use crate::notify::events::Keyed;
 use crate::ports::digest::sha256;
+use crate::test_support::a_context;
 
 /// When the restore began.
 const NOW: Instant = Instant::from_seconds(900);
@@ -84,6 +89,49 @@ impl Restoring {
         standing
             .correcting
             .staged(&[(self.config.clone(), self.copy.clone())])
+    }
+
+    /// Where the journal is once the restore landed.
+    fn journal(&self) -> PathBuf {
+        self.config.join("journal.json")
+    }
+
+    /// What this restore came to, what is staged put in place of what stood.
+    async fn landed(&self, standing: &Standing) -> Result<Landed, Box<Problem>> {
+        standing.landed(&self.ctx(), &self.journal()).await
+    }
+
+    fn ctx(&self) -> Ctx {
+        let mut ctx = a_context().build();
+        ctx.settings.env_file = Some(self.config.join(".env"));
+        ctx
+    }
+
+    /// Put each file of the staged copy in place, as a restore that lands does.
+    fn committed(&self) {
+        for entry in std::fs::read_dir(&self.copy)
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            assert!(std::fs::rename(entry.path(), self.config.join(entry.file_name())).is_ok());
+        }
+    }
+
+    /// Every key the journal says was revoked.
+    fn journaled(&self) -> Vec<String> {
+        crate::app::recover::journal_at(&self.journal())
+            .map(|journal| {
+                journal
+                    .changes()
+                    .iter()
+                    .filter_map(|change| match &change.kind {
+                        Kind::KeyRevoked { name, .. } => Some(name.clone()),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 }
 
@@ -162,13 +210,13 @@ async fn a_revoked_key_the_backup_never_held_stays_on_the_record() {
     assert_eq!(kept.keys.len(), 2);
 }
 
-#[tokio::test]
-async fn a_claim_the_backup_holds_uncollected_comes_back_revoked() {
+/// A claim, and the key `name` waiting to be collected with it.
+fn waiting(name: &str) -> (Claim, Record) {
     let Some(claim) = Claim::mint(&Chance::turning(4)) else {
         unreachable!("no randomness")
     };
-    let waiting = Record::claimed(
-        "ha",
+    let record = Record::claimed(
+        name,
         Scope::Read,
         Purpose::Other,
         &claim,
@@ -176,6 +224,12 @@ async fn a_claim_the_backup_holds_uncollected_comes_back_revoked() {
         Instant::from_seconds(1),
         Minter::Operator,
     );
+    (claim, record)
+}
+
+#[tokio::test]
+async fn a_claim_the_backup_holds_uncollected_comes_back_revoked() {
+    let (claim, waiting) = waiting("ha");
     let restoring = restoring("reviving-claimed", Some(Vec::new()), Some(vec![waiting]));
     let standing = restoring.standing().await;
 
@@ -199,7 +253,7 @@ async fn the_cores_own_keys_come_back_from_neither_the_backup_nor_today() {
     assert_eq!(of_the_core(&restoring.copy), Some(0));
     assert!(!lock.exists(), "a file a hold is taken on was put back");
 
-    let landed = standing.landed();
+    let landed = restoring.landed(&standing).await;
     assert!(landed.is_ok_and(|landed| landed.reseeding && landed.again.is_empty()));
     assert_eq!(of_the_core(&restoring.config), Some(0));
     assert!(restoring.config.join(format!("{FILE}.lock")).exists());
@@ -228,7 +282,7 @@ async fn a_machine_that_kept_no_record_of_keys_names_each_that_works_again() {
     };
     assert!(kept.keep(&restoring.config.join(FILE)).is_ok());
 
-    let landed = standing.landed().unwrap_or_default();
+    let landed = restoring.landed(&standing).await.unwrap_or_default();
 
     assert!(
         matches!(landed.again.as_slice(), [one] if one.name == "ha"
@@ -279,10 +333,121 @@ async fn a_machine_with_no_configuration_yet_has_no_key_to_hold() {
     let dir = Scratch::new("reviving-bare");
     let config = dir.join("config");
 
-    let standing = Standing::taken(&config, NOW).await;
+    let Ok(standing) = Standing::taken(&config, NOW).await else {
+        unreachable!("a machine with no configuration was refused")
+    };
+    let ctx = a_context().build();
+    let landed = standing.landed(&ctx, &dir.join("journal")).await;
 
-    assert!(standing.is_ok_and(|standing| standing
-        .landed()
-        .is_ok_and(|landed| !landed.reseeding && landed.again.is_empty())));
+    assert!(landed.is_ok_and(|landed| !landed.reseeding && landed.again.is_empty()));
     assert!(!config.exists());
+}
+
+#[tokio::test]
+async fn what_a_restore_revokes_is_in_the_journal_it_put_back_and_a_claim_is_told_of() {
+    let gone = secret(1);
+    let restoring = restoring(
+        "reviving-journaled",
+        Some(vec![key("mcp", &gone, Some(THEN))]),
+        Some(vec![key("mcp", &gone, None), waiting("ha").1]),
+    );
+    assert!(std::fs::write(restoring.journal(), "today's, which the backup replaces").is_ok());
+    assert!(std::fs::write(restoring.copy.join("journal.json"), "").is_ok());
+    let standing = restoring.standing().await;
+    assert!(restoring.staged(&standing).is_ok());
+    restoring.committed();
+
+    let landed = restoring.landed(&standing).await;
+
+    assert!(
+        landed.as_ref().is_ok_and(|landed| landed.claims == ["ha"]),
+        "{landed:?}"
+    );
+    assert_eq!(restoring.journaled(), ["mcp", "ha"]);
+    let told: Vec<String> = crate::app::outbox::load(&restoring.ctx())
+        .history()
+        .into_iter()
+        .map(|alert| alert.summary.to_string())
+        .collect();
+    assert!(
+        matches!(told.as_slice(), [one] if one.contains("named ha was revoked")),
+        "{told:?}"
+    );
+}
+
+#[tokio::test]
+async fn nothing_is_said_to_be_dropped_where_no_service_had_a_key() {
+    let restoring = restoring("reviving-unkeyed", Some(Vec::new()), Some(Vec::new()));
+    for dir in [&restoring.config, &restoring.copy] {
+        assert!(crate::notify::events::emptied(&dir.join(NOTIFY_EVENTS)).is_ok());
+        assert!(crate::automations::renderer_emptied(&dir.join(METRICS_RENDERER)).is_ok());
+    }
+    let standing = restoring.standing().await;
+    assert!(restoring.staged(&standing).is_ok());
+
+    let landed = restoring.landed(&standing).await;
+
+    assert!(landed.is_ok_and(|landed| !landed.reseeding));
+}
+
+#[tokio::test]
+async fn keys_that_do_not_read_once_put_back_are_an_error_and_never_none() {
+    let restoring = restoring("reviving-landed-unread", None, None);
+    let standing = restoring.standing().await;
+    assert!(std::fs::write(restoring.config.join(FILE), "{").is_ok());
+
+    let landed = restoring.landed(&standing).await;
+
+    assert!(landed.is_err());
+}
+
+#[tokio::test]
+async fn a_claim_revoked_that_cannot_be_journaled_is_said_and_never_passed_over() {
+    let restoring = restoring("reviving-unjournaled", None, Some(vec![waiting("ha").1]));
+    let standing = restoring.standing().await;
+    assert!(restoring.staged(&standing).is_ok());
+    restoring.committed();
+    assert!(std::fs::create_dir_all(restoring.journal()).is_ok());
+
+    let landed = restoring.landed(&standing).await;
+
+    assert!(
+        landed
+            .as_ref()
+            .is_ok_and(|landed| landed.unjournaled.is_some() && landed.claims == ["ha"]),
+        "{landed:?}"
+    );
+    let refused = Refused::settled(landed).err();
+    assert!(refused.is_some_and(|refused| refused.overwrote
+        && refused
+            .problem
+            .detail
+            .is_some_and(|said| said.contains("the journal does not name"))));
+}
+
+#[test]
+fn a_restore_that_failed_part_way_says_what_became_of_the_keys() {
+    let problem = || {
+        Box::new(crate::app::restore::refusals::not_restored(
+            &crate::archive::Fault::new("disk full"),
+        ))
+    };
+    let detail = |landed: Result<Landed, Box<Problem>>| {
+        amended(problem(), &landed).detail.unwrap_or_default()
+    };
+
+    let dropped = detail(Ok(Landed {
+        claims: vec!["ha".to_owned()],
+        reseeding: true,
+        ..Landed::default()
+    }));
+    assert!(
+        dropped.starts_with("disk full; ")
+            && dropped.contains("lemonfiber seed makes new ones")
+            && dropped.contains("mint new ones: ha"),
+        "{dropped}"
+    );
+    let unsettled = detail(Err(problem()));
+    assert!(unsettled.contains("may work again"), "{unsettled}");
+    assert_eq!(detail(Ok(Landed::default())), "disk full");
 }

@@ -23,6 +23,8 @@ pub(super) enum Heard {
     Revoked,
     /// Its claim lapsed with nobody having collected it, so it was revoked.
     Lapsed,
+    /// A backup put back its claim uncollected, so the restore revoked it.
+    Restored,
 }
 
 /// Tell the operator, now and in the record of alerts, what became of a key.
@@ -86,12 +88,22 @@ fn alert(record: &Record, heard: &Heard) -> Alert {
                 .to_owned(),
             "Mint it as a claim again, and collect it within ten minutes".to_owned(),
         ),
+        Heard::Restored => (
+            format!(
+                "The key named {} was revoked, because a backup brought its claim back",
+                record.name
+            ),
+            "The backup held it waiting to be collected, and it may have been collected since, so \
+             its claim collects nothing."
+                .to_owned(),
+            "Mint a new claim for the program, where it still needs a key".to_owned(),
+        ),
     };
     let check = format!("{CHECK}{}", record.name);
     let happened = match heard {
         Heard::Minted => "minted",
         Heard::Collected { .. } => "collected",
-        Heard::Revoked | Heard::Lapsed => "revoked",
+        Heard::Revoked | Heard::Lapsed | Heard::Restored => "revoked",
     };
     Alert {
         id: Some(Alert::named(&check, happened)),

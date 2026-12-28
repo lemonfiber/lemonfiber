@@ -2,7 +2,7 @@
 //! opens anything after it.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::Serialize;
 
@@ -12,7 +12,7 @@ use crate::config::paths::Paths;
 use crate::config::store::Failure;
 use crate::error::{Diagnose as _, Problem};
 use crate::instant::Instant;
-use crate::keys::{Held, Kept, Unkept, FILE};
+use crate::keys::{Held, Kept, Record, Unkept, FILE};
 
 /// A key that opens what it opened again, since this machine keeps no record to tell whether it
 /// was revoked by.
@@ -67,6 +67,19 @@ struct Correcting {
     today: Option<Kept>,
     /// When the restore began.
     now: Instant,
+    /// What correcting a copy of it came to.
+    came: Mutex<Came>,
+}
+
+/// What correcting a configuration directory came to, over its staged copy and itself.
+#[derive(Clone, Default)]
+struct Came {
+    /// Each key that was revoked before the restore and that the backup held as standing.
+    again: Vec<Record>,
+    /// Each claim the backup held uncollected.
+    claims: Vec<Record>,
+    /// Whether the core had made a service a key that was dropped, or it cannot be told.
+    keyed: bool,
 }
 
 impl Standing {
@@ -96,21 +109,34 @@ impl Standing {
                 config: config.to_path_buf(),
                 today,
                 now,
+                came: Mutex::new(Came {
+                    keyed: EMPTYING
+                        .iter()
+                        .any(|(name, keyed, _)| keyed(&config.join(name))),
+                    ..Came::default()
+                }),
             }),
         })
     }
 
-    /// Correct what stands in the configuration directory once something of it was replaced.
+    /// Correct what stands in the configuration directory once something of it was replaced, and
+    /// journal and tell of what the restore revoked, in the `journal` that stands then.
     ///
     /// # Errors
     ///
     /// Where a file of keys could not be read or written.
-    pub(super) fn landed(&self) -> Result<Landed, Box<Problem>> {
+    pub(super) async fn landed(&self, ctx: &Ctx, journal: &Path) -> Result<Landed, Box<Problem>> {
         let correcting = &self.correcting;
-        let reseeding = correcting
-            .corrected(&correcting.config)
-            .map_err(|why| Box::new(crate::keys::run::unkept(why)))?;
-        let kept = Kept::at(&correcting.config.join(FILE)).unwrap_or_default();
+        let refused = |why: Unkept| Box::new(crate::keys::run::unkept(why));
+        correcting.corrected(&correcting.config).map_err(refused)?;
+        let kept = Kept::at(&correcting.config.join(FILE)).map_err(refused)?;
+        let mut came = correcting.came();
+        came.again.retain(|record| kept.has_revoked(record));
+        came.claims.retain(|record| kept.has_revoked(record));
+        let revoked = (came.again.as_slice(), came.claims.as_slice());
+        let unjournaled = crate::keys::run::restored(ctx, journal, revoked)
+            .await
+            .err();
         let again = if correcting.today.is_some() {
             Vec::new()
         } else {
@@ -123,18 +149,67 @@ impl Standing {
                 })
                 .collect()
         };
-        Ok(Landed { again, reseeding })
+        Ok(Landed {
+            again,
+            claims: came.claims.into_iter().map(|record| record.name).collect(),
+            reseeding: came.keyed,
+            unjournaled,
+        })
     }
 }
 
 /// What the keys came to once a restore landed.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(super) struct Landed {
     /// Each key that opens what it opened again.
     pub(super) again: Vec<Again>,
+    /// Each claim the backup held uncollected, which the restore revoked, by name.
+    pub(super) claims: Vec<String>,
     /// Whether the services' own keys were dropped, which only a seed makes again.
     pub(super) reseeding: bool,
+    /// Why the journal does not name what the restore revoked, where it could not be written.
+    pub(super) unjournaled: Option<Box<Problem>>,
 }
+
+/// `problem`, which a restore that had overwritten something ended with, saying what became of
+/// the keys all the same.
+pub(super) fn amended(
+    mut problem: Box<Problem>,
+    landed: &Result<Landed, Box<Problem>>,
+) -> Box<Problem> {
+    let mut said: Vec<String> = problem.detail.take().into_iter().collect();
+    match landed {
+        Err(why) => said.push(format!("{UNSETTLED}: {}", why.summary)),
+        Ok(landed) => {
+            if landed.reseeding {
+                said.push(DROPPED.to_owned());
+            }
+            if !landed.claims.is_empty() {
+                said.push(format!(
+                    "claims waiting to be collected were revoked, so mint new ones: {}",
+                    landed.claims.join(", ")
+                ));
+            }
+            if let Some(why) = &landed.unjournaled {
+                said.push(format!(
+                    "the journal does not name the keys this restore revoked: {}",
+                    why.summary
+                ));
+            }
+        }
+    }
+    if !said.is_empty() {
+        problem.detail = Some(said.join("; "));
+    }
+    problem
+}
+
+/// What is said where the services' own keys went though the restore did not land.
+const DROPPED: &str = "the keys lemonfiber made for its services were dropped all the same, and \
+                       lemonfiber seed makes new ones";
+
+/// What is said where it cannot be told that every key taken away stays so.
+const UNSETTLED: &str = "a key that was revoked or dropped before the restore may work again";
 
 impl Correcting {
     /// Correct the staged copy of the configuration directory among `staged`, where one is, and
@@ -152,40 +227,65 @@ impl Correcting {
         }
         unlocked(copy).map_err(|why| Fault::new(format!("{}: {why}", copy.display())))?;
         self.corrected(copy)
-            .map(drop)
             .map_err(|why| Fault::new(crate::keys::run::unkept(why).summary))
     }
 
-    /// Correct the files of keys in `dir`: each key revoked before the restore is revoked, and
-    /// neither file of the core's own keys holds one. Answers whether a file of those was there.
-    fn corrected(&self, dir: &Path) -> Result<bool, Unkept> {
+    /// Correct the files of keys in `dir`: each key revoked before the restore is revoked, each
+    /// claim the backup holds uncollected too, and neither file of the core's own keys holds one.
+    fn corrected(&self, dir: &Path) -> Result<(), Unkept> {
         let path = dir.join(FILE);
         if !matches!(path.try_exists(), Ok(false)) {
             let today = self.today.clone().unwrap_or_default();
-            Kept::at(&path)?
-                .restored_over(today, self.now)
-                .keep(&path)?;
+            let revived = Kept::at(&path)?.restored_over(today, self.now);
+            revived.kept.keep(&path)?;
+            self.noted(|came| {
+                came.again.extend(revived.again);
+                came.claims.extend(revived.claims);
+            });
         }
-        let mut dropped = false;
-        for (name, emptied) in EMPTYING {
+        for (name, keyed, emptied) in EMPTYING {
             let there = |dir: &Path| !matches!(dir.join(name).try_exists(), Ok(false));
             if there(dir) || there(&self.config) {
+                let held = keyed(&dir.join(name));
                 emptied(&dir.join(name)).map_err(Unkept::NotWritten)?;
-                dropped = true;
+                self.noted(|came| came.keyed |= held);
             }
         }
-        Ok(dropped)
+        Ok(())
+    }
+
+    /// Note `what` of the correcting.
+    fn noted(&self, what: impl FnOnce(&mut Came)) {
+        what(&mut self.came.lock().unwrap_or_else(PoisonError::into_inner));
+    }
+
+    /// What the correcting came to so far.
+    fn came(&self) -> Came {
+        self.came
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 }
 
-/// Each file of the keys the core makes its services, and what empties it.
-const EMPTYING: [(&str, fn(&Path) -> Result<(), Failure>); 2] = [
+/// A file of the keys the core makes its services: its name, whether it holds one, and what
+/// empties it.
+type Emptying = (
+    &'static str,
+    fn(&Path) -> bool,
+    fn(&Path) -> Result<(), Failure>,
+);
+
+/// Each file of the keys the core makes its services.
+const EMPTYING: [Emptying; 2] = [
     (
         crate::config::paths::NOTIFY_EVENTS,
+        crate::notify::events::keyed_at,
         crate::notify::events::emptied,
     ),
     (
         crate::config::paths::METRICS_RENDERER,
+        crate::automations::renderer_keyed_at,
         crate::automations::renderer_emptied,
     ),
 ];

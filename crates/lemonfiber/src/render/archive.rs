@@ -153,6 +153,14 @@ fn keyed(done: &Restored) -> Lines {
              happened, and its numbers are not drawn, until lemonfiber seed makes them new ones.",
         );
     }
+    if !done.claims_revoked.is_empty() {
+        lines.put(format!(
+            "The backup held claims nobody had collected, which were revoked since they may have \
+             been collected after it: {}. Mint a new claim for each program that still needs a \
+             key.",
+            plain(&done.claims_revoked.join(", "))
+        ));
+    }
     if !done.keys_again.is_empty() {
         lines.put(
             "These keys work again. This machine kept no record of them, so whether you revoked \

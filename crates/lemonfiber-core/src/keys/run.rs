@@ -307,6 +307,43 @@ pub(crate) async fn undone(ctx: &Ctx, name: &str) -> Result<(), Box<Problem>> {
     Ok(())
 }
 
+/// Journal in `journal`, which a restore put back, every key of `again` and `claims` it revoked,
+/// and tell the operator of each claim, which nothing had revoked before.
+///
+/// # Errors
+///
+/// A [`Problem`] where the journal cannot be written; each claim is told of all the same.
+pub(crate) async fn restored(
+    ctx: &Ctx,
+    journal: &Path,
+    (again, claims): (&[Record], &[Record]),
+) -> Result<(), Box<Problem>> {
+    let at = ctx.stamp();
+    let changes: Vec<Change> = again
+        .iter()
+        .chain(claims)
+        .map(|record| Change {
+            at,
+            operation: OPERATION.to_owned(),
+            target: record.name.clone(),
+            kind: Kind::KeyRevoked {
+                name: record.name.clone(),
+                scope: record.scope.written(),
+            },
+        })
+        .collect();
+    let journaled = if changes.is_empty() {
+        Ok(())
+    } else {
+        crate::app::recover::journalled(journal, &changes)
+            .map_err(|failure| Box::new(failure.problem()))
+    };
+    for record in claims {
+        heard(ctx, record, Heard::Restored).await;
+    }
+    journaled
+}
+
 /// The key an undo revokes, where it revokes one.
 pub(crate) fn revoked_by(undo: &crate::journal::Undo) -> Option<&str> {
     match &undo.action {

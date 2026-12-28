@@ -308,6 +308,16 @@ pub struct Kept {
     pub keys: Vec<Record>,
 }
 
+/// The keys a backup holds, corrected by the ones a restore replaces.
+pub(crate) struct Revived {
+    /// All of them.
+    pub(crate) kept: Kept,
+    /// Each that was revoked before the restore, revoked again.
+    pub(crate) again: Vec<Record>,
+    /// Each claim the backup held uncollected, revoked by the restore.
+    pub(crate) claims: Vec<Record>,
+}
+
 /// Why the keys could not be read or written.
 #[derive(Debug)]
 pub enum Unkept {
@@ -339,24 +349,37 @@ impl Kept {
     /// name, one waiting to be collected is revoked, since it may have been collected since, and
     /// each revoked today that the backup does not hold is kept.
     #[must_use]
-    pub(crate) fn restored_over(mut self, today: Self, now: Instant) -> Self {
+    pub(crate) fn restored_over(mut self, today: Self, now: Instant) -> Revived {
         let revoked: Vec<Record> = today.keys.into_iter().filter(Record::is_revoked).collect();
-        for record in &mut self.keys {
-            if record.is_revoked() {
-                continue;
+        let (mut again, mut claims) = (Vec::new(), Vec::new());
+        for record in self.keys.iter_mut().filter(|one| !one.is_revoked()) {
+            let then = revoked.iter().find(|one| one.is_same(record));
+            if let Some(then) = then {
+                record.revoked = then.revoked;
+                again.push(record.clone());
+            } else if record.pending.is_some() {
+                record.revoked = Some(now);
+                claims.push(record.clone());
             }
-            let then = revoked
-                .iter()
-                .find(|one| one.is_same(record))
-                .and_then(|one| one.revoked);
-            record.revoked = then.or_else(|| record.pending.as_ref().map(|_| now));
         }
         for record in revoked {
             if !self.keys.iter().any(|one| one.is_same(&record)) {
                 self.keys.push(record);
             }
         }
-        self
+        Revived {
+            kept: self,
+            again,
+            claims,
+        }
+    }
+
+    /// Whether these hold the key `record` is, revoked.
+    #[must_use]
+    pub(crate) fn has_revoked(&self, record: &Record) -> bool {
+        self.keys
+            .iter()
+            .any(|one| one.is_revoked() && one.is_same(record))
     }
 
     /// Write them, owner-only.

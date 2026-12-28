@@ -103,6 +103,11 @@ pub(crate) fn forgotten(ctx: &Ctx, services: &[&str]) -> Result<(), crate::confi
     })
 }
 
+/// Whether the file of keys at `path` holds one, or cannot be read to tell.
+pub(crate) fn keyed_at(path: &std::path::Path) -> bool {
+    crate::settings::kept::read::<Keyed>(path).map_or(true, |kept| !kept.keys.is_empty())
+}
+
 /// Have the file of keys at `path` hold none, whatever it holds.
 ///
 /// # Errors

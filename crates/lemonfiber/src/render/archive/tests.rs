@@ -199,6 +199,7 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             from_version: "0.6.0".to_owned(),
             relocated: Some(moved()),
             keys_again: Vec::new(),
+            claims_revoked: Vec::new(),
             reseeding: false,
         }),
     })
@@ -225,6 +226,7 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             from_version: "0.7.0".to_owned(),
             relocated: None,
             keys_again: Vec::new(),
+            claims_revoked: Vec::new(),
             reseeding: false,
         }),
     })
@@ -241,6 +243,7 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
         from_version: "0.7.0".to_owned(),
         relocated: None,
         keys_again: Vec::new(),
+        claims_revoked: Vec::new(),
         reseeding: false,
     };
     for done in [None, Some(restored)] {
@@ -421,6 +424,7 @@ fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
                 name: "ha".to_owned(),
                 revoke: "lemonfiber key revoke ha".to_owned(),
             }],
+            claims_revoked: vec!["mcp".to_owned()],
             reseeding: true,
         }),
     })
@@ -431,6 +435,10 @@ fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
     );
     assert!(
         said.contains("ha; lemonfiber key revoke ha revokes it"),
+        "{said}"
+    );
+    assert!(
+        said.contains("been collected after it: mcp. Mint a new claim"),
         "{said}"
     );
 }

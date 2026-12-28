@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::archive::{Archiving, Fault, Reader};
+use crate::archive::{Archiving, Reader};
 use crate::backup::run::spared;
 use crate::backup::{self, Compatibility, Grounds, Manifest, Relocation, Scope, SCHEMA};
 use crate::config::{self, store};
@@ -33,6 +33,7 @@ mod forgetting;
 mod location;
 mod naming;
 mod refusals;
+mod refused;
 mod reviving;
 
 use crate::error::codes::restore::STILL_RUNNING;
@@ -41,9 +42,10 @@ pub use location::DataLocation;
 pub use reviving::Again;
 
 use refusals::{
-    corrupt, incompatible, left_behind, needs_repoint, not_kept_here, not_ours, not_repointed,
-    not_restored, nowhere, too_new, unsafe_entry, unsafe_paths, unstaged,
+    corrupt, incompatible, needs_repoint, not_kept_here, not_ours, not_repointed, nowhere, too_new,
+    unsafe_paths,
 };
+use refused::{unlanded, Refused};
 
 /// What a restore is called where it holds the stack, and where it is refused.
 const RESTORE: &str = "restore";
@@ -80,6 +82,9 @@ pub struct Report {
     /// machine kept no record to tell whether it was revoked since; empty where it did, since
     /// every key revoked before the restore is revoked after it.
     pub keys_again: Vec<Again>,
+    /// Each claim the backup held uncollected, by name: the restore revoked it, since it may have
+    /// been collected since, and its program needs a new one where it has no key.
+    pub claims_revoked: Vec<String>,
     /// Whether the keys the core made its services were dropped, so none tells it what happened
     /// and its numbers are not drawn until a seed makes them others.
     pub reseeding: bool,
@@ -230,21 +235,6 @@ async fn put_back(
     Ok(report)
 }
 
-/// A restore refused, and whether anything had been moved over what it restores by then.
-struct Refused {
-    problem: Box<Problem>,
-    overwrote: bool,
-}
-
-impl From<Box<Problem>> for Refused {
-    fn from(problem: Box<Problem>) -> Self {
-        Self {
-            problem,
-            overwrote: false,
-        }
-    }
-}
-
 /// The archive at `path` unpacked over the files `archives` keeps, and the restored
 /// settings re-pointed at this machine's data root where the operator agreed to it.
 async fn landed(
@@ -274,9 +264,8 @@ async fn landed(
             config::DATA_ROOT_KEY,
             &relocation.now,
         )
-        .map_err(|failure| Refused {
-            problem: Box::new(not_repointed(&failure.problem())),
-            overwrote: true,
+        .map_err(|failure| {
+            Refused::overwriting(Box::new(not_repointed(&failure.problem())), &report)
         })?;
     }
     Ok(report)
@@ -502,16 +491,20 @@ async fn restored(
     let overwrote = extracted
         .as_ref()
         .map_or_else(|fault| fault.committed, |()| true);
-    let landed = standing.filter(|_| overwrote).map(|one| one.landed());
+    let landed = match standing.filter(|_| overwrote) {
+        Some(standing) => standing.landed(ctx, &paths.journal()).await,
+        None => Ok(reviving::Landed::default()),
+    };
     if let Some(refusal) = forgot.refusal() {
         return Err(Box::new(refusal).into());
     }
-    extracted.map_err(|fault| unlanded(&fault, &forgot))?;
-    let landed = landed.transpose().map_err(|problem| Refused {
-        problem,
-        overwrote: true,
-    })?;
-    let reviving::Landed { again, reseeding } = landed.unwrap_or_default();
+    extracted.map_err(|fault| unlanded(&fault, &forgot).keyed(&landed))?;
+    let reviving::Landed {
+        again,
+        claims,
+        reseeding,
+        ..
+    } = Refused::settled(landed)?;
 
     let Preview {
         manifest,
@@ -523,27 +516,9 @@ async fn restored(
         from_version: manifest.product_version,
         relocated: relocation,
         keys_again: again,
+        claims_revoked: claims,
         reseeding,
     })
-}
-
-/// The refusal for an unpacking that failed with `fault`, having written back the record
-/// `forgot` wrote over where nothing had been moved.
-fn unlanded(fault: &Fault, forgot: &forgetting::Forgot) -> Refused {
-    if fault.committed {
-        return Refused {
-            problem: Box::new(not_restored(fault)),
-            overwrote: true,
-        };
-    }
-    let problem = match forgot.undone() {
-        Err(unrestored) => unrestored,
-        Ok(()) if fault.refused.is_some() => Box::new(unsafe_entry(fault)),
-        Ok(()) if fault.left.is_some() => Box::new(left_behind(fault)),
-        Ok(()) if fault.writing => Box::new(unstaged(fault)),
-        Ok(()) => Box::new(corrupt(fault)),
-    };
-    problem.into()
 }
 
 #[cfg(test)]

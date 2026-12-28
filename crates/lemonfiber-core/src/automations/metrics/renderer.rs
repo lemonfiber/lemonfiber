@@ -145,6 +145,11 @@ pub(crate) fn keyed(ctx: &Ctx) -> Result<Vec<String>, crate::config::store::Fail
     Ok(kept.key.and(kept.of).into_iter().collect())
 }
 
+/// Whether the file at `path` holds a key, or cannot be read to tell.
+pub(crate) fn keyed_at(path: &std::path::Path) -> bool {
+    crate::settings::kept::read::<Keyed>(path).map_or(true, |kept| kept.key.is_some())
+}
+
 /// Have the file at `path` hold no key, whatever it holds.
 ///
 /// # Errors
