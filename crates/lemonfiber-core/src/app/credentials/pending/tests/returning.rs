@@ -2,7 +2,7 @@
 
 use super::super::returned;
 use super::*;
-use crate::doctor::administrator::{Administrator, AdministratorCheck};
+use crate::doctor::administrator::{Administrator, AdministratorCheck, OnRecord};
 use crate::doctor::{Check, Verdict};
 use crate::repair::Attempt;
 
@@ -100,9 +100,10 @@ async fn the_doctor_offers_the_earlier_password_and_puts_it_back() {
         id: "jellyfin".to_owned(),
         name: "Jellyfin".to_owned(),
         setting: setting.clone(),
-        refused: true,
+        on_record: OnRecord::Neither,
         asked: None,
-        earlier: Some((ctx.clone(), server)),
+        ctx: ctx.clone(),
+        earlier: Some(server),
     }));
 
     let found = check.run().await;

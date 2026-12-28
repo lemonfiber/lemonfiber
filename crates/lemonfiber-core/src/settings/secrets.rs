@@ -27,7 +27,8 @@ pub(crate) struct Kept {
     at: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     previous: Option<String>,
-    /// When the service it is for took neither it nor the one it replaces, in seconds.
+    /// When the service it is for refused it, in seconds: for a replacement, when it took
+    /// neither it nor the one it replaces.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     refused: Option<u64>,
 }
@@ -142,6 +143,13 @@ impl Secrets {
             .get(name)
             .and_then(|kept| kept.refused)
             .is_some_and(|at| self.entered_at(beside).is_none_or(|entered| entered <= at))
+    }
+
+    /// Whether what is held under `name` was marked refused.
+    pub(crate) fn is_refused(&self, name: &str) -> bool {
+        self.held
+            .get(name)
+            .is_some_and(|kept| kept.refused.is_some())
     }
 
     pub(crate) fn entered_at(&self, name: &str) -> Option<u64> {
@@ -327,6 +335,20 @@ pub(crate) fn refused(path: &Path, name: &str, at: u64) -> Result<(), Failure> {
     super::kept::changed(path, &mut |secrets: &mut Secrets| {
         if let Some(kept) = secrets.held.get_mut(name) {
             kept.refused = Some(at);
+        }
+        Ok(())
+    })
+}
+
+/// Take the mark [`refused`] left on what is held under `name` away.
+///
+/// # Errors
+///
+/// Where the store cannot be read or written.
+pub(crate) fn taken(path: &Path, name: &str) -> Result<(), Failure> {
+    super::kept::changed(path, &mut |secrets: &mut Secrets| {
+        if let Some(kept) = secrets.held.get_mut(name) {
+            kept.refused = None;
         }
         Ok(())
     })

@@ -182,6 +182,15 @@ async fn granted(serving: &Serving, caller: &Caller, command: Command) -> Respon
             }
             None => carried_out(&serving.ctx, command).await,
         },
+        // A page reads this again and again, and a service that refuses a password counts
+        // every time it is asked about it.
+        Command::Doctor(_) => rendered(
+            &serving.ctx.clone().by_itself(),
+            command,
+            Audience::of(caller),
+        )
+        .await
+        .response(),
         command => rendered(&serving.ctx, command, Audience::of(caller))
             .await
             .response(),

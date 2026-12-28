@@ -6,6 +6,10 @@
 //! it, that is read from the record and not asked again: a server that counts wrong
 //! passwords locks the account over the asking.
 //!
+//! A refusal is kept with the password it is about, until another is recorded or the server
+//! takes it. A surface that asks by itself is answered from that; somebody asking has the
+//! server asked again.
+//!
 //! Where the password held replaced another, a repair asks the server about that one, once,
 //! and puts it back in force where the server takes it.
 
@@ -30,13 +34,25 @@ pub(crate) struct Administrator {
     pub(crate) name: String,
     /// The setting its administrator's password is recorded under.
     pub(crate) setting: String,
-    /// Whether it took neither the password in force nor the one waiting to replace it.
-    pub(crate) refused: bool,
+    /// What is on record of the password held, so that it is not asked about.
+    pub(crate) on_record: OnRecord,
     /// The adapter it is asked through, or nothing where it cannot be asked.
     pub(crate) asked: Option<Arc<dyn source::Fills>>,
-    /// The machine and the server the password before this one is put back on, or nothing
-    /// where none is kept.
-    pub(crate) earlier: Option<(Ctx, MediaServer)>,
+    /// The machine it is recorded on.
+    pub(crate) ctx: Ctx,
+    /// The server the password before this one is put back on, or nothing where none is kept.
+    pub(crate) earlier: Option<MediaServer>,
+}
+
+/// What is on record of whether the media server takes the password held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OnRecord {
+    /// Nothing that keeps it from being asked.
+    Nothing,
+    /// It took neither the password in force nor the one waiting to replace it.
+    Neither,
+    /// It refused the password in force when it was last asked, and nobody asks now.
+    Refused,
 }
 
 impl Administrator {
@@ -120,7 +136,7 @@ impl Mend for AdministratorCheck {
         let earlier = self
             .administrator
             .as_ref()
-            .and_then(|one| one.earlier.as_ref());
+            .and_then(|one| Some((&one.ctx, one.earlier.as_ref()?)));
         let Some((ctx, server)) = earlier else {
             return Attempt::Stopped {
                 leaving: "no earlier password is kept, so nothing was changed".to_owned(),
@@ -135,7 +151,7 @@ impl Mend for AdministratorCheck {
 
 /// What the password comes to at the media server.
 async fn verdict(administrator: &Administrator) -> Verdict {
-    if administrator.refused {
+    if administrator.on_record != OnRecord::Nothing {
         return Verdict::Fail(refused(administrator));
     }
     let Some(asked) = &administrator.asked else {
@@ -148,8 +164,14 @@ async fn verdict(administrator: &Administrator) -> Verdict {
         };
     };
     match asked.household().await {
-        Ok(_) => Verdict::Pass { note: None },
-        Err(Failure::Unauthorised { .. }) => Verdict::Fail(refused(administrator)),
+        Ok(_) => {
+            crate::app::targets::taken_now(&administrator.ctx, &administrator.setting);
+            Verdict::Pass { note: None }
+        }
+        Err(Failure::Unauthorised { .. }) => {
+            crate::app::targets::refused_now(&administrator.ctx, &administrator.setting);
+            Verdict::Fail(refused(administrator))
+        }
         Err(_) => Verdict::Unverified {
             reason: format!(
                 "{} did not answer with who is in the household, so its administrator's \
@@ -182,7 +204,13 @@ fn refused(administrator: &Administrator) -> Problem {
                 "lemonfiber signs in to {name} as {account}, and {name} does not take the \
                  password it holds. Until it holds one that works it cannot invite anybody, \
                  show the household or connect the request service there. {name} itself keeps \
-                 running: whoever has an account signs in and watches as before."
+                 running: whoever has an account signs in and watches as before.{}",
+                if administrator.on_record == OnRecord::Refused {
+                    " This is what it answered when it was last asked: lemonfiber doctor asks \
+                     it again."
+                } else {
+                    ""
+                }
             ),
             first,
         )

@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use crate::app::targets::{committed_bytes, curator_targets, host_fillers};
 use crate::app::Ctx;
-use crate::doctor::administrator::{Administrator, AdministratorCheck};
+use crate::doctor::administrator::{Administrator, AdministratorCheck, OnRecord};
 use crate::doctor::astray::{AstrayCheck, Named};
 use crate::doctor::credentials::CredentialsCheck;
 use crate::doctor::declining::{Dating, Decline, DeclineKeyCheck, KeyDates};
@@ -87,23 +87,29 @@ async fn administered(
     manifest: &lemonfiber_manifest::Manifest,
 ) -> Option<Administrator> {
     let server = crate::app::targets::hosted(ctx, manifest).filter(|server| !server.claimed())?;
-    let refused = crate::app::credentials::pending::is_refused(ctx, &server.setting);
-    if !refused {
-        server.recorded_password(ctx)?;
-    }
-    let asked = if refused {
-        None
+    let setting = &server.setting;
+    let on_record = if crate::app::credentials::pending::is_refused(ctx, setting) {
+        OnRecord::Neither
     } else {
-        server.identifying(ctx).await
+        server.recorded_password(ctx)?;
+        if ctx.by_itself && crate::app::targets::last_refused(ctx, setting) {
+            OnRecord::Refused
+        } else {
+            OnRecord::Nothing
+        }
+    };
+    let asked = match on_record {
+        OnRecord::Nothing => server.identifying(ctx).await,
+        OnRecord::Neither | OnRecord::Refused => None,
     };
     Some(Administrator {
         id: server.id().to_owned(),
         name: server.name().to_owned(),
         setting: server.setting.clone(),
-        refused,
+        on_record,
         asked,
-        earlier: crate::app::targets::replaced_secret(ctx, &server.setting)
-            .map(|_| (ctx.clone(), server)),
+        ctx: ctx.clone(),
+        earlier: crate::app::targets::replaced_secret(ctx, &server.setting).map(|_| server),
     })
 }
 
