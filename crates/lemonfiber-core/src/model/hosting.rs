@@ -73,6 +73,9 @@ pub struct HostedCommand {
     pub output: Option<PathBuf>,
     /// The program the definition names, where nothing is there any more.
     pub missing: Option<PathBuf>,
+    /// Whether it is installed with the forms it is to watch over, whether or not it is
+    /// installed now.
+    pub takes_forms: bool,
     /// The forms the installed guard on the data location guards; none for every other
     /// command, and where the guard is not installed.
     pub forms: Option<Vec<String>>,

@@ -87,6 +87,26 @@ async fn a_guard_installed_again_with_forms_named_says_which_it_guarded_before()
 }
 
 #[tokio::test]
+async fn the_guard_alone_says_it_is_installed_with_forms_whether_or_not_it_is_installed() {
+    let ctx = a_machine(Fake::with(Manager::Systemd));
+    let with_forms = |report: &HostingReport| -> Vec<String> {
+        report
+            .commands
+            .iter()
+            .filter(|command| command.takes_forms)
+            .map(|command| command.name.clone())
+            .collect()
+    };
+    let bare = read(&ctx, Keeping::Read).await;
+    assert!(bare.commands.len() > 1);
+    assert_eq!(with_forms(&bare), vec!["watch".to_owned()]);
+    assert_eq!(forms(&bare), None);
+
+    let guarded = read(&ctx, a_guard(&["tv"])).await;
+    assert_eq!(with_forms(&guarded), vec!["watch".to_owned()]);
+}
+
+#[tokio::test]
 async fn a_first_guard_with_no_form_named_is_refused_naming_the_forms_there_are() {
     let ctx = a_machine(Fake::with(Manager::Launchd));
     let refused = hosting(&ctx, a_guard(&[])).await.err();

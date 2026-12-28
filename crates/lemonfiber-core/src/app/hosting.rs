@@ -98,6 +98,7 @@ async fn described(ctx: &Ctx, what: Hostable) -> HostedCommand {
         None
     };
     HostedCommand {
+        takes_forms: what.takes_forms(),
         forms,
         wakes,
         name: what.name().to_owned(),
@@ -122,6 +123,7 @@ async fn runs(ctx: &Ctx, service: &str) -> HostedCommand {
         Ok(held) => (settled(&held), held),
     };
     HostedCommand {
+        takes_forms: false,
         forms: None,
         wakes: None,
         name,

@@ -17,6 +17,7 @@ fn a_command(name: &str, standing: Hosting) -> HostedCommand {
         runs: None,
         output: None,
         missing: None,
+        takes_forms: name == "watch",
         forms: None,
         wakes: None,
     }
