@@ -1,0 +1,55 @@
+name: probe-web-drive
+on:
+  push:
+    branches: [probe/web-today]
+    paths: [probe-web/**, .github/workflows/probe-web-drive.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  drive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: The binary the other probe built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/probe-web-binary.yml/runs?branch=probe/web-today&per_page=10" --jq '[.workflow_runs[].id][0]')"
+          for _ in $(seq 1 60); do
+            if gh run download "$run" -R "$GITHUB_REPOSITORY" -n lemonfiber -D "$RUNNER_TEMP/bin"; then break; fi
+            sleep 30
+          done
+          chmod +x "$RUNNER_TEMP/bin/lemonfiber"
+          "$RUNNER_TEMP/bin/lemonfiber" --version
+      - name: Room
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+          df -h / ; free -g
+      - name: Playwright
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm i --ignore-scripts @playwright/test@1.66.1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+      - name: Drive
+        run: |
+          set -euo pipefail
+          cp probe-web/*.mjs "$RUNNER_TEMP/pw/"
+          BIN="$RUNNER_TEMP/bin/lemonfiber" OUT="$RUNNER_TEMP/out" python3 probe-web/drive.py
+      - name: What was found
+        if: always()
+        run: cat "$RUNNER_TEMP/out/found.txt" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: driven
+          path: ${{ runner.temp }}/out
+          retention-days: 3
