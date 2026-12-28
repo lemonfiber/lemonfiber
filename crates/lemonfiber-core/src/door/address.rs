@@ -18,6 +18,7 @@
 
 use std::net::IpAddr;
 
+use lemonfiber_manifest::container::answering::at_port;
 use serde::Serialize;
 
 use crate::platform::Environment;
@@ -76,6 +77,46 @@ pub(crate) fn reaches_the_household(recorded: &str) -> bool {
     )
 }
 
+/// The host of the address the household is handed for this machine, and whether it is the
+/// machine's own name: that name where it answers to it, and otherwise the address recorded,
+/// where another device could reach it.
+fn host(
+    name: Option<&str>,
+    recorded: Option<&str>,
+    environment: Environment,
+) -> Option<(String, bool)> {
+    name.map(str::trim)
+        .filter(|name| publishes_a_name(environment) && !name.is_empty())
+        .map(|name| (reachable(name), true))
+        .or_else(|| Some((household_host(recorded)?.to_owned(), false)))
+}
+
+/// The address `recorded`, where another device could reach it.
+fn household_host(recorded: Option<&str>) -> Option<&str> {
+    recorded
+        .map(str::trim)
+        .filter(|recorded| reaches_the_household(recorded))
+}
+
+/// Every address the household reaches a service at, on this machine's `port` and under
+/// `label` in front of the domain recorded, as a request names it: this machine itself, the
+/// host of the address handed out, the address recorded, and the name under the domain where
+/// a network resolves one.
+#[must_use]
+pub(crate) fn reached_at(label: Option<&str>, port: u16, place: &Place<'_>) -> Vec<String> {
+    let handed = host(place.named, place.recorded, place.environment).map(|(host, _)| host);
+    std::iter::once(ONLY_HERE.to_owned())
+        .chain(handed)
+        .chain(household_host(place.recorded).map(str::to_owned))
+        .map(|host| at_port(&host, port))
+        .chain(
+            label
+                .zip(named_domain(place.domain))
+                .map(|(label, domain)| format!("{label}.{domain}")),
+        )
+        .collect()
+}
+
 /// The address to hand the household for a service on this machine's `port`.
 ///
 /// `name` is what the machine calls itself and `recorded` is what the operator
@@ -88,23 +129,10 @@ pub fn address(
     environment: Environment,
     port: u16,
 ) -> Option<Address> {
-    if publishes_a_name(environment) {
-        if let Some(name) = name.map(str::trim).filter(|name| !name.is_empty()) {
-            return Some(Address {
-                url: format!("http://{}:{port}", reachable(name)),
-                caution: None,
-            });
-        }
-    }
-    let written = recorded
-        .map(str::trim)
-        .filter(|recorded| reaches_the_household(recorded))?;
+    let (host, named) = host(name, recorded, environment)?;
     Some(Address {
-        url: format!("http://{written}:{port}"),
-        caution: written
-            .parse::<IpAddr>()
-            .is_ok()
-            .then(|| MAY_CHANGE.to_owned()),
+        url: format!("http://{}", at_port(&host, port)),
+        caution: (!named && host.parse::<IpAddr>().is_ok()).then(|| MAY_CHANGE.to_owned()),
     })
 }
 

@@ -1,6 +1,7 @@
 //! What the engine's host is asked before a project is written that holds a fenced
 //! service, one declaring egress or one taking `render`: its addresses and the group
-//! owning its render devices.
+//! owning its render devices; and what this machine calls itself, for a service told the
+//! addresses it answers at.
 
 use lemonfiber_manifest::{Manifest, Service};
 
@@ -56,6 +57,7 @@ pub(crate) async fn asked(
     guarded: &Guarded,
 ) -> Asked {
     let image = lemonfiber_bundled::FENCE;
+    super::naming::readied(ctx, stack, installed).await;
     Asked {
         fencing: Box::pin(super::fencing::readied(ctx, guarded, image)).await,
         rendering: Box::pin(super::rendering::readied(ctx, stack, installed, image)).await,

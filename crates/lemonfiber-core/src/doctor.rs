@@ -15,6 +15,7 @@
 //! See `.docs/architecture/module-layout.md`.
 
 pub mod acknowledged;
+pub(crate) mod answering;
 mod asking;
 pub mod astray;
 pub mod autostart;

@@ -679,6 +679,7 @@ that it is a fault of the stack.
 | `SETTING-13` | `SECRET_HELD` | error | 5 | 409 | 0.20.0 | Raised where the secret named already holds a value. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETTING-14` | `NOT_WAITED_FOR` | error | 5 | 409 | 0.20.0 | Raised where no service waits for the secret named. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETTING-15` | `UNWRITABLE_SECRET` | error | 5 | 400 | 0.20.0 | Raised where a secret's value entered is empty or spans more than one line. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `SETTING-16` | `NO_ADDRESS` | warning | 1 | 409 | 0.20.0 | Raised where a setting naming more addresses a service answers at holds an entry that is not one. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SETUP` — the first run
 

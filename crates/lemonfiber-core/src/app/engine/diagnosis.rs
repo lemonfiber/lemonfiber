@@ -437,6 +437,9 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     checks.push(Box::new(permissions));
     checks.push(Box::new(overlay));
     checks.extend(reached_through_the_proxy(ctx, stack));
+    checks.push(Box::new(crate::doctor::answering::AddressesCheck::new(
+        crate::settings::answering::unread(ctx, manifest, &stack.installed),
+    )));
     checks.extend(declared_by_plugins(ctx, stack));
     checks
 }

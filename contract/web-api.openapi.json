@@ -22278,6 +22278,10 @@
               "null"
             ]
           },
+          "reached_at": {
+            "description": "Whether the variable holds the addresses its service answers at, which lemonfiber\nfills in with those the household reaches it at, the operator's value beside them.",
+            "type": "boolean"
+          },
           "recorded_with": {
             "anyOf": [
               {
@@ -22830,6 +22834,13 @@
           "name": {
             "description": "Its name.",
             "type": "string"
+          },
+          "note": {
+            "description": "What the value recorded has its readers do, where that is worth saying: answer at any\naddress, or leave out an entry they cannot read.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "readers": {
             "description": "Each service that reads it.",
