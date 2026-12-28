@@ -774,7 +774,7 @@ fn an_invitation() -> lemonfiber_core::model::Invitation {
             with_code: true,
             code: Some("bcdfghjkmn".to_owned()),
             encrypted: Some(false),
-            signed_out: vec![lemonfiber_core::model::SignedOut {
+            signed_out: vec![lemonfiber_core::model::ResetSignedOut {
                 place: lemonfiber_core::model::SignedOutOf::RequestService,
                 how: lemonfiber_core::model::SignedOutHow::StillSignedIn,
                 said: "A device that was signed in at the request service stays signed in there"

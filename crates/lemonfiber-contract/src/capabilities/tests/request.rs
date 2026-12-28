@@ -114,8 +114,8 @@ async fn script<R: Requests + Approving + Addressing + Noticing + Searching + Ro
 }
 
 /// The way out of the machine it holds, then one it is handed through a proxy and one naming
-/// none, each answer written down.
-async fn routed_out<R: RoutingOut>(service: &R) -> Vec<String> {
+/// none, and every session ended, each answer written down.
+async fn routed_out<R: Requests + RoutingOut>(service: &R) -> Vec<String> {
     let route = RouteOut {
         proxy: Some("http://request-egress:3128".to_owned()),
         carried: ["api.themoviedb.org".to_owned()].into(),

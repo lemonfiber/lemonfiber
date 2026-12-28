@@ -1,4 +1,4 @@
-use super::{InvitationEntry, SignedOut, SignedOutHow, SignedOutOf};
+use super::{InvitationEntry, ResetSignedOut, SignedOutHow, SignedOutOf};
 
 #[test]
 fn a_debug_print_of_what_an_invitation_hands_out_holds_no_link_and_no_code() {
@@ -7,7 +7,7 @@ fn a_debug_print_of_what_an_invitation_hands_out_holds_no_link_and_no_code() {
         code: Some("bcdfghjkmn".to_owned()),
         with_code: true,
         encrypted: Some(false),
-        signed_out: vec![SignedOut {
+        signed_out: vec![ResetSignedOut {
             place: SignedOutOf::RequestService,
             how: SignedOutHow::StillSignedIn,
             said: "still signed in".to_owned(),

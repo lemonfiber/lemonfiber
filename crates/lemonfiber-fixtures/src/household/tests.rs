@@ -65,7 +65,7 @@ async fn every_other_question_is_refused() {
     let aside = HoldAside::default();
 
     assert!(household.invite("ana", None).await.is_err());
-    assert!(household.reset("a7f3", "interim").await.is_err());
+    assert!(household.reset("a7f3", "interim", false).await.is_err());
     assert!(household.unhold("a7f3", &aside).await.is_err());
     assert!(household.claim("ana", "pw", "device").await.is_err());
     assert!(household.unclaim("a7f3").await.is_err());
