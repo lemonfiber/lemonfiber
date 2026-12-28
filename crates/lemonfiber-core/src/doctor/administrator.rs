@@ -133,19 +133,24 @@ impl Mend for AdministratorCheck {
     }
 
     async fn mend(&self, _repair: &Repair) -> Attempt {
-        let earlier = self
-            .administrator
-            .as_ref()
-            .and_then(|one| Some((&one.ctx, one.earlier.as_ref()?)));
-        let Some((ctx, server)) = earlier else {
-            return Attempt::Stopped {
-                leaving: "no earlier password is kept, so nothing was changed".to_owned(),
-            };
+        mended(self).await
+    }
+}
+
+/// The password before the one held tried at the media server, and what it came to.
+async fn mended(check: &AdministratorCheck) -> Attempt {
+    let earlier = check
+        .administrator
+        .as_ref()
+        .and_then(|one| Some((&one.ctx, one.earlier.as_ref()?)));
+    let Some((ctx, server)) = earlier else {
+        return Attempt::Stopped {
+            leaving: "no earlier password is kept, so nothing was changed".to_owned(),
         };
-        match crate::app::credentials::pending::returned(ctx, server).await {
-            Ok(()) => Attempt::carried(),
-            Err(leaving) => Attempt::Stopped { leaving },
-        }
+    };
+    match crate::app::credentials::pending::returned(ctx, server).await {
+        Ok(()) => Attempt::carried(),
+        Err(leaving) => Attempt::Stopped { leaving },
     }
 }
 
