@@ -85,7 +85,8 @@ struct Converged {
 /// # Errors
 ///
 /// Where an image of those containers, or of another service of `scope`, is not here and could
-/// not be fetched, which leaves every container as it was; and where the containers to be
+/// not be fetched, or one of them has too little room to start again, either of which leaves
+/// every container as it was; and where the containers to be
 /// created again could not be taken away, or those of such a fence could not be created again.
 pub(crate) async fn renewed(
     ctx: &Ctx,
@@ -102,6 +103,7 @@ pub(crate) async fn renewed(
     if going.is_empty() {
         return Ok(());
     }
+    crate::app::room::to_start_again(ctx, &going, None).await?;
     fetched(ctx, &going, scope).await?;
     for guard in &rebuilt {
         ctx.narrator.say(&rebuilding(guard)).await;

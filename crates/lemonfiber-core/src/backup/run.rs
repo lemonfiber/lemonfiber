@@ -247,6 +247,39 @@ pub async fn behind(
     _claim: &Claim,
     service: Option<String>,
 ) -> Result<Report, Box<Problem>> {
+    let (archives, plan) = planned(ctx, service).await?;
+    capture(
+        archives,
+        plan,
+        env!("CARGO_PKG_VERSION"),
+        ctx.stamp(),
+        &data_root(ctx),
+        Taking::of(Retention::keeping(KEEP), ctx.dry_run),
+        &Starting::of(ctx),
+    )
+    .await
+}
+
+/// Where a backup of the whole stack would be written and how many bytes it would take there,
+/// read before anything stops; nothing where that cannot be told.
+pub(crate) async fn weighed(ctx: &Ctx) -> Option<crate::app::room::Writes> {
+    let (archives, plan) = planned(ctx, None).await.ok()?;
+    let archive = archives.vault.as_ref();
+    let at = archives.paths.backups();
+    let (held, _) = held(archive, &plan).await.ok()?;
+    let space = archive.space(&at, &held).await.ok()?;
+    Some(crate::app::room::Writes {
+        at,
+        bytes: space.needed,
+    })
+}
+
+/// What a backup of `service`, or of the whole stack, copies, and where to.
+///
+/// # Errors
+///
+/// Where this run has nowhere it knows to keep an archive, or what has run cannot be told.
+async fn planned(ctx: &Ctx, service: Option<String>) -> Result<(&Archiving, Plan), Box<Problem>> {
     let archives = ctx
         .archives
         .as_ref()
@@ -257,7 +290,6 @@ pub async fn behind(
         Some(name) => return Err(Box::new(nothing_to_keep(&Scope::Service { name }))),
         None => Scope::WholeStack,
     };
-    let data_root = data_root(ctx);
 
     let grounds = Grounds::of(ctx, &archives.paths);
     let known = known(ctx);
@@ -268,16 +300,7 @@ pub async fn behind(
         .ok_or_else(|| Box::new(quiesced::unproven(STILL_RUNNING, BACKUP)))?;
     let plan =
         backup::plan(&grounds, &scope, &declared).proven_by(&grounds, &known, &declared, &started);
-    capture(
-        archives,
-        plan,
-        env!("CARGO_PKG_VERSION"),
-        ctx.stamp(),
-        &data_root,
-        Taking::of(Retention::keeping(KEEP), ctx.dry_run),
-        &Starting::of(ctx),
-    )
-    .await
+    Ok((archives, plan))
 }
 
 /// Each item of `plan` that holds a file to copy, and each service of it that is there and

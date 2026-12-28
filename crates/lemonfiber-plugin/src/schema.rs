@@ -231,6 +231,10 @@ pub struct Service {
     /// The memory it expects to need, in MiB, never written as a limit.
     #[serde(default)]
     pub memory_mib: Option<u32>,
+    /// How much must be free, in MiB, on each disk its configuration directory and its own
+    /// mounts lie on, for it to start at all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs_free_mib: Option<u32>,
     /// The port it answers on inside the stack's network, where lemonfiber and the
     /// services that ask reach it. Required where `speaks` is.
     #[serde(default)]

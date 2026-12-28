@@ -80,6 +80,7 @@ fn placed(service: &str, default: Option<&str>) -> Placed {
         reaches: None,
         asks_for: None,
         memory_mib: None,
+        needs_free_mib: None,
         starting: None,
     }
 }

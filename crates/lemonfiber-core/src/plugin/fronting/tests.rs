@@ -34,6 +34,7 @@ fn placed(service: &str, reached: Option<Reached>) -> Placed {
         reaches: None,
         asks_for: None,
         memory_mib: None,
+        needs_free_mib: None,
         starting: None,
     }
 }

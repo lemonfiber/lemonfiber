@@ -215,11 +215,15 @@ pub(super) async fn compose(
     };
     let acting = reached_by(action, &plan, &project);
     let command = build(&acting, &ctx.settings, &stack, action, ctx.environment);
+    let addressed = touched(action, &acting, &project);
+    if matches!(action, Action::Restart(_)) {
+        crate::app::room::to_start_again(ctx, &addressed, None).await?;
+    }
     Ok(Composed {
         manifest,
         plan,
         command,
-        addressed: touched(action, &acting, &project),
+        addressed,
         action: action.clone(),
         stack,
         stack_edits: edits,

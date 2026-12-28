@@ -85,4 +85,17 @@ codes! {
         remedy: "Check the download client is answering, then answer the offer again.",
         household: fault,
     }
+    /// Raised where an act would stop a service that has too little room to start again.
+    NO_ROOM_TO_START = "SPACE-9" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "This act stops a service, or starts it again, and the disk it keeps its files \
+            on has less free than it needs to start. It would not come back, so nothing was \
+            stopped and what runs goes on running. The message names the service, the disk, \
+            how much it needs and how much is free.",
+        remedy: "Free the room the message names, then run this again. lemonfiber space shows \
+            what is on each disk. To stop the service all the same, lemonfiber stop does that.",
+        household: fault,
+    }
 }

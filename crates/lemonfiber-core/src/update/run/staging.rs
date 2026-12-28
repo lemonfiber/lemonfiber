@@ -280,6 +280,9 @@ async fn moved(
     fetched(ctx, taking).await;
     let before = engine::Containers::read(ctx).await;
     let interrupts = stopping::every(&before);
+    let living: Vec<String> = before.living().into_iter().collect();
+    let writes = crate::backup::run::weighed(ctx).await;
+    crate::app::room::to_start_again(ctx, &living, writes.as_ref()).await?;
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;
     // The safety net, and a precondition rather than an offer: a capture that will
     // not write is a refusal here, so nothing opens its state on a newer binary

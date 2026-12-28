@@ -132,6 +132,7 @@ fn read(placed: &Placed) -> Read<'_> {
         reaches: _,
         asks_for: _,
         memory_mib: _,
+        needs_free_mib: _,
         starting,
     } = placed;
     let Fields {

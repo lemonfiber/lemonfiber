@@ -760,6 +760,7 @@ user_mode     = "puid-env"
 posture       = "standard"
 memory_mib    = 600
 mem_limit_mib = 1024
+needs_free_mib = 2048
 
 [[service.publish]]
 port    = 25601
@@ -776,6 +777,21 @@ KOMGA_SYNC   = { setting = "komga:sync", default = false }
 KOMGA_LIMIT  = 5"#,
     );
     assert_eq!(said, Vec::<String>::new());
+}
+
+/// **A need of nothing is refused**, naming the service and the field.
+#[test]
+fn a_service_that_declares_it_needs_no_memory_or_no_room_is_refused() {
+    let said = without(
+        "config_path = \"/config\"",
+        "config_path = \"/config\"\nmemory_mib = 0\nneeds_free_mib = 0",
+    );
+    for field in ["memory_mib", "needs_free_mib"] {
+        assert!(
+            names(&said, &[&format!("service komga.{field}"), "is zero"]),
+            "{field}: {said:?}"
+        );
+    }
 }
 
 mod scheduling;

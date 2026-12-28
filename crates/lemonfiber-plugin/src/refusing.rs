@@ -212,6 +212,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         pinned(service, found);
         building::built(service, found);
         filing(service, found);
+        estimated(service, found);
         contained(manifest, service, found);
         speaking::spoken(service, &manifest.services, found);
         shaping::shaped(service, &manifest.services, found);
@@ -235,6 +236,23 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         replacing::replaced(manifest, service, found);
         minting::handed(manifest, service, found);
     }
+}
+
+/// What the service says it needs of memory and of free room, where it says so: some of it.
+fn estimated(service: &Service, found: &mut Vec<Violation>) {
+    let declared = [
+        ("memory_mib", service.memory_mib),
+        ("needs_free_mib", service.needs_free_mib),
+    ];
+    found.extend(
+        declared
+            .into_iter()
+            .filter(|(_, needed)| *needed == Some(0))
+            .map(|(field, _)| Violation {
+                location: format!("service {}.{field}", service.id),
+                message: "is zero, and a service that needs none leaves it out".to_owned(),
+            }),
+    );
 }
 
 /// Each media type the service files, held to the stack manifest's vocabulary: the

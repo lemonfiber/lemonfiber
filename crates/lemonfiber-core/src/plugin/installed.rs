@@ -150,6 +150,10 @@ pub struct Placed {
     /// The memory it expects to need, in MiB, where its manifest declares it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_mib: Option<u32>,
+    /// How much must be free, in MiB, on each disk it keeps its files on for it to start,
+    /// where its manifest declares it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs_free_mib: Option<u32>,
     /// The digest of the starting files kept for its run proofs, where it has any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starting: Option<String>,
@@ -241,6 +245,7 @@ impl Placed {
             reaches: service.reaches.clone(),
             asks_for: service.asks_for.clone(),
             memory_mib: service.memory_mib,
+            needs_free_mib: service.needs_free_mib,
             starting: None,
         }
     }

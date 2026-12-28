@@ -90,8 +90,12 @@ pub(crate) async fn first_started(ctx: &Ctx, services: &[String]) -> (Option<Str
 ///
 /// # Errors
 ///
-/// Why not, where the engine would not stop them.
+/// Why not, where one of them has too little room to start again or the engine would not stop
+/// them.
 pub(crate) async fn paused(ctx: &Ctx, services: &[String]) -> Result<(), String> {
+    crate::app::room::to_start_again(ctx, services, None)
+        .await
+        .map_err(|problem| problem.summary)?;
     let action = Action::Stop(services.to_vec());
     let invocation = crate::app::engine::invocation_proving(ctx, &action)
         .await

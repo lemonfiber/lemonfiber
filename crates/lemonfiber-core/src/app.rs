@@ -94,6 +94,7 @@ pub(crate) mod remove;
 pub(crate) mod replace;
 pub(crate) mod reset;
 pub mod restore;
+pub(crate) mod room;
 pub(crate) mod scheduled;
 pub(crate) mod screen;
 mod settled;
