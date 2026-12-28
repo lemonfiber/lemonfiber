@@ -264,6 +264,14 @@ fn by_kind(change: &Change, reads: &dyn Fn(&str) -> Option<String>) -> Standing 
             &migrated(&change.target, previous, current),
             Some(&capture(backup.as_deref())),
         ),
+        Kind::Updated { previous, current } => Standing::refused(
+            &format!(
+                "undoing the update of {} to {current} takes putting {previous} back on with the \
+                 data it had",
+                change.target
+            ),
+            Some("update it from the source of the version you want"),
+        ),
         Kind::Region {
             path,
             owner,

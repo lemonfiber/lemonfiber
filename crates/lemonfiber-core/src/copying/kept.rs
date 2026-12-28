@@ -67,11 +67,17 @@ pub(super) fn reading(dir: &Path) -> PathBuf {
 
 /// The lock under `dir`, held, or nothing where another copy holds it or it cannot be opened.
 pub(super) fn held(dir: &Path) -> Option<File> {
+    locked(dir, LOCK)
+}
+
+/// The lock file `name` under `dir`, held, or nothing where another run holds it or it
+/// cannot be opened.
+pub(crate) fn locked(dir: &Path, name: &str) -> Option<File> {
     lemonfiber_platform::fs::private_directory(dir, true).ok()?;
     let file = lemonfiber_platform::fs::owner_only(
         File::options().create(true).truncate(false).write(true),
     )
-    .open(dir.join(LOCK))
+    .open(dir.join(name))
     .ok()?;
     for _ in 0..TRIES {
         match file.try_lock() {

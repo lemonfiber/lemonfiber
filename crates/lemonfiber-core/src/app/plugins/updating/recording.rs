@@ -18,6 +18,8 @@ pub(super) async fn recorded(
     let mut after = held.clone();
     after.forget(&was.plugin);
     let _ = after.record(would.clone());
+    super::super::kept::kept(ctx, would, coming.source);
+    super::super::aside::journalled(ctx, coming.aside)?;
     super::super::granting::journalled(
         ctx,
         &would.plugin,
@@ -46,13 +48,21 @@ pub(super) async fn recorded(
     );
     let (lapsed, _) = super::super::granting::ended(ctx, &mut after, &lapsed, coming.stamp).await?;
     account.install.ended.extend(lapsed);
-    super::super::super::hosting::runs_withdrawn(ctx, &crate::scheduled::dropped(was, would)).await;
-    super::super::super::hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
-    super::super::super::scheduled::owe(ctx, std::slice::from_ref(would), None);
-    super::super::kept::kept(ctx, would, coming.source);
-    let _ = super::super::conformance::cleared(ctx, &would.plugin);
-    crate::seed::run::reinstalled(ctx).await;
+    brought_in(ctx, was, would).await;
+    super::super::aside::held(ctx, coming.aside);
     account.install.awaits =
         super::super::proving::waiting(ctx, coming.stack_manifest, would, coming.stack).await;
     Ok(after)
+}
+
+/// Bring what lemonfiber runs and shows for a plugin in step with `would`, recorded in place
+/// of `was`: its scheduled runs, what was kept against it, and the routes and monitors of
+/// what is installed.
+pub(in crate::app::plugins) async fn brought_in(ctx: &Ctx, was: &Installed, would: &Installed) {
+    use crate::app::{hosting, scheduled};
+    hosting::runs_withdrawn(ctx, &crate::scheduled::dropped(was, would)).await;
+    hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
+    scheduled::owe(ctx, std::slice::from_ref(would), None);
+    let _ = super::super::conformance::cleared(ctx, &would.plugin);
+    crate::seed::run::reinstalled(ctx).await;
 }

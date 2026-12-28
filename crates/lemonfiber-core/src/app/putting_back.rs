@@ -193,7 +193,10 @@ async fn named(ctx: &Ctx, at: Instant, containers: Containers) -> Result<Reversa
     let changes = journal.changes();
 
     let operation = moved_at(changes, at).map_or_else(|| operation_at(changes, at), Ok)?;
-    let run: Vec<&Change> = together(changes, &operation, at);
+    let mut run: Vec<&Change> = together(changes, &operation, at);
+    if containers == Containers::Off {
+        run.retain(|change| !matches!(change.kind, crate::journal::Kind::Updated { .. }));
+    }
     let leaving = crate::plugin::owned_by(&operation).filter(|_| run.iter().copied().any(made));
     carried_out(
         ctx,

@@ -16,7 +16,7 @@ use super::super::writing::carry_out;
 /// started where the files would not land, since a container started without its
 /// document is one Compose has no description of. A service it holds back beside `others`,
 /// every plugin installed, waiting or owed a proof, is not started.
-pub(super) async fn restored(
+pub(in crate::app::plugins) async fn restored(
     ctx: &Ctx,
     (was, others): (&Installed, &[Installed]),
     stack: &Path,

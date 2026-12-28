@@ -1,0 +1,350 @@
+//! The version of a plugin an update takes off, kept whole so it can come back.
+//!
+//! Its record, everything it shipped, which of its parts lemonfiber held as claimed, the
+//! keyed fingerprint of each credential of its services, and a copy of what each service
+//! keeps that the update moves to another image or drops ([`state`]). One version is kept
+//! for each plugin, in a directory of lemonfiber's own that no backup copies.
+//!
+//! While an update runs, what it keeps stands under a name of its own, so the version kept
+//! before it stays until the update holds. What describes it is written last: a directory
+//! holding that file is one whose update began writing, and one found with no update running
+//! is an update that was cut off ([`mending`]).
+
+use std::collections::BTreeMap;
+use std::fs::File;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::app::putting_back::{Left, Reversal};
+use crate::app::{record, Ctx};
+use crate::config::store::{self, Failure};
+use crate::error::{Diagnose as _, Problem};
+use crate::instant::Instant;
+use crate::journal::{Change, Kind};
+use crate::plugin::{Installed, Placed, Register, Restored};
+
+mod expiring;
+mod mending;
+mod refused;
+mod state;
+
+pub(crate) use expiring::swept;
+pub(crate) use mending::mended;
+pub(super) use refused::unkept;
+
+/// What the directory an update keeps the version it takes off in ends with, after the
+/// plugin's id, until the update holds.
+const COMING: &str = ".coming";
+
+/// What describes the version kept.
+const ABOUT: &str = "about.json";
+
+/// Everything the version kept shipped.
+const SHIPPED: &str = "shipped";
+
+/// The copies of what its services keep.
+const STATE: &str = "state";
+
+/// What the copy of one service ends with.
+const COPY: &str = "tar.gz";
+
+/// The lock an update holds while it runs.
+const LOCK: &str = "moving.lock";
+
+/// The version of a plugin an update took off, and the one it brought.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Aside {
+    /// The stamp the update is journalled under.
+    pub(crate) stamp: Instant,
+    /// The version kept, as it was recorded.
+    pub(crate) was: Installed,
+    /// The version the update brought.
+    pub(crate) to: Installed,
+    /// Each service of the version kept that lemonfiber held as claimed under it.
+    pub(crate) claimed: Vec<String>,
+    /// The keyed fingerprint of each credential lemonfiber held for its services, by name.
+    pub(crate) credentials: BTreeMap<String, String>,
+    /// Each service what it keeps was copied of.
+    pub(crate) state: Vec<String>,
+}
+
+/// Held while an update of a plugin runs, so nothing takes what it keeps for one cut off.
+#[derive(Debug)]
+pub(crate) struct Alone {
+    _lock: File,
+}
+
+/// Held for one update of `plugin`.
+///
+/// # Errors
+///
+/// Where nothing can be kept here, or another update runs.
+pub(super) fn alone(ctx: &Ctx, plugin: &str) -> Result<Alone, Box<Problem>> {
+    let at = root(ctx).ok_or_else(|| Box::new(Failure::Nowhere.problem()))?;
+    lemonfiber_platform::fs::private_directory(&at, true)
+        .map_err(|why| Box::new(unwritten(&at, &why).problem()))?;
+    crate::copying::locked(&at, LOCK)
+        .map(|lock| Alone { _lock: lock })
+        .ok_or_else(|| Box::new(refused::busy(plugin)))
+}
+
+/// The moment an update that begins now is journalled under: now, or the first second after
+/// it that no change on the record holds.
+pub(super) fn moment(ctx: &Ctx) -> Instant {
+    let journal = crate::app::targets::layout(ctx)
+        .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok());
+    let taken: std::collections::BTreeSet<Instant> = journal
+        .iter()
+        .flat_map(|journal| journal.changes())
+        .map(|change| change.at)
+        .collect();
+    let mut at = ctx.stamp();
+    while taken.contains(&at) {
+        at = at.later(1);
+    }
+    at
+}
+
+/// The failure for `at`, which would not take what was written there.
+fn unwritten(at: &Path, why: &std::io::Error) -> Failure {
+    Failure::NotWritten {
+        path: at.to_path_buf(),
+        reason: why.to_string(),
+    }
+}
+
+/// Where the version kept of each plugin is.
+fn root(ctx: &Ctx) -> Option<PathBuf> {
+    crate::app::targets::layout(ctx).map(|paths| paths.earlier())
+}
+
+/// Where an update of `plugin` that has not held yet keeps the version it takes off.
+fn coming(ctx: &Ctx, plugin: &str) -> Option<PathBuf> {
+    root(ctx).map(|root| root.join(format!("{plugin}{COMING}")))
+}
+
+/// Where the copy of `service` lies in the version kept at `kept`.
+fn copy_of(kept: &Path, service: &str) -> PathBuf {
+    kept.join(STATE).join(format!("{service}.{COPY}"))
+}
+
+/// Each service of `was` whose image `to` changes, or which it drops: the ones whose own
+/// files a newer release may have written over by the time `was` comes back.
+fn moved<'a>(was: &'a Installed, to: &Installed) -> Vec<&'a Placed> {
+    let stays = |placed: &Placed| {
+        to.services.iter().any(|one| {
+            one.service == placed.service
+                && one.image == placed.image
+                && one.digest == placed.digest
+        })
+    };
+    was.services.iter().filter(|one| !stays(one)).collect()
+}
+
+/// Keep `was`, whose containers are off and which the update stamped `stamp` replaces with
+/// `to`, whole, before anything of it is written over.
+///
+/// # Errors
+///
+/// Where any of it could not be kept, with nothing of it left behind.
+pub(super) async fn kept(
+    ctx: &Ctx,
+    versions: (&Installed, &Installed),
+    stack: &Path,
+    stamp: Instant,
+) -> Result<Aside, Box<Problem>> {
+    let into =
+        coming(ctx, &versions.0.plugin).ok_or_else(|| Box::new(Failure::Nowhere.problem()))?;
+    let _ = std::fs::remove_dir_all(&into);
+    let made = filled(ctx, versions, stack, (&into, stamp)).await;
+    if made.is_err() {
+        let _ = std::fs::remove_dir_all(&into);
+    }
+    made
+}
+
+/// [`kept`], into the directory `into`.
+async fn filled(
+    ctx: &Ctx,
+    (was, to): (&Installed, &Installed),
+    stack: &Path,
+    (into, stamp): (&Path, Instant),
+) -> Result<Aside, Box<Problem>> {
+    let mut state = Vec::new();
+    for placed in moved(was, to) {
+        state::out(ctx, stack, placed, (&copy_of(into, &placed.service), stamp)).await?;
+        state.push(placed.service.clone());
+    }
+    let shipped = super::kept::root(ctx, &was.plugin).unwrap_or_default();
+    copied(&shipped, &into.join(SHIPPED)).map_err(|why| Box::new(why.problem()))?;
+    let aside = Aside {
+        stamp,
+        was: was.clone(),
+        to: to.clone(),
+        claimed: crate::seed::run::owning::claimed_under(ctx, was),
+        credentials: credentials(ctx, was)?,
+        state,
+    };
+    record::keep(Some(&into.join(ABOUT)), &aside)?;
+    Ok(aside)
+}
+
+/// The keyed fingerprint of each credential the secret store holds for `was`'s services: the
+/// ones in its namespace and the ones named for what its services provide.
+///
+/// # Errors
+///
+/// Where the stack's manifest, which numbers those names, cannot be read.
+fn credentials(ctx: &Ctx, was: &Installed) -> Result<BTreeMap<String, String>, Box<Problem>> {
+    let stack = super::writing::stack_manifest(ctx)?;
+    let named = crate::wiring::Fillers::of(
+        &stack,
+        super::read_or_empty(ctx).installed(),
+        &crate::app::targets::chosen_fillers(ctx),
+        None,
+    )
+    .numbered(crate::app::targets::ordinals(ctx))
+    .kept_for(&was.plugin);
+    let secrets = crate::settings::Stores::of(ctx).secrets;
+    let its_own = |name: &str| {
+        crate::settings::in_namespace(name, &was.plugin) || named.iter().any(|one| one == name)
+    };
+    Ok(secrets
+        .names()
+        .filter(|name| its_own(name))
+        .filter_map(|name| Some((name.to_owned(), secrets.fingerprint(name)?)))
+        .collect())
+}
+
+/// Copy every file and directory beneath `from` into `into`, each readable by its owner
+/// alone and a link left out; nothing where `from` is not there.
+///
+/// # Errors
+///
+/// Where one could not be read or written.
+fn copied(from: &Path, into: &Path) -> Result<(), Failure> {
+    let unread = |why: std::io::Error| Failure::Unreadable {
+        path: from.to_path_buf(),
+        reason: why.to_string(),
+    };
+    if !from.exists() {
+        return Ok(());
+    }
+    for entry in std::fs::read_dir(from).map_err(unread)? {
+        let entry = entry.map_err(unread)?;
+        let kind = entry.file_type().map_err(unread)?;
+        let to = into.join(entry.file_name());
+        if kind.is_dir() {
+            copied(&entry.path(), &to)?;
+        } else if kind.is_file() {
+            store::write_bytes(&to, &std::fs::read(entry.path()).map_err(unread)?)?;
+        }
+    }
+    Ok(())
+}
+
+/// Write to the journal that the update of `aside` replaced one version with the other.
+///
+/// # Errors
+///
+/// Where the journal has nowhere to go or cannot be written.
+pub(super) fn journalled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
+    let change = Change {
+        at: aside.stamp,
+        operation: crate::plugin::owner(&aside.was.plugin),
+        target: aside.was.plugin.clone(),
+        kind: Kind::Updated {
+            previous: aside.was.version.clone(),
+            current: aside.to.version.clone(),
+        },
+    };
+    let paths =
+        crate::app::targets::layout(ctx).ok_or_else(|| Box::new(Failure::Nowhere.problem()))?;
+    crate::app::recover::journalled(&paths.journal(), std::slice::from_ref(&change))
+        .map_err(|why| Box::new(why.problem()))
+}
+
+/// The update of `aside` held: what it kept takes the place of the version kept before it,
+/// or goes at once where the operator keeps none.
+pub(super) fn held(ctx: &Ctx, aside: &Aside) {
+    let plugin = &aside.was.plugin;
+    let days = crate::settings::plugin_undo_days(ctx);
+    if let Some((from, into)) = coming(ctx, plugin).zip(root(ctx).map(|root| root.join(plugin))) {
+        let _ = std::fs::remove_dir_all(&into);
+        if days != Some(0) {
+            let _ = std::fs::rename(&from, into);
+        }
+        let _ = std::fs::remove_dir_all(from);
+    }
+}
+
+/// Take away every version kept of `plugin`, which is removed.
+pub(super) fn forgotten(ctx: &Ctx, plugin: &str) {
+    if let Some(root) = root(ctx) {
+        let _ = std::fs::remove_dir_all(root.join(plugin));
+        let _ = std::fs::remove_dir_all(root.join(format!("{plugin}{COMING}")));
+    }
+}
+
+/// Take away what the update of `aside` kept, the version it took off being on again.
+pub(super) fn dropped(ctx: &Ctx, aside: &Aside) {
+    let _ = coming(ctx, &aside.was.plugin).map(std::fs::remove_dir_all);
+}
+
+/// Take `aside`'s new version off and put the version kept back on with its data, `names`
+/// being what the record held before the update, which it holds again: what went back, and
+/// what of the version kept is on. What was kept goes once all of it is back, and otherwise
+/// stays for the next act to try again.
+pub(super) async fn put_back(
+    ctx: &Ctx,
+    aside: &Aside,
+    names: &Register,
+    stack: &Path,
+) -> (Reversal, Restored) {
+    let was = &aside.was;
+    let mut back =
+        super::unupdated(ctx, (&aside.to, was, &aside.claimed), stack, aside.stamp).await;
+    let _ = record::keep(super::kept_at(ctx).as_deref(), names);
+    let stands = super::reversing::stands(&back, &was.plugin) && !aside.state.is_empty();
+    let missing = if stands {
+        Vec::new()
+    } else {
+        returned(ctx, aside, stack).await
+    };
+    let whole = !stands && missing.is_empty();
+    back.left.extend(missing);
+    if !whole {
+        let restored = Restored {
+            version: was.version.clone(),
+            placed: false,
+            running: false,
+        };
+        return (back, restored);
+    }
+    let restored =
+        super::updating::restored(ctx, (was, names.installed()), stack, aside.stamp).await;
+    if restored.placed {
+        dropped(ctx, aside);
+    }
+    (back, restored)
+}
+
+/// Put back what `aside` kept of what its services keep, and of what it shipped: each that
+/// could not be, with why.
+async fn returned(ctx: &Ctx, aside: &Aside, stack: &Path) -> Vec<Left> {
+    let kept = coming(ctx, &aside.was.plugin).unwrap_or_default();
+    let mut missing = Vec::new();
+    for service in &aside.state {
+        if let Err(why) = state::back(ctx, stack, service, &copy_of(&kept, service)).await {
+            missing.push(Left {
+                target: service.clone(),
+                because: format!("its data from before the update could not be put back: {why}"),
+            });
+        }
+    }
+    let shipped = super::kept::root(ctx, &aside.was.plugin).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&shipped);
+    let _ = copied(&kept.join(SHIPPED), &shipped);
+    missing
+}

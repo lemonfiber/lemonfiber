@@ -205,7 +205,8 @@ async fn taken_off(ctx: &Ctx, going: &Installed) -> bool {
 
 /// Forget everything kept for `going`: the credentials `kept` for its services, which the
 /// next service to take one of their ids would otherwise be handed, its settings and
-/// secrets, taken out of `left` too, and its files as shipped.
+/// secrets, taken out of `left` too, its files as shipped, and the version its last update
+/// replaced.
 fn forget_kept(
     ctx: &Ctx,
     going: &Installed,
@@ -216,6 +217,7 @@ fn forget_kept(
     crate::settings::forgotten(ctx, going);
     forget_left(ctx, &going.plugin, left);
     super::kept::forgotten(ctx, &going.plugin);
+    super::aside::forgotten(ctx, &going.plugin);
 }
 
 /// Every path the journal says `plugin` made, each of which its removal takes away.

@@ -99,6 +99,11 @@ fn unreversed(would: &Installed, refused: crate::error::Problem) -> Reversal {
     }
 }
 
+/// Whether `back` left a container of `plugin` that may still run.
+pub(super) fn stands(back: &Reversal, plugin: &str) -> bool {
+    back.left.contains(&still_running(plugin))
+}
+
 /// What a reversal leaves standing where `plugin`'s container would not come off.
 pub(crate) fn still_running(plugin: &str) -> Left {
     Left {

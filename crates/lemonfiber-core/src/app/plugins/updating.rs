@@ -11,8 +11,9 @@
 //! record of what is installed is written last and only once everything has held, so
 //! until then every reader of it still sees the version being replaced. Where the new
 //! one does not hold, it goes back through its own install's reversal, and the one it
-//! replaced is put back on from its record alone — which is all that is needed, since
-//! the record is what every write an install makes was derived from in the first place.
+//! replaced is put back on from what was kept of it ([`aside`]): its record, which every
+//! write an install makes is derived from, and the data of each service that ran on
+//! another image.
 //! What that put back is stated beside the rest, so an operator reading a failed update
 //! can see which version they are on without going to look.
 
@@ -24,10 +25,11 @@ use crate::plugin::{Install, Installed, Installs, Register, Restored, Update};
 
 use super::super::Ctx;
 use super::writing::{carry_out, nowhere_to_write};
-use super::{proving, verifying};
+use super::{aside, proving, verifying};
+pub(super) use recording::brought_in;
 use recording::recorded;
 use refused::{another_plugin, installed_as, stuck, unheld};
-use restoring::restored;
+pub(super) use restoring::restored;
 
 mod owing;
 mod recording;
@@ -63,7 +65,7 @@ pub(crate) async fn update(
     }
     // The stamp the whole update is journalled under, taken before anything is decided
     // so the record of the new version says it was installed at that moment.
-    let stamp = ctx.stamp();
+    let stamp = aside::moment(ctx);
     let stack_manifest = super::writing::stack_manifest(ctx)?;
     let (mut would, _) =
         super::installing::settled(&stack_manifest, held.installed(), &read, path, from, stamp);
@@ -111,6 +113,8 @@ pub(crate) async fn update(
     // Every value a recipe asks the operator for is given, and nothing else is, before
     // anything moves.
     let consent = &super::following::consented(ctx, &would.plugin, &read.manifest, consent)?;
+    let _alone = aside::alone(ctx, &was.plugin)?;
+    aside::swept(ctx);
 
     // Judged before anything is taken, for the reason a removal judges first: a refusal
     // heard after the containers were already off would leave the version the record
@@ -133,6 +137,7 @@ pub(crate) async fn update(
     if !proving::removed(ctx, &was, stack).await {
         return Err(Box::new(stuck(&was)));
     }
+    let aside = &keeping(ctx, (&was, &would), &held, stack, stamp).await?;
     // From here the containers are off, so nothing may leave by `?`: an error now would
     // report a refusal about a machine that is neither version. The judgement above has
     // already passed, so what can still go wrong is the disk, and the answer to that is
@@ -140,13 +145,9 @@ pub(crate) async fn update(
     match super::super::putting_back::everything(ctx, &at, &whose).await {
         Ok(went_back) => account.went_back = went_back,
         Err(why) => {
-            account.stopped = Some(format!(
-                "{} {} could not be taken fully off: {}",
-                was.plugin,
-                was.version,
-                why.detail.unwrap_or(why.summary)
-            ));
+            account.stopped = Some(untaken(&was, *why));
             account.restored = Some(restored(ctx, (&was, held.installed()), stack, stamp).await);
+            aside::dropped(ctx, aside);
             return Ok(answering(held.installed().to_vec(), account, offer));
         }
     }
@@ -156,7 +157,7 @@ pub(crate) async fn update(
     let coming = Coming {
         manifest: &read.manifest,
         waiting: &owing::owing(&mut would, &was, &account.install),
-        claimed: &crate::seed::run::owning::claimed_under(ctx, &was),
+        aside,
         would: &would,
         stack,
         source: &crate::plugin::root(path),
@@ -176,17 +177,19 @@ pub(crate) async fn update(
         },
         // A recipe that did not hold ends the update with a problem, once the new
         // version has gone back and the one it replaced is on again.
-        Came::Unfollowed(recipe) => return Err(unwound(ctx, recipe, (&was, &held), &coming).await),
+        Came::Unfollowed(recipe) => return Err(unwound(ctx, recipe, &held, &coming).await),
         other => other,
     };
 
     // The new version did not hold. It goes back through its install's own reversal,
-    // and the version it replaced is put on again from its record.
+    // and the version it replaced is put on again with the data it had.
     if let Came::Stopped(why) = came {
         account.stopped = Some(why);
     }
-    account.install.reversed = Some(unwinding(ctx, &coming, &was).await);
-    account.restored = Some(restored(ctx, (&was, held.installed()), stack, stamp).await);
+    account.install.recorded = false;
+    let (back, restored) = aside::put_back(ctx, aside, &held, stack).await;
+    account.install.reversed = Some(back);
+    account.restored = Some(restored);
     Ok(answering(held.installed().to_vec(), account, offer))
 }
 
@@ -208,13 +211,15 @@ fn leaving<'a>(
 
 /// Whether an update carries `change` to the new version rather than putting it back: a
 /// value it kept in the secret store or wrote into a starting file, which what the plugin's
-/// services were started with already holds and the new version's install keeps, or a guard's
-/// move onto its plugin, where the new version stands as the one it replaces did.
+/// services were started with already holds and the new version's install keeps, a grant,
+/// which the record of the version replaced holds and the update ends or keeps on its own,
+/// or a guard's move onto its plugin, where the new version stands as the one it replaces did.
 fn carried_across(change: &crate::journal::Change) -> bool {
     matches!(
         change.kind,
         crate::journal::Kind::Secret { .. }
             | crate::journal::Kind::Seeded { .. }
+            | crate::journal::Kind::Granted { .. }
             | crate::journal::Kind::MovedInPlace { .. }
     )
 }
@@ -307,9 +312,8 @@ struct Coming<'a> {
     source: &'a Path,
     /// The stamp the whole update is journalled under.
     stamp: Instant,
-    /// Each service of the version replaced the baseline recorded lemonfiber holding under
-    /// its install before the update.
-    claimed: &'a [String],
+    /// The version replaced, as it is kept until the new one holds.
+    aside: &'a aside::Aside,
     /// The stack as it was read before anything moved.
     standing: &'a super::super::engine::Stack,
     /// What the stack's own checks said then.
@@ -412,20 +416,36 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
     }
 }
 
-/// Take `coming`'s new version off, putting back what the baseline held of who holds its
-/// services and those of `was`, the version it replaced.
-async fn unwinding(
+/// Keep `was`, which the update stamped `stamp` replaces with `would`, before anything of it
+/// is written over.
+///
+/// # Errors
+///
+/// Where it could not be kept: it is started again as `held`, the record, names it.
+async fn keeping(
     ctx: &Ctx,
-    coming: &Coming<'_>,
-    was: &Installed,
-) -> super::super::putting_back::Reversal {
-    super::unupdated(
-        ctx,
-        (coming.would, was, coming.claimed),
-        coming.stack,
-        coming.stamp,
+    (was, would): (&Installed, &Installed),
+    held: &Register,
+    stack: &Path,
+    stamp: Instant,
+) -> Result<aside::Aside, Box<Problem>> {
+    match aside::kept(ctx, (was, would), stack, stamp).await {
+        Ok(aside) => Ok(aside),
+        Err(why) => {
+            let restored = restored(ctx, (was, held.installed()), stack, stamp).await;
+            Err(Box::new(aside::unkept(was, &restored, *why)))
+        }
+    }
+}
+
+/// What an update says where `was` could not be taken off for `why`.
+fn untaken(was: &Installed, why: Problem) -> String {
+    format!(
+        "{} {} could not be taken fully off: {}",
+        was.plugin,
+        was.version,
+        why.detail.unwrap_or(why.summary)
     )
-    .await
 }
 
 /// Take the new version off and put the one it replaced back on, after a recipe of the
@@ -433,14 +453,13 @@ async fn unwinding(
 async fn unwound(
     ctx: &Ctx,
     unfollowed: super::following::Unfollowed,
-    (was, held): (&Installed, &Register),
+    held: &Register,
     coming: &Coming<'_>,
 ) -> Box<Problem> {
-    let back = unwinding(ctx, coming, was).await;
-    let restored = restored(ctx, (was, held.installed()), coming.stack, coming.stamp).await;
+    let (back, restored) = aside::put_back(ctx, coming.aside, held, coming.stack).await;
     Box::new(unfollowed.problem(
         &coming.would.plugin,
-        brought_back(&was.plugin, &back, &restored),
+        brought_back(&coming.would.plugin, &back, &restored),
     ))
 }
 
