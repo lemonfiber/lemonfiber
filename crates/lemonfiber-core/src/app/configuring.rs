@@ -297,18 +297,18 @@ async fn applying(
         _ => review,
     };
     let would = readers.said().filter(|_| review.stance == Stance::Pending);
-    let mut stated = stated(ctx, &review, &held, key, value);
-    if review.differs() {
-        let stranding = super::project::changing(ctx, key, value, review.writes()).await;
-        stated = [stated, stranding]
-            .into_iter()
-            .flatten()
-            .reduce(|said, more| format!("{said}. {more}"));
-    }
-    let said: Vec<String> = stated.into_iter().chain(would).collect();
+    let stranding = if review.differs() {
+        super::project::changing(ctx, key, value, review.writes()).await
+    } else {
+        None
+    };
+    let consequence = [stated(ctx, &review, &held, key, value), stranding, would]
+        .into_iter()
+        .flatten()
+        .reduce(|said, more| format!("{said}. {more}"));
     let mut proposal = Proposal {
         review,
-        consequence: (!said.is_empty()).then(|| said.join(" ")),
+        consequence,
         file: held,
         consumers: Vec::new(),
     };
