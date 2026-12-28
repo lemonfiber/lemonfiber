@@ -117,37 +117,43 @@ fn a_password_taken_off_since_does_not_come_back() {
     assert!(said.contains("that password opens nothing"), "{said}");
 }
 
-/// The account lemonfiber signs in with and the last who administers the server stay on, and
-/// are named where the older data holds them without a password.
+/// Who always stays and came back without the password they have keeps the server shut, and one
+/// who has none now either is only named.
 #[test]
-fn who_always_stays_is_named_where_they_have_no_password() {
+fn an_administrator_who_came_back_without_a_password_keeps_the_server_shut() {
     let bare = |id: &str, name: &str| {
         let mut one = administrator(id, name);
         one.claimed = false;
         one
     };
-    let staying = Staying {
-        now: Some(vec![
-            administrator("own", "admin"),
-            administrator("carl", "Carl"),
-        ]),
-        removed: Vec::new(),
-    };
-    let named = |older: &[Member]| {
+    let named = |now: Option<Vec<Member>>, older: &[Member]| {
+        let staying = Staying {
+            now,
+            removed: Vec::new(),
+        };
         let among = staying.among(older);
-        let bare: Vec<String> = among.bare.iter().map(|one| one.id.clone()).collect();
-        (bare, among.last.map(|one| one.id.clone()), among.out.len())
+        assert!(among.out.is_empty(), "{among:?}");
+        let ids = |all: &[&Member]| all.iter().map(|one| one.id.clone()).collect::<Vec<_>>();
+        (ids(&among.bare), ids(&among.unlocked))
     };
+    let some = |id: &str| vec![id.to_owned()];
 
-    let own = [bare("own", "admin"), somebody("in", false)];
-    assert_eq!(named(&own), (vec!["own".to_owned()], None, 1));
-    let last = [bare("carl", "Carl")];
-    assert_eq!(
-        named(&last),
-        (vec!["carl".to_owned()], Some("carl".to_owned()), 0)
+    for (id, name) in [("own", "admin"), ("carl", "Carl")] {
+        let older = [bare(id, name)];
+        let has_one = vec![administrator(id, name)];
+        assert_eq!(named(Some(has_one), &older), (Vec::new(), some(id)));
+        assert_eq!(named(None, &older), (Vec::new(), some(id)));
+        let has_none = vec![bare(id, name)];
+        assert_eq!(named(Some(has_none), &older), (some(id), Vec::new()));
+    }
+    let carl = bare("carl", "Carl");
+    let said = super::left_bare(&carl, "jellyfin").because;
+    assert!(said.contains("set one on it in jellyfin"), "{said}");
+    let why = super::unlocked(&[&carl], "jellyfin");
+    assert!(
+        why.contains("Carl administers jellyfin and came back without"),
+        "{why}"
     );
-    let said = super::left_bare(&bare("carl", "Carl"), "jellyfin", "it came").because;
-    assert!(said.contains("set a password on it in jellyfin"), "{said}");
 }
 
 /// Each of `older` whom `staying` tells apart, by identity, with why.

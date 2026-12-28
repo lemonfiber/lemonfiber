@@ -45,8 +45,11 @@ pub(crate) struct Among<'a> {
     pub(crate) out: Vec<(&'a Member, Out)>,
     /// Who does not either, and stays as the last who administers that service.
     pub(crate) last: Option<&'a Member>,
-    /// Each who stays whatever is said of them, and whom the older data holds without a password.
+    /// Each who stays whatever is said of them and has no password, as before.
     pub(crate) bare: Vec<&'a Member>,
+    /// Each who stays whatever is said of them, whom the older data holds without the password
+    /// they have, or may have: nobody but this machine may reach the service until one is set.
+    pub(crate) unlocked: Vec<&'a Member>,
     /// Whether anybody but whoever is noted as removed could be told apart.
     pub(crate) is_told: bool,
 }
@@ -82,11 +85,18 @@ impl Staying {
         out.retain(|(one, _)| last.is_none_or(|last| last.id != one.id));
         let stays = |one: &Member| is_own(one) || last.is_some_and(|last| last.id == one.id);
         let is_bare = |one: &&Member| !one.claimed && !one.access.disabled;
-        let bare = older.iter().filter(is_bare).filter(|one| stays(one));
+        let had_none = |one: &&Member| {
+            let now = telling.now.as_ref();
+            let now = now.and_then(|all| all.iter().find(|now| now.id == one.id));
+            now.is_some_and(|now| !now.claimed)
+        };
+        let staying = older.iter().filter(is_bare).filter(|one| stays(one));
+        let (bare, unlocked) = staying.partition(had_none);
         Among {
             out,
             last,
-            bare: bare.collect(),
+            bare,
+            unlocked,
             is_told: telling.now.is_some(),
         }
     }
@@ -199,17 +209,41 @@ pub(crate) fn came_back_reset(member: &Member, plugin: &str, came: &str) -> Note
     }
 }
 
-/// What is said of `member`, whose account in `plugin` is on without a password since `came`
-/// brought the older data back, as one that is never switched off.
-pub(crate) fn left_bare(member: &Member, plugin: &str, came: &str) -> Noted {
+/// What is said of `member`, who administers `plugin` without a password, as they did before.
+pub(crate) fn left_bare(member: &Member, plugin: &str) -> Noted {
     Noted {
         target: member.name.clone(),
         because: format!(
-            "when {came}, their account came back without a password. It administers {plugin} \
-             and is never switched off, so set a password on it in {plugin} at once: anybody \
-             who knows the name can sign in"
+            "their account administers {plugin} and has no password, as before, so anybody who \
+             knows the name can sign in: set one on it in {plugin}"
         ),
     }
+}
+
+/// Why nobody but this machine may reach `plugin` yet: `unlocked` administer it, and came back
+/// without the password they had.
+pub(crate) fn unlocked(unlocked: &[&Member], plugin: &str) -> String {
+    let names: Vec<&str> = unlocked.iter().map(|one| one.name.as_str()).collect();
+    format!(
+        "{} administers {plugin} and came back without a password, so anybody who knows that \
+         name could manage it",
+        names.join(", ")
+    )
+}
+
+/// Give the account lemonfiber signs in with the password it holds for it, where that account
+/// came back without one: whether the service answered to it.
+pub(crate) async fn own_secured(ctx: &Ctx, manifest: &Manifest) -> bool {
+    let Some(server) = super::targets::identity(ctx, manifest).await else {
+        return false;
+    };
+    let held = super::targets::hosted(ctx, manifest)
+        .and_then(|server| super::targets::recorded_secret(ctx, &server.setting));
+    let Some(password) = held.filter(|held| !held.is_empty()) else {
+        return true;
+    };
+    let claimed = server.claim(MEDIA_SERVER_ADMIN_USER, &password, crate::PRODUCT);
+    claimed.await.is_ok()
 }
 
 /// What is said of `member`, whose account stays on as the last that administers `plugin`
