@@ -1,0 +1,121 @@
+name: probe-gitlink-4
+# What the contract and the golden project are generated as, on the branch that asks.
+on:
+  push:
+    branches: [probe/gitlink-metrics-4]
+permissions:
+  contents: read
+concurrency:
+  group: probe-gitlink-4
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    name: what the contract is generated as
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: probe-gitlink-4
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest,just
+      - name: Generated
+        run: |
+          set -euo pipefail
+          for recipe in contract surface plugin-schema stack-schema extension-points codes shapes capabilities reference; do just "${recipe}"; done
+          LEMONFIBER_BLESS_GOLDEN=1 cargo test -p lemonfiber-core --test integration one_generated_project || true
+          git add -AN contract reference crates
+          git diff --binary -- contract reference crates > "${RUNNER_TEMP}/contract.patch"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: contract
+          path: ${{ runner.temp }}/contract.patch
+          retention-days: 1
+      - name: Linted
+        if: always()
+        run: cargo clippy --quiet --workspace --all-targets -- -D warnings
+      - name: Tested
+        if: always()
+        run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: Covered
+        if: always()
+        run: |
+          cargo llvm-cov report --ignore-filename-regex "$(cat .config/coverage-skipped)" --json --output-path report.json
+          python3 scripts/counted_but_not_named.py < report.json
+          cargo llvm-cov report --ignore-filename-regex "$(cat .config/coverage-skipped)" --show-missing-lines | tail -30
+
+  arm:
+    name: arm ${{ matrix.arm }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [proxy-front, status-watch, dashboard-show]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RUNS: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUNS == 'true'
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Where the arm's substitute is pinned
+        if: env.RUNS == 'true'
+        id: pinned
+        env:
+          ARM: ${{ matrix.arm }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, re, sys, tomllib
+          with open("substitutes.toml", "rb") as file:
+              pinned = tomllib.load(file)
+          arms = pinned["substitute"] + pinned.get("curator", [])
+          one = next(arm for arm in arms if arm["arm"] == os.environ["ARM"])
+          repository = one["origin"].removeprefix("https://github.com/")
+          if not re.fullmatch(r"lemonfiber-plugins/[a-z0-9]+(-[a-z0-9]+)*", repository):
+              sys.exit(f"{one['arm']}: {one['origin']} is not a first-party plugin's repository")
+          if not re.fullmatch(r"[0-9a-f]{40}", one["revision"]):
+              sys.exit(f"{one['arm']}: {one['revision']} is not a full commit")
+          print(f"repository={repository}")
+          print(f"revision={one['revision']}")
+          PY
+      - name: The substitute, at its pin
+        if: env.RUNS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.pinned.outputs.repository }}
+          ref: ${{ steps.pinned.outputs.revision }}
+          path: .substitute
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        if: env.RUNS == 'true'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: env.RUNS == 'true'
+      - name: The arm
+        if: env.RUNS == 'true'
+        env:
+          SUBSTITUTE_ARM: ${{ matrix.arm }}
+          SUBSTITUTE_TREE: ${{ github.workspace }}/.substitute
+          SUBSTITUTES_CHALLENGE_SITE: ${{ vars.SUBSTITUTES_CHALLENGE_SITE }}
+        run: cargo test -p lemonfiber --test substitutes -- --nocapture
+      - name: What every container said, where the arm failed, anything token-like withheld
+        if: failure()
+        env:
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${name}"
+            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
+            echo "::endgroup::"
+          done
