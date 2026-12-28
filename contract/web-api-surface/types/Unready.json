@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "action": {
+      "type": [
+        "ref:Unserved"
+      ],
+      "required": true
+    },
+    "said": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

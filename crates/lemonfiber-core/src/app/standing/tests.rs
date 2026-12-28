@@ -55,9 +55,10 @@ fn a_machine_with_nothing_configured_stands_with_every_predicate_off() {
 fn what_the_operator_switched_on_and_off_is_read_as_it_stands() {
     let ctx = a_machine("set", Reaching::without(REACH_REGISTRY_KEY));
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    for switched in [MEMBER_KEYS_KEY, BROWSER_PUSH] {
-        assert!(crate::config::store::set(&env, switched, "on").is_ok());
-    }
+    assert!(crate::config::store::set(&env, MEMBER_KEYS_KEY, "on").is_ok());
+    let settings = env.with_file_name(crate::config::paths::SETTINGS);
+    let woken = [(BROWSER_PUSH, Some("on"))].into();
+    assert!(crate::settings::store::recorded(&settings, &woken).is_ok());
 
     let read = standing(&ctx);
 

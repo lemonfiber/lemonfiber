@@ -275,6 +275,7 @@ fn a_member_is_offered_what_the_core_gives_a_member() {
             "/api/keys/{name}",
             "/api/notify/mine",
             "/api/playing",
+            "/api/push-endpoints/key",
             "/api/push-endpoints/{name}",
             "/api/requests",
             "/api/requests/{reference}/poster",

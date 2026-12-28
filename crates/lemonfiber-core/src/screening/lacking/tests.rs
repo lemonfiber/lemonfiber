@@ -81,7 +81,7 @@ async fn the_first_part_missing_is_what_is_lacking() {
             "missing",
             Some("home.lan"),
             true,
-            Reporting::default(),
+            Reporting::holding(&["sonarr"], Lifecycle::Running, Health::Healthy),
             Lacking::Pass,
         ),
         (

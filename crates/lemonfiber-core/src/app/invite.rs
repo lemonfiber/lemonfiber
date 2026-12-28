@@ -34,6 +34,10 @@ pub(crate) mod standing;
 
 pub(crate) use reissuing::reissue;
 
+/// Every refusal an invitation answers with that is about what was asked, by its code: the
+/// media server chosen keeps its own accounts.
+pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::invite::SIGNS_IN_ITSELF];
+
 use lemonfiber_contract::capabilities::identity::source;
 
 use crate::app::{Allowance, Ctx};
