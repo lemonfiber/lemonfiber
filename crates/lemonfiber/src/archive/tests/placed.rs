@@ -3,8 +3,17 @@
 use std::os::unix::fs::{symlink, PermissionsExt as _};
 use std::path::Path;
 
+use lemonfiber_fixtures::scratch::Scratch;
+
 use super::scratch;
 use crate::archive::unpack::put;
+
+/// An empty directory of the test's own.
+fn made(name: &str) -> Scratch {
+    let dir = scratch(name);
+    assert!(std::fs::create_dir_all(dir.path()).is_ok());
+    dir
+}
 
 /// An archive of one file, `contents`, anybody's to read and changed at `changed`.
 fn holding(contents: &[u8], changed: u64) -> Vec<u8> {
@@ -29,7 +38,7 @@ fn placed(archive: &[u8], at: &Path) -> bool {
 
 #[test]
 fn a_link_in_the_way_of_an_entry_is_replaced_and_what_it_points_at_left() {
-    let dir = scratch("placed-link");
+    let dir = made("placed-link");
     let (outside, at) = (dir.join("outside"), dir.join("file"));
     assert!(std::fs::write(&outside, "theirs").is_ok());
     assert!(symlink(&outside, &at).is_ok());
@@ -54,7 +63,7 @@ fn a_link_in_the_way_of_an_entry_is_replaced_and_what_it_points_at_left() {
 
 #[test]
 fn an_entry_changed_at_a_time_no_machine_holds_is_put_all_the_same() {
-    let dir = scratch("placed-time");
+    let dir = made("placed-time");
     let at = dir.join("file");
 
     assert!(placed(&holding(b"restored", u64::MAX), &at));
