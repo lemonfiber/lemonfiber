@@ -3,9 +3,10 @@
 //! The key administers the whole media server, and the service holding it uses it for
 //! three things only: a refusal, an invitation taken back when its window closed, and
 //! the one proof after the key changes. It records the first two, each with when, and
-//! the media server dates the key's making and its last use. A last use later than the
-//! newest of those is a use nothing explains, which is either the service doing
-//! something it should not or the key in somebody else's hands.
+//! the media server dates the key's making and, where its adapter answers one, its last
+//! use. A key given no last use is said to be one whose use would not show, never one that
+//! was not used. A last use later than the newest of those is a use nothing explains, which
+//! is either the service doing something it should not or the key in somebody else's hands.
 
 use std::sync::Arc;
 
@@ -31,6 +32,10 @@ const TITLE: &str = "What the decline service's key was used for";
 /// at or before the moment explaining it. The margin covers the server rounding when it
 /// writes that moment, and the clocks of the two containers disagreeing.
 const MARGIN: u64 = 5 * 60;
+
+/// What is said of a key the media server gives no last use of.
+const UNRECORDED: &str = "lemonfiber cannot tell on this media server when a key is used, so a \
+                          stolen key would not show here";
 
 /// When the media server says the decline service's key was made and last used.
 #[async_trait]
@@ -152,10 +157,16 @@ async fn ran(decline: Option<&Decline>) -> Verdict {
         })
 }
 
-/// Whether `next` is graver than `gravest`: a use nothing explains before an explained
-/// one.
+/// Whether `next` is graver than `gravest`: a use nothing explains before one that cannot be
+/// told, and that before an explained one.
 const fn graver(gravest: &Verdict, next: &Verdict) -> bool {
-    matches!((gravest, next), (Verdict::Pass { .. }, Verdict::Warn(_)))
+    matches!(
+        (gravest, next),
+        (
+            Verdict::Pass { .. } | Verdict::Skipped { .. },
+            Verdict::Warn(_)
+        ) | (Verdict::Pass { .. }, Verdict::Skipped { .. })
+    )
 }
 
 /// The newest moment the service answers acting, in seconds since the Unix epoch, or
@@ -171,11 +182,11 @@ async fn latest_recorded(service: &dyn Declining) -> Result<Option<u64>, ()> {
 }
 
 /// Whether the key's last use is explained by its making or by something the service
-/// recorded, `recorded` being the newest of the latter.
+/// recorded, `recorded` being the newest of the latter, where the media server gives one.
 fn judged(dated: &Dated, recorded: Option<u64>) -> Verdict {
     let Some(used) = dated.last_used.map(Instant::seconds) else {
-        return Verdict::Pass {
-            note: Some("the decline service's key has not been used".to_owned()),
+        return Verdict::Skipped {
+            reason: UNRECORDED.to_owned(),
         };
     };
     let explained = dated
