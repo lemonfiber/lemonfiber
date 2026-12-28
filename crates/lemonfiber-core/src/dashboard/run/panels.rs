@@ -428,7 +428,7 @@ pub(super) async fn observe(
         .await
         .map_err(|err| err.problem().summary)?;
     let halted = crate::app::engine::halted::load(ctx);
-    let beside = crate::app::plugins::beside(ctx, manifest);
+    let beside = crate::app::plugins::read_beside(ctx, manifest);
     Ok((
         survey_beside(
             manifest,

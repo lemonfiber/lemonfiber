@@ -96,7 +96,7 @@ pub(crate) async fn active(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) 
         return Vec::new();
     };
     let supported = ctx.settings.supported();
-    let beside = crate::app::plugins::beside(ctx, manifest);
+    let beside = crate::app::plugins::read_beside(ctx, manifest);
     let surveyed = survey_beside(
         manifest,
         &beside,
