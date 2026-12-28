@@ -85,6 +85,17 @@ fn a_name_with_nothing_before_it_but_a_sentence_takes_the_sentence_with_it() {
 }
 
 #[test]
+fn a_bracket_nothing_opened_encloses_no_name() {
+    assert_eq!(
+        told("could not read: Zilverschip Boven.mkv) again"),
+        format!(
+            "could not read: {}) again",
+            marks().of("Zilverschip Boven.mkv")
+        )
+    );
+}
+
+#[test]
 fn and_has_the_stand_in_of_the_file_another_line_names_for_certain() {
     let said = told("found /tv/Zilverschip Boven.mkv\nImporting Zilverschip Boven.mkv now");
     let mark = marks().of("Zilverschip Boven.mkv");
