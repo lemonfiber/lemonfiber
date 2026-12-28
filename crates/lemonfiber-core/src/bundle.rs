@@ -86,7 +86,7 @@ impl From<Filenames> for bool {
 ///
 /// Carried in the bundle rather than known only to the command that wrote it, because the
 /// person who reads one is usually not the person who chose any of this.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Terms {
     /// How much of the logs was taken, said as it would be said aloud.
     pub window: String,
@@ -94,6 +94,20 @@ pub struct Terms {
     pub filenames: Filenames,
     /// The settings the operator asked to have shown as they are.
     pub revealed: Vec<String>,
+    /// What can still be in the bundle, as every surface says it before one is made and once
+    /// it is.
+    pub unreplaced: String,
+}
+
+impl Default for Terms {
+    fn default() -> Self {
+        Self {
+            window: String::new(),
+            filenames: Filenames::default(),
+            revealed: Vec::new(),
+            unreplaced: UNREPLACED.to_owned(),
+        }
+    }
 }
 
 impl Terms {
@@ -179,8 +193,7 @@ pub struct Contents {
 /// mean without having to be told separately.
 const NOTE: &str = "Every setting not named safe has been replaced, and in every other file whatever reads as a password or a key. A replacement reads the same wherever the same value appeared in this bundle, and means nothing in any other.";
 
-/// What a bundle can still say about the people of a house, told before one is made and on
-/// its own first page.
+/// What a bundle can still say about the people of a house.
 pub const UNREPLACED: &str = "In service logs, and in what the checks quote, only what looks like a password or a key is replaced. A password that nothing marks as one stays, and so do titles, names of people and devices, and addresses. Read all of it before you share it.";
 
 /// The name the bundle's own first page carries.
@@ -198,13 +211,14 @@ impl Contents {
         });
         let gaps = self.gaps();
         let terms = self.terms.stated();
+        let unreplaced = &self.terms.unreplaced;
         let Taken {
             lemonfiber,
             stack,
             at,
         } = &self.taken;
         format!(
-            "lemonfiber support bundle\n\nlemonfiber {lemonfiber}\nstack {stack}\ntaken {at}\n\n{UNREPLACED}\n\nHolds:\n{holds}{gaps}{terms}\n{NOTE}\n"
+            "lemonfiber support bundle\n\nlemonfiber {lemonfiber}\nstack {stack}\ntaken {at}\n\n{unreplaced}\n\nHolds:\n{holds}{gaps}{terms}\n{NOTE}\n"
         )
     }
 

@@ -279,6 +279,7 @@ fn holding(missing: Vec<String>, revealed: Vec<String>) -> Contents {
             window: "the last 200 lines of each service".to_owned(),
             filenames: lemonfiber_core::bundle::Filenames::Replaced,
             revealed,
+            ..Terms::default()
         },
     }
 }

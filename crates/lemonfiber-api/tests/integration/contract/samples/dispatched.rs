@@ -99,6 +99,7 @@ fn described() -> Vec<Outcome> {
         Outcome::Surfaced(Surfaced::Exported(Exported {
             path: "lemonfiber-logs-1791223200-1.txt".to_owned(),
             rehearsed: false,
+            unreplaced: lemonfiber_core::app::exporting::UNREPLACED.to_owned(),
         })),
         Outcome::Admitting(Answer::Admission(Admitted {
             token: "5e55".repeat(16),
