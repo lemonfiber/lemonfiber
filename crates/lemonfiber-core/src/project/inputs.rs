@@ -2,6 +2,7 @@
 //! settled between them, every link by name, and the service that guards the household's
 //! streams.
 
+use lemonfiber_contract::capabilities::dashboard::show;
 use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_contract::capabilities::request::gate as request_gate;
@@ -216,6 +217,13 @@ pub(super) fn read(
     }
     let (mut asks, links) = joined(settled, &vias);
     asks.extend(fronted(installed, fill(front::CAPABILITY)));
+    if let Some(page) = fill(show::CAPABILITY) {
+        let checked: Vec<String> = showing::checked(manifest, installed, chosen)
+            .into_iter()
+            .filter(|id| members.iter().any(|member| member.id == *id))
+            .collect();
+        asks = showing::joining(asks, checked, &page);
+    }
     Inputs {
         members,
         asks,
@@ -460,6 +468,7 @@ fn upstream_of(installed: &[Installed], service: &str) -> String {
 
 mod holding;
 mod joining;
+mod showing;
 
 #[cfg(test)]
 mod tests;

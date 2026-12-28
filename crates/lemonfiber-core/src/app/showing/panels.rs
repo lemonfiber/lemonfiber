@@ -102,6 +102,27 @@ impl<'a> Listing<'a> {
         }
     }
 
+    /// Whether the page lists no entry of its own for it: its wiring hid it, or it is the
+    /// guard of `guarded`, which the media server's entry links to.
+    fn unlisted(&self, guarded: Option<(&str, &Self)>) -> bool {
+        self.hidden || guarded.is_some_and(|(_, guard)| guard.id == self.id)
+    }
+
+    /// The service its entry links to: the guard of `guarded` for the media server it stands
+    /// in front of, and itself for any other.
+    fn linked<'b>(&'b self, guarded: Option<(&str, &'b Self)>) -> &'b Self {
+        match guarded {
+            Some((media, guard)) if media == self.id => guard,
+            _ => self,
+        }
+    }
+
+    /// Whether a browser has somewhere to go for it: a port this machine publishes, or its
+    /// name at the stack's proxy.
+    const fn opened(&self) -> bool {
+        self.port.is_some() || self.proxied.is_some()
+    }
+
     /// The icon its entry names: the picture chosen among those `held` where the dashboard
     /// was given pictures, and otherwise the one its wiring named from the dashboard's own
     /// set, or its id's.
@@ -139,25 +160,16 @@ pub(crate) fn panels(
     search: &str,
     held: Option<Held<'_>>,
 ) -> Panels {
-    let placed: Vec<&Placed> = installed.iter().flat_map(|one| &one.services).collect();
-    let listings: Vec<Listing<'_>> = services
-        .iter()
-        .filter(|service| !placed.iter().any(|one| one.service == service.id))
-        .map(Listing::stack)
-        .chain(placed.iter().map(|one| Listing::placed(one)))
-        .collect();
+    let listings = listings(services, installed);
     let guarded = guarded(fillers, &listings);
     let proxy = fillers.filling(front::CAPABILITY).is_some();
     let mut groups: Vec<Group> = Vec::new();
     let mut hosts: BTreeSet<String> = BTreeSet::new();
     for listing in &listings {
-        if listing.hidden || guarded.is_some_and(|(_, guard)| guard.id == listing.id) {
+        if listing.unlisted(guarded) {
             continue;
         }
-        let reached = match guarded {
-            Some((media, guard)) if media == listing.id => guard,
-            _ => listing,
-        };
+        let reached = listing.linked(guarded);
         let Some(link) = link(place, reached, proxy) else {
             continue;
         };
@@ -196,6 +208,35 @@ pub(crate) fn panels(
         ],
         hosts: hosts.into_iter().collect(),
     }
+}
+
+/// Every service of the stack's `services` and of every `installed` plugin's whose entry in
+/// [`panels`] is given a check, by id: each the dashboard asks whether it is up.
+pub(crate) fn checked_by_the_page(
+    services: &[Service],
+    installed: &[Installed],
+    fillers: &Fillers,
+) -> Vec<String> {
+    let listings = listings(services, installed);
+    let guarded = guarded(fillers, &listings);
+    listings
+        .iter()
+        .filter(|listing| !listing.unlisted(guarded) && listing.linked(guarded).opened())
+        .filter(|listing| checked(fillers.service(listing.id), listing.health).is_some())
+        .map(|listing| listing.id.to_owned())
+        .collect()
+}
+
+/// The stack's `services` in the order it declares them, then every `installed` plugin's; a
+/// stack service an installed plugin's service has taken the place of is the plugin's.
+fn listings<'a>(services: &'a [Service], installed: &'a [Installed]) -> Vec<Listing<'a>> {
+    let placed: Vec<&Placed> = installed.iter().flat_map(|one| &one.services).collect();
+    services
+        .iter()
+        .filter(|service| !placed.iter().any(|one| one.service == service.id))
+        .map(Listing::stack)
+        .chain(placed.iter().map(|one| Listing::placed(one)))
+        .collect()
 }
 
 /// The media server's id and the listing of the guard the household reaches it through,
