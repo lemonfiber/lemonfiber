@@ -322,6 +322,7 @@ fn the_first_of_them() -> Vec<Outcome> {
         Outcome::Trace(a_trace()),
         Outcome::Household(HouseholdReport {
             rehearsed: false,
+            signs_in_itself: None,
             members: Vec::new(),
             available: true,
             findings: Vec::new(),

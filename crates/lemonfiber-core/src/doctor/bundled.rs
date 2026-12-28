@@ -53,6 +53,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "services.alerts-waiting",
     "services.astray",
     "services.astray.",
+    "services.browser-playing",
     "services.core-reached",
     "services.decline-key",
     "services.egress",

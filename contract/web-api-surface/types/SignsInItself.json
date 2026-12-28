@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "address": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "said": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

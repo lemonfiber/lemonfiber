@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "signing_in": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "substitution": {
       "type": [
         "ref:Substitution"

@@ -303,6 +303,7 @@ that it is a fault of the stack.
 | `INVITE-9` | `UNRECORDED` | error | 1 | 500 | 0.17.0 | Said where the offer could not be written down. An invitation runs out a set time after it is offered, and one this machine has no date for is taken back the next time anybody is invited — so an offer that could not be dated is not made. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-10` | `UNGUARDED` | error | 1 | 500 | 0.17.0 | Said where the account could not be made one its person can claim: switched on, and bounded against guessing at its password. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-11` | `RUNS_THE_SERVER` | error | 1 | 500 | 0.17.0 | Said where the name given is the account that administers the media server. This is the account lemonfiber signs in as, and offering it would put a household member's limits on it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-12` | `SIGNS_IN_ITSELF` | error | 1 | 409 | 0.20.0 | Said where the media server the household watches from holds none of the accounts lemonfiber makes. An invitation there would be an account in another media server, and the address of one the household does not reach. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEPT` — what lemonfiber keeps here
 

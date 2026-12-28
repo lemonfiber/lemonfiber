@@ -1,4 +1,5 @@
-use super::{handed, said};
+use super::{awaited, handed, said};
+use lemonfiber_core::app::standing::{Unready, Unserved};
 use lemonfiber_core::door::{Address, Chosen, Facing};
 use lemonfiber_core::model::{FrontDoorReport, Standing};
 
@@ -69,6 +70,19 @@ fn a_stack_with_no_door_at_all_is_told_that_rather_than_shown_a_blank() {
         said(&nothing).last().map(String::as_str),
         Some("There is no front door.")
     );
+}
+
+#[test]
+fn what_the_household_cannot_do_yet_is_said_once_with_how_it_is_added_later() {
+    let one = |action| Unready {
+        action,
+        said: "It lacks something.".to_owned(),
+    };
+    let playing = awaited(&one(Unserved::Play));
+    assert!(playing.contains("isn't set up yet"), "{playing}");
+    assert!(playing.contains("It lacks something."), "{playing}");
+    assert!(playing.contains("lemonfiber doctor"), "{playing}");
+    assert_eq!(awaited(&one(Unserved::Invite)), "It lacks something.");
 }
 
 #[tokio::test(start_paused = true)]

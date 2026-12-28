@@ -433,6 +433,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(deferring::declined(ctx, manifest)),
         Box::new(deferring::astray(ctx, manifest)),
         Box::new(plex_link),
+        Box::new(deferring::playing(ctx, manifest)),
         Box::new(moves),
     ];
     checks.extend(waiting_on_the_operator(ctx, manifest));

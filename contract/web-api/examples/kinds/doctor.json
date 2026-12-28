@@ -384,6 +384,18 @@
       },
       {
         "category": "services",
+        "check": "services.browser-playing",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Members can play in a browser",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "the media server would not say who is in the household. Nothing plays in a browser: The guard in front of the media server publishes no route through the household's proxy, so a browser has nowhere to play from. Install the door plugin, which publishes one."
+        }
+      },
+      {
+        "category": "services",
         "check": "services.move-offered",
         "onset": 1893456000,
         "origin": {
