@@ -83,11 +83,18 @@ async fn written_anew(
     parts: &crate::plex_link::Fronting<'_>,
     at: Beneath<'_>,
 ) -> Result<State, String> {
+    let reading = [parts.gate.id.clone(), parts.requests.id.clone()];
+    let held = kept(ctx.seams.confined.as_ref(), at).map_err(|why| why.to_string())?;
+    if !held {
+        if let Err(away) = super::restarting::startable(ctx, &reading).await {
+            return Ok(away);
+        }
+    }
     let written = kept_or_made(ctx.seams.confined.as_ref(), at).map_err(|why| why.to_string())?;
     if !written {
         return Ok(State::AlreadyWired);
     }
-    for id in [&parts.gate.id, &parts.requests.id] {
+    for id in &reading {
         super::restarting::restart(ctx, id).await?;
     }
     Ok(State::Wired)

@@ -24,6 +24,9 @@ pub(super) async fn seed_renderer(ctx: &Ctx, fillers: &Fillers, whole: bool) -> 
         Spoken::Unanswered | Spoken::Not => return None,
     };
     let tool = Restarting::of(fillers, filler, adapter.clone());
+    if let Err(away) = tool.startable(ctx).await {
+        return Some(Wiring::settled(CONNECTION.to_owned(), away));
+    }
     let handed = crate::automations::rendering_seeded(ctx, &render::Adapter(adapter), whole).await;
     let state = match handed {
         Ok(Handed::Unchanged) => State::AlreadyWired,

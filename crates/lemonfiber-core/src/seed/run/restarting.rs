@@ -33,6 +33,20 @@ impl Restarting {
         }
     }
 
+    /// Whether the upstream and its rehearsal sibling may start again, asked before anything
+    /// they take up only then is written: what a report says where they may not, the data
+    /// location one of them mounts not being there.
+    ///
+    /// # Errors
+    ///
+    /// The state a connection that was therefore not made rests in.
+    pub(super) async fn startable(&self, ctx: &Ctx) -> Result<(), State> {
+        let starting: Vec<String> = std::iter::once(self.upstream.clone())
+            .chain(self.rehearsal.clone())
+            .collect();
+        startable(ctx, &starting).await
+    }
+
     /// The adapter, to ask it what it fronts.
     pub(super) const fn adapter(&self) -> &Contracted {
         &self.adapter
@@ -121,6 +135,19 @@ impl Restarting {
         answering(&self.adapter).await;
         Ok(left)
     }
+}
+
+/// [`Restarting::startable`], of `services`.
+///
+/// # Errors
+///
+/// As [`Restarting::startable`].
+pub(super) async fn startable(ctx: &Ctx, services: &[String]) -> Result<(), State> {
+    crate::app::engine::grounded::over(ctx, services)
+        .await
+        .map_err(|refused| State::Skipped {
+            reason: format!("nothing was changed: {}", refused.summary),
+        })
 }
 
 /// What a rehearsal of writing `ours` over `yours` says, where `upstream` takes it up only

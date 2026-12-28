@@ -89,6 +89,11 @@ impl<'a> Reaching<'a> {
     }
 }
 
+/// What `automation` reaches, handed to it in no part, resting in `state`.
+fn unhanded(automation: &Filler, state: State) -> Wiring {
+    Wiring::settled(format!("What {} reaches", automation.name), state)
+}
+
 /// Hand every automation what it reaches: the cross-seed tool its torrent client and its
 /// indexers' feeds, the announce watcher every destination.
 pub(super) async fn seed_automations(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring> {
@@ -98,11 +103,19 @@ pub(super) async fn seed_automations(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring
         let answering = one.asker.answering();
         let crossing = (crossseed::CAPABILITY, crossseed::MAJOR);
         if let Some(tool) = asked(ctx, fillers, answering, crossing).await {
+            if let Err(away) = tool.startable(ctx).await {
+                wirings.push(unhanded(answering, away));
+                continue;
+            }
             wirings.extend(client(ctx, &tool, &one, &held).await);
             wirings.extend(indexers(ctx, fillers, &tool, &one).await);
         }
         let announcing = (announce::CAPABILITY, announce::MAJOR);
         if let Some(watcher) = asked(ctx, fillers, answering, announcing).await {
+            if let Err(away) = watcher.startable(ctx).await {
+                wirings.push(unhanded(answering, away));
+                continue;
+            }
             wirings.extend(destinations(ctx, &watcher, &one, &held).await);
         }
     }

@@ -103,6 +103,9 @@ async fn put_back(
 ) -> Result<Option<StackEdit>, String> {
     let adapter = sync::Adapter(syncer.adapter().clone());
     let mut held = masked::held(ctx)?;
+    if let Err(State::Skipped { reason }) = syncer.startable(ctx).await {
+        return Err(reason);
+    }
     let (mut replaced, mut restart) = (None, false);
     for (curator, which, at) in curators {
         let api_key = super::keys::minted_key(ctx, curator)
@@ -202,6 +205,10 @@ pub(crate) async fn reprofile(
         };
         let state = match crate::quality::run::load_selection(ctx) {
             Ok(selection) => {
+                if let Err(away) = syncer.startable(ctx).await {
+                    found.push((holding.asker.name.clone(), away));
+                    continue;
+                }
                 let applied = sync::Adapter(syncer.adapter().clone())
                     .apply(&profiled(*which, at, api_key, &selection))
                     .await;
@@ -286,6 +293,9 @@ async fn hold(
             applied.map(|preset| preset.label().to_owned()),
             profiled.preset.label(),
         );
+    }
+    if let Err(away) = restarting.startable(ctx).await {
+        return away;
     }
     let handing = match applied {
         Some(_) => reconciling::Handing::Change,

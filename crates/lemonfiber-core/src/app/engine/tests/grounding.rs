@@ -21,7 +21,7 @@ const ASKING_THROUGH: [(&str, &str); 1] = [("app/plugins/proving.rs", "readied("
 
 /// Each start that asks at a moment of its own, with what it asks and the first thing it
 /// does that a refusal has to come before.
-const BEFORE: [(&str, &str, &str); 11] = [
+const BEFORE: [(&str, &str, &str); 20] = [
     (
         "app/engine/switch.rs",
         "grounded::once(",
@@ -46,6 +46,47 @@ const BEFORE: [(&str, &str, &str); 11] = [
         "settings/entering.rs",
         "grounded::over(",
         "writing::networked(",
+    ),
+    (
+        "seed/run/extraction.rs",
+        ".startable(ctx)",
+        ".watch(curated)",
+    ),
+    (
+        "seed/run/fronting.rs",
+        ".startable(ctx)",
+        "fronting.apply(&wanted)",
+    ),
+    (
+        "seed/run/routing_out.rs",
+        ".startable(ctx)",
+        "journalled(ctx, service, route",
+    ),
+    (
+        "seed/run/rendering.rs",
+        ".startable(ctx)",
+        "rendering_seeded(",
+    ),
+    ("seed/run/securing.rs", ".startable(ctx)", ".secure()"),
+    (
+        "seed/run/encrypting.rs",
+        "::startable(ctx",
+        ".serve_tls(path, pin)",
+    ),
+    (
+        "seed/run/plex_linking.rs",
+        "::startable(ctx",
+        "let written = kept_or_made(",
+    ),
+    (
+        "seed/run/automating.rs",
+        "tool.startable(ctx)",
+        "client(ctx, &tool, &one",
+    ),
+    (
+        "seed/run/quality.rs",
+        "syncer.startable(ctx)",
+        "reconciling::recorded(",
     ),
     ("wiring/run.rs", "grounded::over(", "writing::networked("),
     (
