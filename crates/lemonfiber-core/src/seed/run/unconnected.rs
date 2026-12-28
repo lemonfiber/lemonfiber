@@ -43,7 +43,7 @@ fn line(connections: usize) -> Option<String> {
         many => format!("{many} connections between the services are"),
     };
     Some(format!(
-        "{left} still to be made — run `{PRODUCT} seed` to make what is left"
+        "{left} still to be made — run {PRODUCT} seed to make what is left"
     ))
 }
 

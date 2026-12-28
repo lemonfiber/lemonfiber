@@ -53,7 +53,7 @@ async fn a_start_says_what_the_last_wiring_left_until_one_leaves_nothing() {
     kept(&ctx, &passed(2, false));
     let told = heard(&mut ctx).await;
     assert!(
-        matches!(told.as_slice(), [one] if one.contains("2 connections") && one.contains("`lemonfiber seed`")),
+        matches!(told.as_slice(), [one] if one.contains("2 connections") && one.contains("run lemonfiber seed to")),
         "{told:?}"
     );
 
