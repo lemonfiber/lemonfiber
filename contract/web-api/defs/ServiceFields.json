@@ -3,6 +3,13 @@
   "description": "The container fields an install record keeps for a service, beyond those every\nrecord already holds.",
   "type": "object",
   "properties": {
+    "accounts_at": {
+      "description": "The host outside the stack that holds the accounts it answers for, where its plugin's\nown data does not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "accounts_in": {
       "description": "The other services of its plugin whose mount trees keep the accounts that decide who\nholds it.",
       "type": "array",

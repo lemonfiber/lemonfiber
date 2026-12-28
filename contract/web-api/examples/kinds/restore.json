@@ -8,7 +8,7 @@
     "done": null,
     "rehearsed": false,
     "would": {
-      "agreement": "a952bcdb",
+      "agreement": "f2e11a10",
       "downgrade": false,
       "manifest": {
         "created_at": 1893456000,
@@ -17,18 +17,10 @@
           {
             "archive_path": "config",
             "label": "lemonfiber configuration"
-          },
-          {
-            "archive_path": "services",
-            "label": "service configuration"
-          },
-          {
-            "archive_path": "stack/mounts",
-            "label": "materialised stack (mounts)"
           }
         ],
         "product_version": "0.19.2",
-        "schema": 2,
+        "schema": 3,
         "scope": {
           "scope": "whole_stack"
         },

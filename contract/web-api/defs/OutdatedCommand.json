@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A command of lemonfiber's own that goes on with the settings and the certificate it started\nwith, until it is started again.",
+  "type": "object",
+  "properties": {
+    "command": {
+      "description": "The command that starts it again.",
+      "type": "string"
+    },
+    "name": {
+      "description": "What lemonfiber calls it: `ui` for the web console, and otherwise the name it is hosted\nunder.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why lemonfiber did not start it again itself, where it tried.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "command"
+  ]
+}

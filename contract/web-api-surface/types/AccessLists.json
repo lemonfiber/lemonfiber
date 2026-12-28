@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "found": {
+      "type": [
+        "array[ref:ServiceFiles]"
+      ],
+      "required": true
+    },
+    "looked": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "unseen": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

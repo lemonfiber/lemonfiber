@@ -631,10 +631,11 @@ that it is a fault of the stack.
 | `RESTORE-7` | `STILL_RUNNING` | error | 1 | 500 | 0.9.0 | Raised when a restore could not be shown that nothing is writing to a database. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-8` | `NOT_KEPT_HERE` | error | 1 | 500 | 0.9.0 | Raised when a name does not name one of the backups this machine kept. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-9` | `NOWHERE_KEPT` | error | 1 | 500 | 0.9.0 | Raised when this run has nowhere it knows to look for an archive. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `RESTORE-10` | `NOT_REPOINTED` | error | 1 | 500 | 0.9.0 | Raised when the restored settings could not be pointed at this machine's data root. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-10` | `NOT_REPOINTED` | error | 1 | 500 | 0.9.0 | Raised when a backup's settings could not be pointed at this machine's data root. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-11` | `MOVED_ON` | warning | 1 | 400 | 0.9.0 | Raised when consent was given for a listing that no longer stands. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-12` | `NOT_OURS` | error | 1 | 500 | 0.14.0 | Raised when the archive holds trees lemonfiber does not manage. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-13` | `CLAIM_UNFORGOTTEN` | error | 1 | 500 | 0.20.0 | Raised when a restore could not forget who holds the parts whose state it puts back. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-14` | `SET_ASIDE_KEPT` | warning | 1 | 409 | 0.20.0 | Raised where what an update that was cut off kept is still where a restore of everything moved it. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SEED` — wiring the services together
 
@@ -868,4 +869,4 @@ that it is a fault of the stack.
 
 ## Retired
 
-Published once, raised by nothing, and never given to another problem: `ASKING-11`, `CONFIG-7`, `QUOTA-3`, `SETUP-6`, `STACK-3`, `WISH-14`.
+Published once, raised by nothing, and never given to another problem: `ASKING-11`, `CONFIG-7`, `LIFE-13`, `QUOTA-3`, `SETUP-6`, `STACK-3`, `WISH-14`.

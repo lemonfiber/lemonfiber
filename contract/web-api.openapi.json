@@ -1,6 +1,35 @@
 {
   "components": {
     "schemas": {
+      "AccessLists": {
+        "description": "The access lists of the services' files, which no backup holds: a file that had one may\ncome back with wider rights for its group.",
+        "properties": {
+          "found": {
+            "description": "Each file and directory found to have one, by service.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceFiles"
+            },
+            "type": "array"
+          },
+          "looked": {
+            "description": "Whether this machine can say that a file has one. Where it cannot, the rest is empty\nand says nothing about the files.",
+            "type": "boolean"
+          },
+          "unseen": {
+            "description": "Each service with a directory this user may not look into, whose files may have more.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "looked",
+          "found",
+          "unseen"
+        ],
+        "type": "object"
+      },
       "Act": {
         "description": "One of the three acts a run takes on an item that struck out.",
         "oneOf": [
@@ -2009,6 +2038,17 @@
       "BackupReport": {
         "description": "What a capture produced.",
         "properties": {
+          "access_lists": {
+            "$ref": "#/components/schemas/AccessLists",
+            "description": "The access lists of the services' files, which a backup does not hold."
+          },
+          "left_out": {
+            "description": "Each symbolic link, socket and other entry that is neither a file nor a directory, by\nservice: a backup holds none.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceFiles"
+            },
+            "type": "array"
+          },
           "missing": {
             "description": "What the backup does not hold because no file of it was there to copy, each part as\na listing names it. For a setup taken over, each is the host path it was looked for\nat.",
             "items": {
@@ -2049,6 +2089,8 @@
           "scope",
           "sensitive",
           "missing",
+          "left_out",
+          "access_lists",
           "pruned",
           "pace",
           "rehearsed"
@@ -4745,6 +4787,76 @@
           }
         ]
       },
+      "CredentialCoreKey": {
+        "description": "A key the core made for one service of a plugin, for as long as it opens anything: named by\nwhom it was made for and by what it opens, never by its value.",
+        "properties": {
+          "opens": {
+            "$ref": "#/components/schemas/CredentialCoreKeyOpens",
+            "description": "What it opens."
+          },
+          "plugin": {
+            "description": "The plugin that brings the service; absent where nothing installed here does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "renewed": {
+            "$ref": "#/components/schemas/CredentialCoreKeyRenewed",
+            "description": "What makes the service another once this one is dropped."
+          },
+          "revoke": {
+            "description": "The command that drops it, with every other such key of the plugin, or by the service's\nname where nothing installed here brings it.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service it was made for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "opens",
+          "renewed",
+          "revoke"
+        ],
+        "type": "object"
+      },
+      "CredentialCoreKeyOpens": {
+        "description": "What a key the core made opens.",
+        "oneOf": [
+          {
+            "const": "events",
+            "description": "Telling the core what happened.",
+            "type": "string"
+          },
+          {
+            "const": "metrics",
+            "description": "Reading the numbers the core keeps.",
+            "type": "string"
+          }
+        ]
+      },
+      "CredentialCoreKeyRenewed": {
+        "description": "What makes a service another key once the one it holds is dropped.",
+        "oneOf": [
+          {
+            "const": "seed",
+            "description": "The next seed.",
+            "type": "string"
+          },
+          {
+            "const": "letting-through",
+            "description": "The operator letting it reach the core through its fence.",
+            "type": "string"
+          },
+          {
+            "const": "nothing",
+            "description": "Nothing: the operator declared it unmanaged, or nothing installed here brings it.",
+            "type": "string"
+          }
+        ]
+      },
       "CredentialGiven": {
         "description": "What granting one credential waiting for a grant came to, or would come to.",
         "properties": {
@@ -5007,23 +5119,37 @@
         ]
       },
       "CredentialRevoked": {
-        "description": "What revoking one grant came to, or would come to.",
+        "description": "What revoking one grant came to, or would come to: a credential's, or everything that lets a\nplugin reach the core, its approval and the keys the core made it.",
         "properties": {
           "agreement": {
             "description": "The name this reading goes by, which the revoke takes as its yes.",
             "type": "string"
           },
           "ended": {
-            "description": "Whether the grant was ended, rather than read or rehearsed.",
+            "description": "Whether it was ended, rather than read or rehearsed.",
             "type": "boolean"
           },
           "grant": {
-            "$ref": "#/components/schemas/CredentialGranted",
-            "description": "The grant it ends."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CredentialGranted"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The grant it ends; absent where the plugin holds only keys the core made it."
           },
           "held": {
             "description": "Whether the plugin may still hold what crossed, which it may of any credential.",
             "type": "boolean"
+          },
+          "keys": {
+            "description": "Each key the core made that it drops, which opens nothing any more once it ended.",
+            "items": {
+              "$ref": "#/components/schemas/CredentialCoreKey"
+            },
+            "type": "array"
           },
           "restarts": {
             "description": "The plugin's services that read the credential, restarted once it is withdrawn.",
@@ -5048,7 +5174,6 @@
           }
         },
         "required": [
-          "grant",
           "restarts",
           "agreement",
           "ended",
@@ -9482,6 +9607,20 @@
             },
             "type": "array"
           },
+          "keys": {
+            "description": "Every key the core made for a service that still opens anything, whether or not what\nbrought the service is still installed.",
+            "items": {
+              "$ref": "#/components/schemas/CredentialCoreKey"
+            },
+            "type": "array"
+          },
+          "keys_unread": {
+            "description": "Why `keys` may leave some out: a file of them could not be read, and opens nothing until\nit can.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "protection": {
             "$ref": "#/components/schemas/Protection",
             "description": "What keeping them in files does and does not protect against."
@@ -9528,6 +9667,7 @@
           "held",
           "protection",
           "grants",
+          "keys",
           "rehearsed"
         ],
         "type": "object"
@@ -9862,6 +10002,28 @@
           "at",
           "why",
           "secret"
+        ],
+        "type": "object"
+      },
+      "KeptAside": {
+        "description": "What a restore that was cut off had replaced, which nobody deletes but the operator.",
+        "properties": {
+          "at": {
+            "description": "Where it is.",
+            "type": "string"
+          },
+          "bytes": {
+            "description": "The bytes it takes, where they could be counted.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at"
         ],
         "type": "object"
       },
@@ -10908,10 +11070,18 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "not_restorable": {
+            "description": "Each of them a restore by this lemonfiber refuses, and why.",
+            "items": {
+              "$ref": "#/components/schemas/NotRestorable"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "archives"
+          "archives",
+          "not_restorable"
         ],
         "type": "object"
       },
@@ -12702,6 +12872,24 @@
         ],
         "type": "object"
       },
+      "NotRestorable": {
+        "description": "An archive a restore refuses.",
+        "properties": {
+          "name": {
+            "description": "The name it was written under.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it is refused.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "why"
+        ],
+        "type": "object"
+      },
       "Notes": {
         "description": "What a surface shows about the record, given the version asking.",
         "properties": {
@@ -13502,6 +13690,31 @@
           "service",
           "purpose",
           "revoke"
+        ],
+        "type": "object"
+      },
+      "OutdatedCommand": {
+        "description": "A command of lemonfiber's own that goes on with the settings and the certificate it started\nwith, until it is started again.",
+        "properties": {
+          "command": {
+            "description": "The command that starts it again.",
+            "type": "string"
+          },
+          "name": {
+            "description": "What lemonfiber calls it: `ui` for the web console, and otherwise the name it is hosted\nunder.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why lemonfiber did not start it again itself, where it tried.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "command"
         ],
         "type": "object"
       },
@@ -20149,9 +20362,58 @@
       "RestoreReport": {
         "description": "What a restore did.",
         "properties": {
+          "claims_revoked": {
+            "description": "Each claim the backup held uncollected, by name: the restore revoked it, since it may have\nbeen collected since, and its program needs a new one where it has no key.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "core_keys": {
+            "description": "What became of the keys the core made its services: each dropped where lemonfiber's own\nconfiguration was put back, and each a service restored alone came back with that was\nreplaced since, or of which that cannot be told.",
+            "items": {
+              "$ref": "#/components/schemas/RestoredCoreKey"
+            },
+            "type": "array"
+          },
+          "core_keys_unread": {
+            "description": "Why `core_keys` may leave some out, where it may.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "earlier": {
+            "description": "What a restore that was cut off earlier had replaced where nobody can say whether it was\ndone. Nobody deletes it but the operator.",
+            "items": {
+              "$ref": "#/components/schemas/KeptAside"
+            },
+            "type": "array"
+          },
           "from_version": {
             "description": "The lemonfiber version the archive was written by.",
             "type": "string"
+          },
+          "keys_again": {
+            "description": "Each key an operator made for a program that opens what it opened again, where this\nmachine kept no record to tell whether it was revoked since; empty where it did, since\nevery key revoked before the restore is revoked after it.",
+            "items": {
+              "$ref": "#/components/schemas/RestoredKey"
+            },
+            "type": "array"
+          },
+          "outdated": {
+            "description": "Each command that goes on with the settings and the certificate it started with, once\nlemonfiber's own were put back: the web console, where one runs, and each hosted command\nthat could not be started again.",
+            "items": {
+              "$ref": "#/components/schemas/OutdatedCommand"
+            },
+            "type": "array"
+          },
+          "raised": {
+            "description": "Each file of a service that ran with the rights of its owner or group, and does not any\nmore: no restore gives those back.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceFiles"
+            },
+            "type": "array"
           },
           "relocated": {
             "anyOf": [
@@ -20164,14 +20426,125 @@
             ],
             "description": "The data root that was re-pointed, where the restore accepted one."
           },
+          "restarted": {
+            "description": "Each command this machine keeps running that was started again once lemonfiber's own\nsettings were put back, by name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "scope": {
             "$ref": "#/components/schemas/Scope",
             "description": "What was restored."
+          },
+          "set_aside": {
+            "description": "What each plugin update that was cut off before a restore of everything kept, moved out\nof the way.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreSetAside"
+            },
+            "type": "array"
+          },
+          "undeleted": {
+            "description": "What this restore replaced and could not delete, which the next one tries again.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
           "scope",
-          "from_version"
+          "from_version",
+          "keys_again",
+          "claims_revoked",
+          "set_aside",
+          "raised",
+          "earlier",
+          "undeleted",
+          "restarted",
+          "outdated",
+          "core_keys"
+        ],
+        "type": "object"
+      },
+      "RestoreSetAside": {
+        "description": "What an update that was cut off kept, moved out of the way by a restore of everything.",
+        "properties": {
+          "at": {
+            "description": "The directory it is in now, which nothing reads and nothing takes away.",
+            "type": "string"
+          },
+          "plugin": {
+            "description": "The plugin whose update it was.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "at"
+        ],
+        "type": "object"
+      },
+      "RestoredCoreKey": {
+        "description": "What became of a key the core made a service, once a restore put something back.",
+        "properties": {
+          "became": {
+            "$ref": "#/components/schemas/RestoredCoreKeyBecame",
+            "description": "What became of it."
+          },
+          "key": {
+            "$ref": "#/components/schemas/CredentialCoreKey",
+            "description": "The key, by whom it was made for, what it opened and what gives its service another."
+          },
+          "why": {
+            "description": "Why it cannot be told, where it cannot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "became"
+        ],
+        "type": "object"
+      },
+      "RestoredCoreKeyBecame": {
+        "description": "What became of a key the core made a service.",
+        "oneOf": [
+          {
+            "const": "dropped",
+            "description": "It was dropped, with the restore of lemonfiber's own configuration or between the backup and\nthe restore of its service alone, and opens nothing.",
+            "type": "string"
+          },
+          {
+            "const": "replaced",
+            "description": "lemonfiber answers to another made since the backup, which its service came back without.",
+            "type": "string"
+          },
+          {
+            "const": "untold",
+            "description": "Its service may have come back with one that was replaced since, which cannot be told.",
+            "type": "string"
+          }
+        ]
+      },
+      "RestoredKey": {
+        "description": "A key that opens what it opened again, since this machine keeps no record to tell whether it\nwas revoked by.",
+        "properties": {
+          "name": {
+            "description": "What it is called.",
+            "type": "string"
+          },
+          "revoke": {
+            "description": "The command that revokes it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "revoke"
         ],
         "type": "object"
       },
@@ -22009,6 +22382,13 @@
         "additionalProperties": false,
         "description": "The container fields an install record keeps for a service, beyond those every\nrecord already holds.",
         "properties": {
+          "accounts_at": {
+            "description": "The host outside the stack that holds the accounts it answers for, where its plugin's\nown data does not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "accounts_in": {
             "description": "The other services of its plugin whose mount trees keep the accounts that decide who\nholds it.",
             "items": {
@@ -22203,6 +22583,27 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ServiceFiles": {
+        "description": "Some of one service's files, by the path each has or would have had in the backup.",
+        "properties": {
+          "paths": {
+            "description": "Each of them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The service they are of.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "paths"
+        ],
         "type": "object"
       },
       "ServiceIdVariables": {
@@ -27483,7 +27884,7 @@
                 "type": "null"
               }
             ],
-            "description": "When that one was made."
+            "description": "When that one was made, where the platform says."
           }
         },
         "required": [
@@ -27641,8 +28042,15 @@
         "description": "An archive a new install leaves when it prunes its own.",
         "properties": {
           "made": {
-            "$ref": "#/components/schemas/Instant",
-            "description": "When it was made."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was made, where the platform says."
           },
           "name": {
             "description": "What it is called.",
@@ -27650,8 +28058,7 @@
           }
         },
         "required": [
-          "name",
-          "made"
+          "name"
         ],
         "type": "object"
       },

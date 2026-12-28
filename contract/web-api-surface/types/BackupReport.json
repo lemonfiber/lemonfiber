@@ -1,5 +1,17 @@
 {
   "fields": {
+    "access_lists": {
+      "type": [
+        "ref:AccessLists"
+      ],
+      "required": true
+    },
+    "left_out": {
+      "type": [
+        "array[ref:ServiceFiles]"
+      ],
+      "required": true
+    },
     "missing": {
       "type": [
         "array[string]"

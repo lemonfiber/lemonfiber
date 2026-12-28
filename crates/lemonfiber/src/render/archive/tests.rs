@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 
 use lemonfiber_core::app::archives::Listing;
-use lemonfiber_core::app::restore::{Became, Preview, Report as Restored, Restoration, SetAside};
+use lemonfiber_core::app::restore::{
+    Became, Outdated, Preview, Report as Restored, Restoration, SetAside,
+};
 use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::backup::run::Report as Capture;
 use lemonfiber_core::backup::{Manifest, Member, Relocation, Scope, SCHEMA};

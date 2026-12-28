@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What an update that was cut off kept, moved out of the way by a restore of everything.",
+  "type": "object",
+  "properties": {
+    "at": {
+      "description": "The directory it is in now, which nothing reads and nothing takes away.",
+      "type": "string"
+    },
+    "plugin": {
+      "description": "The plugin whose update it was.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "plugin",
+    "at"
+  ]
+}

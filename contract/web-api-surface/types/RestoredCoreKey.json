@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "became": {
+      "type": [
+        "ref:RestoredCoreKeyBecame"
+      ],
+      "required": true
+    },
+    "key": {
+      "type": [
+        "ref:CredentialCoreKey"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

@@ -23,7 +23,7 @@
 //! parse asked about the refusals most of all, and the status tells a name that is
 //! not here from a machine that could not answer.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;

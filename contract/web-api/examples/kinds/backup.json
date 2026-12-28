@@ -1,7 +1,16 @@
 {
   "api_version": 1,
   "data": {
-    "missing": [],
+    "access_lists": {
+      "found": [],
+      "looked": true,
+      "unseen": []
+    },
+    "left_out": [],
+    "missing": [
+      "materialised stack (compose.generated.yml)",
+      "materialised stack (.env)"
+    ],
     "pace": {
       "brisk": true,
       "budget": 629145600,
