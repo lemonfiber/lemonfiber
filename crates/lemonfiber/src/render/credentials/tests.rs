@@ -262,6 +262,17 @@ fn an_unconfirmed_reveal_prints_the_warning_and_no_value() {
 }
 
 #[test]
+fn why_there_is_no_value_to_show_is_left_to_the_error_stream() {
+    let text = drawn(Inventory::of(Vec::new()).showing(Revealed {
+        name: "the wifi password".to_owned(),
+        value: None,
+        warning: "Nothing here is called the wifi password.".to_owned(),
+    }));
+
+    assert!(!text.contains("the wifi password"), "{text}");
+}
+
+#[test]
 fn a_confirmed_reveal_prints_the_value_under_the_warning() {
     let secret = a_value();
     let text = drawn(Inventory::of(Vec::new()).showing(Revealed {
