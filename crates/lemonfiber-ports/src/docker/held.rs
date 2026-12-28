@@ -185,6 +185,42 @@ pub trait Networks: Send + Sync {
     async fn endpoints(&self, container: &str) -> Result<Vec<Endpoint>, Failure>;
 }
 
+/// One volume to copy out of the engine, and where to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VolumeCopy<'a> {
+    /// The volume, by the engine's name.
+    pub name: &'a str,
+    /// The image of the container created to reach it.
+    pub image: &'a str,
+    /// The directory its files go to, reached through no link.
+    pub into: &'a std::path::Path,
+    /// The directory `into` is beneath.
+    pub within: &'a std::path::Path,
+    /// Whether the engine fetches the image first where it does not hold it.
+    pub pull: bool,
+}
+
+/// A volume could not be copied out.
+#[derive(Debug, thiserror::Error)]
+pub enum Uncopied {
+    /// The engine does not hold the image, and was not to fetch it.
+    #[error("the container engine does not hold the image {image}")]
+    NoImage {
+        /// The image, as it was asked for.
+        image: String,
+    },
+    /// The engine could not fetch the image, so it created no container.
+    #[error("the container engine could not fetch the image: {reason}")]
+    Unfetched {
+        /// The engine's own words.
+        reason: String,
+    },
+    /// The engine could not be reached or refused, or what it handed over could not be
+    /// written.
+    #[error(transparent)]
+    Failed(#[from] Failure),
+}
+
 /// Reading the volumes the engine keeps on a service's behalf, and copying one out.
 ///
 /// A trait of its own for the reason [`Networks`] is: one step asks it, before a start,
@@ -198,20 +234,13 @@ pub trait EngineVolumes: Send + Sync {
     /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
     async fn kept(&self, name: &str) -> Result<bool, Failure>;
 
-    /// Copy every plain file and directory the volume named `name` holds into `into`, a
-    /// directory beneath `within` reached through no link, through a container of `image`
-    /// that is created to reach the volume and never started. The volume is left as it
-    /// was.
+    /// Copy every plain file and directory the volume `copy` names holds to where it says,
+    /// through a container that is created to reach the volume and never started. The
+    /// volume is left as it was.
     ///
     /// # Errors
     ///
-    /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses, and
-    /// where what it hands over cannot be written beneath `within`.
-    async fn copied(
-        &self,
-        name: &str,
-        image: &str,
-        into: &std::path::Path,
-        within: &std::path::Path,
-    ) -> Result<(), Failure>;
+    /// Returns [`Uncopied`] where the engine does not hold or cannot fetch the image, cannot
+    /// be reached or refuses, and where what it hands over cannot be written.
+    async fn copied(&self, copy: &VolumeCopy<'_>) -> Result<(), Uncopied>;
 }

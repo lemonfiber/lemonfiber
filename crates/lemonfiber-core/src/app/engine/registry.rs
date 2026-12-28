@@ -22,8 +22,8 @@
 //! `LIFE-16`, naming the engine's line. For a digest, three more runs at most, after
 //! [`FETCHING`]; where it is still not fetched after the last, the last run is what the
 //! command came to, so the engine's own account reaches whoever reports it. Each wait is
-//! said before it starts. A one-off run of an image the core names itself is made again
-//! under the same rules, in [`one_off`].
+//! said before it starts. A one-off run of an image the core names itself, and a volume's
+//! copy through one, is made again under the same rules, in [`fetched`].
 
 use std::future::Future;
 use std::pin::Pin;
@@ -36,7 +36,7 @@ use crate::ports::registry::familiar;
 use crate::ports::Narrator;
 
 mod once;
-pub(crate) use once::one_off;
+pub(crate) use once::{fetched, one_off};
 pub use once::{Fetching, GivenUp};
 
 /// What the container engine writes before the wait a registry that refused an image for
