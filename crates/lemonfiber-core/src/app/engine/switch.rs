@@ -263,6 +263,8 @@ async fn moving(
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
     report.status = started.status;
     report.compose_said = super::failing::said(ctx, &started);
+    crate::app::autostart::noted(ctx, &Action::Up, forms, &report);
+    crate::app::scheduled::started(ctx, &Action::Up, &report);
     report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
     if !started.succeeded() {
         report.first = super::first::started(ctx, &held, &addressed).await;

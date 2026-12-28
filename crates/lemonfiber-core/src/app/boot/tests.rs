@@ -732,3 +732,43 @@ async fn a_rehearsal_is_told_nothing_because_being_told_is_a_change() {
 
     assert!(heard.said().is_empty(), "marking one delivered is a write");
 }
+
+/// A machine switched from one form to another comes back in the one it was switched to.
+#[tokio::test]
+async fn the_forms_a_switch_named_are_the_ones_a_restart_brings_back() {
+    let (settings, dir) = settings_at("switched");
+    let settings = Settings {
+        protocols: Protocols::both(),
+        ..settings
+    };
+    let auto = vec!["auto".to_owned()];
+    let planned = crate::app::engine::resolved(&ctx_coming_back(settings.clone()), &auto)
+        .map(|(_, plan)| plan.services)
+        .unwrap_or_default();
+    let services: Vec<&str> = planned.iter().map(String::as_str).collect();
+    let engine = Reporting::holding(&services, Lifecycle::Running, Health::Healthy);
+    let ctx = ctx_answering(settings, plugged_in(1_000), Arc::new(engine), spoke("")).holding(dir);
+    crate::test_support::adapted::parts_recorded(&ctx);
+    asked_for_the_library(&ctx);
+
+    let switched = crate::app::dispatch(
+        crate::app::Command::Switch {
+            forms: auto.clone(),
+            offer: None,
+        },
+        &ctx,
+    )
+    .await;
+    assert!(switched.is_ok(), "{switched:?}");
+    assert_eq!(
+        crate::autostart::run::load(&ctx).last_started(),
+        Some(auto.as_slice())
+    );
+
+    let outcome = run(&ctx).await;
+    assert_eq!(
+        outcome.as_ref().ok().map(|report| &report.plan.forms),
+        Some(&auto),
+        "{outcome:?}"
+    );
+}
