@@ -125,6 +125,7 @@ fn running() -> Vec<Outcome> {
             disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
             waiting: Vec::new(),
             marked: Vec::new(),
+            nonconforming: Vec::new(),
             scheduled: vec![a_scheduled_service()],
         }),
         Outcome::Ran(RunReport {
