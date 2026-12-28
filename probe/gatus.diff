@@ -14,7 +14,7 @@ index 38511f2..d084ff5 100644
    type: sqlite
    path: /config/readings.db
 diff --git a/plugin.toml b/plugin.toml
-index f7ce6da..96f6faf 100644
+index f7ce6da..55bc39d 100644
 --- a/plugin.toml
 +++ b/plugin.toml
 @@ -36,6 +36,7 @@
@@ -25,39 +25,3 @@ index f7ce6da..96f6faf 100644
  
  [service.env]
  GATUS_CONFIG_PATH = "/config"
-@@ -88,6 +89,19 @@
- request = { method = "GET", path = "/api/v1/endpoints/_gatus/uptimes/1h" }
- expect  = { status = 200, content_type = "text/plain" }
- 
-+[[proof]]
-+id      = "gatus.metrics"
-+service = "gatus"
-+title   = "Gatus answers how each monitor stands as metrics"
-+fixture = "recordings/gatus/metrics.json"
-+why     = """
-+Gatus answers its metrics only where its configuration turns them on, and a page
-+opening with a series of its own says it was Gatus that answered. lemonfiber draws
-+the household's monitors from them.
-+"""
-+request = { method = "GET", path = "/metrics" }
-+expect  = { status = 200, content_type = "text/plain; version=0.0.4", body_starts_with = "# HELP gatus_results_" }
-+
- [[proof]]
- id      = "gatus.keys-are-answered"
- service = "gatus"
-diff --git a/recordings/gatus/metrics.json b/recordings/gatus/metrics.json
-new file mode 100644
-index 0000000..859ea91
---- /dev/null
-+++ b/recordings/gatus/metrics.json
-@@ -0,0 +1,10 @@
-+{
-+  "recorded_from": "docker.io/twinproduction/gatus@sha256:085ed63da963728965d00a3c78aa6167e3bf135218485b893201758e079e8415",
-+  "note": "Gatus at the pinned digest, started from config/gatus/ as the stack's uid, answering its metrics once it had checked the one monitor that configuration names: the page opens with a series of Gatus's own.",
-+  "request": {"method": "GET", "path": "/metrics"},
-+  "response": {
-+    "status": 200,
-+    "headers": {"content-type": "text/plain; version=0.0.4; charset=utf-8; escaping=underscores"},
-+    "body_starts_with": "# HELP gatus_results_code_total Total number of results by code\n# TYPE gatus_results_code_total counter\n"
-+  }
-+}
