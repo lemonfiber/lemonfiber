@@ -86,8 +86,8 @@ codes! {
             that user is user 0 and any other user is somebody else on the machine, so a service \
             that runs as the operator's own number cannot write its own files.",
         remedy: "Run the stack on an ordinary Docker engine, installed as \
-            https://docs.docker.com/engine/install/ says, and point docker at it with docker \
-            context use default.",
+            https://docs.docker.com/engine/install/ says. Where DOCKER_HOST is set, unset it; \
+            then point docker at that engine with docker context use default.",
         household: fault,
     }
 }
