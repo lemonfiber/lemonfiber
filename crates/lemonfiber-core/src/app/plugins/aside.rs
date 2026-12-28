@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::app::putting_back::{Left, Reversal};
 use crate::app::{record, Ctx};
 use crate::config::store::{self, Failure};
-use crate::error::{Diagnose as _, Problem};
+use crate::error::Problem;
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::plugin::{Installed, Placed, Register, Restored};
