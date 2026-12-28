@@ -165,7 +165,7 @@ fn updated(core: &Core) -> String {
         .find(|change| {
             let said = |key: &str| change.get(key).and_then(serde_json::Value::as_str);
             said("target") == Some(PLUGIN)
-                && said("did").is_some_and(|did| did.starts_with("updated from"))
+                && said("did").is_some_and(|did| did.starts_with("moved from"))
         })
         .and_then(|change| change.get("at"))
         .map(ToString::to_string);

@@ -6,6 +6,8 @@
 //! and to the stack's checks, and where they do not hold the other is put on again. No
 //! recipe runs.
 
+use futures_util::future::BoxFuture;
+
 use crate::app::putting_back::{Noted, Reversal};
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -75,8 +77,16 @@ fn data(aside: &Aside) -> Vec<Noted> {
 ///
 /// Every refusal made before anything stops, and where the earlier version did not hold,
 /// with the version it was to replace put on again.
-pub(crate) async fn undone(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> {
-    let mut judged = Box::pin(judged(ctx, change)).await?;
+pub(crate) fn undone<'a>(
+    ctx: &'a Ctx,
+    change: &'a Change,
+) -> BoxFuture<'a, Result<Reversal, Box<Problem>>> {
+    Box::pin(put_back(ctx, change))
+}
+
+/// [`undone`], step by step.
+async fn put_back(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> {
+    let mut judged = judged(ctx, change).await?;
     let noted = data(&judged.aside);
     if ctx.dry_run {
         return Ok(reported(&judged, noted, true));
@@ -110,7 +120,7 @@ pub(crate) async fn undone(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<P
         returning: Some(&returning),
     };
     let versions = (&judged.now, &mut judged.would);
-    match Box::pin(swapped(ctx, &swapping, versions, &mut judged.account)).await? {
+    match swapped(ctx, &swapping, versions, &mut judged.account).await? {
         Some(_) => Ok(reported(&judged, noted, false)),
         None => Err(Box::new(refused::unheld(change, &judged.account))),
     }

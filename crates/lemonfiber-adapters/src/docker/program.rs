@@ -53,7 +53,9 @@ pub(super) async fn ran(daemon: &Daemon, run: &Run) -> Result<Ran, Unran> {
         }) if run.pull => {
             super::volumes::pulled(docker, &run.image)
                 .await
-                .map_err(|error| refused(&error))?;
+                .map_err(|error| Unran::Unfetched {
+                    reason: wording(&error),
+                })?;
             docker.create_container(None, body(run)).await
         }
         other => other,

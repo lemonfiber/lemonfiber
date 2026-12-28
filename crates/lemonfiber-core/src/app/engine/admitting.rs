@@ -35,7 +35,7 @@ pub(crate) fn admitted(
         .cloned()
         .collect();
     let project = crate::app::project::current(ctx, &manifest, &installed);
-    gated(action, &project, chooser, || {
+    gated(action, &project, chooser, &ctx.given_up, || {
         crate::settings::run::waiting(ctx, &manifest, &installed)
     })
 }

@@ -110,6 +110,12 @@ pub enum Unran {
         /// The image, as it was asked for.
         image: String,
     },
+    /// The engine could not fetch the image, so it created no container.
+    #[error("the container engine refused the run: {reason}")]
+    Unfetched {
+        /// The engine's own words.
+        reason: String,
+    },
     /// The engine refused to create, start or watch the container.
     #[error("the container engine refused the run: {reason}")]
     Refused {
@@ -131,7 +137,7 @@ pub trait Program: Send + Sync {
     ///
     /// # Errors
     ///
-    /// [`Unran`] where the engine cannot be reached, does not hold the image, or refuses
-    /// the container; nothing is left behind in any of the three.
+    /// [`Unran`] where the engine cannot be reached, does not hold or cannot fetch the
+    /// image, or refuses the container; nothing is left behind in any of them.
     async fn run(&self, run: &Run) -> Result<Ran, Unran>;
 }

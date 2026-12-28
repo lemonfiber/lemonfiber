@@ -1,5 +1,7 @@
 //! Recording an update that held: the new version in place of the one it replaced.
 
+use futures_util::future::BoxFuture;
+
 use super::swapping::{Came, Coming};
 use crate::app::Ctx;
 use crate::plugin::{Installed, Register, Update};
@@ -62,11 +64,17 @@ pub(super) async fn recorded(
 /// Bring what lemonfiber runs and shows for a plugin in step with `would`, recorded in place
 /// of `was`: its scheduled runs, what was kept against it, and the routes and monitors of
 /// what is installed.
-pub(in crate::app::plugins) async fn brought_in(ctx: &Ctx, was: &Installed, would: &Installed) {
+pub(in crate::app::plugins) fn brought_in<'a>(
+    ctx: &'a Ctx,
+    was: &'a Installed,
+    would: &'a Installed,
+) -> BoxFuture<'a, ()> {
     use crate::app::{hosting, scheduled};
-    hosting::runs_withdrawn(ctx, &crate::scheduled::dropped(was, would)).await;
-    hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
-    scheduled::owe(ctx, std::slice::from_ref(would), None);
-    let _ = super::super::conformance::cleared(ctx, &would.plugin);
-    crate::seed::run::reinstalled(ctx).await;
+    Box::pin(async move {
+        hosting::runs_withdrawn(ctx, &crate::scheduled::dropped(was, would)).await;
+        hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
+        scheduled::owe(ctx, std::slice::from_ref(would), None);
+        let _ = super::super::conformance::cleared(ctx, &would.plugin);
+        crate::seed::run::reinstalled(ctx).await;
+    })
 }

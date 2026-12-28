@@ -3,6 +3,8 @@
 
 use std::path::Path;
 
+use futures_util::future::BoxFuture;
+
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -63,7 +65,17 @@ pub(super) async fn rehearsed(
 ///
 /// Every refusal made before anything is written, with `was` as it stood, and a recipe of
 /// `would` that did not hold, with `was` put back.
-pub(in crate::app::plugins) async fn swapped(
+pub(in crate::app::plugins) fn swapped<'a>(
+    ctx: &'a Ctx,
+    swapping: &'a Swapping<'a>,
+    versions: (&'a Installed, &'a mut Installed),
+    account: &'a mut Update,
+) -> BoxFuture<'a, Result<Option<Register>, Box<Problem>>> {
+    Box::pin(moved(ctx, swapping, versions, account))
+}
+
+/// [`swapped`], step by step.
+async fn moved(
     ctx: &Ctx,
     swapping: &Swapping<'_>,
     (was, would): (&Installed, &mut Installed),

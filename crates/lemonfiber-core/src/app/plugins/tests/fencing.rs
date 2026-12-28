@@ -7,6 +7,9 @@ use lemonfiber_fixtures::proving::Proving;
 use super::*;
 use crate::ports::program::Program;
 
+/// What the engine says of a registry's rate limit.
+const LIMITED: &str = "error from registry: retry-after: 871.419µs, allowed: 44000/minute";
+
 /// The proving manifest, its service fenced.
 fn fenced() -> String {
     PROVING.replacen(
@@ -152,4 +155,82 @@ async fn an_install_on_an_engine_whose_containers_cannot_hold_the_rules_is_refus
         "{detail}"
     );
     assert_eq!(counted(reading(&ctx).await), Some(0));
+}
+
+/// An install whose fence no try fetches for the registry's rate limit is refused with that
+/// beneath it, having waited for the image once.
+#[tokio::test(start_paused = true)]
+async fn an_install_whose_fence_a_registry_keeps_refusing_says_the_rate_limit_beneath() {
+    let name = "fenced-limited";
+    let program = Proving::answering(Err(crate::ports::program::Unran::Unfetched {
+        reason: LIMITED.to_owned(),
+    }));
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let mut ctx = machine(name, &program);
+    ctx.narrator = heard.clone();
+
+    let outcome = installing(&ctx, &source(name, &fenced())).await;
+
+    assert_eq!(
+        super::proving::beneath(outcome),
+        (
+            crate::error::codes::stack::SERVICE_UNFENCED.to_string(),
+            crate::error::codes::life::PULL_THROTTLED.to_string()
+        )
+    );
+    let waits = heard.said();
+    let again = waits.iter().filter(|said| said.contains("tries again"));
+    assert_eq!(again.count(), 3, "{waits:?}");
+    assert_eq!(counted(reading(&ctx).await), Some(0));
+}
+
+/// An install one of whose fences cannot be written for its id being taken is refused for that
+/// alone, though a registry's rate limit kept the fence of another of its services back.
+#[tokio::test(start_paused = true)]
+async fn an_install_whose_fences_name_is_taken_says_no_rate_limit_beneath() {
+    let name = "fenced-taken";
+    let program = Proving::answering(Err(crate::ports::program::Unran::Unfetched {
+        reason: LIMITED.to_owned(),
+    }));
+    let ctx = machine(name, &program);
+    let manifest = fenced().replace(
+        "\n[[proof]]",
+        r#"
+[[service]]
+id          = "komga-fence"
+name        = "Komga fence"
+image       = "example.invalid/komga-fence"
+digest      = "sha256:6f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+tag         = "1.0.0"
+criticality = "enhancing"
+
+[[service]]
+id          = "komga-reader"
+name        = "Komga reader"
+image       = "example.invalid/komga-reader"
+digest      = "sha256:7f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+tag         = "1.0.0"
+criticality = "enhancing"
+network     = { fenced = true }
+
+[[proof]]
+service = "komga""#,
+    );
+
+    let outcome = installing(&ctx, &source(name, &manifest)).await;
+
+    let detail = outcome
+        .as_ref()
+        .err()
+        .and_then(|problem| problem.detail.clone())
+        .unwrap_or_default();
+    assert_eq!(
+        super::proving::beneath(outcome),
+        (
+            crate::error::codes::stack::SERVICE_UNFENCED.to_string(),
+            String::new()
+        )
+    );
+    assert!(detail.contains("named komga-fence"), "{detail}");
+    assert!(program.asked().len() >= 4, "{:?}", program.asked());
 }

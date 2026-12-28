@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use futures_util::future::BoxFuture;
+
 use crate::app::plugins::updating::brought_in;
 use crate::app::{record, Ctx};
 use crate::error::Problem;
@@ -18,7 +20,12 @@ use super::{alone, dropped, held, put_back, Aside, ABOUT, COMING};
 /// # Errors
 ///
 /// Where one could not be put back, naming its plugin and what stands in the way.
-pub(crate) async fn mended(ctx: &Ctx) -> Result<(), Box<Problem>> {
+pub(crate) fn mended(ctx: &Ctx) -> BoxFuture<'_, Result<(), Box<Problem>>> {
+    Box::pin(all_settled(ctx))
+}
+
+/// [`mended`], each in turn.
+async fn all_settled(ctx: &Ctx) -> Result<(), Box<Problem>> {
     let begun = begun(ctx);
     if ctx.dry_run || begun.is_empty() {
         return Ok(());
@@ -28,7 +35,7 @@ pub(crate) async fn mended(ctx: &Ctx) -> Result<(), Box<Problem>> {
     };
     for at in begun {
         match record::read::<Option<Aside>>(Some(&at.join(ABOUT)))? {
-            Some(aside) => Box::pin(settled(ctx, &aside)).await?,
+            Some(aside) => settled(ctx, &aside).await?,
             None => {
                 let _ = std::fs::remove_dir_all(at);
             }
