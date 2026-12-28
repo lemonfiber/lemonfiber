@@ -24,7 +24,10 @@ pub(super) fn marked(marks: &[Mark]) -> Lines {
                         .as_deref()
                         .map_or_else(String::new, |because| format!(": {because}"))
                 ));
-                lines.put(format!("    stop it with lemonfiber stop {}", mark.service));
+                lines.put(format!(
+                    "    stop it with lemonfiber down --service {}",
+                    mark.service
+                ));
             }
             Stands::Stopped => lines.put(format!("  {} was stopped again", mark.service)),
         }
