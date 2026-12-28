@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::super::testing::{stack, television_at};
+use super::super::testing::{older, stack, television_at};
 use super::{flag_subtitle, Referenced, Unflagged};
 use crate::app::Ctx;
 use crate::model::SubtitleFlagging;
@@ -197,7 +197,7 @@ async fn no_item_or_more_than_one_under_the_reference_flags_nothing() {
 
 #[tokio::test]
 async fn an_item_its_curator_files_by_text_is_not_flagged_through_an_older_finder() {
-    let ctx = stack("flagging-text-id");
+    let ctx = older("flagging-text-id");
     let library = answered(&[FoundItem {
         id: CuratorId::from("5f0c3b8e"),
         title: "title".to_owned(),

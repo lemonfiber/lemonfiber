@@ -407,3 +407,29 @@ fn an_operation_is_read_off_the_path_of_the_capability_it_asks() {
     assert_eq!(operation(&asked, "release.announce", 1), Some("replay"));
     assert_eq!(operation(&asked, "torrent.crossseed", 1), None);
 }
+
+#[test]
+fn an_adapter_recorded_speaking_another_minor_speaks_that_one_alone_of_its_capability() {
+    let directory = Scratch::new("adapted-speaking");
+    let ctx = a_context()
+        .settings(Settings {
+            env_file: Some(directory.join(".env")),
+            ..Settings::default()
+        })
+        .build();
+    MOVED.recorded(&ctx);
+    MOVED.speaking(&ctx, "download.usenet@1.0");
+
+    let kept = std::fs::read_to_string(directory.join(lemonfiber_core::config::paths::PLUGINS))
+        .ok()
+        .and_then(|text| Register::parse(&text).ok());
+    let spoken: Vec<String> = kept
+        .iter()
+        .flat_map(Register::installed)
+        .flat_map(|one| &one.services)
+        .filter(|placed| placed.service == ADAPTER)
+        .flat_map(|placed| placed.speaks.clone())
+        .filter(|one| one.starts_with("download.usenet@"))
+        .collect();
+    assert_eq!(spoken, ["download.usenet@1.0"]);
+}

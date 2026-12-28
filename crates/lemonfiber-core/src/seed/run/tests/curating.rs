@@ -322,6 +322,7 @@ async fn seed_leaves_each_curators_already_present_download_clients() {
     let ctx = seed_ctx(true, Some(vec![0x11; 24]), Some(env.to_path_buf()))
         .with_http(seeding_curated(Vec::new()));
     let ctx = curating(minting_torrent(minting_usenet(ctx)), true);
+    crate::test_support::curators::MUSIC.speaking(&ctx, "library.curate@1");
 
     let report = seeded(dispatch(Command::Seed, &ctx).await).unwrap_or_default();
     let clients = download_client_wirings(&report);

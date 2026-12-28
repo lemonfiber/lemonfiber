@@ -24,10 +24,7 @@ fn the_moved_plugin_is_sabnzbds_with_an_adapter_speaking_the_usenet_contract() {
     assert!(
         installed.is_some_and(|one| one.services.iter().any(|placed| {
             placed.service == ADAPTER
-                && placed
-                    .speaks
-                    .iter()
-                    .any(|spoken| spoken == "download.usenet@1")
+                && lemonfiber_contract::speaks(&placed.speaks, "download.usenet", 1)
         }))
     );
 }

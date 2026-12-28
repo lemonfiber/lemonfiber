@@ -146,6 +146,27 @@ impl Adapted {
         });
     }
 
+    /// The plugin as the bundle pins it recorded over whatever was recorded for it before,
+    /// its adapter speaking `spoken` in place of whatever it speaks of that capability.
+    /// Nothing where `ctx` names no env file.
+    pub fn speaking(self, ctx: &Ctx, spoken: &str) {
+        let capability = |one: &str| one.split('@').next().map(str::to_owned);
+        kept_beside(ctx, |register| {
+            if let Some(mut installed) = self.installed() {
+                for placed in &mut installed.services {
+                    if placed.service == self.adapter {
+                        placed
+                            .speaks
+                            .retain(|one| capability(one) != capability(spoken));
+                        placed.speaks.push(spoken.to_owned());
+                    }
+                }
+                register.forget(self.plugin);
+                let _ = register.record(installed);
+            }
+        });
+    }
+
     /// The adapter keyed where its configuration is written in `ctx`'s stack: nothing where
     /// `ctx` names no stack directory.
     fn keyed_where_written(self, ctx: &Ctx) {

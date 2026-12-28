@@ -30,6 +30,12 @@ pub(super) fn stack(name: &str) -> Ctx {
     curators::reaching(scratch(name), &[TELEVISION, subtitles::MOVED])
 }
 
+pub(super) fn older(name: &str) -> Ctx {
+    let ctx = stack(name);
+    subtitles::MOVED.speaking(&ctx, "subtitles.fetch@1");
+    ctx
+}
+
 pub(super) fn unwatching(name: &str) -> Ctx {
     curators::reaching(scratch(name), &[subtitles::MOVED])
 }
