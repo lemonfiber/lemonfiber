@@ -1,3 +1,5 @@
+mod chosen;
+
 use super::fixtures::{asking, brought, fronted, installed, service, serving, watching};
 use super::{begins_at, facing, Facing};
 use crate::plugin::Installed;
