@@ -30,7 +30,6 @@ use crate::plugin::{Holding, Installed, Placed, Secret};
 use crate::ports::filesystem::{Beneath, Readable};
 use crate::seed::State;
 use crate::wiring::{Filler, Fillers};
-use crate::PRODUCT;
 
 /// Where a rehearsal says a minted secret's new value is written beside the starting files
 /// that name it.
@@ -216,8 +215,9 @@ async fn replaced(
     }
     let detail = format!(
         "the new value is held, but what {} reads it from could not be written; \
-         {PRODUCT} credentials --rotate \"{name}\" writes a fresh one everywhere it is read",
-        unreached.join(", ")
+         {} writes a fresh one everywhere it is read",
+        unreached.join(", "),
+        crate::plugin::rotate_command(&setting)
     );
     Rotation::unreached(name, &detail, consumers)
 }

@@ -3,8 +3,8 @@
 use super::*;
 use crate::credential::{Reach, Rotation, Settled};
 
-/// The minted key's credential, as an operator names it.
-const CREDENTIAL: &str = "komga upstream-key";
+/// The minted key's credential, by the setting a message names it with.
+const CREDENTIAL: &str = "komga:upstream-key";
 
 /// What rotating the minted key comes to in `ctx`.
 async fn rotating(ctx: &Ctx) -> Option<Rotation> {
@@ -123,7 +123,7 @@ async fn a_replacement_a_file_naming_it_could_not_take_is_not_called_replaced() 
             &rotation.settled,
             Settled::ReplacedUnproven { detail }
                 if detail.contains("komga-adapter")
-                    && detail.contains("lemonfiber credentials --rotate \"komga upstream-key\"")
+                    && detail.contains("lemonfiber credentials --rotate komga:upstream-key writes")
         )),
         "{rotated:?}"
     );
@@ -399,7 +399,7 @@ async fn a_minted_key_nothing_holds_yet_is_said_to_be_minted_at_install() {
     let held = inventory
         .iter()
         .flat_map(|inventory| inventory.held.iter())
-        .find(|held| held.name == CREDENTIAL);
+        .find(|held| held.setting == CREDENTIAL);
     assert!(
         held.is_some_and(|held| held
             .location
