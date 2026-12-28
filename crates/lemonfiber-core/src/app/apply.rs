@@ -27,6 +27,7 @@ use crate::app::reconfiguring::SETTINGS;
 use crate::app::setup::Guard;
 use crate::autostart::Returning;
 use crate::baseline::Baseline;
+use crate::config::env::EnvFile;
 use crate::config::paths::{Paths, SECRETS};
 use crate::config::store::{self, is_secret};
 use crate::error::codes::setup::{DIR_NOT_MADE, NOT_REVIEWED};
@@ -135,8 +136,12 @@ impl Fault {
 }
 
 /// The user and group the services that take the library run as over the stack at `stack`,
-/// as the environment file `file` names them.
-fn services_ids(file: &crate::config::env::EnvFile, stack: &Path) -> (u32, u32) {
+/// as the environment file `file` names them once `plan` is written into it.
+fn services_ids(file: &EnvFile, plan: &Plan, stack: &Path) -> (u32, u32) {
+    let mut file = file.clone();
+    for (key, value) in plan.written() {
+        file.set(key, value);
+    }
     let ids = crate::project::entry::operated_ids(
         &|key: &str| file.get(key).map(str::to_owned),
         crate::plugin::adapting::running_as(stack),
@@ -219,7 +224,7 @@ fn write(wizard: &mut Wizard, applying: &Applying, taken: &Guarded) -> Result<()
     )
     .map_err(Fault::Stack)?;
 
-    let services = services_ids(&before, &paths.stack());
+    let services = services_ids(&before, &plan, &paths.stack());
     for root in &made_here {
         if let Some(within) = root.parent() {
             let _ = applying.confined.handed(root, within, services);
