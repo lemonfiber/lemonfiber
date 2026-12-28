@@ -205,7 +205,7 @@ pub enum ClaimedAt {
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
 )]
 #[serde(deny_unknown_fields)]
-pub struct Claim {
+pub struct ClaimMade {
     /// The SHA-256 of the invitation's secret, in lower-case hexadecimal.
     pub token: String,
     /// The media server's id for the account.
@@ -240,7 +240,7 @@ pub struct CodeUsed {
 #[serde(deny_unknown_fields)]
 pub struct Claims {
     /// Every claim, oldest first.
-    pub claims: Vec<Claim>,
+    pub claims: Vec<ClaimMade>,
     /// Every one-time code used, oldest first.
     pub codes: Vec<CodeUsed>,
 }
@@ -284,6 +284,18 @@ pub enum LockStanding {
     },
 }
 
+/// What a hold set aside of an account, to be put back when it is over.
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct HoldAside {
+    /// What signed the account in, by the media server's own name for it.
+    pub provider: String,
+    /// How many wrong passwords it allowed, as the media server writes it.
+    pub allowed: i64,
+}
+
 /// One account the media server locked for wrong passwords.
 #[derive(
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
@@ -302,6 +314,8 @@ pub struct LockedOut {
     pub until: u64,
     /// How it stands.
     pub standing: LockStanding,
+    /// What the hold set aside, while it stands.
+    pub aside: Option<HoldAside>,
     /// Since when the media server has refused to let the account be read or written, in
     /// seconds since the Unix epoch, where it does: until it no longer does, a hold on it is
     /// not lifted.

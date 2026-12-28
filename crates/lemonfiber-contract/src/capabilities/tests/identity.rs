@@ -1,7 +1,7 @@
 //! `identity.source` across its contract: one script run against an identity source in
 //! process and through the contract, which must answer alike and be told alike.
 
-use lemonfiber_ports::service::{Allowed, Household, MediaServer, Signed, Unrated};
+use lemonfiber_ports::service::{Allowed, HoldAside, Household, MediaServer, Signed, Unrated};
 
 use super::{crosses_alike, source};
 
@@ -17,6 +17,10 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
         id: "ana".to_owned(),
         token: "token".to_owned(),
     };
+    let aside = HoldAside {
+        provider: "own".to_owned(),
+        allowed: 5,
+    };
     vec![
         format!("{:?}", source.startup_completed().await),
         format!("{:?}", source.create_admin("admin", "minted").await),
@@ -27,7 +31,7 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
         format!("{:?}", source.invite("Sam", None).await),
         format!("{:?}", source.invite("Sam", Some("interim")).await),
         format!("{:?}", source.reset("b8e4", "interim").await),
-        format!("{:?}", source.unhold("b8e4").await),
+        format!("{:?}", source.unhold("b8e4", &aside).await),
         format!("{:?}", source.claim("Sam", &chosen, "phone").await),
         format!("{:?}", source.claim("Ana", &chosen, "phone").await),
         format!("{:?}", source.unclaim("b8e4").await),
@@ -36,6 +40,12 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
             "{:?}",
             source
                 .when_invited(lemonfiber_ports::Instant::from_seconds(1_790_812_800))
+                .await
+        ),
+        format!(
+            "{:?}",
+            source
+                .passwords_changed(lemonfiber_ports::Instant::from_seconds(1_790_812_800))
                 .await
         ),
         format!("{:?}", source.libraries().await),

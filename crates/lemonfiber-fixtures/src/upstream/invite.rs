@@ -2,9 +2,9 @@
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    ActedOn, Claim, ClaimedAt, Claiming, Claims, CodeUsed, Declined, Declining, Failure,
-    Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut, LockedOuts,
-    TakenBack, UnreadLock,
+    ActedOn, ClaimMade, ClaimedAt, Claiming, Claims, CodeUsed, Declined, Declining, Failure,
+    HoldAside, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut,
+    LockedOuts, TakenBack, UnreadLock,
 };
 
 use super::Upstream;
@@ -78,7 +78,7 @@ impl Declining for Upstream {
         Ok(Claims {
             claims: [ClaimedAt::Page, ClaimedAt::Contract]
                 .into_iter()
-                .map(|by| Claim {
+                .map(|by| ClaimMade {
                     token: "ab".repeat(32),
                     account: "a7f3".to_owned(),
                     name: "Ana".to_owned(),
@@ -112,6 +112,10 @@ impl Declining for Upstream {
                 at: 1_799_600_000,
                 until: 1_799_600_900,
                 standing,
+                aside: (standing == LockStanding::Held).then(|| HoldAside {
+                    provider: "own".to_owned(),
+                    allowed: 5,
+                }),
                 refused_since: (standing == LockStanding::Held).then_some(1_799_600_950),
             })
             .collect(),

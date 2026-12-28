@@ -10,7 +10,7 @@
 
 use async_trait::async_trait;
 
-use super::{Failure, Medium};
+use super::{Failure, HoldAside, Invited, Medium, PasswordsChanged};
 
 use crate::instant::Instant;
 
@@ -168,13 +168,14 @@ pub trait Household: Send + Sync {
     /// [`Failure::Unsupported`] where an outside service holds the accounts.
     async fn reset(&self, id: &str, password: &str) -> Result<(), Failure>;
 
-    /// Put the account's own way of signing in, and the wrong passwords it allows, back where
-    /// they hold a lock or an ended one-time code, and change nothing else.
+    /// Put back what a hold set `aside` of an account no password opens, and change nothing
+    /// else, nor anything on an account that is not held.
     ///
     /// # Errors
     ///
-    /// Returns [`Failure`] when the server is unreachable or refuses.
-    async fn unhold(&self, id: &str) -> Result<(), Failure>;
+    /// Returns [`Failure`] when the server is unreachable or refuses, or where what was set
+    /// aside is a provider that takes no password or one the server does not name.
+    async fn unhold(&self, id: &str, aside: &HoldAside) -> Result<(), Failure>;
 
     /// Set the first password on an account nobody has claimed, signed in as that account
     /// with the empty password it holds, and never as the administrator.
@@ -210,14 +211,22 @@ pub trait Household: Send + Sync {
     ///
     /// Read from what the server records happening rather than from the accounts
     /// themselves, because an account carries no date — see the media server's own
-    /// activity record. `since` bounds the read rather than filtering it
-    /// afterwards, so a long-lived server is not walked to answer a question about
-    /// the last two days.
+    /// activity record. `since` bounds the read.
     ///
     /// # Errors
     ///
     /// Returns [`Failure`] when the server is unreachable or refuses.
     async fn when_invited(&self, since: Instant) -> Result<Vec<Invited>, Failure>;
+
+    /// Each account whose password the media server's own record says was changed after
+    /// `since`, and whether that record reaches back to before `since`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the server is unreachable, refuses, or its record cannot be
+    /// read whole, and [`Failure::Unsupported`] where the record does not say whose password
+    /// was changed.
+    async fn passwords_changed(&self, since: Instant) -> Result<PasswordsChanged, Failure>;
 
     /// The libraries the server holds, named.
     ///
@@ -538,20 +547,4 @@ pub struct Member {
         deserialize_with = "crate::instant::until_adapters_answer_integers"
     )]
     pub last_seen: Option<Instant>,
-}
-
-/// When one account was made, as the media server recorded it happening.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
-#[serde(deny_unknown_fields)]
-pub struct Invited {
-    /// The account it is about, matching a [`Member::id`].
-    pub member: String,
-    /// When it was made, where the server's record says.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
-    pub at: Option<Instant>,
 }

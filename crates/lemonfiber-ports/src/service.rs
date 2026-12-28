@@ -46,6 +46,7 @@ mod peering;
 mod providers;
 mod proxying;
 mod quality;
+mod recorded;
 mod recounting;
 mod rendering;
 mod reporting;
@@ -102,9 +103,9 @@ pub use declaring::{
     TokenField, Undeclarable, BASE, ITEM, MAY, PLAY, SPACE, SPACE_MOST, STREAM_NAME, TOKEN,
 };
 pub use declining::{
-    ActedOn, Claim, Claimed, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined,
-    Declining, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut,
-    LockedOuts, TakenBack, UnreadLock,
+    ActedOn, ClaimMade, Claimed, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined,
+    Declining, HoldAside, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold,
+    LockedOut, LockedOuts, TakenBack, UnreadLock,
 };
 pub use encrypting::Encrypting;
 pub use extracting::{Curated, Extracting, Extraction};
@@ -123,8 +124,8 @@ pub use gating::{
 };
 pub use guarding::{Guarded, Guarding, Presented, Tried};
 pub use household::{
-    Access, Allowed, Certificate, Household, Invited, Member, NamedLibrary, Playback, Session,
-    SignInCode, Signed, Unrated,
+    Access, Allowed, Certificate, Household, Member, NamedLibrary, Playback, Session, SignInCode,
+    Signed, Unrated,
 };
 pub use languages::{is_language, language_code, language_name, ISO_639_1};
 pub use metering::{Metering, Moved};
@@ -142,6 +143,7 @@ pub use providers::{
 };
 pub use proxying::{Proxying, Route, Routing, Tls};
 pub use quality::{MusicQuality, QualityReleases, ReleaseProbe};
+pub use recorded::{Invited, PasswordChanged, PasswordsChanged};
 pub use recounting::{Event, Happened, Heard, Hearing, Recounting, EVERY, EVERY_DEFAULT};
 pub use rendering::{Dashboard, Datasource, Panel, Provisioning, Rendering};
 pub use reporting::{Played, PlayedItem, Reporting, Streaming};
