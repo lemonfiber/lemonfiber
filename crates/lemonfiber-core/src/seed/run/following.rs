@@ -162,7 +162,7 @@ async fn unasked(ctx: &Ctx, capability: &str, major: u32) -> Option<(String, Rem
                      contract",
                     filler.id
                 ),
-                Remedy::new("Have it proved again, then try this again with `lemonfiber seed`")
+                Remedy::new("Have it proved again, then try this again with lemonfiber seed")
                     .with_detail(format!("lemonfiber plugin prove {plugin}")),
             )
         },

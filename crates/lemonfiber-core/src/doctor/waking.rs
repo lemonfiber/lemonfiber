@@ -250,7 +250,7 @@ fn unsettled(report: &BootReport) -> Option<String> {
     let steps: Vec<&str> = left.iter().map(|one| one.step.as_str()).collect();
     (!steps.is_empty()).then(|| {
         format!(
-            "the stack came back, and this did not follow its start: {}. `lemonfiber boot` says \
+            "the stack came back, and this did not follow its start: {}. lemonfiber boot says \
              why and what to do",
             steps.join(", ")
         )

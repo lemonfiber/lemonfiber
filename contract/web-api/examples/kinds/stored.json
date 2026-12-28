@@ -16,6 +16,7 @@
         "why": "Docker, a media server running natively, a tunnel client. lemonfiber did not put them there and does not take them away."
       }
     ],
+    "jobs": [],
     "kept": [
       {
         "at": "/srv/lemonfiber/.env",
