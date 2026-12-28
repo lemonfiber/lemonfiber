@@ -448,7 +448,7 @@ pub(crate) fn moving(object: UpdateCommand) -> Command {
         } => Command::Update(Updating {
             service,
             confirm,
-            underway: Underway::asked(wait.into(), interrupt),
+            underway: Underway::asked(wait.into(), interrupt.into()),
             offer,
             approved,
         }),

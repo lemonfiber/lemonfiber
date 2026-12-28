@@ -80,7 +80,7 @@ fn a_teardown_can_be_asked_to_let_the_downloads_finish_first() {
 fn an_update_carries_an_interruption_and_refuses_it_alongside_a_wait() {
     let given = |wait| Arguments {
         confirm: true,
-        interrupt: true,
+        interrupt: true.into(),
         wait,
         ..Arguments::default()
     };

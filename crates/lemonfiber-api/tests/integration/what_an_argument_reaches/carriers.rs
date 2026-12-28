@@ -346,7 +346,7 @@ fn give_wait(given: &mut Arguments) {
 }
 
 fn give_interrupt(given: &mut Arguments) {
-    given.interrupt = true;
+    given.interrupt = true.into();
 }
 
 fn give_preset(given: &mut Arguments) {

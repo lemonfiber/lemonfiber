@@ -29,7 +29,7 @@ use lemonfiber_core::app::{
 use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::uninstall::{Tier, TIERS};
-use lemonfiber_core::update::run::{Asked, Underway};
+use lemonfiber_core::update::run::{Asked, Interrupting, Underway};
 
 mod automating;
 mod choosing;
@@ -500,7 +500,7 @@ fn beforehand(action: &str, given: &Arguments) -> Option<Refused> {
     if let Some(refused) = viewing::alongside(action, given) {
         return Some(refused);
     }
-    if given.interrupt && given.wait == Waiting::ForTheDownloads {
+    if given.interrupt == Interrupting::TheDownloads && given.wait == Waiting::ForTheDownloads {
         return Some(Refused::Together {
             action: action.to_owned(),
             argument: "interrupt".to_owned(),

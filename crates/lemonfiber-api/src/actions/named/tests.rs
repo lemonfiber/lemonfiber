@@ -1,5 +1,6 @@
 use lemonfiber_core::app::Command;
 use lemonfiber_core::instant::Instant;
+use lemonfiber_core::update::run::Interrupting;
 
 use super::{carried, KEY_CALLABLE, OFFERED};
 use crate::actions::{Arguments, Handed, TAKES_AGREEMENT};
@@ -17,7 +18,7 @@ fn everything(confirm: bool) -> Arguments {
         forms: vec!["tv".to_owned()],
         services: vec!["sonarr".to_owned()],
         wait: true.into(),
-        interrupt: false,
+        interrupt: Interrupting::Never,
         service: Some("sonarr".to_owned()),
         name: Some("ana".to_owned()),
         device: Some("a-phone-0123".to_owned()),

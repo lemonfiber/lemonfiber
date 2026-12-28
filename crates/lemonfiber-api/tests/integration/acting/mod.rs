@@ -74,7 +74,7 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         forms: listed(takes(TAKES_FORMS), "tv"),
         services: listed(takes(TAKES_SERVICES) && !takes(TAKES_WAITING), "sonarr"),
         wait: takes(TAKES_WAITING).into(),
-        interrupt: takes(TAKES_INTERRUPTING) && !takes(TAKES_WAITING),
+        interrupt: (takes(TAKES_INTERRUPTING) && !takes(TAKES_WAITING)).into(),
         service: takes(TAKES_SERVICE).then(|| "sonarr".to_owned()),
         key: takes(TAKES_KEY).then(|| "DATA_ROOT".to_owned()),
         secret: takes(TAKES_SECRET).then(|| "vpn:private-key".to_owned()),

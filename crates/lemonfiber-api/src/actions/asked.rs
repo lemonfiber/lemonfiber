@@ -33,6 +33,7 @@ use std::collections::BTreeMap;
 use lemonfiber_core::app::Waiting;
 use lemonfiber_core::bundle::Filenames;
 use lemonfiber_core::instant::Instant;
+use lemonfiber_core::update::run::Interrupting;
 use serde::Deserialize;
 
 /// What an `only` names: one group of checks or one check on a diagnosis, and a list of
@@ -63,7 +64,8 @@ pub struct Arguments {
     #[schemars(with = "bool", extend("default" = false))]
     pub wait: Waiting,
     /// Whether anything still downloading is interrupted, which an update asks to be told.
-    pub interrupt: bool,
+    #[schemars(with = "bool", extend("default" = false))]
+    pub interrupt: Interrupting,
     /// The one service to act on instead of the whole stack.
     pub service: Option<String>,
     /// Who an action addressed to somebody in the household is for, as they sign in.

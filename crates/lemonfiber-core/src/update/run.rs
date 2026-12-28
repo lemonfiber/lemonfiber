@@ -57,6 +57,30 @@ pub struct Asked {
     pub approved: Vec<String>,
 }
 
+/// Whether an update goes ahead over what is still coming down.
+///
+/// Read from the bare flag a surface carries: `--interrupt` on a command line and an
+/// `interrupt` in a request body.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(from = "bool")]
+pub enum Interrupting {
+    /// It was not told to.
+    #[default]
+    Never,
+    /// Each download is interrupted.
+    TheDownloads,
+}
+
+impl From<bool> for Interrupting {
+    fn from(interrupts: bool) -> Self {
+        if interrupts {
+            Self::TheDownloads
+        } else {
+            Self::Never
+        }
+    }
+}
+
 /// What a confirmed update does about what is still coming down, which stopping the stack
 /// for the backup would interrupt.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -74,11 +98,11 @@ impl Underway {
     /// What asking to `wait` and asking to `interrupt` come to, a wait asked for standing
     /// before an interruption.
     #[must_use]
-    pub const fn asked(wait: Waiting, interrupt: bool) -> Self {
+    pub const fn asked(wait: Waiting, interrupt: Interrupting) -> Self {
         match (wait, interrupt) {
             (Waiting::ForTheDownloads, _) => Self::Finishes,
-            (Waiting::Never, true) => Self::Interrupted,
-            (Waiting::Never, false) => Self::Unsaid,
+            (Waiting::Never, Interrupting::TheDownloads) => Self::Interrupted,
+            (Waiting::Never, Interrupting::Never) => Self::Unsaid,
         }
     }
 }

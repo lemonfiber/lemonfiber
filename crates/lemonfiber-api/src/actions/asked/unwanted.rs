@@ -20,6 +20,7 @@ use super::Arguments;
 use crate::actions::Refused;
 use lemonfiber_core::app::Waiting;
 use lemonfiber_core::bundle::Filenames;
+use lemonfiber_core::update::run::Interrupting;
 
 /// One argument the carrier holds, the actions whose command has somewhere to put it,
 /// and whether a request gave it.
@@ -56,7 +57,7 @@ pub(crate) const TAKEN: &[Taken] = &[
     Taken {
         name: "interrupt",
         takers: TAKES_INTERRUPTING,
-        given: |arguments| arguments.interrupt,
+        given: |arguments| matches!(arguments.interrupt, Interrupting::TheDownloads),
     },
     Taken {
         name: "service",

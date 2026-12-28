@@ -1,5 +1,6 @@
 use super::{
-    left_whole, named, narrowed, stands, still_transferring, update, Asked, Moved, Report, Underway,
+    left_whole, named, narrowed, stands, still_transferring, update, Asked, Interrupting, Moved,
+    Report, Underway,
 };
 use crate::app::engine::Unfinished;
 use crate::app::Ctx;
@@ -201,9 +202,15 @@ fn a_proposal_carries_nothing_a_run_would_have_left_behind() {
 fn what_becomes_of_what_is_coming_down_is_what_was_asked() {
     use crate::app::Waiting;
 
-    assert_eq!(Underway::asked(Waiting::Never, false), Underway::Unsaid);
-    assert_eq!(Underway::asked(Waiting::Never, true), Underway::Interrupted);
-    for interrupt in [false, true] {
+    assert_eq!(
+        Underway::asked(Waiting::Never, false.into()),
+        Underway::Unsaid
+    );
+    assert_eq!(
+        Underway::asked(Waiting::Never, true.into()),
+        Underway::Interrupted
+    );
+    for interrupt in [Interrupting::Never, Interrupting::TheDownloads] {
         assert_eq!(
             Underway::asked(Waiting::ForTheDownloads, interrupt),
             Underway::Finishes

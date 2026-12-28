@@ -167,7 +167,7 @@ fn asking(confirm: bool, wait: Waiting) -> Command {
         approved: Vec::new(),
         service: None,
         confirm,
-        underway: Underway::asked(wait, false),
+        underway: Underway::asked(wait, false.into()),
         offer: None,
     })
 }
