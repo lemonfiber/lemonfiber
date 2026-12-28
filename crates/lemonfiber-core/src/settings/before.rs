@@ -107,7 +107,12 @@ pub(crate) fn returned(ctx: &Ctx, undos: &[Undo]) -> Returned {
     for copy in copies {
         let file = copy.with_extension("");
         let written = read(&copy).and_then(|before| {
-            let now = std::fs::read_to_string(&file).unwrap_or_default();
+            let now = match std::fs::read_to_string(&file) {
+                Err(why) if why.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(why.to_string())
+                }
+                now => now.unwrap_or_default(),
+            };
             ctx.seams
                 .confined
                 .replaced(
@@ -138,16 +143,20 @@ fn variable(line: &str) -> Option<&str> {
     line.split_once('=').map(|(name, _)| name.trim())
 }
 
+/// The variable `line` sets, where it sets one the install that kept `before` did not write.
+fn others<'a>(before: &Before, line: &'a str) -> Option<&'a str> {
+    variable(line).filter(|name| !before.wrote.contains(*name))
+}
+
 /// What `before` held, each line as it was but one naming a variable the install did not
 /// write that `now` holds otherwise, followed by each line `now` holds of a variable neither
 /// knew.
 fn merged(before: &Before, now: &str) -> String {
-    let theirs = |line| variable(line).filter(|name| !before.wrote.contains(*name));
     let mut lines: Vec<&str> = before
         .held
         .lines()
         .map(|line| {
-            theirs(line)
+            others(before, line)
                 .and_then(|name| now.lines().find(|one| variable(one) == Some(name)))
                 .unwrap_or(line)
         })
@@ -155,7 +164,7 @@ fn merged(before: &Before, now: &str) -> String {
     let since: Vec<&str> = now
         .lines()
         .filter(|line| {
-            theirs(line)
+            others(before, line)
                 .is_some_and(|name| before.held.lines().all(|one| variable(one) != Some(name)))
         })
         .collect();
