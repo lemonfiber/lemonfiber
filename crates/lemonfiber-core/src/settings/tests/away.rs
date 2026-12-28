@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::mounted::Drive;
-use lemonfiber_fixtures::support::{refused, Recording};
+use lemonfiber_fixtures::support::{refused, Recording, Reporting};
 
 use super::changing::{running, Machine};
 use super::granting::{granting_on, handed, newest, reader, recorded, CROSSING};
@@ -139,5 +139,53 @@ async fn what_is_stopped_already_stays_so_and_what_will_not_stop_is_said() {
         matches!(down.as_slice(), [(service, why)] if service == "reader"
             && why.contains("it could not be stopped") && why.contains("it is busy")),
         "{down:?}"
+    );
+}
+
+/// A credential whose reader could not start again to take it up is not replaced, and the one
+/// that is held stays.
+#[tokio::test]
+async fn a_credential_is_not_replaced_where_its_reader_could_not_start_again() {
+    let machine = away("away-rotated", vec![the_grant()]);
+    let file = handed(&machine);
+    let asked = crate::app::Asking::Rotate {
+        credential: CROSSING.to_owned(),
+        agreement: None,
+    };
+
+    let answered = crate::app::credentials::credentials(&machine.ctx, asked).await;
+
+    let rotated = answered.ok().and_then(|inventory| inventory.rotated);
+    assert!(
+        rotated.as_ref().is_some_and(|one| matches!(&one.settled,
+            crate::credential::Settled::Refused { detail }
+                if detail.contains("/Volumes/media is not there")
+                    && detail.contains("Nothing was replaced"))),
+        "{rotated:?}"
+    );
+    assert!(holds_it(&file));
+    assert!(
+        machine.runner.seen().is_empty(),
+        "{:?}",
+        machine.runner.seen()
+    );
+}
+
+/// Where the engine does not say what runs, nothing is started again and why is said.
+#[tokio::test]
+async fn what_cannot_be_seen_to_run_is_not_started_again() {
+    let mut machine = away("away-unseen", vec![the_grant()]);
+    machine.ctx.seams.engine = Arc::new(Reporting::default());
+    let services = ["reader".to_owned()];
+
+    let given = crate::settings::restarted_where_running(&machine.ctx, &services).await;
+    let ended = crate::settings::restarted_or_left_stopped(&machine.ctx, &services).await;
+
+    assert!(given.is_some());
+    assert_eq!(given, ended);
+    assert!(
+        machine.runner.seen().is_empty(),
+        "{:?}",
+        machine.runner.seen()
     );
 }
