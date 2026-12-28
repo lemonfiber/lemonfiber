@@ -23,6 +23,7 @@ use crate::doctor::releases::ReleasesCheck;
 use crate::doctor::seasons::SeasonsCheck;
 use crate::doctor::storage::StorageCheck;
 use crate::doctor::vpn::{budget_for, Up, VpnCheck};
+use crate::doctor::way_in::{WayIn, WayInCheck};
 use crate::doctor::wiring::WiringCheck;
 use crate::doctor::{Category, Check, CHECK_BUDGET, FILESYSTEM_BUDGET};
 use crate::ports::service::{Indexers, Ownership};
@@ -191,6 +192,40 @@ pub(super) fn gated(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Defe
             )) as Box<dyn Check>
         }
     })
+}
+
+/// Whether the household reaches the media server through the guard in front of it, built
+/// when it runs, so both are read as they stand then.
+pub(super) fn way_in(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Deferred {
+    let (ctx, manifest) = (ctx.clone(), manifest.clone());
+    Deferred::new(Category::Services, CHECK_BUDGET, move || {
+        let (ctx, manifest) = (ctx.clone(), manifest.clone());
+        async move {
+            let way = entered(&ctx, &manifest).await;
+            Box::new(WayInCheck::new(ctx.seams.http.clone(), way)) as Box<dyn Check>
+        }
+    })
+}
+
+/// The household's way in as the engine says both services on it stand, or why there is none
+/// to ask.
+async fn entered(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Result<WayIn, String> {
+    let containers = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .map_err(|why| format!("what runs could not be read: {why}"))?;
+    let surveyed = crate::docker::survey_beside(
+        manifest,
+        &crate::app::plugins::profiled(ctx),
+        &manifest.profile_ids::<Vec<String>>(),
+        &containers,
+        &crate::app::engine::halted::load(ctx),
+        ctx.settings.supported(),
+    );
+    WayIn::of(&crate::app::targets::fillers_here(ctx, manifest), &surveyed)
+        .ok_or_else(|| "no guard stands between the household and a media server here".to_owned())
 }
 
 /// The request gate as the core asks it, and where the last place read in its record is
