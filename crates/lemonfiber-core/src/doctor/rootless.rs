@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::error::codes::env::ENGINE_ROOTLESS;
 use crate::error::Problem;
-use crate::ports::docker::Engine;
+use crate::ports::docker::{Engine, Failure};
 
 /// The name this check and anything answering it share.
 const CHECK: &str = "environment.rootless";
@@ -48,16 +48,19 @@ impl RootlessCheck {
     pub(crate) const fn new(engine: Arc<dyn Engine>) -> Self {
         Self { engine }
     }
+}
 
-    /// What asking came to.
-    async fn verdict(&self) -> Verdict {
-        match self.engine.rootless().await {
-            Ok(Some(true)) => Verdict::Fail(refused()),
-            Ok(Some(false)) => Verdict::Pass { note: None },
-            Ok(None) | Err(_) => Verdict::Skipped {
-                reason: "the engine does not say whether it is rootless".to_owned(),
-            },
-        }
+/// What asking an engine whether it is rootless came to, where it `said` this.
+fn verdict(said: Result<Option<bool>, Failure>) -> Verdict {
+    match said {
+        Ok(Some(true)) => Verdict::Fail(refused()),
+        Ok(Some(false)) => Verdict::Pass { note: None },
+        Ok(None) => Verdict::Skipped {
+            reason: "the engine does not say whether it is rootless".to_owned(),
+        },
+        Err(why) => Verdict::Skipped {
+            reason: format!("the engine could not be asked whether it is rootless: {why}"),
+        },
     }
 }
 
@@ -72,7 +75,7 @@ impl Check for RootlessCheck {
             Category::Environment,
             CHECK,
             TITLE,
-            self.verdict().await,
+            verdict(self.engine.rootless().await),
         )]
     }
 

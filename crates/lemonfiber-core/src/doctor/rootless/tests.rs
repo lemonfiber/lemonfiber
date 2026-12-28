@@ -2,9 +2,10 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{refusal, RootlessCheck, CHECK};
+use super::{refusal, verdict, RootlessCheck, CHECK};
 use crate::doctor::{Category, Check as _, Verdict};
 use crate::error::codes::env::ENGINE_ROOTLESS;
+use crate::ports::docker::Failure;
 
 /// What the check finds of `engine`.
 async fn found(engine: Reporting) -> Option<Verdict> {
@@ -40,4 +41,17 @@ async fn an_ordinary_engine_passes_and_one_that_does_not_say_is_no_reason_to_sto
         Some(Verdict::Skipped { .. })
     ));
     assert!(refusal(&Reporting::default()).await.is_none());
+}
+
+#[test]
+fn an_engine_that_could_not_be_asked_is_said_with_why() {
+    let said = verdict(Err(Failure::Unreachable {
+        reason: "nothing listens there".to_owned(),
+    }));
+
+    assert!(
+        matches!(&said, Verdict::Skipped { reason }
+            if reason.contains("could not be asked") && reason.contains("nothing listens there")),
+        "{said:?}"
+    );
 }
