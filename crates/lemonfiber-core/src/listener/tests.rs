@@ -91,14 +91,21 @@ impl Ports {
     }
 }
 
-/// An address answered on, let go of once dropped.
-struct Taken(Ports, SocketAddr);
+/// An address answered on for a run, let go of once dropped.
+struct Taken {
+    /// The machine's ports.
+    ports: Ports,
+    /// Where.
+    at: SocketAddr,
+    /// The run it answers for, which what answers holds.
+    _ctx: Ctx,
+}
 
 impl Listened for Taken {}
 
 impl Drop for Taken {
     fn drop(&mut self) {
-        self.0.with(|held| held.ours.remove(&self.1));
+        self.ports.with(|held| held.ours.remove(&self.at));
     }
 }
 
@@ -114,7 +121,7 @@ impl Listens for Ports {
 
     async fn opened(
         &self,
-        _ctx: &Ctx,
+        ctx: &Ctx,
         at: SocketAddr,
         _certificate: &Kept,
     ) -> Result<Box<dyn Listened>, Untaken> {
@@ -124,7 +131,11 @@ impl Listens for Ports {
             held.most = held.most.max(held.ours.len());
             held.taken += 1;
         });
-        Ok(Box::new(Taken(self.clone(), at)))
+        Ok(Box::new(Taken {
+            ports: self.clone(),
+            at,
+            _ctx: ctx.clone(),
+        }))
     }
 
     async fn presents(&self, at: SocketAddr, _pin: &str) -> bool {
@@ -200,6 +211,11 @@ pub(crate) fn serving_on(ctx: &Ctx, port: u16) {
         kept.gateway = Some(GATEWAY);
         kept.served = Some((at, port).into());
     });
+}
+
+/// Keep that no fence of `ctx`'s opens to the listener, for `why`.
+pub(crate) fn closed_to_fences(ctx: &Ctx, why: &str) {
+    keep(ctx, &mut |kept| kept.closed = Some(why.to_owned()));
 }
 
 /// What `ctx` keeps.
@@ -322,6 +338,10 @@ fn an_opening_no_fence_opens_to_is_said_with_why() {
     keep(&ctx, &mut |kept| {
         kept.port = Some(20_001);
         kept.served = Some((Ipv4Addr::LOCALHOST, 20_001).into());
+    });
+    assert!(opening(&ctx).is_err_and(|why| why.contains("was not asked")));
+
+    keep(&ctx, &mut |kept| {
         kept.ungiven = Some("it is given two".to_owned());
     });
     assert_eq!(opening(&ctx), Err("it is given two".to_owned()));
@@ -384,6 +404,8 @@ fn it_is_bound_where_containers_reach_this_machine_and_nowhere_else() {
 fn nothing_is_kept_where_there_is_nowhere_to_keep_it() {
     let ctx = crate::test_support::a_context().build();
     assert!(opening(&ctx).is_err_and(|why| why.contains("configuration directory")));
+    assert!(record::changed(&ctx, &mut |kept| kept.wanted = true)
+        .is_err_and(|why| why.contains("configuration directory")));
 }
 
 /// A run with no sockets of its own says so, and answers that nothing it could serve is

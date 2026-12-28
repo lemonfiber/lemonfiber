@@ -7,7 +7,8 @@ use super::fake;
 use lemonfiber_adapters::Daemon;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::docker::{
-    Endpoint, EngineVolumes as _, Failure, Images as _, Joining, Networks as _,
+    Endpoint, EngineVolumes as _, Failure, Images as _, Joining, Networks as _, Uncopied,
+    VolumeCopy,
 };
 
 /// Two networks the project made, and one Compose did not name.
@@ -382,6 +383,18 @@ async fn whether_a_volume_is_kept_is_answered_and_an_engine_that_fails_says_so()
     engine.stop().await;
 }
 
+/// The proxy's volume copied `into` a directory beneath `within`, its image fetched first
+/// where the engine does not hold it.
+fn copying<'a>(into: &'a std::path::Path, within: &'a std::path::Path) -> VolumeCopy<'a> {
+    VolumeCopy {
+        name: "lemonfiber_caddy_data",
+        image: "caddy:2",
+        into,
+        within,
+        pull: true,
+    }
+}
+
 /// The archive the engine hands over for a volume holding one file.
 fn archived() -> String {
     let mut out = tar::Builder::new(Vec::new());
@@ -412,7 +425,7 @@ async fn a_volume_is_copied_out_through_a_container_that_is_removed_after() {
     );
 
     let copied = Daemon::at(&engine.socket)
-        .copied("lemonfiber_caddy_data", "caddy:2", &into, &within)
+        .copied(&copying(&into, &within))
         .await;
 
     assert!(copied.is_ok(), "{copied:?}");
@@ -450,12 +463,7 @@ async fn an_image_the_engine_has_not_got_is_pulled_before_the_container_is_made_
     );
 
     let copied = Daemon::at(&engine.socket)
-        .copied(
-            "lemonfiber_caddy_data",
-            "caddy:2",
-            &within.join("data"),
-            &within,
-        )
+        .copied(&copying(&within.join("data"), &within))
         .await;
 
     assert!(copied.is_err());
@@ -493,12 +501,7 @@ async fn an_archive_that_cannot_be_written_where_it_goes_is_refused() {
     );
 
     let copied = Daemon::at(&engine.socket)
-        .copied(
-            "lemonfiber_caddy_data",
-            "caddy:2",
-            &dir.join("elsewhere"),
-            &within,
-        )
+        .copied(&copying(&dir.join("elsewhere"), &within))
         .await;
 
     assert!(copied.is_err());
@@ -525,16 +528,11 @@ async fn an_image_that_cannot_be_pulled_is_refused_without_a_second_container() 
     );
 
     let copied = Daemon::at(&engine.socket)
-        .copied(
-            "lemonfiber_caddy_data",
-            "caddy:2",
-            &within.join("data"),
-            &within,
-        )
+        .copied(&copying(&within.join("data"), &within))
         .await;
 
     assert!(
-        matches!(copied, Err(Failure::Unreachable { .. })),
+        matches!(&copied, Err(Uncopied::Unfetched { reason }) if reason.contains("registry down")),
         "{copied:?}"
     );
     let asked = engine.asked_for();
@@ -544,6 +542,38 @@ async fn an_image_that_cannot_be_pulled_is_refused_without_a_second_container() 
             .filter(|path| path.contains("containers/create"))
             .count(),
         1,
+        "{asked:?}"
+    );
+    engine.stop().await;
+}
+
+#[tokio::test]
+async fn an_image_that_may_not_be_fetched_is_named_and_asked_of_no_registry() {
+    let dir = Scratch::new("engine-unpulling");
+    let within = dir.join("stack");
+    let _ = std::fs::create_dir_all(&within);
+    let mut engine = fake::engine(
+        "unpulling",
+        vec![(
+            "containers/create",
+            fake::Reply::Body(404, r#"{"message":"No such image"}"#.to_owned()),
+        )],
+    );
+
+    let copied = Daemon::at(&engine.socket)
+        .copied(&VolumeCopy {
+            pull: false,
+            ..copying(&within.join("data"), &within)
+        })
+        .await;
+
+    assert!(
+        matches!(&copied, Err(Uncopied::NoImage { image }) if image == "caddy:2"),
+        "{copied:?}"
+    );
+    let asked = engine.asked_for();
+    assert!(
+        !asked.iter().any(|path| path.contains("images/create")),
         "{asked:?}"
     );
     engine.stop().await;
@@ -568,7 +598,7 @@ async fn an_archive_cut_off_half_way_is_refused_and_its_container_removed() {
     );
 
     let copied = Daemon::at(&engine.socket)
-        .copied("lemonfiber_caddy_data", "caddy:2", &into, &within)
+        .copied(&copying(&into, &within))
         .await;
 
     assert!(copied.is_err(), "{copied:?}");

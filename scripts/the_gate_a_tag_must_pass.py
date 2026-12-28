@@ -52,6 +52,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -73,6 +74,11 @@ WORK = ".release-gate"
 #: is never cloned: the tree being tagged is the one already checked out, and
 #: fetching it again would gate a different commit.
 SELF = "lemonfiber"
+
+#: Where the spec lists every repository, and the organisation of each one outside
+#: this one's (ADR-0067), and the organisation of each it names none for.
+REGISTRY = Path("30-repos") / "repos.toml"
+OWNER = "lemonfiber"
 
 #: The tracker: one file per feature, a row per requirement, which the release gate
 #: and the no-stub gate each read from the checkout `--repo` names.
@@ -231,6 +237,24 @@ def searched(spec: Path, version: str) -> list[str]:
     return [SELF]
 
 
+def homes(spec: Path, names: list[str]) -> dict[str, str]:
+    """`<organisation>/<name>` for each name, as the spec's registry places it.
+
+    A name the registry does not hold is refused: cloned from a guessed organisation,
+    it reads as a repository that is not there.
+    """
+    registry = tomllib.loads((spec / REGISTRY).read_text(encoding="utf-8"))
+    placed = {
+        str(entry["name"]): str(entry.get("org", OWNER))
+        for table in ("repo", "ungoverned")
+        for entry in registry.get(table, [])
+    }
+    unknown = [name for name in names if name not in placed]
+    if unknown:
+        raise ValueError(f"{REGISTRY.as_posix()} holds no repository named {', '.join(unknown)}")
+    return {name: f"{placed[name]}/{name}" for name in names}
+
+
 def gather(spec: Path, version: str, work: Path) -> tuple[list[Step], list[str]]:
     """Clone what the gate reads, and say what could not be reached.
 
@@ -241,16 +265,15 @@ def gather(spec: Path, version: str, work: Path) -> tuple[list[Step], list[str]]
     steps: list[Step] = []
     args: list[str] = [f"--repo={SELF}=."]
     try:
-        names = searched(spec, version)
+        names = [name for name in searched(spec, version) if name != SELF]
+        placed = homes(spec, names)
     except (ValueError, OSError, tomllib.TOMLDecodeError) as why:
         return [Step("the manifest names where its goals were satisfied", False, str(why))], args
     for name in names:
-        if name == SELF:
-            continue
         into = work / name
         ok, said = ran(
             "git", "clone", "--quiet", "--filter=blob:none",
-            f"https://github.com/lemonfiber/{name}.git", str(into),
+            f"https://github.com/{placed[name]}.git", str(into),
         )
         # `git clone` exits 0 for an empty repository and for one whose default
         # branch was renamed away — it warns and leaves a tree with no commits in
@@ -493,6 +516,26 @@ def self_test() -> int:
         broken.append("an unproven bundled claim was dropped from a run that passed")
     if "demonstrated: x" in joined:
         broken.append("the judge's ordinary output was printed from a run that passed")
+
+    # A repository is cloned from the organisation the registry places it in, and one the
+    # registry does not hold is refused rather than looked for.
+    with tempfile.TemporaryDirectory() as made:
+        held = Path(made)
+        (held / REGISTRY).parent.mkdir()
+        (held / REGISTRY).write_text(
+            '[[repo]]\nname = "sdk-ts"\n[[repo]]\nname = "seerr"\norg = "lemonfiber-plugins"\n',
+            encoding="utf-8",
+        )
+        if homes(held, ["sdk-ts", "seerr"]) != {
+            "sdk-ts": "lemonfiber/sdk-ts", "seerr": "lemonfiber-plugins/seerr",
+        }:
+            broken.append("a repository was not placed in the organisation the registry names")
+        try:
+            homes(held, ["nowhere"])
+        except ValueError:
+            pass
+        else:
+            broken.append("a repository the registry does not hold was not refused")
 
     # Both spec gates are asked from ROOT with every path they take inside it, the
     # spec checkout and the clones included, since each refuses one that is not.

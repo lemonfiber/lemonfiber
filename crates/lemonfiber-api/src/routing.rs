@@ -36,6 +36,8 @@ pub enum Taking {
     Nothing,
     /// A JSON body.
     Body,
+    /// Its query written as a form, which the contract describes no body for.
+    Form,
 }
 
 /// A state the reads are handed in rehearsal.

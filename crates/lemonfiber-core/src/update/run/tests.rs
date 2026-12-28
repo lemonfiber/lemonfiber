@@ -1,4 +1,6 @@
-use super::{left_whole, named, narrowed, still_transferring, update, Asked, Report};
+use super::{
+    left_whole, named, narrowed, stands, still_transferring, update, Asked, Moved, Report,
+};
 use crate::app::engine::Unfinished;
 use crate::app::{Ctx, Waiting};
 use crate::dashboard::Protocol;
@@ -42,6 +44,58 @@ async fn a_stack_whose_engine_answers_nothing_is_already_on_its_pins() {
     let read = update(&ctx, asking()).await;
     let state = read.map(|report| (report.state, report.changes.len(), report.confirmed));
     assert_eq!(state.ok(), Some((Standing::Current, 0, false)));
+}
+
+/// The word a run comes to counts the plugins beside the services, and is never that the
+/// stack is current while one is on offer.
+#[test]
+fn a_stack_with_anything_on_offer_is_never_current() {
+    let moved = |taken: &[bool]| -> Vec<Moved> {
+        taken
+            .iter()
+            .map(|taken| Moved {
+                plugin: "seerr".to_owned(),
+                service: "seerr".to_owned(),
+                from: Some("0.19.2".to_owned()),
+                taken: *taken,
+                why: (!taken).then(|| "it did not hold".to_owned()),
+            })
+            .collect()
+    };
+
+    for (services, taken, on_offer, came_to) in [
+        (Standing::Current, vec![], false, Standing::Current),
+        (Standing::Current, vec![], true, Standing::UpdatesAvailable),
+        (Standing::Current, vec![true], false, Standing::Updated),
+        (Standing::Current, vec![true], true, Standing::Updated),
+        (
+            Standing::Current,
+            vec![true, false],
+            true,
+            Standing::Partial,
+        ),
+        (Standing::Current, vec![false], true, Standing::Failed),
+        (Standing::Updated, vec![true], false, Standing::Updated),
+        (
+            Standing::Updated,
+            vec![true, false],
+            true,
+            Standing::Partial,
+        ),
+        (Standing::Partial, vec![], true, Standing::Partial),
+        (
+            Standing::UpdatesAvailable,
+            vec![true],
+            false,
+            Standing::UpdatesAvailable,
+        ),
+    ] {
+        assert_eq!(
+            stands(services, &moved(&taken), on_offer),
+            came_to,
+            "{services:?} {taken:?} {on_offer}"
+        );
+    }
 }
 
 #[tokio::test]

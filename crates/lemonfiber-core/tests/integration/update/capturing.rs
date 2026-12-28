@@ -8,6 +8,8 @@ use lemonfiber_core::config::{Reaching, REACH_REGISTRY_KEY};
 use lemonfiber_core::ports::process::Failure as RunFailure;
 use lemonfiber_core::update::{Ending, Reversal, State};
 
+/// The curator's service moves and its move onto its plugin, on offer since it runs here,
+/// is not taken: nothing answers its proofs, so the run did a part of what it was asked.
 #[tokio::test]
 async fn a_confirmed_run_captures_before_anything_opens_its_state_on_the_new_image() {
     let machine = running(Machine::coming(Coming::Answering), &["sonarr"]);
@@ -27,7 +29,7 @@ async fn a_confirmed_run_captures_before_anything_opens_its_state_on_the_new_ima
     assert_eq!(
         read,
         Some((
-            State::Updated,
+            State::Partial,
             true,
             Some((Ending::Updated, Reversal::Restore)),
             None
@@ -89,7 +91,10 @@ async fn a_fetch_that_fails_still_lets_the_run_take_its_steps() {
 
     let report = reported(dispatch(asking(true, Waiting::Never), &context).await);
 
-    assert!(report.is_some_and(|report| report.state == State::Updated));
+    assert_eq!(
+        report.and_then(|report| came_to(&report.applied, "sonarr")),
+        Some((Ending::Updated, Reversal::Restore))
+    );
     assert_eq!(machine.started(), vec!["sonarr".to_owned()]);
 }
 

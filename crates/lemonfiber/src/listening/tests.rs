@@ -81,6 +81,11 @@ async fn it_answers_over_tls_with_its_certificate_until_it_is_let_go_of() {
         unreachable!("a free loopback port could not be taken");
     };
 
+    assert_eq!(
+        Arc::strong_count(&ctx.act),
+        1,
+        "what answers holds the act that serves it"
+    );
     assert!(Sockets.serves());
     assert!(Sockets.presents(at, &pin).await);
     assert!(!Sockets.presents(at, &sha256("another certificate")).await);
@@ -121,6 +126,27 @@ async fn an_address_that_is_not_this_machines_is_told_from_one_that_is_held() {
             .map(drop),
         Err(Untaken::Elsewhere(_))
     ));
+}
+
+/// A certificate kept with the key of another serves nothing, and the port is let go of.
+#[tokio::test]
+async fn a_certificate_its_key_does_not_belong_to_serves_nothing() {
+    let (ctx, _) = machine("mismatched");
+    let (another, _) = machine("mismatching");
+    let directory = |ctx: &Ctx| ctx.settings.companion.clone().unwrap_or_default();
+    let key = "key.pem";
+    assert!(std::fs::copy(directory(&another).join(key), directory(&ctx).join(key)).is_ok());
+    let Ok(mismatched) = kept_or_made(ctx.seams.confined.as_ref(), &directory(&ctx)) else {
+        unreachable!("both halves read");
+    };
+
+    let at = free_address();
+    let refused = Sockets.opened(&ctx, at, &mismatched).await.map(drop);
+    assert!(
+        matches!(&refused, Err(Untaken::Refused { why, .. }) if !why.is_empty()),
+        "{refused:?}"
+    );
+    assert_eq!(Sockets.free(at).await, Ok(()));
 }
 
 /// Every way an operating system refuses an address, as the core tells them apart.

@@ -43,7 +43,7 @@ use serde::Serialize;
 ///
 /// It is how often the screen is refreshed, not how often every source behind it is
 /// asked: the panels whose figures move over minutes are read at a pace of their own
-/// and carried forward between readings (see [`pace`]).
+/// and carried forward between readings (see `pace`).
 pub const TICK: Duration = Duration::from_secs(1);
 
 use crate::docker::Service;

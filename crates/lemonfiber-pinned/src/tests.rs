@@ -5,7 +5,7 @@ use axum::routing::get;
 use axum::Router;
 
 use super::fake::{tls, tls12};
-use super::{client, is_pin, presents, sha256};
+use super::{client, is_pin, presented, presents, sha256};
 
 /// Long enough for a loopback server, short enough that a test never hangs.
 const WITHIN: Duration = Duration::from_secs(10);
@@ -91,6 +91,20 @@ async fn a_handshake_presents_a_pin_only_where_the_certificate_is_that_one() {
     assert!(presents(&served.base, &served.pin, WITHIN).await);
     assert!(!presents(&served.base, &"0".repeat(64), WITHIN).await);
     assert!(!presents(&served.base, "", WITHIN).await);
+}
+
+#[tokio::test]
+async fn the_certificate_pinned_is_handed_back_whole_and_no_other_is() {
+    for served in [tls(answering()), tls12(answering())] {
+        let Some(served) = served else {
+            unreachable!("the fake serves");
+        };
+        assert_eq!(
+            presented(&served.base, &served.pin, WITHIN).await,
+            Some(served.certificate.to_vec())
+        );
+        assert_eq!(presented(&served.base, &"0".repeat(64), WITHIN).await, None);
+    }
 }
 
 #[test]

@@ -15,6 +15,7 @@ use serde::Serialize;
 
 use crate::config::storage::Export;
 use crate::config::{DEFAULT_ZONE, ZONE_KEY};
+use crate::ports::serving::SCRATCH;
 use crate::topology::Placed;
 use checking::Healthcheck;
 use joined::Joined;
@@ -388,7 +389,7 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
         },
         volumes: mounting::volumes(unit, values),
         tmpfs: tmpfs(unit.tmpfs, unit.library.mounted())
-            .map(|path| literal(path))
+            .map(|path| format!("{}:{SCRATCH}", literal(path)))
             .collect(),
         networks: Joined::on(networks),
         network_mode,

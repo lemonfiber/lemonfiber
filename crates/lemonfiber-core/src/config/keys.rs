@@ -286,7 +286,7 @@ pub(crate) const PROVIDER_VALIDATED_KEY: &str = "USENET_VALIDATED";
 /// The bundled media server generates no key on disk and asks for an account to be created,
 /// so seeding mints this password, sets it by driving its own first-run setup, and records
 /// it here — the same shape as the torrent client's, and the credential the request
-/// service's identity wiring reads back. The account name is [`MEDIA_SERVER_ADMIN_USER`].
+/// service's identity wiring reads back. The account name is `MEDIA_SERVER_ADMIN_USER`.
 pub const IDENTITY_SOURCE_ADMIN_PASSWORD_KEY: &str = "IDENTITY_SOURCE_ADMIN_PASSWORD";
 
 /// The name of the stack's own Usenet indexer aggregator's administrator.

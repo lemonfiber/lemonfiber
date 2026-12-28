@@ -16,7 +16,7 @@
 //! | [`app`] | The one entry point: a command in, an outcome out |
 //! | [`model`] | The values surfaces render, and serialise |
 //! | [`ports`] | The traits the outside world is reached through |
-//! | [`adapters`] | The only code that talks to it |
+//! | `lemonfiber-adapters`, a crate of its own | The only code that talks to it |
 //! | [`error`] | What every failure looks like |
 //! | [`platform`] | Which of the four environments this is |
 //! | [`stack`] | Building and running a slice of the stack |

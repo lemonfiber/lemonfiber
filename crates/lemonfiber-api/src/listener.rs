@@ -28,7 +28,7 @@ use crate::routing::{Commanding, Rehearsable};
 use crate::serve::{carrying, SENTENCE};
 
 /// The most bytes of a request's body that are read.
-const LARGEST: usize = 64 * 1024;
+const LARGEST: usize = crate::metrics_query::LARGEST;
 
 /// How many of each door's requests are carried out at once; one more waits its turn within
 /// its own time.
@@ -77,16 +77,16 @@ struct Judging {
 /// Everything the listener answers for `ctx`'s stack, each request given `within`.
 ///
 /// What it counts of keys presented is its own, so nothing offered at the web surface holds
-/// back a service here.
+/// back a service here; and so is the act it carries out, so it never holds what serves it.
 pub fn routes(ctx: &Ctx, within: Duration) -> Router {
     let mut ctx = ctx.clone();
     ctx.admitting = Arc::default();
+    ctx.act = Arc::default();
     let ctx = Arc::new(ctx);
     let doors: Router = crate::notify_events::routes()
         .merge(crate::metrics_query::routes())
         .with_state(Running(Arc::clone(&ctx)));
     let doors = doors
-        .fallback(|| async { bare(StatusCode::NOT_FOUND) })
         .method_not_allowed_fallback(|| async { bare(StatusCode::METHOD_NOT_ALLOWED) })
         .layer(DefaultBodyLimit::max(LARGEST));
     Router::new()
