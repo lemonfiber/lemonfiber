@@ -140,14 +140,14 @@ impl Taken {
     }
 }
 
-/// What `service` is without until the stack is seeded, once an act puts it in force as what
+/// What `service` is without until it is provisioned, once an act puts it in force as what
 /// fills `capability`: nothing where that is not the metrics renderer, or it holds the key.
 pub(crate) fn unkeyed(ctx: &Ctx, capability: &str, service: &str) -> Option<String> {
     let holding = || keyed(ctx).is_ok_and(|held| held.iter().any(|of| of == service));
     (capability == render::CAPABILITY && !holding()).then(|| {
         format!(
-            "{service} is given its key to the household's numbers by lemonfiber seed; until \
-             that is run, its charts stay blank"
+            "{service} starts without a key to the household's numbers, and its charts stay blank \
+             until it has one; lemonfiber seed gives it one"
         )
     })
 }
