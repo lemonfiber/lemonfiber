@@ -319,6 +319,7 @@ fn a_whole_household_is_handed_nothing_to_pass_on() {
     };
     let report = |members: Vec<HouseholdMember>| HouseholdReport {
         rehearsed: false,
+        signs_in_itself: None,
         members,
         available: true,
         findings: Vec::new(),
@@ -545,6 +546,7 @@ fn an_account_switched_off_says_so_and_does_not_invent_a_last_visit() {
 fn an_empty_household_says_whether_it_was_read() {
     let asked_nothing = HouseholdReport {
         rehearsed: false,
+        signs_in_itself: None,
         members: Vec::new(),
         available: true,
         findings: Vec::new(),
@@ -561,6 +563,7 @@ fn an_empty_household_says_whether_it_was_read() {
     // Unread is not the same as empty: no such claim is made.
     let unread = HouseholdReport {
         rehearsed: false,
+        signs_in_itself: None,
         members: Vec::new(),
         available: false,
         findings: vec![lemonfiber_error::household::Obstacle::new(
