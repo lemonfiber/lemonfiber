@@ -235,7 +235,7 @@ fn described(report: &Bundle) -> Lines {
     if let Some(at) = &report.would_go {
         lines.spaced(format!("It would be written to {}.", at.display()));
     }
-    lines.spaced(contents.terms.filenames.told());
+    lines.spaced(contents.terms.unreplaced.as_str());
     lines.spaced("Nothing has been written. Run `lemonfiber support --write` to produce it.");
     lines
 }
@@ -251,7 +251,7 @@ fn written(report: &Bundle, path: &Path) -> Lines {
     for (name, _) in report.contents.files() {
         lines.put(format!("  {name}"));
     }
-    lines.spaced(report.contents.terms.filenames.told());
+    lines.spaced(report.contents.terms.unreplaced.as_str());
     lines.spaced("Nothing has left this machine. You send it yourself.");
     lines
 }

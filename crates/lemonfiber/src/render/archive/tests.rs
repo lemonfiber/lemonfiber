@@ -279,6 +279,7 @@ fn holding(missing: Vec<String>, revealed: Vec<String>) -> Contents {
             window: "the last 200 lines of each service".to_owned(),
             filenames: lemonfiber_core::bundle::Filenames::Replaced,
             revealed,
+            ..Terms::default()
         },
     }
 }
@@ -309,7 +310,6 @@ fn a_bundle_that_does_not_exist_yet_says_what_it_would_hold() {
         "a description that does not say where the file would land is half an answer: {said}"
     );
     assert!(said.contains("Nothing has been written."), "{said}");
-    assert!(said.contains(lemonfiber_core::bundle::UNREPLACED), "{said}");
 }
 
 #[test]
@@ -345,13 +345,14 @@ fn a_bundle_that_exists_says_where_it_is_and_that_it_has_gone_nowhere() {
     );
     assert!(said.contains("diagnosis.txt"), "{said}");
     assert!(said.contains("Nothing has left this machine."), "{said}");
-    assert!(said.contains(lemonfiber_core::bundle::UNREPLACED), "{said}");
 }
 
 #[test]
 fn a_bundle_showing_filenames_says_that_titles_are_shown_too() {
     let mut contents = holding(Vec::new(), Vec::new());
-    contents.terms.filenames = lemonfiber_core::bundle::Filenames::Shown;
+    let shown = lemonfiber_core::bundle::Filenames::Shown;
+    contents.terms.filenames = shown;
+    contents.terms.unreplaced = shown.told().to_owned();
     for path in [None, Some(PathBuf::from("/tmp/lemonfiber-support.tar.gz"))] {
         let said = bundle(&Bundle {
             rehearsed: false,
@@ -416,4 +417,19 @@ fn an_archive_answer_is_said_through_its_own_lines_and_nothing_else_is() {
     ))
     .text()
     .is_empty());
+}
+
+#[test]
+fn what_can_stay_in_a_bundle_is_said_before_it_is_written_and_once_it_is() {
+    for path in [None, Some(PathBuf::from("/tmp/lemonfiber-support.tar.gz"))] {
+        let said = bundle(&Bundle {
+            rehearsed: false,
+            contents: holding(Vec::new(), Vec::new()),
+            bytes: 4096,
+            path,
+            would_go: None,
+        })
+        .text();
+        assert!(said.contains(lemonfiber_core::bundle::UNREPLACED), "{said}");
+    }
 }

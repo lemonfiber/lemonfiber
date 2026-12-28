@@ -2,7 +2,10 @@ use std::collections::BTreeSet;
 
 use super::{Named, Outside, UNWORDED};
 use crate::alert::{Alert, Moment};
+use crate::app::Ctx;
+use crate::test_support::adapted::installed_parts;
 use crate::test_support::every_alert::{kinds, naming, NAMES};
+use crate::test_support::{a_context, parts_recorded};
 
 /// The most bytes ntfy takes as a message: one of 4096 is a file beside the message on a
 /// server before 2.39.0, and one over it is on every server.
@@ -71,4 +74,31 @@ fn a_check_that_only_ends_in_a_services_letters_names_no_service() {
         ..naming("service.stopped", Moment::Resolved)
     };
     assert_eq!(told(&alert), "Over: A service has stopped");
+}
+
+/// A service only an installed plugin declares is one the machine runs, so its id may be
+/// told, and where that plugin is not installed nobody here declares it.
+#[test]
+fn a_service_an_installed_plugin_places_is_named_and_one_nothing_places_is_not() {
+    let without = a_context().build();
+    let shipped = Named::every(&without);
+    let placed = installed_parts()
+        .into_iter()
+        .flat_map(|part| part.services)
+        .map(|service| service.service)
+        .find(|id| !shipped.contains(&Named::keyed(id)))
+        .unwrap_or_default();
+    assert!(!placed.is_empty(), "every part's services are the stack's");
+    let with = parts_recorded(a_context().build(), "outside-placed");
+    let alert = Alert {
+        check: format!("service.{placed}"),
+        ..naming("service.stopped", Moment::Resolved)
+    };
+    let said = |ctx: &Ctx| Outside::of(&alert, &Named::every(ctx)).as_str().to_owned();
+
+    assert_eq!(
+        said(&with),
+        format!("Over: {placed}: A service has stopped")
+    );
+    assert_eq!(said(&without), "Over: A service has stopped");
 }

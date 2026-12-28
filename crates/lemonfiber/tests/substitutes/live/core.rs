@@ -1,5 +1,5 @@
-//! lemonfiber, the build under test, run as an operator runs it: its own configuration and
-//! data directories, every answer read as JSON.
+//! lemonfiber, the build under test or one released before it, run as an operator runs it:
+//! its own configuration and data directories, every answer read as JSON.
 
 use std::ffi::OsStr;
 use std::io::Write as _;
@@ -42,6 +42,8 @@ const KEPT_OUTSIDE: &str = "/data/nonconforming";
 
 /// One lemonfiber, kept beneath a directory of its own.
 pub struct Core {
+    /// The program run.
+    program: PathBuf,
     /// Where its configuration is kept.
     config: PathBuf,
     /// Where its data is kept.
@@ -78,10 +80,17 @@ impl std::fmt::Debug for Ran {
 }
 
 impl Core {
-    /// A lemonfiber keeping everything beneath `root`.
+    /// The build under test, keeping everything beneath `root`.
     #[must_use]
     pub fn beneath(root: &Path) -> Self {
+        Self::of(Path::new(env!("CARGO_BIN_EXE_lemonfiber")), root)
+    }
+
+    /// The lemonfiber at `program`, keeping everything beneath `root`.
+    #[must_use]
+    pub fn of(program: &Path, root: &Path) -> Self {
         Self {
+            program: program.to_owned(),
             config: root.join("config"),
             data: root.join("data"),
         }
@@ -98,7 +107,7 @@ impl Core {
     /// what it said.
     #[must_use]
     pub fn withholding(&self, args: &[&str], typed: &str, withheld: &[&str]) -> Ran {
-        let child = Command::new(env!("CARGO_BIN_EXE_lemonfiber"))
+        let child = Command::new(&self.program)
             .arg("--json")
             .args(self.dirs())
             .args(args)

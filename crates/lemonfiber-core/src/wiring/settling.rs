@@ -206,7 +206,7 @@ pub fn settle(manifest: &Manifest, installed: &[Installed], chosen: &Chosen) -> 
         manifest,
         installed,
         chosen,
-        crate::plugin::first_party::EMBEDDED,
+        crate::plugin::first_party::TRUSTED,
     )
 }
 

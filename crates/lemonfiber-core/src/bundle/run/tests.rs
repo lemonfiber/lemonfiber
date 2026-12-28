@@ -153,3 +153,18 @@ async fn a_bundle_is_handed_to_the_archive_whole() {
     );
     assert_eq!(archive.writes(), vec![dest.to_path_buf()]);
 }
+
+#[test]
+fn what_a_bundle_says_can_stay_follows_whether_filenames_are_shown() {
+    use crate::bundle::{Filenames, UNREPLACED, UNREPLACED_SHOWING};
+    for (filenames, told) in [
+        (Filenames::Replaced, UNREPLACED),
+        (Filenames::Shown, UNREPLACED_SHOWING),
+    ] {
+        let wanted = super::Wanted {
+            filenames,
+            ..super::Wanted::default()
+        };
+        assert_eq!(wanted.terms().unreplaced, told);
+    }
+}

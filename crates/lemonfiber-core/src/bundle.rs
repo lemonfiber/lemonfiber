@@ -99,7 +99,7 @@ impl From<Filenames> for bool {
 ///
 /// Carried in the bundle rather than known only to the command that wrote it, because the
 /// person who reads one is usually not the person who chose any of this.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Terms {
     /// How much of the logs was taken, said as it would be said aloud.
     pub window: String,
@@ -107,6 +107,20 @@ pub struct Terms {
     pub filenames: Filenames,
     /// The settings the operator asked to have shown as they are.
     pub revealed: Vec<String>,
+    /// What can still be in the bundle, as every surface says it before one is made and once
+    /// it is.
+    pub unreplaced: String,
+}
+
+impl Default for Terms {
+    fn default() -> Self {
+        Self {
+            window: String::new(),
+            filenames: Filenames::default(),
+            revealed: Vec::new(),
+            unreplaced: UNREPLACED.to_owned(),
+        }
+    }
 }
 
 impl Terms {
@@ -216,14 +230,14 @@ impl Contents {
         });
         let gaps = self.gaps();
         let terms = self.terms.stated();
-        let told = self.terms.filenames.told();
+        let unreplaced = &self.terms.unreplaced;
         let Taken {
             lemonfiber,
             stack,
             at,
         } = &self.taken;
         format!(
-            "lemonfiber support bundle\n\nlemonfiber {lemonfiber}\nstack {stack}\ntaken {at}\n\n{told}\n\nHolds:\n{holds}{gaps}{terms}\n{NOTE}\n"
+            "lemonfiber support bundle\n\nlemonfiber {lemonfiber}\nstack {stack}\ntaken {at}\n\n{unreplaced}\n\nHolds:\n{holds}{gaps}{terms}\n{NOTE}\n"
         )
     }
 

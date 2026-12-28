@@ -114,7 +114,7 @@ fn further_mounts_come_from_the_mount_tree_and_the_configuration_may_be_read_onl
             "./mounts/komga/Caddyfile:/etc/caddy/Caddyfile:ro",
         ]
     );
-    assert_eq!(strings(&entry, "tmpfs"), ["/tmp"]);
+    assert_eq!(strings(&entry, "tmpfs"), ["/tmp:mode=1777"]);
 }
 
 #[test]

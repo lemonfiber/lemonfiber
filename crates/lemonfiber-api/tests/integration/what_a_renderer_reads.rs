@@ -1,6 +1,7 @@
 //! A renderer reads the metrics store as a Prometheus datasource, only with the key the core
 //! minted for it, and that key opens nothing else.
 
+use lemonfiber_api::admission::waking::WAKE_COOKIE;
 use lemonfiber_api::guard::Arrived;
 use lemonfiber_core::ports::digest::sha256;
 use tower::ServiceExt as _;
@@ -20,13 +21,27 @@ const RANGE: &str = "/api/metrics/query/api/v1/query_range";
 /// Prometheus' read of one label's values, beneath which the label's name is given.
 const LABEL: &str = "/api/metrics/query/api/v1/label";
 
+/// Prometheus' read of the label names held.
+const LABELS: &str = "/api/metrics/query/api/v1/labels";
+
+/// Prometheus' read of the series held.
+const SERIES: &str = "/api/metrics/query/api/v1/series";
+
+/// The type a form is posted as.
+const FORM: &str = "application/x-www-form-urlencoded";
+
 /// A container on this machine, as the engine's bridge network names it.
 const CONTAINER: IpAddr = IpAddr::V4(std::net::Ipv4Addr::new(172, 17, 0, 6));
 
 /// A surface whose renderer was minted [`KEY`].
 fn a_machine(named: &str) -> axum::Router {
+    a_machine_drawing(named, Chance::exactly(None))
+}
+
+/// The same, drawing its secrets from `random`.
+fn a_machine_drawing(named: &str, random: Chance) -> axum::Router {
     let admission = keeping(&format!("renderer-{named}"));
-    let mut ctx = world(Some(admission.to_path_buf()), Chance::exactly(None));
+    let mut ctx = world(Some(admission.to_path_buf()), random);
     let env = a_directory(&format!("renderer-env-{named}")).within(".env");
     if let Some(dir) = env.parent() {
         let _ = fs::create_dir_all(dir);
@@ -58,14 +73,26 @@ async fn fetched(
     key: Option<&str>,
     from: (IpAddr, bool),
 ) -> (StatusCode, String, String) {
-    let mut building = Request::builder().method("GET").uri(path);
+    sent(router, ("GET", path, headers), Body::empty(), key, from).await
+}
+
+/// What the surface answers `method` of `path` carrying `headers`, `body` and `key`, from
+/// `from`, with the type it answered as.
+async fn sent(
+    router: axum::Router,
+    (method, path, headers): (&str, &str, &[(&'static str, String)]),
+    body: Body,
+    key: Option<&str>,
+    from: (IpAddr, bool),
+) -> (StatusCode, String, String) {
+    let mut building = Request::builder().method(method).uri(path);
     for (name, value) in headers {
         building = building.header(*name, value);
     }
     if let Some(key) = key {
         building = building.header(header::AUTHORIZATION, format!("Bearer {key}"));
     }
-    let Ok(mut request) = building.body(Body::empty()) else {
+    let Ok(mut request) = building.body(body) else {
         unreachable!("the request a test writes is one that can be built")
     };
     request.extensions_mut().insert(Arrived {
@@ -266,5 +293,151 @@ async fn the_renderers_key_opens_no_other_door() {
         .await;
         assert!(here.is_client_error(), "{path}: {here} {said}");
         assert!(contained.is_client_error(), "{path}: {contained}");
+    }
+}
+
+/// What a renderer in a container is answered posting `form` as `kind` to `path` with `key`
+/// and the `headers` beside it.
+async fn posted(
+    router: &axum::Router,
+    (path, form, kind): (&str, &str, &str),
+    key: Option<&str>,
+    headers: &[(&'static str, String)],
+) -> (StatusCode, String) {
+    let mut every = from_a_container();
+    every.push(("content-type", kind.to_owned()));
+    every.extend(headers.iter().cloned());
+    let (status, said, _) = sent(
+        router.clone(),
+        ("POST", path, &every),
+        Body::from(form.to_owned()),
+        key,
+        (CONTAINER, true),
+    )
+    .await;
+    (status, said)
+}
+
+#[tokio::test]
+async fn a_form_posted_asks_what_the_same_parameters_in_the_address_ask() {
+    let router = a_machine("posted");
+
+    for (path, asking) in [
+        (INSTANT, "query=vector(1)+%2B+vector(2)&time=60"),
+        (RANGE, "query=sum%28vector%282%29%29&start=0&end=60&step=1m"),
+        (LABELS, "start=0&end=60"),
+        (SERIES, "match[]=up&match[]=down"),
+        (SERIES, ""),
+    ] {
+        let fetched = asked(&router, &format!("{path}?{asking}")).await;
+        let form = posted(&router, (path, asking, FORM), Some(KEY), &[]).await;
+        let spelled = "Application/X-WWW-Form-Urlencoded; charset=UTF-8";
+        let charset = posted(&router, (path, asking, spelled), Some(KEY), &[]).await;
+
+        assert_eq!(form, fetched, "{path}");
+        assert_eq!(charset, fetched, "{path}");
+    }
+
+    let both = format!("{INSTANT}?query=vector(2)&time=60");
+    let (status, said) = posted(&router, (&both, "query=vector(1)", FORM), Some(KEY), &[]).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    assert!(said.contains(r#""value":[60,"1"]"#), "{said}");
+}
+
+#[tokio::test]
+async fn a_form_is_taken_with_the_renderers_key_alone_and_never_with_a_session() {
+    let form = (INSTANT, "query=vector(1)", FORM);
+    let cookie = |value: &str| vec![("cookie", format!("{WAKE_COOKIE}={value}"))];
+
+    for (carried, key) in [
+        ("nothing", None),
+        ("session-cookie", None),
+        ("key-cookie", None),
+        ("session-header", None),
+        ("session-cookie", Some("guessed")),
+    ] {
+        let named = format!("posted-{carried}-{}", key.is_some());
+        let router = a_machine_drawing(&named, Chance::cycling());
+        let opened = crate::door::asked(
+            router.clone(),
+            "POST",
+            SESSION,
+            &from_here(),
+            &offering(&chosen()),
+        )
+        .await;
+        assert_eq!(opened.status, StatusCode::OK, "{}", opened.body);
+        let held = session(&opened.body);
+        let headers = match carried {
+            "session-cookie" => cookie(&held),
+            "key-cookie" => cookie(KEY),
+            "session-header" => vec![(TOKEN_HEADER, held)],
+            _ => Vec::new(),
+        };
+
+        let (status, said) = posted(&router, form, key, &headers).await;
+
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{carried}: {said}");
+        assert!(said.contains("AUTOMATION-2"), "{carried}: {said}");
+    }
+
+    let router = a_machine("posted-by-a-page");
+    let name = format!("{}:{PORT}", lemonfiber_core::notify::events::HOST);
+    let paged = [("origin", format!("https://{name}"))];
+    let (from_a_page, _) = posted(&router, form, Some(KEY), &paged).await;
+    assert_ne!(from_a_page, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_body_that_is_no_form_or_a_form_too_large_is_refused() {
+    let router = a_machine("posted-otherwise");
+    let largest = 64 * 1024;
+    let padded = |length: usize| {
+        let asking = "query=vector(1)&time=60&pad=";
+        format!("{asking}{}", "a".repeat(length - asking.len()))
+    };
+
+    for kind in ["application/json", "text/plain", "multipart/form-data", ""] {
+        let (status, _) = posted(&router, (INSTANT, "query=vector(1)", kind), Some(KEY), &[]).await;
+        assert_eq!(status, StatusCode::UNSUPPORTED_MEDIA_TYPE, "{kind}");
+    }
+    let (fits, said) = posted(&router, (INSTANT, &padded(largest), FORM), Some(KEY), &[]).await;
+    let (over, _) = posted(
+        &router,
+        (INSTANT, &padded(largest + 1), FORM),
+        Some(KEY),
+        &[],
+    )
+    .await;
+
+    assert_eq!(fits, StatusCode::OK, "{said}");
+    assert_eq!(over, StatusCode::PAYLOAD_TOO_LARGE);
+}
+
+#[tokio::test]
+async fn no_other_method_and_no_label_posted_is_answered() {
+    let router = a_machine("methods");
+    let headers = [from_here(), vec![("content-type", FORM.to_owned())]].concat();
+
+    for (method, path) in [
+        ("PUT", INSTANT),
+        ("PATCH", RANGE),
+        ("DELETE", SERIES),
+        ("OPTIONS", LABELS),
+        ("POST", "/api/metrics/query/api/v1/label/job/values"),
+    ] {
+        let (status, said, _) = sent(
+            router.clone(),
+            (method, path, &headers),
+            Body::from("query=vector(1)"),
+            Some(KEY),
+            (HERE, false),
+        )
+        .await;
+        assert_eq!(
+            status,
+            StatusCode::METHOD_NOT_ALLOWED,
+            "{method} {path}: {said}"
+        );
     }
 }

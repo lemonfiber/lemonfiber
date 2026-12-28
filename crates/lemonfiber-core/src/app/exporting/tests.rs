@@ -55,6 +55,7 @@ async fn an_export_is_redacted_as_a_bundle_is_and_written_beside_where_the_viewe
         Some(Outcome::Surfaced(Answer::Exported(Exported {
             path: path.display().to_string(),
             rehearsed: false,
+            unreplaced: crate::app::exporting::UNREPLACED.to_owned(),
         })))
     );
     assert_eq!(path.parent(), Some(Path::new("")), "{path:?}");
@@ -62,7 +63,6 @@ async fn an_export_is_redacted_as_a_bundle_is_and_written_beside_where_the_viewe
     assert!(!written.contains("letmein"), "{written}");
     assert!(written.contains("/api/v3/series?"), "{written}");
     assert!(written.ends_with("done\n"), "{written:?}");
-    assert!(written.starts_with(super::UNREPLACED), "{written:?}");
 }
 
 #[tokio::test]
@@ -78,6 +78,7 @@ async fn a_rehearsed_export_says_where_it_would_go_and_writes_nothing() {
         Some(Outcome::Surfaced(Answer::Exported(Exported {
             path: path.display().to_string(),
             rehearsed: true,
+            unreplaced: crate::app::exporting::UNREPLACED.to_owned(),
         })))
     );
     assert_eq!(files.at(&path), None);
@@ -173,3 +174,15 @@ async fn an_export_is_read_back_from_the_file_it_wrote_and_no_other() {
 }
 
 mod selected;
+
+#[tokio::test]
+async fn an_export_says_on_its_first_line_what_can_stay_in_it() {
+    let (ctx, files) = remembering();
+
+    let answered = dispatch(asked("sonarr | password=letmein"), &ctx).await;
+
+    assert!(answered.is_ok(), "{answered:?}");
+    let written = files.at(&named(&ctx)).unwrap_or_default();
+    assert_eq!(written.lines().next(), Some(super::UNREPLACED));
+    assert!(!written.contains("letmein"), "{written}");
+}

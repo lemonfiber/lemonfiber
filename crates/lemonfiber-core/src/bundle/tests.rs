@@ -40,6 +40,7 @@ fn terms(revealed: &[&str], filenames: Filenames) -> Terms {
         window: "the last 200 lines of each service".to_owned(),
         filenames,
         revealed: revealed.iter().map(|field| (*field).to_owned()).collect(),
+        ..Terms::default()
     }
 }
 
@@ -487,9 +488,9 @@ fn every_shape_left_in_the_clear_is_found_by_the_scan() {
 /// A path is built from the same alphabet as an encoded key, and it is left as a path.
 #[test]
 fn a_path_in_a_log_line_is_left_as_a_path() {
-    let line = "radarr | imported /data/media/movies/Some Film (2024)/Some.Film.2024.1080p.WEB.mkv";
+    let line = "radarr | imported into /data/media/movies/Some-Film-2024 (1080p)";
     let said = prose(line, &marks(salt()), &Terms::default());
-    assert!(said.contains("/data/media/movies/Some"), "{said}");
+    assert_eq!(said, line);
     assert!(residual(&[("logs".to_owned(), line.to_owned())], &Terms::default()).is_none());
 }
 
@@ -605,7 +606,7 @@ fn a_title_stays_with_the_filenames_an_operator_asked_to_see_and_a_member_does_n
 fn the_first_page_says_that_titles_are_shown_where_filenames_are() {
     let mut contents = Contents::default();
     assert!(contents.manifest().contains(super::UNREPLACED));
-    contents.terms.filenames = Filenames::Shown;
+    contents.terms.unreplaced = Filenames::Shown.told().to_owned();
     let page = contents.manifest();
     assert!(page.contains(super::UNREPLACED_SHOWING), "{page}");
     assert!(!page.contains(super::UNREPLACED), "{page}");

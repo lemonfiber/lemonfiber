@@ -103,6 +103,7 @@ impl Wanted {
             window: format!("the last {} lines of each service", self.window()),
             filenames: self.filenames,
             revealed: self.reveal.clone(),
+            unreplaced: self.filenames.told().to_owned(),
         }
     }
 }

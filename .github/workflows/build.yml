@@ -290,3 +290,11 @@ jobs:
           git-cliff --config cliff.toml --context > context.json
           python3 scripts/the_record_a_release_leaves.py \
             --spec .spec-canonical --check reference/changelog < context.json
+      # A digest in this list is trust in whatever has it, so the list is held to the
+      # bundle each released tag pins rather than to what a pull request says.
+      - name: The check on what earlier releases pinned refuses a list that is wrong
+        run: python3 scripts/what_earlier_releases_pinned.py --self-test
+      - name: What earlier releases pinned is what their tags give
+        run: |
+          git submodule update --init assets/plugins
+          python3 scripts/what_earlier_releases_pinned.py

@@ -386,7 +386,7 @@ fn only_the_named_doors_and_the_renderers_reads_are_let_through_without_a_token(
         .collect();
     assert_eq!(
         reached,
-        "fn from_a_container(method: &str, path: &str) -> bool {match method {\"POST\" => path == crate::notify_events::EVENTS,\"GET\" => crate::metrics_query::reads_the_store(path),_ => false,}}",
+        "fn from_a_container(method: &str, path: &str) -> bool {match method {\"POST\" => path == crate::notify_events::EVENTS || crate::metrics_query::takes_a_form(path),\"GET\" => crate::metrics_query::reads_the_store(path),_ => false,}}",
         "the doors a container reaches by name are not the events door and the renderer's reads"
     );
 }
