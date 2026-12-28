@@ -109,6 +109,7 @@ impl Hosting {
                 present: true,
             }),
             runs: Some(format!("/usr/local/bin/lemonfiber {name}")),
+            arguments: vec![name.to_owned()],
             output: Some(PathBuf::from(format!("/records/{name}.log"))),
         }
     }
@@ -209,6 +210,7 @@ fn placed(hosting: &Hosting, hosted: &Hosted) -> Result<Placed, Failure> {
                     present: true,
                 }),
                 runs: Some(hosted.arguments.join(" ")),
+                arguments: hosted.arguments.clone(),
                 output: Some(hosted.output.clone()),
             },
         );

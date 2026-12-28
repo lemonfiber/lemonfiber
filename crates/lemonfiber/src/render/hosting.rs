@@ -7,7 +7,8 @@
 //! nothing is keeping says outright that it stops when its window closes.
 
 use lemonfiber_core::model::{
-    Changed, HostedCommand, Hosting, HostingReport, StackReport, StackSource,
+    Changed, HostedCommand, HostedWakes, Hosting, HostingReport, StackReport, StackSource,
+    WakesState,
 };
 
 use super::Lines;
@@ -47,9 +48,11 @@ fn said(lines: &mut Lines, changed: &Changed) {
         )),
         (true, false) => {
             lines.put(format!("installed {name}"));
-            if changed.started {
-                lines.put(format!("started it — {name} is running now"));
-            }
+            lines.put(if changed.started {
+                format!("started it — {name} is running now")
+            } else {
+                format!("it did not start — {name} is installed and not running")
+            });
         }
         (false, true) if changed.touched.is_empty() => {
             lines.put(format!(
@@ -66,6 +69,12 @@ fn said(lines: &mut Lines, changed: &Changed) {
     }
     for path in &changed.touched {
         lines.put(format!("  {}", path.display()));
+    }
+    if let Some(forms) = &changed.forms {
+        lines.put(format!("  guards: {}", forms.join(", ")));
+    }
+    if let Some(before) = &changed.forms_before {
+        lines.put(format!("  guarded before: {}", before.join(", ")));
     }
 }
 
@@ -84,11 +93,37 @@ fn described(lines: &mut Lines, command: &HostedCommand) {
             missing.display()
         ));
     }
+    if let Some(forms) = &command.forms {
+        lines.put(format!("  guards: {}", forms.join(", ")));
+    }
+    if let Some(wakes) = &command.wakes {
+        woke(lines, wakes);
+    }
     if let Some(output) = &command.output {
         lines.put(format!("  what it says is written to {}", output.display()));
     }
     if let Some(definition) = &command.definition {
         lines.put(format!("  installed as {}", definition.display()));
+    }
+}
+
+/// Whether one wakes on time, when it last did, and why its last wake came to nothing
+/// where it did.
+fn woke(lines: &mut Lines, wakes: &HostedWakes) {
+    lines.put(format!(
+        "  {}, {}",
+        match wakes.state {
+            WakesState::OnTime => "does its work on time",
+            WakesState::Late => "has stopped doing its work on time",
+            WakesState::Unknown => "whether it does its work on time is not known",
+        },
+        wakes.last_completed.map_or_else(
+            || "and has not done it yet".to_owned(),
+            |at| format!("and last did it at {}", at.said())
+        )
+    ));
+    if let Some(missed) = &wakes.missed {
+        lines.put(format!("  its last wake came to nothing: {}", missed.why));
     }
 }
 

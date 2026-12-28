@@ -280,3 +280,24 @@ async fn a_watch_whose_settings_cannot_be_read_goes_on_guarding() {
         Some((true, true))
     );
 }
+
+/// The guard keeps a wake where this machine says the drive is there, and why it came to
+/// nothing where it says nothing.
+#[tokio::test]
+async fn a_guard_keeps_whether_it_could_ask_after_the_drive() {
+    for (named, seen, came_to) in [
+        ("guard-wakes", Presence::On(9), (true, None)),
+        (
+            "guard-unasked",
+            Presence::Unknown,
+            (false, Some(super::UNASKED.to_owned())),
+        ),
+    ] {
+        let held = Scratch::named(named);
+        let mut ctx = watching(Ok(spoke("")), Some("/data"));
+        ctx.settings.env_file = Some(held.join(".env"));
+        let drive = Drive::playing(vec![Presence::On(9), seen, Presence::Gone]);
+        assert!(watch(&ctx, drive).await.is_ok());
+        assert_eq!(crate::test_support::woke(&ctx, "guard"), came_to, "{named}");
+    }
+}

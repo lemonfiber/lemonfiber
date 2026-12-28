@@ -19,6 +19,8 @@ use async_trait::async_trait;
 use crate::ports::machine::{Power, Running, Started, Supply};
 use crate::ports::Runner;
 
+mod sleeping;
+
 /// The program the BSD way of asking runs.
 ///
 /// Named apart from the argument vector it heads so a test can assert which program
@@ -28,6 +30,10 @@ const SYSCTL: &str = "sysctl";
 
 /// The BSD way of asking when a machine started, which macOS answers.
 const BOOT_SYSCTL: [&str; 3] = [SYSCTL, "-n", "kern.boottime"];
+
+/// The macOS way of asking how long it has been awake: a clock that stands still while the
+/// machine sleeps, in ticks, and how many of them a second holds.
+const AWAKE_SYSCTL: [&str; 4] = [SYSCTL, "-n", "kern.monotonicclock_usecs", "hw.tbfrequency"];
 
 /// The Linux way: the kernel's own counters name the moment under `btime`.
 const BOOT_PROC: [&str; 2] = ["cat", "/proc/stat"];
@@ -79,6 +85,14 @@ impl Asking {
 impl Started for Asking {
     async fn at(&self) -> Option<u64> {
         started(self).await
+    }
+
+    async fn awake(&self) -> Option<u64> {
+        awake(self).await
+    }
+
+    async fn not_awake(&self, since: u64, until: u64) -> Result<u64, String> {
+        sleeping::not_awake(self.runner.as_ref(), since, until).await
     }
 }
 
@@ -134,6 +148,23 @@ async fn started(asking: &Asking) -> Option<u64> {
         }
     }
     proc_moment(&asking.said(&BOOT_PROC).await?)
+}
+
+/// How long this machine has been awake, from the system's own clock where it can be read,
+/// and from what macOS answers otherwise.
+async fn awake(asking: &Asking) -> Option<u64> {
+    if let Some(seconds) = lemonfiber_platform::awake::seconds() {
+        return Some(seconds);
+    }
+    ticked(&asking.said(&AWAKE_SYSCTL).await?)
+}
+
+/// The seconds in `18355618947448 32867042363016` and, on a line of its own, `24000000`:
+/// the second number, in ticks, over the third, the ticks in a second.
+fn ticked(said: &str) -> Option<u64> {
+    let mut numbers = said.split_whitespace().map(str::parse::<u64>);
+    let ticks = numbers.nth(1)?.ok()?;
+    ticks.checked_div(numbers.next()?.ok()?)
 }
 
 /// Where the power comes from, from whichever platform answers.

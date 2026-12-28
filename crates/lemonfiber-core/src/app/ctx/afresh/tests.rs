@@ -182,7 +182,7 @@ async fn a_wake_left_out_is_said_once_for_as_long_as_it_lasts() {
             .filter(|line| line.starts_with(LEFT_OUT))
             .count()
     };
-    let mut wakes = Wakes::of(&ctx);
+    let mut wakes = Wakes::of(&ctx, crate::app::watcher::covering::UPKEEP).await;
     assert!(wakes.next().await.is_some());
 
     unreadable(&paths.env_file());

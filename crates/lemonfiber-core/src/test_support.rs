@@ -28,6 +28,7 @@ pub(crate) use unwritable::Unwritable;
 mod recording;
 pub(crate) use recording::{
     env_at, env_without_password, filed, given_secret, held_secret, recorded_as, settings_recorded,
+    woke,
 };
 
 #[path = "../../lemonfiber-testing/src/adapted.rs"]

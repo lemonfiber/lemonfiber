@@ -25,6 +25,7 @@ mod provisioning;
 mod querying;
 mod rendered;
 mod storing;
+mod waking;
 
 /// The exporter of Sonarr's queue, answering.
 const SONARR: &str = "sonarr-exporter";
@@ -268,7 +269,8 @@ async fn a_store_that_cannot_be_written_is_scraped_but_not_kept() {
     let _ = std::fs::create_dir_all(kept.parent().unwrap_or(&kept));
     let _ = std::fs::write(&kept, "a file where the store goes");
     let mut open = store::Open::default();
-    woken(&ctx, Some(&kept), &mut open).await;
+    let why = woken(&ctx, Some(&kept), &mut open).await;
+    assert_eq!(why, Some(super::LOST));
     let report = shown(&ctx, MetricsAction::Show).await;
     assert_eq!(
         report.map(|report| report.state),

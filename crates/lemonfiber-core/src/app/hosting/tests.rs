@@ -380,6 +380,7 @@ fn every_answer_a_manager_can_give_becomes_one_of_the_six_states() {
             present: true,
         }),
         runs: Some("lemonfiber watch".to_owned()),
+        arguments: vec!["watch".to_owned()],
         output: None,
     };
     assert_eq!(settled(&Held::absent()), Hosting::NotHosted);
@@ -669,3 +670,5 @@ async fn a_job_on_a_platform_with_no_manager_is_listed_as_unsupported() {
         Some(Hosting::Unsupported)
     );
 }
+
+mod again;

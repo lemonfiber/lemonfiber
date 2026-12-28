@@ -51,6 +51,83 @@ fn over(dir: &Path, answers: Vec<Output>) -> (Systemd, Arc<Sequenced>) {
     )
 }
 
+/// What systemd answers as a unit is installed and started: the directory read again, the
+/// unit enabled, restarted, and asked about.
+fn started() -> Vec<Output> {
+    vec![
+        spoke(0, ""),
+        spoke(0, ""),
+        spoke(0, ""),
+        spoke(0, "active\n"),
+    ]
+}
+
+/// The same, and asked about once more.
+fn twice_active() -> Vec<Output> {
+    let mut answers = started();
+    answers.push(spoke(0, "active\n"));
+    answers
+}
+
+/// Which of its operations systemd was asked for, in order.
+fn asked(runner: &Sequenced) -> Vec<String> {
+    runner
+        .seen()
+        .into_iter()
+        .filter_map(|argv| argv.into_iter().nth(2))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_unit_that_did_not_stay_up_once_started_is_said_not_to_have_started() {
+    let dir = units("systemd-fell");
+    let mut answers = started();
+    answers.pop();
+    answers.push(spoke(3, "failed\n"));
+    let (systemd, _) = over(&dir, answers);
+    assert!(systemd
+        .place(&a_command(dir.join("expiring.log")))
+        .await
+        .is_ok_and(|placed| !placed.started));
+}
+
+#[tokio::test]
+async fn a_unit_systemd_would_not_restart_is_taken_back_with_its_place_at_login() {
+    let dir = units("systemd-unrestarted");
+    let (systemd, runner) = over(
+        &dir,
+        vec![
+            spoke(0, ""),
+            spoke(0, ""),
+            Output {
+                status: Some(1),
+                stdout: String::new(),
+                stderr: "Job failed".to_owned(),
+            },
+            spoke(0, ""),
+            spoke(0, ""),
+        ],
+    );
+    assert_eq!(
+        systemd.place(&a_command(dir.join("expiring.log"))).await,
+        Err(Failure::Refused {
+            manager: "systemd",
+            reason: "Job failed".to_owned(),
+        })
+    );
+    assert_eq!(
+        asked(&runner),
+        [
+            "daemon-reload",
+            "enable",
+            "restart",
+            "disable",
+            "daemon-reload"
+        ]
+    );
+    assert!(!dir.join("lemonfiber-expiring.service").exists());
+}
+
 #[test]
 fn an_argument_goes_out_quoted_and_comes_back_as_it_was() {
     for word in [
@@ -81,6 +158,7 @@ fn the_unit_says_what_it_runs_where_it_writes_and_that_it_stays_ended() {
     assert!(text.contains("StandardOutput=append:/r/expiring.log"));
     assert!(text.contains("StandardError=append:/r/expiring.log"));
     assert!(text.contains("Restart=no"));
+    assert!(text.contains("TimeoutStopSec=10"));
     assert!(text.contains("WantedBy=default.target"));
     assert!(text.contains("Description=lemonfiber: closes requests nobody ruled on"));
 }
@@ -151,7 +229,7 @@ async fn a_value_with_a_line_break_in_it_is_never_written_or_handed_to_systemd()
 #[tokio::test]
 async fn installing_re_reads_the_directory_then_enables_and_starts_it() {
     let dir = units("systemd-place");
-    let (systemd, runner) = over(&dir, vec![spoke(0, ""), spoke(0, "")]);
+    let (systemd, runner) = over(&dir, started());
     assert_eq!(
         systemd.place(&a_command(dir.join("expiring.log"))).await,
         Ok(Placed {
@@ -159,9 +237,10 @@ async fn installing_re_reads_the_directory_then_enables_and_starts_it() {
             started: true,
         })
     );
-    assert!(runner.ran("daemon-reload"));
-    assert!(runner.ran("enable"));
-    assert!(runner.ran("--now"));
+    assert_eq!(
+        asked(&runner),
+        ["daemon-reload", "enable", "restart", "is-active"]
+    );
     assert!(dir.join("lemonfiber-expiring.service").is_file());
 }
 
@@ -221,7 +300,7 @@ async fn a_name_nothing_is_installed_under_reads_as_nothing() {
 #[tokio::test]
 async fn what_is_installed_is_read_back_out_of_the_unit_that_was_written() {
     let dir = units("systemd-standing");
-    let (systemd, _) = over(&dir, vec![spoke(0, ""), spoke(0, ""), spoke(0, "active\n")]);
+    let (systemd, _) = over(&dir, twice_active());
     let log = dir.join("expiring.log");
     assert!(systemd.place(&a_command(log.clone())).await.is_ok());
     assert_eq!(
@@ -234,6 +313,7 @@ async fn what_is_installed_is_read_back_out_of_the_unit_that_was_written() {
                 present: false,
             }),
             runs: Some("/nowhere/lemonfiber household expiring".to_owned()),
+            arguments: vec!["household".to_owned(), "expiring".to_owned()],
             output: Some(log),
         })
     );
@@ -242,7 +322,7 @@ async fn what_is_installed_is_read_back_out_of_the_unit_that_was_written() {
 #[tokio::test]
 async fn a_doubled_sign_is_read_back_single() {
     let dir = units("systemd-signs");
-    let (systemd, _) = over(&dir, vec![spoke(0, ""), spoke(0, ""), spoke(0, "active\n")]);
+    let (systemd, _) = over(&dir, twice_active());
     let log = dir.join("100%").join("expiring.log");
     let mut hosted = a_command(log.clone());
     hosted.arguments = vec!["%h".to_owned(), "$HOME".to_owned()];
@@ -291,6 +371,7 @@ async fn a_unit_that_says_nothing_about_what_it_runs_names_nothing() {
             definition: Some(dir.join("lemonfiber-expiring.service")),
             program: None,
             runs: None,
+            arguments: Vec::new(),
             output: None,
         })
     );
@@ -350,14 +431,10 @@ async fn every_call_addresses_the_operators_own_session_and_never_the_system() {
     let _ = std::fs::write(&at, "[Unit]\n");
     let (systemd, runner) = over(
         &dir,
-        vec![
-            spoke(0, ""),
-            spoke(0, ""),
-            spoke(0, "active\n"),
-            spoke(0, ""),
-            spoke(3, "inactive\n"),
-            spoke(0, ""),
-        ],
+        twice_active()
+            .into_iter()
+            .chain([spoke(0, ""), spoke(3, "inactive\n"), spoke(0, "")])
+            .collect(),
     );
     assert!(systemd
         .place(&a_command(dir.join("expiring.log")))
@@ -411,7 +488,7 @@ fn a_command_started_every_minute_runs_once_a_start_and_only_its_timer_is_instal
 async fn installing_one_started_every_minute_enables_and_starts_its_timer() {
     let dir = units("systemd-place-minutely");
     let (unit, timer) = both(&dir);
-    let (systemd, runner) = over(&dir, vec![spoke(0, ""), spoke(0, "")]);
+    let (systemd, runner) = over(&dir, started());
     assert_eq!(
         systemd.place(&every_minute(dir.join("expiring.log"))).await,
         Ok(Placed {

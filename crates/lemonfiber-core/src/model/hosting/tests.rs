@@ -12,6 +12,8 @@ fn the_states_are_spelled_the_way_the_operator_reads_them() {
             runs: None,
             output: None,
             missing: None,
+            forms: None,
+            wakes: None,
         })
         .ok()
         .and_then(|value| {

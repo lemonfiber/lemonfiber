@@ -37,6 +37,7 @@ async fn what_was_installed_is_what_it_afterwards_holds() {
                 present: true,
             }),
             runs: Some("watch full".to_owned()),
+            arguments: vec!["watch".to_owned(), "full".to_owned()],
             output: Some(PathBuf::from("/records/watch.log")),
         })
     );

@@ -225,6 +225,7 @@ async fn what_is_installed_is_read_back_out_of_the_definition_that_was_written()
                 present: false,
             }),
             runs: Some("/nowhere/lemonfiber watch full".to_owned()),
+            arguments: vec!["watch".to_owned(), "full".to_owned()],
             output: Some(log),
         })
     );

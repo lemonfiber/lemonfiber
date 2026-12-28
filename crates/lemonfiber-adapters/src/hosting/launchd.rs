@@ -263,6 +263,7 @@ async fn standing_of(launchd: &Launchd, name: &str) -> Result<Held, Failure> {
             present: Path::new(at).exists(),
         }),
         runs: (!arguments.is_empty()).then(|| arguments.join(" ")),
+        arguments: arguments.into_iter().skip(1).collect(),
         output: under(&text, OUT).map(PathBuf::from),
     })
 }

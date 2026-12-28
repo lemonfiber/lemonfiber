@@ -2,6 +2,8 @@ use super::{
     hosting, stands, underneath, Changed, HostedCommand, Hosting, HostingReport, StackReport,
     StackSource,
 };
+use lemonfiber_core::instant::Instant;
+use lemonfiber_core::model::{HostedWakes, MissedWake, WakesState};
 use lemonfiber_core::ports::hosting::Manager;
 use std::path::PathBuf;
 
@@ -15,6 +17,8 @@ fn a_command(name: &str, standing: Hosting) -> HostedCommand {
         runs: None,
         output: None,
         missing: None,
+        forms: None,
+        wakes: None,
     }
 }
 
@@ -121,6 +125,8 @@ fn an_install_says_that_it_started_it_and_names_what_it_wrote() {
             touched: vec![PathBuf::from("/agents/com.lemonfiber.watch.plist")],
             started: true,
             rehearsed: false,
+            forms: None,
+            forms_before: None,
         }),
         ..a_report(Manager::Launchd, vec![a_command("watch", Hosting::Hosted)])
     };
@@ -139,6 +145,8 @@ fn a_removal_names_what_went_and_says_so_where_nothing_had_to() {
             touched: vec![PathBuf::from("/agents/com.lemonfiber.watch.plist")],
             started: false,
             rehearsed: false,
+            forms: None,
+            forms_before: None,
         }),
         ..a_report(Manager::Launchd, Vec::new())
     };
@@ -153,6 +161,8 @@ fn a_removal_names_what_went_and_says_so_where_nothing_had_to() {
             touched: Vec::new(),
             started: false,
             rehearsed: false,
+            forms: None,
+            forms_before: None,
         }),
         ..a_report(Manager::Launchd, Vec::new())
     };
@@ -170,6 +180,8 @@ fn a_rehearsal_says_what_it_would_do_and_never_that_it_did_it() {
             touched: Vec::new(),
             started: false,
             rehearsed: true,
+            forms: None,
+            forms_before: None,
         }),
         ..a_report(Manager::Systemd, Vec::new())
     };
@@ -184,6 +196,8 @@ fn a_rehearsal_says_what_it_would_do_and_never_that_it_did_it() {
             touched: vec![PathBuf::from("/agents/one.plist")],
             started: false,
             rehearsed: true,
+            forms: None,
+            forms_before: None,
         }),
         ..a_report(Manager::Launchd, Vec::new())
     };
@@ -196,6 +210,8 @@ fn a_rehearsal_says_what_it_would_do_and_never_that_it_did_it() {
             touched: Vec::new(),
             started: false,
             rehearsed: true,
+            forms: None,
+            forms_before: None,
         }),
         ..a_report(Manager::Launchd, Vec::new())
     };
@@ -213,6 +229,8 @@ fn an_install_that_did_not_start_it_does_not_say_it_did() {
             touched: vec![PathBuf::from("/agents/one.plist")],
             started: false,
             rehearsed: false,
+            forms: None,
+            forms_before: None,
         }),
         ..a_report(Manager::Launchd, Vec::new())
     };
@@ -257,4 +275,62 @@ fn how_the_stack_runs_without_lemonfiber_names_whose_it_is_the_words_and_what_th
     .text();
     assert!(shipped.contains("The stack this build ships."), "{shipped}");
     assert!(!shipped.contains("leave out"), "{shipped}");
+}
+
+#[test]
+fn an_install_says_what_the_guard_guards_and_guarded_and_that_it_did_not_start() {
+    let forms = |named: &[&str]| Some(named.iter().map(|form| (*form).to_owned()).collect());
+    let report = HostingReport {
+        changed: Some(Changed {
+            name: "watch".to_owned(),
+            installed: true,
+            touched: Vec::new(),
+            started: false,
+            rehearsed: false,
+            forms: forms(&["tv"]),
+            forms_before: forms(&["tv", "movies"]),
+        }),
+        ..a_report(
+            Manager::Systemd,
+            vec![HostedCommand {
+                forms: forms(&["tv"]),
+                ..a_command("watch", Hosting::Stopped)
+            }],
+        )
+    };
+    let text = hosting(&report).text();
+    assert!(text.contains("it did not start — watch is installed and not running"));
+    assert!(text.contains("guards: tv"));
+    assert!(text.contains("guarded before: tv, movies"));
+}
+
+#[test]
+fn a_command_that_wakes_says_whether_on_time_when_it_last_did_and_why_not() {
+    let at = Instant::from_seconds(1_798_416_000);
+    let woke = |state, last_completed, missed: Option<&str>| {
+        let wakes = HostedWakes {
+            every_s: 30,
+            grace_s: 600,
+            state,
+            started: Some(at),
+            last_completed,
+            missed: missed.map(|why| MissedWake {
+                at,
+                why: why.to_owned(),
+            }),
+        };
+        let command = HostedCommand {
+            wakes: Some(wakes),
+            ..a_command("metrics", Hosting::Hosted)
+        };
+        hosting(&a_report(Manager::Launchd, vec![command])).text()
+    };
+    let fine = woke(WakesState::OnTime, Some(at), None);
+    assert!(fine.contains("does its work on time, and last did it at 2026-12-28"));
+    assert!(!fine.contains("came to nothing"));
+    let late = woke(WakesState::Late, Some(at), Some("It was full."));
+    assert!(late.contains("has stopped doing its work on time"));
+    assert!(late.contains("its last wake came to nothing: It was full."));
+    let unknown = woke(WakesState::Unknown, None, None);
+    assert!(unknown.contains("is not known, and has not done it yet"));
 }

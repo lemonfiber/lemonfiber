@@ -103,7 +103,7 @@ async fn watch_until_lost(
     interval: Duration,
 ) -> Loss {
     let mut readings = Readings::default();
-    let mut wakes = Wakes::of(ctx);
+    let mut wakes = Wakes::of(ctx, super::watcher::covering::GUARD).await;
     loop {
         tokio::time::sleep(interval).await;
         let standing = volume.presence(&guarded.root).await;
@@ -126,10 +126,18 @@ async fn watch_until_lost(
         };
         guarded = followed(&ctx, volume, guarded).await;
         for paced in due {
-            beside(&ctx, paced).await;
+            if paced == Paced::CheckedIn {
+                let unasked = matches!(standing, Presence::Unknown);
+                wakes.came_to(&ctx, unasked.then_some(UNASKED)).await;
+            } else {
+                beside(&ctx, paced).await;
+            }
         }
     }
 }
+
+/// Why a wake came to nothing where nothing said whether the data location is there.
+const UNASKED: &str = "This machine did not say whether the data location is still there.";
 
 /// What to guard from now on: the location the settings name where it is there, and
 /// otherwise what was guarded so far.
@@ -147,15 +155,12 @@ async fn followed(ctx: &Ctx, volume: &dyn Volume, guarded: Guarded) -> Guarded {
     }
 }
 
-/// Do the one thing `paced` names.
+/// Do the one thing beside guarding that `paced` names.
 async fn beside(ctx: &Ctx, paced: Paced) {
     match paced {
         Paced::Forwarded => super::forwarding::watched(ctx).await,
         Paced::Healed => super::healing::paced(ctx).await,
-        Paced::Forgotten => crate::seed::run::forget_settled(ctx).await,
-        _ => {
-            super::watcher::checking::checked_in(ctx, super::watcher::covering::GUARD).await;
-        }
+        _ => crate::seed::run::forget_settled(ctx).await,
     }
 }
 

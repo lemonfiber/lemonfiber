@@ -144,6 +144,8 @@ pub(crate) const TUNED: &str = "tuned.json";
 pub(crate) const CONDITIONS: &str = "conditions.json";
 /// What each run-and-exit service's runs left, one record per service.
 pub(crate) const SCHEDULED: &str = "scheduled";
+/// What each hosted job keeps of its wakes, one record per job.
+pub(crate) const WAKES: &str = "wakes";
 
 impl Paths {
     /// The layout beneath a configuration base and a data base.

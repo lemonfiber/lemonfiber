@@ -53,6 +53,7 @@ pub mod storage;
 pub mod telling;
 pub mod vpn;
 pub mod waiting;
+pub(crate) mod waking;
 pub mod wiring;
 pub mod withheld;
 

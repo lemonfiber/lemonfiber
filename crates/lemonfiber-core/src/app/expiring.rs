@@ -38,6 +38,7 @@ use crate::ports::service::HouseholdRequest;
 
 use super::asking::passing_on::{carried, Said};
 use super::command::Arranged;
+use super::hosting::waking::{reason, Waking};
 use super::targets::HouseholdAccess;
 use super::{arrangement, household, Ctx};
 
@@ -165,6 +166,8 @@ struct CameTo {
     missed: usize,
     /// What stopped the last of those, in the operator's own words.
     why: Option<String>,
+    /// The same as the job may keep it, in words that name nobody and nothing.
+    kept: Option<&'static str>,
 }
 
 impl CameTo {
@@ -173,9 +176,10 @@ impl CameTo {
     /// The latest reason rather than the first: a service that was down and is now
     /// answering differently is a different thing to look at, and the one an operator
     /// reading this at the end can still act on is the last.
-    fn missed(&mut self, why: &str) {
+    fn missed(&mut self, why: &str, kept: &'static str) {
         self.missed += 1;
         self.why = Some(why.to_owned());
+        self.kept = Some(kept);
     }
 
     /// What the run comes to, as the lines an operator reads.
@@ -200,6 +204,15 @@ impl CameTo {
     }
 }
 
+/// What is kept where the household's requests could not be looked at.
+const UNLOOKED: &str = "The household's requests could not be read.";
+
+/// What is kept where lemonfiber's own record of requests could not be read or written.
+const UNKEPT: &str = "lemonfiber's own record of requests could not be read or written.";
+
+/// What is kept where a request could not be closed.
+const UNCLOSED: &str = "The request service would not close a request that waited too long.";
+
 /// Close what has waited too long, again and again, until the arrangement changes.
 ///
 /// **What ends it is the record rather than a signal.** A run holding a household to a
@@ -212,18 +225,27 @@ impl CameTo {
 /// period reaches and not what will happen in an hour.
 async fn closing(ctx: &Ctx, after: u32, interval: Duration) -> CameTo {
     let mut came_to = CameTo::default();
+    let mut waking = Waking::begun(ctx, super::watcher::covering::EXPIRING).await;
     let mut arranged = true;
     while arranged {
+        came_to.kept = None;
         let now = ctx.as_it_stands(true).await;
-        match &now {
-            Ok(now) => swept(now, after, &mut came_to).await,
-            Err(problem) => came_to.missed(&problem.summary),
-        }
+        let expected = match &now {
+            Ok(now) => {
+                swept(now, after, &mut came_to).await;
+                crate::autostart::run::load(now).halted()
+            }
+            Err(problem) => {
+                came_to.missed(&problem.summary, reason(problem));
+                false
+            }
+        };
         if ctx.dry_run {
             return came_to;
         }
-        if let Ok(now) = &now {
-            super::watcher::checking::checked_in(now, super::watcher::covering::EXPIRING).await;
+        match (&now, came_to.kept.filter(|_| !expected)) {
+            (Ok(now), None) => waking.completed(now).await,
+            (_, why) => waking.missed(why.unwrap_or(UNLOOKED)),
         }
         tokio::time::sleep(interval).await;
         // Read again rather than remembered, which is the whole of what makes stopping a
@@ -247,21 +269,25 @@ async fn swept(ctx: &Ctx, after: u32, came_to: &mut CameTo) {
     ] {
         match kept(ctx, after, &why(after)) {
             Ok(closed) => came_to.closed += closed,
-            Err(missed) => came_to.missed(&missed),
+            Err(missed) => came_to.missed(&missed, UNKEPT),
         }
     }
     let manifest = match ctx.stack.checked_manifest(ctx.today()) {
         Ok(manifest) => manifest,
-        Err(err) => return came_to.missed(&err.problem().summary),
+        Err(err) => {
+            let problem = err.problem();
+            return came_to.missed(&problem.summary, reason(&problem));
+        }
     };
     let access = match household::reaching(ctx, &manifest).await {
         Ok(access) => access,
-        Err(reason) => return came_to.missed(&reason.said),
+        Err(unreached) => return came_to.missed(&unreached.said, UNLOOKED),
     };
     crate::wishing::settled_beside(ctx, access.requests.as_ref()).await;
     let Ok(asked) = access.requests.requests().await else {
         return came_to.missed(
             "the request service's own record could not be read, so nothing was looked at",
+            UNLOOKED,
         );
     };
     for request in overdue(&asked, after, ctx.stamp()) {
@@ -308,10 +334,13 @@ async fn close(
         return;
     }
     if access.requests.decide(request.id, false).await.is_err() {
-        return came_to.missed(&format!(
-            "the request service would not close request {}, so it is still waiting on you",
-            request.id
-        ));
+        return came_to.missed(
+            &format!(
+                "the request service would not close request {}, so it is still waiting on you",
+                request.id
+            ),
+            UNCLOSED,
+        );
     }
     // What became of the words is not carried up into the summary: it is written beside
     // the reason as it happens, and the household this answers with is where it is read.
