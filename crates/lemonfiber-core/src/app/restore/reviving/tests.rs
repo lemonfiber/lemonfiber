@@ -30,17 +30,16 @@ fn secret(turns: u8) -> Secret {
 
 /// The key `name` of `secret`, revoked where `revoked`.
 fn key(name: &str, secret: &Secret, revoked: Option<Instant>) -> Record {
-    Record {
-        revoked,
-        ..Record::minted(
-            name,
-            Scope::Read,
-            Purpose::Other,
-            secret,
-            Instant::from_seconds(1),
-            Minter::Operator,
-        )
-    }
+    let mut record = Record::minted(
+        name,
+        Scope::Read,
+        Purpose::Other,
+        secret,
+        Instant::from_seconds(1),
+        Minter::Operator,
+    );
+    record.revoked = revoked;
+    record
 }
 
 /// A configuration directory that stands and a staged copy of it a backup held, each holding the
