@@ -115,20 +115,14 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     (change.claimed, change.proved, change.unasked) =
         (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
     let Some(answered) = asked.agreement else {
-        return Ok(SettingsReport {
-            guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
-            ..super::listing::report(ctx, &manifest, installed, Some(change))
-        });
+        return Ok(offered(ctx, &manifest, installed, change).await);
     };
     let moved = crate::agreement::differs(answered, &standing, &OFFERED);
     if !moved.is_empty() {
         return Err(Box::new(offer_moved(&changing, &moved, &standing)));
     }
     if ctx.dry_run {
-        return Ok(SettingsReport {
-            guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
-            ..super::listing::report(ctx, &manifest, installed, Some(change))
-        });
+        return Ok(offered(ctx, &manifest, installed, change).await);
     }
     crate::app::engine::grounded::over(ctx, &addressed).await?;
     let overwrites =
@@ -138,6 +132,19 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         guards: crate::app::plugins::guarding::taken(ctx, &manifest).await,
         ..super::listing::report(ctx, &manifest, installed, Some(change))
     })
+}
+
+/// `change` as it would be made, with what it would do to each guard.
+async fn offered(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &[Installed],
+    change: SettingChange,
+) -> SettingsReport {
+    SettingsReport {
+        guards: crate::app::plugins::guarding::rehearsed(ctx, manifest).await,
+        ..super::listing::report(ctx, manifest, installed, Some(change))
+    }
 }
 
 /// Write `change`: journalled, recorded, the entries it regenerates overwritten, and what

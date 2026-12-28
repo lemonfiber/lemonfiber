@@ -210,9 +210,7 @@ pub(crate) fn read_by(
 /// Every service of the stack and of what is installed whose secrets file reads the
 /// credential `setting` crosses under.
 pub(crate) fn crossed_by(ctx: &Ctx, setting: &str) -> Vec<String> {
-    let Ok(register) = crate::app::plugins::read(ctx) else {
-        return Vec::new();
-    };
+    let register = crate::app::plugins::read_or_empty(ctx);
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
     let resolved = Resolved::of(ctx, manifest.as_ref(), register.installed());
     read_by(

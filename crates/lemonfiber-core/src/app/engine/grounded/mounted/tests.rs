@@ -1,9 +1,6 @@
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
-
-use async_trait::async_trait;
 
 use super::super::{waited, NO_DATA_LOCATION};
 use super::{forgotten, kept, point};
@@ -14,42 +11,10 @@ use crate::error::Problem;
 use crate::ports::filesystem::{Presence, Volume};
 use crate::stack::compose::Action;
 use crate::test_support::a_context;
+use lemonfiber_fixtures::mounted::Mounts;
 use lemonfiber_fixtures::scratch::Scratch;
 
 const LIBRARY: &str = "/Volumes/Media/library";
-
-/// A machine whose system disk holds every directory but those beneath a mount of its own.
-#[derive(Default)]
-struct Mounts(Mutex<BTreeMap<PathBuf, Presence>>);
-
-impl Mounts {
-    fn mounted(self: &Arc<Self>, point: &str, found: Presence) -> Arc<Self> {
-        if let Ok(mut mounts) = self.0.lock() {
-            mounts.insert(PathBuf::from(point), found);
-        }
-        Arc::clone(self)
-    }
-
-    fn unmounted(&self, point: &str) {
-        if let Ok(mut mounts) = self.0.lock() {
-            mounts.remove(Path::new(point));
-        }
-    }
-}
-
-#[async_trait]
-impl Volume for Mounts {
-    async fn presence(&self, path: &Path) -> Presence {
-        self.0
-            .lock()
-            .ok()
-            .and_then(|mounts| {
-                let above = path.ancestors().find_map(|one| mounts.get(one));
-                above.copied()
-            })
-            .unwrap_or(Presence::On(1))
-    }
-}
 
 /// A machine keeping its library at `location`, over `mounts`.
 fn machine(name: &str, location: &str, mounts: &Arc<Mounts>) -> (Scratch, Paths, Ctx) {
@@ -82,11 +47,11 @@ async fn a_mount_point_is_the_highest_directory_on_the_same_volume() {
     assert_eq!(at("/srv/media").await, Some("/".into()));
 
     for found in [Presence::Gone, Presence::Unknown] {
-        mounts.mounted("/Volumes", found);
+        let _ = mounts.mounted("/Volumes", found);
         assert_eq!(at(LIBRARY).await, None, "what is above cannot be told");
-        mounts.mounted("/Volumes/Media", found);
+        let _ = mounts.mounted("/Volumes/Media", found);
         assert_eq!(at(LIBRARY).await, None);
-        mounts.mounted("/Volumes/Media", Presence::On(7));
+        let _ = mounts.mounted("/Volumes/Media", Presence::On(7));
     }
 }
 
@@ -110,7 +75,7 @@ async fn a_mount_point_left_behind_is_not_the_drive() {
         "{said}"
     );
 
-    mounts.mounted("/Volumes/Media", Presence::On(8));
+    let _ = mounts.mounted("/Volumes/Media", Presence::On(8));
     assert!(
         starting(&ctx).await.is_ok(),
         "another number, the same mount"
@@ -130,7 +95,7 @@ async fn a_start_is_refused_only_where_the_mount_is_known_to_be_gone() {
     assert!(starting(&ctx).await.is_ok());
     kept(&ctx).await;
     assert!(starting(&ctx).await.is_ok(), "always on the system disk");
-    bare.mounted("/Volumes/Media", Presence::On(7));
+    let _ = bare.mounted("/Volumes/Media", Presence::On(7));
     assert!(starting(&ctx).await.is_ok(), "gained a mount");
 
     kept(&ctx).await;
@@ -138,7 +103,7 @@ async fn a_start_is_refused_only_where_the_mount_is_known_to_be_gone() {
     let mut elsewhere = ctx.clone();
     elsewhere.settings.data_root = Some("/srv/media".into());
     assert!(starting(&elsewhere).await.is_ok(), "another location");
-    bare.mounted("/Volumes", Presence::Unknown);
+    let _ = bare.mounted("/Volumes", Presence::Unknown);
     assert!(starting(&ctx).await.is_ok(), "cannot be told");
     kept(&ctx).await;
     bare.unmounted("/Volumes");

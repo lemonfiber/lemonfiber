@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::mounted::Drive;
+use lemonfiber_fixtures::support::{refused, Recording};
 
 use super::changing::{running, Machine};
 use super::granting::{granting_on, handed, newest, reader, recorded, CROSSING};
@@ -112,4 +113,31 @@ async fn an_undone_revoke_is_refused_before_the_credential_crosses_again() {
     assert_eq!(refused.map(|refused| refused.code), Some(NO_DATA_LOCATION));
     assert!(recorded(&machine).is_empty());
     assert!(!holds_it(&file));
+}
+
+/// A service that is stopped already is not stopped again, and one that will not stop is said
+/// to run on.
+#[tokio::test]
+async fn what_is_stopped_already_stays_so_and_what_will_not_stop_is_said() {
+    let mut machine = away("away-left", vec![the_grant()]);
+    let services = ["reader".to_owned(), "reader-worker".to_owned()];
+
+    let (starting, down) =
+        crate::settings::left_stopped(&machine.ctx, &services, &services[..1]).await;
+    assert_eq!(starting, ["reader-worker"]);
+    assert!(
+        matches!(down.as_slice(), [(service, why)] if service == "reader"
+            && why.contains("stays so")),
+        "{down:?}"
+    );
+    assert!(machine.runner.seen().is_empty());
+
+    machine.ctx.seams.runner = Arc::new(Recording::answering(Ok(refused("it is busy"))));
+    let (starting, down) = crate::settings::left_stopped(&machine.ctx, &services, &[]).await;
+    assert_eq!(starting, ["reader-worker"]);
+    assert!(
+        matches!(down.as_slice(), [(service, why)] if service == "reader"
+            && why.contains("it could not be stopped") && why.contains("it is busy")),
+        "{down:?}"
+    );
 }

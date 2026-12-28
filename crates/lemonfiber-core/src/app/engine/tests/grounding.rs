@@ -102,7 +102,7 @@ const BEFORE: [(&str, &str, &str); 23] = [
     ("wiring/run.rs", "grounded::over(", "writing::networked("),
     (
         "app/credentials.rs",
-        "unaway(ctx, found",
+        "unstartable(ctx, found",
         "certifying::rotate(",
     ),
     (
@@ -117,12 +117,12 @@ const BEFORE: [(&str, &str, &str); 23] = [
     ),
     (
         "app/plugins/installing.rs",
-        "startable(ctx, &would",
+        "startable::first(",
         "super::minting::minted(",
     ),
     (
         "app/plugins/updating.rs",
-        "grounded::over_a_plugin(",
+        "startable::again(",
         "proving::removed(",
     ),
 ];

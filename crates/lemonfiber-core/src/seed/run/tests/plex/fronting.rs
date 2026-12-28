@@ -165,6 +165,12 @@ async fn files_reached_through_a_link_are_never_read_written_or_taken_away() {
 async fn an_authority_nothing_could_start_again_to_read_is_not_written() {
     let http = plex(&[], None, Vec::new());
     let (mut ctx, at, _) = plex_ctx("plex-fronting-away", Some("fronted"), Gate::default(), http);
+    let mut register = crate::plugin::Register::empty();
+    let gate = crate::test_support::a_placed(crate::app::gating::SERVICE, &[], None);
+    let held = crate::test_support::an_installed("the-gate", vec![gate]);
+    assert!(register.record(held).is_ok());
+    let kept = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
     crate::test_support::drive_gone(&mut ctx);
 
     let state = fronting(&ctx, &at).await;

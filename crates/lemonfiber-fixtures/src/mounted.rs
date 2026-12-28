@@ -1,7 +1,9 @@
 //! The drive a stack's data lives on, as each look at it finds it.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -106,4 +108,40 @@ async fn looked_at(drive: &Drive) -> Presence {
         let _ = std::fs::remove_dir_all(path);
     }
     read
+}
+
+/// A machine whose system disk holds every directory but those beneath a mount of its own.
+#[derive(Default)]
+pub struct Mounts(Mutex<BTreeMap<PathBuf, Presence>>);
+
+impl Mounts {
+    /// With a mount at `point`, every look beneath it answered with `found`.
+    #[must_use]
+    pub fn mounted(self: &Arc<Self>, point: &str, found: Presence) -> Arc<Self> {
+        if let Ok(mut mounts) = self.0.lock() {
+            mounts.insert(PathBuf::from(point), found);
+        }
+        Arc::clone(self)
+    }
+
+    /// The mount at `point` gone, its directory left on the system disk.
+    pub fn unmounted(&self, point: &str) {
+        if let Ok(mut mounts) = self.0.lock() {
+            mounts.remove(Path::new(point));
+        }
+    }
+}
+
+#[async_trait]
+impl Volume for Mounts {
+    async fn presence(&self, path: &Path) -> Presence {
+        self.0
+            .lock()
+            .ok()
+            .and_then(|mounts| {
+                let above = path.ancestors().find_map(|one| mounts.get(one));
+                above.copied()
+            })
+            .unwrap_or(Presence::On(1))
+    }
 }
