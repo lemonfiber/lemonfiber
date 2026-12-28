@@ -8,12 +8,12 @@
 //! reads its tunnel up, the client runs in its network namespace, what the client sends
 //! outside the stack arrives through the tunnel from the guard's address in it, and no name
 //! it looks up leaves this machine but through the tunnel. The guard is killed while the
-//! client sends: the client keeps no way out and has none of its own. A plugin that asks the client is
-//! installed, which puts the guard on a network more, and the client answers there. The start
-//! that brings
-//! the guard back, a restart of the guard alone and a changed setting of it each leave the
-//! client sending through the tunnel again. The peer is then taken down while the
-//! client sends: nothing more arrives, and it reaches and looks up nothing outside. Last the
+//! client sends: the client keeps no way out and has none of its own. The start that brings
+//! the guard back, a plugin installed that asks the client and so puts the guard on a network
+//! more, a restart of the guard alone and a changed setting of it each leave the client
+//! sending through the tunnel, and nothing arrives from it any other way meanwhile. The peer
+//! is then taken down while the client sends: nothing more arrives, and it reaches and looks
+//! up nothing outside. Last the
 //! guard is held back while it runs, and taking the stack down leaves no container of it.
 //!
 //! The guard the bundle ships is held to the same, set up as an operator with a `WireGuard`
