@@ -494,6 +494,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
             rehearsed: false,
             standing: lemonfiber_core::model::InvitationStanding::Made,
             linked: lemonfiber_core::model::Linked::Made,
+            entry: lemonfiber_core::model::InvitationEntry::default(),
             applied: None,
         }),
         a_handoff(),

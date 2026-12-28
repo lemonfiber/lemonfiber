@@ -765,6 +765,22 @@ fn an_invitation() -> lemonfiber_core::model::Invitation {
         rehearsed: false,
         standing: lemonfiber_core::model::InvitationStanding::Made,
         linked: lemonfiber_core::model::Linked::Made,
+        entry: lemonfiber_core::model::InvitationEntry {
+            link: Some(
+                "http://a-machine.local:5056/invitation/4c8e2a6f1b9d3e7a5c0f8b2d6e4a1c9f"
+                    .to_owned(),
+            ),
+            link_until: Some(lemonfiber_core::ports::Instant::from_seconds(1_791_417_600)),
+            with_code: true,
+            code: Some("bcdfghjkmn".to_owned()),
+            encrypted: Some(false),
+            signed_out: vec![lemonfiber_core::model::SignedOut {
+                place: lemonfiber_core::model::SignedOutOf::RequestService,
+                how: lemonfiber_core::model::SignedOutHow::StillSignedIn,
+                said: "A device that was signed in at the request service stays signed in there"
+                    .to_owned(),
+            }],
+        },
         applied: Some(lemonfiber_core::model::Applied {
             limit: Some("nothing above about 12".to_owned()),
             libraries: vec!["Films".to_owned()],

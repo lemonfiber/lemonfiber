@@ -386,6 +386,7 @@ fn assemble(
             name: account.name,
             requests: theirs.requests,
             to_hand_over: Vec::new(),
+            entry: crate::model::MemberEntry::default(),
         };
         // Composed from the finished member rather than from the parts, so the message
         // and the line above it cannot report different figures for one person.
