@@ -111,7 +111,10 @@ fn of_the_format_before(path: &Path) {
     for (name, mut header, text) in held {
         let text = if name == "manifest.json" {
             let mut manifest: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-            manifest["schema"] = (lemonfiber_core::backup::SCHEMA - 1).into();
+            let Some(schema) = manifest.get_mut("schema") else {
+                unreachable!("the manifest names no format")
+            };
+            *schema = (lemonfiber_core::backup::SCHEMA - 1).into();
             manifest.to_string()
         } else {
             text
