@@ -18,7 +18,7 @@
 //! - [`Reach`] — how far the stack got towards being askable.
 //! - [`Standing`] — the one word, and how the words rank.
 //! - [`Summary`] — the line itself.
-//! - [`observed`] — turning what a surface saw into the conditions to summarise.
+//! - [`observed()`] — turning what a surface saw into the conditions to summarise.
 
 pub mod observed;
 mod reach;

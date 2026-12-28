@@ -1,10 +1,11 @@
 //! The volumes a test says the engine keeps, and which of them a run copied out.
 
+use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use lemonfiber_ports::docker::{EngineVolumes, Failure};
+use lemonfiber_ports::docker::{EngineVolumes, Failure, Uncopied, VolumeCopy};
 
 /// One volume: its name, and each file it holds with what the file holds.
 type Held = (String, Vec<(String, String)>);
@@ -14,6 +15,7 @@ pub struct Volumed {
     held: Vec<Held>,
     refusing: bool,
     silent: bool,
+    unfetched: Mutex<VecDeque<String>>,
     copied: Mutex<Vec<(String, String)>>,
 }
 
@@ -27,6 +29,13 @@ impl Volumed {
     /// An engine keeping each named volume, holding these files.
     #[must_use]
     pub fn holding(held: &[(&str, &[(&str, &str)])]) -> Arc<Self> {
+        Self::unfetching(&[], held)
+    }
+
+    /// An engine keeping each named volume, holding these files, and not the image one is
+    /// reached through: it fails to fetch that over each of `reasons` in turn, then holds it.
+    #[must_use]
+    pub fn unfetching(reasons: &[&str], held: &[(&str, &[(&str, &str)])]) -> Arc<Self> {
         Arc::new(Self {
             held: held
                 .iter()
@@ -42,6 +51,7 @@ impl Volumed {
                 .collect(),
             refusing: false,
             silent: false,
+            unfetched: Mutex::new(reasons.iter().map(|&reason| reason.to_owned()).collect()),
             copied: Mutex::new(Vec::new()),
         })
     }
@@ -56,6 +66,7 @@ impl Volumed {
                 .collect(),
             refusing: true,
             silent: false,
+            unfetched: Mutex::default(),
             copied: Mutex::new(Vec::new()),
         })
     }
@@ -67,6 +78,7 @@ impl Volumed {
             held: Vec::new(),
             refusing: false,
             silent: true,
+            unfetched: Mutex::default(),
             copied: Mutex::new(Vec::new()),
         })
     }
@@ -87,14 +99,9 @@ impl EngineVolumes for Volumed {
         self.keeps(name)
     }
 
-    async fn copied(
-        &self,
-        name: &str,
-        image: &str,
-        into: &Path,
-        _within: &Path,
-    ) -> Result<(), Failure> {
-        self.handing_over(name, image, into)
+    async fn copied(&self, copy: &VolumeCopy<'_>) -> Result<(), Uncopied> {
+        self.held_image(copy)?;
+        Ok(self.handing_over(copy.name, copy.image, copy.into)?)
     }
 }
 
@@ -107,6 +114,22 @@ impl Volumed {
             });
         }
         Ok(self.held.iter().any(|(held, _)| held == name))
+    }
+
+    /// Refuse `copy` where its image is still not fetched, spending one try to fetch it.
+    fn held_image(&self, copy: &VolumeCopy<'_>) -> Result<(), Uncopied> {
+        let next = self
+            .unfetched
+            .lock()
+            .ok()
+            .and_then(|mut held| held.pop_front());
+        match next {
+            None => Ok(()),
+            Some(_) if !copy.pull => Err(Uncopied::NoImage {
+                image: copy.image.to_owned(),
+            }),
+            Some(reason) => Err(Uncopied::Unfetched { reason }),
+        }
     }
 
     /// Write each file the volume `name` holds into `into`, unless this engine refuses.

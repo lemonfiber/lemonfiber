@@ -173,7 +173,7 @@ async fn made_room_for(path: &Path) {
 
 #[async_trait]
 impl Storage for Disk {
-    /// Read on a thread that may block, and for [`DESCRIBED_WITHIN`] at most.
+    /// Read on a thread that may block, and for `DESCRIBED_WITHIN` at most.
     ///
     /// Every read here is a system call that can wait on a disk or a server, and on
     /// the runtime's own thread that wait is every other task's. A reading that runs

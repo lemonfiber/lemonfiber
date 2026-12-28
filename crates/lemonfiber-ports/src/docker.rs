@@ -25,7 +25,10 @@ mod locations;
 mod target;
 
 pub use destination::Destination;
-pub use held::{Endpoint, EngineVolumes, Image, Images, Joining, Network, Networks, Shape, Wanted};
+pub use held::{
+    Endpoint, EngineVolumes, Image, Images, Joining, Network, Networks, Shape, Uncopied,
+    VolumeCopy, Wanted,
+};
 pub use locations::{Locations, Mount, Presence};
 pub use target::{chosen, Choice, Origin, Reach, Target, DEFAULT_CONTEXT};
 
@@ -125,8 +128,13 @@ pub struct Container {
     pub entry: Option<String>,
     /// The engine's name for each network it is on.
     pub networks: Vec<String>,
+    /// The engine's id for the container whose network it runs inside, where it runs inside
+    /// another's.
+    pub inside: Option<String>,
     /// The engine's id for the image it runs.
     pub image_id: String,
+    /// Whether it runs one command of its service once, beside the service's own container.
+    pub one_off: bool,
 }
 
 /// One host path mounted into a container, and where it lands inside it.

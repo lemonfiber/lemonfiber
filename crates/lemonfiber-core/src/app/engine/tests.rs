@@ -253,6 +253,7 @@ async fn a_rehearsed_start_takes_nothing_away() {
     assert!(runner.seen().is_empty(), "{:?}", runner.seen());
 }
 
+mod left_over;
 mod sweeping;
 mod unfenced;
 

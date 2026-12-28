@@ -200,7 +200,7 @@ impl Drop for Peer {
 }
 
 /// What `docker` printed for `args`, trimmed, or what it said where it did not succeed.
-fn docker(args: &[&str]) -> Result<String, String> {
+pub(super) fn docker(args: &[&str]) -> Result<String, String> {
     let ran = Command::new("docker")
         .args(args)
         .output()

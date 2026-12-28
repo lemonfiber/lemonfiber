@@ -26,16 +26,18 @@ async fn lists_what_the_engine_says_is_there_and_what_it_left_behind() {
             .map(|found| (
                 found.entry.clone(),
                 found.networks.clone(),
-                found.image_id.clone()
+                found.image_id.clone(),
+                found.one_off
             ))
             .collect::<Vec<_>>(),
         [
             (
                 Some("digest-sonarr".to_owned()),
                 vec!["lemonfiber_a".to_owned(), "lemonfiber_b".to_owned()],
-                "sha256:sonarr".to_owned()
+                "sha256:sonarr".to_owned(),
+                false
             ),
-            (None, Vec::new(), String::new()),
+            (None, Vec::new(), String::new(), true),
         ]
     );
     assert_eq!(

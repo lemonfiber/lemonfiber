@@ -74,4 +74,14 @@ async fn an_update_names_each_service_it_stopped_that_the_stack_holds_back_and_w
             .all(|one| one.because.starts_with("gluetun waits for ")),
         "{stayed:?}"
     );
+    let brought_back: Vec<Vec<String>> = machine
+        .asked()
+        .into_iter()
+        .filter(|argv| argv.iter().any(|word| word == "navidrome"))
+        .collect();
+    assert!(
+        matches!(brought_back.as_slice(), [argv] if !argv.iter().any(|word| word == "gluetun")),
+        "what ran is started again by name, and nothing else: {:?}",
+        machine.asked()
+    );
 }

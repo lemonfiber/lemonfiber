@@ -8,6 +8,7 @@
 
 mod assembly;
 mod copies;
+mod earlier;
 mod kept;
 mod parts;
 mod pictures;
@@ -22,6 +23,7 @@ use lemonfiber_manifest::{Form, Profile, Removed, Wiring};
 use serde::Deserialize;
 
 pub use assembly::assembled;
+pub use earlier::{earlier, Earlier};
 pub use kept::{kept, PLUGIN_ONLY, SCHEDULED};
 pub use pictures::{pictures, Pictures, GENERIC, PICTURES};
 pub use tree::{digest as tree_digest, of as tree_of};
@@ -308,6 +310,9 @@ pub enum Refused {
     /// The dashboard's pictures are not what their index says, every fault named.
     #[error("{PICTURES} breaks its rules:\n{}", .0.join("\n"))]
     Pictures(Vec<String>),
+    /// What earlier releases pinned cannot be read or breaks its rules, every fault named.
+    #[error("what earlier releases pinned breaks its rules:\n{}", .0.join("\n"))]
+    Earlier(Vec<String>),
 }
 
 /// The bundle in the catalogue checked out at `root`, with every copy it pins.

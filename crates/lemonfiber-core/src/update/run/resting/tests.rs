@@ -1,0 +1,147 @@
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use lemonfiber_fixtures::heard::Heard;
+use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
+use lemonfiber_manifest::Manifest;
+
+use super::{captured, parked, unparked};
+use crate::app::Ctx;
+use crate::error::Problem;
+use crate::ports::docker::{Health, Lifecycle};
+use crate::ports::process::Failure;
+use crate::ports::Narrator;
+
+/// A machine running a service of the stack and one the stack does not hold, whose engine
+/// answers every command with `answer`.
+fn machine(runner: &Arc<Recording>) -> Ctx {
+    let mut ctx = crate::test_support::a_context().build();
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["caddy", "orphan"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+    ctx.seams.runner = Arc::clone(runner) as Arc<dyn crate::ports::process::Runner>;
+    ctx
+}
+
+/// The words after the program of each command `runner` was given.
+fn asked(runner: &Recording) -> Vec<Vec<String>> {
+    runner
+        .seen()
+        .into_iter()
+        .map(|argv| argv.into_iter().skip(1).collect())
+        .collect()
+}
+
+/// What refused the backup of a stack this act holds, on which `ran` ran before.
+async fn not_captured(ctx: &Ctx, manifest: &Manifest, ran: &[&str]) -> Option<Problem> {
+    let ran: BTreeSet<String> = ran.iter().map(|&service| service.to_owned()).collect();
+    let claim = crate::app::engine::claimed(ctx, "update").await.ok()?;
+    captured(ctx, &claim, manifest, &ran)
+        .await
+        .err()
+        .map(|refused| *refused)
+}
+
+/// Only what the project does not declare is stopped apart from it, and it is started again.
+#[tokio::test]
+async fn a_container_the_stack_does_not_hold_is_stopped_for_the_backup_and_started_again() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let ctx = machine(&runner);
+    let Ok(manifest) = crate::test_support::stack().manifest() else {
+        unreachable!("the carried stack has a manifest");
+    };
+
+    let held = parked(&ctx, &manifest).await;
+    let ids: Vec<String> = held.iter().map(|one| one.id.clone()).collect();
+    unparked(&ctx, &held).await;
+
+    assert_eq!(ids, vec!["id-orphan".to_owned()]);
+    assert_eq!(
+        asked(&runner),
+        vec![
+            vec!["stop".to_owned(), "id-orphan".to_owned()],
+            vec!["start".to_owned(), "id-orphan".to_owned()]
+        ]
+    );
+}
+
+/// One the engine would not stop is not held as stopped, so it is not started either, and
+/// one it would not start again is said.
+#[tokio::test]
+async fn a_container_the_engine_would_not_stop_or_start_again_is_told_apart() {
+    let willing = Arc::new(Recording::answering(Ok(spoke(""))));
+    let unwilling = Arc::new(Recording::answering(Ok(refused("no"))));
+    let heard = Arc::new(Heard::default());
+    let ctx = machine(&unwilling).with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
+    let Ok(manifest) = crate::test_support::stack().manifest() else {
+        unreachable!("the carried stack has a manifest");
+    };
+
+    assert!(parked(&ctx, &manifest).await.is_empty());
+    let held = parked(&machine(&willing), &manifest).await;
+    unparked(&ctx, &held).await;
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|line| line.contains("the container of orphan")),
+        "{:?}",
+        heard.said()
+    );
+}
+
+/// A backup refused beside one starts it again as it does the rest, and one that did not
+/// start is named with what else is down.
+#[tokio::test]
+async fn a_refused_backup_starts_the_container_the_stack_does_not_hold_again() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let ctx = machine(&runner);
+    let Ok(manifest) = crate::test_support::stack().manifest() else {
+        unreachable!("the carried stack has a manifest");
+    };
+
+    let problem = not_captured(&ctx, &manifest, &["orphan"]).await;
+
+    assert_eq!(
+        problem.as_ref().map(|one| one.code),
+        Some(crate::error::codes::update::BACKUP_NOT_MADE)
+    );
+    assert!(
+        problem
+            .and_then(|one| one.cause)
+            .and_then(|cause| cause.detail)
+            .is_some_and(|detail| detail.contains("caddy")),
+        "the backup says what still runs"
+    );
+    assert_eq!(
+        asked(&runner).last(),
+        Some(&vec!["start".to_owned(), "id-orphan".to_owned()])
+    );
+}
+
+/// What ran before and does not run after a refused backup is named, whatever kept it down.
+#[tokio::test]
+async fn a_refused_backup_names_what_does_not_run_again() {
+    let runner = Arc::new(Recording::answering(Err(Failure::NotFound {
+        program: "docker".to_owned(),
+    })));
+    let heard = Arc::new(Heard::default());
+    let ctx = machine(&runner).with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
+    let Ok(manifest) = crate::test_support::stack().manifest() else {
+        unreachable!("the carried stack has a manifest");
+    };
+
+    let problem = not_captured(&ctx, &manifest, &["caddy", "gone"]).await;
+
+    assert_eq!(
+        problem.as_ref().map(|one| one.code),
+        Some(crate::error::codes::update::CAPTURE_LEFT_IT_DOWN)
+    );
+    assert!(
+        problem.is_some_and(|one| one.summary.ends_with(": gone")),
+        "only what does not run is named"
+    );
+    assert!(!heard.said().is_empty(), "the refused start is said");
+}
