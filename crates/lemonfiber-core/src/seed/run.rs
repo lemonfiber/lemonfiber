@@ -93,7 +93,7 @@ pub(crate) use fronting::{proxying, refront, republished_since, served};
 use identity::seed_request_identity;
 pub(crate) use managing::{managed_telling, managed_wirings};
 pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
-pub(crate) use rendering::rerender;
+pub(crate) use rendering::{follow, rerender};
 pub(crate) use reset::reset_connections;
 pub(crate) use restarting::answering;
 pub(crate) use securing::{secured, secured_by, securing_installed, would_restart, Secured};

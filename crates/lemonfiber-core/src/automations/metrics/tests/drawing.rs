@@ -1,11 +1,12 @@
 //! The dashboards generated from the stack, their files, the proof, and a dashboard drawn.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::service::{Dashboard, Panel};
 
 use super::super::reading::Kept;
+use super::super::scraping::{Declared, Emitted};
 use super::super::targets::Targets;
 use super::super::{dashboards, drawing, proving, store, woken, MetricsAction};
 use super::{answered, exporting, shown, target, RADARR, SONARR};
@@ -24,8 +25,22 @@ fn scraped(services: &[&str]) -> Targets {
     }
 }
 
-fn counted(service: &str, series: &str) -> BTreeMap<String, BTreeSet<String>> {
-    BTreeMap::from([(service.to_owned(), BTreeSet::from([series.to_owned()]))])
+/// What `service` emitted of `series`: whether it is a counter, and the labels that tell its
+/// lines apart.
+fn emitted(
+    service: &str,
+    series: &str,
+    counter: bool,
+    named_by: &[&str],
+) -> BTreeMap<String, Declared> {
+    let emitted = Emitted {
+        counter,
+        named_by: named_by.iter().map(|label| (*label).to_owned()).collect(),
+    };
+    BTreeMap::from([(
+        service.to_owned(),
+        Declared::from([(series.to_owned(), emitted)]),
+    )])
 }
 
 fn queries(dashboard: &Dashboard) -> Vec<&str> {
@@ -36,25 +51,104 @@ fn queries(dashboard: &Dashboard) -> Vec<&str> {
         .collect()
 }
 
+fn titles(dashboard: &Dashboard) -> Vec<&str> {
+    dashboard
+        .panels
+        .iter()
+        .map(|panel| panel.title.as_str())
+        .collect()
+}
+
+#[test]
+fn a_series_is_drawn_a_line_for_each_value_of_what_tells_its_lines_apart() {
+    for (counter, named_by, query) in [
+        (false, vec!["name"], "max by (name) (sonarr_queue_total)"),
+        (
+            true,
+            vec!["handler", "server"],
+            "sum by (handler, server) (rate(sonarr_queue_total[5m])) * 60",
+        ),
+    ] {
+        let generated = dashboards::generated(
+            &scraped(&[SONARR]),
+            &emitted(SONARR, "sonarr_queue_total", counter, &named_by),
+        );
+        assert_eq!(generated.get(1).map(queries), Some(vec![query]));
+    }
+}
+
+#[test]
+fn a_panel_is_titled_in_the_words_of_its_series_name_with_its_unit() {
+    for (service, series, counter, title) in [
+        (
+            "gatus",
+            "gatus_results_duration_seconds",
+            false,
+            "Results duration, in seconds",
+        ),
+        ("gatus", "gatus_results_total", true, "Results, per minute"),
+        (
+            "jellyfin",
+            "lemonfiber_jellyfin_library_items",
+            false,
+            "Library items",
+        ),
+        (
+            "cross-seed",
+            "cross_seed_disk_bytes",
+            false,
+            "Disk, in bytes",
+        ),
+        (
+            "cross-seed",
+            "cross_seed_busy_seconds_total",
+            true,
+            "Busy, in seconds, per minute",
+        ),
+        ("navidrome", "media_scan_last", false, "Media scan last"),
+        ("gatus", "gatus_", false, "gatus_"),
+    ] {
+        let mut targets = scraped(&[service]);
+        for target in &mut targets.scraped {
+            target.metrics = super::exporter(9707, &[series]);
+        }
+        let generated = dashboards::generated(&targets, &emitted(service, series, counter, &[]));
+        assert_eq!(generated.get(1).map(titles), Some(vec![title]));
+    }
+}
+
 #[test]
 fn the_stack_dashboard_comes_first_and_each_target_has_one_drawing_a_counter_as_its_rate() {
     assert!(dashboards::generated(&Targets::default(), &BTreeMap::new()).is_empty());
 
     let generated = dashboards::generated(
         &scraped(&[SONARR, dashboards::STACK]),
-        &counted(SONARR, "sonarr_queue_total"),
+        &emitted(SONARR, "sonarr_queue_total", true, &[]),
     );
     let names: Vec<&str> = generated.iter().map(|one| one.name.as_str()).collect();
     assert_eq!(names, vec![dashboards::STACK, SONARR]);
     let [stack, sonarr] = generated.as_slice() else {
         unreachable!("{names:?}")
     };
-    assert_eq!(queries(stack), vec!["up", "scrape_duration_seconds"]);
-    assert_eq!(queries(sonarr), vec!["rate(sonarr_queue_total[5m])"]);
     assert_eq!(
-        sonarr.panels.first().map(|panel| panel.title.as_str()),
-        Some("sonarr_queue_total")
+        queries(stack),
+        vec![
+            "max by (job) (up)",
+            "max by (job) (scrape_duration_seconds)"
+        ]
     );
+    assert_eq!(
+        titles(stack),
+        vec![
+            "Answered the last scrape (1 is up, 0 is down)",
+            "Time the last scrape took, in seconds"
+        ]
+    );
+    assert_eq!(
+        queries(sonarr),
+        vec!["sum by (job) (rate(sonarr_queue_total[5m])) * 60"]
+    );
+    assert_eq!(titles(sonarr), vec!["Sonarr queue, per minute"]);
 
     let uncounted = dashboards::generated(&scraped(&[SONARR]), &BTreeMap::new());
     assert_eq!(
@@ -69,13 +163,17 @@ fn a_dashboard_is_named_and_titled_as_its_target_is_drawn_and_counted_as_it_is_s
     for target in &mut targets.scraped {
         "sonarr".clone_into(&mut target.drawn_as);
     }
-    let generated = dashboards::generated(&targets, &counted(SONARR, "sonarr_queue_total"));
+    let generated =
+        dashboards::generated(&targets, &emitted(SONARR, "sonarr_queue_total", true, &[]));
     let sonarr = generated.get(1).unwrap_or_else(|| unreachable!());
     assert_eq!(
         (sonarr.name.as_str(), sonarr.title.as_str()),
         ("sonarr", "sonarr")
     );
-    assert_eq!(queries(sonarr), vec!["rate(sonarr_queue_total[5m])"]);
+    assert_eq!(
+        queries(sonarr),
+        vec!["sum by (job) (rate(sonarr_queue_total[5m])) * 60"]
+    );
 }
 
 #[test]
@@ -207,9 +305,12 @@ async fn a_wake_keeps_the_counters_writes_the_dashboards_and_the_read_names_what
     let kept = store::at(&ctx).unwrap_or_else(|| unreachable!());
     let mut open = store::Open::default();
     woken(&ctx, Some(&kept), &mut open).await;
+    let said = store::emitted(&kept).remove(SONARR).unwrap_or_default();
     assert_eq!(
-        store::counters(&kept),
-        counted(SONARR, "sonarr_queue_total")
+        said.iter()
+            .map(|(series, said)| (series.as_str(), said.counter, said.named_by.len()))
+            .collect::<Vec<_>>(),
+        vec![("sonarr_gone", false, 0), ("sonarr_queue_total", true, 0)]
     );
 
     let report = shown(&ctx, MetricsAction::Show)
@@ -227,7 +328,10 @@ async fn a_wake_keeps_the_counters_writes_the_dashboards_and_the_read_names_what
     };
     assert_eq!(
         sonarr.empty,
-        vec!["sonarr_queue_total".to_owned(), "sonarr_gone".to_owned()]
+        vec![
+            "Sonarr queue, per minute".to_owned(),
+            "Sonarr gone".to_owned()
+        ]
     );
     assert_eq!(report.renderer, None);
     assert_eq!(report.proof.state, ProofState::Unproven);
@@ -298,7 +402,7 @@ async fn a_dashboard_is_drawn_by_its_name_over_a_range_within_the_days_kept() {
     let Some(up) = drawn.panels.first() else {
         unreachable!("{drawn:?}")
     };
-    assert_eq!(up.query, "up");
+    assert_eq!(up.query, "max by (job) (up)");
     assert_eq!(up.why, None);
     let values: BTreeMap<&str, f64> = up
         .series

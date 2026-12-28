@@ -2,12 +2,14 @@
 //! engine published on loopback, every sample labelled with the target's `job` and `instance`,
 //! and beside them `up` and `scrape_duration_seconds`.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use lemonfiber_metrics::exposition;
-use lemonfiber_metrics::labels::{Labels, NAME};
+use lemonfiber_metrics::labels::{self, Labels, NAME};
+use serde::{Deserialize, Serialize};
 
+use super::lines::named_by;
 use super::targets::Target;
 use crate::app::Ctx;
 use crate::ports::http::{Method, Request};
@@ -16,10 +18,10 @@ use crate::ports::http::{Method, Request};
 pub(super) const DEADLINE: Duration = Duration::from_secs(10);
 
 /// The label a sample's target is named by.
-const JOB: &str = "job";
+pub(super) const JOB: &str = "job";
 
 /// The label a sample's exporter is named by, where it answers inside the stack.
-const INSTANCE: &str = "instance";
+pub(super) const INSTANCE: &str = "instance";
 
 /// What a label an exporter set itself is kept under where the target sets one of the same name.
 const EXPORTED: &str = "exported_";
@@ -30,6 +32,18 @@ pub(super) const UP: &str = "up";
 /// The series how long a target's scrape took is kept under.
 pub(super) const DURATION: &str = "scrape_duration_seconds";
 
+/// What a page says of one series its target declares.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Emitted {
+    /// Whether it is typed `counter`.
+    pub(super) counter: bool,
+    /// The labels that tell its lines apart; none where it has one line.
+    pub(super) named_by: Vec<String>,
+}
+
+/// What a page says of every series its target declares, by the series' name.
+pub(super) type Declared = BTreeMap<String, Emitted>;
+
 /// What one scrape read.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Scraped {
@@ -37,8 +51,8 @@ pub(super) struct Scraped {
     pub(super) samples: Vec<(Labels, f64, Option<i64>)>,
     /// Why the target did not answer, where it did not.
     pub(super) failed: Option<String>,
-    /// Each series the target declares that its page types `counter`, where it answered.
-    pub(super) counters: Option<BTreeSet<String>>,
+    /// What its page says of each series it declares, where it answered.
+    pub(super) emitted: Option<Declared>,
 }
 
 /// The labels of `target`'s own series `name`.
@@ -50,15 +64,21 @@ pub(super) fn own(target: &Target, name: &str) -> Labels {
     ])
 }
 
-/// `target` scraped.
-pub(super) async fn scraped(ctx: &Ctx, target: &Target) -> Scraped {
+/// `target` scraped, the lines of each series it declares named as they were `before` where
+/// that still tells them apart.
+pub(super) async fn scraped(ctx: &Ctx, target: &Target, before: Option<&Declared>) -> Scraped {
     let began = tokio::time::Instant::now();
     let page = read(ctx, target).await;
     let took = began.elapsed().as_secs_f64();
-    let (up, page, failed, counters) = match page {
+    let (up, read, failed, emitted) = match page {
         Ok(page) => {
-            let counters = counted(target, &page.kinds);
-            (1.0, page.samples, None, Some(counters))
+            let read: Vec<_> = page
+                .samples
+                .into_iter()
+                .map(|sample| (labelled(sample.labels, target), sample.value, sample.at_ms))
+                .collect();
+            let emitted = declared(target, &page.kinds, &read, before);
+            (1.0, read, None, Some(emitted))
         }
         Err(why) => (0.0, Vec::new(), Some(why), None),
     };
@@ -66,28 +86,42 @@ pub(super) async fn scraped(ctx: &Ctx, target: &Target) -> Scraped {
         (own(target, UP), up, None),
         (own(target, DURATION), took, None),
     ];
-    samples.extend(
-        page.into_iter()
-            .map(|sample| (labelled(sample.labels, target), sample.value, sample.at_ms)),
-    );
+    samples.extend(read);
     Scraped {
         samples,
         failed,
-        counters,
+        emitted,
     }
 }
 
-/// Each series `target` declares that `kinds` types `counter`.
-fn counted(
+/// What the page typed as `kinds` and `read` as samples says of each series `target` declares,
+/// its lines named as they were `before` where that still tells them apart.
+fn declared(
     target: &Target,
-    kinds: &std::collections::BTreeMap<String, exposition::Kind>,
-) -> BTreeSet<String> {
+    kinds: &BTreeMap<String, exposition::Kind>,
+    read: &[(Labels, f64, Option<i64>)],
+    before: Option<&Declared>,
+) -> Declared {
     target
         .metrics
         .series
         .iter()
-        .filter(|name| exposition::kind_of(kinds, name) == exposition::Kind::Counter)
-        .cloned()
+        .map(|series| {
+            let lines: Vec<&Labels> = read
+                .iter()
+                .map(|(labels, _, _)| labels)
+                .filter(|labels| labels::name(labels) == Some(series))
+                .collect();
+            let named = before
+                .and_then(|before| before.get(series))
+                .map(|before| before.named_by.as_slice())
+                .unwrap_or_default();
+            let emitted = Emitted {
+                counter: exposition::kind_of(kinds, series) == exposition::Kind::Counter,
+                named_by: named_by(&lines, named),
+            };
+            (series.clone(), emitted)
+        })
         .collect()
 }
 

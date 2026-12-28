@@ -175,3 +175,26 @@ async fn regenerating_provisions_the_renderer_whole_with_a_key_kept_as_its_diges
         Some(format!("https://lemonfiber.example:8471{QUERY}"))
     );
 }
+
+#[tokio::test]
+async fn a_scrape_that_changes_the_dashboards_hands_them_to_the_renderer_and_the_next_does_not() {
+    let (_project, ctx, http) = rendering(
+        "metrics-rendered-followed",
+        vec![
+            (PROVISION, answered(&Handed::Changed)),
+            (DASHBOARDS, answered(&Vec::<Dashboard>::new())),
+        ],
+        true,
+    );
+    assert!(shown(&ctx, MetricsAction::Regenerate).await.is_some());
+    let provisioned = || asked_at(&http.requests(), PROVISION).len();
+    assert_eq!(provisioned(), 1);
+    let kept = store::at(&ctx).unwrap_or_else(|| unreachable!());
+    let mut open = store::Open::default();
+
+    woken(&ctx, Some(&kept), &mut open).await;
+    assert_eq!(provisioned(), 2);
+
+    woken(&ctx, Some(&kept), &mut open).await;
+    assert_eq!(provisioned(), 2);
+}

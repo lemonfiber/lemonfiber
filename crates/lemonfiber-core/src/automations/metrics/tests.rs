@@ -21,6 +21,7 @@ use crate::test_support::{a_placed, an_installed, Reporting};
 use crate::topology::{Placed, Topology};
 
 mod drawing;
+mod lines;
 mod naming;
 mod provisioning;
 mod querying;
@@ -377,7 +378,7 @@ async fn scraping_says_why_each_target_could_not_be_read() {
             "its exporter's page could not be read: line 1: 9bad is no series name",
         ),
     ] {
-        let scraped = scraping::scraped(&ctx, &target("one", published_by)).await;
+        let scraped = scraping::scraped(&ctx, &target("one", published_by), None).await;
         assert_eq!(scraped.failed.as_deref(), Some(says), "{published_by}");
         assert_eq!(
             scraped.samples.first().map(|(_, value, _)| *value),
