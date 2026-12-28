@@ -21,6 +21,7 @@ use lemonfiber_ports::filesystem::{
 pub struct Remembering {
     held: Mutex<HashMap<PathBuf, String>>,
     fixed: AtomicBool,
+    leaving: Mutex<Option<PathBuf>>,
     written: Mutex<Option<SystemTime>>,
 }
 
@@ -44,6 +45,14 @@ impl Remembering {
     /// Remove nothing from now on, as where a directory may be read and not written.
     pub fn fix(&self) {
         self.fixed.store(true, Ordering::Relaxed);
+    }
+
+    /// Have the file at `path` read once more and then gone, as where another run takes it
+    /// away between two looks.
+    pub fn leave(&self, path: &Path) {
+        if let Ok(mut leaving) = self.leaving.lock() {
+            *leaving = Some(path.to_path_buf());
+        }
     }
 
     /// `contents` put at `path`, as a write would put it.
@@ -81,7 +90,7 @@ impl FileSystem for Remembering {
     }
 
     async fn read(&self, path: &Path) -> Option<String> {
-        self.at(path)
+        read(self, path)
     }
 
     async fn write(&self, path: &Path, contents: &str) {
@@ -91,6 +100,20 @@ impl FileSystem for Remembering {
     async fn ownership(&self, _path: &Path) -> Option<Ownership> {
         None
     }
+}
+
+/// How `Remembering` answers `read`.
+fn read(fake: &Remembering, path: &Path) -> Option<String> {
+    let held = fake.at(path);
+    let left = fake
+        .leaving
+        .lock()
+        .ok()
+        .and_then(|mut leaving| leaving.take_if(|one| one.as_path() == path));
+    if left.is_some() {
+        remove(fake, path);
+    }
+    held
 }
 
 /// How `Remembering` answers `remove`.

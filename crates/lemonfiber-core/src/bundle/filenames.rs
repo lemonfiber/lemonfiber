@@ -41,17 +41,13 @@ pub(super) fn named(line: &str) -> Vec<Named> {
     let mut found: Vec<Named> = Vec::new();
     for end in ends(line) {
         let after = found.last().map_or(0, |one| one.at.end);
-        let Some(before) = line.get(after..end) else {
-            continue;
-        };
+        let before = line.get(after..end).unwrap_or_default();
         let closing = line.get(end..).and_then(|rest| rest.chars().next());
         let enclosed = closing.and_then(|closing| enclosing(before, closing));
         let start = enclosed
             .or_else(|| path_start(before))
             .unwrap_or_else(|| separated(before));
-        let Some(name) = before.get(start..) else {
-            continue;
-        };
+        let name = before.get(start..).unwrap_or_default();
         let lead = name.len() - name.trim_start().len();
         let name = name.trim_start();
         let last = name.rfind(['/', '\\']);
