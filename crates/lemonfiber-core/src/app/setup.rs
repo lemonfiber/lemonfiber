@@ -236,6 +236,15 @@ fn clear_progress(paths: &Paths) {
 /// Setup only asks what applies here, so a rejection means a prompt offered a
 /// choice it should not have; the rejected answer names which in the detail.
 fn does_not_apply(rejected: Rejected) -> Problem {
+    if rejected == Rejected::ServiceUserIsRoot {
+        let (why, instead) = crate::wizard::not_as_root();
+        return Problem::new(
+            DOES_NOT_APPLY,
+            "The services do not run as root",
+            format!("{why}. The answer was not recorded, and nothing has been applied."),
+            Remedy::new(instead),
+        );
+    }
     Problem::new(
         DOES_NOT_APPLY,
         "An answer does not apply on this platform",

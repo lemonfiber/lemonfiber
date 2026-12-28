@@ -156,4 +156,16 @@ codes! {
             command the diagnosis gives.",
         household: fault,
     }
+    /// Raised where the settings name 0 as the user or the group the services run as.
+    SERVICES_AS_ROOT = "CONFIG-14" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "0 is root. Each service that runs as the operator's user and group would run \
+            with root's rights over everything it is given, so a fault in one of them reaches \
+            your whole library and its own configuration as root.",
+        remedy: "Set PUID and PGID to the number of an ordinary user and group with lemonfiber \
+            config set.",
+        household: fault,
+    }
 }

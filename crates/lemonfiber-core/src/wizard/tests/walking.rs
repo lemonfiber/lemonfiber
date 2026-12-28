@@ -168,6 +168,25 @@ fn a_container_user_is_refused_where_ownership_is_mapped_away() {
 }
 
 #[test]
+fn root_is_refused_as_the_user_or_the_group_the_services_run_as() {
+    let mut wizard = on_native_linux();
+    for root in [(0, 0), (1000, 0), (0, 1000)] {
+        assert_eq!(
+            wizard.answer(Answer::ServiceUser(Some(root))),
+            Err(super::super::Rejected::ServiceUserIsRoot)
+        );
+    }
+    assert_eq!(wizard.answers().service_user, ContainerUser::Unanswered);
+
+    let (why, instead) = super::super::not_as_root();
+    assert!(why.contains("0 is root"));
+    assert!(
+        !instead.contains(" 0:") && !instead.contains(":0"),
+        "{instead}"
+    );
+}
+
+#[test]
 fn a_native_media_server_is_refused_where_it_buys_nothing() {
     let mut linux = on_native_linux();
     assert_eq!(

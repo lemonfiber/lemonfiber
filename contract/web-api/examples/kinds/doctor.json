@@ -80,6 +80,18 @@
         }
       },
       {
+        "category": "config",
+        "check": "config.service-user",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "The services run as an ordinary user",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
         "category": "environment",
         "check": "environment.autostart",
         "origin": {

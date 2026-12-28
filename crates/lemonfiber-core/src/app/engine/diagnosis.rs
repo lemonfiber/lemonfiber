@@ -411,6 +411,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(crate::doctor::rootless::RootlessCheck::new(
             ctx.seams.engine.clone(),
         )),
+        Box::new(crate::doctor::root_user::RootUserCheck::of(ctx)),
         Box::new(autostart),
         Box::new(bindings),
         Box::new(storage),

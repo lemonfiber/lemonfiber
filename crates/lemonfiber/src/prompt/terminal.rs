@@ -19,7 +19,7 @@ use lemonfiber_core::platform::Environment;
 use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::storage::COPY_CONSEQUENCE;
-use lemonfiber_core::wizard::{House, Library};
+use lemonfiber_core::wizard::{is_root, not_as_root, House, Library};
 use lemonfiber_core::zone::Zone;
 
 use super::{Answers, CredentialChoice, Prompt, ProviderEntry};
@@ -312,11 +312,18 @@ impl Prompt for Terminal {
 
     fn service_user(&self) -> Option<(u32, u32)> {
         say!("\nThe containers can run as a chosen user, so the files they create are yours.");
-        parse_ids(
-            &self
-                .answers
-                .ask("User and group as UID:GID, or blank to keep the image default:"),
-        )
+        loop {
+            let given = parse_ids(
+                &self
+                    .answers
+                    .ask("User and group as UID:GID, or blank to keep the image default:"),
+            );
+            if !given.is_some_and(is_root) {
+                return given;
+            }
+            let (why, instead) = not_as_root();
+            say!("{why}. {instead}.");
+        }
     }
 
     fn indexer_protocol(&self) -> Option<IndexerProtocol> {

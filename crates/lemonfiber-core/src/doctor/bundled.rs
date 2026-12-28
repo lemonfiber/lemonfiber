@@ -36,6 +36,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "config.left-by-root",
     "config.overlay",
     "config.overlay-retired",
+    "config.service-user",
     "credentials.",
     "credentials.indexer",
     "credentials.withheld",

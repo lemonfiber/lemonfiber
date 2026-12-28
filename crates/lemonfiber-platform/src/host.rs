@@ -197,5 +197,20 @@ fn inside_wsl(root: &Path) -> bool {
     })
 }
 
+/// The user and group this process runs as; nobody where the platform numbers none.
+#[cfg(unix)]
+#[must_use]
+pub fn running_as() -> Option<(u32, u32)> {
+    let (user, group) = (rustix::process::geteuid(), rustix::process::getegid());
+    Some((user.as_raw(), group.as_raw()))
+}
+
+/// The user and group this process runs as; nobody where the platform numbers none.
+#[cfg(not(unix))]
+#[must_use]
+pub const fn running_as() -> Option<(u32, u32)> {
+    None
+}
+
 #[cfg(test)]
 mod tests;

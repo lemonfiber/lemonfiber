@@ -204,6 +204,9 @@ impl Wizard {
                 if user.is_some() && !self.environment.ownership_is_real() {
                     return Err(Rejected::ServiceUserNotApplicable);
                 }
+                if user.is_some_and(is_root) {
+                    return Err(Rejected::ServiceUserIsRoot);
+                }
                 self.progress.answers.service_user = user.into();
             }
             Answer::Library(Library::Native) if !self.environment.offers_native_media_server() => {
@@ -406,6 +409,25 @@ impl Wizard {
         }
         Plan { settings }
     }
+}
+
+/// Whether a user or group the services would run as is root's.
+#[must_use]
+pub const fn is_root((uid, gid): (u32, u32)) -> bool {
+    uid == 0 || gid == 0
+}
+
+/// Why the services do not run as root, and what to give instead: whoever runs setup, or the
+/// user a stack of root's runs its services as where that is root.
+#[must_use]
+pub fn not_as_root() -> (String, String) {
+    let ordinary = lemonfiber_platform::host::running_as().filter(|user| !is_root(*user));
+    let (uid, gid) = ordinary.unwrap_or(crate::plugin::adapting::HANDED_TO);
+    (
+        "0 is root, and each service would run with root's rights over everything it is given"
+            .to_owned(),
+        format!("Give the number of an ordinary user and group, such as {uid}:{gid}"),
+    )
 }
 
 #[cfg(test)]

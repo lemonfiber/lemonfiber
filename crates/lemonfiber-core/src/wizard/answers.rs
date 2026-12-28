@@ -377,4 +377,6 @@ pub enum Rejected {
     /// A container user was given where ownership is mapped away, so it would have
     /// no observable effect.
     ServiceUserNotApplicable,
+    /// Root was given as the user or the group the services run as.
+    ServiceUserIsRoot,
 }

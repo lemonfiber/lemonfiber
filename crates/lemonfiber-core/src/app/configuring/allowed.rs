@@ -85,10 +85,12 @@ async fn declared(stack: Source) -> Vec<String> {
 fn identity(key: &str, value: &str) -> Option<String> {
     match value.parse::<u32>() {
         Ok(id) if id != 0 => None,
-        _ => Some(format!(
-            "{key} has to be the number of an ordinary user or group: 0 is root, and the \
-             services would run with root's rights over everything they are given"
-        )),
+        _ => {
+            let (why, instead) = crate::wizard::not_as_root();
+            Some(format!(
+                "{key} has to be the number of an ordinary user or group: {why}. {instead}"
+            ))
+        }
     }
 }
 

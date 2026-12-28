@@ -52,6 +52,7 @@ pub mod providers;
 pub(crate) mod proxying;
 pub mod releases;
 pub(crate) mod requested;
+pub(crate) mod root_user;
 pub(crate) mod rootless;
 pub mod scheduled;
 pub mod seasons;
