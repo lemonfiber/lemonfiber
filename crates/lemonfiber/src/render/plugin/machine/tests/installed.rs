@@ -460,6 +460,65 @@ fn the_listing_says_what_each_plugin_is_doing() {
     assert!(!said.contains("not this plugin's"));
 }
 
+/// A secret only the operator holds that the plugin's adapter runs without is named with
+/// what it is for and what gives it, by the install and by the plugin's own page alike;
+/// one nothing is handed is only said to be held.
+#[test]
+fn what_an_adapter_runs_without_is_named_with_why_and_the_command_that_gives_it() {
+    let mut would = recorded("komga", None);
+    let secret = |id: &str| lemonfiber_core::plugin::Secret {
+        serves: None,
+        id: id.to_owned(),
+        of: "komga".to_owned(),
+        why: "Announce to your trackers".to_owned(),
+        minted: false,
+        was: None,
+        needs: lemonfiber_manifest::container::choices::Needs::new(),
+        needed_to_start: false,
+        lapses_s: None,
+        captured: false,
+    };
+    would.declared.secrets = vec![secret("tracker-keys"), secret("unhanded")];
+    for placed in &mut would.services {
+        placed
+            .upstream
+            .insert("tracker_keys".to_owned(), "tracker-keys".to_owned());
+    }
+    let service = would
+        .services
+        .first()
+        .map(|placed| placed.service.clone())
+        .unwrap_or_default();
+    let said = super::super::answering::offered(&would).text();
+    assert!(
+        said.contains("What it takes where you give it, and runs without otherwise:"),
+        "{said}"
+    );
+    assert!(
+        said.contains(&format!(
+            "tracker-keys, for {service} — Announce to your trackers"
+        )),
+        "{said}"
+    );
+    assert!(
+        said.contains("lemonfiber settings secret komga:tracker-keys"),
+        "{said}"
+    );
+    assert!(!said.contains("unhanded"), "{said}");
+    let listed = installs(&listing(vec![would])).text();
+    assert!(
+        listed.contains(
+            "takes      tracker-keys where you give it, with lemonfiber settings secret \
+             komga:tracker-keys"
+        ),
+        "{listed}"
+    );
+    assert!(!listed.contains("takes      unhanded"), "{listed}");
+    assert!(super::super::answering::offered(&recorded("bare", None))
+        .text()
+        .is_empty());
+}
+
 /// A reviewed plugin says so and what signed it, and one row it adds is counted in the
 /// singular.
 #[test]

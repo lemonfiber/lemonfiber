@@ -5,8 +5,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::{
-    bundled_at, downloading, fills, live, pinned_in, read, read_with, root, strings, Pinned, ARM,
-    ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, SOURCES, TREE, WORKFLOW,
+    bundled_at, downloading, fills, installed_by_no_arm, live, pinned_in, read, read_with, root,
+    strings, Pinned, ARM, ASKING, BUNDLE, BUNDLED_RUN, CLAIMABLE, CURATES, FURTHER, GUARDED,
+    GUARDS, NAMED, OFFERED, ORIGINS, SOURCES, TREE, WORKFLOW,
 };
 
 /// Whether `revision` is a full commit, written as git writes it.
@@ -322,4 +323,57 @@ fn the_workflow_runs_one_job_for_every_arm_and_no_other() {
     run.sort_unstable();
     arms.sort_unstable();
     assert_eq!(run, arms);
+}
+
+#[test]
+fn a_plugin_is_installed_by_no_arm_until_one_names_it() {
+    let read = read_with(&root().join(BUNDLE));
+    assert!(read.is_ok(), "{read:?}");
+    let Ok((mut pinned, bundle)) = read else {
+        return;
+    };
+    for id in installed_by_no_arm(&pinned, &bundle) {
+        assert!(
+            pinned_in(&bundle, "offered", &id).is_some(),
+            "{id} is not offered"
+        );
+        assert!(
+            pinned
+                .substitute
+                .iter()
+                .all(|one| one.plugin != id && one.stands_in_for != id),
+            "an arm installs {id}"
+        );
+    }
+    let before = installed_by_no_arm(&pinned, &bundle);
+    pinned.substitute.clear();
+    let without_arms = installed_by_no_arm(&pinned, &bundle);
+    assert!(without_arms.len() > before.len(), "{without_arms:?}");
+    assert!(before.iter().all(|id| without_arms.contains(id)));
+}
+
+#[test]
+fn the_workflow_makes_each_run_of_what_the_bundle_holds_and_no_other() {
+    let written = std::fs::read_to_string(root().join(WORKFLOW)).unwrap_or_default();
+    let workflow: serde_norway::Value = serde_norway::from_str(&written).unwrap_or_default();
+    let job = workflow.get("jobs").and_then(|jobs| jobs.get("bundled"));
+    let mut runs: Vec<&str> = job
+        .and_then(|job| job.get("strategy"))
+        .and_then(|strategy| strategy.get("matrix"))
+        .and_then(|matrix| matrix.get("run"))
+        .and_then(serde_norway::Value::as_sequence)
+        .into_iter()
+        .flatten()
+        .filter_map(serde_norway::Value::as_str)
+        .collect();
+    runs.sort_unstable();
+    assert_eq!(runs, [GUARDED, OFFERED]);
+    let named = job
+        .and_then(|job| job.get("steps"))
+        .and_then(serde_norway::Value::as_sequence)
+        .into_iter()
+        .flatten()
+        .filter_map(|step| step.get("env").and_then(|env| env.get(BUNDLED_RUN)))
+        .count();
+    assert_eq!(named, 1, "{WORKFLOW}");
 }

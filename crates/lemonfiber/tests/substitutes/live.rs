@@ -22,6 +22,7 @@ mod hydra;
 mod importing;
 mod member;
 mod news;
+pub mod offering;
 pub mod serving;
 mod site;
 pub mod solving;
