@@ -176,10 +176,10 @@ fn a_closed_project_is_reached_from_this_machine_alone() {
     assert_eq!(
         ports,
         vec![
-            "127.0.0.1:8096:8096",
             "127.0.0.1:80:81",
             "127.0.0.1::9",
-            "0.0.0.0:7:7"
+            "0.0.0.0:7:7",
+            "127.0.0.1:8096:8096"
         ],
         "{closed}"
     );
