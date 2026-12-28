@@ -315,6 +315,43 @@ async fn a_claim_recipe_that_does_not_hold_leaves_the_record_and_the_claim_and_r
     assert!(!held.asked_for(CLAIM));
 }
 
+/// An install refused once it is recorded says the proxy's ports it could not renew aloud: its
+/// answer is the refusal, which names only what stopped it.
+#[tokio::test]
+async fn an_install_refused_once_recorded_says_the_ports_it_could_not_renew() {
+    let http = answering_claims(&["", "ours"], "ours", 500);
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let mut ctx = claimed_over("claim-recipe-ports", &http)
+        .with_narrator(heard.clone() as Arc<dyn crate::ports::Narrator>);
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
+            .publishing(&[("komga-adapter", "127.0.0.1", 8080)])
+            .alongside(
+                Reporting::holding(&["caddy"], Lifecycle::Running, Health::Unhealthy).labelled(
+                    "caddy",
+                    Some("another entry"),
+                    &[],
+                ),
+            ),
+    );
+
+    let failed = installing(
+        &ctx,
+        &source("claim-ports", &format!("{}{FURNISH}", claiming())),
+    )
+    .await
+    .err();
+
+    assert_eq!(failed.map(|one| one.code), Some(STEP_FAILED));
+    assert_eq!(counted(reading(&ctx).await), Some(1), "it stays installed");
+    let said = heard.said().join("\n");
+    assert!(
+        said.contains("The ports caddy publishes did not come through")
+            && said.contains("lemonfiber up"),
+        "{said}"
+    );
+}
+
 #[tokio::test]
 async fn a_seed_that_only_says_what_it_would_do_or_cannot_read_its_record_runs_no_claim_recipe() {
     let open = answering_claims(&["", "open"], "ours", 200);
