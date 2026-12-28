@@ -9,7 +9,7 @@
 //! lemonfiber sends the file nowhere. Where it is *written* is the one question a
 //! caller with no filesystem in front of it cannot answer for itself, so
 //! [`Destination`] carries the answers rather than leaving a path to be supplied by
-//! whoever is asking — and [`held`] is the other half of that for the caller with no
+//! whoever is asking — and `held` is the other half of that for the caller with no
 //! filesystem: a bundle it asked for, handed back to it whole, because being handed
 //! the file is what a browser has instead of a path to keep it at.
 

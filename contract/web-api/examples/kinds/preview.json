@@ -30,11 +30,11 @@
         "plugin": "calibre-web-automated"
       },
       {
-        "offer": "5252e733811fc5dcd037ca70d18df062-c1f3bfc7-90bd3b5a-12ef0c0a-d202ef8d",
+        "offer": "763a9ac96cde9ddc736e2d99e812cf5f-c1f3bfc7-90bd3b5a-12ef0c0a-d202ef8d",
         "plugin": "decline"
       },
       {
-        "offer": "294f1f5e7bbe9745ad3b228dff2bd1f2-9179b4de-90bd3b5a-a50794fa-d202ef8d",
+        "offer": "2ad2c22768c67d7d1eb016f36c4e522f-9179b4de-90bd3b5a-a50794fa-d202ef8d",
         "plugin": "navidrome"
       },
       {
@@ -42,7 +42,7 @@
         "plugin": "door"
       },
       {
-        "offer": "8da48d48abf950ab20ec9b3694062d57-2b94e7f4-90bd3b5a-f5713cff-d202ef8d",
+        "offer": "b61a3a549cef9398d918eb374822d391-2b94e7f4-90bd3b5a-f5713cff-d202ef8d",
         "plugin": "request-gate"
       },
       {
@@ -50,7 +50,7 @@
         "plugin": "seerr"
       }
     ],
-    "offer": "b4e73a59",
+    "offer": "b91c109c",
     "profiles": [
       "media",
       "notify",

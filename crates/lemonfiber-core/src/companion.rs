@@ -9,7 +9,7 @@
 //! admits nobody; the phone still signs in with the operator's own password.
 //!
 //! Three things are kept beside the configuration for it, in their own directory: the
-//! [`certificate`] the surface presents when it is served encrypted, the stack's
+//! [`certificate`](crate::certificate) the surface presents when it is served encrypted, the stack's
 //! [`identifier`], and how the surface was last [`served`] — the port being the one part
 //! of the address nothing but a serving run knows.
 
@@ -205,7 +205,7 @@ const COMPARABLE: &[u8; 32] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 ///
 /// SHA-256 over the fingerprint as its sixty-four lower-case hex characters, and the
 /// first sixteen bytes of that digest, each modulo thirty-two, as an index into
-/// [`COMPARABLE`]. The phone derives it the same way, so the two agree exactly when the
+/// `COMPARABLE`. The phone derives it the same way, so the two agree exactly when the
 /// fingerprints do.
 #[must_use]
 pub fn comparable(fingerprint: &str) -> String {

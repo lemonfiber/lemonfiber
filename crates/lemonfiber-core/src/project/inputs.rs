@@ -2,6 +2,7 @@
 //! settled between them, every link by name, and the service that guards the household's
 //! streams.
 
+use lemonfiber_contract::capabilities::dashboard::show;
 use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_contract::capabilities::request::gate as request_gate;
@@ -216,6 +217,13 @@ pub(super) fn read(
     }
     let (mut asks, links) = joined(settled, &vias);
     asks.extend(fronted(installed, fill(front::CAPABILITY)));
+    if let Some(page) = fill(show::CAPABILITY) {
+        let checked: Vec<String> = showing::checked(manifest, installed, chosen)
+            .into_iter()
+            .filter(|id| members.iter().any(|member| member.id == *id))
+            .collect();
+        asks = showing::joining(asks, checked, &page);
+    }
     Inputs {
         members,
         asks,
@@ -369,7 +377,7 @@ pub(crate) fn written<'a>(
     manifest: &'a Manifest,
     installed: &'a [Installed],
 ) -> impl Iterator<Item = &'a Service> {
-    written_trusting(manifest, installed, crate::plugin::first_party::EMBEDDED).filter(
+    written_trusting(manifest, installed, crate::plugin::first_party::TRUSTED).filter(
         move |service| {
             installed
                 .iter()
@@ -393,7 +401,7 @@ pub(crate) fn written_trusting<'a>(
 /// part's service taking its id, the one kind of service that stands in for the stack's,
 /// so no other plugin can put the stack's service out by naming it.
 pub(crate) fn moved_in_place(installed: &[Installed], service: &str) -> bool {
-    moving(installed, service, crate::plugin::first_party::EMBEDDED).is_some()
+    moving(installed, service, crate::plugin::first_party::TRUSTED).is_some()
 }
 
 /// The plugin of `installed` that has moved in place of the stack's service `service`, as
@@ -460,6 +468,7 @@ fn upstream_of(installed: &[Installed], service: &str) -> String {
 
 mod holding;
 mod joining;
+mod showing;
 
 #[cfg(test)]
 mod tests;

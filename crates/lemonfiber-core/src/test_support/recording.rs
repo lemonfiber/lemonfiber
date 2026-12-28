@@ -137,3 +137,72 @@ pub(crate) fn woke(ctx: &crate::app::Ctx, job: &str) -> (bool, Option<String>) {
         .map(str::to_owned);
     (kept.get("completed").is_some(), why)
 }
+
+/// `plugin`, installed on `ctx`, recorded instead at the newest copy an earlier release
+/// shipped of it, then as `change` makes it.
+#[track_caller]
+pub(crate) fn aged(
+    ctx: &crate::app::Ctx,
+    plugin: &str,
+    change: impl Fn(&mut crate::plugin::Installed),
+) {
+    let earlier = lemonfiber_bundled::EARLIER
+        .iter()
+        .rfind(|one| one.first_party.plugin == plugin && one.withdrawn.is_none());
+    let mut register = crate::app::plugins::read_or_empty(ctx);
+    let installed = register
+        .installed()
+        .iter()
+        .find(|one| one.plugin == plugin)
+        .cloned();
+    let recorded = earlier.zip(installed).map(|(earlier, mut was)| {
+        earlier.first_party.manifest.clone_into(&mut was.manifest);
+        earlier.first_party.tree.clone_into(&mut was.tree);
+        earlier.release.clone_into(&mut was.version);
+        change(&mut was);
+        register.forget(plugin);
+        let kept = crate::app::plugins::kept_at(ctx);
+        register.record(was).is_ok() && crate::app::record::keep(kept.as_deref(), &register).is_ok()
+    });
+    assert_eq!(recorded, Some(true), "{plugin}");
+}
+
+/// What a plugin act on `plugin` came to, as a report says it: recorded where `landed`.
+pub(crate) fn a_plugin_act(plugin: &str, landed: bool) -> crate::plugin::Installs {
+    let would = crate::test_support::an_installed(plugin, Vec::new());
+    crate::plugin::Installs {
+        demand: None,
+        nonconforming: Vec::new(),
+        proof: None,
+        rehearsed: false,
+        agreement: None,
+        removal: None,
+        installed: Vec::new(),
+        install: Some(Box::new(crate::plugin::Install {
+            would,
+            recorded: landed,
+            changes: Vec::new(),
+            proofs: Vec::new(),
+            against: None,
+            verified: None,
+            overrides: Vec::new(),
+            reversed: None,
+            asks: Vec::new(),
+            contests: Vec::new(),
+            recipes_ran: Vec::new(),
+            awaits: Vec::new(),
+            ended: Vec::new(),
+            taking: Vec::new(),
+            granting: Vec::new(),
+            sharing: Vec::new(),
+            waiting: Vec::new(),
+            secured: None,
+        })),
+        update: None,
+        substituted: Vec::new(),
+        sources: Vec::new(),
+        unvetted: None,
+        guards: Vec::new(),
+        unproxied: false,
+    }
+}

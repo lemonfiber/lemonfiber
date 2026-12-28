@@ -45,8 +45,8 @@ pub enum HouseholdCommand {
     /// Refused where there is no room left on the disk, and said as the disk rather
     /// than as anybody's limit — raising a limit would change nothing.
     Approve {
-        /// The request, by the reference beside it: a number, tv-<n>, movies-<n>, music-<n>
-        /// or books-<n>.
+        /// The request, by the reference beside it: a number, `tv-<n>`,
+        /// `movies-<n>`, `music-<n>` or `books-<n>`.
         request: Reference,
     },
     /// Turn one waiting request down, saying why.
@@ -55,8 +55,8 @@ pub enum HouseholdCommand {
     /// asked that it was declined and carries no reason with it, so what you write here
     /// is yours to pass on.
     Decline {
-        /// The request, by the reference beside it: a number, tv-<n>, movies-<n>, music-<n>
-        /// or books-<n>.
+        /// The request, by the reference beside it: a number, `tv-<n>`,
+        /// `movies-<n>`, `music-<n>` or `books-<n>`.
         request: Reference,
         /// Why, in a few words.
         #[arg(long, required = true)]
@@ -397,6 +397,10 @@ pub enum Kept {
     Upkeep,
     /// The start that brings the stack back after this machine restarts.
     Boot,
+    /// The recorder of what the media server plays.
+    Playback,
+    /// The scraper of each exporter the stack declares.
+    Metrics,
 }
 
 /// What can be done about what this machine keeps running.
@@ -414,7 +418,8 @@ pub enum HostingCommand {
     /// would have said in one.
     Install {
         /// Which one: the guard on the data location, the clock on requests, the
-        /// hourly upkeep, or the start that brings the stack back after a restart.
+        /// hourly upkeep, the start that brings the stack back after a restart, the
+        /// recorder of what is played, or the scraper of what the services measure.
         what: Kept,
         /// The forms the guard stops if the data location is lost. The guard alone
         /// takes them. It is not installed a first time without them, and installed

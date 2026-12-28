@@ -40,7 +40,7 @@
       "type": "boolean"
     },
     "guards": {
-      "description": "Each of lemonfiber's own guards this run moved onto its plugin, or would move once\nconfirmed, for good and with no yes of its own; one it could not move stays on\noffer and says why.",
+      "description": "Each of lemonfiber's own guards this run moved onto its plugin or brought to this\nrelease's copy of it, or would once confirmed, for good and with no yes of its own; one it could not move stays on\noffer and says why.",
       "type": "array",
       "items": {
         "$ref": "StackMoveTaken.json"
@@ -67,15 +67,22 @@
         "type": "string"
       }
     },
+    "left_stopped": {
+      "description": "Each service the run had to start and stopped again, since it did not run before.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "moved": {
-      "description": "Each move in place this run took, or tried to take and could not, with why.",
+      "description": "Each move in place and each update of a plugin this run took, or tried to take and\ncould not, with why.",
       "type": "array",
       "items": {
         "$ref": "StackMoveTaken.json"
       }
     },
     "moves": {
-      "description": "Each part this release installs as a plugin that the stack still runs as its own\nservice after this run: a move in place on offer, which a confirmed update takes.",
+      "description": "Each part this release installs as a plugin that the stack still runs as its own\nservice after this run, a move in place on offer, and each plugin still installed at\nanother copy than this release's, an update of it on offer: a confirmed update takes\nboth.",
       "type": "array",
       "items": {
         "$ref": "MoveOffered.json"

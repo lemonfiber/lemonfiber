@@ -77,7 +77,24 @@ pub(super) fn started_with(
     protocol: &str,
     substitutions: &[Substitution],
 ) -> Option<Core> {
-    let core = Core::beneath(root);
+    let ours = Core::beneath(root);
+    started_by(ours, root, (forms, settings, true), protocol, substitutions)
+}
+
+/// As [`started_with`], by the lemonfiber `core` runs: where it is not `ours`, this build, its
+/// household tier stays on every interface and it is given no announce URL, since a release
+/// may know neither.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+pub(super) fn started_by(
+    core: Core,
+    root: &std::path::Path,
+    (forms, settings, ours): (&[&str], &[(&str, &str)], bool),
+    protocol: &str,
+    substitutions: &[Substitution],
+) -> Option<Core> {
     let media = data_location(root);
     let media = media.to_string_lossy();
     let setup = [
@@ -108,7 +125,7 @@ pub(super) fn started_with(
     assert!(household.is_some(), "no address the household reaches");
     let household = household?;
     let announced = format!("http://{household}:{TRACKER_PORT}/announce");
-    let announcing = runs_trackarr(forms).then_some((ANNOUNCE_URL, announced.as_str()));
+    let announcing = (ours && runs_trackarr(forms)).then_some((ANNOUNCE_URL, announced.as_str()));
     let addressed: Vec<String> =
         std::iter::once((lemonfiber_manifest::container::LAN_HOST, household.as_str()))
             .chain(announcing)
@@ -118,15 +135,13 @@ pub(super) fn started_with(
     let mut set = vec!["settings", "set"];
     set.extend(addressed.iter().map(String::as_str));
     step(&core.agreed(&set), "the household's address");
-    step(
-        &core.agreed(&[
-            "config",
-            "set",
-            lemonfiber_core::config::LAN_BIND_KEY,
-            household.as_str(),
-        ]),
-        "the household tier on the household's address",
-    );
+    if ours {
+        let key = lemonfiber_core::config::LAN_BIND_KEY;
+        step(
+            &core.agreed(&["config", "set", key, household.as_str()]),
+            "the household tier on the household's address",
+        );
+    }
     let mut up = vec!["up"];
     up.extend(forms);
     let started = core.approved_installs(&up);
@@ -137,8 +152,19 @@ pub(super) fn started_with(
         ports_held()
     );
     step(&core.run(&["seed"], ""), "seed");
+    substituted(&core, substitutions);
+    Some(core)
+}
+
+/// Each of `substitutions` put in place in the seeded stack of `core`, which is then seeded
+/// again and each one's adapters proved.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+pub(super) fn substituted(core: &Core, substitutions: &[Substitution]) {
     for substitution in substitutions {
-        let made = substitution.made(&core);
+        let made = substitution.made(core);
         assert!(made.is_ok(), "{made:?}");
     }
     if !substitutions.is_empty() {
@@ -150,5 +176,4 @@ pub(super) fn started_with(
             "conformance",
         );
     }
-    Some(core)
 }
