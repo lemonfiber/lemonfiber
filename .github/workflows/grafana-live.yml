@@ -11,7 +11,6 @@ concurrency:
 
 env:
   PROOF_ROOT: /work
-  PROOF_SERVICES: unpackerr autobrr gatus caddy traefik
   PROOF_NUMBERS_LIMIT: "4500"
 
 jobs:
@@ -22,6 +21,7 @@ jobs:
       real: ${{ steps.read.outputs.real }}
       run: ${{ steps.read.outputs.run }}
       artifact: ${{ steps.read.outputs.artifact }}
+      services: ${{ steps.read.outputs.services }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,9 +31,10 @@ jobs:
           python3 -I - <<'PY' >> "$GITHUB_OUTPUT"
           import json, re, sys
           said = json.load(open("run.json"))
-          if not (isinstance(said["real"], bool) and isinstance(said["run"], int) and re.fullmatch(r"[a-z0-9_-]+", said["artifact"])):
+          if not (isinstance(said["real"], bool) and isinstance(said["run"], int) and re.fullmatch(r"[A-Za-z0-9_-]+", said["artifact"])
+                  and all(re.fullmatch(r"[a-z0-9-]+", one) for one in said["services"])):
               sys.exit("run.json does not say what it should")
-          print(f"real={str(said['real']).lower()}\nrun={said['run']}\nartifact={said['artifact']}")
+          print(f"real={str(said['real']).lower()}\nrun={said['run']}\nartifact={said['artifact']}\nservices={' '.join(said['services'])}")
           PY
 
   proof:
@@ -60,6 +61,12 @@ jobs:
           sha256sum /usr/local/bin/lemonfiber
           sudo install -d -o "$(id -u)" -g "$(id -g)" "$PROOF_ROOT"
           mkdir -p "$PROOF_ROOT/shots"
+      - name: Everything the proof needs is there
+        if: needs.settings.outputs.real == 'true'
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I live/needs.py
       - name: Room for the images
         if: needs.settings.outputs.real == 'true'
         run: |
@@ -68,6 +75,7 @@ jobs:
       - name: The proof
         env:
           SCRIPT: ${{ needs.settings.outputs.real == 'true' && 'proof.py all' || 'rehearse.py' }}
+          PROOF_SERVICES: ${{ needs.settings.outputs.services }}
         run: |
           set -o pipefail
           read -r -a script <<< "$SCRIPT"
@@ -77,8 +85,8 @@ jobs:
         run: |
           mkdir -p out
           cp "$RUNNER_TEMP/proof.log" out/ 2>/dev/null || true
-          find "$PROOF_ROOT/shots" -maxdepth 1 -type f \( -name '*.png' -o -name '*.md' \) -exec cp {} out/ \; 2>/dev/null || true
-          ls -la out
+          cp -R "$PROOF_ROOT/shots/." out/ 2>/dev/null || true
+          find out -type f | sort
           code=0; python3 -I live/leaks.py "$PROOF_ROOT" out || code=$?
           if [ "$code" != 0 ] && [ "$code" != 3 ]; then
             rm -rf out
