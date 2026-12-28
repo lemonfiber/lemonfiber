@@ -42,7 +42,9 @@ pub use guarded::{guarded, Guarded};
 use housed::Housed;
 pub(crate) use inputs::filler as placed_at;
 use inputs::Inputs;
-pub(crate) use inputs::{declared, moved_in_place, moving, pass_taken, written, written_trusting};
+pub(crate) use inputs::{
+    declared, moved_in_place, moving, pass_taken, stood_in, written, written_trusting,
+};
 pub use profiled::stopping;
 use profiled::{replaced_by, started_together, waiting_for};
 

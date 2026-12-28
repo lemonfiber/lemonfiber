@@ -407,3 +407,41 @@ async fn a_secret_whose_needs_stop_being_met_keeps_the_value_already_held() {
         assert_eq!(held().as_deref(), Some("someone"), "{value}");
     }
 }
+
+/// The stack's own service a plugin runs in the place of waits for nothing any more: the
+/// plugin's does, and the service is listed once.
+#[test]
+fn a_service_a_plugin_runs_in_the_place_of_waits_once_for_what_the_plugin_s_does() {
+    let ctx = crate::test_support::a_context().build();
+    let Some(manifest) = ctx.stack.checked_manifest(ctx.today()).ok() else {
+        unreachable!("the stack reads");
+    };
+    let services = |installed: &[Installed]| {
+        waiting(&manifest, installed, &|_| None, &|_| false)
+            .into_iter()
+            .filter(|one| one.service != "tunnel")
+            .collect::<Vec<_>>()
+    };
+    let own = services(&[]);
+    assert!(!own.is_empty(), "a service of the stack waits");
+
+    for one in &own {
+        let placed: Vec<Installed> =
+            Manifest::from_toml(&GUARD.replace("\"tunnel\"", &format!("{:?}", one.service)))
+                .iter()
+                .map(Installed::of)
+                .collect();
+        assert_eq!(placed.len(), 1, "{} reads", one.service);
+        let named: Vec<Waiting> = services(&placed)
+            .into_iter()
+            .filter(|found| found.service == one.service)
+            .collect();
+        assert_eq!(named.len(), 1, "{}: {named:?}", one.service);
+        assert!(
+            named.iter().flat_map(|found| &found.wants).any(
+                |want| matches!(want, Wanted::Secret { secret } if secret == "guard:wireguard-key")
+            ),
+            "{named:?}"
+        );
+    }
+}
