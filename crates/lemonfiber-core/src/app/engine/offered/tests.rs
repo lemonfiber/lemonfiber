@@ -33,6 +33,7 @@ fn report() -> LifecycleReport {
         rehearsed: true,
         status: None,
         compose_said: None,
+        down: Vec::new(),
         services: Vec::new(),
         condition: None,
         stack_edits: Vec::new(),

@@ -453,6 +453,7 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
         rehearsed: false,
         status: None,
         compose_said: None,
+        down: Vec::new(),
         services: Vec::new(),
         condition: None,
         stack_edits: Vec::new(),

@@ -28,6 +28,7 @@ mod egressed;
 mod erasing;
 mod estimating;
 mod failing;
+mod falling;
 mod fenced;
 mod fetching;
 pub(crate) use fetching::{refusal as fetching_refusal, refused as fetching_refused};
@@ -268,6 +269,7 @@ async fn readied(
         rehearsed: ctx.dry_run,
         status: None,
         compose_said: None,
+        down: Vec::new(),
         services: Vec::new(),
         condition: None,
         stack_edits,

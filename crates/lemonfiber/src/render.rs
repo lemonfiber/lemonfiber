@@ -25,6 +25,7 @@ mod copying;
 mod credentials;
 mod doctor;
 pub(crate) mod door;
+mod down;
 pub(crate) mod downloads;
 mod first;
 pub(crate) mod glossary;

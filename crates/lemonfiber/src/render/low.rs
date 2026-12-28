@@ -20,3 +20,6 @@ pub(super) fn low(volumes: &[Volume]) -> Lines {
     }
     lines
 }
+
+#[cfg(test)]
+mod tests;

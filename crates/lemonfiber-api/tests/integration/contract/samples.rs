@@ -79,6 +79,7 @@ fn running() -> Vec<Outcome> {
             rehearsed: false,
             status: Some(0),
             compose_said: None,
+            down: Vec::new(),
             services: Vec::new(),
             condition: Some(lemonfiber_core::docker::Condition::Active),
             stack_edits: Vec::new(),

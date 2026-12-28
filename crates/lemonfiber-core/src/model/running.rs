@@ -33,6 +33,23 @@ pub struct LeftOver {
     pub cut_off: bool,
 }
 
+/// A service a start brought up that did not stay up.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Down {
+    /// The service.
+    pub service: String,
+    /// What it is called in front of an operator.
+    pub name: String,
+    /// Whether it keeps being started again, rather than having stopped with an error.
+    pub restarting: bool,
+    /// The last lines it wrote, each value the secret store holds withheld.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub said: Vec<String>,
+    /// What the disk it keeps its files on says of it, where that is too full to start on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub because: Option<String>,
+}
+
 /// What a lifecycle command did, or would have done.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct LifecycleReport {
@@ -66,6 +83,10 @@ pub struct LifecycleReport {
     pub services: Vec<crate::docker::Service>,
     /// What those services amount to, as one word.
     pub condition: Option<crate::docker::Condition>,
+    /// Each service this start brought up that did not stay up. Where one is named, the start
+    /// did not succeed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub down: Vec<Down>,
     /// Stack files the operator has edited, left as they set them rather than
     /// overwritten with lemonfiber's own. Empty in the ordinary case; a named entry
     /// warns that an upgrade would change a file they changed, and shows the diff.

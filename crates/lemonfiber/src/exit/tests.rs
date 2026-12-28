@@ -58,6 +58,7 @@ fn lifecycle(status: Option<i32>) -> LifecycleReport {
     LifecycleReport {
         status,
         compose_said: None,
+        down: Vec::new(),
         ..crate::render::fixtures::a_lifecycle(
             "up",
             crate::render::fixtures::a_plan("tv", Vec::new()),
@@ -191,6 +192,25 @@ fn a_start_that_left_a_part_unclaimed_exits_as_its_refusal_and_one_left_running_
                 .exit()
         )),
         "a proof's stop that failed leaves the refusal as it is"
+    );
+}
+
+/// **A start whose service did not stay up fails**, although the command that started it
+/// succeeded.
+#[test]
+fn a_start_whose_service_did_not_stay_up_does_not_succeed() {
+    let mut fell = lifecycle(Some(0));
+    assert_eq!(shown(settled(&Outcome::from(fell.clone()))), success());
+    fell.down = vec![lemonfiber_core::model::Down {
+        service: "jellyfin".to_owned(),
+        name: "Jellyfin".to_owned(),
+        restarting: true,
+        said: Vec::new(),
+        because: None,
+    }];
+    assert_eq!(
+        shown(settled(&Outcome::from(fell))),
+        shown(std::process::ExitCode::from(FAILURE))
     );
 }
 

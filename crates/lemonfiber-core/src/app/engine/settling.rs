@@ -19,7 +19,7 @@ use crate::model::{LifecycleReport, Waiting};
 use crate::ports::docker::{LogLine, LogQuery};
 
 /// How often the engine is asked whether anything has changed.
-const POLL: std::time::Duration = std::time::Duration::from_millis(500);
+pub(super) const POLL: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// Wait until every service has settled, or until patience runs out.
 ///
@@ -51,26 +51,9 @@ async fn settle(
     // How much of the wait has already been spoken for, which is what keeps the
     // narration on its own interval rather than on the poll's.
     let mut spoken = 0;
-    let beside = crate::app::plugins::profiled(ctx);
 
     loop {
-        let containers = ctx
-            .seams
-            .engine
-            .list(&ctx.settings.project)
-            .await
-            .map_err(|err| Box::new(err.problem()))?;
-        let services = unheld(
-            survey_beside(
-                manifest,
-                &beside,
-                profiles,
-                &containers,
-                &super::halted::load(ctx),
-                ctx.settings.supported(),
-            ),
-            held,
-        );
+        let services = surveyed(ctx, manifest, profiles, held).await?;
 
         let waiting: Vec<String> = unsettled(&services)
             .into_iter()
@@ -110,6 +93,37 @@ async fn settle(
 
         tokio::time::sleep(POLL).await;
     }
+}
+
+/// What every service in `profiles` is doing now, without each of `held` that has no
+/// container.
+///
+/// # Errors
+///
+/// Where the engine cannot be asked.
+pub(super) async fn surveyed(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    profiles: &[String],
+    held: &[Waiting],
+) -> Result<Vec<Service>, Box<Problem>> {
+    let containers = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .map_err(|err| Box::new(err.problem()))?;
+    Ok(unheld(
+        survey_beside(
+            manifest,
+            &crate::app::plugins::profiled(ctx),
+            profiles,
+            &containers,
+            &super::halted::load(ctx),
+            ctx.settings.supported(),
+        ),
+        held,
+    ))
 }
 
 /// `services` without each of `held` the engine holds no container for: it was not started,
@@ -299,6 +313,16 @@ pub(crate) async fn settled_into(
         Ok(settled) => settled,
         Err(problem) => return Err(super::first::carried(problem, &first)),
     };
+    let (settled, down) = super::falling::over(
+        ctx,
+        manifest,
+        (&profiles, &report.waiting),
+        (settled, |id: &str| {
+            addressed.iter().any(|one| one == id) && !halted.contains(id)
+        }),
+    )
+    .await;
+    report.down = down;
     super::recreated::answered(ctx, manifest, before, &halted).await;
     report.first = first;
     report.condition = Some(condition(&settled));
@@ -336,21 +360,10 @@ pub(crate) async fn fell_short_into(
     manifest: &lemonfiber_manifest::Manifest,
     report: &mut LifecycleReport,
 ) {
-    let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
+    let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
+    let Ok(read) = surveyed(ctx, manifest, &profiles, &report.waiting).await else {
         return;
     };
-    let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
-    let read = unheld(
-        survey_beside(
-            manifest,
-            &crate::app::plugins::profiled(ctx),
-            &profiles,
-            &containers,
-            &super::halted::load(ctx),
-            ctx.settings.supported(),
-        ),
-        &report.waiting,
-    );
     report.condition = Some(condition(&read));
     report.services = read;
 }

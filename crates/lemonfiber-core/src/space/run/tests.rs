@@ -582,3 +582,14 @@ async fn a_data_location_the_next_thing_will_not_fit_on_is_critical_and_one_with
     assert!(!critical(&measuring_a_volume(900_000_000_000)).await);
     assert!(!critical(&a_context().build()).await);
 }
+
+/// The services' own disk explains one that does not start only where too little is left on it.
+#[tokio::test]
+async fn a_full_services_disk_is_named_as_why_a_service_does_not_start() {
+    let said = |free: u64| async move { super::no_room_to_start(&measuring_a_volume(free)).await };
+
+    assert!(said(1_000_000_000)
+        .await
+        .is_some_and(|said| said.starts_with("only ")));
+    assert_eq!(said(900_000_000_000).await, None);
+}

@@ -192,6 +192,7 @@ fn a_failed_run_is_followed_by_what_compose_said() {
     let failed = LifecycleReport {
         status: Some(1),
         compose_said: Some("services.seerr: bad\nline two".to_owned()),
+        down: Vec::new(),
         ..a_lifecycle("up", a_plan("media", Vec::new()))
     };
     let said = lifecycle(&failed).text();

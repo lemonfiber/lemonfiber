@@ -1,0 +1,125 @@
+//! Which of the services a start brought up did not stay up.
+//!
+//! A start waits until every service has settled, and one that keeps restarting has settled
+//! into that. The engine says a container is restarting for one that fell over once as for
+//! one that does so for ever, so each is watched until it stays up or falls again.
+
+use std::collections::BTreeMap;
+use std::time::{Duration, SystemTime};
+
+use super::settling::{lately, surveyed, POLL};
+use crate::app::Ctx;
+use crate::docker::{Service, State};
+use crate::model::{Down, Waiting};
+
+/// How long a service with no check of its own stays up before it is taken to have stayed.
+const STEADY: Duration = Duration::from_secs(10);
+
+/// How long a service may be waiting to be started again before it is taken to be down.
+const BETWEEN: Duration = Duration::from_secs(30);
+
+/// Where the watch over one service stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Watch {
+    /// It fell over, and has not been seen running since the moment held.
+    Fallen(SystemTime),
+    /// It is running again since the moment held.
+    Up(SystemTime),
+    /// It stayed up.
+    Stayed,
+    /// It fell again, or was not started again.
+    Down,
+}
+
+impl Watch {
+    /// Where the watch stands once the service reads `state` at `now`.
+    fn seen(self, state: State, now: SystemTime) -> Self {
+        let past = |since: SystemTime, most: Duration| {
+            now.duration_since(since).is_ok_and(|been| been >= most)
+        };
+        match (self, state) {
+            (Self::Stayed | Self::Down, _) => self,
+            (_, State::Failed) | (Self::Up(_), State::CrashLooping) => Self::Down,
+            (Self::Fallen(since), State::CrashLooping) if past(since, BETWEEN) => Self::Down,
+            (Self::Fallen(_), State::CrashLooping) => self,
+            (_, State::Healthy) => Self::Stayed,
+            (Self::Fallen(_), _) => Self::Up(now),
+            (Self::Up(_), State::Starting) => self,
+            (Self::Up(since), _) if past(since, STEADY) => Self::Stayed,
+            (Self::Up(_), _) => self,
+        }
+    }
+
+    /// Whether nothing more is to be learnt of the service.
+    const fn over(self) -> bool {
+        matches!(self, Self::Stayed | Self::Down)
+    }
+}
+
+/// Each of `settled` that the start `started` and that did not stay up, with the last it
+/// wrote and what the disk says, and every service as it was last read.
+///
+/// One still undecided when the start's patience runs out has not stayed up.
+pub(super) async fn over(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    (profiles, held): (&[String], &[Waiting]),
+    (settled, started): (Vec<Service>, impl Fn(&str) -> bool),
+) -> (Vec<Service>, Vec<Down>) {
+    let began = ctx.seams.clock.now();
+    let mut watched: BTreeMap<String, Watch> = settled
+        .iter()
+        .filter(|service| started(&service.id))
+        .filter(|service| fell(service.state))
+        .map(|service| {
+            let first = Watch::Fallen(began).seen(service.state, began);
+            (service.id.clone(), first)
+        })
+        .collect();
+    let mut services = settled;
+    while watched.values().any(|watch| !watch.over()) {
+        if ctx.seams.clock.now() >= began + ctx.patience {
+            break;
+        }
+        tokio::time::sleep(POLL).await;
+        let Ok(read) = surveyed(ctx, manifest, profiles, held).await else {
+            break;
+        };
+        for service in &read {
+            if let Some(watch) = watched.get_mut(&service.id) {
+                *watch = watch.seen(service.state, ctx.seams.clock.now());
+            }
+        }
+        services = read;
+    }
+    watched.retain(|_, watch| *watch != Watch::Stayed);
+    if watched.is_empty() {
+        return (services, Vec::new());
+    }
+    let because = crate::space::run::no_room_to_start(ctx).await;
+    let secrets = super::first::withheld::held(ctx);
+    let mut down = Vec::new();
+    for service in services.iter().filter(|one| watched.contains_key(&one.id)) {
+        let said = lately(ctx, std::slice::from_ref(&service.id))
+            .await
+            .into_iter()
+            .map(|line| super::first::withheld::text(secrets.as_deref(), &line.line))
+            .collect();
+        down.push(Down {
+            service: service.id.clone(),
+            name: service.name.clone(),
+            restarting: service.state != State::Failed,
+            said,
+            because: because.clone(),
+        });
+    }
+    (services, down)
+}
+
+/// Whether `state` is one a service that is not staying up reads as.
+const fn fell(state: State) -> bool {
+    matches!(state, State::CrashLooping | State::Failed)
+}
+
+#[cfg(test)]
+mod tests;

@@ -333,4 +333,26 @@ codes! {
             in.",
         household: fault,
     }
+    /// Raised where a service keeps restarting or stopped with an error.
+    SERVICE_DOWN = "STACK-27" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A service falls over each time it is started, or stopped with an error, so \
+            nothing it does is happening. The rest of the stack runs. The message names each.",
+        remedy: "Read what it last said with lemonfiber logs and the service's name. A disk that \
+            is full is a common cause; lemonfiber space shows what is on each.",
+        household: fault,
+    }
+    /// Raised where a service runs and its own check says it is not working.
+    SERVICE_UNWELL = "STACK-28" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A service is running and its own check of itself fails, so what it does may \
+            not be happening. The message names each.",
+        remedy: "Give it a moment, read what it last said with lemonfiber logs and the \
+            service's name, then restart it if it does not settle.",
+        household: fault,
+    }
 }
