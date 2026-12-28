@@ -4,9 +4,9 @@ import { execFileSync } from "node:child_process";
 const HEADER = process.env.TOKEN_HEADER ?? "x-lemonfiber-token";
 const { AT, TOKEN, PASSWORD, DATA, OUT, BIN } = process.env;
 mkdirSync(`${OUT}/shots`, { recursive: true });
-const hush = (s) => String(s).replaceAll(TOKEN, "<token>").replaceAll(PASSWORD, "<password>");
+const hush = (s) => String(s).replaceAll(TOKEN, "<token>").replaceAll(PASSWORD, "<password>").replaceAll([...PASSWORD].reverse().join(""), "<theirs>");
 let at = "start", faults = 0;
-const FAULTS = new Set(["console.error", "console.warning", "PAGEERROR", "requestfailed", "HTTP", "OTHER ORIGIN", "DUPLICATE", "DRIVER", "STUCK"]);
+const FAULTS = new Set(["console.error", "console.warning", "PAGEERROR", "requestfailed", "HTTP", "OTHER ORIGIN", "DUPLICATE", "DRIVER", "STUCK", "UNDRAWN", "MISSING"]);
 const say = (kind, what) => { if (FAULTS.has(kind) && !allowed(`${at} ${kind} ${what}`)) { faults += 1; kind = `FAULT ${kind}`; } const l = `[${at}] ${kind}: ${hush(what).slice(0, 700)}\n`; appendFileSync(`${OUT}/found.txt`, l); process.stdout.write(l); };
 const cli = (...a) => { try { return execFileSync(BIN, a, { encoding: "utf8", timeout: 600000, stdio: ["ignore", "pipe", "pipe"] }); } catch (e) { say("CLI", `${a.join(" ")} -> ${e.status} ${e.stdout} ${e.stderr}`); return e.stdout ?? ""; } };
 function agreed(...a) {
@@ -103,14 +103,47 @@ await phase("start", async () => {
   else { await press(page, "Wire your programs to each other"); await page.waitForTimeout(5000); say("connect", (await settle(page, ".asked", 15)).slice(0, 1500)); }
 });
 const PLACES = ["/", "/checks", "/storage", "/logs", "/requests", "/settings", "/metrics/stack", "/metrics/nothing"];
+const UNDRAWN = "This part of the page could not be drawn.";
+async function whole(page) {
+  for (let i = 0; i < 6 && await page.locator(".skel").count() > 0; i += 1) await page.waitForTimeout(5000);
+  const under = (one) => one.evaluate((node) => node.closest("section")?.querySelector("h1, h2, h3")?.textContent?.trim() ?? "no heading");
+  for (const one of await page.getByText(UNDRAWN).all()) say("UNDRAWN", await under(one));
+  for (const one of await page.locator(".skel").all()) say("STUCK", `still waiting: ${await under(one)}`);
+  say("panels", (await page.locator("main section h2").allInnerTexts()).join(" | "));
+}
+async function read(path) { return (await (await fetch(`${AT}/api/${path}`, { headers: { [HEADER]: TOKEN } })).json()).data; }
+const holds = async (page, what, wanted) => {
+  const text = (await page.locator("main").innerText()).toLowerCase(), all = [...new Set(wanted)];
+  const gone = all.filter((one) => !text.includes(one.toLowerCase()));
+  if (all.length === 0) say("MISSING", `the API gave no ${what} to look for`);
+  else if (gone.length > 0) say("MISSING", `${gone.length} of ${all.length} ${what}: ${gone.slice(0, 8).join(", ")}`);
+  else say("shown", `all ${all.length} ${what}`);
+};
 async function look(page, path, name) {
   await page.goto(AT + path); await page.waitForTimeout(12000);
   for (const d of await page.locator("details:not([open]) > summary").all()) await d.click({ timeout: 2000 }).catch(() => {});
   for (const b of await page.getByRole("button", { name: /^Show all/ }).all()) await b.click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(1500); await shot(page, name);
   if (await page.locator("main, h1, h2").count() === 0) say("DRIVER", "the page drew nothing");
+  await whole(page);
 }
 for (const p of PLACES) await phase(`operator ${p}`, () => look(page, p, `operator${p.replaceAll("/", "-")}`));
+await phase("operator / holds its data", async () => {
+  await look(page, "/", "whole-overview");
+  await holds(page, "waiting services", (await read("status")).waiting.map((one) => one.service));
+});
+await phase("operator /checks holds its data", async () => {
+  await look(page, "/checks", "whole-checks");
+  const wrong = (await read("checks")).findings.filter((one) => one.verdict.outcome !== "pass");
+  await holds(page, "findings that are not a pass", wrong.map((one) => one.title));
+  await holds(page, "warnings", wrong.filter((one) => one.verdict.outcome === "warn").map((one) => one.verdict.summary));
+});
+await phase("operator /settings holds its data", async () => {
+  await look(page, "/settings", "whole-settings");
+  const settings = await read("settings");
+  await holds(page, "waiting services", settings.waiting.map((one) => one.service));
+  await holds(page, "settings", settings.settings.map((one) => one.name));
+});
 await phase("keeping the guard running", async () => {
   const rehearse = async (body) => {
     const r = await fetch(`${AT}/api/actions/hosting-install`, { method: "POST", headers: { [HEADER]: TOKEN, "content-type": "application/json" }, body: JSON.stringify({ ...body, dry_run: true }) });
