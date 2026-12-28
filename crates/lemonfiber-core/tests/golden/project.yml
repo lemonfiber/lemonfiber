@@ -14,6 +14,7 @@ services:
     - ./config/audiobookshelf:/config
     - ./mounts/audiobookshelf/metadata:/metadata
     networks:
+    - ask__audiobookshelf__dashboard.show__homepage
     - own__audiobookshelf
     security_opt:
     - no-new-privileges:true
@@ -43,6 +44,7 @@ services:
     - ./data:/data
     - ./config/bazarr:/config
     networks:
+    - ask__bazarr__dashboard.show__homepage
     - own__bazarr
     security_opt:
     - no-new-privileges:true
@@ -73,6 +75,7 @@ services:
     - ./data:/data
     - ./config/bindery:/config
     networks:
+    - ask__bindery__dashboard.show__homepage
     - ask__bindery__indexer.search__prowlarr
     - own__bindery
     security_opt:
@@ -233,6 +236,9 @@ services:
     volumes:
     - ./config/gluetun:/gluetun/auth
     networks:
+      ask__gluetun__dashboard.show__homepage:
+        aliases:
+        - qbittorrent
       own__gluetun:
         aliases:
         - qbittorrent
@@ -267,6 +273,19 @@ services:
     volumes:
     - ./config/homepage:/app/config
     networks:
+    - ask__audiobookshelf__dashboard.show__homepage
+    - ask__bazarr__dashboard.show__homepage
+    - ask__bindery__dashboard.show__homepage
+    - ask__gluetun__dashboard.show__homepage
+    - ask__jellyfin__dashboard.show__homepage
+    - ask__lidarr__dashboard.show__homepage
+    - ask__nzbhydra2__dashboard.show__homepage
+    - ask__prowlarr__dashboard.show__homepage
+    - ask__radarr__dashboard.show__homepage
+    - ask__sabnzbd__dashboard.show__homepage
+    - ask__seerr__dashboard.show__homepage
+    - ask__sonarr__dashboard.show__homepage
+    - ask__trackarr__dashboard.show__homepage
     - own__homepage
     security_opt:
     - no-new-privileges:true
@@ -296,6 +315,7 @@ services:
     - ./mounts/jellyfin/cache:/cache
     networks:
     - ask__door__media.serve__jellyfin
+    - ask__jellyfin__dashboard.show__homepage
     - link__decline__jellyfin
     - own__jellyfin
     security_opt:
@@ -325,6 +345,7 @@ services:
     - ./data:/data
     - ./config/lidarr:/config
     networks:
+    - ask__lidarr__dashboard.show__homepage
     - link__unpackerr__lidarr
     - own__lidarr
     security_opt:
@@ -384,6 +405,7 @@ services:
     - ./data:/data
     - ./config/nzbhydra2:/config
     networks:
+    - ask__nzbhydra2__dashboard.show__homepage
     - own__nzbhydra2
     security_opt:
     - no-new-privileges:true
@@ -414,6 +436,7 @@ services:
     - ./config/prowlarr:/config
     networks:
     - ask__bindery__indexer.search__prowlarr
+    - ask__prowlarr__dashboard.show__homepage
     - own__prowlarr
     security_opt:
     - no-new-privileges:true
@@ -474,6 +497,7 @@ services:
     - ./data:/data
     - ./config/radarr:/config
     networks:
+    - ask__radarr__dashboard.show__homepage
     - link__recyclarr__radarr
     - link__unpackerr__radarr
     - own__radarr
@@ -552,6 +576,7 @@ services:
     - ./data:/data
     - ./config/sabnzbd:/config
     networks:
+    - ask__sabnzbd__dashboard.show__homepage
     - own__sabnzbd
     security_opt:
     - no-new-privileges:true
@@ -606,6 +631,7 @@ services:
     - ./data:/data
     - ./config/sonarr:/config
     networks:
+    - ask__sonarr__dashboard.show__homepage
     - link__recyclarr__sonarr
     - link__unpackerr__sonarr
     - own__sonarr
