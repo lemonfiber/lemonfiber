@@ -63,6 +63,7 @@
       "DeviceKeyAssertion",
       "DeviceKeyMetadata",
       "DeviceKeyMetadataImported",
+      "Down",
       "EpisodeNumbers",
       "FetchOutcome",
       "FilterRead",

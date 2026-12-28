@@ -37,6 +37,7 @@ pub mod letting;
 pub mod level;
 pub mod outsized;
 pub(crate) mod run;
+pub(crate) mod starting;
 pub mod survey;
 pub mod tally;
 pub mod unpacked;
@@ -420,7 +421,7 @@ pub(crate) fn low(volumes: Vec<Volume>) -> Vec<Volume> {
             volume.role == Role::Services || !services.iter().any(|one| one.shares_with(volume))
         })
         .collect();
-    low.sort_by(|one, other| other.level.cmp(&one.level));
+    low.sort_by_key(|volume| std::cmp::Reverse(volume.level));
     low
 }
 

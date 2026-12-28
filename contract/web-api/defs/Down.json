@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A service a start brought up that did not stay up.",
+  "type": "object",
+  "properties": {
+    "because": {
+      "description": "What the disk it keeps its files on says of it, where that is too full to start on.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "name": {
+      "description": "What it is called in front of an operator.",
+      "type": "string"
+    },
+    "restarting": {
+      "description": "Whether it keeps being started again, rather than having stopped with an error.",
+      "type": "boolean"
+    },
+    "said": {
+      "description": "The last lines it wrote, each value the secret store holds withheld.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "name",
+    "restarting"
+  ]
+}

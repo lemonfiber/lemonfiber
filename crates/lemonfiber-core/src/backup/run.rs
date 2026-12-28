@@ -262,13 +262,13 @@ pub async fn behind(
 
 /// Where a backup of the whole stack would be written and how many bytes it would take there,
 /// read before anything stops; nothing where that cannot be told.
-pub(crate) async fn weighed(ctx: &Ctx) -> Option<crate::app::room::Writes> {
+pub(crate) async fn weighed(ctx: &Ctx) -> Option<crate::space::starting::Writes> {
     let (archives, plan) = planned(ctx, None).await.ok()?;
     let archive = archives.vault.as_ref();
     let at = archives.paths.backups();
     let (held, _) = held(archive, &plan).await.ok()?;
     let space = archive.space(&at, &held).await.ok()?;
-    Some(crate::app::room::Writes {
+    Some(crate::space::starting::Writes {
         at,
         bytes: space.needed,
     })
