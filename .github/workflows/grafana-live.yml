@@ -1,0 +1,110 @@
+name: grafana-live
+on:
+  push:
+    branches: [probe/grafana-live]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: grafana-live
+  cancel-in-progress: false
+
+env:
+  PROOF_ROOT: /work
+  PROOF_SERVICES: unpackerr autobrr gatus caddy traefik
+  PROOF_NUMBERS_LIMIT: "4500"
+
+jobs:
+  settings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      real: ${{ steps.read.outputs.real }}
+      run: ${{ steps.read.outputs.run }}
+      artifact: ${{ steps.read.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: read
+        run: |
+          python3 -I - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, re, sys
+          said = json.load(open("run.json"))
+          if not (isinstance(said["real"], bool) and isinstance(said["run"], int) and re.fullmatch(r"[a-z0-9_-]+", said["artifact"])):
+              sys.exit("run.json does not say what it should")
+          print(f"real={str(said['real']).lower()}\nrun={said['run']}\nartifact={said['artifact']}")
+          PY
+
+  proof:
+    needs: settings
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ needs.settings.outputs.real == 'true' && 240 || 10 }}
+    continue-on-error: ${{ needs.settings.outputs.real != 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The lemonfiber another run built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ needs.settings.outputs.run }}
+          ARTIFACT: ${{ needs.settings.outputs.artifact }}
+        run: |
+          set -euo pipefail
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$ARTIFACT" -D "$RUNNER_TEMP/given"
+          found="$(find "$RUNNER_TEMP/given" -type f -name lemonfiber)"
+          [ "$(printf '%s\n' "$found" | grep -c .)" = 1 ] || { echo "::error::not one lemonfiber in the artifact: $found"; exit 1; }
+          sudo install -m 755 "$found" /usr/local/bin/lemonfiber
+          lemonfiber --version
+          sha256sum /usr/local/bin/lemonfiber
+          sudo install -d -o "$(id -u)" -g "$(id -g)" "$PROOF_ROOT"
+          mkdir -p "$PROOF_ROOT/shots"
+      - name: Room for the images
+        if: needs.settings.outputs.real == 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h /
+      - name: The proof
+        env:
+          SCRIPT: ${{ needs.settings.outputs.real == 'true' && 'proof.py all' || 'rehearse.py' }}
+        run: |
+          set -o pipefail
+          read -r -a script <<< "$SCRIPT"
+          timeout 12600 python3 -I -u "live/${script[0]}" "${script[@]:1}" 2>&1 | tee "$RUNNER_TEMP/proof.log"
+      - name: What it leaves behind, without a secret
+        if: always()
+        run: |
+          mkdir -p out
+          cp "$RUNNER_TEMP/proof.log" out/ 2>/dev/null || true
+          find "$PROOF_ROOT/shots" -maxdepth 1 -type f \( -name '*.png' -o -name '*.md' \) -exec cp {} out/ \; 2>/dev/null || true
+          ls -la out
+          code=0; python3 -I live/leaks.py "$PROOF_ROOT" out || code=$?
+          if [ "$code" != 0 ] && [ "$code" != 3 ]; then
+            rm -rf out
+            echo "::error::the check for secrets did not run to its end, so nothing is uploaded"
+          fi
+          exit "$code"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: grafana-live
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  rehearsed:
+    needs: [settings, proof]
+    if: always() && needs.settings.outputs.real == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: A failed proof still leaves its log and its pictures, and no secret
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n grafana-live -D left
+          ls -la left
+          [ "$(find left -type f -printf '%f\n' | sort | paste -sd' ')" = "made-up.png numbers.md proof.log" ]
+          if grep -r 'planted' left; then echo "::error::the planted secret was uploaded"; exit 1; fi

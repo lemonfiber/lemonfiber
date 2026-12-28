@@ -1,0 +1,386 @@
+"""A real provision of Grafana by lemonfiber, held to what Grafana and the store say of it."""
+import base64, importlib.util, json, os, pathlib, re, shutil, signal, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+
+ROOT = pathlib.Path(os.environ.get("PROOF_ROOT", "/work")); DIRS = ["--config-dir", str(ROOT / "config"), "--data-dir", str(ROOT / "data")]
+HELD, FAILED, APPROVED = [], [], set()
+HERE = pathlib.Path(__file__).resolve().parent
+SERVICES = os.environ.get("PROOF_SERVICES", "gatus").split()
+TOKEN = re.compile(r"(?=[A-Za-z0-9+/_=-]*[0-9])(?=[A-Za-z0-9+/_=-]*[A-Za-z])[A-Za-z0-9+/_=-]{32,}")
+
+
+def stored():
+    for name in ("secrets.json", "notify-secrets.json"):
+        for path in (ROOT / "config").glob(f"**/{name}"):
+            try:
+                queue = [json.loads(path.read_text())]
+            except (OSError, ValueError):
+                continue
+            while queue:
+                one = queue.pop()
+                if isinstance(one, dict):
+                    queue.extend(one.values())
+                elif isinstance(one, list):
+                    queue.extend(one)
+                elif isinstance(one, str) and len(one) >= 8:
+                    yield one
+
+
+def withheld(text):
+    for secret in sorted({*HELD, *stored()}, key=len, reverse=True):
+        for written in {secret, json.dumps(secret)[1:-1], urllib.parse.quote(secret, safe=""), base64.b64encode(secret.encode()).decode()}:
+            text = text.replace(written, "<withheld>")
+    return text
+
+
+class Clean:
+    """Standard output, every secret lemonfiber stores taken out of each line before it is written."""
+
+    def __init__(self, out):
+        self.out, self.part = out, ""
+
+    def write(self, text):
+        self.part += text
+        *lines, self.part = self.part.split("\n")
+        for line in lines:
+            self.out.write(withheld(line) + "\n")
+        self.out.flush()
+        return len(text)
+
+    def flush(self):
+        self.out.flush()
+
+
+sys.stdout = Clean(sys.stdout)
+sys.stderr = Clean(sys.stderr)
+
+
+def ran(*args, typed="", quiet=False):
+    out = subprocess.run(["lemonfiber", "--json", *DIRS, *args], input=typed, capture_output=True, text=True)
+    said = []
+    for text in [out.stdout, *out.stdout.splitlines()]:
+        try:
+            said.append(json.loads(text))
+        except ValueError:
+            continue
+    print(f"$ lemonfiber {withheld(' '.join(args))} -> {out.returncode}", flush=True)
+    if out.returncode and not quiet:
+        lines = [one for one in (out.stdout + out.stderr).splitlines() if '"kind":"pull"' not in one]
+        print(withheld("\n".join(lines)[-3000:]))
+    return out.returncode, said
+
+
+def under(said, key):
+    if isinstance(said, dict):
+        for name, value in said.items():
+            if name == key:
+                yield value
+            yield from under(value, key)
+    elif isinstance(said, list):
+        for one in said:
+            yield from under(one, key)
+
+
+def agreed(*args):
+    code, said = ran(*args, quiet=True)
+    offers = [one for key in ("offer", "agreement") for one in under(said, key) if isinstance(one, str)]
+    if not offers:
+        return ran(*args) if code else (code, said)
+    asked = {one for one in under(said, "approval") if isinstance(one, str)}
+    asked |= {one for many in under(said, "approvals") if isinstance(many, list) for one in many if isinstance(one, str)}
+    print("  approving", sorted(asked))
+    APPROVED.update(asked)
+    return ran(*args, "--offer", offers[0], *[word for one in sorted(asked) for word in ("--approve", one)])
+
+
+def must(answer, what):
+    if answer[0]:
+        sys.exit(f"STOPPED at {what}")
+    return answer[1]
+
+
+def held(name, true, seen=""):
+    print(("PASS " if true else "FAIL ") + name + (f": {withheld(str(seen))[:400]}" if seen != "" else ""), flush=True)
+    if not true:
+        FAILED.append(name)
+
+
+def docker(*args):
+    return subprocess.run(["docker", *args], capture_output=True, text=True).stdout.strip()
+
+
+def grafana(path, body=None, password=None):
+    request = urllib.request.Request(BASE + path, method="POST" if body is not None else "GET",
+                                     data=None if body is None else json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+    if password:
+        request.add_header("Authorization", "Basic " + base64.b64encode(f"admin:{password}".encode()).decode())
+    try:
+        with urllib.request.urlopen(request, timeout=40) as answer:
+            return answer.status, json.loads(answer.read() or b"null")
+    except urllib.error.HTTPError as why:
+        text = why.read().decode(errors="replace")
+        return why.code, text
+
+
+for made in ("media", "config", "data", "tmp", "home"):
+    (ROOT / made).mkdir(exist_ok=True)
+os.environ["TMPDIR"] = str(ROOT / "tmp")
+
+
+def watching():
+    seen = {}
+    while True:
+        for name in docker("ps", "-a", "--filter", "status=restarting", "--filter", "status=exited", "--format", "{{.Names}}").splitlines():
+            log = subprocess.run(["docker", "logs", "--tail", "12", name], capture_output=True, text=True)
+            text = TOKEN.sub("<long word>", withheld((log.stdout + log.stderr).strip()))
+            if text and seen.get(name) != text and len(seen) < 40:
+                seen[name] = text
+                print(f"  [{name} is not running] {text[-1200:]}", flush=True)
+        time.sleep(2)
+
+
+threading.Thread(target=watching, daemon=True).start()
+print(subprocess.run(["lemonfiber", "--version"], capture_output=True, text=True).stdout.strip())
+_, said = ran("setup", "--yes", "--protocols", "usenet", "--data-location", str(ROOT / "media"), "--library", "docker",
+              "--vpn", "false", "--household", "false", "--autostart", "false", quiet=True)
+if "applied" not in list(under(said, "outcome")):
+    sys.exit("STOPPED at setup")
+HOME = subprocess.run(["hostname", "-I"], capture_output=True, text=True).stdout.split()[0]
+must(agreed("settings", "set", f"lan-host={HOME}"), "the household's address")
+must(agreed("config", "set", "LAN_BIND", HOME), "the household tier's address")
+must(agreed("up", "library"), "up")
+must(ran("seed"), "seed")
+if sys.argv[1] == "setup":
+    print(docker("ps", "--format", "{{.Names}} {{.Status}}")); sys.exit("setup only, nothing proved")
+
+for one in SERVICES:
+    code, _ = agreed("plugin", "install", one)
+    held(f"{one} is installed", code == 0)
+must(ran("seed"), "seed after the services")
+scraping_since = time.time()
+scraping = subprocess.Popen(["lemonfiber", *DIRS, "metrics", "scrape"], stdout=open(ROOT / "scrape.log", "w"), stderr=subprocess.STDOUT)
+_, said = ran("plugin", "install", "grafana", quiet=True)
+offers = [one for one in under(said, "offer") if isinstance(one, str)]
+code, said = ran("plugin", "install", "grafana", *(["--offer", offers[0]] if offers else []), quiet=True)
+codes = [one for one in under(said, "code") if isinstance(one, str)]
+held("Grafana is not installed while the core is not approved", code != 0 and "PLUGIN-58" in codes, codes)
+held("the refusal left no Grafana behind", "grafana" not in docker("ps", "-a", "--format", "{{.Names}}"))
+installed = must(agreed("plugin", "install", "grafana"), "installing grafana")
+core = [one for one in under(installed, "core") if isinstance(one, dict)]
+print("  core:", withheld(json.dumps(core))[:2500])
+held("the fence to the core is open", bool(core) and not any(one.get("closed") for one in core))
+held("installing Grafana asked for the core to be approved", "core@grafana" in APPROVED, sorted(APPROVED))
+must(ran("seed"), "seed after the installs")
+time.sleep(100)
+held("the hosted job still runs", scraping.poll() is None, scraping.poll())
+must(ran("metrics", "regenerate"), "metrics regenerate")
+shown = must(ran("metrics", "show"), "metrics show")
+print(json.dumps(shown[0].get("data", shown[0]), indent=1)[:5000])
+
+code, said = ran("credentials", "--reveal", "grafana:admin-password", typed="y\n", quiet=True)
+values = [one for one in under(said, "value") if isinstance(one, str)]
+password = values[0] if values else None
+HELD.extend(one for one in [password] if one)
+held("lemonfiber holds an administrator's password", bool(password))
+port = docker("port", "lemonfiber-grafana-1").splitlines()
+BASE = "http://" + (port[0].split("-> ")[1] if port else "127.0.0.1:3001")
+print("grafana at", BASE)
+
+held("nobody reads without signing in", grafana("/api/search")[0] == 401, grafana("/api/search")[0])
+code, found = grafana("/api/search?type=dash-db", password=password)
+wanted = sorted(p.stem for p in ROOT.glob("**/metrics/dashboards/*.json"))
+held("Grafana holds dashboards", code == 200 and bool(found), [one.get("title") for one in found] if code == 200 else found)
+code, sources = grafana("/api/datasources", password=password)
+ours = [one for one in sources if "/api/metrics/query" in one.get("url", "")] if code == 200 else []
+held("one datasource asks lemonfiber", len(ours) == 1, [(one.get("type"), one.get("url"), one.get("readOnly")) for one in ours])
+kept = [json.loads(p.read_text()) for p in ROOT.glob("**/stack-listener.json")]
+ports = {one for one in under(kept, "port") if isinstance(one, int)}
+held("the datasource asks the port the listener keeps, over https",
+     bool(ours) and any(ours[0]["url"] == f"https://host.docker.internal:{one}/api/metrics/query" for one in ports),
+     (ports, [one.get("url") for one in ours]))
+if ours:
+    code, checked = grafana(f"/api/datasources/uid/{ours[0]['uid']}/health", password=password)
+    held("the datasource answers its own health check", code == 200, checked)
+def ask(expr, instant=True, minutes=15):
+    """What the store answers `expr` through Grafana's own datasource: (status, error, [(labels, [values])])."""
+    asked = {"queries": [{"refId": "A", "expr": expr, "datasource": {"uid": ours[0]["uid"], "type": ours[0]["type"]},
+                          "instant": instant, "range": not instant, "intervalMs": 15000, "maxDataPoints": 400}],
+             "from": f"now-{minutes}m", "to": "now"}
+    status, answer = grafana("/api/ds/query", asked, password)
+    if not isinstance(answer, dict):
+        return status, str(answer), []
+    result = answer.get("results", {}).get("A", {})
+    series = [(frame["schema"]["fields"][-1].get("labels", {}), frame["data"]["values"][-1])
+              for frame in result.get("frames", []) if frame.get("data", {}).get("values")]
+    return status, result.get("error"), series
+
+
+FIRST = {"gatus": "gatus_results_total", "caddy": "caddy_http_requests_total", "traefik": "traefik_config_last_reload_success",
+         "unpackerr": "unpackerr_gauges", "autobrr": "autobrr_filter_enabled_total", "navidrome": "db_model_totals",
+         "jellyfin": "lemonfiber_jellyfin_library_items"}
+running = docker("ps", "--format", "{{.Names}}")
+waited = {one: series for one, series in FIRST.items() if f"lemonfiber-{one}-1" in running.splitlines()}
+seen_after, until = {}, time.time() + 300
+while ours and waited.keys() - seen_after.keys() and time.time() < until:
+    for one in waited.keys() - seen_after.keys():
+        if ask(waited[one])[2]:
+            seen_after[one] = round(time.time() - scraping_since)
+    time.sleep(5)
+for one in sorted(waited):
+    held(f"{one}: its first number is in Grafana", one in seen_after,
+         f"seen {seen_after[one]}s after the scraping started" if one in seen_after else f"{waited[one]} not within {round(time.time() - scraping_since)}s")
+
+
+class TooLong(BaseException):
+    """The step that reads the numbers took longer than it is given."""
+
+
+def too_long(*_):
+    raise TooLong
+
+
+numbers, step = HERE / "numbers.py", None
+if ours and numbers.exists():
+    spec = importlib.util.spec_from_file_location("numbers_read", numbers)
+    step = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(step)
+    boards = {one["title"]: grafana(f"/api/dashboards/uid/{one['uid']}", password=password)[1]["dashboard"] for one in found}
+    signal.signal(signal.SIGALRM, too_long)
+    signal.alarm(int(os.environ.get("PROOF_NUMBERS_LIMIT", "4500")))
+    try:
+        step.read(ask=ask, boards=boards, held=held, docker=docker, ran=ran, began=scraping_since)
+    except Exception as why:
+        held("the step that reads the numbers ran to its end", False, repr(why))
+    except TooLong:
+        held("the step that reads the numbers ran to its end", False, "stopped at its limit")
+    finally:
+        signal.alarm(0)
+drawn = panels = 0
+BOARDS = {}
+for one in found if isinstance(found, list) else []:
+    _, whole = grafana(f"/api/dashboards/uid/{one['uid']}", password=password)
+    held(f"{one['title']} is provisioned", whole.get("meta", {}).get("provisioned") is True)
+    status, _ = grafana("/api/dashboards/db", {"dashboard": whole["dashboard"], "overwrite": True}, password)
+    held(f"{one['title']} cannot be saved over", status in (400, 403, 412), status)
+    queue = list(whole["dashboard"].get("panels", []))
+    while queue:
+        panel = queue.pop(); queue.extend(panel.get("panels", []))
+        for target in panel.get("targets", []):
+            if not target.get("expr"):
+                continue
+            panels += 1
+            asked = {"queries": [{**target, "refId": "A", "datasource": {"uid": ours[0]["uid"], "type": ours[0]["type"]},
+                                  "range": True, "instant": False, "intervalMs": 15000, "maxDataPoints": 400}],
+                     "from": "now-15m", "to": "now"}
+            status, answer = grafana("/api/ds/query", asked, password)
+            frames = answer.get("results", {}).get("A", {}).get("frames", []) if isinstance(answer, dict) else []
+            points = sum(len(frame["data"]["values"][0]) for frame in frames if frame.get("data", {}).get("values"))
+            drawn += points > 0
+            BOARDS.setdefault(one["title"], []).append((panel.get("title"), len(frames), points))
+            print(f"  panel {panel.get('title')!r}: {status}, {len(frames)} series, {points} points, {target['expr'][:120]}")
+            if status != 200:
+                print("   ", withheld(str(answer))[:400])
+
+print("\nWHAT AN OPERATOR SEES")
+for title, seen in sorted(BOARDS.items()):
+    full = [name for name, _, points in seen if points]
+    empty = [name for name, _, points in seen if not points]
+    print(f"  {title}: {len(full)} of {len(seen)} panels hold numbers; with numbers: {full}; empty: {empty}")
+for one in found if isinstance(found, list) else []:
+    if one["title"] not in BOARDS:
+        print(f"  {one['title']}: no panel asks anything")
+held("a panel is drawn from the store", drawn > 0, f"{drawn} of {panels} queries hold points")
+
+
+
+def beside():
+    """Each number as the service's own page says it and as Grafana answers it, for somebody to compare by eye."""
+    lines = ["# The numbers, from each service itself and through Grafana", "",
+             "Read within seconds of each other. A counter may have moved in between.", ""]
+    for title in sorted(step.SEVEN):
+        if f"lemonfiber-{step.SEVEN[title][0]}-1" not in docker("ps", "--format", "{{.Names}}").splitlines():
+            continue
+        lines += [f"## {title}", "", "| Series | Labels | The service itself | Through Grafana |", "| --- | --- | --- | --- |"]
+        try:
+            own = step.page(docker, title)
+            shown = {name: ask(name)[2] for name in step.SEVEN[title][2]}
+            for (name, labels), value in sorted(own.items(), key=str)[:80]:
+                fits = [values[-1] for drawn, values in shown[name] if values and
+                        all(value_of in (drawn.get(key), drawn.get(f"exported_{key}")) for key, value_of in labels)]
+                written = " ".join(f"{key}={value_of}" for key, value_of in sorted(labels)).replace("|", "/")
+                lines.append(f"| {name} | {written} | {value:g} | {', '.join(f'{one:g}' for one in fits if one is not None) or 'nothing'} |")
+            if not own:
+                lines.append("| nothing could be read from the service | | | |")
+        except Exception as why:
+            lines.append(f"| not read to the end: {type(why).__name__} | | | |")
+        lines.append("")
+    return withheld("\n".join(lines))
+
+
+SHOTS = ("mcr.microsoft.com/playwright/python@sha256:1d5f6a9023d01cfbde83df74ac04bd7993bdde2ca3533ae78d1d06db8a2bc9f2", "1.66.1")
+if password and found:
+    shots = ROOT / "shots"
+    shots.mkdir(exist_ok=True)
+    shutil.copy(HERE / "shots.py", shots / "shots.py")
+    if step:
+        (shots / "numbers.md").write_text(beside())
+    signing = shots / "signing"
+    signing.touch(0o600)
+    signing.write_text(password)
+    (shots / "boards.json").write_text(json.dumps([{"title": one["title"], "url": one["url"]} for one in found]))
+    try:
+        taken = subprocess.run(["docker", "run", "--rm", "--network", "host", "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
+                                "-v", f"{shots}:/shots", SHOTS[0], "sh", "-c",
+                                f"pip install -q --user --break-system-packages playwright=={SHOTS[1]} && python3 /shots/shots.py {BASE}"],
+                               capture_output=True, text=True, timeout=900)
+        print(TOKEN.sub("<long word>", (taken.stdout + taken.stderr)[-2500:]))
+        held("every dashboard is photographed", taken.returncode == 0 and len(list(shots.glob("*.png"))) == len(found),
+             sorted(p.name for p in shots.glob("*.png")))
+    except subprocess.TimeoutExpired:
+        held("every dashboard is photographed", False, "not within 900 seconds")
+    finally:
+        signing.unlink(missing_ok=True)
+
+files = [line for line in docker("exec", "lemonfiber-grafana-1", "sh", "-c",
+         "find /var/lib/grafana/provisioning -type f -exec stat -c '%a %n' {} +").splitlines()]
+print("  files", files)
+owned = [line for line in files if line.endswith(("/lemonfiber.yaml", ".json")) and "/dashboards/lemonfiber.yaml" not in line]
+held("each file the adapter writes is its owner's alone", bool(owned) and all(line.startswith("600 ") for line in owned), owned)
+held("Grafana cannot reach the internet", "bad" in docker("exec", "lemonfiber-grafana-1", "sh", "-c",
+     "wget -q -T 5 -O /dev/null http://1.1.1.1/ && echo ok || echo bad"))
+code, said = ran("metrics", "regenerate")
+held("provisioned again, it succeeds", code == 0)
+
+
+def answers():
+    if not ours:
+        return False
+    asked = {"queries": [{"refId": "A", "expr": "up", "datasource": {"uid": ours[0]["uid"], "type": ours[0]["type"]},
+                          "instant": True, "range": False, "intervalMs": 15000, "maxDataPoints": 10}], "from": "now-5m", "to": "now"}
+    status, answer = grafana("/api/ds/query", asked, password)
+    result = answer.get("results", {}).get("A", {}) if isinstance(answer, dict) else {}
+    return status == 200 and not result.get("error") and bool(result.get("frames"))
+
+
+def soon(true, within=90):
+    until = time.time() + within
+    while time.time() < until:
+        try:
+            if true():
+                return True
+        except OSError:
+            pass
+        time.sleep(5)
+    return False
+
+
+held("before the approval is taken back, Grafana reads the store", soon(answers))
+must(agreed("credentials", "revoke", "grafana", "core"), "taking the approval back")
+held("Grafana still runs", soon(lambda: grafana("/api/health")[0] == 200))
+held("with the approval taken back, Grafana reads nothing", not soon(answers, 45))
+must(agreed("credentials", "grant", "grafana", "core"), "approving it again")
+held("approved again, Grafana reads the store", soon(answers, 150))
+scraping.terminate()
+print("scrape log:", TOKEN.sub("<long word>", withheld((ROOT / "scrape.log").read_text()))[-1500:])
+print("FAILED: " + "; ".join(FAILED) if FAILED else "EVERY CHECK PASSED")
+sys.exit(bool(FAILED))
