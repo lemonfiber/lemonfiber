@@ -31,6 +31,7 @@ use serde::Serialize;
 ///
 /// Sixteen is far past guessing, and the salt is the whole of what makes a stand-in
 mod allowed;
+mod filenames;
 mod plugins;
 mod prose;
 pub mod run;
@@ -111,7 +112,7 @@ impl Terms {
     /// somewhere public and the operator is not there to explain it.
     fn stated(&self) -> String {
         let filenames = match self.filenames {
-            Filenames::Replaced => "replaced, except the part before a space in one",
+            Filenames::Replaced => "replaced",
             Filenames::Shown => "shown, because this bundle's operator asked",
         };
         let said = format!("\nLogs: {}.\nMedia filenames: {filenames}.\n", self.window);

@@ -5,6 +5,9 @@
 //! than by name — sharing its tokenizer with the scan that reads the bundle back, so
 //! whatever one writes the other accepts.
 
+use std::collections::BTreeSet;
+
+use super::filenames::{self, Named};
 use super::{Filenames, Marks, Terms};
 
 use super::scan::{key_shaped, reads_as_key};
@@ -36,28 +39,60 @@ const ENCODED_LENGTH: usize = 24;
 /// rule could tell from a word, is withheld because of what it is called.
 #[must_use]
 pub fn prose(text: &str, marks: &Marks, terms: &Terms) -> String {
-    text.lines()
-        .map(|line| said(&crate::error::withheld::withheld(line), marks, terms))
+    let lines: Vec<String> = text.lines().map(crate::error::withheld::withheld).collect();
+    if terms.filenames == Filenames::Shown {
+        let spoken: Vec<String> = lines.iter().map(|line| said(line, marks)).collect();
+        return spoken.join("\n");
+    }
+    let named: Vec<(String, Vec<Named>)> = lines
+        .into_iter()
+        .map(|line| {
+            let files = filenames::named(&line);
+            (line, files)
+        })
+        .collect();
+    let known: BTreeSet<String> = named
+        .iter()
+        .flat_map(|(_, files)| files)
+        .filter(|one| one.certain)
+        .map(|one| one.file.clone())
+        .collect();
+    named
+        .iter()
+        .map(|(line, files)| without_files(line, files, &known, marks))
         .collect::<Vec<_>>()
         .join("\n")
 }
 
-/// One line of free text, split on spaces rather than on whitespace so it comes back spaced
-/// as it was written — a log line read by a person is half indentation.
-fn said(line: &str, marks: &Marks, terms: &Terms) -> String {
+/// One line with each of `files` it names replaced by its mark, and everything between them
+/// read as any other text.
+fn without_files(line: &str, files: &[Named], known: &BTreeSet<String>, marks: &Marks) -> String {
+    let mut spoken = String::new();
+    let mut from = 0;
+    for one in files {
+        let file = filenames::known_as(known, &one.file).unwrap_or(&one.file);
+        spoken.push_str(&said(
+            line.get(from..one.at.start).unwrap_or_default(),
+            marks,
+        ));
+        spoken.push_str(&marks.of(file));
+        from = one.at.end;
+    }
+    spoken.push_str(&said(line.get(from..).unwrap_or_default(), marks));
+    spoken
+}
+
+/// One stretch of free text, split on spaces rather than on whitespace so it comes back
+/// spaced as it was written — a log line read by a person is half indentation.
+fn said(line: &str, marks: &Marks) -> String {
     line.split(' ')
-        .map(|word| spoken(word, marks, terms))
+        .map(|word| spoken(word, marks))
         .collect::<Vec<_>>()
         .join(" ")
 }
 
 /// One word of free text.
-fn spoken(word: &str, marks: &Marks, terms: &Terms) -> String {
-    if terms.filenames == Filenames::Replaced {
-        if let Some(name) = named_media(word) {
-            return word.replacen(name, &marks.of(name), 1);
-        }
-    }
+fn spoken(word: &str, marks: &Marks) -> String {
     let word = without_userinfo(word, marks);
     match word.split_once('?') {
         // A question mark with parameters after it is a query string wherever it turns up;
@@ -176,29 +211,4 @@ fn spelled(run: &str, marks: &Marks) -> String {
         return marks.of(run);
     }
     run.to_owned()
-}
-
-/// What a media file is called at the end.
-///
-/// The name rather than the path: what makes a filename worth replacing is the title in
-/// it, and the title is in the name whatever directory it is sitting in.
-const MEDIA: [&str; 8] = [
-    ".mkv", ".mp4", ".avi", ".m4v", ".mov", ".srt", ".nfo", ".iso",
-];
-
-/// What closes a quote, a list or a sentence around a name.
-const AROUND: [char; 13] = [
-    '"', '\'', '`', ',', ';', ':', '.', '!', '(', ')', '[', ']', '}',
-];
-
-/// The media file a word names, without what stands around it.
-fn named_media(word: &str) -> Option<&str> {
-    let name = word
-        .trim_start_matches(['"', '\'', '`', '(', '['])
-        .trim_end_matches(AROUND);
-    let lowered = name.to_ascii_lowercase();
-    MEDIA
-        .iter()
-        .any(|extension| lowered.ends_with(extension))
-        .then_some(name)
 }

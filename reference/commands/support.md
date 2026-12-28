@@ -38,7 +38,7 @@ Options:
           [default: 200]
 
       --filenames
-          Include media filenames, which are otherwise replaced, except the part before a space in one
+          Include media filenames, which are otherwise replaced
 
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one
