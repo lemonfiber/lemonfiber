@@ -276,10 +276,9 @@ fn what_is_set_aside_at_one_moment_twice_overwrites_nothing() {
 #[test]
 fn a_place_that_cannot_be_read_is_an_error() {
     let scratch = Scratch::named("unread-place");
-    let file = scratch.path().join("a-file");
-    write(&file, "not a directory");
+    let inside = Place::new(scratch.path().join("one"), true);
+    assert!(std::fs::create_dir_all(inside.at().join(RECORD)).is_ok());
 
-    let inside = Place::new(file.clone(), true);
     assert!(inside.recorded().is_err());
     assert!(found(&[inside], TIME).is_err());
     let missing = Place::new(scratch.path().join("nowhere/one"), false);

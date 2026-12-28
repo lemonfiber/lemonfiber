@@ -73,7 +73,7 @@ impl Place {
     /// A path nothing lies at yet, for `what` was set aside at `time`.
     fn aside(&self, what: &str, time: u64) -> PathBuf {
         let first = self.named(&format!("{what}-{time}"));
-        (2_u32..)
+        (2..=u32::MAX)
             .map(|again| self.named(&format!("{what}-{time}-{again}")))
             .find(|path| !there(path))
             .filter(|_| there(&first))
@@ -297,6 +297,7 @@ impl Switched {
 
     /// Put everything back as it was before the switch, the last first. Each entry that would
     /// not go is answered, as where it lies and where it belongs.
+    #[must_use]
     pub fn back(self) -> Vec<(PathBuf, PathBuf)> {
         let astray: Vec<(PathBuf, PathBuf)> = self
             .done
