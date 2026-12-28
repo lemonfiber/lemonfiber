@@ -449,6 +449,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
             path: std::path::PathBuf::from("/data/lemonfiber/backups/full.tar.gz"),
             scope: Scope::WholeStack,
             sensitive: false,
+            missing: Vec::new(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(1_024),
             rehearsed: false,
@@ -590,6 +591,7 @@ fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
         removal: Removal::Partial {
             gone: vec!["/srv/media/downloads".to_owned()],
             credentials: vec!["/cfg/lemonfiber/.env".to_owned()],
+            not_backed_up: false,
             left: vec![Left {
                 name: "/srv/media/media/tv".to_owned(),
                 why: "permission denied".to_owned(),

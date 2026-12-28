@@ -15,7 +15,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Removing, Waiting};
-use lemonfiber_core::archive::{Archive, Archiving, Fault as ArchiveFault, Reader, Space, Vault};
+use lemonfiber_core::archive::{
+    Archive, Archiving, Fault as ArchiveFault, Found, Reader, Space, Vault,
+};
 use lemonfiber_core::backup::{Existing, Item, Manifest as BackupManifest};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
@@ -54,6 +56,9 @@ impl Archive for Kept {
             needed: 0,
             available: 1 << 30,
         })
+    }
+    async fn found(&self, items: &[Item]) -> Result<Vec<Found>, ArchiveFault> {
+        Ok(vec![Found::Held; items.len()])
     }
     async fn write(
         &self,

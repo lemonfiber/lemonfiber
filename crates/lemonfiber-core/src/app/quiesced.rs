@@ -16,7 +16,8 @@ use super::Ctx;
 /// Whether anything might be writing to a service database.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stack {
-    /// At least one container is running and may be writing to its database.
+    /// At least one container is running, paused or restarting, and may have its database
+    /// open.
     Running,
     /// The engine answered and nothing is running.
     Stopped,
@@ -42,10 +43,12 @@ pub async fn of(ctx: &Ctx, project: &str) -> Stack {
     match ctx.seams.engine.list(project).await {
         Err(_) => Stack::Unknown,
         Ok(containers) => {
-            if containers
-                .iter()
-                .any(|container| container.lifecycle == Lifecycle::Running)
-            {
+            if containers.iter().any(|container| {
+                matches!(
+                    container.lifecycle,
+                    Lifecycle::Running | Lifecycle::Paused | Lifecycle::Restarting
+                )
+            }) {
                 Stack::Running
             } else {
                 Stack::Stopped

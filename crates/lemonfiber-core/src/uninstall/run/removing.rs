@@ -18,6 +18,7 @@
 use std::path::Path;
 
 use crate::app::{Ctx, Waiting};
+use crate::error::codes::backup::NOTHING_TO_KEEP;
 use crate::error::codes::gone::NOT_BACKED_UP;
 use crate::error::{Problem, Remedy, State};
 use crate::platform::Environment;
@@ -29,6 +30,7 @@ use crate::uninstall::{Left, Manifest, Removal, Sort, Tier};
 struct Went {
     gone: Vec<String>,
     left: Vec<Left>,
+    not_backed_up: bool,
 }
 
 impl Went {
@@ -51,7 +53,8 @@ impl Went {
 /// than before the stop: a capture of a database a service is still writing is the one
 /// thing a backup must never be, and every tier begins by stopping. So the order is
 /// stop, capture, destroy — and a capture that fails stops the run with nothing removed,
-/// which is the rule the staged update already keeps on its own way in.
+/// which is the rule the staged update already keeps on its own way in. Where there is no
+/// file to capture there is none to lose, and the removal goes on.
 ///
 /// # Errors
 ///
@@ -73,9 +76,12 @@ pub(super) async fn remove(
         Tier::Stop => {}
         Tier::Services => pulled(ctx, manifest, &mut went).await,
         Tier::Configuration | Tier::Media => {
-            crate::backup::run::behind(ctx, None)
-                .await
-                .map_err(|problem| Box::new(not_backed_up(&problem)))?;
+            match crate::backup::run::behind(ctx, None).await {
+                Err(problem) if problem.code != NOTHING_TO_KEEP => {
+                    return Err(Box::new(not_backed_up(&problem)));
+                }
+                captured => went.not_backed_up = captured.is_err(),
+            }
             paths(ctx, manifest, &mut went).await;
         }
     }
@@ -85,11 +91,13 @@ pub(super) async fn remove(
         return Ok(Removal::Complete {
             gone: went.gone,
             credentials,
+            not_backed_up: went.not_backed_up,
         });
     }
     Ok(Removal::Partial {
         gone: went.gone,
         credentials,
+        not_backed_up: went.not_backed_up,
         left: went.left,
     })
 }
