@@ -266,7 +266,7 @@ pub(crate) fn as_request_target(name: &str) -> String {
 /// Wire the indexer's applications: register the media-filing curators it lacks, leave
 /// the ones it already has, and record each write as a change.
 ///
-/// The same shape as [`wire_root_folders`], matched by the address the indexer
+/// The same shape as [`wire_root_folders`](super::wire_root_folders), matched by the address the indexer
 /// reaches a curator on rather than by a label, so an application an operator
 /// renamed is recognised as the same connection and not registered a second time.
 /// An application already present is left exactly as it is and never rewritten,

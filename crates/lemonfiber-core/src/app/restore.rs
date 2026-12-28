@@ -20,7 +20,7 @@ use std::sync::Arc;
 use serde::Serialize;
 
 use crate::archive::{Archiving, Fault, Reader};
-use crate::backup::{self, Compatibility, Manifest, Relocation, Scope, SCHEMA};
+use crate::backup::{self, Compatibility, Grounds, Manifest, Relocation, Scope, SCHEMA};
 use crate::config::{self, store};
 use crate::copying::{Meter, Starting, What};
 use crate::error::{Diagnose as _, Problem};
@@ -437,7 +437,7 @@ async fn restored(
     }
 
     naming::known(ctx, &preview.manifest.scope)?;
-    let targets = backup::restored_areas(paths, &preview.manifest.scope);
+    let targets = backup::restored_areas(&Grounds::of(ctx, paths), &preview.manifest.scope);
     let (ready, forgot) = forgetting::forgetting(ctx, &preview.manifest.scope)?;
     let meter = Starting::of(ctx).begin(
         What::Restore,

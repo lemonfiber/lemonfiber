@@ -339,7 +339,7 @@ pub trait FileSystem: Storage + Send + Sync {
     ///
     /// The narrow thing a lock is built from. Two processes racing must get exactly
     /// one `true` between them, which is why this is a port method rather than a
-    /// [`FileSystem::presence`] followed by a [`FileSystem::write`] at the call site:
+    /// [`Volume::presence`] followed by a [`FileSystem::write`] at the call site:
     /// between those two calls there is a window, and a lock with a window in it is
     /// not a lock.
     ///

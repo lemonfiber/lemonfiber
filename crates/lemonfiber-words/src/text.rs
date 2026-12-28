@@ -117,7 +117,7 @@ const fn laid_out(character: char) -> bool {
 /// zero-widths that draw nothing at all. So `--json` was the one way out that a
 /// release title could still reach a terminal through intact.
 ///
-/// The set is [`obeyed`]'s, so the two doors cannot come to disagree about what a
+/// The set is `obeyed`'s, so the two doors cannot come to disagree about what a
 /// terminal obeys — a character added there is answered on both.
 #[must_use]
 pub fn escaped(document: &str) -> String {

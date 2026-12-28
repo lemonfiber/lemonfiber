@@ -25,7 +25,7 @@
 //! stream and renders a document per line, or hands back a name for a follow that
 //! will not end; `/api/bundle/{name}` answers with a file, which no envelope holds.
 //! Both are named here all the same, because both are asked at a door this table
-//! guards and [`asked`] holds every read to the parameters it takes — including the
+//! guards and `asked` holds every read to the parameters it takes — including the
 //! ones that take none.
 
 mod asked;

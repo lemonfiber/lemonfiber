@@ -22,6 +22,7 @@
 use std::path::PathBuf;
 
 use crate::config::{store, PROJECT_KEY};
+use crate::error::codes::backup::NOTHING_TO_KEEP;
 use crate::error::{Diagnose, Problem};
 use crate::model::{AdoptReport, CarryingReport, MigrationReport};
 use crate::reconfigure::Stance;
@@ -82,7 +83,7 @@ pub async fn adopt(
     // archive for a takeover that was never going to happen.
     let path = path(ctx).ok_or_else(|| Box::new(store::Failure::Nowhere.problem()))?;
 
-    let backed_up = kept(ctx, &project, mounts).await?;
+    let (backed_up, not_backed_up) = kept(ctx, &project, mounts).await?;
 
     store::set(&path, PROJECT_KEY, &project).map_err(|failure| Box::new(failure.problem()))?;
 
@@ -92,13 +93,15 @@ pub async fn adopt(
         upgrades,
         back_up: mounts.to_vec(),
         backed_up,
+        not_backed_up,
         ..AdoptReport::default()
     })
 }
 
-/// Capture the setup about to be taken over, and say where it was written.
+/// Capture the setup about to be taken over, and say where it was written and which of
+/// `mounts` held no file to copy.
 ///
-/// Nothing is captured where the setup mounts nothing: there is no tree to copy, and
+/// Nothing is captured where the setup mounts nothing, or nothing it mounts holds a file:
 /// an empty archive filed as a backup would read as protection that was never there.
 ///
 /// Where there is something, a failure to capture it fails the adoption. That is the
@@ -108,12 +111,15 @@ async fn kept(
     ctx: &Ctx,
     project: &str,
     mounts: &[String],
-) -> Result<Option<PathBuf>, Box<Problem>> {
+) -> Result<(Option<PathBuf>, Vec<String>), Box<Problem>> {
     if mounts.is_empty() {
-        return Ok(None);
+        return Ok((None, Vec::new()));
     }
-    let report = super::backup::existing(ctx, project, mounts).await?;
-    Ok(Some(report.path))
+    match super::backup::existing(ctx, project, mounts).await {
+        Ok(report) => Ok((Some(report.path), report.missing)),
+        Err(problem) if problem.code == NOTHING_TO_KEEP => Ok((None, mounts.to_vec())),
+        Err(problem) => Err(problem),
+    }
 }
 
 /// What is answered where there is no one setup to take over.

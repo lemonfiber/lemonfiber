@@ -74,4 +74,27 @@ codes! {
         remedy: "Check the backups directory is readable, then ask again.",
         household: fault,
     }
+    /// Raised when a capture finds no file to copy.
+    NOTHING_TO_KEEP = "BACKUP-8" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "There is nothing to back up: no file was found where the configuration you \
+            asked for is kept, so a backup would have held nothing. Nothing was written.",
+        remedy: "Name a service this stack runs, and start it once so it writes its \
+            configuration, then capture again.",
+        household: fault,
+    }
+    /// Raised when what a capture has to hold could not be found and read.
+    NOT_READ = "BACKUP-9" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "What the backup has to hold could not be found and read: a directory a \
+            service that has run keeps its files in is not there, could not be read, or is a \
+            link that leads nowhere. Nothing was written.",
+        remedy: "Put back or make readable the directory the message names, or start the \
+            service again so its directory is made, then capture again.",
+        household: fault,
+    }
 }

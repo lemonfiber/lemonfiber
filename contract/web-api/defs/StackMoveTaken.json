@@ -3,6 +3,13 @@
   "description": "A move in place this run took, or tried to take and could not.",
   "type": "object",
   "properties": {
+    "from": {
+      "description": "The version it was installed at, where it is updated to this build's copy rather than\nmoved in place.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "plugin": {
       "description": "The plugin the bundle installs.",
       "type": "string"
@@ -12,7 +19,7 @@
       "type": "string"
     },
     "taken": {
-      "description": "Whether the plugin now runs in the service's place.",
+      "description": "Whether the plugin now runs in the service's place, at this build's copy.",
       "type": "boolean"
     },
     "why": {

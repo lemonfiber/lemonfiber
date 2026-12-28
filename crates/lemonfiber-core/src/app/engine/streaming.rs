@@ -137,11 +137,11 @@ async fn one_timeline(mut opened: Receiver<LogLine>) -> Receiver<LogLine> {
 /// Pull the images the named forms need, streaming Compose's progress as it
 /// happens rather than waiting on it in silence.
 ///
-/// Like [`logs`], this is a standalone streaming entry point rather than a
+/// Like `logs`, this is a standalone streaming entry point rather than a
 /// command that returns an `Outcome`: its value is the progress arriving over
 /// time, which a one-shot report cannot carry. It drives the very
-/// `docker compose pull` a buffered [`Command::Pull`] runs — same argument vector
-/// from [`build`] — so the two agree on exactly what is pulled, differing only in
+/// `docker compose pull` a buffered [`Command::Pull`](crate::app::Command::Pull) runs — same argument vector
+/// from [`build`](crate::stack::compose::build) — so the two agree on exactly what is pulled, differing only in
 /// whether the output is watched or waited for.
 ///
 /// # Errors
@@ -287,6 +287,7 @@ pub async fn started(
         fell_short_into(ctx, &manifest, &mut report).await;
         report.first = super::first::started(ctx, before, &addressed).await;
     }
+    report.outside_fence = super::super::project::outside::left_outside(ctx, &manifest).await;
     Ok(report)
 }
 

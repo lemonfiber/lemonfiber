@@ -16,7 +16,8 @@ use super::Ctx;
 /// Whether anything might be writing to a service database.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stack {
-    /// At least one container is running and may be writing to its database.
+    /// At least one container is running, paused or restarting, and may have its database
+    /// open.
     Running,
     /// The engine answered and nothing is running.
     Stopped,
@@ -24,14 +25,9 @@ pub enum Stack {
     Unknown,
 }
 
-/// What the engine says about whether lemonfiber's own stack is running.
-pub async fn stack(ctx: &Ctx) -> Stack {
-    of(ctx, &ctx.settings.project).await
-}
-
 /// What the engine says about whether a named Compose project is running.
 ///
-/// Separate from [`stack`] because the project that must be still is not always
+/// The project is named because the one that must be still is not always
 /// lemonfiber's. A capture taken before a takeover covers the setup that is already
 /// here, and it is *that* project's containers which might be mid-write to the
 /// databases being copied; asking about lemonfiber's own would be asking about a
@@ -42,16 +38,31 @@ pub async fn of(ctx: &Ctx, project: &str) -> Stack {
     match ctx.seams.engine.list(project).await {
         Err(_) => Stack::Unknown,
         Ok(containers) => {
-            if containers
-                .iter()
-                .any(|container| container.lifecycle == Lifecycle::Running)
-            {
+            if containers.iter().any(|container| {
+                matches!(
+                    container.lifecycle,
+                    Lifecycle::Running | Lifecycle::Paused | Lifecycle::Restarting
+                )
+            }) {
                 Stack::Running
             } else {
                 Stack::Stopped
             }
         }
     }
+}
+
+/// Each service of `project` the engine says is running.
+async fn still_running(ctx: &Ctx, project: &str) -> Vec<String> {
+    ctx.seams
+        .engine
+        .list(project)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|container| container.lifecycle == Lifecycle::Running)
+        .map(|container| container.service)
+        .collect()
 }
 
 /// Let an operation that touches service databases go ahead, or say why not.
@@ -71,7 +82,7 @@ pub async fn of(ctx: &Ctx, project: &str) -> Stack {
 /// Returns a [`Problem`] where the stack is running, or where the engine would not
 /// say whether it is.
 pub async fn required(ctx: &Ctx, code: Code, operation: &str) -> Result<(), Box<Problem>> {
-    answered(stack(ctx).await, code, operation)
+    required_of(ctx, &ctx.settings.project, code, operation).await
 }
 
 /// The same, for a named Compose project rather than lemonfiber's own.
@@ -86,7 +97,16 @@ pub(crate) async fn required_of(
     code: Code,
     operation: &str,
 ) -> Result<(), Box<Problem>> {
-    answered(of(ctx, project).await, code, operation)
+    let answer = answered(of(ctx, project).await, code, operation);
+    let Err(refusal) = answer else {
+        return Ok(());
+    };
+    let running = still_running(ctx, project).await;
+    Err(if running.is_empty() {
+        refusal
+    } else {
+        Box::new(refusal.with_detail(format!("Still running: {}", running.join(", "))))
+    })
 }
 
 /// Turn what the engine said into the answer the caller gets.

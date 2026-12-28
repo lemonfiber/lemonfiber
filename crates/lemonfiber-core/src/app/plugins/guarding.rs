@@ -1,6 +1,7 @@
 //! lemonfiber's own guards, the parts filling `invite.decline` and `request.gate`, moved
-//! from the stack's own service onto their plugins by the acts that write the project and
-//! leave the stack running, with no yes of their own, for good.
+//! from the stack's own service onto their plugins, and brought to the copy this build pins
+//! where they are installed at another, by the acts that write the project and leave the
+//! stack running, with no yes of their own, for good.
 
 use lemonfiber_bundled::{Pinned, Stage, PINNED};
 use lemonfiber_contract::capabilities::{invite::decline, request::gate};
@@ -43,8 +44,17 @@ fn given_away(pinned: &Pinned, chosen: &crate::wiring::Chosen) -> bool {
     })
 }
 
+/// Whether the guard `plugin` is left where it is by every act but an update of the stack,
+/// the operator having given its capability to another filler.
+pub(super) fn left_to_an_update(plugin: &str, chosen: &crate::wiring::Chosen) -> bool {
+    PINNED
+        .iter()
+        .any(|pinned| pinned.first_party.plugin == plugin && given_away(pinned, chosen))
+}
+
 /// The guard moves on offer against `manifest`: each guard the stack still runs as its
-/// own service, unless its capability was given to another filler.
+/// own service or that is installed at another copy than this build's, unless its
+/// capability was given to another filler.
 pub(crate) async fn on_offer(ctx: &Ctx, manifest: &Manifest) -> Vec<MoveOffered> {
     let chosen = crate::app::targets::chosen_fillers(ctx);
     super::moving_in::all_on_offer(ctx, manifest)
@@ -62,8 +72,9 @@ pub(crate) async fn on_offer(ctx: &Ctx, manifest: &Manifest) -> Vec<MoveOffered>
 
 /// Move every guard on offer, or on a rehearsal read each move and take none.
 ///
-/// A move taken is the guard's install, journalled as its own run; one refused stays on
-/// offer for the next act, saying why.
+/// A move taken is the guard's install, or its update where it is installed at another
+/// copy, journalled as its own run; one refused stays on offer for the next act, saying
+/// why.
 pub(crate) async fn taken(ctx: &Ctx, manifest: &Manifest) -> Vec<Moved> {
     if ctx.dry_run {
         return rehearsed(ctx, manifest).await;
@@ -85,6 +96,7 @@ pub(crate) async fn rehearsed(ctx: &Ctx, manifest: &Manifest) -> Vec<Moved> {
         .map(|one| Moved {
             plugin: one.offered.plugin,
             service: one.offered.service,
+            from: one.offered.from,
             taken: false,
             why: one.agreement.err(),
         })
@@ -107,7 +119,10 @@ pub(super) async fn carried(ctx: &Ctx, action: &Asked, installs: &Installs) -> V
         .install
         .as_ref()
         .is_some_and(|install| guards(&install.would.plugin))
-        || matches!(action, Asked::Remove { plugin, .. } if guards(plugin));
+        || matches!(
+            action,
+            Asked::Remove { plugin, .. } | Asked::Update { plugin, .. } if guards(plugin)
+        );
     let Ok(manifest) = super::writing::stack_manifest(ctx) else {
         return Vec::new();
     };
@@ -129,8 +144,8 @@ fn landed(installs: &Installs) -> bool {
         || installs.removal.as_ref().is_some_and(|one| one.removed)
 }
 
-/// The journalled change of `would` taking the place of the stack's own guard of its id,
-/// under its install's run, where it is one; nothing otherwise.
+/// The journalled change of `would` standing in the place of the stack's own guard of its id,
+/// under the run that installed or updated it, where it is one; nothing otherwise.
 fn moved_in_place(manifest: &Manifest, would: &Installed) -> Option<Change> {
     let moves = guards(&would.plugin)
         && manifest
@@ -151,8 +166,8 @@ fn moved_in_place(manifest: &Manifest, would: &Installed) -> Option<Change> {
     })
 }
 
-/// Write the move `would` takes against `manifest` to the journal, beside the install run
-/// it belongs to; nothing where it takes none.
+/// Write the move `would` takes against `manifest` to the journal, beside the run that
+/// installed or updated it; nothing where it takes none.
 ///
 /// # Errors
 ///
