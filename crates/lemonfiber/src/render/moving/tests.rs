@@ -64,6 +64,7 @@ fn a_start_with_an_offer_names_what_it_starts_again() {
     let said = unstarted_over(Offline {
         installs: vec![InstallOffered {
             taking: Vec::new(),
+            reaching: Vec::new(),
             approvals: Vec::new(),
             plugin: "jellyfin".to_owned(),
             offer: Some("a-part".to_owned()),
@@ -349,6 +350,7 @@ fn an_update_letting_a_service_reach_lemonfiber_says_which_and_how_it_is_approve
         shipped_in: None,
         withdrawn: None,
         changes: Vec::new(),
+        interrupts: Vec::new(),
         taking: Vec::new(),
         reaching: vec![letting_charts_through()],
         approvals: vec!["core@charts".to_owned()],
