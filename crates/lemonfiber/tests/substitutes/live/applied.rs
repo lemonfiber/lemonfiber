@@ -104,7 +104,7 @@ pub const SHOWN: Part = Part {
         entry: ("jellyfin", "jellyfin"),
     },
     beside: &["autobrr"],
-    metered: [&["autobrr", "unpackerr"], &[]],
+    metered: [&["autobrr", "navidrome-adapter", "unpackerr"], &[]],
 };
 
 /// The quality sync, proved through every curator's profiles held to the preset.
