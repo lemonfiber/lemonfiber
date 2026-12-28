@@ -83,21 +83,26 @@ impl Check for AdministratorCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
-        let Some(administrator) = &self.administrator else {
-            return Vec::new();
-        };
-        vec![Finding::in_category(
-            Category::Credentials,
-            &administrator.reported_as(),
-            &format!("{} administrator's password", administrator.name),
-            verdict(administrator).await,
-        )
-        .about(&administrator.id)]
+        found(self.administrator.as_ref()).await
     }
 
     fn mender(&self) -> Option<&dyn Mend> {
         Some(self)
     }
+}
+
+/// The one finding over `administrator`, or none where lemonfiber holds no password for one.
+async fn found(administrator: Option<&Administrator>) -> Vec<Finding> {
+    let Some(administrator) = administrator else {
+        return Vec::new();
+    };
+    vec![Finding::in_category(
+        Category::Credentials,
+        &administrator.reported_as(),
+        &format!("{} administrator's password", administrator.name),
+        verdict(administrator).await,
+    )
+    .about(&administrator.id)]
 }
 
 #[async_trait]
