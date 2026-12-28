@@ -927,6 +927,15 @@ async fn a_guard_is_left_as_it_is_while_a_start_still_installs() {
     );
 }
 
+/// The act of a start of `starting`, whose own service is `more`.
+fn acting(starting: &[&str]) -> super::Act {
+    super::Act {
+        own: vec!["more".to_owned()],
+        starting: starting.iter().map(|one| (*one).to_owned()).collect(),
+        ..super::Act::default()
+    }
+}
+
 /// Before it is agreed to, an act is told what the project it would write starts again: the
 /// guard that joins a network and what runs inside it, and nothing where none does.
 #[tokio::test]
@@ -935,11 +944,84 @@ async fn what_a_project_would_start_again_is_known_before_it_is_written() {
     let running: [Running<'_>; 2] = [("guard", None, &["lemonfiber_a"]), ("client", None, &[])];
     let networks = Networked::none();
     let ctx = machine("rebuilt", FIRST, &running, (&networks, &runner));
+    let act = acting(&[]);
 
     assert_eq!(
-        super::rebuilt_by(&ctx, &guarded(GRANTED)).await,
+        super::restarted_by(&ctx, &guarded(GRANTED), &act).await,
         ["client", "guard"]
     );
-    assert!(super::rebuilt_by(&ctx, &guarded("")).await.is_empty());
-    assert!(super::rebuilt_by(&ctx, FIRST).await.is_empty());
+    for untouched in [guarded(""), FIRST.to_owned()] {
+        assert!(super::restarted_by(&ctx, &untouched, &act).await.is_empty());
+    }
+}
+
+/// What a start reaches and creates again is named, and so is a proxy brought up to date and
+/// what runs inside a version that is replaced; the plugin's own services never are.
+#[tokio::test]
+async fn whatever_else_an_act_starts_again_is_named_and_never_its_own() {
+    let runner = obeying();
+    let running: [Running<'_>; 2] = [
+        ("guard", Some("another"), &["lemonfiber_a", "lemonfiber_b"]),
+        ("client", None, &[]),
+    ];
+    let networks = Networked::none();
+    let ctx = machine("whatever", FIRST, &running, (&networks, &runner));
+    let document = guarded(GRANTED);
+    let named = |act: super::Act| {
+        let (ctx, document) = (ctx.clone(), document.clone());
+        async move { super::restarted_by(&ctx, &document, &act).await }
+    };
+
+    assert!(named(acting(&[])).await.is_empty(), "nothing reaches it");
+    assert_eq!(named(acting(&["guard"])).await, ["client", "guard"]);
+    let fronted = super::Act {
+        proxy: Some("guard".to_owned()),
+        ..acting(&[])
+    };
+    assert_eq!(named(fronted).await, ["client", "guard"]);
+    let replaced = super::Act {
+        stopping: vec!["guard".to_owned()],
+        ..acting(&[])
+    };
+    assert_eq!(named(replaced).await, ["client"]);
+}
+
+/// What runs in the network of a service put on for the first time is named, and so is a guard
+/// whose network is created again and a service moved onto its plugin.
+#[tokio::test]
+async fn what_a_new_host_a_new_network_or_a_move_starts_again_is_named() {
+    let runner = obeying();
+    let networks = Networked::none();
+    let document = guarded(GRANTED);
+    let both: &[&str] = &["lemonfiber_a", "lemonfiber_b"];
+
+    let hostless: [Running<'_>; 1] = [("client", None, &[])];
+    let ctx = machine("hostless", FIRST, &hostless, (&networks, &runner));
+    let act = super::Act {
+        own: vec!["guard".to_owned()],
+        starting: vec!["guard".to_owned()],
+        ..super::Act::default()
+    };
+    assert_eq!(super::restarted_by(&ctx, &document, &act).await, ["client"]);
+
+    let up: [Running<'_>; 3] = [
+        ("guard", None, both),
+        ("client", None, &[]),
+        ("tv", None, &["lemonfiber_b"]),
+    ];
+    let ctx = machine("recreated", FIRST, &up, (&networks, &runner));
+    let recreating = super::Act {
+        recreated: vec!["lemonfiber_b".to_owned()],
+        ..acting(&[])
+    };
+    assert_eq!(
+        super::restarted_by(&ctx, &document, &recreating).await,
+        ["client", "guard"],
+        "a service nothing reaches is only connected again"
+    );
+    let moving = super::Act {
+        moving: vec!["tv".to_owned()],
+        ..acting(&[])
+    };
+    assert_eq!(super::restarted_by(&ctx, &document, &moving).await, ["tv"]);
 }

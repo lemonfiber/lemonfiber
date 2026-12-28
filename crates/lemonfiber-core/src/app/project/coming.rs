@@ -20,6 +20,13 @@ impl Ctx {
         self
     }
 
+    /// The same context, a plugin installed or updated in it being one part of a larger act.
+    #[must_use]
+    pub(crate) fn in_parts(mut self) -> Self {
+        self.parted = true;
+        self
+    }
+
     /// Whether this run still installs parts, one after the other.
     #[must_use]
     pub(crate) fn installs_more(&self) -> bool {

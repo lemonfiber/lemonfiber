@@ -10,6 +10,7 @@
 use std::collections::BTreeSet;
 use std::net::IpAddr;
 
+use futures_util::future::BoxFuture;
 use lemonfiber_ports::docker::{Container, Health};
 
 use super::converging::{obeyed, placed_inside, running, Placing};
@@ -76,7 +77,7 @@ pub(crate) async fn read(
     let judged = placed.iter().filter_map(|one| {
         let (service, root) = (up(&one.service)?, up(&one.root)?);
         let host = up(&one.host);
-        service.inside.is_some().then(|| async move {
+        service.inside.is_some().then_some(async move {
             let lost = lost((engine, image), service, host, root).await;
             (one, lost)
         })
@@ -121,7 +122,12 @@ async fn lost(
 /// Start again each service left behind in the network of one of `addressed`, or among them,
 /// once the service whose network it belongs in is ready, saying each; one whose host does
 /// not get ready is left as it is and named.
-pub(crate) async fn rejoined(ctx: &Ctx, addressed: &[String]) {
+pub(crate) fn rejoined<'a>(ctx: &'a Ctx, addressed: &'a [String]) -> BoxFuture<'a, ()> {
+    Box::pin(healed(ctx, addressed))
+}
+
+/// What [`rejoined`] does.
+async fn healed(ctx: &Ctx, addressed: &[String]) {
     let read = read(
         ctx,
         super::fencing::engine(ctx),

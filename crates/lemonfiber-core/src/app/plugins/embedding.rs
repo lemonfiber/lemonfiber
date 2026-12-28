@@ -26,7 +26,7 @@ pub(crate) async fn from_this_build(
     consent: Consent,
 ) -> Result<Installs, Box<Problem>> {
     Box::pin(super::unguarded(
-        ctx,
+        &ctx.clone().in_parts(),
         &super::Asked::Install {
             source: crate::plugin::Source::Name(plugin.to_owned()),
             signers: Vec::new(),
@@ -48,7 +48,7 @@ pub(crate) async fn updated_from_this_build(
     consent: Consent,
 ) -> Result<Installs, Box<Problem>> {
     Box::pin(super::unguarded(
-        ctx,
+        &ctx.clone().in_parts(),
         &super::Asked::Update {
             plugin: plugin.to_owned(),
             source: crate::plugin::Source::Name(plugin.to_owned()),
@@ -76,7 +76,7 @@ pub(crate) async fn read_after(
         held.record(one.clone()).unwrap_or_default();
     }
     Box::pin(super::sourced(
-        ctx,
+        &ctx.clone().in_parts(),
         held,
         &crate::plugin::Source::Name(plugin.to_owned()),
         Errand::Install { signers: &[] },

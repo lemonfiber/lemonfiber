@@ -1,17 +1,47 @@
-use super::interruption;
+use std::sync::Arc;
 
-#[test]
-fn an_install_names_what_it_starts_again_and_each_download_it_interrupts() {
-    let services = ["guard".to_owned(), "client".to_owned()];
+use lemonfiber_fixtures::support::Reporting;
 
-    assert_eq!(
-        interruption("more", &services, &[]),
-        "installing more starts guard and client again, to put it on a network with more"
-    );
-    assert!(interruption(
+use super::started_again;
+use crate::ports::docker::{Health, Lifecycle};
+
+/// A start that installs a part names what it starts again of what runs here, and on a first
+/// setup, where nothing runs yet, it names nothing.
+#[tokio::test]
+async fn a_first_setup_starts_nothing_again_and_a_later_start_names_what_it_does() {
+    let part = crate::test_support::an_installed(
         "more",
-        &services,
-        &["a film".to_owned(), "an album".to_owned()]
-    )
-    .ends_with("which interrupts what is downloading: a film, an album"));
+        vec![crate::test_support::a_placed("more", &[], Some(5055))],
+    );
+    let stack: Vec<String> = crate::test_support::a_context()
+        .build()
+        .stack
+        .manifest()
+        .map(|manifest| manifest.services.into_iter().map(|one| one.id).collect())
+        .unwrap_or_default();
+    let up: Vec<&str> = stack.iter().map(String::as_str).collect();
+    let mut named = Vec::new();
+    for engine in [
+        Reporting::default(),
+        Reporting::holding(&up, Lifecycle::Running, Health::Healthy),
+    ] {
+        let env = crate::test_support::env_at("starting-again", "");
+        let settings = crate::config::Settings {
+            env_file: Some(env.path().to_path_buf()),
+            ..crate::config::Settings::default()
+        };
+        let ctx = crate::test_support::a_context()
+            .engine(Arc::new(engine))
+            .settings(settings)
+            .build();
+        named.push(started_again(&ctx, &stack, std::slice::from_ref(&part)).await);
+    }
+
+    assert_eq!(named.first(), Some(&Vec::new()), "nothing runs yet");
+    assert!(
+        named
+            .last()
+            .is_some_and(|again| !again.is_empty() && !again.contains(&"more".to_owned())),
+        "{named:?}"
+    );
 }

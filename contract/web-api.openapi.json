@@ -10193,6 +10193,13 @@
               "null"
             ]
           },
+          "restarts": {
+            "description": "Each running service of another part that a start taking every install in\n[`Self::installing`] stops and starts again, by its id: counted in [`Self::offer`].\nEmpty where nothing is offered, and on a first start, where nothing runs yet.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "secured": {
             "description": "What asking the egress guard to hold its control server to the credential its\nadapter was handed came to, where it was more than held at once: the guard\nrestarted to take it up, or why it did not. Absent where it held it at once or no\nguard speaks its contract.",
             "type": [
@@ -10335,7 +10342,8 @@
           "command",
           "rehearsed",
           "services",
-          "stack_edits"
+          "stack_edits",
+          "restarts"
         ],
         "type": "object"
       },
@@ -14364,6 +14372,13 @@
             "type": "array",
             "uniqueItems": true
           },
+          "restarts": {
+            "description": "Each running service of another part a start that takes every install in\n[`Self::installing`] stops and starts again, counted in [`Self::offer`]. Empty on every\nplan but a preview's, and where nothing runs yet.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "running": {
             "description": "Which of [`Self::services`] are already running, where a form's introspection\nasked the engine.\n\nStarting a form leaves what is already running as it is, so a running service\nis not one the start would bring up. Absent where nothing asked, which is every\nplan but a preview's; `null` where the engine would not say, which is never said\nas nothing running.",
             "items": {
@@ -15366,6 +15381,13 @@
             "description": "Whether it was written down. A rehearsal leaves this false.",
             "type": "boolean"
           },
+          "restarts": {
+            "description": "Each running service that is not one of the plugin's own and that the act stops and\nstarts again, by its id: part of the offer. What is downloading in one is read from\nthe downloads in flight.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "reversed": {
             "anyOf": [
               {
@@ -15433,7 +15455,8 @@
           "taking",
           "granting",
           "sharing",
-          "waiting"
+          "waiting",
+          "restarts"
         ],
         "type": "object"
       },
