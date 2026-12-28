@@ -1,6 +1,7 @@
 use super::{Household, PlayingCheck, CHECK};
-use crate::doctor::{Check as _, Verdict};
+use crate::doctor::{Category, Check as _, Verdict};
 use crate::error::codes::play::{NO_BROWSER_ROUTE, PASSLESS};
+use crate::ports::service::{Access, Member};
 use crate::screening::door::Unrouted;
 use crate::screening::Lacking;
 
@@ -69,4 +70,34 @@ async fn an_empty_household_is_told_as_information_and_an_unread_one_as_unread()
             Some(Verdict::Skipped { reason }) if reason.contains(lacking.said())
         ));
     }
+}
+
+/// Whoever runs the media server is no member who misses anything, and an invitation nobody
+/// has taken up is somebody.
+#[test]
+fn whoever_runs_the_media_server_alone_is_nobody_in_the_household() {
+    let account = |administrator, claimed| Member {
+        claimed,
+        access: Access {
+            administrator,
+            ..Access::default()
+        },
+        ..Member::default()
+    };
+    assert_eq!(Household::of(None), Household::Unread);
+    assert_eq!(Household::of(Some(&[])), Household::Nobody);
+    assert_eq!(
+        Household::of(Some(&[account(true, true)])),
+        Household::Nobody
+    );
+    assert_eq!(
+        Household::of(Some(&[account(true, true), account(false, false)])),
+        Household::Somebody
+    );
+}
+
+#[test]
+fn it_is_a_services_check() {
+    let check = PlayingCheck::new(None, Household::Nobody);
+    assert_eq!(check.category(), Category::Services);
 }

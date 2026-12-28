@@ -19,10 +19,19 @@ fn moving(before: &[Presence], after: &[Presence]) -> Drive {
 /// The reason a watch over `/data` ended, where the settings name `named` from its first wake
 /// on and a container runs over `mounted`.
 async fn ended(name: &str, named: &str, mounted: &str, drives: &Drive) -> Option<String> {
+    ended_over(name, named, (mounted, Lifecycle::Running), drives).await
+}
+
+/// The same, with the container over `mounted` in `lifecycle`.
+async fn ended_over(
+    name: &str,
+    named: &str,
+    (mounted, lifecycle): (&str, Lifecycle),
+    drives: &Drive,
+) -> Option<String> {
     let mut ctx = watching(Ok(spoke("")), Some("/data"));
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["sonarr"], Lifecycle::Running, Health::Healthy)
-            .mounting(&[(mounted, "/data")]),
+        Reporting::holding(&["sonarr"], lifecycle, Health::Healthy).mounting(&[(mounted, "/data")]),
     );
     let (_held, ctx) = rereading(ctx, name, |env| {
         assert!(std::fs::write(env, named).is_ok());
@@ -55,6 +64,19 @@ async fn a_location_nothing_runs_over_is_let_go_of() {
         &[Presence::On(4), Presence::On(4), Presence::Gone],
     );
     let reason = ended("watch-left", "DATA_ROOT=/moved\n", "/moved", &drives).await;
+    assert!(reason.is_some_and(|why| why.contains("no longer present")));
+}
+
+/// A container that stands still writes nothing, so one left over a location holds no watch
+/// on it.
+#[tokio::test]
+async fn a_location_only_a_stopped_container_is_over_is_let_go_of() {
+    let drives = moving(
+        &[Presence::On(9), Presence::On(9), Presence::On(5)],
+        &[Presence::On(4), Presence::On(4), Presence::Gone],
+    );
+    let still = ("/data", Lifecycle::Exited);
+    let reason = ended_over("watch-still", "DATA_ROOT=/moved\n", still, &drives).await;
     assert!(reason.is_some_and(|why| why.contains("no longer present")));
 }
 

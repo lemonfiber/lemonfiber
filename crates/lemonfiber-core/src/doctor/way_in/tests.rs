@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::{Shut, Standing, WayIn, WayInCheck, CHECK, WITHIN};
 use crate::docker::State;
-use crate::doctor::{Check as _, Finding, Verdict};
+use crate::doctor::{Category, Check as _, Finding, Verdict};
 use crate::error::codes::library::SHUT_OUT;
 
 fn way(guard: State, server: State) -> WayIn {
@@ -169,4 +169,19 @@ async fn a_media_server_open_to_the_household_is_asked_itself() {
 
     let waiting = found(&answering(200), Ok(open(State::Starting))).await;
     assert!(matches!(waiting.verdict, Verdict::Skipped { .. }));
+}
+
+/// A guard that takes the asking and never answers keeps the household out as one that says
+/// the media server did not answer it.
+#[tokio::test(start_paused = true)]
+async fn a_guard_that_never_answers_keeps_the_household_out() {
+    let up = way(State::Running, State::Healthy);
+    let shut = up.shut(Fake::late().as_ref(), WITHIN).await;
+    assert_eq!(shut, Some(Shut::Unanswered));
+}
+
+#[test]
+fn it_is_a_services_check() {
+    let check = WayInCheck::new(answering(200), Err(String::new()));
+    assert_eq!(check.category(), Category::Services);
 }
