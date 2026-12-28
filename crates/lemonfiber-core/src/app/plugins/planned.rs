@@ -63,7 +63,8 @@ pub(crate) async fn asked(ctx: &Ctx, installed: &Installed) -> Asked {
 
 /// Refuse to start `installed`'s services where the project written with it holds a
 /// fenced one of them back, naming it and why, and why the engine's host was not asked
-/// its addresses, where `asked` says.
+/// its addresses, where `asked` says, with the rate limit the fence's image was refused for
+/// beneath it, where that is why.
 ///
 /// # Errors
 ///
@@ -74,11 +75,16 @@ pub(crate) fn fenced(ctx: &Ctx, installed: &Installed, asked: &Asked) -> Result<
     let beside = beside(&super::read(ctx)?, installed);
     let resolved = Resolved::of(ctx, Some(&manifest), &beside);
     let project = generated(ctx, &manifest, &beside, &resolved);
-    let services = installed
+    let services: Vec<String> = installed
         .services
         .iter()
         .map(|placed| placed.service.clone())
         .collect();
+    let unanswered = project
+        .unfenced
+        .iter()
+        .find(|(service, _)| services.contains(service))
+        .is_some_and(|(_, why)| why.unanswered());
     crate::app::engine::held_back(&Action::Start(services), &project)
         .map(|_| ())
         .map_err(|refused| {
@@ -87,7 +93,12 @@ pub(crate) fn fenced(ctx: &Ctx, installed: &Installed, asked: &Asked) -> Result<
                 .flatten()
                 .collect::<Vec<_>>()
                 .join("; ");
-            Box::new(refused.with_detail(why))
+            let refused = refused.with_detail(why);
+            Box::new(if unanswered {
+                ctx.given_up.beneath(refused)
+            } else {
+                refused
+            })
         })
 }
 

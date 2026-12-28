@@ -52,7 +52,7 @@ impl FenceCheck {
         }
         let engine = Engine {
             program: self.program.as_ref(),
-            pull: false,
+            fetching: None,
         };
         match pinned(engine, self.image).await {
             Ok(()) => Verdict::Pass {

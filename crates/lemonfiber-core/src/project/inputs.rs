@@ -369,14 +369,22 @@ pub(crate) fn written<'a>(
     manifest: &'a Manifest,
     installed: &'a [Installed],
 ) -> impl Iterator<Item = &'a Service> {
-    written_trusting(manifest, installed, crate::plugin::first_party::EMBEDDED).filter(
-        move |service| {
-            installed
-                .iter()
-                .flat_map(|one| &one.services)
-                .all(|placed| placed.service != service.id)
-        },
-    )
+    written_trusting(manifest, installed, crate::plugin::first_party::EMBEDDED)
+        .filter(move |service| !named_by(installed, &service.id))
+}
+
+/// Whether a service of `installed` runs in the place of the stack's service `service`:
+/// one moved in place of it, or one holding its id.
+pub(crate) fn stood_in(installed: &[Installed], service: &str) -> bool {
+    moved_in_place(installed, service) || named_by(installed, service)
+}
+
+/// Whether a service of `installed` holds the id `service`.
+fn named_by(installed: &[Installed], service: &str) -> bool {
+    installed
+        .iter()
+        .flat_map(|one| &one.services)
+        .any(|placed| placed.service == service)
 }
 
 /// Every stack service lemonfiber runs but one a plugin `trusted` names runs in the place

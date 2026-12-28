@@ -73,7 +73,7 @@ async fn ran(
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
             fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
-            pull: false,
+            fetching: None,
         },
     )
     .await
@@ -345,7 +345,7 @@ async fn a_claim_probe_that_runs_is_recorded_by_running_it() {
         confined: &lemonfiber_adapters::Disk,
         patience: std::time::Duration::from_secs(2),
         fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
-        pull: false,
+        fetching: None,
     };
     let mut took = Vec::new();
     for running in runs {

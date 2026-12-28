@@ -30,6 +30,8 @@ use crate::stack::Source;
 use crate::validate::{Live, Validator};
 use crate::walkthrough::{Narrator as Stepwise, Unheard};
 
+mod acting;
+mod afresh;
 mod moment;
 pub(crate) use moment::instant;
 
@@ -116,6 +118,8 @@ pub struct Ctx {
     pub stack: Source,
     /// What the operator chose.
     pub settings: Settings,
+    /// Where the settings are read again from as each command begins, where they are.
+    pub around: Option<Arc<crate::config::Surroundings>>,
     /// Which of the four environments this is.
     ///
     /// Supplied rather than decided here. Telling Docker Engine from Docker
@@ -157,6 +161,8 @@ pub struct Ctx {
     pub served: Arc<crate::companion::served::Settled>,
     /// The name an accepting reply gave the work this run does, where one did.
     pub job: Option<String>,
+    /// The images the act this run carries out waits for no more, shared by every clone.
+    pub given_up: Arc<super::engine::registry::GivenUp>,
 }
 
 /// A validator proving credentials against the real services, over `http` and over
@@ -224,6 +230,7 @@ impl Ctx {
             patience: PATIENCE,
             stack,
             settings,
+            around: None,
             environment,
             // Nowhere, until a surface says where. Resolving the configuration
             // home means asking the operating system, which is the surface's
@@ -237,6 +244,7 @@ impl Ctx {
             early: Arc::new(super::dashboarding::Unheard),
             served: Arc::default(),
             job: None,
+            given_up: Arc::default(),
         }
     }
 
@@ -250,13 +258,6 @@ impl Ctx {
     #[must_use]
     pub fn with_archives(mut self, archives: Archiving) -> Self {
         self.archives = Some(archives);
-        self
-    }
-
-    /// The same context, doing the work an accepting reply named `job`.
-    #[must_use]
-    pub fn as_job(mut self, job: &str) -> Self {
-        self.job = Some(job.to_owned());
         self
     }
 
@@ -426,9 +427,7 @@ impl Ctx {
 
     /// The same context, asking the given seam whether a path is still there.
     ///
-    /// Lets a guard be driven against a drive a test scripted, so what a watch
-    /// does when a volume is swapped out under it is exercised with nothing
-    /// unplugged.
+    /// Lets a guard be driven against a drive a test scripted, with nothing unplugged.
     #[must_use]
     pub fn with_volume(mut self, volume: Arc<dyn Volume>) -> Self {
         self.seams.volume = volume;

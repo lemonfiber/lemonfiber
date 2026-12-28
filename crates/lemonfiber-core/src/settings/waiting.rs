@@ -34,10 +34,15 @@ pub(crate) struct Reading<'a> {
     pub(crate) secrets: Vec<Read<'a>>,
 }
 
-/// Every service `manifest` and `installed` hold, each with its settings and secrets: the
-/// stack's own, then each installed plugin's.
+/// Every service `manifest` and `installed` hold, each once, with its settings and secrets:
+/// the stack's own but each one of `installed` runs in the place of, then each installed
+/// plugin's.
 pub(crate) fn readings<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -> Vec<Reading<'a>> {
-    let stack = manifest.services.iter().map(|service| {
+    let own = manifest
+        .services
+        .iter()
+        .filter(|service| !crate::project::stood_in(installed, &service.id));
+    let stack = own.map(|service| {
         let container = service.container();
         let secrets = service
             .secret
