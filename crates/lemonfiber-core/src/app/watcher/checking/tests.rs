@@ -5,6 +5,7 @@ use super::super::covering::{EXPIRING, GUARD};
 use super::super::fixtures::{bare, installed};
 use super::super::kept::{self, Kept, Made};
 use super::{checked_in, CheckIn};
+use crate::app::ctx::Wakes;
 use crate::app::Ctx;
 use crate::ports::service::{MonitorKind, Provision};
 
@@ -57,6 +58,21 @@ async fn a_job_with_a_heartbeat_checks_in_and_hears_whether_it_was_taken() {
         assert_eq!(checked_in(&ctx, GUARD).await, came_to, "{named}");
         assert_eq!(told(&http), 1, "{named}");
     }
+}
+
+#[tokio::test]
+async fn a_wake_that_came_to_nothing_does_not_check_in_and_the_next_completed_one_does() {
+    let project = Scratch::new("watcher-check-in-completed");
+    let http = Fake::by_path(vec![(CHECK_IN, Answer::reply(204, ""))]);
+    let ctx = installed(&project, true, http.clone());
+    guarded(&ctx);
+    let mut wakes = Wakes::of(&ctx, GUARD).await;
+
+    wakes.came_to(&ctx, Some("It was down.")).await;
+    assert_eq!(told(&http), 0);
+
+    wakes.came_to(&ctx, None).await;
+    assert_eq!(told(&http), 1);
 }
 
 #[tokio::test]
