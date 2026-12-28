@@ -18,7 +18,7 @@ use crate::app::plugins::{Consent, MoveOffered};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::plugin::{Install, Installed, Installs};
-use crate::update::Change;
+use crate::update::{Change, Earlier};
 
 /// A move in place this run took, or tried to take and could not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
@@ -137,14 +137,14 @@ fn installed(ctx: &Ctx, offered: &MoveOffered) -> Option<Installed> {
 }
 
 /// Each service `was` and `would` both hold that the update moves to another version of
-/// what it runs, but the adapters, which keep no state of their own. A step of an update
-/// that can be undone says so.
+/// what it runs, but the adapters, which keep no state of their own, each saying what leads
+/// back from it.
 fn stepped(ctx: &Ctx, was: &Installed, would: &Installed) -> Vec<Change> {
-    let days = if crate::app::plugins::guarding::guards(&would.plugin) {
-        Some(0)
-    } else {
-        crate::settings::plugin_undo_days(ctx)
-    };
+    let earlier = Earlier::of(
+        crate::app::plugins::guarding::guards(&would.plugin),
+        crate::plugin::first_party::behind(was).is_some_and(|one| one.withdrawn.is_some()),
+        crate::settings::plugin_undo_days(ctx),
+    );
     would
         .services
         .iter()
@@ -155,7 +155,7 @@ fn stepped(ctx: &Ctx, was: &Installed, would: &Installed) -> Vec<Change> {
                 .iter()
                 .find(|one| one.service == placed.service)?;
             crate::update::change(&placed.service, &before.tag, &placed.tag)
-                .map(|change| change.undoable_for(days))
+                .map(|change| change.leaving(earlier))
         })
         .collect()
 }
