@@ -168,10 +168,7 @@ async fn verdict(administrator: &Administrator) -> Verdict {
             crate::app::targets::taken_now(&administrator.ctx, &administrator.setting);
             Verdict::Pass { note: None }
         }
-        Err(Failure::Unauthorised { .. }) => {
-            crate::app::targets::refused_now(&administrator.ctx, &administrator.setting);
-            Verdict::Fail(refused(administrator))
-        }
+        Err(Failure::Unauthorised { .. }) => Verdict::Fail(refused(administrator)),
         Err(_) => Verdict::Unverified {
             reason: format!(
                 "{} did not answer with who is in the household, so its administrator's \

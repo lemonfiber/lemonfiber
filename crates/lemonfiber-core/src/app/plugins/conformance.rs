@@ -58,7 +58,19 @@ pub(crate) fn cleared(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
 
 /// Who is told when `plugin`'s adapter answers `capability` outside its contract.
 pub(crate) fn witness(ctx: &Ctx, plugin: &str, capability: &str) -> Arc<dyn Witness> {
+    witness_of(ctx, plugin, capability, None)
+}
+
+/// [`witness`], for an adapter that signs in with the credential recorded for `credential`:
+/// told where its upstream refuses that one, too.
+pub(crate) fn witness_of(
+    ctx: &Ctx,
+    plugin: &str,
+    capability: &str,
+    credential: Option<&str>,
+) -> Arc<dyn Witness> {
     Arc::new(Keeping {
+        credential: credential.map(str::to_owned),
         ctx: ctx.clone(),
         plugin: plugin.to_owned(),
         capability: capability.to_owned(),
@@ -71,9 +83,25 @@ struct Keeping {
     ctx: Ctx,
     plugin: String,
     capability: String,
+    /// What the credential the adapter signs in with is recorded for, where one is.
+    credential: Option<String>,
 }
 
+/// The operation whose refusal is about the key it was asked about, not about the credential
+/// it was asked with.
+const PROVING_A_KEY: &str = "answers_to";
+
 impl Witness for Keeping {
+    fn credential_refused(&self, operation: &str) {
+        if let Some(credential) = self
+            .credential
+            .as_deref()
+            .filter(|_| operation != PROVING_A_KEY)
+        {
+            super::super::targets::refused_now(&self.ctx, credential);
+        }
+    }
+
     fn nonconforming(&self, operation: &str, why: &str) {
         let answered = Nonconforming {
             plugin: self.plugin.clone(),
