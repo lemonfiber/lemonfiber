@@ -128,6 +128,15 @@ pub(crate) fn before(ctx: &Ctx, action: &Action, addressed: &[String]) -> Result
     Ok(())
 }
 
+/// What of `project` a start leaves unrendered; nothing for any other action.
+fn unrendered(action: &Action, project: &crate::project::Project) -> Vec<String> {
+    if starts(action) {
+        super::project::unrendered(project)
+    } else {
+        Vec::new()
+    }
+}
+
 /// Whether this action brings services up, whichever way it was addressed.
 ///
 /// Both are a start, and both have to be waited on: "started" that means "a process
@@ -297,11 +306,7 @@ async fn readied(
         unegressed,
         waiting,
         rendering: beside.rendering,
-        unrendered: if starts(action) {
-            super::project::unrendered(&project)
-        } else {
-            Vec::new()
-        },
+        unrendered: unrendered(action, &project),
         forwarded: None,
         first: crate::model::FirstStart::default(),
     };

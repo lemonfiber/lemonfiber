@@ -38,13 +38,12 @@ impl Watch {
             now.duration_since(since).is_ok_and(|been| been >= most)
         };
         match (self, state) {
-            (Self::Stayed | Self::Down, _) => self,
+            (Self::Stayed | Self::Down, _) | (Self::Up(_), State::Starting) => self,
             (_, State::Failed) | (Self::Up(_), State::CrashLooping) => Self::Down,
             (Self::Fallen(since), State::CrashLooping) if past(since, BETWEEN) => Self::Down,
             (Self::Fallen(_), State::CrashLooping) => self,
             (_, State::Healthy) => Self::Stayed,
             (Self::Fallen(_), _) => Self::Up(now),
-            (Self::Up(_), State::Starting) => self,
             (Self::Up(since), _) if past(since, STEADY) => Self::Stayed,
             (Self::Up(_), _) => self,
         }
