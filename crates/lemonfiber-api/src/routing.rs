@@ -49,6 +49,13 @@ impl Rehearsable for () {
     fn rehearsed(&self) -> Self {}
 }
 
+/// A state of nothing but the run a request's command is carried out in, as far as the
+/// handler it is handed to reads.
+pub trait Commanding: Rehearsable + Clone + Send + Sync + 'static {
+    /// The run.
+    fn ctx(&self) -> &lemonfiber_core::app::Ctx;
+}
+
 /// Routes, and the list of them, built by the same declarations.
 pub struct Serves<S> {
     /// What a run serves at every method but `GET`.

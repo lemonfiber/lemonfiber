@@ -15,7 +15,8 @@ pub(super) struct Beside {
 
 /// Ready the pass service and ask the engine for its host's addresses and render group
 /// before a start writes the project that reads them, and say why each is not readied,
-/// where it is not. A rehearsal asks nothing.
+/// where it is not; and have the listener the stack's services reach the core at served,
+/// where one of them does, before that project is written. A rehearsal asks nothing.
 pub(super) async fn beside_readied(ctx: &Ctx) -> Beside {
     let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
         return Beside::default();
@@ -31,6 +32,7 @@ pub(super) async fn beside_readied(ctx: &Ctx) -> Beside {
     let guarded = crate::app::project::guarded(ctx, &manifest, &installed);
     let asked =
         crate::app::project::host_asked(ctx, &manifest.services, &installed, &guarded).await;
+    drop(crate::app::project::listener_readied(ctx, &manifest, &installed).await);
     Beside {
         passing,
         fencing: asked.fencing,

@@ -2,18 +2,18 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::proving::Proving;
 
-use super::{gateway, Engine, Gateway, GATEWAY};
+use super::{gateway, Engine, Gateway, Unshown, GATEWAY};
 use crate::ports::program::Joined;
 
 const IMAGE: &str = "ghcr.io/lemonfiber/fence@sha256:9e1d";
 
 /// What the engine `program` stands in for answers about where a container reaches it.
-async fn asked(program: &Arc<Proving>) -> Result<Gateway, String> {
+async fn asked(program: &Arc<Proving>) -> Result<Gateway, Unshown> {
     let engine = Engine {
         program: program.as_ref(),
         fetching: None,
     };
-    gateway(engine, IMAGE).await
+    gateway(engine, Some(IMAGE)).await
 }
 
 /// The address is read, and the run is on no network with no capability, given only the name
@@ -60,7 +60,7 @@ async fn an_address_a_fence_stays_closed_to_is_read_with_why() {
 #[tokio::test]
 async fn an_answer_that_is_not_one_address_is_said_and_never_read_as_one() {
     let two = asked(&Proving::exiting(1, "it is given two\n")).await;
-    assert_eq!(two, Err("it is given two".to_owned()));
+    assert_eq!(two, Err(Unshown::Cannot("it is given two".to_owned())));
     for said in [
         "",
         "fd00::1\n",
@@ -69,12 +69,17 @@ async fn an_answer_that_is_not_one_address_is_said_and_never_read_as_one() {
     ] {
         let read = asked(&Proving::exiting(0, said)).await;
         assert!(
-            read.as_ref()
-                .is_err_and(|why| why.contains("rather than an address")),
+            matches!(&read, Err(Unshown::Unasked(why)) if why.contains("rather than an address")),
             "{said:?}: {read:?}"
         );
     }
     assert!(asked(&Proving::exiting(3, "")).await.is_err());
     assert!(asked(&Proving::overrunning("172.17.0.1\n")).await.is_err());
     assert!(asked(&Proving::unreachable()).await.is_err());
+    let answering = Proving::exiting(0, "172.17.0.1\n");
+    let engine = Engine {
+        program: answering.as_ref(),
+        fetching: None,
+    };
+    assert!(gateway(engine, None).await.is_err());
 }

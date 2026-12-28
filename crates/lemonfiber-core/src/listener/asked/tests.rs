@@ -1,0 +1,101 @@
+//! What the listener answers, asked from this machine and from inside a service's network.
+
+use lemonfiber_fixtures::proving::Proving;
+
+use super::super::acting::served;
+use super::super::drawing::{prepared, Drawing};
+use super::super::tests::{desktop, keep, kept};
+use super::super::HOSTED;
+use super::{answers, pinned, reached, reached_inside, reaching, Inside};
+use crate::fence::asking::Engine;
+use crate::ports::program::Joined;
+
+const IMAGE: &str = "ghcr.io/lemonfiber/fence@sha256:9e1d";
+
+#[tokio::test]
+async fn it_answers_while_a_run_serves_it_and_names_the_command_where_none_does() {
+    let (ctx, _ports) = desktop("answers");
+    assert!(answers(&ctx).await.is_err_and(|why| why.contains(HOSTED)));
+    assert!(reached(&ctx).is_err_and(|why| why.contains(HOSTED)));
+
+    assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
+    let act = served(&ctx).await;
+    assert_eq!(answers(&ctx).await, Ok(()));
+    let port = kept(&ctx).port.unwrap_or_default();
+    assert_eq!(reached(&ctx), pinned(&ctx).map(|pin| (port, pin)));
+
+    drop(act);
+    assert!(answers(&ctx).await.is_err_and(|why| why.contains(HOSTED)));
+    assert!(
+        reached(&ctx).is_ok(),
+        "a service keeps its address while it is stopped"
+    );
+
+    keep(&ctx, &mut |kept| {
+        kept.refused = Some("the reason".to_owned())
+    });
+    assert!(answers(&ctx)
+        .await
+        .is_err_and(|why| why.contains("the reason")));
+}
+
+#[test]
+fn with_nowhere_to_keep_a_certificate_there_is_none_to_pin() {
+    let ctx = crate::test_support::a_context().build();
+    assert!(pinned(&ctx).is_err_and(|why| why.contains("configuration directory")));
+}
+
+#[test]
+fn each_service_given_the_address_is_asked_and_no_other() {
+    let installed = [
+        crate::test_support::contracted("drawing", "drawer", "metrics.render"),
+        crate::test_support::contracted("asking", "asker", "requests.serve"),
+        crate::test_support::contracted("curating", "curator", "library.curate"),
+    ];
+    assert_eq!(reaching(&installed), ["drawer", "curator"]);
+}
+
+#[tokio::test]
+async fn a_service_is_asked_from_inside_its_own_network_with_nothing_granted() {
+    let program = Proving::exiting(0, "reached\n");
+    let engine = Engine {
+        program: program.as_ref(),
+        fetching: None,
+    };
+    let inside = reached_inside(engine, Some(IMAGE), "id-1", 20_001).await;
+    assert_eq!(inside, Inside::Reached);
+    let runs = program.asked();
+    let run = runs.first();
+    assert_eq!(
+        run.map(|run| run.args.clone()),
+        Some(vec!["reach".to_owned(), "20001".to_owned()])
+    );
+    assert_eq!(
+        run.map(|run| run.network.clone()),
+        Some(Joined::Namespace("id-1".to_owned()))
+    );
+    assert_eq!(run.map(|run| run.cap_add.is_empty()), Some(true));
+}
+
+#[tokio::test]
+async fn a_service_that_does_not_reach_it_is_told_from_one_that_was_not_asked() {
+    let asked = |program: std::sync::Arc<Proving>, image: Option<&'static str>| async move {
+        let engine = Engine {
+            program: program.as_ref(),
+            fetching: None,
+        };
+        reached_inside(engine, image, "id-1", 20_001).await
+    };
+    assert_eq!(
+        asked(Proving::exiting(1, "unreached why\n"), Some(IMAGE)).await,
+        Inside::Unreached("unreached why".to_owned())
+    );
+    for (program, image) in [
+        (Proving::exiting(2, ""), Some(IMAGE)),
+        (Proving::overrunning(""), Some(IMAGE)),
+        (Proving::unreachable(), Some(IMAGE)),
+        (Proving::exiting(0, "reached\n"), None),
+    ] {
+        assert!(matches!(asked(program, image).await, Inside::Unasked(_)));
+    }
+}

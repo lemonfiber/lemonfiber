@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{any_configured, is_due, owe, settled, Fanning};
+use super::{any_configured, is_due, owe, settled, worded, Fanning, LATE};
 use crate::alert::{Alert, Moment, Notification};
 use crate::app::Ctx;
 use crate::config::Settings;
@@ -441,4 +441,52 @@ async fn with_no_back_end_configured_nothing_is_owed_or_written() {
 
     assert!(!path.exists());
     assert!(http.requests().is_empty());
+}
+
+/// An alert sent long after it was raised says when it happened, and one sent at once does
+/// not.
+#[test]
+fn a_late_alert_carries_the_time_it_happened() {
+    let one = Owed {
+        at: NOW,
+        ..owed("the disk filled up")
+    };
+    assert_eq!(worded(&one, NOW + LATE - 1), "the disk filled up");
+    let late = worded(&one, NOW + 6 * 60 * 60);
+    let happened = std::time::UNIX_EPOCH
+        .checked_add(Duration::from_secs(NOW))
+        .and_then(crate::instant::written)
+        .unwrap_or_default();
+    assert!(!happened.is_empty());
+    assert_eq!(
+        late,
+        format!("the disk filled up (this happened at {happened})")
+    );
+}
+
+/// What is owed while no console runs is sent by the next one with the time it happened,
+/// however the back-end shows a message.
+#[tokio::test]
+async fn an_alert_owed_while_no_console_ran_is_sent_by_the_next_with_its_time() {
+    let http = Fake::by_route(vec![(Method::Post, "/stack", Answer::reply(200, "{}"))]);
+    let ctx = machine("notify-late", Arc::clone(&http));
+    let mut one = backend("home", ChosenBy::Operator);
+    one.owed = vec![Owed {
+        at: super::super::now(&ctx).saturating_sub(LATE * 30),
+        ..owed("the disk filled up")
+    }];
+    let path = keeping(&ctx, &one);
+
+    super::delivered(&ctx, &path, "home").await;
+
+    let posted: Vec<String> = http
+        .requests()
+        .into_iter()
+        .filter(|one| one.method == Method::Post)
+        .filter_map(|one| one.body)
+        .collect();
+    assert_eq!(posted.len(), 1);
+    assert!(posted
+        .iter()
+        .all(|body| body.starts_with("the disk filled up (this happened at ")));
 }

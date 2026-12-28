@@ -38,16 +38,17 @@ fn a_machine(named: &str) -> axum::Router {
         let _ = fs::write(dir.join("metrics-renderer.json"), kept.to_string());
     }
     ctx.settings.env_file = Some(env.to_path_buf());
+    ctx.settings.events_address = Some(format!("https://{ADDRESSED}/"));
     let admitting = unhoused();
     surface(ctx.holding(env).holding(admission), &admitting).0
 }
 
-/// What a container reaching this machine by name says it is reaching.
-fn from_a_container() -> Vec<(&'static str, String)> {
-    vec![(
-        "host",
-        format!("{}:{PORT}", lemonfiber_core::notify::events::HOST),
-    )]
+/// The host the operator wrote down for the stack's services in these cases.
+const ADDRESSED: &str = "lemonfiber.example:8471";
+
+/// What a service told that address says it is reaching.
+fn addressed() -> Vec<(&'static str, String)> {
+    vec![("host", ADDRESSED.to_owned())]
 }
 
 /// What the surface answers `GET` of `path` carrying `headers` and `key`, from `from`, with
@@ -90,7 +91,7 @@ async fn fetched(
 async fn asked(router: &axum::Router, path: &str) -> (StatusCode, String) {
     let (status, said, _) = fetched(
         router.clone(),
-        (path, &from_here()),
+        (path, &addressed()),
         Some(KEY),
         (HERE, false),
     )
@@ -106,7 +107,7 @@ async fn the_renderers_key_asks_instant_and_range_queries_as_prometheus_answers_
         router.clone(),
         (
             &format!("{INSTANT}?query=vector(1)+%2B+vector(2)&time=60&query=ignored"),
-            &from_here(),
+            &addressed(),
         ),
         Some(KEY),
         (HERE, false),
@@ -193,15 +194,15 @@ async fn without_the_renderers_key_or_over_a_connection_that_may_not_carry_it_no
     let path = format!("{INSTANT}?query=vector(1)");
 
     let (unkeyed, said, _) =
-        fetched(router.clone(), (&path, &from_here()), None, (HERE, false)).await;
+        fetched(router.clone(), (&path, &addressed()), None, (HERE, false)).await;
     let (guessed, _, _) = fetched(
         router.clone(),
-        (&path, &from_here()),
+        (&path, &addressed()),
         Some("guessed"),
         (HERE, false),
     )
     .await;
-    let (clear, _, _) = fetched(router, (&path, &from_here()), Some(KEY), (NEXT_DOOR, false)).await;
+    let (clear, _, _) = fetched(router, (&path, &addressed()), Some(KEY), (NEXT_DOOR, false)).await;
 
     assert_eq!(unkeyed, StatusCode::UNAUTHORIZED, "{said}");
     assert!(said.contains("AUTOMATION-2"), "{said}");
@@ -209,35 +210,44 @@ async fn without_the_renderers_key_or_over_a_connection_that_may_not_carry_it_no
     assert_ne!(clear, StatusCode::OK);
 }
 
+/// By the address written down and over TLS alone, never by the name containers use, by
+/// loopback's or from a page.
 #[tokio::test]
-async fn a_container_naming_this_machine_reads_over_tls_and_a_page_does_not() {
-    let router = a_machine("container");
+async fn the_metrics_are_read_here_only_at_the_address_written_down() {
+    let router = a_machine("addressed");
     let path = format!("{INSTANT}?query=vector(1)");
-    let name = format!("{}:{PORT}", lemonfiber_core::notify::events::HOST);
+    let container = format!("{}:{PORT}", lemonfiber_core::notify::events::HOST);
     let paged = vec![
-        ("host", name.clone()),
-        ("origin", format!("https://{name}")),
+        ("host", ADDRESSED.to_owned()),
+        ("origin", format!("https://{ADDRESSED}")),
     ];
 
     let (read, said, _) = fetched(
         router.clone(),
-        (&path, &from_a_container()),
+        (&path, &addressed()),
         Some(KEY),
         (CONTAINER, true),
     )
     .await;
     let (clear, _, _) = fetched(
         router.clone(),
-        (&path, &from_a_container()),
+        (&path, &addressed()),
         Some(KEY),
         (CONTAINER, false),
     )
     .await;
-    let (from_a_page, _, _) = fetched(router, (&path, &paged), Some(KEY), (CONTAINER, true)).await;
-
     assert_eq!(read, StatusCode::OK, "{said}");
     assert_ne!(clear, StatusCode::OK);
-    assert_ne!(from_a_page, StatusCode::OK);
+    for elsewhere in [vec![("host", container)], from_here(), paged, Vec::new()] {
+        let (status, said, _) = fetched(
+            router.clone(),
+            (&path, &elsewhere),
+            Some(KEY),
+            (CONTAINER, true),
+        )
+        .await;
+        assert!(status.is_client_error(), "{elsewhere:?}: {status} {said}");
+    }
 }
 
 #[tokio::test]
@@ -259,7 +269,7 @@ async fn the_renderers_key_opens_no_other_door() {
         .await;
         let (contained, _, _) = fetched(
             router.clone(),
-            (path, &from_a_container()),
+            (path, &addressed()),
             Some(KEY),
             (CONTAINER, true),
         )

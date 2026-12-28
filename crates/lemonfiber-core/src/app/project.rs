@@ -49,10 +49,10 @@ use coming::awaited;
 pub(crate) use coming::coming;
 pub(crate) use converging::{outdated, overlays, renewed, running_with_insiders};
 pub(crate) use copying::{pending as copies, Copies};
-pub(crate) use fencing::{asked_inside, shown as fences_shown};
+pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
-pub(crate) use host::{asked as host_asked, Asked};
+pub(crate) use host::{asked as host_asked, listening as listener_readied, Asked};
 pub(crate) use linking::unlinked;
 pub(crate) use moving::{beneath as moved_beneath, moved};
 pub(crate) use networking::{

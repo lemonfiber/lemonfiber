@@ -58,7 +58,8 @@ pub enum MetricsCommand {
     /// by hand, the renderer, the days kept, the bytes held and the projected growth.
     Show,
     /// Scrape every exporter the stack declares every 30 seconds for as long as it runs,
-    /// keeping what it reads; what `hosting install metrics` keeps running.
+    /// keeping what it reads, and answer the services that reach lemonfiber; what
+    /// `hosting install metrics` keeps running.
     Scrape,
     /// Write every dashboard again from the stack's definition, putting back what was
     /// changed by hand, hand them to the renderer, and prove the pipeline.

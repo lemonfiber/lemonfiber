@@ -139,10 +139,17 @@ pub(crate) async fn intake(
     Ok(service)
 }
 
-/// Take `event` from whichever service `presented` is the key of.
-fn heard(ctx: &Ctx, presented: &str, event: &Event) -> Result<String, Box<Problem>> {
+/// Whether `presented` is the key of a service that tells the core what happened, in a time
+/// that says nothing of how much of it is right. Digests that cannot be read hold no key.
+#[must_use]
+pub fn holds(ctx: &Ctx, presented: &str) -> bool {
+    teller(ctx, presented).is_some()
+}
+
+/// The service `presented` is the key of, every one kept compared.
+fn teller(ctx: &Ctx, presented: &str) -> Option<String> {
     let presented = sha256(presented);
-    let service = at(ctx)
+    at(ctx)
         .and_then(|path| crate::settings::kept::read::<Keyed>(&path).ok())
         .and_then(|kept| {
             kept.keys
@@ -155,7 +162,11 @@ fn heard(ctx: &Ctx, presented: &str, event: &Event) -> Result<String, Box<Proble
                     }
                 })
         })
-        .ok_or_else(refused)?;
+}
+
+/// Take `event` from whichever service `presented` is the key of.
+fn heard(ctx: &Ctx, presented: &str, event: &Event) -> Result<String, Box<Problem>> {
+    let service = teller(ctx, presented).ok_or_else(refused)?;
     let (kind, severity, said) = told(&service, event);
     if !ctx.dry_run && crate::app::appetite::recorded(ctx).wants(kind, severity) {
         super::fanning::owe_now(ctx, notification(event), &said, severity >= Severity::Error);

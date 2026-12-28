@@ -11,14 +11,13 @@ use axum::http::{header, HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::Extension;
 use lemonfiber_core::app::admitting::Arrived;
-use lemonfiber_core::app::{dispatch, Command, Outcome, Surfacing};
+use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Surfacing};
 use lemonfiber_core::metrics_query::{Asked, Asking, Parameters};
 
 use crate::notify_events::BEARER;
 use crate::read::went_wrong;
 use crate::refusal::Refusal;
-use crate::router::Serving;
-use crate::routing::Serves;
+use crate::routing::{Commanding, Serves};
 
 /// Where a renderer's datasource is pointed.
 pub const QUERY: &str = "/api/metrics/query";
@@ -65,24 +64,24 @@ fn named(path: &str) -> Option<&str> {
 
 /// The routes, each answering with Prometheus' JSON.
 #[must_use]
-pub fn routes() -> Serves<Serving> {
+pub fn routes<S: Commanding>() -> Serves<S> {
     Serves::new()
-        .get(INSTANT, instant, &[])
-        .get(RANGE, range, &[])
-        .get(LABELS, labels, &[])
-        .get(LABEL_VALUES, label_values, &[])
-        .get(SERIES, series, &[])
+        .get(INSTANT, instant::<S>, &[])
+        .get(RANGE, range::<S>, &[])
+        .get(LABELS, labels::<S>, &[])
+        .get(LABEL_VALUES, label_values::<S>, &[])
+        .get(SERIES, series::<S>, &[])
 }
 
 /// An instant query.
-async fn instant(
-    State(serving): State<Serving>,
+async fn instant<S: Commanding>(
+    State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
     RawQuery(query): RawQuery,
 ) -> Response {
     asked(
-        &serving,
+        serving.ctx(),
         arrived,
         &headers,
         query.as_deref(),
@@ -93,14 +92,14 @@ async fn instant(
 }
 
 /// A range query.
-async fn range(
-    State(serving): State<Serving>,
+async fn range<S: Commanding>(
+    State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
     RawQuery(query): RawQuery,
 ) -> Response {
     asked(
-        &serving,
+        serving.ctx(),
         arrived,
         &headers,
         query.as_deref(),
@@ -111,14 +110,14 @@ async fn range(
 }
 
 /// A read of the label names held.
-async fn labels(
-    State(serving): State<Serving>,
+async fn labels<S: Commanding>(
+    State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
     RawQuery(query): RawQuery,
 ) -> Response {
     asked(
-        &serving,
+        serving.ctx(),
         arrived,
         &headers,
         query.as_deref(),
@@ -129,8 +128,8 @@ async fn labels(
 }
 
 /// A read of one label's values, the label named by the path as the bytes it was sent as.
-async fn label_values(
-    State(serving): State<Serving>,
+async fn label_values<S: Commanding>(
+    State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
     uri: Uri,
@@ -139,7 +138,7 @@ async fn label_values(
         .map(|name| percent_encoding::percent_decode_str(name).collect())
         .unwrap_or_default();
     asked(
-        &serving,
+        serving.ctx(),
         arrived,
         &headers,
         uri.query(),
@@ -150,14 +149,14 @@ async fn label_values(
 }
 
 /// A read of the series held.
-async fn series(
-    State(serving): State<Serving>,
+async fn series<S: Commanding>(
+    State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
     RawQuery(query): RawQuery,
 ) -> Response {
     asked(
-        &serving,
+        serving.ctx(),
         arrived,
         &headers,
         query.as_deref(),
@@ -168,7 +167,7 @@ async fn series(
 }
 
 async fn asked(
-    serving: &Serving,
+    ctx: &Ctx,
     arrived: Option<Extension<Arrived>>,
     headers: &HeaderMap,
     query: Option<&str>,
@@ -212,12 +211,9 @@ async fn asked(
             label,
         },
     };
-    match dispatch(
-        Command::Surface(Surfacing::Query(Box::new(asked))),
-        &serving.ctx,
-    )
-    .await
-    .and_then(Outcome::queried)
+    match dispatch(Command::Surface(Surfacing::Query(Box::new(asked))), ctx)
+        .await
+        .and_then(Outcome::queried)
     {
         Ok(queried) => (
             StatusCode::from_u16(queried.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),

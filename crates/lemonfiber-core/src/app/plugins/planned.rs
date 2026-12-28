@@ -51,14 +51,27 @@ pub(crate) fn writes(
 /// written with it holds one, and nothing for either where the stack or the register
 /// cannot be read, which holds every such service back.
 pub(crate) async fn asked(ctx: &Ctx, installed: &Installed) -> Asked {
-    let guarded = super::writing::stack_manifest(ctx)
+    let with_it = super::writing::stack_manifest(ctx)
         .ok()
         .zip(super::read(ctx).ok())
         .map(|(manifest, register)| {
-            super::super::project::guarded(ctx, &manifest, &beside(&register, installed))
-        })
+            let beside = beside(&register, installed);
+            (manifest, beside)
+        });
+    let guarded = with_it
+        .as_ref()
+        .map(|(manifest, beside)| super::super::project::guarded(ctx, manifest, beside))
         .unwrap_or_default();
-    super::super::project::host_asked(ctx, &[], std::slice::from_ref(installed), &guarded).await
+    let asked =
+        super::super::project::host_asked(ctx, &[], std::slice::from_ref(installed), &guarded)
+            .await;
+    let listening = match &with_it {
+        Some((manifest, beside)) => {
+            super::super::project::listener_readied(ctx, manifest, beside).await
+        }
+        None => None,
+    };
+    Asked { listening, ..asked }
 }
 
 /// Refuse to start `installed`'s services where the project written with it holds a

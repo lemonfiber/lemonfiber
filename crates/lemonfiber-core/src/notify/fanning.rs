@@ -23,6 +23,10 @@ const MOST_FAILURES: usize = 20;
 /// All a member is told: that something they asked for is ready.
 pub const READY: &str = "Something you asked for is ready";
 
+/// How many seconds after an alert was raised sending it is late: longer than a run that
+/// sends alerts leaves one unsent.
+pub(crate) const LATE: u64 = 120;
+
 /// Seconds in a minute, which the delays are given in.
 const MINUTE: u64 = 60;
 
@@ -182,6 +186,23 @@ pub(crate) fn ready(ctx: &Ctx, member: &str) {
     });
 }
 
+/// How many messages raised at `before` or earlier, in seconds since the Unix epoch, the
+/// back-ends kept at `path` are owed and were never sent, a back-end held back left out.
+///
+/// # Errors
+///
+/// Why what is kept there cannot be read.
+pub(crate) fn untried(path: &Path, before: u64) -> Result<usize, String> {
+    let kept = backends::kept(path).map_err(|why| why.to_string())?;
+    Ok(kept
+        .backends
+        .iter()
+        .filter(|one| !matches!(one.proof, BackendProof::Held(_)))
+        .flat_map(|one| &one.owed)
+        .filter(|owed| owed.attempts == 0 && owed.at <= before)
+        .count())
+}
+
 /// Whether `backend` has a message to deliver now.
 fn is_due(backend: &Backend, now: u64) -> bool {
     !matches!(backend.proof, BackendProof::Held(_))
@@ -191,13 +212,26 @@ fn is_due(backend: &Backend, now: u64) -> bool {
             .is_some_and(|owed| owed.next.is_none_or(|next| next <= now))
 }
 
+/// What `owed` says as it is sent at `now`: with when it happened where that was a while ago,
+/// since most back-ends show only when a message arrived.
+fn worded(owed: &Owed, now: u64) -> String {
+    let happened = std::time::UNIX_EPOCH
+        .checked_add(std::time::Duration::from_secs(owed.at))
+        .filter(|_| now.saturating_sub(owed.at) >= LATE)
+        .and_then(crate::instant::written);
+    match happened {
+        Some(happened) => format!("{} (this happened at {happened})", owed.summary),
+        None => owed.summary.clone(),
+    }
+}
+
 /// Send `id` everything it is owed, oldest first, until one fails or nothing is due.
 async fn delivered(ctx: &Ctx, path: &Path, id: &str) {
     while let Some((backend, owed)) = next_due(path, id, super::now(ctx)) {
         let held = backends::held(ctx, &backend);
         let message = Message {
             kind: owed.kind,
-            summary: owed.summary.clone(),
+            summary: worded(&owed, super::now(ctx)),
             urgent: owed.urgent,
             at: owed.at,
         };
