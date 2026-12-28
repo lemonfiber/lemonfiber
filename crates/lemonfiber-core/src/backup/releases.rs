@@ -51,13 +51,26 @@ pub(crate) enum Standing<'a> {
     Newer(&'a Release, &'a Release),
 }
 
-/// The release of every service this machine runs.
+/// The release of every service this machine runs: of one a plugin took over from the stack, the
+/// plugin's, whatever the stack it was carried in still declares. Nothing where what is installed
+/// cannot be read, since none of them can be told then.
 pub(crate) fn running(ctx: &Ctx) -> Vec<Release> {
+    let Ok(register) = crate::app::plugins::read(ctx) else {
+        return Vec::new();
+    };
     let carried = !matches!(ctx.stack, Source::External(_));
     let stack = ctx.stack.checked_manifest(ctx.today()).ok();
+    let taken_over: Vec<&str> = register
+        .installed()
+        .iter()
+        .flat_map(|plugin| &plugin.services)
+        .flat_map(|placed| [Some(placed.service.as_str()), placed.replaces.as_deref()])
+        .flatten()
+        .collect();
     let own = stack
         .into_iter()
         .flat_map(|manifest| manifest.services)
+        .filter(|service| !taken_over.contains(&service.id.as_str()))
         .map(|service| Release {
             service: service.id,
             called: service.tag,
@@ -65,7 +78,6 @@ pub(crate) fn running(ctx: &Ctx) -> Vec<Release> {
             plugin: None,
             version: carried.then(|| env!("CARGO_PKG_VERSION").to_owned()),
         });
-    let register = crate::app::plugins::read_or_empty(ctx);
     let brought = register.installed().iter().flat_map(|plugin| {
         plugin.services.iter().map(|placed| Release {
             service: placed.service.clone(),
