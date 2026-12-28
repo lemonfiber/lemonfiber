@@ -6,7 +6,7 @@ Part of the [command reference](../commands.md).
 ## `lemonfiber support`
 
 ```text
-Gather everything a person helping you would ask for, with passwords, keys and the names lemonfiber knows replaced by stand-ins.
+Gather everything a person helping you would ask for, with what looks like a password or a key, and the names lemonfiber knows, replaced by stand-ins.
 
 A bare run writes nothing. It collects, redacts, and reads the result back looking for anything that still resembles a credential, then says what the bundle would hold and how large it is — so the decision to make a file worth attaching to a public thread is taken after seeing what goes in it. Run it again with `--write` to produce it.
 

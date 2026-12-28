@@ -499,8 +499,8 @@ pub enum Request {
         #[arg(long, value_name = "SERVICE")]
         service: Option<String>,
     },
-    /// Gather everything a person helping you would ask for, with passwords, keys and the
-    /// names lemonfiber knows replaced by stand-ins.
+    /// Gather everything a person helping you would ask for, with what looks like a password
+    /// or a key, and the names lemonfiber knows, replaced by stand-ins.
     #[command(long_about = super::serving::SUPPORT)]
     Support(Asked),
     /// Serve the web interface, for as long as you leave it running.

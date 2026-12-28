@@ -91,7 +91,7 @@ pub struct RawTransport {
 }
 
 /// What `support` says of itself in full.
-pub(super) const SUPPORT: &str = "Gather everything a person helping you would ask for, with passwords, keys and the names lemonfiber knows replaced by stand-ins.\n\n\
+pub(super) const SUPPORT: &str = "Gather everything a person helping you would ask for, with what looks like a password or a key, and the names lemonfiber knows, replaced by stand-ins.\n\n\
      A bare run writes nothing. It collects, redacts, and reads the result back looking for anything that still resembles a credential, then says what the bundle would hold and how large it is — so the decision to make a file worth attaching to a public thread is taken after seeing what goes in it. Run it again with `--write` to produce it.\n\n\
      What looks like a password or a key is replaced, and so are the names of members, devices and alert endpoints, the titles and the addresses lemonfiber knows. This can still be in it: a title only a service holds, somebody who is not a member, a name that is also an ordinary word, a password that nothing marks as one. Read all of it before you share it.\n\n\
      Nothing is ever sent anywhere. The bundle is written here and stays here.";
