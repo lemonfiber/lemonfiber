@@ -8,7 +8,7 @@ use lemonfiber_fixtures::support::Reporting;
 use super::landing::Asked;
 use super::{inspect, run, Consent, Kept};
 use crate::admission::Credential;
-use crate::app::fixtures::{keeping_apart, scratch, FakeArchive, CURRENT};
+use crate::app::fixtures::{keeping_apart, scratch, FakeArchive, Held, CURRENT};
 use crate::app::Ctx;
 use crate::archive::{Archiving, Fault};
 use crate::backup::{Member, Scope, SCHEMA};
@@ -569,7 +569,7 @@ async fn an_accepted_re_point_leaves_the_restored_settings_naming_this_machine()
     assert!(created.is_ok(), "the scratch directory was made");
 
     let vault = Arc::new(FakeArchive {
-        settings: Some(Some("DATA_ROOT=/srv/media\n".to_owned())),
+        settings: Some(Held::Text("DATA_ROOT=/srv/media\n".to_owned())),
         ..FakeArchive::holding(CURRENT, SCHEMA)
     });
     let restoration = run(
@@ -591,7 +591,7 @@ async fn an_accepted_re_point_leaves_the_restored_settings_naming_this_machine()
 #[tokio::test]
 async fn settings_that_could_not_be_re_pointed_refuse_the_restore_with_nothing_replaced() {
     let vault = Arc::new(FakeArchive {
-        settings: Some(None),
+        settings: Some(Held::Unwritable),
         ..FakeArchive::holding(CURRENT, SCHEMA)
     });
     let (ctx, device_keys) = holding_a_device_key("restore-unwritable", "/mnt/library", &vault);

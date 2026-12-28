@@ -63,8 +63,16 @@ pub(crate) struct FakeArchive {
     pub(crate) unplaced: bool,
     /// Whether an archive is a directory whose services' files are put back.
     pub(crate) carrying: bool,
-    /// The settings it holds, or nothing in place of a file where they cannot be written.
-    pub(crate) settings: Option<Option<String>>,
+    /// The settings it holds, where it holds any.
+    pub(crate) settings: Option<Held>,
+}
+
+/// The settings an archive holds.
+pub(crate) enum Held {
+    /// A file of this text.
+    Text(String),
+    /// Something in place of the file, so they cannot be written.
+    Unwritable,
 }
 
 impl FakeArchive {
@@ -267,8 +275,8 @@ impl Reader for FakeArchive {
             let at = place.staged().join(".env");
             let _ = std::fs::create_dir_all(place.staged());
             let _ = match settings {
-                Some(text) => std::fs::write(at, text),
-                None => std::fs::create_dir(at),
+                Held::Text(text) => std::fs::write(at, text),
+                Held::Unwritable => std::fs::create_dir(at),
             };
             beside.places.push(place);
         }

@@ -368,7 +368,7 @@ async fn what_a_restore_revokes_is_in_the_journal_it_put_back_and_a_claim_is_tol
     let told: Vec<String> = crate::app::outbox::load(&restoring.ctx())
         .history()
         .into_iter()
-        .map(|alert| alert.summary.to_string())
+        .map(|alert| alert.summary.clone())
         .collect();
     assert!(
         matches!(told.as_slice(), [one] if one.contains("named ha was revoked")),
