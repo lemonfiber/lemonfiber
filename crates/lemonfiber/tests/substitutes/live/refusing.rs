@@ -13,9 +13,11 @@ const REFUSING: &str = "refusing";
 const PORT: u16 = 39401;
 
 /// What it runs, in the image of the dashboard the bundle installs: an answer of `401`, and
-/// of what its proof reads, to whoever asks.
+/// of what its proof reads, to whoever asks, but of `200` to the check that image runs of
+/// itself, by which the engine tells it is healthy.
 const ANSWERS: &str = "require('http').createServer((asked, answer) => { \
-    answer.statusCode = 401; answer.end('Sign in first'); }).listen(3000)";
+    answer.statusCode = asked.url === '/api/healthcheck' ? 200 : 401; \
+    answer.end('Sign in first'); }).listen(3000)";
 
 /// Install it into the stack of `core` from a tree written beneath `root`, on the image
 /// `plugin` runs, and seed the stack again, which has the dashboard show it.
