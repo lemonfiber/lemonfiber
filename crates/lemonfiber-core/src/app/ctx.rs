@@ -49,6 +49,8 @@ pub struct Ctx {
     pub force: bool,
     /// Every part this run installs, as each is recorded once it is.
     pub coming: Arc<Vec<crate::plugin::Installed>>,
+    /// Whether a plugin's install or update here is one part of a larger act.
+    pub parted: bool,
     /// Every port the run reaches the world through, as the surface handed them.
     ///
     /// One bundle rather than a field each: a command reaches the port it needs as
@@ -215,6 +217,7 @@ impl Ctx {
             dry_run: false,
             force: false,
             coming: Arc::default(),
+            parted: false,
             validator: live(
                 &seams.http,
                 Arc::clone(&seams.nntp),

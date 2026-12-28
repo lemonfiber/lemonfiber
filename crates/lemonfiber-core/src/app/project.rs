@@ -4,6 +4,7 @@
 //! merged over it and nothing else.
 
 mod alongside;
+pub(crate) mod behind;
 mod coming;
 mod converging;
 mod copying;
@@ -48,7 +49,9 @@ use crate::wiring::Chosen;
 pub(crate) use alongside::{activating, alongside, fence_beside};
 use coming::awaited;
 pub(crate) use coming::coming;
-pub(crate) use converging::{outdated, overlays, renewed, running_with_insiders};
+pub(crate) use converging::{
+    outdated, overlays, renewed, restarted_by, running_with_insiders, with_running_insiders, Act,
+};
 pub(crate) use copying::{pending as copies, Copies};
 pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
 #[cfg(test)]

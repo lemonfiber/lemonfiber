@@ -40,6 +40,7 @@ pub(super) fn updated(one: &Update) -> Lines {
     lines.extend(super::answering::offered(&one.install.would));
     lines.extend(crate::render::waiting::waiting(&one.install.waiting));
     lines.extend(super::awaiting(&one.install.awaits));
+    lines.extend(super::restarting(&one.install.restarts, acted));
     lines.extend(super::proving(
         &one.install.proofs,
         one.install.against,

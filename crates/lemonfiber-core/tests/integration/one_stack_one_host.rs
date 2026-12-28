@@ -171,6 +171,7 @@ fn a_compose_invocation_names_one_project() {
             running: lemonfiber_core::stack::closure::Running::Unasked,
             vanished: Vec::new(),
             installing: Vec::new(),
+            restarts: Vec::new(),
             offer: None,
         },
         &Settings::default(),
