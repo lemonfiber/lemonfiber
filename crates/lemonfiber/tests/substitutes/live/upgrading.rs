@@ -21,7 +21,9 @@ use serde_json::Value;
 
 use super::core::{Core, Ran};
 use super::guarding::{docker, TOOLS};
-use super::{household_answered, http, ports_held, started_by, step, undoing, waited, USENET};
+use super::{household_answered, http, ports_held, started_by, step, waited, USENET};
+
+mod back;
 
 /// The variable naming the released lemonfiber the stack is set up by.
 pub const RELEASE: &str = "UPGRADE_RELEASE";
@@ -523,61 +525,6 @@ fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
     begun.elapsed()
 }
 
-/// Every plugin the history of `core` offers to go back on, with each service it runs.
-fn undoable(core: &Core) -> BTreeMap<String, Vec<String>> {
-    listed(&core.run(&["history"], ""), "/data/changes")
-        .filter_map(|change| {
-            let update = change.get("update")?;
-            let services = update.get("services")?.as_array()?;
-            let named = services.iter().map(|one| at(one, "/service").to_owned());
-            Some((at(update, "/plugin").to_owned(), named.collect()))
-        })
-        .collect()
-}
-
-/// Undo the update of each plugin that can be undone, holding every service of it to running
-/// the image of `before` the update, then undo that, holding each to the image it was
-/// `brought` to.
-///
-/// The release is only where an older copy of a plugin comes from: nothing the product does
-/// is there for it, and what only that release breaks here takes this step out.
-///
-/// # Panics
-///
-/// Where none can be, none runs another image for it, or one does not come back to either.
-fn there_and_back(
-    core: &Core,
-    left_out: Option<&str>,
-    before: &BTreeMap<String, Value>,
-    brought: &BTreeMap<String, Value>,
-) {
-    let image = |held: &BTreeMap<String, Value>, service: &str| {
-        held.get(service)
-            .map(|one| at(one, "/Config/Image").to_owned())
-    };
-    let undoable = undoable(core);
-    println!("What can be undone: {undoable:?}.");
-    let mut moved = false;
-    for (plugin, services) in &undoable {
-        for (what, wanted) in [("undone", before), ("undone twice", brought)] {
-            let undo = core.run(&["undo", &undoing::updated(core, plugin)], "");
-            step(&undo, &format!("the update of {plugin} {what}"));
-            let runs = running(&format!("this build, {plugin} {what}"), left_out);
-            for service in services {
-                assert_eq!(
-                    image(&runs, service),
-                    image(wanted, service),
-                    "{service} of {plugin} {what}"
-                );
-            }
-        }
-        moved |= services
-            .iter()
-            .any(|service| image(before, service) != image(brought, service));
-    }
-    assert!(moved, "no update that can be undone moved an image");
-}
-
 /// Hold `updated` to every service of `after`, and to nothing more but what stands beside
 /// one of these.
 fn kept_whole(after: &BTreeMap<String, Value>, updated: &BTreeMap<String, Value>) {
@@ -809,7 +756,7 @@ pub fn run(release: &Path, root: &Path) {
     println!("The update created {:?} again.", created(&after, &updated));
     kept_whole(&after, &updated);
     on_its_networks(&updated, left_out);
-    there_and_back(&core, left_out, &after, &updated);
+    back::there_and_back(&core, left_out, &after, &updated);
     on_its_networks(&running("this build, back", left_out), left_out);
     refronted(&core, root);
     household_answered(&core, &FORMS, &[]);
