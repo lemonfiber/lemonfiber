@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use lemonfiber_manifest::container::Value;
 
 use crate::app::{record, Ctx};
+use crate::error::Problem;
 use crate::instant::Instant;
 use crate::plugin::seeding::shipped_by;
 use crate::plugin::{Installed, Secret};
@@ -40,6 +41,16 @@ pub(super) fn every(ctx: &Ctx) -> Vec<PathBuf> {
         })
         .map(|one| one.path())
         .collect()
+}
+
+/// Whether what describes the version kept of `plugin`, where one is, can be read.
+///
+/// # Errors
+///
+/// Why it cannot be.
+pub(in crate::app::plugins) fn readable(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
+    let about = super::root(ctx).map(|root| root.join(plugin).join(ABOUT));
+    record::read::<Option<Aside>>(about.as_deref()).map(|_| ())
 }
 
 /// The version of `plugin` the update stamped `at` took off, with where it is: nothing where

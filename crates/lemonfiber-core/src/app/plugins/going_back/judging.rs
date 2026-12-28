@@ -48,16 +48,20 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
     };
     let manifest = shipped(change, &returning)?;
     let stack = crate::app::project::directory(ctx)
-        .ok_or_else(|| cannot(change, "This machine has no stack directory", SETUP))?;
+        .ok_or_else(|| cannot(&change.target, "This machine has no stack directory", SETUP))?;
     crate::app::project::unedited(ctx)?;
     let running = ctx.seams.engine.list(&ctx.settings.project).await;
     running.map_err(|why| {
         let why = sentence(&crate::settings::unread(&why));
-        cannot(change, &why, "Start the container engine, then ask again")
+        cannot(
+            &change.target,
+            &why,
+            "Start the container engine, then ask again",
+        )
     })?;
     if let Some(name) = aside::only_held_in_data(ctx, &returning) {
         return Err(cannot(
-            change,
+            &change.target,
             &format!(
                 "{name} was replaced after the update, and only the data that would go back \
                  holds the older one, so nothing could sign in with the one held now"
@@ -75,6 +79,7 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
     super::super::occupied::unoccupied(ctx, &would, without.installed(), &served)?;
     would.granted = granted(ctx, change, &stack_manifest, (&without, &now, &would));
     fetchable(ctx, change, &would).await?;
+    super::super::updating::staying(ctx, &returning, &stack_manifest).await?;
     let wiring = super::super::standing::standing(ctx, &stack_manifest, &without, &would);
     let mut account =
         super::super::updating::started(&now, &would, &manifest, Vec::new(), wiring, Vec::new());
@@ -119,16 +124,24 @@ fn kept(
     let plugin = change.target.as_str();
     let Some(now) = held.holds(plugin) else {
         return Err(cannot(
-            change,
+            &change.target,
             &format!("{plugin} is not installed any more"),
             "Install it from its source",
         ));
     };
+    aside::readable(ctx, plugin).map_err(|why| {
+        let why = why.meaning.trim_end_matches('.').to_owned();
+        cannot(
+            plugin,
+            &format!("What was kept of the version before it cannot be read. {why}"),
+            from_source(plugin),
+        )
+    })?;
     let kept = aside::earlier(ctx, plugin, change.at)
         .filter(|(aside, _)| now.installed_at == aside.to.installed_at);
     let Some((aside, at)) = kept else {
         return Err(cannot(
-            change,
+            &change.target,
             "The version before it is not kept, or a later update of it stands: one version is \
              kept for each plugin, the one its last update replaced",
             from_source(plugin),
@@ -154,7 +167,7 @@ fn shipped(
         .map(|read| read.manifest)
         .ok_or_else(|| {
             cannot(
-                change,
+                &change.target,
                 "What was kept of the version before it is not what was installed",
                 "Install that version from its source",
             )
@@ -221,7 +234,7 @@ async fn fetchable(ctx: &Ctx, change: &Change, would: &Installed) -> Result<(), 
             Err(why) => {
                 let why = format!("Whether {image} is on this machine could not be read: {why}");
                 return Err(cannot(
-                    change,
+                    &change.target,
                     &why,
                     "Start the container engine, then ask again",
                 ));
@@ -232,7 +245,7 @@ async fn fetchable(ctx: &Ctx, change: &Change, would: &Installed) -> Result<(), 
         return Ok(());
     }
     Err(cannot(
-        change,
+        &change.target,
         &format!(
             "{} is not on this machine any more, and {REACH_REGISTRY_KEY} says not to fetch it",
             missing.join(" and ")
