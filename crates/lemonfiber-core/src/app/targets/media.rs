@@ -24,7 +24,7 @@ use crate::wiring::{Address, Filler, Fillers};
 use super::downloads::host_fillers;
 use super::filled::{spoken, Spoken};
 use super::layout::project_directory;
-use super::secrets::{record_secret, recorded_secret};
+use super::secrets::recorded_secret;
 
 /// What the request service asks the stack for: a service that answers, for the services
 /// that ask, whether a person is who they say they are.

@@ -24,7 +24,7 @@ pub(super) struct Admin {
     /// The request service that asks for the server, as the gate cleared it, where one
     /// does.
     requests: Option<crate::wiring::Filler>,
-    /// Whether lemonfiber recorded the administrator's password before this run.
+    /// Whether the administrator's password was recorded as in force before this run.
     held: bool,
 }
 
@@ -92,10 +92,12 @@ pub(super) async fn seed_media_server_admin(
     .await
     .and_then(|password| handed(ctx, server, recorded.as_deref(), password))
     .map(Signing::Administrator);
+    let held = matches!(&administered, Ok(Signing::Administrator(password))
+        if recorded.as_ref() == Some(password));
     Some(Admin {
         administered,
         requests,
-        held: recorded.is_some(),
+        held,
     })
 }
 
