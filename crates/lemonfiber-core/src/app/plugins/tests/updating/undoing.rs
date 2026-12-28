@@ -225,11 +225,11 @@ async fn an_undo_is_refused_with_nothing_changed_where_the_earlier_version_canno
     let update = changes.as_ref().and_then(|held| {
         crate::app::plugins::going_back::updated(held.changes(), at.unwrap_or(ctx.stamp()))
     });
-    assert!(update.is_some());
-    for change in update {
-        let refused = crate::app::plugins::going_back::undone(&lost, change).await;
-        assert!(why(refused.err()).contains("no stack directory"));
-    }
+    let Some(change) = update else {
+        unreachable!("the update is on the record")
+    };
+    let refused = crate::app::plugins::going_back::undone(&lost, change).await;
+    assert!(why(refused.err()).contains("no stack directory"));
 
     let mut gone = ctx.clone().with_images(Pulled::holding(Vec::new()));
     gone.seams.runner = runner.clone();

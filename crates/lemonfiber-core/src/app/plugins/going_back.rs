@@ -14,7 +14,7 @@ use crate::error::Problem;
 use crate::instant::Instant;
 use crate::journal::{Action, Change, Kind, Undo};
 use crate::model::{UndoneService, UndoneUpdate};
-use crate::plugin::{Installed, Placed};
+use crate::plugin::Placed;
 
 use super::aside::{Aside, Returning};
 use super::updating::{holds_accounts, swapped, Swapped, Swapping};
