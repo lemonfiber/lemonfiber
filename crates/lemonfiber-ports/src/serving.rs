@@ -13,6 +13,11 @@ use crate::program::Unran;
 
 pub use lemonfiber_manifest::container::{Checked, INTERVAL_S, RETRIES, RUN_S};
 
+/// The options a scratch path is mounted under, so whoever the container runs as writes in it.
+/// The engine gives a path the image lacks this mode at the first start alone, and at every
+/// later one the mode of the directory it made for the mount, which is root's.
+pub const SCRATCH: &str = "mode=1777";
+
 /// One service, as the caller settled it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Serve {
