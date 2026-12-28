@@ -396,3 +396,19 @@ async fn a_rehearsed_answer_moves_the_walk_on_and_records_nothing() {
         "the answer was written down anyway"
     );
 }
+
+/// A rootless engine is said before the first question, with nothing kept; where setup
+/// stands is still answered.
+#[tokio::test]
+async fn a_rootless_engine_is_refused_before_the_first_question() {
+    let (_scratch, paths) = scratch("rootless");
+    let mut context = ctx(&paths);
+    let engine = lemonfiber_fixtures::support::Reporting::default().rootless(true);
+    context.seams.engine = std::sync::Arc::new(engine);
+
+    let met = refused(&context, SetupAction::Next).await;
+
+    assert_eq!(met, Some(crate::error::codes::env::ENGINE_ROOTLESS));
+    assert!(!paths.setup_progress().exists());
+    assert!(walked(&context, SetupAction::Where).await.is_some());
+}

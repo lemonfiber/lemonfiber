@@ -1,0 +1,43 @@
+use std::sync::Arc;
+
+use lemonfiber_fixtures::support::Reporting;
+
+use super::{refusal, RootlessCheck, CHECK};
+use crate::doctor::{Category, Check as _, Verdict};
+use crate::error::codes::env::ENGINE_ROOTLESS;
+
+/// What the check finds of `engine`.
+async fn found(engine: Reporting) -> Option<Verdict> {
+    let check = RootlessCheck::new(Arc::new(engine));
+    assert_eq!(check.category(), Category::Environment);
+    assert_eq!(check.reports().map(|one| one.check).as_deref(), Some(CHECK));
+    check.run().await.into_iter().next().map(|one| one.verdict)
+}
+
+#[tokio::test]
+async fn a_rootless_engine_is_a_failure_naming_it_and_the_way_out() {
+    let verdict = found(Reporting::default().rootless(true)).await;
+
+    let Some(Verdict::Fail(problem)) = verdict else {
+        unreachable!("a rootless engine is a failure, not {verdict:?}");
+    };
+    assert_eq!(problem.code, ENGINE_ROOTLESS);
+    assert!(problem.summary.contains("rootless Docker engine"));
+    assert!(problem
+        .remedies
+        .iter()
+        .any(|remedy| remedy.action.contains("ordinary Docker engine")));
+}
+
+#[tokio::test]
+async fn an_ordinary_engine_passes_and_one_that_does_not_say_is_no_reason_to_stop() {
+    assert!(matches!(
+        found(Reporting::default().rootless(false)).await,
+        Some(Verdict::Pass { .. })
+    ));
+    assert!(matches!(
+        found(Reporting::default()).await,
+        Some(Verdict::Skipped { .. })
+    ));
+    assert!(refusal(&Reporting::default()).await.is_none());
+}

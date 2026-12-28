@@ -7,8 +7,8 @@ use super::fake;
 use lemonfiber_adapters::Daemon;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::docker::{
-    Endpoint, EngineVolumes as _, Failure, Images as _, Joining, Networks as _, Uncopied,
-    VolumeCopy,
+    Endpoint, Engine as _, EngineVolumes as _, Failure, Images as _, Joining, Networks as _,
+    Uncopied, VolumeCopy,
 };
 
 /// Two networks the project made, and one Compose did not name.
@@ -352,6 +352,52 @@ async fn where_the_engine_keeps_its_images_is_what_it_says_and_nothing_where_it_
     saying.stop().await;
     silent.stop().await;
     refusing.stop().await;
+}
+
+#[tokio::test]
+async fn an_engine_is_rootless_where_its_security_options_say_so_and_unsaid_where_it_names_none() {
+    for (name, status, body, rootless) in [
+        (
+            "rootless",
+            200,
+            r#"{"SecurityOptions":["name=seccomp,profile=builtin","name=rootless"]}"#,
+            Some(Some(true)),
+        ),
+        (
+            "rooted",
+            200,
+            r#"{"SecurityOptions":["name=seccomp,profile=builtin"]}"#,
+            Some(Some(false)),
+        ),
+        ("rootless-unsaid", 200, "{}", Some(None)),
+        (
+            "rootless-refused",
+            500,
+            r#"{"message":"engine is busy"}"#,
+            None,
+        ),
+    ] {
+        let mut engine = fake::engine(
+            name,
+            vec![("info", fake::Reply::Body(status, body.to_owned()))],
+        );
+
+        let daemon = Daemon::at(&engine.socket);
+
+        let said = daemon.rootless().await;
+        let again = daemon.rootless().await;
+
+        assert_eq!(said.ok(), rootless, "{name}");
+        assert_eq!(again.ok(), rootless, "{name}");
+        let asked = engine.asked_for();
+        let times = asked.iter().filter(|path| path.contains("info")).count();
+        assert_eq!(
+            times,
+            if rootless.is_some() { 1 } else { 2 },
+            "{name}: {asked:?}"
+        );
+        engine.stop().await;
+    }
 }
 
 /// A volume as the engine describes one.

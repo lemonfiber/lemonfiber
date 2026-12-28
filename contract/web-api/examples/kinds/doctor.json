@@ -69,6 +69,18 @@
       },
       {
         "category": "environment",
+        "check": "environment.rootless",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "An engine that runs as root",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "the engine does not say whether it is rootless"
+        }
+      },
+      {
+        "category": "environment",
         "check": "environment.autostart",
         "origin": {
           "origin": "bundled"

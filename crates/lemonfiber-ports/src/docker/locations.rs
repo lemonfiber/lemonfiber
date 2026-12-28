@@ -81,5 +81,14 @@ pub trait Locations: Send + Sync {
     async fn mounted(&self, container: &str) -> Result<Option<Vec<Mount>>, Failure>;
 }
 
+/// One host path mounted into a container, and where it lands inside it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Mounted {
+    /// The path on the host.
+    pub source: std::path::PathBuf,
+    /// Where it lands inside the container.
+    pub destination: std::path::PathBuf,
+}
+
 #[cfg(test)]
 mod tests;

@@ -238,6 +238,7 @@ that it is a fault of the stack.
 | `ENV-4` | `ENGINE_NOT_AT_BOOT` | warning | 1 | 500 | 0.15.0 | Raised when the container engine is confirmed not to start with this machine. One code for both arrangements it can be. What is not set differs by platform — Docker Desktop's open-at-login setting on macOS and Windows, the daemon's own unit on native Linux — and what has gone wrong is the same thing either way: nothing brings the engine up, so nothing reads the restart policies that would bring the containers back. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ENV-5` | `API_MISMATCH` | warning | 1 | 500 | 0.15.0 | Raised when this machine and the daemon speak different Docker API generations. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ENV-6` | `NETWORKS_MIRRORED` | warning | 1 | 500 | 0.18.0 | Raised when the stack's engine is `OrbStack` with its network bridge on. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ENV-7` | `ENGINE_ROOTLESS` | error | 1 | 500 | 0.20.0 | Raised where the container engine is a rootless one, which no stack is run on. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `FORM` — choosing what to run
 

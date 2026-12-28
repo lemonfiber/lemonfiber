@@ -16,15 +16,18 @@
 //! only in the name the container was started from. So an image is reported under its
 //! tags, its digests, and every name a container was started from it by.
 //!
-//! Pure, so every case of it is driven without a daemon.
+//! The correlation is pure, so every case of it is driven without a daemon.
 
 use std::collections::HashMap;
 
 use bollard::models::{ContainerSummary, ImageSummary};
 
-use lemonfiber_ports::docker::Image;
+use lemonfiber_ports::docker::{Failure, Image};
 
-use super::PROJECT_LABEL;
+use super::{Daemon, PROJECT_LABEL};
+
+/// What the engine answers about an image it does not hold.
+const NOT_FOUND: u16 = 404;
 
 /// The Compose projects standing on each image, keyed by image id and by every name
 /// a container was started from.
@@ -97,6 +100,29 @@ fn started_as<'a>(
         .iter()
         .filter(move |container| container.image_id.as_deref() == Some(id))
         .filter_map(|container| container.image.clone())
+}
+
+/// The engine's id for the image `reference` names on `daemon`'s machine, or none where it
+/// names none there.
+pub(super) async fn identified(
+    daemon: &Daemon,
+    reference: &str,
+) -> Result<Option<String>, Failure> {
+    let docker = daemon.client().await?;
+    match docker
+        .inspect_image(
+            reference,
+            None::<bollard::query_parameters::InspectImageOptions>,
+        )
+        .await
+    {
+        Ok(inspected) => Ok(inspected.id),
+        Err(bollard::errors::Error::DockerResponseServerError {
+            status_code: NOT_FOUND,
+            ..
+        }) => Ok(None),
+        Err(error) => Err(daemon.refused(&error)),
+    }
 }
 
 #[cfg(test)]

@@ -71,6 +71,8 @@ pub struct Reporting {
     /// The service whose container is another one from the listing counted here on,
     /// where one is created again.
     recreated: Option<(usize, String)>,
+    /// Whether it says it is rootless, where it says.
+    rootless: Option<bool>,
 }
 
 /// A question an engine can be asked, and made to refuse.
@@ -365,6 +367,13 @@ impl Reporting {
         self
     }
 
+    /// The same engine, saying whether it is rootless.
+    #[must_use]
+    pub const fn rootless(mut self, rootless: bool) -> Self {
+        self.rootless = Some(rootless);
+        self
+    }
+
     /// An engine that takes every question and never answers any.
     #[must_use]
     pub fn hanging() -> Self {
@@ -385,6 +394,10 @@ impl Reporting {
 impl Engine for Reporting {
     async fn list(&self, project: &str) -> Result<Vec<Container>, EngineFailure> {
         list(self, project).await
+    }
+
+    async fn rootless(&self) -> Result<Option<bool>, EngineFailure> {
+        Ok(self.rootless)
     }
 
     async fn exec(&self, container: &str, argv: &[String]) -> Result<ExecOutput, EngineFailure> {

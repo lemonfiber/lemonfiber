@@ -109,6 +109,8 @@ pub(crate) async fn verified(ctx: &Ctx) -> Result<(), Box<Problem>> {
     underneath::verified(ctx).await
 }
 
+pub(crate) use remote::rooted;
+
 /// What every action does just before it runs: a start or a restart refused where a
 /// directory the project mounts is reached through a link, then what the action brings
 /// back or takes away let go of.

@@ -56,6 +56,16 @@ pub(crate) fn usable(ctx: &Ctx) -> Result<(), Box<Problem>> {
     }
 }
 
+/// Whether the engine this run is pointed at is one a stack is started on.
+///
+/// # Errors
+///
+/// Returns the [`Problem`] naming a rootless engine.
+pub(crate) async fn rooted(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let refused = crate::doctor::rootless::refusal(ctx.seams.engine.as_ref()).await;
+    refused.map_or(Ok(()), |problem| Err(Box::new(problem)))
+}
+
 /// Whether the machine being operated has the location the stack mounts.
 ///
 /// `Ok(())` for a local run, which is every ordinary one, and for an operator who

@@ -14,7 +14,7 @@ use crate::stack::compose::Action;
 ///
 /// # Errors
 ///
-/// Where the engine cannot hold a fence the start or an install needs, or an install was
+/// Where the engine is a rootless one, it cannot hold a fence the start or an install needs, or an install was
 /// answered for another offer or did not hold.
 pub(super) async fn installed(
     ctx: &Ctx,
@@ -25,6 +25,7 @@ pub(super) async fn installed(
     if ctx.dry_run || !starts(action) {
         return Ok(ControlFlow::Continue(Vec::new()));
     }
+    super::remote::rooted(ctx).await?;
     let pending = match action {
         Action::Up => Box::pin(installing::pending(ctx, forms)).await,
         _ => None,

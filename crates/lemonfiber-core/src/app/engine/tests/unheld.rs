@@ -97,6 +97,31 @@ fn up() -> Command {
 }
 
 #[tokio::test]
+async fn no_start_or_switch_changes_anything_on_a_rootless_engine() {
+    let mut machine = Machine::running("unheld-rootless", &[PLAIN], &Proving::fencing());
+    machine.ctx.seams.engine = Arc::new(running(&[PLAIN]).rootless(true));
+    let switch = Command::Switch {
+        forms: form(),
+        offer: None,
+    };
+
+    for command in [up(), switch] {
+        let refused = asked(&machine.ctx, command).await.err();
+
+        assert_eq!(
+            refused.map(|problem| problem.code),
+            Some(crate::error::codes::env::ENGINE_ROOTLESS)
+        );
+    }
+    let followed = crate::app::engine::start_progress(&machine.ctx, &form(), &[], None).await;
+    assert_eq!(
+        followed.err().map(|problem| problem.code),
+        Some(crate::error::codes::env::ENGINE_ROOTLESS)
+    );
+    assert!(!machine.changed());
+}
+
+#[tokio::test]
 async fn a_start_that_would_leave_out_a_service_with_a_container_is_refused_and_changes_nothing() {
     let switch = Command::Switch {
         forms: form(),

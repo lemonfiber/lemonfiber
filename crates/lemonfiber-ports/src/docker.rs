@@ -29,7 +29,7 @@ pub use held::{
     Endpoint, EngineVolumes, Image, Images, Joining, Network, Networks, Shape, Uncopied,
     VolumeCopy, Wanted,
 };
-pub use locations::{Locations, Mount, Presence};
+pub use locations::{Locations, Mount, Mounted, Presence};
 pub use target::{chosen, Choice, Origin, Reach, Target, DEFAULT_CONTEXT};
 
 /// What a container is doing.
@@ -135,15 +135,6 @@ pub struct Container {
     pub image_id: String,
     /// Whether it runs one command of its service once, beside the service's own container.
     pub one_off: bool,
-}
-
-/// One host path mounted into a container, and where it lands inside it.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Mounted {
-    /// The path on the host.
-    pub source: std::path::PathBuf,
-    /// Where it lands inside the container.
-    pub destination: std::path::PathBuf,
 }
 
 /// Resource use for one container at one moment.
@@ -508,6 +499,16 @@ pub trait Engine: Send + Sync {
     ///
     /// Returns [`Failure::Unreachable`] when the engine cannot be reached.
     async fn list(&self, project: &str) -> Result<Vec<Container>, Failure>;
+
+    /// Whether the engine says it is rootless, run by an ordinary user of its machine who is
+    /// user 0 inside its containers; nothing where it does not say.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unreachable`] when the engine cannot be reached.
+    async fn rootless(&self) -> Result<Option<bool>, Failure> {
+        Ok(None)
+    }
 
     /// Run a command inside a running container and collect what it wrote.
     ///

@@ -78,6 +78,8 @@ const SERVICE_LABEL: &str = "com.docker.compose.service";
 pub struct Daemon {
     target: Target,
     client: OnceCell<Docker>,
+    /// Whether it says it is rootless, kept once it answered.
+    rootless: OnceCell<Option<bool>>,
 }
 
 impl Daemon {
@@ -96,6 +98,7 @@ impl Daemon {
         Self {
             target,
             client: OnceCell::new(),
+            rootless: OnceCell::new(),
         }
     }
 
@@ -269,7 +272,7 @@ impl Images for Daemon {
     }
 
     async fn identified(&self, reference: &str) -> Result<Option<String>, Failure> {
-        identified(self, reference).await
+        images::identified(self, reference).await
     }
 
     async fn kept_at(&self) -> Result<Option<String>, Failure> {
@@ -278,29 +281,6 @@ impl Images for Daemon {
         Ok(info.docker_root_dir.filter(|root| !root.is_empty()))
     }
 }
-
-/// The engine's id for the image `reference` names on `daemon`'s machine, or none where it
-/// names none there.
-async fn identified(daemon: &Daemon, reference: &str) -> Result<Option<String>, Failure> {
-    let docker = daemon.client().await?;
-    match docker
-        .inspect_image(
-            reference,
-            None::<bollard::query_parameters::InspectImageOptions>,
-        )
-        .await
-    {
-        Ok(inspected) => Ok(inspected.id),
-        Err(bollard::errors::Error::DockerResponseServerError {
-            status_code: NOT_FOUND,
-            ..
-        }) => Ok(None),
-        Err(error) => Err(daemon.refused(&error)),
-    }
-}
-
-/// What the engine answers about an image it does not hold.
-const NOT_FOUND: u16 = 404;
 
 /// How long a request may take before the engine counts as unreachable.
 const TIMEOUT: u64 = 30;
@@ -408,6 +388,9 @@ fn unreachable(error: &bollard::errors::Error) -> Failure {
     }
 }
 
+/// What an engine run by an ordinary user names among its security options.
+const ROOTLESS: &str = "name=rootless";
+
 #[async_trait]
 impl Engine for Daemon {
     async fn list(&self, project: &str) -> Result<Vec<Container>, Failure> {
@@ -417,6 +400,17 @@ impl Engine for Daemon {
             .into_iter()
             .map(describe)
             .collect())
+    }
+
+    async fn rootless(&self) -> Result<Option<bool>, Failure> {
+        let asked = self.rootless.get_or_try_init(|| async {
+            let docker = self.client().await?;
+            let info = docker.info().await.map_err(|error| self.refused(&error))?;
+            Ok(info
+                .security_options
+                .map(|options| options.iter().any(|option| option == ROOTLESS)))
+        });
+        asked.await.copied()
     }
 
     async fn exec(&self, container: &str, argv: &[String]) -> Result<ExecOutput, Failure> {

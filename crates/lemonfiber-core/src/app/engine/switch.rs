@@ -75,6 +75,7 @@ async fn answered(
 ) -> Result<LifecycleReport, Box<Problem>> {
     let mut installed = Vec::new();
     if !ctx.dry_run {
+        super::remote::rooted(ctx).await?;
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
             let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms, &[])).await?;
             let (offer, approved) = super::installing::answering(agreed);

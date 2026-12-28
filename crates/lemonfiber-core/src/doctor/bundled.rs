@@ -44,6 +44,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "environment.compose",
     "environment.engine",
     "environment.network-bridge",
+    "environment.rootless",
     "network.bindings",
     "network.proxy-names",
     "providers.indexer.",

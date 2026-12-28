@@ -61,7 +61,8 @@ pub enum SetupAction {
 ///
 /// # Errors
 ///
-/// Returns a [`Problem`] where there is nowhere to keep configuration, where this
+/// Returns a [`Problem`] where there is nowhere to keep configuration, where the engine is
+/// a rootless one and nothing is answered yet, where this
 /// machine is already set up and nothing is part-way through, where the answer does
 /// not apply on this platform, or where applying failed — the marker left for
 /// recovery in that last case, exactly as a terminal run leaves it.
@@ -77,6 +78,9 @@ pub async fn setup(ctx: &Ctx, action: SetupAction) -> Result<WizardReport, Box<P
     // is on offer is precisely what it answers.
     if !matches!(action, SetupAction::Where) && !open(saved.as_ref(), &paths) {
         return Err(Box::new(already_set_up()));
+    }
+    if saved.is_none() && !matches!(action, SetupAction::Where) {
+        crate::app::engine::rooted(ctx).await?;
     }
 
     let mut wizard = saved
