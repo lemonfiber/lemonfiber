@@ -367,6 +367,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     let telling = deferring::telling(ctx, manifest);
     let owned = deferring::owned(ctx, manifest);
     let gate = deferring::gated(ctx, manifest);
+    let way_in = deferring::way_in(ctx, manifest);
     let decline = deferring::declined(ctx, manifest);
     let astray = deferring::astray(ctx, manifest);
     let plex_link = deferring::plex_link(ctx, manifest);
@@ -414,6 +415,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(crate::app::scheduled::checked(ctx)),
         Box::new(owned),
         Box::new(gate),
+        Box::new(way_in),
         Box::new(decline),
         Box::new(astray),
         Box::new(plex_link),

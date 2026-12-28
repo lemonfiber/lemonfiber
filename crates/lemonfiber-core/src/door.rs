@@ -264,7 +264,9 @@ pub struct Candidate<'a> {
 ///
 /// The stack's guard in front of the media server is met under the name of the library
 /// it guards: the upstream behind whatever its ask for `media.serve` settles on among
-/// `fillers`, which is what the household arrives at through it.
+/// `fillers`, which is what the household arrives at through it. Where that library lets
+/// the household in itself the guard passes it nothing, so the library is the way in and
+/// the guard is none.
 #[must_use]
 pub fn candidates<'a>(
     services: &'a [Service],
@@ -272,6 +274,7 @@ pub fn candidates<'a>(
     fillers: &crate::wiring::Fillers,
 ) -> Vec<Candidate<'a>> {
     let proxy = fillers.filling(front::CAPABILITY).is_some();
+    let open = open_library(services, installed, fillers);
     let bundled = services
         .iter()
         .filter(|service| !crate::project::moved_in_place(installed, &service.id))
@@ -284,7 +287,7 @@ pub fn candidates<'a>(
                 (&service.id, &service.provides),
             )
             .unwrap_or(&service.name),
-            facing: facing(service),
+            facing: past_the_guard(open, &service.id, facing(service)),
             reached: match (
                 &service.egress,
                 lemonfiber_plugin::refusing::shipped_label(&service.id),
@@ -311,7 +314,7 @@ pub fn candidates<'a>(
                 })
                 .flatten()
                 .unwrap_or_else(|| placed.called()),
-            facing: brought(installed, plugin, placed),
+            facing: past_the_guard(open, &placed.service, brought(installed, plugin, placed)),
             reached: match (placed.published(), placed.reached.as_ref()) {
                 (Some(port), Some(_))
                     if crate::project::moved_in_place(installed, &placed.service) =>
@@ -333,9 +336,74 @@ pub fn candidates<'a>(
     bundled.chain(plugins).collect()
 }
 
+/// The library the stack's guard stands in front of, where that library is published to the
+/// household itself, with the guard: what a media server that signs its own household in is.
+pub(crate) fn open_library<'f>(
+    services: &[Service],
+    installed: &[Installed],
+    fillers: &'f crate::wiring::Fillers,
+) -> Option<(&'f str, &'f str)> {
+    let ask = fillers.asks().iter().find(|ask| {
+        ask.capability == serve::CAPABILITY
+            && (services.iter().any(|service| {
+                service.id == ask.by
+                    && !crate::project::moved_in_place(installed, &service.id)
+                    && facing(service) == Some(Facing::Watching)
+            }) || placed_among(installed, &ask.by)
+                .is_some_and(|placed| guards_in_place(installed, placed)))
+    })?;
+    let library = library_behind(fillers, &ask.by)?;
+    let published = placed_among(installed, library).map_or_else(
+        || {
+            services
+                .iter()
+                .any(|service| service.id == library && service.bind == Some(Bind::Lan))
+        },
+        |placed| {
+            matches!(
+                placed.reached,
+                Some(crate::plugin::Reached::Household { .. })
+            )
+        },
+    );
+    published.then_some((library, ask.by.as_str()))
+}
+
+/// What `id` is to the household, being `facing` by itself, where `open` names a library
+/// that lets the household in and the guard it does so past.
+fn past_the_guard(open: Option<(&str, &str)>, id: &str, facing: Option<Facing>) -> Option<Facing> {
+    match open {
+        Some((library, _)) if library == id => facing.map(|_| Facing::Watching),
+        Some((_, guard)) if guard == id => None,
+        _ => facing,
+    }
+}
+
+/// The service of any plugin of `installed` running as `id`.
+fn placed_among<'a>(installed: &'a [Installed], id: &str) -> Option<&'a Placed> {
+    installed
+        .iter()
+        .flat_map(|plugin| &plugin.services)
+        .find(|placed| placed.service == id)
+}
+
+/// The library behind the service `guard`, where its ask for `media.serve` settles on one
+/// service among `fillers`: the upstream that service fronts, or the service itself.
+fn library_behind<'f>(fillers: &'f crate::wiring::Fillers, guard: &str) -> Option<&'f str> {
+    let [filler] = fillers
+        .asks()
+        .iter()
+        .find(|ask| ask.by == guard && ask.capability == serve::CAPABILITY)?
+        .fillers
+        .as_slice()
+    else {
+        return None;
+    };
+    Some(fillers.fronted_by(filler).unwrap_or(filler).id.as_str())
+}
+
 /// The name of the library the service `guard`, by its id and what it provides, guards,
-/// where it guards the media stream and its ask for `media.serve` settles on one service
-/// among `fillers`: the upstream that service fronts, or the service itself.
+/// where it guards the media stream and one library is behind it.
 fn guarded<'a>(
     services: &'a [Service],
     installed: &'a [Installed],
@@ -345,20 +413,8 @@ fn guarded<'a>(
     if !provides.iter().any(|one| one == guard::CAPABILITY) {
         return None;
     }
-    let [filler] = fillers
-        .asks()
-        .iter()
-        .find(|ask| ask.by == id && ask.capability == serve::CAPABILITY)?
-        .fillers
-        .as_slice()
-    else {
-        return None;
-    };
-    let library = fillers.fronted_by(filler).unwrap_or(filler).id.as_str();
-    installed
-        .iter()
-        .flat_map(|plugin| &plugin.services)
-        .find(|placed| placed.service == library)
+    let library = library_behind(fillers, id)?;
+    placed_among(installed, library)
         .map(Placed::called)
         .or_else(|| {
             services

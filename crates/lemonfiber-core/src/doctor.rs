@@ -55,6 +55,7 @@ pub mod telling;
 pub(crate) mod unfenced;
 pub mod vpn;
 pub mod waiting;
+pub(crate) mod way_in;
 pub mod wiring;
 pub mod withheld;
 

@@ -2,8 +2,9 @@
 
 use super::super::Ctx;
 use crate::docker::{
-    condition, condition_of_the_stack, survey_beside, undeclared_beside, Condition, State,
+    condition, condition_of_the_stack, survey_beside, undeclared_beside, Condition, Service, State,
 };
+use crate::doctor::way_in::WayIn;
 use crate::error::{Diagnose, Problem};
 use crate::model::StatusReport;
 use crate::stack::closure::resolve;
@@ -42,7 +43,8 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
     // about every service they hold rather than about the ones asked after.
     let halted = super::halted::load(ctx);
     let beside = crate::app::plugins::profiled(ctx);
-    let everything = survey_beside(&manifest, &beside, &whole, &containers, &halted, supported);
+    let mut everything = survey_beside(&manifest, &beside, &whole, &containers, &halted, supported);
+    shut_out(ctx, &manifest, &mut everything).await;
     let brought = brought(&manifest, supported, &everything);
     let active_forms: Vec<String> = brought.iter().map(|(form, _)| form.clone()).collect();
     let filtered = left_out(&manifest, &brought);
@@ -93,6 +95,32 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         scheduled,
         disturbs: crate::model::Disturbances::all(ctx.patience),
     })
+}
+
+/// The household's way in to the media server, each service on it standing as `surveyed` says.
+pub(crate) fn way_in(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    surveyed: &[Service],
+) -> Option<WayIn> {
+    let fillers = crate::app::targets::fillers_here(ctx, manifest);
+    let installed = crate::app::plugins::read_or_empty(ctx);
+    let open = crate::door::open_library(&manifest.services, installed.installed(), &fillers);
+    WayIn::of(&fillers, open.is_some(), surveyed)
+}
+
+/// What the household asks for the media server at read as unhealthy among `surveyed` where
+/// they do not get in: the guard in front of it, or the media server itself.
+async fn shut_out(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, surveyed: &mut [Service]) {
+    let Some(way) = way_in(ctx, manifest, surveyed) else {
+        return;
+    };
+    if way.shut(ctx.seams.http.as_ref()).await.is_none() {
+        return;
+    }
+    for asked in surveyed.iter_mut().filter(|one| one.id == way.asked_at()) {
+        asked.state = State::Unhealthy;
+    }
 }
 
 /// The forms whose every service the engine reports up, or none where it cannot be asked.
