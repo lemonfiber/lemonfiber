@@ -299,8 +299,7 @@ async fn carried_out(
     }
 
     if running::starts(&undos) {
-        let starting = crate::stack::compose::Action::Start(Vec::new());
-        super::engine::grounded::grounded(ctx, &starting)
+        super::engine::grounded::once(ctx)
             .await
             .map_err(|refused| {
                 let meaning = format!("Nothing was put back. {}", refused.meaning);

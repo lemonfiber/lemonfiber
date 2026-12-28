@@ -220,7 +220,7 @@ async fn moving(
         report.first = super::first::rehearsed(ctx, &addressed).await;
         return Ok(report);
     }
-    super::grounded::grounded(ctx, &Action::Up).await?;
+    super::grounded::once(ctx).await?;
     super::before(ctx, &Action::Up, &addressed)?;
 
     if let Some(stopping) = stopping {

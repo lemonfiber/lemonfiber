@@ -401,6 +401,8 @@ pub(crate) async fn grant(
     if !super::offering::acting(ctx, &consent, plugin, &offer, &GIVING, &[])? {
         return Ok((given, held));
     }
+    let running = crate::settings::running(ctx, &given.restarts).await;
+    super::super::engine::grounded::over(ctx, &running).await?;
     let stamp = ctx.stamp();
     let grant = Grant {
         at: Some(stamp),
@@ -411,7 +413,6 @@ pub(crate) async fn grant(
     after.regrant(plugin, &grant, true);
     super::super::record::keep(super::kept_at(ctx).as_deref(), &after)?;
     crate::settings::files::reread_now(ctx, &crossing_as(ctx, &stack, &after, &grant))?;
-    let running = crate::settings::running(ctx, &given.restarts).await;
     given.unrestarted = crate::settings::restarted(ctx, &running).await;
     given.grant = Granted::of(plugin, &grant);
     given.given = true;

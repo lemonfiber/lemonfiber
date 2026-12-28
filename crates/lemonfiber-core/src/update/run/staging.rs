@@ -257,7 +257,7 @@ struct Ran {
 
 /// Stop, capture, and move — the three that must happen in that order.
 async fn moved(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> Result<Ran, Box<Problem>> {
-    engine::grounded::grounded(ctx, &Action::Start(Vec::new())).await?;
+    engine::grounded::once(ctx).await?;
     fetched(ctx, taking).await;
     let before = engine::Containers::read(ctx).await;
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;

@@ -116,6 +116,8 @@ pub(crate) async fn update(
     // heard after the containers were already off would leave the version the record
     // names with nothing of it running.
     super::super::putting_back::admitted(ctx, &at, &whose)?;
+    let waits = proving::held_back(&account.install.waiting, &would);
+    super::super::engine::grounded::over_a_plugin(ctx, &would, |id| !waits.contains(id)).await?;
 
     // The first reading, before a byte moves, for the reason an install takes one: what
     // has to be told apart afterwards is a check this update broke from one that was

@@ -400,6 +400,9 @@ async fn worked(
     // the stack would then look entirely healthy while filing a second library onto
     // the system disk. The streamed start asks the same thing at the same point.
     grounded::grounded(ctx, action).await?;
+    if matches!(action, Action::Restart(_)) {
+        grounded::over(ctx, &addressed).await?;
+    }
     sweep.taken_away(ctx).await;
     copies.made(ctx).await?;
 

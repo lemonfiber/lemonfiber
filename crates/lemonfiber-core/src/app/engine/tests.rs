@@ -69,25 +69,6 @@ fn both_ways_of_starting_ask_the_same_things_before_they_spawn() {
     }
 }
 
-/// A switch and an update start services by commands of their own, and ask for the data
-/// location before the first of them all the same.
-#[test]
-fn a_switch_and_an_update_ask_for_the_data_location_too() {
-    const SWITCHED: &str = include_str!("switch.rs");
-    const UPDATED: &str = include_str!("../../update/run/staging.rs");
-    for (path, source, first) in [
-        ("switch.rs", SWITCHED, "super::before(ctx, &Action::Up"),
-        ("staging.rs", UPDATED, "fetched(ctx, taking).await"),
-    ] {
-        let asked = source.find("grounded::grounded(ctx, ");
-        let acted = source.find(first);
-        assert!(
-            asked.is_some() && asked < acted,
-            "{path}: {asked:?} {acted:?}"
-        );
-    }
-}
-
 #[test]
 fn what_a_service_is_for_is_said_in_the_stacks_own_words() {
     assert_eq!(
@@ -272,6 +253,7 @@ async fn a_rehearsed_start_takes_nothing_away() {
     assert!(runner.seen().is_empty(), "{:?}", runner.seen());
 }
 
+mod grounding;
 mod sweeping;
 mod unfenced;
 

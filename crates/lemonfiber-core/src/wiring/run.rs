@@ -169,6 +169,10 @@ async fn substituting(
     ) else {
         return Err(Box::new(nowhere_to_record()));
     };
+    let mut moving = crate::settings::restarting::listed(ctx).await;
+    moving.retain(|service| !substitution.stops.contains(service));
+    moving.extend(substitution.starts.iter().cloned());
+    crate::app::engine::grounded::over(ctx, &moving).await?;
     let overwrites = crate::app::plugins::writing::networked(
         ctx, &manifest, &installed, &chosen, resolved, overwrites,
     )

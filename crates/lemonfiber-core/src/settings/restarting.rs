@@ -221,6 +221,9 @@ async fn claimed(
 /// `kept` started on the project as it is written, the engine recreating each whose
 /// entry moved; why not, where it could not be.
 async fn ran(ctx: &Ctx, kept: Vec<String>) -> Result<(), String> {
+    crate::app::engine::grounded::over(ctx, &kept)
+        .await
+        .map_err(|refused| refused.summary)?;
     let action = Action::Start(kept);
     let invocation = crate::app::engine::invocation_proving(ctx, &action)
         .await

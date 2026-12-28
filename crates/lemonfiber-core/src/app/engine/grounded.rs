@@ -31,6 +31,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::error::{Problem, Remedy, State};
+use crate::plugin::Installed;
 use crate::ports::filesystem::Presence;
 use crate::stack::compose::Action;
 
@@ -58,10 +59,9 @@ const AGAIN: Duration = Duration::from_secs(2);
 
 /// Refuse to start over a data location that is not present, waiting first.
 ///
-/// Only a start is held to it. Stopping, restarting and fetching either take nothing
-/// away from the disk or need no disk at all, and a teardown blocked because a drive
-/// had been unplugged would refuse to tidy up after exactly the accident it is being
-/// run about.
+/// Only a start is held to it here, and a restart by [`over`]. Stopping and fetching need no
+/// disk, and a teardown blocked because a drive had been unplugged would refuse to tidy up
+/// after exactly the accident it is being run about.
 ///
 /// A machine with no data location configured is held to nothing either: there is
 /// nothing to prove present, and where one should be is setup's question.
@@ -110,6 +110,82 @@ async fn waited(
         }
     }
     Err(why)
+}
+
+/// Refuse at once to start anything over a data location that is not there: for somebody
+/// waiting for the answer, where a start that nobody waits for looks again for a while.
+///
+/// # Errors
+///
+/// As [`grounded`].
+pub(crate) async fn once(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    match ctx.settings.data_root.as_deref() {
+        Some(root) if !ctx.dry_run => present(ctx, root).await,
+        _ => Ok(()),
+    }
+}
+
+/// [`once`], where one of `services` mounts the data location; nothing is asked where none
+/// does.
+///
+/// # Errors
+///
+/// As [`grounded`].
+pub(crate) async fn over(ctx: &Ctx, services: &[String]) -> Result<(), Box<Problem>> {
+    if mounted_by(ctx, services) {
+        once(ctx).await
+    } else {
+        Ok(())
+    }
+}
+
+/// [`over`], looking again for as long as [`grounded`] does: for a run nobody waits for.
+///
+/// # Errors
+///
+/// As [`grounded`].
+pub(crate) async fn over_in_time(ctx: &Ctx, services: &[String]) -> Result<(), Box<Problem>> {
+    if mounted_by(ctx, services) {
+        waited(ctx, &Action::Up, LOOKS, AGAIN).await
+    } else {
+        Ok(())
+    }
+}
+
+/// [`over`], for each service `starting` answers true for of a plugin about to be installed
+/// or updated, which nothing has recorded yet.
+///
+/// # Errors
+///
+/// As [`grounded`].
+pub(crate) async fn over_a_plugin(
+    ctx: &Ctx,
+    installed: &Installed,
+    starting: impl Fn(&String) -> bool,
+) -> Result<(), Box<Problem>> {
+    if (installed.services.iter()).any(|placed| placed.takes_data && starting(&placed.service)) {
+        once(ctx).await
+    } else {
+        Ok(())
+    }
+}
+
+/// Whether one of `services` mounts the data location, as an installed plugin or the stack
+/// declares it. One neither declares is taken to.
+fn mounted_by(ctx: &Ctx, services: &[String]) -> bool {
+    let register = crate::app::plugins::read_or_empty(ctx);
+    let manifest = ctx.stack.manifest().ok();
+    services.iter().any(|id| {
+        let brought = (register.installed().iter())
+            .flat_map(|one| &one.services)
+            .find(|placed| placed.service == *id)
+            .map(|placed| placed.takes_data);
+        let shipped = (manifest.iter())
+            .flat_map(|manifest| &manifest.services)
+            .find(|service| service.id == *id)
+            .map(|service| service.takes_data);
+        brought.or(shipped).unwrap_or(true)
+    })
 }
 
 /// Whether the location is there now, or at least readable enough not to be an absence, and

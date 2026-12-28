@@ -127,6 +127,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
             ..super::listing::report(ctx, &manifest, installed, Some(change))
         });
     }
+    crate::app::engine::grounded::over(ctx, &addressed).await?;
     let overwrites =
         writing::networked(ctx, &manifest, &register, &chosen, after, overwrites).await?;
     written(ctx, &mut change, &changing, &overwrites).await?;
