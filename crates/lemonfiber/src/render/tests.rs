@@ -541,8 +541,10 @@ fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
     };
 
     Uninstall {
+        unseen: None,
         rehearsed: false,
         manifest: Manifest {
+            unbacked: None,
             tier: Tier::Media,
             removes: Tier::Media.removes().to_owned(),
             keeps: Tier::Media.keeps().to_owned(),

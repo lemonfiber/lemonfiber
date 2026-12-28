@@ -28,7 +28,7 @@ pub use run::REFUSALS;
 use serde::Serialize;
 
 use crate::config::paths::Paths;
-use crate::uninstall::Backups;
+use crate::uninstall::{Backups, Unseen};
 
 pub use kept::{beside, every};
 
@@ -131,6 +131,9 @@ pub struct Stored {
     /// Each service still running, by its id, which a removal is refused for. Nothing where
     /// the container engine did not say.
     pub running: Option<Vec<String>>,
+    /// What is true of the containers a removal cannot see, where one was asked for and the
+    /// container engine did not say whether any is left.
+    pub unseen: Option<Unseen>,
     /// The backups, where they are all that is left of what lemonfiber keeps here.
     pub only_backups: Option<Backups>,
     /// That a removal makes no backup, and how to keep what it takes.
@@ -156,6 +159,7 @@ pub fn stored(paths: &Paths, removal: Removal) -> Stored {
         services: Vec::new(),
         jobs: None,
         running: None,
+        unseen: None,
         only_backups: None,
         backup: unkept(paths),
         beside: beside(),

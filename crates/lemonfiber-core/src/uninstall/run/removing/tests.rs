@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::{by_hand, destroyed, ran, remove, said, Went};
-use crate::app::Waiting;
+use crate::app::Removing;
 use crate::model::StillGoing;
 use crate::platform::Environment;
 use crate::ports::docker::{Health, Lifecycle};
@@ -46,7 +46,7 @@ async fn a_removal_of_the_files_a_run_stands_in_the_way_of_stops_nothing() {
     for tier in [Tier::Configuration, Tier::Media] {
         let (ctx, runner) = with_a_run_going("removal-behind-a-run");
 
-        let refused = remove(&ctx, tier, &holding(Vec::new()), Waiting::Never).await;
+        let refused = remove(&ctx, &Removing::surveying(tier), &holding(Vec::new())).await;
 
         assert_eq!(
             refused.err().map(|problem| problem.code),
@@ -64,7 +64,7 @@ async fn a_stop_with_a_run_going_stops_the_stack_and_names_the_run() {
         let (ctx, runner) = with_a_run_going("stop-beside-a-run");
         let began = tokio::time::Instant::now();
 
-        let stopped = remove(&ctx, tier, &holding(Vec::new()), Waiting::Never).await;
+        let stopped = remove(&ctx, &Removing::surveying(tier), &holding(Vec::new())).await;
 
         assert!(began.elapsed() < std::time::Duration::from_secs(60));
         let ran = runner.seen();
@@ -73,7 +73,7 @@ async fn a_stop_with_a_run_going_stops_the_stack_and_names_the_run() {
             "{ran:?}"
         );
         assert!(
-            stopped.as_ref().is_ok_and(|(removal, still_going)| {
+            stopped.as_ref().is_ok_and(|(removal, still_going, _)| {
                 matches!(removal, Removal::Complete { .. })
                     && *still_going
                         == [StillGoing {
@@ -99,6 +99,7 @@ fn holding(items: Vec<Item>) -> Manifest {
         coming: Vec::new(),
         outside: Vec::new(),
         backup: None,
+        unbacked: None,
         backups: None,
         confidence: crate::uninstall::Confidence::whole(),
         agreement: String::new(),

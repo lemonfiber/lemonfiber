@@ -41,6 +41,7 @@ fn every_state_a_removal_ends_in_renders() {
     ] {
         let rendered = answer(
             &Outcome::Uninstall(Uninstall {
+                unseen: None,
                 rehearsed: false,
                 manifest: one.manifest.clone(),
                 removal,
@@ -73,6 +74,7 @@ fn a_removal_over_only_the_backups_says_they_are_all_there_was() {
     };
     let rendered = |gone: Vec<String>| {
         let report = Uninstall {
+            unseen: None,
             rehearsed: false,
             manifest: Manifest {
                 backups: Some(left.clone()),
@@ -136,6 +138,7 @@ fn a_removal_that_keeps_none_of_what_it_lists_counts_only_what_goes() {
 
     let one = a_removal();
     let whole = Uninstall {
+        unseen: None,
         rehearsed: false,
         manifest: Manifest {
             items: one
@@ -165,8 +168,10 @@ fn a_removal_that_found_nothing_says_so() {
     use lemonfiber_core::uninstall::{Confidence, Manifest, Removal, Tier, Uninstall};
 
     let nothing = Uninstall {
+        unseen: None,
         rehearsed: false,
         manifest: Manifest {
+            unbacked: None,
             tier: Tier::Stop,
             removes: Tier::Stop.removes().to_owned(),
             keeps: Tier::Stop.keeps().to_owned(),
@@ -488,6 +493,7 @@ fn a_removal_says_which_of_what_went_was_a_job() {
         secret: false,
     };
     let report = Uninstall {
+        unseen: None,
         rehearsed: false,
         manifest: Manifest {
             items: vec![job("boot"), job("watch")],
@@ -511,6 +517,64 @@ fn a_removal_says_which_of_what_went_was_a_job() {
     assert!(said.contains("  the job boot\n"), "{said}");
     assert!(
         said.contains("to finish: lemonfiber hosting remove boot"),
+        "{said}"
+    );
+}
+
+/// Containers a removal could not see, with a file left in the place of a directory.
+fn unseen(in_place: &[&str]) -> lemonfiber_core::uninstall::Unseen {
+    lemonfiber_core::uninstall::Unseen {
+        said: "Docker does not answer.".to_owned(),
+        clean_up: "docker rm -f these".to_owned(),
+        in_place: in_place.iter().map(|at| (*at).to_owned()).collect(),
+    }
+}
+
+/// Before the yes: what is lost, what removes the containers, and the answer that goes on
+/// without a backup, by the name of the listing.
+#[test]
+fn a_removal_that_can_make_no_backup_says_what_is_lost_and_how_to_go_on() {
+    use lemonfiber_core::uninstall::Removal;
+
+    let mut report = a_removal();
+    report.removal = Removal::Surveyed;
+    report.manifest.unbacked = Some(lemonfiber_core::uninstall::Unbacked {
+        services: Vec::new(),
+        said: "Gone for good: sonarr.".to_owned(),
+        unseen: unseen(&[]),
+    });
+
+    let said = answer(&Outcome::Uninstall(report.clone())).text();
+
+    assert!(said.contains("Gone for good: sonarr."), "{said}");
+    assert!(said.contains("docker rm -f these"), "{said}");
+    let way = format!("--without-backup {}", report.manifest.agreement);
+    assert!(said.contains(&way), "{said}");
+    assert!(!said.contains("these files stay"), "{said}");
+}
+
+/// After it: that no backup was made and why, what removes the containers, and each file left.
+#[test]
+fn a_removal_without_a_backup_says_so_and_names_what_it_left() {
+    use lemonfiber_core::uninstall::Removal;
+
+    let mut report = a_removal();
+    report.removal = Removal::Partial {
+        gone: Vec::new(),
+        credentials: Vec::new(),
+        not_backed_up: true,
+        backups: None,
+        left: Vec::new(),
+    };
+    report.unseen = Some(unseen(&["/stack/config/sonarr"]));
+
+    let said = answer(&Outcome::Uninstall(report)).text();
+
+    assert!(said.contains("you agreed to go on without one"), "{said}");
+    assert!(said.contains("docker rm -f these"), "{said}");
+    assert!(said.contains("  /stack/config/sonarr"), "{said}");
+    assert!(
+        !said.contains("Everything listed as going is gone"),
         "{said}"
     );
 }

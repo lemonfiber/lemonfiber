@@ -168,6 +168,7 @@ pub(super) async fn install(
 
         let networking = super::ahead::installing(ctx, &stack_manifest, &would, &waiting).await?;
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
+        crate::uninstall::in_place::cleared(ctx).await;
         cleared(ctx, &would, stack, stamp)?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
         carry_out(ctx, &would, stamp, &planned)?;

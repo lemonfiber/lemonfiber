@@ -436,6 +436,7 @@ fn always_reported() -> Vec<Command> {
             offer: None,
         }),
         Command::Uninstall(Removing {
+            without_backup: None,
             tier: crate::uninstall::Tier::Configuration,
             confirm: true,
             agreement: None,

@@ -78,15 +78,15 @@ async fn with_no_address_known_no_service_is_asked_and_each_says_why() {
 async fn telling(chosen: &str) -> Vec<String> {
     let project = lemonfiber_fixtures::scratch::Scratch::new("recounting-chosen");
     let ctx = contracted_ctx(&project, SERVICE, true, Fake::by_path(Vec::new()));
-    super::super::recounting::seed_events(
-        &ctx,
-        &super::curating::two_series_curators(chosen),
-        Err("no address here".to_owned()),
-    )
-    .await
-    .into_iter()
-    .map(|one| one.connection)
-    .collect()
+    let unreached = Err(crate::seed::State::Unmatched {
+        reason: "no address here".to_owned(),
+    });
+    let curators = super::curating::two_series_curators(chosen);
+    seeded(&ctx, &curators, unreached)
+        .await
+        .into_iter()
+        .map(|one| one.connection)
+        .collect()
 }
 
 /// A curator the operator's choice stands in for is stopped, so it is not asked, and leaves

@@ -221,6 +221,7 @@ async fn a_lost_record_costs_nothing_that_was_kept_and_closes_no_way_out() {
                 wait: waiting,
             }),
             Command::Uninstall(crate::app::Removing {
+                without_backup: None,
                 tier: crate::uninstall::Tier::Configuration,
                 confirm: false,
                 agreement: None,

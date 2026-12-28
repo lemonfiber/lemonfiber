@@ -466,12 +466,22 @@ pub(super) fn a_reckoning() -> lemonfiber_core::space::Reckoning {
 /// short.
 pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
     use lemonfiber_core::uninstall::{
-        Coming, Confidence, Foreign, Item, Left, Manifest, Outside, Removal, Sort, Tier, Uninstall,
+        Coming, Confidence, Foreign, Item, Left, Manifest, Outside, Removal, Sort, Tier, Unbacked,
+        Uninstall,
     };
 
     Uninstall {
+        unseen: Some(an_unseen()),
         rehearsed: false,
         manifest: Manifest {
+            unbacked: Some(Unbacked {
+                services: vec![lemonfiber_core::stored::Service {
+                    service: "sonarr".to_owned(),
+                    at: vec!["/home/op/.local/share/lemonfiber/stack/config/sonarr".to_owned()],
+                }],
+                said: "Docker does not answer".to_owned(),
+                unseen: an_unseen(),
+            }),
             tier: Tier::Media,
             removes: Tier::Media.removes().to_owned(),
             keeps: Tier::Media.keeps().to_owned(),
@@ -527,6 +537,15 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
             }],
         },
         still_going: vec![a_run_going()],
+    }
+}
+
+/// Containers a removal could not see.
+pub(super) fn an_unseen() -> lemonfiber_core::uninstall::Unseen {
+    lemonfiber_core::uninstall::Unseen {
+        said: "Docker does not answer".to_owned(),
+        clean_up: "docker rm -f a-container".to_owned(),
+        in_place: vec!["/home/op/.local/share/lemonfiber/stack/config/sonarr".to_owned()],
     }
 }
 

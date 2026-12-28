@@ -220,3 +220,33 @@ fn the_jobs_are_named_with_what_a_removal_does_with_each() {
     let unread = with(None, Removal::Unconfirmed);
     assert!(unread.contains("could not be read"), "{unread}");
 }
+
+/// Where Docker does not answer, both the listing before the yes and the answer say how the
+/// containers are removed, and the answer does not claim they are untouched.
+#[test]
+fn a_removal_that_cannot_see_the_containers_says_how_they_go() {
+    let unseen = |removal| {
+        kept(&Stored {
+            unseen: Some(lemonfiber_core::uninstall::Unseen {
+                said: "Docker does not answer.".to_owned(),
+                clean_up: "docker rm -f these".to_owned(),
+                in_place: vec!["/stack/config/sonarr".to_owned()],
+            }),
+            ..stored(&a_layout(), removal)
+        })
+        .text()
+    };
+
+    for removal in [
+        Removal::Unconfirmed,
+        Removal::Done {
+            gone: vec!["/data".to_owned()],
+            left: Vec::new(),
+        },
+    ] {
+        let said = unseen(removal);
+        assert!(said.contains("docker rm -f these"), "{said}");
+        assert!(said.contains("  /stack/config/sonarr"), "{said}");
+        assert!(!said.contains("the containers are untouched"), "{said}");
+    }
+}

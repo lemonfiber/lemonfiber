@@ -380,6 +380,11 @@ pub(crate) const TAKEN: &[Taken] = &[
         given: |arguments| arguments.tier.is_some(),
     },
     Taken {
+        name: "without_backup",
+        takers: TAKES_TIER,
+        given: |arguments| arguments.without_backup.is_some(),
+    },
+    Taken {
         name: "kept",
         takers: TAKES_KEPT,
         given: |arguments| arguments.kept.is_some(),

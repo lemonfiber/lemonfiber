@@ -375,6 +375,11 @@ pub(crate) fn removing(asked: RawRemoving) -> Command {
         Removing::surveying(tier)
             .confirmed(asked.confirm)
             .agreeing(asked.agreed.filter(|named| !named.trim().is_empty()))
+            .unbacked(
+                asked
+                    .without_backup
+                    .filter(|named| !named.trim().is_empty()),
+            )
             .waiting(asked.wait.into()),
     )
 }

@@ -15,9 +15,10 @@ use crate::copying::{Meter, Starting, What};
 use crate::device_keys;
 use crate::error::codes::restore::STILL_RUNNING;
 use crate::error::{Diagnose as _, Problem};
+use crate::uninstall::in_place;
 
 use super::copy::{copied, Copy};
-use super::refusals::{needs_repoint, not_repointed};
+use super::refusals::{needs_repoint, not_repointed, occupied};
 use super::refused::{unread, Refused};
 use super::reviving::{self, Standing};
 use super::settled::Settled;
@@ -149,6 +150,10 @@ pub(super) async fn restored(
         standing.as_ref(),
         preview.relocation.as_ref(),
     );
+    let stack = paths.stack();
+    let lifted = in_place::lifted(&stack);
+    let clear = in_the_way(&lifted.others).map_or(Ok(()), |at| Err(Box::new(occupied(at))));
+    let readied = clear.and(readied);
     let placed = match readied.and_then(|revoked| Ok((revoked, forgetting::done(owed)?))) {
         Ok((revoked, forgot)) => switched(paths, &copy, forgot, is_whole, revoked),
         Err(refused) => Err(refused.into()),
@@ -157,6 +162,7 @@ pub(super) async fn restored(
         Ok(landed) => landed,
         Err(refused) if refused.overwrote => return Err(still_kept(ctx, refused.problem)),
         Err(refused) => {
+            in_place::left(&stack, &lifted.places, &ctx.settings.project);
             copy.let_go(ctx).await;
             return Err(refused.problem);
         }
@@ -191,6 +197,13 @@ pub(super) async fn restored(
         landed,
         unsettled,
     })
+}
+
+/// The first of `others`, which are where a removal had left a file, that is no directory: what
+/// is restored would take its place.
+fn in_the_way(others: &[std::path::PathBuf]) -> Option<&Path> {
+    let mut others = others.iter().map(std::path::PathBuf::as_path);
+    others.find(|at| !at.is_dir())
 }
 
 /// What became of the keys `standing` corrected, now that files they are in were replaced.

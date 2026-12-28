@@ -356,6 +356,7 @@ fn over_what_this_machine_keeps() -> Vec<(&'static str, Command)> {
         (
             "uninstall",
             Command::Uninstall(Removing {
+                without_backup: None,
                 tier: lemonfiber_core::uninstall::Tier::Configuration,
                 confirm: true,
                 agreement: None,

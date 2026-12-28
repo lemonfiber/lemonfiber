@@ -131,6 +131,7 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         backends: listed(takes(TAKES_BACKENDS), "home-ntfy"),
         kept: takes(TAKES_KEPT).then(|| KEPT.to_owned()),
         tier: takes(TAKES_TIER).then(|| REMOVAL.to_owned()),
+        without_backup: takes(TAKES_TIER).then(|| OFFER.to_owned()),
         down: takes(TAKES_SHARING).then(|| SHARE.to_owned()),
         up: takes(TAKES_SHARING).then(|| SHARE.to_owned()),
         active: takes(TAKES_SHARING).then(|| HOURS.to_owned()),

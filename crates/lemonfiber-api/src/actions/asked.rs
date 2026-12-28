@@ -211,6 +211,10 @@ pub struct Arguments {
     /// name rather than falling to whichever removal the shape happened to default
     /// to — which on this subject would be a library gone.
     pub tier: Option<String>,
+    /// The listing of a removal of the configuration, as it named itself, that is agreed to be
+    /// carried out without a backup, where Docker does not answer and none can be made. An
+    /// answer of its own that no other stands for.
+    pub without_backup: Option<String>,
     /// Which command this machine is being asked to keep running, or stop keeping.
     ///
     /// A word rather than a switch, for the reason `policy` is one: there is more than
@@ -357,6 +361,7 @@ impl Arguments {
             reason: Some("asked".to_owned()),
             capability: Some("indexer.search".to_owned()),
             tier: Some("stop".to_owned()),
+            without_backup: Some("00000000".to_owned()),
             kept: Some("watch".to_owned()),
             down: Some("50%".to_owned()),
             up: Some("50%".to_owned()),

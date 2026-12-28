@@ -9,6 +9,8 @@ use crate::backup::run::spared::{spared, NOTED};
 use crate::config::paths::Paths;
 use crate::instant::Instant;
 
+use super::in_place;
+
 /// What an archive's name ends in.
 const ARCHIVE: &str = ".tar.gz";
 
@@ -99,9 +101,9 @@ impl Backups {
     }
 }
 
-/// Whether lemonfiber's own two directories hold nothing but the backups and the locks an
-/// operation holds the stack and its scheduled services with. One that cannot be read may
-/// hold more.
+/// Whether lemonfiber's own two directories hold nothing but the backups, the locks an
+/// operation holds the stack and its scheduled services with, and the files a removal left in
+/// the place of a service's directories. One that cannot be read may hold more.
 fn nothing_beside(paths: &Paths) -> bool {
     let left = [
         paths.backups(),
@@ -111,9 +113,12 @@ fn nothing_beside(paths: &Paths) -> bool {
     [paths.config_dir(), paths.data_dir()]
         .into_iter()
         .all(|root| match std::fs::read_dir(root) {
-            Ok(mut entries) => {
-                entries.all(|entry| entry.is_ok_and(|entry| left.contains(&entry.path())))
-            }
+            Ok(mut entries) => entries.all(|entry| {
+                entry.is_ok_and(|entry| {
+                    let at = entry.path();
+                    left.contains(&at) || (at == paths.stack() && in_place::alone(&at))
+                })
+            }),
             Err(error) => error.kind() == std::io::ErrorKind::NotFound,
         })
 }

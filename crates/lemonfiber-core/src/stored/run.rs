@@ -19,7 +19,7 @@ use crate::held::switching::is_ours;
 use crate::ports::docker::Lifecycle;
 use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
 use crate::stored::{last_of_it, stored, Job, Left, Removal, Service, Stored};
-use crate::uninstall::Backups;
+use crate::uninstall::{in_place, Backups};
 
 use crate::app::hosting::jobs;
 use crate::app::{engine, Ctx};
@@ -43,10 +43,13 @@ pub(crate) async fn listing(ctx: &Ctx) -> Result<Stored, Box<Problem>> {
 
 /// What is kept as it stands now: with each service's own files, and which services run.
 async fn standing(ctx: &Ctx, paths: &Paths, removal: Removal) -> Stored {
+    let running = running(ctx).await;
+    let is_unseen = running.is_none() && removal != Removal::NotAsked;
     let listed = Stored {
         services: services(paths),
         jobs: hosted(ctx).await,
-        running: running(ctx).await,
+        unseen: is_unseen.then(|| in_place::unseen(&ctx.settings.project)),
+        running,
         ..stored(paths, removal)
     };
     match crate::uninstall::run::backups(ctx).filter(|left| left.alone) {
@@ -88,7 +91,7 @@ fn only(left: Backups, listed: Stored) -> Stored {
 }
 
 /// Each service with files of its own beneath the stack this build carries, by name.
-fn services(paths: &Paths) -> Vec<Service> {
+pub(crate) fn services(paths: &Paths) -> Vec<Service> {
     let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for tree in [CONFIGURATION_TREE, MOUNT_TREE] {
         for entry in std::fs::read_dir(paths.stack().join(tree))
@@ -96,6 +99,9 @@ fn services(paths: &Paths) -> Vec<Service> {
             .flatten()
             .flatten()
         {
+            if in_place::holds_only(&entry.path()) {
+                continue;
+            }
             let name = entry.file_name().to_string_lossy().into_owned();
             let service = match name.rsplit_once('.') {
                 Some((service, _)) if is_ours(&name) => service.to_owned(),
@@ -162,12 +168,26 @@ pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Probl
         engine::released(claim).await;
         return Err(stays);
     }
+    let places = before
+        .unseen
+        .is_some()
+        .then(|| in_place::places(ctx, &paths.stack()))
+        .unwrap_or_default();
     let roots = [paths.config_dir(), paths.data_dir()].map(Path::to_path_buf);
     drop(rested);
     let erased = engine::erased(ctx, &claim, roots.into(), None).await;
-    engine::released(claim).await;
     let mut gone = Vec::new();
     let mut left = Vec::new();
+    let mut unseen = before.unseen.clone();
+    for (at, outcome) in in_place::left(&paths.stack(), &places, &ctx.settings.project) {
+        let at = at.display().to_string();
+        match (outcome, unseen.as_mut()) {
+            (Ok(()), Some(unseen)) => unseen.in_place.push(at),
+            (Ok(()), None) => {}
+            (Err(why), _) => left.push(Left { at, why }),
+        }
+    }
+    engine::released(claim).await;
     for (root, outcome) in erased {
         match outcome {
             Ok(()) if before.roots.iter().all(|kept| Path::new(&kept.at) != root) => {}
@@ -180,6 +200,7 @@ pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Probl
     }
     Ok(Stored {
         removal: Removal::Done { gone, left },
+        unseen,
         ..before
     })
 }
