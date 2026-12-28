@@ -191,6 +191,17 @@ pub(crate) fn ready(ctx: &Ctx, member: &str) {
     });
 }
 
+/// Each back-end `member`, by their account's id, receives on, by its id.
+pub(crate) fn told_on(ctx: &Ctx, member: &str) -> Vec<String> {
+    configured_at(ctx)
+        .and_then(|path| backends::kept(&path).ok())
+        .into_iter()
+        .flat_map(|kept| kept.backends)
+        .filter(|one| one.receivers.iter().any(|receiver| receiver == member))
+        .map(|one| one.id)
+        .collect()
+}
+
 /// Take `member`, by their account's id, off every back-end they receive on, with what is
 /// still owed them, as they leave the household.
 pub(crate) fn forgotten(ctx: &Ctx, member: &str) {

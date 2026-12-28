@@ -709,7 +709,29 @@ async fn somebody_removed_is_told_nothing_more_and_nobody_else_is_forgotten() {
             .unwrap_or_default()
     };
 
-    let _ = confirmed(&ctx, "ana").await;
+    let shared = |answered: Result<Outcome, Box<lemonfiber_core::error::Problem>>| match answered {
+        Ok(Outcome::Removal(report)) => report
+            .findings
+            .iter()
+            .filter(|one| one.contains("sent to house goes to one address"))
+            .count(),
+        _ => 0,
+    };
+    let read = Command::Remove {
+        name: "ana".to_owned(),
+        agreement: None,
+    };
+
+    assert_eq!(
+        shared(dispatch(read, &ctx).await),
+        1,
+        "said before it is agreed to"
+    );
+    assert_eq!(
+        shared(confirmed(&ctx, "ana").await),
+        1,
+        "and once it is done"
+    );
 
     let (phones, services) = (kept(&phones), kept(&services));
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));

@@ -73,6 +73,8 @@ pub(crate) async fn remove(
     let asking = super::targets::household_requests(ctx, &manifest).await;
     let kept = crate::household::run::as_owner::kept(ctx);
     let mut cost = what_it_costs(asking.as_ref(), &member, &kept).await;
+    let told_on = crate::notify::fanning::told_on(ctx, &member.id);
+    cost.findings.extend(told_on.iter().map(|id| shared(id)));
     let standing = offer(&member, &cost);
 
     let Some(answered) = agreement else {
@@ -207,6 +209,18 @@ async fn what_it_costs(
         requests,
         findings,
     }
+}
+
+/// That what is sent to the notification service `id` still reaches somebody who added its
+/// address themselves, and how the address is changed.
+fn shared(id: &str) -> String {
+    format!(
+        "what is sent to {id} goes to one address that everybody told there shares, so \
+         somebody who added that address to a device of their own goes on seeing it. To \
+         change it, add a new one with `lemonfiber notify add`, offer it with `lemonfiber \
+         notify set --members`, and take this one away with `lemonfiber notify remove {id}`; \
+         everybody told on it then chooses again"
+    )
 }
 
 /// Take the request service's account too, where it holds one.
