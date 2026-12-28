@@ -91,6 +91,17 @@ const OFFERED: [&str; 4] = [
     "what it would leave unfilled",
 ];
 
+/// The reason given for a choice, where one was given and it can be recorded.
+///
+/// # Errors
+///
+/// Returns the [`Problem`] for a reason that cannot be recorded.
+fn reasoned(filling: &crate::app::Filling) -> Result<Option<&str>, Box<Problem>> {
+    let reason = filling.reason.as_deref().filter(|said| !said.is_empty());
+    reason.map(reasonable).transpose()?;
+    Ok(reason)
+}
+
 /// Choose which service fills a capability, and say what that costs.
 ///
 /// Answered with no agreement, it is the reading: the whole change worked out, with
@@ -108,10 +119,7 @@ async fn substituting(
     ctx: &Ctx,
     filling: &crate::app::Filling,
 ) -> Result<SubstitutionReport, Box<Problem>> {
-    let reason = filling.reason.as_deref().filter(|said| !said.is_empty());
-    if let Some(said) = reason {
-        reasonable(said)?;
-    }
+    let reason = reasoned(filling)?;
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
@@ -128,6 +136,7 @@ async fn substituting(
     )
     .map_err(|refused| Box::new(problem(&refused)))?;
     substitution.why = reason.map(str::to_owned);
+    let chosen = held.recorded(&substitution.setting);
     let bearing = household::bearing(
         ctx,
         (&manifest, installed.installed()),
@@ -142,7 +151,7 @@ async fn substituting(
         ctx,
         &manifest,
         (installed.installed(), installed.installed()),
-        (&held, &held.recorded(&substitution.setting)),
+        (&held, &chosen),
     );
     let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
         rehearsed: false,
@@ -168,7 +177,6 @@ async fn substituting(
             &standing,
         )));
     }
-    let chosen = held.recorded(&substitution.setting);
     let resolved = crate::settings::Resolved::of(ctx, Some(&manifest), installed.installed());
     let overwrites =
         crate::app::plugins::writing::regenerated(ctx, &manifest, &installed, &chosen, &resolved)?;

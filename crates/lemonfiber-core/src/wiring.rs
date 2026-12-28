@@ -384,16 +384,17 @@ pub fn substitute(
             }))
             .collect();
     let leaves_behind = carrying::left_by(manifest, installed, capability, &leaving, service);
+    let leaves_unfilled = unfilled(&after)
+        .into_iter()
+        .chain(signing_in::parted(installed, &after, was.as_deref()))
+        .filter(|one| !standing.contains(&(one.by.clone(), one.capability.clone())))
+        .collect();
     Ok(Substitution {
         capability: capability.to_owned(),
         was,
         now: service.to_owned(),
         asked_by,
-        leaves_unfilled: unfilled(&after)
-            .into_iter()
-            .chain(signing_in::parted(installed, &after, was.as_deref()))
-            .filter(|one| !standing.contains(&(one.by.clone(), one.capability.clone())))
-            .collect(),
+        leaves_unfilled,
         stops,
         starts: out
             .iter()

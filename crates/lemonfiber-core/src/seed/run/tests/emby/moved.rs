@@ -26,6 +26,11 @@ fn here() -> Endpoint {
 /// sign-in with `signed_in` and is pointed at Emby from then on, where Emby answers each
 /// replacement of its administrator's password as the next of `changed`.
 fn coming(signed_in: Answer, changed: Vec<Answer>) -> Arc<Fake> {
+    coming_from(left(), signed_in, changed)
+}
+
+/// The same, reaching its media server at `from` before.
+fn coming_from(from: Endpoint, signed_in: Answer, changed: Vec<Answer>) -> Arc<Fake> {
     let linked = |at: Endpoint, key: String| requests::answered(&MediaServerLink { at, key });
     Fake::by_path_in_turn(vec![
         (
@@ -42,7 +47,7 @@ fn coming(signed_in: Answer, changed: Vec<Answer>) -> Arc<Fake> {
         (
             requests::intake("media_server_link"),
             vec![
-                linked(left(), "a-former-token".to_owned()),
+                linked(from, "a-former-token".to_owned()),
                 linked(
                     here(),
                     crate::secret::render(&[0xab; crate::secret::SECRET_BYTES]),
@@ -141,6 +146,51 @@ async fn the_request_service_is_pointed_at_the_chosen_server_and_its_owner_signe
         "the password handed over was not a new one"
     );
     assert_eq!(owed(&ctx, &at), None);
+}
+
+/// A request service set up and reaching no media server at all, as a move cut off part way
+/// leaves one, is pointed at Emby and its owner signed in there.
+#[tokio::test]
+async fn a_request_service_left_reaching_nothing_is_pointed_at_the_chosen_server() {
+    let nowhere = Endpoint {
+        host: String::new(),
+        ..left()
+    };
+    let http = coming_from(nowhere, requests::taken(), vec![media::taken()]);
+    let (at, env) = project("emby-moved-stranded");
+    let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+
+    let wirings = seeded(&ctx, &at).await;
+
+    assert_eq!(identity(&wirings), Some(&State::Wired), "{wirings:?}");
+    assert_eq!(
+        requests::told::<Endpoint>(&http.requests(), "link_media_server", "at"),
+        [here()]
+    );
+}
+
+/// A request service that reaches Emby itself, from before the gate stood in front, is held to
+/// the address it reaches, and is moved to the gate after without a new password.
+#[tokio::test]
+async fn a_request_service_reaching_the_server_itself_is_asked_about_that_address() {
+    let itself = Endpoint {
+        host: SERVER.to_owned(),
+        port: 8096,
+        base: String::new(),
+    };
+    let http = coming_from(itself, requests::taken(), vec![media::taken()]);
+    let (at, env) = project("emby-moved-direct");
+    let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+
+    let wirings = seeded(&ctx, &at).await;
+
+    let asked = requests::told::<IdentitySource>(&http.requests(), "establish", "source");
+    assert_eq!(
+        asked.iter().map(|one| one.at.clone()).collect::<Vec<_>>(),
+        [format!("http://{SERVER}:8096")],
+        "{wirings:?}"
+    );
+    assert!(!handed(&http).contains(&"replace_admin_password".to_owned()));
 }
 
 /// **A sign-in that did not come back has handed the password over all the same.**

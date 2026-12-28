@@ -7,7 +7,7 @@ use lemonfiber_contract::capabilities::{identity::source, request::intake};
 use lemonfiber_manifest::Manifest;
 
 use crate::app::Ctx;
-use crate::error::Problem;
+use crate::error::{Diagnose, Problem};
 use crate::model::{MemberRequests, RequestsLeft};
 use crate::plugin::Installed;
 use crate::ports::service::{HouseholdRequest, RequestStatus};

@@ -38,8 +38,10 @@ jobs:
         with:
           name: generated
           path: generated.patch
-      - run: |
+      - shell: bash
+        run: |
+          set +e; bad=0; trap 'exit $bad' EXIT; trap 'bad=1' ERR
           cargo test --locked --no-fail-fast -p lemonfiber-plugin -p lemonfiber-bundle -p lemonfiber-manifest -p lemonfiber-error
-          cargo test --locked --no-fail-fast -p lemonfiber-core -- seed:: settings:: household:: wiring:: doctor:: plugin::
+          cargo test --locked --no-fail-fast -p lemonfiber-core
           cargo test --locked --no-fail-fast -p lemonfiber -- render:: exit::
           cargo test --locked --no-fail-fast -p lemonfiber-api contract::
