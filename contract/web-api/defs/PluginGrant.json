@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "A credential the operator granted a third-party plugin, another service's or the\noperator's own, named by the setting it is held under and never by its value.",
+  "description": "A credential the operator granted a third-party plugin, another service's or the\noperator's own, named by the setting it is held under and never by its value; or, named\n[`CORE`], one service of any plugin let reach the core from behind its fence.",
   "type": "object",
   "properties": {
     "asks": {
@@ -37,7 +37,7 @@
       ]
     },
     "owner": {
-      "description": "Whose credential it is: a service's, which `of` names, or the operator's own; a\nservice's where it is not written.",
+      "description": "Whose credential it is: a service's, which `of` names, the operator's own, or the\ncore's, which `asks` names the service let reach it of; a service's where it is not\nwritten.",
       "$ref": "GrantOwner.json",
       "default": "service"
     }

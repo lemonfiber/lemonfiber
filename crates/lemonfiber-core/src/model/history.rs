@@ -29,6 +29,9 @@ pub struct ChangeReport {
     pub because: Option<String>,
     /// What to do instead, where there is something.
     pub instead: Option<String>,
+    /// What undoing it does, where it is an update of a plugin whose earlier version is kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<super::UndoneUpdate>,
     /// How many changes that one operation made, this one among them.
     ///
     /// An operation is the unit an operator agreed to, and undoing half of one leaves a

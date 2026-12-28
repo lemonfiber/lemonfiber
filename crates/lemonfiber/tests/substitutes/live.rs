@@ -20,6 +20,7 @@ pub mod guarding;
 mod http;
 mod hydra;
 mod importing;
+pub mod letting;
 mod member;
 mod news;
 pub mod serving;
@@ -28,6 +29,7 @@ pub mod solving;
 pub mod sourcing;
 mod starting;
 mod substitute;
+pub mod undoing;
 pub mod upgrading;
 
 pub use self::substitute::Substitution;

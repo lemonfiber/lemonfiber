@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One service that has to reach the core from behind its fence.",
+  "type": "object",
+  "properties": {
+    "needs": {
+      "description": "The capability that needs the core.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "needs"
+  ]
+}

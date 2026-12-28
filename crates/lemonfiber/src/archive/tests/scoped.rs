@@ -4,7 +4,7 @@ use std::fs;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use lemonfiber_core::archive::{Fault, Reader};
+use lemonfiber_core::archive::{Fault, Reader, Ready};
 use lemonfiber_core::backup::{self, Grounds, Scope};
 
 use super::{forge, install, regular, scratch, unmetered, write_file};
@@ -40,7 +40,7 @@ async fn an_archive_of_one_service_carrying_anything_else_is_refused_with_nothin
 
         let ran = Arc::new(AtomicBool::new(false));
         let seen = Arc::clone(&ran);
-        let ready = Box::new(move || {
+        let ready: Ready = Box::new(move |_| {
             seen.store(true, Ordering::SeqCst);
             Ok(())
         });
@@ -101,7 +101,7 @@ async fn an_archive_staged_whole_is_not_committed_where_what_runs_before_it_fail
     );
     let ran = Arc::new(AtomicBool::new(false));
     let seen = Arc::clone(&ran);
-    let ready = Box::new(move || {
+    let ready: Ready = Box::new(move |_| {
         seen.store(true, Ordering::SeqCst);
         Err(Fault::new("not ready"))
     });
@@ -124,5 +124,35 @@ async fn an_archive_staged_whole_is_not_committed_where_what_runs_before_it_fail
         left.iter()
             .all(|one| !one.ends_with(crate::archive::STAGING)),
         "{left:?}"
+    );
+}
+
+#[tokio::test]
+async fn what_runs_first_is_told_where_each_copy_is_staged_and_what_it_changes_there_lands() {
+    let root = scratch("scoped-staged");
+    let paths = install(&root);
+    let dest = root.join("whole.tar.gz");
+    let _ = forge(&dest, |builder| {
+        regular(builder, "config/keys.json", b"the backup's");
+    });
+    let targets = backup::restored_areas(&Grounds::carried(&paths), &Scope::WholeStack);
+    let config = paths.config_dir().to_path_buf();
+    let ready: Ready = Box::new(move |staged| {
+        let copy = staged
+            .iter()
+            .find(|(target, _)| *target == config)
+            .map(|(_, copy)| copy.join("keys.json"))
+            .ok_or_else(|| Fault::new("the configuration was not staged"))?;
+        let held = fs::read_to_string(&copy).unwrap_or_default();
+        fs::write(&copy, held.replace("the backup's", "corrected"))
+            .map_err(|_| Fault::new("the copy was not written"))
+    });
+
+    let unpacked = Tar.extract_when(&dest, &targets, unmetered(), ready).await;
+
+    assert!(unpacked.is_ok(), "{unpacked:?}");
+    assert_eq!(
+        fs::read_to_string(paths.config_dir().join("keys.json")).ok(),
+        Some("corrected".to_owned())
     );
 }

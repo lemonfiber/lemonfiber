@@ -17,9 +17,8 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::archive::{Archive, Archiving, Contents, Fault};
-use crate::backup::{self, Grounds, Manifest, Pace, Plan, Retention, Scope};
-use crate::copying::run::Recorder;
+use crate::archive::{Archive, Archiving, Contents, Fault, Found, Space};
+use crate::backup::{self, Grounds, Item, Manifest, Pace, Plan, Retention, Scope};
 use crate::copying::{Meter, Starting, What};
 use crate::error::Problem;
 use crate::held::passage::passage;
@@ -179,17 +178,11 @@ pub(crate) async fn capture(
     let served = services.iter().map(|one| one.served.clone()).collect();
     let (plan, missing) = plan.holding(found.items, served, &found.empty);
 
-    let mut space = archive
-        .space(&dir, &plan.items)
-        .await
-        .map_err(|fault| Box::new(not_measured(&fault)))?;
-    space.needed = services
+    let taken = services
         .iter()
         .map(|one| one.measured.taken.bytes())
-        .fold(space.needed, u64::saturating_add);
-    if !space.fits(HEADROOM) {
-        return Err(Box::new(no_room(space)));
-    }
+        .fold(0, u64::saturating_add);
+    let space = roomy(archive, &dir, &plan, taken).await?;
 
     let manifest = Manifest::describe(&plan, stamp.product_version, stamp.at, stamp.data_root);
     let name = archive_name(&scope, stamp.at);
@@ -197,9 +190,9 @@ pub(crate) async fn capture(
     let pruned = if taking.rehearsing {
         surplus(&dir, taking.retention, &scope, &name, archive).await
     } else {
-        let meter = starting.begin(What::Backup, scope.clone(), space.needed, plan.areas());
         swept(&dir);
-        written(archive, hands, &dest, &manifest, plan, &services, meter).await?;
+        let copy = (hands, services.as_slice());
+        packed(archive, (&dest, &manifest), &plan, copy, (space, starting)).await?;
         prune(&dir, taking.retention, &scope, &name, archive).await
     };
     Ok(Report {
@@ -215,28 +208,52 @@ pub(crate) async fn capture(
     })
 }
 
-/// Write the archive at `dest` with the items of `plan` and a copy of `services` as they were
-/// weighed, the one read as this user and the other handed over by the engine meanwhile.
+/// The room the items of `plan` and the `taken` bytes of the services' files would take in an
+/// archive written beneath `dir`, against what is free.
+///
+/// # Errors
+///
+/// Where it could not be measured, or would not fit.
+async fn roomy(
+    archive: &dyn Archive,
+    dir: &Path,
+    plan: &Plan,
+    taken: u64,
+) -> Result<Space, Box<Problem>> {
+    let mut space = archive
+        .space(dir, &plan.items)
+        .await
+        .map_err(|fault| Box::new(not_measured(&fault)))?;
+    space.needed = space.needed.saturating_add(taken);
+    if space.fits(HEADROOM) {
+        Ok(space)
+    } else {
+        Err(Box::new(no_room(space)))
+    }
+}
+
+/// Write the archive at `dest`, described by `manifest`, with the items of `plan` and a copy of
+/// `services` as they were weighed: the one read as this user and the other handed over by the
+/// engine meanwhile, the reading kept as it goes.
 ///
 /// # Errors
 ///
 /// Returns the refusal for an archive that could not be written, in the words of whichever of
 /// the two failed first.
-async fn written(
+async fn packed(
     archive: &dyn Archive,
-    hands: &Hands<'_>,
-    dest: &Path,
-    manifest: &Manifest,
-    plan: Plan,
-    services: &[Weighed],
-    meter: Arc<Recorder>,
+    (dest, manifest): (&Path, &Manifest),
+    plan: &Plan,
+    (hands, services): (&Hands<'_>, &[Weighed]),
+    (space, starting): (Space, &Starting),
 ) -> Result<(), Box<Problem>> {
+    let meter = starting.begin(What::Backup, plan.scope.clone(), space.needed, plan.areas());
+    let told = || Arc::clone(&meter) as Arc<dyn Meter>;
     let (entrance, exit) = passage();
     let contents = Contents {
-        items: plan.items,
+        items: plan.items.clone(),
         services: exit,
     };
-    let told = || Arc::clone(&meter) as Arc<dyn Meter>;
     let (written, passed) = tokio::join!(
         archive.write(dest, manifest, contents, told()),
         hands.passed(services, dest, told(), entrance),
@@ -247,6 +264,40 @@ async fn written(
         (Err(fault), _) => fault,
     };
     Err(Box::new(not_written(&fault)))
+}
+
+/// Write what `plan` copies into an archive at `dest`, taken at `stamp`: the room for it
+/// measured first, and nothing pruned, since whoever asked decides how long it is kept.
+/// Answers where in the archive each item that held a file lies, with none written where no
+/// item did.
+///
+/// # Errors
+///
+/// Where this run has nowhere it knows to keep an archive, an item that is there could not
+/// be read, the room could not be measured or is not there, or the archive could not be
+/// written.
+pub(crate) async fn set_aside(
+    ctx: &Ctx,
+    plan: Plan,
+    dest: &Path,
+    stamp: Instant,
+) -> Result<Vec<String>, Box<Problem>> {
+    let archives = ctx
+        .archives
+        .as_ref()
+        .ok_or_else(|| Box::new(nowhere_to_keep()))?;
+    let archive = archives.vault.as_ref();
+    let held = filled(archive, &plan.items).await?;
+    let (plan, _) = plan.holding(held, Vec::new(), &[]);
+    if plan.items.is_empty() {
+        return Ok(Vec::new());
+    }
+    let space = roomy(archive, crate::within::directory_of(dest), &plan, 0).await?;
+    let manifest = Manifest::describe(&plan, env!("CARGO_PKG_VERSION"), stamp, data_root(ctx));
+    let copy: (&Hands<'_>, &[Weighed]) = (&Hands::of(ctx), &[]);
+    let begun = (space, &Starting::of(ctx));
+    packed(archive, (dest, &manifest), &plan, copy, begun).await?;
+    Ok(plan.areas().into_iter().map(|(area, _)| area).collect())
 }
 
 /// Capture this run's configuration, refusing while anything may be writing to a
@@ -335,6 +386,21 @@ pub async fn behind(
         &Starting::of(ctx),
     )
     .await
+}
+
+/// Each of `items` that holds a file to copy.
+///
+/// # Errors
+///
+/// Returns the refusal where one could not be read.
+async fn filled(archive: &dyn Archive, items: &[Item]) -> Result<Vec<Item>, Box<Problem>> {
+    let found = archive.found(items).await;
+    let found = found.map_err(|fault| Box::new(unread::shut(&fault.message)))?;
+    let held = items.iter().zip(found);
+    Ok(held
+        .filter(|(_, found)| *found == Found::Held)
+        .map(|(item, _)| item.clone())
+        .collect())
 }
 
 /// Every path beneath a service's configuration directory `known` says it rebuilds, as the
@@ -443,90 +509,11 @@ async fn taking_over(
     .await
 }
 
-/// The name that marks an archive's scope in its filename, so retention can tell a
-/// whole-stack backup from a single service's without opening either.
-fn scope_slug(scope: &Scope) -> String {
-    match scope {
-        Scope::WholeStack => "full".to_owned(),
-        Scope::Service { name } => name.clone(),
-        // Per project, so taking over two setups in turn does not leave the second
-        // capture pruning the first — they protect different machines' worth of
-        // configuration and neither is a spare copy of the other.
-        Scope::Existing { project, .. } => format!("existing-{project}"),
-    }
-}
-
-/// The filename a capture of `scope` taken at `stamp` is written under.
-///
-/// Carries the scope so retention keeps each kind of backup on its own count, and
-/// the instant in whole seconds, which is legal in a name on every platform. Two
-/// captures of the same scope within one second would name the same file; the
-/// archive adapter refuses to overwrite one already there, so the collision
-/// surfaces rather than silently replacing a backup.
-fn archive_name(scope: &Scope, stamp: Instant) -> String {
-    format!("{}-{}-{}.tar.gz", crate::PRODUCT, scope_slug(scope), stamp)
-}
-
-/// Prune the archives of this scope older than the retention count allows, oldest
-/// first — but never the one just written.
-///
-/// Per scope, so a targeted single-service backup is never pruned merely because
-/// later whole-stack ones are newer. Best-effort: the capture has already
-/// succeeded, so a directory that cannot be listed leaves the pruning for next
-/// time, and an archive that will not delete is left in place while the rest are
-/// pruned. The archive just written is excluded whatever a skewed clock made its
-/// recorded time, since keeping the freshest capture is the one thing retention
-/// must not get wrong.
-async fn prune(
-    dir: &std::path::Path,
-    retention: Retention,
-    scope: &Scope,
-    fresh: &str,
-    archive: &dyn Archive,
-) -> Vec<String> {
-    let mut removed = Vec::new();
-    for name in surplus(dir, retention, scope, fresh, archive).await {
-        if archive.remove(dir, &name).await.is_ok() {
-            removed.push(name);
-        }
-    }
-    removed
-}
-
-/// Which archives of this scope retention has no more room for, oldest first.
-///
-/// The deciding half of [`prune`], apart from the removing half so a rehearsal can
-/// report what a capture would drop without dropping it. One reckoning rather than
-/// two: a preview worked out separately would be a second opinion about what retention
-/// keeps, and the one nobody runs is the one that goes wrong — here, by naming an
-/// archive as safe that the next real capture deletes.
-async fn surplus(
-    dir: &std::path::Path,
-    retention: Retention,
-    scope: &Scope,
-    fresh: &str,
-    archive: &dyn Archive,
-) -> Vec<String> {
-    let (Ok(existing), Ok(spared)) = (archive.existing(dir).await, spared::spared(dir)) else {
-        return Vec::new();
-    };
-    let prefix = format!("{}-{}-", crate::PRODUCT, scope_slug(scope));
-    let mine: Vec<_> = existing
-        .into_iter()
-        .filter(|backup| backup.name.starts_with(&prefix) && !spared.contains(&backup.name))
-        .collect();
-    retention
-        .prune(mine)
-        .into_iter()
-        .map(|old| old.name)
-        .filter(|name| name != fresh)
-        .collect()
-}
-
 mod apart;
 pub(crate) mod copied;
 mod found;
 mod refusing;
+mod retaining;
 pub(crate) mod spared;
 mod started;
 mod unread;
@@ -536,6 +523,7 @@ use copied::{is_unread, swept, Hands, Weighed};
 use found::found;
 pub use refusing::REFUSALS;
 use refusing::{no_room, not_measured, not_written, nothing_to_keep, nowhere_to_keep, unproven};
+use retaining::{archive_name, prune, surplus};
 use started::started;
 
 #[cfg(test)]

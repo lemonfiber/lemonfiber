@@ -146,7 +146,9 @@ pub fn described(change: &Change) -> String {
         // reason the service's own field below is.
         Kind::Region { owner, path, .. } => format!("{owner}'s region in {path}"),
         Kind::Rewritten { path, .. } | Kind::Seeded { path, .. } => format!("the file {path}"),
-        Kind::Pinned { current, .. } => format!("the move to {current}"),
+        Kind::Pinned { current, .. } | Kind::Updated { current, .. } => {
+            format!("the move to {current}")
+        }
         Kind::Created { resource, .. } => format!("a {resource}"),
         // Not something a first run writes — a repair does — but the journal is
         // shared, so an interrupted setup could find one a repair left. Named the
@@ -167,9 +169,10 @@ pub fn described(change: &Change) -> String {
         }
         Kind::Setting { name, .. } => format!("the setting {name}"),
         Kind::Secret { name, .. } => format!("the secret {name}"),
-        Kind::Granted { plugin, grant, .. } => {
-            format!("{plugin}'s grant of {}", grant.credential)
-        }
+        Kind::Granted { plugin, grant, .. } => grant.reaching().map_or_else(
+            || format!("{plugin}'s grant of {}", grant.credential),
+            |service| format!("whether {service} of {plugin} may reach lemonfiber"),
+        ),
         Kind::Overlaid { path, .. } => format!("the overlay {path}"),
         Kind::Certified { service, .. } => format!("the internal certificate of {service}"),
         Kind::Repinned { .. } => crate::companion::PINNED.to_owned(),

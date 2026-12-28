@@ -18,6 +18,8 @@ use lemonfiber_words::text::plain;
 
 use super::Lines;
 
+pub(crate) mod reaching;
+
 /// Everything held, and what became of anything asked about one of them.
 pub(crate) fn listing(inventory: &Inventory) -> Lines {
     let mut lines = Lines::default();
@@ -44,6 +46,11 @@ pub(crate) fn listing(inventory: &Inventory) -> Lines {
         }
     }
     lines.extend(granted_elsewhere(inventory));
+    lines.extend(reaching::listed(&inventory.grants));
+    lines.extend(reaching::keyed(
+        &inventory.keys,
+        inventory.keys_unread.as_deref(),
+    ));
     lines.extend(advisories(inventory));
     lines.extend(protection(inventory));
     if let Some(rotated) = &inventory.rotated {
@@ -67,6 +74,7 @@ fn granted_elsewhere(inventory: &Inventory) -> Lines {
     let unlisted: Vec<_> = inventory
         .grants
         .iter()
+        .filter(|grant| !reaching::is(grant))
         .filter(|grant| {
             !inventory
                 .held
@@ -151,17 +159,24 @@ pub(crate) fn ended(ending: &[Ended], done: bool, indent: &str) -> Lines {
     ));
     for one in ending {
         let grant = &one.grant;
+        if reaching::is(grant) {
+            lines.put(format!(
+                "{indent}  reaching lemonfiber from behind its fence: {}",
+                reaching::whom(grant)
+            ));
+            continue;
+        }
         lines.put(format!(
             "{indent}  {}, {}, to {}",
             plain(&grant.credential),
             owned(grant.of.as_deref()),
             whose(grant)
         ));
-        if one.held {
+        if let Some(rotate) = one.rotate.as_ref().filter(|_| one.held) {
             lines.put(format!(
                 "{indent}    {} may still hold it; {} takes the copy back",
                 plain(&grant.plugin),
-                plain(&one.rotate)
+                plain(rotate)
             ));
         }
     }
@@ -171,6 +186,9 @@ pub(crate) fn ended(ending: &[Ended], done: bool, indent: &str) -> Lines {
 /// What giving a grant that waits came to, or would come to, and how the reading is
 /// answered.
 fn giving(given: &Given, rehearsed: bool) -> Lines {
+    if reaching::is(&given.grant) {
+        return reaching::giving(given, rehearsed);
+    }
     let mut lines = Lines::default();
     let grant = &given.grant;
     let (plugin, credential) = (plain(&grant.plugin), plain(&grant.credential));
@@ -223,8 +241,10 @@ fn giving(given: &Given, rehearsed: bool) -> Lines {
 
 /// What ending a grant came to, or would come to, and how the reading is answered.
 fn revoking(revoked: &Revoked, rehearsed: bool) -> Lines {
+    let Some(grant) = revoked.grant.as_ref().filter(|grant| !reaching::is(grant)) else {
+        return reaching::revoking(revoked, rehearsed);
+    };
     let mut lines = Lines::default();
-    let grant = &revoked.grant;
     let (plugin, credential) = (plain(&grant.plugin), plain(&grant.credential));
     let restarts = if revoked.restarts.is_empty() {
         "restart nothing, since no service of it reads it".to_owned()
@@ -269,11 +289,13 @@ fn revoking(revoked: &Revoked, rehearsed: bool) -> Lines {
         }
         None => {}
     }
-    lines.spaced(format!(
-        "{plugin} may have kept the value it was handed while it held the grant. Replace it \
-         with {} to take it back.",
-        plain(&revoked.rotate)
-    ));
+    if let Some(rotate) = &revoked.rotate {
+        lines.spaced(format!(
+            "{plugin} may have kept the value it was handed while it held the grant. Replace it \
+             with {} to take it back.",
+            plain(rotate)
+        ));
+    }
     lines
 }
 

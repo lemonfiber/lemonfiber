@@ -53,6 +53,13 @@
         "$ref": "Asserted.json"
       }
     },
+    "reaching": {
+      "description": "Its services that have to reach the core from behind their fence, with the approval an\ninstall asks the operator for before they do.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginReaching.json"
+      }
+    },
     "refusals": {
       "description": "Everything the two published vocabularies refuse, in one pass.",
       "type": "array",

@@ -54,6 +54,11 @@ pub struct MoveOffered {
     /// where an update read its install.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub taking: Vec<crate::plugin::Taking>,
+    /// Its services that have to reach the core from behind their fence, with the one approval
+    /// that lets them and was not given for the copy installed, where an update read its
+    /// install.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reaching: Vec<crate::plugin::Reaching>,
     /// Every approval its install's reading lists, each given apart from the offer, where
     /// an update read its install.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -79,6 +84,7 @@ pub fn offered(
         .filter(|one| ran.has_run(one.first_party.plugin))
         .map(|one| MoveOffered {
             taking: Vec::new(),
+            reaching: Vec::new(),
             approvals: Vec::new(),
             plugin: one.first_party.plugin.to_owned(),
             service: one.first_party.plugin.to_owned(),
@@ -111,6 +117,7 @@ fn behind(installed: &[Installed]) -> impl Iterator<Item = MoveOffered> + '_ {
             interrupts: Vec::new(),
             configured_by: None,
             taking: Vec::new(),
+            reaching: Vec::new(),
             approvals: Vec::new(),
         })
     })

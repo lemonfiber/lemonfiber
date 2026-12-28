@@ -58,7 +58,7 @@ async fn a_reader_that_stages_nothing_runs_what_comes_first_before_it_unpacks_or
     for (fails, said) in [(false, vec!["ready", "extracted"]), (true, vec!["ready"])] {
         let reader = std::sync::Arc::new(Unstaged(std::sync::Mutex::new(Vec::new())));
         let kept = std::sync::Arc::clone(&reader);
-        let ready: super::Ready = Box::new(move || {
+        let ready: super::Ready = Box::new(move |_| {
             if let Ok(mut done) = kept.0.lock() {
                 done.push("ready");
             }

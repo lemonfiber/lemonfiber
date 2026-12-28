@@ -783,7 +783,9 @@ async fn removing_a_plugin_ends_every_grant_of_its_services_credentials() {
                 == vec![crate::credential::Ended {
                     grant: crate::credential::Granted::of("reader", &grant),
                     held: true,
-                    rotate: "lemonfiber credentials --rotate PLUGIN_KOMGA_KOMGA_API_KEY".to_owned(),
+                    rotate: Some(
+                        "lemonfiber credentials --rotate PLUGIN_KOMGA_KOMGA_API_KEY".to_owned()
+                    ),
                 }]),
         "{gone:?}"
     );

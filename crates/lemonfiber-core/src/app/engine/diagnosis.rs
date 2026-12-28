@@ -12,6 +12,7 @@
 use std::sync::Arc;
 
 mod deferring;
+mod waiting;
 
 use crate::doctor::autostart::AutostartCheck;
 use crate::doctor::bindings::BindingsCheck;
@@ -27,6 +28,7 @@ use crate::app::targets::project_directory;
 use crate::app::Ctx;
 
 use crate::error::codes::diag::NO_SUCH_CHECK;
+use waiting::{let_reach, waiting_on_the_operator};
 
 /// Run the diagnostic checks: the whole suite, one category, or one check.
 ///
@@ -95,7 +97,7 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
     let listening = crate::doctor::listening::ListeningCheck::new(
         ctx.clone(),
         lemonfiber_bundled::FENCE,
-        crate::listener::reaching(&stack.installed),
+        let_reach(ctx, stack),
     );
     let undelivered = crate::doctor::undelivered::UndeliveredCheck::new(
         crate::notify::backends::at(ctx),
@@ -443,22 +445,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     )));
     checks.extend(declared_by_plugins(ctx, stack));
     checks
-}
-
-/// What waits on the operator: each secret a service is held back for, and each credential
-/// of theirs a third-party plugin's service waits to be granted.
-fn waiting_on_the_operator(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-) -> [Box<dyn Check>; 2] {
-    [
-        Box::new(crate::doctor::waiting::WaitingCheck::new(Arc::new(
-            crate::settings::run::HeldBack::of(ctx, manifest),
-        ))),
-        Box::new(crate::doctor::withheld::WithheldCheck::new(Arc::new(
-            crate::app::plugins::granting::OperatorsWaiting::of(ctx, manifest),
-        ))),
-    ]
 }
 
 /// How the household reaches what the stack's proxy fronts: what each service declaring

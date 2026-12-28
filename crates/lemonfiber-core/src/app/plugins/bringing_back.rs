@@ -8,6 +8,8 @@
 //! stack service had never run here had nothing in its place, so nothing is started for
 //! it, and the next start offers its install again.
 
+use futures_util::future::BoxFuture;
+
 use crate::plugin::Installed;
 use crate::ports::docker::Lifecycle;
 
@@ -19,21 +21,23 @@ use super::moving_in::Ran;
 /// once the install's own changes have gone back, where the rest of the stack is running,
 /// as every start is made; what could not be started again, and each part that start
 /// left running since who holds it could not be checked, said.
-pub(super) async fn brought_back(ctx: &Ctx, would: &Installed) -> Vec<Left> {
-    let ran = Ran::here(ctx).await;
-    let replaced: Vec<String> = would
-        .services
-        .iter()
-        .filter_map(|placed| placed.replaces.clone())
-        .filter(|service| ran.has_run(service))
-        .collect();
-    if replaced.is_empty() || !stack_running(ctx, would).await {
-        return Vec::new();
-    }
-    said_left(
-        &replaced,
-        super::super::engine::started_alone(ctx, &replaced).await,
-    )
+pub(super) fn brought_back<'a>(ctx: &'a Ctx, would: &'a Installed) -> BoxFuture<'a, Vec<Left>> {
+    Box::pin(async move {
+        let ran = Ran::here(ctx).await;
+        let replaced: Vec<String> = would
+            .services
+            .iter()
+            .filter_map(|placed| placed.replaces.clone())
+            .filter(|service| ran.has_run(service))
+            .collect();
+        if replaced.is_empty() || !stack_running(ctx, would).await {
+            return Vec::new();
+        }
+        said_left(
+            &replaced,
+            super::super::engine::started_alone(ctx, &replaced).await,
+        )
+    })
 }
 
 /// Each of `replaced`, where `started` says it was not started again, with why, and each part

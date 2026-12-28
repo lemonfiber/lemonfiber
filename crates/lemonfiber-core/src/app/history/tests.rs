@@ -226,6 +226,18 @@ fn a_guard_moved_in_place_reads_as_moved_for_good() {
     );
 }
 
+/// An update of a plugin reads by the versions it moved between.
+#[test]
+fn an_update_of_a_plugin_reads_by_its_versions() {
+    assert_eq!(
+        did(&crate::journal::Kind::Updated {
+            previous: "1.2.0".to_owned(),
+            current: "1.3.0".to_owned(),
+        }),
+        "moved from 1.2.0 to 1.3.0"
+    );
+}
+
 /// A stuck download dropped reads by its kind and title, never its release.
 #[test]
 fn a_stuck_download_dropped_reads_as_its_title() {
@@ -562,5 +574,25 @@ fn a_cleared_setting_reads_with_the_default_kept_at_the_act() {
             }],
         })),
         "cleared komga:mode, so its readers' defaults were written again"
+    );
+}
+
+/// A service let reach the core, or stopped, reads as which it is and never as a credential.
+#[test]
+fn letting_a_service_reach_the_core_and_stopping_it_each_read_as_what_they_did() {
+    let read = |given: bool| {
+        did(&crate::journal::Kind::Granted {
+            plugin: "charts".to_owned(),
+            grant: crate::plugin::Grant::of_the_core("charts-adapter", "metrics.render"),
+            given,
+        })
+    };
+    assert_eq!(
+        read(true),
+        "let charts-adapter of charts reach lemonfiber from behind its fence"
+    );
+    assert_eq!(
+        read(false),
+        "stopped charts-adapter of charts reaching lemonfiber"
     );
 }

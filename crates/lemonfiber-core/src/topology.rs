@@ -10,8 +10,10 @@ use std::net::Ipv4Addr;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::proxy::front;
 
+mod letting;
 mod subnets;
 
+pub use letting::Core;
 pub use subnets::{PREFIX, RANGE};
 
 /// A block of addresses, as its first address and its prefix length.
@@ -88,16 +90,21 @@ pub struct Member<'a> {
     /// Whether it reaches outside the machine only through the egress written beside it,
     /// which leaves it no route off the host whatever its posture.
     pub egressed: bool,
+    /// Whether it is a fence the operator lets a service behind it reach the core through,
+    /// which gives it a route off the host whatever its posture.
+    pub core: Core,
     /// Where it stands on its plugin's one network of joined siblings.
     pub joins: Joins<'a>,
 }
 
 impl Member<'_> {
     /// Whether the network carrying its ports translates its addresses off the host: an
-    /// egress's does, and an unconfined service's unless it declares egress or is a joined
-    /// sibling.
+    /// egress's does, a fence's opened to the core does, and an unconfined service's unless it
+    /// declares egress or is a joined sibling.
     const fn translated(&self) -> bool {
-        (!self.confined && !self.egressed && !self.joins.joined()) || self.egress_for.is_some()
+        (!self.confined && !self.egressed && !self.joins.joined())
+            || self.egress_for.is_some()
+            || self.core.let_through()
     }
 }
 

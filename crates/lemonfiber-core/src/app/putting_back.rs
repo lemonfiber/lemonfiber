@@ -31,6 +31,7 @@ use refused::{nowhere_to_look, unread};
 #[cfg(test)]
 mod tests;
 
+mod crossing;
 mod judging;
 use judging::judged;
 mod leaving;
@@ -77,6 +78,10 @@ pub struct Reversal {
     /// for their files at an address that no longer names them.
     #[serde(default)]
     pub noted: Vec<Noted>,
+    /// What putting an update of a plugin back does with its versions and its data, where
+    /// that is what was put back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<crate::model::UndoneUpdate>,
     /// Whether this run only said what it would put back.
     ///
     /// A flag rather than a second shape, because the two lists mean the same thing
@@ -91,37 +96,6 @@ pub struct Reversal {
     /// give again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub given: Vec<crate::credential::Granted>,
-}
-
-impl Reversal {
-    /// This reversal, with every grant what it put back ended or gave again said in the
-    /// shape every other grant is said in.
-    #[must_use]
-    pub(crate) fn crossing(self) -> Self {
-        let regranted = |give: bool| {
-            self.reversed
-                .iter()
-                .filter_map(move |undo| match &undo.action {
-                    crate::journal::Action::Regrant {
-                        plugin,
-                        grant,
-                        give: given,
-                    } if *given == give => Some((plugin.as_str(), grant)),
-                    _ => None,
-                })
-        };
-        let ended = regranted(false)
-            .map(|(plugin, grant)| crate::credential::Ended::of(plugin, grant))
-            .collect();
-        let given = regranted(true)
-            .map(|(plugin, grant)| crate::credential::Granted::of(plugin, grant))
-            .collect();
-        Self {
-            ended,
-            given,
-            ..self
-        }
-    }
 }
 
 /// One change a reversal did not put back, and why it did not.
@@ -168,8 +142,22 @@ const NEEDS_THE_SERVICE: &str = "it goes back through the service that made it, 
 pub async fn undo(ctx: &Ctx, run: Option<Instant>) -> Result<Reversal, Box<Problem>> {
     match run {
         None => super::repair::reversing(ctx).await,
-        Some(at) => named(ctx, at, Containers::Standing).await,
+        Some(at) => match updated(ctx, at)? {
+            Some(change) => super::plugins::going_back::undone(ctx, &change).await,
+            None => named(ctx, at, Containers::Standing).await,
+        },
     }
+}
+
+/// The update of a plugin the run stamped `at` made, where it made one.
+///
+/// # Errors
+///
+/// Where there is nowhere to look for the record, or it cannot be read.
+fn updated(ctx: &Ctx, at: Instant) -> Result<Option<Change>, Box<Problem>> {
+    let (paths, _) = laid_out(ctx)?;
+    let journal = super::recover::journal_at(&paths.journal())?;
+    Ok(super::plugins::going_back::updated(journal.changes(), at).cloned())
 }
 
 /// Put back the run stamped `at`, whose plugin's containers were taken off already.
@@ -194,12 +182,14 @@ fn laid_out(ctx: &Ctx) -> Result<(crate::config::paths::Paths, std::path::PathBu
 /// Put back the run stamped `at`.
 async fn named(ctx: &Ctx, at: Instant, containers: Containers) -> Result<Reversal, Box<Problem>> {
     let (paths, stack) = laid_out(ctx)?;
-    let journal = super::recover::journal_at(&paths.journal())
-        .map_err(|failure| Box::new(failure.problem()))?;
+    let journal = super::recover::journal_at(&paths.journal())?;
     let changes = journal.changes();
 
     let operation = moved_at(changes, at).map_or_else(|| operation_at(changes, at), Ok)?;
-    let run: Vec<&Change> = together(changes, &operation, at);
+    let mut run: Vec<&Change> = together(changes, &operation, at);
+    if containers == Containers::Off {
+        run.retain(|change| !matches!(change.kind, crate::journal::Kind::Updated { .. }));
+    }
     let leaving = crate::plugin::owned_by(&operation).filter(|_| run.iter().copied().any(made));
     carried_out(
         ctx,
@@ -336,6 +326,7 @@ async fn carried_out(
         });
     }
     let reading = read.map_err(|why| Box::new(unread(at, why)))?;
+    leaving::keyless(ctx, run, (at, containers))?;
     let stopping = &reading.stopping;
     if let Err(refused) = Box::pin(halted(ctx, changes, run, (at, stopping))).await {
         return Box::pin(brought_back(ctx, Err(refused), stopping, noted)).await;

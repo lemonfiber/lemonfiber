@@ -47,6 +47,7 @@ fn moving(plugin: &str, approvals: &[&str]) -> MoveOffered {
         withdrawn: None,
         changes: Vec::new(),
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: approvals.iter().map(|one| (*one).to_owned()).collect(),
     }
 }

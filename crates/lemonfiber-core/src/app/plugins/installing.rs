@@ -117,8 +117,7 @@ pub(super) async fn install(
     let stack_manifest = writing::stack_manifest(ctx)?;
     let (mut would, named) = settled(&stack_manifest, held.installed(), &read, path, from, stamp);
     let trusted = crate::plugin::first_party::TRUSTED;
-    let granting = super::granting::asked(ctx, &stack_manifest, held.installed(), &would, trusted);
-    would.granted = super::granting::approved(&granting, Some(stamp));
+    would.granted = super::granting::asking(ctx, &stack_manifest, &held, &would, stamp);
     let mut after = beside(&held, &would, &named)?;
     admitted(&would, held.installed(), &stack_manifest)?;
 
@@ -149,6 +148,7 @@ pub(super) async fn install(
 
     let (mut against, mut checked, mut secured, mut put_back) = (None, None, None, None);
     let (mut recorded, mut recipes_ran, mut awaits) = (false, Vec::new(), Vec::new());
+    let mut core = None;
 
     if acting {
         // Every value a recipe asks the operator for is given, and nothing else is,
@@ -166,10 +166,7 @@ pub(super) async fn install(
         // fact there is nothing left to ask.
         let (standing, before) = verifying::looked(ctx).await?;
 
-        let asked = super::planned::asked(ctx, &would).await;
-        let networking = super::planned::networked(ctx, &stack_manifest, &would).await?;
-        super::planned::fenced(ctx, &would, &asked)?;
-        asked.let_go(ctx);
+        let networking = super::ahead::installing(ctx, &stack_manifest, &would, &waiting).await?;
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
         cleared(ctx, &would, stack, stamp)?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
@@ -221,6 +218,7 @@ pub(super) async fn install(
             awaits = took_up(ctx, &stack_manifest, &would, (stack, path)).await?;
             recipes_ran
                 .extend(claimed::recorded(ctx, &read.manifest, &would, &stack_manifest).await?);
+            core = super::granting::reaching::let_in(ctx, &would, &awaits).await;
         } else {
             put_back = Some(uninstalled(ctx, &would, stack, stamp).await);
         }
@@ -236,6 +234,7 @@ pub(super) async fn install(
         installed: standing.installed().to_vec(),
         install: Some(Box::new(Install {
             granting: crate::plugin::granting(&would),
+            reaching: would.let_through(),
             sharing: crate::plugin::sharing(&would),
             waiting: standing::waiting(ctx, &stack_manifest, standing.installed(), &would),
             secured: secured.or_else(|| proving::rehearsed(ctx, &would, acting)),
@@ -252,6 +251,7 @@ pub(super) async fn install(
             reversed: put_back,
             recipes_ran,
             awaits,
+            core,
             ended,
             taking,
         })),

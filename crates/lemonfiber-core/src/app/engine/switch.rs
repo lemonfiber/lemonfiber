@@ -61,7 +61,11 @@ pub(crate) async fn switch(
     // invocations it runs, because a run waiting behind it is shown that word and
     // "down" would be half of what is in the way.
     let claim = lock::claimed(ctx, SWITCH).await?;
-    let outcome = answered(ctx, forms, agreed).await;
+    let outcome = async {
+        crate::app::plugins::aside::mended_under(ctx, &claim).await?;
+        answered(ctx, &claim, forms, agreed).await
+    }
+    .await;
     lock::released(claim).await;
     outcome
 }
@@ -70,18 +74,23 @@ pub(crate) async fn switch(
 /// stopped or started where it offers an install nobody answered.
 async fn answered(
     ctx: &Ctx,
+    claim: &super::Claim,
     forms: &[String],
     agreed: Option<&super::InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<Problem>> {
     let mut installed = Vec::new();
     if !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
-            let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms, &[])).await?;
+            let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), claim, forms, &[])).await?;
             let (offer, approved) = super::installing::answering(agreed);
             if offer.is_some() {
                 super::unheld::refused(ctx, forms, &Action::Up, &offline.coming).await?;
             }
-            match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
+            match Box::pin(super::installing::answer(
+                ctx, claim, offline, offer, approved,
+            ))
+            .await?
+            {
                 super::installing::Answered::Unanswered(offline) => {
                     return Ok(super::installing::unstarted(
                         SWITCH,
@@ -96,7 +105,7 @@ async fn answered(
     if !ctx.dry_run && installed.is_empty() {
         super::unheld::refused(ctx, forms, &Action::Up, &[]).await?;
     }
-    let mut report = Box::pin(moving(ctx, forms, &installed)).await?;
+    let mut report = Box::pin(moving(ctx, claim, forms, &installed)).await?;
     if ctx.dry_run {
         report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);
         let plan = report.plan.clone();
@@ -163,6 +172,7 @@ async fn stopped(
 /// `installed` judged again by its start.
 async fn moving(
     ctx: &Ctx,
+    claim: &super::Claim,
     forms: &[String],
     installed: &[String],
 ) -> Result<LifecycleReport, Box<Problem>> {
@@ -171,7 +181,7 @@ async fn moving(
     // guard comes to hold everywhere but the path nobody remembered.
     super::verified(ctx).await?;
     let beside = Box::pin(super::beside_readied(ctx)).await;
-    let guards = super::guards_moved(ctx, forms).await?;
+    let guards = super::guards_moved(ctx, claim, forms).await?;
 
     let Composed {
         manifest,

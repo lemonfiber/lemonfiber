@@ -134,7 +134,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         writing::networked(ctx, &manifest, &register, &chosen, after, overwrites).await?;
     written(ctx, &mut change, &changing, &overwrites).await?;
     Ok(SettingsReport {
-        guards: crate::app::plugins::guarding::taken(ctx, &manifest).await,
+        guards: crate::app::plugins::guarding::taken_alone(ctx, &manifest).await,
         ..super::listing::report(ctx, &manifest, installed, Some(change))
     })
 }

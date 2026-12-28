@@ -44,6 +44,7 @@ pub mod apply;
 pub mod archives;
 pub(crate) mod arrangement;
 pub mod authoring;
+mod beforehand;
 pub(crate) mod beside;
 pub(crate) mod boot;
 pub(crate) mod bounded;
@@ -100,6 +101,7 @@ mod settled;
 pub mod setup;
 pub(crate) mod showing;
 pub mod standing;
+pub(crate) mod staying;
 pub mod support;
 pub mod surfacing;
 pub mod switched;
@@ -132,9 +134,9 @@ pub use rehearsal::{carried, permitted, Asked, Rehearsal};
 pub use setup::SetupAction;
 
 pub use engine::{
-    claimed, diagnose, in_flight_report, offline, pull_progress, released, start_progress, started,
-    unstarted, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed, LogsReport,
-    Offline, Unfinished, Waiting, INSTALL_REFUSALS, LOCKFILE,
+    claimed, diagnose, in_flight_report, offline, pull_progress, released, unstarted, Claim,
+    InFlightReport, InstallOffered, InstallsAgreed, LogsReport, Offline, Unfinished, Waiting,
+    INSTALL_REFUSALS, LOCKFILE,
 };
 pub use notify::{notify, Notified, CHANNEL_CHECK};
 pub use walkthrough::{walkthrough, worth_offering};
@@ -148,8 +150,9 @@ pub use watch::{supervise, WATCH};
 
 /// Every refusal a run on the stack answers with, by its code: another run holding it, a
 /// registry refusing it or limiting its rate, a project the operator edited, a data location it
-/// cannot write from, a mount source linked or another user's, and a restart of what waits.
-pub const REFUSALS: [Code; 8] = [
+/// cannot write from, a mount source linked or another user's, a restart of what waits, and
+/// an update of a plugin cut off that could not be put back.
+pub const REFUSALS: [Code; 9] = [
     ALREADY_WORKING,
     REGISTRY_REFUSED,
     crate::error::codes::stack::PROJECT_EDITED,
@@ -158,6 +161,7 @@ pub const REFUSALS: [Code; 8] = [
     crate::error::codes::life::MOUNT_UNOWNED,
     crate::error::codes::life::PULL_THROTTLED,
     crate::error::codes::life::RESTART_UNMET,
+    crate::error::codes::update::CUT_OFF,
 ];
 
 /// Ask the engine to act on a set of services, which five commands do identically.
@@ -353,7 +357,7 @@ pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Proble
     let ctx = &ctx.as_it_stands(!rehearsal::unsettled(&command)).await?;
     let reported = command.asked().rehearsal == rehearsal::Rehearsal::Reports;
     if !rehearsal::unsettled(&command) {
-        stack_first(&command, ctx).await;
+        beforehand::settled(&command, ctx).await?;
         // Last, so that the sentence nearest the acting is the one about what acting
         // costs: what a failed restart left is news from a run nobody saw; this is
         // about the run the operator is in the middle of asking for.
@@ -368,23 +372,6 @@ pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Proble
             (true, true) => outcome.said_as_a_rehearsal(),
             (true, false) => outcome.said_as_a_reading(),
         })
-}
-
-/// What every command that reaches a stack settles before it is routed.
-async fn stack_first(command: &Command, ctx: &Ctx) {
-    // What a failed restart left, said before the answer to whatever was actually
-    // asked for — and once, however many commands follow it. A boot that failed at
-    // four in the morning has nobody to tell, so the only moment it can reach the
-    // operator is the next one they are present at, and that is any command at all
-    // rather than a particular one. The run a login starts is excluded: it is the
-    // thing being reported on, not somebody arriving to be told.
-    if !matches!(command, Command::AtBoot) {
-        boot::reported(ctx).await;
-    }
-    // Before anything signs in with a credential lemonfiber minted: a rotation that
-    // stopped part-way left its replacement beside it, and which of the two the
-    // service takes is settled here so every command after it signs in with that one.
-    credentials::pending::settled(ctx).await;
 }
 
 /// What this product's own vocabulary answers: one word, or all of them.

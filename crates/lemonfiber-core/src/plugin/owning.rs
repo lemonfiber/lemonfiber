@@ -33,7 +33,8 @@ pub fn owned_by(operation: &str) -> Option<&str> {
 
 /// Whether `change` is one of the plugin's own.
 ///
-/// Every change journalled under [`owner`] is. A journal on disk can also hold a
+/// Every change journalled under [`owner`] is, but the one saying it was updated, which
+/// leaves nothing on the machine to take away. A journal on disk can also hold a
 /// plugin's writes under its bare id, and such an entry is the plugin's only where all
 /// three hold: the id is none of [`crate::journal::OPERATIONS`], the entry is a path
 /// made or a region written — the only two writes an install journals — and a region's
@@ -43,7 +44,7 @@ pub fn owned_by(operation: &str) -> Option<&str> {
 #[must_use]
 pub fn owns(plugin: &str, change: &Change) -> bool {
     if change.operation == owner(plugin) {
-        return true;
+        return !matches!(change.kind, Kind::Updated { .. });
     }
     if change.operation != plugin || crate::journal::OPERATIONS.contains(&plugin) {
         return false;

@@ -32,6 +32,7 @@ fn unanswered() -> lemonfiber_core::model::LifecycleReport {
         offer: Some("its-install".to_owned()),
         why: None,
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
     }];
     report

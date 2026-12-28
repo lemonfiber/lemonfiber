@@ -23,6 +23,7 @@ use super::Ctx;
 
 mod carried;
 mod journal;
+mod reaching;
 mod refusing;
 mod regrabbing;
 mod reseeding;
@@ -203,8 +204,9 @@ pub(crate) fn carrying_out(
 
 /// Every secrets file that reads a secret or setting `carried` put back, written again
 /// with the value it holds now, and every starting file it put back given the value its
-/// secret holds now; none of the plugin `leaving`, where one is being taken off. Answers
-/// each service whose secrets file was written.
+/// secret holds now; none of the plugin `leaving`, where one is being taken off. The keys the
+/// core minted for a service let reach it no more stop. Answers each service whose secrets
+/// file was written, and each whose fence is created again, opened or closed.
 ///
 /// # Errors
 ///
@@ -214,7 +216,7 @@ pub(crate) fn reheld(
     carried: &Carried,
     leaving: Option<&str>,
 ) -> Result<Vec<String>, Box<Problem>> {
-    let mut readers = Vec::new();
+    let mut readers = reaching::changed(ctx, carried, leaving)?;
     for holding in carried.done.iter().filter_map(|undo| match &undo.action {
         Action::Rehold { name, .. } => Some(crate::plugin::Holding::Store(name.clone())),
         Action::Regrant {

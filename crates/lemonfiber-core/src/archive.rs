@@ -307,7 +307,7 @@ pub trait Reader: Send + Sync {
     /// Unpack the archive at `src` as [`Reader::extract`] does, running `ready` once every
     /// entry has been read and found safe and before anything is overwritten.
     ///
-    /// A reader that stages nothing runs `ready` before it unpacks.
+    /// A reader that stages nothing runs `ready`, told so, before it unpacks.
     ///
     /// # Errors
     ///
@@ -320,13 +320,14 @@ pub trait Reader: Send + Sync {
         meter: Arc<dyn Meter>,
         ready: Ready,
     ) -> Result<(), Fault> {
-        ready()?;
+        ready(&[])?;
         self.extract(src, targets, meter).await
     }
 }
 
-/// What runs once an archive is staged and before anything it holds is committed.
-pub type Ready = Box<dyn FnOnce() -> Result<(), Fault> + Send>;
+/// What runs once an archive is staged and before anything it holds is committed, given each
+/// directory the restore replaces with where its copy is staged: none where nothing is staged.
+pub type Ready = Box<dyn FnOnce(&[(PathBuf, PathBuf)]) -> Result<(), Fault> + Send>;
 
 /// Both halves of one adapter: what writes archives and what reads them back.
 ///

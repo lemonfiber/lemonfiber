@@ -1,5 +1,5 @@
 use super::lapses::lapsing_across;
-use super::{asked, decided, lapsing, readers, removed_with, renamed, unkept};
+use super::{asked, decided, given_since, lapsing, readers, removed_with, renamed, unkept};
 use crate::instant::Instant;
 use crate::plugin::Grant;
 
@@ -310,6 +310,22 @@ fn an_update_ends_each_grant_its_new_version_holds_nothing_alike() {
     );
 }
 
+/// **An undone update gives each grant the version coming back holds that the other did not.**
+#[test]
+fn a_version_put_back_is_given_what_the_other_held_nothing_alike() {
+    let mut now = crate::test_support::a_crossing_reader();
+    let (kept, back) = (
+        a_grant("LIBRARY_CURATE_TV_API_KEY", "sonarr", None, Some(1)),
+        a_grant("DOWNLOAD_TORRENT_PASSWORD", "qbittorrent", None, Some(2)),
+    );
+    now.granted = vec![kept.clone(), back.clone()];
+
+    assert_eq!(
+        given_since(&now, &[kept]),
+        vec![crate::credential::Granted::of("reader", &back)]
+    );
+}
+
 /// **What a third-party plugin's ask would carry is asked for, by the service that asks.**
 /// Installing a plugin whose finder asks for a curator another plugin brings asks a grant
 /// of that curator's key for the finder's ask, unapproved. The stack's own curators, which
@@ -442,9 +458,9 @@ fn an_update_keeps_the_operators_grant_it_still_covers() {
 fn the_operators_credential_restarts_no_service_reading_a_secret() {
     let reader = crate::test_support::a_crossing_reader();
 
-    assert!(readers(&reader, &the_login_granted(None).owner).is_empty());
+    assert!(readers(&reader, &the_login_granted(None)).is_empty());
     assert_eq!(
-        readers(&reader, &crate::test_support::a_grant().owner),
+        readers(&reader, &crate::test_support::a_grant()),
         vec!["reader", "reader-worker"]
     );
 }

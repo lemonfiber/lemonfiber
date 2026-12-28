@@ -1,0 +1,66 @@
+//! The keys the core made for a plugin's services to ask it something with.
+
+use serde::Serialize;
+
+use lemonfiber_contract::capabilities::{library::curate, metrics::render};
+
+/// A key the core made for one service of a plugin, for as long as it opens anything: named by
+/// whom it was made for and by what it opens, never by its value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "CredentialCoreKey")]
+pub struct CoreKey {
+    /// The plugin that brings the service; absent where nothing installed here does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin: Option<String>,
+    /// The service it was made for.
+    pub service: String,
+    /// What it opens.
+    pub opens: Opens,
+    /// Whether lemonfiber manages the service, so the next seed makes it a new key once this
+    /// one is dropped and it may reach the core; false where nothing installed here brings it.
+    pub managed: bool,
+    /// The command that drops it, with every other such key of the plugin, or by the service's
+    /// name where nothing installed here brings it.
+    pub revoke: String,
+}
+
+/// Every key the core made that the files of keys hold.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CoreKeys {
+    /// Each of them.
+    pub held: Vec<CoreKey>,
+    /// Why some could not be read, where a file of keys could not.
+    pub unread: Option<String>,
+}
+
+/// What a key the core made opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+#[schemars(rename = "CredentialCoreKeyOpens")]
+pub enum Opens {
+    /// Telling the core what happened.
+    Events,
+    /// Reading the numbers the core keeps.
+    Metrics,
+}
+
+impl CoreKey {
+    /// What the service does with it, as a sentence says it after *to*.
+    #[must_use]
+    pub fn purpose(&self) -> &'static str {
+        crate::plugin::purpose(match self.opens {
+            Opens::Events => curate::CAPABILITY,
+            Opens::Metrics => render::CAPABILITY,
+        })
+    }
+
+    /// What declares its service unmanaged, so no seed makes it another key.
+    #[must_use]
+    pub fn unmanaging(&self) -> String {
+        let setting = crate::config::UNMANAGED_KEY;
+        format!(
+            "add {}=<why> to {setting}, which lemonfiber config show {setting} reads back",
+            self.service
+        )
+    }
+}

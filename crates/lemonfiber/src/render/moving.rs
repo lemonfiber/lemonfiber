@@ -33,6 +33,7 @@ pub(crate) fn offered(moves: &[MoveOffered]) -> Lines {
             ));
         }
         lines.extend(crate::render::plugin::taking(&one.taking, false));
+        lines.extend(crate::render::plugin::reaching(&one.reaching, false));
     }
     lines
 }
@@ -67,6 +68,7 @@ fn behind(one: &MoveOffered, from: &str) -> Lines {
         ));
     }
     lines.extend(crate::render::plugin::taking(&one.taking, false));
+    lines.extend(crate::render::plugin::reaching(&one.reaching, false));
     lines
 }
 
@@ -81,6 +83,10 @@ pub(crate) fn installing(installs: &[InstallOffered], answering: Option<(&str, &
                 "On offer: this release runs {} as a plugin, and this machine has never run \
                  it. Starting installs it from this build, offline, before anything else of \
                  the form is written or started.",
+                one.plugin
+            ),
+            Some(why) if !one.reaching.is_empty() => format!(
+                "On offer: this release runs {} as a plugin, and no start installs it: {why}",
                 one.plugin
             ),
             Some(why) => format!(

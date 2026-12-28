@@ -351,7 +351,6 @@ that it is a fault of the stack.
 | `LIFE-10` | `RESTART_MOVED` | warning | 1 | 400 | 0.18.0 | Raised where a restart names an offer that is not the one a fresh look at the stack builds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-11` | `MOUNT_LINKED` | error | 1 | 409 | 0.18.0 | Raised when a start finds a service's mount source reached through a link. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-12` | `OFFLINE_INSTALL_MOVED` | warning | 1 | 400 | 0.18.0 | Raised where an `up` or a `switch` names an offer that is not the install a fresh look at the stack offers. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `LIFE-13` | `OFFLINE_INSTALL_UNANSWERED` | warning | 1 | 409 | 0.18.0 | Raised where a start would install a part this build carries and nobody said yes. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-14` | `OFFLINE_INSTALL_UNHELD` | error | 1 | 409 | 0.18.0 | Raised where an install a start was agreed to did not hold. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-15` | `OFFLINE_INSTALL_UNREAD` | warning | 1 | 409 | 0.18.0 | Raised where a start would install a part whose install could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-16` | `PULL_THROTTLED` | error | 1 | 503 | 0.18.0 | Raised when a registry went on refusing an image for its rate limit after every run again of the start, fetch or run that pulls it. | A fault of the stack: not working right now, with whoever runs the house told. |
@@ -491,6 +490,8 @@ that it is a fault of the stack.
 | `PLUGIN-55` | `NAMED_KEY_UNREADABLE` | error | 1 | 400 | 0.19.2 | Raised when a key named for a plugin's images is not one lemonfiber reads. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-56` | `KEY_FOR_UNDECLARED` | error | 1 | 400 | 0.19.2 | Raised when a key is named for a service the plugin does not declare. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-57` | `GRANT_WAITING` | warning | 1 | 409 | 0.20.0 | Raised where a credential of the operator's that the core hands a capability's filler waits for a grant before it is handed to a third-party plugin's service. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-58` | `CORE_UNAPPROVED` | error | 1 | 403 | 0.20.0 | Raised when an install or an update brings a service that has to reach lemonfiber from behind its fence and does not approve it, or a plugin asks for that approval itself. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-59` | `CORE_HELD_OFF` | warning | 1 | 409 | 0.20.0 | Raised where a service that reaches lemonfiber from behind its fence is not let to, or its fence is not opened to where lemonfiber answers. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PROC` — the program underneath
 
@@ -790,6 +791,7 @@ that it is a fault of the stack.
 | `UPDATE-4` | `CAPTURE_LEFT_IT_DOWN` | error | 1 | 500 | 0.14.0 | Raised when the stack came down for a backup that was not made, and something of it would not start again. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UPDATE-5` | `UPDATE_MOVED` | warning | 1 | 400 | 0.18.0 | Raised where an update names an offer that is not the one a fresh look at the releases builds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UPDATE-6` | `BACKUP_NOT_MADE` | error | 1 | 500 | 0.20.0 | Raised when the stack came down for a backup that was not made, and runs again. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `UPDATE-7` | `CUT_OFF` | error | 1 | 500 | 0.20.0 | Raised when an update of a plugin that was cut off could not be put back. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `VPN` — traffic leaving the tunnel
 

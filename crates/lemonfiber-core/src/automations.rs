@@ -32,6 +32,10 @@ pub use cleanup::CleanupAction;
 pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
 use kept::{Came, Proved};
 pub use metrics::querying as metrics_query;
+pub(crate) use metrics::renderer::{
+    emptied as renderer_emptied, forgotten as renderer_forgotten, keyed as renderer_keyed,
+    keyed_at as renderer_keyed_at,
+};
 pub(crate) use metrics::rendering_seeded;
 pub use metrics::MetricsAction;
 pub(crate) use playback::turned_off;

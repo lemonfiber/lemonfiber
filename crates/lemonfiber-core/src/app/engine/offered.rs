@@ -99,8 +99,17 @@ pub(crate) async fn answering(
     // The claim is recorded under the Compose verb rather than under the command the
     // surface was given, because that is the word the next run to ask is shown and it
     // has to mean something to somebody who did not type it.
+    //
+    // An update of a plugin the run waited for may have been cut off, so a start settles it
+    // here, but for a start lemonfiber chose itself, which leaves that plugin out.
     let claim = lock::claimed(ctx, action.name()).await?;
-    let outcome = worked(ctx, forms, action, offer, approved, leaving_held).await;
+    let outcome = async {
+        if super::keeps_running(action) && !leaving_held {
+            crate::app::plugins::aside::mended_under(ctx, &claim).await?;
+        }
+        worked(ctx, &claim, forms, action, offer, approved, leaving_held).await
+    }
+    .await;
     lock::released(claim).await;
     outcome
 }

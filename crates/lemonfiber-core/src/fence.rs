@@ -36,6 +36,10 @@ pub const NETWORKS: &str = "LEMONFIBER_FENCE_NETWORKS";
 /// stack's services a question may ask for from.
 pub const NAMES: &str = "LEMONFIBER_FENCE_NAMES";
 
+/// What a fence is told the one address and port of the core its rules let through is, as
+/// `<address>:<port>`, where the operator lets a service behind it reach the core.
+pub const CORE: &str = "LEMONFIBER_FENCE_CORE";
+
 /// The variable a fence holding its service inside the stack reads each stand-in it lets a
 /// new connection through to from.
 pub const PASSES: &str = "LEMONFIBER_FENCE_PASSES";

@@ -157,3 +157,30 @@ fn a_stack_service_s_declared_hostname_is_its_container_s_and_no_other_is_writte
         "a service that declares no hostname is written"
     );
 }
+
+/// Every port of the services named is on this machine's own interface alone, once each,
+/// and every other service is published as it was.
+#[test]
+fn a_closed_project_is_reached_from_this_machine_alone() {
+    let text = "services:\n  server:\n    ports:\n      - 0.0.0.0:8096:8096\n  narrowed:\n    \
+                ports:\n      - 192.0.2.4:80:81\n      - 127.0.0.1:80:81\n      - 127.0.0.1::9\n  \
+                other:\n    ports:\n      - 0.0.0.0:7:7\n  silent: {}\n";
+
+    let closed = crate::project::document::closed(text, &["server", "narrowed", "silent"]);
+
+    let ports: Vec<&str> = closed
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("- "))
+        .map(|port| port.trim_matches('\''))
+        .collect();
+    assert_eq!(
+        ports,
+        vec![
+            "127.0.0.1:80:81",
+            "127.0.0.1::9",
+            "0.0.0.0:7:7",
+            "127.0.0.1:8096:8096"
+        ],
+        "{closed}"
+    );
+}

@@ -31,16 +31,14 @@ pub(crate) struct Served {
     pub pin: String,
 }
 
-/// Where the stack's services tell the core what happened: [`served`] at [`PATH`].
-///
-/// # Errors
-///
-/// Why no service can be told one.
-pub(crate) fn address(ctx: &Ctx) -> Result<Told, String> {
-    served(ctx).map(|served| Told {
-        address: format!("{}{PATH}", served.base),
-        pin: served.pin,
-    })
+impl Served {
+    /// Where a service reaching the core here tells it what happened: at [`PATH`].
+    pub(crate) fn told(self) -> Told {
+        Told {
+            address: format!("{}{PATH}", self.base),
+            pin: self.pin,
+        }
+    }
 }
 
 /// Where the stack's services reach the core, and the certificate they pin there.

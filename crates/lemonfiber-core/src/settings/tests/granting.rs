@@ -405,7 +405,7 @@ async fn a_revoke_asked_of_the_credentials_answers_with_every_grant_as_it_then_s
             == vec![crate::credential::Granted::waiting("reader", &the_grant())]
             && ended.revoked.as_ref().is_some_and(|revoked| revoked.ended
                 && revoked.held
-                && revoked.rotate == format!("lemonfiber credentials --rotate {CROSSING}"))),
+                && revoked.rotate == Some(format!("lemonfiber credentials --rotate {CROSSING}")))),
         "{ended:?}"
     );
 }

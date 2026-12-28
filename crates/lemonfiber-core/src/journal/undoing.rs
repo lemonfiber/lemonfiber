@@ -228,7 +228,8 @@ impl Change {
             Kind::Moved { from, to } => Action::move_back(from, to),
             Kind::Pinned {
                 previous, current, ..
-            } => Action::repin(previous, current),
+            }
+            | Kind::Updated { previous, current } => Action::repin(previous, current),
             Kind::Configured {
                 resource,
                 id,

@@ -16,7 +16,7 @@ use crate::archive::Tar;
 fn watched() -> (Ready, Arc<AtomicBool>) {
     let ran = Arc::new(AtomicBool::new(false));
     let seen = Arc::clone(&ran);
-    let ready: Ready = Box::new(move || {
+    let ready: Ready = Box::new(move |_| {
         seen.store(true, Ordering::SeqCst);
         Ok(())
     });
@@ -144,7 +144,7 @@ async fn a_commit_that_fails_before_it_moves_anything_says_where_it_could_not_wr
     });
     let forgotten = paths.config_dir().join("baseline.json");
     let blocking = paths.service_config().join("sonarr.replaced");
-    let ready: Ready = Box::new(move || {
+    let ready: Ready = Box::new(move |_| {
         write_file(&blocking.join("inside"), "in the way");
         fs::write(&forgotten, "forgotten").map_err(|_| Fault::new("unwritten"))
     });
@@ -313,7 +313,7 @@ async fn a_commit_that_fails_once_it_moved_something_says_so() {
     });
     write_file(&paths.config_dir().join("baseline.json"), "current");
     let blocking = paths.config_dir().join("baseline.json.replaced");
-    let ready: Ready = Box::new(move || {
+    let ready: Ready = Box::new(move |_| {
         write_file(&blocking.join("inside"), "in the way");
         Ok(())
     });

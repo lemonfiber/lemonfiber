@@ -143,3 +143,21 @@ fn what_is_missing_is_named_by_area_and_each_tree_of_a_setup_by_itself() {
     let setup = Scope::existing("media", &["/srv/one".to_owned(), "/srv/two".to_owned()]);
     assert_eq!(kept(&own(), &setup, &["existing/0"]), ["/srv/two"]);
 }
+
+#[test]
+fn a_file_a_hold_is_taken_on_is_left_out_of_a_copy() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("grounds-held");
+    for file in ["keys.json", "keys.json.lock"] {
+        assert!(std::fs::write(dir.join(file), "").is_ok());
+    }
+    let paths = Paths::rooted(&dir, &dir.join("data"));
+    let left_out: Vec<PathBuf> = plan(&Grounds::carried(&paths), &Scope::WholeStack, &[])
+        .items
+        .into_iter()
+        .filter(|item| item.source == paths.config_dir())
+        .flat_map(|item| item.left_out)
+        .collect();
+
+    assert!(left_out.contains(&PathBuf::from("keys.json.lock")));
+    assert!(!left_out.contains(&PathBuf::from("keys.json")));
+}

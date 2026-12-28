@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A service of an installed plugin the operator lets reach lemonfiber itself from behind its\nfence, which refuses it everything else: reach that stays on this machine.",
+  "type": "object",
+  "properties": {
+    "plugin": {
+      "description": "The plugin that brings the service, by its id.",
+      "type": "string"
+    },
+    "purpose": {
+      "description": "What it reaches lemonfiber for.",
+      "type": "string"
+    },
+    "revoke": {
+      "description": "The command that ends it.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "plugin",
+    "service",
+    "purpose",
+    "revoke"
+  ]
+}

@@ -9,8 +9,8 @@
 
 use crate::config::store::is_secret;
 use crate::journal::{horizon, Change, Kind};
-use crate::model::{ChangeReport, HistoryReport};
-use crate::rollback::{standing, together};
+use crate::model::{ChangeReport, HistoryReport, UndoneUpdate};
+use crate::rollback::{standing, together, Standing};
 
 use super::Ctx;
 
@@ -47,12 +47,18 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
         .enumerate()
         .map(|(at, change)| {
             let later = changes.get(at + 1..).unwrap_or_default();
-            told(
-                change,
-                super::recover::unseedable(ctx, changes, change)
-                    .unwrap_or_else(|| standing(change, later, &holds, &reads)),
-                together(changes, &change.operation, change.at).len(),
-            )
+            let update = super::plugins::going_back::undoable(ctx, changes, change);
+            let judged = super::recover::unseedable(ctx, changes, change)
+                .or_else(|| update.as_ref().map(kept_version))
+                .unwrap_or_else(|| standing(change, later, &holds, &reads));
+            ChangeReport {
+                update,
+                ..told(
+                    change,
+                    judged,
+                    together(changes, &change.operation, change.at).len(),
+                )
+            }
         })
         .collect();
     read.reverse();
@@ -61,6 +67,12 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
         changes: read,
         horizon: horizon(changes),
     })
+}
+
+/// How far an update of a plugin whose earlier version is kept goes back: with the data each
+/// service had, and without what it stored since.
+fn kept_version(update: &UndoneUpdate) -> Standing {
+    Standing::partly(&update.said().join("; "), None)
 }
 
 /// One change, as an operator reads it.
@@ -72,7 +84,7 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
 ///
 /// That it *had* a value before is still said, because that is what separates a
 /// setting being given one from a setting being changed, and neither is the value.
-fn told(change: &Change, standing: crate::rollback::Standing, alongside: usize) -> ChangeReport {
+fn told(change: &Change, standing: Standing, alongside: usize) -> ChangeReport {
     let (because, instead) = standing
         .refusal
         .map_or((None, None), |why| (Some(why.because), why.instead));
@@ -85,11 +97,11 @@ fn told(change: &Change, standing: crate::rollback::Standing, alongside: usize) 
         reversal: standing.reversal,
         because,
         instead,
+        update: None,
         alongside,
     }
 }
 
-/// What a change did, in the operator's terms rather than the journal's.
 /// A cleared setting, with the default the journal kept for it at the act where it kept one.
 fn cleared(name: &str, default: Option<&crate::model::SettingDefault>) -> String {
     let Some(default) = default else {
@@ -104,21 +116,26 @@ fn cleared(name: &str, default: Option<&crate::model::SettingDefault>) -> String
     }
 }
 
+/// A variable of the environment file written as `current` over `previous`, whose values are
+/// not said where it is a secret.
+fn written(key: &str, previous: Option<&str>, current: &str) -> String {
+    match previous {
+        None if is_secret(key) => format!("set {key}"),
+        Some(_) if is_secret(key) => format!("changed {key}, and it had a value before"),
+        None => format!("set {key} to {current}"),
+        Some(was) => format!("changed {key} from {was} to {current}"),
+    }
+}
+
+/// What a change did, in the operator's terms rather than the journal's.
 fn did(kind: &Kind) -> String {
     match kind {
         Kind::Created { resource, .. } => format!("added a {resource}"),
-        Kind::Set { key, previous, .. } if is_secret(key) => previous.as_ref().map_or_else(
-            || format!("set {key}"),
-            |_| format!("changed {key}, and it had a value before"),
-        ),
         Kind::Set {
             key,
             previous,
             current,
-        } => previous.as_ref().map_or_else(
-            || format!("set {key} to {current}"),
-            |was| format!("changed {key} from {was} to {current}"),
-        ),
+        } => written(key, previous.as_deref(), current),
         Kind::Made { path } => format!("made {path}"),
         Kind::Moved { from, to } => format!("moved {from} to {to}"),
         Kind::Renamed { from, to } => format!("moved the setting {from} to {to}"),
@@ -133,7 +150,8 @@ fn did(kind: &Kind) -> String {
         } => format!("wrote the new value of {plugin}'s secret {secret} into {path}"),
         Kind::Pinned {
             previous, current, ..
-        } => format!("moved from {previous} to {current}"),
+        }
+        | Kind::Updated { previous, current } => format!("moved from {previous} to {current}"),
         Kind::Configured { field, .. } => format!("set {field} on the service"),
         Kind::KeyMinted { name, scope } => format!("minted the key {name}, with the scope {scope}"),
         Kind::KeyCollected { name, scope } => {
@@ -167,11 +185,8 @@ fn did(kind: &Kind) -> String {
         Kind::Granted {
             plugin,
             grant,
-            given: true,
-        } => format!("granted {} to {plugin}", grant.credential),
-        Kind::Granted { plugin, grant, .. } => {
-            format!("ended {plugin}'s grant of {}", grant.credential)
-        }
+            given,
+        } => granted(plugin, grant, *given),
         Kind::Overlaid { path, current, .. } => match current {
             None => format!("saw the overlay {path} taken away"),
             Some(_) => format!("saw the overlay {path} change"),
@@ -204,6 +219,19 @@ fn did(kind: &Kind) -> String {
             kept,
             whole,
         } => asked(*unit, reference, kept, *whole),
+    }
+}
+
+/// `grant` of `plugin` given where `given`, and ended otherwise.
+fn granted(plugin: &str, grant: &crate::plugin::Grant, given: bool) -> String {
+    let credential = &grant.credential;
+    match (grant.reaching(), given) {
+        (Some(service), true) => {
+            format!("let {service} of {plugin} reach lemonfiber from behind its fence")
+        }
+        (Some(service), false) => format!("stopped {service} of {plugin} reaching lemonfiber"),
+        (None, true) => format!("granted {credential} to {plugin}"),
+        (None, false) => format!("ended {plugin}'s grant of {credential}"),
     }
 }
 

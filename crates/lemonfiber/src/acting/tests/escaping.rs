@@ -167,6 +167,7 @@ fn an_unanswered_install() -> Acting {
         offer: Some("its-install".to_owned()),
         why: None,
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
     }];
     let taken = super::super::offer::Taken {

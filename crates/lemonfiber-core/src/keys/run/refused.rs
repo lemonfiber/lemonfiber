@@ -16,7 +16,7 @@ pub(super) fn nowhere() -> Problem {
 }
 
 /// The keys or the record of them could not be read or written.
-pub(super) fn unkept(why: Unkept) -> Problem {
+pub(crate) fn unkept(why: Unkept) -> Problem {
     match why {
         Unkept::NotWritten(failure) => failure.problem(),
         Unkept::Unreadable(path) => Problem::new(
