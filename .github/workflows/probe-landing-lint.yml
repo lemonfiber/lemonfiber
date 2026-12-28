@@ -27,3 +27,6 @@ jobs:
         run: |
           cargo fmt --all --check
           cargo clippy --all-targets --workspace --locked --keep-going -- -D warnings
+      - name: The tests that have run nowhere yet
+        if: "!cancelled()"
+        run: cargo test -p lemonfiber-core --lib --locked --no-fail-fast -- app::engine::tests::taken_out app::boot::tests
