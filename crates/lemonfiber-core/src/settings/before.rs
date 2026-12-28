@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use crate::app::Ctx;
 use crate::journal::{Kind, Undo};
 use crate::plugin::{Installed, Variable};
-use crate::ports::filesystem::Readable;
+use crate::ports::filesystem::{Fault, Readable};
 
 /// What the copy of a secrets file is named for, after the file's own name.
 const HELD: &str = "before";
@@ -101,22 +101,7 @@ pub(crate) fn returned(ctx: &Ctx, undos: &[Undo]) -> Returned {
         .collect();
     for copy in copies {
         let file = copy.with_extension("");
-        let written = read(&copy).and_then(|before| {
-            let now = match std::fs::read_to_string(&file) {
-                Err(why) if why.kind() != std::io::ErrorKind::NotFound => return Err(why),
-                now => now.unwrap_or_default(),
-            };
-            ctx.seams
-                .confined
-                .replaced(
-                    &file,
-                    &files,
-                    merged(&before, &now).as_bytes(),
-                    Readable::Private,
-                )
-                .map_err(|fault| std::io::Error::other(fault.message))
-        });
-        match written {
+        match put_back(ctx, &copy, (&file, &files)) {
             Ok(()) => {
                 returned.files.insert(file);
             }
@@ -124,6 +109,27 @@ pub(crate) fn returned(ctx: &Ctx, undos: &[Undo]) -> Returned {
         }
     }
     returned
+}
+
+/// Write into the secrets file at `file`, beneath `files`, what the copy at `copy` keeps of it.
+///
+/// # Errors
+///
+/// Why either could not be read, or the file could not be written.
+fn put_back(ctx: &Ctx, copy: &Path, (file, files): (&Path, &Path)) -> std::io::Result<()> {
+    let before = read(copy)?;
+    let confined = &ctx.seams.confined;
+    let now = confined.bytes(file, files).map_err(faulted)?;
+    let now = String::from_utf8(now.unwrap_or_default()).map_err(std::io::Error::other)?;
+    let text = merged(&before, &now);
+    confined
+        .replaced(file, files, text.as_bytes(), Readable::Private)
+        .map_err(faulted)
+}
+
+/// `fault`, as the failure of what met it.
+fn faulted(fault: Fault) -> std::io::Error {
+    std::io::Error::other(fault.message)
 }
 
 /// Whether `at` is one of the files kept here that end in `ending`.
