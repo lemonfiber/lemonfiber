@@ -43,6 +43,12 @@ pub(super) async fn invitations(
     let declined = declined(ctx, server, accounts, findings).await;
     let offers: Offers = crate::app::record::beside(ctx, RECORD);
     let removed = crate::app::invite::declining::removed_at_lapse(ctx, &offers).await;
+    findings.extend(left_administering(
+        accounts,
+        &offers,
+        &declined,
+        ctx.stamp(),
+    ));
     close_taken_up(ctx, accounts, &removed);
     taken_back(ctx, server, &spent, &declined, findings).await;
     let mut expired: BTreeSet<String> = spent.every().map(|gone| gone.member.id.clone()).collect();
@@ -74,6 +80,37 @@ fn switched_off_at_lapse<'a>(
                 && lapsed_unseen(offers, &account.id, now)
         })
         .map(|account| account.id.clone())
+}
+
+/// What is said of each account nobody claimed whose invitation ran out or was declined, and
+/// which administers the media server: only an operator's own act switches one off.
+fn left_administering(
+    accounts: &[Member],
+    offers: &Offers,
+    declined: &BTreeSet<String>,
+    now: crate::instant::Instant,
+) -> Vec<String> {
+    let mut said = Vec::new();
+    for account in accounts {
+        let access = &account.access;
+        if account.claimed || access.disabled || !access.administrator {
+            continue;
+        }
+        let name = &account.name;
+        let ended = if declined.contains(&account.id) {
+            format!("{name} declined their invitation")
+        } else if lapsed_unseen(offers, &account.id, now) {
+            format!("{name}'s invitation ran out")
+        } else {
+            continue;
+        };
+        said.push(format!(
+            "{ended}, but the account administers the media server now, so it is left as it \
+             is and can still be claimed. Give it a password in the media server, or take that \
+             role from it there"
+        ));
+    }
+    said
 }
 
 /// The removed accounts the media server no longer holds, each as the account it was.
@@ -197,7 +234,8 @@ fn close_taken_up(ctx: &Ctx, accounts: &[Member], removed: &BTreeMap<String, Str
 /// A refusal recorded against an account still switched on is one whose write did not
 /// land; this reading holds the administrator's session, so it switches the account off
 /// rather than leave a declined invitation claimable. One it cannot switch off is said.
-/// A rehearsal switches nothing off: the account is still reported as declined.
+/// One that administers the media server is left as it is. A rehearsal switches nothing
+/// off: the account is still reported as declined.
 async fn declined(
     ctx: &Ctx,
     server: &dyn crate::ports::service::Household,
@@ -211,6 +249,7 @@ async fn declined(
             && declined.contains(&account.id)
             && !account.claimed
             && !account.access.disabled
+            && !account.access.administrator
             && server.suspend(&account.id).await.is_err()
         {
             findings.push(format!(
