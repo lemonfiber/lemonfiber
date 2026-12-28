@@ -2,6 +2,9 @@
 
 use std::path::Path;
 
+use futures_util::future::OptionFuture;
+
+use super::swapping::running::told;
 use crate::instant::Instant;
 use crate::plugin::{Installed, Restored};
 
@@ -24,14 +27,13 @@ pub(in crate::app::plugins) async fn restored(
 ) -> Restored {
     let asked = super::super::planned::asked(ctx, was).await;
     let manifest = super::super::writing::stack_manifest(ctx).ok();
-    let networked =
-        futures_util::future::OptionFuture::from(manifest.as_ref().map(|manifest| async move {
-            super::super::planned::networked(ctx, manifest, was)
-                .await
-                .is_ok()
-        }))
-        .await
-        .unwrap_or(false);
+    let networked = OptionFuture::from(manifest.as_ref().map(|manifest| async move {
+        super::super::planned::networked(ctx, manifest, was)
+            .await
+            .is_ok()
+    }))
+    .await
+    .unwrap_or(false);
     let held = manifest.as_ref().map_or_else(Vec::new, |manifest| {
         super::owing::held(ctx, manifest, (was, others))
     });
@@ -43,7 +45,10 @@ pub(in crate::app::plugins) async fn restored(
             .is_ok();
     crate::settings::before::discarded(ctx, was);
     let running = placed && startable && proving::up(ctx, was, stack, &held).await.is_none();
-    let is_other = running && super::swapping::another(ctx, was).await.is_some();
+    let runs = OptionFuture::from(running.then(|| told(ctx, was))).await;
+    let (other, untold) = runs.map_or((None, None), |runs| (runs.other, runs.untold));
+    crate::seed::run::aloud(ctx, &Vec::from_iter(untold)).await;
+    let is_other = other.is_some();
     if is_other {
         proving::removed(ctx, was, stack).await;
     }

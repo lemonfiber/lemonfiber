@@ -493,9 +493,9 @@ async fn an_overlay_opens_nothing_while_somebody_removed_is_in() {
             })
             .filter_map(|word| word.rsplit('/').next())
             .collect();
-        assert_eq!(read, [CLOSED, "1.closed.yml"], "{seen:?}");
+        assert_eq!(read, [CLOSED, "1.lemonfiber-closed.yml"], "{seen:?}");
         let stack = crate::app::project::directory(&ctx).unwrap_or_default();
-        assert!(!stack.join(CLOSED).exists() && !stack.join("1.closed.yml").exists());
+        assert!(!stack.join(CLOSED).exists() && !stack.join("1.lemonfiber-closed.yml").exists());
         assert!(overlay.exists());
     }
 }

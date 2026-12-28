@@ -24,13 +24,18 @@ use crate::app::staying::{
 };
 use crate::app::Ctx;
 use crate::error::Problem;
+use crate::model::Unsettled;
 use crate::plugin::Installed;
 use crate::ports::service::Member;
 use crate::stack::compose::Action;
 
 /// What each file a service is started from while only this machine may reach it ends with:
 /// the project's, then each overlay's with its number before it.
-const CLOSED: &str = "closed.yml";
+const CLOSED: &str = ".lemonfiber-closed.yml";
+
+/// The line each such file opens with.
+const OURS: &str =
+    "# lemonfiber starts a service from this while it undoes an update, then removes it";
 
 /// What brings the older data back, as what is said of whoever is kept out names it.
 const UNDONE: &str = "the update was undone";
@@ -41,13 +46,15 @@ const POLL: Duration = Duration::from_millis(500);
 /// What a service that leads the household to another fills.
 const LEADING: [&str; 2] = [front::CAPABILITY, guard::CAPABILITY];
 
-/// What keeping people out came to.
+/// What keeping people out came to, and what could not be told of what runs after it.
 #[derive(Debug, Default)]
 pub(super) struct KeptOut {
     /// Each service that leads the household on and is stopped still.
     pub(super) shut: Vec<String>,
     /// What is said of whoever was kept out, and of what could not be told.
     pub(super) said: Vec<Noted>,
+    /// That which image runs could not be told, where it could not.
+    pub(super) untold: Option<Unsettled>,
 }
 
 /// Why the older data may not be let in.
@@ -196,17 +203,21 @@ fn laid(stack: &Path, count: usize) -> Vec<PathBuf> {
     (0..count)
         .map(|number| match number {
             0 => stack.join(CLOSED),
-            number => stack.join(format!("{number}.{CLOSED}")),
+            number => stack.join(format!("{number}{CLOSED}")),
         })
         .collect()
 }
 
-/// Take each such file beneath `stack` away.
+/// Take each such file beneath `stack` away: what goes by its name, is a file and opens with
+/// [`OURS`].
 pub(in crate::app::plugins) fn unlaid(stack: &Path) {
     let laid = |one: &std::fs::DirEntry| {
         let name = one.file_name().to_string_lossy().into_owned();
         name.strip_suffix(CLOSED)
-            .is_some_and(|before| before.chars().all(|one| one.is_ascii_digit() || one == '.'))
+            .is_some_and(|before| before.chars().all(|one| one.is_ascii_digit()))
+            && one.file_type().is_ok_and(|kind| kind.is_file())
+            && std::fs::read_to_string(one.path())
+                .is_ok_and(|text| text.lines().next() == Some(OURS))
     };
     let entries = std::fs::read_dir(stack).into_iter().flatten().flatten();
     for one in entries.filter(laid) {
@@ -259,7 +270,8 @@ async fn removed(
     (staying, noted): (&Staying, bool),
 ) -> Result<Vec<Noted>, Unkept> {
     for (at, text) in at.iter().zip(files) {
-        crate::config::store::write(at, text).map_err(|why| why.to_string())?;
+        crate::config::store::write(at, &format!("{OURS}\n{text}"))
+            .map_err(|why| why.to_string())?;
     }
     let read: Vec<String> = at.iter().map(|at| at.display().to_string()).collect();
     if let Some(why) = proving::up_from(ctx, would, stack, held, Some(&read)).await {

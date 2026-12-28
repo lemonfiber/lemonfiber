@@ -10,6 +10,7 @@ use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 use super::super::{document, on, project_of, PINNED, REPINNED};
 use super::keeping::{held, kept, EARLIER, NEWER};
 use super::undoing::{behind_a_door, holding_accounts, image, last, moved, RUNS};
+use crate::app::project::images_of;
 use crate::app::putting_back::undo;
 use crate::app::Ctx;
 use crate::ports::docker::{Health, Lifecycle};
@@ -107,4 +108,43 @@ async fn where_neither_image_runs_the_plugin_is_taken_off_and_everything_kept() 
         "{:?}",
         runner.seen()
     );
+}
+
+/// Where the engine does not say which image runs, the undo holds and says that nobody could
+/// tell, with the command that shows it.
+#[tokio::test(start_paused = true)]
+async fn an_undo_after_which_the_image_cannot_be_told_holds_and_says_so() {
+    let ctx = moved("running-untold").await;
+    let ctx = ctx.with_images(Pulled::holding(Vec::new()));
+
+    let undone = undo(&ctx, last(&ctx)).await;
+
+    let untold = undone.iter().flat_map(|one| &one.unsettled);
+    let said: Vec<String> = untold
+        .filter(|one| one.step == "Checking which image komga runs")
+        .map(|one| format!("{} {:?}", one.why, one.remedy))
+        .collect();
+    assert_eq!(said.len(), 1, "{undone:?}");
+    for part in ["komga 1.2.0 is what runs", PINNED, "ps --no-trunc"] {
+        assert!(said.iter().all(|one| one.contains(part)), "{said:?}");
+    }
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
+}
+
+/// No image is told by an engine that does not answer, and a container that runs one command
+/// once is not the service's own.
+#[tokio::test(start_paused = true)]
+async fn what_runs_is_told_of_the_services_own_containers_alone() {
+    let mut ctx = moved("running-engine").await;
+    let services = ["komga".to_owned()];
+
+    ctx.seams.engine = Arc::new(Reporting::absent());
+    let silent = images_of(&ctx, &services).await;
+    assert_eq!((silent.other, silent.untold), (vec![], services.to_vec()));
+
+    let once = Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy);
+    ctx.seams.engine = Arc::new(once.running_once());
+    let once = images_of(&ctx, &services).await;
+    assert!(once.other.is_empty() && once.untold.is_empty(), "{once:?}");
 }

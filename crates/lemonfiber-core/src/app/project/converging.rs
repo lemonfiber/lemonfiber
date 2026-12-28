@@ -26,7 +26,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use futures_util::future::OptionFuture;
 use lemonfiber_ports::docker::{Container, Endpoint, Joining, Lifecycle, ENTRY_LABEL};
 
 use super::super::Ctx;
@@ -36,10 +35,12 @@ use crate::ports::digest::sha256;
 
 mod again;
 mod fetching;
+mod imaged;
 mod inside;
 pub(crate) use again::{restarted_by, Act};
 pub(super) use fetching::fetched;
 pub(crate) use fetching::fetched_ahead;
+pub(crate) use imaged::images_of;
 pub(super) use inside::{placed_inside, Placing};
 pub(crate) use inside::{running_with_insiders, with_running_insiders};
 
@@ -305,32 +306,9 @@ fn written(ctx: &Ctx) -> Option<(String, BTreeMap<String, Wanted>, Option<String
     Some((text, wanted, unlabelled))
 }
 
-/// Each of `services` whose container runs another image than the project on the disk, with
-/// the operator's overlays over it, gives it, as far as the engine says.
-pub(crate) async fn on_another_image(ctx: &Ctx, services: &[String]) -> Vec<String> {
-    let wanted = written(ctx)
-        .map(|(_, wanted, _)| wanted)
-        .unwrap_or_default();
-    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
-    let mut other = Vec::new();
-    for container in listed.unwrap_or_default() {
-        let one = wanted.get(&container.service);
-        let one = one.filter(|_| !container.one_off && services.contains(&container.service));
-        let moved = OptionFuture::from(one.map(|one| moved(ctx, &container, one))).await;
-        other.extend(moved.unwrap_or(false).then_some(container.service));
-    }
-    other
-}
-
 /// Whether the image `one` names is on this machine another than the one `container` runs.
 async fn moved(ctx: &Ctx, container: &Container, one: &Wanted) -> bool {
-    let Some(reference) = one.image.as_deref() else {
-        return false;
-    };
-    matches!(
-        ctx.seams.images.identified(reference).await,
-        Ok(Some(id)) if id != container.image_id
-    )
+    imaged::is_on(ctx, container, one).await == Some(false)
 }
 
 /// Connect `container` to each network `one` joins, again where the names it answers to there

@@ -337,7 +337,10 @@ fn starts(runner: &Recording) -> Vec<bool> {
         .seen()
         .iter()
         .filter(|argv| argv.iter().any(|word| word == "up"))
-        .map(|argv| argv.iter().any(|word| word.ends_with("closed.yml")))
+        .map(|argv| {
+            argv.iter()
+                .any(|word| word.ends_with(".lemonfiber-closed.yml"))
+        })
         .collect()
 }
 
