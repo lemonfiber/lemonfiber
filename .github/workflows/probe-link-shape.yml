@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   probe:
-    name: contract, clippy and tests
+    name: clippy and contract
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -41,11 +41,26 @@ jobs:
         with:
           name: contract
           path: contract.patch
+
+  tests:
+    name: tests and coverage
+    needs: probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
       - name: Room
-        if: always()
         run: sudo rm -rf target /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
       - name: Tests
-        if: always()
         run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
       - name: Coverage
         if: always()
