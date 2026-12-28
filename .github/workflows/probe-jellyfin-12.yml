@@ -18,3 +18,53 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 probe/accounts.py
+  converting:
+    name: a used server moved to 12.4 and back
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { films: 300, series: 10 }
+          - { films: 8000, series: 400 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 probe/converting.py ${{ matrix.films }} ${{ matrix.series }}
+  adapter:
+    name: the adapter against 12.4
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber-plugins/jellyfin
+          ref: 16a2ad7cbf079c2822f571c62f04a3729dc7d455
+          path: plugin
+          persist-credentials: false
+      - name: The adapter, built from its tree
+        run: docker build -q -t jellyfin-adapter:pr plugin
+      - name: The plugin on 12.4
+        run: |
+          sed -i -e 's/sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db/sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771/' -e 's/"10.11.11"/"12.4"/' plugin/plugin.toml
+          git -C plugin --no-pager diff --stat
+          docker pull -q docker.io/jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber/lemonfiber
+          ref: e0aa8f189afa2364a10b9d17ada3425b57330748
+          path: core
+          persist-credentials: false
+          submodules: recursive
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: core
+      - name: lemonfiber, built at the commit the plugin is proved with
+        working-directory: core
+        run: cargo build --locked --release -p lemonfiber
+      - run: bash probe/adapter.sh plugin "${GITHUB_WORKSPACE}/core/target/release/lemonfiber"
