@@ -126,3 +126,34 @@ async fn an_install_whose_image_cannot_be_fetched_writes_and_stops_nothing() {
     assert!(!crate::plugin::configuration(&stack_of(&ctx), "komga").exists());
     assert_eq!(super::super::counted(reading(&ctx).await), Some(0));
 }
+
+/// A plugin installed under the very id of the stack's own service it stands in place of
+/// takes nothing of that service away where its image cannot be fetched.
+#[tokio::test]
+async fn a_move_in_place_whose_image_cannot_be_fetched_leaves_the_service_of_its_id_running() {
+    let name = "fetch-in-place";
+    let serving = Arc::new(super::super::fetching::Serving::listing("", PROVING));
+    let mut ctx = super::super::embedding::unmoved(name, &serving);
+    let runner = Keyed::answering(
+        vec![("pull", Ok(engine_refused("manifest unknown")))],
+        Ok(spoke("")),
+    );
+    ctx.seams.runner = runner.clone();
+
+    let outcome = super::super::fetching::from_git(&ctx, "jellyfin").await;
+
+    let (code, said) = refused(outcome);
+    assert_eq!(
+        code,
+        crate::error::codes::stack::CONTAINER_NOT_RENEWED.to_string()
+    );
+    assert!(said.contains("nothing was stopped"), "{said}");
+    let ran = runner.seen();
+    assert_eq!(asking(&ran, &["pull"]).len(), 1, "{ran:?}");
+    let touching = asking(&ran, &["stop", "rm", "down", "up", "restart"]);
+    assert!(touching.is_empty(), "{touching:?}");
+    assert!(journalled(&ctx).is_empty());
+    assert!(crate::app::plugins::read_or_empty(&ctx)
+        .installed()
+        .is_empty());
+}

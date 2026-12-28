@@ -508,10 +508,5 @@ pub(crate) fn plugins(offline: &Offline) -> String {
         .join(", ")
 }
 
-mod waiting;
-#[cfg(test)]
-pub(crate) use waiting::left_out;
-pub(crate) use waiting::without_waiting;
-
 #[cfg(test)]
 mod tests;

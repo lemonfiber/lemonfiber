@@ -237,6 +237,14 @@ async fn somebody_who_cannot_be_removed_again_is_said_with_why() {
     let said = removing(&ctx, &["b8e4"]).await.and_then(Result::err);
     assert!(said.is_some_and(|why| why.contains("refused to start")));
 
+    let (ctx, _) = house("closed-unwritten", true);
+    let at = crate::app::project::directory(&ctx)
+        .unwrap_or_default()
+        .join(CLOSED);
+    assert!(std::fs::create_dir_all(at.join("in-the-way")).is_ok());
+    let said = removing(&ctx, &["b8e4"]).await.and_then(Result::err);
+    assert!(said.is_some_and(|why| why.contains("could not be written")));
+
     let (ctx, _) = house("closed-silent", true);
     let ctx = ctx
         .with_http(Fake::always(Answer::reply(500, "{}")))

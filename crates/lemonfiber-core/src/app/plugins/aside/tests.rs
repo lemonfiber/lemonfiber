@@ -12,6 +12,26 @@ fn a_directory_that_cannot_be_flushed_is_named() {
     assert!(matches!(refused, Err(Failure::NotWritten { path, .. }) if path == at));
 }
 
+/// A secret a service takes from its environment is read whatever its files hold, and one of
+/// another service is not.
+#[test]
+fn a_secret_in_a_services_environment_is_read_by_it() {
+    let mut reader = crate::test_support::a_crossing_reader();
+    let nowhere = std::path::Path::new("nowhere");
+    let read = |reader: &crate::plugin::Installed| {
+        let secrets = reader.declared.secrets.iter();
+        secrets
+            .filter(|one| super::returning::reads(reader, one, nowhere))
+            .count()
+    };
+    assert_eq!(read(&reader), 0);
+
+    for secret in &mut reader.declared.secrets {
+        "reader".clone_into(&mut secret.of);
+    }
+    assert_eq!(read(&reader), 1);
+}
+
 /// Something in the way of the directory an update keeps the version in refuses the update,
 /// and is not followed.
 #[cfg(unix)]

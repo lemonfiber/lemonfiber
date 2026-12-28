@@ -153,8 +153,7 @@ pub async fn undo(ctx: &Ctx, run: Option<Instant>) -> Result<Reversal, Box<Probl
 /// Where there is nowhere to look for the record, or it cannot be read.
 fn updated(ctx: &Ctx, at: Instant) -> Result<Option<Change>, Box<Problem>> {
     let (paths, _) = laid_out(ctx)?;
-    let journal = super::recover::journal_at(&paths.journal())
-        .map_err(|failure| Box::new(failure.problem()))?;
+    let journal = super::recover::journal_at(&paths.journal())?;
     Ok(super::plugins::going_back::updated(journal.changes(), at).cloned())
 }
 
@@ -180,8 +179,7 @@ fn laid_out(ctx: &Ctx) -> Result<(crate::config::paths::Paths, std::path::PathBu
 /// Put back the run stamped `at`.
 async fn named(ctx: &Ctx, at: Instant, containers: Containers) -> Result<Reversal, Box<Problem>> {
     let (paths, stack) = laid_out(ctx)?;
-    let journal = super::recover::journal_at(&paths.journal())
-        .map_err(|failure| Box::new(failure.problem()))?;
+    let journal = super::recover::journal_at(&paths.journal())?;
     let changes = journal.changes();
 
     let operation = moved_at(changes, at).map_or_else(|| operation_at(changes, at), Ok)?;

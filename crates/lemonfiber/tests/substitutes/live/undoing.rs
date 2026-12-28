@@ -1,11 +1,12 @@
 //! An update undone on a real service: a plugin at one release of its upstream is updated to
 //! the next, which carries its database forward, and undoing that brings the earlier release
 //! back on the database it left, with what was stored since set aside until the undo is
-//! undone.
+//! undone. The image the update brings is not on the machine before it, and the earlier
+//! release runs until it is.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::Duration;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, SystemTime};
 
 use super::core::Core;
 use super::guarding::docker;
@@ -65,10 +66,14 @@ pub fn run(root: &Path, (earlier, later): (&Path, &Path)) {
     store(&core, STORED[0]);
     let before = held(&core);
 
+    let here = images();
+    let watching = watching();
     let update = ["plugin", "update", PLUGIN, &later.to_string_lossy()];
     held_to(&core.approved(&update), "update");
+    let came = watched(watching);
     store(&core, STORED[1]);
     let after = held(&core);
+    ran_until_fetched(&here, &came, &after.image);
     assert_ne!(before.image, after.image);
     assert_ne!(
         before.carried, after.carried,
@@ -88,6 +93,71 @@ pub fn run(root: &Path, (earlier, later): (&Path, &Path)) {
         "the undo undone",
     );
     assert_eq!(held(&core), after);
+}
+
+/// Every image on this machine, by its digest.
+///
+/// # Panics
+///
+/// Where the engine does not say.
+fn images() -> String {
+    let listed = docker(&["images", "--digests", "--format", "{{.Digest}}"]);
+    assert!(listed.is_ok(), "{listed:?}");
+    listed.unwrap_or_default()
+}
+
+/// The engine, saying from now on each image it has fetched and each container that ended.
+fn watching() -> std::io::Result<Child> {
+    let since = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let service = r#"{{index .Actor.Attributes "com.docker.compose.service"}}"#;
+    Command::new("docker")
+        .args(["events", "--since", &since.to_string()])
+        .args(["--filter", "event=pull", "--filter", "event=die"])
+        .args([
+            "--format",
+            &format!("{{{{.Action}}}} {{{{.Actor.ID}}}} {service}"),
+        ])
+        .stdout(Stdio::piped())
+        .spawn()
+}
+
+/// What `watching` said, one event a line, once it is told to end.
+///
+/// # Panics
+///
+/// Where it was not running or what it said does not read.
+fn watched(watching: std::io::Result<Child>) -> Vec<String> {
+    let said = watching.and_then(|mut engine| {
+        engine.kill()?;
+        engine.wait_with_output()
+    });
+    assert!(said.is_ok(), "{said:?}");
+    let said = said.map(|output| output.stdout).unwrap_or_default();
+    String::from_utf8_lossy(&said)
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Hold an update to `image`, which was not among the images `here` before it, to the
+/// container it replaced having ended only once that image was fetched, as `came` says.
+///
+/// # Panics
+///
+/// Where it was here already, was not fetched, or the container ended sooner.
+fn ran_until_fetched(here: &str, came: &[String], image: &str) {
+    let digest = image.rsplit('@').next().unwrap_or(image);
+    assert!(!here.contains(digest), "{image} was here before the update");
+    let fetched = came
+        .iter()
+        .position(|one| one.starts_with("pull ") && one.contains(digest));
+    let ended = came
+        .iter()
+        .position(|one| one.starts_with("die ") && one.ends_with(&format!(" {SERVICE}")));
+    assert!(fetched.is_some() && fetched < ended, "{came:#?}");
 }
 
 /// Hold `ran` to having succeeded.

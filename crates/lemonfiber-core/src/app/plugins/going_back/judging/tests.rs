@@ -75,12 +75,15 @@ fn a_version_withdrawn_since_is_named_with_why() {
     let update = updated();
     let was = crate::test_support::an_installed("komga", Vec::new());
 
-    let refused = withdrawn_since(&update, &was, "it leaks its key");
+    let refused = withdrawn_since(&update, &was, Some("it leaks its key"));
 
-    assert!(refused
-        .meaning
-        .contains("komga 1.0.0 was withdrawn: it leaks its key"));
-    assert!(refused.meaning.contains("Nothing was changed"));
+    let said = refused.err().map(|why| why.meaning).unwrap_or_default();
+    assert!(
+        said.contains("komga 1.0.0 was withdrawn: it leaks its key"),
+        "{said}"
+    );
+    assert!(said.contains("Nothing was changed"), "{said}");
+    assert!(withdrawn_since(&update, &was, None).is_ok());
 }
 
 #[test]

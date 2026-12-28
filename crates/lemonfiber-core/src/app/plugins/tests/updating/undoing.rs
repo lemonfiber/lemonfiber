@@ -217,6 +217,20 @@ async fn an_undo_is_refused_with_nothing_changed_where_the_earlier_version_canno
     absent.seams.engine = Arc::new(Reporting::absent());
     assert!(why(undo(&absent, at).await.err()).contains("What runs could not be read"));
 
+    let mut lost = ctx.clone();
+    lost.stack = crate::test_support::embedded();
+    lost.settings.stack_dir = None;
+    let journal = crate::app::targets::layout(&lost).map(|paths| paths.journal());
+    let changes = journal.and_then(|at| crate::app::recover::journal_at(&at).ok());
+    let update = changes.as_ref().and_then(|held| {
+        crate::app::plugins::going_back::updated(held.changes(), at.unwrap_or(ctx.stamp()))
+    });
+    assert!(update.is_some());
+    for change in update {
+        let refused = crate::app::plugins::going_back::undone(&lost, change).await;
+        assert!(why(refused.err()).contains("no stack directory"));
+    }
+
     let mut gone = ctx.clone().with_images(Pulled::holding(Vec::new()));
     gone.seams.runner = runner.clone();
     gone.settings.reaching = crate::config::Reaching::without(crate::config::REACH_REGISTRY_KEY);

@@ -230,6 +230,15 @@ pub(crate) fn unkept(was: &Installed, still: &[Grant]) -> Vec<crate::credential:
         .collect()
 }
 
+/// Each grant `now` holds that no grant of `had` is alike, as a report states it given.
+pub(crate) fn given_since(now: &Installed, had: &[Grant]) -> Vec<Granted> {
+    now.granted
+        .iter()
+        .filter(|one| !had.iter().any(|it| it.alike(one)))
+        .map(|one| Granted::of(&now.plugin, one))
+        .collect()
+}
+
 /// Of `named`, which `plugin`'s reading names, each the operator approved in `consent`
 /// stamped at `stamp`, and each they declined.
 pub(crate) fn decided(
