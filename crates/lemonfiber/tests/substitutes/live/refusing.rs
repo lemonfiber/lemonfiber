@@ -12,10 +12,10 @@ const REFUSING: &str = "refusing";
 /// The port it is published on, which no service of the stack publishes.
 const PORT: u16 = 39401;
 
-/// What it runs, in the image of the dashboard the bundle installs: an answer of `401` to
-/// whoever asks.
+/// What it runs, in the image of the dashboard the bundle installs: an answer of `401`, and
+/// of what its proof reads, to whoever asks.
 const ANSWERS: &str = "require('http').createServer((asked, answer) => { \
-    answer.statusCode = 401; answer.end(); }).listen(3000)";
+    answer.statusCode = 401; answer.end('Sign in first'); }).listen(3000)";
 
 /// Install it into the stack of `core` from a tree written beneath `root`, on the image
 /// `plugin` runs, and seed the stack again, which has the dashboard show it.
@@ -81,7 +81,7 @@ id      = "{REFUSING}.refuses"
 title   = "It asks every caller to sign in"
 why     = "One that answered would show nothing of how a refusal is read"
 request = {{ method = "GET", path = "/" }}
-expect  = {{ status = 401 }}
+expect  = {{ status = 401, body_starts_with = "Sign in first" }}
 "#
     );
     std::fs::write(tree.join("plugin.toml"), manifest).map_err(|why| why.to_string())?;
