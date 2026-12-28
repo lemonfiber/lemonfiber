@@ -212,6 +212,7 @@ pub(super) fn a_watch() -> SupervisionReport {
         stopped: true,
         services: Vec::new(),
         unstopped: Vec::new(),
+        outside: Vec::new(),
         would: None,
     }
 }

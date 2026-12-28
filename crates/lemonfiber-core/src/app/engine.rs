@@ -31,7 +31,7 @@ mod fenced;
 mod fetching;
 pub(crate) mod first;
 mod gate;
-mod grounded;
+pub(crate) mod grounded;
 pub(crate) mod halted;
 mod holding;
 mod inflight;

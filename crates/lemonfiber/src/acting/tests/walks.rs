@@ -346,6 +346,7 @@ fn what_a_guard_came_to_is_the_whole_of_its_box() {
         stopped: true,
         services: Vec::new(),
         unstopped: Vec::new(),
+        outside: Vec::new(),
         would: None,
     })));
     let ending = showing(&ended);

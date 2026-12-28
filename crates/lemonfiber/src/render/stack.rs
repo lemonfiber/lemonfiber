@@ -508,6 +508,13 @@ pub(super) fn watch(report: &SupervisionReport) -> Lines {
     for left in &report.unstopped {
         lines.put(format!("still running: {}: {}", left.service, left.because));
     }
+    for one in &report.outside {
+        lines.put(format!(
+            "{} is not guarded and still writes where the drive was; {} stops it",
+            one.service,
+            one.command.join(" ")
+        ));
+    }
     lines
 }
 

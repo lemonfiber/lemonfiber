@@ -60,7 +60,7 @@ enum Availability {
     /// Present, and the same volume as before.
     Holding,
     /// Lost, and how.
-    Lost(Loss),
+    Lost(PathBuf, Loss),
 }
 
 /// Read a fresh presence against the one the watch started with.
@@ -123,7 +123,7 @@ enum Look {
     Holding,
     /// One of them did not answer in time.
     Silent,
-    Lost(Loss),
+    Lost(PathBuf, Loss),
 }
 
 impl Guarding<'_> {
@@ -148,7 +148,7 @@ impl Guarding<'_> {
                     if replaced && !here && !used(ctx, &one.root).await {
                         continue;
                     }
-                    return Look::Lost(loss);
+                    return Look::Lost(one.root, loss);
                 }
             }
             kept.push(one);
@@ -190,7 +190,7 @@ impl Guarding<'_> {
     }
 }
 
-/// Poll every guarded location until one is lost, and say how, passing the
+/// Poll every guarded location until one is lost, and say which and how, passing the
 /// forwarded port on and checking in to its heartbeat each minute while they hold.
 ///
 /// What it does beside the poll reads the settings again. Where they cannot be read, or a
@@ -199,12 +199,12 @@ async fn watch_until_lost(
     held: &mut Held<'_>,
     mut guarding: Guarding<'_>,
     interval: Duration,
-) -> Loss {
+) -> (PathBuf, Loss) {
     let mut readings = Readings::default();
     loop {
         tokio::time::sleep(interval).await;
         match guarding.look(held.ctx()).await {
-            Look::Lost(loss) => return loss,
+            Look::Lost(root, loss) => return (root, loss),
             Look::Silent => continue,
             Look::Holding => {}
         }
@@ -285,12 +285,12 @@ pub async fn supervise(
         guarded: vec![Guarded::new(root.to_path_buf(), baseline)],
         coming: Asking::new(),
     };
-    let loss = watch_until_lost(&mut held, guarding, interval).await;
+    let (lost, loss) = watch_until_lost(&mut held, guarding, interval).await;
 
     // The stop is attempted whatever its outcome: the data root is gone either
     // way, and reporting that the services could not be stopped is more use than
     // refusing to report the loss at all.
-    let halt = held.stop().await;
+    let halt = held.stop(&lost).await;
 
     Ok(SupervisionReport {
         rehearsed: false,
@@ -299,6 +299,7 @@ pub async fn supervise(
         stopped: halt.stopped,
         services: halt.services,
         unstopped: halt.unstopped,
+        outside: halt.outside,
         would: None,
     })
 }
@@ -330,6 +331,7 @@ async fn would_watch(
         stopped: false,
         services: Vec::new(),
         unstopped: Vec::new(),
+        outside: Vec::new(),
         would: Some(Vigil {
             root: root.display().to_string(),
             every: interval.as_secs(),

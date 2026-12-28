@@ -35,6 +35,8 @@ pub struct SupervisionReport {
     pub services: Vec<String>,
     /// Each service the watch could not stop, with why.
     pub unstopped: Vec<super::Unstopped>,
+    /// Each service outside the forms that still mounts the lost data location, left running.
+    pub outside: Vec<Outside>,
     /// The watch this run would have kept, where it only said what it would do.
     ///
     /// A guard has no ending of its own, so a rehearsal of it cannot be the command with
@@ -47,6 +49,16 @@ pub struct SupervisionReport {
     /// Said in a field of its own so that a rehearsal is never told from the real run by
     /// its wording alone.
     pub rehearsed: bool,
+}
+
+/// A service a watch does not guard that still mounts the data location that was lost, so
+/// what it writes there lands where the drive was.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Outside {
+    /// The service.
+    pub service: String,
+    /// The command that stops it.
+    pub command: Vec<String>,
 }
 
 /// The watch a run would keep, and what it would do at the end of it.

@@ -97,8 +97,13 @@ async fn a_drive_that_takes_the_settings_along_stops_what_it_was_guarding() {
 
     let report = guarding(&ctx, &Pulled::taking(&config)).await;
 
-    let report = report.map(|one| (one.stopped, one.services, one.unstopped));
-    assert_eq!(report, Some((true, vec!["jellyfin".to_owned()], vec![])));
+    let outside = crate::model::Outside {
+        service: "sonarr".to_owned(),
+        command: stop(&["id-sonarr"]),
+    };
+    let report = report.map(|one| (one.stopped, one.services, one.unstopped, one.outside));
+    let jellyfin = vec!["jellyfin".to_owned()];
+    assert_eq!(report, Some((true, jellyfin, vec![], vec![outside])));
     assert_eq!(runner.seen(), vec![stop(&["id-jellyfin"])]);
     assert!(!config.exists());
 }

@@ -10,7 +10,7 @@ use tokio::runtime::Handle;
 
 use crate::config::store::Failure;
 use crate::error::{Diagnose as _, Problem};
-use crate::model::Unstopped;
+use crate::model::{Outside, Unstopped};
 use crate::ports::docker::{Container, Lifecycle};
 use crate::stack::compose::Action;
 
@@ -86,29 +86,49 @@ impl<'a> Held<'a> {
         }
     }
 
-    /// Stop every service the forms come to, and what came of it.
+    /// Stop every service the forms come to, now that `lost` is, and what came of it.
     ///
     /// Through the project while the settings can be read. Otherwise, and for what that left
     /// running, each container is stopped by its own id, which reads and writes no file.
-    pub(super) async fn stop(&mut self) -> Halt {
+    pub(super) async fn stop(&mut self, lost: &Path) -> Halt {
         let readable = self.read().await;
         let before = self.running().await;
         let down = readable && self.brought_down().await;
-        let left = if down {
-            self.running().await.unwrap_or_default()
+        let after = if down {
+            self.running().await
         } else {
-            before.clone().unwrap_or_default()
+            before.clone()
         };
+        let (left, beside) = self.guarded(after.unwrap_or_default());
         let ctx = self.ctx();
         let stops = join_all(left.iter().map(|one| stopped(ctx, one))).await;
         let unstopped: Vec<Unstopped> = stops.into_iter().filter_map(Result::err).collect();
-        let services = named(before.as_deref().unwrap_or_default(), &unstopped);
+        let listed = before.is_some();
+        let (ran, _) = self.guarded(before.unwrap_or_default());
+        let services = named(&ran, &unstopped);
         recording::recorded(ctx, &services).await;
         Halt {
-            stopped: unstopped.is_empty() && (down || before.is_some()),
+            stopped: unstopped.is_empty() && (down || listed),
             services,
             unstopped,
+            outside: beside
+                .iter()
+                .filter(|one| lies_on(one, lost))
+                .map(|one| Outside {
+                    service: one.service.clone(),
+                    command: stopping(ctx, one),
+                })
+                .collect(),
         }
+    }
+
+    /// `running` as those of a service the forms come to, or every one where what they come
+    /// to was never read, and the others.
+    fn guarded(&self, running: Vec<Container>) -> (Vec<Container>, Vec<Container>) {
+        let services = self.last.services.as_ref();
+        running
+            .into_iter()
+            .partition(|one| services.is_none_or(|services| services.contains(&one.service)))
     }
 
     async fn brought_down(&self) -> bool {
@@ -120,19 +140,13 @@ impl<'a> Held<'a> {
         )
     }
 
-    /// Each running container of the project that is of a service the forms come to, or every
-    /// one where what they come to was never read; nothing where the engine does not say.
+    /// Each running container of the project, or nothing where the engine does not say.
     async fn running(&self) -> Option<Vec<Container>> {
         let ctx = self.ctx();
         let project = &ctx.settings.project;
         let listing = ctx.seams.engine.list(project);
         let listed = tokio::time::timeout(CONTAINER, listing).await.ok()?.ok()?;
-        let services = self.last.services.as_ref();
-        let ours = |one: &Container| {
-            one.project == *project
-                && runs(one)
-                && services.is_none_or(|services| services.contains(&one.service))
-        };
+        let ours = |one: &Container| one.project == *project && runs(one);
         Some(listed.into_iter().filter(ours).collect())
     }
 }
@@ -145,6 +159,8 @@ pub(super) struct Halt {
     pub(super) services: Vec<String>,
     /// Each service that was left running, with why.
     pub(super) unstopped: Vec<Unstopped>,
+    /// Each service outside the forms that still mounts what was lost.
+    pub(super) outside: Vec<Outside>,
 }
 
 /// The services of `containers`, without each that is among `unstopped`.
@@ -157,10 +173,16 @@ fn named(containers: &[Container], unstopped: &[Unstopped]) -> Vec<String> {
         .collect()
 }
 
-/// Stop `container` by its id, waiting only so long for it.
-async fn stopped(ctx: &Ctx, container: &Container) -> Result<(), Unstopped> {
+/// What stops `container` alone.
+fn stopping(ctx: &Ctx, container: &Container) -> Vec<String> {
     let mut argv = ctx.settings.docker.command();
     argv.extend(["stop".to_owned(), container.id.clone()]);
+    argv
+}
+
+/// Stop `container` by its id, waiting only so long for it.
+async fn stopped(ctx: &Ctx, container: &Container) -> Result<(), Unstopped> {
+    let argv = stopping(ctx, container);
     let because = match tokio::time::timeout(CONTAINER, ctx.seams.runner.run(&argv)).await {
         Ok(Ok(output)) if output.succeeded() => return Ok(()),
         Ok(Ok(output)) => output.stderr.trim().to_owned(),
