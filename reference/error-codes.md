@@ -635,6 +635,7 @@ that it is a fault of the stack.
 | `RESTORE-11` | `MOVED_ON` | warning | 1 | 400 | 0.9.0 | Raised when consent was given for a listing that no longer stands. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-12` | `NOT_OURS` | error | 1 | 500 | 0.14.0 | Raised when the archive holds trees lemonfiber does not manage. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-13` | `CLAIM_UNFORGOTTEN` | error | 1 | 500 | 0.20.0 | Raised when a restore could not forget who holds the parts whose state it puts back. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-14` | `SET_ASIDE_KEPT` | warning | 1 | 409 | 0.20.0 | Raised where what an update that was cut off kept is still where a restore of everything moved it. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SEED` — wiring the services together
 

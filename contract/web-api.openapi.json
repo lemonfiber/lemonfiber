@@ -20265,11 +20265,37 @@
           "scope": {
             "$ref": "#/components/schemas/Scope",
             "description": "What was restored."
+          },
+          "set_aside": {
+            "description": "What each plugin update that was cut off before a restore of everything kept, moved out\nof the way.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreSetAside"
+            },
+            "type": "array"
           }
         },
         "required": [
           "scope",
-          "from_version"
+          "from_version",
+          "set_aside"
+        ],
+        "type": "object"
+      },
+      "RestoreSetAside": {
+        "description": "What an update that was cut off kept, moved out of the way by a restore of everything.",
+        "properties": {
+          "at": {
+            "description": "The directory it is in now, which nothing reads and nothing takes away.",
+            "type": "string"
+          },
+          "plugin": {
+            "description": "The plugin whose update it was.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "at"
         ],
         "type": "object"
       },
@@ -22107,6 +22133,13 @@
         "additionalProperties": false,
         "description": "The container fields an install record keeps for a service, beyond those every\nrecord already holds.",
         "properties": {
+          "accounts_at": {
+            "description": "The host outside the stack that holds the accounts it answers for, where its plugin's\nown data does not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "accounts_in": {
             "description": "The other services of its plugin whose mount trees keep the accounts that decide who\nholds it.",
             "items": {
