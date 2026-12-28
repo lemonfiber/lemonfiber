@@ -80,7 +80,8 @@ pub const FRONTED: Part = Part {
 
 /// The dashboard, proved through the page it serves holding the media server's entry, and,
 /// for it and for the one it stands in for, a browser drawing every picture on the page from
-/// the stack alone and finding every service that runs up.
+/// the stack alone and finding every service that runs up, one asking its caller to sign in
+/// among them.
 pub const SHOWN: Part = Part {
     forms: &["full"],
     connection: Connection::Named("The dashboard's panels"),
@@ -137,6 +138,7 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
         return;
     };
     if let Serves::Shown { entry, .. } = part.serves {
+        super::refusing::installed(&core, root, &substitution.stands_in_for);
         let drawn = drawn(&core, &substitution.stands_in_for, &household, entry.1, &[]);
         assert!(drawn.is_ok(), "{}: {drawn:?}", substitution.stands_in_for);
     }
