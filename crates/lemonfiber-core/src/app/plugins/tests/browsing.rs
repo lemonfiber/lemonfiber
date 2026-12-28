@@ -275,6 +275,23 @@ async fn an_index_not_read_is_said_with_its_code_and_lists_nothing() {
     }
 }
 
+/// A catalogue that has published no release is failed as having published nothing.
+#[tokio::test]
+async fn a_catalogue_with_no_release_is_said_to_have_published_nothing() {
+    let http = Fake::always(Answer::reply(404, "Not Found"));
+    let ctx = browsing("browse-unpublished", http, None);
+
+    let failure = offered(&ctx).await.and_then(|one| one.failure);
+
+    assert_eq!(
+        failure.map(|one| (one.code, one.summary)),
+        Some((
+            CATALOGUE_UNREACHABLE.as_str().to_owned(),
+            "The catalogue has published nothing to install from".to_owned()
+        ))
+    );
+}
+
 /// A reading remembers nothing: the newest index this machine verified is left as it
 /// was, so an install by name still holds a later index to what an act recorded.
 #[tokio::test]
