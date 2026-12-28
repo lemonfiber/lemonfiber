@@ -12,7 +12,9 @@
 //! which one the service takes is then a question for the service: [`settled`] asks it
 //! at the start of the next command, before anything signs in with either.
 
-use crate::app::targets::{forget_secret, hosted, record_secret, recorded_secret, MediaServer};
+use crate::app::targets::{
+    forget_secret, hosted, record_secret, recorded_secret, refused_now, refused_since, MediaServer,
+};
 use crate::app::Ctx;
 use crate::config;
 
@@ -21,14 +23,20 @@ pub(crate) fn pending(setting: &str) -> String {
     format!("{setting}{}", config::PENDING_SUFFIX)
 }
 
-/// Move a replacement the service has taken into place, and take its pending copy away.
+/// Move a replacement the service has taken into place, and take its pending copy away,
+/// both journalled under `operation`.
 ///
 /// # Errors
 ///
 /// What the operator is owed where the move would not write: the replacement is in
 /// force and is still kept under its pending name, which the next command settles.
-pub(super) fn promoted(ctx: &Ctx, setting: &str, replacement: &str) -> Result<(), String> {
-    record_secret(ctx, setting, replacement, super::OPERATION).map_err(|failure| {
+pub(crate) fn promoted(
+    ctx: &Ctx,
+    setting: &str,
+    replacement: &str,
+    operation: &str,
+) -> Result<(), String> {
+    record_secret(ctx, setting, replacement, operation).map_err(|failure| {
         config::store::withheld_text(&format!(
             "the service took the replacement, but it could not be moved into place in the \
              record: {failure}. It is kept under {}, and the next command signs in with it \
@@ -36,7 +44,7 @@ pub(super) fn promoted(ctx: &Ctx, setting: &str, replacement: &str) -> Result<()
             pending(setting)
         ))
     })?;
-    forgotten(ctx, setting);
+    let _ = forget_secret(ctx, &pending(setting), operation);
     Ok(())
 }
 
@@ -65,9 +73,12 @@ pub(super) fn forgotten(ctx: &Ctx, setting: &str) {
 /// stays, under the credential's own name, and the pending copy goes.
 ///
 /// Nothing is asked of any service where nothing is pending, which is every run but the
-/// one after a rotation that stopped part-way. Where the service takes neither, or will
-/// not answer, both are left for a later run to ask again. A run that only says what it
-/// would do writes nothing, so it settles nothing either.
+/// one after a rotation or a first run that stopped part-way. Where the service will not
+/// answer, both are left for a later run to ask again. Where it takes neither, both are
+/// kept and asked about again only once either is recorded anew, since a service that
+/// counts wrong passwords locks its administrator out over a question asked at every
+/// command. A run that only says what it would do writes nothing, so it settles nothing
+/// either.
 pub(crate) async fn settled(ctx: &Ctx) {
     if ctx.dry_run {
         return;
@@ -102,17 +113,27 @@ fn is_any_pending(ctx: &Ctx) -> bool {
 /// takes it, and the replacement moves into place, and to the server's adapter, where
 /// the server takes that instead.
 async fn settle(ctx: &Ctx, server: &MediaServer) {
-    let Some(replacement) = recorded_secret(ctx, &pending(&server.setting)) else {
+    let replacing = pending(&server.setting);
+    let Some(replacement) = recorded_secret(ctx, &replacing) else {
         return;
     };
-    let current = recorded_secret(ctx, &server.setting).unwrap_or_default();
-    match taken(ctx, server, &current).await {
-        Some(true) => forgotten(ctx, &server.setting),
-        Some(false) if taken(ctx, server, &replacement).await == Some(true) => {
-            let _ = promoted(ctx, &server.setting, &replacement)
+    if refused_since(ctx, &replacing, &server.setting) {
+        return;
+    }
+    if let Some(current) = recorded_secret(ctx, &server.setting) {
+        match taken(ctx, server, &current).await {
+            Some(true) => return forgotten(ctx, &server.setting),
+            Some(false) => {}
+            None => return,
+        }
+    }
+    match taken(ctx, server, &replacement).await {
+        Some(true) => {
+            let _ = promoted(ctx, &server.setting, &replacement, super::OPERATION)
                 .and_then(|()| server.hand_upstream(&replacement));
         }
-        Some(false) | None => {}
+        Some(false) => refused_now(ctx, &replacing),
+        None => {}
     }
 }
 

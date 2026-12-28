@@ -230,18 +230,6 @@ impl MediaServer {
         recorded_secret(ctx, &self.setting)
     }
 
-    /// Record the administrator's password minted for this server, or say why it could
-    /// not be.
-    ///
-    /// # Errors
-    ///
-    /// Why the record would not take it, in words.
-    pub(crate) fn record_password(&self, ctx: &Ctx, password: &str) -> Result<(), String> {
-        record_secret(ctx, &self.setting, password, crate::seed::OPERATION)
-            .map_err(|failure| failure.to_string())?;
-        self.hand_upstream(password)
-    }
-
     /// The administrator's credential written where the server's adapter reads its
     /// upstream's, beside its key and readable by the operator alone.
     ///

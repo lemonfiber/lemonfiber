@@ -367,6 +367,21 @@ fn unkept(why: &str) -> State {
     State::Failed { detail }
 }
 
+/// What the runs before this one left of the media server administrator's password.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Left<'a> {
+    /// The one recorded as in force: a media server was seen to take it.
+    pub in_force: Option<&'a str>,
+    /// One minted for a first run no media server was seen to finish with it.
+    pub pending: Option<&'a str>,
+}
+
+/// Why a first run already done leaves the identity for a later run: whether the media
+/// server took the password minted for it is not told yet.
+const UNSETTLED: &str = "The media server is set up, and has not said yet whether it took the \
+     administrator's password lemonfiber minted for it, which is kept; the next command asks it \
+     again";
+
 /// What the report calls the media server being the identity the request service signs
 /// in against.
 pub const IDENTITY: &str = "The media server as the request service's identity";
@@ -378,8 +393,11 @@ pub const IDENTITY: &str = "The media server as the request service's identity";
 /// lemonfiber mints, records through `keep`, and only then sets by driving the
 /// first-run wizard; a wizard already run by the household leaves its password
 /// unknown, so the wiring is skipped rather than reset. One recorded and then not
-/// taken is replaced by the next run, which finds the wizard still waiting and mints
-/// again.
+/// taken is what the next run gives the wizard it finds still waiting, recorded again
+/// first, rather than one minted over it.
+///
+/// What `keep` records is never put in place of the password in force: that is done once
+/// this answers with it, which is once the server took it.
 ///
 /// Apart from the second half, [`wire_request_identity`], because what the request service
 /// is pointed at may need this credential first: the request gate's media server key is
@@ -391,7 +409,7 @@ pub const IDENTITY: &str = "The media server as the request service's identity";
 pub async fn wire_media_server_admin(
     server: &dyn MediaServer,
     random: &dyn Random,
-    recorded: Option<&str>,
+    left: Left<'_>,
     rehearsing: bool,
     keep: Keep<'_>,
 ) -> Result<String, State> {
@@ -400,9 +418,12 @@ pub async fn wire_media_server_admin(
         Err(failure) => return Err(unreached(&failure)),
     };
     if completed {
-        return match recorded {
-            Some(password) => Ok(password.to_owned()),
-            None => Err(State::Skipped {
+        return match (left.in_force, left.pending) {
+            (Some(password), _) => Ok(password.to_owned()),
+            (None, Some(_)) => Err(State::Skipped {
+                reason: UNSETTLED.to_owned(),
+            }),
+            (None, None) => Err(State::Skipped {
                 reason: "The media server was set up outside lemonfiber, so its admin password is unknown; a later run cannot complete this until it is set up through lemonfiber".to_owned(),
             }),
         };
@@ -416,7 +437,11 @@ pub async fn wire_media_server_admin(
             ours: None,
         });
     }
-    let Some(password) = secret::generate(random) else {
+    let Some(password) = left
+        .pending
+        .map(str::to_owned)
+        .or_else(|| secret::generate(random))
+    else {
         return Err(State::Failed {
             detail: crate::secret::NO_RANDOMNESS_FOR_PASSWORD.to_owned(),
         });

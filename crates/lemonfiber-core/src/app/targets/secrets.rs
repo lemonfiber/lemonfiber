@@ -190,6 +190,25 @@ pub(crate) fn forget_secret(ctx: &Ctx, key: &str, operation: &str) -> Result<(),
     crate::settings::dropped(&secrets, &[name])
 }
 
+/// Whether the service took neither the credential recorded for `replacing` nor the one
+/// recorded for `key`, and neither was recorded after that.
+pub(crate) fn refused_since(ctx: &Ctx, replacing: &str, key: &str) -> bool {
+    let (Some(replacing), Some(key)) = (held_as(replacing), held_as(key)) else {
+        return false;
+    };
+    crate::settings::Stores::of(ctx)
+        .secrets
+        .refused_since(&replacing, &key)
+}
+
+/// Note that the service took neither the credential recorded for `replacing` nor the one
+/// it replaces. Best effort: where it cannot be noted, the next command asks once more.
+pub(crate) fn refused_now(ctx: &Ctx, replacing: &str) {
+    if let (Some(secrets), Some(name)) = (crate::settings::secrets_at(ctx), held_as(replacing)) {
+        let _ = crate::settings::refused(&secrets, &name, ctx.seconds());
+    }
+}
+
 /// The name the secret store at `secrets` holds the credential `key` as.
 ///
 /// # Errors
