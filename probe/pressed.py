@@ -1,6 +1,6 @@
 import collections
 exec(open("probe/fresh.py").read().split("for round_ in range")[0])
-ARMS = [("events", True), ("events", False), ("events", True), ("events", True), ("events", False), ("events", True), ("playing", True), ("playing", True)]
+ARMS = [("events", True), ("playing", True)] * 4
 LOGGED = {"Serilog": {"MinimumLevel": {"Default": "Information", "Override": {"Microsoft": "Warning", "Microsoft.AspNetCore.Hosting.Diagnostics": "Information", "System": "Warning"}}, "WriteTo": [{"Name": "Console", "Args": {"outputTemplate": "[{Timestamp:HH:mm:ss.fff}] [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}"}}], "Enrich": ["FromLogContext", "WithThreadId"]}}
 BASE = "https://127.0.0.1:8765"
 def shown(line): return re.sub(r"[A-Za-z0-9+/_=-]{32,}", "<withheld>", re.sub(r"\?\S*", "?<withheld>", line))[:260]
@@ -28,7 +28,7 @@ def pressed(token):
         if said.get("kind") != "job": return status, said
         time.sleep(1)
     return "never ended", said
-lost, refused = 0, collections.Counter()
+lost, refused, judged = 0, collections.Counter(), collections.Counter()
 for round_, (watched, logged) in enumerate(ARMS, 1):
     (ROOT / "media").mkdir(parents=True, exist_ok=True)
     run(["setup", "--yes", "--protocols", "usenet", "--data-location", str(ROOT / "media"), "--library", "docker", "--vpn", "false", "--household", "true", "--autostart", "false"], quiet=True)
@@ -54,9 +54,17 @@ for round_, (watched, logged) in enumerate(ARMS, 1):
     said_ = shell("docker", "logs", "-t", "--since", since, named("jellyfin-1")).splitlines()
     here = collections.Counter(re.sub(r"\?.*", "", m[1]) for line in said_ for m in [re.search(r"Request finished \S+ (\w+ https?://\S+).* - 401", line)] if m)
     dead = sum("was challenged" in line for line in said_); refused.update(here)
+    owned = next((n for n, line in enumerate(said_) if "Creating new access token" in line), len(said_))
+    apart = {"before the administrator's account existed": 0, "just after a password change": 0, "otherwise": 0}
+    for n, line in enumerate(said_):
+        if not re.search(r"Request finished .* - 401", line): continue
+        kind = "before the administrator's account existed" if n < owned else "just after a password change" if any(re.search(r"/Password\S* - 2|UserPasswordChanged", past) for past in said_[max(0, n - 40):n]) else "otherwise"
+        apart[kind] += 1; judged[kind] += 1
+        if kind != "before the administrator's account existed": print("REFUSED", kind, *(shown(past) for past in said_[max(0, n - 6):n + 1]), sep="\n    ")
+    seen(f"PRESSED {round_}: answered 401, told apart", apart)
     seen(f"PRESSED {round_}: requests refused for a dead session", dead); seen(f"PRESSED {round_}: answered 401, by path", dict(here))
     word = re.compile(r"Authentication request|access token|challenged|password|Startup complete|- 401|Request finished .*(VirtualFolders|/Sessions|AuthenticateByName|/Startup|/Password|/Restart|ValidatePath)", re.I)
     print(f"--- jellyfin during the seed of round {round_}", *(shown(line) for line in said_ if word.search(line)), sep="\n", flush=True)
     closed(ui); cleared()
 seen("PRESSED: installs whose first seed made no libraries", f"{lost} of {len(ARMS)}"); seen("PRESSED: answered 401 over all of them", dict(refused))
-print("FAILED:", bad); sys.exit(1 if bad else 0)
+seen("PRESSED: told apart over all of them", dict(judged)); print("FAILED:", bad); sys.exit(1 if bad else 0)

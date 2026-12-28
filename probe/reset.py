@@ -25,8 +25,16 @@ stays, gone = person("stays"), person("removed")
 seen("RESET before anything", everywhere(stays))
 must("the reset is given", run(["reissue", "stays"], quiet=True))
 seen("RESET right after the reissue", everywhere(stays)); time.sleep(75); seen("RESET a minute later", everywhere(stays))
-name = named("seerr-1")
-print(shell("docker", "exec", name, "sh", "-c", "find /app -maxdepth 2 -name '*api*.yml' | head; grep -hnE 'session|logout' $(find /app -maxdepth 2 -name '*api*.yml') | head -40; grep -rnE 'Session\\)' /app/dist --include=*.js | cut -c1-200 | head -20; grep -nE 'maxAge|session\\(' /app/dist/index.js | cut -c1-200 | head")[:6000])
-shell("docker", "restart", name); time.sleep(45); seen("RESET the same after Seerr restarts", everywhere(stays))
+name = named("seerr-1"); kept = [p for p in shell("sudo", "find", str(ROOT), "-path", "*seerr*", "-name", "settings.json").splitlines() if "adapter" not in p]
+held("one settings file of Seerr's", len(kept) == 1, kept)
+empty = "import json,sys;p=sys.argv[1];s=json.load(open(p));had=bool(s.get('sessionSecret'));s['sessionSecret']='';open(p,'w').write(json.dumps(s,indent=1));print('it held a session key:',had)"
+owned = shell("sudo", "stat", "-c", "%u:%g %a", kept[0]); shell("docker", "stop", name); print(shell("sudo", sys.executable, "-c", empty, kept[0])); shell("docker", "start", name)
+for _ in range(60):
+    if stays["browser"].ask("/api/v1/status")[0] == 200: break
+    time.sleep(2)
+seen("EVERYBODY OUT: the one who was reset, and another member", (stays["browser"].who(), gone["browser"].who())); again = Browser()
+seen("EVERYBODY OUT: the other member signs in at Seerr again", (again.ask("/api/v1/auth/jellyfin", "POST", {"username": "removed", "password": WORDS["removed"]})[0], again.who()))
+seen("EVERYBODY OUT: the settings file, before and after", (owned, shell("sudo", "stat", "-c", "%u:%g %a", kept[0])))
+seen("EVERYBODY OUT: a seed after it exits with", run(["seed"], quiet=True)[0]); gone["browser"] = again
 must("the other is removed", agreed(["remove", "removed"])); seen("REMOVED right after", everywhere(gone))
 closed(ui); cleared(); print("FAILED:", bad); sys.exit(1 if bad else 0)
