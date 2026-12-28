@@ -78,14 +78,13 @@ fn touched(
             .any(|name| changing.contains_key(name.as_str()))
 }
 
-/// Every service's environment: the stack's own, then each installed plugin's.
+/// Every service's environment: the stack's own the project writes an entry for, then each
+/// installed plugin's.
 fn environments<'a>(
     manifest: &'a Manifest,
     installed: &'a [Installed],
 ) -> impl Iterator<Item = &'a BTreeMap<String, Value>> {
-    manifest
-        .services
-        .iter()
+    crate::project::written(manifest, installed)
         .map(|service| service.container().env)
         .chain(
             installed
