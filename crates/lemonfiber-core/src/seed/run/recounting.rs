@@ -50,7 +50,8 @@ fn every(ctx: &Ctx) -> u32 {
 }
 
 /// Ask every curator and media server here to tell the core what happened where `told`
-/// says, or say why none is where it says nothing can be.
+/// says, or say why none is where it says nothing can be: none that the operator's choices
+/// take out of its form, which does not run.
 pub(super) async fn seed_events(
     ctx: &Ctx,
     fillers: &Fillers,
@@ -58,6 +59,7 @@ pub(super) async fn seed_events(
 ) -> Vec<Wiring> {
     let speakers: Vec<(&Filler, &'static str, u32)> = fillers
         .services()
+        .filter(|one| !fillers.passed_over(one))
         .filter_map(|one| {
             crate::notify::events::TOLD_OVER
                 .into_iter()

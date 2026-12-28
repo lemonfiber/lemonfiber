@@ -196,7 +196,7 @@ pub enum MemberStanding {
     /// switched off, until the operator removes it or reissues it; no sweep takes it
     /// back as run out.
     Declined,
-    /// Claimed, and able to sign in.
+    /// A member, or an account nobody has claimed that is no invitation of lemonfiber's.
     #[default]
     Active,
     /// Switched off — by the operator, or by the media server after too many wrong
@@ -215,11 +215,11 @@ pub struct HouseholdMember {
     pub requests: Vec<MemberRequest>,
     /// What they may watch.
     pub access: MemberAccess,
-    /// When the media server last saw them. Absent where nobody has ever signed in,
-    /// which is exactly the unclaimed invitations.
+    /// When the media server last saw them. Absent where nobody has ever signed in.
     pub last_seen: Option<crate::instant::Instant>,
     /// Whether somebody has set a password on the account. False is an invitation
-    /// nobody has taken up rather than a member who is not here.
+    /// nobody has taken up, or an account lemonfiber did not offer, told apart by
+    /// `standing`.
     pub claimed: bool,
     /// Where the account stands: an invitation still out or run out, a member who can
     /// sign in, or one switched off.
