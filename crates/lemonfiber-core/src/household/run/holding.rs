@@ -15,11 +15,14 @@
 //! asking would put the disk's refusal into the words of a limit and send a household off
 //! to raise one — the one move that cannot help.
 //!
-//! **What was taken is written down, because giving it back is not a grant.** What a
+//! **What is taken is written down first, because giving it back is not a grant.** What a
 //! household may ask for is the operator's to decide and not this program's, so what goes
 //! back is the number that came off and nothing else: a member who could only ask for the
-//! higher quality gets that, and a permission the operator narrowed meanwhile stays
-//! narrowed.
+//! higher quality gets that. It is read and written down before anything is taken, so a call
+//! that was carried out and never answered leaves nobody held back with nothing to say so;
+//! and where it cannot be read or written down, nothing is taken. Somebody who may ask for
+//! anything as it would go back is left as they are, since nothing was taken from them, or
+//! the operator has decided since.
 //!
 //! **It lets go on the reading it holds on, and on no other.** This program has no clock;
 //! the sweeps it does happen on the way past a command somebody typed. A house whose disk
@@ -53,11 +56,16 @@ const STILL_HELD: &str = "the request service would not give the household back 
                           may ask for now that there is room, so somebody may still find \
                           they cannot ask — read the household again once it answers";
 
-/// What is said where what is held back could not be written down beside the settings.
-const NOT_WRITTEN_DOWN: &str = "what the disk is holding back could not be written down \
-                                beside the settings, so the next reading will work from an \
-                                older answer — check in the request service that everybody \
-                                who should be able to ask still can";
+/// What is said where what is about to be taken could not be written down beside the settings.
+const NOT_WRITTEN_DOWN: &str = "what the household may ask for could not be written down \
+                                beside the settings, so nobody was held back while the disk \
+                                has no room, and something may still be asked for that \
+                                cannot be fetched — check that lemonfiber can write there";
+
+/// What is said where who was let go could not be written down beside the settings.
+const NOT_FORGOTTEN: &str = "who the disk is holding back could not be written down beside \
+                             the settings, so the next reading will work from an older \
+                             answer — check that lemonfiber can write there";
 
 /// Hold the household back or let it go, according to where the disk stands.
 ///
@@ -75,22 +83,24 @@ pub(super) async fn as_the_disk_stands(
         return Vec::new();
     }
     let was: HeldBack = record::beside(ctx, NAME);
-    let (now, mut said) = if no_room {
-        taking_away(requests, members, was.clone()).await
+    if no_room {
+        taking_away(ctx, requests, members, was).await
     } else {
-        giving_back(requests, was.clone()).await
-    };
-    // Written only where it changed. This runs on every reading of the household, and a
-    // file rewritten on every glance is one a backup and a watcher both see move for
-    // nothing.
-    if now != was {
-        said.extend(
-            record::keep(targets::beside_env(ctx, NAME).as_deref(), &now)
-                .err()
-                .map(|_| Obstacle::new(UNRECORDED, NOT_WRITTEN_DOWN)),
-        );
+        giving_back(ctx, requests, was).await
     }
-    said
+}
+
+/// Write `now` down in place of `was`, and say so with `unkept` where that failed.
+///
+/// Written only where it changed. This runs on every reading of the household, and a file
+/// rewritten on every glance is one a backup and a watcher both see move for nothing.
+fn kept(ctx: &Ctx, was: &HeldBack, now: &HeldBack, unkept: &'static str) -> Option<Obstacle> {
+    if now == was {
+        return None;
+    }
+    record::keep(targets::beside_env(ctx, NAME).as_deref(), now)
+        .err()
+        .map(|_| Obstacle::new(UNRECORDED, unkept))
 }
 
 /// Hold back the media server's `members`, just linked, where the disk has no room.
@@ -113,53 +123,80 @@ pub(crate) async fn once_linked(ctx: &Ctx, requests: &dyn intake::Fills, members
     let _ = as_the_disk_stands(ctx, requests, &linked, true, ctx.dry_run).await;
 }
 
-/// Take the asking from everybody who still has it, adding what came off to the record.
+/// Take the asking from everybody who still has it, what each may ask for written down first.
 ///
-/// Merged into what is already written down rather than replacing it: this runs again on
-/// every reading while the disk stays full, and the second run finds nothing left to take
-/// from anybody the first took from.
+/// Merged into what is already written down: this runs again on every reading while the disk
+/// stays full, and the second run finds nothing left to take from anybody the first took
+/// from. What somebody may ask for now takes the place of an older line about them, since the
+/// operator has decided it since.
 async fn taking_away(
+    ctx: &Ctx,
     requests: &dyn Approving,
     members: &[&str],
-    mut held: HeldBack,
-) -> (HeldBack, Vec<Obstacle>) {
+    was: HeldBack,
+) -> Vec<Obstacle> {
     let mut said = Vec::new();
+    let mut held = was.clone();
+    let mut asking = Vec::new();
     for member in members {
-        match requests.hold_requests(member).await {
-            Ok(came_off) if came_off.anything() => {
-                *held.entry((*member).to_owned()).or_default() |= came_off.taken;
+        match requests.may_ask(member).await {
+            Ok(may) if may.anything() => {
+                held.insert((*member).to_owned(), may.taken);
+                asking.push(*member);
             }
             // Nothing to take is nobody held back: an owner, whose permissions this
             // service reads past anyway, and somebody already held back on an earlier
-            // reading. Writing either down would be a line to give something back to
-            // that was never taken.
+            // reading, whose line stays as it is.
+            Ok(_) => {}
+            Err(_) => said.push(Obstacle::new(UNREACHABLE, STILL_ASKING)),
+        }
+    }
+    if let Some(unkept) = kept(ctx, &was, &held, NOT_WRITTEN_DOWN) {
+        said.dedup();
+        said.push(unkept);
+        return said;
+    }
+    let mut taken = held.clone();
+    for member in asking {
+        match requests.hold_requests(member).await {
+            Ok(came_off) if came_off.anything() => {
+                taken.insert(member.to_owned(), came_off.taken);
+            }
             Ok(_) => {}
             Err(_) => said.push(Obstacle::new(UNREACHABLE, STILL_ASKING)),
         }
     }
     said.dedup();
-    (held, said)
+    said.extend(kept(ctx, &held, &taken, NOT_FORGOTTEN));
+    said
 }
 
-/// Give everybody back exactly what was taken, and forget those who got it.
+/// Give everybody back exactly what was taken, and forget those who got it and those who may
+/// ask for something as it is.
 ///
 /// Whoever the service would not answer for keeps their line, so the next reading tries
 /// again rather than leaving somebody unable to ask for good.
-async fn giving_back(requests: &dyn Approving, held: HeldBack) -> (HeldBack, Vec<Obstacle>) {
+async fn giving_back(ctx: &Ctx, requests: &dyn Approving, was: HeldBack) -> Vec<Obstacle> {
     let mut still = HeldBack::new();
     let mut said = Vec::new();
-    for (member, taken) in held {
-        if requests
-            .release_requests(&member, Holding { taken })
-            .await
-            .is_err()
-        {
-            still.insert(member, taken);
+    for (member, taken) in &was {
+        let given = match requests.may_ask(member).await {
+            Ok(may) if may.anything() => Ok(()),
+            Ok(_) => {
+                requests
+                    .release_requests(member, Holding { taken: *taken })
+                    .await
+            }
+            Err(failure) => Err(failure),
+        };
+        if given.is_err() {
+            still.insert(member.clone(), *taken);
             said.push(Obstacle::new(UNREACHABLE, STILL_HELD));
         }
     }
     said.dedup();
-    (still, said)
+    said.extend(kept(ctx, &was, &still, NOT_FORGOTTEN));
+    said
 }
 
 #[cfg(test)]
