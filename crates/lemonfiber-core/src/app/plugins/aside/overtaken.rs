@@ -40,6 +40,32 @@ pub(crate) fn overtaken(ctx: &Ctx) -> Result<Vec<SetAside>, Box<Problem>> {
     Ok(moved)
 }
 
+/// Everything a restore of everything moved out of the way that is still here, by where it is.
+///
+/// # Errors
+///
+/// Where the directory it lies in is there and cannot be read.
+pub(crate) fn left_aside(ctx: &Ctx) -> std::io::Result<Vec<SetAside>> {
+    let entries = match super::root(ctx).map(std::fs::read_dir) {
+        None => return Ok(Vec::new()),
+        Some(Err(why)) if why.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Some(entries) => entries?,
+    };
+    let mut left: Vec<SetAside> = entries
+        .flatten()
+        .filter_map(|one| {
+            let name = one.file_name().to_string_lossy().into_owned();
+            let (plugin, _) = name.split_once(LEFT)?;
+            Some(SetAside {
+                plugin: plugin.to_owned(),
+                at: one.path().display().to_string(),
+            })
+        })
+        .collect();
+    left.sort_by(|one, two| one.at.cmp(&two.at));
+    Ok(left)
+}
+
 /// `refused`, a restore that failed once it had overwritten something, saying where what each
 /// update that was cut off kept still is.
 pub(crate) fn still_kept(ctx: &Ctx, mut refused: Box<Problem>) -> Box<Problem> {
