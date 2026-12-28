@@ -2,22 +2,17 @@
 //!
 //! An invitation is an account with no password on it: made by the operator, claimed by
 //! whoever sets the first password, and taken back if nobody does. The account itself is
-//! the media server's; **when it was offered** is written down here as well, because the
-//! server's own record of it cannot be relied on to still hold it.
+//! the media server's; **that it was offered, and when**, is written down here.
 //!
-//! **An invitation nobody can date has run out.** The server's record of when an account
-//! was made is bounded — it keeps a month, and a read of it is cut at a few hundred entries
-//! — and anybody on the network can push an entry out of it by getting a password wrong
-//! often enough. An account that fell out of it would otherwise stand claimable for as long
-//! as nobody noticed. So the date comes first from what this program recorded when it made
-//! the offer, then from what the server still remembers, and an unclaimed account neither
-//! can date is treated as expired: the direction to err in, since what is at stake either
-//! way is an account nobody has claimed.
+//! **Only an account this program wrote down offering is an invitation.** The household is
+//! the media server's, and an account with no password on it may be one somebody made there
+//! by hand, or a member's who took their password off. Those are theirs: they are never
+//! dated here, never run out and are never taken back, and the operator is told about them.
+//! A record that cannot be read names nobody, and so takes nothing back.
 //!
-//! **An invitation is dated by whenever it was last offered**, which is not always when
-//! the account was made. A reset returns an existing account to having no password, and
-//! that is the account being offered again — months after it was created. So the latest
-//! of every date on record is the one taken.
+//! **What the media server remembers can only keep an account.** Its record says when a
+//! password moved on an account. One that moved after the offer was made means somebody has
+//! had the account since, so it is no longer the one that was offered.
 //!
 //! **What running out costs depends on whose account it is.** An offer nobody ever took
 //! up is an account with nothing on it, and it is removed. An account somebody has been
@@ -35,14 +30,15 @@ use crate::ports::service::{Invited, Member};
 /// How long an invitation stands before it is withdrawn.
 pub(crate) const HOURS_TO_CLAIM: i64 = 48;
 
-/// How far back the server's record is read when dating invitations.
+/// How far back the server's record is read for passwords moved since an offer.
 ///
-/// **This is not the same moment as [`HOURS_TO_CLAIM`] and must be longer.** The
-/// server answers with what happened *since* the moment it is given, and the
-/// invitations being looked for are the ones already past their window — so
-/// reading from the same moment they are judged against returns only the ones
-/// still standing, and every older one would read as undated.
+/// Longer than [`HOURS_TO_CLAIM`], because the offers judged against it are the ones
+/// already past their window.
 pub(crate) const HOURS_OF_RECORD: i64 = 24 * 30;
+
+/// How long after an offer is written down the media server may still record making it, in
+/// seconds: a reset is written down first and takes the password off after.
+const SECONDS_TO_SETTLE: u64 = 5 * 60;
 
 pub(crate) use crate::config::paths::INVITATIONS as RECORD;
 
@@ -69,20 +65,21 @@ pub(crate) struct Offer {
     pub(crate) claim: Option<lemonfiber_sidecar::TokenHash>,
 }
 
-/// An account nobody has claimed, with when it was offered where that is known.
+/// An account with no password on it, with when this program offered it where it did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Offered {
     /// The account it is about.
     pub member: Member,
-    /// When it was offered, absent where nothing records it.
+    /// When this program offered it, absent where it did not, or where a password has moved
+    /// on the account since.
     pub at: Option<Instant>,
 }
 
-/// The invitations among a household: the accounts somebody could still claim.
+/// The accounts of a household anybody could sign in to with no password, each with the
+/// offer it stands under where it stands under one.
 ///
-/// A claimed account is a member, not an invitation. Neither is one that is switched off,
-/// which nobody can sign in to and so nobody can claim; nor the administrator, which is
-/// the account this program signs in as and is never offered to anybody.
+/// An account that is switched off is not among them, because nobody can sign in to it, nor
+/// the administrator, which is never offered to anybody.
 #[must_use]
 pub(crate) fn offered(
     household: Vec<Member>,
@@ -93,18 +90,24 @@ pub(crate) fn offered(
         .into_iter()
         .filter(|member| !member.claimed && !member.access.disabled && !member.access.administrator)
         .map(|member| {
-            // The **latest** of them, not the first: an account carries a record of being
-            // made and one for every time a password moved off it, and what dates the
-            // invitation is whichever happened last.
-            let at = invited
-                .iter()
-                .filter(|record| record.member == member.id)
-                .filter_map(|record| record.at)
-                .chain(offers.get(&member.id).map(|offer| offer.offered))
-                .max();
+            let at = offers
+                .get(&member.id)
+                .map(|offer| offer.offered)
+                .filter(|at| !moved_since(invited, &member.id, *at));
             Offered { member, at }
         })
         .collect()
+}
+
+/// Whether the media server records a password moving on account `id` after it was offered
+/// at `at`.
+fn moved_since(invited: &[Invited], id: &str, at: Instant) -> bool {
+    let settled = at.later(SECONDS_TO_SETTLE);
+    invited
+        .iter()
+        .filter(|record| record.member == id)
+        .filter_map(|record| record.at)
+        .any(|moved| moved > settled)
 }
 
 /// The invitations that have run out, and what becomes of each.
@@ -123,14 +126,12 @@ impl Spent {
     }
 }
 
-/// The invitations that have run out: offered before `cutoff`, or never dated at all.
-///
-/// An invitation carrying no date here is one nothing could date.
+/// The invitations that have run out: the ones this program offered before `cutoff`.
 #[must_use]
 pub(crate) fn run_out(offered: &[Offered], cutoff: Instant) -> Spent {
     let mut spent = Spent::default();
     for invitation in offered {
-        if invitation.at.is_some_and(|at| at >= cutoff) {
+        if invitation.at.is_none_or(|at| at >= cutoff) {
             continue;
         }
         if invitation.member.last_seen.is_some() {

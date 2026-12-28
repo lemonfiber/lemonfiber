@@ -8830,7 +8830,7 @@
             "description": "What they may ask for, and what their period has left of it.\n\nAbsent where the request service holds no account for them, and where it could\nnot be asked — an unread answer is not an unlimited member, and reporting one as\nthe other would tell an operator their quota was never applied."
           },
           "claimed": {
-            "description": "Whether somebody has set a password on the account. False is an invitation\nnobody has taken up rather than a member who is not here.",
+            "description": "Whether somebody has set a password on the account. False is an invitation\nnobody has taken up, or an account lemonfiber did not offer, told apart by\n`standing`.",
             "type": "boolean"
           },
           "last_seen": {
@@ -8842,7 +8842,7 @@
                 "type": "null"
               }
             ],
-            "description": "When the media server last saw them. Absent where nobody has ever signed in,\nwhich is exactly the unclaimed invitations."
+            "description": "When the media server last saw them. Absent where nobody has ever signed in."
           },
           "name": {
             "description": "The member, by the name their account is held under.",
@@ -11388,7 +11388,7 @@
           },
           {
             "const": "active",
-            "description": "Claimed, and able to sign in.",
+            "description": "A member, or an account nobody has claimed that is no invitation of lemonfiber's.",
             "type": "string"
           },
           {

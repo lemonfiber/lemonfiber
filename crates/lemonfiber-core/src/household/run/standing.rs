@@ -8,8 +8,8 @@
 //!
 //! Apart from the reading because it is the one part of it that reads the household's
 //! invitations the way an offer does — the same dates, the same window, the same rule that
-//! an invitation nothing can date has run out — and a second copy of that rule here would
-//! be one able to call an invitation standing that the next offer takes back.
+//! only an account this program offered is an invitation — and a second copy of that rule
+//! here would be one able to call an invitation standing that the next offer takes back.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,10 +21,13 @@ use crate::model::MemberStanding;
 use crate::ports::service::{Access, Member};
 
 /// Where the invitations of a household stand, by the account's id.
+#[derive(Debug, Default)]
 pub(super) struct Invitations {
     /// The ones that ran out, read before any was taken back, so this reading still says
     /// what it found.
     pub(super) expired: BTreeSet<String>,
+    /// The accounts with no password that are no invitation of this program's.
+    pub(super) open: BTreeSet<String>,
     /// The ones the invitee declined.
     pub(super) declined: BTreeSet<String>,
     /// The accounts the decline service removed when their window closed, as they are
@@ -39,17 +42,31 @@ pub(super) async fn invitations(
     accounts: &[Member],
     findings: &mut Vec<String>,
 ) -> Invitations {
-    let spent = expired(ctx, server, accounts, findings).await;
+    let Judged { spent, mut open } = judged(ctx, server, accounts, findings).await;
     let declined = declined(ctx, server, accounts, findings).await;
     let offers: Offers = crate::app::record::beside(ctx, RECORD);
     let removed = crate::app::invite::declining::removed_at_lapse(ctx, &offers).await;
     close_taken_up(ctx, accounts, &removed);
+    open.retain(|id| !declined.contains(id));
+    findings.extend(
+        accounts
+            .iter()
+            .filter(|account| open.contains(&account.id))
+            .map(left_open),
+    );
+    findings.extend(
+        accounts
+            .iter()
+            .filter(|one| runs_it_openly(one))
+            .map(run_openly),
+    );
     taken_back(ctx, server, &spent, &declined, findings).await;
     let mut expired: BTreeSet<String> = spent.every().map(|gone| gone.member.id.clone()).collect();
     expired.extend(switched_off_at_lapse(accounts, &offers, ctx.stamp()));
     expired.extend(removed.keys().cloned());
     Invitations {
         expired,
+        open,
         declined,
         removed: listed_as_removed(accounts, removed),
     }
@@ -94,32 +111,79 @@ fn listed_as_removed(accounts: &[Member], removed: BTreeMap<String, String>) -> 
         .collect()
 }
 
-/// The invitations among these accounts that have run out.
+/// What was read of the accounts with no password.
+#[derive(Default)]
+struct Judged {
+    /// The invitations that have run out.
+    spent: Spent,
+    /// The accounts that are no invitation of this program's.
+    open: BTreeSet<String>,
+}
+
+/// The accounts with no password, judged against what this program offered.
 ///
-/// Read only where there is an invitation to judge. Where the media server's record of
-/// when accounts were made will not answer, nothing is called run out and the reading
-/// says why: undated is what an unread record would make of every invitation, and that
-/// is not what anybody found.
-async fn expired(
+/// Read only where there is one to judge. Where the media server's record of when passwords
+/// moved will not answer, nothing is called run out and the reading says why: that record is
+/// what tells an account still as it was offered from one somebody has had since.
+async fn judged(
     ctx: &Ctx,
     server: &dyn crate::ports::service::Household,
     accounts: &[Member],
     findings: &mut Vec<String>,
-) -> Spent {
+) -> Judged {
     if accounts.iter().all(|account| account.claimed) {
-        return Spent::default();
+        return Judged::default();
     }
-    let Ok(records) = server.when_invited(ctx.hours_ago(HOURS_OF_RECORD)).await else {
+    let offers: Offers = crate::app::record::beside(ctx, RECORD);
+    let records = server.when_invited(ctx.hours_ago(HOURS_OF_RECORD)).await;
+    let waiting = offered(
+        accounts.to_vec(),
+        records.as_deref().unwrap_or_default(),
+        &offers,
+    );
+    let spent = if records.is_ok() {
+        run_out(&waiting, ctx.hours_ago(HOURS_TO_CLAIM))
+    } else {
         findings.push(
             "when the invitations were offered could not be read, so none of them is shown \
              as run out"
                 .to_owned(),
         );
-        return Spent::default();
+        Spent::default()
     };
-    let offers: Offers = crate::app::record::beside(ctx, RECORD);
-    let waiting = offered(accounts.to_vec(), &records, &offers);
-    run_out(&waiting, ctx.hours_ago(HOURS_TO_CLAIM))
+    let open = waiting
+        .into_iter()
+        .filter(|one| one.at.is_none())
+        .map(|one| one.member.id)
+        .collect();
+    Judged { spent, open }
+}
+
+/// What the operator is told of an account nobody has claimed that is no invitation of this
+/// program's.
+fn left_open(account: &Member) -> String {
+    let name = &account.name;
+    format!(
+        "nobody has claimed {name}'s account, and lemonfiber has no invitation out for it, so \
+         it leaves the account as it is. Where people sign in to the media server with a \
+         password, this account has none, and anybody who knows the name can sign in as \
+         {name}: set a password for it in the media server, reissue {name} so that whoever \
+         holds the account sets one, or remove {name} if nobody uses it"
+    )
+}
+
+/// Whether this account administers the media server with no password on it.
+const fn runs_it_openly(account: &Member) -> bool {
+    account.access.administrator && !account.claimed && !account.access.disabled
+}
+
+/// What the operator is told of an administrator with no password.
+fn run_openly(account: &Member) -> String {
+    let name = &account.name;
+    format!(
+        "{name} administers the media server and has no password, so anybody who knows the name \
+         can change everything on it. Set a password for {name} in the media server"
+    )
 }
 
 /// Take back the invitations that have run out, the way an offer sweeps them, and say
@@ -155,16 +219,12 @@ async fn taken_back(
             .cloned()
             .collect(),
     };
-    let taken = crate::app::invite::standing::take_back(server, &due).await;
-    for gone in due.every() {
-        let name = &gone.member.name;
-        if !taken.withdrawn.contains(name) && !taken.suspended.contains(name) {
-            findings.push(format!(
-                "{name}'s invitation ran out and could not be taken back, so it can still \
-                 be claimed"
-            ));
-        }
-    }
+    let taken = crate::app::invite::standing::take_back(ctx, server, &due).await;
+    findings.extend(taken.refused.into_iter().map(|name| {
+        format!(
+            "{name}'s invitation ran out and could not be taken back, so it can still be claimed"
+        )
+    }));
 }
 
 /// Take off the record every offer seen taken up while it still stood.
@@ -223,26 +283,22 @@ async fn declined(
     declined
 }
 
-/// Where this account stands, given which invitations have run out and which were
-/// declined.
+/// Where this account stands, given where the household's invitations do.
 ///
 /// Declined first, because the person said so and the account is kept for that reason:
 /// switched off by the decline service, or about to be. Then run out, because an
 /// invitation taken back at its lapse is switched off or gone and is still one nobody
 /// took up. Then switched off, because it overrides the rest: an account nobody can sign
-/// in to is neither a member who can nor an invitation somebody could take up.
-pub(super) fn standing(
-    account: &Member,
-    expired: &BTreeSet<String>,
-    declined: &BTreeSet<String>,
-) -> MemberStanding {
-    if !account.claimed && declined.contains(&account.id) {
+/// in to is neither a member who can nor an invitation somebody could take up. An account
+/// with no password that is no invitation is one its holder signs in to as it is.
+pub(super) fn standing(account: &Member, among: &Invitations) -> MemberStanding {
+    if !account.claimed && among.declined.contains(&account.id) {
         MemberStanding::Declined
-    } else if !account.claimed && expired.contains(&account.id) {
+    } else if !account.claimed && among.expired.contains(&account.id) {
         MemberStanding::Expired
     } else if account.access.disabled {
         MemberStanding::Suspended
-    } else if account.claimed {
+    } else if account.claimed || account.access.administrator || among.open.contains(&account.id) {
         MemberStanding::Active
     } else {
         MemberStanding::Invited

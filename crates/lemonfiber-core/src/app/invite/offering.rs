@@ -4,7 +4,7 @@
 //! way it came: a new account, an expired one offered again, and a reset. **Both happen
 //! before the offer is handed back**, and a failure at either refuses it. The message the
 //! operator is about to send promises a window and an account somebody can sign in to, and
-//! an offer this program cannot date is one the next sweep treats as already run out.
+//! an offer this program did not write down is one no sweep ever takes back.
 
 use crate::app::Ctx;
 use crate::invitation::{recorded, Offer, HOURS_TO_CLAIM, RECORD};
@@ -68,8 +68,8 @@ pub(super) fn unrecorded(name: &str) -> crate::error::Problem {
         format!(
             "when {name} was offered an account could not be written down, so it was not offered"
         ),
-        "An invitation runs out a set time after it is offered, and one this machine has no \
-         date for is taken back the next time anybody is invited",
+        "An invitation runs out a set time after it is offered, and lemonfiber takes back only \
+         the ones it wrote down, so this one would have stood open until somebody noticed",
         crate::error::Remedy::new(
             "Check the configuration directory can be written, then run this again",
         ),

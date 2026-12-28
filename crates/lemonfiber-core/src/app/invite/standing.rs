@@ -6,8 +6,12 @@
 //! again, and which accounts have run past their window decides what the run sweeps away
 //! on its way through.
 
+use std::collections::BTreeSet;
+
 use crate::app::Ctx;
-use crate::invitation::{offered, run_out, Offers, Spent, HOURS_OF_RECORD, HOURS_TO_CLAIM, RECORD};
+use crate::invitation::{
+    offered, run_out, Offered, Offers, Spent, HOURS_OF_RECORD, HOURS_TO_CLAIM, RECORD,
+};
 use crate::model::InvitationStanding;
 use crate::ports::service::Member;
 
@@ -48,12 +52,10 @@ pub(crate) fn already_here<'a>(held: &'a Held, name: &str) -> Option<&'a Member>
 
 /// Whether offering this account again starts its window afresh.
 ///
-/// It does where the window has run out, and where the account is switched off: a
-/// suspended one is kept for exactly this, and an offer that left it switched off would
-/// send somebody an address they cannot sign in at.
+/// It does unless an offer of this program's still stands on it: where the window has run
+/// out, where the account is one this program never offered, and where it is switched off.
 pub(crate) fn renews(held: &Held, member: &Member) -> bool {
-    !member.claimed
-        && (member.access.disabled || held.spent.every().any(|gone| gone.member.id == member.id))
+    !member.claimed && !held.standing.contains(&member.id)
 }
 
 /// What the media server holds right now, as this command needs to see it.
@@ -62,6 +64,8 @@ pub(crate) struct Held {
     pub(crate) household: Vec<Member>,
     /// The invitations among them that have run out.
     pub(crate) spent: Spent,
+    /// The accounts an offer of this program's still stands on.
+    pub(crate) standing: BTreeSet<String>,
     /// What this program recorded offering.
     pub(crate) offers: Offers,
 }
@@ -70,69 +74,114 @@ pub(crate) struct Held {
 ///
 /// Best-effort: a media server that will not answer is not a reason to refuse the
 /// invitation the operator asked for. The sweep runs again next time. **Neither half is
-/// read without the other**, because an invitation the server's record could not be read
-/// for would be one this program had no date for, and an undated invitation is one that
-/// has run out.
+/// read without the other**, because the server's record is what tells an account still as
+/// it was offered from one somebody has had since.
 ///
 /// **Reading and acting are separate** so that a rehearsal can do the first without
 /// the second — the whole of what `--dry-run` promises is that the second does not
 /// happen, and a sweep that removed accounts on the way to saying what it would do
 /// would be the flag doing the damage it exists to prevent.
 pub(crate) async fn held(ctx: &Ctx, server: &dyn crate::ports::service::Household) -> Held {
-    let cutoff = ctx.hours_ago(HOURS_TO_CLAIM);
-    let since = ctx.hours_ago(HOURS_OF_RECORD);
     let offers: Offers = crate::app::record::beside(ctx, RECORD);
-    let (Ok(household), Ok(records)) = (server.household().await, server.when_invited(since).await)
-    else {
+    let Some((household, waiting)) = waiting(ctx, server, &offers).await else {
         return Held {
             household: Vec::new(),
             spent: Spent::default(),
+            standing: BTreeSet::new(),
             offers,
         };
     };
     // A declined invitation is kept until the operator acts on it, so the sweep goes
     // around it, as it does around the one being offered.
     let declined = super::declining::declined(ctx, &offers).await;
-    let waiting: Vec<_> = offered(household.clone(), &records, &offers)
+    let cutoff = ctx.hours_ago(HOURS_TO_CLAIM);
+    let standing = waiting
+        .iter()
+        .filter(|one| one.at.is_some_and(|at| at >= cutoff))
+        .map(|one| one.member.id.clone())
+        .collect();
+    let undeclined: Vec<_> = waiting
         .into_iter()
-        .filter(|invitation| !declined.contains(&invitation.member.id))
+        .filter(|one| !declined.contains(&one.member.id))
         .collect();
     Held {
         household,
-        spent: run_out(&waiting, cutoff),
+        spent: run_out(&undeclined, cutoff),
+        standing,
         offers,
     }
 }
 
+/// Everybody the media server holds, and the accounts among them with no password, judged
+/// against `offers`. Nothing where either of its two readings did not answer.
+async fn waiting(
+    ctx: &Ctx,
+    server: &dyn crate::ports::service::Household,
+    offers: &Offers,
+) -> Option<(Vec<Member>, Vec<Offered>)> {
+    let household = server.household().await.ok()?;
+    let records = server
+        .when_invited(ctx.hours_ago(HOURS_OF_RECORD))
+        .await
+        .ok()?;
+    let waiting = offered(household.clone(), &records, offers);
+    Some((household, waiting))
+}
+
 /// What the sweep did, account by account.
+#[derive(Debug, Default)]
 pub(crate) struct Taken {
     /// The offers nobody took up, removed.
     pub(crate) withdrawn: Vec<String>,
     /// The accounts somebody had been in, switched off and kept.
     pub(crate) suspended: Vec<String>,
+    /// The ones that ran out and are still there: the media server would not take them back,
+    /// or would not say how they stand now.
+    pub(crate) refused: Vec<String>,
 }
 
 /// Take back the invitations that have run out, naming the ones actually taken.
 ///
-/// A server that refuses one is not reported as having given it back: the operator
-/// reads this list as what is gone.
+/// **Judged again just before**, on what the media server and this program's own record
+/// hold now: an account claimed, signed in to or offered again since `spent` was read is
+/// treated as it stands now. A server that refuses one is not reported as having given it
+/// back: the operator reads this list as what is gone.
 pub(crate) async fn take_back(
+    ctx: &Ctx,
     server: &dyn crate::ports::service::Household,
     spent: &Spent,
 ) -> Taken {
-    let mut taken = Taken {
-        withdrawn: Vec::new(),
-        suspended: Vec::new(),
-    };
-    for invitation in &spent.withdrawn {
-        if server.withdraw(&invitation.member.id).await.is_ok() {
-            taken.withdrawn.push(invitation.member.name.clone());
-        }
+    let mut taken = Taken::default();
+    if spent.every().next().is_none() {
+        return taken;
     }
-    for invitation in &spent.suspended {
-        if server.suspend(&invitation.member.id).await.is_ok() {
-            taken.suspended.push(invitation.member.name.clone());
-        }
+    let offers: Offers = crate::app::record::beside(ctx, RECORD);
+    let Some((_, waiting)) = waiting(ctx, server, &offers).await else {
+        taken.refused = spent.every().map(|gone| gone.member.name.clone()).collect();
+        return taken;
+    };
+    let due: Vec<_> = waiting
+        .into_iter()
+        .filter(|one| spent.every().any(|gone| gone.member.id == one.member.id))
+        .collect();
+    let now = run_out(&due, ctx.hours_ago(HOURS_TO_CLAIM));
+    for Offered { member, .. } in now.withdrawn {
+        let done = server.withdraw(&member.id).await.is_ok();
+        let said = if done {
+            &mut taken.withdrawn
+        } else {
+            &mut taken.refused
+        };
+        said.push(member.name);
+    }
+    for Offered { member, .. } in now.suspended {
+        let done = server.suspend(&member.id).await.is_ok();
+        let said = if done {
+            &mut taken.suspended
+        } else {
+            &mut taken.refused
+        };
+        said.push(member.name);
     }
     taken
 }
