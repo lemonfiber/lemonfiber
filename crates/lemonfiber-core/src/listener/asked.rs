@@ -22,17 +22,20 @@ const REACHING: &str = "whether a service reaches the core";
 const UNREACHED: i64 = 1;
 
 /// The certificate the listener presents: the web interface's, made where none is kept,
-/// though not on a rehearsal.
+/// and on a rehearsal one written down nowhere.
 ///
 /// # Errors
 ///
 /// Why there is none.
 pub(super) fn certificate(ctx: &Ctx) -> Result<Kept, String> {
-    if ctx.dry_run {
-        return presented(ctx);
-    }
-    crate::certificate::kept_or_made(ctx.seams.confined.as_ref(), kept_in(ctx)?)
-        .map_err(|why| unread(&why))
+    let (confined, kept_in) = (ctx.seams.confined.as_ref(), kept_in(ctx)?);
+    let certificate = if ctx.dry_run {
+        crate::certificate::kept(confined, kept_in)
+            .and_then(|kept| kept.map_or_else(crate::certificate::unwritten, Ok))
+    } else {
+        crate::certificate::kept_or_made(confined, kept_in)
+    };
+    certificate.map_err(|why| unread(&why))
 }
 
 /// The certificate the listener presents where one was made, and nothing made otherwise.

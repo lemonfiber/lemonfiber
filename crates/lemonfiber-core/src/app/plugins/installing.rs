@@ -117,8 +117,7 @@ pub(super) async fn install(
     let stack_manifest = writing::stack_manifest(ctx)?;
     let (mut would, named) = settled(&stack_manifest, held.installed(), &read, path, from, stamp);
     let trusted = crate::plugin::first_party::TRUSTED;
-    let granting = super::granting::asked(ctx, &stack_manifest, held.installed(), &would, trusted);
-    would.granted = super::granting::approved(&granting, Some(stamp));
+    would.granted = asking(ctx, &stack_manifest, &held, &would, stamp);
     let mut after = beside(&held, &would, &named)?;
     admitted(&would, held.installed(), &stack_manifest)?;
 
@@ -135,8 +134,7 @@ pub(super) async fn install(
     let changes = crate::plugin::changes(&planned);
     let offer = offering::installing(&read.digest, &would, &changes, &wiring);
     let (acting, taking) = offering::answered(ctx, consent, &would, &offer, &offering::INSTALLING)?;
-    let mut stated = crate::plugin::proofs(&read.manifest);
-    let mut waiting = Vec::new();
+    let (mut stated, mut waiting) = (crate::plugin::proofs(&read.manifest), Vec::new());
     if acting {
         (would.granted, would.declined) =
             super::granting::decided(&would.plugin, &would.granted, consent, Some(stamp));
@@ -260,6 +258,20 @@ pub(super) async fn install(
         agreement: Some(offer),
         ..Installs::default()
     })
+}
+
+/// Every grant `would` asks for beside what `held` records, as approving it at `stamp` records
+/// it.
+fn asking(
+    ctx: &Ctx,
+    stack: &lemonfiber_manifest::Manifest,
+    held: &Register,
+    would: &Installed,
+    stamp: crate::instant::Instant,
+) -> Vec<crate::plugin::Grant> {
+    let trusted = crate::plugin::first_party::TRUSTED;
+    let asked = super::granting::asked(ctx, stack, held.installed(), would, trusted);
+    super::granting::approved(&asked, Some(stamp))
 }
 
 /// Keep `after`, which holds `would`, as the record, and nothing more of what its install kept

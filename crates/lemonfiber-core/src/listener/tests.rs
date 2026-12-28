@@ -15,7 +15,7 @@ use crate::app::Ctx;
 use crate::certificate::Kept;
 use crate::config::Settings;
 use crate::platform::Environment;
-use crate::ports::program::{Ended, Ran, Unran};
+use crate::ports::program::{Ran, Unran};
 
 /// The address the engine of these cases gives this machine.
 pub(super) const GATEWAY: Ipv4Addr = Ipv4Addr::new(172, 17, 0, 1);
@@ -384,14 +384,6 @@ fn it_is_bound_where_containers_reach_this_machine_and_nowhere_else() {
 fn nothing_is_kept_where_there_is_nowhere_to_keep_it() {
     let ctx = crate::test_support::a_context().build();
     assert!(opening(&ctx).is_err_and(|why| why.contains("configuration directory")));
-}
-
-/// The run a proof answers with, for the cases that script one ending.
-pub(super) fn ended(status: i64) -> Result<Ran, Unran> {
-    Ok(Ran {
-        ended: Ended::Exited(status),
-        stdout: b"it is given two\n".to_vec(),
-    })
 }
 
 /// A run with no sockets of its own says so, and answers that nothing it could serve is

@@ -32,7 +32,7 @@ async fn it_answers_while_a_run_serves_it_and_names_the_command_where_none_does(
     );
 
     keep(&ctx, &mut |kept| {
-        kept.refused = Some("the reason".to_owned())
+        kept.refused = Some("the reason".to_owned());
     });
     assert!(answers(&ctx)
         .await
@@ -59,14 +59,15 @@ async fn asking_and_rehearsing_make_no_certificate() {
 
     assert!(answers(&ctx).await.is_err_and(|why| why.contains(unmade)));
     assert!(reached(&ctx).is_err_and(|why| why.contains(unmade)));
-    assert!(pinned(&ctx.clone().rehearsing()).is_err_and(|why| why.contains(unmade)));
+    let rehearsed = pinned(&ctx.clone().rehearsing());
+    assert!(rehearsed.is_ok_and(|pin| pin.len() == 64));
     let directory = ctx.settings.companion.clone().unwrap_or_default();
     assert!(!directory
         .join(crate::certificate::own().certificate)
         .exists());
 
     assert!(pinned(&ctx).is_ok());
-    assert!(pinned(&ctx.clone().rehearsing()).is_ok());
+    assert_eq!(pinned(&ctx.clone().rehearsing()), pinned(&ctx));
 }
 
 #[test]
