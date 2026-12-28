@@ -133,13 +133,13 @@ pub struct Reached {
 /// rest: those are set aside and reported together at the end, so everything this
 /// reversal can undo is undone first.
 ///
-/// `already` carries the ones an earlier step — [`reconfigured`] — could not reach, so an
+/// `already` carries the ones an earlier step — `reconfigured` — could not reach, so an
 /// operator is told about every change still standing in one sentence rather than learning
 /// about them a service at a time.
 ///
 /// A setting that no longer holds what the change put there is left exactly as it is,
 /// and named at the end alongside those. It is the rule a repair keeps on the way out —
-/// [`crate::repair::may_put_back`] — kept on the way back: a reversal that wrote its old
+/// `crate::repair::may_put_back` — kept on the way back: a reversal that wrote its old
 /// value over one the operator has chosen since would be taking away a decision made
 /// after the repair it is undoing.
 ///

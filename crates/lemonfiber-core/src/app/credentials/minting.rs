@@ -221,10 +221,10 @@ async fn replaced(
         return Rotation::landed(name, &fingerprint(&value), consumers);
     }
     let detail = format!(
-        "the new value is held, but what {} reads it from could not be written; {} \
-         credentials rotate {name} writes a fresh one everywhere it is read",
+        "the new value is held, but what {} reads it from could not be written; \
+         {} writes a fresh one everywhere it is read",
         unreached.join(", "),
-        crate::PRODUCT
+        crate::plugin::rotate_command(&setting)
     );
     Rotation::unreached(name, &detail, consumers)
 }

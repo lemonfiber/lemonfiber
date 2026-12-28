@@ -3,11 +3,12 @@
 
 use std::path::Path;
 
-use crate::error::{Diagnose as _, Problem};
+use crate::error::Problem;
 use crate::instant::Instant;
 use crate::plugin::Installed;
 
 use super::super::super::Ctx;
+use super::super::following::diagnosed;
 use super::{made, made_whole, unwritable};
 
 /// Keep what the secrets file at `path`, where one is there already, holds before it is
@@ -25,8 +26,7 @@ pub(super) fn held_before(
     if !path.exists() {
         return Ok(());
     }
-    let held = crate::settings::before::of(path, variables)
-        .map_err(|why| Box::new(unwritable(path, &why)))?;
+    let held = crate::settings::before::of(path, variables).map_err(unkept(path))?;
     let copy = crate::settings::before::copy_of(path);
     beside(ctx, (plugin, stamp, journal), &copy, &held)
 }
@@ -42,12 +42,19 @@ pub(in crate::app::plugins) fn begun(
     would: &Installed,
     stamp: Instant,
 ) -> Result<(), Box<Problem>> {
-    let (paths, at) = crate::app::targets::layout(ctx)
+    let held = crate::app::targets::layout(ctx)
         .zip(crate::settings::before::record_of(ctx, &would.plugin))
-        .ok_or_else(|| Box::new(crate::config::store::Failure::Nowhere.problem()))?;
-    let record =
-        serde_json::to_vec(would).map_err(|why| Box::new(unwritable(&at, &why.to_string())))?;
-    beside(ctx, (&would.plugin, stamp, &paths.journal()), &at, &record)
+        .ok_or(crate::config::store::Failure::Nowhere);
+    let (paths, at) = held.as_ref().map_err(diagnosed)?;
+    let record = serde_json::to_vec(would)
+        .map_err(std::io::Error::from)
+        .map_err(unkept(at))?;
+    beside(ctx, (&would.plugin, stamp, &paths.journal()), at, &record)
+}
+
+/// The refusal of an install that could not keep what goes at `path`, for why it could not.
+fn unkept(path: &Path) -> impl FnOnce(std::io::Error) -> Box<Problem> + '_ {
+    move |why| Box::new(unwritable(path, &why.to_string()))
 }
 
 /// Write `content` at `path` beside the secrets files, journalled as made by this run whether
@@ -60,7 +67,8 @@ fn beside(
 ) -> Result<(), Box<Problem>> {
     if path.exists() {
         crate::app::recover::journalled(journal, &[made(plugin, path, stamp)])
-            .map_err(|failure| Box::new(failure.problem()))?;
+            .as_ref()
+            .map_err(diagnosed)?;
     }
     let within = crate::within::directory_of(path);
     made_whole(ctx, plugin, stamp, journal, (path, within), Some(content))
