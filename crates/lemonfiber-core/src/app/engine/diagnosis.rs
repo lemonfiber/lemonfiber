@@ -408,10 +408,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     let mut checks: Vec<Box<dyn Check>> = vec![
         Box::new(environment),
         Box::new(bridging),
-        Box::new(crate::doctor::rootless::RootlessCheck::new(
-            ctx.seams.engine.clone(),
-        )),
-        Box::new(crate::doctor::root_user::RootUserCheck::of(ctx)),
         Box::new(autostart),
         Box::new(bindings),
         Box::new(storage),
@@ -440,6 +436,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(plex_link),
         Box::new(moves),
     ];
+    checks.extend(run_as(ctx));
     checks.extend(waiting_on_the_operator(ctx, manifest));
     checks.push(Box::new(permissions));
     checks.push(Box::new(overlay));
@@ -449,6 +446,16 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     )));
     checks.extend(declared_by_plugins(ctx, stack));
     checks
+}
+
+/// Who the engine runs as, and who the services run as.
+fn run_as(ctx: &Ctx) -> [Box<dyn Check>; 2] {
+    [
+        Box::new(crate::doctor::rootless::RootlessCheck::new(
+            ctx.seams.engine.clone(),
+        )),
+        Box::new(crate::doctor::root_user::RootUserCheck::of(ctx)),
+    ]
 }
 
 /// What waits on the operator: each secret a service is held back for, and each credential
