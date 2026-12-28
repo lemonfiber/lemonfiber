@@ -102,6 +102,7 @@ jobs:
           - dashboard-show
           - quality-sync
           - status-watch
+          - metrics-render
           - request-intake
           - subtitles-fetch
           - books-curate

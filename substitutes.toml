@@ -17,8 +17,8 @@
 #                  before the substitute.
 #   media_type     the media type the arm exercises the capability for, where the
 #                  capability files media. A challenge solver, a proxy, a dashboard, a
-#                  quality sync, an outside watcher and a subtitle finder file none and
-#                  name none.
+#                  quality sync, an outside watcher, a subtitle finder and a metrics
+#                  renderer file none and name none.
 #   claimed        `false` where the substitute's upstream is claimed against an account
 #                  outside the house and is installed unclaimed, so its arm proves install,
 #                  the reading that names it `Open`, and a seed with no code given stopping
@@ -101,6 +101,12 @@
 # grab reaches the client, the core reads the guard's tunnel up, the client runs in the
 # guard's network namespace, what it sends to the machine's own address arrives through the
 # tunnel from the guard's address in it, and with the peer taken down it reaches nothing.
+#
+# A metrics renderer standing in is run live on a stack of every form, chosen in the place
+# of the one the bundle offers once that one draws: each holds the dashboards the stack
+# generates and no other, and draws a number the core scraped, asked as a panel of its own
+# asks. The key the replaced one read the numbers with is refused from then on, its services
+# are read back stopped, and the choice undone has it draw again.
 #
 # An indexer source standing in is run live as a curator arm is, put in the place of the
 # source the bundle ships once the stack is first seeded, and given the indexer site as its
@@ -293,6 +299,15 @@ plugin        = "gatus"
 origin        = "https://github.com/lemonfiber-plugins/gatus"
 revision      = "16952b254700caaf97bc3e7964e5fcb5df974e83"
 stands_in_for = "uptime-kuma"
+claimed       = true
+
+[[substitute]]
+arm           = "metrics-render"
+capability    = "metrics.render"
+plugin        = "perses"
+origin        = "https://github.com/lemonfiber-plugins/perses"
+revision      = "0000000000000000000000000000000000000000"
+stands_in_for = "grafana"
 claimed       = true
 
 [[substitute]]

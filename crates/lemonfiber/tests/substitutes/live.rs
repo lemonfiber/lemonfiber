@@ -24,6 +24,7 @@ mod importing;
 pub mod letting;
 mod member;
 mod news;
+pub mod rendering;
 pub mod serving;
 mod site;
 pub mod solving;

@@ -107,6 +107,32 @@ pub fn call_signed_in(
     )
 }
 
+/// `method` on `path` of the service on loopback at `port`, presenting `token` as a bearer
+/// token and sending `form` where there is one.
+///
+/// # Errors
+///
+/// Where the service cannot be reached or answers nothing HTTP.
+pub fn call_bearing(
+    (method, port, path): (&str, u16, &str),
+    token: &str,
+    form: Option<&str>,
+) -> Result<Answered, String> {
+    let (head, body) = exchanged(
+        (LOOPBACK, port),
+        (method, path),
+        &format!(
+            "Authorization: Bearer {token}\r\nContent-Type: application/x-www-form-urlencoded"
+        ),
+        form.unwrap_or_default(),
+        PATIENCE,
+    )?;
+    Ok(Answered {
+        status: status_of(&head),
+        body,
+    })
+}
+
 /// The session cookie the service on loopback at `port` hands out once `form` is posted to
 /// `path` and it answers with a redirect, as its web interface signs a browser in.
 ///

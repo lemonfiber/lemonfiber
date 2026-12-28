@@ -29,7 +29,7 @@ const SEARCHES: &str = lemonfiber_contract::capabilities::indexer::search::CAPAB
 
 /// The further capabilities an arm proves, each as those [`NAMED`] are proved, none of
 /// whose fillers files media, so an arm proving one names no media type.
-const FURTHER: [&str; 6] = [SOLVES, FRONTS, SHOWS, SYNCS, WATCHES, SUBTITLES];
+const FURTHER: [&str; 7] = [SOLVES, FRONTS, SHOWS, SYNCS, WATCHES, SUBTITLES, RENDERS];
 
 /// The capability a proxy fills.
 const FRONTS: &str = lemonfiber_contract::capabilities::proxy::front::CAPABILITY;
@@ -45,6 +45,9 @@ const WATCHES: &str = lemonfiber_contract::capabilities::status::watch::CAPABILI
 
 /// The capability the subtitle finder fills.
 const SUBTITLES: &str = lemonfiber_contract::capabilities::subtitles::fetch::CAPABILITY;
+
+/// The capability a metrics renderer fills.
+const RENDERS: &str = lemonfiber_contract::capabilities::metrics::render::CAPABILITY;
 
 /// The part each capability the core applies a table to is proved through.
 const APPLIED: [(&str, &live::applied::Part); 5] = [
@@ -222,10 +225,12 @@ enum Runner {
     Guarding,
     /// An indexer source standing in.
     Sourcing,
+    /// A metrics renderer standing in.
+    Rendering,
 }
 
 /// Each runner, with the test it is.
-const RUNNERS: [(Runner, &str); 13] = [
+const RUNNERS: [(Runner, &str); 14] = [
     (
         Runner::Curator,
         "a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it",
@@ -278,6 +283,10 @@ const RUNNERS: [(Runner, &str); 13] = [
         Runner::Sourcing,
         "an_indexer_source_standing_in_is_handed_to_the_indexer_and_carries_a_request_to_a_grab",
     ),
+    (
+        Runner::Rendering,
+        "a_metrics_renderer_standing_in_draws_the_stacks_numbers_and_undoes_it",
+    ),
 ];
 
 impl Substitute {
@@ -298,6 +307,7 @@ impl Substitute {
             other if applying(other).is_some() => Some(Runner::Applied),
             other if ASKING.contains(&other) => Some(Runner::Asking),
             SOURCES => Some(Runner::Sourcing),
+            RENDERS => Some(Runner::Rendering),
             _ => None,
         }
     }
@@ -628,6 +638,14 @@ fn an_indexer_source_standing_in_is_handed_to_the_indexer_and_carries_a_request_
         return;
     };
     live::sourcing::run(&scratch(&arm), asked, &one.substitution());
+}
+
+#[test]
+fn a_metrics_renderer_standing_in_draws_the_stacks_numbers_and_undoes_it() {
+    let Some((arm, one)) = ran_by(Runner::Rendering) else {
+        return;
+    };
+    live::rendering::run(&scratch(&arm), &one.substitution());
 }
 
 /// The body of the test `name` in this file, up to the next test, or nothing where it has

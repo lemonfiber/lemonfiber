@@ -208,7 +208,7 @@ fn held(core: &Core, connection: Connection) {
 }
 
 /// Whether the engine runs the container of `service`.
-fn running(service: &str) -> bool {
+pub(super) fn running(service: &str) -> bool {
     Command::new("docker")
         .args([
             "inspect",
