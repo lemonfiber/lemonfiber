@@ -29,6 +29,7 @@ fn made(root: &Path, files: &[(&str, &str)]) {
 }
 
 /// Make each directory of `named` beneath `root` root's, or no longer.
+#[cfg(unix)]
 fn roots(root: &Path, named: &[&str], now: bool) {
     for one in named {
         let at = root.join(one);
