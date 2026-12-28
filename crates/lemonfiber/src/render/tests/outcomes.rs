@@ -544,7 +544,7 @@ fn a_removal_that_can_make_no_backup_says_what_is_lost_and_how_to_go_on() {
         unseen: unseen(&[]),
     });
 
-    let said = answer(&Outcome::Uninstall(report.clone())).text();
+    let said = answer(&Outcome::Uninstall(report.clone()), false).text();
 
     assert!(said.contains("Gone for good: sonarr."), "{said}");
     assert!(said.contains("docker rm -f these"), "{said}");
@@ -568,7 +568,7 @@ fn a_removal_without_a_backup_says_so_and_names_what_it_left() {
     };
     report.unseen = Some(unseen(&["/stack/config/sonarr"]));
 
-    let said = answer(&Outcome::Uninstall(report)).text();
+    let said = answer(&Outcome::Uninstall(report), false).text();
 
     assert!(said.contains("you agreed to go on without one"), "{said}");
     assert!(said.contains("docker rm -f these"), "{said}");
