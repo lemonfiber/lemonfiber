@@ -234,10 +234,7 @@ fn a_remedy_is_said_as_the_command_that_takes_it() {
     };
 
     let invite = said(HandoffState::Unprovisioned, Some(HandoffRemedy::Invite));
-    assert!(
-        invite.contains("`lemonfiber invite ana --confirm`"),
-        "{invite}"
-    );
+    assert!(invite.contains("`lemonfiber invite ana`"), "{invite}");
     let waiting = said(HandoffState::Ready, Some(HandoffRemedy::AskAgain));
     assert!(
         waiting.contains("`lemonfiber household handoff ana` again once they have"),

@@ -342,7 +342,10 @@ async fn changed_after_setup(ctx: &Ctx, server: &MediaServer) -> crate::seed::Wi
 /// itself for any other plugin's, whose credentials lemonfiber does not rotate.
 fn rotated_by(server: &MediaServer) -> String {
     if server.served.stands_in() {
-        format!("Run lemonfiber credentials rotate {}.", server.id())
+        format!(
+            "Run {}.",
+            crate::plugin::rotate_command(crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY)
+        )
     } else {
         format!(
             "Change the administrator's password in {} itself, then record it with \
