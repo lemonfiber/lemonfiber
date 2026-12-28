@@ -32,6 +32,15 @@ pub(crate) enum Out {
     Off,
 }
 
+/// Everybody of the older data who does not belong in the household.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Among<'a> {
+    /// Each of them, with why.
+    pub(crate) out: Vec<(&'a Member, Out)>,
+    /// Whether anybody but whoever is noted as removed could be told apart.
+    pub(crate) is_told: bool,
+}
+
 impl Staying {
     /// Who is in the household as the service holding the accounts says now, `removed` being
     /// noted as removed: an answer naming nobody who administers that service is none.
@@ -43,9 +52,30 @@ impl Staying {
         Self { now, removed }
     }
 
+    /// Everybody of `older`, every account the older data holds, who does not belong in the
+    /// household. Where no account the service held before is one of them by its identity, it
+    /// had been set up anew since, and what it said of who is in it tells nothing of them.
+    pub(crate) fn among<'a>(&self, older: &'a [Member]) -> Among<'a> {
+        let known = |now: &Vec<Member>| {
+            now.iter()
+                .any(|one| older.iter().any(|member| member.id == one.id))
+        };
+        let telling = Self {
+            now: self.now.clone().filter(known),
+            removed: self.removed.clone(),
+        };
+        Among {
+            is_told: telling.now.is_some(),
+            out: older
+                .iter()
+                .filter_map(|member| Some((member, telling.out(member)?)))
+                .collect(),
+        }
+    }
+
     /// Why `member` of the older data does not belong in the household, where they do not:
     /// never the account lemonfiber signs in with, nor one the older data holds switched off.
-    pub(crate) fn out(&self, member: &Member) -> Option<Out> {
+    fn out(&self, member: &Member) -> Option<Out> {
         if member.access.administrator && member.name.eq_ignore_ascii_case(MEDIA_SERVER_ADMIN_USER)
         {
             return None;
