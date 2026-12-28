@@ -14,7 +14,7 @@ use super::{
 /// The domain the household's names are put under, so a name the proxy answers is known
 /// before the stack is started: one a home network resolves, since the proxy publishes its
 /// own ports only under such a domain.
-const DOMAIN: &str = "arm.home.arpa";
+pub(super) const DOMAIN: &str = "arm.home.arpa";
 
 /// The states a connection the core holds is read back in once it holds it.
 const HELD: [&str; 2] = ["wired", "already-wired"];
@@ -288,22 +288,8 @@ fn served(
             plugin,
             path,
             carries,
-        } => {
-            let label = hostname_of(plugin)
-                .ok_or_else(|| format!("the bundle's {plugin} names no household name"))?;
-            let port = tls_port(&substitution.plugin)
-                .ok_or_else(|| format!("{} publishes no TLS port", substitution.plugin))?;
-            let name = format!("{label}.{DOMAIN}");
-            let answered = fetched(
-                &format!("https://{name}:{port}{path}"),
-                &[
-                    "--insecure",
-                    "--resolve",
-                    &format!("{name}:{port}:{household}"),
-                ],
-            )?;
-            json_carrying(&answered, carries)
-        }
+        } => routed(&substitution.plugin, (plugin, path), household)
+            .and_then(|answered| json_carrying(&answered, carries)),
         Serves::Shown {
             path,
             entry: (plugin, service),
@@ -325,6 +311,28 @@ fn served(
         Serves::Held => Ok(()),
         Serves::Watched => watched(core, &substitution.plugin),
     }
+}
+
+/// What `path` of the household service of the bundle's `plugin` answers at its household
+/// name, through the TLS port of the bundle's `proxy` at `household`.
+///
+/// # Errors
+///
+/// Where either is not declared, or it is not answered.
+pub(super) fn routed(
+    proxy: &str,
+    (plugin, path): (&str, &str),
+    household: &str,
+) -> Result<String, String> {
+    let label = hostname_of(plugin)
+        .ok_or_else(|| format!("the bundle's {plugin} names no household name"))?;
+    let port = tls_port(proxy).ok_or_else(|| format!("{proxy} publishes no TLS port"))?;
+    let name = format!("{label}.{DOMAIN}");
+    let resolved = format!("{name}:{port}:{household}");
+    fetched(
+        &format!("https://{name}:{port}{path}"),
+        &["--insecure", "--resolve", &resolved],
+    )
 }
 
 /// The browser the page is loaded in, which the runner's image carries.
@@ -530,7 +538,7 @@ fn fetched(url: &str, args: &[&str]) -> Result<String, String> {
 /// # Errors
 ///
 /// Where it is not JSON, or carries no `key`.
-fn json_carrying(answered: &str, key: &str) -> Result<(), String> {
+pub(super) fn json_carrying(answered: &str, key: &str) -> Result<(), String> {
     serde_json::from_str::<serde_json::Value>(answered)
         .ok()
         .filter(|said| said.get(key).is_some())

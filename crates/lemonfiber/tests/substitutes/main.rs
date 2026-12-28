@@ -537,6 +537,18 @@ fn an_update_that_carried_a_database_forward_is_undone_with_the_data_of_before_i
     live::undoing::run(&scratch("undo"), (&earlier, &later));
 }
 
+/// The media server that holds the household is updated and that undone behind its guard and
+/// the proxy, and whoever is in it signs in to the version that is to be on each time.
+#[test]
+fn an_update_of_what_holds_the_household_is_undone_behind_what_leads_there() {
+    use live::undoing::household;
+    let named = |variable: &str| std::env::var_os(variable).map(PathBuf::from);
+    let Some((earlier, later)) = named(household::EARLIER).zip(named(household::LATER)) else {
+        return;
+    };
+    household::run(&scratch("undo-household"), (&earlier, &later));
+}
+
 /// The directory `arm` runs its stack beneath, emptied of any earlier run's.
 fn scratch(arm: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!("lemonfiber-arm-{arm}"));

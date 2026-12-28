@@ -355,9 +355,6 @@ async fn on(
     if let Some(why) = proving::up(ctx, coming.would, coming.stack, coming.waiting).await {
         return Came::Stopped(why);
     }
-    if let Some(why) = another(ctx, coming.would).await {
-        return Came::Stopped(why);
-    }
     install.secured = proving::asked(
         ctx,
         coming.manifest,
@@ -381,6 +378,9 @@ async fn on(
     install.verified = Some(checked);
     if !held {
         return Came::NotHeld;
+    }
+    if let Some(why) = another(ctx, coming.would).await {
+        return Came::Stopped(why);
     }
     if coming.returning.is_some() {
         return Came::Held;

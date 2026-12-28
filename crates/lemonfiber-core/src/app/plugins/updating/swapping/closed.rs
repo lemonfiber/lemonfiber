@@ -230,8 +230,8 @@ fn leading(manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
         .collect()
 }
 
-/// Start each of `shut` again, what it leads to being on and the record naming it: what does not run of them, with
-/// why.
+/// Start each of `shut` again, what it leads to being on and the record naming it: what does
+/// not run of them, with why.
 pub(in crate::app::plugins) async fn opened(ctx: &Ctx, shut: &[String]) -> Option<String> {
     if shut.is_empty() {
         return None;
