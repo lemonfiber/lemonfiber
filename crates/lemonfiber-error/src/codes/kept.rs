@@ -19,8 +19,8 @@ codes! {
         since: "0.20.0",
         meaning: "A service is still running, and its own files are among what would be removed. \
             Removing them from under it can leave a part of them behind. Nothing was removed.",
-        remedy: "Stop the stack first with lemonfiber down. lemonfiber uninstall stops the \
-            services by itself.",
+        remedy: "Stop the stack first with lemonfiber down, or have the services stopped and \
+            everything removed in one go with lemonfiber uninstall configuration.",
         household: fault,
     }
 }
