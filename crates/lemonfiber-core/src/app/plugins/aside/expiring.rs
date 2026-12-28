@@ -36,24 +36,31 @@ pub(crate) fn swept(ctx: &Ctx) {
     }
 }
 
-/// Take away the version kept at `at`, and forget each secret made for it that neither the
-/// version installed nor `still`, one kept on, declares: nothing reads it any more.
+/// Forget each secret made for the version kept at `at` that neither the version installed nor
+/// `still`, one kept on, declares, since nothing reads it any more, and take that version
+/// away. Where one could not be forgotten and nothing takes its place, it stays, for the next
+/// sweep to try again.
 pub(super) fn gone(ctx: &Ctx, at: &Path, still: Option<&Installed>) {
     let about: Option<Aside> = record::kept(Some(&at.join(ABOUT)));
-    let _ = std::fs::remove_dir_all(at);
-    let Some(Aside { was, .. }) = about else {
-        return;
-    };
+    let forgotten = about.is_none_or(|aside| forgotten(ctx, &aside.was, still));
+    if forgotten || still.is_some() {
+        let _ = std::fs::remove_dir_all(at);
+    }
+}
+
+/// Whether each secret made for `was` that nothing else declares is out of the secret store.
+fn forgotten(ctx: &Ctx, was: &Installed, still: Option<&Installed>) -> bool {
     let register = crate::app::plugins::read_or_empty(ctx);
     let read = |id: &str| {
         let mut declaring = register.holds(&was.plugin).into_iter().chain(still);
         declaring.any(|one| one.declared.secrets.iter().any(|secret| secret.id == id))
     };
     let operation = crate::plugin::owner(&was.plugin);
-    for secret in was.declared.secrets.iter().filter(|one| one.minted) {
-        if !read(&secret.id) {
-            let name = crate::settings::named(&was.plugin, &secret.id);
-            let _ = crate::app::targets::forget_secret(ctx, &name, &operation);
-        }
-    }
+    was.declared
+        .secrets
+        .iter()
+        .filter(|secret| secret.minted && !read(&secret.id))
+        .map(|secret| crate::settings::named(&was.plugin, &secret.id))
+        .map(|name| crate::app::targets::forget_plugins_secret(ctx, name, &operation))
+        .fold(true, |all, one| all && one.is_ok())
 }

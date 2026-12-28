@@ -1,6 +1,8 @@
 //! An update undone after the key it did not touch was replaced: the data comes back with the
 //! key of then, and is given the one held now.
 
+use lemonfiber_fixtures::pulled::Pulled;
+
 use super::super::speaking::{released_at, UPSTREAM};
 use super::replacing::{installed, rotating, settled, starting_of};
 use super::*;
@@ -43,7 +45,10 @@ async fn replaced_since(name: &str) -> (Ctx, String, Option<Instant>) {
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
     let _ = rotating(&ctx).await;
     assert_ne!(minted(&ctx), Some(before.clone()));
-    (ctx.with_http(released_at(UPSTREAM)), before, at)
+    let ctx = ctx
+        .with_http(released_at(UPSTREAM))
+        .with_images(Pulled::holding(Vec::new()));
+    (ctx, before, at)
 }
 
 #[tokio::test(start_paused = true)]
@@ -89,9 +94,13 @@ async fn a_restored_file_the_key_cannot_be_written_into_puts_the_newer_version_b
 
     let refused = undo(&ctx, at).await.err();
 
-    assert!(refused
-        .and_then(|one| one.detail)
-        .is_some_and(|why| why.contains("application.yml could not be written")));
+    assert!(
+        refused
+            .as_ref()
+            .and_then(|one| one.detail.as_ref())
+            .is_some_and(|why| why.contains("application.yml could not be written")),
+        "{refused:?}"
+    );
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
 
     assert!(std::fs::remove_file(copy.join("application.yml")).is_ok());
@@ -111,7 +120,20 @@ async fn a_key_the_newer_version_no_longer_has_is_held_until_the_older_one_goes(
     assert_eq!(minted(&ctx), Some(key));
 
     crate::test_support::settings_recorded(&ctx, &[("LEMONFIBER_PLUGIN_UNDO_DAYS", "0")]);
+    let earlier = crate::app::targets::layout(&ctx)
+        .map(|paths| paths.earlier().join("komga"))
+        .unwrap_or_default();
+    let journal = crate::app::targets::layout(&ctx)
+        .map(|paths| paths.journal())
+        .unwrap_or_default();
+    let held = std::fs::read(&journal).unwrap_or_default();
+    assert!(std::fs::remove_file(&journal).is_ok());
+    assert!(std::fs::create_dir(&journal).is_ok());
     crate::app::plugins::aside::swept(&ctx);
+    assert!(minted(&ctx).is_some() && earlier.exists());
 
-    assert_eq!(minted(&ctx), None);
+    assert!(std::fs::remove_dir(&journal).is_ok());
+    assert!(std::fs::write(&journal, held).is_ok());
+    crate::app::plugins::aside::swept(&ctx);
+    assert!(minted(&ctx).is_none() && !earlier.exists());
 }

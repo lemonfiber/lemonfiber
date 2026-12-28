@@ -415,7 +415,9 @@ async fn an_undo_that_cannot_be_turned_back_keeps_the_household_out_until_it_is(
     let started = dispatch(start(), &ctx).await;
     assert!(started.is_ok(), "{started:?}");
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
-    assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
+    let register = crate::app::plugins::read_or_empty(&ctx);
+    let version = register.holds("komga").map(|one| one.version.as_str());
+    assert_eq!(version, Some("1.3.0"));
     let asked = seen.seen();
     let at = |service: &str| {
         asked.iter().rposition(|argv| {
