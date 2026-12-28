@@ -21,6 +21,10 @@
 //! gives everywhere else — and that is a worse answer rather than a wrong claim, and
 //! never worth failing a start over.
 
+mod narrowed;
+
+pub(crate) use narrowed::narrowed;
+
 use crate::autostart::Returning;
 use crate::model::LifecycleReport;
 use crate::stack::compose::Action;

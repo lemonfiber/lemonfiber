@@ -28,7 +28,7 @@ fn ctx_at(name: &str) -> crate::app::Ctx {
 }
 
 /// A report for a run that ended the way `status` says.
-fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
+pub(super) fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
     LifecycleReport {
         action: "up".to_owned(),
         plan: Plan {
@@ -71,6 +71,7 @@ fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
         still_going: Vec::new(),
         fencing: None,
         unfenced: Vec::new(),
+        narrowed: None,
         outside_fence: Vec::new(),
         unegressed: Vec::new(),
         waiting: Vec::new(),
@@ -84,7 +85,7 @@ fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
 }
 
 /// The forms an operator names, as the engine takes them.
-fn named(forms: &[&str]) -> Vec<String> {
+pub(super) fn named(forms: &[&str]) -> Vec<String> {
     forms.iter().map(|form| (*form).to_owned()).collect()
 }
 

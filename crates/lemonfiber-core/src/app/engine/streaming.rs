@@ -288,6 +288,7 @@ pub async fn started(
     // The waited-on path writes the same record at the same point. A start that went
     // one way and not the other would leave the next boot bringing back whatever the
     // last start through the *other* path named, which is worse than nothing.
+    report.narrowed = super::super::autostart::narrowed(ctx, &action, forms, &report);
     super::super::autostart::noted(ctx, &action, forms, &report);
     super::super::scheduled::started(ctx, &action, &report);
     if status == Some(0) {
