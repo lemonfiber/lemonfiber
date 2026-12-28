@@ -213,7 +213,7 @@ fn the_guide_window_is_the_one_recorded_or_twelve_hours_where_none_or_no_number_
 #[test]
 fn a_domain_is_taken_and_anything_a_name_cannot_be_put_in_front_of_is_refused() {
     assert!(is_core(DOMAIN));
-    for value in ["home.example", "nas", "my-home.example.org"] {
+    for value in ["home.lan", "nas", "my-home.example.org"] {
         assert_eq!(refusal(DOMAIN, value), None, "{value}");
     }
     let long = "a".repeat(64);
