@@ -22,6 +22,8 @@ pub struct StackStanding {
     pub told: bool,
     /// Whether a phone's push endpoint is waiting to be woken.
     pub waiting: bool,
+    /// Whether a household member's browser may be woken.
+    pub wakes_browsers: bool,
     /// Whether household members may mint keys for themselves.
     pub members_mint: bool,
     /// Each operation a command asks that its contract gained after its first minor and
@@ -46,6 +48,7 @@ pub(crate) fn standing(ctx: &Ctx) -> StackStanding {
         switched_off: super::switched::switched_off(ctx),
         told: crate::notify::fanning::any_configured(ctx),
         waiting: crate::push::run::any_waiting(ctx),
+        wakes_browsers: crate::settings::browser_push(ctx),
         members_mint: crate::keys::run::members_may_mint(ctx),
         reaches: super::needing::reached(ctx),
         plays_from: crate::screening::plays_from(ctx),
