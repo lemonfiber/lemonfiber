@@ -75,4 +75,12 @@ ui.terminate()
 print("down or missing:", bad, "\nempty panels:", empty)
 services = {t["service"] for t in report["targets"] if t["state"] == "up"}
 print("up:", sorted(services))
-sys.exit(1 if bad or empty else 0)
+offered = {}
+for plugin in ("cross-seed", "ntfy", "uptime-kuma"):
+    offered[plugin] = agreed(["plugin", "install", plugin])[0]
+    print(subprocess.check_output(["docker", "ps", "-a", "--format", "{{.Names}} {{.Status}}", "--filter", f"name=lemonfiber-{plugin}"], text=True), flush=True)
+held = installed()
+print("installed fresh:", {plugin: plugin in held for plugin in [*wanted, *offered]}, "exits:", offered, flush=True)
+_, said = run(["settings"])
+print("tracker keys:", [n for n in walk(said) if isinstance(n, dict) and n.get("name") == "autobrr:tracker-keys"])
+sys.exit(1 if bad or empty or not all(p in held for p in [*wanted, *offered]) else 0)
