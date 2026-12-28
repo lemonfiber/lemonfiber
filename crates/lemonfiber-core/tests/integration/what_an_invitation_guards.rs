@@ -212,8 +212,16 @@ fn inviting(name: &str, allowance: Allowance) -> Command {
     })
 }
 
-/// Nothing to leave beside the configuration.
-fn nothing(_: &std::path::Path) {}
+/// The record of what this program offered: `bo` and `cy` in January, and `ed` yesterday.
+fn our_offers(directory: &std::path::Path) {
+    let january = Instant::from_seconds(1_767_517_200);
+    let yesterday = moment(-DAY + 10 * HOUR);
+    let offer = |at: Instant| serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400)});
+    let record = serde_json::json!({
+        "7": offer(january), "5": offer(january), "11": offer(yesterday)
+    });
+    let _ = std::fs::write(directory.join("invitations.json"), record.to_string());
+}
 
 /// A record of offers this program cannot read, and so will not write over.
 fn unreadable_record(directory: &std::path::Path) {
@@ -241,7 +249,7 @@ async fn the_administrator_is_not_offered() {
             },
         ),
         a_server(Answers::accepted()),
-        nothing,
+        our_offers,
     )
     .await;
 
@@ -262,7 +270,7 @@ async fn a_reset_nobody_claimed_again_is_switched_off_and_kept() {
         "swept",
         inviting("dee", Allowance::default()),
         a_server(Answers::accepted()),
-        nothing,
+        our_offers,
     )
     .await;
 
@@ -295,7 +303,7 @@ async fn a_switched_off_account_offered_again_is_switched_back_on() {
         "switched-on",
         inviting("ana", Allowance::default()),
         a_server(Answers::accepted()),
-        nothing,
+        our_offers,
     )
     .await;
 
@@ -346,7 +354,7 @@ async fn a_new_account_the_server_will_not_ready_is_taken_back() {
             readying: media::refusing(),
             ..Answers::accepted()
         }),
-        nothing,
+        our_offers,
     )
     .await;
 
@@ -375,7 +383,7 @@ async fn an_account_that_could_not_be_taken_back_is_named() {
             taking_back: media::refusing(),
             ..Answers::accepted()
         }),
-        nothing,
+        our_offers,
     )
     .await;
 
@@ -410,7 +418,7 @@ async fn an_offer_still_standing_keeps_what_it_had_when_it_cannot_be_narrowed() 
             narrowing: media::refusing(),
             ..Answers::accepted()
         }),
-        nothing,
+        our_offers,
     )
     .await;
 
@@ -457,7 +465,7 @@ async fn a_reset_the_server_will_not_switch_on_says_so() {
             readying: media::refusing(),
             ..Answers::accepted()
         }),
-        nothing,
+        our_offers,
     )
     .await;
 
@@ -474,7 +482,7 @@ async fn a_reset_switches_the_account_back_on() {
             name: "fay".to_owned(),
         },
         a_server(Answers::accepted()),
-        nothing,
+        our_offers,
     )
     .await;
 
@@ -511,7 +519,7 @@ async fn standings(
         scratch,
         Command::Household { member: None },
         a_server(answers),
-        nothing,
+        our_offers,
     )
     .await;
     match ran.said {
@@ -580,7 +588,7 @@ async fn reading_the_household_takes_back_what_has_run_out() {
         "read-takes-back",
         Command::Household { member: None },
         a_server(Answers::accepted()),
-        nothing,
+        our_offers,
     )
     .await;
 
@@ -593,6 +601,7 @@ async fn reading_the_household_takes_back_what_has_run_out() {
 #[tokio::test]
 async fn a_rehearsed_read_takes_nothing_back() {
     let env = recorded_admin("read-rehearsed");
+    our_offers(env.parent().unwrap_or(std::path::Path::new("/")));
     let http = a_server(Answers::accepted());
     let said = dispatch(
         Command::Household { member: None },
@@ -623,7 +632,7 @@ async fn an_invitation_that_could_not_be_taken_back_is_said() {
             taking_back: media::refusing(),
             ..Answers::accepted()
         }),
-        nothing,
+        our_offers,
     )
     .await;
     let Ok(Outcome::Household(report)) = ran.said else {

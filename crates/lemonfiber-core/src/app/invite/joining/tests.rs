@@ -115,7 +115,7 @@ fn a_link_with_nothing_to_claim_carries_no_claim() {
 
 #[test]
 fn a_claim_is_recorded_as_its_hash_on_an_offer_already_recorded() {
-    let offers: Offers = [(
+    let mut offers: Offers = [(
         "9".to_owned(),
         Offer {
             offered: moment(0),
@@ -127,16 +127,14 @@ fn a_claim_is_recorded_as_its_hash_on_an_offer_already_recorded() {
     .into_iter()
     .collect();
 
-    let claimed = with_claim(offers.clone(), "9", "a-token");
+    let lapses = with_claim(&mut offers, "9", "a-token");
 
+    assert_eq!(lapses, Some(IN_TWO_DAYS));
     assert_eq!(
-        claimed
-            .as_ref()
-            .and_then(|(offers, _)| offers.get("9").and_then(|one| one.claim.clone())),
+        offers.get("9").and_then(|one| one.claim.clone()),
         Some(TokenHash::of("a-token"))
     );
-    assert_eq!(claimed.map(|(_, lapses)| lapses), Some(IN_TWO_DAYS));
-    assert!(with_claim(offers, "10", "a-token").is_none());
+    assert!(with_claim(&mut offers, "10", "a-token").is_none());
 }
 
 #[tokio::test]

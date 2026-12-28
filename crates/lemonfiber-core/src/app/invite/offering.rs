@@ -4,15 +4,18 @@
 //! way it came: a new account, an expired one offered again, and a reset. **Both happen
 //! before the offer is handed back**, and a failure at either refuses it. The message the
 //! operator is about to send promises a window and an account somebody can sign in to, and
-//! an offer this program cannot date is one the next sweep treats as already run out.
+//! an offer this program did not write down is one no sweep ever takes back.
 
 use crate::app::Ctx;
-use crate::invitation::{recorded, Offer, HOURS_TO_CLAIM, RECORD};
+use crate::invitation::{closed, Offer, Offers, Seen, HOURS_TO_CLAIM, RECORD};
 use crate::ports::service::{Allowed, Member};
 
 use super::standing::Held;
 
 /// Write down that this account was offered now, and when that runs out.
+///
+/// Written into the record as it stands on disk. Offers no longer out are taken off it only
+/// where the household was read: a media server that did not answer has closed nothing.
 ///
 /// Whether it could be is the answer, and the caller says what that means: for a new
 /// account it means no offer, and for one offered again it means a window not restarted.
@@ -25,11 +28,16 @@ pub(super) fn recorded_now(ctx: &Ctx, held: &Held, member: &Member) -> bool {
         decline: None,
         claim: None,
     };
-    let offers = recorded(held.offers.clone(), &held.household, &member.id, offer);
-    crate::app::record::keep(
-        crate::app::targets::beside_env(ctx, RECORD).as_deref(),
-        &offers,
-    )
+    crate::app::record::changed(ctx, RECORD, |offers: &mut Offers| {
+        if let Some(household) = &held.household {
+            let seen = Seen {
+                household,
+                offers: &held.offers,
+            };
+            closed(offers, &seen, offer.offered);
+        }
+        offers.insert(member.id.clone(), offer);
+    })
     .is_ok()
 }
 
@@ -68,8 +76,8 @@ pub(super) fn unrecorded(name: &str) -> crate::error::Problem {
         format!(
             "when {name} was offered an account could not be written down, so it was not offered"
         ),
-        "An invitation runs out a set time after it is offered, and one this machine has no \
-         date for is taken back the next time anybody is invited",
+        "An invitation runs out a set time after it is offered, and lemonfiber takes back only \
+         the ones it wrote down, so this one would have stood open until somebody noticed",
         crate::error::Remedy::new(
             "Check the configuration directory can be written, then run this again",
         ),
@@ -86,3 +94,6 @@ pub(super) fn unguarded(name: &str) -> crate::error::Problem {
         crate::error::Remedy::new("Check the media server is running, then run this again"),
     )
 }
+
+#[cfg(test)]
+mod tests;
