@@ -3,6 +3,17 @@
   "description": "What a restore said: what it would overwrite, and whether it did.\n\nThe listing is present either way, and that is the point of the shape. It is not\na separate request a surface may or may not make — it is the half of a restore\nthat happens before anything is overwritten, so every answer carries it and an\nanswer that overwrote nothing is one whose `done` is absent.",
   "type": "object",
   "properties": {
+    "data_location": {
+      "description": "The data location the restored settings name, and whether it is there. Absent where\nthe archive holds no settings or names none.",
+      "anyOf": [
+        {
+          "$ref": "DataLocation.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "done": {
       "description": "What was put back, or nothing where nothing was.",
       "anyOf": [
