@@ -204,7 +204,8 @@ async fn let_in(ctx: &Ctx, aside: &Aside) {
 /// Where the stack's manifest cannot be read, or a grant the update ends not be ended.
 async fn completed(ctx: &Ctx, aside: &Aside, mut register: Register) -> Result<(), Box<Problem>> {
     let (was, to) = (&aside.was, &aside.to);
-    let refused = |why: Box<Problem>| Box::new(unfinished(was, to, *why));
+    let refused =
+        |why: Box<Problem>| Box::new(unfinished(was, to, why.detail.unwrap_or(why.summary)));
     let manifest = super::super::writing::stack_manifest(ctx).map_err(refused)?;
     let mut before = register.clone();
     before.forget(&was.plugin);
