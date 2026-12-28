@@ -86,20 +86,32 @@ fn lists(core: &Core, plugin: &str) -> bool {
     listed.succeeded && uninstalled(&[plugin.to_owned()], &listed.said).is_empty()
 }
 
-/// `plugin` taken off `core` again.
+/// Where a removal says whether it took the plugin off.
+const REMOVED: &str = "/data/removal/removed";
+
+/// `plugin` taken off `core` again. A removal that leaves what the plugin's services wrote
+/// themselves ends as one that left something, and has taken it off.
 ///
 /// # Errors
 ///
-/// Where the removal failed, or left it listed.
+/// Where the removal did not say it took it off, or left it listed.
 fn taken_off(core: &Core, plugin: &str) -> Result<(), Fault> {
     let removed = core.agreed(&["plugin", "remove", plugin]);
-    if removed.succeeded && !lists(core, plugin) {
+    if says_removed(&removed.said) && !lists(core, plugin) {
         return Ok(());
     }
     Err(Fault::Plugin(format!(
         "it was installed and could not be taken off again:\n{}",
         removed.printed
     )))
+}
+
+/// Whether `said`, one document or several, says the plugin was taken off.
+fn says_removed(said: &serde_json::Value) -> bool {
+    match said {
+        serde_json::Value::Array(documents) => documents.iter().any(says_removed),
+        one => one.pointer(REMOVED) == Some(&serde_json::Value::Bool(true)),
+    }
 }
 
 /// `plugin` installed by its name on `core`, and taken off again.
@@ -205,4 +217,13 @@ fn an_image_two_services_share_is_asked_for_once() {
         images(&[service("b"), service("a"), service("b")]),
         ["a@sha256:0", "b@sha256:0"]
     );
+}
+
+#[test]
+fn a_removal_is_read_from_what_it_says_among_what_it_streamed() {
+    let removal = |removed: bool| serde_json::json!({"kind": "plugins", "data": {"removal": {"removed": removed, "went_back": {"left": [{}]}}}});
+    let streamed = serde_json::json!([{"kind": "start", "data": "removing it"}, removal(true)]);
+    assert!(says_removed(&streamed));
+    assert!(!says_removed(&removal(false)));
+    assert!(!says_removed(&serde_json::Value::Null));
 }
