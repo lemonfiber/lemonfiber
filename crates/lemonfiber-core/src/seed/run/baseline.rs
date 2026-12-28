@@ -71,7 +71,9 @@ pub(crate) fn save_baseline(ctx: &Ctx, baseline: &crate::baseline::Baseline) {
     let _ = written_baseline(ctx, baseline);
 }
 
-/// Write the baseline where the next run will read it, or say why it could not be.
+/// Write the baseline where the next run will read it, or say why it could not be: what this
+/// run changed in it, over what is kept there now, since another run may have written it since
+/// this one read it.
 ///
 /// # Errors
 ///
@@ -83,7 +85,12 @@ pub(crate) fn written_baseline(
     let Some(path) = baseline_path(ctx) else {
         return Ok(());
     };
-    store::write(&path, &serde_json::to_string(baseline).unwrap_or_default())
+    let _hold = store::held(&path)?;
+    let standing = match read_at(&path).0 {
+        Loaded::Formed(standing) => baseline.over(standing),
+        Loaded::Fresh | Loaded::Lost => baseline.clone(),
+    };
+    store::write(&path, &serde_json::to_string(&standing).unwrap_or_default())
 }
 
 /// Where the baseline is kept: beside the environment file, in the configuration

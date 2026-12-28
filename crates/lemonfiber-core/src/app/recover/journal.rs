@@ -102,6 +102,7 @@ pub fn journalled(path: &Path, changes: &[Change]) -> Result<(), store::Failure>
     if changes.is_empty() {
         return Ok(());
     }
+    let _hold = store::held(path)?;
     let mut held: Vec<Change> = journal_at(path)?.changes().to_vec();
     held.extend(changes.iter().cloned());
     let store = store_of(path)?;

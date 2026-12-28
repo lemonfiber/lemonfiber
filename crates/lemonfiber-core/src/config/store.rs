@@ -33,6 +33,7 @@ use lemonfiber_platform::fs;
 use thiserror::Error;
 
 use super::env::{is_one_line, EnvFile};
+use super::held::Hold;
 use crate::error::codes::config::{
     CONFIG_NOT_WRITTEN, CONFIG_NOWHERE, CONFIG_SPANS_LINES, CONFIG_TOO_NEW, CONFIG_UNREADABLE,
 };
@@ -95,6 +96,16 @@ pub fn read(path: &Path) -> Result<EnvFile, Failure> {
     }
 }
 
+/// The file at `path` held while it is read, changed and written back, so no other run's
+/// change to it in between is lost. Never taken by whoever holds it already.
+///
+/// # Errors
+///
+/// Returns [`Failure::NotWritten`] where it cannot be held.
+pub(crate) fn held(path: &Path) -> Result<Hold, Failure> {
+    Hold::taken(path).map_err(|why| unwritable(path, &why))
+}
+
 /// Change one setting, leaving the rest of the file as it was.
 ///
 /// # Errors
@@ -110,6 +121,7 @@ pub fn set(path: &Path, key: &str, value: &str) -> Result<(), Failure> {
             key: key.to_owned(),
         });
     }
+    let _held = held(path)?;
     let mut file = read(path)?;
     refuse_if_newer(path, &file)?;
     file.set(key, value);
@@ -124,6 +136,7 @@ pub fn set(path: &Path, key: &str, value: &str) -> Result<(), Failure> {
 ///
 /// Returns [`Failure`] when the file cannot be read or written.
 pub fn unset(path: &Path, key: &str) -> Result<(), Failure> {
+    let _held = held(path)?;
     let mut file = read(path)?;
     refuse_if_newer(path, &file)?;
     file.remove(key);

@@ -582,3 +582,24 @@ fn something_kept_at_the_staging_name_fails_the_write_and_leaves_the_record() {
         Some("A=1\n")
     );
 }
+
+/// Settings changed at the same moment are all kept: each change reads the file and writes it
+/// back while it holds it.
+#[test]
+fn settings_changed_at_the_same_moment_are_all_kept() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("store-together");
+    let path = scratch.path().join(".env");
+    std::thread::scope(|scope| {
+        for one in 0..16 {
+            let path = &path;
+            scope.spawn(move || {
+                assert!(set(path, &format!("KEY_{one}"), "on").is_ok());
+            });
+        }
+    });
+
+    let file = read(&path).unwrap_or_default();
+    for one in 0..16 {
+        assert_eq!(file.get(&format!("KEY_{one}")), Some("on"), "KEY_{one}");
+    }
+}
