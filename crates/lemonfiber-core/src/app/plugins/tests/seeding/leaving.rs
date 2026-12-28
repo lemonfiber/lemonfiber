@@ -472,3 +472,24 @@ async fn a_start_takes_away_what_an_install_no_longer_on_the_record_kept() {
     assert!(!stray.exists());
     assert_eq!(kept(&ctx).len(), 2, "what a run on the record kept stays");
 }
+
+/// What an adapter is handed that cannot be written over is named with why.
+#[tokio::test(start_paused = true)]
+async fn an_adapters_file_that_cannot_be_cleared_is_named_with_why() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (ctx, _, _) = installed("granted-unwritable", runner, false).await;
+    let going = crate::app::plugins::read(&ctx)
+        .ok()
+        .and_then(|register| register.holds("komga").cloned());
+    let at = handed(&ctx);
+    assert!(std::fs::remove_file(&at).is_ok());
+    assert!(std::fs::create_dir_all(at.join("kept")).is_ok());
+
+    let named: Vec<bool> = going
+        .iter()
+        .flat_map(|going| crate::settings::files::cleared(&ctx, going, &BTreeSet::new()))
+        .map(|(path, why)| path == at && !why.is_empty())
+        .collect();
+
+    assert_eq!(named, [true]);
+}
