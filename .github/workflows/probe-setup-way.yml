@@ -1,0 +1,37 @@
+name: probe-setup-way
+on:
+  push:
+    branches: [probe/setup-way]
+permissions:
+  contents: read
+concurrency:
+  group: probe-setup-way
+  cancel-in-progress: true
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
+jobs:
+  judged:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - name: Format and clippy over the command line
+        run: |
+          cargo fmt --all --check
+          cargo clippy --all-targets -p lemonfiber --locked --keep-going -- -D warnings
+      - name: The reference is as generated
+        if: "!cancelled()"
+        run: |
+          cargo run --quiet --locked --example reference -p lemonfiber
+          git diff --exit-code -- reference
+      - name: The command line's tests
+        if: "!cancelled()"
+        run: cargo test -p lemonfiber --locked --no-fail-fast
