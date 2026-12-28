@@ -57,9 +57,18 @@ pub(super) async fn rehearsed(
     crate::app::putting_back::everything(&ctx.clone().rehearsing(), &at, &whose).await
 }
 
+/// How putting one version on in place of another ended.
+pub(in crate::app::plugins) enum Swapped {
+    /// The new version is on: the record as it stands after.
+    On(Register),
+    /// It did not hold, and the version it was to replace was put back: what leads the
+    /// household there and stays stopped, since that version could not be.
+    Back(Vec<String>),
+}
+
 /// Take `was` off and put `would` on in its place, as `swapping` says: the record as it
-/// stands after, or nothing where `would` did not hold and `was` was put back, as `account`
-/// says.
+/// stands after, or where `would` did not hold and `was` was put back, as `account` says,
+/// what stays stopped for it.
 ///
 /// # Errors
 ///
@@ -70,7 +79,7 @@ pub(in crate::app::plugins) fn swapped<'a>(
     swapping: &'a Swapping<'a>,
     versions: (&'a Installed, &'a mut Installed),
     account: &'a mut Update,
-) -> BoxFuture<'a, Result<Option<Register>, Box<Problem>>> {
+) -> BoxFuture<'a, Result<Swapped, Box<Problem>>> {
     Box::pin(moved(ctx, swapping, versions, account))
 }
 
@@ -80,7 +89,7 @@ async fn moved(
     swapping: &Swapping<'_>,
     (was, would): (&Installed, &mut Installed),
     account: &mut Update,
-) -> Result<Option<Register>, Box<Problem>> {
+) -> Result<Swapped, Box<Problem>> {
     let (held, stack, stamp) = (swapping.held, swapping.stack, swapping.stamp);
     let (at, whose) = (crate::plugin::owner(&was.plugin), leaving(ctx, was, stack));
     let _alone = aside::alone(ctx, &was.plugin)?;
@@ -118,7 +127,7 @@ async fn moved(
             account.stopped = Some(untaken(was, *why));
             account.restored = Some(restored(ctx, (was, held.installed()), stack, stamp).await);
             aside::dropped(ctx, aside);
-            return Ok(None);
+            return Ok(Swapped::Back(Vec::new()));
         }
     }
 
@@ -144,7 +153,7 @@ async fn moved(
         // still sees the version being replaced, which is what keeps the machine on
         // one version or the other at every moment of the run.
         Came::Held => match recorded(ctx, held, was, &coming, account).await {
-            Ok(after) => return Ok(Some(after)),
+            Ok(after) => return Ok(Swapped::On(after)),
             Err(stopped) => stopped,
         },
         // A recipe that did not hold ends the update with a problem, once the new
@@ -161,11 +170,13 @@ async fn moved(
     account.install.recorded = false;
     let (back, restored) = aside::put_back(ctx, aside, held, stack).await;
     account.install.reversed = Some(back);
-    let still = closed::opened(ctx, &shut, restored.placed).await;
-    let said: Vec<String> = account.stopped.take().into_iter().chain(still).collect();
-    account.stopped = (!said.is_empty()).then(|| said.join(". "));
+    if restored.placed {
+        let unrisen = closed::opened(ctx, &std::mem::take(&mut shut)).await;
+        let said: Vec<String> = account.stopped.take().into_iter().chain(unrisen).collect();
+        account.stopped = (!said.is_empty()).then(|| said.join(". "));
+    }
     account.restored = Some(restored);
-    Ok(None)
+    Ok(Swapped::Back(shut))
 }
 
 /// Whether putting `was`, the version an update replaces, back takes `change` away: one

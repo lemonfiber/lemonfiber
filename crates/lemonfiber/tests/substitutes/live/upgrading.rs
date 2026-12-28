@@ -466,6 +466,9 @@ fn undoable(core: &Core) -> BTreeMap<String, Vec<String>> {
 /// the image of `before` the update, then undo that, holding each to the image it was
 /// `brought` to.
 ///
+/// The release is only where an older copy of a plugin comes from: nothing the product does
+/// is there for it, and what only that release breaks here takes this step out.
+///
 /// # Panics
 ///
 /// Where none can be, none runs another image for it, or one does not come back to either.

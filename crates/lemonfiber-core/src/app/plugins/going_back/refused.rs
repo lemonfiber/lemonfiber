@@ -39,8 +39,42 @@ fn unwhole(account: &Update) -> String {
     left.chain(stopped).collect::<Vec<_>>().join("; ")
 }
 
+/// The data of before `change` is back with people in it who were removed since, and neither
+/// they nor that data could be taken away again: `shut`, which leads the household there,
+/// stays stopped.
+fn kept_out(change: &Change, account: &Update, shut: &[String]) -> Problem {
+    let plugin = &account.plugin;
+    let start: String = shut.iter().map(|one| format!(" --service {one}")).collect();
+    Problem::new(
+        CANNOT_SUCCEED,
+        format!(
+            "The household cannot come in: {} is stopped",
+            shut.join(" and ")
+        ),
+        format!(
+            "Undoing the update of {} put its data of before back, in which people removed from \
+             the household since are in it again. They could not be removed from it, and {plugin} \
+             {} could not be put back whole: {}. So that none of them comes in, what leads the \
+             household there stays stopped.",
+            change.target,
+            account.from,
+            unwhole(account)
+        ),
+        Remedy::new(format!(
+            "Fix what stands in the way, then start it again. The command puts {plugin} {} and \
+             its data back first, in which nobody removed is, and starts nothing while it cannot",
+            account.from
+        ))
+        .with_detail(format!("{} up{start}", crate::PRODUCT)),
+    )
+    .with_detail(account.stopped.clone().unwrap_or_default())
+}
+
 /// The version `change` replaced was put back on and did not hold, as `account` says.
-pub(super) fn unheld(change: &Change, account: &Update) -> Problem {
+pub(super) fn unheld(change: &Change, account: &Update, shut: &[String]) -> Problem {
+    if !shut.is_empty() {
+        return kept_out(change, account, shut);
+    }
     let why = account.stopped.clone().unwrap_or_else(|| {
         "a proof it declares, or a check of the stack, did not hold on it".to_owned()
     });

@@ -13,12 +13,16 @@ use super::super::{
 use super::keeping::{held, kept, machine, root, updated, EARLIER, NEWER};
 use crate::app::plugins::aside;
 use crate::app::putting_back::{undo, Reversal};
-use crate::app::Ctx;
+use crate::app::{dispatch, Command, Ctx};
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::journal::{Action, Kind};
 use crate::model::{UndoneService, UndoneUpdate};
+use crate::ports::docker::{Health, Lifecycle};
 use crate::rollback::Reversal as Reversible;
+
+/// What stands between the household and the plugin.
+const DOOR: &str = "door";
 
 /// What an operator reads of a refusal.
 fn why(refused: Option<Box<Problem>>) -> String {
@@ -332,24 +336,94 @@ async fn an_undo_that_cannot_remove_somebody_again_is_turned_back() {
     assert_eq!(starts(&seen), vec![true, false]);
 }
 
+/// `ctx` with a door in front of the plugin, installed and running.
+fn behind_a_door(mut ctx: Ctx) -> Ctx {
+    let mut register = crate::app::plugins::read_or_empty(&ctx);
+    let mut door = crate::test_support::an_installed(
+        DOOR,
+        vec![crate::test_support::a_placed(
+            DOOR,
+            &["stream.guard"],
+            Some(8096),
+        )],
+    );
+    door.forms = register
+        .installed()
+        .iter()
+        .flat_map(|one| one.forms.clone())
+        .collect();
+    assert!(register.record(door).is_ok());
+    let kept = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["komga", DOOR],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+    ctx
+}
+
 /// Where turning it back does not get through either, the service that holds the accounts
-/// stays stopped, and is named with why.
+/// stays stopped and so does the door before it, which is named first, with why and with
+/// what starts it: that puts the newer version back first, and starts nothing while it
+/// cannot.
 #[tokio::test(start_paused = true)]
-async fn an_undo_that_cannot_be_turned_back_leaves_the_accounts_stopped_and_named() {
-    let (ctx, seen) = holding_accounts(moved("undone-unturned").await);
+async fn an_undo_that_cannot_be_turned_back_keeps_the_household_out_until_it_is() {
+    let (ctx, seen) = holding_accounts(behind_a_door(moved("undone-unturned").await));
     let mut vault = crate::app::fixtures::FakeArchive::carrying();
     vault.extract = Err(crate::archive::Fault::new("the disk is full"));
     vault.unpacks = 1;
     let ctx = ctx.with_archives(crate::app::fixtures::archiving(&Arc::new(vault)));
 
-    let said = why(undo(&ctx, last(&ctx)).await.err());
+    let refused = undo(&ctx, last(&ctx)).await.err();
 
+    let summary = refused.as_ref().map(|one| one.summary.clone());
+    assert!(
+        summary.is_some_and(|said| said.starts_with("The household cannot come in: door")),
+        "{refused:?}"
+    );
+    let starting = refused
+        .as_ref()
+        .and_then(|one| one.remedies.first())
+        .and_then(|one| one.detail.clone());
+    assert_eq!(starting.as_deref(), Some("lemonfiber up --service door"));
+    let said = why(refused);
     assert!(said.contains("could not be removed from it"), "{said}");
     assert!(said.contains("the disk is full"), "{said}");
     assert!(said.contains("komga stays stopped"), "{said}");
-    assert!(said.contains("The next command tries again"), "{said}");
     assert_eq!(starts(&seen), vec![true]);
-    assert!(seen.ran("rm"));
+
+    let start = || Command::Start {
+        forms: Vec::new(),
+        services: vec![DOOR.to_owned()],
+    };
+    let ctx = ctx.with_archives(crate::app::fixtures::archiving(&Arc::new({
+        let mut vault = crate::app::fixtures::FakeArchive::carrying();
+        vault.extract = Err(crate::archive::Fault::new("the disk is full"));
+        vault
+    })));
+    let refused = dispatch(start(), &ctx).await.err();
+    assert_eq!(
+        refused.map(|one| one.code.to_string()).as_deref(),
+        Some("UPDATE-8")
+    );
+    assert_eq!(starts(&seen), vec![true]);
+
+    let ctx = ctx.with_archives(crate::app::fixtures::archiving(&Arc::new(
+        crate::app::fixtures::FakeArchive::carrying(),
+    )));
+    let started = dispatch(start(), &ctx).await;
+    assert!(started.is_ok(), "{started:?}");
+    assert_eq!(held(&ctx).as_deref(), Some(NEWER));
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
+    let asked = seen.seen();
+    let at = |service: &str| {
+        asked.iter().rposition(|argv| {
+            let said = |word: &str| argv.iter().any(|one| one == word);
+            said("up") && said(service)
+        })
+    };
+    assert!(at("komga").is_some() && at("komga") < at(DOOR), "{asked:?}");
 }
 
 /// Somebody removed from the household is noted in the version kept that holds its

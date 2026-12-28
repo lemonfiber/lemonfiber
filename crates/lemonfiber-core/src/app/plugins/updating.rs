@@ -28,7 +28,7 @@ use super::{aside, proving};
 pub(super) use recording::brought_in;
 use refused::{another_plugin, installed_as, unheld};
 pub(super) use restoring::restored;
-pub(super) use swapping::{holds_accounts, swapped, Swapping};
+pub(super) use swapping::{holds_accounts, swapped, Swapped, Swapping};
 
 mod owing;
 mod recording;
@@ -121,8 +121,8 @@ pub(crate) async fn update(
         returning: None,
     };
     match swapping::swapped(ctx, &swapping, (&was, &mut would), &mut account).await? {
-        Some(after) => claimed(ctx, &swapping, &would, account, &after, offer).await,
-        None => Ok(answering(held.installed().to_vec(), account, offer)),
+        Swapped::On(after) => claimed(ctx, &swapping, &would, account, &after, offer).await,
+        Swapped::Back(_) => Ok(answering(held.installed().to_vec(), account, offer)),
     }
 }
 

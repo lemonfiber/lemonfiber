@@ -55,7 +55,7 @@ pub(super) async fn withdrawn(
              they could not be removed from it: {why}"
         )
     })?;
-    let _ = opened(ctx, shut, true).await;
+    let _ = opened(ctx, shut).await;
     shut.clear();
     Ok(())
 }
@@ -74,19 +74,11 @@ fn leading(manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
         .collect()
 }
 
-/// Start each of `shut` again where the version it leads to is on, as `on` says, and leave
-/// each stopped where it is not: what does not run of them, with why.
-pub(super) async fn opened(ctx: &Ctx, shut: &[String], on: bool) -> Option<String> {
+/// Start each of `shut` again, what it leads to being on: what does not run of them, with
+/// why.
+pub(super) async fn opened(ctx: &Ctx, shut: &[String]) -> Option<String> {
     if shut.is_empty() {
         return None;
-    }
-    if !on {
-        return Some(format!(
-            "What leads the household there stays stopped too: {}; {} up starts it once the \
-             version before is on again",
-            shut.join(", "),
-            crate::PRODUCT
-        ));
     }
     let unrisen: Vec<String> = crate::settings::resumed(ctx, shut, shut)
         .await

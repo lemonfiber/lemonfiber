@@ -17,7 +17,7 @@ use crate::model::{UndoneService, UndoneUpdate};
 use crate::plugin::{Installed, Placed};
 
 use super::aside::{Aside, Returning};
-use super::updating::{holds_accounts, swapped, Swapping};
+use super::updating::{holds_accounts, swapped, Swapped, Swapping};
 
 mod judging;
 mod refused;
@@ -108,8 +108,8 @@ async fn put_back(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> 
     };
     let versions = (&judged.now, &mut judged.would);
     match swapped(ctx, &swapping, versions, &mut judged.account).await? {
-        Some(_) => Ok(reported(&judged, update, false)),
-        None => Err(Box::new(refused::unheld(change, &judged.account))),
+        Swapped::On(_) => Ok(reported(&judged, update, false)),
+        Swapped::Back(shut) => Err(Box::new(refused::unheld(change, &judged.account, &shut))),
     }
 }
 

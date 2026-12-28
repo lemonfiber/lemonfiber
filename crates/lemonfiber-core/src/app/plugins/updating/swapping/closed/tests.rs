@@ -171,20 +171,16 @@ async fn the_door_stays_stopped_where_somebody_could_not_be_removed_again() {
     assert_eq!(shut, vec![DOOR.to_owned()]);
     assert_eq!(asked(&runner, &["up", DOOR]), None);
 
-    let still = opened(&ctx, &shut, false).await.unwrap_or_default();
-    assert!(still.contains("stays stopped too: door"), "{still}");
-    assert_eq!(asked(&runner, &["up", DOOR]), None);
-
-    assert_eq!(opened(&ctx, &shut, true).await, None);
+    assert_eq!(opened(&ctx, &shut).await, None);
     assert!(asked(&runner, &["up", DOOR]).is_some());
 
     ctx.seams.runner = Keyed::answering(vec![("up", Ok(refused("no")))], Ok(spoke("")));
-    let unrisen = opened(&ctx, &shut, true).await.unwrap_or_default();
+    let unrisen = opened(&ctx, &shut).await.unwrap_or_default();
     assert!(
         unrisen.contains("door: it did not come up again"),
         "{unrisen}"
     );
-    assert_eq!(opened(&ctx, &[], true).await, None);
+    assert_eq!(opened(&ctx, &[]).await, None);
 }
 
 /// Every service of a plugin that leads the household on, and the stack's own that does.
