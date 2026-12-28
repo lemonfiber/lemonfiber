@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use lemonfiber_fixtures::ports::STAMPED;
 
 use super::{
-    area, plan, rebuilt, relocation, restored_areas, Compatibility, Existing, Grounds, Item,
+    area, plan, rebuilt, relocation, restored_areas, Area, Compatibility, Existing, Grounds, Item,
     Manifest, Member, Pace, Plan, Retention, Scope, Served, SCHEMA,
 };
 use crate::config::paths::Paths;
@@ -15,6 +15,14 @@ fn paths() -> Paths {
         Path::new("/home/op/.config"),
         Path::new("/home/op/.local/share"),
     )
+}
+
+/// Each of `areas` by what it is called in an archive, with where it lands.
+fn placed(areas: Vec<Area>) -> Vec<(String, PathBuf)> {
+    areas
+        .into_iter()
+        .map(|area| (area.within, area.target))
+        .collect()
 }
 
 fn whole_stack_plan() -> Plan {
@@ -171,7 +179,7 @@ fn what_a_manifest_says_its_service_rebuilds_is_left_out_beside_the_table() {
 #[test]
 fn restore_writes_each_area_back_to_where_the_capture_read_it_and_the_configuration_last() {
     let paths = paths();
-    let places: Vec<(String, PathBuf)> = super::destinations(&Grounds::carried(&paths));
+    let places: Vec<(String, PathBuf)> = placed(super::destinations(&Grounds::carried(&paths)));
     assert_eq!(
         places,
         vec![
@@ -463,12 +471,15 @@ fn a_restore_of_one_service_writes_that_service_alone_of_the_stack_every_area_an
     let areas = |scope: &Scope| -> Vec<String> {
         restored_areas(&Grounds::carried(&paths()), scope)
             .into_iter()
-            .map(|(within, _)| within)
+            .map(|area| area.within)
             .collect()
     };
 
-    assert_eq!(areas(&one), ["services/sonarr"]);
-    assert_eq!(areas(&Scope::WholeStack), ["services", "stack", "config"]);
+    assert_eq!(areas(&one), ["services/sonarr", "mounts/sonarr"]);
+    assert_eq!(
+        areas(&Scope::WholeStack),
+        ["services", "mounts", "stack", "config"]
+    );
     let existing = Scope::Existing {
         project: "media".to_owned(),
         trees: Vec::new(),
@@ -591,7 +602,7 @@ fn two_trees_with_the_same_last_name_do_not_land_on_one_archive_path() {
 fn the_existing_area_is_not_somewhere_a_restore_can_write() {
     let targets = super::destinations(&Grounds::carried(&paths()));
     assert!(
-        !targets.iter().any(|(area, _)| area == area::EXISTING),
+        !targets.iter().any(|one| one.within == area::EXISTING),
         "{targets:?}"
     );
 }

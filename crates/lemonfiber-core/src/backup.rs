@@ -330,12 +330,18 @@ impl Manifest {
             .map(|member| member.archive_path.clone())
             .collect();
         if let Scope::Service { name } = &self.scope {
-            if !lemonfiber_manifest::container::is_label(name) {
+            if !names_a_service(name) {
                 escaping.push(name.clone());
             }
         }
         escaping
     }
+}
+
+/// Whether a service could be called `name`.
+#[must_use]
+pub fn names_a_service(name: &str) -> bool {
+    lemonfiber_manifest::container::is_label(name)
 }
 
 /// Whether an archive-relative path stays within the tree it is unpacked into: a

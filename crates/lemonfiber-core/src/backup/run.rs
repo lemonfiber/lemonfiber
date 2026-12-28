@@ -267,7 +267,7 @@ pub async fn behind(
         .ok_or_else(|| Box::new(nowhere_to_keep()))?;
 
     let scope = match service {
-        Some(name) if lemonfiber_manifest::container::is_label(&name) => Scope::Service { name },
+        Some(name) if super::names_a_service(&name) => Scope::Service { name },
         Some(name) => return Err(Box::new(nothing_to_keep(&Scope::Service { name }))),
         None => Scope::WholeStack,
     };

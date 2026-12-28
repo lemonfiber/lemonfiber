@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::paths;
+use super::{paths, placed};
 use crate::backup::{destinations, plan, restored_areas, Grounds, Item, Scope};
 use crate::config::paths::Paths;
 
@@ -44,7 +44,7 @@ fn a_carried_stacks_services_are_copied_from_beneath_it_and_put_back_there() {
         ]
     );
     assert_eq!(
-        restored_areas(&grounds, &of_sonarr()),
+        placed(restored_areas(&grounds, &of_sonarr())),
         [
             ("services/sonarr".to_owned(), services),
             ("mounts/sonarr".to_owned(), mounts),
@@ -71,7 +71,7 @@ fn an_operators_own_stack_is_copied_as_far_as_lemonfiber_writes_it_and_put_back_
         ]
     );
     assert_eq!(
-        destinations(&own()),
+        placed(destinations(&own())),
         [
             ("services".to_owned(), at("config")),
             ("mounts".to_owned(), at("mounts")),

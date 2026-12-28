@@ -46,13 +46,23 @@ async fn restoring_onto(
     root: &str,
     repoint: bool,
 ) -> Result<super::Report, Box<Problem>> {
+    restoring_as("0.3.0", reader, root, repoint).await
+}
+
+/// The same, against a machine at `version`.
+async fn restoring_as(
+    version: &str,
+    reader: &Arc<FakeArchive>,
+    root: &str,
+    repoint: bool,
+) -> Result<super::Report, Box<Problem>> {
     let ctx = keeping_apart(stopped(), reader);
     let Some(archives) = ctx.archives.as_ref() else {
         unreachable!("the run keeps its archives somewhere")
     };
     let asked = Asked {
         archive: &archive(),
-        version: "0.3.0",
+        version,
         schema: SCHEMA,
         root: Path::new(root),
         repoint,
@@ -185,16 +195,7 @@ async fn a_much_older_archive_is_previewed_as_a_downgrade_and_still_restores() {
     .map_err(|problem| *problem);
     assert_eq!(preview.map(|preview| preview.downgrade), Ok(true));
 
-    let report = restore(
-        &archive(),
-        &archiving(&reader),
-        "2.0.0",
-        SCHEMA,
-        Path::new("/srv/media"),
-        false,
-        &stopped(),
-    )
-    .await;
+    let report = restoring_as("2.0.0", &reader, "/srv/media", false).await;
     assert!(report.is_ok(), "a warned downgrade still restores");
 }
 

@@ -84,7 +84,8 @@ async fn a_machine_that_has_kept_nothing_says_it_has_kept_nothing() {
     assert_eq!(
         listed,
         Some(Listing {
-            archives: Vec::new()
+            archives: Vec::new(),
+            not_restorable: Vec::new(),
         }),
         "an empty list is an answer, not a refusal"
     );

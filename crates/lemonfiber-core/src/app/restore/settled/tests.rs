@@ -9,6 +9,7 @@ use crate::notify::events::minted;
 use crate::plugin::{Installed, Register};
 use crate::ports::digest::sha256;
 use crate::test_support::letting::{a_renderer, RENDERER, RENDERER_ADAPTER};
+use crate::test_support::Holds as _;
 use crate::test_support::{a_context, a_placed, an_installed};
 
 /// The service that tells the core what happened.

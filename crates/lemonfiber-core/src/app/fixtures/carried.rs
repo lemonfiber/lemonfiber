@@ -1,5 +1,6 @@
 //! An archive that is a directory: each service's tree where it lies in it.
 
+use std::collections::BTreeSet;
 use std::io::Cursor;
 use std::path::Path;
 use std::sync::Arc;
@@ -10,7 +11,7 @@ use crate::held::Opening;
 const SERVICES: &str = "services";
 
 /// Each service the directory `src` holds a tree of.
-pub(super) fn served(src: &Path) -> Vec<String> {
+pub(super) fn served(src: &Path) -> BTreeSet<String> {
     let held = std::fs::read_dir(src.join(SERVICES));
     held.into_iter()
         .flatten()

@@ -10,10 +10,9 @@ use std::path::{Component, Path, PathBuf};
 
 use flate2::read::GzDecoder;
 use lemonfiber_core::archive::{Beside, Fault};
-use lemonfiber_core::backup::Area;
+use lemonfiber_core::backup::{names_a_service, Area};
 use lemonfiber_core::copying::Meter;
 use lemonfiber_core::held::switching::{found, Place};
-use lemonfiber_manifest::container::is_label;
 use tar::EntryType;
 
 use super::unpack::{contained, fault, free_bytes, remove_any, unpacking, unwritten};
@@ -227,7 +226,7 @@ fn judged<'a, R: Read>(entry: &tar::Entry<'_, R>, areas: &'a [Area]) -> Result<E
 /// nothing where no service could be called that.
 fn of_service(rest: &Path) -> Option<String> {
     let first = rest.components().next()?.as_os_str().to_str()?;
-    is_label(first).then(|| first.to_owned())
+    names_a_service(first).then(|| first.to_owned())
 }
 
 /// The refusal of the archive's entry `name`, which `why` says.

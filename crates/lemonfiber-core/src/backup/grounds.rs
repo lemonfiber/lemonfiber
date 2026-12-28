@@ -140,7 +140,7 @@ impl Grounds {
                 })
             })
             .filter_map(|entry| entry.file_name().into_string().ok())
-            .filter(|name| lemonfiber_manifest::container::is_label(name))
+            .filter(|name| super::names_a_service(name))
             .collect()
     }
 
