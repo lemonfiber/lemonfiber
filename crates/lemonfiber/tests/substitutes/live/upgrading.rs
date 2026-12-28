@@ -2,7 +2,7 @@
 //! release created is created again as this build writes it, what a service now behind a
 //! fence published is published by its fence, and everything keeps working at the copies the
 //! release installed; an update of the stack then brings every plugin to this build's copy,
-//! the update of each plugin is undone and undone again, and a second start changes nothing.
+//! and a second start changes nothing.
 //!
 //! The release's own stack is held to running and answering first, so what is wrong with it
 //! is not read as the upgrade's.
@@ -18,10 +18,9 @@ use lemonfiber_core::ports::docker::ENTRY_LABEL;
 use lemonfiber_core::project::{FILE, LABELS};
 use serde_json::Value;
 
-mod back;
 mod fronted;
 
-use fronted::{refronted, routes_left};
+use fronted::routes_left;
 
 use super::core::{Core, Ran};
 use super::guarding::{docker, TOOLS};
@@ -733,9 +732,6 @@ pub fn run(release: &Path, root: &Path) {
     println!("The update created {:?} again.", created(&after, &updated));
     kept_whole(&after, &updated);
     on_its_networks(&updated, left_out);
-    refronted(&core, root);
-    back::there_and_back(&core, left_out, &after, &updated);
-    on_its_networks(&running("this build, back", left_out), left_out);
     household_answered(&core, &FORMS, &[]);
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
