@@ -183,6 +183,7 @@ pub(crate) fn a_plugin_act(plugin: &str, landed: bool) -> crate::plugin::Install
             reaching: Vec::new(),
             granting: Vec::new(),
             sharing: Vec::new(),
+            restarts: Vec::new(),
             waiting: Vec::new(),
             secured: None,
         })),

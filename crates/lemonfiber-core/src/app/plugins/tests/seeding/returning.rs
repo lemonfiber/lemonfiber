@@ -28,11 +28,10 @@ fn moved_on(manifest: &str) -> String {
         .replace(PINNED, REPINNED)
 }
 
-/// The machine updated, its key replaced since, its adapter then answering as the one of
-/// before the update does, with the key of before it and its stamp.
-async fn replaced_since(name: &str) -> (Ctx, String, Option<Instant>) {
+/// The machine updated, with the key of before the update and its stamp.
+async fn updated(name: &str) -> (Ctx, String, Option<Instant>) {
     let (ctx, before) = installed(name).await;
-    let mut ctx = ctx.with_http(released_at(REPINNED));
+    let ctx = ctx.with_http(released_at(REPINNED));
     let done = update(updating(&ctx, &following(&format!("{name}-next"))).await);
     assert!(
         done.as_ref().is_some_and(|one| one.install.recorded),
@@ -42,13 +41,38 @@ async fn replaced_since(name: &str) -> (Ctx, String, Option<Instant>) {
         .iter()
         .find(|change| matches!(change.kind, Kind::Updated { .. }))
         .map(|change| change.at);
+    (ctx, before, at)
+}
+
+/// `ctx` with its adapter answering as the one of before the update does.
+fn answering_as_before(ctx: Ctx) -> Ctx {
+    ctx.with_http(released_at(UPSTREAM))
+        .with_images(Pulled::holding(Vec::new()))
+}
+
+/// As [`updated`], the key replaced since and the adapter answering as before the update.
+async fn replaced_since(name: &str) -> (Ctx, String, Option<Instant>) {
+    let (mut ctx, before, at) = updated(name).await;
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
     let _ = rotating(&ctx).await;
     assert_ne!(minted(&ctx), Some(before.clone()));
-    let ctx = ctx
-        .with_http(released_at(UPSTREAM))
-        .with_images(Pulled::holding(Vec::new()));
-    (ctx, before, at)
+    (answering_as_before(ctx), before, at)
+}
+
+/// A key nobody replaced since is left as the data brings it back.
+#[tokio::test(start_paused = true)]
+async fn data_put_back_keeps_a_key_that_is_still_the_one_held() {
+    let (ctx, before, at) = updated("returning-same").await;
+    let ctx = answering_as_before(ctx);
+
+    let back = undo(&ctx, at).await;
+
+    assert!(back.is_ok(), "{back:?}");
+    assert_eq!(minted(&ctx), Some(before.clone()));
+    assert_eq!(
+        std::fs::read_to_string(starting_of(&ctx)).ok(),
+        Some(settled(&before))
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -78,7 +102,7 @@ async fn a_key_only_the_old_data_holds_refuses_the_undo_naming_it() {
     assert!(refused.is_some_and(|one| one.meaning.contains("komga:upstream-key")));
 }
 
-/// A starting file the data brings back through a link, or whose line is gone, stops the
+/// A starting file the data brings back too large to read, or whose line is gone, stops the
 /// undo, and the version it was to replace is on again.
 #[tokio::test(start_paused = true)]
 async fn a_restored_file_the_key_cannot_be_written_into_puts_the_newer_version_back() {
@@ -90,18 +114,21 @@ async fn a_restored_file_the_key_cannot_be_written_into_puts_the_newer_version_b
                 .join("komga/state/komga.tar.gz/config/komga")
         })
         .unwrap_or_default();
-    assert!(std::fs::write(copy.join("application.yml"), "server: {}\n").is_ok());
+    let large = "#".repeat(1024 * 1024 + 1);
+    for text in ["server: {}\n", large.as_str()] {
+        assert!(std::fs::write(copy.join("application.yml"), text).is_ok());
 
-    let refused = undo(&ctx, at).await.err();
+        let refused = undo(&ctx, at).await.err();
 
-    assert!(
-        refused
-            .as_ref()
-            .and_then(|one| one.detail.as_ref())
-            .is_some_and(|why| why.contains("application.yml could not be written")),
-        "{refused:?}"
-    );
-    assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
+        assert!(
+            refused
+                .as_ref()
+                .and_then(|one| one.detail.as_ref())
+                .is_some_and(|why| why.contains("application.yml could not be written")),
+            "{refused:?}"
+        );
+        assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
+    }
 
     assert!(std::fs::remove_file(copy.join("application.yml")).is_ok());
     assert!(undo(&ctx, at).await.is_ok());

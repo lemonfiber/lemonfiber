@@ -97,7 +97,6 @@ async fn put_back(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> 
     if ctx.dry_run {
         return Ok(reported(&judged, update, true));
     }
-    judging::fetched(ctx, change, &judged.missing).await?;
     let returning = Returning {
         aside: &judged.aside,
         at: &judged.at,

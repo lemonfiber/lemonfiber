@@ -235,6 +235,18 @@ async fn an_undo_is_refused_with_nothing_changed_where_the_earlier_version_canno
     let said = why(undo(&unfetched, at).await.err());
     assert!(said.contains("no such manifest"), "{said}");
 
+    unfetched.seams.runner = Keyed::answering(
+        vec![(
+            "pull",
+            Err(crate::ports::process::Failure::NotFound {
+                program: "docker".to_owned(),
+            }),
+        )],
+        Ok(spoke("")),
+    );
+    let said = why(undo(&unfetched, at).await.err());
+    assert!(said.contains("komga still runs 1.3.0"), "{said}");
+
     let shipped = root(&ctx).join("komga/shipped/plugin.toml");
     let was = std::fs::read_to_string(&shipped).unwrap_or_default();
     assert!(std::fs::write(&shipped, format!("{was}\n# changed")).is_ok());
@@ -545,6 +557,13 @@ async fn the_start_of_a_boot_leaves_the_door_of_an_undo_that_is_stuck_stopped() 
     crate::autostart::run::save(&ctx, &returning);
     let seen = Arc::new(Recording::answering(Ok(spoke(""))));
     ctx.seams.runner = seen.clone();
+    crate::test_support::every_part_has_run(&ctx);
+    let ran: Vec<&str> = lemonfiber_fixtures::stack::LIBRARY
+        .into_iter()
+        .chain(["komga", DOOR])
+        .collect();
+    let running = Reporting::holding(&ran, Lifecycle::Running, Health::Healthy);
+    ctx.seams.engine = Arc::new(running);
 
     let booted = dispatch(Command::AtBoot, &ctx).await;
 

@@ -74,7 +74,7 @@ pub(crate) async fn update(
         .ok_or_else(|| Box::new(nowhere_to_write(&would.plugin)))?;
     let mut without = held.clone();
     without.forget(&was.plugin);
-    let wiring = super::standing::standing(ctx, &stack_manifest, &without, &would);
+    let mut wiring = super::standing::standing(ctx, &stack_manifest, &without, &would);
     let served = crate::seed::run::served(ctx).await;
     unheld(ctx, &stack_manifest, &would, without.installed(), &served)?;
     let trusted = crate::plugin::first_party::TRUSTED;
@@ -83,6 +83,8 @@ pub(crate) async fn update(
         super::granting::asked_again(ctx, &stack_manifest, (&without, &was), &mut would, stamp);
     let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
     let changes = crate::plugin::changes(&planned);
+    let held_back = super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
+    wiring.restarts = super::interrupting::restarts(ctx, &would, Some(&was), &held_back).await;
     let offer = super::offering::updating(&read.digest, &was, &would, &changes, &wiring);
     let (acting, taking) =
         super::offering::answered(ctx, consent, &would, &offer, &super::offering::UPDATING)?;
@@ -101,6 +103,7 @@ pub(crate) async fn update(
     // A reading and a rehearsal ask the reversal what it would put back, which judges it
     // whole and touches nothing.
     if !acting {
+        super::interrupting::said(ctx, &would, &account.install.restarts).await;
         account.went_back = swapping::rehearsed(ctx, &was, stack).await?;
         account.install.secured = proving::rehearsed(ctx, &would, acting);
         return Ok(answering(held.installed().to_vec(), account, offer));
@@ -172,6 +175,7 @@ pub(super) fn started(
             proofs: crate::plugin::proofs(manifest),
             against: None,
             verified: None,
+            restarts: wiring.restarts,
             contests: wiring.contests,
             asks: wiring.asks,
             overrides: crate::plugin::overrides(manifest),

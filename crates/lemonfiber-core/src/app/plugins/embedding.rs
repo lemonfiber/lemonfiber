@@ -7,12 +7,16 @@
 
 use std::path::{Path, PathBuf};
 
+use futures_util::future::BoxFuture;
 use lemonfiber_bundled::{Pinned, Stage, PINNED};
 
 use super::{fetching, holding, Consent, Errand, Installs, Register};
 use crate::app::engine::Claim;
 use crate::app::Ctx;
 use crate::error::{Diagnose as _, Problem};
+
+/// One part's act within a larger one, its type kept from the larger one's.
+type Acting<'a> = BoxFuture<'a, Result<Installs, Box<Problem>>>;
 
 /// Install the plugin `plugin` the bundle installs from the tree this build carries,
 /// answering `consent`, for an act that holds the stack, with no guard moved beside it:
@@ -90,7 +94,8 @@ async fn over(
     let Some(pinned) = pinned(plugin) else {
         return Err(Box::new(super::cataloguing::not_catalogued(plugin)));
     };
-    embedded(ctx, held, pinned, (errand, claim), consent).await
+    let ctx = ctx.clone().in_parts();
+    embedded(&ctx, held, pinned, (errand, claim), consent).await
 }
 
 /// What installing the plugin `plugin` the bundle installs from the tree this build
@@ -109,14 +114,12 @@ pub(crate) async fn read_after(
     for one in before {
         held.record(one.clone()).unwrap_or_default();
     }
-    Box::pin(super::sourced(
-        ctx,
-        held,
-        &crate::plugin::Source::Name(plugin.to_owned()),
-        Errand::Install { signers: &[] },
-        &Consent::default(),
-    ))
-    .await
+    let ctx = ctx.clone().in_parts();
+    let source = crate::plugin::Source::Name(plugin.to_owned());
+    let reading = Consent::default();
+    let errand = Errand::Install { signers: &[] };
+    let acting: Acting<'_> = Box::pin(super::sourced(&ctx, held, &source, errand, &reading));
+    acting.await
 }
 
 /// The plugin of this id the bundle installs or offers, where it pins one.

@@ -414,11 +414,13 @@ mod unwritable {
     use super::{held_back, recorded};
     use crate::error::codes::config::CONFIG_NOT_WRITTEN;
     use crate::test_support::Unwritable;
+    use lemonfiber_fixtures::remembering::Remembering;
 
     #[tokio::test(start_paused = true)]
     async fn a_fresh_install_that_cannot_forget_a_record_naming_no_install_is_refused() {
         let http = answering_claims(&["", "ours"], "ours", 200);
-        let ctx = claimed_over("claim-recorded-unforgotten", &http);
+        let ctx = claimed_over("claim-recorded-unforgotten", &http)
+            .with_filesystem(Arc::new(Remembering::default()));
         let mut baseline = crate::baseline::Baseline::new();
         baseline.record(
             "komga",

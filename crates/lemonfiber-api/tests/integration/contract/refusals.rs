@@ -45,10 +45,10 @@ fn a_claim_that_collects_nothing_is_listed_as_unauthorised() {
 /// answered with: an arrangement for closing requests is made at a shell, and a check a
 /// plugin contributed, a proof that runs a plugin's image or asks its service, a move in
 /// place on offer, the standing notice of the Plex link's `owner` mode, a credential of the
-/// operator's waiting for its grant, a service not let reach the core, a service running outside its fence and a container
-/// left of a service nothing declares are each said inside a diagnosis rather than refusing
-/// one.
-const ANSWERED_ELSEWHERE: [Code; 14] = [
+/// operator's waiting for its grant, a service not let reach the core, a service running
+/// outside its fence or left behind by the one whose network it shares, and a container left
+/// of a service nothing declares are each said inside a diagnosis rather than refusing one.
+const ANSWERED_ELSEWHERE: [Code; 15] = [
     quota::NOTHING_AGREED,
     quota::TOO_SOON,
     plugin::CONTRIBUTED_FAILED,
@@ -63,6 +63,7 @@ const ANSWERED_ELSEWHERE: [Code; 14] = [
     stack::LEFT_OVER,
     serve::CORE_UNREACHED,
     notify::ALERTS_WAITING,
+    stack::LEFT_BEHIND,
 ];
 
 /// A code at a status of the client's own making is one a client branches on, so each

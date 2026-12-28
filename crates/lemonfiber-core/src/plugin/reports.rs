@@ -94,6 +94,10 @@ pub struct Install {
     pub sharing: Vec<super::Sharing>,
     /// The services held back once the install is made, each with what it waits for.
     pub waiting: Vec<crate::model::Waiting>,
+    /// Each running service that is not one of the plugin's own and that the act stops and
+    /// starts again, by its id: part of the offer. What is downloading in one is read from
+    /// the downloads in flight.
+    pub restarts: Vec<String>,
     /// The forms it joins, where none of them was running once it was installed: its
     /// services were stopped then, and start with the first of these that is started.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

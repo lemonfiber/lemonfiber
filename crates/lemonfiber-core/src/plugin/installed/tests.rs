@@ -525,6 +525,7 @@ fn the_report_says_what_is_installed_and_what_this_run_did() {
                 reaching: Vec::new(),
                 granting: Vec::new(),
                 sharing: Vec::new(),
+                restarts: Vec::new(),
                 waiting: Vec::new(),
                 secured: None,
             })

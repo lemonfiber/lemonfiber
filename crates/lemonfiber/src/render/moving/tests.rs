@@ -25,6 +25,7 @@ fn a_start_with_an_offer_says_how_to_answer_it() {
         }],
         offer: Some("the-offer".to_owned()),
         coming: Vec::new(),
+        restarts: Vec::new(),
     });
     assert!(
         said.contains("nothing was written or started — an install is on offer"),
@@ -47,6 +48,7 @@ fn a_start_with_no_offer_says_an_install_could_not_be_read() {
         }],
         offer: None,
         coming: Vec::new(),
+        restarts: Vec::new(),
     });
     assert!(
         said.contains("nothing was written or started — an install could not be read"),
@@ -54,6 +56,24 @@ fn a_start_with_no_offer_says_an_install_could_not_be_read() {
     );
     assert!(said.contains("its tree could not be written"), "{said}");
     assert!(!said.contains("--offer"), "{said}");
+}
+
+/// A start that would start others again names them beside what it offers to install.
+#[test]
+fn a_start_with_an_offer_names_what_it_starts_again() {
+    let said = unstarted_over(Offline {
+        installs: vec![InstallOffered {
+            taking: Vec::new(),
+            approvals: Vec::new(),
+            plugin: "jellyfin".to_owned(),
+            offer: Some("a-part".to_owned()),
+            why: None,
+        }],
+        offer: Some("the-offer".to_owned()),
+        coming: Vec::new(),
+        restarts: vec!["guard".to_owned(), "client".to_owned()],
+    });
+    assert!(said.contains("also starts guard, client again"), "{said}");
 }
 
 /// Nothing on offer says nothing.

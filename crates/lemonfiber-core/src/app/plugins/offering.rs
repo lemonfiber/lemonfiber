@@ -24,16 +24,17 @@ use crate::plugin::{Changing, Installed, Taking};
 use super::super::Ctx;
 
 /// The parts an install's offer is named over, as a refusal names them.
-pub(super) const INSTALLING: [&str; 5] = [
+pub(super) const INSTALLING: [&str; 6] = [
     "the plugin",
     "what it would write",
     "what it would leave contested",
     "what it would ask for",
     "what it would send where",
+    "what it would start again",
 ];
 
 /// The parts an update's offer is named over, as a refusal names them.
-pub(super) const UPDATING: [&str; 7] = [
+pub(super) const UPDATING: [&str; 8] = [
     "the plugin",
     "the version it replaces",
     "what it would write",
@@ -41,6 +42,7 @@ pub(super) const UPDATING: [&str; 7] = [
     "what it would ask for",
     "what it would stop",
     "what it would send where",
+    "what it would start again",
 ];
 
 /// The parts a removal's offer is named over, as a refusal names them.
@@ -124,7 +126,8 @@ impl std::fmt::Debug for Inputs {
 }
 
 /// What an install is offered as: the plugin, what it would write, what it would leave
-/// contested, what it would ask for, and what it would send where. `read` is the SHA-256
+/// contested, what it would ask for, what it would send where, and what it would start
+/// again. `read` is the SHA-256
 /// of the manifest's bytes as they were read.
 pub(super) fn installing(
     read: &str,
@@ -139,6 +142,7 @@ pub(super) fn installing(
         crate::agreement::over(&[&json(&standing.contests)]),
         crate::agreement::over(&[&json(&standing.asks)]),
         crate::agreement::over(&[&sent]),
+        crate::agreement::over(&[&json(&standing.restarts)]),
     ])
 }
 
@@ -161,6 +165,7 @@ pub(super) fn updating(
         crate::agreement::over(&[&json(&standing.asks)]),
         crate::agreement::over(&[&stops]),
         crate::agreement::over(&[&sent]),
+        crate::agreement::over(&[&json(&standing.restarts)]),
     ])
 }
 

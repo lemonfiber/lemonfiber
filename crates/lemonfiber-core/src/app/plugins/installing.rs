@@ -130,7 +130,7 @@ pub(super) async fn install(
     let served = crate::seed::run::served(ctx).await;
     super::occupied::unoccupied(ctx, &would, held.installed(), &served)?;
     let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
-    let wiring = standing::standing(ctx, &stack_manifest, &held, &would);
+    let wiring = stood(ctx, &stack_manifest, &held, &would).await;
     let changes = crate::plugin::changes(&planned);
     let offer = offering::installing(&read.digest, &would, &changes, &wiring);
     let (acting, taking) = offering::answered(ctx, consent, &would, &offer, &offering::INSTALLING)?;
@@ -140,6 +140,8 @@ pub(super) async fn install(
             super::granting::decided(&would.plugin, &would.granted, consent, Some(stamp));
         waiting = owing(ctx, (&stack_manifest, &held), &mut would, &stated);
         after = beside(&held, &would, &named)?;
+    } else {
+        super::interrupting::said(ctx, &would, &wiring.restarts).await;
     }
     let (lapsing, ended) =
         super::granting::ending_now(ctx, &stack_manifest, held.installed(), after.installed());
@@ -164,10 +166,7 @@ pub(super) async fn install(
         // fact there is nothing left to ask.
         let (standing, before) = verifying::looked(ctx).await?;
 
-        let asked = super::planned::asked(ctx, &would).await;
-        let networking = super::planned::networked(ctx, &stack_manifest, &would).await?;
-        super::planned::fenced(ctx, &would, &asked)?;
-        asked.let_go(ctx);
+        let networking = super::ahead::installing(ctx, &stack_manifest, &would, &waiting).await?;
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
         cleared(ctx, &would, stack, stamp)?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
@@ -245,6 +244,7 @@ pub(super) async fn install(
             proofs: stated,
             against,
             verified: checked,
+            restarts: wiring.restarts,
             contests: wiring.contests,
             asks: wiring.asks,
             overrides: crate::plugin::overrides(&read.manifest),
@@ -280,6 +280,20 @@ fn registered(ctx: &Ctx, after: &Register, would: &Installed) -> Result<(), Box<
     super::super::record::keep(kept_at(ctx).as_deref(), after)?;
     crate::settings::before::discarded(ctx, would);
     Ok(())
+}
+
+/// What installing `would` beside `held` does to the wiring, and what it starts again.
+async fn stood(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    held: &Register,
+    would: &Installed,
+) -> standing::Standing {
+    let waiting = standing::waiting(ctx, manifest, held.installed(), would);
+    standing::Standing {
+        restarts: super::interrupting::restarts(ctx, would, None, &waiting).await,
+        ..standing::standing(ctx, manifest, held, would)
+    }
 }
 
 /// `held` with `would` recorded in it, refused where it already holds a plugin of that id.

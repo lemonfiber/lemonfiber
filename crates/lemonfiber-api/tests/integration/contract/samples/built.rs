@@ -700,6 +700,7 @@ pub(super) fn plan() -> Plan {
         running: lemonfiber_core::stack::closure::Running::Unasked,
         vanished: Vec::new(),
         installing: Vec::new(),
+        restarts: Vec::new(),
         offer: None,
     }
 }

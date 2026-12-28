@@ -180,17 +180,13 @@ pub(crate) fn forget_secret(ctx: &Ctx, key: &str, operation: &str) -> Result<(),
     forgotten(ctx, (&secrets, &journal), name, operation)
 }
 
-/// The secret the store holds as `name`, in a plugin's namespace, forgotten, journalled under
+/// The secret the store holds as `name`, whatever declared it, forgotten, journalled under
 /// `operation` by the fingerprint of the value it held.
 ///
 /// # Errors
 ///
 /// As [`forget_secret`].
-pub(crate) fn forget_plugins_secret(
-    ctx: &Ctx,
-    name: String,
-    operation: &str,
-) -> Result<(), store::Failure> {
+pub(crate) fn forget_named(ctx: &Ctx, name: String, operation: &str) -> Result<(), store::Failure> {
     let (secrets, journal) = held_where(ctx)?;
     forgotten(ctx, (&secrets, &journal), name, operation)
 }

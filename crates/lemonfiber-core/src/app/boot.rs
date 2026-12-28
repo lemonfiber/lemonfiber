@@ -128,14 +128,13 @@ async fn waited(
         return Ok(nothing_started(ENGINE_NEVER_CAME));
     }
 
-    let outcome = match halfway::left(ctx, tries, between).await {
-        Ok(left) => {
-            let services = halfway::services(&left);
-            let started = tried(ctx, (&forms, &services), tries, between).await;
-            started.map(|outcome| (outcome, halfway::said(&left)))
-        }
-        Err(problem) => Err(problem),
-    };
+    let outcome: Result<_, Box<Problem>> = async {
+        let left = halfway::left(ctx, tries, between).await?;
+        let services = halfway::services(&left);
+        let started = tried(ctx, (&forms, &services), tries, between).await?;
+        Ok((started, halfway::said(&left)))
+    }
+    .await;
     kept::acted(ctx).await;
     match outcome {
         Err(problem) => {
@@ -265,11 +264,7 @@ async fn tried(
     let (started, offline) = rest.unzip();
     let offline = offline.flatten();
     if started.as_ref().is_some_and(Vec::is_empty) {
-        let waiting = offline.as_ref().map(super::engine::plugins_of);
-        let mut report = nothing_started(&waiting.map_or_else(
-            || HALFWAY.to_owned(),
-            |plugins| format!("{plugins} waits for its install from this build"),
-        ));
+        let mut report = nothing_started(&all_waits(offline.as_ref(), halfway));
         offering(&mut report, offline);
         return Ok(report);
     }
@@ -294,8 +289,20 @@ async fn tried(
     })
 }
 
-/// What is said of a start whose forms hold nothing but a plugin left half-way.
-const HALFWAY: &str = "everything it would start waits for an update that was cut off";
+/// Why a start whose forms hold nothing but what waits started nothing: each part of
+/// `offline` waiting for its install, and each service `halfway` in an update.
+fn all_waits(offline: Option<&super::engine::Offline>, halfway: &[String]) -> String {
+    let installs = offline.map(|offline| {
+        let plugins = super::engine::plugins_of(offline);
+        format!("{plugins} waits for its install from this build")
+    });
+    let updates = (!halfway.is_empty()).then(|| {
+        let services = halfway.join(", ");
+        format!("an update that was cut off holds back {services}")
+    });
+    let said: Vec<String> = updates.into_iter().chain(installs).collect();
+    said.join("; ")
+}
 
 /// Put the installs that wait on `report`, where any does.
 fn offering(report: &mut LifecycleReport, offline: Option<super::engine::Offline>) {
@@ -425,6 +432,7 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
             running: crate::stack::closure::Running::Unasked,
             vanished: Vec::new(),
             installing: Vec::new(),
+            restarts: Vec::new(),
             offer: None,
         },
         command: Vec::new(),
@@ -446,6 +454,7 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
         moves: Vec::new(),
         guards: Vec::new(),
         installing: Vec::new(),
+        restarts: Vec::new(),
         swept: Vec::new(),
         networks_created: Vec::new(),
         networks_recreated: Vec::new(),

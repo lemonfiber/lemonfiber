@@ -109,9 +109,15 @@ async fn the_start_of_a_boot_puts_an_update_that_was_cut_off_back() {
     assert!(nothing.is_ok(), "{nothing:?}");
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
 
+    crate::test_support::every_part_has_run(&ctx);
     let started = Arc::new(Recording::answering(Ok(spoke(""))));
     let mut left = ctx.clone();
     left.seams.runner = started.clone();
+    left.seams.engine = Arc::new(Reporting::holding(
+        &lemonfiber_fixtures::stack::LIBRARY,
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
     let rest = dispatch(Command::AtBoot, &left).await;
     assert!(rest.is_ok(), "{rest:?}");
     let ups: Vec<Vec<String>> = started
@@ -214,6 +220,31 @@ async fn an_update_that_runs_still_is_waited_for() {
     assert!(waited.is_ok());
     assert_eq!(stood, vec!["komga.coming"]);
     assert_eq!(kept(&ctx), Vec::<String>::new());
+}
+
+/// A tree the version before did not have that cannot be taken away keeps it from being taken
+/// for whole, and so does a machine that has lost where its stack is.
+#[tokio::test]
+async fn what_the_newer_version_made_goes_or_it_is_tried_again() {
+    let ctx = archived(stuck("kept-made").await, |_| ());
+    let mut lost = ctx.clone();
+    lost.stack = crate::test_support::embedded();
+    lost.settings.stack_dir = None;
+    let refused = aside::mended(&lost).await.err();
+    let why = refused.and_then(|one| one.detail).unwrap_or_default();
+    assert!(why.contains("no stack directory"), "{why}");
+
+    let tree = crate::plugin::mount_tree(&stack_of(&ctx), "komga");
+    let _ = std::fs::remove_dir_all(&tree);
+    assert!(std::fs::write(&tree, "in the way").is_ok());
+    let refused = aside::mended(&ctx).await.err();
+    let why = refused.and_then(|one| one.detail).unwrap_or_default();
+    assert!(why.contains("mounts/komga"), "{why}");
+    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+
+    assert!(std::fs::remove_file(&tree).is_ok());
+    assert!(aside::mended(&ctx).await.is_ok());
+    assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
 }
 
 /// What it shipped not going back keeps the version from being taken for whole.

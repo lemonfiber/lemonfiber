@@ -517,3 +517,15 @@ async fn a_part_read_after_another_reads_as_it_does_once_that_one_is_recorded() 
     assert_eq!(beside, recorded);
     assert_ne!(alone, recorded);
 }
+
+/// A plugin this build carries no tree of is refused by name.
+#[tokio::test]
+async fn a_plugin_this_build_does_not_carry_is_not_installed_from_it() {
+    let ctx = crate::test_support::a_context().build();
+
+    let refused = super::super::read_from_this_build(&ctx, "unheard-of", false)
+        .await
+        .err();
+
+    assert!(refused.is_some_and(|why| why.summary.contains("unheard-of")));
+}

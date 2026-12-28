@@ -101,6 +101,9 @@ async fn moved(
     // names with nothing of it running.
     crate::app::putting_back::admitted(ctx, &at, &whose)?;
 
+    let owing = proving::held_back(&account.install.waiting, would);
+    let asked = &super::super::ahead::replacing(ctx, (was, would), &owing).await?;
+
     // The first reading, before a byte moves, for the reason an install takes one: what
     // has to be told apart afterwards is a check this update broke from one that was
     // already failing.
@@ -151,6 +154,7 @@ async fn moved(
         stack_manifest: swapping.stack_manifest,
         consent: swapping.consent,
         returning: swapping.returning,
+        asked,
     };
     let mut shut = Vec::new();
     let came = match on(ctx, &coming, &mut account.install, &mut shut).await {
@@ -242,6 +246,8 @@ pub(super) struct Coming<'a> {
     pub(super) consent: &'a super::super::Consent,
     /// The version kept that comes back with its data, where this undoes an update.
     pub(super) returning: Option<&'a Returning<'a>>,
+    /// What the engine's host was asked for it, before the version it replaces stopped.
+    pub(super) asked: &'a crate::app::project::Asked,
 }
 
 /// How putting the new version on ended.
@@ -270,7 +276,6 @@ impl From<Box<Problem>> for Came {
 /// caller decides what a failure puts back, because on an update that is two things. What
 /// leads the household to its services and is stopped still is in `shut` when it ends.
 async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install, shut: &mut Vec<String>) -> Came {
-    let asked = super::super::planned::asked(ctx, coming.would).await;
     if let Err(why) =
         super::super::planned::networked(ctx, coming.stack_manifest, coming.would).await
     {
@@ -281,7 +286,7 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install, shut: &mut Ve
             return Came::Stopped(why);
         }
     }
-    let put = super::super::planned::fenced(ctx, coming.would, &asked)
+    let put = super::super::planned::fenced(ctx, coming.would, coming.asked)
         .and_then(|()| {
             super::super::planned::writes(ctx, coming.would, coming.stack, Some(coming.source))
         })
@@ -298,7 +303,6 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install, shut: &mut Ve
                 })
                 .and_then(|()| carry_out(ctx, &coming.would.plugin, coming.stamp, &planned))
         });
-    asked.let_go(ctx);
     if let Err(why) = put {
         return Came::from(why);
     }

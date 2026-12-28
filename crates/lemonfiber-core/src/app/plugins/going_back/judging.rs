@@ -30,8 +30,6 @@ pub(super) struct Judged {
     pub(super) stack: PathBuf,
     /// The stack's manifest.
     pub(super) stack_manifest: Manifest,
-    /// Each image it runs that is not on this machine.
-    pub(super) missing: Vec<String>,
     /// The account the swap fills in.
     pub(super) account: Update,
 }
@@ -76,7 +74,7 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
     super::super::forming::declared(&would, &stack_manifest)?;
     super::super::occupied::unoccupied(ctx, &would, without.installed(), &served)?;
     would.granted = granted(ctx, change, &stack_manifest, (&without, &now, &would));
-    let missing = missing(ctx, change, &would).await?;
+    fetchable(ctx, change, &would).await?;
     let wiring = super::super::standing::standing(ctx, &stack_manifest, &without, &would);
     let mut account =
         super::super::updating::started(&now, &would, &manifest, Vec::new(), wiring, Vec::new());
@@ -91,7 +89,6 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
         manifest,
         stack,
         stack_manifest,
-        missing,
         account,
     })
 }
@@ -176,21 +173,23 @@ fn granted(
     let journal = crate::app::targets::layout(ctx)
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
         .unwrap_or_default();
-    let of_the_update = |give: bool| -> Vec<Grant> {
-        journal
-            .changes()
-            .iter()
-            .filter(|change| change.at == update.at && change.operation == update.operation)
-            .filter_map(|change| match &change.kind {
-                Kind::Granted { grant, given, .. } if *given == give => Some(grant.clone()),
-                _ => None,
-            })
-            .collect()
-    };
-    let (given, ended) = (of_the_update(true), of_the_update(false));
+    let given = moved(journal.changes(), update, true);
+    let ended = moved(journal.changes(), update, false);
     let trusted = crate::plugin::first_party::TRUSTED;
     let asked = super::super::granting::asked(ctx, stack, without.installed(), would, trusted);
     again(&asked, &now.granted, (&given, &ended))
+}
+
+/// Each grant that `update` gave, or each it ended where not `give`, as `changes` say.
+fn moved(changes: &[Change], update: &Change, give: bool) -> Vec<Grant> {
+    changes
+        .iter()
+        .filter(|change| change.at == update.at && change.operation == update.operation)
+        .filter_map(|change| match &change.kind {
+            Kind::Granted { grant, given, .. } if *given == give => Some(grant.clone()),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Of `asked`, what the version coming back is granted: each `held` that the update did not
@@ -207,16 +206,12 @@ fn again(asked: &[Grant], held: &[Grant], (given, ended): (&[Grant], &[Grant])) 
         .collect()
 }
 
-/// Each image `would` runs that is not on this machine.
+/// Whether each image `would` runs is on this machine, or may be fetched.
 ///
 /// # Errors
 ///
 /// Where one is missing and may not be fetched, or the engine did not say.
-async fn missing(
-    ctx: &Ctx,
-    change: &Change,
-    would: &Installed,
-) -> Result<Vec<String>, Box<Problem>> {
+async fn fetchable(ctx: &Ctx, change: &Change, would: &Installed) -> Result<(), Box<Problem>> {
     let mut missing = Vec::new();
     for placed in &would.services {
         let image = format!("{}@{}", placed.image, placed.digest);
@@ -234,7 +229,7 @@ async fn missing(
         }
     }
     if missing.is_empty() || ctx.settings.reaching.allows(REACH_REGISTRY_KEY) {
-        return Ok(missing);
+        return Ok(());
     }
     Err(cannot(
         change,
@@ -244,30 +239,6 @@ async fn missing(
         ),
         format!("Set {REACH_REGISTRY_KEY} to on, then ask again"),
     ))
-}
-
-/// Fetch each of `missing` by its digest, while everything still runs.
-///
-/// # Errors
-///
-/// Where one could not be fetched, with nothing changed.
-pub(super) async fn fetched(
-    ctx: &Ctx,
-    change: &Change,
-    missing: &[String],
-) -> Result<(), Box<Problem>> {
-    for image in missing {
-        let mut command = ctx.settings.docker.command();
-        command.extend(["pull".to_owned(), image.clone()]);
-        if let Err(why) = super::super::proving::fetched(ctx, &command).await {
-            return Err(cannot(
-                change,
-                &format!("{image} could not be fetched: {why}"),
-                "Check this machine reaches its registry, then ask again",
-            ));
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]
