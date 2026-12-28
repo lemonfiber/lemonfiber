@@ -10,7 +10,8 @@ use super::{Beneath, Fault};
 ///
 /// The same promise [`super::FileSystem::read_beneath`] makes, kept by the same
 /// implementation, for the callers that write the stack's own files out in one pass with
-/// nothing to await on the way. A trait of its own for the reason [`super::Eraser`] is one:
+/// nothing to await on the way. Where lemonfiber runs as root, what it makes in a directory
+/// of somebody else's is theirs, as it would be had they made it. A trait of its own for the reason [`super::Eraser`] is one:
 /// those callers need nothing else of a filesystem.
 pub trait Confined: Send + Sync {
     /// Read `path`, only where it is a plain file beneath `within` once every link on the
@@ -63,7 +64,8 @@ pub trait Confined: Send + Sync {
     /// Make the directory `path` with every directory missing above it, beneath `within`,
     /// each step reached through no link; a directory made here is readable as `readable`
     /// says, and where `readable` is [`Readable::Owner`] every step below `within` has to be
-    /// a directory of the writer's own.
+    /// a directory of the writer's own, or, where the writer is root, of whoever `within`
+    /// belongs to.
     ///
     /// # Errors
     ///
@@ -110,6 +112,19 @@ pub trait Confined: Send + Sync {
     /// Returns a [`Fault`] where a link, a path leading outside `within` or something that
     /// is not a directory is met on the way, or where it cannot be taken away.
     fn removed(&self, path: &Path, within: &Path) -> Result<(), Fault>;
+
+    /// Whether lemonfiber runs as root and `path` beneath `within`, reached through no link,
+    /// is root's: a directory, or a plain file no other name leads to.
+    fn rooted(&self, path: &Path, within: &Path) -> bool;
+
+    /// Give `path` beneath `within` to the user and group `to`, where it is as
+    /// [`Confined::rooted`] says, and nothing that is in it; nothing at all otherwise.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Fault`] where lemonfiber runs as root and a link or a path leading
+    /// outside `within` is met, or where the change itself fails.
+    fn handed(&self, path: &Path, within: &Path, to: (u32, u32)) -> Result<(), Fault>;
 }
 
 /// Who may read a file written beneath a directory a container can write.

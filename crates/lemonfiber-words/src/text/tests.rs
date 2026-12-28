@@ -187,31 +187,46 @@ fn a_character_past_the_first_plane_is_written_as_its_pair() {
     assert_eq!(read, name);
 }
 
-/// The two doors answer about the same set.
+/// What one door takes out, the other writes out.
 ///
-/// The drift this is bought against: a character recognised as an instruction on
-/// one door and not on the other leaves the quieter door open, and nothing about
-/// either function would look wrong. Every code point is asked of both, so a range
-/// added to one and not the other fails here.
+/// Every code point is asked of both, so a character added to what a terminal obeys
+/// cannot leave the parser's door raw. The three a document is laid out with are the
+/// exception, and the test after this one is theirs.
 #[test]
-fn a_character_one_door_answers_for_is_answered_by_the_other() {
-    // Filtered rather than pushed into from a branch. A branch that only runs
-    // where the doors disagree is a line nothing executes while they agree, and
-    // the coverage gate reads test code too.
-    let disagreeing: Vec<u32> = (0..=0x10_ffff_u32)
+fn a_character_the_readers_door_removes_never_leaves_the_parsers_raw() {
+    let raw: Vec<u32> = (0..=0x10_ffff_u32)
         .filter_map(char::from_u32)
         .filter(|character| {
             let name = format!("a{character}b");
-            let removed = !plain(&name).contains(*character);
-            let written_out = !escaped(&name).contains(*character);
-            removed != (written_out || super::laid_out(*character))
+            !plain(&name).contains(*character)
+                && !super::laid_out(*character)
+                && escaped(&name).contains(*character)
         })
         .map(u32::from)
         .collect();
-    assert!(
-        disagreeing.is_empty(),
-        "one door treats these as an instruction and the other does not: {disagreeing:?}"
-    );
+    assert!(raw.is_empty(), "these go out raw: {raw:?}");
+}
+
+/// A document is ASCII whatever it holds, and says the same thing.
+///
+/// Accents, a script, an emoji past the first plane, and beside them the quote, the
+/// backslash and the control character the serialiser has already written out: an
+/// escape that is there must not be escaped again.
+#[test]
+fn a_document_is_ascii_alone_and_reads_back_as_the_same_value() {
+    for name in [
+        "André",
+        "Amélie \u{201c}director\u{2019}s cut\u{201d}",
+        "千と千尋の神隠し",
+        "Movie night \u{1f37f}",
+        "André \"\u{1f37f}\" \\ \u{7} \t é",
+    ] {
+        let value = serde_json::json!({ name: [name] });
+        let out = escaped(&value.to_string());
+        assert!(out.is_ascii(), "{out}");
+        let read: serde_json::Value = serde_json::from_str(&out).unwrap_or_default();
+        assert_eq!(read, value, "{out}");
+    }
 }
 
 /// The three a document may be laid out with are left where they are.
@@ -227,7 +242,7 @@ fn the_characters_a_document_is_laid_out_with_are_left_alone() {
 #[test]
 fn a_document_with_nothing_to_write_out_comes_back_as_it_was() {
     assert_eq!(escaped(""), "");
-    assert_eq!(escaped("{\"name\":\"Amélie\"}"), "{\"name\":\"Amélie\"}");
+    assert_eq!(escaped("{\"name\":\"Amelie\"}"), "{\"name\":\"Amelie\"}");
 }
 
 /// An escape is written the way JSON spells one.
@@ -239,6 +254,7 @@ fn an_escape_is_written_the_way_the_serialiser_writes_one() {
     assert_eq!(escaped("a\u{202e}b"), "a\\u202eb");
     assert_eq!(escaped("a\u{9b}b"), "a\\u009bb");
     assert_eq!(escaped("a\u{feff}b"), "a\\ufeffb");
+    assert_eq!(escaped("aéb"), "a\\u00e9b");
 }
 
 /// The ordinary case, and the one both callers are built on.

@@ -73,7 +73,7 @@ async fn answered(
     forms: &[String],
     agreed: Option<&super::InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    let mut installed = Vec::new();
+    let mut installed = super::installing::Brought::default();
     if !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
             let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms, &[])).await?;
@@ -89,14 +89,15 @@ async fn answered(
                         offline,
                     ));
                 }
-                super::installing::Answered::Installed(services) => installed = services,
+                super::installing::Answered::Installed(brought) => installed = brought,
             }
         }
     }
-    if !ctx.dry_run && installed.is_empty() {
+    if !ctx.dry_run && installed.services.is_empty() {
         super::unheld::refused(ctx, forms, &Action::Up, &[]).await?;
     }
-    let mut report = Box::pin(moving(ctx, forms, &installed)).await?;
+    let mut report = Box::pin(moving(ctx, forms, &installed.services)).await?;
+    report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
     if ctx.dry_run {
         report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);
         let plan = report.plan.clone();
@@ -154,7 +155,10 @@ async fn stopped(
         .map_err(|err| Box::new(err.problem()))?;
     report.status = output.status;
     report.compose_said = super::failing::said(ctx, &output);
-    halted::after(ctx, &Action::Stop(leaving_behind.to_vec()), leaving_behind).await;
+    let stopped = Action::Stop(leaving_behind.to_vec());
+    halted::after(ctx, &stopped, leaving_behind).await;
+    report.still_going =
+        crate::app::scheduled::still_going(ctx, &[], &stopped, leaving_behind).await;
     Ok(output.succeeded())
 }
 
@@ -228,6 +232,8 @@ async fn moving(
         restarts: Vec::new(),
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
+        still_going: Vec::new(),
+        unsettled: Vec::new(),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
         unwatched: sweep.unwatched(beside.passing.as_deref()),

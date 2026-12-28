@@ -3,6 +3,8 @@
 
 use crate::error::codes::stack::SERVICE_UNFENCED;
 use crate::error::{Problem, Remedy};
+use crate::fence::asking::UNMAPPED;
+use crate::fence::Unfenced;
 use crate::project::Project;
 use crate::stack::compose::Action;
 
@@ -34,22 +36,23 @@ pub(crate) fn held_back(action: &Action, project: &Project) -> Result<Vec<String
 
 /// The refusal of a start or a restart naming `service`, held back because no fence can be
 /// written for it.
-pub(super) fn refused(service: &str, why: crate::fence::Unfenced) -> Box<Problem> {
-    Box::new(
-        Problem::new(
-            SERVICE_UNFENCED,
-            format!(
-                "{service} is fenced, and no fence can be written for it, so it was not started"
-            ),
-            "It runs only inside the fence lemonfiber writes beside it, which refuses it \
+pub(super) fn refused(service: &str, why: Unfenced) -> Box<Problem> {
+    let refused = Problem::new(
+        SERVICE_UNFENCED,
+        format!("{service} is fenced, and no fence can be written for it, so it was not started"),
+        "It runs only inside the fence lemonfiber writes beside it, which refuses it \
              the host's own addresses and every private address its rules do not pass.",
-            Remedy::new(
-                "Where the engine's host was not asked its addresses, check the container \
+        Remedy::new(
+            "Where the engine's host was not asked its addresses, check the container \
                  engine is running and the fence's image can be fetched, then start again",
-            ),
-        )
-        .with_detail(why.why(service)),
+        ),
     )
+    .with_detail(why.why(service));
+    Box::new(if why == Unfenced::Unaddressed {
+        refused.or_try(Remedy::new(UNMAPPED))
+    } else {
+        refused
+    })
 }
 
 #[cfg(test)]

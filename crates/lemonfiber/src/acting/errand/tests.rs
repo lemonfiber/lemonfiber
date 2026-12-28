@@ -257,7 +257,7 @@ fn an_answer_that_is_not_a_restoration_calls_for_no_re_point() {
 
 /// An update's own account of itself, with `coming` still on the way down.
 fn an_update(coming: &[&str]) -> Outcome {
-    Outcome::Update(lemonfiber_core::update::run::Report {
+    Outcome::from(lemonfiber_core::update::run::Report {
         rehearsed: false,
         state: lemonfiber_core::update::State::UpdatesAvailable,
         changes: Vec::new(),
@@ -280,6 +280,7 @@ fn an_update(coming: &[&str]) -> Outcome {
         moved: Vec::new(),
         moves: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
         pulled_into: None,
         first: lemonfiber_core::model::FirstStart::default(),
     })
@@ -592,6 +593,7 @@ fn a_reset_reverts_nothing_until_its_reading_is_answered() {
         confirmed: false,
         offer: "00000000-00000000".to_owned(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
     };
 
     let stage = super::weighed(

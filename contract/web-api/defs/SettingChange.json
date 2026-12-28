@@ -82,7 +82,7 @@
       }
     },
     "unrestarted": {
-      "description": "Why the services it restarts were not restarted, where they were not.",
+      "description": "Why the services it restarts were not restarted, or could not be on a reading that\nwrites nothing, where that is so.",
       "type": [
         "string",
         "null"
