@@ -342,3 +342,54 @@ async fn one_file_of_a_staged_copy_is_read_and_replaced_and_keeps_its_owner() {
     let wrote = staged.write(engine.as_ref(), database, Vec::new());
     assert!(matches!(wrote.await, Err(Refused::Unmoved(_))));
 }
+
+/// The engine is not asked for a service with no directory, and one that says it handed a
+/// service over and did not is not believed.
+#[tokio::test]
+async fn an_engine_that_hands_nothing_over_is_not_taken_for_an_empty_service() {
+    let (_scratch, engine, service) = laid_out("handed-nothing");
+    let none = Service {
+        directories: Vec::new(),
+        ..service.clone()
+    };
+    let nothing = measured(engine.as_ref(), &none).await;
+    assert!(nothing.is_ok_and(|found| found.taken.entries.is_empty()));
+    assert_eq!(engine.asked(), Vec::new());
+
+    let refused = measured(Handing::silent().as_ref(), &service).await.err();
+    let said = refused.map(|why| why.to_string()).unwrap_or_default();
+    assert!(said.contains("without handing anything over"), "{said}");
+
+    assert!(std::fs::remove_dir_all(
+        service
+            .directories
+            .first()
+            .map_or(Path::new(""), |one| one.place.at())
+    )
+    .is_ok());
+    assert!(measured(engine.as_ref(), &service).await.is_err());
+}
+
+/// A place whose copy has nowhere to be made is refused, naming it.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_place_whose_directory_cannot_be_made_is_refused_naming_it() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let (scratch, engine, service) = laid_out("shut-to-stage");
+    let archive = copy(&engine, &service).await;
+    assert!(std::fs::remove_dir_all(scratch.path().join("mounts")).is_ok());
+    let mode = |mode| {
+        std::fs::set_permissions(scratch.path(), std::fs::Permissions::from_mode(mode)).is_ok()
+    };
+    assert!(mode(0o500));
+
+    let refused = stage(engine.as_ref(), &service, &archive, TIME, Arc::new(Unread)).await;
+
+    assert!(mode(0o700));
+    let mounts = scratch.path().join("mounts");
+    assert!(
+        matches!(&refused, Err(Refused::Here { at, .. }) if at.starts_with(&mounts)),
+        "{refused:?}"
+    );
+}

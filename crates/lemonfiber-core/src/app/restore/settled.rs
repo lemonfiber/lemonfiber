@@ -93,31 +93,8 @@ impl Settled {
     /// Each key the service `named`, restored alone, came back with that was replaced since, or of
     /// which that cannot be told.
     pub(super) async fn replaced(ctx: &Ctx, named: &str) -> Self {
-        let found = match replaced(ctx, named) {
-            Ok(found) => found,
-            Err(problem) => {
-                return Self {
-                    keys: Vec::new(),
-                    unread: Some(said(*problem)),
-                }
-            }
-        };
-        if found.is_empty() {
-            return Self::default();
-        }
-        let services = found
-            .iter()
-            .map(|(service, opens, _, _)| (service.clone(), *opens))
-            .collect::<Vec<_>>();
-        match standing(ctx, services).await {
-            Ok(keys) => Self {
-                keys: keys
-                    .into_iter()
-                    .zip(found)
-                    .map(|(key, (_, _, became, why))| CoreKeySettled { key, became, why })
-                    .collect(),
-                unread: None,
-            },
+        match compared(ctx, named).await {
+            Ok(keys) => Self { keys, unread: None },
             Err(problem) => Self {
                 keys: Vec::new(),
                 unread: Some(said(*problem)),
@@ -152,6 +129,29 @@ type Found = (String, Opens, Became, Option<String>);
 /// Why a renderer's key cannot be compared.
 const KEPT_BY_IT: &str = "it keeps that key where lemonfiber does not read it";
 
+/// Each key the service `named`, restored alone, holds that may open nothing any more, with what
+/// gives that service another.
+///
+/// # Errors
+///
+/// Where the record of what is installed cannot be read.
+async fn compared(ctx: &Ctx, named: &str) -> Result<Vec<CoreKeySettled>, Box<Problem>> {
+    let found = replaced(ctx, named)?;
+    if found.is_empty() {
+        return Ok(Vec::new());
+    }
+    let services: Vec<(String, Opens)> = found
+        .iter()
+        .map(|(service, opens, _, _)| (service.clone(), *opens))
+        .collect();
+    let keys = standing(ctx, services).await?;
+    Ok(keys
+        .into_iter()
+        .zip(found)
+        .map(|(key, (_, _, became, why))| CoreKeySettled { key, became, why })
+        .collect())
+}
+
 /// Each key the service `named`, restored alone, holds that may open nothing any more.
 ///
 /// # Errors
@@ -163,15 +163,16 @@ fn replaced(ctx: &Ctx, named: &str) -> Result<Vec<Found>, Box<Problem>> {
     let mut found = Vec::new();
     for one in register.installed() {
         for (service, opens) in asking(one) {
-            let Some(placed) = one.services.iter().find(|placed| placed.service == service) else {
-                continue;
-            };
+            let placed = one.services.iter().find(|placed| placed.service == service);
+            let fronted = placed.and_then(|placed| placed.fronts.as_deref());
+            let is_its = service == named;
             let became = match opens {
-                Opens::Events if service == named => told_with(ctx, placed, &project),
-                Opens::Metrics if service == named || placed.fronts.as_deref() == Some(named) => {
-                    drawn_with(ctx, service)
-                }
-                Opens::Events | Opens::Metrics => None,
+                Opens::Events => placed
+                    .filter(|_| is_its)
+                    .and_then(|placed| told_with(ctx, placed, &project)),
+                Opens::Metrics => (is_its || fronted == Some(named))
+                    .then(|| drawn_with(ctx, service))
+                    .flatten(),
             };
             found.extend(became.map(|(became, why)| (service.to_owned(), opens, became, why)));
         }

@@ -117,13 +117,17 @@ impl Service {
     }
 }
 
-/// What a copy of `service` comes to, each of whose directories is there: nothing is copied.
+/// What a copy of `service` comes to, each of whose directories is there: nothing is copied, and
+/// the engine is not asked for a service that has none.
 ///
 /// # Errors
 ///
 /// Where the engine does not hand the directories over.
 pub async fn measured(engine: &dyn Trees, service: &Service) -> Result<Measured, Unmoved> {
     let trees = service.trees();
+    if trees.is_empty() {
+        return Ok(Measured::default());
+    }
     taking(engine, &service.owner, &service.places(), move |from| {
         entries::measured(from, &trees)
     })

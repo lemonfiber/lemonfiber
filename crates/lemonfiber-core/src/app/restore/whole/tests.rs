@@ -3,16 +3,19 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::handing::Handing;
 use lemonfiber_fixtures::heard::Heard;
+use lemonfiber_fixtures::hosting::Hosting;
 
-use super::{mended, Record, Revoked, Stage};
+use super::{mended, put_right, switched, Landed, Record, Revoked, Stage};
 use crate::app::command::Teardown;
 use crate::app::fixtures::{keeping_apart, FakeArchive, CURRENT};
 use crate::app::{Command, Ctx};
 use crate::backup::SCHEMA;
 use crate::config::paths::Paths;
+use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::restore::{CLAIM_UNFORGOTTEN, NOT_RESTORED};
 use crate::held::switching::{switch, Before, Place, Unswitched};
-use crate::ports::Narrator;
+use crate::ports::hosting::{Manager, Standing};
+use crate::ports::{Host, Narrator};
 use crate::seed::run::owning::Replaced;
 
 /// `text` in the file at `path`, with each directory above it.
@@ -294,4 +297,151 @@ fn a_refused_switch_keeps_its_record_only_while_something_is_astray() {
         let detail = refused.problem.detail.unwrap_or_default();
         assert!(detail.contains("busy"), "{detail}");
     }
+}
+
+/// Without a record nothing is moved, and where the record cannot be written again once
+/// everything was, all of it goes back.
+#[test]
+fn a_restore_whose_record_cannot_be_written_leaves_everything_as_it_was() {
+    let machine = Machine::staged();
+    let at = machine.paths.restoring();
+    assert!(std::fs::create_dir_all(&at).is_ok());
+    let places = machine.places.clone();
+
+    let refused = switched(&machine.paths, places, None, true, Revoked::default()).err();
+
+    assert!(refused.is_some_and(|refused| !refused.overwrote));
+    assert_eq!(machine.holds(), some(["old", "", "old"]));
+    assert!(std::fs::remove_dir(&at).is_ok());
+
+    let data = Place::new(
+        at.parent().map(Path::to_path_buf).unwrap_or_default(),
+        false,
+    );
+    write(&data.staged().join("restoring.json/in-the-way"), "");
+
+    let refused = switched(&machine.paths, vec![data], None, true, Revoked::default()).err();
+
+    assert!(refused.is_some_and(|refused| !refused.overwrote));
+    assert_eq!(machine.holds(), some(["old", "", "old"]));
+    assert!(!at.exists());
+}
+
+/// A refusal over a restore that replaced nothing says first that who holds each part could not
+/// be recorded again.
+#[test]
+fn a_refused_restore_that_cannot_record_who_holds_each_part_again_says_that() {
+    let machine = Machine::staged();
+    let taken = machine.paths.config_dir().join("taken");
+    assert!(std::fs::create_dir(&taken).is_ok());
+    machine.recorded(Stage::Switching, &taken);
+    let at = machine.paths.restoring();
+    let Ok(Some(record)) = Record::read(&at) else {
+        unreachable!("the record was just written")
+    };
+    let full = std::io::Error::other("the disk is full");
+
+    let refused = record.undone(&at, super::not_switched(&at, &full));
+
+    assert_eq!(refused.problem.code, CLAIM_UNFORGOTTEN);
+    assert!(!refused.overwrote && !at.exists());
+}
+
+/// What a restore replaced and could not let go of is named.
+#[tokio::test]
+async fn what_a_restore_could_not_let_go_of_is_said_to_stand() {
+    let machine = Machine::staged();
+    machine.recorded(Stage::Switched, &machine.baseline());
+    machine.cut_off_after(3);
+    let Some(ours) = machine.places.last() else {
+        unreachable!("lemonfiber's configuration is the last")
+    };
+    write(&ours.staged().join("late"), "");
+    let landed = Landed {
+        record: machine.paths.restoring(),
+        places: machine.places.clone(),
+        revoked: Revoked::default(),
+    };
+
+    let standing = landed.settled(&machine.ctx, Vec::new()).await;
+
+    assert_eq!(standing, [ours.replaced()]);
+    assert!(!machine.paths.restoring().exists());
+}
+
+/// Another command may have settled it while this one waited for the stack.
+#[tokio::test]
+async fn a_restore_another_command_settled_meanwhile_is_left() {
+    let machine = Machine::staged();
+    let Some(archives) = machine.ctx.archives.as_ref() else {
+        unreachable!("the run keeps its archives somewhere")
+    };
+
+    assert!(put_right(&machine.ctx, archives).await.is_ok());
+
+    assert_eq!(machine.holds(), some(["old", "", "old"]));
+}
+
+/// A record in whose place something else lies, and a directory whose own record does not read,
+/// each stop the next command.
+#[tokio::test]
+async fn a_restore_whose_record_or_place_does_not_read_is_refused() {
+    let machine = Machine::staged();
+    assert!(std::fs::create_dir_all(machine.paths.restoring()).is_ok());
+    let unread = mended(&acting(), &machine.ctx).await.err();
+    assert_eq!(unread.map(|problem| problem.code), Some(NOT_RESTORED));
+
+    let machine = Machine::staged();
+    machine.recorded(Stage::Switching, &machine.baseline());
+    let within = machine.paths.config_dir().join(".switching");
+    assert!(std::fs::create_dir(within).is_ok());
+    let unread = mended(&acting(), &machine.ctx).await.err();
+    assert_eq!(unread.map(|problem| problem.code), Some(NOT_RESTORED));
+}
+
+/// A command that went on running through a whole restore still knows what stood before it, and
+/// is named with what starts it again.
+#[tokio::test]
+async fn what_runs_on_after_a_restore_that_was_finished_later_is_named() {
+    let machine = Machine::staged();
+    machine.recorded(Stage::Switched, &machine.baseline());
+    machine.cut_off_after(3);
+    let running = Hosting::installed("watch", Standing::Running);
+    let manager = Hosting::holding(Manager::Launchd, "watch", running);
+    let ctx = machine.ctx.with_hosting(manager as Arc<dyn Host>);
+
+    assert!(mended(&acting(), &ctx).await.is_ok());
+
+    let said = machine.heard.said().join(" ");
+    assert!(
+        said.contains("watch still runs as it did before it"),
+        "{said}"
+    );
+}
+
+/// Device keys that cannot be written into the copy refuse the restore.
+#[cfg(unix)]
+#[test]
+fn a_copy_that_cannot_take_the_device_keys_is_refused() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let machine = Machine::staged();
+    let today = machine.paths.config_dir().join(crate::device_keys::FILE);
+    let kept = crate::device_keys::Kept {
+        keys: vec![a_device_key()],
+    };
+    assert!(crate::settings::kept::written(&today, &kept).is_ok());
+    let shut = machine.paths.config_dir().join("shut");
+    assert!(std::fs::create_dir(&shut).is_ok());
+    let mode = |mode| std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(mode));
+    assert!(mode(0o500).is_ok());
+
+    let now = crate::instant::Instant::from_seconds(9);
+    let refused = crate::device_keys::run::spent(&today, &shut.join("copy.json"), now).err();
+
+    assert!(mode(0o700).is_ok());
+    assert_eq!(
+        refused.map(|problem| problem.code),
+        Some(CONFIG_NOT_WRITTEN)
+    );
 }

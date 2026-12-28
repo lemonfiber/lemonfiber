@@ -408,3 +408,37 @@ fn a_copy_goes_to_a_directory_that_was_not_there() {
         assert!(std::fs::remove_dir_all(scratch.path().join("above")).is_ok());
     }
 }
+
+/// A directory with nothing in it that an earlier switch left is taken away, and one settled
+/// twice has nothing left to let go of.
+#[test]
+fn what_is_left_empty_goes_and_settling_again_changes_nothing() {
+    let scratch = Scratch::named("switched-empty");
+    let place = place(&scratch, "one", true);
+    assert!(std::fs::create_dir(place.replaced()).is_ok());
+    assert!(std::fs::remove_dir_all(place.staged()).is_ok());
+
+    let found = Place::found(std::slice::from_ref(&place), TIME);
+
+    assert_eq!(found.ok(), Some(Found::default()));
+    assert!(!place.replaced().exists());
+    assert_eq!(held(&place), old());
+    let again = super::settled(std::slice::from_ref(&place), TIME);
+    assert_eq!(again.ok(), Some(Vec::new()));
+}
+
+#[test]
+fn a_place_that_is_no_path_is_kept_as_it_was_given() {
+    assert_eq!(Place::of(Path::new("")).at(), Path::new(""));
+}
+
+#[test]
+fn a_switch_that_was_not_made_says_where_and_why() {
+    let refused = super::Unswitched {
+        at: PathBuf::from("/s/sonarr"),
+        why: std::io::Error::other("busy"),
+        astray: Vec::new(),
+    };
+
+    assert_eq!(refused.to_string(), "/s/sonarr: busy");
+}

@@ -31,10 +31,6 @@ pub fn give(at: &Path) -> std::io::Result<()> {
         list.extend(whom.to_le_bytes());
     }
     let new = rustix::fs::XattrFlags::empty();
-    Ok(rustix::fs::setxattr(
-        at,
-        "system.posix_acl_access",
-        &list,
-        new,
-    )?)
+    let given = rustix::fs::setxattr(at, "system.posix_acl_access", &list, new);
+    Ok(given?)
 }

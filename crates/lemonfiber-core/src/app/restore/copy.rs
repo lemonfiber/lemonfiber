@@ -35,7 +35,7 @@ pub struct Earlier {
 }
 
 /// The copy, once all of the archive was read and unpacked.
-#[derive(Debug)]
+#[derive(Default, Debug)]
 pub(super) struct Copy {
     services: Vec<Staged>,
     beside: Beside,

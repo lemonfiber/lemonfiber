@@ -123,6 +123,31 @@ async fn a_backup_of_everything_goes_back_where_nothing_was_set_up() {
     assert_eq!(machine.aside(), Vec::<String>::new());
 }
 
+/// A service's directory or a file of the stack that leads nowhere is not left out in silence.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_link_that_leads_nowhere_refuses_the_backup_naming_it() {
+    for (name, path) in [
+        ("lost-service", "config/sonarr"),
+        ("lost-file", "compose.generated.yml"),
+    ] {
+        let machine = Machine::laid_out(name, false);
+        let at = machine.project.join(path);
+        let gone = std::fs::remove_dir_all(&at).or_else(|_| std::fs::remove_file(&at));
+        assert!(gone.is_ok(), "{path}");
+        assert!(std::os::unix::fs::symlink("/lemonfiber/nowhere", &at).is_ok());
+
+        let refused = backup(&machine.ctx, None).await.err();
+
+        assert!(
+            refused
+                .as_ref()
+                .is_some_and(|problem| format!("{problem:?}").contains(path)),
+            "{refused:?}"
+        );
+    }
+}
+
 /// The archive at `path` written again as one of the format before.
 #[cfg(unix)]
 fn of_the_format_before(path: &Path) {

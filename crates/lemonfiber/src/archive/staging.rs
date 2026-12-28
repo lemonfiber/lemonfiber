@@ -47,11 +47,7 @@ pub(super) fn staged(
     meter.whole(whole);
     let mut beside = Beside::default();
     let unpacked = unpacked(src, areas, time, meter, &mut beside);
-    for gone in std::mem::take(&mut beside.discarded) {
-        if remove_any(&gone).is_err() {
-            beside.discarded.push(gone);
-        }
-    }
+    beside.discarded.retain(|gone| remove_any(gone).is_err());
     if let Err(fault) = unpacked {
         for place in &beside.places {
             let _ = remove_any(&place.staged());

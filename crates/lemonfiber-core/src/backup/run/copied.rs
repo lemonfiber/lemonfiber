@@ -79,11 +79,7 @@ impl<'a> Hands<'a> {
     /// Returns the refusal where the engine does not hand one over.
     pub(super) async fn weighed(&self, served: Served) -> Result<Weighed, Box<Problem>> {
         let service = service(self.project, &served).standing();
-        let taken = if service.directories.is_empty() {
-            Ok(Measured::default())
-        } else {
-            measured(self.engine, &service).await
-        };
+        let taken = measured(self.engine, &service).await;
         let taken = taken.map_err(|why| Box::new(unhanded(&served.name, &why)))?;
         Ok(Weighed {
             served,
@@ -112,8 +108,7 @@ impl<'a> Hands<'a> {
             .filter(|one| !one.service.directories.is_empty())
         {
             if one.measured.repeats() {
-                lemonfiber_platform::fs::private_directory(&spool, true)
-                    .map_err(|error| here(&error))?;
+                lemonfiber_platform::fs::private_directory(&spool, true).map_err(here)?;
             }
             let copied = keep(
                 self.engine,
@@ -127,9 +122,7 @@ impl<'a> Hands<'a> {
             let _ = std::fs::remove_dir_all(&spool);
             into = copied?;
         }
-        into.into_inner()
-            .and_then(Entrance::done)
-            .map_err(|error| here(&error))
+        into.into_inner().and_then(Entrance::done).map_err(here)
     }
 }
 
@@ -158,8 +151,11 @@ pub(super) fn is_unread(why: &Unmoved) -> bool {
 }
 
 /// What this machine said of `error`.
-fn here(error: &std::io::Error) -> Unmoved {
+fn here(error: impl std::fmt::Display) -> Unmoved {
     Unmoved::Here {
         reason: error.to_string(),
     }
 }
+
+#[cfg(test)]
+mod tests;

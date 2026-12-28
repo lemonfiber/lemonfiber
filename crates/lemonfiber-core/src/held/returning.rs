@@ -56,14 +56,8 @@ pub fn given(
         };
         meter.writing(&kept.name.to_string_lossy());
         let mut header = plain(&kept, entry.header().mtime()?);
-        into.append_data(
-            &mut header,
-            engines,
-            Metered {
-                inner: entry,
-                meter,
-            },
-        )?;
+        let inner = entry;
+        into.append_data(&mut header, engines, Metered { inner, meter })?;
     }
     into.finish()
 }

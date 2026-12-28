@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use tar::EntryType;
 
-use super::{compared, given, handed_over, read, Differs};
+use super::{compared, given, handed_over, read, replaced, Differs};
 use crate::copying::Meter;
 use crate::held::entries::{measured, Entry, Taken, Tree};
 
@@ -229,5 +229,25 @@ fn an_archive_that_is_not_one_of_ours_is_refused_before_anything_is_handed_over(
         assert!(refused.is_some_and(|error| error.to_string().contains(said)));
         let mut handed = Vec::new();
         assert!(given(&mut &*archive, &trees(), &mut handed, &Unread).is_err());
+    }
+}
+
+#[test]
+fn a_file_of_no_tree_of_the_service_is_not_written() {
+    for (name, count) in [("services/sonarr/db", 1), ("services/radarr/db", 0)] {
+        let mut into = Vec::new();
+
+        let written = replaced(
+            &entry(name, Some(4), 7, 0o600),
+            b"rows",
+            &trees(),
+            5,
+            &mut into,
+        );
+
+        assert!(written.is_ok(), "{name}: {written:?}");
+        let mut archive = tar::Archive::new(into.as_slice());
+        let entries = archive.entries().map(Iterator::count);
+        assert_eq!(entries.ok(), Some(count), "{name}");
     }
 }
