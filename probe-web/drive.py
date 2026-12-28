@@ -17,13 +17,13 @@ def pump():
         said+=b
 threading.Thread(target=pump,daemon=True).start()
 def text(): return re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]","",said.decode(errors="replace"))
-answered=-1
+answered=0
 for _ in range(120):
     time.sleep(1)
     now=text()
     if "http://127.0.0.1:"+PORT in now or "http://localhost:"+PORT in now: break
-    if now and not now.endswith("\n") and len(now)!=answered:
-        os.write(fd,(password+"\n").encode()); time.sleep(1); answered=len(text())
+    if len(re.findall(r"password[^\n]*:",now))>answered:
+        os.write(fd,(password+"\n").encode()); answered+=1
 out=text()
 token=None
 m=re.search(r"ask you for:\s+([A-Za-z0-9_\-]{16,})",out)
