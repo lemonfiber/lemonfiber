@@ -10,7 +10,7 @@ use super::super::{repair, restore, update, Command, Ctx};
 /// The command as this run should carry it out.
 ///
 /// A real run carries what was asked. A rehearsal carries the same thing with the
-/// operator's go-ahead taken back — see [`unconfirmed`] for why that is the whole of
+/// operator's go-ahead taken back — see `unconfirmed` for why that is the whole of
 /// what a rehearsal of those commands needs to be.
 #[must_use]
 pub fn carried(command: Command, ctx: &Ctx) -> Command {

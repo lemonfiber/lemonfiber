@@ -13,7 +13,7 @@ use super::{CHECK, FIELD, OPERATION, RESOURCE};
 const NO_PORT: &str = "none";
 
 /// The kind a port that was not passed is raised as.
-const NOT_PASSED: &str = "vpn.port-not-passed";
+pub(crate) const NOT_PASSED: &str = "vpn.port-not-passed";
 
 /// Which pass this is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

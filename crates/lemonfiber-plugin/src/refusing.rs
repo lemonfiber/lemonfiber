@@ -1,6 +1,6 @@
 //! What a manifest is refused for, once it is the shape the schema describes.
 //!
-//! [`crate::conforming`] answers whether a file is a manifest at all — the fields, the
+//! `crate::conforming` answers whether a file is a manifest at all — the fields, the
 //! kinds, the closed sets. What is left is everything the shape cannot say: that a
 //! digest is a digest, that a path is one directory and not the library, that a
 //! capability asked for is one this build has, that a name is not one the stack
@@ -83,7 +83,7 @@ use crate::{claiming, Violation};
 /// What the *stack* holds is read rather than passed, and the difference between the
 /// two is which of them has a file. The doctor's register is assembled in code and
 /// exists nowhere else; the stack description is the artefact this binary is built
-/// from, so [`bundled`] reads that rather than keeping a second answer beside it.
+/// from, so `bundled` reads that rather than keeping a second answer beside it.
 ///
 /// An empty answer is a manifest this build would act on.
 #[must_use]
