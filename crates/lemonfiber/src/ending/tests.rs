@@ -19,15 +19,15 @@ fn runtime() -> tokio::runtime::Runtime {
 #[test]
 fn a_read_that_never_answers_does_not_keep_a_run_from_ending() {
     let (drive, reading) = channel::<()>();
-    let (begun, begins) = channel::<()>();
+    let (started, reads) = channel::<()>();
     let began = Instant::now();
 
     let run = async move {
         drop(tokio::task::spawn_blocking(move || {
-            let _ = begun.send(());
+            let _ = started.send(());
             let _ = reading.recv();
         }));
-        assert!(begins.recv_timeout(LONG).is_ok());
+        assert!(reads.recv_timeout(LONG).is_ok());
         ExitCode::from(7)
     };
     let code = ended(runtime(), run, Duration::from_millis(50));

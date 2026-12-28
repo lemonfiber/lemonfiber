@@ -13,6 +13,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use clap::Parser as _;
 use lemonfiber_adapters::{Launchd, Systemd, TaskScheduler, Unhosted};
 use lemonfiber_core::acknowledged::Acknowledged;
 use lemonfiber_core::app::Ctx;
@@ -26,6 +27,7 @@ use lemonfiber_core::ports::{Host, Runner};
 use lemonfiber_core::stack::Source;
 
 use lemonfiber::carried::STACK;
+use lemonfiber::cli::Cli;
 
 /// Everything a command needs that the command itself does not carry.
 pub(crate) async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bool) -> Ctx {
@@ -251,8 +253,39 @@ static ROOTS: std::sync::OnceLock<Roots> = std::sync::OnceLock::new();
 /// A second call is ignored rather than obeyed, which is what the answer being a
 /// property of the run means: the flags are read once, before anything has asked
 /// where anything is.
-pub(crate) fn settle_roots(config: Option<PathBuf>, data: Option<PathBuf>) {
+fn settle_roots(config: Option<PathBuf>, data: Option<PathBuf>) {
     let _ = ROOTS.set(Roots { config, data });
+}
+
+/// What the environment says about this terminal's character set.
+///
+/// Read here rather than deeper in, because this is the edge: what a locale means
+/// is decided in [`crate::say`] where a test can reach it, and only this knows
+/// where the locale came from. The same division the log viewer makes over
+/// `NO_COLOR`.
+///
+/// Read in the order POSIX reads it: a specific override, then the character
+/// category, then the general setting.
+fn locale() -> Option<String> {
+    ["LC_ALL", "LC_CTYPE", "LANG"]
+        .into_iter()
+        .find_map(|name| std::env::var(name).ok().filter(|said| !said.is_empty()))
+}
+
+/// What was typed, with what the rest of the run reads settled by it: how things are said, to
+/// whom, and where lemonfiber's own files are.
+pub(crate) fn asked() -> Cli {
+    // Settled before anything is printed, because it decides how everything is.
+    crate::say::settle(locale().as_deref());
+    let mut cli = Cli::parse();
+    // And who it is for, which decides the same for every failure without any of
+    // the twenty-six places that report one having to be told.
+    crate::say::settle_audience(cli.json);
+    // And where this run keeps lemonfiber's own files, before anything has asked.
+    // Everything after this builds a context, and a context reads the settings out of
+    // one of these directories.
+    settle_roots(cli.config_dir.take(), cli.data_dir.take());
+    cli
 }
 
 pub(crate) fn here() -> Option<Paths> {
