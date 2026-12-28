@@ -56,9 +56,8 @@ pub(crate) fn recorded(ctx: &Ctx, plugin: &str) -> Result<Option<Installed>, Str
 }
 
 /// What the file kept at `at` holds.
-fn read<T: serde::de::DeserializeOwned>(at: &Path) -> Result<T, String> {
-    let held = std::fs::read(at).map_err(|why| why.to_string())?;
-    serde_json::from_slice(&held).map_err(|why| why.to_string())
+fn read<T: serde::de::DeserializeOwned>(at: &Path) -> std::io::Result<T> {
+    Ok(serde_json::from_slice(&std::fs::read(at)?)?)
 }
 
 /// What is kept of the secrets file at `file`, about to be written with `variables`: what it
@@ -67,19 +66,19 @@ fn read<T: serde::de::DeserializeOwned>(at: &Path) -> Result<T, String> {
 /// # Errors
 ///
 /// Why what it holds could not be read.
-pub(crate) fn of(file: &Path, variables: &[Variable]) -> Result<Vec<u8>, String> {
+pub(crate) fn of(file: &Path, variables: &[Variable]) -> std::io::Result<Vec<u8>> {
     let copy = copy_of(file);
     let mut before = if copy.exists() {
         read(&copy)?
     } else {
         Before {
             wrote: BTreeSet::new(),
-            held: std::fs::read_to_string(file).map_err(|why| why.to_string())?,
+            held: std::fs::read_to_string(file)?,
         }
     };
     let writes = variables.iter().map(|variable| variable.name.clone());
     before.wrote.extend(writes);
-    serde_json::to_vec(&before).map_err(|why| why.to_string())
+    Ok(serde_json::to_vec(&before)?)
 }
 
 /// What returning the secrets files a run wrote over came to.
@@ -104,9 +103,7 @@ pub(crate) fn returned(ctx: &Ctx, undos: &[Undo]) -> Returned {
         let file = copy.with_extension("");
         let written = read(&copy).and_then(|before| {
             let now = match std::fs::read_to_string(&file) {
-                Err(why) if why.kind() != std::io::ErrorKind::NotFound => {
-                    return Err(why.to_string())
-                }
+                Err(why) if why.kind() != std::io::ErrorKind::NotFound => return Err(why),
                 now => now.unwrap_or_default(),
             };
             ctx.seams
@@ -117,13 +114,13 @@ pub(crate) fn returned(ctx: &Ctx, undos: &[Undo]) -> Returned {
                     merged(&before, &now).as_bytes(),
                     Readable::Private,
                 )
-                .map_err(|fault| fault.message)
+                .map_err(|fault| std::io::Error::other(fault.message))
         });
         match written {
             Ok(()) => {
                 returned.files.insert(file);
             }
-            Err(why) => returned.failed.push((copy, why)),
+            Err(why) => returned.failed.push((copy, why.to_string())),
         }
     }
     returned

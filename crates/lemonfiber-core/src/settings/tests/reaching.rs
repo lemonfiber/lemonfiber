@@ -289,7 +289,7 @@ async fn a_stack_parts_crossing_key_is_listed_as_granted() {
 /// replaced.
 #[tokio::test]
 async fn a_crossing_key_set_by_hand_rewrites_every_file_that_reads_it() {
-    let machine = machine("set-by-hand", Reporting::absent());
+    let machine = machine("set-by-hand", running(&[]));
     registered(&machine, crate::test_support::a_trusted_crossing_reader());
     crate::test_support::recorded_as(&machine.env, CROSSING, "the-replaced-key");
     let file = machine.env.with_file_name("env").join("reader.env");
@@ -506,7 +506,7 @@ pub(super) fn refused_as_unreached(refused: Option<Box<crate::error::Problem>>) 
 /// why, rather than reported set while a reader keeps the value it replaced.
 #[tokio::test]
 async fn a_crossing_key_set_by_hand_that_cannot_reach_its_reader_is_refused() {
-    let machine = machine("set-unwritten", Reporting::absent());
+    let machine = machine("set-unwritten", running(&[]));
     registered(&machine, crate::test_support::a_trusted_crossing_reader());
     crate::test_support::recorded_as(&machine.env, CROSSING, "recorded");
     unwritable_files(&machine);
