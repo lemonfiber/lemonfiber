@@ -127,7 +127,10 @@ async fn waited(
         return Ok(nothing_started(ENGINE_NEVER_CAME));
     }
 
-    let outcome = tried(ctx, &forms, tries, between).await;
+    let outcome = match mended(ctx, tries, between).await {
+        Ok(()) => tried(ctx, &forms, tries, between).await,
+        Err(problem) => Err(problem),
+    };
     kept::acted(ctx).await;
     match outcome {
         Err(problem) => {
@@ -237,6 +240,22 @@ async fn reachable(ctx: &Ctx, looks: u32, again: Duration) -> bool {
         }
     }
     false
+}
+
+/// Put back an update of a plugin that was cut off, trying again while there is budget left:
+/// the restart is often what cut it off.
+///
+/// # Errors
+///
+/// Where it could not be put back on the last try.
+async fn mended(ctx: &Ctx, tries: u32, between: Duration) -> Result<(), Box<Problem>> {
+    for _ in 1..tries {
+        if super::plugins::aside::mended(ctx).await.is_ok() {
+            return Ok(());
+        }
+        tokio::time::sleep(between).await;
+    }
+    super::plugins::aside::mended(ctx).await
 }
 
 /// Start the forms, trying again while there is budget left.

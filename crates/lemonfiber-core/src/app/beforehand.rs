@@ -33,16 +33,18 @@ pub(super) async fn settled(command: &Command, ctx: &Ctx) -> Result<(), Box<Prob
     Ok(())
 }
 
-/// Whether `command` starts or writes something of the stack: every command but a read, and
-/// but one that only takes something away, which is how a plugin that cannot be put back is
-/// left.
+/// Whether `command` starts or writes something of the stack: every command but a read, but
+/// one that only takes something away, which is how a plugin that cannot be put back is
+/// left, and but the start of a boot, which puts an update that was cut off back itself once
+/// the engine it waits for answers.
 fn is_acting(command: &Command) -> bool {
-    let takes_away = matches!(
+    let settles_none = matches!(
         command,
         Command::Down(_)
             | Command::Halt(_)
             | Command::Uninstall(_)
+            | Command::AtBoot
             | Command::Plugins(plugins::Asked::Remove { .. })
     );
-    !takes_away && command.asked().rehearsal != Rehearsal::Reads
+    !settles_none && command.asked().rehearsal != Rehearsal::Reads
 }
