@@ -163,3 +163,72 @@ fn an_install_whose_plugin_cannot_be_read_is_not_undone() {
     let standing = super::leaving::Containers::Standing;
     assert!(super::leaving::keyless(&ctx, &[&made], ("1", standing)).is_err());
 }
+
+/// The key the core keeps for the metrics renderer, where it keeps one.
+fn renderer_key(at: &std::path::Path) -> Option<String> {
+    std::fs::read(at)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .and_then(|kept| kept.get("key")?.as_str().map(str::to_owned))
+}
+
+#[test]
+fn a_reversal_takes_back_the_key_of_a_renderer_it_stops_and_no_other() {
+    use crate::test_support::letting::{RENDERER, RENDERER_ADAPTER};
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("undone-renderer");
+    let env = dir.join(".env");
+    let record = env.with_file_name(crate::config::paths::METRICS_RENDERER);
+    let mut ctx = crate::test_support::a_context().holding(dir).build();
+    ctx.settings.env_file = Some(env);
+    let keyed = || {
+        let kept = serde_json::json!({ "key": "digest", "of": RENDERER_ADAPTER });
+        assert!(std::fs::write(&record, kept.to_string()).is_ok());
+    };
+    let run = |service: &str, running: bool| Undo {
+        target: service.to_owned(),
+        action: Action::Run {
+            service: service.to_owned(),
+            running,
+        },
+    };
+
+    keyed();
+    let others = [restored(), run(RENDERER_ADAPTER, true), run("gatus", false)];
+    assert!(super::running::keyless(&ctx, &others).is_ok());
+    assert_eq!(renderer_key(&record), Some("digest".to_owned()));
+    let stopping = [run(RENDERER, false), run(RENDERER_ADAPTER, false)];
+    assert!(super::running::keyless(&ctx, &stopping).is_ok());
+    assert_eq!(renderer_key(&record), None);
+}
+
+#[test]
+fn a_reversal_says_what_the_renderer_it_puts_back_is_without_until_a_seed() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("undone-unseeded");
+    let env = dir.join(".env");
+    let record = env.with_file_name(crate::config::paths::METRICS_RENDERER);
+    let mut ctx = crate::test_support::a_context().holding(dir).build();
+    ctx.settings.env_file = Some(env);
+    let back = |target: &str, value: Option<&str>| Undo {
+        target: target.to_owned(),
+        action: Action::Restore {
+            key: crate::wiring::FILLS_KEY.to_owned(),
+            value: value.map(str::to_owned),
+            wrote: "metrics.render=lines-adapter".to_owned(),
+        },
+    };
+    let held = Some("indexer.search=prowlarr,metrics.render=grafana-adapter");
+
+    let said = super::running::unkeyed(&ctx, &[restored(), back("metrics.render", held)]);
+    assert!(
+        matches!(said.as_slice(), [one] if one.target == "grafana-adapter"
+            && one.because.contains("lemonfiber seed")),
+        "{said:?}"
+    );
+    for silent in [back("indexer.search", held), back("metrics.render", None)] {
+        assert_eq!(super::running::unkeyed(&ctx, &[silent]), Vec::new());
+    }
+    let kept = r#"{"key":"digest","of":"grafana-adapter"}"#;
+    assert!(std::fs::write(&record, kept).is_ok());
+    let holding = super::running::unkeyed(&ctx, &[back("metrics.render", held)]);
+    assert_eq!(holding, Vec::new());
+}

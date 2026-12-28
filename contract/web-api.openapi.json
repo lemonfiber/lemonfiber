@@ -25472,6 +25472,13 @@
             },
             "type": "array"
           },
+          "noted": {
+            "description": "What the service chosen is without until something else is run, and what to run.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"

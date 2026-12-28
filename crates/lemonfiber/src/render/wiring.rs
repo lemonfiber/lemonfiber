@@ -211,6 +211,9 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     lines.extend(cost(&made.leaves_unfilled, report.applied));
     lines.extend(behind(made, report.applied));
     lines.extend(parts(report));
+    for note in &report.noted {
+        lines.spaced(format!("{note}."));
+    }
     lines.extend(super::overlay::unvetted(report.unvetted.as_ref()));
     lines.extend(super::moving::guards(&report.guards));
     lines.extend(super::credentials::ended(&report.ended, report.applied, ""));

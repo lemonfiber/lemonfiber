@@ -291,6 +291,7 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
         rehearsed: false,
         ended: Vec::new(),
         unvetted: None,
+        noted: Vec::new(),
         unran: Vec::new(),
         substitution: Substitution {
             capability: "indexer.search".to_owned(),
@@ -500,4 +501,15 @@ fn a_substitution_of_what_nothing_filled_names_no_service_it_was() {
         "{said}"
     );
     assert!(!said.contains("was "), "{said}");
+}
+
+/// What the service chosen is without until something else is run is said with the choice.
+#[test]
+fn a_choice_says_what_the_service_chosen_waits_on() {
+    let report = SubstitutionReport {
+        noted: vec!["its charts stay blank until then".to_owned()],
+        ..substituting(true, Vec::new())
+    };
+    let said = substituted(&report).text();
+    assert!(said.contains("its charts stay blank until then."), "{said}");
 }

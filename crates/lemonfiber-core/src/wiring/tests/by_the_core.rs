@@ -163,3 +163,48 @@ fn a_watcher_a_plugin_brings_stands_in_for_another_with_nothing_in_the_stack_ask
         )))
     );
 }
+
+#[test]
+fn a_second_renderer_stands_contested_until_chosen_and_then_stops_the_first() {
+    let manifest = written(&service("index", "\"indexer.search\""));
+    let first = plugin_filling("grafana", "grafana-adapter", "metrics.render");
+    let second = plugin_filling("perses", "perses-adapter", "metrics.render");
+    let contested = manifest.as_ref().map(|manifest| {
+        crate::wiring::contested_by(
+            manifest,
+            std::slice::from_ref(&first),
+            &second,
+            &Chosen::default(),
+        )
+        .into_iter()
+        .map(|one| one.claimants)
+        .collect::<Vec<_>>()
+    });
+    let made = manifest.as_ref().map(|manifest| {
+        substitute(
+            manifest,
+            &[first.clone(), second.clone()],
+            &Chosen::read(Some("metrics.render=grafana-adapter")),
+            "metrics.render",
+            "perses-adapter",
+        )
+        .map(|made| (made.was, made.now, made.stops, made.starts))
+    });
+
+    assert_eq!(
+        contested,
+        Some(vec![vec![
+            "grafana-adapter".to_owned(),
+            "perses-adapter".to_owned()
+        ]])
+    );
+    assert_eq!(
+        made,
+        Some(Ok((
+            Some("grafana-adapter".to_owned()),
+            "perses-adapter".to_owned(),
+            vec!["grafana-adapter".to_owned()],
+            vec!["perses-adapter".to_owned()]
+        )))
+    );
+}

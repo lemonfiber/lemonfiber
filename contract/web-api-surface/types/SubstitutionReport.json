@@ -24,6 +24,12 @@
       ],
       "required": false
     },
+    "noted": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "rehearsed": {
       "type": [
         "boolean"

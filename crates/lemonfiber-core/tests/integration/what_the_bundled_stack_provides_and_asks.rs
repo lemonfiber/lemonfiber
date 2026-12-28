@@ -290,22 +290,19 @@ fn nothing_in_the_bundle_asks_what_the_core_asks_of_one_filler() {
     }
 }
 
-/// Every capability the vocabulary names has a contract, and is asked: by something the
-/// bundle carries, or by the core over that contract.
+/// Every capability this build has a contract for is asked: by something the bundle carries,
+/// or by the core over that contract. A facet is spoken and asked of whatever speaks it.
 #[test]
-fn every_capability_the_vocabulary_names_has_a_contract_and_is_asked() {
-    let contracts: BTreeSet<&str> = lemonfiber_contract::capabilities::all()
-        .iter()
-        .map(|one| one.name)
-        .collect();
+fn every_capability_with_a_contract_but_a_facet_is_asked() {
+    use lemonfiber_contract::capabilities::{all, is_facet};
     let asked = asked_in_the_bundle();
-    let unasked: Vec<&str> = lemonfiber_plugin::vocabulary::carried()
+    let unasked: Vec<&str> = all()
         .iter()
         .map(|one| one.name)
         .filter(|name| {
-            !contracts.contains(name)
-                || !(asked.contains(*name)
-                    || lemonfiber_core::filling::ASKED_BY_THE_CORE.contains(name))
+            !is_facet(name)
+                && !asked.contains(*name)
+                && !lemonfiber_core::filling::ASKED_BY_THE_CORE.contains(name)
         })
         .collect();
 

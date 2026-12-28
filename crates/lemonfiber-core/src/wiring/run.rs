@@ -21,6 +21,9 @@ use crate::error::codes::wire::{
 use crate::error::Diagnose;
 use crate::model::{SubstitutionReport, WiringReport};
 
+/// The capability of the one renderer the core hands a key to.
+const RENDERS: &str = lemonfiber_contract::capabilities::metrics::render::CAPABILITY;
+
 /// Read what reaches what, or change one of those links.
 ///
 /// The two arrive as one command because they are two things asked of one subject,
@@ -138,6 +141,9 @@ async fn substituting(
         unran,
         guards,
         ended: ending.clone(),
+        noted: crate::automations::renderer_unkeyed(ctx, &filling.capability, &filling.service)
+            .into_iter()
+            .collect(),
     };
     let Some(answered) = filling.agreement.as_deref() else {
         return Ok(reading(false, Vec::new(), rehearsed(ctx, &manifest).await));
@@ -183,22 +189,72 @@ async fn substituting(
     );
     crate::app::recover::journalled(&paths.journal(), &changes)
         .map_err(|failure| Box::new(failure.problem()))?;
+    let taken = key_taken_back(ctx, &substitution)?;
+    settled_on(
+        ctx,
+        &manifest,
+        (installed, &lapsing, stamp),
+        (path, writes, &overwrites),
+    )
+    .await
+    .map_err(|refused| taken.refusing(ctx, refused))?;
+
+    let unran = carried_out(ctx, &stack, &substitution).await;
+    Ok(reading(true, unran, taken_alone(ctx, &manifest).await))
+}
+
+/// Every setting of `writes` written to `path`, the project written over with `overwrites`, and
+/// each grant `lapsing` from what is `installed` ended at `stamp`.
+///
+/// # Errors
+///
+/// At the first of them that could not be written.
+async fn settled_on(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    (mut installed, lapsing, stamp): (
+        crate::plugin::Register,
+        &[(String, crate::plugin::Grant)],
+        crate::instant::Instant,
+    ),
+    (path, writes, overwrites): (
+        &std::path::Path,
+        Vec<(&'static str, String)>,
+        &[crate::app::plugins::writing::Overwrite],
+    ),
+) -> Result<(), Box<Problem>> {
     for (key, value) in writes {
         kept(path, key, &value)?;
     }
     crate::app::plugins::writing::overwritten(
         ctx,
-        &overwrites,
+        overwrites,
         crate::app::plugins::writing::WIRING,
     )?;
-    let mut register = installed.clone();
-    crate::app::plugins::granting::ended(ctx, &mut register, &lapsing, stamp).await?;
-    crate::app::project::secrets_written(ctx, &manifest, register.installed())
+    crate::app::plugins::granting::ended(ctx, &mut installed, lapsing, stamp).await?;
+    crate::app::project::secrets_written(ctx, manifest, installed.installed())
         .as_ref()
         .map_err(crate::app::plugins::diagnosed)?;
+    Ok(())
+}
 
-    let unran = carried_out(ctx, &stack, &substitution).await;
-    Ok(reading(true, unran, taken_alone(ctx, &manifest).await))
+/// Take back the key the core minted for the metrics renderer `substitution` stops, where it
+/// changes which one draws: before the choice is written, so one that ends part of the way
+/// leaves no key to what it stops.
+///
+/// # Errors
+///
+/// Where the record of that key cannot be read or written.
+fn key_taken_back(
+    ctx: &Ctx,
+    substitution: &crate::wiring::Substitution,
+) -> Result<crate::automations::Taken, Box<Problem>> {
+    if substitution.capability != RENDERS {
+        return Ok(crate::automations::Taken::default());
+    }
+    let stopped: Vec<&str> = substitution.stops.iter().map(String::as_str).collect();
+    crate::automations::renderer_key_taken_back(ctx, &stopped)
+        .map_err(|failure| Box::new(failure.problem()))
 }
 
 /// What `substitution` moves, moved in the project in `stack`: each part it stops with its

@@ -1,8 +1,10 @@
 //! The parts a reversal starts or stops again.
 
+use crate::automations::Taken;
+use crate::error::{Diagnose as _, Problem};
 use crate::journal::{Action, Undo};
 
-use super::{Ctx, Left};
+use super::{Ctx, Left, Noted};
 
 /// One part to start or stop again: the reversal, its service, and whether it is left
 /// running.
@@ -24,6 +26,54 @@ pub(super) fn parted(left: &[Undo]) -> (Vec<Running>, Vec<Undo>) {
         }
     }
     (running, rest)
+}
+
+/// Take back the metrics renderer's key where `undos` stop it: before anything goes back, so a
+/// reversal that ends part of the way leaves no key to what it stops.
+///
+/// # Errors
+///
+/// Where the key cannot be taken away.
+pub(super) fn keyless(ctx: &Ctx, undos: &[Undo]) -> Result<Taken, Box<Problem>> {
+    let stopped: Vec<&str> = undos
+        .iter()
+        .filter_map(|undo| match &undo.action {
+            Action::Run {
+                service,
+                running: false,
+            } => Some(service.as_str()),
+            _ => None,
+        })
+        .collect();
+    if stopped.is_empty() {
+        return Ok(Taken::default());
+    }
+    crate::automations::renderer_key_taken_back(ctx, &stopped)
+        .map_err(|failure| Box::new(failure.problem()))
+}
+
+/// What the metrics renderer `undos` put back in force is without until the stack is seeded.
+pub(super) fn unkeyed(ctx: &Ctx, undos: &[Undo]) -> Vec<Noted> {
+    undos
+        .iter()
+        .filter_map(|undo| match &undo.action {
+            Action::Restore {
+                key,
+                value: Some(value),
+                ..
+            } if key == crate::wiring::FILLS_KEY => {
+                let chosen = crate::wiring::Chosen::read(Some(value));
+                let service = chosen.filler(&undo.target)?;
+                crate::automations::renderer_unkeyed(ctx, &undo.target, service).map(|because| {
+                    Noted {
+                        target: service.to_owned(),
+                        because,
+                    }
+                })
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// Each of `running` carried out in the project in `stack`: the ones started or stopped, and each one that could
