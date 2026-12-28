@@ -658,7 +658,7 @@ async fn a_run_whose_configuration_went_while_it_waited_says_so_and_does_nothing
 /// to wait for one: the refusal comes at once, with the directory and what the machine said.
 #[tokio::test(start_paused = true)]
 async fn a_claim_that_cannot_be_written_is_refused_at_once_naming_the_directory() {
-    let scratch = lemonfiber_fixtures::scratch::Scratch::named("unwritable-claim");
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("unwritable-claim");
     let directory = scratch.path().join("settings");
     assert!(std::fs::write(&directory, "a file where a directory belongs").is_ok());
     let heard = Arc::new(Heard::default());

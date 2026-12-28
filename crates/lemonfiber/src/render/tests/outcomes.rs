@@ -96,6 +96,21 @@ fn a_removal_over_only_the_backups_says_they_are_all_there_was() {
     assert!(nothing.contains("that one is the newest, made 2026-08-17T00:00:00 UTC"));
     assert!(nothing.contains("prunes its own: one.tar.gz, made 2026-08-17T00:00:00 UTC"));
     assert!(nothing.contains("There was nothing else of lemonfiber's to remove."));
+    let partial = Uninstall {
+        removal: Removal::Partial {
+            gone: Vec::new(),
+            credentials: Vec::new(),
+            not_backed_up: false,
+            backups: Some(left.clone()),
+            left: Vec::new(),
+        },
+        ..a_removal()
+    };
+    let partial = answer(&Outcome::Uninstall(partial), false).text();
+    assert!(
+        partial.contains("Your backups stay in /srv/backups"),
+        "{partial}"
+    );
     let something = rendered(vec!["/srv/media".to_owned()]);
     assert!(something.contains("Everything listed as going is gone."));
 }

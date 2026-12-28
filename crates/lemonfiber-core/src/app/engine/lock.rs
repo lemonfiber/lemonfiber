@@ -267,10 +267,8 @@ fn unclaimable(path: &Path, why: &str) -> Problem {
 
 /// Whether the settings this run was started with are still there to work with.
 async fn configured(ctx: &Ctx) -> bool {
-    match ctx.settings.env_file.as_deref() {
-        Some(settings) => ctx.seams.filesystem.read(settings).await.is_some(),
-        None => false,
-    }
+    let settings = ctx.settings.env_file.clone().unwrap_or_default();
+    ctx.seams.filesystem.read(&settings).await.is_some()
 }
 
 /// The refusal for a run whose configuration was removed while it waited: going on would

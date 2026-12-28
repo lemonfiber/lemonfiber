@@ -430,6 +430,7 @@ async fn a_second_removal_says_only_the_backups_are_left_and_makes_none_of_nothi
         let _ = taken_off(&machine, Tier::Configuration).await;
         let machine = without_containers(machine);
         let share = machine.scratch.path().join("share/lemonfiber");
+        write(&share.join("backups/notes.txt"), "what I kept these for");
         let kept = beneath(&share.join("backups"));
 
         let read = dispatch(Command::Uninstall(Removing::surveying(tier)), &machine.ctx).await;

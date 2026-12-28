@@ -155,9 +155,13 @@ fn staying(backups: &Backups) -> Lines {
         lines.put(format!(
             "  to put this machine back on a new install: lemonfiber restore {newest}"
         ));
-        if let Some(made) = backups.newest_made.and_then(Instant::calendar) {
-            lines.put(format!("  that one is the newest, made {made} UTC"));
-        }
+        lines.put(format!(
+            "  that one is the newest, made {} UTC",
+            backups
+                .newest_made
+                .and_then(Instant::calendar)
+                .unwrap_or_default()
+        ));
     }
     for one in &backups.marked {
         lines.put(format!(
