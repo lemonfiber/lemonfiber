@@ -1,6 +1,6 @@
 import { chromium } from "@playwright/test";
 import { appendFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 const HEADER = process.env.TOKEN_HEADER ?? "x-lemonfiber-token";
 const { AT, TOKEN, PASSWORD, DATA, OUT, BIN } = process.env;
 mkdirSync(`${OUT}/shots`, { recursive: true });
@@ -69,7 +69,7 @@ await phase("wizard", async () => {
   }
 });
 
-const docker = (...a) => { try { return execFileSync("docker", a, { encoding: "utf8" }); } catch (e) { return String(e.stderr ?? e); } };
+const docker = (...a) => { const r = spawnSync("docker", a, { encoding: "utf8" }); return `${r.stdout}${r.stderr}`; };
 const ENDED = /FINISHED|REFUSED|STOPPED SHORT|ENDED EARLY|LOST TRACK|FORGOTTEN/i;
 async function settle(page, where, minutes) {
   const until = Date.now() + minutes * 60000; let last = "";
@@ -78,7 +78,7 @@ async function settle(page, where, minutes) {
     const now = await page.locator(where).first().innerText().catch(() => "");
     const line = now.split("\n").filter(Boolean).slice(0, 3).join(" / ");
     if (line !== last) { last = line; say("record", line); }
-    if (ENDED.test(now)) return now;
+    if (ENDED.test(line)) return now;
   }
   return "never ended";
 }
@@ -122,7 +122,8 @@ const holds = async (page, what, wanted) => {
 async function look(page, path, name) {
   await page.goto(AT + path); await page.waitForTimeout(12000);
   for (const d of await page.locator("details:not([open]) > summary").all()) await d.click({ timeout: 2000 }).catch(() => {});
-  for (const b of await page.getByRole("button", { name: /^Show all/ }).all()) await b.click({ timeout: 2000 }).catch(() => {});
+  const more = page.getByRole("button", { name: /^Show all/ });
+  for (let i = 0; i < 80 && await more.count() > 0; i += 1) await more.first().click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(1500); await shot(page, name);
   if (await page.locator("main, h1, h2").count() === 0) say("DRIVER", "the page drew nothing");
   await whole(page);
@@ -181,6 +182,24 @@ async function signed(name, secret) {
   if (!r.ok) { say("DRIVER", `the media server refused ${name}: ${r.status}`); return undefined; }
   const { AccessToken, User } = await r.json(); signed.id = User.Id; return AccessToken;
 }
+const DOOR = "lemonfiber-door-1", MEDIA = "lemonfiber-jellyfin-1";
+async function reached() {
+  const from = Date.now(); let last = "";
+  while (Date.now() - from < 300000) {
+    const now = await fetch(`${JELLY}/System/Info/Public`).then((r) => String(r.status), (e) => String(e.cause?.code ?? e.message));
+    if (now !== last) { last = now; say("media server", `${Math.round((Date.now() - from) / 1000)} s: ${now}`); }
+    if (now === "200") return true;
+    await page.waitForTimeout(5000);
+  }
+  say("DRIVER", `the household's address never reached the media server: ${last}`);
+  for (const one of [DOOR, MEDIA, "lemonfiber-jellyfin-adapter-1"]) {
+    say("state", docker("inspect", one, "--format", "{{.Name}} {{.State.Status}} started {{.State.StartedAt}} restarts {{.RestartCount}} mode {{.HostConfig.NetworkMode}} nets {{range $k, $v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}} {{end}}"));
+    say("log", docker("logs", "--tail", "40", one));
+  }
+  say("containers", docker("ps", "-a", "--format", "{{.Names}} {{.Status}}"));
+  return false;
+}
+await phase("the media server answers", reached);
 await phase("a film", async () => {
   const name = "Drive Fixture (2026)";
   say("ffmpeg", docker("exec", "lemonfiber-jellyfin-1", "/usr/lib/jellyfin-ffmpeg/ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24:duration=60", "-f", "lavfi", "-i", "sine=duration=60", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "/tmp/film.mp4"));
