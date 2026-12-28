@@ -349,9 +349,8 @@ async fn mended(
 ///
 /// # Errors
 ///
-/// Returns the [`Problem`] a surface should render when the command could not
-/// be carried out, and the [`Problem`] that says so where a rehearsal was asked
-/// for and this command cannot give one.
+/// Returns the [`Problem`] a surface should render when the command could not be carried out,
+/// and the one that says so where a rehearsal was asked for and this command cannot give one.
 pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     rehearsal::permitted(&command, ctx)?;
     let reported = command.asked().rehearsal == rehearsal::Rehearsal::Reports;
@@ -363,13 +362,14 @@ pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Proble
         disturbance::said(&command, ctx).await;
     }
     let acting = ctx.acting();
-    let came = Box::pin(routed(rehearsal::carried(command, ctx), &acting)).await;
-    crate::listener::ended(&acting).await;
-    came.map(|outcome| match (ctx.dry_run, reported) {
-        (false, _) => outcome,
-        (true, true) => outcome.said_as_a_rehearsal(),
-        (true, false) => outcome.said_as_a_reading(),
-    })
+    let routed = routed(rehearsal::carried(command, ctx), &acting);
+    Box::pin(crate::listener::during(&acting, routed))
+        .await
+        .map(|outcome| match (ctx.dry_run, reported) {
+            (false, _) => outcome,
+            (true, true) => outcome.said_as_a_rehearsal(),
+            (true, false) => outcome.said_as_a_reading(),
+        })
 }
 
 /// What this product's own vocabulary answers: one word, or all of them.

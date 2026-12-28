@@ -39,10 +39,33 @@ async fn it_answers_while_a_run_serves_it_and_names_the_command_where_none_does(
         .is_err_and(|why| why.contains("the reason")));
 }
 
-#[test]
-fn with_nowhere_to_keep_a_certificate_there_is_none_to_pin() {
+#[tokio::test]
+async fn with_nowhere_to_keep_a_certificate_there_is_none_to_pin() {
     let ctx = crate::test_support::a_context().build();
     assert!(pinned(&ctx).is_err_and(|why| why.contains("configuration directory")));
+    assert!(answers(&ctx)
+        .await
+        .is_err_and(|why| why.contains("configuration directory")));
+}
+
+/// Half a certificate is said to be unreadable, and never made again over what is there.
+#[tokio::test]
+async fn a_certificate_that_cannot_be_read_is_said_to_be_unreadable() {
+    let (ctx, _ports) = desktop("half-certified");
+    assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
+    let directory = ctx.settings.companion.clone().unwrap_or_default();
+    let certificate = directory.join(crate::certificate::own().certificate);
+    let _ = std::fs::create_dir_all(certificate.parent().unwrap_or(&directory));
+    assert!(std::fs::write(&certificate, "half").is_ok());
+
+    assert!(answers(&ctx)
+        .await
+        .is_err_and(|why| why.contains("cannot be read")));
+    assert!(pinned(&ctx).is_err_and(|why| why.contains("cannot be read")));
+    assert_eq!(
+        std::fs::read_to_string(&certificate).ok().as_deref(),
+        Some("half")
+    );
 }
 
 /// Only what serves the listener makes a certificate: asking, telling a service where it is

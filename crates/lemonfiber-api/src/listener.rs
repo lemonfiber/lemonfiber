@@ -86,7 +86,6 @@ pub fn routes(ctx: &Ctx, within: Duration) -> Router {
         .merge(crate::metrics_query::routes())
         .with_state(Running(Arc::clone(&ctx)));
     let doors = doors
-        .fallback(|| async { bare(StatusCode::NOT_FOUND) })
         .method_not_allowed_fallback(|| async { bare(StatusCode::METHOD_NOT_ALLOWED) })
         .layer(DefaultBodyLimit::max(LARGEST));
     Router::new()

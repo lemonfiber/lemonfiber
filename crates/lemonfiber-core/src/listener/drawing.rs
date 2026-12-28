@@ -69,13 +69,14 @@ pub(super) async fn prepared(ctx: &Ctx, drawing: Drawing) -> Result<bool, String
         let port = drawn(ctx, &kept)
             .await
             .map_err(|why| unasked.unwrap_or(why));
-        record::changed(ctx, &mut |kept| match &port {
+        let mut noted = |kept: &mut Record| match &port {
             Ok(port) => {
                 let theirs = kept.port.filter(|_| kept.port != before.port);
                 kept.port = theirs.or(Some(*port));
             }
             Err(why) => kept.refused = Some(why.clone()),
-        })?;
+        };
+        record::changed(ctx, &mut noted)?;
         port?;
     }
     let after = record::read(ctx)?;

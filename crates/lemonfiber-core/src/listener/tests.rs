@@ -202,6 +202,11 @@ pub(crate) fn serving_on(ctx: &Ctx, port: u16) {
     });
 }
 
+/// Keep that no fence of `ctx`'s opens to the listener, for `why`.
+pub(crate) fn closed_to_fences(ctx: &Ctx, why: &str) {
+    keep(ctx, &mut |kept| kept.closed = Some(why.to_owned()));
+}
+
 /// What `ctx` keeps.
 pub(super) fn kept(ctx: &Ctx) -> Record {
     record::read(ctx).unwrap_or_default()
@@ -322,6 +327,10 @@ fn an_opening_no_fence_opens_to_is_said_with_why() {
     keep(&ctx, &mut |kept| {
         kept.port = Some(20_001);
         kept.served = Some((Ipv4Addr::LOCALHOST, 20_001).into());
+    });
+    assert!(opening(&ctx).is_err_and(|why| why.contains("was not asked")));
+
+    keep(&ctx, &mut |kept| {
         kept.ungiven = Some("it is given two".to_owned());
     });
     assert_eq!(opening(&ctx), Err("it is given two".to_owned()));
@@ -384,6 +393,8 @@ fn it_is_bound_where_containers_reach_this_machine_and_nowhere_else() {
 fn nothing_is_kept_where_there_is_nowhere_to_keep_it() {
     let ctx = crate::test_support::a_context().build();
     assert!(opening(&ctx).is_err_and(|why| why.contains("configuration directory")));
+    assert!(record::changed(&ctx, &mut |kept| kept.wanted = true)
+        .is_err_and(|why| why.contains("configuration directory")));
 }
 
 /// A run with no sockets of its own says so, and answers that nothing it could serve is
