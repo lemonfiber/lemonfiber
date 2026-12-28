@@ -174,8 +174,11 @@ pub async fn undo(ctx: &Ctx, run: Option<Instant>) -> Result<Reversal, Box<Probl
 /// # Errors
 ///
 /// As [`undo`], but where what runs cannot be read: nothing of the plugin's is left to stop.
-pub(crate) async fn unwound(ctx: &Ctx, at: Instant) -> Result<Reversal, Box<Problem>> {
-    named(ctx, at, Containers::Off).await
+pub(crate) fn unwound(
+    ctx: &Ctx,
+    at: Instant,
+) -> futures_util::future::BoxFuture<'_, Result<Reversal, Box<Problem>>> {
+    Box::pin(named(ctx, at, Containers::Off))
 }
 
 /// Where the journal and the project are, or the refusal of a machine with neither.
