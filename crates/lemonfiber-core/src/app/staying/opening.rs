@@ -9,7 +9,7 @@ use super::{answers_for_accounts, is_own};
 use crate::app::Ctx;
 use crate::invitation::{Offers, RECORD};
 use crate::plugin::Installed;
-use crate::ports::service::{Member, Opening};
+use crate::ports::service::{Member, Opening, Untried};
 
 /// The minor of `identity.source` from which it can be asked whether an account opens
 /// without a password.
@@ -55,11 +55,28 @@ impl Openings {
             }
             let opening = server.opens_without_password(&one.id).await;
             let opening = opening.unwrap_or_else(|why| Opening::Untried {
-                why: why.to_string(),
+                because: Untried::Unclear {
+                    why: why.to_string(),
+                },
             });
             told.insert(one.id.clone(), opening);
         }
         Self(told)
+    }
+
+    /// Whether the account of `member` was tried, and opened.
+    pub(super) fn opened(&self, member: &Member) -> bool {
+        self.0.get(&member.id) == Some(&Opening::Opens)
+    }
+
+    /// The outside service that answers the sign-in of `member`, where one does.
+    pub(super) fn outside(&self, member: &Member) -> Option<&str> {
+        match self.0.get(&member.id) {
+            Some(Opening::Untried {
+                because: Untried::Outside { by },
+            }) => Some(by),
+            _ => None,
+        }
     }
 
     /// Whether the account of `member` asks for a password, as the service reports it where it
@@ -68,12 +85,12 @@ impl Openings {
     /// # Errors
     ///
     /// Why that could not be told.
-    pub(super) fn asks(&self, member: &Member) -> Result<bool, &str> {
+    pub(super) fn asks(&self, member: &Member) -> Result<bool, &Untried> {
         match self.0.get(&member.id) {
             None => Ok(member.claimed),
             Some(Opening::Asks) => Ok(true),
             Some(Opening::Opens) => Ok(false),
-            Some(Opening::Untried { why }) => Err(why),
+            Some(Opening::Untried { because }) => Err(because),
         }
     }
 }

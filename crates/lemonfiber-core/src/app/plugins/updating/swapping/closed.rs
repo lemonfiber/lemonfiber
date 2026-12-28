@@ -19,7 +19,8 @@ use super::super::super::proving;
 use crate::app::putting_back::Noted;
 use crate::app::staying::{
     came_back_reset, came_open, came_untold, holds_accounts, household, left_bare, left_on,
-    left_unsure, own_secured, switched_off, unlocked, Openings, Out, Staying,
+    left_open, left_outside, left_unsure, own_secured, switched_off, unlocked, Openings, Out,
+    Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -274,6 +275,10 @@ async fn removed(
     said.extend(bare.map(|one| left_bare(one, &would.plugin)));
     let unsure = among.unsure.iter();
     said.extend(unsure.map(|one| left_unsure(one, &would.plugin, UNDONE)));
+    let open = among.open.iter();
+    said.extend(open.map(|one| left_open(one, &would.plugin)));
+    let outside = among.outside.iter();
+    said.extend(outside.map(|(one, by)| left_outside(one, &would.plugin, UNDONE, by)));
     if !among.unlocked.is_empty() {
         let why = unlocked(&among.unlocked, &would.plugin);
         return Err(Unkept::Unlocked(why));

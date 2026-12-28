@@ -3,7 +3,7 @@ use lemonfiber_fixtures::http::Fake;
 use super::{is_offered, source, Openings, TRIED_FROM};
 use crate::app::Ctx;
 use crate::plugin::Installed;
-use crate::ports::service::{Member, Opening};
+use crate::ports::service::{Member, Opening, Untried};
 use crate::test_support::{a_context, env_at, media};
 
 /// The media server's plugin, its adapter speaking `identity.source` at `minor`.
@@ -94,11 +94,11 @@ async fn only_accounts_a_try_says_something_of_are_tried() {
 async fn what_could_not_be_tried_is_not_known() {
     let ada = media::member("a7f3", "Ada", true);
     let locked = Opening::Untried {
-        why: "it is locked".to_owned(),
+        because: Untried::Locked,
     };
     let (ctx, _) = house("opening-locked", &locked);
     let told = tried(&ctx, TRIED_FROM, std::slice::from_ref(&ada)).await;
-    assert_eq!(told.asks(&ada), Err("it is locked"));
+    assert_eq!(told.asks(&ada), Err(&Untried::Locked));
 
     let (ctx, _) = house("opening-asks", &Opening::Asks);
     let told = tried(&ctx, TRIED_FROM, std::slice::from_ref(&ada)).await;

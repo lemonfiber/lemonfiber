@@ -3,7 +3,7 @@
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
     Access, Allowed, Certificate, Failure, Household, Invited, MediaServer, Member, NamedLibrary,
-    Opening, Session, SignInCode, Signed, Unrated,
+    Opening, Session, SignInCode, Signed, Unrated, Untried,
 };
 
 use super::{Upstream, SERVICE};
@@ -135,8 +135,11 @@ impl Household for Upstream {
         Ok(match id {
             "a7f3" => Opening::Asks,
             "b8e4" => Opening::Opens,
-            _ => Opening::Untried {
-                why: "it is switched off".to_owned(),
+            "off" => Opening::Untried {
+                because: Untried::Off,
+            },
+            by => Opening::Untried {
+                because: Untried::Outside { by: by.to_owned() },
             },
         })
     }

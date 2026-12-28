@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::Fake;
 
 use super::{Openings, Out, Staying};
 use crate::config::Settings;
-use crate::ports::service::Member;
+use crate::ports::service::{Member, Untried};
 use crate::test_support::{a_context, env_at, media};
 
 /// Somebody known as `id`, with their account switched off where `disabled`.
@@ -357,8 +357,15 @@ fn a_try_counts_and_what_the_service_reports_does_not() {
     };
     let opens = || told(serde_json::json!({ "told": "opens" }));
     let asks = || told(serde_json::json!({ "told": "asks" }));
-    let untried = || told(serde_json::json!({ "told": "untried", "why": "it is locked" }));
-    let untold = Some(Out::Untold("it is locked".to_owned()));
+    let shut = |because: serde_json::Value| {
+        told(serde_json::json!({ "told": "untried", "because": because }))
+    };
+    let untried = || shut(serde_json::json!({ "kind": "locked" }));
+    let outside = |by: &str| shut(serde_json::json!({ "kind": "outside", "by": by }));
+    let untold = Some(Out::Untold(Untried::Locked));
+    let moved = Some(Out::Untold(Untried::Outside {
+        by: "ldap".to_owned(),
+    }));
     let older = [somebody("ada", false)];
 
     for (now, back, out, unsure) in [
@@ -369,7 +376,11 @@ fn a_try_counts_and_what_the_service_reports_does_not() {
         (untried(), opens(), Some(Out::Open), false),
         (untried(), asks(), None, true),
         (asks(), untried(), untold.clone(), false),
+        (opens(), untried(), untold.clone(), false),
         (untried(), untried(), untold.clone(), false),
+        (outside("ldap"), outside("ldap"), None, false),
+        (outside("other"), outside("ldap"), moved.clone(), false),
+        (asks(), outside("ldap"), moved.clone(), false),
     ] {
         let staying = Staying {
             now: Some(older.to_vec()),
@@ -384,14 +395,26 @@ fn a_try_counts_and_what_the_service_reports_does_not() {
             "{staying:?} {back:?}"
         );
         assert_eq!(!among.unsure.is_empty(), unsure, "{staying:?} {back:?}");
+        assert_eq!(
+            !among.open.is_empty(),
+            back == opens() && staying.opens == opens()
+        );
+        assert_eq!(!among.outside.is_empty(), staying.opens == outside("ldap"));
     }
 
     let silent = Staying::default();
     assert_eq!(silent.out(&somebody("ada", false), &untried()), untold);
     assert_eq!(silent.out(&somebody("ada", false), &asks()), None);
     let ada = somebody("ada", false);
-    let said = super::came_untold(&ada, "jellyfin", "it came", "it is locked").because;
-    assert!(said.contains("(it is locked)"), "{said}");
+    let said = super::came_untold(&ada, "jellyfin", "it came", &Untried::Locked).because;
+    assert!(said.contains("(it is locked"), "{said}");
+    let said = super::left_open(&ada, "jellyfin").because;
+    assert!(
+        said.contains("opens without a password, as before"),
+        "{said}"
+    );
+    let said = super::left_outside(&ada, "jellyfin", "it came", "ldap").because;
+    assert!(said.starts_with("ldap answers their sign-in"), "{said}");
     let said = super::left_unsure(&ada, "jellyfin", "it came").because;
     assert!(said.contains("may be an older one"), "{said}");
 }
