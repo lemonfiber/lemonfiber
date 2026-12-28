@@ -6,11 +6,11 @@ Part of the [command reference](../commands.md).
 ## `lemonfiber support`
 
 ```text
-Gather everything a person helping you would ask for, with what looks like a password or a key replaced by a stand-in.
+Gather everything a person helping you would ask for, with passwords, keys and the names lemonfiber knows replaced by stand-ins.
 
 A bare run writes nothing. It collects, redacts, and reads the result back looking for anything that still resembles a credential, then says what the bundle would hold and how large it is — so the decision to make a file worth attaching to a public thread is taken after seeing what goes in it. Run it again with `--write` to produce it.
 
-In service logs, and in what the checks quote, only what looks like a password or a key is replaced. A password that nothing marks as one stays, and so do titles, names of people and devices, and addresses. Read all of it before you share it.
+What looks like a password or a key is replaced, and so are the names of members, devices and alert endpoints, the titles and the addresses lemonfiber knows. This can still be in it: a title only a service holds, somebody who is not a member, a name that is also an ordinary word, a password that nothing marks as one. Read all of it before you share it.
 
 Nothing is ever sent anywhere. The bundle is written here and stays here.
 
@@ -38,7 +38,7 @@ Options:
           [default: 200]
 
       --filenames
-          Include media filenames, which are otherwise replaced
+          Include media filenames and titles, which are otherwise replaced
 
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one

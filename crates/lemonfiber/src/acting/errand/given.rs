@@ -236,7 +236,7 @@ impl Given {
     pub(crate) fn bundled(lines: u32, filenames: Filenames) -> Self {
         let shown = match filenames {
             Filenames::Replaced => "media filenames replaced",
-            Filenames::Shown => "media filenames shown as they are",
+            Filenames::Shown => "media filenames and titles shown as they are",
         };
         Self {
             asked: Arguments {

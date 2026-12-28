@@ -18,9 +18,13 @@ pub struct RawLogs {
     pub follow: bool,
     /// Read them on a screen that can be scrolled back and filtered.
     ///
-    /// `e` there writes what is in view to a file, with what looks like a password or a
-    /// key replaced. A password that nothing marks as one stays, and so do titles, names
-    /// of people and devices, and addresses. Read all of it before you share it.
+    /// `e` there writes what is in view to a file.
+    ///
+    /// What looks like a password or a key is replaced, and so are the names of
+    /// members, devices and alert endpoints, the titles and the addresses
+    /// lemonfiber knows. This can still be in it: a title only a service holds,
+    /// somebody who is not a member, a name that is also an ordinary word, a
+    /// password that nothing marks as one. Read all of it before you share it.
     #[arg(long, conflicts_with = "follow")]
     pub watch: bool,
     /// How many existing lines to begin with.

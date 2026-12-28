@@ -1,9 +1,10 @@
 {
   "api_version": 1,
   "data": {
-    "bytes": 5066,
+    "bytes": 5644,
     "contents": {
       "missing": [
+        "not all names of members could be read, so some may not have been replaced",
         "no configuration has been written yet"
       ],
       "pieces": [

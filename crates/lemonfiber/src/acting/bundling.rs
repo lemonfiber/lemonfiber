@@ -70,7 +70,7 @@ pub(super) fn over(errand: &'static Errand, lines: u32) -> Stage {
                 given: Given::bundled(lines, Filenames::Replaced),
             },
             vec![Held {
-                name: "media filenames shown as they are",
+                name: "media filenames and titles shown as they are",
                 about: "what is in the library goes into a file people attach to a post",
                 given: Given::bundled(lines, Filenames::Shown),
             }],

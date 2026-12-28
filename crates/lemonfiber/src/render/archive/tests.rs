@@ -116,7 +116,6 @@ fn a_rehearsed_capture_says_where_it_would_go_and_what_it_would_drop() {
         "{said}"
     );
     assert!(said.contains("Nothing has been written."), "{said}");
-    assert!(said.contains(lemonfiber_core::bundle::UNREPLACED), "{said}");
     assert!(
         !said.contains("Backed up"),
         "a rehearsal that reads as a capture is the defect this exists to stop: {said}"
@@ -310,6 +309,7 @@ fn a_bundle_that_does_not_exist_yet_says_what_it_would_hold() {
         "a description that does not say where the file would land is half an answer: {said}"
     );
     assert!(said.contains("Nothing has been written."), "{said}");
+    assert!(said.contains(lemonfiber_core::bundle::UNREPLACED), "{said}");
 }
 
 #[test]
@@ -346,6 +346,26 @@ fn a_bundle_that_exists_says_where_it_is_and_that_it_has_gone_nowhere() {
     assert!(said.contains("diagnosis.txt"), "{said}");
     assert!(said.contains("Nothing has left this machine."), "{said}");
     assert!(said.contains(lemonfiber_core::bundle::UNREPLACED), "{said}");
+}
+
+#[test]
+fn a_bundle_showing_filenames_says_that_titles_are_shown_too() {
+    let mut contents = holding(Vec::new(), Vec::new());
+    contents.terms.filenames = lemonfiber_core::bundle::Filenames::Shown;
+    for path in [None, Some(PathBuf::from("/tmp/lemonfiber-support.tar.gz"))] {
+        let said = bundle(&Bundle {
+            rehearsed: false,
+            contents: contents.clone(),
+            bytes: 1,
+            path,
+            would_go: None,
+        })
+        .text();
+        assert!(
+            said.contains(lemonfiber_core::bundle::UNREPLACED_SHOWING),
+            "{said}"
+        );
+    }
 }
 
 #[test]

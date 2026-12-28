@@ -76,9 +76,13 @@ fn kept_at(ctx: &Ctx) -> PathBuf {
         .join(format!("lemonfiber-logs-{}.txt", ctx.seconds()))
 }
 
-/// An export of `lines`, after what it says of itself.
+/// An export of `lines`, after what it says of itself and that its media server named no
+/// member.
 fn headed(lines: &str) -> String {
-    format!("{}\n\n{lines}", crate::app::exporting::UNREPLACED)
+    format!(
+        "{}\nnot all names of members could be read, so some may not have been replaced\n\n{lines}",
+        crate::app::exporting::UNREPLACED
+    )
 }
 
 #[tokio::test]

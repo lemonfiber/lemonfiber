@@ -145,7 +145,7 @@ fn a_bundle_is_asked_how_much_log_and_what_becomes_of_filenames() {
 
     let listed = showing(&acting);
     assert!(listed.contains("> media filenames replaced"), "{listed}");
-    onto(&mut acting, "media filenames shown as they are");
+    onto(&mut acting, "media filenames and titles shown as they are");
     let describing = acting.pressed(&Press::Accept);
 
     assert_eq!(

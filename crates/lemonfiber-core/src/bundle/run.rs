@@ -24,6 +24,8 @@ use crate::error::codes::bundle::{
     BUNDLE_LEAK, BUNDLE_NO_MARKS, BUNDLE_NO_ROOM, BUNDLE_UNCONFIRMED, BUNDLE_UNWRITTEN,
 };
 
+pub(crate) mod knowing;
+
 /// What a bundle says for a version it could not read, rather than leaving a blank a
 /// reader would take for a version of nothing.
 const UNKNOWN: &str = "unknown";
@@ -113,10 +115,12 @@ impl Wanted {
 /// reproduce is a way back to the value it stands for, and a bundle is a thing people
 /// post in public.
 pub async fn collect(ctx: &Ctx, lemonfiber: &str, wanted: &Wanted) -> Option<Contents> {
-    let marks = &Marks::new(ctx.seams.random.as_ref())?;
+    let marks = Marks::new(ctx.seams.random.as_ref())?;
+    let known = knowing::known(ctx).await;
+    let mut missing: Vec<String> = known.unread().collect();
+    let marks = &marks.knowing(known.names());
     let terms = wanted.terms();
     let mut pieces = Vec::new();
-    let mut missing = Vec::new();
     // The first thing read and the first thing that can be missing: a machine whose stack
     // will not read is exactly the machine somebody needs a bundle from.
     let stack = if let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) {

@@ -9,7 +9,8 @@ use std::hash::{Hash, Hasher};
 
 use crate::ports::random::Random;
 
-use super::Terms;
+use super::names::Names;
+use super::{Filenames, Terms};
 
 /// How many bytes of salt a bundle's stand-ins are derived with.
 ///
@@ -69,6 +70,7 @@ pub fn shown(name: &str) -> bool {
 /// that outlives the redaction it was meant to be.
 pub struct Marks {
     salt: Vec<u8>,
+    names: Names,
 }
 
 #[cfg(test)]
@@ -77,8 +79,11 @@ impl Marks {
     /// reach through [`Marks::new`]: the branch where the randomness source
     /// refuses. That fallback has to be covered, and covering it means building
     /// the value the source would not.
-    pub(crate) const fn from_salt(salt: Vec<u8>) -> Self {
-        Self { salt }
+    pub(crate) fn from_salt(salt: Vec<u8>) -> Self {
+        Self {
+            salt,
+            names: Names::default(),
+        }
     }
 }
 
@@ -90,7 +95,19 @@ impl Marks {
     pub fn new(random: &dyn Random) -> Option<Self> {
         Some(Self {
             salt: random.bytes(SALT_BYTES)?,
+            names: Names::default(),
         })
+    }
+
+    /// The same stand-ins, for `names` as well.
+    #[must_use]
+    pub(crate) fn knowing(self, names: Names) -> Self {
+        Self { names, ..self }
+    }
+
+    /// `text` with each name known here replaced by its own stand-in.
+    pub(super) fn without_names(&self, text: &str, filenames: Filenames) -> String {
+        self.names.replaced(text, filenames)
     }
 
     /// What `value` is shown as instead of itself.

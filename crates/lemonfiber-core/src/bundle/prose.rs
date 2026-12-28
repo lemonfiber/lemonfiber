@@ -37,8 +37,17 @@ const ENCODED_LENGTH: usize = 24;
 /// Each line goes through [`crate::error::withheld::withheld`] first, which reads names
 /// rather than values: a `password=` whose value is short and ordinary, which no shape
 /// rule could tell from a word, is withheld because of what it is called.
+///
+/// The names lemonfiber knows go last, so that replacing one never breaks up a key the rules
+/// before it read whole.
 #[must_use]
 pub fn prose(text: &str, marks: &Marks, terms: &Terms) -> String {
+    marks.without_names(&without_credentials(text, marks, terms), terms.filenames)
+}
+
+/// `text` without its credentials, and without the media files it names where `terms` leave
+/// them out.
+fn without_credentials(text: &str, marks: &Marks, terms: &Terms) -> String {
     let lines: Vec<String> = text.lines().map(crate::error::withheld::withheld).collect();
     if terms.filenames == Filenames::Shown {
         let spoken: Vec<String> = lines.iter().map(|line| said(line, marks)).collect();
