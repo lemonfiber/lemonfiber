@@ -27566,12 +27566,12 @@
         "oneOf": [
           {
             "const": "current",
-            "description": "Every service is standing on the version pinned for it.",
+            "description": "Every service is standing on the version pinned for it, and no plugin has an update\nor a move on offer.",
             "type": "string"
           },
           {
             "const": "updates-available",
-            "description": "Newer versions are pinned than what is running, and nothing has been applied.",
+            "description": "Newer versions are pinned than what is running, of a service or a plugin, and\nnothing has been applied.",
             "type": "string"
           },
           {
@@ -27581,12 +27581,12 @@
           },
           {
             "const": "partial",
-            "description": "Some were updated and one was not; the run stopped there.",
+            "description": "Some were updated and one was not; a service that was not stopped the run there.",
             "type": "string"
           },
           {
             "const": "failed",
-            "description": "Nothing was updated, and the run stopped where it did.",
+            "description": "Nothing was updated of what was asked for.",
             "type": "string"
           }
         ]

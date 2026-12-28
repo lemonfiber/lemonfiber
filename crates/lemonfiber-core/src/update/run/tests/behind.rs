@@ -9,7 +9,7 @@ use super::*;
 use crate::app::fixtures::FakeArchive;
 use crate::plugin::Installed;
 use crate::test_support::adapted::parts_recorded;
-use crate::test_support::{a_context, a_password, aged, env_at};
+use crate::test_support::{a_context, a_password, aged, env_at, torrent};
 
 /// The plugin that is behind.
 const PART: &str = "seerr";
@@ -89,6 +89,7 @@ async fn a_plugin_is_brought_along_only_once_the_stack_is_backed_up() {
     };
     assert!(report.backup.is_some());
     assert!(report.changes.is_empty());
+    assert_ne!(report.state, Standing::Current);
     assert_eq!(
         report
             .moved
@@ -116,8 +117,48 @@ async fn a_plugin_that_would_not_be_updated_stops_and_backs_up_nothing() {
     assert!(
         report.as_ref().is_ok_and(
             |report| matches!(report.moved.as_slice(), [one] if !one.taken && one.why.is_some())
+                && report.state == Standing::Failed
                 && report.moves.iter().any(|one| one.plugin == PART)
         ),
         "{report:?}"
     );
+}
+
+/// A stack whose services all stand on their pins is not current while a plugin has an
+/// update on offer, and what the update's backup would interrupt is named beside it; a run
+/// that is not told to wait for that is refused before anything stops.
+#[tokio::test]
+async fn a_plugin_that_is_behind_is_an_update_available_and_names_what_it_would_interrupt() {
+    let machine = Machine::coming(Coming::Answering).beside(Arc::new(torrent::running()));
+    let archive = Arc::new(FakeArchive::roomy());
+    let mut ctx = behind("update-behind-offered", (&machine, &archive), |_| ());
+    ctx.settings.protocols = crate::config::Protocols::both();
+    let (at, coming) = torrent::transfers(&[torrent::carrying()]);
+    let ctx = ctx.with_http(lemonfiber_fixtures::http::Fake::by_path_in_turn(vec![(
+        at,
+        vec![coming],
+    )]));
+    torrent::moved_in(&ctx);
+
+    let read = Box::pin(update(&ctx, asking())).await;
+    let refused = Box::pin(update(&ctx, confirmed())).await.err();
+
+    assert!(
+        read.as_ref().is_ok_and(|report| {
+            report.state == Standing::UpdatesAvailable
+                && report.changes.is_empty()
+                && report.moves.iter().any(|one| one.plugin == PART)
+                && report
+                    .in_flight
+                    .iter()
+                    .any(|one| one.contains(torrent::CARRIED))
+        }),
+        "{read:?}"
+    );
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(crate::error::codes::update::STILL_TRANSFERRING),
+        "{refused:?}"
+    );
+    assert!(archive.writes().is_empty());
 }

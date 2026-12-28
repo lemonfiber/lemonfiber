@@ -3,12 +3,12 @@
   "description": "Where the stack stands against the versions this build pins.\n\nExactly one of these is true of a run at a time. A surface that had to say\n\"updates available, and also partly applied\" would be reporting the question\nrather than the answer.",
   "oneOf": [
     {
-      "description": "Every service is standing on the version pinned for it.",
+      "description": "Every service is standing on the version pinned for it, and no plugin has an update\nor a move on offer.",
       "type": "string",
       "const": "current"
     },
     {
-      "description": "Newer versions are pinned than what is running, and nothing has been applied.",
+      "description": "Newer versions are pinned than what is running, of a service or a plugin, and\nnothing has been applied.",
       "type": "string",
       "const": "updates-available"
     },
@@ -18,12 +18,12 @@
       "const": "updated"
     },
     {
-      "description": "Some were updated and one was not; the run stopped there.",
+      "description": "Some were updated and one was not; a service that was not stopped the run there.",
       "type": "string",
       "const": "partial"
     },
     {
-      "description": "Nothing was updated, and the run stopped where it did.",
+      "description": "Nothing was updated of what was asked for.",
       "type": "string",
       "const": "failed"
     }
