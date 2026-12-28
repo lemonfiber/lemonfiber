@@ -132,6 +132,7 @@ async fn a_renderer_is_handed_nothing_where_no_address_reaches_the_core() {
 async fn a_renderer_is_handed_nothing_where_its_key_has_nowhere_to_be_kept_or_cannot_be_made() {
     let mut placeless = machine("placeless", true);
     placeless.settings.env_file = None;
+    placeless.settings.events_address = Some("https://192.168.1.20:8471".to_owned());
     let random = std::sync::Arc::new(lemonfiber_fixtures::support::FixedRandom(None));
     let keyless = machine("keyless", true).with_random(random);
     let held = Held::default();

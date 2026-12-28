@@ -7,7 +7,7 @@ use super::super::acting::served;
 use super::super::drawing::{prepared, Drawing};
 use super::super::record::{self, Holder};
 use super::super::tests::{desktop, given, keep, kept, machine, Ports, GATEWAY};
-use super::super::{keeping, opening};
+use super::super::{opening, Keeping};
 use super::{looked, Look, Standing, LET_GO, LOOK};
 use crate::app::Ctx;
 use crate::platform::Environment;
@@ -38,6 +38,15 @@ async fn nothing_is_opened_where_nothing_needs_it_and_it_is_closed_once_nothing_
         Look::Here(at)
     );
     assert_eq!(ports.ours(), vec![at]);
+    assert_eq!(
+        looked(&ctx, Holder::Metrics, &mut standing, true).await,
+        Look::Here(at)
+    );
+    assert_eq!(
+        ports.ever(),
+        (1, 1),
+        "a wake that changes nothing opens nothing"
+    );
 
     keep(&ctx, &mut |kept| kept.wanted = false);
     assert_eq!(
@@ -78,9 +87,9 @@ async fn an_act_and_a_job_waking_together_never_both_serve_and_the_job_follows()
     for order in ["act-first", "job-first"] {
         let (ctx, ports) = desktop(&format!("together-{order}"));
         let port = wanting(&ctx).await;
-        let job = (order == "job-first").then(|| keeping(ctx.clone(), Holder::Metrics));
+        let job = (order == "job-first").then(|| Keeping::beside(ctx.clone(), Holder::Metrics));
         let act = served(&ctx).await;
-        let job = job.unwrap_or_else(|| keeping(ctx.clone(), Holder::Metrics));
+        let job = job.unwrap_or_else(|| Keeping::beside(ctx.clone(), Holder::Metrics));
         assert!(act.is_ok(), "{order}");
         tokio::time::sleep(TWO_LOOKS).await;
         assert_eq!(ports.ours().len(), 1, "{order}");
@@ -139,7 +148,7 @@ async fn a_port_still_held_is_waited_out_before_it_is_another_programs() {
 async fn the_run_that_serves_it_goes_by_what_is_kept() {
     let (ctx, ports) = desktop("follows");
     wanting(&ctx).await;
-    let _job = keeping(ctx.clone(), Holder::Metrics);
+    let _job = Keeping::beside(ctx.clone(), Holder::Metrics);
     tokio::time::sleep(LOOK).await;
     let moved = 31_000;
     keep(&ctx, &mut |kept| kept.port = Some(moved));
@@ -156,7 +165,7 @@ async fn an_address_not_there_yet_is_tried_again_until_it_is() {
     let ctx = machine("login", Environment::LinuxNative, given(), &ports);
     let port = wanting(&ctx).await;
     ports.astray(true);
-    let _job = keeping(ctx.clone(), Holder::Metrics);
+    let _job = Keeping::beside(ctx.clone(), Holder::Metrics);
     tokio::time::sleep(TWO_LOOKS).await;
     assert!(ports.ours().is_empty());
     assert!(kept(&ctx)
@@ -177,8 +186,8 @@ async fn a_run_that_may_not_serve_does_not() {
     let nowhere = ctx
         .clone()
         .with_listening(std::sync::Arc::new(super::super::Nowhere));
-    let _rehearsal = keeping(ctx.clone().rehearsing(), Holder::Console);
-    let _unable = keeping(nowhere, Holder::Metrics);
+    let _rehearsal = Keeping::beside(ctx.clone().rehearsing(), Holder::Console);
+    let _unable = Keeping::beside(nowhere, Holder::Metrics);
     tokio::time::sleep(TWO_LOOKS).await;
     assert!(ports.ours().is_empty());
     assert_eq!(ports.ever(), (0, 0));
@@ -243,9 +252,71 @@ async fn a_wake_takes_back_what_nothing_needs_but_not_from_under_an_act() {
 
     let path = record::at(&ctx).unwrap_or_default();
     let _ = std::fs::write(&path, "not a record");
+    super::reconsidered(&ctx, false).await;
+    assert_eq!(
+        std::fs::read_to_string(&path).ok().as_deref(),
+        Some("not a record")
+    );
     let mut standing = Standing::default();
     assert!(matches!(
         looked(&ctx, Holder::Metrics, &mut standing, false).await,
         Look::Refused(_)
     ));
+}
+
+/// A renderer installed by a run that settled nothing has a port drawn and the listener served
+/// at the next wake, and the address the engine gives asked again where it was astray.
+#[tokio::test(start_paused = true)]
+async fn a_wake_has_it_served_where_something_installed_needs_it() {
+    let ports = Ports::default();
+    let mut ctx = machine("needing", Environment::LinuxNative, given(), &ports);
+    ctx.stack = crate::test_support::stack();
+    let mut register = crate::plugin::Register::empty();
+    let drawing = crate::test_support::contracted("drawing", "drawer", "metrics.render");
+    let _ = register.record(drawing);
+    let path = record::at(&ctx).unwrap_or_default();
+    assert!(std::fs::write(
+        path.with_file_name(crate::config::paths::PLUGINS),
+        register.to_json().unwrap_or_default(),
+    )
+    .is_ok());
+
+    let job = Keeping::beside(ctx.clone(), Holder::Metrics);
+    tokio::time::sleep(LOOK).await;
+    let port = kept(&ctx).port.unwrap_or_default();
+    assert_eq!(ports.ours(), vec![(GATEWAY, port).into()]);
+    drop(job);
+
+    keep(&ctx, &mut |kept| {
+        kept.gateway = Some(Ipv4Addr::new(172, 18, 0, 1))
+    });
+    super::reconsidered(&ctx, false).await;
+    assert_ne!(kept(&ctx).gateway, Some(GATEWAY));
+    super::reconsidered(&ctx, true).await;
+    assert_eq!(kept(&ctx).gateway, Some(GATEWAY));
+    assert_eq!(kept(&ctx).port, Some(port));
+}
+
+/// The run that keeps it served closes it at its next look once nothing needs it, and serves
+/// nothing where no port is drawn, saying why.
+#[tokio::test(start_paused = true)]
+async fn the_run_that_serves_it_closes_it_once_it_is_not_wanted_or_has_no_port() {
+    let (ctx, ports) = desktop("closed");
+    wanting(&ctx).await;
+    let _job = Keeping::beside(ctx.clone(), Holder::Metrics);
+    tokio::time::sleep(LOOK).await;
+    assert_eq!(ports.ours().len(), 1);
+    keep(&ctx, &mut |kept| kept.wanted = false);
+    tokio::time::sleep(TWO_LOOKS).await;
+    assert!(ports.ours().is_empty());
+
+    keep(&ctx, &mut |kept| {
+        kept.wanted = true;
+        kept.port = None;
+    });
+    let look = looked(&ctx, Holder::Act, &mut Standing::default(), false).await;
+    assert!(
+        matches!(&look, Look::Refused(why) if why.contains("no port is drawn")),
+        "{look:?}"
+    );
 }

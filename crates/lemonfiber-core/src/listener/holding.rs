@@ -89,11 +89,13 @@ impl Drop for Keeping {
     }
 }
 
-/// Keep the listener served beside what else this run does, as `by`, until what this
-/// answers is dropped.
-#[must_use]
-pub fn keeping(ctx: Ctx, by: Holder) -> Keeping {
-    Keeping(tokio::spawn(kept_open(ctx, by)))
+impl Keeping {
+    /// Keep the listener served beside what else this run does, as `by`, until what this
+    /// answers is dropped.
+    #[must_use]
+    pub fn beside(ctx: Ctx, by: Holder) -> Self {
+        Self(tokio::spawn(kept_open(ctx, by)))
+    }
 }
 
 /// Keep the listener served for as long as this runs, as `by`: only while no other run holds
@@ -145,8 +147,8 @@ fn line(ctx: &Ctx, look: &Look) -> Option<String> {
 /// Ask whether anything here needs the listener and keep the answer, drawing a port where
 /// none is kept yet, and asking the engine again where a container reaches this machine
 /// where that is not known or was `astray`, but not where the engine said it gives none.
-/// Nothing is taken back while an act has it served,
-/// nor where what is installed cannot be read.
+/// Nothing is taken back while an act has it served, nor where what is installed cannot be
+/// read.
 async fn reconsidered(ctx: &Ctx, astray: bool) {
     let Some(fillers) = crate::seed::run::settled_fillers(ctx) else {
         return;
@@ -232,7 +234,7 @@ pub(super) async fn looked(ctx: &Ctx, by: Holder, standing: &mut Standing, whole
                 ctx,
                 format!(
                     "another program holds port {}, which they are told to reach it on; \
-                     `lemonfiber seed` draws another port",
+                     lemonfiber seed draws another port",
                     at.port()
                 ),
                 true,
@@ -252,10 +254,7 @@ fn serving(ctx: &Ctx, at: SocketAddr, by: Holder) -> Look {
         kept.by = Some(by);
         kept.refused = None;
     });
-    match kept {
-        Ok(()) => Look::Here(at),
-        Err(why) => Look::Refused(why),
-    }
+    kept.map_or_else(Look::Refused, |()| Look::Here(at))
 }
 
 /// Keep `why` it is not served, and where `lost` that no run has served it there, since what

@@ -33,8 +33,8 @@ impl Holder {
     /// The run, as it is named to the operator.
     pub(super) const fn named(self) -> &'static str {
         match self {
-            Self::Metrics => "`lemonfiber metrics scrape`",
-            Self::Console => "`lemonfiber ui`",
+            Self::Metrics => "lemonfiber metrics scrape",
+            Self::Console => "lemonfiber ui",
             Self::Act => "another lemonfiber command",
         }
     }

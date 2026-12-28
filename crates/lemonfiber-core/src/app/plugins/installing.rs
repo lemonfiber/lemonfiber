@@ -146,8 +146,7 @@ pub(super) async fn install(
     let (mut against, mut checked, mut secured) = (None, None, None);
     let mut put_back = None;
     let mut recorded = false;
-    let mut recipes_ran = Vec::new();
-    let mut awaits = Vec::new();
+    let (mut recipes_ran, mut awaits) = (Vec::new(), Vec::new());
 
     if acting {
         // Every value a recipe asks the operator for is given, and nothing else is,
