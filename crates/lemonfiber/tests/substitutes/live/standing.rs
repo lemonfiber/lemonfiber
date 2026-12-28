@@ -37,8 +37,9 @@ const CONFIGURATION: &str = "caddy.json";
 /// The step that hands the proxy its routes, as an act and a seed name it.
 pub(super) const ROUTES: &str = "The proxy's routes";
 
-/// The states the proxy's routes are read back in: applied by that seed, and in place already.
-const IN_PLACE: [&str; 2] = ["wired", "already-wired"];
+/// The states the proxy's routes are read back in: applied by that seed, which starts the
+/// proxy again, and in place already.
+const IN_PLACE: [&str; 2] = ["restarted", "already-wired"];
 
 /// What the id of the fence of a service ends with after the service's.
 pub(super) const FENCE: &str = "-fence";
