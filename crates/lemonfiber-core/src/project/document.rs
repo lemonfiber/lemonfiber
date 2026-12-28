@@ -32,14 +32,28 @@ pub(crate) fn unreadable(text: &str) -> Option<String> {
         .map(|why| why.to_string())
 }
 
+/// The services of the document `text`, none where it is no document.
+fn services(text: &str) -> serde_norway::Mapping {
+    let document: serde_norway::Value = read(text);
+    let services = document
+        .get("services")
+        .and_then(serde_norway::Value::as_mapping);
+    services.cloned().unwrap_or_default()
+}
+
+/// Each service of the document `text` with its entry as plain values, in the order written.
+pub(super) fn entries(text: &str) -> Vec<(String, serde_json::Value)> {
+    let read = services(text).into_iter().filter_map(|(name, entry)| {
+        let plain = serde_json::to_value(entry).unwrap_or_default();
+        Some((name.as_str()?.to_owned(), plain))
+    });
+    read.collect()
+}
+
 /// Every profile a service of the document `text` sits in.
 pub(crate) fn profiles(text: &str) -> std::collections::BTreeSet<String> {
-    let document: serde_norway::Value = read(text);
-    document
-        .get("services")
-        .and_then(serde_norway::Value::as_mapping)
-        .into_iter()
-        .flat_map(serde_norway::Mapping::values)
+    services(text)
+        .values()
         .filter_map(|entry| entry.get("profiles")?.as_sequence())
         .flatten()
         .filter_map(|profile| profile.as_str().map(str::to_owned))
@@ -49,18 +63,10 @@ pub(crate) fn profiles(text: &str) -> std::collections::BTreeSet<String> {
 /// The services named in `names` of the document `text`, as the document writes them,
 /// under its own `services` heading.
 pub(crate) fn sliced(text: &str, names: &[&str]) -> String {
-    let document: serde_norway::Value = read(text);
-    let services: serde_norway::Mapping = document
-        .get("services")
-        .and_then(serde_norway::Value::as_mapping)
-        .map(|services| {
-            services
-                .iter()
-                .filter(|(name, _)| name.as_str().is_some_and(|name| names.contains(&name)))
-                .map(|(name, entry)| (name.clone(), entry.clone()))
-                .collect()
-        })
-        .unwrap_or_default();
+    let services: serde_norway::Mapping = services(text)
+        .into_iter()
+        .filter(|(name, _)| name.as_str().is_some_and(|name| names.contains(&name)))
+        .collect();
     let mut sliced = serde_norway::Mapping::new();
     sliced.insert("services".into(), services.into());
     yaml(&sliced)
@@ -104,17 +110,21 @@ pub(crate) fn sources(text: &str) -> Vec<(String, String)> {
                 .into_iter()
                 .flatten()
                 .filter_map(|volume| volume.as_str()?.split(':').next())
-                .filter(|source| {
-                    [CONFIGURATION_TREE, MOUNT_TREE].iter().any(|tree| {
-                        source
-                            .strip_prefix("./")
-                            .and_then(|beneath| beneath.strip_prefix(tree))
-                            .is_some_and(|rest| rest.starts_with('/'))
-                    })
-                })
+                .filter(|source| is_a_source(source))
                 .map(move |source| (service.clone(), source.replace("$$", "$")))
         })
         .collect()
+}
+
+/// Whether a mount's `source` lies in the configuration or mount tree beneath the project
+/// directory.
+pub(super) fn is_a_source(source: &str) -> bool {
+    [CONFIGURATION_TREE, MOUNT_TREE].iter().any(|tree| {
+        source
+            .strip_prefix("./")
+            .and_then(|beneath| beneath.strip_prefix(tree))
+            .is_some_and(|rest| rest.starts_with('/'))
+    })
 }
 
 /// Each service of the document `text` in one of `profiles`, or in none, which every one of

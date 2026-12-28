@@ -83,6 +83,9 @@ pub(super) async fn verified(
         not_back: report.map(not_back).unwrap_or_default(),
         tunnel,
         port: report.and_then(|report| report.forwarded),
+        unsettled: report
+            .map(|report| report.unsettled.clone())
+            .unwrap_or_default(),
         said: said.map(str::to_owned),
     };
     kept(ctx, |record| {

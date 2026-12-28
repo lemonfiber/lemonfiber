@@ -362,6 +362,10 @@ pub enum ConfigAction {
     /// the data location, the download protocols, the user the services run as —
     /// is staged rather than applied until `--confirm`. A replacement credential is
     /// proven against its live service before the one it replaces is discarded.
+    ///
+    /// Each running service that reads a credential stops while it is written and starts
+    /// again on it. Where one was not reached, it is named with what starts it and the
+    /// command exits as a failure, though the credential is written.
     Set {
         /// The setting to change.
         key: String,
@@ -431,9 +435,45 @@ pub enum HostingCommand {
     /// The service definition, its registration, and its place in your login items.
     /// Asked about one that is not installed, it says so rather than failing.
     Remove {
-        /// Which one.
-        what: Kept,
+        /// Which one, by the same names, or `run-` and the service for the job of a service
+        /// that runs on its schedule.
+        #[arg(value_parser = taken)]
+        what: Taken,
     },
+}
+
+/// What is taken back: one of the commands this machine keeps running, or the job of a
+/// service that runs on its schedule.
+#[derive(Debug, Clone)]
+pub enum Taken {
+    /// One of the commands.
+    Kept(Kept),
+    /// The job of this service.
+    Run(String),
+}
+
+/// The one `word` names.
+///
+/// # Errors
+///
+/// What it may be, where it names none.
+fn taken(word: &str) -> Result<Taken, String> {
+    let named = |service: &&str| {
+        let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
+        !service.is_empty() && service.chars().all(plain)
+    };
+    if let Some(service) = word.strip_prefix("run-").filter(named) {
+        return Ok(Taken::Run(service.to_owned()));
+    }
+    <Kept as ValueEnum>::from_str(word, false)
+        .map(Taken::Kept)
+        .map_err(|_| format!("it is one of {}, or run- and a service", kept_names()))
+}
+
+/// The name of each command this machine can keep running, in the order they are listed.
+fn kept_names() -> String {
+    let names = lemonfiber_core::app::HOSTABLE.map(lemonfiber_core::app::Hostable::name);
+    names.join(", ")
 }
 
 /// Which of the two things this can move onto a newer version.

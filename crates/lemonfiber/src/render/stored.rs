@@ -9,7 +9,7 @@
 //! operator about to remove everything needs to have read that the library is not
 //! in the list before they agree to it, not afterwards.
 
-use lemonfiber_core::stored::{Removal, Stored};
+use lemonfiber_core::stored::{Job, Removal, Stored};
 
 use super::Lines;
 
@@ -23,7 +23,11 @@ pub(crate) fn kept(report: &Stored) -> Lines {
         lines.put(super::uninstall::only(left));
     }
     match &report.removal {
-        Removal::Done { gone, left } => return removed(gone, left),
+        Removal::Done { gone, left } => {
+            let mut lines = removed(gone, left);
+            lines.extend(jobs(report));
+            return lines;
+        }
         Removal::NotAsked => lines.put("What lemonfiber keeps on this machine:"),
         Removal::Unconfirmed => {
             lines.put("Removing everything lemonfiber keeps would take all of this:");
@@ -47,6 +51,7 @@ pub(crate) fn kept(report: &Stored) -> Lines {
         lines.put(format!("    why  {}", entry.why));
     }
     lines.extend(theirs(report));
+    lines.extend(jobs(report));
     lines.extend(untouched(report));
     if matches!(report.removal, Removal::Unconfirmed) {
         lines.spaced(report.backup.clone());
@@ -72,6 +77,37 @@ fn theirs(report: &Stored) -> Lines {
         lines.put(format!("  {}", one.service));
         for at in &one.at {
             lines.put(format!("    at   {at}"));
+        }
+    }
+    lines
+}
+
+/// Each job this machine keeps running for lemonfiber, and what a removal does with it.
+fn jobs(report: &Stored) -> Lines {
+    let mut lines = Lines::default();
+    let Some(jobs) = &report.jobs else {
+        lines.spaced(
+            "The jobs this machine keeps running for lemonfiber could not be read. Nothing is \
+             removed while they cannot be.",
+        );
+        return lines;
+    };
+    let (ours, others): (Vec<&Job>, Vec<&Job>) = jobs.iter().partition(|job| job.kept.is_none());
+    if !ours.is_empty() {
+        lines.spaced(match report.removal {
+            Removal::Done { .. } => "Jobs taken off this machine:",
+            Removal::Unconfirmed => "Jobs this machine keeps running, which would be taken off:",
+            Removal::NotAsked => "Jobs this machine keeps running for lemonfiber:",
+        });
+        for job in ours {
+            lines.put(format!("  {} — {}", job.name, job.what));
+        }
+    }
+    if !others.is_empty() {
+        lines.spaced("Jobs that are not this installation's, and stay:");
+        for job in others {
+            let why = job.kept.as_deref().unwrap_or_default();
+            lines.put(format!("  {} — {why}", job.name));
         }
     }
     lines

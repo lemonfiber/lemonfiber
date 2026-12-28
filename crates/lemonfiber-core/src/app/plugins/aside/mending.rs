@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use futures_util::future::BoxFuture;
 
 use crate::app::engine::{self, Claim};
+use crate::app::plugins::holding::quiet;
 use crate::app::plugins::updating::{finished, opened};
 use crate::app::{record, Ctx};
 use crate::error::Problem;
@@ -76,12 +77,12 @@ async fn all_settled(ctx: &Ctx) -> Result<Vec<Unmended>, Box<Problem>> {
 }
 
 /// Settle each update that was cut off, in turn, with the stack held: each that could not be.
-fn settling<'a>(ctx: &'a Ctx, _claim: &'a Claim) -> BoxFuture<'a, Vec<Unmended>> {
+fn settling<'a>(ctx: &'a Ctx, claim: &'a Claim) -> BoxFuture<'a, Vec<Unmended>> {
     Box::pin(async move {
         let mut unmended = Vec::new();
         let begun = if ctx.dry_run { Vec::new() } else { begun(ctx) };
         for at in begun {
-            if let Err(why) = one_settled(ctx, &at).await {
+            if let Err(why) = one_settled(ctx, claim, &at).await {
                 unmended.push(Unmended {
                     services: services(ctx, &at),
                     why,
@@ -97,9 +98,9 @@ fn settling<'a>(ctx: &'a Ctx, _claim: &'a Claim) -> BoxFuture<'a, Vec<Unmended>>
 /// # Errors
 ///
 /// Where what it kept cannot be read, or [`settled`] does not hold.
-async fn one_settled(ctx: &Ctx, at: &Path) -> Result<(), Box<Problem>> {
+async fn one_settled(ctx: &Ctx, claim: &Claim, at: &Path) -> Result<(), Box<Problem>> {
     if let Some(aside) = record::read::<Option<Aside>>(Some(&at.join(ABOUT)))? {
-        return settled(ctx, &aside).await;
+        return settled(ctx, claim, &aside).await;
     }
     let plugin = plugin_of(at);
     dropped(ctx, &plugin);
@@ -167,9 +168,9 @@ fn says_nothing(at: &Path) -> bool {
 ///
 /// # Errors
 ///
-/// Where it could not be, or where the record is gone or empty, with what was kept left where
-/// it is.
-async fn settled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
+/// Where it could not be, where a scheduled run of either version does not end, or where the
+/// record is gone or empty, with what was kept left where it is.
+async fn settled(ctx: &Ctx, claim: &Claim, aside: &Aside) -> Result<(), Box<Problem>> {
     let (was, to) = (&aside.was, &aside.to);
     let register = super::super::read(ctx)?;
     let record = super::super::kept_at(ctx).filter(|at| says_nothing(at));
@@ -195,6 +196,7 @@ async fn settled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
             was.plugin, to.version, was.version
         ))
         .await;
+    let _rested = quiet(ctx, claim, MENDING, [was, to]).await?;
     let (back, restored) = put_back(ctx, aside, &register, &stack).await;
     if restored.placed {
         let_in(ctx, aside).await;
@@ -227,7 +229,9 @@ async fn completed(ctx: &Ctx, aside: &Aside, mut register: Register) -> Result<(
     owning::carried(ctx, (was, to), &[]);
     let run = (&manifest, aside.stamp);
     let done = finished(ctx, (was, to), (&before, &mut register), run).await;
-    done.and_then(|_| journalled(ctx, aside)).map_err(refused)?;
+    let (_, unsettled) = done.map_err(refused)?;
+    crate::seed::run::aloud(ctx, &unsettled).await;
+    journalled(ctx, aside).map_err(refused)?;
     held(ctx, aside);
     let_in(ctx, aside).await;
     Ok(())

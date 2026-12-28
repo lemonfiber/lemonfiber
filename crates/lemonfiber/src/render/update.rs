@@ -32,6 +32,13 @@ pub(crate) fn asking(report: &Report) -> Lines {
 /// What an update would change, or what one did, with the command that takes the steps
 /// where `telling` says so.
 fn read(report: &Report, telling: bool) -> Lines {
+    let mut lines = said(report, telling);
+    lines.extend(super::left_over::unsettled(&report.unsettled));
+    lines
+}
+
+/// What an update would change, or what one did, without what did not follow it.
+fn said(report: &Report, telling: bool) -> Lines {
     let mut lines = Lines::default();
     let services = report.services();
     let current = services == State::Current;

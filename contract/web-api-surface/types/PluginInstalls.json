@@ -72,6 +72,12 @@
       ],
       "required": false
     },
+    "unsettled": {
+      "type": [
+        "array[ref:Unsettled]"
+      ],
+      "required": false
+    },
     "unvetted": {
       "type": [
         "anyOf(null,ref:Unvetted)"

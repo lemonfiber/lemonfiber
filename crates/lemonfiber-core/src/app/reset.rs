@@ -44,6 +44,7 @@ pub(crate) async fn reset(
             confirmed: false,
             offer: standing,
             guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
+            unsettled: Vec::new(),
         });
     };
     let moved = crate::agreement::differs(&answered, &standing, &OFFERED);
@@ -52,6 +53,7 @@ pub(crate) async fn reset(
     }
     let (reverted, (reverted_connections, not_put_back, unstopped), manifest) =
         reading(ctx, true).await?;
+    let guards = crate::app::plugins::guarding::taken_alone(ctx, &manifest).await;
     Ok(ResetReport {
         rehearsed: false,
         reverted,
@@ -60,7 +62,8 @@ pub(crate) async fn reset(
         unstopped,
         confirmed: true,
         offer: standing,
-        guards: crate::app::plugins::guarding::taken_alone(ctx, &manifest).await,
+        unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
+        guards,
     })
 }
 

@@ -25,6 +25,12 @@ use super::{complaint, definition, put, put_back, take};
 /// What this manager is called where its refusals are reported.
 const MANAGER: &str = "Task Scheduler";
 
+/// What the task of each of lemonfiber's commands begins with.
+const TASKS: &str = "lemonfiber-";
+
+/// What the script a task runs ends in.
+const SCRIPT: &str = ".cmd";
+
 /// The program every request to the scheduler is made through.
 const SCHTASKS: &str = "schtasks";
 
@@ -86,12 +92,12 @@ impl TaskScheduler {
 
     /// The name the scheduler knows one of lemonfiber's commands by.
     fn task(name: &str) -> String {
-        format!("lemonfiber-{name}")
+        format!("{TASKS}{name}")
     }
 
     /// Where that task's script is written.
     fn at(&self, name: &str) -> PathBuf {
-        self.scripts.join(format!("{}.cmd", Self::task(name)))
+        self.scripts.join(format!("{}{SCRIPT}", Self::task(name)))
     }
 
     /// Run `schtasks` with these arguments, or nothing where it could not be run at all.
@@ -218,6 +224,10 @@ impl Host for TaskScheduler {
 
     async fn standing(&self, name: &str) -> Result<Held, Failure> {
         standing_of(self, name).await
+    }
+
+    async fn installed(&self) -> Result<Vec<String>, Failure> {
+        super::names(MANAGER, &self.scripts, TASKS, SCRIPT)
     }
 
     async fn withdraw(&self, name: &str) -> Result<Vec<PathBuf>, Failure> {

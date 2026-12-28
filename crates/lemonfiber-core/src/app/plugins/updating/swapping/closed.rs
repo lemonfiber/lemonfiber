@@ -153,9 +153,7 @@ pub(super) async fn withdrawn(
         (staying, noted),
     )
     .await;
-    for at in &at {
-        let _ = std::fs::remove_file(at);
-    }
+    unlaid(stack);
     out.said.extend(removed.map_err(|why| match why {
         Unkept::Somebody(why) => unremoved(why),
         Unkept::Unlocked(why) => why,
@@ -194,6 +192,19 @@ fn laid(stack: &Path, count: usize) -> Vec<PathBuf> {
             number => stack.join(format!("{number}.{CLOSED}")),
         })
         .collect()
+}
+
+/// Take each such file beneath `stack` away.
+pub(in crate::app::plugins) fn unlaid(stack: &Path) {
+    let laid = |one: &std::fs::DirEntry| {
+        let name = one.file_name().to_string_lossy().into_owned();
+        name.strip_suffix(CLOSED)
+            .is_some_and(|before| before.chars().all(|one| one.is_ascii_digit() || one == '.'))
+    };
+    let entries = std::fs::read_dir(stack).into_iter().flatten().flatten();
+    for one in entries.filter(laid) {
+        let _ = std::fs::remove_file(one.path());
+    }
 }
 
 /// Each service that leads the household to another: of the stack's own, and every service

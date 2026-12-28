@@ -124,7 +124,7 @@ async fn a_start_that_failed_reads_nothing_from_an_engine_that_is_not_there() {
     let manifest = Manifest::from_toml(STACK);
 
     if let Ok(manifest) = &manifest {
-        super::fell_short_into(&gone, manifest, &mut report).await;
+        super::fell_short_into(&gone, manifest, &mut report, &[]).await;
     }
 
     assert!(manifest.is_ok());
@@ -244,6 +244,7 @@ async fn a_rehearsed_start_takes_nothing_away() {
 mod left_over;
 mod listening;
 mod sweeping;
+mod taken_out;
 mod unfenced;
 
 #[test]

@@ -34,7 +34,7 @@ fn why(refused: Option<Box<Problem>>) -> String {
 }
 
 /// The stamp of the last update on the record.
-fn last(ctx: &Ctx) -> Option<Instant> {
+pub(super) fn last(ctx: &Ctx) -> Option<Instant> {
     journalled(ctx)
         .iter()
         .rev()
@@ -43,7 +43,7 @@ fn last(ctx: &Ctx) -> Option<Instant> {
 }
 
 /// A machine updated to 1.3.0 whose engine holds the image each version runs.
-async fn moved(name: &str) -> Ctx {
+pub(super) async fn moved(name: &str) -> Ctx {
     let ctx = machine(name).await;
     assert_eq!(
         updated(&ctx, name).await.map(|one| one.install.recorded),

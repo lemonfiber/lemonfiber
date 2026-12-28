@@ -8,9 +8,10 @@ use std::path::Path;
 
 use super::{aside, fetching, installing, read, removing, updating, Consent, Errand};
 use crate::app::engine::{self, Claim};
+use crate::app::scheduled::{rested, Rested};
 use crate::app::Ctx;
 use crate::error::Problem;
-use crate::plugin::{Installs, Register};
+use crate::plugin::{Installed, Installs, Register};
 
 /// What an install is called where it holds the stack.
 const INSTALL: &str = "plugin install";
@@ -27,7 +28,7 @@ const REMOVE: &str = "plugin remove";
 /// # Errors
 ///
 /// Where another act holds the stack longer than this one waits, where an update that was cut
-/// off cannot be settled, where the record cannot be read, and every refusal the errand makes.
+/// off cannot be settled, where the record cannot be read, and as [`under`].
 pub(super) async fn carried(
     ctx: &Ctx,
     held: Register,
@@ -46,7 +47,7 @@ pub(super) async fn carried(
     let claim = engine::claimed(ctx, doing).await?;
     let done = Box::pin(async {
         aside::mended_under(ctx, &claim).await?;
-        over(ctx, read(ctx)?, path, from, errand, consent).await
+        under(ctx, &claim, read(ctx)?, (path, from), errand, consent).await
     })
     .await;
     engine::released(claim).await;
@@ -54,20 +55,45 @@ pub(super) async fn carried(
 }
 
 /// Carry an errand out over `source`, for an act that holds the stack and read the record
-/// `held` while it did.
+/// `held` while it did. An update keeps every service of the plugin run on a schedule from
+/// running until it is done, which no act that calls this does already.
 ///
 /// # Errors
 ///
-/// Every refusal the errand makes.
+/// Where a scheduled run of the plugin an update is of does not end, and every refusal the
+/// errand makes.
 pub(super) async fn under(
     ctx: &Ctx,
-    _claim: &Claim,
+    claim: &Claim,
     held: Register,
     (path, from): (&Path, Option<&fetching::Fetched<'_>>),
     errand: Errand<'_>,
     consent: &Consent,
 ) -> Result<Installs, Box<Problem>> {
+    let _rested = match errand {
+        Errand::Update { plugin, .. } => Some(quiet(ctx, claim, UPDATE, held.holds(plugin)).await?),
+        Errand::Install { .. } => None,
+    };
     over(ctx, held, path, from, errand, consent).await
+}
+
+/// Keep every service of `versions` run on a schedule from running while `doing` replaces
+/// what they keep, once each run that is going has ended.
+///
+/// # Errors
+///
+/// Where one does not end, with nothing stopped.
+pub(super) async fn quiet<'a>(
+    ctx: &Ctx,
+    claim: &Claim,
+    doing: &str,
+    versions: impl IntoIterator<Item = &'a Installed>,
+) -> Result<Rested, Box<Problem>> {
+    let services: Vec<String> = versions
+        .into_iter()
+        .flat_map(super::offering::stopping)
+        .collect();
+    rested(ctx, claim, doing, Some(&services)).await
 }
 
 /// The errand itself.

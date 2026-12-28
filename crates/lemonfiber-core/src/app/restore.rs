@@ -219,6 +219,7 @@ async fn put_back(
     if !whole {
         mended_under(ctx, claim).await?;
     }
+    let _rested = super::scheduled::rested(ctx, claim, RESTORE, None).await?;
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
     let landed = match landed(ctx, archives, path, current_root, repoint).await {
         Err(refused) if !refused.overwrote => return Err(refused.problem),
