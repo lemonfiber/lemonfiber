@@ -61,15 +61,14 @@ fn the_invitations_hold_each_unclaimed_offer_that_carries_a_token() {
 
 #[test]
 fn a_token_is_recorded_as_its_hash_on_an_offer_already_recorded() {
-    let offers: Offers = [("9".to_owned(), offer(None))].into_iter().collect();
+    let mut offers: Offers = [("9".to_owned(), offer(None))].into_iter().collect();
 
-    let tokened = with_token(offers.clone(), "9", "ana-token");
-
+    assert!(with_token(&mut offers, "9", "ana-token").is_some());
     assert_eq!(
-        tokened.and_then(|offers| offers.get("9").and_then(|one| one.decline.clone())),
+        offers.get("9").and_then(|one| one.decline.clone()),
         Some(TokenHash::of("ana-token"))
     );
-    assert!(with_token(offers, "10", "ana-token").is_none());
+    assert!(with_token(&mut offers, "10", "ana-token").is_none());
 }
 
 #[test]
@@ -325,4 +324,69 @@ async fn a_plugin_speaking_no_contract_is_not_asked_even_standing_in() {
     for fillers in [unspoken, stood_in] {
         assert!(super::asked(&ctx, &fillers).await.is_none());
     }
+}
+
+/// Whom a decline service is handed for `ana`'s offer, with the media server answering who is
+/// in the household with `household`, and an offer to `bo` recorded in between.
+async fn handed_over(tag: &str, household: lemonfiber_fixtures::http::Answer) -> Vec<String> {
+    use crate::test_support::media;
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named(&format!("handed-over-{tag}"));
+    let _ = std::fs::create_dir_all(&scratch);
+    let ctx = media::reaching(
+        crate::test_support::a_context()
+            .settings(crate::config::Settings {
+                env_file: Some(scratch.join(".env")),
+                ..crate::config::Settings::default()
+            })
+            .build()
+            .with_http(lemonfiber_fixtures::http::Fake::by_path(vec![(
+                media::identity("household"),
+                household,
+            )])),
+    );
+    let ana: Offers = [("9".to_owned(), offer(Some("ana-token")))]
+        .into_iter()
+        .collect();
+    crate::app::record::keep_beside(&ctx, super::RECORD, &ana);
+    let Some(server) = crate::app::members::household(&ctx).await else {
+        unreachable!("a stack whose media server moved in has a household")
+    };
+    let both: Offers = ana
+        .into_iter()
+        .chain([("11".to_owned(), offer(Some("bo-token")))])
+        .collect();
+    let record = scratch.join(super::RECORD);
+    let service = Decline::default()
+        .meanwhile(move || assert!(crate::app::record::keep(Some(&record), &both).is_ok()));
+
+    let handed =
+        super::handed_over(&ctx, server.as_ref(), &service, &member("9", "ana", false)).await;
+
+    let table = service.invitations();
+    assert_eq!(handed.is_some(), table.is_some());
+    table
+        .into_iter()
+        .flat_map(|table| table.invitations)
+        .map(|one| one.name)
+        .collect()
+}
+
+/// An offer recorded while the table is handed over is in the one handed over last.
+#[tokio::test]
+async fn an_offer_recorded_meanwhile_is_handed_over_too() {
+    let household = crate::test_support::media::answered(&[member("11", "bo", false)]);
+
+    let mut handed = handed_over("meanwhile", household).await;
+    handed.sort();
+
+    assert_eq!(handed, ["ana", "bo"]);
+}
+
+/// With no household to read, the service keeps the table it holds rather than one that
+/// names nobody else.
+#[tokio::test]
+async fn nothing_is_handed_over_where_the_household_cannot_be_read() {
+    let handed = handed_over("unread", crate::test_support::media::refusing()).await;
+
+    assert!(handed.is_empty(), "{handed:?}");
 }

@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
+use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::support::Reporting;
 
-use super::started_again;
+use super::{said, started_again};
 use crate::ports::docker::{Health, Lifecycle};
 
 /// A start that installs a part names what it starts again of what runs here, and on a first
@@ -43,5 +44,42 @@ async fn a_first_setup_starts_nothing_again_and_a_later_start_names_what_it_does
             .last()
             .is_some_and(|again| !again.is_empty() && !again.contains(&"more".to_owned())),
         "{named:?}"
+    );
+}
+
+/// Over a stack that cannot be read, nothing is named as started again.
+#[tokio::test]
+async fn over_a_stack_that_cannot_be_read_nothing_is_named() {
+    let part = crate::test_support::an_installed(
+        "more",
+        vec![crate::test_support::a_placed("more", &[], Some(5055))],
+    );
+    let ctx = crate::test_support::a_context()
+        .over(crate::stack::Source::External(std::path::Path::new(
+            "/lemonfiber/no/such/stack",
+        )))
+        .build();
+
+    let again = started_again(&ctx, &["door".to_owned()], std::slice::from_ref(&part)).await;
+
+    assert!(again.is_empty(), "{again:?}");
+}
+
+/// What an act starts again is said with the plugin it is for, and nothing is said where it
+/// starts none again.
+#[tokio::test]
+async fn what_an_act_starts_again_is_said_with_the_plugin_it_is_for() {
+    let part = crate::test_support::an_installed("more", Vec::new());
+    let narrator = Arc::new(Heard::default());
+    let mut ctx = crate::test_support::a_context().build();
+    ctx.narrator = narrator.clone();
+
+    said(&ctx, &part, &[]).await;
+    assert!(narrator.said().is_empty(), "{:?}", narrator.said());
+
+    said(&ctx, &part, &["guard".to_owned(), "client".to_owned()]).await;
+    assert_eq!(
+        narrator.said(),
+        ["putting more on starts guard, client again"]
     );
 }

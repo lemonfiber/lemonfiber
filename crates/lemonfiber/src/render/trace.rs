@@ -213,7 +213,7 @@ fn counted(report: &HouseholdReport) -> String {
     let waiting = report
         .members
         .iter()
-        .filter(|member| !member.claimed)
+        .filter(|member| !member.claimed && member.standing != MemberStanding::Active)
         .count();
     let invitations = if waiting > 0 {
         format!(", {waiting} invitation(s) not taken up")
@@ -305,6 +305,8 @@ fn standing(member: &HouseholdMember) -> String {
         )
     } else if member.standing == MemberStanding::Declined {
         "invited, and they declined it — remove the account or reissue it".to_owned()
+    } else if member.standing == MemberStanding::Active {
+        "nobody has claimed the account, and lemonfiber did not invite it".to_owned()
     } else if member.standing == MemberStanding::Expired {
         "invited, and it ran out before anybody set a password".to_owned()
     } else {

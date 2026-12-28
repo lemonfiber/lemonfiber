@@ -255,3 +255,27 @@ async fn a_service_over_a_drive_that_is_gone_is_left_where_it_is_and_said() {
         "{said:?}"
     );
 }
+
+/// A service left behind a guard that is still coming up is started again once the guard is
+/// ready, and not before.
+#[tokio::test(start_paused = true)]
+async fn a_service_left_behind_a_guard_still_coming_up_waits_until_it_is_ready() {
+    let runner = obeying();
+    let engine = Reporting::holding(&["guard", "client"], Lifecycle::Running, Health::Starting)
+        .within("client", "id-guard")
+        .settling_after(4);
+    let addresses = [("id-guard", HELD), ("id-client", GONE)];
+    let (mut ctx, narrator) = machine("coming-up", engine, &addresses, &runner);
+    ctx.patience = std::time::Duration::from_secs(60);
+    let began = tokio::time::Instant::now();
+
+    rejoined(&ctx, &["guard".to_owned()]).await;
+
+    assert!(began.elapsed() >= super::POLL, "{:?}", began.elapsed());
+    let said = narrator.said();
+    assert!(
+        said.iter()
+            .any(|line| line.contains("so client is started again")),
+        "{said:?}"
+    );
+}

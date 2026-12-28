@@ -54,6 +54,14 @@ fn recorded() -> Vec<Invited> {
         .collect()
 }
 
+/// Write down beside `env` that both were offered in January.
+fn offered_in_january(env: &std::path::Path) {
+    let at = Instant::from_seconds(1_767_517_200);
+    let offer = serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400)});
+    let record = serde_json::json!({"9": offer, "7": offer});
+    let _ = std::fs::write(env.with_file_name("invitations.json"), record.to_string());
+}
+
 /// A media server holding both expired invitations, answering the readying with `ready`.
 fn a_server(ready: Answer) -> Arc<Fake> {
     let mut routes = vec![
@@ -137,6 +145,7 @@ async fn offering_beside(
     beside: fn(&std::path::Path),
 ) -> Ran {
     let env = recorded_admin(scratch);
+    offered_in_january(&env);
     beside(env.parent().unwrap_or(std::path::Path::new("/")));
     let ctx = context(&env, http.clone(), rehearsing);
 
