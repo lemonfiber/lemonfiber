@@ -47,7 +47,7 @@ pub(crate) async fn renewed(ctx: &Ctx) -> Renewed {
         match ctx.seams.hosting.place(&hosted).await {
             Ok(_) => renewed.restarted.push(name),
             Err(failure) => {
-                let why = failure.problem().summary.to_string();
+                let why = failure.problem().summary;
                 renewed.outdated.push(outdated(what, Some(why)));
             }
         }

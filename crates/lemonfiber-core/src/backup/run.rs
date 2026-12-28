@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::archive::{Archive, Archiving};
+use crate::archive::Archiving;
 use crate::backup::{self, Grounds, Manifest, Pace, Plan, Retention, Scope};
 use crate::copying::Starting;
 use crate::error::Problem;
