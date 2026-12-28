@@ -62,5 +62,5 @@ fn forgotten(ctx: &Ctx, was: &Installed, still: Option<&Installed>) -> bool {
         .filter(|secret| secret.minted && !read(&secret.id))
         .map(|secret| crate::settings::named(&was.plugin, &secret.id))
         .map(|name| crate::app::targets::forget_plugins_secret(ctx, name, &operation))
-        .fold(true, |all, one| all && one.is_ok())
+        .all(|one| one.is_ok())
 }
