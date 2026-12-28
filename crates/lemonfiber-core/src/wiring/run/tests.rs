@@ -1,6 +1,6 @@
-use super::{listing, substituting, wiring, CANNOT_FILL, CHOICE_UNWRITABLE, NOTHING_ASKS};
+use super::{listing, substituting, wiring, CANNOT_FILL, CHOICE_UNWRITABLE};
 use crate::app::{Filling, Linking, Outcome};
-use crate::error::codes::wire::ALREADY_FILLS;
+use crate::error::codes::wire::{ALREADY_FILLS, NOTHING_ASKS};
 use crate::wiring::{Reaches, FILLS_KEY};
 
 /// A scratch layout with somewhere to keep a setting and somewhere to keep a
@@ -551,12 +551,20 @@ mod regenerating;
 /// the other curator and both sets of media, and saying nothing was changed.
 #[test]
 fn a_curator_sharing_media_with_another_is_refused_naming_both_sets() {
-    let problem = super::problem(&crate::wiring::Refused::SharesMedia {
+    let (ctx, _) = ctx("shares-media");
+    let manifest = ctx
+        .stack
+        .manifest()
+        .unwrap_or_else(|why| unreachable!("the stack a test stands on reads: {why:?}"));
+    let refused = crate::wiring::Refused::SharesMedia {
         service: "series-adapter".to_owned(),
         other: "both-adapter".to_owned(),
         both: vec!["tv".to_owned()],
         only: vec!["movies".to_owned()],
-    });
+    };
+
+    let problem = super::problem(&ctx, &refused, (&manifest, &[]));
+
     assert!(crate::wiring::REFUSED.contains(&problem.code));
     assert_eq!(problem.code.as_str(), "WIRE-9");
     assert_eq!(
