@@ -85,15 +85,15 @@ async fn a_wake_that_came_to_nothing_is_kept_beside_the_last_completed_one_until
     let missed = || kept(&ctx, METRICS).missed.map(|one| one.why);
 
     tokio::time::sleep(Duration::from_secs(30)).await;
-    run.missed(DOWN);
+    run.missed(DOWN).await;
     assert_eq!(missed().as_deref(), Some(DOWN));
     assert_eq!(completed(&ctx), last, "it completed nothing");
     let at = kept(&ctx, METRICS).missed.map(|one| one.at);
 
     tokio::time::sleep(Duration::from_secs(30)).await;
-    run.missed(DOWN);
+    run.missed(DOWN).await;
     assert_eq!(kept(&ctx, METRICS).missed.map(|one| one.at), at);
-    run.missed(FULL);
+    run.missed(FULL).await;
     assert_eq!(missed().as_deref(), Some(FULL));
 
     run.completed(&ctx).await;
@@ -142,7 +142,7 @@ async fn a_rehearsal_and_a_machine_with_nothing_configured_keep_nothing() {
     assert_eq!(read(&rehearsing, METRICS).ok(), Some(Kept::default()));
 
     let bare = a_context().build();
-    Waking::begun(&bare, METRICS).await.missed(DOWN);
+    Waking::begun(&bare, METRICS).await.missed(DOWN).await;
     assert_eq!(place(&bare, METRICS), None);
     forget(&bare, METRICS);
 }
@@ -159,7 +159,7 @@ async fn settings_that_are_gone_are_not_put_back_empty_by_what_a_job_keeps() {
     ctx.settings.env_file = Some(settings.join(".env"));
 
     let mut run = Waking::begun(&ctx, METRICS).await;
-    run.missed(DOWN);
+    run.missed(DOWN).await;
     assert!(!settings.exists());
 
     assert!(std::fs::create_dir(&settings).is_ok());
@@ -191,7 +191,7 @@ async fn a_job_going_on_after_a_removal_leaves_nothing_beside_what_the_removal_l
     assert_eq!(left().len(), 3, "{:?}", left());
 
     assert!(std::fs::remove_file(&env).is_ok());
-    run.missed(DOWN);
+    run.missed(DOWN).await;
     assert_eq!(left(), vec!["backups".to_owned()]);
 
     drop(Waking::begun(&ctx, METRICS).await);

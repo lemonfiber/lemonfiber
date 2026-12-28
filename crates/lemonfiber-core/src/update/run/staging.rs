@@ -360,6 +360,9 @@ pub(super) async fn whole(
     ctx: &Ctx,
     action: &Action,
 ) -> Result<Vec<crate::model::StackEdit>, Box<Problem>> {
+    if let Action::Start(named) = action {
+        engine::grounded::over(ctx, named).await?;
+    }
     let invocation = engine::invocation(ctx, &[], action).await?;
     engine::before(ctx, action, &invocation.addressed)?;
     invocation.renewal.carried_out(ctx).await?;

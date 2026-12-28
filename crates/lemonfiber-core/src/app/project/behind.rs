@@ -15,6 +15,7 @@ use lemonfiber_ports::docker::{Container, Health};
 
 use super::converging::{fetched, placed_inside, running, Placing};
 use super::handing;
+use crate::app::engine::grounded;
 use crate::app::Ctx;
 use crate::fence::asking::{within, Engine};
 
@@ -144,7 +145,15 @@ async fn healed(ctx: &Ctx, addressed: &[String]) {
     let unready = unready(ctx, hosts).await;
     let mut again = Vec::new();
     for Behind { service, host } in &read.behind {
-        let said = if unready.contains(host) {
+        let away = grounded::over(ctx, std::slice::from_ref(service)).await;
+        let said = if let Err(away) = away {
+            format!(
+                "{service} has no network: {host}, whose network it runs in, was started again. \
+                 {service} is left as it is, and lemonfiber up starts it again once this is put \
+                 right: {}",
+                away.summary
+            )
+        } else if unready.contains(host) {
             format!(
                 "{service} has no network: {host}, whose network it runs in, was started again \
                  and is not ready. {service} is left as it is, and lemonfiber up starts it again \

@@ -7,11 +7,11 @@ use std::sync::Arc;
 use lemonfiber::archive::Tar;
 use lemonfiber::carried::STACK;
 use lemonfiber_core::app::restore::{self, Consent, Kept};
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Removing};
+use lemonfiber_core::app::{dispatch, Automating, Command, Ctx, MetricsAction, Outcome, Removing};
 use lemonfiber_core::archive::Archiving;
 use lemonfiber_core::backup::run::{backup, Report};
 use lemonfiber_core::config::paths::Paths;
-use lemonfiber_core::config::Settings;
+use lemonfiber_core::config::{Settings, Surroundings};
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::stack::Source;
 use lemonfiber_core::stored;
@@ -536,4 +536,43 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
     let machine = machine.anew(10);
     let _ = machine.taken(None).await;
     assert!(!before.exists(), "it is counted again once it is put back");
+}
+
+/// A job that goes on through a removal of everything it reads puts none of it back: what the
+/// removal left is all there is, however long the job goes on after it.
+#[tokio::test(start_paused = true)]
+async fn a_job_going_on_through_a_removal_leaves_only_the_backups() {
+    let machine = Machine::laid_out("job-going-on", false);
+    let root = machine.scratch.path();
+    let (settings, share) = (root.join("cfg/lemonfiber"), root.join("share/lemonfiber"));
+    let ctx = machine.ctx.clone().surrounded_by(Surroundings {
+        paths: Some(Paths::at(&settings, &share)),
+        ..Surroundings::default()
+    });
+    let kept = settings.join("wakes/metrics.json");
+    let removal = async {
+        while !kept.exists() {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
+        let report = taken_off(&machine, Tier::Configuration).await;
+        tokio::time::sleep(std::time::Duration::from_secs(3_600)).await;
+        report
+    };
+    let scraping = Command::Automations(Automating::Metrics(MetricsAction::Scrape));
+
+    let report = tokio::select! {
+        ended = dispatch(scraping, &ctx) => unreachable!("the scraper goes on: {ended:?}"),
+        report = removal => report,
+    };
+
+    assert!(
+        matches!(
+            report.removal,
+            Removal::Complete { .. } | Removal::Partial { .. }
+        ),
+        "{:?}",
+        report.removal
+    );
+    assert!(!settings.exists(), "{:?}", beneath(&settings));
+    assert_eq!(beneath(&share), ["backups"]);
 }

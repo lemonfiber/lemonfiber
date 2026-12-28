@@ -247,6 +247,7 @@ async fn a_guard_keeps_whether_it_could_ask_after_the_drive() {
 mod forwarding;
 mod losing;
 mod moving;
+mod silent;
 
 /// An engine that answers, over a machine that runs nothing.
 fn nothing_running() -> Reporting {

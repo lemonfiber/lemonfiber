@@ -171,7 +171,7 @@ impl<'a> Wakes<'a> {
                 Some(now)
             }
             Err(problem) => {
-                self.waking.missed(reason(&problem));
+                self.waking.missed(reason(&problem)).await;
                 if self.unread.as_ref() != Some(&problem.summary) {
                     self.ctx
                         .narrator
@@ -191,7 +191,7 @@ impl<'a> Wakes<'a> {
     pub(crate) async fn came_to(&mut self, now: &Ctx, why: Option<&'static str>) {
         match why {
             None => self.waking.completed(now).await,
-            Some(why) => self.waking.missed(why),
+            Some(why) => self.waking.missed(why).await,
         }
     }
 }

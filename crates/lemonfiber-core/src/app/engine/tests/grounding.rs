@@ -21,7 +21,22 @@ const ASKING_THROUGH: [(&str, &str); 1] = [("app/plugins/proving.rs", "readied("
 
 /// Each start that asks at a moment of its own, with what it asks and the first thing it
 /// does that a refusal has to come before.
-const BEFORE: [(&str, &str, &str); 20] = [
+const BEFORE: [(&str, &str, &str); 23] = [
+    (
+        "app/project/handing.rs",
+        "grounded::over(",
+        "Action::Remove(",
+    ),
+    (
+        "app/project/converging.rs",
+        "grounded::over(",
+        "fetched(ctx, &going",
+    ),
+    (
+        "app/project/behind.rs",
+        "grounded::over(",
+        "fetched(ctx, &again",
+    ),
     (
         "app/engine/switch.rs",
         "grounded::once(",

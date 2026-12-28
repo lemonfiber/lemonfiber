@@ -765,3 +765,33 @@ async fn a_service_is_outdated_where_its_running_container_is_labelled_with_anot
 }
 
 mod guarded;
+
+/// A fence outside a start's reach is not taken away with what runs inside it while that
+/// mounts a data location that is not there: the start is refused first.
+#[tokio::test]
+async fn a_fence_over_a_drive_that_is_gone_refuses_the_start_and_is_left() {
+    let document = FENCED.replace(
+        "    networks: [a]\n",
+        "    environment:\n      LEMONFIBER_FENCE_NETWORKS: 10.80.0.0/29=10.80.0.1\n    networks: [a]\n",
+    );
+    let networks = Networked::holding(&[("lemonfiber", "a")]);
+    let running: [Running<'_>; 2] = [("fence", None, &["lemonfiber_a"]), ("crawler", None, &[])];
+    let runner = obeying();
+    let mut ctx = machine("driveless", &document, &running, (&networks, &runner));
+    crate::test_support::drive_gone(&mut ctx);
+
+    let refusal = super::renewed(
+        &ctx,
+        &["elsewhere".to_owned()],
+        &["fence".to_owned()],
+        |gone| gone,
+    )
+    .await
+    .err();
+
+    assert_eq!(
+        refusal.map(|problem| problem.code),
+        Some(crate::error::codes::life::NO_DATA_LOCATION)
+    );
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+}

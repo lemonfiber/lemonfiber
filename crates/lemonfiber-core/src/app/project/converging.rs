@@ -30,6 +30,7 @@ use lemonfiber_ports::docker::{Container, Endpoint, Joining, Lifecycle, ENTRY_LA
 
 use super::super::Ctx;
 use super::handing::{obeyed, recreated};
+use crate::app::engine::grounded;
 use crate::error::Problem;
 use crate::ports::digest::sha256;
 
@@ -84,8 +85,9 @@ struct Converged {
 ///
 /// # Errors
 ///
-/// Where an image of those containers, or of another service of `scope`, is not here and could
-/// not be fetched, which leaves every container as it was; and where the containers to be
+/// Where what is created again outside that reach mounts the data location and that is not
+/// there, and where an image of those containers, or of another service of `scope`, is not here
+/// and could not be fetched, which leave every container as it was; and where the containers to be
 /// created again could not be taken away, or those of such a fence could not be created again.
 pub(crate) async fn renewed(
     ctx: &Ctx,
@@ -102,6 +104,7 @@ pub(crate) async fn renewed(
     if going.is_empty() {
         return Ok(());
     }
+    grounded::over(ctx, &unreached).await?;
     fetched(ctx, &going, scope).await?;
     for guard in &rebuilt {
         ctx.narrator.say(&rebuilding(guard)).await;

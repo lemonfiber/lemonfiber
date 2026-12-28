@@ -246,7 +246,7 @@ async fn closing(ctx: &Ctx, after: u32, interval: Duration) -> CameTo {
         }
         match (&now, came_to.kept.filter(|_| !expected)) {
             (Ok(now), None) => waking.completed(now).await,
-            (_, why) => waking.missed(why.unwrap_or(UNLOOKED)),
+            (_, why) => waking.missed(why.unwrap_or(UNLOOKED)).await,
         }
         tokio::time::sleep(interval).await;
         // Read again rather than remembered, which is the whole of what makes stopping a

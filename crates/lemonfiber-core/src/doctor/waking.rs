@@ -10,6 +10,7 @@ use super::{Category, Check, Finding, Reported, Verdict};
 use crate::app::command::{Hostable, HOSTABLE};
 use crate::app::hosting::judging::{judged, Judged};
 use crate::app::hosting::{meant_to_end, settled};
+use crate::app::watch::SILENT;
 use crate::app::{boot, Ctx};
 use crate::error::codes::host::{BOOT_NOT_BACK, JOB_NOT_RUNNING, JOB_NOT_WAKING};
 use crate::error::{Problem, Remedy};
@@ -136,9 +137,9 @@ async fn finding(ctx: &Ctx, what: Hostable, hosting: Hosting) -> Option<Finding>
             note: Some("no period is arranged for requests, so the clock has ended".to_owned()),
         }
     } else if ended {
-        Verdict::Warn(explained(not_running(what), &judged.wakes))
+        Verdict::Warn(explained(ctx, not_running(what), &judged.wakes))
     } else {
-        waking(what, &judged)
+        waking(ctx, what, &judged)
     };
     Some(Finding::in_category(
         Category::Services,
@@ -149,13 +150,14 @@ async fn finding(ctx: &Ctx, what: Hostable, hosting: Hosting) -> Option<Finding>
 }
 
 /// What a running command's wakes come to.
-fn waking(what: Hostable, judged: &Judged) -> Verdict {
+fn waking(ctx: &Ctx, what: Hostable, judged: &Judged) -> Verdict {
     let since = since(&judged.wakes);
     match judged.wakes.state {
         WakesState::OnTime => Verdict::Pass {
             note: Some(format!("{} {since}", what.name())),
         },
         WakesState::Late => Verdict::Warn(explained(
+            ctx,
             Problem::new(
                 JOB_NOT_WAKING,
                 format!("{} has stopped doing its work: it {since}", what.name()),
@@ -207,12 +209,18 @@ fn since(wakes: &HostedWakes) -> String {
     }
 }
 
-/// `problem`, with why the last wake came to nothing where that is kept.
-fn explained(problem: Problem, wakes: &HostedWakes) -> Problem {
-    match &wakes.missed {
-        Some(missed) => problem.with_detail(missed.why.clone()),
-        None => problem,
-    }
+/// `problem`, with why the last wake came to nothing where that is kept, and which drive it was
+/// where the one the data is on did not answer.
+fn explained(ctx: &Ctx, problem: Problem, wakes: &HostedWakes) -> Problem {
+    let Some(missed) = &wakes.missed else {
+        return problem;
+    };
+    let root = ctx.settings.data_root.as_deref();
+    let drive = root.filter(|_| missed.why == SILENT);
+    problem.with_detail(match drive {
+        Some(root) => format!("{} It is the one holding {}.", missed.why, root.display()),
+        None => missed.why.clone(),
+    })
 }
 
 /// What the stack's return after the last restart comes to.

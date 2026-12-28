@@ -37,15 +37,19 @@ async fn parked(ctx: &Ctx, manifest: &Manifest) -> Vec<Container> {
 /// Start each of `parked` again, saying which the engine would not start.
 async fn unparked(ctx: &Ctx, parked: &[Container]) {
     for container in parked {
-        if !told(ctx, "start", &container.id).await {
-            ctx.narrator
-                .say(&format!(
-                    "the container of {}, which the stack no longer holds, was stopped for the \
-                     backup and could not be started again",
-                    container.service
-                ))
-                .await;
-        }
+        let service = &container.service;
+        let away = engine::grounded::over(ctx, std::slice::from_ref(service)).await;
+        let why = match away {
+            Err(away) => format!(": {}", away.summary),
+            Ok(()) if told(ctx, "start", &container.id).await => continue,
+            Ok(()) => String::new(),
+        };
+        ctx.narrator
+            .say(&format!(
+                "the container of {service}, which the stack no longer holds, was stopped for \
+                 the backup and could not be started again{why}"
+            ))
+            .await;
     }
 }
 
