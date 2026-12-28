@@ -137,8 +137,19 @@ pub(super) fn started_with(
         ports_held()
     );
     step(&core.run(&["seed"], ""), "seed");
+    substituted(&core, substitutions);
+    Some(core)
+}
+
+/// Each of `substitutions` put in place in the seeded stack of `core`, which is then seeded
+/// again and each one's adapters proved.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+pub(super) fn substituted(core: &Core, substitutions: &[Substitution]) {
     for substitution in substitutions {
-        let made = substitution.made(&core);
+        let made = substitution.made(core);
         assert!(made.is_ok(), "{made:?}");
     }
     if !substitutions.is_empty() {
@@ -150,5 +161,4 @@ pub(super) fn started_with(
             "conformance",
         );
     }
-    Some(core)
 }

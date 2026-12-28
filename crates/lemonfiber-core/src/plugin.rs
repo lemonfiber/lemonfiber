@@ -106,7 +106,7 @@ pub use granted::{
 pub(crate) use installed::implied;
 pub use installed::{
     answering, marks, spelled_alike, stalled, undetailed, Asking, Installed, Mark, MarkedProof,
-    Placed, Reached, RequestProof, RunProof, Stands,
+    Offered, Placed, Reached, RequestProof, RunProof, Stands, GIVING,
 };
 pub use lemonfiber_manifest::container::Fields;
 pub use owning::{owned_by, owner, owns};

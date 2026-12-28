@@ -57,6 +57,20 @@ pub struct Secret {
     pub captured: bool,
 }
 
+impl Secret {
+    /// Whether only the operator holds the value and nothing waits for it: lemonfiber
+    /// neither mints it nor captures it, it is no other service's credential and no code a
+    /// part is claimed with, and the service reading it starts without it.
+    #[must_use]
+    pub const fn optional(&self) -> bool {
+        !self.minted
+            && !self.captured
+            && !self.needed_to_start
+            && self.lapses_s.is_none()
+            && self.serves.is_none()
+    }
+}
+
 /// What refusing one host a plugin's recipes reach stops.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -131,15 +145,15 @@ pub struct Declaration {
 }
 
 impl Declaration {
-    /// The id of every secret an `upstream.json` leaves out while nothing holds it: a code
-    /// a part is claimed with, which lapses, a value a recipe captures, which nothing
-    /// holds until the recipe has run, and a value only the operator holds that the
-    /// adapter needs to start, which holds the adapter back until the operator gives it.
+    /// The id of every secret an `upstream.json` leaves out while nothing holds it: each
+    /// lemonfiber does not mint. A code a part is claimed with lapses, a value a recipe
+    /// captures is held once the recipe has run, and a value only the operator holds is
+    /// held once they give it, the adapter held back until then where it needs it to start.
     #[must_use]
     pub fn awaited(&self) -> BTreeSet<String> {
         self.secrets
             .iter()
-            .filter(|secret| secret.lapses_s.is_some() || secret.captured || secret.needed_to_start)
+            .filter(|secret| !secret.minted)
             .map(|secret| secret.id.clone())
             .collect()
     }

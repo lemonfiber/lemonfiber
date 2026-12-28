@@ -9,7 +9,8 @@
 //! The manifest's own rules refuse such a word before an install reads it; this is the
 //! second wall, not the first.
 
-use lemonfiber_core::plugin::{Installed, On, Recipe, Sharing, Taking};
+use lemonfiber_core::plugin::{Installed, Offered, On, Recipe, Sharing, Taking, GIVING};
+use lemonfiber_manifest::container::NAMESPACED;
 use lemonfiber_words::text::plain;
 
 use super::super::super::Lines;
@@ -189,6 +190,34 @@ pub(super) fn granting(would: &Installed, acted: bool) -> Lines {
         }
     }
     lines
+}
+
+/// Each secret only the operator holds that an adapter of `would` runs without: what it is
+/// for, and what gives it, whether or not it was given before.
+pub(super) fn offered(would: &Installed) -> Lines {
+    let mut lines = Lines::default();
+    for (at, offered) in would.offered().enumerate() {
+        if at == 0 {
+            lines.spaced("    What only you hold, which it runs without until you give it:");
+        }
+        lines.put(format!(
+            "      {}, for {} — {}",
+            plain(&offered.secret.id),
+            plain(&offered.adapter.service),
+            plain(&offered.secret.why),
+        ));
+        lines.put(format!("        {}", given(would, &offered)));
+    }
+    lines
+}
+
+/// The command that gives `offered`, one of `plugin`'s.
+pub(super) fn given(plugin: &Installed, offered: &Offered<'_>) -> String {
+    format!(
+        "{GIVING} {}{NAMESPACED}{}",
+        plain(&plugin.plugin),
+        plain(&offered.secret.id)
+    )
 }
 
 /// One credential that crosses or would: whose it is, and the capability it is for, the
