@@ -11,7 +11,7 @@ must("ana is invited", run(TEN, "invite", "ana")[0] == 0)
 claimed("ana")
 status, cookie, account = seerr("ana", PASS["ana"])
 seen("ana signs in at Seerr", status)
-key = next((json.loads(pathlib.Path(p).read_text())["main"]["apiKey"] for p in glob.glob(f"{ROOT}/**/seerr/settings.json", recursive=True)), None)
+key = seerr_key()
 as_ana, as_owner = {"cookie": cookie, "headers": {"Content-Type": "application/json"}}, {"headers": {"Content-Type": "application/json", "X-Api-Key": key or ""}}
 
 

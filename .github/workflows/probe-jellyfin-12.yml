@@ -6,8 +6,33 @@ permissions:
   contents: read
   actions: read
 jobs:
+  stack:
+    name: a whole stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [moved, fresh]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 52381301062 -R lemonfiber/lemonfiber -n bin -D bin
+      - run: chmod +x bin/* && python3 probe/stack.py ${{ matrix.how }} 40
+      - name: What the containers said
+        if: failure()
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            echo "::group::$(docker inspect --format '{{.Name}}' "${container}")"
+            docker logs --tail 40 "${container}" 2>&1 | sed -E 's/[A-Za-z0-9+\/]{24,}/<withheld>/g' || true
+            echo "::endgroup::"
+          done
   twice:
-    name: why setup ends as it does, and Seerr asked twice
+    name: Seerr asked twice
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -18,12 +43,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh run download 52381301062 -R lemonfiber/lemonfiber -n bin -D bin && chmod +x bin/*
       - run: python3 probe/twice.py
-  large:
-    name: a large used server moved, once its scan stands still
-    runs-on: ubuntu-latest
-    timeout-minutes: 350
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: python3 probe/converting.py 8000 400

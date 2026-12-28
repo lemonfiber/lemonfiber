@@ -130,6 +130,19 @@ def answering(within=600):
     raise SystemExit("the media server never answered through the door")
 
 
+def seerr_key():
+    """The key lemonfiber hands Seerr, from its container's environment or its settings; never printed."""
+    environment = json.loads(shell("docker", "inspect", container("seerr-1"), "--format", "{{json .Config.Env}}"))
+    kept = next((one.split("=", 1)[1] for one in environment if one.startswith("API_KEY=")), "")
+    for path in glob.glob(f"{ROOT}/**/seerr*/settings.json", recursive=True) if not kept else []:
+        try:
+            kept = kept or (json.loads(pathlib.Path(path).read_text()).get("main") or {}).get("apiKey") or ""
+        except (OSError, ValueError):
+            pass
+    print("::add-mask::" + kept if kept else "no key of Seerr found", flush=True)
+    return kept
+
+
 def seerr(name, word):
     status, said, kept = http(SEERR + "/api/v1/auth/jellyfin", "POST", {"username": name, "password": word}, cookie=" ", headers={"Content-Type": "application/json"})
     return status, (kept or "").split(";")[0], said
@@ -176,7 +189,7 @@ def used(when):
             mine = http(SEERR + "/api/v1/request", cookie=cookie, headers={"Accept": "application/json"})
             seen(f"{when}: {name}'s requests", (mine[0], (mine[1].get("pageInfo") or {}).get("results") if isinstance(mine[1], dict) else mine[1]))
             seen(f"{when}: {name}'s picture at Seerr", http(SEERR + f"/avatarproxy/{account}", cookie=cookie, headers={"Accept": "*/*"})[0])
-    key = next((json.loads(pathlib.Path(p).read_text())["main"]["apiKey"] for p in glob.glob(f"{ROOT}/**/seerr/settings.json", recursive=True)), None)
+    key = seerr_key()
     if key:
         head = {"Content-Type": "application/json", "X-Api-Key": key}
         seen(f"{when}: Seerr lists Jellyfin's libraries afresh", [(s, [l.get("name") for l in b] if isinstance(b, list) else b) for s, b in [http(SEERR + "/api/v1/settings/jellyfin/library/sync", "POST", {}, headers=head)]])
@@ -268,9 +281,9 @@ def standing(binary, when):
     seen(f"{when}: what the doctor says is wrong", (code, failed))
 
 
-def set_up(binary):
+def set_up(binary, autostart="false"):
     (ROOT / "media").mkdir(parents=True, exist_ok=True)
-    code, said, printed = run(binary, "setup", "--yes", "--protocols", "usenet", "--data-location", str(ROOT / "media"), "--library", "docker", "--vpn", "false", "--household", "true", "--autostart", "false")
+    code, said, printed = run(binary, "setup", "--yes", "--protocols", "usenet", "--data-location", str(ROOT / "media"), "--library", "docker", "--vpn", "false", "--household", "true", "--autostart", autostart)
     must("setup", code == 0, printed[-6000:])
     code, said, printed = agreed(binary, "settings", "set", f"lan-host={GATEWAY}")
     must("the household's address", code == 0, told(said, printed))

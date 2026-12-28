@@ -14,10 +14,7 @@ def finds(when):
     seen(f"{when}: the container", shell("docker", "inspect", name, "--format", "{{.Config.Image}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} policy {{.HostConfig.RestartPolicy.Name}} started {{.State.StartedAt}}") if name else "none")
 
 
-set_up(TEN)
-if case == "boot":
-    code, said, printed = agreed(TEN, "settings", "set", "autostart=true")
-    seen("start at boot switched on", (code, told(said, printed)[:300] if code else ""))
+set_up(TEN, "true" if case == "boot" else "false")
 shelves()
 seen("scan on 10.11.11: seconds", scanned(owner()[0]))
 for name in PASS:
@@ -27,12 +24,13 @@ finds("10.11.11 before")
 code, said, printed = run(TWELVE, "update", "stack")
 approvals = sorted({a for n in walk(said) if isinstance(n, dict) for a in n.get("approvals") or [] if isinstance(a, str)})
 log = open("/tmp/update.log", "w")
+old = shell("docker", "inspect", container("jellyfin-1"), "--format", "{{.Id}}")
 began = time.time()
 updating = subprocess.Popen([TWELVE, "--json", *DIRS, "update", "stack", "--confirm", *(w for a in approvals for w in ("--approve", a))], stdout=log, stderr=log, start_new_session=True)
 cut = None
 while time.time() - began < 1500 and updating.poll() is None:
     name = container("jellyfin-1")
-    if name:
+    if name and shell("docker", "inspect", name, "--format", "{{.Id}}") != old:
         said = shell("docker", "logs", name)
         applied = said.count("was successfully applied")
         if applied >= 6:
@@ -53,7 +51,17 @@ if case == "held":
     finds("after the update gave up")
 else:
     os.killpg(updating.pid, signal.SIGKILL)
-    print(shell("sudo", "sh", "-c", "systemctl stop docker.socket; systemctl kill -s SIGKILL docker containerd; pkill -9 -f containerd-shim; pkill -9 -f jellyfin; sync; sleep 5; systemctl reset-failed docker containerd; systemctl start containerd docker.socket docker; docker ps -a --format '{{.Names}} {{.Status}} {{.Image}}'"))
+    pathlib.Path("/tmp/cut.sh").write_text("""systemctl stop docker.socket
+systemctl kill -s SIGKILL docker containerd
+pkill -9 -f '[c]ontainerd-shim'
+pkill -9 -f '[j]ellyfin'
+sync
+sleep 5
+systemctl reset-failed docker containerd
+systemctl start containerd docker.socket docker
+""")
+    print(shell("sudo", "sh", "/tmp/cut.sh"))
+    print(shell("docker", "ps", "-a", "--format", "{{.Names}} {{.Status}} {{.Image}}"))
     began = time.time()
     if case == "boot":
         seen("what starts at boot", shell("sh", "-c", "systemctl --user list-unit-files 2>/dev/null | grep -i lemon; ls ~/.config/systemd/user 2>/dev/null; grep -h ExecStart ~/.config/systemd/user/*lemon* 2>/dev/null"))
@@ -63,7 +71,7 @@ else:
         time.sleep(max(0, minute * 60 - (time.time() - began)))
         finds(f"{minute} minutes after the power is back")
     name = container("jellyfin-1")
-    print(shell("docker", "logs", "--tail", "25", name)[-3000:])
+    print(shell("docker", "logs", "--tail", "25", name)[-3000:] if name else "no such container")
 code, said, printed = run(TWELVE, "up", "library")
 seen("the first command somebody types: exits with, says", (code, told(said, printed)[:1500]))
 seen("answers through the door", (lambda: answering(240))() if code == 0 else "not asked")
