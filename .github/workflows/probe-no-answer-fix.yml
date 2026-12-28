@@ -1,0 +1,78 @@
+name: probe-no-answer-fix
+# The core where no answer is not a wrong one: lints, the tests it touches, and the reproduction on main's code.
+on:
+  push:
+    branches: [probe/no-answer-fix]
+permissions:
+  contents: read
+concurrency:
+  group: probe-no-answer-fix
+  cancel-in-progress: true
+jobs:
+  generated:
+    name: the contract files that go with it
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: |
+          cargo run --quiet --locked --example codes -p lemonfiber -- json > contract/codes.json.next
+          mv contract/codes.json.next contract/codes.json
+          cargo run --quiet --locked --example codes -p lemonfiber -- reference > reference/error-codes.md.next
+          mv reference/error-codes.md.next reference/error-codes.md
+          cargo run --quiet --locked --example contract -p lemonfiber-api
+          cargo run --quiet --locked --example surface -p lemonfiber-api
+          git add -A contract reference
+          git diff --cached --stat
+          git diff --cached --binary > generated.patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated
+          path: generated.patch
+          retention-days: 5
+  main:
+    name: the reproduction on main's code
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: |
+          git checkout 5932992a7ee1dd9a23c1fc56a5581ddc1d3cd61a -- crates
+          git checkout HEAD -- crates/lemonfiber-core/src/seed/run/tests/identity.rs crates/lemonfiber-core/src/seed/run/tests/identity/unanswered.rs
+          cargo test --locked -p lemonfiber-core --lib -- identity::unanswered
+  core:
+    name: clippy and the touched tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-api -p lemonfiber -- -D warnings
+      - if: "!cancelled()"
+        run: cargo test --locked -p lemonfiber-contract --lib
+      - if: "!cancelled()"
+        run: cargo test --locked -p lemonfiber-core --lib
+      - if: "!cancelled()"
+        run: cargo test --locked -p lemonfiber --lib --bins -- render
+      - if: "!cancelled()"
+        run: cargo test --locked -p lemonfiber --test architecture
