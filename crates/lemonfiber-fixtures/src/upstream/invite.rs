@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use lemonfiber_ports::service::{
     ActedOn, Claim, ClaimedAt, Claiming, Claims, CodeUsed, Declined, Declining, Failure,
     Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut, LockedOuts,
-    TakenBack,
+    TakenBack, UnreadLock,
 };
 
 use super::Upstream;
@@ -112,9 +112,14 @@ impl Declining for Upstream {
                 at: 1_799_600_000,
                 until: 1_799_600_900,
                 standing,
+                refused_since: (standing == LockStanding::Held).then_some(1_799_600_950),
             })
             .collect(),
             unlooked_since: Some(1_799_700_000),
+            unread: vec![UnreadLock {
+                number: Some(9),
+                met: 1_799_650_000,
+            }],
         })
     }
     async fn page(&self) -> Result<String, Failure> {
