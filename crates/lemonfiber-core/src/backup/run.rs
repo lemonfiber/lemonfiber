@@ -485,13 +485,13 @@ async fn surplus(
     fresh: &str,
     archive: &dyn Archive,
 ) -> Vec<String> {
-    let Ok(existing) = archive.existing(dir).await else {
+    let (Ok(existing), Ok(spared)) = (archive.existing(dir).await, spared::spared(dir)) else {
         return Vec::new();
     };
     let prefix = format!("{}-{}-", crate::PRODUCT, scope_slug(scope));
     let mine: Vec<_> = existing
         .into_iter()
-        .filter(|backup| backup.name.starts_with(&prefix))
+        .filter(|backup| backup.name.starts_with(&prefix) && !spared.contains(&backup.name))
         .collect();
     retention
         .prune(mine)
@@ -502,6 +502,7 @@ async fn surplus(
 }
 
 mod refusing;
+pub(crate) mod spared;
 mod started;
 mod unread;
 

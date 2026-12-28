@@ -2,6 +2,7 @@ use std::path::Path;
 
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::stored::{stored, Left, Removal, Service, Stored};
+use lemonfiber_core::uninstall::Backups;
 
 use super::kept;
 
@@ -151,4 +152,32 @@ fn what_would_go_names_each_services_files_that_no_backup_is_made_and_what_still
         "{listed}"
     );
     assert!(!listed.contains("makes no backup"), "{listed}");
+}
+
+#[test]
+fn what_is_left_after_a_removal_is_said_to_be_only_the_backups() {
+    let left = Backups {
+        at: "/srv/backups".to_owned(),
+        archives: 2,
+        bytes: 2_000,
+        newest: None,
+        alone: true,
+        by_hand: "rm -rf /srv/backups".to_owned(),
+    };
+    let with = |removal: Removal| {
+        kept(&Stored {
+            only_backups: Some(left.clone()),
+            ..stored(&a_layout(), removal)
+        })
+        .text()
+    };
+    let only = "Only your backups are left of what lemonfiber keeps on this machine, in \
+                /srv/backups: 2 archives";
+    assert!(with(Removal::NotAsked).starts_with(only));
+    assert!(with(Removal::Unconfirmed).starts_with(only));
+    let done = with(Removal::Done {
+        gone: vec!["/srv".to_owned()],
+        left: Vec::new(),
+    });
+    assert!(!done.contains(only), "{done}");
 }

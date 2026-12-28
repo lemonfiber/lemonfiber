@@ -170,6 +170,51 @@ async fn a_capture_prunes_the_oldest_backups_past_the_keep_count() {
     );
 }
 
+/// An archive a removal noted stays beyond the count, and so does every other while what
+/// was noted cannot be read.
+#[tokio::test]
+async fn an_archive_noted_before_a_removal_is_passed_over_and_an_unread_note_prunes_nothing() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("spared");
+    let layout = crate::config::paths::Paths::rooted(scratch.path(), scratch.path());
+    let dir = layout.backups();
+    assert!(std::fs::create_dir_all(&dir).is_ok());
+    let archive = Arc::new(FakeArchive {
+        existing: Ok(vec![
+            full(Instant::from_seconds(1)),
+            full(Instant::from_seconds(2)),
+            full(Instant::from_seconds(3)),
+        ]),
+        ..FakeArchive::roomy()
+    });
+    let pruned = || async {
+        let archives = crate::archive::Archiving {
+            paths: layout.clone(),
+            vault: Arc::clone(&archive) as Arc<dyn crate::archive::Archive>,
+        };
+        super::surplus(
+            &archives.paths.backups(),
+            Retention::keeping(1),
+            &Scope::WholeStack,
+            FRESH,
+            archives.vault.as_ref(),
+        )
+        .await
+    };
+    for _ in 0..2 {
+        assert!(super::spared::note(&dir, "lemonfiber-full-1.tar.gz").is_ok());
+    }
+    assert_eq!(
+        std::fs::read_to_string(dir.join(super::spared::NOTED)).ok(),
+        Some("lemonfiber-full-1.tar.gz\n".to_owned())
+    );
+    assert_eq!(pruned().await, ["lemonfiber-full-2.tar.gz"]);
+
+    super::spared::settled(&dir);
+    assert!(std::fs::create_dir(dir.join(super::spared::NOTED)).is_ok());
+    assert_eq!(pruned().await, Vec::<String>::new());
+    assert!(super::spared::note(&dir, "lemonfiber-full-1.tar.gz").is_err());
+}
+
 #[tokio::test]
 async fn retention_keeps_each_scope_on_its_own_count() {
     // A whole-stack capture prunes only whole-stack archives; a single service's

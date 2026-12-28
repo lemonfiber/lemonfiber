@@ -160,7 +160,12 @@ fn shared(projects: &[String], ours: &str) -> bool {
 const BACKUPS_STAY: &str = "your backups, the one this removal makes among them, are what puts \
                             this machine back, so they stay";
 
-/// lemonfiber's own two directories, and each thing kept beneath them.
+/// Why the backups are on the list and not going, where they are all there is on it.
+const ONLY_BACKUPS: &str = "they are all that is left here, and what puts this machine back, so \
+                            they stay";
+
+/// lemonfiber's own two directories, and each thing kept beneath them, or only the backups
+/// where nothing else is left.
 ///
 /// The directories carry the size, because they are what is removed. Each thing
 /// beneath them is a line of its own with no size, so the list says what is being
@@ -183,6 +188,20 @@ fn configuration(gathered: &Gathered) -> Vec<Item> {
             .collect();
     };
 
+    if let Some(left) = gathered.backups.as_ref().filter(|left| left.alone) {
+        return crate::stored::every()
+            .filter(|entry| (entry.at)(paths) == paths.backups())
+            .map(|entry| Item {
+                name: left.at.clone(),
+                sort: Sort::Path,
+                what: entry.what.to_owned(),
+                bytes: None,
+                kept: Some(ONLY_BACKUPS.to_owned()),
+                secret: entry.secret,
+            })
+            .collect();
+    }
+
     let mut lines: Vec<Item> = [
         (
             paths.config_dir(),
@@ -200,7 +219,8 @@ fn configuration(gathered: &Gathered) -> Vec<Item> {
         sort: Sort::Path,
         what: what.to_owned(),
         bytes: Some(if paths.backups().starts_with(root) {
-            beneath(gathered, root).saturating_sub(gathered.backups)
+            beneath(gathered, root)
+                .saturating_sub(gathered.backups.as_ref().map_or(0, |held| held.bytes))
         } else {
             beneath(gathered, root)
         }),

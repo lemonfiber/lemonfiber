@@ -4,6 +4,10 @@ use std::path::Path;
 
 use serde::Serialize;
 
+use crate::app::engine::LOCKFILE;
+use crate::backup::run::spared::NOTED;
+use crate::config::paths::Paths;
+
 /// What an archive's name ends in.
 const ARCHIVE: &str = ".tar.gz";
 
@@ -19,24 +23,29 @@ pub struct Backups {
     pub bytes: u64,
     /// The archive made last, where there is one: what a new install is given back from.
     pub newest: Option<String>,
+    /// Whether they were all that was left of what lemonfiber keeps on this machine when
+    /// this was read.
+    pub alone: bool,
     /// How to remove the directory for good, by hand.
     pub by_hand: String,
 }
 
 impl Backups {
-    /// What lies at `at` now, removed as `by_hand` says.
+    /// What lies in the backups directory of `paths` now, removed as `by_hand` says.
     #[must_use]
-    pub fn standing(at: &Path, by_hand: String) -> Self {
+    pub fn standing(paths: &Paths, by_hand: String) -> Self {
+        let at = &paths.backups();
         let mut held = Self {
             at: at.display().to_string(),
             archives: 0,
             bytes: 0,
             newest: None,
+            alone: false,
             by_hand,
         };
         let mut last = None;
         for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
-            let Ok(meta) = entry.metadata() else {
+            let Some(meta) = entry.metadata().ok().filter(|_| entry.file_name() != NOTED) else {
                 continue;
             };
             held.bytes = held.bytes.saturating_add(meta.len());
@@ -50,6 +59,29 @@ impl Backups {
                 last = Some(made);
             }
         }
+        held.alone = held.bytes > 0 && nothing_beside(paths);
         held
     }
+
+    /// The name of the archive made last, where there is one.
+    #[must_use]
+    pub fn newest_name(&self) -> Option<String> {
+        let name = Path::new(self.newest.as_ref()?).file_name()?;
+        Some(name.to_string_lossy().into_owned())
+    }
+}
+
+/// Whether lemonfiber's own two directories hold nothing but the backups and the lock an
+/// operation holds the stack with. One that cannot be read may hold more.
+fn nothing_beside(paths: &Paths) -> bool {
+    let backups = paths.backups();
+    let lock = paths.config_dir().join(LOCKFILE);
+    [paths.config_dir(), paths.data_dir()]
+        .into_iter()
+        .all(|root| match std::fs::read_dir(root) {
+            Ok(mut entries) => entries.all(|entry| {
+                entry.is_ok_and(|entry| entry.path() == backups || entry.path() == lock)
+            }),
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+        })
 }

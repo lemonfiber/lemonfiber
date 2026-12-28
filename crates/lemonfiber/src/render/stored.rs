@@ -16,6 +16,12 @@ use super::Lines;
 /// What is kept on this machine, and what became of it.
 pub(crate) fn kept(report: &Stored) -> Lines {
     let mut lines = Lines::default();
+    if let (Some(left), false) = (
+        &report.only_backups,
+        matches!(report.removal, Removal::Done { .. }),
+    ) {
+        lines.put(super::uninstall::only(left));
+    }
     match &report.removal {
         Removal::Done { gone, left } => return removed(gone, left),
         Removal::NotAsked => lines.put("What lemonfiber keeps on this machine:"),

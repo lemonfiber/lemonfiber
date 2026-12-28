@@ -14,7 +14,9 @@ use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::stack::Source;
+use lemonfiber_core::stored;
 use lemonfiber_core::uninstall::{Removal, Tier, Uninstall};
+use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Reporting;
 
@@ -34,7 +36,16 @@ fn write(path: &Path, text: &str) {
 impl Machine {
     /// Over the stack this build carries, or over one of the operator's own where `own`.
     fn laid_out(name: &str, own: bool) -> Self {
-        let scratch = Scratch::named(name);
+        Self::over(Scratch::named(name), own, 0)
+    }
+
+    /// Set up again where this one was, `seconds` later.
+    fn anew(self, seconds: u64) -> Self {
+        Self::over(self.scratch, false, seconds)
+    }
+
+    /// Laid out beneath `scratch`, `seconds` into the day.
+    fn over(scratch: Scratch, own: bool, seconds: u64) -> Self {
         let paths = Paths::rooted(&scratch.path().join("cfg"), &scratch.path().join("share"));
         let materialised = scratch.path().join("share/lemonfiber/stack");
         let (source, project) = if own {
@@ -61,6 +72,7 @@ impl Machine {
                 Health::None,
             )))
             .over(source)
+            .clock(Stopped::into_today(seconds))
             .settings(Settings {
                 env_file: Some(paths.env_file()),
                 stack_dir: Some(materialised),
@@ -380,4 +392,126 @@ async fn a_removal_that_keeps_the_configuration_makes_no_backup_and_leaves_every
             .join("share/lemonfiber/backups")
             .exists());
     }
+}
+
+/// The backups a finished removal says it left, and what it says went.
+fn left_by(report: Uninstall) -> (Vec<String>, lemonfiber_core::uninstall::Backups) {
+    match report.removal {
+        Removal::Complete {
+            gone,
+            backups: Some(backups),
+            ..
+        } => (gone, backups),
+        other => unreachable!("the removal did not finish: {other:?}"),
+    }
+}
+
+/// `machine`, whose engine holds no container any more.
+fn without_containers(mut machine: Machine) -> Machine {
+    let engine = Reporting::holding(&[], Lifecycle::Exited, Health::None);
+    machine.ctx.seams.engine = Arc::new(engine);
+    machine
+}
+
+#[tokio::test]
+async fn a_second_removal_says_only_the_backups_are_left_and_makes_none_of_nothing() {
+    for tier in [Tier::Configuration, Tier::Media] {
+        let machine = Machine::laid_out(&format!("twice-{}", tier.name()), false);
+        let _ = taken_off(&machine, Tier::Configuration).await;
+        let machine = without_containers(machine);
+        let share = machine.scratch.path().join("share/lemonfiber");
+        let kept = beneath(&share.join("backups"));
+
+        let read = dispatch(Command::Uninstall(Removing::surveying(tier)), &machine.ctx).await;
+        let Ok(Outcome::Uninstall(read)) = read else {
+            unreachable!("the removal was not read: {read:?}")
+        };
+        assert!(read.manifest.backups.is_some_and(|left| left.alone));
+        assert_eq!(read.manifest.backup, None);
+        assert!(read.manifest.items.iter().all(|item| !item.goes()));
+
+        let report = taken_off(&machine, tier).await;
+        assert!(
+            matches!(&report.removal, Removal::Complete { credentials, not_backed_up: false, .. }
+                if credentials.is_empty()),
+            "{:?}",
+            report.removal
+        );
+        let (gone, left) = left_by(report);
+
+        assert_eq!(gone, Vec::<String>::new());
+        assert!(left.alone);
+        assert_eq!(left.archives, 1);
+        assert_eq!(beneath(&share.join("backups")), kept, "another was made");
+        assert_eq!(beneath(&share), ["backups"]);
+        assert!(!machine.scratch.path().join("cfg/lemonfiber").exists());
+    }
+}
+
+#[tokio::test]
+async fn forgetting_after_a_removal_names_the_backups_as_all_there_is_and_takes_them() {
+    let machine = Machine::laid_out("forgotten-after", false);
+    let _ = taken_off(&machine, Tier::Configuration).await;
+    let share = machine.scratch.path().join("share/lemonfiber");
+
+    let mut said = Vec::new();
+    for confirm in [false, true] {
+        match dispatch(Command::Forget { confirm }, &machine.ctx).await {
+            Ok(Outcome::Stored(report)) => said.push(report),
+            other => unreachable!("forgetting was refused: {other:?}"),
+        }
+    }
+
+    for report in &said {
+        let named: Vec<&str> = report.kept.iter().map(|kept| kept.at.as_str()).collect();
+        assert_eq!(named, [share.join("backups").display().to_string()]);
+        assert_eq!(report.roots.len(), 1);
+        assert_eq!(
+            report.only_backups.as_ref().map(|left| left.archives),
+            Some(1)
+        );
+        assert!(report.backup.contains("Nothing else on this machine"));
+    }
+    assert_eq!(
+        said.last().map(|report| &report.removal),
+        Some(&stored::Removal::Done {
+            gone: vec![share.display().to_string()],
+            left: Vec::new()
+        })
+    );
+    assert!(!share.exists());
+    assert!(!machine.scratch.path().join("cfg/lemonfiber").exists());
+}
+
+#[tokio::test]
+async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_is_put_back() {
+    let machine = Machine::laid_out("from-before", false);
+    let backups = machine.scratch.path().join("share/lemonfiber/backups");
+    write(&backups.join("lemonfiber-full-1.tar.gz"), "an earlier one");
+    let (_, left) = left_by(taken_off(&machine, Tier::Configuration).await);
+    let before = left.newest.map(PathBuf::from).unwrap_or_default();
+
+    let mut machine = machine;
+    for day in 1..=7_u64 {
+        machine = machine.anew(day);
+        let _ = machine.taken(None).await;
+    }
+
+    assert!(before.exists(), "the one from before was pruned");
+    assert!(!backups.join("lemonfiber-full-1.tar.gz").exists());
+    let archives = |names: Vec<String>| {
+        names
+            .iter()
+            .filter(|name| name.ends_with(".tar.gz"))
+            .count()
+    };
+    assert_eq!(archives(beneath(&backups)), 6);
+
+    let one = machine.taken(Some("sonarr")).await;
+    machine.put_back(&one.path).await;
+    assert_eq!(beneath(&backups).len(), 8, "one service is not everything");
+    machine.put_back(&before).await;
+    let machine = machine.anew(8);
+    let _ = machine.taken(None).await;
+    assert!(!before.exists(), "it is counted again once it is put back");
 }

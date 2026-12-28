@@ -24,6 +24,9 @@ pub(crate) fn removal(report: &Uninstall) -> Lines {
 /// The list, and everything an operator reads before deciding on it.
 fn manifest(manifest: &Manifest) -> Lines {
     let mut lines = Lines::default();
+    if let Some(left) = manifest.backups.as_ref().filter(|left| left.alone) {
+        lines.put(only(left));
+    }
     lines.put(format!("Removing `{}` takes:", manifest.tier.name()));
     lines.put(format!("  {}", manifest.removes));
     lines.spaced("And leaves:");
@@ -124,6 +127,18 @@ fn waiting(manifest: &Manifest) -> Lines {
     lines
 }
 
+/// That the backups are all that is left, where they are.
+pub(super) fn only(left: &Backups) -> String {
+    format!(
+        "Only your backups are left of what lemonfiber keeps on this machine, in {}: {} \
+         archive{}, {}.",
+        left.at,
+        left.archives,
+        s(left.archives),
+        humanize(left.bytes)
+    )
+}
+
 /// The backups that stay, what they hold, how one is put back and how they are removed.
 fn staying(backups: &Backups) -> Lines {
     let mut lines = Lines::default();
@@ -197,7 +212,11 @@ fn became(removal: &Removal) -> Lines {
             if let Some(left) = backups {
                 lines.extend(staying(left));
             }
-            lines.spaced("Everything listed as going is gone.");
+            lines.spaced(if gone.is_empty() {
+                "There was nothing else of lemonfiber's to remove."
+            } else {
+                "Everything listed as going is gone."
+            });
         }
         Removal::Partial {
             gone,

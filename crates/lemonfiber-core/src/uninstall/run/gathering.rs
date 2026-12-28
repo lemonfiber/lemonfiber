@@ -18,7 +18,7 @@ use crate::config::paths::Paths;
 use crate::ports::docker::Image;
 use crate::space::run::walked;
 use crate::uninstall::foreign::Walked;
-use crate::uninstall::{Coming, Confidence, Tier};
+use crate::uninstall::{Backups, Coming, Confidence, Tier};
 
 /// Everything one survey read, and what it could not.
 pub(super) struct Gathered {
@@ -47,8 +47,8 @@ pub(super) struct Gathered {
     /// What lemonfiber's own two directories hold, each by where it is, where this
     /// tier asks.
     pub(super) kept: Vec<(PathBuf, u64)>,
-    /// What the backups among that occupy, which stay.
-    pub(super) backups: u64,
+    /// The backups among that, which stay.
+    pub(super) backups: Option<Backups>,
     /// What the data location's own volume is, where it is worth saying.
     pub(super) volume: Option<String>,
     /// What is still coming down.
@@ -105,7 +105,7 @@ pub(super) async fn gather(ctx: &Ctx, tier: Tier) -> Gathered {
         root,
         walked,
         kept,
-        backups: super::removing::backups(ctx).map_or(0, |held| held.bytes),
+        backups: super::removing::backups(ctx),
         volume,
         // Read for every tier rather than only the ones that stop things. Every
         // removal begins by stopping the services, because a service still writing

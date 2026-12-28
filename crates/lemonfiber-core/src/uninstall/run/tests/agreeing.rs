@@ -562,3 +562,35 @@ async fn a_removal_stops_and_backs_up_on_the_stack_it_holds_already() {
         assert_eq!(files.at(&lock), None, "{tier:?} gives the stack back");
     }
 }
+
+/// A backup that cannot be marked as one to keep is one a new install would prune, so the
+/// removal stops before anything goes.
+#[tokio::test]
+async fn a_removal_that_cannot_mark_its_newest_backup_removes_nothing() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("unmarked");
+    let paths = crate::config::paths::Paths::rooted(scratch.path(), scratch.path());
+    let noted = paths.backups().join(crate::backup::run::spared::NOTED);
+    assert!(std::fs::create_dir_all(noted).is_ok());
+    let archive = paths.backups().join("lemonfiber-full-1.tar.gz");
+    assert!(std::fs::write(archive, "an archive").is_ok());
+    let eraser = Erasing::willing();
+    let ctx = running(Lifecycle::Exited, Health::None)
+        .with_images(Pulled::holding(Vec::new()))
+        .with_eraser(Arc::clone(&eraser) as Arc<dyn Eraser>)
+        .with_archives(crate::archive::Archiving {
+            paths,
+            vault: Arc::new(crate::app::fixtures::FakeArchive::roomy()),
+        });
+
+    let asked = Removing::surveying(Tier::Configuration).confirmed(true);
+    let refused = uninstall(&ctx, asked).await.err();
+
+    assert!(
+        refused.is_some_and(
+            |problem| problem.code == crate::error::codes::gone::NOT_BACKED_UP
+                && problem.meaning.contains("marked as one to keep")
+        ),
+        "the removal went on"
+    );
+    assert!(eraser.asked().is_empty());
+}

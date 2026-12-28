@@ -52,6 +52,47 @@ fn every_state_a_removal_ends_in_renders() {
     }
 }
 
+/// A removal that finds only the backups left says so first, and that nothing else went.
+#[test]
+fn a_removal_over_only_the_backups_says_they_are_all_there_was() {
+    use lemonfiber_core::uninstall::{Backups, Manifest, Removal, Uninstall};
+
+    let left = Backups {
+        at: "/srv/backups".to_owned(),
+        archives: 1,
+        bytes: 1_000,
+        newest: Some("/srv/backups/one.tar.gz".to_owned()),
+        alone: true,
+        by_hand: "rm -rf /srv/backups".to_owned(),
+    };
+    let rendered = |gone: Vec<String>| {
+        let report = Uninstall {
+            rehearsed: false,
+            manifest: Manifest {
+                backups: Some(left.clone()),
+                ..a_removal().manifest
+            },
+            removal: Removal::Complete {
+                gone,
+                credentials: Vec::new(),
+                not_backed_up: false,
+                backups: Some(left.clone()),
+            },
+        };
+        answer(&Outcome::Uninstall(report), false).text()
+    };
+
+    let nothing = rendered(Vec::new());
+    assert!(
+        nothing.starts_with("Only your backups are left of what lemonfiber keeps"),
+        "{nothing}"
+    );
+    assert!(nothing.contains("1 archive,"), "{nothing}");
+    assert!(nothing.contains("There was nothing else of lemonfiber's to remove."));
+    let something = rendered(vec!["/srv/media".to_owned()]);
+    assert!(something.contains("Everything listed as going is gone."));
+}
+
 /// A removal where every line goes says how many go and nothing about what is
 /// kept, because there is nothing kept to say anything about.
 #[test]

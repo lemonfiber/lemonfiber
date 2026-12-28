@@ -20,6 +20,7 @@ use std::sync::Arc;
 use serde::Serialize;
 
 use crate::archive::{Archiving, Fault, Reader};
+use crate::backup::run::spared;
 use crate::backup::{self, Compatibility, Grounds, Manifest, Relocation, Scope, SCHEMA};
 use crate::config::{self, store};
 use crate::copying::{Meter, Starting, What};
@@ -201,6 +202,9 @@ async fn put_back(
     };
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
     let report = landed.map_err(|refused| refused.problem)?;
+    if report.scope == Scope::WholeStack {
+        spared::settled(&archives.paths.backups());
+    }
     revoked?;
     Ok(report)
 }

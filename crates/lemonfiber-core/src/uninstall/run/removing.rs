@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 
 use crate::app::engine::Claim;
 use crate::app::{Ctx, Waiting};
+use crate::backup::run::spared;
 use crate::error::codes::backup::NOTHING_TO_KEEP;
 use crate::error::codes::gone::NOT_BACKED_UP;
 use crate::error::{Problem, Remedy, State};
@@ -90,18 +91,21 @@ async fn removed(
     manifest: &Manifest,
 ) -> Result<Removal, Box<Problem>> {
     let mut went = Went::default();
-    stopping(ctx, claim, tier, &mut went).await;
+    let alone = backups(ctx).is_some_and(|left| left.alone);
+    if !(alone && unheld(ctx).await) {
+        stopping(ctx, claim, tier, &mut went).await;
+    }
     match tier {
         Tier::Stop => {}
         Tier::Services => pulled(ctx, manifest, &mut went).await,
         Tier::Configuration | Tier::Media => {
-            match crate::backup::run::behind(ctx, claim, None).await {
-                Err(problem) if problem.code != NOTHING_TO_KEEP => {
-                    return Err(Box::new(not_backed_up(&problem)));
-                }
-                captured => went.not_backed_up = captured.is_err(),
+            if !alone {
+                went.not_backed_up = !captured(ctx, claim).await?;
             }
-            paths(ctx, claim, manifest, &mut went).await;
+            if tier == Tier::Configuration {
+                newest_noted(ctx)?;
+            }
+            paths(ctx, claim, manifest, alone, &mut went).await;
         }
     }
 
@@ -123,19 +127,47 @@ async fn removed(
     })
 }
 
+/// Take the backup that comes before a removal: whether there was a file of the
+/// configuration to copy.
+async fn captured(ctx: &Ctx, claim: &Claim) -> Result<bool, Box<Problem>> {
+    match crate::backup::run::behind(ctx, claim, None).await {
+        Ok(_) => Ok(true),
+        Err(problem) if problem.code == NOTHING_TO_KEEP => Ok(false),
+        Err(problem) => Err(Box::new(not_backed_up(&problem.summary))),
+    }
+}
+
+/// Note the newest backup there is as one a new install leaves when it prunes its own.
+fn newest_noted(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let newest = backups(ctx).and_then(|left| Some((left.newest_name()?, left.at)));
+    let Some((name, at)) = newest else {
+        return Ok(());
+    };
+    spared::note(Path::new(&at), &name).map_err(|error| {
+        Box::new(not_backed_up(&format!(
+            "the newest archive in {at} could not be marked as one to keep: {error}"
+        )))
+    })
+}
+
+/// Whether the engine says it holds no container of this project.
+async fn unheld(ctx: &Ctx) -> bool {
+    let held = ctx.seams.engine.list(&ctx.settings.project).await;
+    held.is_ok_and(|containers| containers.is_empty())
+}
+
 /// The refusal for a removal whose backup would not be taken.
 ///
 /// Carrying the reason the capture gave rather than restating it: a stack that is still
 /// running, a disk with no room and a machine with nowhere to keep an archive are three
 /// different things to go and do, and only the capture knows which of them it met.
-fn not_backed_up(cause: &Problem) -> Problem {
+fn not_backed_up(cause: &str) -> Problem {
     Problem::new(
         NOT_BACKED_UP,
         "The backup that comes before a removal could not be taken",
         format!(
             "Nothing has been removed. What this destroys cannot be made again, so it is \
-             taken behind a backup or not at all — and the backup did not happen: {}",
-            cause.summary
+             taken behind a backup or not at all — and the backup did not happen: {cause}"
         ),
         Remedy::new("Deal with what stopped the backup, then ask for the removal again"),
     )
@@ -253,7 +285,10 @@ fn said(output: &crate::ports::process::Output) -> String {
 /// The data location itself is on the list only where everything beneath it is the
 /// stack's, so a tree with anything of the operator's in it is removed directory by
 /// directory or not at all.
-async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, went: &mut Went) {
+///
+/// Where the backups are `alone`, lemonfiber's own two directories hold nothing to name as
+/// gone, and are taken without a word: this run's lock has made one of them again.
+async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, alone: bool, went: &mut Went) {
     went.backups = backups(ctx).filter(|left| left.bytes > 0);
     let kept = went.backups.as_ref().map(|left| PathBuf::from(&left.at));
     let mut attempted: Vec<PathBuf> = Vec::new();
@@ -268,7 +303,18 @@ async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, went: &mut Went) {
         }
         attempted.push(at.to_path_buf());
     }
+    let bare = ctx
+        .archives
+        .as_ref()
+        .filter(|_| alone)
+        .map(|archives| [archives.paths.config_dir(), archives.paths.data_dir()])
+        .map_or_else(Vec::new, |own| own.map(Path::to_path_buf).to_vec());
+    attempted.retain(|at| !bare.contains(at));
+    attempted.extend(bare.iter().cloned());
     for (at, outcome) in crate::app::engine::erased(ctx, claim, attempted, kept.as_deref()).await {
+        if outcome.is_ok() && bare.contains(&at) {
+            continue;
+        }
         let beside = kept.as_deref().filter(|kept| kept.starts_with(&at));
         went.step(
             &but_for(&at, beside),
@@ -279,9 +325,10 @@ async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, went: &mut Went) {
 }
 
 /// The backups there are now, where this run knows where it keeps them.
-pub(super) fn backups(ctx: &Ctx) -> Option<Backups> {
-    let at = ctx.archives.as_ref()?.paths.backups();
-    Some(Backups::standing(&at, by_hand(ctx.environment, &at)))
+pub(crate) fn backups(ctx: &Ctx) -> Option<Backups> {
+    let paths = &ctx.archives.as_ref()?.paths;
+    let by_hand = by_hand(ctx.environment, &paths.backups());
+    Some(Backups::standing(paths, by_hand))
 }
 
 /// What a removal of `at` took, where it left `kept` in it.

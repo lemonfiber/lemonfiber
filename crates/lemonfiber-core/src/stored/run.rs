@@ -17,7 +17,8 @@ use crate::config::paths::Paths;
 use crate::error::{Code, Problem, Remedy, State};
 use crate::ports::docker::Lifecycle;
 use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
-use crate::stored::{stored, Left, Removal, Service, Stored};
+use crate::stored::{last_of_it, stored, Left, Removal, Service, Stored};
+use crate::uninstall::Backups;
 
 use crate::app::{engine, Ctx};
 use crate::error::codes::kept::{IN_USE, NOWHERE_KNOWN};
@@ -40,10 +41,34 @@ pub(crate) async fn listing(ctx: &Ctx) -> Result<Stored, Box<Problem>> {
 
 /// What is kept as it stands now: with each service's own files, and which services run.
 async fn standing(ctx: &Ctx, paths: &Paths, removal: Removal) -> Stored {
-    Stored {
+    let listed = Stored {
         services: services(paths),
         running: running(ctx).await,
         ..stored(paths, removal)
+    };
+    match crate::uninstall::run::backups(ctx).filter(|left| left.alone) {
+        Some(left) => only(left, listed),
+        None => listed,
+    }
+}
+
+/// What is `listed`, but for everything that is not there any more: the backups are all
+/// that is `left`.
+fn only(left: Backups, listed: Stored) -> Stored {
+    Stored {
+        kept: listed
+            .kept
+            .into_iter()
+            .filter(|kept| kept.at == left.at)
+            .collect(),
+        roots: listed
+            .roots
+            .into_iter()
+            .filter(|root| Path::new(&left.at).starts_with(&root.at))
+            .collect(),
+        backup: last_of_it(&left),
+        only_backups: Some(left),
+        ..listed
     }
 }
 
@@ -112,6 +137,7 @@ pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Probl
     let mut left = Vec::new();
     for (root, outcome) in erased {
         match outcome {
+            Ok(()) if before.roots.iter().all(|kept| Path::new(&kept.at) != root) => {}
             Ok(()) => gone.push(root.display().to_string()),
             Err(fault) => left.push(Left {
                 at: root.display().to_string(),
