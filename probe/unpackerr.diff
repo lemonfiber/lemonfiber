@@ -1,0 +1,12 @@
+diff --git a/plugin.toml b/plugin.toml
+index a60e291..65ba0ce 100644
+--- a/plugin.toml
++++ b/plugin.toml
+@@ -25,6 +25,7 @@
+ takes_data  = true
+ user_mode   = "puid-env"
+ replaces    = "unpackerr"
++metrics     = { port = 5656, path = "/metrics", series = ["unpackerr_gauges", "unpackerr_counters"] }
+ 
+ [service.env]
+ UMASK                    = { setting = "unpackerr:umask", default = "002" }

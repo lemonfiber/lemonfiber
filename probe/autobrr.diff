@@ -1,0 +1,17 @@
+diff --git a/plugin.toml b/plugin.toml
+index 21a3de3..ba76ff8 100644
+--- a/plugin.toml
++++ b/plugin.toml
+@@ -34,6 +34,12 @@
+ asks_for    = "Joins each tracker's announce channel with the nick and key you give it, and fetches a release you filter for from its tracker."
+ config_path = "/config"
+ user_mode   = "uid"
++metrics     = { port = 9074, path = "/metrics", series = ["autobrr_irc_enabled_total", "autobrr_irc_connected_total", "autobrr_irc_healthy_total", "autobrr_filter_enabled_total", "autobrr_release_total", "autobrr_release_push_approved_total", "autobrr_release_push_rejected_total", "autobrr_release_push_error_total"] }
++
++[service.env]
++AUTOBRR__METRICS_ENABLED = "true"
++AUTOBRR__METRICS_HOST    = "0.0.0.0"
++AUTOBRR__METRICS_PORT    = "9074"
+ 
+ [[service]]
+ id          = "autobrr-decider"

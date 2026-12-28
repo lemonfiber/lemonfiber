@@ -14,7 +14,9 @@ def run(args, timeout=1500, quiet=False):
             try: said.append(json.loads(line))
             except ValueError: pass
     print(f"$ {' '.join(map(str, args))} -> {done.returncode}", flush=True)
-    if done.returncode and not quiet: print(done.stdout[-3500:], done.stderr[-2500:], flush=True)
+    if done.returncode and not quiet:
+        kept = [n for n in (said if isinstance(said, list) else [said]) if isinstance(n, dict) and n.get("kind") != "pull"]
+        print(json.dumps(kept)[-5000:], done.stderr[-2500:], flush=True)
     return done.returncode, said
 def agreed(args):
     code, said = run(args, quiet=True)
@@ -37,8 +39,11 @@ run(["setup", "--yes", "--protocols", "usenet", "--data-location", str(ROOT / "m
 gateway = subprocess.check_output(["docker", "network", "inspect", "bridge", "--format", "{{range .IPAM.Config}}{{.Gateway}} {{end}}"], text=True).split()[0]
 must(run(["config", "set", "LAN_BIND", gateway]), "the household tier")
 wanted = sys.argv[1:]
-for tree in wanted:
-    must(agreed(["plugin", "install", str(pathlib.Path(tree).resolve())]), tree)
+def installed():
+    return {n["plugin"] for n in walk(run(["plugin", "installed"])[1]) if isinstance(n, dict) and isinstance(n.get("plugin"), str)}
+for plugin in wanted:
+    if plugin not in installed(): agreed(["plugin", "install", plugin])
+print("installed:", sorted(installed()), "| absent:", sorted(set(wanted) - installed()), flush=True)
 print(subprocess.check_output(["docker", "ps", "-a", "--format", "{{.Names}} {{.Status}} {{.Ports}}"], text=True), flush=True)
 time.sleep(30)
 try: subprocess.run([BIN, "--config-dir", ROOT / "config", "--data-dir", ROOT / "data", "metrics", "scrape"], timeout=170)

@@ -1,0 +1,56 @@
+diff --git a/config/caddy/caddy.json b/config/caddy/caddy.json
+index 27656b9..4922da8 100644
+--- a/config/caddy/caddy.json
++++ b/config/caddy/caddy.json
+@@ -6,6 +6,7 @@
+     "http": {
+       "http_port": 8080,
+       "https_port": 8443,
++      "metrics": {},
+       "servers": {
+         "srv0": {
+           "listen": [
+@@ -158,6 +159,31 @@
+               "terminal": true
+             }
+           ]
++        },
++        "lemonfiber-metrics": {
++          "listen": [
++            ":9180"
++          ],
++          "automatic_https": {
++            "disable": true
++          },
++          "routes": [
++            {
++              "match": [
++                {
++                  "path": [
++                    "/metrics"
++                  ]
++                }
++              ],
++              "handle": [
++                {
++                  "handler": "metrics"
++                }
++              ],
++              "terminal": true
++            }
++          ]
+         }
+       }
+     }
+diff --git a/plugin.toml b/plugin.toml
+index 3579005..9d9e25a 100644
+--- a/plugin.toml
++++ b/plugin.toml
+@@ -29,6 +29,7 @@
+ user_mode   = "uid"
+ config_path = "/etc/caddy"
+ config_ro   = true
++metrics     = { port = 9180, path = "/metrics", series = ["caddy_http_requests_total", "caddy_http_requests_in_flight", "caddy_config_last_reload_successful"] }
+ 
+ [[service.publish]]
+ port    = 443

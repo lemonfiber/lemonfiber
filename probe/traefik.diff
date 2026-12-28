@@ -1,0 +1,32 @@
+diff --git a/config/traefik/traefik.toml b/config/traefik/traefik.toml
+index f898dab..693c9c1 100644
+--- a/config/traefik/traefik.toml
++++ b/config/traefik/traefik.toml
+@@ -13,6 +13,15 @@
+ [entryPoints.websecure]
+ address = ":8443"
+ 
++[entryPoints.metrics]
++address = ":8082"
++
++[metrics]
++addInternals = true
++
++[metrics.prometheus]
++entryPoint = "metrics"
++
+ [providers.file]
+ filename = "/etc/traefik/dynamic.toml"
+ watch = true
+diff --git a/plugin.toml b/plugin.toml
+index 34fe17d..0dca4fb 100644
+--- a/plugin.toml
++++ b/plugin.toml
+@@ -27,6 +27,7 @@
+ user_mode   = "uid"
+ config_path = "/etc/traefik"
+ config_ro   = true
++metrics     = { port = 8082, path = "/metrics", series = ["traefik_entrypoint_requests_total", "traefik_open_connections", "traefik_config_last_reload_success"] }
+ 
+ [[service.publish]]
+ port    = 8443
