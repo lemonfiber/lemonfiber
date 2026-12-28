@@ -96,7 +96,7 @@ pub(super) fn moment(ctx: &Ctx) -> Instant {
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok());
     let taken: std::collections::BTreeSet<Instant> = journal
         .iter()
-        .flat_map(|journal| journal.changes())
+        .flat_map(crate::journal::Journal::changes)
         .map(|change| change.at)
         .collect();
     let mut at = ctx.stamp();
