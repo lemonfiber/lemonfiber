@@ -621,3 +621,86 @@ async fn a_member_removed_since_is_noted_with_the_data_that_would_bring_them_bac
     let told = crate::app::history::history(&ctx).map(|one| crate::test_support::json(&one));
     assert!(told.is_ok_and(|text| text.contains("accounts, passwords and limits")));
 }
+
+/// What describes the version `ctx` keeps, with `change` made to it.
+fn describing(ctx: &Ctx, change: impl FnOnce(&mut serde_json::Value)) {
+    let about = root(ctx).join("komga/about.json");
+    let text = std::fs::read_to_string(&about).unwrap_or_default();
+    let mut aside = serde_json::from_str(&text).unwrap_or_default();
+    change(&mut aside);
+    assert!(std::fs::write(&about, aside.to_string()).is_ok());
+}
+
+/// `ctx` whose version kept held a value of the plugin's secret `token`, which `also` says
+/// more of, and another than is held now.
+fn holding_a_token(ctx: &Ctx, also: &str) {
+    let secret = format!(r#"{{"id":"token","of":"komga","why":"signing in"{also}}}"#);
+    let secret: serde_json::Value = serde_json::from_str(&secret).unwrap_or_default();
+    let name = crate::settings::named("komga", "token");
+    describing(ctx, |aside| {
+        if let Some(secrets) = aside.pointer_mut("/was/declared/secrets") {
+            *secrets = serde_json::Value::Array(vec![secret]);
+        }
+        if let Some(held) = aside.pointer_mut("/credentials") {
+            *held = serde_json::json!({ name: "older" });
+        }
+    });
+}
+
+/// A credential the operator can put back is asked for before the undo; a value the service
+/// gave is not, and is named with what to do; a code that claimed it is spent.
+#[tokio::test]
+async fn an_undo_waits_for_no_credential_that_nobody_can_put_back() {
+    let ctx = moved("undone-token").await;
+    holding_a_token(&ctx, "");
+    let said = why(undo(&ctx, last(&ctx)).await.err());
+    assert!(said.contains("was replaced after the update"), "{said}");
+
+    for (name, also, told) in [
+        ("undone-captured", r#","captured":true"#, true),
+        ("undone-code", r#","lapses_s":240"#, false),
+    ] {
+        let ctx = moved(name).await;
+        holding_a_token(&ctx, also);
+        let undone = undo(&ctx, last(&ctx)).await;
+        let said = undone.as_ref().map(noted).unwrap_or_default();
+        assert!(undone.is_ok(), "{:?}", undone.err());
+        assert_eq!(
+            said.contains("revoked where it was given out"),
+            told,
+            "{said}"
+        );
+    }
+}
+
+/// Where a host outside holds the accounts, nobody is asked after or kept out, no removal is
+/// noted, and the undo says where they are.
+#[tokio::test(start_paused = true)]
+async fn an_undo_keeps_nobody_out_whose_accounts_are_held_elsewhere() {
+    let mut ctx = moved("undone-elsewhere").await;
+    describing(&ctx, |aside| {
+        if let Some(provides) = aside.pointer_mut("/was/services/0/provides") {
+            *provides = serde_json::json!(["identity.source"]);
+        }
+        let placed = aside.pointer_mut("/was/services/0");
+        if let Some(placed) = placed.and_then(serde_json::Value::as_object_mut) {
+            let fields = placed.entry("fields").or_insert(serde_json::json!({}));
+            if let Some(fields) = fields.as_object_mut() {
+                fields.insert("accounts_at".to_owned(), "accounts.example".into());
+            }
+        }
+    });
+    aside::withdrawn(&ctx, "b8e4");
+    let seen = Arc::new(Recording::answering(Ok(spoke(""))));
+    ctx.seams.runner = seen.clone();
+
+    let undone = undo(&ctx, last(&ctx)).await;
+
+    let said = undone.as_ref().map(noted).unwrap_or_default();
+    assert!(
+        said.contains("held at accounts.example"),
+        "{said} {:?}",
+        undone.err()
+    );
+    assert_eq!(starts(&seen), vec![false]);
+}

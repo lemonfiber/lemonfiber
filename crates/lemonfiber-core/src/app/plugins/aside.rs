@@ -38,7 +38,9 @@ pub(crate) use mending::{halfway, mended, mended_under, unmended, Unmended};
 pub use overtaken::SetAside;
 pub(crate) use overtaken::{left_aside, overtaken, still_kept};
 pub(super) use refused::unkept;
-pub(super) use returning::{earlier, given_back, only_held_in_data, readable, Returning};
+pub(super) use returning::{
+    captured_since, earlier, given_back, only_held_in_data, readable, Returning,
+};
 pub(super) use withdrawing::is_noted;
 pub(crate) use withdrawing::{stays, withdrawn};
 

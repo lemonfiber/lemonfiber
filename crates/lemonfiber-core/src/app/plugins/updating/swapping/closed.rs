@@ -18,7 +18,8 @@ use super::super::super::going_back::cannot;
 use super::super::super::proving;
 use crate::app::putting_back::Noted;
 use crate::app::staying::{
-    came_back_reset, came_open, household, left_bare, left_on, switched_off, Out, Staying,
+    came_back_reset, came_open, holds_accounts, household, left_bare, left_on, switched_off, Out,
+    Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -76,19 +77,17 @@ pub(in crate::app::plugins) async fn staying(
             format!("Start {plugin}, then undo the update again"),
         ));
     }
-    if !staying.tells_nobody_apart() {
-        files(ctx, &aside.was).map_err(|why| {
-            cannot(
-                plugin,
-                &format!(
-                    "Its data of before the update may hold people who left the household \
-                     since, so {plugin} first has to start where only this machine reaches it, \
-                     and it cannot: {why}"
-                ),
-                "Take that out, undo the update, then put it back",
-            )
-        })?;
-    }
+    files(ctx, &aside.was).map_err(|why| {
+        cannot(
+            plugin,
+            &format!(
+                "Its data of before the update may hold people who left the household since, so \
+                 {plugin} first has to start where only this machine reaches it, and it cannot: \
+                 {why}"
+            ),
+            "Take that out, undo the update, then put it back",
+        )
+    })?;
     Ok(Some(staying))
 }
 
@@ -112,12 +111,10 @@ pub(super) async fn withdrawn(
         out.said.push(Noted {
             target: would.plugin.clone(),
             because: "it did not say who was in the household before the update was undone, so \
-                      only whoever lemonfiber removed since is kept out of it"
+                      only whoever lemonfiber removed since, and whoever had no password when \
+                      its data was copied, is kept out of it"
                 .to_owned(),
         });
-    }
-    if staying.tells_nobody_apart() {
-        return Ok(());
     }
     let unremoved = |why: String| {
         format!(
@@ -212,13 +209,6 @@ pub(in crate::app::plugins) async fn opened(ctx: &Ctx, shut: &[String]) -> Optio
     (!unrisen.is_empty()).then(|| unrisen.join("; "))
 }
 
-/// Whether a service of `installed` holds the household's accounts.
-pub(in crate::app::plugins) fn holds_accounts(installed: &Installed) -> bool {
-    let provided = |capability: &String| capability == source::CAPABILITY;
-    let mut services = installed.services.iter();
-    services.any(|placed| placed.provides.iter().any(provided))
-}
-
 /// Start `would` from the project `files` write, each at its own of `at`, and keep out
 /// everybody in it who does not belong in the household as `staying` says: what is said of each whose account was
 /// not taken away.
@@ -283,7 +273,8 @@ fn set_up_anew(plugin: &str, noted: bool) -> Result<Noted, String> {
     Ok(Noted {
         target: plugin.to_owned(),
         because: "it had been set up anew since the update and held none of the accounts that \
-                  came back, so only whoever lemonfiber removed since is kept out of it"
+                  came back, so only whoever lemonfiber removed since, and whoever had no \
+                  password when its data was copied, is kept out of it"
             .to_owned(),
     })
 }

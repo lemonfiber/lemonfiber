@@ -1,6 +1,8 @@
-//! The siblings whose mount trees keep the accounts that decide who holds a service claimed
-//! over `owner.claim`.
+//! Where a service's accounts are kept: the siblings whose mount trees keep the ones that
+//! decide who holds a service claimed over `owner.claim`, and the host outside the stack that
+//! holds the household's.
 
+use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::capabilities::owner::claim;
 
 use crate::schema::{Manifest, Service};
@@ -40,6 +42,38 @@ pub(super) fn kept(manifest: &Manifest, service: &Service, found: &mut Vec<Viola
             ))),
             Some(_) => {}
         }
+    }
+}
+
+/// Whether `service` declaring `accounts_at` answers `identity.source@1`, and names a DNS name
+/// it says it reaches.
+pub(super) fn elsewhere(service: &Service, found: &mut Vec<Violation>) {
+    let Some(host) = &service.accounts_at else {
+        return;
+    };
+    let mut refused = |message: String| {
+        found.push(Violation {
+            location: format!("service {}.accounts_at", service.id),
+            message,
+        });
+    };
+    if !lemonfiber_contract::speaks(&service.speaks, source::CAPABILITY, source::MAJOR) {
+        refused(format!(
+            "is declared on a service that does not speak {}, so it answers for no account",
+            lemonfiber_contract::spoken(source::CAPABILITY, source::MAJOR)
+        ));
+    }
+    if !super::fronting::dns_name(host) {
+        refused(format!("says {host}, which is not a DNS name"));
+    }
+    let reaches = service.reaches.as_deref().unwrap_or_default();
+    if !reaches
+        .split(|mark: char| mark.is_whitespace() || mark == ',')
+        .any(|named| named == host)
+    {
+        refused(format!(
+            "says {host}, which is not in what the service reaches"
+        ));
     }
 }
 

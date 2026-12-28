@@ -40,7 +40,6 @@ fn whoever_was_not_in_the_household_is_told_from_whoever_was() {
     ] {
         assert_eq!(staying.out(&member), out, "{member:?}");
     }
-    assert!(!staying.tells_nobody_apart());
 }
 
 #[test]
@@ -52,8 +51,6 @@ fn where_the_service_did_not_say_only_whoever_is_noted_is_told_apart() {
 
     assert_eq!(staying.out(&somebody("removed", false)), Some(Out::Removed));
     assert_eq!(staying.out(&somebody("gone", false)), None);
-    assert!(!staying.tells_nobody_apart());
-    assert!(Staying::default().tells_nobody_apart());
 }
 
 /// Somebody known as `id` who has set no password.
@@ -255,6 +252,10 @@ fn whoever_is_switched_off_is_told_how_they_come_back() {
         assert!(said.contains("run lemonfiber reissue Bob"), "{said}");
     }
     let role = "make them administrator again in jellyfin";
+    for said in [super::came_open, super::came_back_reset] {
+        let of = |who| said(who, "jellyfin", "the backup was restored").because;
+        assert!(of(&bob).contains(role) && !of(&ada).contains(role));
+    }
     assert!(of_bob.contains(role) && !of_ada.contains(role), "{of_bob}");
 }
 
@@ -294,4 +295,22 @@ async fn an_answer_naming_no_administrator_is_none() {
         said("staying-partial", &[somebody("in", false)]).await,
         None
     );
+}
+
+/// Whose accounts a host outside the stack holds has none in its own data.
+#[test]
+fn accounts_held_outside_the_stack_are_not_in_the_data() {
+    let mut adapter = crate::test_support::a_placed("plex-adapter", &["identity.source"], None);
+    let of = |placed| crate::test_support::an_installed("plex", vec![placed]);
+    let own = of(adapter.clone());
+    adapter.fields.accounts_at = Some("plex.tv".to_owned());
+    let outside = of(adapter);
+    let neither = of(crate::test_support::a_placed("plex", &[], None));
+
+    assert!(super::holds_accounts(&own) && !super::holds_accounts(&outside));
+    assert!(!super::holds_accounts(&neither));
+    let told = [&own, &outside, &neither].map(super::held_elsewhere);
+    assert_eq!(told, [None, Some("plex.tv"), None]);
+    let said = super::elsewhere("plex", "plex.tv").because;
+    assert!(said.contains("revoked at plex.tv"), "{said}");
 }

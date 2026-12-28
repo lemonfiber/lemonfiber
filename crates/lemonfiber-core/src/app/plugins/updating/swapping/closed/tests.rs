@@ -49,7 +49,7 @@ fn installed(ctx: &Ctx) -> Option<Installed> {
     crate::app::plugins::read_or_empty(ctx)
         .installed()
         .iter()
-        .find(|one| super::holds_accounts(one))
+        .find(|one| crate::app::staying::holds_accounts(one))
         .cloned()
 }
 
@@ -239,12 +239,29 @@ fn what_leads_the_household_on_is_every_service_of_the_plugin_that_does() {
     assert_eq!(found, expected);
 }
 
+/// Where nobody was removed and the media server did not say who is in it, an account the
+/// older data holds without a password is switched off, and nobody else is.
 #[tokio::test(start_paused = true)]
-async fn nobody_removed_since_asks_nothing() {
-    let (ctx, http) = house("closed-nobody", true);
+async fn an_account_that_came_back_without_a_password_is_switched_off_and_said() {
+    let (ctx, _) = house("closed-open", true);
+    let ada = media::member("a7f3", "Ada", true);
+    let bea = media::member("b8e4", "Bea", false);
+    let http = Fake::by_path_in_turn(media::household(&[ada, bea.clone()], &bea, &[]));
+    let ctx = ctx.with_http(http.clone());
 
-    assert_eq!(removing(&ctx, &[]).await, Some(Ok(())));
-    assert!(http.requests().is_empty());
+    let came = keeping_out(&ctx, &Staying::default()).await;
+
+    assert!(
+        came.as_ref().is_some_and(|(came, out)| came.is_ok()
+            && out
+                .said
+                .iter()
+                .any(|one| one.target == "Bea"
+                    && one.because.contains("came back without a password"))),
+        "{came:?}"
+    );
+    assert_eq!(media::asked_about(&http.requests(), "suspend"), ["b8e4"]);
+    assert!(media::asked_about(&http.requests(), "withdraw").is_empty());
 }
 
 #[tokio::test(start_paused = true)]
@@ -444,15 +461,16 @@ async fn an_undo_that_could_let_somebody_removed_in_is_refused() {
     assert!(std::fs::create_dir_all(&at).is_ok());
     assert!(std::fs::write(at.join("noted"), "").is_ok());
     let nobody = judged(&ctx, &[]).await.and_then(Result::ok).flatten();
-    assert!(nobody.is_some_and(|one| one.tells_nobody_apart()));
+    assert_eq!(nobody, Some(Staying::default()));
 
     overlaid(&mut ctx, "include: [other.yml]\n");
-    assert!(judged(&ctx, &[]).await.is_some_and(|came| came.is_ok()));
-    let said = why(judged(&ctx, &["b8e4"]).await);
-    assert!(
-        said.contains("overlay.yml: it includes another file"),
-        "{said}"
-    );
+    for gone in [&[][..], &["b8e4"]] {
+        let said = why(judged(&ctx, gone).await);
+        assert!(
+            said.contains("overlay.yml: it includes another file"),
+            "{said}"
+        );
+    }
 
     ctx.settings.overlays = vec![at.join("gone.yml")];
     let said = why(judged(&ctx, &["b8e4"]).await);

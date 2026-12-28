@@ -23,7 +23,7 @@ use super::restored;
 
 mod closed;
 use closed::KeptOut;
-pub(in crate::app::plugins) use closed::{holds_accounts, opened, staying};
+pub(in crate::app::plugins) use closed::{opened, staying};
 
 /// What a swap of one version for another is made with.
 pub(in crate::app::plugins) struct Swapping<'a> {

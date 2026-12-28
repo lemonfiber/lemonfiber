@@ -76,7 +76,7 @@ fn changed(ctx: &Ctx, change: impl Fn(&mut Aside)) -> Vec<(std::path::PathBuf, B
         let Some(mut aside) = record::read::<Option<Aside>>(Some(&about))? else {
             return Ok(());
         };
-        if !super::super::updating::holds_accounts(&aside.was) {
+        if !crate::app::staying::holds_accounts(&aside.was) {
             return Ok(());
         }
         change(&mut aside);

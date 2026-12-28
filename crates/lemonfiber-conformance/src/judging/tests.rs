@@ -27,6 +27,7 @@ fn speaker(pinned: Option<&str>) -> Vec<Speaker> {
         ],
         pinned: pinned.map(str::to_owned),
         files: Vec::new(),
+        accounts_elsewhere: false,
     }]
 }
 
@@ -326,6 +327,7 @@ async fn a_media_type_added_at_a_later_minor_is_owed_only_by_an_adapter_recorded
         speaks: vec!["library.curate@1".to_owned()],
         pinned: Some(PINNED.to_owned()),
         files: vec!["music".to_owned()],
+        accounts_elsewhere: false,
     }];
     let published = vec![lemonfiber_contract::capabilities::library::capability()];
 
@@ -469,4 +471,42 @@ async fn recordings_reached_through_a_link_are_never_walked() {
             .all(|one| !matches!(&one.verdict, Verdict::Unproven { why } if why == super::UNOWED)),
         "{judged:?}"
     );
+}
+
+/// A source whose accounts a host outside holds has to answer that it asks for none by a
+/// password; any other answer is refused only where its manifest says so of it.
+#[tokio::test]
+async fn a_source_whose_accounts_are_held_elsewhere_offers_no_password() {
+    let contract = "identity.source@1";
+    let root = source("elsewhere", &[]);
+    let _ = std::fs::create_dir_all(root.join("conformance").join(contract));
+    for (operation, response) in [
+        (
+            "whoever",
+            r#"{"status": 500, "json": {"type": "unsupported", "detail": "no"}}"#,
+        ),
+        ("claim", r#"{"status": 200, "json": true}"#),
+    ] {
+        let path = format!("/lemonfiber/identity.source/v1/{operation}");
+        let at = root.join(recording_of(contract, &format!("{operation}-answers")));
+        assert!(std::fs::write(at, recording(PINNED, &path, response)).is_ok());
+    }
+    let published = vec![lemonfiber_contract::capabilities::identity::source::capability()];
+
+    for elsewhere in [true, false] {
+        let speakers = vec![Speaker {
+            speaks: vec![contract.to_owned()],
+            accounts_elsewhere: elsewhere,
+            ..speaker(Some(PINNED)).remove(0)
+        }];
+        let judged = judged(&root, &speakers, &published).await;
+        assert_eq!(of(&judged, "whoever-answers"), Some(&Verdict::Passed));
+        let claimed = of(&judged, "claim-answers");
+        let refused = matches!(
+            claimed,
+            Some(Verdict::Failed { faults }) if faults.iter().any(|one| one.contains("a host outside"))
+        );
+        assert_eq!(refused, elsewhere, "{claimed:?}");
+        assert_eq!(claimed == Some(&Verdict::Passed), !elsewhere);
+    }
 }

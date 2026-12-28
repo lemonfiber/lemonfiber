@@ -4,10 +4,12 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
+use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::client::Witness;
 use lemonfiber_contract::conformance::{filed, Case, Expect, UNKEYED};
 use lemonfiber_contract::{Capability, Contracted};
 use lemonfiber_ports::http::{Http, Request, Response, Unreachable, JSON};
+use lemonfiber_ports::service::Failure;
 
 use crate::recording::{self, Recording};
 
@@ -22,6 +24,13 @@ const UNNOTED: &str = "carries no note of its author's saying why it is the evid
 
 /// Why a recording that answers no case establishes nothing.
 const UNOWED: &str = "answers no case an adapter of the plugin is asked";
+
+/// The cases of `identity.source` that ask for an account by its password.
+const BY_PASSWORD: [&str; 2] = ["whoever-answers", "claim-answers"];
+
+/// Why an answer to one of them is refused where a host outside the stack holds the accounts.
+const OFFERED: &str = "did not answer unsupported, and the manifest says that a host outside the \
+     stack holds the accounts";
 
 /// What a recording's name ends with.
 const RECORDED_AS: &str = ".json";
@@ -90,6 +99,8 @@ pub struct Speaker {
     pub pinned: Option<String>,
     /// The media types that upstream files.
     pub files: Vec<String>,
+    /// Whether a host outside the stack holds the accounts it answers for.
+    pub accounts_elsewhere: bool,
 }
 
 /// One recording a plugin owes: a case of a contract one of its adapters speaks.
@@ -107,6 +118,9 @@ pub struct Owed<'c> {
     pub recording: String,
     /// The image of the upstream the adapter answers for, as a recording names it.
     pub pinned: Option<String>,
+    /// Whether its answer has to be that it is not offered, since a host outside the stack
+    /// holds the accounts it asks for.
+    pub unoffered: bool,
 }
 
 /// Every recording `speakers` owe: each case of each contract `published` that one of them
@@ -132,6 +146,9 @@ pub fn owed<'c>(speakers: &[Speaker], published: &'c [Capability]) -> Vec<Owed<'
                 contract: contract.clone(),
                 declared: declared.minor,
                 recording: recording_of(&contract, &case.case),
+                unoffered: speaker.accounts_elsewhere
+                    && (spoken.name, spoken.major) == (source::CAPABILITY, source::MAJOR)
+                    && BY_PASSWORD.contains(&case.case.as_str()),
                 case,
                 pinned: speaker.pinned.clone(),
             }));
@@ -308,8 +325,12 @@ async fn verdict_of(one: &Owed<'_>, recording: &Recording) -> Verdict {
                 "recorded",
             )
             .witnessed_by(told.clone());
-            let _ = case.operation.judged(&client).await;
-            verdict(told.said())
+            let answer = case.operation.judged(&client).await;
+            let mut faults = told.said();
+            if one.unoffered && !matches!(answer, Err(Failure::Unsupported { .. })) {
+                faults.push(OFFERED.to_owned());
+            }
+            verdict(faults)
         }
     }
 }
