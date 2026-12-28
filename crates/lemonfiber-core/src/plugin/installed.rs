@@ -129,6 +129,9 @@ pub struct Placed {
     /// The API it answers the stack's other services in, where it names one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native: Option<String>,
+    /// The media servers its upstream signs a household in through, where it names any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signs_in_through: Option<Vec<String>>,
     /// The stack's own service it moves in place of, where it names one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaces: Option<String>,
@@ -235,6 +238,7 @@ impl Placed {
                 .collect(),
             fronts: service.fronts.clone(),
             native: service.native.clone(),
+            signs_in_through: service.signs_in_through.clone(),
             replaces: service.replaces.clone(),
             shape: service.shape,
             asks: asks(manifest, service),

@@ -230,6 +230,7 @@ fn what_nothing_fills_is_listed_again_naming_what_asked() {
             files: None,
             by: "seerr".to_owned(),
             capability: "identity.source".to_owned(),
+            instead: None,
             media_types: Vec::new(),
         }],
     });
@@ -286,8 +287,12 @@ fn a_stack_that_declares_no_wiring_says_so_rather_than_showing_an_empty_list() {
 }
 
 /// One substitution, and what it left behind.
-fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
+pub(super) fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
     SubstitutionReport {
+        requests_left: None,
+        sign_in_unknown: None,
+        requests_left: None,
+        sign_in_unknown: None,
         rehearsed: false,
         ended: Vec::new(),
         unvetted: None,
@@ -383,6 +388,7 @@ fn what_a_substitution_would_leave_unfilled_is_said_in_the_conditional() {
         files: None,
         by: "seerr".to_owned(),
         capability: "identity.source".to_owned(),
+        instead: None,
         media_types: Vec::new(),
     }];
     let said = substituted(&substituting(false, leaves.clone())).text();

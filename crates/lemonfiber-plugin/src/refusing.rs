@@ -56,6 +56,7 @@ mod recorded;
 mod rehearsing;
 mod replacing;
 mod shaping;
+mod signing_in;
 mod speaking;
 mod standing_in;
 mod stopping;
@@ -64,6 +65,7 @@ pub use installing::uninstallable;
 pub use recipes::{
     claims_for_nobody, names_a_header_by_substitution, names_a_path_not_plain, outside,
 };
+pub use signing_in::MEDIA_SERVERS;
 
 use std::collections::BTreeSet;
 
@@ -220,6 +222,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         leaving::stated(service, found);
         fronting::native(service, &manifest.services, found);
         fronting::outside(service, found);
+        signing_in::named(service, found);
         standing_in::stood(manifest, service, found);
         standing_in::told(manifest, service, found);
         discovering::declared(service, found);

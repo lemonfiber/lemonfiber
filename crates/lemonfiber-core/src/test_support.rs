@@ -191,6 +191,7 @@ pub(crate) fn a_placed(
         fronts: None,
         upstream: std::collections::BTreeMap::new(),
         native: None,
+        signs_in_through: None,
         replaces: None,
         shape: None,
         asks: Vec::new(),

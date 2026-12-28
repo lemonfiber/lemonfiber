@@ -233,6 +233,7 @@ pub(super) fn what_is_wired() -> WiringReport {
             files: None,
             by: "bazarr".to_owned(),
             capability: "library.curate".to_owned(),
+            instead: None,
             media_types: Vec::new(),
         }],
     }
@@ -242,6 +243,15 @@ pub(super) fn what_is_wired() -> WiringReport {
 /// replaces, and something it leaves with nothing filling it.
 pub(super) fn a_substitution() -> SubstitutionReport {
     SubstitutionReport {
+        requests_left: Some(lemonfiber_core::model::RequestsLeft {
+            members: Some(vec![lemonfiber_core::model::MemberRequests {
+                member: "ana".to_owned(),
+                requests: 3,
+            }]),
+        }),
+        sign_in_unknown: Some("Ombi".to_owned()),
+        requests_left: None,
+        sign_in_unknown: None,
         rehearsed: false,
         ended: Vec::new(),
         unvetted: None,
@@ -256,6 +266,10 @@ pub(super) fn a_substitution() -> SubstitutionReport {
                 files: None,
                 by: "bindery".to_owned(),
                 capability: "indexer.proxy".to_owned(),
+                instead: Some(vec![lemonfiber_core::wiring::Instead {
+                    capability: "request.intake".to_owned(),
+                    service: "seerr-adapter".to_owned(),
+                }]),
                 media_types: Vec::new(),
             }],
             leaves_behind: vec![lemonfiber_core::wiring::LeftBehind {

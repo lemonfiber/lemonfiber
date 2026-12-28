@@ -78,6 +78,38 @@ pub struct SubstitutionReport {
     /// hold the credential.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ended: Vec<crate::credential::Ended>,
+    /// The requests that stay with the accounts the household leaves in its request service
+    /// where the choice moves it to another media server: every one already decided, and
+    /// with it the message that it has arrived. Three answers, told apart by what is here:
+    /// absent, the choice moves nobody; without `members`, the request service did not
+    /// answer, so it is not known; with `members` empty, it answered and nobody leaves any
+    /// behind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requests_left: Option<RequestsLeft>,
+    /// The request service that does not say which media servers it signs a household in
+    /// through, by name, so that it is not known whether anybody can sign in after the
+    /// choice. Absent where it says, and where the choice does not bear on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sign_in_unknown: Option<String>,
+}
+
+/// The requests that stay behind in the request service as the household moves to another
+/// media server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct RequestsLeft {
+    /// Each member who leaves any behind, or nothing where the request service did not
+    /// answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub members: Option<Vec<MemberRequests>>,
+}
+
+/// How many requests one member leaves behind.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct MemberRequests {
+    /// The member, by the name the request service shows them under.
+    pub member: String,
+    /// How many of their requests stay behind.
+    pub requests: usize,
 }
 
 /// A part a substitution was to stop or start and could not.

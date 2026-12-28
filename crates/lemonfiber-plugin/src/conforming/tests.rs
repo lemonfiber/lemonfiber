@@ -486,6 +486,7 @@ fn a_plugins_service_declares_exactly_the_fields_the_contract_permits() {
         "schedule",
         "shape",
         "shares_config",
+        "signs_in_through",
         "speaks",
         "stand_in_env",
         "stand_ins",

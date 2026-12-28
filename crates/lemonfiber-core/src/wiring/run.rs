@@ -8,6 +8,8 @@
 //! for the same reason: an operator told afterwards that something stopped being
 //! filled has been told about a thing they can no longer choose.
 
+mod household;
+
 use crate::error::{Problem, Remedy};
 use crate::settings::restarting::Unrestarted;
 
@@ -35,7 +37,13 @@ pub(crate) async fn wiring(
     asked: &crate::app::Linking,
 ) -> Result<crate::app::Outcome, Box<Problem>> {
     match asked {
-        crate::app::Linking::Read => listing(ctx).map(crate::app::Outcome::Wiring),
+        crate::app::Linking::Read => {
+            let mut report = listing(ctx)?;
+            report
+                .unfilled
+                .extend(household::unsigned(ctx, &report.wired).await?);
+            Ok(crate::app::Outcome::Wiring(report))
+        }
         crate::app::Linking::Fill(filling) => substituting(ctx, filling)
             .await
             .map(crate::app::Outcome::Substitution),
@@ -120,8 +128,15 @@ async fn substituting(
     )
     .map_err(|refused| Box::new(problem(&refused)))?;
     substitution.why = reason.map(str::to_owned);
+    let bearing = household::bearing(
+        ctx,
+        (&manifest, installed.installed()),
+        &held,
+        &mut substitution,
+    )
+    .await;
 
-    let standing = offer(&substitution);
+    let standing = offer(&substitution, bearing.sign_in_unknown.as_deref());
     let unvetted = crate::overlay::unvetted(ctx);
     let (lapsing, ending) = crate::app::plugins::granting::ending(
         ctx,
@@ -139,6 +154,8 @@ async fn substituting(
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
         guards,
         ended: ending.clone(),
+        requests_left: bearing.requests_left.clone(),
+        sign_in_unknown: bearing.sign_in_unknown.clone(),
     };
     let Some(answered) = filling.agreement.as_deref() else {
         return Ok(reading(false, Vec::new(), rehearsed(ctx, &manifest).await));
@@ -323,8 +340,9 @@ fn kept(path: &std::path::Path, key: &str, value: &str) -> Result<(), Box<Proble
     crate::config::store::set(path, key, value).map_err(|err| Box::new(err.problem()))
 }
 
-/// What a reading of a choice names itself, part by part.
-fn offer(substitution: &crate::wiring::Substitution) -> String {
+/// What a reading of a choice names itself, part by part; `unknown` is the request service
+/// that does not say whether the household can sign in after it.
+fn offer(substitution: &crate::wiring::Substitution, unknown: Option<&str>) -> String {
     let choice = [substitution.capability.as_str(), substitution.now.as_str()];
     let was = [substitution.was.as_deref().unwrap_or_default()];
     let asked: Vec<&str> = substitution.asked_by.iter().map(String::as_str).collect();
@@ -332,6 +350,7 @@ fn offer(substitution: &crate::wiring::Substitution) -> String {
         .leaves_unfilled
         .iter()
         .map(ToString::to_string)
+        .chain(unknown.map(str::to_owned))
         .collect();
     let left: Vec<&str> = left.iter().map(String::as_str).collect();
     crate::agreement::parted(&[&choice, &was, &asked, &left])

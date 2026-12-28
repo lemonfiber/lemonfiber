@@ -46,6 +46,7 @@ pub(super) fn recorded(plugin: &str, reached: Option<Reached>) -> Installed {
             fronts: None,
             upstream: std::collections::BTreeMap::new(),
             native: None,
+            signs_in_through: None,
             replaces: None,
             shape: None,
             asks: Vec::new(),

@@ -14,6 +14,8 @@
 //! broken link among twenty working ones is a stack whose problem is a line in a
 //! list, and a reader who had to spot it is the reason nobody would.
 
+mod household;
+
 use lemonfiber_core::model::{SubstitutionReport, WiringReport};
 use lemonfiber_core::wiring::{Reaches, Settled, Unfilled, Whose, Wired};
 use lemonfiber_error::plural::s;
@@ -180,12 +182,12 @@ fn counted(report: &WiringReport) -> Lines {
 
 /// Every ask nothing fills, each naming what asked for it.
 fn missing(unfilled: &[Unfilled]) -> Lines {
-    let mut lines = Lines::default();
-    if unfilled.is_empty() {
+    let mut lines = household::unsigned(unfilled, true);
+    if unfilled.iter().all(|one| one.instead.is_some()) {
         return lines;
     }
     lines.spaced(NOTHING_FILLS);
-    for one in unfilled {
+    for one in unfilled.iter().filter(|one| one.instead.is_none()) {
         lines.put(format!("  {} — asked for by {}", one.capability, one.by));
     }
     lines
@@ -194,7 +196,8 @@ fn missing(unfilled: &[Unfilled]) -> Lines {
 /// What a substitution did, or would do.
 pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     let made = &report.substitution;
-    let mut lines = Lines::default();
+    let mut lines = household::unsigned(&made.leaves_unfilled, report.applied);
+    lines.extend(household::unknown(report));
     let verb = if report.applied {
         "now fills"
     } else {
@@ -209,6 +212,7 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
         lines.put(format!("  because  {why}"));
     }
     lines.extend(cost(&made.leaves_unfilled, report.applied));
+    lines.extend(household::requests_left(report));
     lines.extend(behind(made, report.applied));
     lines.extend(parts(report));
     lines.extend(super::overlay::unvetted(report.unvetted.as_ref()));
@@ -284,7 +288,7 @@ pub(super) fn quoted(said: &str) -> String {
 /// What the change leaves with nothing filling it, said before it is agreed to.
 fn cost(leaves: &[Unfilled], applied: bool) -> Lines {
     let mut lines = Lines::default();
-    if leaves.is_empty() {
+    if leaves.iter().all(|one| one.instead.is_some()) {
         return lines;
     }
     let said = if applied {
@@ -293,7 +297,7 @@ fn cost(leaves: &[Unfilled], applied: bool) -> Lines {
         "This would leave nothing filling:"
     };
     lines.spaced(said);
-    for one in leaves {
+    for one in leaves.iter().filter(|one| one.instead.is_none()) {
         lines.put(format!("  {} — asked for by {}", one.capability, one.by));
     }
     lines

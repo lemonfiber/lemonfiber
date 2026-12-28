@@ -78,6 +78,7 @@ fn an_ask_in_an_api_no_upstream_talks_is_unfilled_naming_the_api() {
             capability: "library.curate".to_owned(),
             native: Some(lemonfiber_manifest::container::Apis::one("sabnzbd")),
             files: None,
+            instead: None,
             media_types: Vec::new(),
         }]
     );

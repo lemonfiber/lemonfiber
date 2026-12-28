@@ -11,6 +11,7 @@
 //! reach rather than a missing feature.
 
 mod asking;
+mod bind;
 mod built;
 mod criticality;
 mod evidence;
@@ -26,6 +27,7 @@ use crate::conforming::nonconforming;
 use crate::{is_compatible, Failure, SUPPORTED_SCHEMA_VERSIONS};
 
 pub use asking::Ask;
+pub use bind::Bind;
 pub use built::BuiltOn;
 pub use criticality::Criticality;
 pub use evidence::{
@@ -298,6 +300,11 @@ pub struct Service {
     /// where other services reach that upstream directly rather than through the adapter.
     #[serde(default)]
     pub native: Option<String>,
+    /// The media servers this service's upstream signs a household in through, by the name
+    /// each declares as its `native`: declared only on a service that provides
+    /// `request.intake`, and read before the household agrees to another media server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signs_in_through: Option<Vec<String>>,
     /// The id of the stack's own service this service moves in place of, which is its own
     /// id: it keeps that service's container, configuration and data, and may take its
     /// port and the name the proxy answers for it.
@@ -516,32 +523,6 @@ pub struct Requires {
     /// What lemonfiber must offer for this plugin to be installable.
     #[serde(default)]
     pub capabilities: Vec<String>,
-}
-
-/// Which tier a plugin's port is published on.
-///
-/// A tier, not an address. lemonfiber renders it to an address exactly as it does for
-/// a bundled service, so the two-tier policy stays a property of the system rather
-/// than a request the plugin makes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-#[schemars(rename = "PluginBind")]
-pub enum Bind {
-    /// Reachable only from the host.
-    Loopback,
-    /// Reachable from the local network.
-    Lan,
-    /// Published on the host's loopback alone, and reached by the household by name through
-    /// the stack's proxy.
-    Proxied,
-}
-
-impl Bind {
-    /// Whether the household reaches a service on this tier by name, through the proxy.
-    #[must_use]
-    pub const fn routed(self) -> bool {
-        matches!(self, Self::Lan | Self::Proxied)
-    }
 }
 
 mod speaking;

@@ -146,6 +146,7 @@ fn a_plugins_ask_nothing_fills_is_reported_naming_the_plugins_service() {
             files: None,
             by: "subfinder".to_owned(),
             capability: "subtitles.fetch".to_owned(),
+            instead: None,
             media_types: Vec::new(),
         }])
     );
@@ -288,6 +289,7 @@ fn an_address_narrowed_to_a_medium_is_settled_shown_and_reported_unfilled_as_an_
             capability: "library.curate".to_owned(),
             native: None,
             files: Some("music".to_owned()),
+            instead: None,
             media_types: Vec::new(),
         }]
     );

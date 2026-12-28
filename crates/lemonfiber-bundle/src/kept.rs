@@ -7,7 +7,8 @@ use crate::assembly::{services, stacked};
 use crate::{Held, Stage};
 
 /// The fields of an installed part's service its stack service does not carry: the API its
-/// adapter speaks to it in, which only the plugin's adapter reads, the contracts it speaks
+/// adapter speaks to it in, which only the plugin's adapter reads, the media servers it signs
+/// a household in through, which only a choice of filler reads, the contracts it speaks
 /// itself and the port it speaks them on, which only the plugin's install reaches, the
 /// upstream image it is built on, which only the plugin's install holds its provenance to,
 /// the sibling it runs beside, the siblings it joins, those keeping its accounts and the one
@@ -15,8 +16,9 @@ use crate::{Held, Stage};
 /// from, which only the plugin's dashboard is given, and what only a recording of it reads:
 /// what stands in for the hosts it asks, the certificates it trusts them by, what it is
 /// given, sends and answers there.
-pub const PLUGIN_ONLY: [&str; 16] = [
+pub const PLUGIN_ONLY: [&str; 17] = [
     "native",
+    "signs_in_through",
     "speaks",
     "contract",
     "built_on",

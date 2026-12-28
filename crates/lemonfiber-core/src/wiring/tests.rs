@@ -27,7 +27,7 @@ fn stack() -> Option<Manifest> {
 }
 
 /// A manifest of exactly what a case is about, so nothing else can settle it.
-fn written(body: &str) -> Option<Manifest> {
+pub(in crate::wiring) fn written(body: &str) -> Option<Manifest> {
     let text = format!(
         "schema_version = 1\nstack_version = \"0.1.0\"\nmin_cli_version = \"0.1.0\"\n{body}"
     );
@@ -35,7 +35,7 @@ fn written(body: &str) -> Option<Manifest> {
 }
 
 /// A service declaring what it provides, and nothing else that matters here.
-fn service(id: &str, provides: &str) -> String {
+pub(in crate::wiring) fn service(id: &str, provides: &str) -> String {
     format!(
         "\n[[service]]\nid = \"{id}\"\nname = \"{id}\"\nprofile = \"p\"\nimage = \"i\"\n\
          tag = \"1\"\ncriticality = \"core\"\nlicense = \"MIT\"\nupstream = \"u\"\n\
@@ -307,6 +307,7 @@ fn an_ask_nothing_fills_names_what_asked_for_it() {
             files: None,
             by: "asker".to_owned(),
             capability: "media.serve".to_owned(),
+            instead: None,
             media_types: Vec::new(),
         }])
     );
@@ -705,6 +706,7 @@ fn plugin_filling(plugin: &str, service: &str, capability: &str) -> crate::plugi
             fronts: None,
             upstream: std::collections::BTreeMap::new(),
             native: None,
+            signs_in_through: None,
             replaces: None,
             shape: None,
             asks: Vec::new(),

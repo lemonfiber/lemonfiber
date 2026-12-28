@@ -471,6 +471,7 @@ pub fn unfilled(wired: &[Wired]) -> Vec<Unfilled> {
                 capability: capability.clone(),
                 native: native.clone(),
                 files: files.clone(),
+                instead: None,
                 media_types: media_types.clone(),
             }),
             _ => None,

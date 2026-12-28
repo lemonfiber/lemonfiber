@@ -74,6 +74,7 @@ fn placed(service: &str, default: Option<&str>) -> Placed {
         fronts: None,
         upstream: std::collections::BTreeMap::new(),
         native: None,
+        signs_in_through: None,
         replaces: None,
         shape: None,
         asks: Vec::new(),

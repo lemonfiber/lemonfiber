@@ -17,6 +17,12 @@ impl Apis {
         Self(vec![name.to_owned()])
     }
 
+    /// Any of `names`.
+    #[must_use]
+    pub fn of(names: &[String]) -> Self {
+        Self(names.to_vec())
+    }
+
     /// Every API named, in the order they were written.
     #[must_use]
     pub fn names(&self) -> &[String] {

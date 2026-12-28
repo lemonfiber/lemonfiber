@@ -125,6 +125,7 @@ fn read(placed: &Placed) -> Read<'_> {
         fronts,
         upstream: _,
         native: _,
+        signs_in_through: _,
         replaces,
         shape: _,
         asks: _,
