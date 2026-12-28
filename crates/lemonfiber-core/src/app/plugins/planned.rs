@@ -180,8 +180,7 @@ pub(crate) fn beside(register: &Register, installed: &Installed) -> Vec<Installe
 /// `register` with each of `parts` in place of any version of it.
 fn holding(mut register: Register, parts: &[Installed]) -> Register {
     for part in parts {
-        register.forget(&part.plugin);
-        let _ = register.record(part.clone());
+        register.replace(part.clone());
     }
     register
 }
