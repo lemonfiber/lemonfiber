@@ -3,7 +3,7 @@
 //! A test holds a [`Scratch`], or hands it to the context it builds, and the directory
 //! goes when the last holder is done with it. Every directory a process asks for sits in
 //! one directory of that process's own, and the first ask in each process sweeps every
-//! other process's directory that has gone [`STALE`].
+//! other process's directory that has gone `STALE`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Once;

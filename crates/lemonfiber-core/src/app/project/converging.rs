@@ -196,13 +196,20 @@ fn unhanded(container: &Container, one: &Wanted, displaced: &[String]) -> bool {
 
 /// Each of `services` running now, and every service running inside the network of one of
 /// them: what stops where they stop, and starts where they start again.
-pub(crate) async fn running_with_insiders(ctx: &Ctx, services: &[String]) -> Vec<String> {
+///
+/// # Errors
+///
+/// Why what runs could not be read.
+pub(crate) async fn running_with_insiders(
+    ctx: &Ctx,
+    services: &[String],
+) -> Result<Vec<String>, String> {
     let up: Vec<Container> = ctx
         .seams
         .engine
         .list(&ctx.settings.project)
         .await
-        .unwrap_or_default()
+        .map_err(|why| crate::settings::unread(&why))?
         .into_iter()
         .filter(running)
         .collect();
@@ -211,7 +218,7 @@ pub(crate) async fn running_with_insiders(ctx: &Ctx, services: &[String]) -> Vec
         .map(|container| container.service.clone())
         .filter(|service| services.contains(service))
         .collect();
-    with_insiders(&read(ctx), &up, named).into_iter().collect()
+    Ok(with_insiders(&read(ctx), &up, named).into_iter().collect())
 }
 
 /// What the project as written beneath the project directory wants of each service it

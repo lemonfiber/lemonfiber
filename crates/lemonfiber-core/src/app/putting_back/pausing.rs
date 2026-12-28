@@ -35,7 +35,9 @@ pub(super) async fn halted(
 }
 
 /// What `put` came to once each of `stopped` runs again, with each running service whose
-/// secrets file it wrote restarted; each that did not come up named with what starts it.
+/// secrets file it wrote restarted; each that did not come up, or is not known to run on what
+/// was written, named with what starts it. Where it is `ending` an access, a service whose data
+/// location is not there is left stopped.
 ///
 /// # Errors
 ///
@@ -43,30 +45,60 @@ pub(super) async fn halted(
 pub(super) async fn brought_back(
     ctx: &Ctx,
     put: Result<(Reversal, Vec<String>), Box<Problem>>,
-    stopped: &[String],
+    (stopped, ending): (&[String], bool),
     noted: Vec<Noted>,
 ) -> Result<Reversal, Box<Problem>> {
     let readers = put
         .as_ref()
         .map_or(&[][..], |(_, readers)| readers.as_slice());
-    let mut services = crate::settings::running(ctx, readers).await;
+    let running = crate::settings::running(ctx, readers).await;
+    let unseen: Vec<Noted> = running
+        .as_ref()
+        .err()
+        .into_iter()
+        .flat_map(|why| {
+            readers
+                .iter()
+                .filter(|service| !stopped.contains(service))
+                .map(|service| Noted {
+                    because: format!("{service}: {}", crate::settings::unseen(service, why)),
+                    target: service.clone(),
+                })
+        })
+        .collect();
+    let mut services = running.unwrap_or_default();
     services.retain(|service| !stopped.contains(service));
     services.extend(stopped.iter().cloned());
-    let down: Vec<Noted> = if services.is_empty() {
-        Vec::new()
+    let (services, away) = if ending {
+        crate::settings::left_stopped(ctx, &services, stopped).await
     } else {
-        crate::settings::resumed(ctx, &services, stopped)
+        (services, Vec::new())
+    };
+    let stopped: Vec<String> = stopped
+        .iter()
+        .filter(|service| services.contains(service))
+        .cloned()
+        .collect();
+    let mut down: Vec<Noted> = away
+        .into_iter()
+        .map(|(service, why)| Noted {
+            because: format!("{service}: {why}"),
+            target: service,
+        })
+        .collect();
+    if !services.is_empty() {
+        let unrisen = crate::settings::resumed(ctx, &services, &stopped)
             .await
             .into_iter()
             .map(|(service, why)| Noted {
                 because: format!("{service}: {}", crate::settings::unrisen(&service, &why)),
                 target: service,
-            })
-            .collect()
-    };
+            });
+        down.extend(unrisen);
+    }
     match put {
         Ok((reversal, _)) => Ok(Reversal {
-            noted: noted.into_iter().chain(down).collect(),
+            noted: noted.into_iter().chain(down).chain(unseen).collect(),
             ..reversal
         }),
         Err(problem) if down.is_empty() => Err(problem),

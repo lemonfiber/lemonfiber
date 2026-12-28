@@ -41,9 +41,11 @@ use super::Ctx;
 mod absent;
 mod bringing_back;
 mod reversing;
-use reversing::{still_running, uninstalled, unupdated};
+pub(crate) use reversing::still_running;
+use reversing::{uninstalled, unupdated};
 mod demanding;
 mod proving;
+pub(crate) use proving::removed as containers_off;
 // Asking the stack's own checks what they make of the machine, before the writes and
 // again after them. Apart from the proving because the two answer different
 // questions: one asks the plugin whether it works, the other asks the stack whether

@@ -338,8 +338,7 @@ pub(crate) async fn revoke(
     after.regrant(plugin, &grant, false);
     super::super::record::keep(super::kept_at(ctx).as_deref(), &after)?;
     crate::settings::files::reread_now(ctx, &crate::plugin::Holding::Withheld)?;
-    let running = crate::settings::running(ctx, &revoked.restarts).await;
-    revoked.unrestarted = crate::settings::restarted(ctx, &running).await;
+    revoked.unrestarted = crate::settings::restarted_or_left_stopped(ctx, &revoked.restarts).await;
     revoked.ended = true;
     Ok((revoked, after))
 }
@@ -402,7 +401,8 @@ pub(crate) async fn grant(
         return Ok((given, held));
     }
     let running = crate::settings::running(ctx, &given.restarts).await;
-    super::super::engine::grounded::over(ctx, &running).await?;
+    let starting = running.as_ref().unwrap_or(&given.restarts);
+    super::super::engine::grounded::over(ctx, starting).await?;
     let stamp = ctx.stamp();
     let grant = Grant {
         at: Some(stamp),
@@ -413,7 +413,7 @@ pub(crate) async fn grant(
     after.regrant(plugin, &grant, true);
     super::super::record::keep(super::kept_at(ctx).as_deref(), &after)?;
     crate::settings::files::reread_now(ctx, &crossing_as(ctx, &stack, &after, &grant))?;
-    given.unrestarted = crate::settings::restarted(ctx, &running).await;
+    given.unrestarted = crate::settings::restarted_where_running(ctx, &given.restarts).await;
     given.grant = Granted::of(plugin, &grant);
     given.given = true;
     Ok((given, after))

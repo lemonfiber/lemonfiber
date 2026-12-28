@@ -119,9 +119,31 @@ async fn waited(
 ///
 /// As [`grounded`].
 pub(crate) async fn once(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    if ctx.dry_run {
+        Ok(())
+    } else {
+        now(ctx).await
+    }
+}
+
+/// Whether the data location is there now, on a rehearsal as on any run.
+async fn now(ctx: &Ctx) -> Result<(), Box<Problem>> {
     match ctx.settings.data_root.as_deref() {
-        Some(root) if !ctx.dry_run => present(ctx, root).await,
-        _ => Ok(()),
+        Some(root) => present(ctx, root).await,
+        None => Ok(()),
+    }
+}
+
+/// What [`over`] would answer a real run, for a rehearsal to say.
+///
+/// # Errors
+///
+/// As [`grounded`].
+pub(crate) async fn would(ctx: &Ctx, services: &[String]) -> Result<(), Box<Problem>> {
+    if mounted_by(ctx, services) {
+        now(ctx).await
+    } else {
+        Ok(())
     }
 }
 
@@ -170,22 +192,28 @@ pub(crate) async fn over_a_plugin(
     }
 }
 
-/// Whether one of `services` mounts the data location, as an installed plugin or the stack
-/// declares it. One neither declares is taken to.
+/// Whether one of `services` mounts the data location.
 fn mounted_by(ctx: &Ctx, services: &[String]) -> bool {
+    !mounting(ctx, services).is_empty()
+}
+
+/// Each of `services` that mounts the data location, as an installed plugin or the stack
+/// declares it. One neither declares is taken to.
+pub(crate) fn mounting(ctx: &Ctx, services: &[String]) -> Vec<String> {
     let register = crate::app::plugins::read_or_empty(ctx);
     let manifest = ctx.stack.manifest().ok();
-    services.iter().any(|id| {
+    let mounts = |id: &&String| {
         let brought = (register.installed().iter())
             .flat_map(|one| &one.services)
-            .find(|placed| placed.service == *id)
+            .find(|placed| placed.service == **id)
             .map(|placed| placed.takes_data);
         let shipped = (manifest.iter())
             .flat_map(|manifest| &manifest.services)
-            .find(|service| service.id == *id)
+            .find(|service| service.id == **id)
             .map(|service| service.takes_data);
         brought.or(shipped).unwrap_or(true)
-    })
+    };
+    services.iter().filter(mounts).cloned().collect()
 }
 
 /// Whether the location is there now, or at least readable enough not to be an absence, and

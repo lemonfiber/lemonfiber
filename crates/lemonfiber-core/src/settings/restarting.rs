@@ -2,17 +2,40 @@ use std::collections::BTreeSet;
 
 use crate::app::Ctx;
 use crate::model::{FirstStart, Unran};
-use crate::ports::docker::Lifecycle;
+use crate::ports::docker::{Failure, Lifecycle};
 use crate::stack::compose::Action;
 
-pub(crate) async fn running(ctx: &Ctx, services: &[String]) -> Vec<String> {
+/// What is said where the engine would not say what runs.
+pub(crate) fn unread(why: &Failure) -> String {
+    format!("what runs could not be read: {why}")
+}
+
+/// What is said of `service`, whose file a new value was written into, where `why` it is not
+/// known whether it runs on the old one.
+pub(crate) fn unseen(service: &str, why: &str) -> String {
+    format!(
+        "it may still run on the old value: {why}; {} up --service {service} starts it on the \
+         new one",
+        crate::PRODUCT
+    )
+}
+
+/// Each of `services` running now.
+///
+/// # Errors
+///
+/// Why what runs could not be read.
+pub(crate) async fn running(ctx: &Ctx, services: &[String]) -> Result<Vec<String>, String> {
     if services.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
-        return Vec::new();
-    };
-    services
+    let containers = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .map_err(|why| unread(&why))?;
+    Ok(services
         .iter()
         .filter(|service| {
             containers.iter().any(|container| {
@@ -20,7 +43,81 @@ pub(crate) async fn running(ctx: &Ctx, services: &[String]) -> Vec<String> {
             })
         })
         .cloned()
-        .collect()
+        .collect())
+}
+
+/// Why each of `services` running now could not be brought up again on the project a change
+/// wrote, or was not since what runs could not be read, where either is so.
+pub(crate) async fn restarted_where_running(ctx: &Ctx, services: &[String]) -> Option<String> {
+    match running(ctx, services).await {
+        Ok(running) => restarted(ctx, &running).await,
+        Err(why) => Some(why),
+    }
+}
+
+/// [`restarted_where_running`], for services an access was taken from: one whose data location
+/// is not there is stopped instead and left stopped, since it would go on with what was taken.
+pub(crate) async fn restarted_or_left_stopped(ctx: &Ctx, services: &[String]) -> Option<String> {
+    let running = match running(ctx, services).await {
+        Ok(running) => running,
+        Err(why) => return Some(why),
+    };
+    let (starting, down) = left_stopped(ctx, &running, &[]).await;
+    let said: Vec<String> = restarted(ctx, &starting)
+        .await
+        .into_iter()
+        .chain(
+            down.iter()
+                .map(|(service, why)| format!("{service}: {why}")),
+        )
+        .collect();
+    (!said.is_empty()).then(|| said.join("; "))
+}
+
+/// Each of `services` that may start, and each that may not since the data location it mounts
+/// is not there, with what is said of it: stopped now, but for each of `stopped`, which is
+/// already.
+pub(crate) async fn left_stopped(
+    ctx: &Ctx,
+    services: &[String],
+    stopped: &[String],
+) -> (Vec<String>, Vec<(String, String)>) {
+    let mounting = crate::app::engine::grounded::mounting(ctx, services);
+    let Err(refused) = crate::app::engine::grounded::over(ctx, &mounting).await else {
+        return (services.to_vec(), Vec::new());
+    };
+    let (down, standing): (Vec<String>, Vec<String>) = mounting
+        .into_iter()
+        .partition(|service| stopped.contains(service));
+    let kept = if standing.is_empty() {
+        Ok(())
+    } else {
+        paused(ctx, &standing).await
+    };
+    let starting = services
+        .iter()
+        .filter(|service| !down.contains(service) && !standing.contains(service))
+        .cloned()
+        .collect();
+    let left = |service: String| {
+        let said = format!(
+            "it is stopped, and stays so: {}; {} up --service {service} starts it once that is \
+             put right",
+            refused.summary,
+            crate::PRODUCT
+        );
+        (service, said)
+    };
+    let mut said: Vec<(String, String)> = down.into_iter().map(left).collect();
+    said.extend(standing.into_iter().map(|service| match &kept {
+        Ok(()) => left(service),
+        Err(why) => {
+            let why = format!("{}, and it could not be stopped: {why}", refused.summary);
+            let unseen = unseen(&service, &why);
+            (service, unseen)
+        }
+    }));
+    (starting, said)
 }
 
 pub(crate) async fn listed(ctx: &Ctx) -> Vec<String> {

@@ -31,6 +31,9 @@ use crate::ports::filesystem::{Beneath, Readable};
 use crate::seed::State;
 use crate::wiring::{Filler, Fillers};
 
+mod reading;
+use reading::{over, read_anew};
+
 /// Where a rehearsal says a minted secret's new value is written beside the starting files
 /// that name it.
 const BESIDE: &str = "the service's secrets file and its adapter's upstream.json";
@@ -66,6 +69,16 @@ pub(crate) struct Amid<'a> {
     pub(crate) fillers: &'a Fillers,
 }
 
+/// What replacing a secret does where a service it has to start again mounts a data location
+/// that is not there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Away {
+    /// Nothing is replaced, and the old value stays in force.
+    Refuses,
+    /// It is replaced, since an access ends with it, and the service is left stopped.
+    LeavesStopped,
+}
+
 /// Replace the minted secret `secret` of `installed` with a fresh value, everywhere it is
 /// written and in every copy another service holds, and restart what reads it.
 pub(super) async fn rotate(
@@ -78,7 +91,7 @@ pub(super) async fn rotate(
     if ctx.dry_run {
         return would_rotate(held, &replacing(ctx, installed, &secret.id).await);
     }
-    replaced(ctx, &held.name, installed, secret, amid).await
+    replaced(ctx, &held.name, installed, secret, (amid, Away::Refuses)).await
 }
 
 /// What a rehearsal says about replacing `installed`'s minted `secret`: each service it
@@ -114,7 +127,15 @@ async fn replacing(ctx: &Ctx, installed: &Installed, secret: &str) -> String {
         .unwrap_or_default();
     let (owners, mut written): (Vec<String>, Vec<String>) = naming.into_iter().unzip();
     written.push(BESIDE.to_owned());
-    let stopping = crate::app::project::running_with_insiders(ctx, &owners).await;
+    let stopping = match crate::app::project::running_with_insiders(ctx, &owners).await {
+        Ok(stopping) => stopping,
+        Err(why) => {
+            return format!("a real run would replace nothing, since {why}. Nothing was replaced.")
+        }
+    };
+    if let Err(why) = over(ctx, installed, secret, &stopping).await {
+        return format!("a real run would replace nothing, since {why}. Nothing was replaced.");
+    }
     let stopped = if stopping.is_empty() {
         String::new()
     } else {
@@ -146,7 +167,7 @@ pub(crate) async fn reminted(ctx: &Ctx, filler: &Filler, amid: &Amid<'_>) -> Opt
                 .map(|one| (owner, one))
         })?;
     let name = format!("{plugin} {}", secret.id);
-    Some(replaced(ctx, &name, installed, secret, amid).await)
+    Some(replaced(ctx, &name, installed, secret, (amid, Away::LeavesStopped)).await)
 }
 
 /// The replacement itself, reported as `name`.
@@ -155,7 +176,7 @@ async fn replaced(
     name: &str,
     installed: &Installed,
     declared: &Secret,
-    amid: &Amid<'_>,
+    (amid, away): (&Amid<'_>, Away),
 ) -> Rotation {
     let secret = declared.id.as_str();
     let refused = |detail: String| Rotation::stopped(name, Settled::Refused { detail });
@@ -170,7 +191,7 @@ async fn replaced(
         return refused(crate::plugin::seeding::UNMINTED.to_owned());
     };
     let kept_at = (stack.as_path(), kept.as_path());
-    let (files, stopped) = match readied(ctx, installed, kept_at, (secret, &value)).await {
+    let (files, stopped) = match readied(ctx, installed, kept_at, (secret, &value), away).await {
         Ok(readied) => readied,
         Err(detail) => return refused(detail),
     };
@@ -188,20 +209,38 @@ async fn replaced(
         .collect();
     let setting = crate::settings::named(&installed.plugin, secret);
     let (readers, unwritten) = read_anew(ctx, installed, &setting);
-    consumers.extend(
-        readers
-            .iter()
-            .map(|service| reached(service, unwritten.clone())),
-    );
+    let running = crate::settings::running(ctx, &readers).await;
+    consumers.extend(readers.iter().map(|service| match (&unwritten, &running) {
+        (None, Err(why)) if !stopped.contains(service) => {
+            Propagation::pending(service, &crate::settings::unseen(service, why))
+        }
+        _ => reached(service, unwritten.clone()),
+    }));
     consumers.extend(handed(ctx, installed, &stack, secret));
     let unreached: Vec<String> = consumers
         .iter()
         .filter(|one| matches!(one.reach, Reach::Failed { .. }))
         .map(|one| one.consumer.clone())
         .collect();
-    let mut services = crate::settings::running(ctx, &readers).await;
+    let mut services = running.unwrap_or_default();
     services.retain(|service| !stopped.contains(service));
     services.extend(stopped.iter().cloned());
+    let down = match away {
+        Away::Refuses => Vec::new(),
+        Away::LeavesStopped => {
+            let (starting, down) = crate::settings::left_stopped(ctx, &services, &stopped).await;
+            services = starting;
+            down
+        }
+    };
+    let stopped: Vec<String> = stopped
+        .into_iter()
+        .filter(|service| services.contains(service))
+        .collect();
+    consumers.extend(
+        down.iter()
+            .map(|(service, why)| Propagation::pending(service, why)),
+    );
     for (service, why) in crate::settings::resumed(ctx, &services, &stopped).await {
         consumers.push(Propagation::pending(
             &service,
@@ -214,10 +253,10 @@ async fn replaced(
         return Rotation::landed(name, &fingerprint(&value), consumers);
     }
     let detail = format!(
-        "the new value is held, but what {} reads it from could not be written; {} \
-         credentials rotate {name} writes a fresh one everywhere it is read",
+        "the new value is held, but what {} reads it from could not be written; \
+         {} writes a fresh one everywhere it is read",
         unreached.join(", "),
-        crate::PRODUCT
+        crate::plugin::rotate_command(&setting)
     );
     Rotation::unreached(name, &detail, consumers)
 }
@@ -241,10 +280,14 @@ async fn readied(
     installed: &Installed,
     (stack, kept): (&Path, &Path),
     (secret, value): (&str, &str),
+    away: Away,
 ) -> Result<(Vec<Rewritten>, Vec<String>), String> {
     let found = rewritten(ctx, installed, stack, kept, secret, value)?;
     let owners: Vec<String> = found.iter().map(|(service, ..)| service.clone()).collect();
-    let stopped = crate::app::project::running_with_insiders(ctx, &owners).await;
+    let stopped = crate::app::project::running_with_insiders(ctx, &owners).await?;
+    if away == Away::Refuses {
+        over(ctx, installed, secret, &stopped).await?;
+    }
     if stopped.is_empty() {
         held_anew(ctx, installed, (secret, value), &found)?;
         return Ok((found, stopped));
@@ -275,22 +318,6 @@ async fn readied(
                 .join("; "))
         }
     }
-}
-
-/// Every secrets file on this machine reading `setting` out of the secret store, written
-/// again with what it holds now: the services they are of, and why they could not be
-/// written where they could not.
-fn read_anew(ctx: &Ctx, installed: &Installed, setting: &str) -> (Vec<String>, Option<String>) {
-    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
-    let beside: Vec<Installed> = crate::app::plugins::read(ctx)
-        .map(|register| register.installed().to_vec())
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|one| one.plugin != installed.plugin)
-        .chain(std::iter::once(installed.clone()))
-        .collect();
-    let resolved = crate::settings::Resolved::of(ctx, manifest.as_ref(), &beside);
-    crate::settings::run::reread_by(ctx, &Holding::Store(setting.to_owned()), &beside, &resolved)
 }
 
 /// Every other service holding a copy of the key of the service `of`, each given the new

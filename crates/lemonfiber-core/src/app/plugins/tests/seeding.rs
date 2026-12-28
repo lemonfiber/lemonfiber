@@ -439,6 +439,7 @@ fn nothing_is_minted_where_the_secret_store_cannot_be_written() {
 }
 
 mod carrying;
+mod leaving;
 mod proven;
 mod rehearsing;
 mod replacing;

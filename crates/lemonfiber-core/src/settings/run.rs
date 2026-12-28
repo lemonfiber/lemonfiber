@@ -188,6 +188,41 @@ pub(crate) async fn reached(
     restarted_with(ctx, &services, unwritten).await
 }
 
+/// Every service whose secrets file reads `holding`.
+pub(crate) fn read_by(
+    ctx: &Ctx,
+    holding: &Holding,
+    installed: &[Installed],
+    resolved: &Resolved,
+) -> Vec<String> {
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    super::files::every_file(manifest.as_ref(), installed, resolved)
+        .into_iter()
+        .filter(|(_, _, variables)| {
+            variables
+                .iter()
+                .any(|variable| variable.holding == *holding)
+        })
+        .map(|(service, _, _)| service)
+        .collect()
+}
+
+/// Every service of the stack and of what is installed whose secrets file reads the
+/// credential `setting` crosses under.
+pub(crate) fn crossed_by(ctx: &Ctx, setting: &str) -> Vec<String> {
+    let Ok(register) = crate::app::plugins::read(ctx) else {
+        return Vec::new();
+    };
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    let resolved = Resolved::of(ctx, manifest.as_ref(), register.installed());
+    read_by(
+        ctx,
+        &Holding::Crossing(setting.to_owned()),
+        register.installed(),
+        &resolved,
+    )
+}
+
 /// Every service whose secrets file reads `holding`, each such file written again with
 /// what is held now, and why they could not be written where they could not.
 pub(crate) fn reread_by(
@@ -196,19 +231,11 @@ pub(crate) fn reread_by(
     installed: &[Installed],
     resolved: &Resolved,
 ) -> (Vec<String>, Option<String>) {
-    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
-    let services: Vec<String> = super::files::every_file(manifest.as_ref(), installed, resolved)
-        .into_iter()
-        .filter(|(_, _, variables)| {
-            variables
-                .iter()
-                .any(|variable| variable.holding == *holding)
-        })
-        .map(|(service, _, _)| service)
-        .collect();
+    let services = read_by(ctx, holding, installed, resolved);
     if services.is_empty() {
         return (services, None);
     }
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
     let unwritten = super::files::reread(ctx, manifest.as_ref(), installed, resolved, holding)
         .err()
         .map(|why| why.to_string());
@@ -226,7 +253,7 @@ pub(crate) async fn restarted_with(
     if services.is_empty() {
         return Vec::new();
     }
-    let running = restarting::running(ctx, services).await;
+    let running = restarting::running(ctx, services).await.unwrap_or_default();
     let unrestarted = match unwritten {
         Some(_) => None,
         None => restarting::restarted(ctx, &running).await,

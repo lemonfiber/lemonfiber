@@ -21,7 +21,7 @@ const ASKING_THROUGH: [(&str, &str); 1] = [("app/plugins/proving.rs", "readied("
 
 /// Each start that asks at a moment of its own, with what it asks and the first thing it
 /// does that a refusal has to come before.
-const BEFORE: [(&str, &str, &str); 9] = [
+const BEFORE: [(&str, &str, &str); 11] = [
     (
         "app/engine/switch.rs",
         "grounded::once(",
@@ -34,7 +34,7 @@ const BEFORE: [(&str, &str, &str); 9] = [
     ),
     (
         "app/putting_back.rs",
-        "grounded::once(",
+        "running::unstartable(",
         "halted(ctx, changes, run",
     ),
     (
@@ -48,6 +48,16 @@ const BEFORE: [(&str, &str, &str); 9] = [
         "writing::networked(",
     ),
     ("wiring/run.rs", "grounded::over(", "writing::networked("),
+    (
+        "app/credentials.rs",
+        "unstartable(ctx, found",
+        "certifying::rotate(",
+    ),
+    (
+        "app/credentials/minting.rs",
+        "away == Away::Refuses",
+        "held_anew(ctx, installed",
+    ),
     (
         "app/plugins/granting.rs",
         "grounded::over(",

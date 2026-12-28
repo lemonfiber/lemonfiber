@@ -375,6 +375,9 @@ async fn weighed(ctx: &Ctx, held: &EnvFile, key: &str, value: &str, confirmed: b
     if let Some(why) = allowed::refusal(ctx, held, key, value).await {
         return review.blocked(why);
     }
+    if let Some(why) = unseen(ctx, key).await {
+        return review.blocked(why);
+    }
     // What the change comes to on this machine — where the library would land, what
     // is still coming down, what was edited underneath, what it opens and keeps —
     // worked out for a staged proposal as well as one about to land. A review that
@@ -389,6 +392,23 @@ async fn weighed(ctx: &Ctx, held: &EnvFile, key: &str, value: &str, confirmed: b
         Proving::Unreadable(why) => review.blocked(why),
         Proving::Replacement(replacement) => answered(ctx, review, &replacement).await,
     }
+}
+
+/// Why the credential of a service held under `key` may not be replaced: what runs, which may
+/// be running on it, could not be read.
+async fn unseen(ctx: &Ctx, key: &str) -> Option<String> {
+    if !crate::settings::legacy::of_a_service(key)
+        || super::targets::stored_secret(ctx, key).is_none()
+    {
+        return None;
+    }
+    let unread = super::project::running_with_insiders(ctx, &[])
+        .await
+        .err()?;
+    Some(format!(
+        "{unread}, so what still runs on the value in force cannot be told; start the container \
+         engine and enter it again"
+    ))
 }
 
 /// The proposal once the live service has answered about the replacement.

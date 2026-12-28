@@ -4,7 +4,7 @@
 //! the greeting, send each command and read its reply, hand the lines back. No
 //! decisions — reading the reply codes into an outcome belongs above the port,
 //! where a fake stands in for this. The socket is confined here, and the TLS it is
-//! wrapped in is [`crate::tls`]'s.
+//! wrapped in is `crate::tls`'s.
 
 use std::sync::Arc;
 use std::time::Duration;

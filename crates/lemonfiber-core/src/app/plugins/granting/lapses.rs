@@ -116,8 +116,9 @@ pub(crate) fn removed_with(
 
 /// End each of `ending`, journalled under its plugin's operation at `stamp`, with the record
 /// beside `after` written without them, every secrets file that read one written again and
-/// each plugin's services that read one restarted. Answers what each end leaves, and why
-/// services did not restart where they did not.
+/// each plugin's services that read one restarted, or left stopped where the data location one
+/// mounts is not there. Answers what each end leaves, and why services did not restart where
+/// they did not.
 ///
 /// # Errors
 ///
@@ -141,8 +142,7 @@ pub(crate) async fn ended(
     }
     crate::app::record::keep(crate::app::plugins::kept_at(ctx).as_deref(), after)?;
     crate::settings::files::reread_now(ctx, &Holding::Withheld)?;
-    let running = crate::settings::running(ctx, &restarts).await;
-    let unrestarted = crate::settings::restarted(ctx, &running).await;
+    let unrestarted = crate::settings::restarted_or_left_stopped(ctx, &restarts).await;
     Ok((
         ending
             .iter()

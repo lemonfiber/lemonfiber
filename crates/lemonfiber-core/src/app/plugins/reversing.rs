@@ -66,9 +66,9 @@ pub(super) async fn reversing(
 ) -> Reversal {
     let off = super::proving::removed(ctx, would, stack).await;
     super::super::project::picturing::cleared(ctx, would);
-    let mut back = super::super::putting_back::undo(ctx, Some(stamp))
+    let mut back = super::super::putting_back::unwound(ctx, stamp)
         .await
-        .unwrap_or_default();
+        .unwrap_or_else(|refused| unreversed(would, *refused));
     if !off {
         back.left.push(still_running(&would.plugin));
     }
@@ -80,8 +80,26 @@ pub(super) async fn reversing(
     back
 }
 
+/// What a reversal of `would` that was `refused` came to: nothing to put back where its run
+/// wrote nothing, and otherwise what stands of it, with why.
+fn unreversed(would: &Installed, refused: crate::error::Problem) -> Reversal {
+    let wrote = refused.code != crate::error::codes::undo::NO_SUCH_RUN;
+    let said: Vec<String> = [refused.meaning]
+        .into_iter()
+        .chain(refused.detail)
+        .collect();
+    let standing = Left {
+        target: would.plugin.clone(),
+        because: format!("it could not be put back whole: {}", said.join(" ")),
+    };
+    Reversal {
+        left: wrote.then_some(standing).into_iter().collect(),
+        ..Reversal::default()
+    }
+}
+
 /// What a reversal leaves standing where `plugin`'s container would not come off.
-pub(super) fn still_running(plugin: &str) -> Left {
+pub(crate) fn still_running(plugin: &str) -> Left {
     Left {
         target: plugin.to_owned(),
         because: "its container could not be taken off the machine, so it may still be \
