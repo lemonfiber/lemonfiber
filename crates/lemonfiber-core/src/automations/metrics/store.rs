@@ -112,8 +112,13 @@ pub(super) fn days_between(
 /// Whether the store can be written: a file put in it and taken away again.
 pub(super) fn writable(store: &Path) -> bool {
     let probe = store.join(PROBE);
-    let written = lemonfiber_platform::fs::private_directory(store, true).is_ok()
-        && lemonfiber_platform::fs::write_owner_only(&probe, b"").is_ok();
+    let made = lemonfiber_platform::fs::private_directory(store, true);
+    let _ = std::fs::remove_file(&probe);
+    let written = made
+        .and_then(|()| {
+            lemonfiber_platform::fs::created(&probe, lemonfiber_platform::fs::OWNER_FILE)
+        })
+        .is_ok();
     let _ = std::fs::remove_file(&probe);
     written
 }
