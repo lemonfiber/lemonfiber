@@ -129,9 +129,8 @@ pub(crate) async fn update(
 
     // Said after the last thing that can still refuse and before the first thing that
     // stops, so the sentence is never about a stop that did not happen.
-    ctx.narrator
-        .say(&stopping(&was, &would, &account.interrupts))
-        .await;
+    let saying = stopping(&was, &would, &account.interrupts);
+    ctx.narrator.say(&saying).await;
 
     // The installed version comes off. Where its containers will not, nothing else has
     // been touched yet, and that is the last point at which that can be said.
