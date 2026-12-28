@@ -6,21 +6,12 @@ permissions:
   contents: read
   actions: read
 jobs:
-  floor:
-    name: a small disk
+  legacy:
+    name: the old ways to sign in, put back
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cd probe && python3 floor.py 1 1
-  cache:
-    name: converting beside an empty cache
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: cd probe && python3 emptycache.py 300 40
+      - run: cd probe && python3 legacy.py 40 4
