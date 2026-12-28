@@ -25,6 +25,7 @@
 
 mod allowing;
 pub(crate) mod declining;
+pub(crate) mod itself;
 pub(crate) mod joining;
 mod offering;
 mod refusals;
@@ -73,6 +74,7 @@ pub(crate) async fn offer(
     // different person: offering `ana ` beside `ana` makes a second account that
     // reads identically in every list either of them appears in.
     let name = name.trim().to_owned();
+    refused_where_it_signs_in_itself(ctx).await?;
     let Reaching {
         server,
         reachable,
@@ -180,6 +182,20 @@ pub(crate) async fn offer(
         linked,
         applied,
     })
+}
+
+/// Refuse an invitation, before anything is made, where the media server chosen signs the
+/// household in itself.
+async fn refused_where_it_signs_in_itself(ctx: &Ctx) -> Result<(), Box<crate::error::Problem>> {
+    let manifest = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .map_err(|err| Box::new(crate::error::Diagnose::problem(&err)))?;
+    itself::signs_in_itself(ctx, &manifest)
+        .await
+        .map_or(Ok(()), |itself| {
+            Err(Box::new(refusals::signs_in_itself(&itself)))
+        })
 }
 
 /// What has run out, leaving out the account this offer is for.

@@ -51,6 +51,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "providers.usenet.",
     "services.astray",
     "services.astray.",
+    "services.browser-playing",
     "services.decline-key",
     "services.egress",
     "services.fence",

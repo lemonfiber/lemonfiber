@@ -236,6 +236,20 @@ fn a_domain_is_taken_and_anything_a_name_cannot_be_put_in_front_of_is_refused() 
 }
 
 #[test]
+fn a_domain_no_network_resolves_is_refused_naming_why() {
+    for value in ["house.test", "example", "my.INVALID", "nas.localhost"] {
+        assert!(
+            refusal(DOMAIN, value).is_some_and(|said| said.contains(value)
+                && said.contains("example, test, invalid and localhost")),
+            "{value}"
+        );
+    }
+    for value in ["home.local", "home.lan", "test.house.net"] {
+        assert_eq!(refusal(DOMAIN, value), None, "{value}");
+    }
+}
+
+#[test]
 fn the_household_domain_is_the_one_recorded_or_the_default_where_none_or_no_domain_is() {
     let scratch = lemonfiber_fixtures::scratch::Scratch::new("household-domain");
     let env = scratch.path().join(".env");

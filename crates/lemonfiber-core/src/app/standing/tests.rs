@@ -45,6 +45,7 @@ fn a_machine_with_nothing_configured_stands_with_every_predicate_off() {
             reaches: Vec::new(),
             plays_from: None,
             stalled: Vec::new(),
+            unready: Vec::new(),
         }
     );
 }

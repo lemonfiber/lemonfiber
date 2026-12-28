@@ -5,8 +5,10 @@ use serde::Serialize;
 use super::Ctx;
 
 mod stalled;
+mod unready;
 
 pub use stalled::{stalled, Act};
+pub use unready::{Awaiting, Unready};
 
 /// What the web API composes its routes and its answers from.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -31,6 +33,10 @@ pub struct StackStanding {
     /// Each of a household member's own acts a service carrying a mark stalls, by the core
     /// capability it fills, until the mark is cleared.
     pub stalled: Vec<Act>,
+    /// Each action this machine is not set up for, and why: read where the standing is
+    /// asked for with it, and empty otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unready: Vec<Unready>,
 }
 
 /// What the web API composes its routes and its answers from, on the machine `ctx` runs.
@@ -46,6 +52,15 @@ pub(crate) fn standing(ctx: &Ctx) -> StackStanding {
         stalled: super::plugins::read(ctx)
             .map(|register| stalled(register.installed()))
             .unwrap_or_default(),
+        unready: Vec::new(),
+    }
+}
+
+/// [`standing`], with each action this machine is not set up for.
+pub(crate) async fn weighed(ctx: &Ctx) -> StackStanding {
+    StackStanding {
+        unready: unready::unready(ctx).await,
+        ..standing(ctx)
     }
 }
 

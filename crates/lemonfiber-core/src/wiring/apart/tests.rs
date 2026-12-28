@@ -1,0 +1,92 @@
+use lemonfiber_contract::capabilities::identity::source;
+use lemonfiber_contract::capabilities::media::serve;
+use lemonfiber_manifest::Manifest;
+
+use super::apart;
+use crate::wiring::{Chosen, Fillers};
+
+/// Every server the bundle holds that fills `capability`, as the adapter that fills it and
+/// the server it stands in front of.
+fn filling(capability: &str) -> Vec<(String, String)> {
+    crate::test_support::adapted::installed_parts()
+        .iter()
+        .flat_map(|plugin| plugin.services.clone())
+        .filter(|placed| placed.provides.iter().any(|one| one == capability))
+        .map(|placed| {
+            let server = placed.fronts.clone().unwrap_or(placed.service.clone());
+            (placed.service, server)
+        })
+        .collect()
+}
+
+/// What `choice` leaves apart among every part of the bundle, as the ids of the server
+/// watched from and the one holding the accounts, and what is said of it.
+fn left(choice: &str, open: bool) -> Option<(String, Option<String>, String)> {
+    let manifest = Manifest::from_toml(lemonfiber_bundled::STACK).ok()?;
+    let installed = crate::test_support::adapted::installed_parts();
+    let fillers = Fillers::of(&manifest, &installed, &Chosen::read(Some(choice)), None);
+    apart(&fillers, open).map(|one| {
+        (
+            one.watched.id.clone(),
+            one.accounts.map(|accounts| accounts.id.clone()),
+            one.said(),
+        )
+    })
+}
+
+/// Whichever server the household watches from and whichever holds the accounts, they are
+/// apart exactly where they are not one server.
+#[test]
+fn the_two_are_apart_exactly_where_they_are_not_one_server() {
+    let (mut one, mut other) = (0, 0);
+    for (watching, watched) in filling(serve::CAPABILITY) {
+        for (holding, holder) in filling(source::CAPABILITY) {
+            let choice = format!(
+                "{}={watching},{}={holding}",
+                serve::CAPABILITY,
+                source::CAPABILITY
+            );
+            let said = left(&choice, false);
+            if watched == holder {
+                one += 1;
+                assert_eq!(said, None, "{choice}");
+            } else {
+                other += 1;
+                assert_eq!(
+                    said.map(|(watched, accounts, _)| (watched, accounts)),
+                    Some((watched.clone(), Some(holder.clone()))),
+                    "{choice}"
+                );
+            }
+        }
+    }
+    assert!(one > 0 && other > 0, "{one} together and {other} apart");
+}
+
+/// The words name the server to sign in to, and say that nobody loses an account.
+#[test]
+fn what_is_said_names_both_servers_and_keeps_every_account() {
+    let adapter = |capability: &str, server: &str| {
+        filling(capability)
+            .into_iter()
+            .find(|(_, behind)| behind == server)
+            .map(|(adapter, _)| format!("{capability}={adapter}"))
+            .unwrap_or_default()
+    };
+    let choice = [
+        adapter(serve::CAPABILITY, "navidrome"),
+        adapter(source::CAPABILITY, "jellyfin"),
+    ]
+    .join(",");
+    let said = left(&choice, true)
+        .map(|(_, _, said)| said)
+        .unwrap_or_default();
+    assert!(
+        said.contains("an account made in Navidrome itself"),
+        "{said}"
+    );
+    assert!(
+        said.ends_with("Whoever has an account in Jellyfin keeps it"),
+        "{said}"
+    );
+}

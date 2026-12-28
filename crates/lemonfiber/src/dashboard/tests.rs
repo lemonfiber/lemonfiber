@@ -60,6 +60,7 @@ pub(crate) fn a_snapshot() -> Snapshot {
         }),
         household: Panel::Ready(lemonfiber_core::model::HouseholdReport {
             rehearsed: false,
+            signs_in_itself: None,
             members: Vec::new(),
             available: true,
             findings: Vec::new(),

@@ -17,6 +17,7 @@ use crate::doctor::declining::{Dating, Decline, DeclineKeyCheck, KeyDates};
 use crate::doctor::deferred::Deferred;
 use crate::doctor::gating::{Gate, GateRecordCheck};
 use crate::doctor::owned::{OwnedCheck, Part};
+use crate::doctor::playing::{Household, PlayingCheck};
 use crate::doctor::plex_link::{Linked, PlexLinkCheck};
 use crate::doctor::providers::ProvidersCheck;
 use crate::doctor::releases::ReleasesCheck;
@@ -132,6 +133,31 @@ pub(super) fn astray(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Def
             )) as Box<dyn Check>
         }
     })
+}
+
+/// Whether members can play in a browser, built when it runs, so what runs and who is in
+/// the household are read as they stand then.
+pub(super) fn playing(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Deferred {
+    let (ctx, manifest) = (ctx.clone(), manifest.clone());
+    Deferred::new(Category::Services, CHECK_BUDGET, move || {
+        let (ctx, manifest) = (ctx.clone(), manifest.clone());
+        async move {
+            let lacking = crate::screening::lacking(&ctx).await;
+            Box::new(PlayingCheck::new(lacking, here(&ctx, &manifest).await)) as Box<dyn Check>
+        }
+    })
+}
+
+/// Whether anybody but whoever runs the media server has an account in it, claimed or not.
+async fn here(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Household {
+    let Some(server) = crate::app::targets::identity(ctx, manifest).await else {
+        return Household::Unread;
+    };
+    match server.household().await {
+        Err(_) => Household::Unread,
+        Ok(accounts) if accounts.iter().any(|one| !one.access.administrator) => Household::Somebody,
+        Ok(_) => Household::Nobody,
+    }
 }
 
 /// How the request service is linked to Plex, built when it runs, so the media server is

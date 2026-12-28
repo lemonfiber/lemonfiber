@@ -103,6 +103,7 @@ fn household(report: HouseholdReport) -> HouseholdReport {
         findings: spoken(&report.findings),
         noted: Vec::new(),
         filtering: None,
+        signs_in_itself: None,
         ..report
     }
 }
