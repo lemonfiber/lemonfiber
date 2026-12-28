@@ -6,7 +6,19 @@
       ],
       "required": false
     },
+    "changes": {
+      "type": [
+        "array[ref:UpdateChange]"
+      ],
+      "required": false
+    },
     "configured_by": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "from": {
       "type": [
         "null|string"
       ],
@@ -24,9 +36,21 @@
       ],
       "required": true
     },
+    "shipped_in": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "taking": {
       "type": [
         "array[ref:PluginTaking]"
+      ],
+      "required": false
+    },
+    "withdrawn": {
+      "type": [
+        "null|string"
       ],
       "required": false
     }

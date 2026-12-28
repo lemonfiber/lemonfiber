@@ -35,15 +35,17 @@ use crate::ports::docker::Image;
 #[serde(rename_all = "kebab-case")]
 #[schemars(rename = "UpdateState")]
 pub enum State {
-    /// Every service is standing on the version pinned for it.
+    /// Every service is standing on the version pinned for it, and no plugin has an update
+    /// or a move on offer.
     Current,
-    /// Newer versions are pinned than what is running, and nothing has been applied.
+    /// Newer versions are pinned than what is running, of a service or a plugin, and
+    /// nothing has been applied.
     UpdatesAvailable,
     /// Everything that had an update took it.
     Updated,
-    /// Some were updated and one was not; the run stopped there.
+    /// Some were updated and one was not; a service that was not stopped the run there.
     Partial,
-    /// Nothing was updated, and the run stopped where it did.
+    /// Nothing was updated of what was asked for.
     Failed,
 }
 
@@ -164,50 +166,49 @@ pub fn changes(pins: &[Ours], images: &[Image], project: &str) -> Vec<Change> {
         .iter()
         .filter_map(|pin| {
             let standing = image::standing_on(images, project, &pin.image)?;
-            change(pin, &standing)
+            change(&pin.service, &standing, &pin.tag)
         })
         .collect();
     found.sort_by(|one, two| one.service.cmp(&two.service));
     found
 }
 
-/// What moving one service from the version standing on it to its pin would mean.
-fn change(pin: &Ours, standing: &str) -> Option<Change> {
-    let (irreversible, refused, because) = match version::against(standing, &pin.tag) {
+/// What moving `service` from the version `standing` on it to `target` would mean, or
+/// nothing where they are the same.
+pub(crate) fn change(service: &str, standing: &str, target: &str) -> Option<Change> {
+    let (irreversible, refused, because) = match version::against(standing, target) {
         Standing::Same => return None,
         Standing::Earlier => (
             true,
             false,
             format!(
-                "{} migrates its state on first start, and returning to {standing} afterwards is \
-                 not possible — so a backup is taken before anything opens it",
-                pin.tag
+                "{target} migrates its state on first start, and returning to {standing} \
+                 afterwards is not possible — so a backup is taken before anything opens it"
             ),
         ),
         Standing::Later => (
             false,
             true,
             format!(
-                "this service has already been through {standing}, and {} cannot open what that \
-                 left behind — lemonfiber will not try, because the attempt is what damages it",
-                pin.tag
+                "this service has already been through {standing}, and {target} cannot open what \
+                 that left behind — lemonfiber will not try, because the attempt is what damages \
+                 it"
             ),
         ),
         Standing::Untellable => (
             true,
             false,
             format!(
-                "which of {standing} and {} came first cannot be told from the tags, so it is \
-                 backed up first rather than assumed safe",
-                pin.tag
+                "which of {standing} and {target} came first cannot be told from the tags, so it \
+                 is backed up first rather than assumed safe"
             ),
         ),
     };
     Some(Change {
-        service: pin.service.clone(),
+        service: service.to_owned(),
         current: standing.to_owned(),
-        target: pin.tag.clone(),
-        jump: version::step(standing, &pin.tag),
+        target: target.to_owned(),
+        jump: version::step(standing, target),
         irreversible,
         refused,
         because,
