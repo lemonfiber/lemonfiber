@@ -13,6 +13,7 @@
 
 pub mod credential;
 pub mod endpoint;
+pub mod exporting;
 mod gate;
 pub mod members;
 pub mod picture;

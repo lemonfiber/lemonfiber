@@ -1,12 +1,12 @@
-//! What a capture leaves out of the archive: what an item names, a source that is not
-//! there, and a link planted in a captured directory.
+//! What a capture leaves out of the archive: what an item names, and a link planted in a
+//! captured directory. And what it is refused for: a source that is not there.
 
 #[cfg(unix)]
 use std::fs::File;
 use std::path::PathBuf;
 
 use lemonfiber_core::archive::{Archive, Reader};
-use lemonfiber_core::backup::{self, Item, Manifest, Scope};
+use lemonfiber_core::backup::{self, Grounds, Item, Manifest, Scope};
 use lemonfiber_fixtures::ports::STAMPED;
 
 use super::{install, scratch, unmetered, write_file};
@@ -51,7 +51,7 @@ async fn what_an_item_leaves_out_is_neither_packed_nor_measured() {
         "the left-out cache was measured"
     );
 
-    let plan = backup::plan(&paths, &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     assert!(tar
         .write(&dest, &manifest, &items, unmetered())
@@ -60,7 +60,11 @@ async fn what_an_item_leaves_out_is_neither_packed_nor_measured() {
     let back = scratch("left-out-back");
     let restored = install(&back);
     assert!(tar
-        .extract(&dest, &backup::destinations(&restored), unmetered())
+        .extract(
+            &dest,
+            &backup::destinations(&Grounds::carried(&restored)),
+            unmetered()
+        )
         .await
         .is_ok());
     assert!(restored
@@ -71,14 +75,11 @@ async fn what_an_item_leaves_out_is_neither_packed_nor_measured() {
 }
 
 #[tokio::test]
-async fn an_item_whose_source_is_not_there_is_left_out_rather_than_failing() {
-    // A stack an operator runs from their own directory, or a service that has
-    // not written its configuration yet, simply is not in the archive — the
-    // capture still succeeds.
+async fn an_item_whose_source_is_not_there_fails_the_capture_and_leaves_no_archive() {
     let root = scratch("absent-item");
     let paths = install(&root);
     let dest = root.join("backups/partial.tar.gz");
-    let plan = backup::plan(&paths, &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let items = vec![Item {
         source: root.join("never-written"),
@@ -91,9 +92,8 @@ async fn an_item_whose_source_is_not_there_is_left_out_rather_than_failing() {
     assert!(tar
         .write(&dest, &manifest, &items, unmetered())
         .await
-        .is_ok());
-    // It wrote an archive holding the manifest and nothing else.
-    assert!(tar.read_manifest(&dest).await.is_ok());
+        .is_err());
+    assert!(!dest.exists());
 }
 
 #[cfg(unix)]
@@ -112,7 +112,7 @@ async fn a_link_in_a_captured_directory_is_left_out() {
         label: "services".to_owned(),
         left_out: Vec::new(),
     }];
-    let plan = backup::plan(&paths, &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     assert!(Tar
         .write(&dest, &manifest, &items, unmetered())

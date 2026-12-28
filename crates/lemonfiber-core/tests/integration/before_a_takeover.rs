@@ -78,6 +78,12 @@ fn scratch(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
 #[derive(Default)]
 struct Captured(std::sync::Mutex<Vec<PathBuf>>);
 
+/// The last name of a tree holding no file.
+const EMPTY: &str = "empty";
+
+/// The last name of a tree that is not there.
+const GONE: &str = "gone";
+
 impl Captured {
     /// Every source a capture was asked to read, in the order it was asked.
     fn sources(&self) -> Vec<PathBuf> {
@@ -96,6 +102,22 @@ impl lemonfiber_core::archive::Archive for Captured {
             needed: 0,
             available: 1 << 30,
         })
+    }
+    async fn found(
+        &self,
+        items: &[lemonfiber_core::backup::Item],
+    ) -> Result<Vec<lemonfiber_core::archive::Found>, lemonfiber_core::archive::Fault> {
+        use lemonfiber_core::archive::Found;
+        Ok(items
+            .iter()
+            .map(
+                |item| match item.source.file_name().and_then(|name| name.to_str()) {
+                    Some(EMPTY) => Found::Empty,
+                    Some(GONE) => Found::Absent,
+                    _ => Found::Held,
+                },
+            )
+            .collect())
     }
     async fn write(
         &self,
@@ -251,6 +273,66 @@ async fn adopting_a_setup_that_mounts_nothing_takes_no_archive_and_still_goes_th
     );
     assert_eq!(found.and_then(|read| read.backed_up), None);
     assert!(vault.sources().is_empty(), "it captured something");
+}
+
+/// A tree with no file in it is not in the backup and is named, and where none of them
+/// has one there is no backup at all.
+#[tokio::test]
+async fn adopting_names_each_tree_that_held_no_file_to_copy() {
+    for (name, mounts, captured, missing) in [
+        (
+            "part-empty",
+            &["/srv/their-media", "/srv/empty"][..],
+            true,
+            vec!["/srv/empty".to_owned()],
+        ),
+        (
+            "all-empty",
+            &["/srv/empty"][..],
+            false,
+            vec!["/srv/empty".to_owned()],
+        ),
+    ] {
+        let (ctx, vault, _) = machine(Lifecycle::Exited, mounts, name);
+
+        let found = adopting(&ctx, true).await;
+
+        assert_eq!(
+            found.as_ref().map(|read| read.stance),
+            Some(Stance::Applied),
+            "{name}"
+        );
+        assert_eq!(
+            found.map(|read| (read.backed_up.is_some(), read.not_backed_up)),
+            Some((captured, missing)),
+            "{name}"
+        );
+        assert_eq!(!vault.sources().is_empty(), captured, "{name}");
+    }
+}
+
+/// A tree a container of the setup mounts and that is not there is a tree not found, so
+/// nothing is adopted over it.
+#[tokio::test]
+async fn adopting_over_a_tree_that_is_not_there_is_refused() {
+    let mounts = ["/srv/their-media", "/srv/gone"];
+    let (ctx, vault, env) = machine(Lifecycle::Exited, &mounts, "gone");
+
+    let refused = dispatch(
+        Command::Migrate(MigrateAction::Act {
+            mode: Mode::Adopt,
+            confirmed: true,
+        }),
+        &ctx,
+    )
+    .await;
+
+    assert_eq!(
+        refused.err().map(|problem| problem.code.as_str()),
+        Some("BACKUP-9")
+    );
+    assert!(vault.sources().is_empty(), "it captured part of the setup");
+    assert!(!env.exists(), "a refusal wrote {}", env.display());
 }
 
 /// A rehearsal captures nothing, the same as it writes nothing.

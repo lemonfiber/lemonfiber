@@ -63,6 +63,7 @@ pub(crate) use networking::{
 };
 pub(crate) use passing::readied as pass_readied;
 pub(crate) use preparing::prepared;
+pub(crate) use profiled::last as last_profiles;
 pub(crate) use rendering::unrendered;
 pub(crate) use retiring::{retired, still_there};
 pub(crate) use secrets::written as secrets_written;
