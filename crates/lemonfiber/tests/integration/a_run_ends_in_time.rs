@@ -72,9 +72,12 @@ fn guard(root: &Path) -> Option<Child> {
         .ok()
 }
 
-/// The code a guard ends with and the whole document it answers, once its data location goes:
-/// with its settings on a drive that never answers again, where they are `silent`.
-fn lost(name: &str, silent: bool) -> Option<(Option<i32>, serde_json::Value)> {
+/// How a guard ended: its code, and each document it said, its answer the last of them.
+type Ended = (Option<i32>, Vec<serde_json::Value>);
+
+/// How a guard ends once its data location goes: with its settings on a drive that never
+/// answers again, where they are `silent`.
+fn lost(name: &str, silent: bool) -> Option<Ended> {
     let root = Scratch::new(name);
     let mut guard = guard(&root)?;
     let begun = within(|| beneath(&root.join("config"), "guard.json").is_some());
@@ -94,24 +97,36 @@ fn lost(name: &str, silent: bool) -> Option<(Option<i32>, serde_json::Value)> {
     guard.stdout.take()?.read_to_string(&mut said).ok()?;
     assert!(begun, "the guard began");
     assert!(ended, "the guard went on after it had answered: {said}");
-    let said = serde_json::from_str(&said).ok()?;
-    Some((code, said))
+    assert!(said.ends_with('\n'), "its last line is whole: {said}");
+    let said: Result<_, _> = said.lines().map(serde_json::from_str).collect();
+    Some((code, said.ok()?))
+}
+
+/// The text at `pointer` in `document`.
+fn text<'a>(document: Option<&'a serde_json::Value>, pointer: &str) -> &'a str {
+    document
+        .and_then(|document| document.pointer(pointer))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
 }
 
 /// A guard that lost its drive ends, so the machine starts it again, also where a read it began
-/// is never answered: with the same code and the same whole answer as one nothing holds up.
+/// is never answered: with the same code and the same whole answer as one nothing holds up,
+/// having said that its settings could not be read.
 #[test]
 fn a_guard_whose_read_is_never_answered_ends_as_any_other_does() {
-    let ordinary = lost("ends-ordinary", false);
-    let silent = lost("ends-silent", true);
+    let Some((ordinary, answer)) = lost("ends-ordinary", false) else {
+        unreachable!("a guard nothing holds up runs and answers");
+    };
+    let Some((silent, said)) = lost("ends-silent", true) else {
+        unreachable!("a guard whose settings never answer runs and answers");
+    };
 
+    assert!(ordinary.is_some());
+    assert!(text(answer.last(), "/data/reason").contains("no longer present"));
+    assert_eq!((silent, said.last()), (ordinary, answer.last()));
     assert!(
-        ordinary.as_ref().is_some_and(|(code, said)| code.is_some()
-            && said
-                .pointer("/data/reason")
-                .and_then(serde_json::Value::as_str)
-                .is_some_and(|why| why.contains("no longer present"))),
-        "{ordinary:?}"
+        text(said.first(), "/data").contains("could not be read"),
+        "{said:?}"
     );
-    assert_eq!(silent, ordinary);
 }

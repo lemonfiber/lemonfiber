@@ -135,3 +135,52 @@ fn a_lapsed_grant_is_left_out_of_the_inventory() {
     assert_eq!(of_kept(&listed.grants), 1, "{listed:?}");
     assert_eq!(of_kept(&read.grants), 0, "{read:?}");
 }
+
+/// The media server's certificate is not replaced while the data location that server mounts
+/// is not there, since it could not start again to present the new one.
+#[tokio::test]
+async fn a_certificate_is_not_replaced_where_its_media_server_could_not_start_again() {
+    let Ok(stack) = crate::test_support::stack().manifest() else {
+        unreachable!("the carried stack has a manifest");
+    };
+    let installed: Vec<_> = crate::test_support::media::moved().into_iter().collect();
+    let chosen = crate::wiring::Chosen::default();
+    let fillers = crate::wiring::Fillers::of(&stack, &installed, &chosen, None);
+    let runner = std::sync::Arc::new(crate::test_support::Recording::answering(Ok(
+        crate::test_support::spoke(""),
+    )));
+    let mut ctx = crate::test_support::a_context()
+        .runner(runner.clone())
+        .engine(std::sync::Arc::new(
+            crate::test_support::Reporting::holding(
+                &["jellyfin"],
+                crate::ports::docker::Lifecycle::Running,
+                crate::ports::docker::Health::Healthy,
+            ),
+        ))
+        .build();
+    crate::test_support::drive_gone(&mut ctx);
+    let certificate = line(super::certifying::NAME, super::certifying::SETTING);
+
+    let answered = super::replacing(
+        &ctx,
+        vec![certificate],
+        (super::certifying::SETTING, None),
+        super::Reaching {
+            services: &stack.services,
+            fillers: &fillers,
+            installed: &installed,
+        },
+    )
+    .await;
+
+    let rotated = answered.ok().and_then(|inventory| inventory.rotated);
+    assert!(
+        rotated.as_ref().is_some_and(|one| one.offer.is_none()
+            && matches!(&one.settled, Settled::Refused { detail }
+                if detail.contains("/Volumes/media is not there")
+                    && detail.contains("Nothing was replaced"))),
+        "{rotated:?}"
+    );
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+}
