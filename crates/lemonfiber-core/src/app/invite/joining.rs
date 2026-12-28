@@ -56,23 +56,19 @@ pub(super) async fn joining(ctx: &Ctx, member: &Member, standing: InvitationStan
 /// the offer lapses; nothing where any step could not be taken.
 fn claimed(ctx: &Ctx, member: &str) -> Option<(Instant, Option<String>)> {
     let token = super::declining::minted(ctx)?;
-    let offers: Offers = crate::app::record::beside(ctx, RECORD);
-    let (offers, expires) = with_claim(offers, member, &token)?;
-    crate::app::record::keep(
-        crate::app::targets::beside_env(ctx, RECORD).as_deref(),
-        &offers,
-    )
-    .ok()?;
+    let expires = crate::app::record::changed(ctx, RECORD, |offers: &mut Offers| {
+        with_claim(offers, member, &token)
+    })
+    .ok()??;
     Some((expires, Some(token)))
 }
 
-/// The offers with `token`'s hash on `member`'s, which must already be recorded, and when
-/// that offer lapses.
-fn with_claim(mut offers: Offers, member: &str, token: &str) -> Option<(Offers, Instant)> {
+/// Put `token`'s hash on `member`'s offer, which must already be recorded, and say when that
+/// offer lapses.
+fn with_claim(offers: &mut Offers, member: &str, token: &str) -> Option<Instant> {
     let offer = offers.get_mut(member)?;
     offer.claim = Some(TokenHash::of(token));
-    let lapses = offer.lapses;
-    Some((offers, lapses))
+    Some(offer.lapses)
 }
 
 /// The link itself: [`JOIN`] and its parameters, in a fixed order, each percent-encoded.

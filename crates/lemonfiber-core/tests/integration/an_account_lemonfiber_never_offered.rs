@@ -70,6 +70,8 @@ struct Ran {
     report: Option<HouseholdReport>,
     invitation: Option<Invitation>,
     sent: Vec<Request>,
+    /// The record of offers, as the run left it.
+    kept: String,
 }
 
 impl Ran {
@@ -109,15 +111,29 @@ async fn running(
     since: &[Invited],
     record: Option<&str>,
 ) -> Ran {
+    remembering(scratch, command, answers, media::answered(&since), record).await
+}
+
+/// The same, with what the media server answers when asked what it remembers.
+async fn remembering(
+    scratch: &str,
+    command: Command,
+    answers: Vec<Answer>,
+    remembers: Answer,
+    record: Option<&str>,
+) -> Ran {
     let env = recorded_admin(&format!("never-offered-{scratch}"));
     if let Some(record) = record {
         let _ = std::fs::write(env.with_file_name("invitations.json"), record);
     }
-    let mut routes = vec![(media::identity("household"), answers)];
+    let mut routes = vec![
+        (media::identity("household"), answers),
+        (media::identity("when_invited"), vec![remembers]),
+    ];
     routes.extend(media::household(
         &[],
         &media::member("4", "dee", false),
-        since,
+        &[],
     ));
     let http = Fake::by_path_in_turn(routes);
     let ctx = media::keyed_in(
@@ -133,6 +149,7 @@ async fn running(
     );
 
     let said = dispatch(command, &ctx).await;
+    let kept = std::fs::read_to_string(env.with_file_name("invitations.json")).unwrap_or_default();
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(Path::new("/")));
     let (report, invitation) = match said {
         Ok(Outcome::Household(report)) => (Some(report), None),
@@ -143,6 +160,7 @@ async fn running(
         report,
         invitation,
         sent: http.requests(),
+        kept,
     }
 }
 
@@ -348,6 +366,62 @@ async fn an_invitation_that_cannot_be_read_again_is_left_and_said() {
         ran.noted()
             .iter()
             .any(|note| note.starts_with("guest's invitation ran out and could not be taken back")),
+        "{:?}",
+        ran.noted()
+    );
+}
+
+/// A media server that will not say what it remembers, or who is in the household, closes
+/// nobody's invitation: offering somebody else an account, or a reset of theirs, leaves every
+/// other offer on record.
+#[tokio::test]
+async fn a_silent_media_server_forgets_nobody_elses_invitation() {
+    let record = offered_in_january(&["7"]);
+    let mut den = household();
+    den.push(media::member("12", "fay", true));
+    let reissuing = Command::Reissue {
+        name: "fay".to_owned(),
+    };
+    for (command, household, recorded) in [
+        (inviting("dee"), media::answered(&den), r#""4""#),
+        (inviting("dee"), media::refusing(), r#""4""#),
+        (reissuing, media::answered(&den), r#""12""#),
+    ] {
+        let ran = remembering(
+            "silent",
+            command,
+            vec![household],
+            media::refusing(),
+            Some(&record),
+        )
+        .await;
+
+        assert!(ran.invitation.is_some());
+        assert!(ran.taken().is_empty(), "{:?}", ran.taken());
+        for id in [r#""7""#, recorded] {
+            assert!(ran.kept.contains(id), "{id} is gone: {}", ran.kept);
+        }
+    }
+}
+
+/// An open account the record does not name is named to whoever runs the house even where
+/// the media server will not say what it remembers.
+#[tokio::test]
+async fn an_account_off_the_record_is_named_where_nothing_is_remembered() {
+    let ran = remembering(
+        "off-the-record",
+        everybody(),
+        vec![media::answered(&household())],
+        media::refusing(),
+        Some("{}"),
+    )
+    .await;
+
+    assert!(ran.taken().is_empty());
+    assert!(
+        ran.noted()
+            .iter()
+            .any(|note| note.starts_with("nobody has claimed guest's account")),
         "{:?}",
         ran.noted()
     );

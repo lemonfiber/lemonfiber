@@ -47,6 +47,7 @@ pub(crate) async fn reissue(
     } = reaching(ctx, &name).await?;
     let server = server.as_ref();
 
+    let offers = crate::app::record::beside(ctx, crate::invitation::RECORD);
     let Ok(household) = server.household().await else {
         return Err(Box::new(unreadable()));
     };
@@ -70,8 +71,8 @@ pub(crate) async fn reissue(
     // Dated before the password comes off, so an account is never left claimable with
     // nothing to say when its window closes — which no sweep would ever take back.
     let held = Held {
-        offers: crate::app::record::beside(ctx, crate::invitation::RECORD),
-        household,
+        offers,
+        household: Some(household),
         spent: crate::invitation::Spent::default(),
         standing: std::collections::BTreeSet::new(),
     };
@@ -88,7 +89,7 @@ pub(crate) async fn reissue(
     super::offering::guarded(server, &member, None, false).await?;
     // A new decline address with the new offer: the old token went with the old record,
     // so a refusal of it no longer reads as this account's standing.
-    let decline = super::declining::issued(ctx, &manifest, &held.household, &member).await;
+    let decline = super::declining::issued(ctx, &manifest, server, &member).await;
     let joining = super::joining::joining(ctx, &member, InvitationStanding::Reset).await;
     Ok(Invitation {
         decline,

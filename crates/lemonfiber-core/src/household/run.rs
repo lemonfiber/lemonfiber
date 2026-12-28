@@ -91,6 +91,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
         )));
     };
 
+    let offers = crate::app::record::beside(ctx, crate::invitation::RECORD);
     let Ok(accounts) = server.household().await else {
         return Ok(unavailable(Obstacle::new(
             SERVER_SILENT,
@@ -106,8 +107,12 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     // What is said about invitations names other people's accounts, so it is said only
     // to whoever reads the whole household.
     let mut about_invitations = Vec::new();
+    let seen = crate::invitation::Seen {
+        household: &accounts,
+        offers: &offers,
+    };
     let mut invitations =
-        standing::invitations(ctx, server.as_ref(), &accounts, &mut about_invitations).await;
+        standing::invitations(ctx, server.as_ref(), &seen, &mut about_invitations).await;
     if member.is_none() {
         noted.append(&mut about_invitations);
     }

@@ -154,7 +154,7 @@ pub(crate) async fn offer(
     let decline = if standing == InvitationStanding::Joined {
         None
     } else {
-        declining::issued(ctx, &manifest, &held.household, &member).await
+        declining::issued(ctx, &manifest, server, &member).await
     };
 
     let joining = joining::joining(ctx, &member, standing).await;
@@ -381,6 +381,7 @@ fn to_link(held: &Held, made: &Member) -> Vec<String> {
     let mut linking: Vec<String> = held
         .household
         .iter()
+        .flatten()
         .filter(|member| {
             !held
                 .spent

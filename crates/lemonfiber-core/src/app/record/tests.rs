@@ -1,4 +1,4 @@
-use super::{keep, kept, read};
+use super::{changed, keep, kept, read};
 use std::collections::BTreeSet;
 
 /// A scratch record path for one test.
@@ -111,4 +111,67 @@ fn a_record_read_for_an_answer_is_the_default_where_absent_and_refused_where_unr
     assert!(keep(Some(damaged.path()), &BTreeSet::<String>::new()).is_ok());
     let _ = std::fs::write(damaged.path(), "{ not json");
     assert!(read::<BTreeSet<String>>(Some(damaged.path())).is_err());
+}
+
+/// A context keeping its records in `scratch`.
+fn keeping_in(scratch: &lemonfiber_fixtures::scratch::Scratch) -> crate::app::Ctx {
+    let _ = std::fs::create_dir_all(scratch);
+    crate::test_support::a_context()
+        .settings(crate::config::Settings {
+            env_file: Some(scratch.join(".env")),
+            ..crate::config::Settings::default()
+        })
+        .build()
+}
+
+/// What another act wrote is what is changed, and what `change` answers comes back.
+#[test]
+fn a_change_is_made_to_the_record_as_it_stands() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("record-changed");
+    let ctx = keeping_in(&scratch);
+    for each in ["one", "two"] {
+        let said = changed(&ctx, "record.json", |held: &mut BTreeSet<String>| {
+            held.insert(each.to_owned())
+        });
+        assert!(said.is_ok_and(|inserted| inserted));
+    }
+
+    let left = changed(&ctx, "record.json", |held: &mut BTreeSet<String>| {
+        held.clone()
+    });
+
+    assert_eq!(
+        left.unwrap_or_default().into_iter().collect::<Vec<_>>(),
+        ["one", "two"]
+    );
+}
+
+/// With nowhere to keep it, nothing to hold it by, or a record that cannot be read, nothing
+/// is changed and it says so.
+#[test]
+fn a_record_that_cannot_be_held_or_read_is_not_changed() {
+    let change = |ctx: &crate::app::Ctx| {
+        changed(ctx, "record.json", |held: &mut BTreeSet<String>| {
+            held.insert("one".to_owned())
+        })
+    };
+    let nowhere = crate::test_support::a_context()
+        .settings(crate::config::Settings::default())
+        .build();
+    assert!(change(&nowhere).is_err());
+
+    let unheld = lemonfiber_fixtures::scratch::Scratch::named("record-unheld");
+    let ctx = keeping_in(&unheld);
+    assert!(std::fs::create_dir_all(unheld.join("record.json.lock")).is_ok());
+    assert!(change(&ctx).is_err());
+    assert!(!unheld.join("record.json").exists());
+
+    let damaged = lemonfiber_fixtures::scratch::Scratch::named("record-damaged");
+    let ctx = keeping_in(&damaged);
+    assert!(std::fs::write(damaged.join("record.json"), "not json").is_ok());
+    assert!(change(&ctx).is_err());
+    assert_eq!(
+        std::fs::read_to_string(damaged.join("record.json")).unwrap_or_default(),
+        "not json"
+    );
 }

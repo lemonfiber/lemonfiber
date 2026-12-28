@@ -15,7 +15,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::app::Ctx;
 use crate::invitation::{
-    closed, lapsed_unseen, offered, run_out, Offers, Spent, HOURS_OF_RECORD, HOURS_TO_CLAIM, RECORD,
+    closed, lapsed_unseen, offered, run_out, Offers, Seen, Spent, HOURS_OF_RECORD, HOURS_TO_CLAIM,
+    RECORD,
 };
 use crate::model::MemberStanding;
 use crate::ports::service::{Access, Member};
@@ -35,18 +36,19 @@ pub(super) struct Invitations {
     pub(super) removed: Vec<Member>,
 }
 
-/// Where the invitations among these accounts stand, with what has run out taken back.
+/// Where the invitations among the accounts `seen` stand, with what has run out taken back.
 pub(super) async fn invitations(
     ctx: &Ctx,
     server: &dyn crate::ports::service::Household,
-    accounts: &[Member],
+    seen: &Seen<'_>,
     findings: &mut Vec<String>,
 ) -> Invitations {
+    let accounts = seen.household;
     let Judged { spent, mut open } = judged(ctx, server, accounts, findings).await;
     let declined = declined(ctx, server, accounts, findings).await;
     let offers: Offers = crate::app::record::beside(ctx, RECORD);
     let removed = crate::app::invite::declining::removed_at_lapse(ctx, &offers).await;
-    close_taken_up(ctx, accounts, &removed);
+    close_taken_up(ctx, seen, &removed);
     open.retain(|id| !declined.contains(id));
     findings.extend(
         accounts
@@ -230,25 +232,28 @@ async fn taken_back(
 /// Take off the record every offer seen taken up while it still stood.
 ///
 /// Seen here because this reading holds both halves at once: what was offered, and which
-/// accounts are claimed now. One taken up in time is closed so the door never judges it
+/// accounts were claimed after that. An offer recorded since is not one it can judge. One taken up in time is closed so the door never judges it
 /// against its offer; one claimed only after it ran out is kept, which is what keeps it
 /// refused there. One the decline service removed at its lapse is kept too, so it is
 /// still listed as run out; the next offer takes it off. A rehearsal writes nothing.
-fn close_taken_up(ctx: &Ctx, accounts: &[Member], removed: &BTreeMap<String, String>) {
-    if ctx.dry_run {
+fn close_taken_up(ctx: &Ctx, seen: &Seen<'_>, removed: &BTreeMap<String, String>) {
+    let judged: Offers = seen
+        .offers
+        .iter()
+        .filter(|(id, _)| !removed.contains_key(*id))
+        .map(|(id, offer)| (id.clone(), offer.clone()))
+        .collect();
+    if ctx.dry_run || judged.is_empty() {
         return;
     }
-    let offers: Offers = crate::app::record::beside(ctx, RECORD);
-    let held = offers.len();
-    let mut open = closed(offers.clone(), accounts, ctx.stamp());
-    for (id, offer) in offers {
-        if removed.contains_key(&id) {
-            open.entry(id).or_insert(offer);
-        }
-    }
-    if open.len() != held {
-        crate::app::record::keep_beside(ctx, RECORD, &open);
-    }
+    let seen = Seen {
+        offers: &judged,
+        ..*seen
+    };
+    let now = ctx.stamp();
+    let _ = crate::app::record::changed(ctx, RECORD, |offers: &mut Offers| {
+        closed(offers, &seen, now);
+    });
 }
 
 /// The accounts whose invitation was declined, switched off where the decline service
@@ -304,3 +309,6 @@ pub(super) fn standing(account: &Member, among: &Invitations) -> MemberStanding 
         MemberStanding::Invited
     }
 }
+
+#[cfg(test)]
+mod tests;

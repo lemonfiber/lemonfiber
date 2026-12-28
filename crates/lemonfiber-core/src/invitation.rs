@@ -36,8 +36,8 @@ pub(crate) const HOURS_TO_CLAIM: i64 = 48;
 /// already past their window.
 pub(crate) const HOURS_OF_RECORD: i64 = 24 * 30;
 
-/// How long after an offer is written down the media server may still record making it, in
-/// seconds: a reset is written down first and takes the password off after.
+/// How long after an offer is written down its account may still be changing, in seconds: a
+/// reset is written down first and takes the password off after.
 const SECONDS_TO_SETTLE: u64 = 5 * 60;
 
 pub(crate) use crate::config::paths::INVITATIONS as RECORD;
@@ -143,32 +143,32 @@ pub(crate) fn run_out(offered: &[Offered], cutoff: Instant) -> Spent {
     spent
 }
 
-/// The record with one offer written into it, and the ones no longer standing dropped.
-///
-/// What is dropped is every account that is not an invitation any more: one that is gone,
-/// and one claimed while its offer still stood. **One claimed after its offer ran out is
-/// kept**, because nothing here can tell that from one claimed in time that nobody saw,
-/// and dropping it would admit whoever claimed a lapsed invitation the moment anybody else
-/// was invited.
-#[must_use]
-pub(crate) fn recorded(offers: Offers, household: &[Member], member: &str, offer: Offer) -> Offers {
-    let mut offers = closed(offers, household, offer.offered);
-    offers.insert(member.to_owned(), offer);
-    offers
+/// A household as the media server answered it, beside what this program had on record just
+/// before it asked.
+pub(crate) struct Seen<'a> {
+    /// Every account it answered.
+    pub(crate) household: &'a [Member],
+    /// The record as it stood before.
+    pub(crate) offers: &'a Offers,
 }
 
-/// The record with every offer that is no longer out taken off it, as it stands at `now`.
+/// Take every offer that is no longer out off the record, as it stands at `now`.
 ///
-/// An offer is no longer out where its account is gone, or was claimed before the offer
-/// ran out. One claimed and run out stays: see [`recorded`].
-#[must_use]
-pub(crate) fn closed(mut offers: Offers, household: &[Member], now: Instant) -> Offers {
+/// An offer is no longer out where its account is gone, or was claimed before the offer ran
+/// out. **One claimed after its offer ran out is kept**, because nothing here can tell that
+/// from one claimed in time that nobody saw, and dropping it would admit whoever claimed a
+/// lapsed invitation.
+///
+/// **In doubt an offer stays**, because one lost is an account left open that nothing takes
+/// back. So one recorded or changed since `seen` was read stays, and so does one recorded a
+/// moment before, whose account may not be as it was offered yet.
+pub(crate) fn closed(offers: &mut Offers, seen: &Seen<'_>, now: Instant) {
     offers.retain(|id, offer| {
-        household
-            .iter()
-            .any(|held| &held.id == id && (!held.claimed || lapsed(offer, now)))
+        let as_seen = seen.offers.get(id) == Some(offer);
+        let settling = now < offer.offered.later(SECONDS_TO_SETTLE);
+        let still_out = |held: &Member| &held.id == id && (!held.claimed || lapsed(offer, now));
+        !as_seen || settling || seen.household.iter().any(still_out)
     });
-    offers
 }
 
 /// Whether this account's offer ran out while it was still out.

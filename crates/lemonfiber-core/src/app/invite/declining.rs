@@ -15,9 +15,9 @@ use lemonfiber_sidecar::TokenHash;
 
 use crate::app::targets::{spoken, Spoken};
 use crate::app::Ctx;
-use crate::invitation::Offers;
+use crate::invitation::{Offers, RECORD};
 use crate::ports::service::{
-    Claimed, Declinable, Declined, Declining, Invitations, Lapsed, Member, TakenBack,
+    Claimed, Declinable, Declined, Declining, Household, Invitations, Lapsed, Member, TakenBack,
 };
 use crate::wiring::Fillers;
 
@@ -159,10 +159,10 @@ fn removed(offers: &Offers, lapses: &[Lapsed]) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// The offers with `token`'s hash on `member`'s, which must already be recorded.
-pub(super) fn with_token(mut offers: Offers, member: &str, token: &str) -> Option<Offers> {
+/// Put `token`'s hash on `member`'s offer, which must already be recorded.
+fn with_token(offers: &mut Offers, member: &str, token: &str) -> Option<()> {
     offers.get_mut(member)?.decline = Some(TokenHash::of(token));
-    Some(offers)
+    Some(())
 }
 
 /// The decline address for `token`: the household's address for the service's port, and
@@ -190,33 +190,55 @@ const TOKEN: &str = "{token}";
 ///
 /// Nothing where the stack runs no decline service, where the person is already in the
 /// household, or where any step could not be taken: the token is recorded on the offer
-/// first, then the table is written, then the address is made, and an invitation goes
+/// first, then the table is handed over, then the address is made, and an invitation goes
 /// out without a decline address rather than with one that declines nothing.
 pub(super) async fn issued(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
-    household: &[Member],
+    server: &dyn Household,
     member: &Member,
 ) -> Option<String> {
     let service = service(&manifest.services)?;
     let declining = asked(ctx, &crate::app::targets::fillers_here(ctx, manifest)).await?;
     let token = minted(ctx)?;
-    let offers: Offers = crate::app::record::beside(ctx, crate::invitation::RECORD);
-    let offers = with_token(offers, &member.id, &token)?;
-    crate::app::record::keep(
-        crate::app::targets::beside_env(ctx, crate::invitation::RECORD).as_deref(),
-        &offers,
-    )
-    .ok()?;
-    let mut household = household.to_vec();
-    if !household.iter().any(|held| held.id == member.id) {
-        household.push(member.clone());
-    }
-    declining
-        .apply_invitations(&invitations(&offers, &household))
-        .await
-        .ok()?;
+    crate::app::record::changed(ctx, RECORD, |offers: &mut Offers| {
+        with_token(offers, &member.id, &token)
+    })
+    .ok()??;
+    handed_over(ctx, server, declining.as_ref(), member).await?;
     address(ctx, service, declining.as_ref(), &token).await
+}
+
+/// How many times the invitations are handed over while the record keeps changing.
+const HANDED_OVER_AT_MOST: usize = 3;
+
+/// Hand the decline service every invitation on record, `member`'s included, or nothing
+/// where the household cannot be read: the service acts on what it is handed alone, so a
+/// table made without the household would have it forget every other invitation.
+///
+/// Handed over again where the record changed meanwhile, so of two offers made at once the
+/// table handed over last names both.
+async fn handed_over(
+    ctx: &Ctx,
+    server: &dyn Household,
+    declining: &dyn Declining,
+    member: &Member,
+) -> Option<()> {
+    for _ in 0..HANDED_OVER_AT_MOST {
+        let offers: Offers = crate::app::record::beside(ctx, RECORD);
+        let mut household = server.household().await.ok()?;
+        if !household.iter().any(|held| held.id == member.id) {
+            household.push(member.clone());
+        }
+        declining
+            .apply_invitations(&invitations(&offers, &household))
+            .await
+            .ok()?;
+        if crate::app::record::beside::<Offers>(ctx, RECORD) == offers {
+            break;
+        }
+    }
+    Some(())
 }
 
 #[cfg(test)]

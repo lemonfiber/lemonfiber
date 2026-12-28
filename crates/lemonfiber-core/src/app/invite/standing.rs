@@ -47,6 +47,7 @@ pub(crate) fn already_here<'a>(held: &'a Held, name: &str) -> Option<&'a Member>
     let asked = name.to_lowercase();
     held.household
         .iter()
+        .flatten()
         .find(|member| member.name.to_lowercase() == asked)
 }
 
@@ -60,22 +61,23 @@ pub(crate) fn renews(held: &Held, member: &Member) -> bool {
 
 /// What the media server holds right now, as this command needs to see it.
 pub(crate) struct Held {
-    /// Every account it has, claimed or not.
-    pub(crate) household: Vec<Member>,
+    /// Every account it has, claimed or not; nothing where it would not say.
+    pub(crate) household: Option<Vec<Member>>,
     /// The invitations among them that have run out.
     pub(crate) spent: Spent,
     /// The accounts an offer of this program's still stands on.
     pub(crate) standing: BTreeSet<String>,
-    /// What this program recorded offering.
+    /// What this program had recorded offering before the household was read.
     pub(crate) offers: Offers,
 }
 
 /// The invitations nobody claimed in time, as the media server holds them now.
 ///
 /// Best-effort: a media server that will not answer is not a reason to refuse the
-/// invitation the operator asked for. The sweep runs again next time. **Neither half is
-/// read without the other**, because the server's record is what tells an account still as
-/// it was offered from one somebody has had since.
+/// invitation the operator asked for. The sweep runs again next time. **Nothing has run
+/// out where the server's record is not read**, because that record is what tells an account
+/// still as it was offered from one somebody has had since. A household it would not name is
+/// no household at all, never an empty one.
 ///
 /// **Reading and acting are separate** so that a rehearsal can do the first without
 /// the second — the whole of what `--dry-run` promises is that the second does not
@@ -83,14 +85,20 @@ pub(crate) struct Held {
 /// would be the flag doing the damage it exists to prevent.
 pub(crate) async fn held(ctx: &Ctx, server: &dyn crate::ports::service::Household) -> Held {
     let offers: Offers = crate::app::record::beside(ctx, RECORD);
-    let Some((household, waiting)) = waiting(ctx, server, &offers).await else {
+    let Ok(household) = server.household().await else {
         return Held {
-            household: Vec::new(),
+            household: None,
             spent: Spent::default(),
             standing: BTreeSet::new(),
             offers,
         };
     };
+    let records = server.when_invited(ctx.hours_ago(HOURS_OF_RECORD)).await;
+    let waiting = offered(
+        household.clone(),
+        records.as_deref().unwrap_or_default(),
+        &offers,
+    );
     // A declined invitation is kept until the operator acts on it, so the sweep goes
     // around it, as it does around the one being offered.
     let declined = super::declining::declined(ctx, &offers).await;
@@ -102,30 +110,14 @@ pub(crate) async fn held(ctx: &Ctx, server: &dyn crate::ports::service::Househol
         .collect();
     let undeclined: Vec<_> = waiting
         .into_iter()
-        .filter(|one| !declined.contains(&one.member.id))
+        .filter(|one| records.is_ok() && !declined.contains(&one.member.id))
         .collect();
     Held {
-        household,
+        household: Some(household),
         spent: run_out(&undeclined, cutoff),
         standing,
         offers,
     }
-}
-
-/// Everybody the media server holds, and the accounts among them with no password, judged
-/// against `offers`. Nothing where either of its two readings did not answer.
-async fn waiting(
-    ctx: &Ctx,
-    server: &dyn crate::ports::service::Household,
-    offers: &Offers,
-) -> Option<(Vec<Member>, Vec<Offered>)> {
-    let household = server.household().await.ok()?;
-    let records = server
-        .when_invited(ctx.hours_ago(HOURS_OF_RECORD))
-        .await
-        .ok()?;
-    let waiting = offered(household.clone(), &records, offers);
-    Some((household, waiting))
 }
 
 /// What the sweep did, account by account.
@@ -155,12 +147,15 @@ pub(crate) async fn take_back(
     if spent.every().next().is_none() {
         return taken;
     }
-    let offers: Offers = crate::app::record::beside(ctx, RECORD);
-    let Some((_, waiting)) = waiting(ctx, server, &offers).await else {
+    let (Ok(household), Ok(records)) = (
+        server.household().await,
+        server.when_invited(ctx.hours_ago(HOURS_OF_RECORD)).await,
+    ) else {
         taken.refused = spent.every().map(|gone| gone.member.name.clone()).collect();
         return taken;
     };
-    let due: Vec<_> = waiting
+    let offers: Offers = crate::app::record::beside(ctx, RECORD);
+    let due: Vec<_> = offered(household, &records, &offers)
         .into_iter()
         .filter(|one| spent.every().any(|gone| gone.member.id == one.member.id))
         .collect();
