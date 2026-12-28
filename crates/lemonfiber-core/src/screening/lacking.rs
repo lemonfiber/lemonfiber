@@ -6,7 +6,7 @@ use crate::error::{Code, Remedy};
 use crate::pass::SERVICE;
 use crate::ports::docker::Lifecycle;
 
-use super::door::Unrouted;
+use super::door::{Unrouted, SERVICE as GUARD};
 
 /// What a browser lacks to play anything from this stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,8 +52,12 @@ impl Lacking {
                 Remedy::new("Read what is wrong with the stack or the record of its plugins")
                     .with_detail("lemonfiber plugin installed")
             }
-            Self::Route(Unrouted::Proxy) => Remedy::new("Install the household's proxy"),
-            Self::Route(Unrouted::Guard) => Remedy::new("Install the door plugin"),
+            Self::Route(Unrouted::Proxy) => {
+                Remedy::new("Start the household's proxy, which installs it where it never ran")
+                    .with_detail("lemonfiber up proxy")
+            }
+            Self::Route(Unrouted::Guard) => Remedy::new("Install the door plugin")
+                .with_detail(format!("lemonfiber plugin install {GUARD}")),
             Self::Route(Unrouted::Domain) => Remedy::new(
                 "Record a domain whose addresses point at this machine",
             )

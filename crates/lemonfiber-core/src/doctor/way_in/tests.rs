@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{Shut, Standing, WayIn, WayInCheck, CHECK};
+use super::{Shut, Standing, WayIn, WayInCheck, CHECK, WITHIN};
 use crate::docker::State;
 use crate::doctor::{Check as _, Finding, Verdict};
 use crate::error::codes::library::SHUT_OUT;
@@ -79,7 +79,7 @@ async fn a_household_kept_out_is_a_failure_naming_the_media_server_and_the_way_o
 #[tokio::test]
 async fn a_guard_nothing_answers_at_keeps_the_household_out() {
     let up = way(State::Running, State::Healthy);
-    let shut = up.shut(Fake::by_path(Vec::new()).as_ref()).await;
+    let shut = up.shut(Fake::by_path(Vec::new()).as_ref(), WITHIN).await;
     assert!(
         matches!(shut, Some(Shut::Silent(_) | Shut::Unanswered)),
         "{shut:?}"
@@ -113,7 +113,7 @@ async fn a_service_not_up_yet_is_said_and_nothing_is_asked() {
             unreachable!("{finding:?}");
         };
         assert!(reason.starts_with(said), "{reason}");
-        assert_eq!(way(guard, server).shut(http.as_ref()).await, None);
+        assert_eq!(way(guard, server).shut(http.as_ref(), WITHIN).await, None);
         assert!(http.requests().is_empty());
     }
 }
