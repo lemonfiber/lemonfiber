@@ -27,9 +27,10 @@
 //! and having reported one it could not say which setting, because a file of lines
 //! has no field for a checksum to name.
 
+use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 
-use lemonfiber_platform::fs;
+use lemonfiber_platform::fs::{self, left_by_root, owned, Owned};
 use thiserror::Error;
 
 use super::env::{is_one_line, EnvFile};
@@ -88,11 +89,32 @@ pub fn read(path: &Path) -> Result<EnvFile, Failure> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(EnvFile::parse(&text)),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(EnvFile::default()),
-        Err(err) => Err(Failure::Unreadable {
-            path: path.to_path_buf(),
-            reason: err.to_string(),
-        }),
+        Err(err) => Err(unread(path, err.to_string(), owned)),
     }
+}
+
+/// Why the file `path` was not read, given the operating system's `reason`: it is root's in a
+/// directory of somebody else's, as `whose` reads an owner, or anything else.
+fn unread(path: &Path, reason: String, whose: fn(&Metadata) -> Option<Owned>) -> Failure {
+    let path = path.to_path_buf();
+    let roots = left_by_root(&path, &[], whose)
+        .into_iter()
+        .find(|(at, _)| *at == path);
+    match roots {
+        Some((_, to)) => Failure::Roots {
+            to: (to.uid, to.gid),
+            path,
+            reason,
+        },
+        None => Failure::Unreadable { path, reason },
+    }
+}
+
+/// What gives each of `named` back to the user and group they belong to.
+pub(crate) fn given_back((uid, gid): (u32, u32), named: &[String]) -> Remedy {
+    let named: Vec<String> = named.iter().map(|at| crate::shell::posix(at)).collect();
+    Remedy::new(format!("Give them back to {uid}:{gid}"))
+        .with_detail(format!("sudo chown -hR {uid}:{gid} {}", named.join(" ")))
 }
 
 /// Change one setting, leaving the rest of the file as it was.
@@ -285,6 +307,16 @@ pub enum Failure {
         /// The operating system's own words.
         reason: String,
     },
+    /// A configuration file is root's in a directory of somebody else's, and was not read.
+    #[error("the configuration at {path} belongs to root and could not be read: {reason}")]
+    Roots {
+        /// The file, in full.
+        path: PathBuf,
+        /// The operating system's own words.
+        reason: String,
+        /// The user and group its directory belongs to.
+        to: (u32, u32),
+    },
     /// A configuration file this run has read is not there any more.
     #[error("the configuration at {path} is no longer there")]
     Vanished {
@@ -332,6 +364,14 @@ impl Diagnose for Failure {
                 "Nothing has been changed. lemonfiber will not guess at settings it cannot read, because guessing wrong here starts the wrong things.",
                 Remedy::new("Make the file readable again. To put a backup in its place, move the file aside first, then restore the backup")
                     .with_detail("lemonfiber restore"),
+            )
+            .in_state(State::Guided)
+            .with_detail(reason.clone()),
+            Self::Roots { path, reason, to } => Problem::new(
+                CONFIG_UNREADABLE,
+                format!("Your settings at {} belong to root, so they could not be read", path.display()),
+                "Nothing has been changed. The directory they are kept in is not root's, so they can be given back to whoever it belongs to.",
+                given_back(*to, &[path.display().to_string()]),
             )
             .in_state(State::Guided)
             .with_detail(reason.clone()),

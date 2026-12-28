@@ -10,7 +10,7 @@ use lemonfiber_platform::fs::{left_by_root, owned, Owned};
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::app::Ctx;
 use crate::error::codes::config::LEFT_BY_ROOT;
-use crate::error::{Problem, Remedy};
+use crate::error::Problem;
 
 /// The name this check and anything answering it share.
 const CHECK: &str = "config.left-by-root";
@@ -69,12 +69,8 @@ fn verdict(found: BTreeMap<PathBuf, Owned>) -> Verdict {
         LEFT_BY_ROOT,
         format!("These belong to root: {}", named.join(", ")),
     );
-    for ((uid, gid), named) in &to {
-        let named: Vec<String> = named.iter().map(|at| crate::shell::posix(at)).collect();
-        problem = problem.or_try(
-            Remedy::new(format!("Give them back to {uid}:{gid}"))
-                .with_detail(format!("sudo chown -hR {uid}:{gid} {}", named.join(" "))),
-        );
+    for (owner, named) in &to {
+        problem = problem.or_try(crate::config::store::given_back(*owner, named));
     }
     Verdict::Fail(problem)
 }

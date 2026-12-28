@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use super::{
-    is_secret, read, set, shown, unset, Diagnose, Failure, REDACTED, RUNNING, WRITTEN_BY_KEY,
+    is_secret, read, set, shown, unread, unset, Diagnose, Failure, REDACTED, RUNNING,
+    WRITTEN_BY_KEY,
 };
 use crate::config::env::EnvFile;
 
@@ -337,6 +338,11 @@ fn every_failure_says_something_and_offers_something() {
             path: "/tmp/x/.env".into(),
             reason: "denied".to_owned(),
         },
+        Failure::Roots {
+            path: "/tmp/x/.env".into(),
+            reason: "denied".to_owned(),
+            to: (1000, 1001),
+        },
         Failure::Vanished {
             path: "/tmp/x/.env".into(),
         },
@@ -362,6 +368,7 @@ fn every_failure_says_something_and_offers_something() {
         // gone on passing about the ones the array happened to hold.
         match failure {
             Failure::Unreadable { .. }
+            | Failure::Roots { .. }
             | Failure::Vanished { .. }
             | Failure::NotWritten { .. }
             | Failure::Nowhere
@@ -581,4 +588,37 @@ fn something_kept_at_the_staging_name_fails_the_write_and_leaves_the_record() {
         std::fs::read_to_string(&*path).ok().as_deref(),
         Some("A=1\n")
     );
+}
+
+/// Root for a file, and somebody else for a directory.
+fn a_file_is_roots(meta: &std::fs::Metadata) -> Option<lemonfiber_platform::fs::Owned> {
+    let (uid, gid) = if meta.is_file() { (0, 0) } else { (1000, 1001) };
+    Some(lemonfiber_platform::fs::Owned { uid, gid, mode: 0 }).filter(|_| !meta.is_symlink())
+}
+
+#[test]
+fn settings_of_roots_in_somebody_elses_directory_are_named_with_what_gives_them_back() {
+    let path = scratch("roots-own");
+    assert!(crate::config::store::write(&path, "A=1\n").is_ok());
+
+    let roots = unread(&path, "denied".to_owned(), a_file_is_roots);
+    let theirs = unread(&path, "denied".to_owned(), |_| None);
+    let beneath = unread(
+        path.parent().unwrap_or(&path),
+        "is a directory".to_owned(),
+        a_file_is_roots,
+    );
+
+    let typed: Vec<String> = roots
+        .problem()
+        .remedies
+        .into_iter()
+        .filter_map(|one| one.detail)
+        .collect();
+    assert_eq!(
+        typed,
+        [format!("sudo chown -hR 1000:1001 '{}'", path.display())]
+    );
+    assert!(matches!(theirs, Failure::Unreadable { .. }), "{theirs:?}");
+    assert!(matches!(beneath, Failure::Unreadable { .. }), "{beneath:?}");
 }
