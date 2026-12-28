@@ -243,6 +243,18 @@ async fn a_guard_whose_image_cannot_be_fetched_is_left_running() {
         "{unknown:?}"
     );
 
+    let missing = Failure::NotFound {
+        program: "docker".to_owned(),
+    };
+    let (ctx, _) = owing_a_guard("no-program", &here, Err(missing));
+
+    let unrun = refusal_of(&ctx).await;
+
+    assert_eq!(
+        unrun.and_then(|problem| problem.detail).as_deref(),
+        Some("docker was not found")
+    );
+
     let (mut ctx, runner) = owing_a_guard("switched-off", &here, Ok(spoke("")));
     ctx.settings.reaching = crate::config::Reaching::without(crate::config::REACH_REGISTRY_KEY);
 
@@ -414,4 +426,59 @@ async fn what_a_new_host_a_new_network_or_a_move_starts_again_is_named() {
         super::super::restarted_by(&ctx, &document, &moving).await,
         ["tv"]
     );
+}
+
+/// Where lemonfiber keeps no project, nothing an act starts again is known.
+#[tokio::test]
+async fn with_no_project_kept_nothing_is_named_as_started_again() {
+    let ctx = crate::test_support::a_context()
+        .over(crate::test_support::embedded())
+        .build();
+
+    let again = super::super::restarted_by(&ctx, &guarded(GRANTED), &acting(&["guard"])).await;
+
+    assert!(again.is_empty(), "{again:?}");
+}
+
+/// A service a start reaches whose entry is unchanged is named where its reference now names
+/// another image than its container runs, and not where it names the same.
+#[tokio::test]
+async fn a_service_whose_reference_names_another_image_is_named_as_started_again() {
+    let entries = digested("moved-image-entries", FIRST).await;
+    let running: [Running<'_>; 1] = [("db", of(&entries, "db"), &["lemonfiber_a"])];
+    for (name, image, named) in [
+        ("moved-image", "image-db-pulled-again", vec!["db"]),
+        ("same-image", "image-db", Vec::new()),
+    ] {
+        let networks = Networked::none();
+        let ctx = overlaid(
+            name,
+            FIRST,
+            &running,
+            (&networks, &obeying()),
+            (Vec::new(), Pulled::identifying(&[("db:1", image)])),
+        );
+
+        let again = super::super::restarted_by(&ctx, FIRST, &acting(&["db"])).await;
+
+        assert_eq!(again, named, "{name}");
+    }
+}
+
+/// Two services each written inside the other's network hold none, so neither is placed.
+#[tokio::test]
+async fn services_written_inside_each_other_are_placed_in_no_network() {
+    let circling = "\
+services:
+  one:
+    image: one:1
+    network_mode: service:other
+  other:
+    image: other:1
+    network_mode: service:one
+";
+    let networks = Networked::none();
+    let ctx = machine("circling", circling, &[], (&networks, &obeying()));
+
+    assert!(super::super::placed_inside(&ctx).is_empty());
 }

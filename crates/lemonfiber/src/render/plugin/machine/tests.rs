@@ -178,15 +178,15 @@ fn moving(recorded: bool, restored: Option<Restored>, stopped: Option<&str>) -> 
 }
 
 /// What an install or an update starts again of the other parts is named before it is agreed
-/// to, and nothing is said where it starts none.
+/// to and once it is done, and nothing is said where it starts none.
 #[test]
-fn what_an_install_or_an_update_would_start_again_is_named() {
-    let named = |restarts: Vec<String>| {
-        let mut updating = moving(false, None, None);
+fn what_an_install_or_an_update_starts_again_is_named_before_and_after() {
+    let named = |recorded: bool, restarts: Vec<String>| {
+        let mut updating = moving(recorded, None, None);
         if let Some(update) = updating.update.as_mut() {
             update.install.restarts = restarts.clone();
         }
-        let mut installing = moving(false, None, None);
+        let mut installing = moving(recorded, None, None);
         installing.install = installing.update.take().map(|update| {
             Box::new(Install {
                 restarts,
@@ -195,11 +195,14 @@ fn what_an_install_or_an_update_would_start_again_is_named() {
         });
         [installs(&updating).text(), installs(&installing).text()]
     };
-    for said in named(vec!["guard".to_owned(), "client".to_owned()]) {
-        assert!(said.contains("Would start again: guard, client"), "{said}");
-    }
-    for said in named(Vec::new()) {
-        assert!(!said.contains("start again"), "{said}");
+    let both = || vec!["guard".to_owned(), "client".to_owned()];
+    for (recorded, heading) in [(false, "Would start again:"), (true, "Started again:")] {
+        for said in named(recorded, both()) {
+            assert!(said.contains(&format!("{heading} guard, client")), "{said}");
+        }
+        for said in named(recorded, Vec::new()) {
+            assert!(!said.contains(heading), "{said}");
+        }
     }
 }
 

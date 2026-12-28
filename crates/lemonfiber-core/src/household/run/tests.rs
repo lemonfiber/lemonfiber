@@ -5,6 +5,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
 use super::naming::{titled, Titled};
+use super::standing::Invitations;
 use super::{allowance, assemble, household, reaching, Ctx, Naming};
 use crate::household::State;
 use crate::model::{HouseholdReport, Restriction};

@@ -301,7 +301,7 @@ async fn a_claim_whose_contents_do_not_land_leaves_no_file() {
     let (full, other_end) = tokio::io::duplex(1);
     drop(other_end);
 
-    let refused = super::filled(full, &path, "4711\n1\nup").await;
+    let refused = super::filled(Box::new(full), &path, "4711\n1\nup").await;
 
     assert!(refused.is_err_and(|fault| !fault.message.is_empty()));
     assert!(!path.exists());
