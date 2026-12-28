@@ -19,7 +19,7 @@ docker run -d --name gfreh-adapter --network rehearsal --user "$me" -p 127.0.0.1
   -v "$REHEARSAL/grafana:/grafana" --add-host host.docker.internal:host-gateway "$2"
 python3 "$here/core.py" > "$REHEARSAL/core.log" 2>&1 &
 for _ in $(seq 120); do curl -fs http://127.0.0.1:23000/api/health > /dev/null && break; sleep 2; done
-code=0; PATH="$here/bin:$PATH" PROOF_SERVICES="" python3 -I -u "$here/../proof.py" all 2>&1 | tee "$RUNNER_TEMP/proof.log" || code=$?
+code=0; PATH="$here/bin:$PATH" PROOF_SERVICES="" PROOF_FOLLOWS=true python3 -I -u "$here/../proof.py" all 2>&1 | tee "$RUNNER_TEMP/proof.log" || code=$?
 cat "$REHEARSAL/core.log"
 python3 - "$RUNNER_TEMP/proof.log" <<'P'
 """Every step but those only a real fence answers has to pass, and the script has to reach its last line."""

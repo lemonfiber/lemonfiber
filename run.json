@@ -15,5 +15,6 @@
   "known": [
     "unpackerr"
   ],
-  "normal": false
+  "normal": false,
+  "follows": false
 }

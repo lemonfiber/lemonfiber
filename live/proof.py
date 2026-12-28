@@ -7,6 +7,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 SERVICES = [one for one in os.environ.get("PROOF_SERVICES", "").split() if one != "gatus"]
 KEPT = ROOT / "shots"
 KNOWN = set(os.environ.get("PROOF_KNOWN", "").split())
+FOLLOWS = os.environ.get("PROOF_FOLLOWS") == "true"
 TOKEN = re.compile(r"(?=[A-Za-z0-9+/_=-]*[0-9])(?=[A-Za-z0-9+/_=-]*[A-Za-z])[A-Za-z0-9+/_=-]{32,}")
 
 
@@ -201,8 +202,14 @@ if sys.argv[1] == "setup":
 
 must(agreed("plugin", "install", "gatus"), "installing gatus")
 must(ran("seed"), "seed after gatus")
-scraping_since = time.time()
-scraping = subprocess.Popen(["lemonfiber", *DIRS, "metrics", "scrape"], stdout=open(ROOT / "scrape.log", "w"), stderr=subprocess.STDOUT)
+
+
+def scraper():
+    return time.time(), subprocess.Popen(["lemonfiber", *DIRS, "metrics", "scrape"], stdout=open(ROOT / "scrape.log", "w"), stderr=subprocess.STDOUT)
+
+
+if not FOLLOWS:
+    scraping_since, scraping = scraper()
 _, said = ran("plugin", "install", "grafana", quiet=True)
 offers = [one for key in ("offer", "agreement") for one in under(said, key) if isinstance(one, str)]
 held("installing Grafana is offered before it is done", bool(offers))
@@ -222,13 +229,20 @@ print("  core:", withheld(json.dumps(core))[:2500])
 held("the fence to the core is open", bool(core) and not any(one.get("closed") for one in core))
 held("installing Grafana asked for the core to be approved", "core@grafana" in APPROVED, sorted(APPROVED))
 must(ran("seed"), "seed after the installs")
-time.sleep(100)
-held("the hosted job still runs", scraping.poll() is None, scraping.poll())
-held("the pipeline is generated and proved", regenerated())
-code, shown = ran("metrics", "show", quiet=True)
-shown = shown or [{}]
-held("what is measured is shown without a fault", not code or bool(KNOWN), code)
-print(json.dumps(shown[0].get("data", shown[0]), indent=1)[:5000])
+
+
+def pipeline():
+    time.sleep(100)
+    held("the hosted job still runs", scraping.poll() is None, scraping.poll())
+    held("the pipeline is generated and proved", regenerated())
+    code, shown = ran("metrics", "show", quiet=True)
+    shown = shown or [{}]
+    held("what is measured is shown without a fault", not code or bool(KNOWN), code)
+    print(json.dumps(shown[0].get("data", shown[0]), indent=1)[:5000])
+
+
+if not FOLLOWS:
+    pipeline()
 
 code, said = ran("credentials", "--reveal", "grafana:admin-password", "--confirm", quiet=True)
 shown_one = next((one for one in under(said, "revealed") if isinstance(one, dict)), {})
@@ -239,6 +253,45 @@ published = [line.split("-> ")[1] for name in docker("ps", "--format", "{{.Names
              for line in docker("port", name).splitlines() if line.startswith("3000/tcp")]
 BASE = "http://" + (published[0].replace("0.0.0.0", "127.0.0.1").replace("[::]", "127.0.0.1") if published else "127.0.0.1:13000")
 print("grafana at", BASE)
+
+
+
+def soon(true, within=90):
+    until = time.time() + within
+    while time.time() < until:
+        try:
+            if true():
+                return True
+        except OSError:
+            pass
+        time.sleep(5)
+    return False
+
+
+def drawn(title):
+    """What each panel of Grafana's dashboard `title` asks, by the panel's title."""
+    found = grafana("/api/search?type=dash-db", password=password)[1]
+    for one in found if isinstance(found, list) else []:
+        if one.get("title") == title:
+            board = grafana(f"/api/dashboards/uid/{one['uid']}", password=password)[1]["dashboard"]
+            return {panel["title"]: panel["targets"][0]["expr"] for panel in board.get("panels", [])}
+    return {}
+
+
+if FOLLOWS:
+    print("\n=== GRAFANA FIRST, THE SCRAPING AFTER IT, NOTHING REGENERATED OR SEEDED BY HAND")
+    first = drawn("gatus")
+    print("  before anything is scraped:", first)
+    held("before anything is scraped, gatus is drawn as it is stored", bool(first) and not any(" by (" in asks for asks in first.values()), first)
+    scraping_since, scraping = scraper()
+    held("the right charts come by themselves", soon(lambda: all(" by (name) (" in asks for asks in drawn("gatus").values() or [""]), 240),
+         f"{round(time.time() - scraping_since)}s after the scraping began")
+    settled = drawn("gatus")
+    print("  after it:", settled)
+    held("a counter is drawn per minute, and says so", any("rate(" in asks and asks.endswith("* 60") and "per minute" in title for title, asks in settled.items()), settled)
+    time.sleep(100)
+    held("three scrapes later they are the same", drawn("gatus") == settled)
+    pipeline()
 
 held("nobody reads without signing in", grafana("/api/search")[0] == 401, grafana("/api/search")[0])
 code, found = grafana("/api/search?type=dash-db", password=password)
@@ -268,18 +321,6 @@ def ask(expr, instant=True, minutes=15):
     series = [(frame["schema"]["fields"][-1].get("labels", {}), frame["data"]["values"][-1])
               for frame in result.get("frames", []) if frame.get("data", {}).get("values")]
     return status, result.get("error"), series
-
-
-def soon(true, within=90):
-    until = time.time() + within
-    while time.time() < until:
-        try:
-            if true():
-                return True
-        except OSError:
-            pass
-        time.sleep(5)
-    return False
 
 
 def answers():

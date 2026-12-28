@@ -27,6 +27,7 @@ jobs:
       plugin: ${{ steps.read.outputs.plugin }}
       known: ${{ steps.read.outputs.known }}
       normal: ${{ steps.read.outputs.normal }}
+      follows: ${{ steps.read.outputs.follows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,11 +38,11 @@ jobs:
           import json, re, sys
           said = json.load(open("run.json"))
           if not (isinstance(said["real"], bool) and isinstance(said["run"], int) and re.fullmatch(r"[A-Za-z0-9_-]+", said["artifact"])
-                  and all(re.fullmatch(r"[a-z0-9-]+", one) for one in [*said["services"], *said["known"]]) and isinstance(said["normal"], bool)
-                  and (not said["normal"] or not said["known"])
+                  and all(re.fullmatch(r"[a-z0-9-]+", one) for one in [*said["services"], *said["known"]]) and isinstance(said["normal"], bool) and isinstance(said["follows"], bool)
+                  and (not said["normal"] or (said["follows"] and not said["known"]))
                   and all(re.fullmatch(r"[0-9a-f]{40}", said[one]) for one in ("commit", "bundle", "plugin"))):
               sys.exit("run.json does not say what it should")
-          print(f"real={str(said['real']).lower()}\nrun={said['run']}\nartifact={said['artifact']}\nservices={' '.join(said['services'])}\ncommit={said['commit']}\nbundle={said['bundle']}\nplugin={said['plugin']}\nknown={' '.join(said['known'])}\nnormal={str(said['normal']).lower()}")
+          print(f"real={str(said['real']).lower()}\nrun={said['run']}\nartifact={said['artifact']}\nservices={' '.join(said['services'])}\ncommit={said['commit']}\nbundle={said['bundle']}\nplugin={said['plugin']}\nknown={' '.join(said['known'])}\nnormal={str(said['normal']).lower()}\nfollows={str(said['follows']).lower()}")
           PY
 
   build:
@@ -157,6 +158,7 @@ jobs:
           SCRIPT: ${{ needs.settings.outputs.real == 'true' && 'proof.py all' || 'rehearse.py' }}
           PROOF_SERVICES: ${{ needs.settings.outputs.services }}
           PROOF_KNOWN: ${{ needs.settings.outputs.known }}
+          PROOF_FOLLOWS: ${{ needs.settings.outputs.follows }}
         run: |
           set -o pipefail
           read -r -a script <<< "$SCRIPT"
