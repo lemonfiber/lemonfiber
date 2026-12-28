@@ -172,12 +172,12 @@ fn what_a_run_wrote_reaches_the_operator_alone() {
     assert_eq!(Audience::of(&key), Audience::Key);
     for outcome in logged() {
         assert_eq!(
-            lines(&Audience::Operator.outcome(outcome.clone())),
+            lines(&Audience::Operator.outcome(outcome.clone()).outcome),
             ["sync failed"]
         );
-        let keyed = Audience::Key.outcome(outcome.clone());
+        let keyed = Audience::Key.outcome(outcome.clone()).outcome;
         assert!(lines(&keyed).is_empty());
-        let housed = Audience::Household.outcome(outcome);
+        let housed = Audience::Household.outcome(outcome).outcome;
         assert!(lines(&housed).is_empty());
     }
 }
@@ -285,7 +285,7 @@ fn a_marks_proofs_and_why_its_service_runs_reach_the_operator_alone() {
             ))
         );
         for caller in [Caller::Machine, Caller::Operator] {
-            let told = Audience::of(&caller).outcome(outcome.clone());
+            let told = Audience::of(&caller).outcome(outcome.clone()).outcome;
             assert_eq!(marks(&told), detailed, "{caller:?}");
         }
         for caller in [
@@ -297,7 +297,7 @@ fn a_marks_proofs_and_why_its_service_runs_reach_the_operator_alone() {
             }),
             Caller::Member("ana".to_owned()),
         ] {
-            let told = Audience::of(&caller).outcome(outcome.clone());
+            let told = Audience::of(&caller).outcome(outcome.clone()).outcome;
             assert_eq!(marks(&told), undetailed, "{caller:?}");
         }
     }

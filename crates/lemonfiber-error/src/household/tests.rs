@@ -1,5 +1,5 @@
-use super::{spoken, Obstacle, Words, FAULT, FAULT_REMEDY};
-use crate::codes::{play, serve, wish, Household};
+use super::{spoken, Obstacle, Words, FAULT, FAULT_REMEDY, TOLD};
+use crate::codes::{every_declared, play, serve, wish, Household};
 use crate::{Code, Problem, Remedy, State, Stepped};
 
 /// A fault of the stack reads as not working right now, with whoever runs the house told.
@@ -94,4 +94,23 @@ fn an_obstacle_is_worded_by_its_code_for_whoever_reads_it() {
             remedy: words.remedy.to_owned(),
         }
     );
+}
+
+/// Every sentence that says the operator has been told is one that tells them, and says it in
+/// the words that make it one.
+#[test]
+fn a_sentence_that_says_the_operator_was_told_tells_them() {
+    let promised: Vec<_> = every_declared()
+        .into_iter()
+        .map(|declared| (declared.code(), Words::of(declared.code())))
+        .filter(|(_, words)| words.said.replace("being told", "").contains(" told"))
+        .collect();
+    assert!(promised
+        .iter()
+        .any(|(code, words)| words.said != FAULT && *code == play::SERVER_SILENT));
+    for (code, words) in promised {
+        assert!(words.told, "{code} says it was told and tells nobody");
+        assert!(words.said.contains(TOLD), "{code}: {}", words.said);
+    }
+    assert!(FAULT.contains(TOLD));
 }
