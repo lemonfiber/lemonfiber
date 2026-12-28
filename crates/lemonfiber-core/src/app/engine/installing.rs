@@ -194,7 +194,7 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
             before.push(install.would.clone());
             taking = crate::plugin::taking(&install.would);
             approvals = install.would.asked(&taking);
-            reaching = install.would.reaching();
+            reaching = install.would.let_through();
             approvals.retain(|one| reaching.iter().all(|asked| asked.approval != *one));
             never = crate::app::plugins::granting::reaching::never_by_a_start(&install.would);
         }

@@ -337,7 +337,7 @@ impl super::installed::Installed {
     /// Its services recorded as let reach the core, or asking to be, under its one approval;
     /// nothing where none is.
     #[must_use]
-    pub fn reaching(&self) -> Vec<Reaching> {
+    pub fn let_through(&self) -> Vec<Reaching> {
         let services: Vec<ReachingService> = self
             .granted
             .iter()

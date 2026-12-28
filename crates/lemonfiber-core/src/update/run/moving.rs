@@ -98,7 +98,7 @@ async fn read_now(ctx: &Ctx, offered: MoveOffered) -> Read {
     if let Some(install) = installs.as_ref().ok().and_then(account) {
         taking = crate::plugin::taking(&install.would);
         asked = install.would.asked(&taking);
-        reaching = install.would.reaching();
+        reaching = install.would.let_through();
         changes = was.map_or_else(Vec::new, |was| stepped(ctx, &was, &install.would));
     }
     let (standing, approvals): (Vec<String>, Vec<String>) = asked.into_iter().partition(|one| {

@@ -22,5 +22,5 @@ pub(super) fn reaching_the_core(manifest: &Manifest) -> Result<Vec<Reaching>, Un
     .into_iter()
     .map(|(_, need)| need)
     .collect();
-    Ok(would.reaching())
+    Ok(would.let_through())
 }

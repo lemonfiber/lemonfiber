@@ -182,7 +182,7 @@ pub(super) fn started(
             ended: Vec::new(),
             taking,
             granting: crate::plugin::granting(would),
-            reaching: would.reaching(),
+            reaching: would.let_through(),
             sharing: crate::plugin::sharing(would),
             waiting: Vec::new(),
             secured: None,

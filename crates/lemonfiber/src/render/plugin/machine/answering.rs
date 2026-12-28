@@ -156,7 +156,7 @@ fn speaking(native: Option<&str>) -> String {
 /// for or its service asks for and whose it is, before it is granted what approving and
 /// declining it are written as, and once acted on, each it was refused with its cure.
 pub(super) fn granting(would: &Installed, acted: bool) -> Lines {
-    let mut lines = reaching(&would.reaching(), acted);
+    let mut lines = reaching(&would.let_through(), acted);
     let plugin = would.plugin.as_str();
     let crossing_to_it = || {
         would
