@@ -618,15 +618,20 @@ fn claimer_at(minor: u32) -> crate::plugin::Installed {
 
 /// The wirings a seed comes to claiming the part nobody holds, its adapter speaking at
 /// `minor` and answering `opt_out` with `unheld`, and every request it was asked at
-/// `opt_out`.
-async fn claimed_at(minor: u32, unheld: Answer) -> (Vec<crate::seed::Wiring>, usize) {
-    acted_at(minor, unheld, false).await
+/// `opt_out`, in the scratch directory `name`.
+async fn claimed_at(name: &str, minor: u32, unheld: Answer) -> (Vec<crate::seed::Wiring>, usize) {
+    acted_at(name, minor, unheld, false).await
 }
 
 /// As [`claimed_at`], or, where `reset`, the wirings a confirmed reset comes to claiming
 /// back the part lemonfiber claimed before and nobody holds now.
-async fn acted_at(minor: u32, unheld: Answer, reset: bool) -> (Vec<crate::seed::Wiring>, usize) {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-opted");
+async fn acted_at(
+    name: &str,
+    minor: u32,
+    unheld: Answer,
+    reset: bool,
+) -> (Vec<crate::seed::Wiring>, usize) {
+    let project = lemonfiber_fixtures::scratch::Scratch::new(name);
     let http = Fake::by_path(vec![
         (OWNER, holding("open")),
         (CLAIM, holding("ours")),
@@ -665,6 +670,7 @@ async fn acted_at(minor: u32, unheld: Answer, reset: bool) -> (Vec<crate::seed::
 #[tokio::test]
 async fn a_part_just_claimed_is_asked_to_opt_out_and_each_miss_is_warned_of_but_claimed() {
     let (wirings, asked) = claimed_at(
+        "owning-missed",
         2,
         Answer::reply(
             200,
@@ -699,7 +705,7 @@ async fn a_part_holding_every_opt_out_keeping_none_or_declaring_no_opt_out_is_se
         (1, Answer::reply(200, "[]"), 0),
     ] {
         let said = format!("{minor} {answer:?}");
-        let (wirings, asked) = claimed_at(minor, answer).await;
+        let (wirings, asked) = claimed_at("owning-held", minor, answer).await;
         assert_eq!(asked, times, "{said}");
         assert_eq!(
             wirings.first().map(|one| (&one.state, &one.severity)),
@@ -714,7 +720,7 @@ async fn a_part_holding_every_opt_out_keeping_none_or_declaring_no_opt_out_is_se
 
 #[tokio::test]
 async fn a_part_just_claimed_that_cannot_be_asked_to_opt_out_is_warned_of_but_claimed() {
-    let (wirings, _) = claimed_at(2, Answer::reply(503, "{}")).await;
+    let (wirings, _) = claimed_at("owning-unasked", 2, Answer::reply(503, "{}")).await;
     assert_eq!(
         wirings.first().map(|one| &one.state),
         Some(&crate::seed::State::Wired)
@@ -729,6 +735,7 @@ async fn a_part_just_claimed_that_cannot_be_asked_to_opt_out_is_warned_of_but_cl
 #[tokio::test]
 async fn a_part_a_reset_claimed_back_is_asked_to_opt_out_again() {
     let (wirings, asked) = acted_at(
+        "owning-put-back",
         2,
         Answer::reply(
             200,

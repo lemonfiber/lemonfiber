@@ -24,7 +24,7 @@ use lemonfiber_core::archive::{
 use lemonfiber_core::backup::{Existing, Item, Manifest as BackupManifest};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
-use lemonfiber_core::ports::docker::{Engine, Image};
+use lemonfiber_core::ports::docker::{Engine, Health, Image, Lifecycle};
 use lemonfiber_core::ports::process::Runner;
 use lemonfiber_core::update::run::Asked;
 use lemonfiber_core::update::{Applied, Ending, Reversal};
@@ -32,6 +32,7 @@ use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::staged::{Coming, Machine};
+use lemonfiber_fixtures::support::Reporting;
 
 /// A version of the curator behind the one the manifest pins.
 const CURATOR_BEHIND: &str = "4.0.14";
@@ -130,6 +131,15 @@ fn pulled(image: &str, tag: &str) -> Image {
         bytes: 1,
         projects: vec!["lemonfiber".to_owned()],
     }
+}
+
+/// `machine`, running `services` until the run stops the stack.
+fn running(machine: Arc<Machine>, services: &[&str]) -> Arc<Machine> {
+    machine.beside(Arc::new(Reporting::holding(
+        services,
+        Lifecycle::Running,
+        Health::Healthy,
+    )))
 }
 
 /// The images a stack standing behind its pins would report.

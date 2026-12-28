@@ -175,3 +175,20 @@ fn a_part_never_run_here_is_offered_no_move() {
     assert_eq!(both, ["jellyfin", "sonarr"]);
     assert!(moved(&Ran::default()).is_empty());
 }
+
+/// A plugin that is behind and runs no service of its own id is named by the first it runs,
+/// and one that runs none by itself.
+#[test]
+fn a_plugin_behind_without_a_service_of_its_id_is_named_by_what_it_runs() {
+    let named = |services| {
+        super::behind(&[an_installed("seerr", services)])
+            .map(|one| one.service)
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        named(vec![crate::test_support::a_placed("other", &[], None)]),
+        ["other"]
+    );
+    assert_eq!(named(Vec::new()), ["seerr"]);
+}

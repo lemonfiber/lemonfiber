@@ -237,7 +237,9 @@ fn observations_carry_the_service_they_describe() {
         exit: None,
         entry: None,
         networks: Vec::new(),
+        inside: None,
         image_id: String::new(),
+        one_off: false,
     };
     assert_eq!(container.clone(), container);
     assert_eq!(container.service, "sonarr");

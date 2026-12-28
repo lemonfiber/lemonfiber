@@ -380,11 +380,11 @@
           "cause": null,
           "code": "PLUGIN-42",
           "detail": null,
-          "meaning": "This release runs each of these as a plugin, and this machine still runs it as the stack's own service. It keeps running as it is until it is moved, and the move keeps its container name, configuration, data and credentials.",
+          "meaning": "This release runs each part to be moved as a plugin, and this machine still runs it as the stack's own service. It keeps running as it is until it is moved, and the move keeps its container name, configuration, data and credentials.",
           "outcome": "warn",
           "remedies": [
             {
-              "action": "Rehearse the update, which shows the move, then confirm it",
+              "action": "Rehearse the update, which shows each of them, then confirm it",
               "detail": "lemonfiber update stack"
             }
           ],
@@ -505,6 +505,30 @@
         "title": "Services running behind a fence",
         "verdict": {
           "note": "this engine's containers hold the rules these services run behind: decline, door, flaresolverr",
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.outside-fence",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Services running outside their fence",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.left-over",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Containers of services the stack no longer has",
+        "verdict": {
+          "note": null,
           "outcome": "pass"
         }
       }
