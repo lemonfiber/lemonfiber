@@ -232,10 +232,11 @@ async fn taken_back(
 /// Take off the record every offer seen taken up while it still stood.
 ///
 /// Seen here because this reading holds both halves at once: what was offered, and which
-/// accounts were claimed after that. An offer recorded since is not one it can judge. One taken up in time is closed so the door never judges it
-/// against its offer; one claimed only after it ran out is kept, which is what keeps it
-/// refused there. One the decline service removed at its lapse is kept too, so it is
-/// still listed as run out; the next offer takes it off. A rehearsal writes nothing.
+/// accounts were claimed after that. An offer recorded since is not one it can judge. One
+/// taken up in time is closed so the door never judges it against its offer; one claimed only
+/// after it ran out is kept, which is what keeps it refused there. One the decline service
+/// removed at its lapse is kept too, so it is still listed as run out; the next offer takes it
+/// off. A rehearsal writes nothing.
 fn close_taken_up(ctx: &Ctx, seen: &Seen<'_>, removed: &BTreeMap<String, String>) {
     let judged: Offers = seen
         .offers
