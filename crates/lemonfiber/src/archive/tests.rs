@@ -744,5 +744,7 @@ mod committed;
 mod holding;
 mod leaving;
 mod metered;
+#[cfg(unix)]
+mod placed;
 mod refused;
 mod scoped;

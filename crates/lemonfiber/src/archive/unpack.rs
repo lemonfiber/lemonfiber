@@ -128,7 +128,10 @@ pub(super) fn stage(
 /// Its owner's bits alone are kept of the mode the archive says, so nothing lands readable
 /// or writable by anybody else whatever the archive claimed: `config/.env` carries the VPN
 /// key and provider passwords.
-fn put(entry: &mut tar::Entry<'_, impl std::io::Read>, out: &Path) -> std::io::Result<()> {
+pub(super) fn put(
+    entry: &mut tar::Entry<'_, impl std::io::Read>,
+    out: &Path,
+) -> std::io::Result<()> {
     let mode = entry.header().mode()? & OWNER_DIRECTORY;
     let changed = Duration::from_secs(entry.header().mtime()?);
     let _ = fs::remove_file(out);
