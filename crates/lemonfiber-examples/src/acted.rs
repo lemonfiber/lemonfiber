@@ -99,7 +99,7 @@ fn stack() -> Vec<(&'static str, About, Value)> {
         ("migrate-replace", Stack, json!({})),
         ("migrate-import", Stack, json!({ "confirm": true })),
         ("reset", Stack, json!({})),
-        ("forget", Stack, json!({ "confirm": true })),
+        ("forget", Stopped, json!({ "confirm": true })),
         ("uninstall", Stack, json!({ "tier": "services" })),
         ("space", Stack, json!({})),
     ]

@@ -229,36 +229,33 @@ impl Eraser for Disk {
         erased(path).await
     }
 
-    async fn erase_ending_with(&self, path: &Path, last: &Path) -> Result<(), Fault> {
-        emptied_but(path, last).await?;
-        erased(last).await?;
-        erased(path).await
+    async fn erase_leaving(&self, path: &Path, leaving: &[PathBuf]) -> Result<(), Fault> {
+        emptied_but(path, leaving).await
     }
 }
 
-/// Remove everything beneath `path` but `last` and the directories it lies in.
-async fn emptied_but(path: &Path, last: &Path) -> Result<(), Fault> {
-    let mut within = path.to_path_buf();
-    loop {
-        let mut entries = match tokio::fs::read_dir(&within).await {
+/// Remove everything beneath `path` but `leaving` and the directories those lie in.
+async fn emptied_but(path: &Path, leaving: &[PathBuf]) -> Result<(), Fault> {
+    let mut within = vec![path.to_path_buf()];
+    while let Some(directory) = within.pop() {
+        let mut entries = match tokio::fs::read_dir(&directory).await {
             Ok(entries) => entries,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => return Err(fault(&error)),
         };
-        let mut onward = None;
         while let Some(entry) = entries.next_entry().await.map_err(|error| fault(&error))? {
             let entry = entry.path();
-            if last.starts_with(&entry) {
-                onward = Some(entry).filter(|entry| entry != last);
+            if leaving.contains(&entry) {
+                continue;
+            }
+            if leaving.iter().any(|kept| kept.starts_with(&entry)) {
+                within.push(entry);
             } else {
                 erased(&entry).await?;
             }
         }
-        match onward {
-            Some(entry) => within = entry,
-            None => return Ok(()),
-        }
     }
+    Ok(())
 }
 
 /// The reading and the removal that [`Eraser::erase`] is.

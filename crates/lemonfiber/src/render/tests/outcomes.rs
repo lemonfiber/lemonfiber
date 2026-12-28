@@ -36,6 +36,7 @@ fn every_state_a_removal_ends_in_renders() {
             gone: Vec::new(),
             credentials: Vec::new(),
             not_backed_up: true,
+            backups: None,
         },
     ] {
         let rendered = answer(
@@ -99,6 +100,7 @@ fn a_removal_that_found_nothing_says_so() {
             coming: Vec::new(),
             outside: Vec::new(),
             backup: None,
+            backups: None,
             confidence: Confidence::whole(),
             agreement: "deadbeef".to_owned(),
         },

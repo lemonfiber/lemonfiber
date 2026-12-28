@@ -15,7 +15,7 @@
 //! that needs administrative rights to delete is a fault to understand rather than
 //! one to overrule.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::app::engine::Claim;
 use crate::app::{Ctx, Waiting};
@@ -24,7 +24,7 @@ use crate::error::codes::gone::NOT_BACKED_UP;
 use crate::error::{Problem, Remedy, State};
 use crate::platform::Environment;
 use crate::stack::compose::Action;
-use crate::uninstall::{Left, Manifest, Removal, Sort, Tier};
+use crate::uninstall::{Backups, Left, Manifest, Removal, Sort, Tier};
 
 /// What a removal is called where it holds the stack.
 const REMOVAL: &str = "uninstall";
@@ -35,6 +35,7 @@ struct Went {
     gone: Vec<String>,
     left: Vec<Left>,
     not_backed_up: bool,
+    backups: Option<Backups>,
 }
 
 impl Went {
@@ -110,12 +111,14 @@ async fn removed(
             gone: went.gone,
             credentials,
             not_backed_up: went.not_backed_up,
+            backups: went.backups,
         });
     }
     Ok(Removal::Partial {
         gone: went.gone,
         credentials,
         not_backed_up: went.not_backed_up,
+        backups: went.backups,
         left: went.left,
     })
 }
@@ -251,7 +254,9 @@ fn said(output: &crate::ports::process::Output) -> String {
 /// stack's, so a tree with anything of the operator's in it is removed directory by
 /// directory or not at all.
 async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, went: &mut Went) {
-    let mut attempted: Vec<std::path::PathBuf> = Vec::new();
+    went.backups = backups(ctx).filter(|left| left.bytes > 0);
+    let kept = went.backups.as_ref().map(|left| PathBuf::from(&left.at));
+    let mut attempted: Vec<PathBuf> = Vec::new();
     for item in manifest
         .items
         .iter()
@@ -263,12 +268,27 @@ async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, went: &mut Went) {
         }
         attempted.push(at.to_path_buf());
     }
-    for (at, outcome) in crate::app::engine::erased(ctx, claim, attempted).await {
+    for (at, outcome) in crate::app::engine::erased(ctx, claim, attempted, kept.as_deref()).await {
+        let beside = kept.as_deref().filter(|kept| kept.starts_with(&at));
         went.step(
-            &at.display().to_string(),
+            &but_for(&at, beside),
             by_hand(ctx.environment, &at),
             outcome.map_err(|fault| fault.message),
         );
+    }
+}
+
+/// The backups there are now, where this run knows where it keeps them.
+pub(super) fn backups(ctx: &Ctx) -> Option<Backups> {
+    let at = ctx.archives.as_ref()?.paths.backups();
+    Some(Backups::standing(&at, by_hand(ctx.environment, &at)))
+}
+
+/// What a removal of `at` took, where it left `kept` in it.
+fn but_for(at: &Path, kept: Option<&Path>) -> String {
+    match kept {
+        Some(kept) => format!("{}, but for {}", at.display(), kept.display()),
+        None => at.display().to_string(),
     }
 }
 

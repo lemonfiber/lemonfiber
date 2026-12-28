@@ -144,11 +144,7 @@ pub async fn capture(
 
     let (held, empty) = held(archive, &plan).await?;
     if held.is_empty() {
-        return Err(Box::new(if plan.unproven {
-            unread::unasked()
-        } else {
-            nothing_to_keep(&scope)
-        }));
+        return Err(Box::new(nothing_to_keep(&scope)));
     }
     let (plan, missing) = plan.holding(held, &empty);
 
@@ -267,14 +263,11 @@ pub async fn behind(
     let known = known(ctx);
     let declared = rebuilt(&known);
     let known = known.into_iter().map(|(service, _)| service).collect();
-    let started = started(ctx, &known).await;
-    let plan = backup::plan(&grounds, &scope, &declared).proven_by(
-        &grounds,
-        &known,
-        &declared,
-        &started.services,
-        started.asked,
-    );
+    let started = started(ctx, &known)
+        .await
+        .ok_or_else(|| Box::new(quiesced::unproven(STILL_RUNNING, BACKUP)))?;
+    let plan =
+        backup::plan(&grounds, &scope, &declared).proven_by(&grounds, &known, &declared, &started);
     capture(
         archives,
         plan,

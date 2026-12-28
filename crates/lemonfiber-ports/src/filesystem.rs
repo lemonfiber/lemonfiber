@@ -518,19 +518,13 @@ pub trait Eraser: Send + Sync {
     /// words — which is what the operator needs in order to finish it by hand.
     async fn erase(&self, path: &Path) -> Result<(), Fault>;
 
-    /// Remove `path` and everything beneath it, `last` after everything else in it.
-    ///
-    /// The default written here removes the tree in whatever order it comes, for the fakes,
-    /// where nothing races.
+    /// Remove everything beneath `path` but each of `leaving`, with everything beneath it,
+    /// and the directories those lie in.
     ///
     /// # Errors
     ///
-    /// Returns a [`Fault`] as [`Eraser::erase`] does. `last` still stands where anything
-    /// else would not go.
-    async fn erase_ending_with(&self, path: &Path, last: &Path) -> Result<(), Fault> {
-        let _ = last;
-        self.erase(path).await
-    }
+    /// Returns a [`Fault`] as [`Eraser::erase`] does.
+    async fn erase_leaving(&self, path: &Path, leaving: &[PathBuf]) -> Result<(), Fault>;
 }
 
 #[cfg(test)]

@@ -18,8 +18,11 @@ use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
 use lemonfiber_core::archive::{Archive, Archiving, Fault as ArchiveFault, Found, Reader, Space};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::config::paths::Paths;
+use lemonfiber_core::error::codes::kept::IN_USE;
+use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::stored::{Removal, Stored};
 use lemonfiber_fixtures::erasing::Erasing;
+use lemonfiber_fixtures::support::Reporting;
 
 /// An archive nothing here opens.
 ///
@@ -86,7 +89,13 @@ fn layout() -> Paths {
 }
 
 fn ctx(eraser: Arc<Erasing>) -> Ctx {
+    over(eraser, Reporting::absent())
+}
+
+/// The same, over an engine that says what runs.
+fn over(eraser: Arc<Erasing>, engine: Reporting) -> Ctx {
     lemonfiber_testing::a_live_context()
+        .engine(Arc::new(engine))
         .build()
         // A vault this run never reaches. `Archiving` is where a context holds the
         // layout, and the layout is the whole of what these two commands read from it —
@@ -266,6 +275,10 @@ async fn the_directory_the_stacks_lock_lies_in_goes_after_the_other() {
         .with_filesystem(Arc::clone(&files) as Arc<dyn lemonfiber_core::ports::FileSystem>);
     ctx.settings.env_file = Some(layout().env_file());
 
+    let lock = layout()
+        .env_file()
+        .with_file_name(lemonfiber_core::app::LOCKFILE);
+
     let forgotten = dispatch(Command::Forget { confirm: true }, &ctx).await;
 
     assert!(forgotten.is_ok(), "{forgotten:?}");
@@ -273,11 +286,87 @@ async fn the_directory_the_stacks_lock_lies_in_goes_after_the_other() {
         eraser.asked(),
         vec![
             PathBuf::from("/scratch/data/lemonfiber"),
+            lock.clone(),
             PathBuf::from("/scratch/config/lemonfiber"),
         ]
     );
-    let lock = layout()
-        .env_file()
-        .with_file_name(lemonfiber_core::app::LOCKFILE);
     assert_eq!(files.at(&lock), None);
+}
+
+/// What a service wrote goes with everything else, so it is not taken from under one that
+/// still runs, and the refusal names which do.
+#[tokio::test]
+async fn a_removal_is_refused_while_a_service_still_runs_and_takes_nothing() {
+    for lifecycle in [Lifecycle::Running, Lifecycle::Paused, Lifecycle::Restarting] {
+        let eraser = Erasing::willing();
+        let engine = Reporting::holding(&["sonarr", "jellyfin"], lifecycle, Health::None);
+        let ctx = over(Arc::clone(&eraser), engine);
+
+        let refused = dispatch(Command::Forget { confirm: true }, &ctx)
+            .await
+            .err();
+
+        assert_eq!(
+            refused.as_ref().map(|problem| problem.code),
+            Some(IN_USE),
+            "{lifecycle:?}"
+        );
+        assert!(refused.is_some_and(|problem| problem.summary.contains("jellyfin, sonarr")));
+        assert!(eraser.asked().is_empty(), "{lifecycle:?}");
+    }
+}
+
+/// A stack that stands still is no reason to refuse, and neither is an engine that says
+/// nothing: whoever lost their engine still has to be able to take this off the machine.
+#[tokio::test]
+async fn a_removal_goes_on_over_a_stopped_stack_and_over_an_engine_that_does_not_answer() {
+    let stopped = Reporting::holding(&["sonarr"], Lifecycle::Exited, Health::None);
+    for (engine, running) in [(stopped, Some(Vec::new())), (Reporting::absent(), None)] {
+        let eraser = Erasing::willing();
+        let ctx = over(Arc::clone(&eraser), engine);
+
+        let shown = dispatch(Command::Forget { confirm: false }, &ctx).await;
+        let gone = dispatch(Command::Forget { confirm: true }, &ctx).await;
+
+        assert!(
+            matches!(&shown, Ok(Outcome::Stored(report)) if report.running == running),
+            "{shown:?}"
+        );
+        assert!(gone.is_ok(), "{gone:?}");
+        assert_eq!(eraser.asked().len(), 2);
+    }
+}
+
+/// Everything a service wrote is named with where it is, before anything goes.
+#[tokio::test]
+async fn each_services_own_files_are_named_with_where_they_lie() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("stored-services");
+    let paths = Paths::rooted(&scratch.path().join("cfg"), &scratch.path().join("share"));
+    let config = paths.stack().join("config/sonarr");
+    let mounts = paths.stack().join("mounts/sonarr");
+    for directory in [&config, &mounts, &paths.stack().join("mounts/postgres")] {
+        assert!(std::fs::create_dir_all(directory).is_ok());
+    }
+    let ctx = ctx(Erasing::willing()).with_archives(Archiving {
+        paths: paths.clone(),
+        vault: Arc::new(Unasked),
+    });
+
+    let shown = dispatch(Command::Forget { confirm: false }, &ctx).await;
+
+    let Ok(Outcome::Stored(report)) = shown else {
+        unreachable!("the disclosure answers with itself: {shown:?}")
+    };
+    let named: Vec<(String, usize)> = report
+        .services
+        .iter()
+        .map(|one| (one.service.clone(), one.at.len()))
+        .collect();
+    assert_eq!(
+        named,
+        [("postgres".to_owned(), 1), ("sonarr".to_owned(), 2)]
+    );
+    assert!(report
+        .backup
+        .contains(&paths.backups().display().to_string()));
 }

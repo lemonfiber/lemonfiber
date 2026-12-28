@@ -40,9 +40,55 @@ pub(crate) fn kept(report: &Stored) -> Lines {
         lines.put(format!("    at   {}", entry.at));
         lines.put(format!("    why  {}", entry.why));
     }
+    lines.extend(theirs(report));
     lines.extend(untouched(report));
     if matches!(report.removal, Removal::Unconfirmed) {
+        lines.spaced(report.backup.clone());
+        lines.extend(running(report.running.as_deref()));
         lines.spaced("Nothing was removed. Add --confirm to remove it.");
+    }
+    lines
+}
+
+/// Each service whose own files are among what is kept.
+fn theirs(report: &Stored) -> Lines {
+    let mut lines = Lines::default();
+    if report.services.is_empty() {
+        return lines;
+    }
+    lines.spaced(if matches!(report.removal, Removal::Unconfirmed) {
+        "Each service's own files would go for good, its settings, accounts and history among \
+         them:"
+    } else {
+        "Each service's own files, its settings, accounts and history among them:"
+    });
+    for one in &report.services {
+        lines.put(format!("  {}", one.service));
+        for at in &one.at {
+            lines.put(format!("    at   {at}"));
+        }
+    }
+    lines
+}
+
+/// Which services stand in the way of a removal, or that nothing could say.
+fn running(running: Option<&[String]>) -> Lines {
+    let mut lines = Lines::default();
+    match running {
+        None => {
+            lines.spaced(
+                "Docker did not answer, so lemonfiber cannot tell whether a service still runs. \
+                 One that does would go on writing to files that are being removed.",
+            );
+        }
+        Some([]) => {}
+        Some(names) => {
+            lines.spaced(format!(
+                "Still running: {}. Stop them first with lemonfiber down: nothing is removed \
+                 while they run.",
+                names.join(", ")
+            ));
+        }
     }
     lines
 }

@@ -8,7 +8,7 @@
 //! read before they agree is that their library survives, and putting it below the
 //! list is putting it where a long list buries it.
 
-use lemonfiber_core::uninstall::{Item, Manifest, Removal, Uninstall};
+use lemonfiber_core::uninstall::{Backups, Item, Manifest, Removal, Uninstall};
 use lemonfiber_error::plural::s;
 use lemonfiber_words::bytes::humanize;
 
@@ -118,6 +118,29 @@ fn waiting(manifest: &Manifest) -> Lines {
     if let Some(backup) = &manifest.backup {
         lines.spaced(backup.clone());
     }
+    if let Some(backups) = &manifest.backups {
+        lines.extend(staying(backups));
+    }
+    lines
+}
+
+/// The backups that stay, what they hold, how one is put back and how they are removed.
+fn staying(backups: &Backups) -> Lines {
+    let mut lines = Lines::default();
+    lines.spaced(format!(
+        "Your backups stay in {}: {} archive{}, {}. They hold credentials, so keep them as \
+         private as those.",
+        backups.at,
+        backups.archives,
+        s(backups.archives),
+        humanize(backups.bytes)
+    ));
+    if let Some(newest) = &backups.newest {
+        lines.put(format!(
+            "  to put this machine back on a new install: lemonfiber restore {newest}"
+        ));
+    }
+    lines.put(format!("  to remove them for good: {}", backups.by_hand));
     lines
 }
 
@@ -167,19 +190,27 @@ fn became(removal: &Removal) -> Lines {
             gone,
             credentials,
             not_backed_up,
+            backups,
         } => {
             lines.extend(went(gone, credentials));
             lines.extend(unkept(*not_backed_up));
-            lines.spaced("Everything listed is gone.");
+            if let Some(left) = backups {
+                lines.extend(staying(left));
+            }
+            lines.spaced("Everything listed as going is gone.");
         }
         Removal::Partial {
             gone,
             credentials,
             not_backed_up,
+            backups,
             left,
         } => {
             lines.extend(went(gone, credentials));
             lines.extend(unkept(*not_backed_up));
+            if let Some(left) = backups {
+                lines.extend(staying(left));
+            }
             lines.spaced("These could not be removed:");
             for one in left {
                 lines.put(format!("  {}", one.name));

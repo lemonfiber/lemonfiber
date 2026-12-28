@@ -47,6 +47,8 @@ pub(super) struct Gathered {
     /// What lemonfiber's own two directories hold, each by where it is, where this
     /// tier asks.
     pub(super) kept: Vec<(PathBuf, u64)>,
+    /// What the backups among that occupy, which stay.
+    pub(super) backups: u64,
     /// What the data location's own volume is, where it is worth saying.
     pub(super) volume: Option<String>,
     /// What is still coming down.
@@ -103,6 +105,7 @@ pub(super) async fn gather(ctx: &Ctx, tier: Tier) -> Gathered {
         root,
         walked,
         kept,
+        backups: super::removing::backups(ctx).map_or(0, |held| held.bytes),
         volume,
         // Read for every tier rather than only the ones that stop things. Every
         // removal begins by stopping the services, because a service still writing

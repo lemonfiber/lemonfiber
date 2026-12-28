@@ -548,10 +548,14 @@ async fn a_removal_stops_and_backs_up_on_the_stack_it_holds_already() {
         );
         let destroys = matches!(tier, Tier::Configuration | Tier::Media);
         assert_eq!(vault.writes().len(), usize::from(destroys), "{tier:?}");
-        let configuration = PathBuf::from("/cfg/lemonfiber");
+        let last = match tier {
+            Tier::Stop | Tier::Services => None,
+            Tier::Configuration => Some(PathBuf::from("/cfg/lemonfiber")),
+            Tier::Media => Some(PathBuf::from(ROOT)),
+        };
         assert_eq!(
             eraser.asked().last(),
-            Some(&configuration).filter(|_| destroys),
+            last.as_ref(),
             "{tier:?}: what the lock lies in goes last"
         );
         let lock = PathBuf::from("/cfg/lemonfiber").join(crate::app::engine::LOCKFILE);

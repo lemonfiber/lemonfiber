@@ -156,6 +156,10 @@ fn shared(projects: &[String], ours: &str) -> bool {
     projects.iter().any(|project| project != ours)
 }
 
+/// Why the backups are on the list and not going.
+const BACKUPS_STAY: &str = "your backups, the one this removal makes among them, are what puts \
+                            this machine back, so they stay";
+
 /// lemonfiber's own two directories, and each thing kept beneath them.
 ///
 /// The directories carry the size, because they are what is removed. Each thing
@@ -184,14 +188,22 @@ fn configuration(gathered: &Gathered) -> Vec<Item> {
             paths.config_dir(),
             "your answers, and what lemonfiber wrote",
         ),
-        (paths.data_dir(), "what lemonfiber can make again"),
+        (
+            paths.data_dir(),
+            "the stack, each service's own files and what lemonfiber can make again: everything \
+             in it but your backups",
+        ),
     ]
     .into_iter()
     .map(|(root, what)| Item {
         name: root.display().to_string(),
         sort: Sort::Path,
         what: what.to_owned(),
-        bytes: Some(beneath(gathered, root)),
+        bytes: Some(if paths.backups().starts_with(root) {
+            beneath(gathered, root).saturating_sub(gathered.backups)
+        } else {
+            beneath(gathered, root)
+        }),
         kept: None,
         // The directory is not itself a credential. What holds one is named below,
         // each on its own line, so what a run reports as destroyed is a list of
@@ -205,7 +217,7 @@ fn configuration(gathered: &Gathered) -> Vec<Item> {
         sort: Sort::Path,
         what: entry.what.to_owned(),
         bytes: None,
-        kept: None,
+        kept: ((entry.at)(paths) == paths.backups()).then(|| BACKUPS_STAY.to_owned()),
         secret: entry.secret,
     }));
     lines

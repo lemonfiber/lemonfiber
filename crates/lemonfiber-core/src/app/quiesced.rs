@@ -120,7 +120,7 @@ fn running(code: Code, operation: &str) -> Problem {
 }
 
 /// The refusal for a stack nothing can vouch for.
-fn unproven(code: Code, operation: &str) -> Problem {
+pub(crate) fn unproven(code: Code, operation: &str) -> Problem {
     Problem::new(
         code,
         format!("The stack cannot be confirmed stopped, so a {operation} was not attempted"),
@@ -129,7 +129,7 @@ fn unproven(code: Code, operation: &str) -> Problem {
              writing to a service database — and will not risk a {operation} over one. Nothing \
              was touched."
         ),
-        Remedy::new("Make sure the container engine is running and the stack is down"),
+        Remedy::new("Start Docker first, make sure the stack is down, then try again"),
     )
     .in_state(State::Guided)
 }

@@ -7,14 +7,14 @@ use std::sync::Arc;
 use lemonfiber::archive::Tar;
 use lemonfiber::carried::STACK;
 use lemonfiber_core::app::restore::{self, Consent, Kept};
-use lemonfiber_core::app::{dispatch, Command, Ctx, Removing};
+use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Removing};
 use lemonfiber_core::archive::Archiving;
 use lemonfiber_core::backup::run::{backup, Report};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::stack::Source;
-use lemonfiber_core::uninstall::Tier;
+use lemonfiber_core::uninstall::{Removal, Tier, Uninstall};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Reporting;
 
@@ -286,14 +286,98 @@ async fn a_backup_of_a_service_that_keeps_nothing_here_is_refused_and_writes_no_
         .exists());
 }
 
+/// The name of everything in `directory`.
+fn beneath(directory: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(directory)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// The removal `tier` names, read and then agreed to over `machine`.
+async fn taken_off(machine: &Machine, tier: Tier) -> Uninstall {
+    let read = dispatch(Command::Uninstall(Removing::surveying(tier)), &machine.ctx).await;
+    let Ok(Outcome::Uninstall(read)) = read else {
+        unreachable!("the removal was not read: {read:?}")
+    };
+    let agreement = Some(read.manifest.agreement).filter(|_| tier.needs_its_own_agreement());
+    let asked = Removing::surveying(tier)
+        .confirmed(true)
+        .agreeing(agreement);
+    match dispatch(Command::Uninstall(asked), &machine.ctx).await {
+        Ok(Outcome::Uninstall(report)) => report,
+        other => unreachable!("the removal was refused: {other:?}"),
+    }
+}
+
 #[tokio::test]
-async fn a_removal_of_the_configuration_leaves_no_lock_and_no_directory_behind() {
-    let machine = Machine::laid_out("removed-whole", false);
-    let configuration = machine.scratch.path().join("cfg/lemonfiber");
-    let asked = Removing::surveying(Tier::Configuration).confirmed(true);
+async fn a_new_install_is_put_back_from_the_backup_a_removal_makes_and_leaves() {
+    for (name, tier) in [
+        ("round-configuration", Tier::Configuration),
+        ("round-media", Tier::Media),
+    ] {
+        let machine = Machine::laid_out(name, false);
+        let share = machine.scratch.path().join("share/lemonfiber");
+        let older = share.join("backups/lemonfiber-full-1.tar.gz");
+        write(&older, "an earlier archive");
+        write(&share.join("copying.json"), "{}");
 
-    let removed = dispatch(Command::Uninstall(asked), &machine.ctx).await;
+        let report = taken_off(&machine, tier).await;
 
-    assert!(removed.is_ok(), "{:?}", removed.err());
-    assert!(!configuration.exists(), "something was left or made again");
+        let (Removal::Complete { backups, .. } | Removal::Partial { backups, .. }) = report.removal
+        else {
+            unreachable!("nothing was removed: {name}")
+        };
+        let Some(left) = backups else {
+            unreachable!("no backup is named: {name}")
+        };
+        assert_eq!(left.archives, 2, "{name}");
+        assert!(older.exists(), "{name}: the earlier one stays too");
+        if tier == Tier::Configuration {
+            assert_eq!(beneath(&share), ["backups"], "{name}");
+            assert!(!machine.scratch.path().join("cfg/lemonfiber").exists());
+        }
+
+        let fresh = Machine::laid_out(&format!("{name}-again"), false);
+        write(&fresh.project.join("config/sonarr/config.xml"), "fresh");
+        write(&fresh.scratch.path().join("cfg/lemonfiber/.env"), "");
+        let archive = left.newest.map(PathBuf::from).unwrap_or_default();
+        fresh.put_back(&archive).await;
+
+        assert_eq!(
+            fresh.read("config/sonarr/config.xml").as_deref(),
+            Some("sonarr"),
+            "{name}"
+        );
+        let settings = fresh.scratch.path().join("cfg/lemonfiber/.env");
+        assert_eq!(
+            std::fs::read_to_string(settings).ok().as_deref(),
+            Some("PUID=1000\n"),
+            "{name}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_removal_that_keeps_the_configuration_makes_no_backup_and_leaves_every_file() {
+    for (name, tier) in [("kept-stop", Tier::Stop), ("kept-services", Tier::Services)] {
+        let machine = Machine::laid_out(name, false);
+        let report = taken_off(&machine, tier).await;
+
+        assert_eq!(report.manifest.backups, None, "{name}");
+        assert_eq!(
+            machine.read("config/sonarr/config.xml").as_deref(),
+            Some("sonarr"),
+            "{name}"
+        );
+        assert!(!machine
+            .scratch
+            .path()
+            .join("share/lemonfiber/backups")
+            .exists());
+    }
 }

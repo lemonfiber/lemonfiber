@@ -298,6 +298,7 @@ fn a_removal(
             coming: Vec::new(),
             outside: Vec::new(),
             backup: None,
+            backups: None,
             confidence: lemonfiber_core::uninstall::Confidence::whole(),
             agreement: String::new(),
         },
@@ -321,6 +322,7 @@ fn only_a_removal_that_left_something_behind_earns_a_failure() {
             gone: vec!["/srv/media".to_owned()],
             credentials: Vec::new(),
             not_backed_up: false,
+            backups: None,
         }),
         std::process::ExitCode::SUCCESS
     );
@@ -329,6 +331,7 @@ fn only_a_removal_that_left_something_behind_earns_a_failure() {
             gone: Vec::new(),
             credentials: Vec::new(),
             not_backed_up: false,
+            backups: None,
             left: vec![Left {
                 name: "/srv/media".to_owned(),
                 why: "permission denied".to_owned(),
