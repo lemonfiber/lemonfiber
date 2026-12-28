@@ -593,8 +593,8 @@ fn cut_off(machine: &Machine, plugin: &Installed) {
         .path()
         .join("share/lemonfiber/plugin-earlier");
     let kept = earlier.join(format!("{id}.coming"));
-    let mut to = serde_json::json!(plugin);
-    to["version"] = serde_json::json!("99.0.0");
+    let mut to = plugin.clone();
+    "99.0.0".clone_into(&mut to.version);
     let mut state = serde_json::Map::new();
     state.insert(id.clone(), serde_json::json!(["config"]));
     let about = serde_json::json!({
@@ -616,7 +616,7 @@ fn cut_off(machine: &Machine, plugin: &Installed) {
     let packing = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
     let mut archive = tar::Builder::new(packing);
     let mut header = tar::Header::new_gnu();
-    header.set_size(BEFORE.len() as u64);
+    header.set_size(u64::try_from(BEFORE.len()).unwrap_or_default());
     header.set_mode(0o600);
     let within = format!("config/{id}/data.txt");
     let packed = archive
