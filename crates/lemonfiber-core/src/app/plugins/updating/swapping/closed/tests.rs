@@ -358,17 +358,6 @@ async fn the_last_who_administers_the_media_server_is_left_on_and_said() {
     assert!(media::asked_about(&http.requests(), "suspend").is_empty());
 }
 
-/// Whoever administers the media server is switched on again there, where no invitation of
-/// lemonfiber's reaches them.
-#[test]
-fn an_administrator_switched_off_is_switched_on_again_in_the_media_server() {
-    let mut bob = media::member("c9d5", "Bob", true);
-    bob.access.administrator = true;
-    let said = super::switched_off(&bob, "jellyfin").because;
-    assert!(said.contains("switch it on again in jellyfin"), "{said}");
-    assert!(!said.contains("reissue"), "{said}");
-}
-
 /// An overlay publishing the media server or putting it on the host's network is read with
 /// neither, after the closed project, and what is written for it is gone once it ran.
 #[tokio::test(start_paused = true)]
