@@ -227,6 +227,7 @@
       "StackMoveTaken",
       "StackStanding",
       "StackUpdateReport",
+      "Started",
       "StatusReport",
       "Stored",
       "SubstitutionReport",

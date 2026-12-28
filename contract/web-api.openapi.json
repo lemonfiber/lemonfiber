@@ -24540,6 +24540,13 @@
           "job": {
             "description": "The name to ask what became of this work by.",
             "type": "string"
+          },
+          "waiting": {
+            "description": "What the work waits for before it can begin: another operation that holds the stack.\nAbsent where it waits for none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
