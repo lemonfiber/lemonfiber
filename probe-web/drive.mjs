@@ -1,13 +1,13 @@
 import { chromium } from "@playwright/test";
-import { appendFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { execFileSync, spawnSync } from "node:child_process";
+import { appendFileSync, writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
+import { execFileSync, spawnSync, spawn } from "node:child_process";
 const HEADER = process.env.TOKEN_HEADER ?? "x-lemonfiber-token";
 const { AT, TOKEN, PASSWORD, DATA, OUT, BIN } = process.env;
 mkdirSync(`${OUT}/shots`, { recursive: true });
 const hush = (s) => String(s).replaceAll(TOKEN, "<token>").replaceAll(PASSWORD, "<password>").replaceAll([...PASSWORD].reverse().join(""), "<theirs>");
 let at = "start", faults = 0;
 const FAULTS = new Set(["console.error", "console.warning", "PAGEERROR", "requestfailed", "HTTP", "OTHER ORIGIN", "DUPLICATE", "DRIVER", "STUCK", "UNDRAWN", "MISSING"]);
-const say = (kind, what) => { if (FAULTS.has(kind) && !allowed(`${at} ${kind} ${what}`)) { faults += 1; kind = `FAULT ${kind}`; } const l = `[${at}] ${kind}: ${hush(what).slice(0, 700)}\n`; appendFileSync(`${OUT}/found.txt`, l); process.stdout.write(l); };
+const say = (kind, what) => { if (FAULTS.has(kind) && !allowed(`${at} ${kind} ${what}`)) { faults += 1; kind = `FAULT ${kind}`; } const l = `[${at}] ${kind}: ${hush(what).slice(0, /^(log|from |container|event|8096)/.test(kind) ? 9000 : 700)}\n`; appendFileSync(`${OUT}/found.txt`, l); process.stdout.write(l); };
 const cli = (...a) => { try { return execFileSync(BIN, a, { encoding: "utf8", timeout: 600000, stdio: ["ignore", "pipe", "pipe"] }); } catch (e) { say("CLI", `${a.join(" ")} -> ${e.status} ${e.stdout} ${e.stderr}`); return e.stdout ?? ""; } };
 function agreed(...a) {
   const said = cli(...a, "--json"); const offer = /"(?:offer|agreement)":\s*"([^"]+)"/.exec(said)?.[1];
@@ -93,6 +93,7 @@ await phase("household address", async () => {
   if (made?.applied !== true) say("DRIVER", `the household address was not recorded: ${JSON.stringify(made ?? null).slice(0, 400)}`);
   cli("config", "set", "LAN_BIND", LAN, "--confirm");
 });
+const watching = spawn("node", ["watch.mjs"], { env: { ...process.env, OUT, LAN }, stdio: "ignore" });
 await phase("start", async () => {
   await press(page, "Start the stack");
   await agree(page);
@@ -182,22 +183,66 @@ async function signed(name, secret) {
   if (!r.ok) { say("DRIVER", `the media server refused ${name}: ${r.status}`); return undefined; }
   const { AccessToken, User } = await r.json(); signed.id = User.Id; return AccessToken;
 }
-const DOOR = "lemonfiber-door-1", MEDIA = "lemonfiber-jellyfin-1";
+const DOOR = "lemonfiber-door-1", MEDIA = "lemonfiber-jellyfin-1", ADAPTER = "lemonfiber-jellyfin-adapter-1";
+const NEWER = "ghcr.io/lemonfiber/door@sha256:df431d798f48f3f3ca69e6f3f87c1ce55f78fbb0ef8b09a8f62b7c22703f9ef1";
+const kept = (name) => (existsSync(`${OUT}/${name}`) ? readFileSync(`${OUT}/${name}`, "utf8").trim().split("\n") : []);
+const front = () => fetch(`${JELLY}/System/Info/Public`, { signal: AbortSignal.timeout(20000) }).then((r) => String(r.status), (e) => String(e.cause?.code ?? e.name));
+function timeline() {
+  const runs = [];
+  for (const line of kept("door.txt")) { const [at, said] = line.split(" "); const last = runs.at(-1); if (last?.said === said) { last.to = at; last.n += 1; } else runs.push({ said, from: at, to: at, n: 1 }); }
+  for (const one of runs) say("8096", `${one.from} to ${one.to}: ${one.said} (${one.n} times)`);
+  for (const line of kept("events.txt")) say("event", line);
+}
+function described(name) {
+  say("container", docker("inspect", name, "--format", "{{.Name}} {{.State.Status}} started {{.State.StartedAt}} restarts {{.RestartCount}} image {{.Config.Image}} id {{.Image}} mode {{.HostConfig.NetworkMode}} readonly {{.HostConfig.ReadonlyRootfs}}{{range $k, $v := .NetworkSettings.Networks}} | {{$k}} ip={{$v.IPAddress}} aliases={{$v.Aliases}}{{end}}"));
+}
+function within(name, what) {
+  const image = docker("inspect", MEDIA, "--format", "{{.Image}}").trim();
+  say(`from ${what}`, docker("run", "--rm", "--network", `container:${name}`, "--entrypoint", "sh", image, "-c", "echo resolv: $(tr '\\n' ' ' < /etc/resolv.conf); echo jellyfin is: $(getent hosts jellyfin || echo unresolved); for u in http://jellyfin:8096 http://jellyfin-adapter:8080; do printf '%s ' $u; curl -sS -m 8 -o /dev/null -w '%{http_code} at %{remote_ip}\\n' $u/System/Info/Public 2>&1; done"));
+}
+async function ours() {
+  const status = await read("status").catch(() => undefined);
+  for (const one of (status?.services ?? []).filter((s) => /door|jellyfin/.test(s.id))) say("status says", JSON.stringify(one).slice(0, 400));
+  say("status says", `overall ${status?.condition}`);
+  const checks = JSON.parse(cli("doctor", "--json") || "{}").data;
+  say("doctor says", `overall ${checks?.overall}`);
+  for (const one of (checks?.findings ?? []).filter((f) => /door|jellyfin|media server|stream|household/i.test(JSON.stringify(f)))) say("doctor says", `${one.check} ${one.service ?? ""} ${one.verdict.outcome}: ${one.verdict.summary ?? one.verdict.note ?? one.verdict.reason ?? ""}`.slice(0, 400));
+  const wired = await read("wiring").catch(() => undefined);
+  for (const one of (wired?.wired ?? []).filter((w) => /guard|envelope|door|stream/i.test(JSON.stringify(w)))) say("wiring says", JSON.stringify(one).slice(0, 400));
+}
+async function evidence() {
+  for (const one of [DOOR, MEDIA, ADAPTER]) described(one);
+  say("door version", docker("run", "--rm", docker("inspect", DOOR, "--format", "{{.Image}}").trim(), "version"));
+  say("labels", docker("inspect", DOOR, "--format", "{{json .Config.Labels}}").slice(0, 900));
+  say("in the media server itself", docker("exec", MEDIA, "curl", "-sS", "-m", "8", "-o", "/dev/null", "-w", "%{http_code}", "http://127.0.0.1:8096/System/Info/Public"));
+  within(DOOR, "the door"); within(ADAPTER, "the adapter");
+  await ours();
+}
+async function instead() {
+  docker("restart", DOOR); await page.waitForTimeout(20000);
+  say("the same door restarted", await front());
+  const held = JSON.parse(docker("inspect", DOOR))[0], nets = Object.entries(held.NetworkSettings.Networks);
+  docker("stop", DOOR);
+  const [[first], ...rest] = nets;
+  const ports = Object.entries(held.HostConfig.PortBindings ?? {}).flatMap(([inner, outer]) => outer.flatMap((o) => ["-p", `${o.HostIp ? `${o.HostIp}:` : ""}${o.HostPort}:${inner}`]));
+  const made = docker("create", "--name", "newer-door", "--network", first, ...ports, ...(held.Config.User ? ["--user", held.Config.User] : []), ...(held.Config.Env ?? []).flatMap((e) => ["-e", e]), ...held.Mounts.flatMap((m) => ["-v", `${m.Type === "volume" ? m.Name : m.Source}:${m.Destination}${m.RW ? "" : ":ro"}`]), NEWER, ...(held.Config.Cmd ?? []));
+  say("newer door made", made.slice(-300));
+  for (const [name] of rest) docker("network", "connect", name, "newer-door");
+  docker("start", "newer-door"); await page.waitForTimeout(20000);
+  described("newer-door"); say("the newer door", await front()); within("newer-door", "the newer door");
+  docker("rm", "-f", "newer-door"); docker("start", DOOR);
+}
 async function reached() {
-  const from = Date.now(); let last = "";
-  while (Date.now() - from < 300000) {
-    const now = await fetch(`${JELLY}/System/Info/Public`).then((r) => String(r.status), (e) => String(e.cause?.code ?? e.message));
-    if (now !== last) { last = now; say("media server", `${Math.round((Date.now() - from) / 1000)} s: ${now}`); }
-    if (now === "200") return true;
-    await page.waitForTimeout(5000);
+  const until = Date.now() + 300000; let said = await front();
+  if (said !== "200") { say("not reached yet", said); await ours(); }
+  while (Date.now() < until && (said = await front()) !== "200") await page.waitForTimeout(5000);
+  await evidence();
+  if (said !== "200") {
+    say("DRIVER", `the household's address did not reach the media server within five minutes: ${said}`);
+    for (const one of [DOOR, MEDIA, ADAPTER]) say("log", docker("logs", "--timestamps", "--tail", "60", one));
+    await instead();
   }
-  say("DRIVER", `the household's address never reached the media server: ${last}`);
-  for (const one of [DOOR, MEDIA, "lemonfiber-jellyfin-adapter-1"]) {
-    say("state", docker("inspect", one, "--format", "{{.Name}} {{.State.Status}} started {{.State.StartedAt}} restarts {{.RestartCount}} mode {{.HostConfig.NetworkMode}} nets {{range $k, $v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}} {{end}}"));
-    say("log", docker("logs", "--tail", "40", one));
-  }
-  say("containers", docker("ps", "-a", "--format", "{{.Names}} {{.Status}}"));
-  return false;
+  timeline();
 }
 await phase("the media server answers", reached);
 await phase("a film", async () => {
@@ -256,6 +301,8 @@ await phase("member plays", async () => {
 await phase("signing out", async () => {
   for (const one of [person, page]) { await one.goto(AT); await one.waitForTimeout(3000); await press(one, "Sign out"); await one.getByText("You signed out.").waitFor({ timeout: 20000 }); await shot(one, "signed-out"); }
 });
+watching.kill();
+timeline();
 await browser.close();
 console.log(`${faults} faults`);
 process.exit(faults === 0 ? 0 : 1);
