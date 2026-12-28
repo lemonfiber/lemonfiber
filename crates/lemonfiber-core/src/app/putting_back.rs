@@ -165,8 +165,23 @@ const NEEDS_THE_SERVICE: &str = "it goes back through the service that made it, 
 pub async fn undo(ctx: &Ctx, run: Option<Instant>) -> Result<Reversal, Box<Problem>> {
     match run {
         None => super::repair::reversing(ctx).await,
-        Some(at) => named(ctx, at, Containers::Standing).await,
+        Some(at) => match updated(ctx, at)? {
+            Some(change) => Box::pin(super::plugins::going_back::undone(ctx, &change)).await,
+            None => named(ctx, at, Containers::Standing).await,
+        },
     }
+}
+
+/// The update of a plugin the run stamped `at` made, where it made one.
+///
+/// # Errors
+///
+/// Where there is nowhere to look for the record, or it cannot be read.
+fn updated(ctx: &Ctx, at: Instant) -> Result<Option<Change>, Box<Problem>> {
+    let (paths, _) = laid_out(ctx)?;
+    let journal = super::recover::journal_at(&paths.journal())
+        .map_err(|failure| Box::new(failure.problem()))?;
+    Ok(super::plugins::going_back::updated(journal.changes(), at).cloned())
 }
 
 /// Put back the run stamped `at`, whose plugin's containers were taken off already.

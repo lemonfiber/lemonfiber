@@ -1,0 +1,164 @@
+//! The version an update took off, as undoing that update reads it.
+
+use std::path::{Path, PathBuf};
+
+use lemonfiber_manifest::container::Value;
+
+use crate::app::{record, Ctx};
+use crate::instant::Instant;
+use crate::plugin::seeding::shipped_by;
+use crate::plugin::{Installed, Secret};
+use crate::ports::filesystem::{Beneath, Readable};
+
+use super::{Aside, ABOUT, COMING, SHIPPED};
+
+/// A version kept, and where it is.
+pub(in crate::app::plugins) struct Returning<'a> {
+    /// What was kept of it.
+    pub(in crate::app::plugins) aside: &'a Aside,
+    /// Where.
+    pub(in crate::app::plugins) at: &'a Path,
+}
+
+impl Returning<'_> {
+    /// Where everything it shipped is.
+    pub(in crate::app::plugins) fn shipped(&self) -> PathBuf {
+        self.at.join(SHIPPED)
+    }
+}
+
+/// The directory of each version kept.
+pub(super) fn every(ctx: &Ctx) -> Vec<PathBuf> {
+    super::root(ctx)
+        .and_then(|root| std::fs::read_dir(root).ok())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|one| !one.file_name().to_string_lossy().ends_with(COMING))
+        .map(|one| one.path())
+        .collect()
+}
+
+/// The version of `plugin` the update stamped `at` took off, with where it is: nothing where
+/// none is kept for that update, or it is kept no longer.
+pub(in crate::app::plugins) fn earlier(
+    ctx: &Ctx,
+    plugin: &str,
+    at: Instant,
+) -> Option<(Aside, PathBuf)> {
+    let kept = super::root(ctx)?.join(plugin);
+    let aside: Aside = record::kept::<Option<Aside>>(Some(&kept.join(ABOUT)))?;
+    (aside.stamp == at && !super::expiring::is_over(ctx, &aside)).then_some((aside, kept))
+}
+
+/// The first credential replaced since `returning` was kept that only the data coming back
+/// holds: of a service whose data goes back, which reads it from neither its environment
+/// nor a starting file.
+pub(in crate::app::plugins) fn only_held_in_data(
+    ctx: &Ctx,
+    returning: &Returning<'_>,
+) -> Option<String> {
+    let (was, state) = (&returning.aside.was, &returning.aside.state);
+    let secrets = crate::settings::Stores::of(ctx).secrets;
+    let held_in_data = |name: &str| {
+        let declared = was
+            .declared
+            .secrets
+            .iter()
+            .find(|secret| crate::settings::named(&was.plugin, &secret.id) == name);
+        declared.map_or(!state.is_empty(), |secret| {
+            state.contains(&secret.of) && !reads(was, secret, &returning.shipped())
+        })
+    };
+    returning
+        .aside
+        .credentials
+        .iter()
+        .filter(|(name, kept)| secrets.fingerprint(name).as_ref() != Some(kept))
+        .map(|(name, _)| name)
+        .find(|name| held_in_data(name))
+        .cloned()
+}
+
+/// Whether the service `secret` is of reads it from its environment or from a starting file
+/// as `was` shipped it at `shipped`.
+fn reads(was: &Installed, secret: &Secret, shipped: &Path) -> bool {
+    let from_its_environment = was
+        .services
+        .iter()
+        .filter(|placed| placed.service == secret.of)
+        .flat_map(|placed| placed.fields.env.values())
+        .any(|value| matches!(value, Value::Secret(named) if named.secret == secret.id));
+    from_its_environment
+        || shipped_by(was, shipped)
+            .unwrap_or_default()
+            .iter()
+            .filter(|file| file.service == secret.of)
+            .flat_map(|file| crate::plugin::placeholding(&file.bytes))
+            .any(|placeholder| placeholder.secret == secret.id)
+}
+
+/// Put the data `returning` holds back beneath `stack` in place of what is there, each
+/// secret replaced since written over the older value in a starting file that names it.
+///
+/// # Errors
+///
+/// Why not, in the operator's words.
+pub(in crate::app::plugins) async fn given_back(
+    ctx: &Ctx,
+    returning: &Returning<'_>,
+    stack: &Path,
+) -> Result<(), String> {
+    for service in &returning.aside.state {
+        let copy = super::copy_of(returning.at, service);
+        super::state::back(ctx, stack, service, &copy)
+            .await
+            .map_err(|why| format!("the data of {service} could not be put back: {why}"))?;
+    }
+    reseeded(ctx, returning, stack)
+}
+
+/// Write each secret replaced since `returning` was kept into the starting files its data
+/// brought back, on the line each file as shipped puts it on.
+///
+/// # Errors
+///
+/// Naming the file one could not be written into, and why.
+fn reseeded(ctx: &Ctx, returning: &Returning<'_>, stack: &Path) -> Result<(), String> {
+    let (was, confined) = (&returning.aside.was, ctx.seams.confined.as_ref());
+    let secrets = crate::settings::Stores::of(ctx).secrets;
+    let files = shipped_by(was, &returning.shipped()).unwrap_or_default();
+    for file in files
+        .iter()
+        .filter(|file| returning.aside.state.contains(&file.service))
+    {
+        let at = crate::plugin::configuration(stack, &file.service).join(&file.path);
+        let refused = |why: String| format!("{} could not be written: {why}", at.display());
+        for placeholder in crate::plugin::placeholding(&file.bytes) {
+            let name = crate::settings::named(&was.plugin, &placeholder.secret);
+            let unchanged =
+                secrets.fingerprint(&name).as_ref() == returning.aside.credentials.get(&name);
+            let (false, Some(value)) = (unchanged, secrets.value(&name)) else {
+                continue;
+            };
+            let current = match confined.read(&at, stack) {
+                Beneath::Read(text) => text,
+                Beneath::Absent => continue,
+                Beneath::Escaped => return Err(refused("it is reached through a link".to_owned())),
+            };
+            let random = ctx.seams.random.as_ref();
+            let written = crate::plugin::seeding::replaced(
+                &file.bytes,
+                current.as_bytes(),
+                &placeholder.secret,
+                value,
+                random,
+            )
+            .map_err(&refused)?;
+            confined
+                .written(&at, stack, &written.unwrap_or_default(), Readable::Owner)
+                .map_err(|fault| refused(fault.message))?;
+        }
+    }
+    Ok(())
+}

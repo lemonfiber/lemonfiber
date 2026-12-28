@@ -84,7 +84,7 @@ impl Standing {
     }
 
     /// A change only partly reversible, and what the rest leaves.
-    fn partly(because: &str, instead: Option<&str>) -> Self {
+    pub(crate) fn partly(because: &str, instead: Option<&str>) -> Self {
         Self {
             reversal: Reversal::Partial,
             refusal: Some(Refusal {
@@ -270,7 +270,7 @@ fn by_kind(change: &Change, reads: &dyn Fn(&str) -> Option<String>) -> Standing 
                  data it had",
                 change.target
             ),
-            Some("update it from the source of the version you want"),
+            Some("undo the update by its own stamp, where the version before it is still kept"),
         ),
         Kind::Region {
             path,

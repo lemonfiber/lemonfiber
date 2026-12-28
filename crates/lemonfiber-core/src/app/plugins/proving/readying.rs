@@ -24,6 +24,20 @@ pub(super) async fn pulled(
         .await
 }
 
+/// Run `command`, which fetches an image, again while a registry refuses it for its rate
+/// limit.
+///
+/// # Errors
+///
+/// What the engine said of it, where it was not fetched.
+pub(in crate::app::plugins) async fn fetched(ctx: &Ctx, command: &[String]) -> Result<(), String> {
+    match pulled(ctx, command).await {
+        Ok(output) if output.succeeded() => Ok(()),
+        Ok(refused) => Err(refused.stderr.trim().to_owned()),
+        Err(why) => Err(why.to_string()),
+    }
+}
+
 /// Pass `start` of `services` of `installed` through the one gate, let go of what it
 /// addresses, give each whose page shows pictures those it shows, bring every container of
 /// the project onto its service's networks, and take away first each one the start creates

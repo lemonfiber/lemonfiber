@@ -35,6 +35,7 @@ pub(super) use asking::answering;
 pub(super) use healthy::passed;
 pub(super) use inside::asked_inside;
 pub(crate) use owed::{held_back, held_but_owed, owed};
+pub(super) use readying::fetched;
 use readying::{pulled, readied};
 
 use std::path::Path;
@@ -134,6 +135,17 @@ pub(crate) async fn up(
     stack: &Path,
     held: &[String],
 ) -> Option<String> {
+    up_from(ctx, installed, stack, held, None).await
+}
+
+/// [`up`], from the project written at `project` in place of the stack's own where one is.
+pub(crate) async fn up_from(
+    ctx: &Ctx,
+    installed: &Installed,
+    stack: &Path,
+    held: &[String],
+    project: Option<&Path>,
+) -> Option<String> {
     let addressed = Addressed::of(ctx, installed);
     let services = addressed.but(held);
     if services.is_empty() {
@@ -150,7 +162,14 @@ pub(crate) async fn up(
     {
         return Some(refused.summary);
     }
-    match pulled(ctx, &invocation(ctx, &addressed, stack, &start)).await {
+    let own = stack.join(crate::project::FILE).display().to_string();
+    let mut command = invocation(ctx, &addressed, stack, &start);
+    for (word, at) in command.iter_mut().zip(project.into_iter().cycle()) {
+        if *word == own {
+            *word = at.display().to_string();
+        }
+    }
+    match pulled(ctx, &command).await {
         Ok(output) if output.succeeded() => None,
         Ok(refused) => Some(format!(
             "the container engine refused to start it: {}",

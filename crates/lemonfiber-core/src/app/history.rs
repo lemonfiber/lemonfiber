@@ -50,6 +50,7 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
             told(
                 change,
                 super::recover::unseedable(ctx, changes, change)
+                    .or_else(|| super::plugins::going_back::standing(ctx, change))
                     .unwrap_or_else(|| standing(change, later, &holds, &reads)),
                 together(changes, &change.operation, change.at).len(),
             )

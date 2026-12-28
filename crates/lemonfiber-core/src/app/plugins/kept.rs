@@ -1,5 +1,4 @@
-//! What an installed plugin is run with again once its source may be gone: the starting
-//! files its run proofs use, the manifest its demand recipes are read from and the pictures
+//! What an installed plugin is run with again once its source may be gone: its starting files, the manifest its demand recipes are read from and the pictures
 //! it ships for its own services, kept beside the install record once the install holds and
 //! taken away with the plugin.
 
@@ -20,8 +19,8 @@ pub(crate) fn root(ctx: &Ctx, plugin: &str) -> Option<PathBuf> {
 }
 
 /// Keep a copy of the plugin's manifest, of the pictures it ships and of the starting files
-/// of every service `installed` runs a proof of or whose files name a secret, from the
-/// plugin's source at `source`, in place of any kept before.
+/// of every service of `installed`, from the plugin's source at `source`, in place of any kept
+/// before.
 pub(crate) fn kept(ctx: &Ctx, installed: &Installed, source: &Path) {
     let Some(into) = root(ctx, &installed.plugin) else {
         return;
@@ -31,11 +30,11 @@ pub(crate) fn kept(ctx: &Ctx, installed: &Installed, source: &Path) {
         let _ = std::fs::copy(source.join(MANIFEST), into.join(MANIFEST));
         pictures_kept(ctx, source, &into.join(PICTURES));
     }
-    for service in proved(installed, source) {
+    for placed in &installed.services {
         let _ = keep(
             Starting {
                 root: source,
-                service: &service,
+                service: &placed.service,
             },
             &into,
         );
@@ -163,25 +162,6 @@ pub(crate) fn forgotten(ctx: &Ctx, plugin: &str) {
     if let Some(at) = root(ctx, plugin) {
         let _ = std::fs::remove_dir_all(at);
     }
-}
-
-/// Every service `installed` runs a proof of or whose starting files at `source` name a
-/// secret, once each.
-fn proved(installed: &Installed, source: &Path) -> Vec<String> {
-    let seeded = crate::plugin::seeding::shipped_by(installed, source)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|file| crate::plugin::seeding::seeded(&file.bytes))
-        .map(|file| file.service);
-    let mut services: Vec<String> = installed
-        .run_proofs
-        .iter()
-        .map(|one| one.service.clone())
-        .chain(seeded)
-        .collect();
-    services.sort();
-    services.dedup();
-    services
 }
 
 #[cfg(test)]

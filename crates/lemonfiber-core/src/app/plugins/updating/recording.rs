@@ -1,6 +1,6 @@
 //! Recording an update that held: the new version in place of the one it replaced.
 
-use super::{Came, Coming};
+use super::swapping::{Came, Coming};
 use crate::app::Ctx;
 use crate::plugin::{Installed, Register, Update};
 
@@ -37,8 +37,12 @@ pub(super) async fn recorded(
     )?;
     account.install.recorded = true;
     crate::settings::before::discarded(ctx, would);
-    let opened = crate::seed::run::owning::read_open(would, &account.install.proofs);
-    crate::seed::run::owning::carried(ctx, (was, would), &opened);
+    if let Some(returning) = coming.returning {
+        crate::seed::run::owning::carried_back(ctx, (was, would), &returning.aside.claimed);
+    } else {
+        let opened = crate::seed::run::owning::read_open(would, &account.install.proofs);
+        crate::seed::run::owning::carried(ctx, (was, would), &opened);
+    }
     account.install.ended = super::super::granting::unkept(was, &would.granted);
     let (lapsed, _) = super::super::granting::ending_now(
         ctx,

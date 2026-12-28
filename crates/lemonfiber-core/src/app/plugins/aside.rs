@@ -27,11 +27,13 @@ use crate::plugin::{Installed, Placed, Register, Restored};
 mod expiring;
 mod mending;
 mod refused;
+mod returning;
 mod state;
 
 pub(crate) use expiring::swept;
 pub(crate) use mending::mended;
 pub(super) use refused::unkept;
+pub(super) use returning::{earlier, given_back, only_held_in_data, Returning};
 
 /// What the directory an update keeps the version it takes off in ends with, after the
 /// plugin's id, until the update holds.
@@ -67,6 +69,9 @@ pub(crate) struct Aside {
     pub(crate) credentials: BTreeMap<String, String>,
     /// Each service what it keeps was copied of.
     pub(crate) state: Vec<String>,
+    /// Each household member removed since that copy was made, by the identity the service
+    /// that holds the accounts knows them by.
+    pub(crate) withdrawn: Vec<String>,
 }
 
 /// Held while an update of a plugin runs, so nothing takes what it keeps for one cut off.
@@ -185,6 +190,7 @@ async fn filled(
         claimed: crate::seed::run::owning::claimed_under(ctx, was),
         credentials: credentials(ctx, was)?,
         state,
+        withdrawn: Vec::new(),
     };
     record::keep(Some(&into.join(ABOUT)), &aside)?;
     Ok(aside)
@@ -284,6 +290,21 @@ pub(super) fn forgotten(ctx: &Ctx, plugin: &str) {
     if let Some(root) = root(ctx) {
         let _ = std::fs::remove_dir_all(root.join(plugin));
         let _ = std::fs::remove_dir_all(root.join(format!("{plugin}{COMING}")));
+    }
+}
+
+/// Note in each version kept that holds the household's accounts that the member known as
+/// `id` was removed, so its data coming back does not bring them back.
+pub(crate) fn withdrawn(ctx: &Ctx, id: &str) {
+    for one in returning::every(ctx) {
+        let about = one.join(ABOUT);
+        let Some(mut aside) = record::kept::<Option<Aside>>(Some(&about)) else {
+            continue;
+        };
+        if super::updating::holds_accounts(&aside.was) {
+            aside.withdrawn.push(id.to_owned());
+            let _ = record::keep(Some(&about), &aside);
+        }
     }
 }
 
