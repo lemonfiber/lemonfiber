@@ -26,7 +26,10 @@ use crate::config::{self, store};
 use crate::copying::{Meter, Starting, What};
 use crate::error::{Diagnose as _, Problem};
 
+use super::plugins::aside::{mended_under, overtaken, still_kept};
 use super::{engine, quiesced, Ctx};
+
+pub use super::plugins::aside::SetAside;
 
 mod consent;
 mod forgetting;
@@ -88,6 +91,9 @@ pub struct Report {
     /// Whether the keys the core made its services were dropped, so none tells it what happened
     /// and its numbers are not drawn until a seed makes them others.
     pub reseeding: bool,
+    /// What each plugin update that was cut off before a restore of everything kept, moved out
+    /// of the way.
+    pub set_aside: Vec<SetAside>,
 }
 
 /// Which archive a restore is from.
@@ -158,8 +164,9 @@ pub struct Restoration {
 ///
 /// Returns a [`Problem`] where this run has nowhere it keeps archives, where a name
 /// names none of them, where the yes was given for a listing that has since moved
-/// on, where the stack is not confirmed stopped, where the restored settings could
-/// not be re-pointed, where the device keys could not be revoked, or for any reason
+/// on, where the stack is not confirmed stopped, where an update of a plugin that was cut off
+/// cannot be settled before a restore of less than everything, or what it kept be moved away
+/// after one of everything, where the restored settings could not be re-pointed, where the device keys could not be revoked, or for any reason
 /// [`inspect`] and [`restore`] give.
 pub async fn run(
     ctx: &Ctx,
@@ -201,7 +208,9 @@ pub async fn run(
     consent.held(&would)?;
 
     let claim = engine::claimed(ctx, RESTORE).await?;
-    let put_back = put_back(ctx, archives, &path, &current_root, repoint).await;
+    let whole = would.manifest.scope == Scope::WholeStack;
+    let from = (path.as_path(), current_root.as_path());
+    let put_back = put_back(ctx, &claim, archives, from, (repoint, whole)).await;
     engine::released(claim).await;
     let report = put_back?;
     Ok(Restoration {
@@ -214,22 +223,30 @@ pub async fn run(
 
 /// The archive at `path` put back with the stack held, and every device key revoked once
 /// anything was overwritten.
+///
+/// Where it holds the `whole` stack, an update of a plugin that was cut off is not settled
+/// first: once the archive has landed the machine is the backup's, and what that update kept
+/// is moved out of the way. Any other archive waits for that update to be settled.
 async fn put_back(
     ctx: &Ctx,
+    claim: &engine::Claim,
     archives: &Archiving,
-    path: &Path,
-    current_root: &Path,
-    repoint: bool,
+    (path, current_root): (&Path, &Path),
+    (repoint, whole): (bool, bool),
 ) -> Result<Report, Box<Problem>> {
+    if !whole {
+        mended_under(ctx, claim).await?;
+    }
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
     let landed = match landed(ctx, archives, path, current_root, repoint).await {
         Err(refused) if !refused.overwrote => return Err(refused.problem),
         landed => landed,
     };
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
-    let report = landed.map_err(|refused| refused.problem)?;
-    if report.scope == Scope::WholeStack {
+    let mut report = landed.map_err(|refused| still_kept(ctx, refused.problem))?;
+    if whole {
         spared::settled(&archives.paths.backups());
+        report.set_aside = overtaken(ctx)?;
     }
     revoked?;
     Ok(report)
@@ -518,6 +535,7 @@ async fn restored(
         keys_again: again,
         claims_revoked: claims,
         reseeding,
+        set_aside: Vec::new(),
     })
 }
 

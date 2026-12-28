@@ -81,8 +81,8 @@ codes! {
             from before it could not be put back yet. Nothing was started. That version is kept \
             with its data, and the next command tries again. The message names the plugin and \
             what stands in the way.",
-        remedy: "Fix what stands in the way, then ask again, or take the plugin off the machine \
-            with lemonfiber plugin remove.",
+        remedy: "Fix what stands in the way, then ask again. Or take the plugin off the machine \
+            with lemonfiber plugin remove, or restore a whole backup with lemonfiber restore.",
         household: fault,
     }
 }

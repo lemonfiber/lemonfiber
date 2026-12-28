@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use lemonfiber_core::app::archives::Listing;
-use lemonfiber_core::app::restore::{Preview, Report as Restored, Restoration};
+use lemonfiber_core::app::restore::{Preview, Report as Restored, Restoration, SetAside};
 use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::backup::run::Report as Capture;
 use lemonfiber_core::backup::{Manifest, Member, Relocation, Scope, SCHEMA};
@@ -213,11 +213,20 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             keys_again: Vec::new(),
             claims_revoked: Vec::new(),
             reseeding: false,
+            set_aside: vec![SetAside {
+                plugin: "komga".to_owned(),
+                at: "/data/plugin-earlier/komga.left-1".to_owned(),
+            }],
         }),
     })
     .text();
     assert!(said.contains("Restored the whole stack"), "{said}");
     assert!(said.contains("Re-pointed the data root"), "{said}");
+    assert!(
+        said.contains("An update of komga was cut off")
+            && said.contains("/data/plugin-earlier/komga.left-1: delete that directory"),
+        "{said}"
+    );
     assert!(said.contains("lemonfiber seed"), "{said}");
     assert!(!said.contains("This backup holds"), "{said}");
 }
@@ -240,10 +249,12 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             keys_again: Vec::new(),
             claims_revoked: Vec::new(),
             reseeding: false,
+            set_aside: Vec::new(),
         }),
     })
     .text();
     assert!(!said.contains("Re-pointed"), "{said}");
+    assert!(!said.contains("cut off"), "{said}");
 }
 
 /// The location a restore leaves the settings naming is said before it and after it, with

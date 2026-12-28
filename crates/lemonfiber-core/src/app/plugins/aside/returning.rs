@@ -5,12 +5,13 @@ use std::path::{Path, PathBuf};
 use lemonfiber_manifest::container::Value;
 
 use crate::app::{record, Ctx};
+use crate::error::Problem;
 use crate::instant::Instant;
 use crate::plugin::seeding::shipped_by;
 use crate::plugin::{Installed, Secret};
 use crate::ports::filesystem::{Beneath, Fault, Readable};
 
-use super::{Aside, ABOUT, COMING, SHIPPED};
+use super::{Aside, ABOUT, COMING, LEFT, SHIPPED};
 
 /// A version kept, and where it is.
 pub(in crate::app::plugins) struct Returning<'a> {
@@ -34,9 +35,22 @@ pub(super) fn every(ctx: &Ctx) -> Vec<PathBuf> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|one| !one.file_name().to_string_lossy().ends_with(COMING))
+        .filter(|one| {
+            let name = one.file_name().to_string_lossy().into_owned();
+            !name.ends_with(COMING) && !name.contains(LEFT)
+        })
         .map(|one| one.path())
         .collect()
+}
+
+/// Whether what describes the version kept of `plugin`, where one is, can be read.
+///
+/// # Errors
+///
+/// Why it cannot be.
+pub(in crate::app::plugins) fn readable(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
+    let about = super::root(ctx).map(|root| root.join(plugin).join(ABOUT));
+    record::read::<Option<Aside>>(about.as_deref()).map(|_| ())
 }
 
 /// The version of `plugin` the update stamped `at` took off, with where it is: nothing where

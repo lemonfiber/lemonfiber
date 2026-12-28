@@ -5,11 +5,15 @@ use crate::error::{Problem, Remedy};
 use crate::journal::Change;
 use crate::plugin::{Installed, Update};
 
-/// The update `change` says cannot be undone for `why`, with nothing changed.
-pub(super) fn cannot(change: &Change, why: &str, remedy: impl Into<String>) -> Box<Problem> {
+/// The last update of `plugin` cannot be undone for `why`, with nothing changed.
+pub(in crate::app::plugins) fn cannot(
+    plugin: &str,
+    why: &str,
+    remedy: impl Into<String>,
+) -> Box<Problem> {
     Box::new(Problem::new(
         CANNOT_SUCCEED,
-        format!("The update of {} cannot be undone", change.target),
+        format!("The update of {plugin} cannot be undone"),
         format!("{why}. Nothing was changed."),
         Remedy::new(remedy),
     ))
@@ -34,7 +38,7 @@ pub(super) fn withdrawn_since(
         return Ok(());
     };
     let why = format!("{} {} was withdrawn: {why}", was.plugin, was.version);
-    Err(cannot(change, &why, from_source(&was.plugin)))
+    Err(cannot(&change.target, &why, from_source(&was.plugin)))
 }
 
 /// What `account` leaves of a plugin whose version could not be put back whole.

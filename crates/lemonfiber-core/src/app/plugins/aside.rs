@@ -27,18 +27,28 @@ use crate::plugin::{Installed, Placed, Register, Restored};
 
 mod expiring;
 mod mending;
+mod overtaken;
 mod refused;
 mod returning;
 mod state;
+mod withdrawing;
 
 pub(crate) use expiring::swept;
 pub(crate) use mending::{halfway, mended, mended_under, unmended, Unmended};
+pub use overtaken::SetAside;
+pub(crate) use overtaken::{left_aside, overtaken, still_kept};
 pub(super) use refused::unkept;
-pub(super) use returning::{earlier, given_back, only_held_in_data, Returning};
+pub(super) use returning::{earlier, given_back, only_held_in_data, readable, Returning};
+pub(super) use withdrawing::is_noted;
+pub(crate) use withdrawing::{stays, withdrawn};
 
 /// What the directory an update keeps the version it takes off in ends with, after the
 /// plugin's id, until the update holds.
 const COMING: &str = ".coming";
+
+/// What stands between a plugin's id and the moment a restore of everything set aside what an
+/// update of it that was cut off kept.
+const LEFT: &str = ".left-";
 
 /// What describes the version kept.
 const ABOUT: &str = "about.json";
@@ -210,6 +220,7 @@ async fn filled(
     }
     let shipped = super::kept::root(ctx, &was.plugin).unwrap_or_default();
     copied(&shipped, &into.join(SHIPPED))?;
+    withdrawing::begun(into)?;
     let aside = Aside {
         stamp,
         was: was.clone(),
@@ -328,21 +339,6 @@ pub(super) fn forgotten(ctx: &Ctx, plugin: &str) {
     if let Some(root) = root(ctx) {
         let _ = std::fs::remove_dir_all(root.join(plugin));
         let _ = std::fs::remove_dir_all(root.join(format!("{plugin}{COMING}")));
-    }
-}
-
-/// Note in each version kept that holds the household's accounts that the member known as
-/// `id` was removed, so its data coming back does not bring them back.
-pub(crate) fn withdrawn(ctx: &Ctx, id: &str) {
-    for one in returning::every(ctx) {
-        let about = one.join(ABOUT);
-        let Some(mut aside) = record::kept::<Option<Aside>>(Some(&about)) else {
-            continue;
-        };
-        if super::updating::holds_accounts(&aside.was) {
-            aside.withdrawn.push(id.to_owned());
-            let _ = record::keep(Some(&about), &aside);
-        }
     }
 }
 

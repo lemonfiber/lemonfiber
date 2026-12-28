@@ -256,7 +256,7 @@ fn a_move_taking_a_shape_says_what_it_gives() {
 /// update changes, and that nothing stops until then.
 #[test]
 fn a_plugin_that_is_behind_says_what_it_runs_and_what_updating_it_changes() {
-    let said = offered(&[MoveOffered {
+    let mut one = MoveOffered {
         plugin: "seerr".to_owned(),
         service: "seerr".to_owned(),
         interrupts: vec!["seerr".to_owned(), "seerr-adapter".to_owned()],
@@ -276,8 +276,8 @@ fn a_plugin_that_is_behind_says_what_it_runs_and_what_updating_it_changes() {
         taking: Vec::new(),
         reaching: Vec::new(),
         approvals: Vec::new(),
-    }])
-    .text();
+    };
+    let said = offered(std::slice::from_ref(&one)).text();
 
     assert!(
         said.contains("seerr is installed at 0.19.2, as lemonfiber 0.19.2 shipped it"),
@@ -291,6 +291,16 @@ fn a_plugin_that_is_behind_says_what_it_runs_and_what_updating_it_changes() {
     );
     assert!(said.contains("seerr  3.2.0 to 3.3.0"), "{said}");
     assert!(said.contains("it migrates its state"), "{said}");
+    assert!(!said.contains("lemonfiber history"), "{said}");
+
+    for change in &mut one.changes {
+        change.irreversible = false;
+    }
+    let undoable = offered(std::slice::from_ref(&one)).text();
+    assert!(
+        undoable.contains("`lemonfiber history` shows the update and what undoes it"),
+        "{undoable}"
+    );
 }
 
 /// A plugin updated, one still to update and one that could not be say which, among the

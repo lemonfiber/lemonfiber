@@ -416,7 +416,7 @@ fn secrets_files(entry: &serde_norway::Value) -> Vec<String> {
 }
 
 /// The names `value` holds as a list or as the keys of a mapping.
-fn keys(value: &serde_norway::Value) -> Vec<String> {
+pub(super) fn keys(value: &serde_norway::Value) -> Vec<String> {
     match value {
         serde_norway::Value::Sequence(names) => names
             .iter()

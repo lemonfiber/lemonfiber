@@ -198,5 +198,22 @@ pub fn build(
     argv
 }
 
+/// `argv` with the project read from `files` alone, in their order.
+pub(crate) fn read_from(argv: Vec<String>, files: &[String]) -> Vec<String> {
+    let mut words = argv.into_iter();
+    let mut files = files.iter();
+    let mut read = Vec::new();
+    while let Some(word) = words.next() {
+        if word == "--file" {
+            words.next();
+            let given = files.by_ref();
+            read.extend(given.flat_map(|file| ["--file".to_owned(), file.clone()]));
+        } else {
+            read.push(word);
+        }
+    }
+    read
+}
+
 #[cfg(test)]
 mod tests;

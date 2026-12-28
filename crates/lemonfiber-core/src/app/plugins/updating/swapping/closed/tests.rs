@@ -5,7 +5,8 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
 
 use super::super::super::super::aside::{Aside, Returning};
-use super::{opened, withdrawn, CLOSED};
+use super::{files, opened, staying, withdrawn, KeptOut, CLOSED};
+use crate::app::staying::Staying;
 use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::plugin::Installed;
@@ -85,10 +86,10 @@ async fn removing(ctx: &Ctx, gone: &[&str]) -> Option<Result<(), String>> {
     removing_shut(ctx, gone).await.map(|(came, _)| came)
 }
 
-/// What removing `gone` again came to, and what it left stopped.
-async fn removing_shut(ctx: &Ctx, gone: &[&str]) -> Option<(Result<(), String>, Vec<String>)> {
+/// The version kept of the media server's plugin, `gone` noted with it as removed since.
+fn kept(ctx: &Ctx, gone: &[&str]) -> Option<Aside> {
     let was = installed(ctx)?;
-    let aside = Aside {
+    Some(Aside {
         stamp: Instant::from_seconds(1),
         to: was.clone(),
         was,
@@ -97,17 +98,29 @@ async fn removing_shut(ctx: &Ctx, gone: &[&str]) -> Option<(Result<(), String>, 
         state: BTreeMap::new(),
         withdrawn: gone.iter().map(|id| (*id).to_owned()).collect(),
         shut: Vec::new(),
+    })
+}
+
+/// What removing `gone` again came to, and what it left stopped.
+async fn removing_shut(ctx: &Ctx, gone: &[&str]) -> Option<(Result<(), String>, Vec<String>)> {
+    let staying = Staying {
+        now: None,
+        removed: gone.iter().map(|id| (*id).to_owned()).collect(),
     };
+    keeping_out(ctx, &staying)
+        .await
+        .map(|(came, out)| (came, out.shut))
+}
+
+/// What keeping out everybody but `staying` came to, and what it left stopped and said.
+async fn keeping_out(ctx: &Ctx, staying: &Staying) -> Option<(Result<(), String>, KeptOut)> {
+    let aside = kept(ctx, &[])?;
     let stack = crate::app::project::directory(ctx)?;
-    let returning = Returning {
-        aside: &aside,
-        at: &stack,
-    };
     let manifest = ctx.stack.manifest().ok()?;
     let on = (&aside.was, stack.as_path(), &[][..]);
-    let mut shut = Vec::new();
-    let came = withdrawn(ctx, &returning, on, (&manifest, &aside, &mut shut)).await;
-    Some((came, shut))
+    let mut out = KeptOut::default();
+    let came = withdrawn(ctx, staying, on, (&manifest, &aside, &mut out)).await;
+    Some((came, out))
 }
 
 #[tokio::test(start_paused = true)]
@@ -251,4 +264,244 @@ async fn somebody_who_cannot_be_removed_again_is_said_with_why() {
         .with_patience(std::time::Duration::from_secs(1));
     let said = removing(&ctx, &["b8e4"]).await.and_then(Result::err);
     assert!(said.is_some_and(|why| why.contains("did not answer")));
+}
+
+/// Whoever was not in the household any more is switched off and said, whoever was switched
+/// off is again, and whoever was in it stays.
+#[tokio::test(start_paused = true)]
+async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
+    let (ctx, http) = house("closed-left", true);
+    let bea = media::member("b8e4", "Bea", true);
+    let mut off = media::member("a7f3", "Ada", true);
+    off.access.disabled = true;
+
+    for (now, suspended, said) in [
+        (vec![bea.clone(), off], vec!["a7f3"], Vec::new()),
+        (vec![bea], vec!["a7f3", "a7f3"], vec!["Ada"]),
+    ] {
+        let staying = Staying {
+            now: Some(now),
+            removed: Vec::new(),
+        };
+        let (came, out) = keeping_out(&ctx, &staying).await.unwrap_or_else(|| {
+            unreachable!("the media server is installed");
+        });
+        assert_eq!(came, Ok(()));
+        let targets: Vec<&str> = out.said.iter().map(|one| one.target.as_str()).collect();
+        assert_eq!(targets, said);
+        assert!(out
+            .said
+            .iter()
+            .all(|one| one.because.contains("lemonfiber reissue Ada")));
+        assert_eq!(media::asked_about(&http.requests(), "suspend"), suspended);
+        assert!(media::asked_about(&http.requests(), "withdraw").is_empty());
+    }
+}
+
+/// Whoever administers the media server is switched on again there, where no invitation of
+/// lemonfiber's reaches them.
+#[test]
+fn an_administrator_switched_off_is_switched_on_again_in_the_media_server() {
+    let mut bob = media::member("c9d5", "Bob", true);
+    bob.access.administrator = true;
+    let said = super::switched_off(&bob, "jellyfin").because;
+    assert!(said.contains("switch it on again in jellyfin"), "{said}");
+    assert!(!said.contains("reissue"), "{said}");
+}
+
+/// An overlay publishing the media server or putting it on the host's network is read with
+/// neither, after the closed project, and what is written for it is gone once it ran.
+#[tokio::test(start_paused = true)]
+async fn an_overlay_opens_nothing_while_somebody_removed_is_in() {
+    for opening in [
+        "ports: ['8096:8096']",
+        "ports: [{ target: 8096, published: 8096 }]",
+        "network_mode: host",
+    ] {
+        let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+        let (mut ctx, _) = house("closed-overlaid", true);
+        let overlay = overlaid(
+            &mut ctx,
+            &format!("services:\n  jellyfin:\n    {opening}\n"),
+        );
+        ctx.seams.runner = runner.clone();
+        let written = installed(&ctx).map(|would| files(&ctx, &would));
+        let last = written.and_then(Result::ok).and_then(|mut all| all.pop());
+        assert_eq!(last.as_deref(), Some("services:\n  jellyfin: {}\n"));
+
+        assert_eq!(removing(&ctx, &["b8e4"]).await, Some(Ok(())));
+
+        let seen = runner.seen();
+        let start = asked(&runner, &["up", CLOSED]).and_then(|at| seen.get(at));
+        let read: Vec<&str> = start
+            .into_iter()
+            .flatten()
+            .filter(|word| word.ends_with(".yml"))
+            .filter_map(|word| word.rsplit('/').next())
+            .collect();
+        assert_eq!(read, [CLOSED, "1.closed.yml"], "{seen:?}");
+        let stack = crate::app::project::directory(&ctx).unwrap_or_default();
+        assert!(!stack.join(CLOSED).exists() && !stack.join("1.closed.yml").exists());
+        assert!(overlay.exists());
+    }
+}
+
+/// `text` written as the operator's overlay of `ctx`.
+fn overlaid(ctx: &mut Ctx, text: &str) -> std::path::PathBuf {
+    let at = ctx
+        .settings
+        .env_file
+        .as_ref()
+        .map(|env| env.with_file_name("overlay.yml"))
+        .unwrap_or_default();
+    assert!(std::fs::write(&at, text).is_ok());
+    ctx.settings.overlays = vec![at.clone()];
+    at
+}
+
+/// Where whoever was removed since cannot be told, or the media server not be closed, an undo
+/// is refused with why before anything stops.
+#[tokio::test(start_paused = true)]
+async fn an_undo_that_could_let_somebody_removed_in_is_refused() {
+    let (mut ctx, http) = house("closed-judged", true);
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    ctx.seams.runner = runner.clone();
+    let at = crate::app::project::directory(&ctx).unwrap_or_default();
+    let judged = |ctx: &Ctx, gone: &[&str]| {
+        let mut aside = kept(ctx, gone);
+        if let Some(aside) = &mut aside {
+            aside.state = BTreeMap::from([("jellyfin".to_owned(), Vec::new())]);
+        }
+        let (ctx, at) = (ctx.clone(), at.clone());
+        async move {
+            let aside = aside?;
+            let manifest = ctx.stack.manifest().ok()?;
+            let returning = Returning {
+                aside: &aside,
+                at: &at,
+            };
+            Some(staying(&ctx, &returning, &manifest).await)
+        }
+    };
+    let why = |came: Option<Result<Option<Staying>, Box<crate::error::Problem>>>| {
+        came.and_then(Result::err)
+            .map(|refused| refused.meaning)
+            .unwrap_or_default()
+    };
+
+    let said = why(judged(&ctx, &[]).await);
+    assert!(said.contains("a removal could not be noted"), "{said}");
+
+    assert!(std::fs::create_dir_all(&at).is_ok());
+    assert!(std::fs::write(at.join("noted"), "").is_ok());
+    let nobody = judged(&ctx, &[]).await.and_then(Result::ok).flatten();
+    assert!(nobody.is_some_and(|one| one.tells_nobody_apart()));
+
+    overlaid(&mut ctx, "include: [other.yml]\n");
+    assert!(judged(&ctx, &[]).await.is_some_and(|came| came.is_ok()));
+    let said = why(judged(&ctx, &["b8e4"]).await);
+    assert!(
+        said.contains("overlay.yml: it includes another file"),
+        "{said}"
+    );
+
+    ctx.settings.overlays = vec![at.join("gone.yml")];
+    let said = why(judged(&ctx, &["b8e4"]).await);
+    assert!(said.contains("gone.yml: it cannot be read"), "{said}");
+
+    ctx.settings.overlays = Vec::new();
+    let gone = judged(&ctx, &["b8e4"]).await.and_then(Result::ok).flatten();
+    assert_eq!(gone.map(|one| one.removed), Some(vec!["b8e4".to_owned()]));
+    assert!(!runner.ran("up") && !runner.ran("stop"));
+    assert!(media::asked_about(&http.requests(), "withdraw").is_empty());
+}
+
+/// Remove Bea as an operator does, answering the offer a reading of it makes: what the report
+/// says beside it, or nothing where she was not removed.
+async fn bea_removed(ctx: &Ctx) -> Option<Vec<String>> {
+    let read = crate::app::remove::remove(ctx, "Bea".to_owned(), None).await;
+    let offer = read.ok()?.offer;
+    let done = crate::app::remove::remove(ctx, "Bea".to_owned(), Some(&offer)).await;
+    done.ok()
+        .filter(|one| one.confirmed)
+        .map(|one| one.findings)
+}
+
+/// Where the version kept of the media server's plugin is, laid there with nobody noted.
+fn laid(ctx: &Ctx) -> std::path::PathBuf {
+    let at = crate::app::targets::layout(ctx)
+        .map(|paths| paths.earlier().join(media::PLUGIN))
+        .unwrap_or_default();
+    assert!(crate::config::store::write(&at.join("noted"), "").is_ok());
+    let about = at.join("about.json");
+    assert!(crate::app::record::keep(Some(&about), &kept(ctx, &[])).is_ok());
+    at
+}
+
+/// Everybody noted as removed with the version kept at `at`.
+fn noted(at: &std::path::Path) -> Option<Vec<String>> {
+    crate::app::record::kept::<Option<Aside>>(Some(&at.join("about.json"))).map(|one| one.withdrawn)
+}
+
+/// A removal is noted with the version kept, holding the stack while it goes, and not where
+/// the media server kept the account.
+#[tokio::test(start_paused = true)]
+async fn a_removal_is_noted_with_the_version_kept() {
+    let (ctx, _) = house("closed-noted", true);
+    let at = laid(&ctx);
+    let findings = bea_removed(&ctx).await.unwrap_or_default();
+    assert!(
+        findings.iter().all(|one| !one.contains("noted")),
+        "{findings:?}"
+    );
+    assert_eq!(noted(&at), Some(vec!["b8e4".to_owned()]));
+    assert!(at.join("noted").exists());
+
+    let (ctx, _) = house("closed-unremoved", false);
+    let at = laid(&ctx);
+    assert_eq!(bea_removed(&ctx).await, None);
+    assert_eq!(noted(&at), Some(Vec::new()));
+}
+
+/// Where a removal cannot be noted with a version kept the report says so, and that version
+/// no longer says everybody removed is.
+#[tokio::test(start_paused = true)]
+async fn a_removal_that_cannot_be_noted_says_so() {
+    let (ctx, _) = house("closed-unnoted", true);
+    let at = laid(&ctx);
+    assert!(std::fs::write(at.join("about.json"), "{").is_ok());
+
+    let findings = bea_removed(&ctx).await.unwrap_or_default();
+
+    assert!(
+        findings
+            .iter()
+            .any(|one| one.contains("they could not be noted as removed")
+                && one.contains("only while jellyfin says who is in the household")),
+        "{findings:?}"
+    );
+    assert!(!at.join("noted").exists());
+}
+
+/// Where not even that can be written down, the report says what to take away.
+#[cfg(unix)]
+#[tokio::test(start_paused = true)]
+async fn a_removal_that_leaves_no_mark_names_the_directory_to_take_away() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let (ctx, _) = house("closed-unmarked", true);
+    let at = laid(&ctx);
+    let mode = |mode| std::fs::set_permissions(&at, std::fs::Permissions::from_mode(mode));
+    assert!(mode(0o500).is_ok());
+
+    let findings = bea_removed(&ctx).await.unwrap_or_default();
+
+    assert!(mode(0o700).is_ok());
+    assert!(
+        findings
+            .iter()
+            .any(|one| one.contains("would let them in again")
+                && one.contains(&at.display().to_string())),
+        "{findings:?}"
+    );
 }

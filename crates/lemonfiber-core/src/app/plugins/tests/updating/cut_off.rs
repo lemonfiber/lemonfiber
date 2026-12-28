@@ -18,7 +18,7 @@ use crate::archive::Fault;
 use crate::ports::docker::{Health, Lifecycle};
 
 /// A machine whose update to 1.3.0 did not hold, and whose data could not go back.
-async fn stuck(name: &str) -> Ctx {
+pub(super) async fn stuck(name: &str) -> Ctx {
     let ctx = archived(machine(name).await, |vault| {
         vault.extract = Err(Fault::new("the disk is full"));
     })
@@ -256,6 +256,25 @@ fn told(ctx: &Ctx) -> usize {
         .count()
 }
 
+/// Take every update of a plugin out of the change record, as a restored one that never held
+/// them is without.
+pub(super) fn untold(ctx: &Ctx) {
+    let journal = crate::app::targets::layout(ctx)
+        .map(|paths| paths.journal())
+        .unwrap_or_default();
+    let written = std::fs::read_to_string(&journal).unwrap_or_default();
+    let moved = |line: &&str| {
+        serde_json::from_str::<crate::journal::Change>(line)
+            .is_ok_and(|one| matches!(one.kind, crate::journal::Kind::Updated { .. }))
+    };
+    let untold: String = written
+        .lines()
+        .filter(|line| !moved(line))
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    assert!(std::fs::write(&journal, untold).is_ok());
+}
+
 /// An update whose version could not be recorded is put back, and the history never says that
 /// the plugin moved.
 #[tokio::test]
@@ -284,20 +303,7 @@ async fn an_update_finished_after_it_was_cut_off_is_told_once() {
     let ctx = machine("kept-told").await;
     assert!(updated(&ctx, "kept-told").await.is_some());
     assert_eq!(told(&ctx), 1);
-    let journal = crate::app::targets::layout(&ctx)
-        .map(|paths| paths.journal())
-        .unwrap_or_default();
-    let written = std::fs::read_to_string(&journal).unwrap_or_default();
-    let moved = |line: &&str| {
-        serde_json::from_str::<crate::journal::Change>(line)
-            .is_ok_and(|one| matches!(one.kind, crate::journal::Kind::Updated { .. }))
-    };
-    let untold: String = written
-        .lines()
-        .filter(|line| !moved(line))
-        .flat_map(|line| [line, "\n"])
-        .collect();
-    assert!(std::fs::write(&journal, untold).is_ok());
+    untold(&ctx);
     assert_eq!(told(&ctx), 0);
 
     for _ in 0..2 {

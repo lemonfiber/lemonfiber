@@ -8,13 +8,16 @@ use crate::journal::Kind;
 use super::{Aside, ABOUT};
 use crate::plugin::Installed;
 
-/// Whether `aside` is kept no longer: past the days the operator recorded, or, where they
-/// recorded none, once the change record no longer holds its update. One whose record cannot
-/// be read is kept.
+/// Whether `aside` is kept no longer: past the days the operator recorded, or once the change
+/// record does not hold its update, which nothing can undo from then on, a record a restore
+/// brought back among them. Where that record cannot be read, only the days count.
 pub(super) fn is_over(ctx: &Ctx, aside: &Aside) -> bool {
-    if let Some(days) = crate::settings::plugin_undo_days(ctx) {
+    let past = |days: u32| {
         let kept = u64::from(days).saturating_mul(crate::instant::DAY);
-        return ctx.stamp().since(aside.stamp) >= kept;
+        ctx.stamp().since(aside.stamp) >= kept
+    };
+    if crate::settings::plugin_undo_days(ctx).is_some_and(past) {
+        return true;
     }
     let names = |change: &crate::journal::Change| {
         change.at == aside.stamp
