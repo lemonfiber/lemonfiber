@@ -38,9 +38,9 @@ pub(crate) fn reversal(put_back: &Reversal) -> Lines {
     }
     if put_back.left.is_empty() {
         lines.put(if done {
-            "      Nothing it wrote is left on the machine."
+            "      Nothing lemonfiber wrote for it is left on the machine."
         } else {
-            "      Nothing of its would be left on the machine."
+            "      Nothing lemonfiber wrote for it would be left on the machine."
         });
     }
     // What going back means beyond going back, which is neither of the two lists above:
@@ -48,7 +48,7 @@ pub(crate) fn reversal(put_back: &Reversal) -> Lines {
     // would send an operator looking for their files at an address that no longer
     // names them.
     for note in &put_back.noted {
-        lines.put(format!("      {}", note.because));
+        lines.put(format!("      {} — {}", note.target, note.because));
     }
     lines
 }
