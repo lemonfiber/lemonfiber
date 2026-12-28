@@ -15,6 +15,7 @@
 mod album;
 pub mod applied;
 pub mod core;
+mod door;
 mod fixture;
 pub mod guarding;
 mod http;
@@ -315,6 +316,14 @@ fn port_of(plugin: &str, service: &str, field: &str) -> Option<u16> {
 /// The port the bundle's `service` of `plugin` publishes, as its copy declares it.
 fn published(plugin: &str, service: &str) -> Option<u16> {
     port_of(plugin, service, "port")
+}
+
+/// Where each of `substitutions` the bundle holds no copy of is checked out.
+fn trees(substitutions: &[Substitution]) -> Vec<std::path::PathBuf> {
+    substitutions
+        .iter()
+        .filter_map(|one| one.tree.clone())
+        .collect()
 }
 
 /// The service of the bundle's copy of `plugin` that provides `capability`.
@@ -674,6 +683,9 @@ fn carried(
     }
 
     member_asked(core, asked);
+    if let Some(behind) = door::Behind::of(core, asked.forms, &trees(substitutions)) {
+        behind.signs_in(core, MEMBER, None);
+    }
     grabbed(core, &site, asked);
     if let Some(news) = &news {
         importing::imported(core, root, asked, news);
