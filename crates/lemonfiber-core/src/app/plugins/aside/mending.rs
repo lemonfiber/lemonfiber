@@ -134,14 +134,16 @@ fn plugin_of(at: &Path) -> String {
     name.trim_end_matches(COMING).to_owned()
 }
 
-/// Each service the record names of the plugin whose update began at `at`, and each that leads
-/// the household to it which the undo of an update stopped.
+/// Each service the record names of the plugin whose update began at `at`, or where it names
+/// none, each the version kept had, and each that leads the household to it which the undo of
+/// an update stopped.
 fn services(ctx: &Ctx, at: &Path) -> Vec<String> {
     let register = super::super::read_or_empty(ctx);
-    let installed = register.holds(&plugin_of(at)).into_iter();
     let aside = record::kept::<Option<Aside>>(Some(&at.join(ABOUT)));
-    installed
-        .flat_map(|one| one.services.iter().map(|placed| placed.service.clone()))
+    let was = aside.as_ref().map(|aside| &aside.was);
+    let on = register.holds(&plugin_of(at)).or(was).cloned();
+    on.into_iter()
+        .flat_map(|one| one.services.into_iter().map(|placed| placed.service))
         .chain(aside.into_iter().flat_map(|aside| aside.shut))
         .collect()
 }
@@ -153,16 +155,24 @@ fn is_same(one: &Installed, other: &Installed) -> bool {
         && one.installed_at == other.installed_at
 }
 
+/// Whether the record at `at`, which was read already, is gone or empty: neither is one that
+/// lemonfiber wrote, so that it names no plugin says nothing of what is installed.
+fn says_nothing(at: &Path) -> bool {
+    let text = std::fs::read_to_string(at).unwrap_or_default();
+    text.trim().is_empty()
+}
+
 /// Bring the plugin of `aside`, whose update was cut off, to the version the record names, or
 /// let go of what was kept where the record names the plugin no more.
 ///
 /// # Errors
 ///
-/// Where it could not be, or where there is no record, with what was kept left where it is.
+/// Where it could not be, or where the record is gone or empty, with what was kept left where
+/// it is.
 async fn settled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
     let (was, to) = (&aside.was, &aside.to);
     let register = super::super::read(ctx)?;
-    let record = super::super::kept_at(ctx).filter(|at| at.try_exists().is_ok_and(|is| !is));
+    let record = super::super::kept_at(ctx).filter(|at| says_nothing(at));
     if let Some((record, kept)) = record.zip(super::coming(ctx, &was.plugin)) {
         return Err(Box::new(unrecorded(aside, (&record, &kept))));
     }

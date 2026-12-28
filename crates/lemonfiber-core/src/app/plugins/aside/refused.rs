@@ -59,23 +59,28 @@ pub(super) fn cut_off(was: &Installed, to: &Installed, why: &str) -> Problem {
 }
 
 /// The update of `aside` was cut off, and the record at `record`, which says which of its
-/// versions is on, is gone: what was kept stays at `kept`.
+/// versions is on, is gone or empty: what was kept stays at `kept`.
 pub(super) fn unrecorded(aside: &super::Aside, (record, kept): (&Path, &Path)) -> Problem {
-    let (plugin, record) = (&aside.was.plugin, record.display());
+    let (plugin, was) = (&aside.was.plugin, &aside.was.version);
+    let (record, kept) = (record.display(), kept.display());
     Problem::new(
         CUT_OFF,
-        format!("An update of {plugin} was cut off, and the record of what is installed is gone"),
         format!(
-            "Nothing was started. Without {record}, lemonfiber cannot tell which version of \
-             {plugin} is on. {} is kept with its data from before the update in {}.",
-            aside.was.version,
-            kept.display()
+            "An update of {plugin} was cut off, and the record of what is installed is gone or \
+             empty"
         ),
-        Remedy::new(format!("Put {record} back from a backup, then ask again")),
+        format!(
+            "Nothing was started. That record is {record}, and without it lemonfiber cannot tell \
+             which version of {plugin} is on. {was} is kept with its data from before the update \
+             in {kept}. Stopping, a backup and uninstalling still go ahead."
+        ),
+        Remedy::new(format!(
+            "Put {record} back from a copy of it, then ask again"
+        )),
     )
     .or_try(Remedy::new(format!(
-        "Or go on without {plugin}: move {} somewhere else first",
-        kept.display()
+        "Or, where no copy is left, move {kept} somewhere safe and install your plugins again; \
+         {plugin}'s data is in it, under state"
     )))
 }
 

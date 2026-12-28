@@ -176,28 +176,75 @@ async fn what_an_update_left_of_a_plugin_no_longer_installed_goes() {
     assert!(updated(&ctx, "kept-gone").await.is_some());
     cut_off(&ctx);
     let record = record_of(&ctx);
-    let named = std::fs::read(&record).unwrap_or_default();
-    assert!(std::fs::remove_file(&record).is_ok());
-
-    let refused = aside::mended(&ctx).await.err();
-
-    let said = refused.map(|why| format!("{} {}", why.summary, why.meaning));
-    assert!(
-        said.as_ref().is_some_and(
-            |said| said.contains("the record of what is installed is gone")
-                && said.contains("1.2.0 is kept with its data")
-        ),
-        "{said:?}"
-    );
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
-
-    assert!(std::fs::write(&record, named).is_ok());
     let mut register = crate::app::plugins::read_or_empty(&ctx);
     register.forget("komga");
     assert!(crate::app::record::keep(Some(&record), &register).is_ok());
     assert!(aside::mended(&ctx).await.is_ok());
 
     assert_eq!(kept(&ctx), Vec::<String>::new());
+}
+
+/// Where the record of what is installed is gone or empty, what the update kept stays, the
+/// refusal names both in full, and what stops, copies or takes away still goes ahead. A boot
+/// names what it leaves out.
+#[tokio::test(start_paused = true)]
+async fn a_lost_record_costs_nothing_that_was_kept_and_closes_no_way_out() {
+    let ctx = machine("kept-lost").await;
+    assert!(updated(&ctx, "kept-lost").await.is_some());
+    cut_off(&ctx);
+    let record = record_of(&ctx);
+    let named = std::fs::read(&record).unwrap_or_default();
+    let at = root(&ctx).join("komga.coming");
+    let code = |came: Result<crate::app::Outcome, Box<crate::error::Problem>>| {
+        came.err().map(|why| why.code.to_string())
+    };
+
+    for lost in [None, Some("\n")] {
+        let _ = std::fs::remove_file(&record);
+        assert!(lost.is_none_or(|text| std::fs::write(&record, text).is_ok()));
+
+        let refused = aside::mended(&ctx).await.err();
+
+        let said = refused.map(|why| format!("{} {}", why.summary, why.meaning));
+        let said = said.unwrap_or_default();
+        assert!(said.contains("is gone or empty"), "{said}");
+        assert!(said.contains(&record.display().to_string()), "{said}");
+        assert!(said.contains(&at.display().to_string()), "{said}");
+        let left = aside::unmended(&ctx).await.unwrap_or_default();
+        let services = left.iter().flat_map(|one| one.services.clone());
+        assert_eq!(services.collect::<Vec<_>>(), vec!["komga"]);
+
+        let waiting = crate::app::Waiting::Never;
+        let open = [
+            Command::Backup { service: None },
+            Command::Forget { confirm: false },
+            Command::Down(crate::app::Teardown {
+                forms: Vec::new(),
+                wait: waiting,
+            }),
+            Command::Halt(crate::app::Halting {
+                forms: Vec::new(),
+                services: vec!["komga".to_owned()],
+                wait: waiting,
+            }),
+            Command::Uninstall(crate::app::Removing {
+                tier: crate::uninstall::Tier::Configuration,
+                confirm: false,
+                agreement: None,
+                waiting,
+            }),
+        ];
+        for command in open {
+            let said = format!("{command:?}");
+            let came = code(dispatch(command, &ctx).await);
+            assert_ne!(came.as_deref(), Some("UPDATE-7"), "{said}");
+        }
+        assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    }
+
+    assert!(std::fs::write(&record, named).is_ok());
+    assert!(aside::mended(&ctx).await.is_ok());
+    assert_eq!(kept(&ctx), vec!["komga"]);
 }
 
 /// How often the history says a plugin moved to 1.3.0.
