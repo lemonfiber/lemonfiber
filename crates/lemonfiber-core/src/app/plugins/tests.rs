@@ -601,6 +601,7 @@ mod gating;
 mod guarded;
 mod healthy;
 mod installing;
+mod letting;
 mod offline;
 mod proving;
 mod pulling;

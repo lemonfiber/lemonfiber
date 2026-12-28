@@ -21,6 +21,7 @@ pub(crate) struct Resolved {
     name: String,
     pass: Option<String>,
     host: Vec<std::net::IpAddr>,
+    core: Option<std::net::SocketAddrV4>,
     networks: BTreeMap<String, crate::fence::Answered>,
     nftables: bool,
     coming: Option<crate::topology::Topology>,
@@ -55,6 +56,9 @@ impl Resolved {
             name: ctx.settings.project.clone(),
             pass: crate::app::project::pinned(ctx),
             host: crate::app::project::host_addresses(ctx),
+            core: crate::listener::opening(ctx)
+                .ok()
+                .map(|opening| std::net::SocketAddrV4::new(opening.address, opening.port)),
             networks: crate::app::project::networks_answered(ctx),
             nftables: crate::app::project::nftables_held(ctx),
             coming: manifest
@@ -198,6 +202,7 @@ impl Resolved {
             fence: lemonfiber_bundled::FENCE,
             egress: lemonfiber_bundled::EGRESS,
             host: &self.host,
+            core: self.core,
             networks: &self.networks,
             nftables: self.nftables,
             coming: self.coming.as_ref(),

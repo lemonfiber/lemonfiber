@@ -100,6 +100,10 @@ pub struct Install {
     /// credential.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ended: Vec<crate::credential::Ended>,
+    /// What became of its services reaching the core from behind their fences, where the act
+    /// put them on and the operator lets them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core: Option<crate::credential::CoreReached>,
     /// What asking the egress guard among its services to hold its control server to the
     /// credential its adapter was handed came to, where it was more than held at once:
     /// the guard restarted to take it up, or why it did not. Absent where none of its

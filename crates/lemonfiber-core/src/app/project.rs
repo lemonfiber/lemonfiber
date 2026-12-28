@@ -181,6 +181,18 @@ pub(crate) fn placed_on(
     )
 }
 
+/// The grant each service of `installed` needs to reach the core from behind its fence, by its
+/// plugin, as the project written from `manifest` and `installed` under `chosen` places it.
+pub(crate) fn reaching_the_core(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    installed: &[Installed],
+    chosen: &Chosen,
+) -> Vec<(String, crate::plugin::Grant)> {
+    let resolved = Resolved::of(ctx, Some(manifest), installed);
+    crate::project::reaching_the_core(manifest, installed, chosen, &|name| resolved.setting(name))
+}
+
 /// The image the pass service runs, where one is pinned for this release by a build made
 /// from this build's commit.
 pub(crate) fn pinned(ctx: &Ctx) -> Option<String> {

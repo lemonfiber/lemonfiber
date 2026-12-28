@@ -19,16 +19,42 @@ pub(super) fn hosted(members: &mut [Standing]) {
     }
 }
 
+/// Each service another one the operator lets reach the core runs inside, marked as let reach
+/// it too: the two share a network namespace, and so whatever holds it.
+fn opening(members: &mut [Standing]) {
+    loop {
+        let hosts: Vec<String> = members
+            .iter()
+            .filter(|standing| standing.opened)
+            .filter_map(|standing| standing.inside.clone())
+            .collect();
+        let mut more = false;
+        for standing in members.iter_mut() {
+            if !standing.opened && hosts.contains(&standing.id) {
+                standing.opened = true;
+                more = true;
+            }
+        }
+        if !more {
+            return;
+        }
+    }
+}
+
 /// A fence beside each of `members` that runs behind one, holding the networks and the
 /// ports it would have held, with the member placed inside it: each such member with its
 /// fence, or with none where another member already holds the fence's id. The networks of a
-/// fence its member does not declare keep the names that member's have without one.
+/// fence its member does not declare keep the names that member's have without one. A fence is
+/// opened to the core where the operator lets a service in its namespace reach it, and nothing
+/// but a fence is.
 pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
     let ids: std::collections::BTreeSet<String> =
         members.iter().map(|standing| standing.id.clone()).collect();
+    opening(members);
     let mut fenced = Vec::new();
     let mut written = Vec::new();
     for standing in members.iter_mut() {
+        let opened = std::mem::take(&mut standing.opened);
         let publishing = standing.publishes && standing.inside.is_none();
         let Some(rules) = Rules::holding(standing.confined && publishing, standing.fence) else {
             continue;
@@ -39,6 +65,7 @@ pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
                 service: standing.id.clone(),
                 rules,
                 fence: None,
+                opened,
             });
             continue;
         }
@@ -52,6 +79,7 @@ pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
             fence: None,
             egress_for: None,
             egress: None,
+            opened,
             siblings: None,
             joined: false,
         });
@@ -60,6 +88,7 @@ pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
             service: standing.id.clone(),
             rules,
             fence: Some(fence),
+            opened,
         });
     }
     members.extend(written);
@@ -96,6 +125,7 @@ pub(super) fn egresses(
                 fence: None,
                 egress_for: Some(standing.id.clone()),
                 egress: None,
+                opened: false,
                 siblings: None,
                 joined: false,
             });

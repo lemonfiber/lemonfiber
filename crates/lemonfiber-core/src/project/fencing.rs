@@ -2,6 +2,7 @@
 //! none can be: its own profile, which no start activates, and no network at all.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::net::SocketAddrV4;
 
 use lemonfiber_manifest::container::{Constant, Posture, UserMode, Value};
 
@@ -80,6 +81,7 @@ impl<'a> Fencing<'a> {
                         reading,
                         networks.as_deref(),
                         &named(id, &ends),
+                        fenced.opened.then_some(reading.core).flatten(),
                     ),
                 });
             } else {
@@ -254,12 +256,14 @@ fn beside<'t>(fence: &str, topology: &'t Topology) -> BTreeSet<&'t str> {
 /// The environment a fence holding to `rules` is handed: the host's addresses its rules do
 /// not refuse by a range already, and, where it holds its service inside the stack, the
 /// subnet and gateway of each of `networks` and `names`, with the host's addresses inside
-/// those networks alone, since its rules refuse every address outside them.
+/// those networks alone, since its rules refuse every address outside them; and `core`, the one
+/// address and port of the core its rules let through, where it is opened to it.
 fn handed(
     rules: Rules,
     reading: &Reading<'_>,
     networks: Option<&[&crate::fence::Answered]>,
     names: &str,
+    core: Option<SocketAddrV4>,
 ) -> BTreeMap<String, Value> {
     let inside = networks.filter(|_| rules == Rules::Inward);
     let host = inside.map_or_else(
@@ -270,6 +274,12 @@ fn handed(
         crate::fence::HOST_ADDRESSES.to_owned(),
         Value::Constant(Constant::Text(crate::fence::addresses(&host))),
     )]);
+    if let Some(core) = core {
+        handed.insert(
+            crate::fence::CORE.to_owned(),
+            Value::Constant(Constant::Text(core.to_string())),
+        );
+    }
     if let Some(networks) = inside {
         handed.insert(
             crate::fence::NETWORKS.to_owned(),

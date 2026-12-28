@@ -139,6 +139,14 @@ pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
             contests: Vec::new(),
             recipes_ran: Vec::new(),
             awaits: Vec::new(),
+            core: Some(lemonfiber_core::credential::CoreReached {
+                closed: Some("lemonfiber has not listened there yet".to_owned()),
+                wirings: vec![lemonfiber_core::seed::Wiring::settled(
+                    "The metrics renderer's dashboards".to_owned(),
+                    lemonfiber_core::seed::State::Wired,
+                )],
+                owed: Some("have it served with lemonfiber hosting install metrics".to_owned()),
+            }),
             ended: Vec::new(),
             taking: Vec::new(),
             granting: Vec::new(),

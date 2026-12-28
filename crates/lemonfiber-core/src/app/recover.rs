@@ -203,8 +203,9 @@ pub(crate) fn carrying_out(
 
 /// Every secrets file that reads a secret or setting `carried` put back, written again
 /// with the value it holds now, and every starting file it put back given the value its
-/// secret holds now; none of the plugin `leaving`, where one is being taken off. Answers
-/// each service whose secrets file was written.
+/// secret holds now; none of the plugin `leaving`, where one is being taken off. The keys the
+/// core minted for a service let reach it no more stop. Answers each service whose secrets
+/// file was written, and each whose fence is created again, opened or closed.
 ///
 /// # Errors
 ///
@@ -215,6 +216,29 @@ pub(crate) fn reheld(
     leaving: Option<&str>,
 ) -> Result<Vec<String>, Box<Problem>> {
     let mut readers = Vec::new();
+    for undo in &carried.done {
+        let Action::Regrant {
+            plugin,
+            grant,
+            give,
+        } = &undo.action
+        else {
+            continue;
+        };
+        let Some(service) = grant.reaching() else {
+            continue;
+        };
+        if !give {
+            crate::app::plugins::granting::reaching::keys_ended(
+                ctx,
+                std::slice::from_ref(grant),
+                &[],
+            )?;
+        }
+        if leaving != Some(plugin.as_str()) {
+            readers.push(service.to_owned());
+        }
+    }
     for holding in carried.done.iter().filter_map(|undo| match &undo.action {
         Action::Rehold { name, .. } => Some(crate::plugin::Holding::Store(name.clone())),
         Action::Regrant {

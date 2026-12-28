@@ -25,6 +25,7 @@ use serde::Deserialize;
 pub use assembly::assembled;
 pub use earlier::{earlier, Earlier};
 pub use kept::{kept, PLUGIN_ONLY, SCHEDULED};
+pub use parts::REACHING_THE_CORE;
 pub use pictures::{pictures, Pictures, GENERIC, PICTURES};
 pub use tree::{digest as tree_digest, of as tree_of};
 

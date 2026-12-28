@@ -11,8 +11,9 @@ use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::media::serve;
 
 use super::Ctx;
+use crate::app::plugins::granting::reaching::{reached, Reaching};
 use crate::app::targets::{spoken, Spoken};
-use crate::notify::events::Told;
+use crate::notify::events::{Told, PATH};
 use crate::ports::filesystem::Readable;
 use crate::ports::service::{Failure, Heard, Hearing, Recounting};
 use crate::seed::{State, Wiring};
@@ -49,15 +50,17 @@ fn every(ctx: &Ctx) -> u32 {
         })
 }
 
-/// Ask every curator and media server here to tell the core what happened where `told`
-/// says, or say why none is where it says nothing can be.
+/// Ask every curator and media server here `among` says to tell the core what happened, each
+/// where `told` says it reaches the core, or leave it as `told` says where it does not.
 pub(super) async fn seed_events(
     ctx: &Ctx,
     fillers: &Fillers,
-    told: Result<Told, String>,
+    told: &(dyn Fn(&str) -> Result<Told, State> + Sync),
+    among: &(dyn Fn(&Filler) -> bool + Sync),
 ) -> Vec<Wiring> {
     let speakers: Vec<(&Filler, &'static str, u32)> = fillers
         .services()
+        .filter(|one| among(one))
         .filter_map(|one| {
             crate::notify::events::TOLD_OVER
                 .into_iter()
@@ -68,13 +71,9 @@ pub(super) async fn seed_events(
     let mut wirings = Vec::new();
     for (speaker, capability, major) in speakers {
         let part = fillers.fronted_by(speaker).unwrap_or(speaker);
+        let told = told(&speaker.id);
         let (state, heard) = match (&told, ctx.dry_run) {
-            (Err(why), _) => (
-                State::Unmatched {
-                    reason: why.clone(),
-                },
-                None,
-            ),
+            (Err(state), _) => (state.clone(), None),
             (Ok(told), true) => (
                 State::WouldWire {
                     yours: None,
@@ -87,6 +86,20 @@ pub(super) async fn seed_events(
         wirings.push(Wiring::settled(connection(&part.name, heard), state));
     }
     wirings
+}
+
+/// Where the service `service` tells the core what happened: at the one address its fence is
+/// opened to where `reaching` has it behind one.
+///
+/// # Errors
+///
+/// What it is left as where the operator does not let it reach the core, or the core has no
+/// address for it.
+pub(super) fn told_at(ctx: &Ctx, reaching: &[Reaching], service: &str) -> Result<Told, State> {
+    reached(ctx, reaching, &[service]).map(|served| Told {
+        address: format!("{}{PATH}", served.base),
+        pin: served.pin,
+    })
 }
 
 /// What became of asking `speaker`, over `capability` at `major`, to tell the core where

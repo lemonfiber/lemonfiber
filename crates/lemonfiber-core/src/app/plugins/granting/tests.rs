@@ -442,9 +442,9 @@ fn an_update_keeps_the_operators_grant_it_still_covers() {
 fn the_operators_credential_restarts_no_service_reading_a_secret() {
     let reader = crate::test_support::a_crossing_reader();
 
-    assert!(readers(&reader, &the_login_granted(None).owner).is_empty());
+    assert!(readers(&reader, &the_login_granted(None)).is_empty());
     assert_eq!(
-        readers(&reader, &crate::test_support::a_grant().owner),
+        readers(&reader, &crate::test_support::a_grant()),
         vec!["reader", "reader-worker"]
     );
 }

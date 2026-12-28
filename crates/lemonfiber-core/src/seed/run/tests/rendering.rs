@@ -35,7 +35,7 @@ async fn held(
         &[contracted("rendering", RENDERER, render::CAPABILITY)],
         &project,
     );
-    super::super::rendering::seed_renderer(&ctx, &fillers, true)
+    super::super::rendering::seed_renderer(&ctx, &fillers, &[], true)
         .await
         .map(|wiring| wiring.state)
 }
@@ -89,7 +89,7 @@ async fn a_renderer_that_cannot_be_provisioned_or_restarted_says_it_failed() {
         "{unrestarted:?}"
     );
     assert!(
-        matches!(&unserved, Some(State::Failed { .. })),
+        matches!(&unserved, Some(State::Unmatched { .. })),
         "{unserved:?}"
     );
 }

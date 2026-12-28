@@ -253,6 +253,25 @@ pub(crate) fn claims(read: &Claimed) -> Lines {
         );
     }
 
+    if let Some(approval) = read.granting.first().map(|one| one.approval.as_str()) {
+        lines.spaced(format!(
+            "It has to reach lemonfiber from behind its fence, so installing it asks the operator \
+             to approve {approval}"
+        ));
+        for one in &read.granting {
+            lines.put(format!(
+                "  {}, over {}, to {}",
+                one.asks.as_deref().unwrap_or(&read.id),
+                one.serves,
+                lemonfiber_core::plugin::purpose(&one.serves)
+            ));
+        }
+        lines.put(
+            "  No manifest can ask for this or give it, and no start of the stack approves it, so \
+             a bundle can offer this plugin and never install it itself.",
+        );
+    }
+
     if !read.contributions.is_empty() {
         lines.spaced("What it adds to lemonfiber's own registers");
         for row in &read.contributions {

@@ -115,7 +115,7 @@ pub(crate) fn unit<'a>(
         dns_search: &[],
         hostname: fields.container_hostname.as_deref(),
         granted: &[],
-        reaches_host: crate::notify::events::tells(&placed.speaks) || renders(installed, placed),
+        reaches_host: reaches_the_core(installed, placed).is_some(),
         schedule: fields.schedule.as_ref(),
         carried: None,
     }
@@ -136,6 +136,15 @@ fn waits(installed: &Installed, placed: &Placed) -> Vec<String> {
         })
         .cloned()
         .collect()
+}
+
+/// The capability `placed` of `installed` reaches the core for, where it does: one over whose
+/// contract it tells the core what happened, or drawing what the core's store holds.
+pub(crate) fn reaches_the_core(installed: &Installed, placed: &Placed) -> Option<&'static str> {
+    crate::notify::events::tells(&placed.speaks).or_else(|| {
+        renders(installed, placed)
+            .then_some(lemonfiber_contract::capabilities::metrics::render::CAPABILITY)
+    })
 }
 
 /// Whether `placed` speaks `metrics.render`, or is the upstream a service of `installed`

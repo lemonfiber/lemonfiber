@@ -27,7 +27,8 @@ pub(crate) struct Keyed {
 
 pub use crate::ports::service::{Event, Happened};
 
-pub(crate) use reached::{address, served, Told};
+pub(crate) use fenced::behind_a_fence;
+pub(crate) use reached::{address, served, Served, Told};
 pub use reached::{HOST, PATH};
 
 /// Each contract whose `events` operation has a filler tell the core what happened, as its
@@ -43,12 +44,13 @@ pub(crate) const TOLD_OVER: [(&str, u32); 2] = [
     ),
 ];
 
-/// Whether a service speaking `speaks`, each contract at whatever minor, tells the core what
-/// happened.
-pub(crate) fn tells(speaks: &[String]) -> bool {
+/// The capability over whose contract a service speaking `speaks`, each contract at whatever
+/// minor, tells the core what happened, where it does.
+pub(crate) fn tells(speaks: &[String]) -> Option<&'static str> {
     TOLD_OVER
         .iter()
-        .any(|(capability, major)| lemonfiber_contract::speaks(speaks, capability, *major))
+        .find(|(capability, major)| lemonfiber_contract::speaks(speaks, capability, *major))
+        .map(|(capability, _)| *capability)
 }
 
 /// Where the keys are kept, where anywhere is configured.
@@ -71,6 +73,23 @@ pub(crate) fn minted(ctx: &Ctx, service: &str) -> Result<String, String> {
     })
     .map_err(|failure| failure.to_string())?;
     Ok(key)
+}
+
+/// Forget the key of each of `services`, so what any of them tells the core from now on is
+/// refused until it is minted another.
+///
+/// # Errors
+///
+/// Where the keys cannot be read or written, which leaves them standing.
+pub(crate) fn forgotten(ctx: &Ctx, services: &[&str]) -> Result<(), crate::config::store::Failure> {
+    let Some(path) = at(ctx) else {
+        return Ok(());
+    };
+    crate::settings::kept::changed(&path, &mut |kept: &mut Keyed| {
+        kept.keys
+            .retain(|service, _| !services.contains(&service.as_str()));
+        Ok(())
+    })
 }
 
 /// An event a service posted, the key it presented, and where it came from.
@@ -226,6 +245,7 @@ fn refused() -> Box<Problem> {
     )
 }
 
+mod fenced;
 mod reached;
 
 #[cfg(test)]

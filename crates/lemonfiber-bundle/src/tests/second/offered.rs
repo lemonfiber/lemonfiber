@@ -5,7 +5,7 @@ use crate::{hex, read, tree_digest, Stage};
 
 /// The `[[offered]]` pin of [`PART`] with its files, its fields replaced by `fields` and
 /// each of `dropped` left out.
-fn offered(fields: &[(&str, &str)], dropped: &[&str]) -> String {
+pub(super) fn offered(fields: &[(&str, &str)], dropped: &[&str]) -> String {
     let mut pin = vec![
         ("id", "\"sabnzbd\"".to_owned()),
         (
@@ -32,7 +32,7 @@ fn offered(fields: &[(&str, &str)], dropped: &[&str]) -> String {
 }
 
 /// What the catalogue holding [`PART`]'s copy and `bundle` refuses.
-fn refusing(name: &str, bundle: &str, manifest: &str) -> Vec<String> {
+pub(super) fn refusing(name: &str, bundle: &str, manifest: &str) -> Vec<String> {
     refused(&catalogue(name, bundle, "sabnzbd", manifest, &files()))
 }
 

@@ -62,6 +62,7 @@ mod handing;
 mod plex_linking;
 // The request gate's tokens, one per route, held raw by the request service alone.
 pub(crate) mod tokens;
+use crate::app::plugins::granting::reaching;
 use fulfilment::{fulfilling, seed_fulfilment_targets};
 pub(crate) mod identity;
 mod reset;
@@ -124,6 +125,41 @@ pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, 
         .wirings
         .extend(crate::app::plugins::claimed::seeded(ctx).await);
     Ok(report)
+}
+
+/// Make each connection of `plugin` to the core, as a pass makes it: the renderer it brings
+/// provisioned, and each of its services that tells the core what happened asked to. Nothing
+/// where it brings neither, and a connection that failed where what is installed cannot be read.
+pub(crate) async fn told_the_core(ctx: &Ctx, plugin: &str) -> Vec<crate::seed::Wiring> {
+    let reaching = match reaching::every_here(ctx) {
+        Ok(reaching) => reaching,
+        Err(problem) => return vec![unopened(problem.summary)],
+    };
+    let Some((_, _, fillers)) = managed(ctx) else {
+        return vec![unopened(UNREAD.to_owned())];
+    };
+    let brought = |one: &crate::wiring::Filler| one.brought_by() == Some(plugin);
+    let renders = fillers
+        .filling(lemonfiber_contract::capabilities::metrics::render::CAPABILITY)
+        .is_some_and(|(filler, _)| brought(filler));
+    let mut wirings = Vec::new();
+    if renders {
+        wirings.extend(rendering::seed_renderer(ctx, &fillers, &reaching, true).await);
+    }
+    let told = |service: &str| recounting::told_at(ctx, &reaching, service);
+    wirings.extend(recounting::seed_events(ctx, &fillers, &told, &brought).await);
+    crate::app::engine::first::withheld::wirings(ctx, wirings)
+}
+
+/// What the report calls the services behind a fence reaching the core.
+const FENCED: &str = "What reaches lemonfiber from behind a fence";
+
+/// Why nothing was connected where what is installed cannot be read.
+const UNREAD: &str = "what is installed could not be read, so nothing was connected";
+
+/// The services behind a fence reaching the core, failed for `detail`.
+fn unopened(detail: String) -> crate::seed::Wiring {
+    crate::seed::Wiring::settled(FENCED.to_owned(), crate::seed::State::Failed { detail })
 }
 
 /// What every download client is handed: the folder each category completes into, what
@@ -291,9 +327,12 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     );
     wirings.extend(showing::seed_page(ctx, &manifest.services, &installed, &fillers).await);
     wirings.extend(watching::seed_watcher(ctx, &watched, &fillers).await);
-    wirings.extend(rendering::seed_renderer(ctx, &fillers, false).await);
-    let told_at = crate::notify::events::address(ctx);
-    wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);
+    let reaching = reaching::every_here(ctx)?;
+    let older = reaching::standing::brought_up_to_date(ctx, &reaching).await;
+    wirings.extend(older.map(unopened));
+    wirings.extend(rendering::seed_renderer(ctx, &fillers, &reaching, false).await);
+    let told = |service: &str| recounting::told_at(ctx, &reaching, service);
+    wirings.extend(recounting::seed_events(ctx, &fillers, &told, &|_| true).await);
 
     // Persist what this pass recorded as the baseline a later run compares against —
     // unless the record was lost and this is not an adopt pass, in which case the

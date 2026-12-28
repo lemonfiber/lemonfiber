@@ -294,12 +294,26 @@ impl Installed {
             .map(str::to_owned)
             .collect();
         asked.extend(taking.iter().map(|one| one.approval.clone()));
-        asked.extend(
-            self.granted
-                .iter()
-                .map(|grant| grant.approval(&self.plugin)),
-        );
+        for approval in self
+            .granted
+            .iter()
+            .map(|grant| grant.approval(&self.plugin))
+        {
+            if !asked.contains(&approval) {
+                asked.push(approval);
+            }
+        }
         asked
+    }
+
+    /// What letting its services reach the core from behind their fences is approved as, where
+    /// it holds, or its reading names, a grant of that: one approval for all of them.
+    #[must_use]
+    pub fn asks_for_the_core(&self) -> Option<String> {
+        self.granted
+            .iter()
+            .find(|grant| grant.reaching().is_some())
+            .map(|grant| grant.approval(&self.plugin))
     }
 }
 

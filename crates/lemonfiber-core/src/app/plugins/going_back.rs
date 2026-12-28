@@ -121,7 +121,21 @@ async fn put_back(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> 
     };
     let versions = (&judged.now, &mut judged.would);
     match swapped(ctx, &swapping, versions, &mut judged.account).await? {
-        Some(_) => Ok(reported(&judged, noted, false)),
+        Some(after) => {
+            let (stack, would) = (&judged.stack_manifest, &judged.would);
+            let mut noted = noted;
+            let reached = super::granting::reaching::reconnected(ctx, stack, &after, would).await;
+            noted.extend(reached.into_iter().flat_map(|core| {
+                core.closed
+                    .into_iter()
+                    .chain(core.owed)
+                    .map(|because| Noted {
+                        target: would.plugin.clone(),
+                        because,
+                    })
+            }));
+            Ok(reported(&judged, noted, false))
+        }
         None => Err(Box::new(refused::unheld(change, &judged.account))),
     }
 }

@@ -5,6 +5,7 @@
 //! A pure function of the stack's manifest, the plugin register, the operator's filler
 //! choices and what [`Reading`] answers. Nothing here touches the disk or the engine.
 
+mod approving;
 pub(crate) mod document;
 mod egressing;
 pub mod entry;
@@ -21,6 +22,7 @@ mod proxying;
 mod reading;
 mod restarted;
 
+pub(crate) use approving::needed as reaching_the_core;
 pub use hosted::closed;
 pub use reading::Reading;
 pub(crate) use restarted::unmet;

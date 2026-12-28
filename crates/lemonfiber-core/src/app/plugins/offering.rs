@@ -333,7 +333,8 @@ pub(crate) fn none_stray(
 /// Whether this run acts on an install's or an update's reading, refused as [`acting`]
 /// refuses, and every service that reading has taking a privileged shape. Each grant the
 /// reading names, as `<setting>@<plugin>`, is approved or declined beside the rest, and
-/// every other approval it lists is approved.
+/// every other approval it lists is approved, letting its services reach the core among them,
+/// which is never declined.
 ///
 /// # Errors
 ///
@@ -349,6 +350,7 @@ pub(super) fn answered(
     let grants: Vec<String> = would
         .granted
         .iter()
+        .filter(|grant| grant.reaching().is_none())
         .map(|grant| grant.approval(&would.plugin))
         .collect();
     let asked: Vec<String> = would
@@ -364,7 +366,8 @@ pub(super) fn answered(
         &would.plugin,
         (standing, parts),
         (&asked, &grants),
-    )?;
+    )
+    .map_err(|refused| super::granting::reaching::refusing(would, consent, refused))?;
     Ok((acts, taking))
 }
 

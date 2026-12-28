@@ -373,6 +373,12 @@ pub(super) fn what_leaves() -> lemonfiber_core::outbound::Leaving {
             recorded: true,
             origin: lemonfiber_core::origin::Origin::Bundled,
         }],
+        staying: vec![lemonfiber_core::outbound::Staying {
+            plugin: "grafana".to_owned(),
+            service: "grafana".to_owned(),
+            purpose: "To draw the numbers lemonfiber keeps, over metrics.render.".to_owned(),
+            revoke: "lemonfiber credentials revoke grafana core".to_owned(),
+        }],
     }
 }
 

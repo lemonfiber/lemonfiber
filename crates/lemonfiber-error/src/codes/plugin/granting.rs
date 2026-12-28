@@ -41,4 +41,34 @@ codes! {
             the plugin with it, or choose another filler for the capability.",
         household: fault,
     }
+    /// Raised when an install or an update brings a service that has to reach lemonfiber from
+    /// behind its fence and does not approve it, or a plugin asks for that approval itself.
+    CORE_UNAPPROVED = "PLUGIN-58" {
+        severity: Error,
+        status: 403,
+        since: "0.20.0",
+        meaning: "A service of the plugin tells lemonfiber what happened, or draws the numbers \
+            it keeps, and runs behind a fence that refuses this machine, so it reaches \
+            lemonfiber only where the operator approves core@<plugin>. Nothing was installed \
+            or changed. The message names each service, what it reaches lemonfiber for, and \
+            that approval. No start approves it, and no plugin may ask for it itself.",
+        remedy: "Answer the offer again with core@<plugin> approved beside it, or leave the \
+            plugin as it is.",
+        household: fault,
+    }
+    /// Raised where a service that reaches lemonfiber from behind its fence is not let to, or
+    /// its fence is not opened to where lemonfiber answers.
+    CORE_HELD_OFF = "PLUGIN-59" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A service that tells lemonfiber what happened, or draws the numbers it keeps, \
+            runs behind a fence, and you have not let its plugin reach lemonfiber, or its fence \
+            is not opened to the port lemonfiber answers on, or nothing of lemonfiber answers \
+            there now. The message names each service and which of these it is.",
+        remedy: "Let the plugin reach lemonfiber with lemonfiber credentials grant <plugin> \
+            core, have it answered with lemonfiber hosting install metrics, or start the stack \
+            again with lemonfiber up.",
+        household: fault,
+    }
 }

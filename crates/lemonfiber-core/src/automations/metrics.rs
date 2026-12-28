@@ -21,7 +21,7 @@ mod drawing;
 mod proving;
 pub mod querying;
 mod reading;
-mod renderer;
+pub(crate) mod renderer;
 mod scraping;
 mod store;
 mod targets;
@@ -145,12 +145,16 @@ fn written(
     }
 }
 
-/// Hold `renderer` to the dashboards the stack generates, writing any not yet written, and
+/// Hold `renderer`, by the service that speaks it and where it reaches the core, to the dashboards the stack generates, writing any not yet written, and
 /// provisioning it again where `whole`, or where it holds others or its key no longer fits:
 /// what that came to, or why it could not be.
 pub(crate) async fn rendering_seeded(
     ctx: &Ctx,
-    renderer: &dyn lemonfiber_ports::service::Rendering,
+    renderer: (
+        &str,
+        &dyn lemonfiber_ports::service::Rendering,
+        &crate::notify::events::Served,
+    ),
     whole: bool,
 ) -> Result<lemonfiber_ports::service::Handed, String> {
     let generated = generated(ctx).map_err(|problem| problem.summary)?;

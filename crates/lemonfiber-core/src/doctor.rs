@@ -46,6 +46,7 @@ pub(crate) mod plex_link;
 pub(crate) mod proved;
 pub mod providers;
 pub(crate) mod proxying;
+pub(crate) mod reaching;
 pub mod releases;
 pub(crate) mod requested;
 pub mod scheduled;

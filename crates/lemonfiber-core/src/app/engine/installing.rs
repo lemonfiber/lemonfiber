@@ -42,7 +42,8 @@ pub struct InstallOffered {
     /// The name its install's offer goes by, where it could be read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offer: Option<String>,
-    /// Why its install could not be read, where it could not.
+    /// Why no start installs it: its install could not be read, or letting it reach the core
+    /// is the operator's to approve, installing it themselves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
     /// Every service its install has take a privileged shape, with what the shape gives.
@@ -183,19 +184,21 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
     for pinned in unrun(ctx, plan).await {
         let plugin = pinned.first_party.plugin;
         let read = crate::app::plugins::read_after(ctx, plugin, &before).await;
-        let (mut taking, mut approvals) = (Vec::new(), Vec::new());
+        let (mut taking, mut approvals, mut never) = (Vec::new(), Vec::new(), None);
         if let Some(install) = read.as_ref().ok().and_then(|one| one.install.as_ref()) {
             before.push(install.would.clone());
             taking = crate::plugin::taking(&install.would);
             approvals = install.would.asked(&taking);
+            never = crate::app::plugins::granting::reaching::never_by_a_start(&install.would);
         }
         installs.push(InstallOffered {
             plugin: plugin.to_owned(),
             offer: read
                 .as_ref()
                 .ok()
+                .filter(|_| never.is_none())
                 .map(|installs| installs.agreement.clone().unwrap_or_default()),
-            why: read.err().map(|problem| problem.summary),
+            why: read.err().map(|problem| problem.summary).or(never),
             taking,
             approvals,
         });

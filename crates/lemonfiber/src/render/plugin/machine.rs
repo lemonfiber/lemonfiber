@@ -88,6 +88,9 @@ pub(crate) fn installs(report: &Installs) -> Lines {
             lines.extend(unanswered("install", report, install));
         }
         lines.spaced(shelf(report.installed.len()));
+        if let Some(core) = &install.core {
+            lines.extend(crate::render::credentials::reaching::connected(core, ""));
+        }
     } else if let Some(one) = &report.removal {
         lines.extend(removed::removal(one));
         if !one.removed {

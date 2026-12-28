@@ -60,6 +60,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "services.outside-fence",
     "services.plex-link",
     "services.quality-guides",
+    "services.reaching-lemonfiber",
     "services.releases",
     "services.releases.",
     "services.request-gate-record",

@@ -19,11 +19,24 @@ const MOST_FILES: usize = 64;
 /// How many bytes one service's starting files may weigh in all.
 const MOST_BYTES: usize = 1024 * 1024;
 
+/// Each capability a service reaches the core for, with the major of its contract: one over
+/// whose `events` it tells the core what happened, and drawing what the core's store holds.
+pub const REACHING_THE_CORE: [(&str, u32); 3] = [
+    ("library.curate", 1),
+    ("media.serve", 1),
+    ("metrics.render", 1),
+];
+
+/// The capability of [`REACHING_THE_CORE`] whose filler's upstream reaches the core itself.
+const RENDERING: &str = "metrics.render";
+
 /// One service of a part, as its manifest declares it.
 #[derive(Debug, Default)]
 pub(crate) struct Declared {
     pub(crate) id: String,
     fenced: bool,
+    behind: bool,
+    fronts: Option<String>,
     renders: bool,
     egress: bool,
     provides: Vec<String>,
@@ -238,10 +251,24 @@ fn staged(pin: &Pin, part: &Part, bundle: &Bundle, broken: &mut Vec<String>) {
 }
 
 /// Every rule a part breaks against its pin's stage: an assembled part's one service, an
-/// installed part's service taking the place it is pinned for, and an offered plugin
-/// taking no part's place.
+/// installed part's service taking the place it is pinned for, an offered plugin taking no
+/// part's place, and no part the stack installs itself reaching the core from behind a fence,
+/// which only an operator installing it can allow.
 fn held_to_stage(pin: &Pin, part: &Part, broken: &mut Vec<String>) {
     let id = &pin.id;
+    if pin.stage != Some(Stage::Offered) {
+        for service in part.services.iter().filter(|one| one.behind) {
+            if let Some(capability) = reaching(part, service) {
+                broken.push(format!(
+                    "plugin {id}'s service {} reaches the core for {capability} from behind its \
+                     fence, which refuses this machine unless the operator approves \
+                     core@{id}, and nobody is asked where the stack installs it itself: offer it \
+                     instead",
+                    service.id
+                ));
+            }
+        }
+    }
     match pin.stage {
         Some(Stage::Assembled) => {
             if part.services.len() != 1 || part.services.iter().any(|one| !one.speaks.is_empty()) {
@@ -455,6 +482,8 @@ pub(crate) fn declared(manifest: &str) -> Part {
                 .and_then(|network| network.get("fenced"))
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
+            behind: behind(one),
+            fronts: text(one, "fronts"),
             renders: text(one, "shape").as_deref() == Some(Shape::Render.name()),
             egress: one.get("egress").is_some(),
             provides: words(one.get("provides")),
@@ -484,6 +513,47 @@ pub(crate) fn declared(manifest: &str) -> Part {
             .filter(|name| table.contains_key(*name))
             .collect(),
     }
+}
+
+/// Whether `service` runs behind a fence, which refuses it this machine: where it declares
+/// itself fenced or held inside the stack, and where it is confined and publishes a port on
+/// a network of its own.
+fn behind(service: &Value) -> bool {
+    let network = service.get("network");
+    let declares = |key: &str| {
+        network
+            .and_then(|network| network.get(key))
+            .is_some_and(|value| value.as_bool() != Some(false))
+    };
+    let confined = service.get("posture").and_then(Value::as_str) == Some("confined");
+    let publishes = ["port", "publish", "speaks", "metrics"]
+        .iter()
+        .any(|key| service.get(*key).is_some());
+    declares("fenced")
+        || declares("internal")
+        || (confined && publishes && !declares("via") && !declares("fronted"))
+}
+
+/// The capability `service` of `part` reaches the core for, where it does.
+fn reaching(part: &Part, service: &Declared) -> Option<&'static str> {
+    let speaks = |one: &Declared, capability: &str, major: u32| {
+        one.speaks.iter().any(|spoken| {
+            spoken.split_once('@').is_some_and(|(named, version)| {
+                named == capability && version.split('.').next() == Some(major.to_string().as_str())
+            })
+        })
+    };
+    REACHING_THE_CORE
+        .into_iter()
+        .find(|(capability, major)| {
+            speaks(service, capability, *major)
+                || (*capability == RENDERING
+                    && part.services.iter().any(|one| {
+                        one.fronts.as_deref() == Some(service.id.as_str())
+                            && speaks(one, capability, *major)
+                    }))
+        })
+        .map(|(capability, _)| capability)
 }
 
 /// Every `fixture` value anywhere in `value`.

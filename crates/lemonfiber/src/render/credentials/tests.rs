@@ -334,7 +334,7 @@ fn revoked(ended: bool, restarts: &[&str]) -> lemonfiber_core::credential::Revok
         ended,
         unrestarted: None,
         held: true,
-        rotate: "lemonfiber credentials --rotate QBITTORRENT_PASSWORD".to_owned(),
+        rotate: Some("lemonfiber credentials --rotate QBITTORRENT_PASSWORD".to_owned()),
     }
 }
 
@@ -400,12 +400,12 @@ fn each_grant_an_act_ends_says_whether_the_plugin_may_still_hold_it() {
     let held = lemonfiber_core::credential::Ended {
         grant: a_grant(),
         held: true,
-        rotate: "lemonfiber credentials --rotate QBITTORRENT_PASSWORD".to_owned(),
+        rotate: Some("lemonfiber credentials --rotate QBITTORRENT_PASSWORD".to_owned()),
     };
     let unheld = lemonfiber_core::credential::Ended {
         grant: a_waiting_grant(),
         held: false,
-        rotate: "lemonfiber credentials --rotate LIBRARY_CURATE_TV_API_KEY".to_owned(),
+        rotate: Some("lemonfiber credentials --rotate LIBRARY_CURATE_TV_API_KEY".to_owned()),
     };
 
     let would = super::ended(std::slice::from_ref(&held), false, "").text();
@@ -626,7 +626,7 @@ fn the_operators_own_credential_is_said_as_theirs() {
             ended: false,
             unrestarted: None,
             held: true,
-            rotate: "lemonfiber credentials --rotate USENET_PASS".to_owned(),
+            rotate: Some("lemonfiber credentials --rotate USENET_PASS".to_owned()),
         },
     ));
 

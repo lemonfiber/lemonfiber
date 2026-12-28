@@ -91,6 +91,7 @@ fn install(would: Installed, recorded: bool) -> Install {
         contests: Vec::new(),
         recipes_ran: Vec::new(),
         awaits: Vec::new(),
+        core: None,
         ended: Vec::new(),
         taking: Vec::new(),
         granting: Vec::new(),
@@ -233,6 +234,7 @@ fn the_forms_a_plugin_waits_for_are_said() {
     installed.update = None;
     installed.install = Some(Box::new(Install {
         awaits: awaits.clone(),
+        core: None,
         ..install(recorded("komga", None), true)
     }));
     let mut updated = moving(true, None, None);

@@ -37,6 +37,16 @@ fn stack(project: &std::path::Path) -> crate::wiring::Fillers {
     )
 }
 
+/// What asking every service of `fillers` to tell the core what happened comes to, each reaching
+/// it as `told` says.
+async fn seeded(
+    ctx: &Ctx,
+    fillers: &crate::wiring::Fillers,
+    told: Result<crate::notify::events::Told, crate::seed::State>,
+) -> Vec<crate::seed::Wiring> {
+    super::super::recounting::seed_events(ctx, fillers, &|_| told.clone(), &|_| true).await
+}
+
 /// The states the wiring came to.
 fn states(wirings: &[crate::seed::Wiring]) -> Vec<crate::seed::State> {
     wirings.iter().map(|one| one.state.clone()).collect()
@@ -48,10 +58,12 @@ async fn with_no_address_known_no_service_is_asked_and_each_says_why() {
     let http = Fake::by_path(vec![(EVENTS, Answer::reply(204, ""))]);
     let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
 
-    let wirings = super::super::recounting::seed_events(
+    let wirings = seeded(
         &ctx,
         &stack(&project),
-        Err("no address here".to_owned()),
+        Err(crate::seed::State::Unmatched {
+            reason: "no address here".to_owned(),
+        }),
     )
     .await;
 
@@ -128,8 +140,7 @@ async fn a_media_server_is_handed_the_address_and_a_key_minted_for_it_alone() {
     let http = Fake::by_path(vec![(EVENTS, Answer::reply(204, ""))]);
     let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
 
-    let wirings =
-        super::super::recounting::seed_events(&ctx, &stack(&project), Ok(told_at())).await;
+    let wirings = seeded(&ctx, &stack(&project), Ok(told_at())).await;
 
     assert_eq!(states(&wirings), [crate::seed::State::Wired], "{wirings:?}");
     let body = http
@@ -178,8 +189,7 @@ async fn a_rehearsal_asks_nothing_and_says_where_it_would_point() {
     let http = Fake::by_path(vec![(EVENTS, Answer::reply(204, ""))]);
     let ctx = contracted_ctx(&project, SERVICE, true, http.clone()).rehearsing();
 
-    let wirings =
-        super::super::recounting::seed_events(&ctx, &stack(&project), Ok(told_at())).await;
+    let wirings = seeded(&ctx, &stack(&project), Ok(told_at())).await;
 
     assert!(
         matches!(states(&wirings).as_slice(), [crate::seed::State::WouldWire { ours: Some(at), .. }] if at == TOLD_AT),
@@ -214,7 +224,7 @@ async fn a_media_server_on_an_earlier_minor_is_left_as_it_is() {
 
 /// What seeding the events comes to for `fillers`, the core told at [`TOLD_AT`].
 async fn told(ctx: &Ctx, fillers: &crate::wiring::Fillers) -> Vec<crate::seed::Wiring> {
-    super::super::recounting::seed_events(ctx, fillers, Ok(told_at())).await
+    seeded(ctx, fillers, Ok(told_at())).await
 }
 
 /// The one wiring's failure, where it failed.
@@ -334,4 +344,36 @@ async fn a_service_refusing_the_ask_is_reported_failed() {
 
     assert!(failed(&wirings).is_some(), "{wirings:?}");
     assert!(http.asked_for(EVENTS));
+}
+
+#[tokio::test]
+async fn a_service_the_operator_does_not_let_reach_the_core_is_asked_nothing() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("recounting-not-granted");
+    let http = Fake::by_path(vec![(EVENTS, Answer::reply(204, ""))]);
+    let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
+    let not_granted = crate::seed::State::NotGranted {
+        credential: "core".to_owned(),
+        cure: "lemonfiber credentials grant serving core".to_owned(),
+    };
+
+    let wirings = seeded(&ctx, &stack(&project), Err(not_granted.clone())).await;
+
+    assert_eq!(states(&wirings), [not_granted]);
+    assert!(!http.asked_for(EVENTS));
+}
+
+#[tokio::test]
+async fn a_service_not_among_those_asked_for_is_left_out() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("recounting-among");
+    let http = Fake::by_path(vec![(EVENTS, Answer::reply(204, ""))]);
+    let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
+
+    let wirings =
+        super::super::recounting::seed_events(&ctx, &stack(&project), &|_| Ok(told_at()), &|one| {
+            one.brought_by() == Some("another")
+        })
+        .await;
+
+    assert!(wirings.is_empty(), "{wirings:?}");
+    assert!(!http.asked_for(EVENTS));
 }

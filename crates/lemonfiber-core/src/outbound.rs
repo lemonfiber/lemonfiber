@@ -215,8 +215,23 @@ pub struct OnBehalf {
     pub cost: String,
 }
 
+/// A service of an installed plugin the operator lets reach lemonfiber itself from behind its
+/// fence, which refuses it everything else: reach that stays on this machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "OutboundStaying")]
+pub struct Staying {
+    /// The plugin that brings the service, by its id.
+    pub plugin: String,
+    /// The service.
+    pub service: String,
+    /// What it reaches lemonfiber for.
+    pub purpose: String,
+    /// The command that ends it.
+    pub revoke: String,
+}
+
 /// Everything that leaves this machine: lemonfiber's own requests, those it makes on an
-/// installed plugin's behalf, and the stack's.
+/// installed plugin's behalf, and the stack's; and what reaches lemonfiber itself on it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Leaving {
     /// Every request lemonfiber makes on its own account, in a fixed order.
@@ -225,6 +240,9 @@ pub struct Leaving {
     pub on_behalf: Vec<OnBehalf>,
     /// The requests made by services this stack runs, attributed to them.
     pub theirs: Vec<Elsewhere>,
+    /// Each service the operator lets reach lemonfiber itself, which leaves this machine
+    /// nowhere.
+    pub staying: Vec<Staying>,
 }
 
 /// What leaves this machine, as it is configured and as the stack stands.
@@ -254,7 +272,30 @@ pub fn leaving(
             .collect(),
         on_behalf: behalf::declared(services, installed, recorded),
         theirs,
+        staying: staying(installed),
     }
+}
+
+/// Each service of `installed` the operator lets reach lemonfiber from behind its fence.
+fn staying(installed: &[crate::plugin::Installed]) -> Vec<Staying> {
+    installed
+        .iter()
+        .flat_map(|one| {
+            one.granted.iter().filter_map(|grant| {
+                Some(Staying {
+                    plugin: one.plugin.clone(),
+                    service: grant.reaching()?.to_owned(),
+                    purpose: format!(
+                        "To {}, over {}. It stays on this machine: the service's fence lets it \
+                         reach lemonfiber's one address and port, and nothing else.",
+                        crate::plugin::purpose(&grant.serves),
+                        grant.serves
+                    ),
+                    revoke: crate::plugin::revoke_command(&one.plugin, &grant.credential),
+                })
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]

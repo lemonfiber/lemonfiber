@@ -66,6 +66,11 @@ pub(super) fn updated(one: &Update) -> Lines {
         one.install.recorded,
         "    ",
     ));
+    if let Some(core) = &one.install.core {
+        lines.extend(crate::render::credentials::reaching::connected(
+            core, "    ",
+        ));
+    }
     lines
 }
 

@@ -1,4 +1,5 @@
-//! What crosses to a third-party plugin only because the operator grants it.
+//! What crosses to a third-party plugin, and which plugin reaches the core from behind a
+//! fence, only because the operator grants it.
 
 use lemonfiber_manifest::container::Value;
 use lemonfiber_manifest::Manifest;
@@ -15,12 +16,14 @@ use crate::plugin::{Grant, Holding, Installed, Owner, Register};
 use super::super::Ctx;
 
 /// Refuse a plugin that is not one of `trusted` and declares a secret of another service
-/// that names no capability of its own it is for, before anything is written.
+/// that names no capability of its own it is for, and any plugin asking itself for what only
+/// the operator gives, before anything is written.
 ///
 /// # Errors
 ///
-/// Where it declares one, naming the secret and whose credential it is.
+/// Where it declares one, naming the secret and whose credential it is, or asks for that.
 pub(crate) fn aimed(would: &Installed, trusted: &[FirstParty]) -> Result<(), Box<Problem>> {
+    reaching::unasked_by_its_manifest(would)?;
     if holds(trusted, would) {
         return Ok(());
     }
@@ -51,7 +54,31 @@ pub(crate) fn aimed(would: &Installed, trusted: &[FirstParty]) -> Result<(), Box
         })
 }
 
-/// Each grant `would` asks for where it is not one of `trusted`: every secret of another
+/// Each grant `would` asks for: whoever's it is, one for each of its services that reaches the
+/// core from behind its fence; and what [`crossed`] says it asks for besides.
+pub(crate) fn asked(
+    ctx: &Ctx,
+    stack: &Manifest,
+    others: &[Installed],
+    would: &Installed,
+    trusted: &[FirstParty],
+) -> Vec<Grant> {
+    let every: Vec<Installed> = others
+        .iter()
+        .filter(|one| one.plugin != would.plugin)
+        .chain(std::iter::once(would))
+        .cloned()
+        .collect();
+    let chosen = crate::app::targets::chosen_fillers(ctx);
+    crate::app::project::reaching_the_core(ctx, stack, &every, &chosen)
+        .into_iter()
+        .filter(|(plugin, _)| *plugin == would.plugin)
+        .map(|(_, need)| need)
+        .chain(crossed(ctx, stack, others, would, trusted))
+        .collect()
+}
+
+/// Each credential `would` asks for where it is not one of `trusted`: every secret of another
 /// service it declares, by the setting that service's credential is held under here, with
 /// the capability it is for; then every credential a connection made for one of its asks
 /// would carry, as the wiring the act would leave settles it, each once for each
@@ -59,7 +86,7 @@ pub(crate) fn aimed(would: &Installed, trusted: &[FirstParty]) -> Result<(), Box
 /// of the operator's the core hands the filler of a capability a service of it would fill,
 /// whether or not the settings hold it. Nothing for a first-party plugin, which the stack's
 /// credentials reach whole, and nothing for a service holding no credential here.
-pub(crate) fn asked(
+fn crossed(
     ctx: &Ctx,
     stack: &Manifest,
     others: &[Installed],
@@ -231,11 +258,13 @@ pub(crate) fn approved(grants: &[Grant], stamp: Option<Instant>) -> Vec<Grant> {
 }
 
 /// Journal, under `plugin`'s operation at `stamp`, every grant of `was` that `now` does
-/// not keep as ended and every grant of `now` as given.
+/// not keep as ended and every grant of `now` as given, and stop the keys the core minted for
+/// each service that may no longer reach it.
 ///
 /// # Errors
 ///
-/// Where there is no journal to write to, or it would not take them.
+/// Where there is no journal to write to, or it would not take them, or a key the core minted
+/// for a service no longer let reach it still works.
 pub(crate) fn journalled(
     ctx: &Ctx,
     plugin: &str,
@@ -261,7 +290,8 @@ pub(crate) fn journalled(
     let paths = crate::app::targets::layout(ctx)
         .ok_or_else(|| diagnosed(&crate::config::store::Failure::Nowhere))?;
     crate::app::recover::journalled(&paths.journal(), &changes)
-        .map_err(|failure| diagnosed(&failure))
+        .map_err(|failure| diagnosed(&failure))?;
+    reaching::keys_ended(ctx, was, now)
 }
 
 /// The journalled change of `plugin` being given `grant`, or of the grant ending.
@@ -281,7 +311,8 @@ fn change(plugin: &str, grant: &Grant, given: bool, stamp: Instant) -> Change {
 /// The parts revoking a grant is offered over, as a refusal names them.
 pub(super) const REVOKING: [&str; 2] = ["the grant it ends", "what it would restart"];
 
-/// End `plugin`'s grant of `credential`, or say what ending it would do where no offer
+/// End `plugin`'s grant of `credential`, every one letting it reach the core where that is
+/// what `credential` names, or say what ending it would do where no offer
 /// is answered or this is a rehearsal, with the record of what is installed as it then
 /// stands.
 ///
@@ -300,6 +331,9 @@ pub(crate) async fn revoke(
     credential: &str,
     agreement: Option<&str>,
 ) -> Result<(Revoked, Register), Box<Problem>> {
+    if names_the_core(credential) {
+        return reaching::revoke(ctx, plugin, agreement).await;
+    }
     let held = super::read(ctx)?;
     let one = held.holds(plugin);
     let grant = one.and_then(|one| {
@@ -310,7 +344,7 @@ pub(crate) async fn revoke(
     let (Some(one), Some(grant)) = (one, grant) else {
         return Err(Box::new(no_grant(plugin, credential, one, &[])));
     };
-    let restarts = readers(one, &grant.owner);
+    let restarts = readers(one, grant);
     let offer = crate::agreement::parted(&[
         &[&serde_json::to_string(grant).unwrap_or_default()],
         &[&restarts.join("\n")],
@@ -325,7 +359,7 @@ pub(crate) async fn revoke(
         agreement: offer.clone(),
         ended: false,
         held: true,
-        rotate: crate::plugin::rotate_command(&grant.credential),
+        rotate: Some(crate::plugin::rotate_command(&grant.credential)),
         unrestarted: None,
     };
     if !super::offering::acting(ctx, &consent, plugin, &offer, &REVOKING, &[])? {
@@ -347,7 +381,8 @@ pub(crate) async fn revoke(
 /// them.
 pub(super) const GIVING: [&str; 2] = ["the grant it gives", "what it would restart"];
 
-/// Give `plugin` the credential held as `credential` that waits for a grant, or say what
+/// Give `plugin` the credential held as `credential` that waits for a grant, or let it reach
+/// the core where that is what `credential` names, or say what
 /// giving it would do where no offer is answered or this is a rehearsal, with the record of
 /// what is installed as it then stands.
 ///
@@ -366,6 +401,9 @@ pub(crate) async fn grant(
     credential: &str,
     agreement: Option<&str>,
 ) -> Result<(Given, Register), Box<Problem>> {
+    if names_the_core(credential) {
+        return reaching::grant(ctx, plugin, agreement).await;
+    }
     let held = super::read(ctx)?;
     let stack = super::writing::stack_manifest(ctx)?;
     let waits = waiting(ctx, &stack, held.installed());
@@ -381,7 +419,7 @@ pub(crate) async fn grant(
             .collect();
         return Err(Box::new(no_grant(plugin, credential, one, &waiting)));
     };
-    let restarts = readers(one, &grant.owner);
+    let restarts = readers(one, grant);
     let offer = crate::agreement::parted(&[
         &[&serde_json::to_string(grant).unwrap_or_default()],
         &[&restarts.join("\n")],
@@ -396,6 +434,7 @@ pub(crate) async fn grant(
         agreement: offer.clone(),
         given: false,
         unrestarted: None,
+        core: None,
     };
     if !super::offering::acting(ctx, &consent, plugin, &offer, &GIVING, &[])? {
         return Ok((given, held));
@@ -414,6 +453,11 @@ pub(crate) async fn grant(
     given.grant = Granted::of(plugin, &grant);
     given.given = true;
     Ok((given, after))
+}
+
+/// Whether `credential`, as a grant or a revoke names it, names reaching the core.
+fn names_the_core(credential: &str) -> bool {
+    credential.trim().eq_ignore_ascii_case(crate::plugin::CORE)
 }
 
 /// Where `grant`'s credential is read from once it crosses: the secret store, where
@@ -435,9 +479,10 @@ fn crossing_as(ctx: &Ctx, stack: &Manifest, after: &Register, grant: &Grant) -> 
         )
 }
 
-/// Every credential a third-party plugin of `installed` asks for, by a secret, an ask or a
-/// service filling what an operator's credential is handed for, that no grant it holds
-/// covers, each with the plugin waiting for it: declined, never asked, or of a service its
+/// Every service of a plugin of `installed` that reaches the core from behind its fence and is
+/// not let to, by its plugin; and every credential a third-party plugin of `installed` asks
+/// for, by a secret, an ask or a service filling what an operator's credential is handed for,
+/// that no grant it holds covers, each with the plugin waiting for it: declined, never asked, or of a service its
 /// asks came to reach after its install or that replaced the one its grant was given for.
 pub(crate) fn waiting(
     ctx: &Ctx,
@@ -445,22 +490,38 @@ pub(crate) fn waiting(
     installed: &[Installed],
 ) -> Vec<(String, Grant)> {
     let trusted = crate::plugin::first_party::TRUSTED;
+    let closed = reaching::every(ctx, stack, installed)
+        .into_iter()
+        .filter(|one| !one.granted)
+        .map(|one| (one.plugin, one.grant));
     installed
         .iter()
         .flat_map(|one| {
-            asked(ctx, stack, installed, one, trusted)
+            crossed(ctx, stack, installed, one, trusted)
                 .into_iter()
                 .filter(|grant| !one.granted.iter().any(|held| held.alike(grant)))
                 .map(|grant| (one.plugin.clone(), grant))
         })
+        .chain(closed)
         .collect()
 }
 
-/// Each service of `one` whose environment reads a secret of the service `owner` names:
-/// none for the operator's own, which crosses over a contract and never in an environment.
-fn readers(one: &Installed, owner: &Owner) -> Vec<String> {
-    let Owner::Service(of) = owner else {
-        return Vec::new();
+/// Each service of `one` that `grant` starts again where it is given or ended: each whose
+/// environment reads a secret of the service whose credential it is, and the one it lets
+/// reach the core, whose fence is created again; none for the operator's own, which crosses
+/// over a contract and never in an environment.
+fn readers(one: &Installed, grant: &Grant) -> Vec<String> {
+    let of = match &grant.owner {
+        Owner::Service(of) => of,
+        Owner::Operator => return Vec::new(),
+        Owner::Core => {
+            return grant
+                .reaching()
+                .filter(|service| one.services.iter().any(|placed| placed.service == *service))
+                .map(str::to_owned)
+                .into_iter()
+                .collect()
+        }
     };
     let crossing: Vec<&str> = one
         .declared
@@ -523,6 +584,7 @@ fn crossing(would: &Installed) -> impl Iterator<Item = &crate::plugin::Secret> {
 
 mod lapses;
 mod operators;
+pub(crate) mod reaching;
 pub(crate) use lapses::{ended, ending, ending_now, lapsing, removed_with};
 pub(crate) use operators::{filled_by, OperatorsWaiting};
 

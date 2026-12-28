@@ -177,6 +177,7 @@ pub(crate) fn a_plugin_act(plugin: &str, landed: bool) -> crate::plugin::Install
             contests: Vec::new(),
             recipes_ran: Vec::new(),
             awaits: Vec::new(),
+            core: None,
             ended: Vec::new(),
             taking: Vec::new(),
             granting: Vec::new(),

@@ -219,6 +219,9 @@ pub struct Claimed {
     pub checks: Vec<Asserted>,
     /// What it adds to lemonfiber's own registers.
     pub contributions: Vec<Contributed>,
+    /// Each service of it that has to reach lemonfiber from behind its fence, with the approval
+    /// an install asks the operator for before it does.
+    pub granting: Vec<super::Granting>,
     /// Whether this plugin would be installed as it stands.
     ///
     /// Carried rather than left for a reader to work out. It is one rule over two of
@@ -337,7 +340,27 @@ pub fn claimed(path: &Path, confined: &dyn Confined) -> Result<Claimed, Unreadab
         proofs,
         checks,
         contributions: manifest.contributions.iter().map(contributed).collect(),
+        granting: reaching_the_core(&manifest),
     })
+}
+
+/// Each service of `manifest` that reaches the core from behind its fence, beside the stack this
+/// build pins and nothing else, with the approval that lets it.
+fn reaching_the_core(manifest: &Manifest) -> Vec<super::Granting> {
+    let Ok(stack) = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK) else {
+        return Vec::new();
+    };
+    let mut would = super::Installed::of(manifest);
+    would.granted = crate::project::reaching_the_core(
+        &stack,
+        std::slice::from_ref(&would),
+        &crate::wiring::Chosen::read(None),
+        &|_| None,
+    )
+    .into_iter()
+    .map(|(_, need)| need)
+    .collect();
+    super::granting(&would)
 }
 
 /// Whether what was read would be installed.

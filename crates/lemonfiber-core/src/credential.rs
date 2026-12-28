@@ -27,7 +27,7 @@ pub(crate) mod written;
 
 pub use lemonfiber_ports::fingerprint::fingerprint;
 
-pub use granting::{Ended, Given, GrantState, Granted, Revoked};
+pub use granting::{CoreReached, Ended, Given, GrantState, Granted, Revoked};
 pub(crate) use held::account;
 pub(crate) use held::MEDIA_SERVER_ADMIN_PASSWORD_NAME;
 pub use held::{
@@ -198,8 +198,8 @@ pub struct Inventory {
     /// One value, where one was asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revealed: Option<Revealed>,
-    /// Every credential granted to a third-party plugin, then every one waiting for a
-    /// grant.
+    /// Every credential granted to a third-party plugin and every service let reach the core
+    /// from behind its fence, then every one waiting for a grant.
     pub grants: Vec<Granted>,
     /// What became of revoking a grant, where one was asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]

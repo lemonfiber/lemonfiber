@@ -12,7 +12,7 @@ use lemonfiber_manifest::container::{Network, Posture};
 use lemonfiber_manifest::{Manifest, Service};
 
 use crate::fence::Rules;
-use crate::plugin::{Installed, Reached};
+use crate::plugin::{Grant, Installed, Placed, Reached};
 use crate::topology::{self, Joins, Member, Named, Settled, Topology};
 use crate::wiring::{settle, Chosen, Reaches};
 
@@ -40,6 +40,9 @@ pub(super) struct Standing {
     /// The hosts outside the machine it reaches through the egress written beside it, where
     /// it declares them.
     pub(super) egress: Option<Egress>,
+    /// Whether the operator lets it reach the core: once the fences are written, whether it is
+    /// a fence opened to the core for a service in its network namespace.
+    pub(super) opened: bool,
     /// The plugin whose one network of joined siblings it is on, where it declares `joins`
     /// or a sibling names it there.
     pub(super) siblings: Option<String>,
@@ -70,6 +73,8 @@ pub(super) struct Fenced {
     pub(super) rules: Rules,
     /// Its fence's id, or none where another service already holds it.
     pub(super) fence: Option<String>,
+    /// Whether the operator lets a service in its fence's network namespace reach the core.
+    pub(super) opened: bool,
 }
 
 /// One settled ask: what asked, the capability and the medium it asked of, and the service
@@ -123,6 +128,7 @@ impl Inputs {
                 fronts: standing.fronts.as_deref(),
                 egress_for: standing.egress_for.as_deref(),
                 egressed: standing.egress.is_some(),
+                opened: standing.opened,
                 joins: Joins::of(standing.siblings.as_deref(), standing.joined),
             })
             .collect();
@@ -164,6 +170,7 @@ pub(super) fn read(
             fence: service.network.as_ref().and_then(Rules::declared),
             egress_for: None,
             egress: service.egress.clone(),
+            opened: false,
             siblings: None,
             joined: false,
         })
@@ -189,6 +196,7 @@ pub(super) fn read(
                         .and_then(Network::egress_for)
                         .map(str::to_owned),
                     egress: placed.fields.egress.clone(),
+                    opened: opened(one, placed),
                     siblings: joining::siblings(one, &placed.service),
                     joined: joining::named(one, &placed.service),
                 }),
@@ -211,6 +219,7 @@ pub(super) fn read(
             fence: None,
             egress_for: None,
             egress: None,
+            opened: false,
             siblings: None,
             joined: false,
         });
@@ -233,6 +242,15 @@ pub(super) fn read(
         fenced,
         egressed,
     }
+}
+
+/// Whether the operator lets `placed` of `installed` reach the core, for what it reaches it
+/// for.
+fn opened(installed: &Installed, placed: &Placed) -> bool {
+    crate::plugin::reaches_the_core(installed, placed).is_some_and(|capability| {
+        let asked = Grant::of_the_core(&placed.service, capability);
+        installed.granted.iter().any(|held| held.alike(&asked))
+    })
 }
 
 /// Each service of the stack and of `installed` that runs inside the network of the filler

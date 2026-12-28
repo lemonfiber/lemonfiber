@@ -170,10 +170,14 @@ fn did(kind: &Kind) -> String {
             plugin,
             grant,
             given: true,
-        } => format!("granted {} to {plugin}", grant.credential),
-        Kind::Granted { plugin, grant, .. } => {
-            format!("ended {plugin}'s grant of {}", grant.credential)
-        }
+        } => grant.reaching().map_or_else(
+            || format!("granted {} to {plugin}", grant.credential),
+            |service| format!("let {service} of {plugin} reach lemonfiber from behind its fence"),
+        ),
+        Kind::Granted { plugin, grant, .. } => grant.reaching().map_or_else(
+            || format!("ended {plugin}'s grant of {}", grant.credential),
+            |service| format!("stopped {service} of {plugin} reaching lemonfiber"),
+        ),
         Kind::Overlaid { path, current, .. } => match current {
             None => format!("saw the overlay {path} taken away"),
             Some(_) => format!("saw the overlay {path} change"),
