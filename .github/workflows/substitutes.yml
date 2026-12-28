@@ -2,8 +2,11 @@ name: substitutes
 # Each capability `F14-R14` names, and each further one `F14-R31` asks for that an arm
 # proves, proved by the substitute `substitutes.toml` pins for it, standing in for the
 # bundle's choice, and each curator it pins run live through its household's request: one
-# job per arm, in parallel. One further job installs every plugin the bundle offers that no
-# arm installs, one after the other on one stack, each taken off again before the next.
+# job per arm, in parallel. Two further jobs run what the bundle itself holds. One installs
+# every plugin the bundle offers that no arm installs, one after the other on one stack, each
+# taken off again before the next. The other holds Gluetun, the egress guard the bundle
+# ships, to its promise, dialling a WireGuard peer on the job's own machine as the provider
+# `custom`; it proves nothing of OpenVPN, of a provider Gluetun names, or of port forwarding.
 #
 # Every push to main runs it, and every night, since a substitute's upstream moves under
 # a pin that does not. A pull request runs it where its change reaches what an arm reads:
@@ -218,18 +221,26 @@ jobs:
             echo "${ENDGROUP}"
           done
 
-  offered:
-    name: every offered plugin no arm installs
+  bundled:
+    name: ${{ matrix.run }}
     needs: scope
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
       RUNS: ${{ needs.scope.result != 'success' || needs.scope.outputs.proves == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - every-offered-plugin
+          - bundled-egress-guard
     steps:
-      - name: Why nothing is installed
+      - name: Why it does not run
         if: env.RUNS != 'true'
-        run: echo "::notice title=The offered plugins are skipped::Nothing an arm reads changed in this pull request."
+        env:
+          RUN: ${{ matrix.run }}
+        run: echo "::notice title=${RUN} is skipped::Nothing an arm reads changed in this pull request."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.RUNS == 'true'
         with:
@@ -239,12 +250,12 @@ jobs:
         if: env.RUNS == 'true'
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: env.RUNS == 'true'
-      - name: Each installed and taken off again
+      - name: The run
         if: env.RUNS == 'true'
         env:
-          SUBSTITUTES_OFFERED: every
-        run: cargo test -p lemonfiber --test substitutes every_offered_plugin -- --nocapture
-      - name: What every container said, where one failed, anything token-like withheld
+          SUBSTITUTES_BUNDLED: ${{ matrix.run }}
+        run: cargo test -p lemonfiber --test substitutes -- --nocapture
+      - name: What every container said, where the run failed, anything token-like withheld
         if: failure()
         env:
           WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'

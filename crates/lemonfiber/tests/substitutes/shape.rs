@@ -6,8 +6,8 @@ use std::path::Path;
 
 use super::{
     bundled_at, downloading, fills, installed_by_no_arm, live, pinned_in, read, read_with, root,
-    strings, Pinned, ARM, ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, OFFERED,
-    ORIGINS, SOURCES, TREE, WORKFLOW,
+    strings, Pinned, ARM, ASKING, BUNDLE, BUNDLED_RUN, CLAIMABLE, CURATES, FURTHER, GUARDED,
+    GUARDS, NAMED, OFFERED, ORIGINS, SOURCES, TREE, WORKFLOW,
 };
 
 /// Whether `revision` is a full commit, written as git writes it.
@@ -353,18 +353,27 @@ fn a_plugin_is_installed_by_no_arm_until_one_names_it() {
 }
 
 #[test]
-fn the_workflow_installs_every_offered_plugin_no_arm_installs() {
+fn the_workflow_makes_each_run_of_what_the_bundle_holds_and_no_other() {
     let written = std::fs::read_to_string(root().join(WORKFLOW)).unwrap_or_default();
     let workflow: serde_norway::Value = serde_norway::from_str(&written).unwrap_or_default();
-    let steps = workflow
-        .get("jobs")
-        .and_then(|jobs| jobs.get("offered"))
-        .and_then(|job| job.get("steps"))
-        .and_then(serde_norway::Value::as_sequence);
-    let installing = steps
+    let job = workflow.get("jobs").and_then(|jobs| jobs.get("bundled"));
+    let mut runs: Vec<&str> = job
+        .and_then(|job| job.get("strategy"))
+        .and_then(|strategy| strategy.get("matrix"))
+        .and_then(|matrix| matrix.get("run"))
+        .and_then(serde_norway::Value::as_sequence)
         .into_iter()
         .flatten()
-        .filter(|step| step.get("env").and_then(|env| env.get(OFFERED)).is_some())
+        .filter_map(serde_norway::Value::as_str)
+        .collect();
+    runs.sort_unstable();
+    assert_eq!(runs, [GUARDED, OFFERED]);
+    let named = job
+        .and_then(|job| job.get("steps"))
+        .and_then(serde_norway::Value::as_sequence)
+        .into_iter()
+        .flatten()
+        .filter_map(|step| step.get("env").and_then(|env| env.get(BUNDLED_RUN)))
         .count();
-    assert_eq!(installing, 1, "{WORKFLOW}");
+    assert_eq!(named, 1, "{WORKFLOW}");
 }
