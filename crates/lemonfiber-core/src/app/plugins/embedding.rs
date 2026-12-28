@@ -36,6 +36,29 @@ pub(crate) async fn from_this_build(
     .await
 }
 
+/// Update the installed plugin `plugin` to the tree this build carries of it, answering
+/// `consent`, with no guard moved beside it: without its offer, the reading that names it.
+///
+/// # Errors
+///
+/// Every refusal an update makes.
+pub(crate) async fn updated_from_this_build(
+    ctx: &Ctx,
+    plugin: &str,
+    consent: Consent,
+) -> Result<Installs, Box<Problem>> {
+    Box::pin(super::unguarded(
+        ctx,
+        &super::Asked::Update {
+            plugin: plugin.to_owned(),
+            source: crate::plugin::Source::Name(plugin.to_owned()),
+            signers: Vec::new(),
+            consent,
+        },
+    ))
+    .await
+}
+
 /// What installing the plugin `plugin` the bundle installs from the tree this build
 /// carries reads as once every one of `before` is recorded beside what the record holds:
 /// the reading an install made after them meets. Nothing is acted on.

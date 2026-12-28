@@ -377,7 +377,7 @@ pub(crate) fn written<'a>(
     manifest: &'a Manifest,
     installed: &'a [Installed],
 ) -> impl Iterator<Item = &'a Service> {
-    written_trusting(manifest, installed, crate::plugin::first_party::EMBEDDED).filter(
+    written_trusting(manifest, installed, crate::plugin::first_party::TRUSTED).filter(
         move |service| {
             installed
                 .iter()
@@ -401,7 +401,7 @@ pub(crate) fn written_trusting<'a>(
 /// part's service taking its id, the one kind of service that stands in for the stack's,
 /// so no other plugin can put the stack's service out by naming it.
 pub(crate) fn moved_in_place(installed: &[Installed], service: &str) -> bool {
-    moving(installed, service, crate::plugin::first_party::EMBEDDED).is_some()
+    moving(installed, service, crate::plugin::first_party::TRUSTED).is_some()
 }
 
 /// The plugin of `installed` that has moved in place of the stack's service `service`, as

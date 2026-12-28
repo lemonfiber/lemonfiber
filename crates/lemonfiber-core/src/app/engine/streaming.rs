@@ -287,6 +287,7 @@ pub async fn started(
         fell_short_into(ctx, &manifest, &mut report).await;
         report.first = super::first::started(ctx, before, &addressed).await;
     }
+    report.outside_fence = super::super::project::outside::left_outside(ctx, &manifest).await;
     Ok(report)
 }
 

@@ -111,8 +111,8 @@ pub(super) fn moved_for_good(service: &str, release: &str) -> Standing {
         reversal: Reversal::None,
         refusal: Some(Refusal {
             because: format!(
-                "lemonfiber {release} moved {service} onto its plugin for good, and the stack's \
-                 own {service} is no longer configured"
+                "lemonfiber {release} moved {service} onto its plugin as that release ships it, \
+                 for good, and what it ran as before is no longer configured"
             ),
             instead: Some(format!(
                 "leave {service} on its plugin, or choose another filler for its capability"
