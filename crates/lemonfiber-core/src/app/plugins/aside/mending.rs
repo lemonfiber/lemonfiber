@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use futures_util::future::BoxFuture;
 
-use crate::app::plugins::updating::brought_in;
+use crate::app::plugins::updating::{brought_in, opened};
 use crate::app::{record, Ctx};
 use crate::error::Problem;
 use crate::plugin::Installed;
@@ -81,6 +81,7 @@ async fn settled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
             owning::carried(ctx, (was, to), &[]);
             brought_in(ctx, was, to).await;
             held(ctx, aside);
+            let_in(ctx, aside).await;
             return Ok(());
         }
         Some(_) => {}
@@ -98,8 +99,17 @@ async fn settled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
         .await;
     let (back, restored) = put_back(ctx, aside, &register, &stack).await;
     if restored.placed {
+        let_in(ctx, aside).await;
         Ok(())
     } else {
         Err(refused(&left(&back)))
+    }
+}
+
+/// Start what the undo of `aside` stopped so the household could not come in, saying what of
+/// it did not start.
+async fn let_in(ctx: &Ctx, aside: &Aside) {
+    if let Some(unrisen) = opened(ctx, &aside.shut).await {
+        ctx.narrator.say(&unrisen).await;
     }
 }

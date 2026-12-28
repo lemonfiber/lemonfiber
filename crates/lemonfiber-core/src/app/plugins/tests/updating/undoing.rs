@@ -428,6 +428,61 @@ async fn an_undo_that_cannot_be_turned_back_keeps_the_household_out_until_it_is(
     assert!(at("komga").is_some() && at("komga") < at(DOOR), "{asked:?}");
 }
 
+/// An undo cut off while the door was stopped for it lets the household in again with the
+/// next command, whether it had been recorded by then or not, and says where the door does
+/// not start.
+#[tokio::test(start_paused = true)]
+async fn an_undo_cut_off_with_the_door_stopped_starts_it_again() {
+    for (name, recorded) in [("undone-shut-early", false), ("undone-shut-late", true)] {
+        let mut ctx = behind_a_door(moved(name).await);
+        let at = root(&ctx);
+        assert!(std::fs::rename(at.join("komga"), at.join("komga.coming")).is_ok());
+        let about = at.join("komga.coming/about.json");
+        let text = std::fs::read_to_string(&about).unwrap_or_default();
+        let shut = text.replace("\"shut\":[]", "\"shut\":[\"door\"]");
+        assert_ne!(shut, text);
+        assert!(std::fs::write(&about, &shut).is_ok());
+        if !recorded {
+            let mut register = crate::app::plugins::read_or_empty(&ctx);
+            let kept: Option<aside::Aside> = serde_json::from_str(&shut).ok();
+            let earlier = kept.map(|one| one.was);
+            register.forget("komga");
+            assert!(earlier.is_some_and(|one| register.record(one).is_ok()));
+            let kept = crate::app::plugins::kept_at(&ctx);
+            assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+        }
+
+        let seen = Arc::new(Recording::answering(Ok(spoke(""))));
+        ctx.seams.runner = seen.clone();
+        assert!(aside::mended(&ctx).await.is_ok());
+
+        assert!(
+            seen.seen().iter().any(|argv| {
+                let said = |word: &str| argv.iter().any(|one| one == word);
+                said("up") && said(DOOR)
+            }),
+            "{:?}",
+            seen.seen()
+        );
+    }
+
+    let mut ctx = behind_a_door(moved("undone-shut-stuck").await);
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    ctx.narrator = heard.clone();
+    let at = root(&ctx);
+    assert!(std::fs::rename(at.join("komga"), at.join("komga.coming")).is_ok());
+    let about = at.join("komga.coming/about.json");
+    let text = std::fs::read_to_string(&about).unwrap_or_default();
+    let shut = text.replace("\"shut\":[]", "\"shut\":[\"door\"]");
+    assert!(std::fs::write(&about, shut).is_ok());
+    ctx.seams.runner = Keyed::answering(vec![("up", Ok(engine_refused("no")))], Ok(spoke("")));
+    assert!(aside::mended(&ctx).await.is_ok());
+    assert!(heard
+        .said()
+        .iter()
+        .any(|line| line.contains("door: it did not come up again")));
+}
+
 /// Somebody removed from the household is noted in the version kept that holds its
 /// accounts, and in no other.
 #[tokio::test]

@@ -96,6 +96,7 @@ async fn removing_shut(ctx: &Ctx, gone: &[&str]) -> Option<(Result<(), String>, 
         credentials: BTreeMap::new(),
         state: Vec::new(),
         withdrawn: gone.iter().map(|id| (*id).to_owned()).collect(),
+        shut: Vec::new(),
     };
     let stack = crate::app::project::directory(ctx)?;
     let returning = Returning {
@@ -105,7 +106,7 @@ async fn removing_shut(ctx: &Ctx, gone: &[&str]) -> Option<(Result<(), String>, 
     let manifest = ctx.stack.manifest().ok()?;
     let on = (&aside.was, stack.as_path(), &[][..]);
     let mut shut = Vec::new();
-    let came = withdrawn(ctx, &returning, on, (&manifest, &mut shut)).await;
+    let came = withdrawn(ctx, &returning, on, (&manifest, &aside, &mut shut)).await;
     Some((came, shut))
 }
 

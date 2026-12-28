@@ -19,7 +19,7 @@ use super::refused::stuck;
 use super::restored;
 
 mod closed;
-pub(in crate::app::plugins) use closed::holds_accounts;
+pub(in crate::app::plugins) use closed::{holds_accounts, opened};
 
 /// What a swap of one version for another is made with.
 pub(in crate::app::plugins) struct Swapping<'a> {
@@ -171,7 +171,7 @@ async fn moved(
     let (back, restored) = aside::put_back(ctx, aside, held, stack).await;
     account.install.reversed = Some(back);
     if restored.placed {
-        let unrisen = closed::opened(ctx, &std::mem::take(&mut shut)).await;
+        let unrisen = opened(ctx, &std::mem::take(&mut shut)).await;
         let said: Vec<String> = account.stopped.take().into_iter().chain(unrisen).collect();
         account.stopped = (!said.is_empty()).then(|| said.join(". "));
     }
@@ -298,7 +298,13 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install, shut: &mut Ve
     }
     if let Some(returning) = coming.returning {
         let on = (coming.would, coming.stack, coming.waiting);
-        let settled = closed::withdrawn(ctx, returning, on, (coming.stack_manifest, shut)).await;
+        let settled = closed::withdrawn(
+            ctx,
+            returning,
+            on,
+            (coming.stack_manifest, coming.aside, shut),
+        )
+        .await;
         if let Err(why) = settled {
             return Came::Stopped(why);
         }

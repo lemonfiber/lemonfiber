@@ -262,6 +262,7 @@ async fn a_version_that_cannot_be_kept_whole_is_not_kept_at_all() {
         credentials: std::collections::BTreeMap::new(),
         state: Vec::new(),
         withdrawn: Vec::new(),
+        shut: Vec::new(),
     };
     aside::held(&nowhere, &aside);
 }

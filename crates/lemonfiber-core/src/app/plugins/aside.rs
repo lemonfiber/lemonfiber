@@ -73,6 +73,9 @@ pub(crate) struct Aside {
     /// Each household member removed since that copy was made, by the identity the service
     /// that holds the accounts knows them by.
     pub(crate) withdrawn: Vec<String>,
+    /// Each service that leads the household on, stopped until the undo of an update holds or
+    /// is turned back.
+    pub(crate) shut: Vec<String>,
 }
 
 /// Held while an update of a plugin runs, so nothing takes what it keeps for one cut off.
@@ -192,6 +195,7 @@ async fn filled(
         credentials: credentials(ctx, was)?,
         state,
         withdrawn: Vec::new(),
+        shut: Vec::new(),
     };
     record::keep(Some(&into.join(ABOUT)), &aside)?;
     Ok(aside)
@@ -307,6 +311,21 @@ pub(crate) fn withdrawn(ctx: &Ctx, id: &str) {
             let _ = record::keep(Some(&about), &aside);
         }
     }
+}
+
+/// Note with the version `aside` keeps that `shut` is about to stop, so whatever ends the undo
+/// starts it again, a later command included.
+///
+/// # Errors
+///
+/// Where it could not be written.
+pub(super) fn shutting(ctx: &Ctx, aside: &Aside, shut: &[String]) -> Result<(), Box<Problem>> {
+    let noted = Aside {
+        shut: shut.to_vec(),
+        ..aside.clone()
+    };
+    let about = coming(ctx, &aside.was.plugin).map(|at| at.join(ABOUT));
+    record::keep(about.as_deref(), &noted)
 }
 
 /// Take away what the update of `aside` kept, the version it took off being on again.

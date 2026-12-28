@@ -9,7 +9,7 @@ use std::time::Duration;
 use lemonfiber_contract::capabilities::{identity::source, proxy::front, stream::guard};
 use lemonfiber_manifest::Manifest;
 
-use super::super::super::aside::Returning;
+use super::super::super::aside::{self, Aside, Returning};
 use super::super::super::proving;
 use crate::app::Ctx;
 use crate::plugin::Installed;
@@ -26,7 +26,8 @@ const LEADING: [&str; 2] = [front::CAPABILITY, guard::CAPABILITY];
 /// Remove again each member `returning` says was removed since its data was copied, where
 /// `would` holds the household's accounts: started on this machine's own interface alone,
 /// with whatever leads the household there stopped until nobody of them is left. Where they
-/// could not all be removed, what stopped is in `shut`, for [`opened`].
+/// could not all be removed, what stopped is in `shut`, for [`opened`]; it is noted with
+/// `coming`, the version kept meanwhile, before it stops.
 ///
 /// # Errors
 ///
@@ -35,7 +36,7 @@ pub(super) async fn withdrawn(
     ctx: &Ctx,
     returning: &Returning<'_>,
     (would, stack, held): (&Installed, &Path, &[String]),
-    (manifest, shut): (&Manifest, &mut Vec<String>),
+    (manifest, coming, shut): (&Manifest, &Aside, &mut Vec<String>),
 ) -> Result<(), String> {
     let gone = &returning.aside.withdrawn;
     if gone.is_empty() || !holds_accounts(would) {
@@ -45,6 +46,7 @@ pub(super) async fn withdrawn(
     let leading = leading(manifest, installed.installed());
     *shut = crate::settings::running(ctx, &leading).await?;
     if !shut.is_empty() {
+        aside::shutting(ctx, coming, shut).map_err(|why| why.meaning)?;
         crate::settings::paused(ctx, shut).await?;
     }
     let at = stack.join(CLOSED);
@@ -79,7 +81,7 @@ fn leading(manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
 
 /// Start each of `shut` again, what it leads to being on: what does not run of them, with
 /// why.
-pub(super) async fn opened(ctx: &Ctx, shut: &[String]) -> Option<String> {
+pub(in crate::app::plugins) async fn opened(ctx: &Ctx, shut: &[String]) -> Option<String> {
     if shut.is_empty() {
         return None;
     }

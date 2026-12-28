@@ -28,7 +28,7 @@ use super::{aside, proving};
 pub(super) use recording::brought_in;
 use refused::{another_plugin, installed_as, unheld};
 pub(super) use restoring::restored;
-pub(super) use swapping::{holds_accounts, swapped, Swapped, Swapping};
+pub(super) use swapping::{holds_accounts, opened, swapped, Swapped, Swapping};
 
 mod owing;
 mod recording;
