@@ -60,7 +60,7 @@ enum Availability {
     /// Present, and the same volume as before.
     Holding,
     /// Lost, and how.
-    Lost(PathBuf, Loss),
+    Lost(Loss),
 }
 
 /// Read a fresh presence against the one the watch started with.
