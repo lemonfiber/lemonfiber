@@ -117,9 +117,22 @@ pub(crate) fn tail(said: &str) -> Vec<String> {
         .collect()
 }
 
+/// What the name of the lock a run holds ends with.
+const LOCK: &str = "lock";
+
+/// What the name of the word of what keeps a service from running ends with.
+const HELD: &str = "held";
+
+/// Whether `path` is a lock a run holds, or the word of what holds one, and no record.
+pub(crate) fn is_hold(path: &Path) -> bool {
+    [LOCK, HELD]
+        .iter()
+        .any(|ending| path.extension().is_some_and(|held| held == *ending))
+}
+
 /// Where an operation that keeps `service` from running says what it is, under `directory`.
 fn note(directory: &Path, service: &str) -> PathBuf {
-    directory.join(format!("{service}.held"))
+    directory.join(format!("{service}.{HELD}"))
 }
 
 /// Say under `directory` that `doing`, which holds the lock of `service`, keeps it from
@@ -148,7 +161,7 @@ pub(crate) fn locked(directory: &Path, service: &str) -> std::io::Result<Option<
         .create(true)
         .truncate(false)
         .write(true)
-        .open(directory.join(format!("{service}.lock")))?;
+        .open(directory.join(format!("{service}.{LOCK}")))?;
     match file.try_lock() {
         Err(TryLockError::WouldBlock) => Ok(None),
         locked => {

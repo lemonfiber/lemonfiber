@@ -45,9 +45,14 @@ const BESIDE: [&str; 3] = ["-egress", "-adapter", FENCE];
 /// The service a run is going of while the stack is updated.
 const ONCE: &str = "tidying";
 
-/// How many seconds that run goes for: past the reading before the update stops
-/// anything, and within what the update waits.
-const GOES_FOR: &str = "110";
+/// The container that run goes in.
+const RUN: &str = "lemonfiber-tidying-run";
+
+/// How many seconds that run goes for where nothing ends it.
+const GOES_FOR: &str = "1800";
+
+/// What the update says once it waits for that run.
+const WAITING: &str = "waiting for a run of tidying to end";
 
 /// How long every container may take to run and be healthy.
 const SETTLES_WITHIN: Duration = Duration::from_secs(10 * 60);
@@ -413,24 +418,39 @@ fn behind(ran: &Ran, pointer: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Start a container Compose would list as a run of [`ONCE`], which ends by itself.
-fn going() -> Result<String, String> {
-    docker(&[
-        "run",
-        "--detach",
-        "--rm",
-        "--network",
-        "none",
-        "--label",
-        "com.docker.compose.project=lemonfiber",
-        "--label",
-        &format!("com.docker.compose.service={ONCE}"),
-        "--label",
-        "com.docker.compose.oneoff=True",
-        TOOLS,
-        "sleep",
-        GOES_FOR,
-    ])
+/// A run of [`ONCE`] as Compose labels one, going until it is dropped.
+#[derive(Debug)]
+struct Going;
+
+impl Going {
+    /// The run, started.
+    fn started() -> Result<Self, String> {
+        docker(&[
+            "run",
+            "--detach",
+            "--rm",
+            "--name",
+            RUN,
+            "--network",
+            "none",
+            "--label",
+            "com.docker.compose.project=lemonfiber",
+            "--label",
+            &format!("com.docker.compose.service={ONCE}"),
+            "--label",
+            "com.docker.compose.oneoff=True",
+            TOOLS,
+            "sleep",
+            GOES_FOR,
+        ])
+        .map(|_| Self)
+    }
+}
+
+impl Drop for Going {
+    fn drop(&mut self) {
+        let _ = docker(&["rm", "--force", RUN]);
+    }
 }
 
 /// Bring every plugin `up` named as behind to this build's copy with an update of the
@@ -451,19 +471,24 @@ fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
         .filter_map(Value::as_str)
         .collect();
     println!("The update asks for {approvals:?}.");
-    let run = going();
     let mut confirming = vec!["update", "stack", "--confirm"];
     for approval in &approvals {
         confirming.extend(["--approve", approval]);
     }
-    let update = core.run(&confirming, "");
+    let mut going = Some(Going::started());
+    assert!(
+        going.as_ref().is_some_and(Result::is_ok),
+        "no run to wait for: {going:?}"
+    );
+    let update = core.heard(&confirming, ("", &[]), &mut |line| {
+        if line.contains(WAITING) {
+            going = None;
+        }
+    });
     step(&update, "an update of the stack");
     assert!(
-        run.is_ok()
-            && update
-                .printed
-                .contains(&format!("waiting for a run of {ONCE} to end")),
-        "the update did not wait for {run:?}:\n{}",
+        going.is_none(),
+        "the update did not wait for the run:\n{}",
         update.printed
     );
     let taken: BTreeSet<&str> = listed(&update, "/data/moved")
