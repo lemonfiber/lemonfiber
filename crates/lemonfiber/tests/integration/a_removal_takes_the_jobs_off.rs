@@ -2,10 +2,8 @@
 //! each system lemonfiber hosts on, over a real disk.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use lemonfiber_adapters::hosting::launchd::Launchd;
 use lemonfiber_adapters::hosting::systemd::Systemd;
 use lemonfiber_adapters::hosting::task_scheduler::TaskScheduler;
@@ -14,18 +12,17 @@ use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::{Host, Runner};
 use lemonfiber_core::stored::{Removal as Forgotten, Stored};
 use lemonfiber_core::uninstall::{Item, Removal, Sort, Tier, Uninstall};
+use lemonfiber_fixtures::managing::Programs;
 use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
 use lemonfiber_ports::hosting::{Cadence, Hosted};
-use lemonfiber_ports::process::{Failure, Output};
 
 use super::a_backup_holds_what_the_containers_mount::{beneath, taken_off, write, Machine};
 
-/// How one system is driven: what it is, what it says of a job that runs, the word that ends
-/// one, how a definition is named, and its manager.
+/// How one system is driven: what it is, what it says of a job that runs, how a definition is
+/// named, and its manager.
 struct System {
     name: &'static str,
     running: &'static str,
-    ends: &'static str,
     file: fn(&str) -> String,
     built: fn(PathBuf, Arc<dyn Runner>) -> Arc<dyn Host>,
 }
@@ -34,49 +31,22 @@ static SYSTEMS: [System; 3] = [
     System {
         name: "macos",
         running: "state = running",
-        ends: "bootout",
         file: |name| format!("com.lemonfiber.{name}.plist"),
         built: |at, runner| Arc::new(Launchd::over(at, runner)),
     },
     System {
         name: "linux",
         running: "active",
-        ends: "disable",
         file: |name| format!("lemonfiber-{name}.service"),
         built: |at, runner| Arc::new(Systemd::over(at, runner)),
     },
     System {
         name: "windows",
         running: "Status: Running",
-        ends: "/End",
         file: |name| format!("lemonfiber-{name}.cmd"),
         built: |at, runner| Arc::new(TaskScheduler::over(at, runner)),
     },
 ];
-
-/// The programs of a system, whose jobs run until the word that ends one, or `stuck` go on
-/// running and are not let go.
-struct Programs {
-    running: &'static str,
-    ends: &'static str,
-    stuck: AtomicBool,
-    ended: AtomicBool,
-}
-
-#[async_trait]
-impl Runner for Programs {
-    async fn run(&self, argv: &[String]) -> Result<Output, Failure> {
-        let stuck = self.stuck.load(Ordering::SeqCst);
-        if stuck && argv.iter().any(|word| word == "/Delete") {
-            return Ok(refused("it is in use"));
-        }
-        if !stuck && argv.iter().any(|word| word == self.ends) {
-            self.ended.store(true, Ordering::SeqCst);
-        }
-        let ended = self.ended.load(Ordering::SeqCst);
-        Ok(spoke(if ended { "" } else { self.running }))
-    }
-}
 
 /// A whole install on `system`, with the guard, the boot start, the job of one service and the
 /// scraper of another installation, and somebody else's file named like a job.
@@ -94,12 +64,7 @@ impl Kept {
         let mut machine = Machine::laid_out(&format!("{name}-{}", system.name), false);
         let jobs = machine.scratch.path().join("jobs");
         let share = machine.scratch.path().join("share/lemonfiber");
-        let programs = Arc::new(Programs {
-            running: system.running,
-            ends: system.ends,
-            stuck: AtomicBool::new(false),
-            ended: AtomicBool::new(false),
-        });
+        let programs = Programs::saying(system.running);
         let hosting = (system.built)(jobs.clone(), Arc::clone(&programs) as Arc<dyn Runner>);
         machine.ctx.settings.program = std::env::current_exe().ok();
         machine.ctx.settings.hosted = Some(share.join("hosted"));
@@ -122,13 +87,13 @@ impl Kept {
                 cadence: Cadence::Kept,
                 ends: false,
             };
-            assert!(hosting.place(&hosted).await.is_ok(), "{job}");
+            let placed = hosting.place(&hosted).await;
+            assert!(placed.is_ok(), "{}: {job}: {placed:?}", system.name);
         }
         write(
             &jobs.join((system.file)("watch-my-house")),
             "somebody else's",
         );
-        programs.ended.store(false, Ordering::SeqCst);
         Self {
             machine,
             jobs,
@@ -249,7 +214,7 @@ async fn a_job_that_will_not_come_off_is_named_and_stops_forgetting_before_a_fil
     for system in &SYSTEMS {
         let on = system.name;
         let kept = Kept::over("jobs-stuck", system, as_it_is).await;
-        kept.programs.stuck.store(true, Ordering::SeqCst);
+        kept.programs.stick(true);
 
         let said = kept.forget(true).await.err().unwrap_or_default();
         assert!(said.contains("KEPT-3"), "{on}: {said}");
@@ -271,7 +236,7 @@ async fn a_job_that_will_not_come_off_is_named_and_stops_forgetting_before_a_fil
         );
         assert!(!kept.files(), "{on}");
 
-        kept.programs.stuck.store(false, Ordering::SeqCst);
+        kept.programs.stick(false);
         let boot = Keeping::Remove {
             what: Hostable::Boot,
         };
@@ -419,7 +384,7 @@ async fn a_run_that_does_not_end_leaves_the_jobs_and_the_answer_they_go_by() {
 async fn a_job_left_beside_the_backups_is_found_by_the_next_removal() {
     let system = &SYSTEMS[1];
     let kept = Kept::over("jobs-after", system, as_it_is).await;
-    kept.programs.stuck.store(true, Ordering::SeqCst);
+    kept.programs.stick(true);
     let _ = taken_off(&kept.machine, Tier::Configuration).await;
     let mut kept = kept;
     let engine = Reporting::holding(&[], Lifecycle::Exited, Health::None);
@@ -432,7 +397,7 @@ async fn a_job_left_beside_the_backups_is_found_by_the_next_removal() {
             .is_ok_and(|report| report.only_backups.is_none()),
         "{shown:?}"
     );
-    kept.programs.stuck.store(false, Ordering::SeqCst);
+    kept.programs.stick(false);
 
     let report = taken_off(&kept.machine, Tier::Configuration).await;
     assert!(report

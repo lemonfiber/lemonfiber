@@ -131,13 +131,14 @@ async fn same(ctx: &Ctx, one: &Path, other: &Path) -> bool {
 
 /// `path` with every link in the part of it that is there followed.
 async fn resolved(ctx: &Ctx, path: &Path) -> PathBuf {
+    let mut resolved = path.to_path_buf();
     for ancestor in path.ancestors() {
         if let Ok(real) = ctx.seams.filesystem.canonicalize(ancestor).await {
-            let rest = path.strip_prefix(ancestor).unwrap_or(path);
-            return real.join(rest);
+            resolved = real.join(path.strip_prefix(ancestor).unwrap_or(path));
+            break;
         }
     }
-    path.to_path_buf()
+    resolved
 }
 
 #[cfg(test)]
