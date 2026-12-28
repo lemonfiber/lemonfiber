@@ -4,4 +4,5 @@
 //! What goes back stands complete beside what it replaces first, and every directory of an
 //! act is then switched by renames, or none is.
 
+pub mod entries;
 pub mod switching;
