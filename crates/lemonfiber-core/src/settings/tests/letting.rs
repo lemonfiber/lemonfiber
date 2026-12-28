@@ -295,7 +295,9 @@ async fn undoing_a_revoke_lets_it_through_again_and_undoing_that_stops_its_keys_
             && back
                 .given
                 .iter()
-                .all(|one| one.state == GrantState::Granted && one.credential == "core")),
+                .all(|one| one.state == GrantState::Granted && one.credential == "core")
+            && matches!(back.noted.as_slice(), [noted]
+                if noted.target == RENDERER && noted.because.contains("lemonfiber seed"))),
         "{back:?}"
     );
     assert_eq!(let_through(&machine), BOTH);
