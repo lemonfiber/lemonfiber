@@ -31,6 +31,7 @@ use crate::validate::{Live, Validator};
 use crate::walkthrough::{Narrator as Stepwise, Unheard};
 
 mod acting;
+mod afresh;
 mod moment;
 pub(crate) use moment::instant;
 
@@ -117,6 +118,8 @@ pub struct Ctx {
     pub stack: Source,
     /// What the operator chose.
     pub settings: Settings,
+    /// Where the settings are read again from as each command begins, where they are.
+    pub around: Option<Arc<crate::config::Surroundings>>,
     /// Which of the four environments this is.
     ///
     /// Supplied rather than decided here. Telling Docker Engine from Docker
@@ -227,6 +230,7 @@ impl Ctx {
             patience: PATIENCE,
             stack,
             settings,
+            around: None,
             environment,
             // Nowhere, until a surface says where. Resolving the configuration
             // home means asking the operating system, which is the surface's
@@ -423,9 +427,7 @@ impl Ctx {
 
     /// The same context, asking the given seam whether a path is still there.
     ///
-    /// Lets a guard be driven against a drive a test scripted, so what a watch
-    /// does when a volume is swapped out under it is exercised with nothing
-    /// unplugged.
+    /// Lets a guard be driven against a drive a test scripted, with nothing unplugged.
     #[must_use]
     pub fn with_volume(mut self, volume: Arc<dyn Volume>) -> Self {
         self.seams.volume = volume;
