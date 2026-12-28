@@ -11,6 +11,21 @@ use lemonfiber_core::stack::closure::Plan;
 use lemonfiber_core::wiring::{Reaches, Settled, Substitution, Unfilled, Wired};
 use lemonfiber_words::glossary::Term;
 
+/// `plugin` on offer, installed at the version `from` where it is behind.
+fn offered(plugin: &str, from: Option<&str>) -> lemonfiber_core::app::plugins::MoveOffered {
+    lemonfiber_core::app::plugins::MoveOffered {
+        plugin: plugin.to_owned(),
+        service: plugin.to_owned(),
+        from: from.map(str::to_owned),
+        shipped_in: None,
+        withdrawn: None,
+        changes: Vec::new(),
+        configured_by: None,
+        taking: Vec::new(),
+        approvals: Vec::new(),
+    }
+}
+
 /// A run of an update carrying one of everything it can report.
 ///
 /// Written out rather than defaulted, because the two lists are where its shape
@@ -34,7 +49,7 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
             lemonfiber_core::update::Ending::NotStarted,
             Some("it did not finish starting".to_owned()),
         )],
-        changes: vec![change],
+        changes: vec![change.clone()],
         in_flight: vec!["Ubuntu.iso (94%)".to_owned()],
         confirmed: true,
         changelog: lemonfiber_core::changelog::Notes::unread(),
@@ -46,16 +61,19 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         halted: Some("sonarr did not come back".to_owned()),
         held: vec!["gluetun".to_owned()],
         stayed_down: Vec::new(),
+        left_stopped: Vec::new(),
         offer: String::new(),
         unvetted: None,
         moved: Vec::new(),
-        moves: vec![lemonfiber_core::app::plugins::MoveOffered {
-            taking: Vec::new(),
-            approvals: Vec::new(),
-            plugin: "jellyfin".to_owned(),
-            service: "jellyfin".to_owned(),
-            configured_by: None,
-        }],
+        moves: vec![
+            offered("jellyfin", None),
+            lemonfiber_core::app::plugins::MoveOffered {
+                shipped_in: Some("0.19.2".to_owned()),
+                withdrawn: Some("it handed out its key".to_owned()),
+                changes: vec![change.clone()],
+                ..offered("seerr", Some("0.19.2"))
+            },
+        ],
         guards: Vec::new(),
         pulled_into: Some(lemonfiber_core::space::Room::Unverified {
             reason: "the container engine keeps its images inside a virtual machine, and it \

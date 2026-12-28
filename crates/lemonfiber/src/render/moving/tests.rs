@@ -69,6 +69,10 @@ fn a_move_on_offer_names_the_part_and_the_reading_that_takes_it() {
         plugin: "jellyfin".to_owned(),
         service: "jellyfin".to_owned(),
         configured_by: None,
+        from: None,
+        shipped_in: None,
+        withdrawn: None,
+        changes: Vec::new(),
     }])
     .text();
     assert!(said.contains("runs jellyfin as a plugin"), "{said}");
@@ -87,6 +91,10 @@ fn a_move_whose_adapter_configures_the_part_says_it_starts_without_that() {
         plugin: "unpackerr".to_owned(),
         service: "unpackerr".to_owned(),
         configured_by: Some("unpackerr-adapter".to_owned()),
+        from: None,
+        shipped_in: None,
+        withdrawn: None,
+        changes: Vec::new(),
     }])
     .text();
     assert!(
@@ -104,12 +112,14 @@ fn a_move_taken_or_not_says_which_and_why() {
         lemonfiber_core::update::run::Moved {
             plugin: "jellyfin".to_owned(),
             service: "jellyfin".to_owned(),
+            from: None,
             taken: true,
             why: None,
         },
         lemonfiber_core::update::run::Moved {
             plugin: "bindery".to_owned(),
             service: "bindery".to_owned(),
+            from: None,
             taken: false,
             why: Some("a value it sends needs approving".to_owned()),
         },
@@ -134,6 +144,7 @@ fn a_guard_moved_still_to_move_or_refused_says_which() {
     let guard = |taken, why: Option<&str>| lemonfiber_core::update::run::Moved {
         plugin: "decline".to_owned(),
         service: "decline".to_owned(),
+        from: None,
         taken,
         why: why.map(str::to_owned),
     };
@@ -198,6 +209,10 @@ fn a_move_taking_a_shape_says_what_it_gives() {
         plugin: "jellyfin".to_owned(),
         service: "jellyfin".to_owned(),
         configured_by: None,
+        from: None,
+        shipped_in: None,
+        withdrawn: None,
+        changes: Vec::new(),
         taking: vec![render_for_jellyfin()],
         approvals: vec!["render@jellyfin".to_owned()],
     }])
@@ -206,4 +221,71 @@ fn a_move_taking_a_shape_says_what_it_gives() {
         said.contains("approve with --approve render@jellyfin"),
         "{said}"
     );
+}
+
+/// A plugin that is behind says the copy it runs, where that came from, what taking the
+/// update changes, and that nothing stops until then.
+#[test]
+fn a_plugin_that_is_behind_says_what_it_runs_and_what_updating_it_changes() {
+    let said = offered(&[MoveOffered {
+        plugin: "seerr".to_owned(),
+        service: "seerr".to_owned(),
+        configured_by: None,
+        from: Some("0.19.2".to_owned()),
+        shipped_in: Some("0.19.2".to_owned()),
+        withdrawn: Some("it handed out its key".to_owned()),
+        changes: vec![lemonfiber_core::update::Change {
+            service: "seerr".to_owned(),
+            current: "3.2.0".to_owned(),
+            target: "3.3.0".to_owned(),
+            jump: lemonfiber_core::migration::version::Jump::Minor,
+            irreversible: true,
+            refused: false,
+            because: "it migrates its state".to_owned(),
+        }],
+        taking: Vec::new(),
+        approvals: Vec::new(),
+    }])
+    .text();
+
+    assert!(
+        said.contains("seerr is installed at 0.19.2, as lemonfiber 0.19.2 shipped it"),
+        "{said}"
+    );
+    assert!(said.contains("keeps running as it is until then"), "{said}");
+    assert!(said.contains("withdrawn"), "{said}");
+    assert!(said.contains("seerr  3.2.0 to 3.3.0"), "{said}");
+    assert!(said.contains("it migrates its state"), "{said}");
+}
+
+/// A plugin updated, one still to update and one that could not be say which, among the
+/// guards as among the rest.
+#[test]
+fn a_plugin_brought_along_or_not_says_which_and_why() {
+    let updated = |taken, why: Option<&str>| lemonfiber_core::update::run::Moved {
+        plugin: "decline".to_owned(),
+        service: "decline".to_owned(),
+        from: Some("0.19.2".to_owned()),
+        taken,
+        why: why.map(str::to_owned),
+    };
+    let every = [
+        updated(true, None),
+        updated(false, None),
+        updated(false, Some("its update was put back")),
+    ];
+    for said in [super::moved(&every).text(), super::guards(&every).text()] {
+        assert!(
+            said.contains("Updated: decline runs the copy this release ships, in place of 0.19.2."),
+            "{said}"
+        );
+        assert!(
+            said.contains("To update: decline, installed at 0.19.2, moves to the copy"),
+            "{said}"
+        );
+        assert!(
+            said.contains("Not updated: decline stays at 0.19.2, because its update was put back."),
+            "{said}"
+        );
+    }
 }

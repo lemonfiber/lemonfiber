@@ -154,7 +154,7 @@ async fn front_door_origin(
                 .installed()
                 .iter()
                 .filter(|one| {
-                    crate::plugin::first_party::holds(crate::plugin::first_party::EMBEDDED, one)
+                    crate::plugin::first_party::holds(crate::plugin::first_party::TRUSTED, one)
                 })
                 .cloned()
                 .collect()

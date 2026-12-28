@@ -135,6 +135,26 @@ async fn standing(ctx: &Ctx, manifest: &Manifest) -> Result<Vec<Service>, Box<Pr
     ))
 }
 
+/// Run `stopping`, which stops each service of `leaving_behind`, and keep in `report` what it
+/// came to: whether it went through.
+async fn stopped(
+    ctx: &Ctx,
+    stopping: &[String],
+    leaving_behind: &[String],
+    report: &mut LifecycleReport,
+) -> Result<bool, Box<Problem>> {
+    let output = ctx
+        .seams
+        .runner
+        .run(stopping)
+        .await
+        .map_err(|err| Box::new(err.problem()))?;
+    report.status = output.status;
+    report.compose_said = super::failing::said(ctx, &output);
+    halted::after(ctx, &Action::Stop(leaving_behind.to_vec()), leaving_behind).await;
+    Ok(output.succeeded())
+}
+
 /// The switch itself, with the stack already claimed for it, none of the services it just
 /// `installed` judged again by its start.
 async fn moving(
@@ -199,15 +219,18 @@ async fn moving(
         held: None,
         offer: None,
         unvetted: crate::overlay::unvetted(ctx),
-        moves: Vec::new(),
+        moves: crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,
         guards,
         installing: Vec::new(),
         swept: networking.swept_with(&sweep),
+        left_over: networking.left_over(&sweep),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
+        unwatched: sweep.unwatched(beside.passing.as_deref()),
         passing: beside.passing,
         fencing: beside.fencing,
         unfenced: super::fenced::held_back(&Action::Up, &project)?,
+        outside_fence: Vec::new(),
         unegressed: super::egressed::held_back(&Action::Up, &project)?,
         waiting: super::holding::wanting(ctx, &manifest),
         rendering: beside.rendering,
@@ -223,16 +246,7 @@ async fn moving(
     super::before(ctx, &Action::Up, &addressed)?;
 
     if let Some(stopping) = stopping {
-        let output = ctx
-            .seams
-            .runner
-            .run(&stopping)
-            .await
-            .map_err(|err| Box::new(err.problem()))?;
-        report.status = output.status;
-        report.compose_said = super::failing::said(ctx, &output);
-        halted::after(ctx, &Action::Stop(leaving_behind.clone()), &leaving_behind).await;
-        if !output.succeeded() {
+        if !stopped(ctx, &stopping, &leaving_behind, &mut report).await? {
             return Ok(report);
         }
     }
@@ -244,6 +258,7 @@ async fn moving(
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
     report.status = started.status;
     report.compose_said = super::failing::said(ctx, &started);
+    report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
     if !started.succeeded() {
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);

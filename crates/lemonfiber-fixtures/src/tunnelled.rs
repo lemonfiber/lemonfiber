@@ -252,7 +252,9 @@ fn list(fake: &Fake, _project: &str) -> Result<Vec<Container>, Failure> {
             exit: None,
             entry: None,
             networks: Vec::new(),
+            inside: None,
             image_id: String::new(),
+            one_off: false,
         })
         .collect())
 }
