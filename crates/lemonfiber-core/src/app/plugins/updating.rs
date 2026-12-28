@@ -174,7 +174,13 @@ pub(crate) async fn update(
         // still sees the version being replaced, which is what keeps the machine on
         // one version or the other at every moment of the run.
         Came::Held => match recorded(ctx, &held, &was, &coming, &mut account).await {
-            Ok(after) => return claimed(ctx, &coming, account, &after, offer).await,
+            Ok((after, unsettled)) => {
+                let installs = claimed(ctx, &coming, account, &after, offer).await?;
+                return Ok(Installs {
+                    unsettled,
+                    ..installs
+                });
+            }
             Err(stopped) => stopped,
         },
         // A recipe that did not hold ends the update with a problem, once the new
@@ -504,6 +510,7 @@ fn answering(installed: Vec<Installed>, update: Update, offer: String) -> Instal
         substituted: Vec::new(),
         sources: Vec::new(),
         unvetted: None,
+        unsettled: Vec::new(),
         guards: Vec::new(),
         unproxied: false,
     }

@@ -237,7 +237,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::PluginProvenance(_) | Outcome::PluginRecording(_) => plugin_proved(outcome),
         Outcome::Wiring(report) => wired(report),
         Outcome::Settings(report) => applied(report),
-        Outcome::Substitution(report) => held(report.unran.is_empty()),
+        Outcome::Substitution(report) => held(report.unran.is_empty() && report.unsettled.is_empty()),
         Outcome::Config(report) => configured(report),
         Outcome::Import(report) => carrying(report),
         Outcome::Seed(report) => seed_exit(report),
@@ -489,7 +489,8 @@ fn configured(report: &lemonfiber_core::model::ConfigReport) -> ExitCode {
 
 /// A change or an entry whose services were not restarted, that could not ask the proofs
 /// owed what it started, or that started a service a proof owed it did not hold for,
-/// whether it was stopped again or not, did not arrive.
+/// whether it was stopped again or not, did not arrive, nor did one a step after it did not
+/// come through for.
 fn applied(report: &lemonfiber_core::model::SettingsReport) -> ExitCode {
     let changed = report.change.as_ref().map(|change| {
         (
@@ -511,7 +512,7 @@ fn applied(report: &lemonfiber_core::model::SettingsReport) -> ExitCode {
         .any(|(unsettled, stopped, unstopped)| {
             unsettled || !stopped.is_empty() || !unstopped.is_empty()
         });
-    if unsettled {
+    if unsettled || !report.unsettled.is_empty() {
         ExitCode::from(FAILURE)
     } else {
         ExitCode::SUCCESS

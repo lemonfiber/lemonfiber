@@ -286,6 +286,7 @@ async fn readied(
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
         still_going: Vec::new(),
+        unsettled: Vec::new(),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
         unwatched: sweep.unwatched(beside.passing.as_deref()),
@@ -389,6 +390,7 @@ async fn worked(
     } = readied(ctx, forms, action, leaving_held).await?;
     let action = &action;
     offered::answered(action, (&mut report, &addressed), offer)?;
+    report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
 
     // A rehearsal stops here deliberately: it has already done everything except
     // the one irreversible step, so what it reports is what would run rather
@@ -421,7 +423,10 @@ async fn worked(
     // stopped once it has: a start that falls over must read as the failure it is,
     // and a stop the operator asked for must not.
     before(ctx, action, &addressed)?;
-    let held = renewal.carried_out(ctx).await?.installing(&installed);
+    let held = renewal
+        .carried_out(ctx)
+        .await?
+        .installing(&installed.services);
     let restarting = match action {
         Action::Restart(_) => Some(recreated::Containers::read(ctx).await),
         _ => None,

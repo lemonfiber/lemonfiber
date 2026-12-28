@@ -134,6 +134,7 @@ fn every_outcome() -> Vec<Outcome> {
         unvetted: None,
         waiting: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
     }));
     every
 }
@@ -440,6 +441,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
             offer: "00000000-00000000".to_owned(),
             confirmed: false,
             guards: Vec::new(),
+            unsettled: Vec::new(),
         }),
         Outcome::Word(a_term()),
         Outcome::Glossary(Vocabulary {

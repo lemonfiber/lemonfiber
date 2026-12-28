@@ -98,6 +98,15 @@ pub(crate) async fn at_boot(ctx: &Ctx) -> Result<LifecycleReport, Box<Problem>> 
     waited(ctx, LOOKS, AGAIN, TRIES, BETWEEN).await
 }
 
+/// `report` less what its start left unsettled, which the run at boot keeps with what it came
+/// to: nobody asked for that start, and the stack is back.
+fn kept_apart(report: LifecycleReport) -> LifecycleReport {
+    LifecycleReport {
+        unsettled: Vec::new(),
+        ..report
+    }
+}
+
 /// The same run with its waiting spelled out, so a test can drive it without sitting
 /// through the minutes a real login takes.
 async fn waited(
@@ -153,7 +162,7 @@ async fn waited(
         }
         Ok(outcome) => {
             confirmed(ctx, &outcome).await;
-            Ok(outcome)
+            Ok(kept_apart(outcome))
         }
     }
 }
@@ -280,7 +289,13 @@ async fn tried(
             ))
             .await;
         tokio::time::sleep(between).await;
-        outcome = super::engine::booted(ctx, forms, &action).await;
+        let earlier = outcome.map_or_else(|_| Vec::new(), |report| report.unsettled);
+        outcome = super::engine::booted(ctx, forms, &action)
+            .await
+            .map(|report| LifecycleReport {
+                unsettled: crate::seed::run::left(earlier, report.guards.iter()),
+                ..report
+            });
     }
     outcome.map(|mut report| {
         if let Some((_, offline)) = waiting {
@@ -476,6 +491,7 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
         unwatched: None,
         left_over: Vec::new(),
         still_going: Vec::new(),
+        unsettled: Vec::new(),
         fencing: None,
         unfenced: Vec::new(),
         outside_fence: Vec::new(),

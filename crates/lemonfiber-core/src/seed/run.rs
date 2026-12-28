@@ -28,6 +28,8 @@ mod connecting;
 mod cors;
 mod crossing;
 mod proxies;
+// What follows an act once it held.
+mod following;
 // The household's routes through the proxy.
 mod fronting;
 mod furnishing;
@@ -89,7 +91,8 @@ pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
-pub(crate) use fronting::{proxying, refront, republished_since, served};
+pub(crate) use following::{left, reinstalled, rerouted, reshown, rewatched};
+pub(crate) use fronting::{proxying, republished_since, served};
 use identity::seed_request_identity;
 pub(crate) use managing::{managed_telling, managed_wirings};
 pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
@@ -97,25 +100,17 @@ pub(crate) use rendering::rerender;
 pub(crate) use reset::reset_connections;
 pub(crate) use restarting::answering;
 pub(crate) use securing::{secured, secured_by, securing_installed, would_restart, Secured};
-pub(crate) use showing::reshow;
 #[cfg(test)]
 pub(crate) use subtitles::television_at;
 pub(crate) use subtitles::{
     answered as subtitled, flag_subtitle, forget_settled, rewatch, Referenced,
 };
-pub(crate) use watching::{remonitor, remonitored};
+pub(crate) use watching::remonitored;
 use withholding::{acted_on, ActedOn};
 pub(crate) use withholding::{
     filled, managed, offered, read_managed, read_watched, settled_fillers, unmanaged,
     unmanaged_here, watched, Watched,
 };
-
-/// Hold the proxy's routes and the outside watcher's monitors to what is installed now, as
-/// installing, updating or removing a plugin owes both.
-pub(crate) async fn reinstalled(ctx: &Ctx) {
-    let _ = refront(ctx).await;
-    let _ = remonitor(ctx).await;
-}
 
 /// Wire the stack, and try each connection the pass found not answering again after the
 /// rest of it, as [`again::UNANSWERED`] allows: a service still starting when it was

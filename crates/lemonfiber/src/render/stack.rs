@@ -300,6 +300,7 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     }
 
     lines.extend(clashes(&report.port_conflicts));
+    lines.extend(super::left_over::unsettled(&report.unsettled));
     lines
 }
 

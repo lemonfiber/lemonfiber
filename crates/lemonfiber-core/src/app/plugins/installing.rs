@@ -11,6 +11,7 @@ use crate::doctor::BUNDLED_CHECKS;
 use crate::error::codes::plugin::UNCONFORMING;
 use crate::error::{Diagnose as _, Problem, Remedy, State};
 use crate::instant::Instant;
+use crate::model::Unsettled;
 use crate::plugin::{CaseVerdict, Install, Installed, Installs, Register};
 
 use super::super::Ctx;
@@ -148,7 +149,8 @@ pub(super) async fn install(
         super::granting::ending_now(ctx, &stack_manifest, held.installed(), after.installed());
 
     let (mut against, mut checked, mut secured, mut put_back) = (None, None, None, None);
-    let (mut recorded, mut recipes_ran, mut awaits) = (false, Vec::new(), Vec::new());
+    let (mut recorded, mut recipes_ran) = (false, Vec::new());
+    let (mut awaits, mut unsettled) = (Vec::new(), Vec::new());
 
     if acting {
         // Every value a recipe asks the operator for is given, and nothing else is,
@@ -218,7 +220,7 @@ pub(super) async fn install(
             }
             recorded = true;
             super::granting::ended(ctx, &mut after, &lapsing, stamp).await?;
-            awaits = took_up(ctx, &stack_manifest, &would, (stack, path)).await?;
+            (awaits, unsettled) = took_up(ctx, &stack_manifest, &would, (stack, path)).await?;
             recipes_ran
                 .extend(claimed::recorded(ctx, &read.manifest, &would, &stack_manifest).await?);
         } else {
@@ -256,6 +258,7 @@ pub(super) async fn install(
             taking,
         })),
         agreement: Some(offer),
+        unsettled,
         ..Installs::default()
     })
 }
@@ -308,7 +311,7 @@ fn admitted(
 
 /// What a recorded install of `would` takes up once it holds: its runs placed and owed, its
 /// guard journalled, its source kept, its conformance cleared and the seed told; answers the
-/// forms its services wait for.
+/// forms its services wait for, and each step after it that did not come through.
 ///
 /// # Errors
 ///
@@ -318,14 +321,15 @@ async fn took_up(
     stack_manifest: &lemonfiber_manifest::Manifest,
     would: &Installed,
     (stack, path): (&Path, &Path),
-) -> Result<Vec<String>, Box<Problem>> {
+) -> Result<(Vec<String>, Vec<Unsettled>), Box<Problem>> {
     super::super::hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
     super::super::scheduled::owe(ctx, std::slice::from_ref(would), None);
     super::guarding::journalled(ctx, stack_manifest, would)?;
     super::kept::kept(ctx, would, &crate::plugin::root(path));
     let _ = super::conformance::cleared(ctx, &would.plugin);
-    crate::seed::run::reinstalled(ctx).await;
-    Ok(proving::waiting(ctx, stack_manifest, would, stack).await)
+    let unsettled = crate::seed::run::reinstalled(ctx).await;
+    let awaits = proving::waiting(ctx, stack_manifest, would, stack).await;
+    Ok((awaits, unsettled))
 }
 
 /// Everything running an install's recipes reads, gathered once.

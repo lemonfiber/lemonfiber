@@ -236,9 +236,25 @@ async fn returned(ctx: &Ctx, hosting: Hosting) -> Verdict {
                 .with_detail(why)
                 .or_try(Remedy::new("Start it now").with_detail("lemonfiber up")),
             ),
-            _ => Verdict::Pass { note: None },
+            _ => Verdict::Pass {
+                note: unsettled(&report),
+            },
         },
     }
+}
+
+/// What the start after the last restart left unsettled, by the steps that did not come
+/// through, where it left any.
+fn unsettled(report: &BootReport) -> Option<String> {
+    let left = &report.verified.as_ref()?.unsettled;
+    let steps: Vec<&str> = left.iter().map(|one| one.step.as_str()).collect();
+    (!steps.is_empty()).then(|| {
+        format!(
+            "the stack came back, and this did not follow its start: {}. `lemonfiber boot` says \
+             why and what to do",
+            steps.join(", ")
+        )
+    })
 }
 
 /// The verdict where what became of the last restart is not known.

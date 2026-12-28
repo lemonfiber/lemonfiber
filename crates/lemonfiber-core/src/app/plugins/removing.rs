@@ -184,9 +184,9 @@ pub(crate) async fn remove(
     super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
     forget_kept(ctx, &going, &kept, &mut went_back.left);
-    crate::seed::run::reinstalled(ctx).await;
+    let unsettled = crate::seed::run::reinstalled(ctx).await;
 
-    Ok(answering(
+    let answered = answering(
         after.installed().to_vec(),
         Removal {
             plugin: going.plugin,
@@ -197,7 +197,11 @@ pub(crate) async fn remove(
             ended,
         },
         offer,
-    ))
+    );
+    Ok(crate::plugin::Installs {
+        unsettled,
+        ..answered
+    })
 }
 
 /// Take `going`'s containers, its pictures and the runs of its scheduled services off the
@@ -339,6 +343,7 @@ fn answering(
         substituted: Vec::new(),
         sources: Vec::new(),
         unvetted: None,
+        unsettled: Vec::new(),
         guards: Vec::new(),
         unproxied: false,
     }

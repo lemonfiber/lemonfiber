@@ -140,6 +140,7 @@ pub(super) async fn apply(
         moves: Vec::new(),
         moved: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
         pulled_into: Some(pulled_into),
         first,
     })

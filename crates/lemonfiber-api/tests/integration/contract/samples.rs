@@ -112,6 +112,7 @@ fn running() -> Vec<Outcome> {
             rendering: None,
             unrendered: Vec::new(),
             guards: Vec::new(),
+            unsettled: built::what_did_not_follow(),
             forwarded: None,
             first: lemonfiber_core::model::FirstStart::default(),
         }),
@@ -731,6 +732,7 @@ fn a_boot() -> lemonfiber_core::model::BootReport {
             now: Some(51_999),
             pushed: false,
         }),
+        unsettled: built::what_did_not_follow(),
         said: Some("the stack came back and its tunnel did not: vpn.tunnel".to_owned()),
     };
     BootReport {

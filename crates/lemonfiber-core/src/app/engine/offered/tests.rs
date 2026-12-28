@@ -62,6 +62,7 @@ fn report() -> LifecycleReport {
         rendering: None,
         unrendered: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
         forwarded: None,
         first: crate::model::FirstStart::default(),
     }
