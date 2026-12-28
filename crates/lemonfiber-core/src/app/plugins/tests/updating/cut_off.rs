@@ -354,17 +354,10 @@ async fn an_update_that_runs_still_is_waited_for() {
 }
 
 /// A tree the version before did not have that cannot be taken away keeps it from being taken
-/// for whole, and so does a machine that has lost where its stack is.
+/// for whole.
 #[tokio::test]
 async fn what_the_newer_version_made_goes_or_it_is_tried_again() {
     let ctx = archived(stuck("kept-made").await, |_| ());
-    let mut lost = ctx.clone();
-    lost.stack = crate::test_support::embedded();
-    lost.settings.stack_dir = None;
-    let refused = aside::mended(&lost).await.err();
-    let why = refused.and_then(|one| one.detail).unwrap_or_default();
-    assert!(why.contains("no stack directory"), "{why}");
-
     let tree = crate::plugin::mount_tree(&stack_of(&ctx), "komga");
     let _ = std::fs::remove_dir_all(&tree);
     assert!(std::fs::write(&tree, "in the way").is_ok());

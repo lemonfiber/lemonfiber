@@ -42,7 +42,7 @@ use lemonfiber_ports::network::Site;
 fn over(site: Arc<dyn Site>) -> Ctx {
     lemonfiber_testing::a_context()
         .runner(Keyed::answering(
-            vec![("rm", Ok(spoke("")))],
+            vec![("rm", Ok(spoke(""))), ("pull", Ok(spoke("")))],
             Ok(refused("it was not started")),
         ))
         .engine(Arc::new(Reporting::holding(

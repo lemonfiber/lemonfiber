@@ -11,62 +11,49 @@ fn said(waiting: &[&str]) -> Option<String> {
         .map(|manifest| costs(&manifest, &named))
 }
 
-/// Both ways of starting make the door's certificate before they spawn, because there
-/// are two, and the door will not serve without one.
+/// The file a start is made in, up to its tests.
+fn starting() -> &'static str {
+    const STARTED: &str = include_str!("../engine.rs");
+    STARTED
+        .split_once("mod tests {")
+        .map_or(STARTED, |(before, _)| before)
+}
+
+/// A start makes each certificate its services are started with before it spawns.
 ///
-/// Pinned by the call rather than by behaviour, since neither path can be run here
-/// without a container to start.
+/// Pinned by the call rather than by behaviour, since a start cannot be run here without a
+/// container.
 #[test]
-fn both_ways_of_starting_make_the_doors_certificate_first() {
-    const WAITED: &str = include_str!("../engine.rs");
-    const STREAMED: &str = include_str!("../engine/streaming.rs");
-    for (path, source) in [("engine.rs", WAITED), ("engine/streaming.rs", STREAMED)] {
+fn a_start_makes_the_certificates_its_services_need_first() {
+    for (made, said) in [
+        (
+            "door::made_before_start(ctx, &manifest)",
+            "the door's certificate",
+        ),
+        (
+            "encrypting::made_before_start(ctx, &manifest)",
+            "the media server's internal certificate",
+        ),
+        (
+            "declared::made_before_start(ctx, &manifest)?",
+            "the certificates they declare",
+        ),
+    ] {
         assert!(
-            source.contains("door::made_before_start(ctx, &manifest)"),
-            "{path} starts services without making the door's certificate"
-        );
-        assert!(
-            source.contains("encrypting::made_before_start(ctx, &manifest)"),
-            "{path} starts services without making the media server's internal certificate"
-        );
-        assert!(
-            source.contains("declared::made_before_start(ctx, &manifest)?"),
-            "{path} starts services without making the certificates they declare"
+            starting().contains(made),
+            "a start starts services without making {said}"
         );
     }
 }
 
-/// Both ways of starting ask the same two things first, because there are two.
+/// A start records what was asked for, which the next boot brings back, and proves the data
+/// location is there, without which a second library would be built on the system disk.
 ///
-/// The same hazard the certificate above is pinned against, on two questions asked at
-/// moments nobody is watching. A start recorded on only the waited-on path leaves
-/// the next boot bringing back whatever form the *other* path last named; a data
-/// location proven present on only that path leaves the one an operator actually
-/// types building a second library on the system disk.
-///
-/// Pinned by the call rather than by behaviour, since neither path can be run here
-/// without a container to start. The production half of each file is what is read,
-/// so the name appearing in this very test does not satisfy it.
+/// Pinned by the call, as the certificates above are.
 #[test]
-fn both_ways_of_starting_ask_the_same_things_before_they_spawn() {
-    const WAITED: &str = include_str!("../engine.rs");
-    const STREAMED: &str = include_str!("../engine/streaming.rs");
-    for (path, source) in [("engine.rs", WAITED), ("engine/streaming.rs", STREAMED)] {
-        // Split at the test module rather than at the first `#[cfg(test)]`: one of
-        // these files carries a test-only re-export near its imports, and splitting
-        // there would read nine lines of `use` and call them the whole file.
-        let production = source
-            .split_once("mod tests {")
-            .map_or(source, |(before, _)| before);
-        assert!(
-            production.contains("autostart::noted(ctx, "),
-            "{path} starts services without recording what was asked for"
-        );
-        assert!(
-            production.contains("grounded::grounded(ctx, "),
-            "{path} starts services without proving the data location is there"
-        );
-    }
+fn a_start_records_what_was_asked_for_and_proves_the_data_location() {
+    assert!(starting().contains("autostart::noted(ctx, "));
+    assert!(starting().contains("grounded::grounded(ctx, "));
 }
 
 #[test]
