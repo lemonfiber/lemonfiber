@@ -209,6 +209,19 @@ fn the_machine_readable_form_carries_what_the_report_says() {
     );
 }
 
+/// A name with an accent and an emoji in it goes down a pipe in ASCII alone, and is the
+/// same name to what reads it.
+#[test]
+fn a_name_past_ascii_reaches_a_script_in_ascii() {
+    let name = "André \u{1f37f}";
+    let named = MANIFEST.replacen("\"Kavita\"", &format!("\"{name}\""), 1);
+    let at = source("accented", &named);
+    let (_, said, _) = ran(&at, &["--json"]);
+    assert!(said.is_ascii(), "{said}");
+    let read: serde_json::Value = serde_json::from_str(&said).unwrap_or_default();
+    assert!(read.to_string().contains(name), "{said}");
+}
+
 /// A path with no plugin at it is that, rather than anything about a plugin.
 #[test]
 fn a_path_holding_no_manifest_says_so_on_the_error_stream() {
