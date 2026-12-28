@@ -40,6 +40,11 @@ impl Http for Addressed {
         self.inner.send(&self.addressed(request)).await
     }
 
+    async fn send_octets(&self, request: &Request, octets: &[u8]) -> Result<Response, Unreachable> {
+        let addressed = self.addressed(request);
+        self.inner.send_octets(&addressed, octets).await
+    }
+
     async fn fetch(&self, request: &Request, most: usize) -> Result<Fetched, Unreachable> {
         self.inner.fetch(&self.addressed(request), most).await
     }

@@ -41,4 +41,14 @@ impl Http for Tapped {
             .insert(request.url.clone(), answer.clone());
         Ok(answer)
     }
+
+    async fn send_octets(&self, request: &Request, _: &[u8]) -> Result<Response, Unreachable> {
+        Err(Unreachable::once(
+            &request.url,
+            "a recording keeps no octets it is sent",
+        ))
+    }
 }
+
+#[cfg(test)]
+mod tests;
