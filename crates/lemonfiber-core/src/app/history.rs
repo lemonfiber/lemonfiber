@@ -89,7 +89,6 @@ fn told(change: &Change, standing: crate::rollback::Standing, alongside: usize) 
     }
 }
 
-/// What a change did, in the operator's terms rather than the journal's.
 /// A cleared setting, with the default the journal kept for it at the act where it kept one.
 fn cleared(name: &str, default: Option<&crate::model::SettingDefault>) -> String {
     let Some(default) = default else {
@@ -104,21 +103,26 @@ fn cleared(name: &str, default: Option<&crate::model::SettingDefault>) -> String
     }
 }
 
+/// A variable of the environment file written as `current` over `previous`, whose values are
+/// not said where it is a secret.
+fn written(key: &str, previous: Option<&str>, current: &str) -> String {
+    match previous {
+        None if is_secret(key) => format!("set {key}"),
+        Some(_) if is_secret(key) => format!("changed {key}, and it had a value before"),
+        None => format!("set {key} to {current}"),
+        Some(was) => format!("changed {key} from {was} to {current}"),
+    }
+}
+
+/// What a change did, in the operator's terms rather than the journal's.
 fn did(kind: &Kind) -> String {
     match kind {
         Kind::Created { resource, .. } => format!("added a {resource}"),
-        Kind::Set { key, previous, .. } if is_secret(key) => previous.as_ref().map_or_else(
-            || format!("set {key}"),
-            |_| format!("changed {key}, and it had a value before"),
-        ),
         Kind::Set {
             key,
             previous,
             current,
-        } => previous.as_ref().map_or_else(
-            || format!("set {key} to {current}"),
-            |was| format!("changed {key} from {was} to {current}"),
-        ),
+        } => written(key, previous.as_deref(), current),
         Kind::Made { path } => format!("made {path}"),
         Kind::Moved { from, to } => format!("moved {from} to {to}"),
         Kind::Renamed { from, to } => format!("moved the setting {from} to {to}"),

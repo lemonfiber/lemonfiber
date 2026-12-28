@@ -4,7 +4,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Recording, Reporting};
 
@@ -18,7 +17,6 @@ use crate::app::{dispatch, Command, Ctx};
 use crate::archive::Fault;
 use crate::journal::Kind;
 use crate::ports::docker::{Health, Lifecycle};
-use crate::ports::process::{Failure, Output, Runner};
 
 /// What the service holds before the update, and what the newer version makes of it.
 const EARLIER: &str = "written by 1.2.0";
@@ -69,6 +67,9 @@ async fn machine(name: &str) -> Ctx {
     let at = database(&ctx);
     assert!(std::fs::write(&at, EARLIER).is_ok());
     assert!(std::fs::write(at.with_file_name("upstream.json"), "{}").is_ok());
+    let covers = at.with_file_name("covers");
+    assert!(std::fs::create_dir_all(&covers).is_ok());
+    assert!(std::fs::write(covers.join("one.jpg"), EARLIER).is_ok());
     let shipped = crate::app::plugins::kept::root(&ctx, "komga")
         .unwrap_or_default()
         .join("config/komga");
@@ -80,6 +81,11 @@ async fn machine(name: &str) -> Ctx {
             let _ = std::fs::write(&written, NEWER);
         }
     }));
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["komga"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
     ctx
 }
 
@@ -129,6 +135,7 @@ async fn an_update_that_holds_keeps_the_version_it_replaced_with_its_data() {
         Some(EARLIER.to_owned())
     );
     assert!(!copy.join("upstream.json").exists());
+    assert!(copy.join("covers/one.jpg").exists());
     assert_eq!(
         std::fs::read_to_string(at.join("shipped/config/komga/start.yml")).ok(),
         Some("a".to_owned())
@@ -145,9 +152,13 @@ async fn an_update_that_holds_keeps_the_version_it_replaced_with_its_data() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn what_is_kept_is_readable_by_its_owner_alone() {
+async fn what_is_kept_is_readable_by_its_owner_alone_and_holds_no_link() {
     use std::os::unix::fs::PermissionsExt as _;
     let ctx = machine("kept-private").await;
+    let link = crate::app::plugins::kept::root(&ctx, "komga")
+        .unwrap_or_default()
+        .join("config/komga/linked.yml");
+    assert!(std::os::unix::fs::symlink("start.yml", link).is_ok());
     assert!(updated(&ctx, "kept-private").await.is_some());
 
     let mode = |at: &str| {
@@ -159,6 +170,8 @@ async fn what_is_kept_is_readable_by_its_owner_alone() {
         mode("komga/shipped/config/komga/start.yml").ok(),
         Some(0o600)
     );
+    let linked = root(&ctx).join("komga/shipped/config/komga/linked.yml");
+    assert!(linked.symlink_metadata().is_err());
 }
 
 #[tokio::test]
@@ -212,6 +225,44 @@ async fn an_update_without_room_for_the_copy_or_anywhere_to_keep_it_is_refused()
     let mut nowhere = full;
     nowhere.archives = None;
     assert_eq!(refusal(updating(&nowhere, &at).await), "UPDATE-6");
+}
+
+/// What cannot be written, or cannot be read, is never taken for kept, and on a machine with
+/// no directories of its own there is nothing to keep.
+#[tokio::test]
+async fn a_version_that_cannot_be_kept_whole_is_not_kept_at_all() {
+    let ctx = machine("kept-blocked").await;
+    let was = crate::app::plugins::read_or_empty(&ctx)
+        .installed()
+        .first()
+        .cloned()
+        .unwrap_or_else(|| crate::test_support::an_installed("komga", Vec::new()));
+    let stack = stack_of(&ctx);
+    let shipped = crate::app::plugins::kept::root(&ctx, "komga").unwrap_or_default();
+    assert!(std::fs::remove_dir_all(&shipped).is_ok());
+    assert!(std::fs::write(&shipped, "not a directory").is_ok());
+
+    let stamp = crate::instant::Instant::from_seconds(1);
+    let made = aside::kept(&ctx, (&was, &was), &stack, stamp).await;
+    assert!(made.is_err());
+    assert_eq!(kept(&ctx), Vec::<String>::new());
+
+    let _ = std::fs::remove_dir_all(root(&ctx));
+    assert!(std::fs::write(root(&ctx), "in the way").is_ok());
+    assert!(aside::alone(&ctx, "komga").is_err());
+
+    let nowhere = crate::test_support::a_context().build();
+    assert!(aside::alone(&nowhere, "komga").is_err());
+    let aside = Aside {
+        stamp,
+        to: was.clone(),
+        was,
+        claimed: Vec::new(),
+        credentials: std::collections::BTreeMap::new(),
+        state: Vec::new(),
+        withdrawn: Vec::new(),
+    };
+    aside::held(&nowhere, &aside);
 }
 
 #[tokio::test]
@@ -276,31 +327,15 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
     assert_eq!(kept(&there), Vec::<String>::new());
 }
 
-/// An engine that takes the containers of the version installed off, and of no other.
-struct Holding {
-    /// The project it reads which version stands from.
-    project: PathBuf,
-}
-
-#[async_trait]
-impl Runner for Holding {
-    async fn run(&self, argv: &[String]) -> Result<Output, Failure> {
-        let newer =
-            std::fs::read_to_string(&self.project).is_ok_and(|text| text.contains(REPINNED));
-        Ok(if newer && argv.iter().any(|word| word == "rm") {
-            engine_refused("still in use")
-        } else {
-            spoke("")
-        })
-    }
-}
-
 #[tokio::test]
 async fn data_is_not_put_back_under_a_container_that_still_runs() {
     let mut ctx = machine("kept-running").await.with_http(answering(503));
-    ctx.seams.runner = Arc::new(Holding {
-        project: project_of(&ctx),
-    });
+    let project = project_of(&ctx);
+    ctx.seams.runner = Arc::new(Recording::answering(Ok(spoke(""))).but_while(
+        "rm",
+        move || std::fs::read_to_string(&project).is_ok_and(|text| text.contains(REPINNED)),
+        engine_refused("still in use"),
+    ));
     let failed = updated(&ctx, "kept-running").await;
 
     assert_eq!(

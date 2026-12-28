@@ -165,6 +165,15 @@ impl FakeArchive {
         }
         self.write.clone()
     }
+
+    /// [`Self::record`], with each of `items` copied to `dest` where it carries its files.
+    fn carried_out(&self, dest: &Path, items: &[Item]) -> Result<(), Fault> {
+        self.record(dest)?;
+        if self.carrying {
+            carried::out(dest, items);
+        }
+        Ok(())
+    }
 }
 
 /// The version a test restores against unless it is about a version gap.
@@ -190,11 +199,7 @@ impl Archive for FakeArchive {
         items: &[Item],
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<(), Fault> {
-        self.record(dest)?;
-        if self.carrying {
-            carried::out(dest, items);
-        }
-        Ok(())
+        self.carried_out(dest, items)
     }
     async fn write_files(&self, dest: &Path, _files: &[(String, String)]) -> Result<(), Fault> {
         self.record(dest)
