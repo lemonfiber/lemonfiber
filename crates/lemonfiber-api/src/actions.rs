@@ -3,8 +3,8 @@
 //! An action is named, the name is turned into one of the core's own commands, and
 //! the command is carried out or handed to the runtime. Which name reaches which
 //! command lives in [`named`], what one of its arguments has to be before that
-//! command can take it in [`reading`], what a caller may say alongside it in
-//! [`asked`], and why one was turned away in [`refused`]; what is here is the route
+//! command can take it in `reading`, what a caller may say alongside it in
+//! `asked`, and why one was turned away in `refused`; what is here is the route
 //! itself and the one decision that belongs to none of them — when the answer
 //! arrives.
 //!
