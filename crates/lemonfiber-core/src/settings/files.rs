@@ -216,11 +216,11 @@ pub(crate) fn reread_without(
     leaving: Option<&str>,
 ) -> Result<Vec<String>, Box<Problem>> {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
-    let installed: Vec<Installed> = crate::app::plugins::read(ctx)
-        .map(|register| register.installed().to_vec())
-        .unwrap_or_default()
-        .into_iter()
+    let installed: Vec<Installed> = crate::app::plugins::read(ctx)?
+        .installed()
+        .iter()
         .filter(|one| leaving != Some(one.plugin.as_str()))
+        .cloned()
         .collect();
     let resolved = Resolved::of(ctx, manifest.as_ref(), &installed);
     let read = reread(ctx, manifest.as_ref(), &installed, &resolved, holding);
@@ -235,6 +235,59 @@ pub(crate) fn reread_without(
                 ..failure.problem()
             })
         })
+}
+
+/// Each secrets file of `going` still there but those `returned` written again with what its
+/// services may be handed now, and the `upstream.json` of each of its adapters still there
+/// written with nothing where a secret it hands is no longer held: every one tried, and each
+/// that could not be written, with why.
+pub(crate) fn cleared(
+    ctx: &Ctx,
+    going: &Installed,
+    returned: &std::collections::BTreeSet<PathBuf>,
+) -> Vec<(PathBuf, String)> {
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    let register = match crate::app::plugins::read(ctx) {
+        Ok(register) => register,
+        Err(why) => return vec![(PathBuf::from(&going.plugin), why.summary)],
+    };
+    let going = register.holds(&going.plugin).unwrap_or(going).clone();
+    let installed: Vec<Installed> = register
+        .installed()
+        .iter()
+        .filter(|one| one.plugin != going.plugin)
+        .cloned()
+        .chain(std::iter::once(going.clone()))
+        .collect();
+    let resolved = Resolved::of(ctx, manifest.as_ref(), &installed);
+    let files = every_file(None, std::slice::from_ref(&going), &resolved)
+        .into_iter()
+        .filter(|(_, path, _)| !returned.contains(path))
+        .map(|(_, path, variables)| (path, text(ctx, &variables)));
+    let stack = crate::app::project::directory(ctx).unwrap_or_default();
+    let unhanded = going
+        .services
+        .iter()
+        .filter(|placed| !placed.upstream.is_empty())
+        .map(|placed| {
+            let at = crate::plugin::configuration(&stack, &placed.service)
+                .join(lemonfiber_contract::adapter::UPSTREAM_FILE);
+            (at, placed)
+        })
+        .filter(|(at, placed)| {
+            at.exists()
+                && crate::app::credentials::upstream_anew(ctx, &going, &stack, placed).is_err()
+        })
+        .map(|(at, _)| (at, Ok("{}".to_owned())));
+    files
+        .chain(unhanded)
+        .filter(|(path, _)| path.exists())
+        .filter_map(|(path, text)| {
+            text.and_then(|text| store::write(&path, &text))
+                .err()
+                .map(|why| (path, why.to_string()))
+        })
+        .collect()
 }
 
 /// Every variable of a stack service's secrets file, each with where its value is read
@@ -272,6 +325,7 @@ pub(crate) fn stack_holding(service: &Service, id: &str, resolved: &Resolved) ->
 }
 
 pub(crate) fn forgotten(ctx: &Ctx, plugin: &Installed) {
+    super::before::discarded(ctx, plugin);
     if let Some(files) = super::resolved::files_of(ctx) {
         for placed in &plugin.services {
             let _ = std::fs::remove_file(super::resolved::file_in(&files, &placed.service));
