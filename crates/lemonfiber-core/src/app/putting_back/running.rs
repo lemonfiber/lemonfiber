@@ -34,6 +34,25 @@ pub(super) fn ending(undos: &[Undo]) -> bool {
         .any(|undo| matches!(undo.action, Action::Regrant { give: false, .. }))
 }
 
+/// Each service of a plugin that reads a credential putting `undos` back gives it again.
+fn given_again(ctx: &Ctx, undos: &[Undo]) -> Vec<String> {
+    let register = crate::app::plugins::read_or_empty(ctx);
+    undos
+        .iter()
+        .filter_map(|undo| match &undo.action {
+            Action::Regrant {
+                plugin,
+                grant,
+                give: true,
+            } => register
+                .holds(plugin)
+                .map(|one| crate::app::plugins::granting::readers(one, &grant.owner)),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
 /// Why putting `undos` back, which stops each of `stopping` and starts it again, is refused
 /// over a data location that is not there; nothing where it is there or nothing that mounts it
 /// would start.
@@ -42,6 +61,8 @@ pub(super) async fn unstartable(
     undos: &[Undo],
     stopping: &[String],
 ) -> Option<Box<Problem>> {
+    let given = given_again(ctx, undos);
+    let running = crate::settings::running(ctx, &given).await;
     let starting: Vec<String> = undos
         .iter()
         .filter_map(|undo| match &undo.action {
@@ -52,6 +73,7 @@ pub(super) async fn unstartable(
             _ => None,
         })
         .chain(stopping.iter().cloned())
+        .chain(running.unwrap_or(given))
         .collect();
     let refused = crate::app::engine::grounded::would(ctx, &starting)
         .await

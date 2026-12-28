@@ -461,7 +461,7 @@ pub(crate) fn waiting(
 
 /// Each service of `one` whose environment reads a secret of the service `owner` names:
 /// none for the operator's own, which crosses over a contract and never in an environment.
-fn readers(one: &Installed, owner: &Owner) -> Vec<String> {
+pub(crate) fn readers(one: &Installed, owner: &Owner) -> Vec<String> {
     let Owner::Service(of) = owner else {
         return Vec::new();
     };
