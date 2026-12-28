@@ -323,8 +323,11 @@ async fn a_declined_account_that_administers_now_is_left_and_said() {
     };
     assert!(!switched_ana_off(&http.requests()));
     assert!(
-        report.noted.iter().any(|finding| finding
-            .starts_with("ana declined their invitation, but the account administers")),
+        report
+            .noted
+            .iter()
+            .any(|finding| finding
+                .starts_with("ana administers the media server and has no password")),
         "{:?}",
         report.noted
     );
