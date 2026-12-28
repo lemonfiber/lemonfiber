@@ -11,9 +11,16 @@ def emby(path, token=None, method="GET", body=None, device="probe"):
 (ROOT / "media").mkdir(parents=True, exist_ok=True)
 run(["setup", "--yes", "--protocols", "usenet", "--data-location", str(ROOT / "media"), "--library", "docker", "--vpn", "false", "--household", "true", "--autostart", "false"], quiet=True)
 must("the household's address is set", agreed(["settings", "set", f"lan-host={gateway}"])); run(["config", "set", "LAN_BIND", gateway], quiet=True)
+must("the library is up", agreed(["up", "library"]))
+code, said, printed = run(["seed"], quiet=True); seen("EMBY the seed on Jellyfin first exits with", code)
 must("Emby is installed", agreed(["plugin", "install", "emby"]))
-for capability in ("media.serve", "identity.source"): must(f"Emby fills {capability}", agreed(["wiring", "fill", capability, "emby-adapter", "--reason", "This house watches on Emby"]))
-must("the library is up", agreed(["up", "library"])); time.sleep(20)
+def chosen(capability):
+    done = agreed(["wiring", "fill", capability, "emby-adapter", "--reason", "This house watches on Emby"]); seen(f"EMBY chosen for {capability}", [str(part)[:600] for part in done] if isinstance(done, tuple) else str(done)[:600])
+for capability in ("media.serve", "identity.source"): chosen(capability)
+code, said, printed = run(["up", "library"], quiet=True); seen("EMBY the library up again exits with", code); time.sleep(20)
+_, said, _ = run(["wiring"], quiet=True)
+for n in walk(said):
+    if isinstance(n, dict) and n.get("by") and re.search("identity.source|media.serve|invite.decline", json.dumps(n)): seen("EMBY wired", json.dumps(n)[:330])
 code, said, printed = run(["seed"], quiet=True); seen("EMBY the seed exits with", code)
 for n in walk(said):
     if isinstance(n, dict) and "connection" in n and re.search("decline|emby", json.dumps(n), re.I): seen("EMBY the seed says", json.dumps(n)[:420])
