@@ -3,19 +3,21 @@
 //!
 //! Each response is named by the operation it was routed as, never by anything the
 //! caller wrote in its path: the route's own pattern, and an action by its name where it
-//! is one the surface offers. A member's refusal under a code the registry marks a fault
-//! raises that operation's condition with the code and nothing else, and their next call
-//! of it that succeeds clears it.
+//! is one the surface offers. An answer that tells a member of a fault the registry marks
+//! one, as a refusal or as what is in the way inside an answer that succeeded, raises that
+//! operation's condition with the code and nothing else. Their next call of it that
+//! succeeds and tells them of none clears it.
 
 use axum::extract::{MatchedPath, Request};
 use axum::http::Method;
 use axum::middleware::Next;
 use axum::response::Response;
 use lemonfiber_core::app::{Ctx, MemberCall};
-use lemonfiber_error::household::Words;
+use lemonfiber_error::codes::admit::UNCONFIRMED;
 
 use crate::actions::{ACTION, OFFERED};
-use crate::spoken::{Audience, Refused};
+use crate::admission::Knocking;
+use crate::spoken::{Audience, Met};
 
 /// The operation a response answered, as the surface routes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,9 +46,28 @@ pub(crate) fn operation(method: &Method, routed: &str, path: &str) -> Operation 
     Operation(format!("{method} {at}"))
 }
 
-/// What `response`, answered to `audience`, says of the stack: a household member's
-/// refusal under a fault's code raised for its operation, and their call of it that
-/// succeeded clearing it.
+/// What checking who a household member is, before any call of theirs is routed, is
+/// observed as.
+const CHECKED: &str = "session";
+
+/// What the check of who `knocking` is says of the stack: a member who could not be checked
+/// raising it, and one who was clearing it.
+pub(crate) fn checked(ctx: &Ctx, knocking: &Knocking) {
+    let met = match knocking {
+        Knocking::Unconfirmed => Some(UNCONFIRMED),
+        Knocking::Known(caller) if caller.member().is_some() => None,
+        Knocking::Known(_) | Knocking::Nobody | Knocking::Held(_) | Knocking::Exposed => return,
+    };
+    MemberCall {
+        operation: CHECKED,
+        met,
+    }
+    .observed(ctx);
+}
+
+/// What `response`, answered to `audience`, says of the stack: a fault it told a household
+/// member of raised for its operation, whatever status it was answered at, and their call
+/// of it that succeeded and told them of none clearing it.
 pub(crate) fn heard(ctx: &Ctx, audience: Audience, response: &Response) {
     if audience != Audience::Household {
         return;
@@ -54,22 +75,9 @@ pub(crate) fn heard(ctx: &Ctx, audience: Audience, response: &Response) {
     let Some(Operation(operation)) = response.extensions().get::<Operation>() else {
         return;
     };
-    match response.extensions().get::<Refused>() {
-        Some(Refused(problem)) if Words::of(problem.code).fault => {
-            MemberCall {
-                operation,
-                met: Some(problem.code),
-            }
-            .observed(ctx);
-        }
-        None if response.status().is_success() => {
-            MemberCall {
-                operation,
-                met: None,
-            }
-            .observed(ctx);
-        }
-        Some(_) | None => {}
+    let met = response.extensions().get::<Met>().map(|Met(code)| *code);
+    if met.is_some() || response.status().is_success() {
+        MemberCall { operation, met }.observed(ctx);
     }
 }
 
