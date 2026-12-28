@@ -447,6 +447,32 @@ fn the_zone_and_the_locale_are_published_from_what_holds_them_and_not_written_as
     }
 }
 
+/// A name the other command writes is answered with that command as it is typed.
+#[test]
+fn a_name_the_other_command_writes_is_answered_with_a_line_that_runs() {
+    use crate::settings::fences::{config_takes, settings_takes};
+    let configs = "LEMONFIBER_ANYTHING";
+    for (refused, line) in [
+        (
+            config_takes(crate::config::DOMAIN_KEY, true),
+            "lemonfiber settings set domain=<value>".to_owned(),
+        ),
+        (
+            settings_takes(configs, false),
+            format!("lemonfiber config set {configs} <value>"),
+        ),
+    ] {
+        let remedies = refused.err().map(|problem| problem.remedies.clone());
+        assert!(
+            remedies
+                .iter()
+                .flatten()
+                .any(|one| one.detail.as_deref() == Some(line.as_str())),
+            "{line}: {remedies:?}"
+        );
+    }
+}
+
 #[test]
 fn the_backup_limit_and_the_stall_are_those_recorded_and_a_bad_one_is_refused() {
     use crate::instant::MINUTE;
