@@ -268,6 +268,20 @@ fn parts(report: &SubstitutionReport) -> Lines {
     lines
 }
 
+/// `said` as an operator types it: as it is where a shell hands it back unchanged, and
+/// [`quoted`] where it would not.
+pub(crate) fn typed(said: &str) -> String {
+    let kept = |letter: char| {
+        letter.is_alphanumeric()
+            || "-_./:@=,+".contains(letter)
+            || (cfg!(windows) && letter == '\\')
+    };
+    if !said.is_empty() && said.chars().all(kept) {
+        return said.to_owned();
+    }
+    quoted(said)
+}
+
 /// Words an operator typed, quoted so a shell hands them back as one argument.
 pub(super) fn quoted(said: &str) -> String {
     let mut held = String::from('"');

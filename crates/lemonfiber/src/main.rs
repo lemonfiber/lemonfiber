@@ -238,7 +238,11 @@ async fn main() -> ExitCode {
     // And where this run keeps lemonfiber's own files, before anything has asked.
     // Both paths below build a context, and a context reads the settings out of one
     // of these directories, so this has to be settled in front of both of them.
-    context::settle_roots(cli.config_dir.take(), cli.data_dir.take());
+    context::settle_roots(
+        cli.config_dir.take(),
+        cli.data_dir.take(),
+        cli.stack_dir.clone(),
+    );
 
     let Some(request) = cli.command else {
         return greeted(context(cli.stack_dir.take(), cli.dry_run, cli.force).await).await;

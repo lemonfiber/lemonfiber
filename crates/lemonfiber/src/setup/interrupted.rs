@@ -71,7 +71,7 @@ pub(super) async fn recover_setup(
     // they are refreshed before the stack is brought up against them.
     ctx.settings = settings_at(Some(&ctx), Some(paths));
     say!("\nSetup is done — bringing your stack up.");
-    Box::pin(start(&ctx, surface)).await
+    Box::pin(start(&ctx, surface, crate::say::for_a_parser())).await
 }
 
 /// What each way out is about to do, said before it happens.

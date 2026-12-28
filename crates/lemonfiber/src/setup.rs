@@ -309,7 +309,7 @@ async fn drive(
                 &["\nSetup is done — bringing your stack up.".to_owned()],
                 crate::say::for_a_parser(),
             );
-            Box::pin(start(&ctx, surface)).await
+            Box::pin(start(&ctx, surface, crate::say::for_a_parser())).await
         }
         Ok(Walked::Abandoned) => {
             concluded(

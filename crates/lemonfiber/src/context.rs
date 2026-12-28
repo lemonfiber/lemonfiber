@@ -234,6 +234,27 @@ struct Roots {
     config: Option<PathBuf>,
     /// Where regenerable data goes, instead of the directory this platform names.
     data: Option<PathBuf>,
+    /// The stack directory operated, instead of the stack this build carries.
+    stack: Option<PathBuf>,
+}
+
+impl Roots {
+    /// These directories as the flags that name them, each path as a shell hands it back in
+    /// one piece, with a space after each; nothing where none was given.
+    fn flags(&self) -> String {
+        [
+            ("--config-dir", &self.config),
+            ("--data-dir", &self.data),
+            ("--stack-dir", &self.stack),
+        ]
+        .into_iter()
+        .filter_map(|(flag, given)| Some((flag, given.as_deref()?)))
+        .map(|(flag, path)| {
+            let path = crate::render::typed(&path.to_string_lossy());
+            format!("{flag} {path} ")
+        })
+        .collect()
+    }
 }
 
 /// What this run was told about where its own files go.
@@ -251,8 +272,19 @@ static ROOTS: std::sync::OnceLock<Roots> = std::sync::OnceLock::new();
 /// A second call is ignored rather than obeyed, which is what the answer being a
 /// property of the run means: the flags are read once, before anything has asked
 /// where anything is.
-pub(crate) fn settle_roots(config: Option<PathBuf>, data: Option<PathBuf>) {
-    let _ = ROOTS.set(Roots { config, data });
+pub(crate) fn settle_roots(config: Option<PathBuf>, data: Option<PathBuf>, stack: Option<PathBuf>) {
+    let _ = ROOTS.set(Roots {
+        config,
+        data,
+        stack,
+    });
+}
+
+/// `command` of lemonfiber, whole: named with the directories this run was given, so that it
+/// reads the same files.
+pub(crate) fn whole(command: &str) -> String {
+    let flags = ROOTS.get().map(Roots::flags).unwrap_or_default();
+    format!("{PRODUCT} {flags}{command}")
 }
 
 pub(crate) fn here() -> Option<Paths> {
@@ -277,3 +309,6 @@ pub(crate) fn here() -> Option<Paths> {
         data.unwrap_or(&platform_data),
     ))
 }
+
+#[cfg(test)]
+mod tests;
