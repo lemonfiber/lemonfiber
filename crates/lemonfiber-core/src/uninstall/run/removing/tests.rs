@@ -215,3 +215,30 @@ fn windows_is_given_a_windows_command_and_the_rest_are_not() {
     assert!(by_hand(Environment::Windows, Path::new("/a")).starts_with("Remove-Item"));
     assert!(by_hand(Environment::MacOs, Path::new("/a")).starts_with("rm -rf"));
 }
+
+/// A stop that did not work names what still runs.
+#[tokio::test(start_paused = true)]
+async fn a_stop_that_did_not_work_names_what_still_runs() {
+    let mut ctx = crate::app::fixtures::ctx_at("stop-refused");
+    ctx.seams.engine = std::sync::Arc::new(Reporting::holding(
+        &["jellyfin"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+    ctx.seams.runner = std::sync::Arc::new(Recording::answering(Ok(Output {
+        status: Some(1),
+        stdout: String::new(),
+        stderr: "no".to_owned(),
+    })));
+
+    let stopped = remove(&ctx, Tier::Stop, &holding(Vec::new()), Waiting::Never).await;
+
+    assert!(
+        stopped.as_ref().is_ok_and(|(removal, _)| matches!(
+            removal,
+            Removal::Partial { left, .. }
+                if left.iter().any(|one| one.why.contains("still running: jellyfin"))
+        )),
+        "{stopped:?}"
+    );
+}
