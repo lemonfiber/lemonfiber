@@ -10,6 +10,7 @@ use std::path::Path;
 use crate::app::targets::project_directory;
 use crate::app::Ctx;
 use crate::error::{Diagnose, Problem};
+use crate::listener::Drawing;
 
 mod again;
 mod aggregators;
@@ -121,7 +122,7 @@ pub(crate) async fn reinstalled(ctx: &Ctx) {
 /// answers `Ours` and that has not held since its plugin was installed or updated runs. The
 /// listener the stack's services reach the core at is served throughout.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
-    let served = Box::pin(listening::served(ctx)).await;
+    let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
     let first = Box::pin(pass(ctx, adopt)).await?;
     let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;
     report

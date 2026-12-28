@@ -154,9 +154,6 @@ pub(crate) fn connected(core: &CoreReached, indent: &str) -> Lines {
     for wiring in &core.wirings {
         lines.extend(crate::render::seed::connection(wiring));
     }
-    if let Some(owed) = &core.owed {
-        lines.spaced(format!("{indent}{}", plain(owed)));
-    }
     lines
 }
 

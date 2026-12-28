@@ -1,6 +1,7 @@
 //! The listener served for one act: by the act itself where no other run holds it, for as
 //! long as the act runs.
 
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use tokio::time::Instant;
@@ -32,6 +33,40 @@ pub(crate) struct Served {
     /// That an act has the listener served, for a run that would find nothing here needing
     /// it before the act is recorded.
     _acting: Option<Hold>,
+}
+
+/// What the act under way has the listener served with, or why it is not, held until the act
+/// ends.
+#[derive(Default)]
+pub struct Act(Mutex<Option<Result<Served, String>>>);
+
+impl Act {
+    /// Hold what serves the listener until the act ends, unless the act serves it already.
+    pub(crate) fn hold(&self, listening: Option<Result<Served, String>>) {
+        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let serves = matches!(&*held, Some(Ok(served)) if served.standing.serves());
+        if listening.is_some() && !serves {
+            *held = listening;
+        }
+    }
+
+    /// What was held, held no more.
+    fn taken(&self) -> Option<Result<Served, String>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+/// Let go of what the act `ctx` carries out has the listener served with, as it ends, and say
+/// through the context's narrator where nothing answers the stack's services from then on.
+pub(crate) async fn ended(ctx: &Ctx) {
+    let why = match ctx.act.taken() {
+        None => None,
+        Some(Err(why)) => Some(why),
+        Some(Ok(served)) => outlasting(ctx, served).await.err(),
+    };
+    if let Some(why) = why {
+        ctx.narrator.say(&why).await;
+    }
 }
 
 /// Have the listener served on the port kept, now: by the run that holds it, or by this one
@@ -93,13 +128,14 @@ const UNWANTED: &str = "nothing here tells the core what happened or draws its m
 /// Why nothing is served where no run holds the listener and this one has no sockets.
 fn unserved() -> String {
     format!(
-        "nothing serves the address the stack's services reach the core at. To have it served \
-         for as long as this machine runs: {HOSTED}"
+        "nothing serves the address the stack's services reach the core at. Nothing is told or \
+         drawn until this has run: {HOSTED}"
     )
 }
 
 /// Let go of what an act was `served` and say whether the listener still answers once it
-/// has: the background job is given a moment to take it over where the act served it.
+/// has: the background job is given a moment to take it over where the act served it. Where
+/// nothing here needs it any more it is wanted no more, and nothing is owed.
 ///
 /// # Errors
 ///
@@ -107,6 +143,9 @@ fn unserved() -> String {
 pub(crate) async fn outlasting(ctx: &Ctx, served: Served) -> Result<(), String> {
     let ours = served.standing.serves();
     drop(served);
+    if crate::seed::run::settled_fillers(ctx).is_some_and(|fillers| !super::needed(&fillers)) {
+        return super::holding::taken_back(ctx);
+    }
     let began = Instant::now();
     let hosted = ours && crate::app::hosting::keeping(ctx, Hostable::Metrics).await;
     loop {

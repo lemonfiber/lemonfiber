@@ -147,8 +147,7 @@ pub(super) async fn install(
         super::granting::ending_now(ctx, &stack_manifest, held.installed(), after.installed());
 
     let (mut against, mut checked, mut secured) = (None, None, None);
-    let mut put_back = None;
-    let mut recorded = false;
+    let (mut put_back, mut recorded) = (None, false);
     let (mut recipes_ran, mut awaits, mut core) = (Vec::new(), Vec::new(), None);
 
     if acting {
@@ -170,6 +169,7 @@ pub(super) async fn install(
         let asked = super::planned::asked(ctx, &would).await;
         let networking = super::planned::networked(ctx, &stack_manifest, &would).await?;
         super::planned::fenced(ctx, &would, &asked)?;
+        asked.let_go(ctx);
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
         cleared(ctx, &would, stack, stamp)?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
@@ -221,7 +221,9 @@ pub(super) async fn install(
             awaits = took_up(ctx, &stack_manifest, &would, (stack, path)).await?;
             recipes_ran
                 .extend(claimed::recorded(ctx, &read.manifest, &would, &stack_manifest).await?);
-            core = super::granting::reaching::let_go(ctx, &would, &awaits, asked).await;
+            if awaits.is_empty() {
+                core = super::granting::reaching::let_in(ctx, &would).await;
+            }
         } else {
             put_back = Some(uninstalled(ctx, &would, stack, stamp).await);
         }

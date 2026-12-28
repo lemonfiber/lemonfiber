@@ -14,6 +14,7 @@ use crate::app::plugins::{offering, writing, Consent};
 use crate::credential::{CoreReached, Given, Granted, Revoked};
 use crate::error::codes::plugin::{CORE_UNAPPROVED, UNAPPROVED};
 use crate::error::{Diagnose as _, Problem, Remedy, State};
+use crate::listener::Drawing;
 use crate::notify::events::Served;
 use crate::plugin::{grant_approval, grant_command, purpose, Grant, Installed, Register, CORE};
 use crate::ports::docker::Lifecycle;
@@ -330,7 +331,9 @@ pub(crate) async fn grant(
     }
     let stamp = ctx.stamp();
     let giving = super::approved(&waiting, Some(stamp));
-    let listening = crate::listener::readied(ctx, &stack, register.installed()).await;
+    let listening =
+        crate::listener::readied(ctx, &stack, register.installed(), Drawing::First).await;
+    ctx.act.hold(listening.transpose());
     journalled(ctx, plugin, &[], &giving, stamp)?;
     for grant in &giving {
         register.regrant(plugin, grant, true);
@@ -341,7 +344,7 @@ pub(crate) async fn grant(
         given.grant = Granted::of(plugin, first);
     }
     given.given = true;
-    given.core = Some(connected(ctx, plugin, listening).await);
+    given.core = Some(connected(ctx, plugin).await);
     Ok((given, register))
 }
 
@@ -353,79 +356,20 @@ fn answering(agreement: Option<&str>) -> Consent {
     }
 }
 
-/// What each connection of `plugin` to the core came to, made now that its services run, while
-/// `listening` has the core listen for them; let go of then, saying what has to run from here
-/// on for the core to answer them.
-pub(crate) async fn connected(
-    ctx: &Ctx,
-    plugin: &str,
-    listening: Result<Option<crate::listener::Served>, String>,
-) -> CoreReached {
-    let wirings = crate::seed::run::told_the_core(ctx, plugin).await;
-    let (closed, owed) = match listening {
-        Err(why) => (Some(why), None),
-        Ok(None) => (None, None),
-        Ok(Some(served)) => {
-            let closed = crate::listener::opening(ctx).err();
-            let ending = crate::listener::outlasting(ctx, served).await.err();
-            (closed, ending.map(|why| unanswered(plugin, &wirings, &why)))
-        }
-    };
+/// What each connection of `plugin` to the core came to, made now that its services run and
+/// while the act has the core listen for them.
+async fn connected(ctx: &Ctx, plugin: &str) -> CoreReached {
     CoreReached {
-        closed,
-        wirings,
-        owed,
+        closed: crate::listener::opening(ctx).err(),
+        wirings: crate::seed::run::told_the_core(ctx, plugin).await,
     }
 }
 
-/// Let go of what an install of `would` `asked` the machine for: [`connected`] first where one of
-/// its services is let reach the core and none of `awaits` keeps them from running, and
-/// otherwise saying where nothing answers the stack from here on.
-pub(crate) async fn let_go(
-    ctx: &Ctx,
-    would: &Installed,
-    awaits: &[String],
-    asked: crate::app::project::Asked,
-) -> Option<CoreReached> {
-    if !awaits.is_empty() || would.asks_for_the_core().is_none() {
-        asked.let_go(ctx).await;
-        return None;
-    }
-    Some(connected(ctx, &would.plugin, asked.listening.transpose()).await)
-}
-
-/// [`connected`] for `would`, which `after` records in place of another version of it, with the
-/// core listening for as long as that takes; nothing where none of its services is let reach
-/// the core.
-pub(crate) async fn reconnected(
-    ctx: &Ctx,
-    stack: &Manifest,
-    after: &Register,
-    would: &Installed,
-) -> Option<CoreReached> {
+/// [`connected`] for `would`, which an act has just put on and recorded; nothing where none of
+/// its services is let reach the core.
+pub(crate) async fn let_in(ctx: &Ctx, would: &Installed) -> Option<CoreReached> {
     would.asks_for_the_core()?;
-    let listening = crate::listener::readied(ctx, stack, after.installed()).await;
-    Some(connected(ctx, &would.plugin, listening).await)
-}
-
-/// What an act that listened for `plugin` ends on, where nothing listens for it once the act has
-/// ended, for `why`.
-fn unanswered(plugin: &str, wirings: &[crate::seed::Wiring], why: &str) -> String {
-    let plugin = crate::text::plain(plugin);
-    let hosted = crate::listener::HOSTED;
-    let cure = if why.contains(hosted) {
-        String::new()
-    } else {
-        format!("; {hosted} has it answered for as long as this machine runs")
-    };
-    let made = if wirings.is_empty() {
-        ""
-    } else {
-        ", whatever this command connected"
-    };
-    format!(
-        "From here on {plugin} gets nothing from lemonfiber and tells it nothing{made}: {why}{cure}"
-    )
+    Some(connected(ctx, &would.plugin).await)
 }
 
 /// Create each of `services` again where it or its fence runs, on the project as its grants now

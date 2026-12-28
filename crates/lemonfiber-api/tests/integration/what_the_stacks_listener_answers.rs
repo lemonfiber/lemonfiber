@@ -117,6 +117,7 @@ async fn each_door_answers_the_keys_minted_for_it() {
 #[tokio::test]
 async fn whatever_comes_without_its_key_is_answered_the_same_bare_refusal() {
     let router = a_listener("refused", ENOUGH);
+    let a_mebibyte: &'static str = "x".repeat(1024 * 1024).leak();
     let mut refusals = Vec::new();
     for (asked, presented, body) in [
         (("POST", EVENTS), (None, true), FAILED),
@@ -130,6 +131,11 @@ async fn whatever_comes_without_its_key_is_answered_the_same_bare_refusal() {
         (("GET", QUERY), (Some(TELLING), true), ""),
         (("GET", QUERY), (Some(READING), false), ""),
         (("PUT", QUERY), (Some("a-guess"), true), ""),
+        (("POST", QUERY), (None, true), "query=vector(1)"),
+        (("POST", QUERY), (Some("a-guess"), true), FAILED),
+        (("POST", QUERY), (None, true), a_mebibyte),
+        (("POST", EVENTS), (None, true), a_mebibyte),
+        (("POST", EVENTS), (Some("a-guess"), true), a_mebibyte),
     ] {
         refusals.push(answer(&router, asked, presented, Body::from(body)).await);
     }
@@ -154,15 +160,18 @@ async fn the_key_is_judged_before_the_body_is_read() {
         >())
     };
 
-    let refused = tokio::time::timeout(
-        Duration::from_millis(250),
-        answer(&router, ("POST", EVENTS), (Some("a-guess"), true), never()),
-    )
-    .await;
-    assert_eq!(
-        refused.map(|(status, _, _)| status),
-        Ok(StatusCode::UNAUTHORIZED)
-    );
+    for (path, refusal) in [
+        (EVENTS, StatusCode::UNAUTHORIZED),
+        (QUERY, StatusCode::UNAUTHORIZED),
+        ("/api/actions/stack-up", StatusCode::NOT_FOUND),
+    ] {
+        let refused = tokio::time::timeout(
+            Duration::from_millis(250),
+            answer(&router, ("POST", path), (Some("a-guess"), true), never()),
+        )
+        .await;
+        assert_eq!(refused.map(|(status, _, _)| status), Ok(refusal), "{path}");
+    }
 
     let (slow, _, said) = answer(&router, ("POST", EVENTS), (Some(TELLING), true), never()).await;
     assert_eq!(slow, StatusCode::SERVICE_UNAVAILABLE);

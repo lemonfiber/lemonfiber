@@ -343,10 +343,9 @@ async fn mended(
 
 /// Carry out a command.
 ///
-/// What it takes away is said before anything is taken, and here rather than in
-/// the arm that does it: an operation stating its own cost is an operation that
-/// can be added without one, and the length is only any use to somebody who has
-/// not yet decided.
+/// What it takes away is said before anything is taken, and here rather than in the arm that
+/// does it: an operation stating its own cost is an operation that can be added without one,
+/// and the length is only any use to somebody who has not yet decided.
 ///
 /// # Errors
 ///
@@ -363,13 +362,14 @@ pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Proble
         // about the run the operator is in the middle of asking for.
         disturbance::said(&command, ctx).await;
     }
-    Box::pin(routed(rehearsal::carried(command, ctx), &ctx.acting()))
-        .await
-        .map(|outcome| match (ctx.dry_run, reported) {
-            (false, _) => outcome,
-            (true, true) => outcome.said_as_a_rehearsal(),
-            (true, false) => outcome.said_as_a_reading(),
-        })
+    let acting = ctx.acting();
+    let came = Box::pin(routed(rehearsal::carried(command, ctx), &acting)).await;
+    crate::listener::ended(&acting).await;
+    came.map(|outcome| match (ctx.dry_run, reported) {
+        (false, _) => outcome,
+        (true, true) => outcome.said_as_a_rehearsal(),
+        (true, false) => outcome.said_as_a_reading(),
+    })
 }
 
 /// What this product's own vocabulary answers: one word, or all of them.

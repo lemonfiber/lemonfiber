@@ -163,10 +163,21 @@ async fn reconsidered(ctx: &Ctx, astray: bool) {
         }
         return;
     }
-    let acting = record::at(ctx).is_some_and(|path| taken_elsewhere(&record::acting(&path)));
-    if kept.wanted && !acting {
-        let _ = record::unwanted(ctx);
+    if kept.wanted {
+        let _ = taken_back(ctx);
     }
+}
+
+/// Keep that nothing here needs the listener, unless an act is having it served.
+///
+/// # Errors
+///
+/// Where what is kept cannot be read or written.
+pub(super) fn taken_back(ctx: &Ctx) -> Result<(), String> {
+    if record::at(ctx).is_some_and(|path| taken_elsewhere(&record::acting(&path))) {
+        return Ok(());
+    }
+    record::unwanted(ctx)
 }
 
 /// Hold what `standing` serves to what is kept, serving it as `by` where no other run does,

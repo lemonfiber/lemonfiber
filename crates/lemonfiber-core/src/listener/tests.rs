@@ -10,7 +10,7 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::record::{self, Record};
-use super::{needed, opening, settled, Listened, Listens, Opening, Untaken};
+use super::{needed, opening, settled, Drawing, Listened, Listens, Opening, Untaken};
 use crate::app::Ctx;
 use crate::certificate::Kept;
 use crate::config::Settings;
@@ -39,7 +39,7 @@ struct Held {
 
 /// One machine's ports, shared by every run on it.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Ports(Arc<Mutex<Held>>);
+pub(crate) struct Ports(Arc<Mutex<Held>>);
 
 impl Ports {
     /// What they hold, changed.
@@ -68,7 +68,7 @@ impl Ports {
     }
 
     /// Where lemonfiber answers now.
-    pub(super) fn ours(&self) -> Vec<SocketAddr> {
+    pub(crate) fn ours(&self) -> Vec<SocketAddr> {
         self.with(|held| held.ours.iter().copied().collect())
     }
 
@@ -239,16 +239,27 @@ fn it_is_needed_only_where_a_service_tells_events_or_draws_metrics() {
 async fn a_stack_that_needs_it_no_more_has_it_wanted_no_more_and_keeps_its_port() {
     let (ctx, _ports) = desktop("wanted");
 
-    assert_eq!(settled(&ctx, &fillers(&[])).await, Ok(false));
+    assert_eq!(
+        settled(&ctx, &fillers(&[]), Drawing::Afresh).await,
+        Ok(false)
+    );
     assert!(!record::at(&ctx).is_some_and(|path| path.exists()));
 
     assert_eq!(
-        settled(&ctx, &fillers(&[("drawing", "metrics.render")])).await,
+        settled(
+            &ctx,
+            &fillers(&[("drawing", "metrics.render")]),
+            Drawing::Afresh
+        )
+        .await,
         Ok(true)
     );
     let drawn = kept(&ctx);
     assert!(drawn.wanted);
-    assert_eq!(settled(&ctx, &fillers(&[])).await, Ok(false));
+    assert_eq!(
+        settled(&ctx, &fillers(&[]), Drawing::Afresh).await,
+        Ok(false)
+    );
     let after = kept(&ctx);
     assert!(!after.wanted);
     assert_eq!(after.port, drawn.port);
@@ -261,7 +272,12 @@ async fn a_rehearsal_draws_no_port_and_keeps_nothing() {
     let rehearsing = ctx.clone().rehearsing();
 
     assert_eq!(
-        settled(&rehearsing, &fillers(&[("drawing", "metrics.render")])).await,
+        settled(
+            &rehearsing,
+            &fillers(&[("drawing", "metrics.render")]),
+            Drawing::Afresh
+        )
+        .await,
         Ok(false)
     );
     assert!(!record::at(&ctx).is_some_and(|path| path.exists()));

@@ -147,9 +147,6 @@ pub struct CoreReached {
     pub closed: Option<String>,
     /// Each connection to the core they were given, with what it came to.
     pub wirings: Vec<crate::seed::Wiring>,
-    /// What has to run for the core to go on answering them, where nothing that lasts does.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub owed: Option<String>,
 }
 
 /// What revoking one grant came to, or would come to.

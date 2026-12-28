@@ -81,14 +81,13 @@ fn a_grants_reading_says_what_it_opens_what_stays_closed_and_how_it_is_answered(
 }
 
 #[test]
-fn a_grant_given_says_what_was_let_through_and_what_is_still_owed() {
+fn a_grant_given_says_what_was_let_through_and_what_keeps_it_closed() {
     let text = giving(
         &Given {
             unrestarted: Some("the engine is away".to_owned()),
             core: Some(CoreReached {
                 closed: Some("no port is drawn".to_owned()),
                 wirings: Vec::new(),
-                owed: Some("charts gets nothing from here on".to_owned()),
             }),
             ..given(true)
         },
@@ -99,7 +98,6 @@ fn a_grant_given_says_what_was_let_through_and_what_is_still_owed() {
         "may reach lemonfiber, and nothing else of this machine",
         "the engine is away; lemonfiber up finishes it",
         "stays closed to lemonfiber for now: no port is drawn",
-        "charts gets nothing from here on",
     ] {
         assert!(text.contains(said), "{said}: {text}");
     }
@@ -148,7 +146,6 @@ fn what_connecting_came_to_names_each_connection() {
                 "The metrics renderer's dashboards".to_owned(),
                 State::Wired,
             )],
-            owed: None,
         },
         "",
     )

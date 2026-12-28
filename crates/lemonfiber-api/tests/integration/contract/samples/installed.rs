@@ -145,7 +145,6 @@ pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
                     "The metrics renderer's dashboards".to_owned(),
                     lemonfiber_core::seed::State::Wired,
                 )],
-                owed: Some("have it served with lemonfiber hosting install metrics".to_owned()),
             }),
             ended: Vec::new(),
             taking: Vec::new(),

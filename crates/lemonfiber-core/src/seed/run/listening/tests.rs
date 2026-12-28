@@ -4,7 +4,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::{left, served};
 use crate::config::Settings;
-use crate::listener::tests::wanting;
+use crate::listener::{tests::wanting, Drawing};
 use crate::seed::State;
 
 /// A machine keeping its configuration under a directory of its own, whose stack holds
@@ -24,7 +24,7 @@ fn machine(named: &str) -> crate::app::Ctx {
 #[tokio::test]
 async fn a_pass_over_a_stack_that_needs_nothing_served_is_served_nothing_and_says_nothing() {
     let ctx = machine("unneeded");
-    let served = served(&ctx).await;
+    let served = served(&ctx, Drawing::Afresh).await;
     assert!(served.is_none());
     assert_eq!(left(&ctx, served).await, None);
 }

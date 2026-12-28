@@ -145,7 +145,7 @@ async fn claimed(
     super::guarding::journalled(ctx, stack, would)?;
     let ran = super::claimed::recorded(ctx, manifest, would, stack).await?;
     account.install.recipes_ran.extend(ran);
-    account.install.core = super::granting::reaching::reconnected(ctx, stack, after, would).await;
+    account.install.core = super::granting::reaching::let_in(ctx, would).await;
     Ok(answering(after.installed().to_vec(), account, offer))
 }
 

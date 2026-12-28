@@ -159,6 +159,8 @@ pub struct Ctx {
     pub served: Arc<crate::companion::served::Settled>,
     /// What this run serves the address the stack's services reach the core at with.
     pub listening: Arc<dyn crate::listener::Listens>,
+    /// What the act this run carries out has that address served with, shared by every clone.
+    pub act: Arc<crate::listener::Act>,
     /// The name an accepting reply gave the work this run does, where one did.
     pub job: Option<String>,
     /// The images the act this run carries out waits for no more, shared by every clone.
@@ -243,6 +245,7 @@ impl Ctx {
             early: Arc::new(super::dashboarding::Unheard),
             served: Arc::default(),
             listening: Arc::new(crate::listener::Nowhere),
+            act: Arc::default(),
             job: None,
             given_up: Arc::default(),
         }
