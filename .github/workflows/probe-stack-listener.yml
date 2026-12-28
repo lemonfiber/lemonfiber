@@ -58,12 +58,18 @@ jobs:
           submodules: recursive
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: The bundle, with the fence that answers where the host is
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-nextest
+      - name: The bundle, with a service that tells its metrics
         run: python3 probe/bundle.py
       - name: Built
         run: cargo build --locked -p lemonfiber
       - name: Reached
         run: python3 probe/listener.py
+      - name: Each cure's test fails without it
+        if: always()
+        run: python3 probe/without.py
       - name: What the containers said
         if: failure()
         run: |

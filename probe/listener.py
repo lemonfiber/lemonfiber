@@ -33,11 +33,11 @@ def agreed(args):
 def record():
     at = next(ROOT.rglob("stack-listener.json"), None)
     return json.loads(at.read_text()) if at else {}
-def asked(path, key=None, method="GET", body=None, port=None):
+def asked(path, key=None, method="GET", body=None, port=None, kind="application/json"):
     port = port or record().get("port")
     words = ["docker", "run", "--rm", "--add-host", "host.docker.internal:host-gateway", "curlimages/curl:8.11.1", "-sk", "--max-time", "8", "-o", "-", "-w", "|%{http_code}", "-X", method]
     if key: words += ["-H", f"Authorization: Bearer {key}"]
-    if body: words += ["-H", "Content-Type: application/json", "-d", body]
+    if body: words += ["-H", f"Content-Type: {kind}", "-d", body]
     said = subprocess.run([*words, f"https://host.docker.internal:{port}{path}"], capture_output=True, text=True).stdout
     body, _, status = said.rpartition("|")
     return status, body
@@ -83,7 +83,9 @@ def answered(who):
     held(f"{who}: an event with its key is taken", asked(EVENTS, telling, "POST", FAILED)[0] == "204", str(asked(EVENTS, telling, "POST", FAILED)))
     status, body = asked(QUERY, probe)
     held(f"{who}: a query with its key is answered", status == "200" and "success" in body, status + body)
-    refusals = [asked(EVENTS, None, "POST", FAILED), asked(EVENTS, "guess", "POST", FAILED), asked(EVENTS, probe, "POST", FAILED), asked(QUERY), asked(QUERY, "guess"), asked(QUERY, telling)]
+    form = "application/x-www-form-urlencoded"; posted = asked(QUERY.split("?")[0], probe, "POST", "query=vector(1)", kind=form)
+    held(f"{who}: a query posted as a form with its key is answered", posted[0] == "200" and "success" in posted[1], str(posted))
+    refusals = [asked(EVENTS, None, "POST", FAILED), asked(EVENTS, "guess", "POST", FAILED), asked(EVENTS, probe, "POST", FAILED), asked(QUERY), asked(QUERY, "guess"), asked(QUERY, telling), asked(QUERY.split("?")[0], None, "POST", "query=vector(1)", kind=form)]
     held(f"{who}: without its key each path answers the same bare refusal", telling == probe or set(refusals) == {("401", "")}, str(refusals))
     nowhere = [asked(p, probe) for p in ("/", "/api/stack", "/api/session", "/api/metrics", "/index.html")]
     held(f"{who}: every other path is not there", set(nowhere) == {("404", "")}, str(nowhere))
