@@ -26,11 +26,20 @@ jobs:
       - run: cargo clippy --workspace --all-targets --keep-going -- -D warnings
       - if: ${{ !cancelled() }}
         run: cargo test --workspace --no-fail-fast
+      - name: The contract as generated
+        if: ${{ !cancelled() }}
+        run: |
+          cargo run --quiet --example contract -p lemonfiber-api
+          git diff --exit-code -- contract
 
   bundled:
-    name: bundled-egress-guard
+    name: ${{ matrix.run }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [bundled-egress-guard, every-offered-plugin]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,7 +49,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: The run
         env:
-          SUBSTITUTES_BUNDLED: bundled-egress-guard
+          SUBSTITUTES_BUNDLED: ${{ matrix.run }}
         run: cargo test -p lemonfiber --test substitutes -- --nocapture
       - name: What the containers said
         if: failure()
