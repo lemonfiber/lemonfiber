@@ -9,12 +9,64 @@ concurrency:
   group: probe-jellyfin-12-${{ github.sha }}
   cancel-in-progress: false
 jobs:
-  halfway:
-    name: 12.4 stopped partway through converting
+  built:
+    name: lemonfiber with each Jellyfin
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 probe/halfway.py 1500 60 1,8,16,24
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber/lemonfiber
+          ref: 0ca4a3fab0a840cf7a289e87514c714a1856dbf1
+          path: core
+          persist-credentials: false
+          submodules: recursive
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: core
+      - name: With 10.11.11, as the bundle pins it
+        run: |
+          mkdir bin
+          cargo build --locked -p lemonfiber --manifest-path core/Cargo.toml
+          cp core/target/debug/lemonfiber bin/ten
+      - name: With 12.4
+        run: |
+          python3 probe/pinned.py
+          cargo build --locked -p lemonfiber --manifest-path core/Cargo.toml
+          cp core/target/debug/lemonfiber bin/twelve
+          strip bin/ten bin/twelve
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bin
+          path: bin
+          retention-days: 5
+  stack:
+    name: a whole stack
+    needs: built
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [moved, fresh]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bin
+          path: bin
+      - run: chmod +x bin/* && python3 probe/stack.py ${{ matrix.how }} 40
+      - name: What the containers said
+        if: failure()
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            echo "::group::$(docker inspect --format '{{.Name}}' "${container}")"
+            docker logs --tail 40 "${container}" 2>&1 | sed -E 's/[A-Za-z0-9+\/]{24,}/<withheld>/g' || true
+            echo "::endgroup::"
+          done
