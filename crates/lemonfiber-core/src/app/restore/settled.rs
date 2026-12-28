@@ -32,10 +32,10 @@ pub struct CoreKeySettled {
 #[serde(rename_all = "kebab-case")]
 #[schemars(rename = "RestoredCoreKeyBecame")]
 pub enum Became {
-    /// It was dropped with the restore of lemonfiber's own configuration, and opens nothing.
+    /// It was dropped, with the restore of lemonfiber's own configuration or between the backup and
+    /// the restore of its service alone, and opens nothing.
     Dropped,
-    /// Its service came back with one that was replaced since the backup, or with none, and what
-    /// it holds opens nothing.
+    /// lemonfiber answers to another made since the backup, which its service came back without.
     Replaced,
     /// Its service may have come back with one that was replaced since, which cannot be told.
     Untold,
@@ -198,7 +198,15 @@ fn told_with(ctx: &Ctx, placed: &Placed, project: &Path) -> Option<(Became, Opti
             return untold(format!("{} could not be read", at.display()))
         }
     };
-    (held != keyed).then_some((Became::Replaced, None))
+    if held == keyed {
+        return None;
+    }
+    let became = if keyed.is_some() {
+        Became::Replaced
+    } else {
+        Became::Dropped
+    };
+    Some((became, None))
 }
 
 /// What can be said of the key `service` draws the core's numbers with: nothing where the core

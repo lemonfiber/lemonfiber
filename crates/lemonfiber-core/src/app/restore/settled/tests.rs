@@ -97,6 +97,19 @@ async fn a_key_replaced_since_the_backup_is_said_by_its_services_name() {
 }
 
 #[tokio::test]
+async fn a_key_dropped_since_the_backup_is_not_said_to_have_been_replaced() {
+    let ctx = machine("settled-dropped");
+    let key = minted(&ctx, TELLING).unwrap_or_default();
+    assert!(crate::notify::events::forgotten(&ctx, &[TELLING]).is_ok());
+    came_back_with(&ctx, &key);
+
+    assert_eq!(
+        said(&ctx, TELLING).await,
+        [(TELLING.to_owned(), Opens::Events, Became::Dropped)]
+    );
+}
+
+#[tokio::test]
 async fn a_key_that_cannot_be_compared_is_said_to_be_untold_with_why() {
     let ctx = machine("settled-untold");
     let at = |file: &str| crate::app::targets::beside_env(&ctx, file).unwrap_or_default();
