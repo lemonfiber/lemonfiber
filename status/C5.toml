@@ -16,4 +16,8 @@ requirement = [
   { id = "C5-R12", state = "done", evidence = ["crates/lemonfiber-core/src/storage.rs", "crates/lemonfiber-contract/src/capabilities/library.rs"] },
   { id = "C5-R13", state = "done", evidence = ["crates/lemonfiber-core/src/doctor/storage.rs"] },
   { id = "C5-R14", state = "done", evidence = ["crates/lemonfiber-core/src/wizard.rs", "crates/lemonfiber-core/src/journal.rs", "crates/lemonfiber-core/src/app/apply.rs", "crates/lemonfiber-core/src/config/store.rs", "crates/lemonfiber-core/src/stack.rs", "crates/lemonfiber-core/src/config/paths.rs"] },
+  { id = "C5-R15", state = "done", evidence = ["crates/lemonfiber-core/src/app/watch/held.rs", "crates/lemonfiber-core/src/model/checking.rs", "crates/lemonfiber/src/render/stack/watched.rs", "crates/lemonfiber-core/src/app/watch/tests/losing.rs"] },
+  { id = "C5-R16", state = "done", evidence = ["crates/lemonfiber-core/src/app/ctx/afresh.rs", "crates/lemonfiber-core/src/app/watch/held.rs", "crates/lemonfiber-core/src/app/watch/recording.rs", "crates/lemonfiber-core/src/app/watch/tests/losing.rs"] },
+  { id = "C5-R17", state = "done", evidence = ["crates/lemonfiber-core/src/app/watch/asking.rs", "crates/lemonfiber-core/src/app/watch.rs", "crates/lemonfiber-core/src/app/watch/tests/moving.rs"] },
+  { id = "C5-R18", state = "done", evidence = ["crates/lemonfiber-core/src/app/watch.rs", "crates/lemonfiber-core/src/app/watch/tests/moving.rs"] },
 ]
