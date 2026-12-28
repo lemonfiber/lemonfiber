@@ -175,7 +175,7 @@ fn a_copy_holds_plain_files_with_the_content_under_each_name() {
         read.push((
             entry
                 .path()
-                .map(|path| path.into_owned())
+                .map(std::borrow::Cow::into_owned)
                 .unwrap_or_default(),
             header.uid().unwrap_or_default(),
             header.mode().unwrap_or_default(),
