@@ -13,7 +13,7 @@ const MIDNIGHT: u64 = 1_798_416_000;
 fn event(provider: &str, id: u32, at: &str, data: &[(&str, &str)]) -> String {
     let data: String = data
         .iter()
-        .map(|(name, value)| format!("<Data Name='{name}'>{value}</Data>"))
+        .flat_map(|(name, value)| ["<Data Name='", name, "'>", value, "</Data>"])
         .collect();
     format!(
         "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System>\

@@ -3173,6 +3173,26 @@
       "Changed": {
         "description": "What one run of this command did to the machine.",
         "properties": {
+          "forms": {
+            "description": "The forms the guard on the data location guards from now on; none for every other\ncommand, and where it was taken back.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "forms_before": {
+            "description": "The forms it guarded before, where it was installed already.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "installed": {
             "description": "Whether it installed it, rather than took it back.",
             "type": "boolean"
@@ -8667,6 +8687,16 @@
               "null"
             ]
           },
+          "forms": {
+            "description": "The forms the installed guard on the data location guards; none for every other\ncommand, and where the guard is not installed.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "guarantees": {
             "description": "What it does for as long as it runs, in one sentence.",
             "type": "string"
@@ -8699,6 +8729,17 @@
           "standing": {
             "$ref": "#/components/schemas/Hosting",
             "description": "What stands between it and the machine."
+          },
+          "wakes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HostedWakes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it wakes, for an installed command that wakes on a rhythm."
           }
         },
         "required": [
@@ -8706,6 +8747,66 @@
           "guarantees",
           "command",
           "standing"
+        ],
+        "type": "object"
+      },
+      "HostedWakes": {
+        "description": "How an installed command that wakes on a rhythm has been waking.",
+        "properties": {
+          "every_s": {
+            "description": "The seconds between its wakes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "grace_s": {
+            "description": "The seconds past them this machine is awake before it is late.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "last_completed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last completed a wake, in seconds since the Unix epoch and to within five\nminutes, where it ever has."
+          },
+          "missed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissedWake"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its last wake that came to nothing, where none completed since."
+          },
+          "started": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the run going on now began, in seconds since the Unix epoch, where it kept that."
+          },
+          "state": {
+            "$ref": "#/components/schemas/WakesState",
+            "description": "Whether it wakes on time."
+          }
+        },
+        "required": [
+          "every_s",
+          "grace_s",
+          "state"
         ],
         "type": "object"
       },
@@ -11862,6 +11963,24 @@
           "scope",
           "purpose",
           "secret"
+        ],
+        "type": "object"
+      },
+      "MissedWake": {
+        "description": "A wake that came to nothing.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it did, in seconds since the Unix epoch."
+          },
+          "why": {
+            "description": "Why, in the stack's words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "why"
         ],
         "type": "object"
       },
@@ -28359,6 +28478,26 @@
           "sent"
         ],
         "type": "object"
+      },
+      "WakesState": {
+        "description": "Whether a hosted command wakes on time.",
+        "oneOf": [
+          {
+            "const": "on-time",
+            "description": "It completed a wake, or started, no longer ago than its rhythm and its grace.",
+            "type": "string"
+          },
+          {
+            "const": "late",
+            "description": "This machine has been awake for longer than that since either.",
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "It cannot be told.",
+            "type": "string"
+          }
+        ]
       },
       "WalkthroughReport": {
         "description": "What a first-content walkthrough did — the whole of it, narrated line by line as it\nhappened and gathered here so the ending can be rendered, serialised and exited on.",

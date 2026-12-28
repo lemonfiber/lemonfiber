@@ -46,13 +46,7 @@ impl Check for WakingCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
-        let mut found = Vec::new();
-        for what in HOSTABLE {
-            if let Some(hosting) = installed(&self.ctx, what).await {
-                found.extend(finding(&self.ctx, what, hosting).await);
-            }
-        }
-        found
+        kept_running(&self.ctx).await
     }
 
     fn reports(&self) -> Option<Reported> {
@@ -81,25 +75,41 @@ impl Check for ReturnCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
-        let Some(hosting) = installed(&self.ctx, Hostable::Boot).await else {
-            return Vec::new();
-        };
-        let verdict = if matches!(hosting, Hosting::Orphaned) {
-            Verdict::Warn(not_running(Hostable::Boot))
-        } else {
-            returned(&self.ctx, hosting).await
-        };
-        vec![Finding::in_category(
-            Category::Services,
-            boot::CHECK,
-            RETURNED,
-            verdict,
-        )]
+        brought_back(&self.ctx).await
     }
 
     fn reports(&self) -> Option<Reported> {
         Some(bundled(boot::CHECK))
     }
+}
+
+/// One finding for each installed command that wakes on a rhythm.
+async fn kept_running(ctx: &Ctx) -> Vec<Finding> {
+    let mut found = Vec::new();
+    for what in HOSTABLE {
+        if let Some(hosting) = installed(ctx, what).await {
+            found.extend(finding(ctx, what, hosting).await);
+        }
+    }
+    found
+}
+
+/// The finding about the stack's return, where the start at boot is installed.
+async fn brought_back(ctx: &Ctx) -> Vec<Finding> {
+    let Some(hosting) = installed(ctx, Hostable::Boot).await else {
+        return Vec::new();
+    };
+    let verdict = if matches!(hosting, Hosting::Orphaned) {
+        Verdict::Warn(not_running(Hostable::Boot))
+    } else {
+        returned(ctx, hosting).await
+    };
+    vec![Finding::in_category(
+        Category::Services,
+        boot::CHECK,
+        RETURNED,
+        verdict,
+    )]
 }
 
 /// What a bundled check about no one service reports against.

@@ -209,6 +209,9 @@ fn declined(why: &str) -> String {
     format!("{{\"declined\":{{\"against\":{BOOTED},\"said\":\"{why}\"}}}}")
 }
 
+/// What a case is named, what is kept, which services run, and why the doctor warns.
+type Case<'a> = (&'a str, Option<&'a String>, &'a [&'a str], Option<&'a str>);
+
 #[tokio::test]
 async fn a_stack_that_did_not_come_back_is_warned_about_until_it_runs() {
     let boot = |standing| ("boot", Fake::installed("boot", standing));
@@ -217,7 +220,7 @@ async fn a_stack_that_did_not_come_back_is_warned_about_until_it_runs() {
     let engine = declined(boot::ENGINE_NEVER_CAME);
     let purpose = declined("the stack was stopped on purpose");
     let passed = came_to("passed", "");
-    let cases: [(&str, Option<&String>, &[&str], Option<&str>); 8] = [
+    let cases: [Case; 8] = [
         ("failed", Some(&failed), &[], Some("would not start")),
         ("failed-since-up", Some(&failed), &["jellyfin"], None),
         ("part", Some(&part), &["jellyfin"], Some("would not start")),

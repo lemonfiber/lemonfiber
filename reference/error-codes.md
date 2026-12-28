@@ -281,6 +281,9 @@ that it is a fault of the stack.
 | `HOST-6` | `NOTHING_NAMED_TO_GUARD` | error | 1 | 500 | 0.12.0 | Raised when the guard is to be hosted against nothing. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `HOST-7` | `NOT_SCHEDULED` | error | 1 | 404 | 0.18.0 | Raised when the service named to run on its schedule is no run-and-exit service. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `HOST-8` | `SCHEDULED_RUN_FAILED` | warning | 1 | 500 | 0.18.0 | Raised when a run-and-exit service's last run did not exit zero, or its schedule names no time. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `HOST-9` | `JOB_NOT_WAKING` | warning | 1 | 500 | 0.20.0 | Raised when a command this machine keeps running has stopped waking on time. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `HOST-10` | `JOB_NOT_RUNNING` | warning | 1 | 500 | 0.20.0 | Raised when a command installed to be kept running is not running. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `HOST-11` | `BOOT_NOT_BACK` | warning | 1 | 500 | 0.20.0 | Raised when the stack did not come back after this machine restarted. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `INVITE` — offering somebody an account
 

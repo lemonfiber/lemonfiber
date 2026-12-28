@@ -69,10 +69,16 @@ pub(crate) async fn judged(ctx: &Ctx, what: Hostable) -> Option<Judged> {
 /// Whether `job` is on time by what it `kept`, or why that is not known.
 ///
 /// The plain clock is asked first and is enough where it reads within the job's rhythm and
-/// grace. Only a job it reads late has the machine asked how long it was awake.
+/// grace. Only a job it reads late has the machine asked how long it was awake, since the
+/// last wake this run completed or, where it completed none, since it began: a wake of an
+/// earlier run is kept without how long the machine had been awake at it.
 async fn standing(ctx: &Ctx, job: Job, kept: &Kept) -> Result<WakesState, String> {
     let allowed = job.every_s.saturating_add(job.slack_s);
     let now = ctx.stamp();
+    let newest = kept
+        .completed
+        .filter(|moment| moment.awake.is_some())
+        .or(kept.started);
     let kept: Vec<Moment> = [kept.started, kept.completed]
         .into_iter()
         .flatten()
@@ -87,8 +93,7 @@ async fn standing(ctx: &Ctx, job: Job, kept: &Kept) -> Result<WakesState, String
         return Ok(WakesState::OnTime);
     }
     let awake = ctx.started.awake().await;
-    let lived = kept.iter().filter_map(|moment| lived(awake, *moment)).min();
-    let elapsed = match lived {
+    let elapsed = match newest.and_then(|moment| lived(awake, moment)) {
         Some(elapsed) => elapsed,
         None => plainly(ctx, &kept, now).await?,
     };

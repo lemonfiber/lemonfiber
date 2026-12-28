@@ -12,6 +12,12 @@
       ],
       "required": false
     },
+    "forms": {
+      "type": [
+        "array|null[string]"
+      ],
+      "required": false
+    },
     "guarantees": {
       "type": [
         "string"
@@ -47,6 +53,12 @@
         "ref:Hosting"
       ],
       "required": true
+    },
+    "wakes": {
+      "type": [
+        "anyOf(null,ref:HostedWakes)"
+      ],
+      "required": false
     }
   },
   "variants": []

@@ -7,6 +7,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use super::{judged, Judged};
 use crate::app::watcher::covering::{EXPIRING, METRICS};
 use crate::app::{Ctx, Hostable};
+use crate::instant::Instant;
 use crate::model::WakesState;
 use crate::test_support::{a_context, Holds as _};
 
@@ -83,11 +84,11 @@ async fn a_job_is_late_once_its_rhythm_and_grace_have_passed_and_not_before() {
         assert_eq!(found.wakes.state, state, "{named}");
         assert_eq!(found.unknown, None);
         assert_eq!(
-            found.wakes.last_completed.map(|at| at.seconds()),
+            found.wakes.last_completed.map(Instant::seconds),
             Some(NOW - ago)
         );
         assert_eq!(
-            found.wakes.started.map(|at| at.seconds()),
+            found.wakes.started.map(Instant::seconds),
             Some(NOW - 90_000)
         );
         assert_eq!(found.wakes.every_s, METRICS.every_s);

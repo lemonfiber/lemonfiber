@@ -9,6 +9,7 @@ use super::{forget, place, read, reason, Kept, Waking, EVERY, UNSAID};
 use crate::app::watcher::covering::{Job, GUARD, METRICS};
 use crate::app::Ctx;
 use crate::error::codes::config::CONFIG_UNREADABLE;
+use crate::error::codes::Declared;
 use crate::error::{Code, Problem, Remedy};
 use crate::test_support::{a_context, Holds as _};
 
@@ -153,7 +154,7 @@ fn a_reason_holds_nothing_a_failure_said_of_the_house() {
 
     assert_eq!(
         Some(kept),
-        CONFIG_UNREADABLE.declaration().map(|one| one.meaning())
+        CONFIG_UNREADABLE.declaration().map(Declared::meaning)
     );
     for word in ["apikey", "5ebe2294", "10.0.0.2", "Ana"] {
         assert!(!kept.contains(word), "{kept}");
