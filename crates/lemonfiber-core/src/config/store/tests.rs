@@ -593,7 +593,7 @@ fn something_kept_at_the_staging_name_fails_the_write_and_leaves_the_record() {
 /// Root for a file, and somebody else for a directory.
 fn a_file_is_roots(meta: &std::fs::Metadata) -> Option<lemonfiber_platform::fs::Owned> {
     let (uid, gid) = if meta.is_file() { (0, 0) } else { (1000, 1001) };
-    Some(lemonfiber_platform::fs::Owned { uid, gid, mode: 0 }).filter(|_| !meta.is_symlink())
+    (!meta.is_symlink()).then_some(lemonfiber_platform::fs::Owned { uid, gid, mode: 0 })
 }
 
 #[test]

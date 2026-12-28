@@ -135,11 +135,11 @@ pub(super) fn put(
     let mode = entry.header().mode()? & OWNER_DIRECTORY;
     let changed = Duration::from_secs(entry.header().mtime()?);
     let _ = fs::remove_file(out);
-    let mut made = created(out, mode)?;
-    std::io::copy(entry, &mut made)?;
+    let mut file = created(out, mode)?;
+    std::io::copy(entry, &mut file)?;
     UNIX_EPOCH
         .checked_add(changed)
-        .map_or(Ok(()), |at| made.set_modified(at))
+        .map_or(Ok(()), |at| file.set_modified(at))
 }
 
 /// Whether an archive-relative path stays within the tree it unpacks into: a
