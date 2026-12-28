@@ -268,6 +268,7 @@ async fn offering(
 #[tokio::test]
 async fn an_account_already_here_is_offered_again_rather_than_made_twice() {
     let env = recorded_admin("already");
+    offered_lately(&env, "7");
     let http = holding(&made_lately("7"), &[media::member("7", "Ana", false)]);
     let recorded = std::sync::Arc::clone(&http);
 
@@ -322,6 +323,7 @@ async fn somebody_who_has_already_claimed_an_account_is_reported_as_in() {
 #[tokio::test]
 async fn an_invitation_that_ran_out_is_offered_again_on_the_account_it_was_for() {
     let env = recorded_admin("reissue");
+    offered_long_ago(&env, "7");
     let http = holding(&made_long_ago("7"), &[media::member("7", "ana", false)]);
     let recorded = std::sync::Arc::clone(&http);
 
@@ -395,6 +397,7 @@ async fn an_invitation_for_nobody_is_refused_before_the_server_is_asked() {
 #[tokio::test]
 async fn a_name_typed_with_spaces_around_it_is_the_person_of_that_name() {
     let env = recorded_admin("trimmed");
+    offered_lately(&env, "7");
     let http = holding(&made_lately("7"), &[media::member("7", "ana", false)]);
     let recorded = std::sync::Arc::clone(&http);
 
@@ -423,6 +426,7 @@ async fn a_name_typed_with_spaces_around_it_is_the_person_of_that_name() {
 #[tokio::test]
 async fn an_invitation_nobody_claimed_is_taken_back_and_named() {
     let env = recorded_admin("sweeps");
+    offered_long_ago(&env, "7");
     let http = holding(&made_long_ago("7"), &[media::member("7", "bo", false)]);
     let ctx = offered_at(&env, http);
 
@@ -466,6 +470,7 @@ async fn an_unconfirmed_invitation_writes_nothing_to_the_media_server() {
 /// was, and still say what it would do.
 async fn offered_without_writing(named: &str, dry_run: bool, confirm: bool) {
     let env = recorded_admin(named);
+    offered_long_ago(&env, "7");
     let http = holding(&made_long_ago("7"), &[media::member("7", "bo", false)]);
     let recorded = std::sync::Arc::clone(&http);
     let mut ctx = offered_at(&env, http);

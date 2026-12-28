@@ -101,6 +101,24 @@ fn made_long_ago(id: &str) -> Vec<Recorded> {
     made(id, Instant::from_seconds(946_684_800))
 }
 
+/// Write down beside `env` that account `id` was offered at `at`, for two days.
+fn wrote_down(env: &std::path::Path, id: &str, at: Instant) {
+    let record = serde_json::json!({
+        id: {"offered": at, "lapses": at.later(48 * 3_600)}
+    });
+    let _ = std::fs::write(env.with_file_name("invitations.json"), record.to_string());
+}
+
+/// Write down beside `env` that account `id` was offered an hour ago, by the test clock.
+fn offered_lately(env: &std::path::Path, id: &str) {
+    wrote_down(env, id, a_context().build().hours_ago(1));
+}
+
+/// Write down beside `env` that account `id` was offered long before any window.
+fn offered_long_ago(env: &std::path::Path, id: &str) {
+    wrote_down(env, id, Instant::from_seconds(946_684_800));
+}
+
 /// A context over the shipped stack with its media server moved into its plugin, the env
 /// file `env` and a household host, answering over `http`.
 fn offered_at(env: &std::path::Path, http: Arc<Fake>) -> Ctx {

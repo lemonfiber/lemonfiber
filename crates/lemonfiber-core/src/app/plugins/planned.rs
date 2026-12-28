@@ -12,7 +12,7 @@ use super::super::Ctx;
 use crate::error::{Problem, Remedy};
 use crate::fence::asking::{MAPPED, UNMAPPED};
 use crate::listener::Drawing;
-use crate::plugin::{Installed, Write};
+use crate::plugin::{Installed, Register, Write};
 use crate::settings::Resolved;
 use crate::stack::compose::Action;
 
@@ -54,12 +54,11 @@ pub(crate) fn writes(
 /// cannot be read.
 pub(crate) async fn ending(ctx: &Ctx, parts: &[Installed]) -> Option<(String, Vec<String>)> {
     let manifest = super::writing::stack_manifest(ctx).ok()?;
-    let mut every = super::read(ctx).ok()?.installed().to_vec();
-    every.retain(|one| !parts.iter().any(|part| part.plugin == one.plugin));
-    every.extend(parts.iter().cloned());
-    let resolved = Resolved::of(ctx, Some(&manifest), &every);
-    let text = generated(ctx, &manifest, &every, &resolved).text;
-    let topology = super::super::project::placed_on(ctx, &manifest, &every);
+    let register = holding(super::read(ctx).ok()?, parts);
+    let every = register.installed();
+    let resolved = Resolved::of(ctx, Some(&manifest), every);
+    let text = generated(ctx, &manifest, every, &resolved).text;
+    let topology = super::super::project::placed_on(ctx, &manifest, every);
     let rehearsing = ctx.clone().rehearsing();
     let recreated = super::super::project::networks_ensured(&rehearsing, &topology)
         .await
@@ -174,15 +173,21 @@ pub(crate) async fn networked(
     super::super::project::networks_ensured(ctx, &topology).await
 }
 
-/// What `register` holds with `installed` in place of any version of it.
-pub(crate) fn beside(register: &crate::plugin::Register, installed: &Installed) -> Vec<Installed> {
-    register
+/// What `register` holds with `installed` in place of any version of it, in the order it is
+/// held once that is recorded: the project names the services in this order, so a container
+/// created before the record is kept is the one the record then asks for.
+pub(crate) fn beside(register: &Register, installed: &Installed) -> Vec<Installed> {
+    holding(register.clone(), std::slice::from_ref(installed))
         .installed()
-        .iter()
-        .filter(|one| one.plugin != installed.plugin)
-        .cloned()
-        .chain(std::iter::once(installed.clone()))
-        .collect()
+        .to_vec()
+}
+
+/// `register` with each of `parts` in place of any version of it.
+fn holding(mut register: Register, parts: &[Installed]) -> Register {
+    for part in parts {
+        register.replace(part.clone());
+    }
+    register
 }
 
 /// Why a plugin whose starting files were read when it was accepted could not have them

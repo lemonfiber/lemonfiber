@@ -57,18 +57,13 @@ pub struct Machine {
     /// What Compose says to the first whole-stack invocation — the stop in front of
     /// the capture — where a test is about it refusing that.
     stack: Mutex<Option<Result<Output, RunFailure>>>,
-    /// What Compose says to the whole-stack start behind the run, where a test is
-    /// about it refusing that.
+    /// What Compose says to a service started for the second time, where a test is about
+    /// it refusing to bring the stack back.
     bringing_back: Mutex<Option<Result<Output, RunFailure>>>,
     /// What Compose says to the fetch in front of the stop, where a test is about it
     /// failing.
     fetch: Mutex<Option<Result<Output, RunFailure>>>,
     /// How many whole-stack invocations have been asked for.
-    ///
-    /// The stop in front of the capture is the first and the start that puts
-    /// everything back is the last, so a test that wants one of them refused has to
-    /// be able to say which. Refusing "the stack" without saying when would always
-    /// refuse the stop, and the two leave the machine in opposite states.
     stack_actions: Mutex<usize>,
     /// What else is running until the run first acts on the whole stack, where a test
     /// reaches a service the run does not start.
@@ -156,7 +151,7 @@ impl Machine {
     }
 
     /// The same machine, with Compose refusing the start that puts the stack back: the
-    /// second one naming a service, or the second invocation that names none.
+    /// second one naming a service.
     ///
     /// The run has finished by then and every step of it has succeeded, so this is
     /// the stack failing to come back rather than the update failing.
@@ -243,16 +238,11 @@ fn run(fake: &Machine, argv: &[String]) -> Result<Output, RunFailure> {
         return Ok(spoke(""));
     }
     let Some(service) = fenced(argv) else {
-        let nth = fake.stack_actions.lock().map_or(1, |mut asked| {
+        if let Ok(mut asked) = fake.stack_actions.lock() {
             *asked += 1;
-            *asked
-        });
-        let refusal = if nth == 1 {
-            &fake.stack
-        } else {
-            &fake.bringing_back
-        };
-        return refusal
+        }
+        return fake
+            .stack
             .lock()
             .ok()
             .and_then(|mut said| said.take())

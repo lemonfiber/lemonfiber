@@ -5,9 +5,11 @@ use lemonfiber_core::config::Protocols;
 use lemonfiber_core::docker::Condition;
 use lemonfiber_core::doctor::{autostart, Category, Finding, Overall, Verdict};
 use lemonfiber_core::model::Unstopped;
+use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::seed::{Assessment, Report, Severity, State, Wiring};
 use lemonfiber_core::stack::Source;
 use lemonfiber_error::Remedy;
+use lemonfiber_fixtures::support::Reporting;
 
 use crate::setup::tests::{ctx, engine_quiet, working_ctx, Scripted};
 
@@ -85,6 +87,15 @@ static QUIET: lemonfiber_core::stack::Carried = lemonfiber_core::stack::Carried 
 static QUIET_FILES: include_dir::Dir<'_> =
     include_dir::include_dir!("$CARGO_MANIFEST_DIR/tests/fixtures/quiet-stack");
 
+/// [`QUIET`] with one service, which connects to no other.
+static SERVED: lemonfiber_core::stack::Carried = lemonfiber_core::stack::Carried {
+    manifest: include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/served-stack.toml"
+    )),
+    files: &QUIET_FILES,
+};
+
 /// An answer that is not a diagnosis found nothing, which leaves the environment
 /// undetermined, and an undetermined environment stops setup.
 #[test]
@@ -153,6 +164,26 @@ async fn a_stack_that_came_up_reports_how_it_settled() {
     let _ = std::fs::remove_dir_all(&stack_dir);
 }
 
+/// A stack that came up with nothing left to connect ends setup as the start ended, with the
+/// first-content offer made last.
+#[tokio::test(start_paused = true)]
+async fn a_stack_that_came_up_with_nothing_to_connect_ends_setup_finished() {
+    let stack_dir = lemonfiber_fixtures::scratch::Scratch::named("boot-served");
+    let mut ctx = working_ctx();
+    ctx.seams.engine = std::sync::Arc::new(Reporting::holding(
+        &["sonarr"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+    ctx.stack = Source::Embedded(&SERVED);
+    ctx.settings.protocols = Protocols::both();
+    ctx.settings.stack_dir = Some(stack_dir.to_path_buf());
+
+    let code = start(&ctx, &Scripted::saying(false, &[])).await;
+
+    assert_eq!(shown(code), success());
+}
+
 /// A start refused after the images came down is reported as the refusal it is.
 #[tokio::test(start_paused = true)]
 async fn a_start_refused_after_the_pull_is_reported_rather_than_settled() {
@@ -199,6 +230,26 @@ async fn a_stack_wired_in_full_leaves_nothing_to_finish() {
     ctx.stack = Source::Embedded(&QUIET);
     let unfinished = wire(&ctx, Some(Condition::Active)).await;
     assert!(unfinished.is_none(), "{unfinished:?}");
+}
+
+/// Services that do not answer are left unconnected: setup ends as the wiring did, naming the
+/// command that finishes it.
+#[tokio::test(start_paused = true)]
+async fn a_stack_whose_services_do_not_answer_leaves_connections_to_finish() {
+    let kept = lemonfiber_fixtures::scratch::Scratch::named("boot-unanswered");
+    let mut ctx = working_ctx();
+    ctx.seams.engine = std::sync::Arc::new(engine_quiet());
+    ctx.settings.env_file = Some(kept.join("config").join(".env"));
+    ctx.settings.stack_dir = Some(kept.join("data").join("stack"));
+    lemonfiber_testing::adapted::parts_recorded(&ctx);
+
+    let unfinished = wire(&ctx, Some(Condition::Active)).await;
+
+    assert!(unfinished.is_some_and(|one| {
+        one.ended.is_some_and(|ended| shown(ended) != success())
+            && one.said.contains("not connected yet")
+            && names_seed(&one.said)
+    }));
 }
 
 /// A stack whose manifest cannot be read refuses the seed before it connects anything, and
