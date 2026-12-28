@@ -3,10 +3,10 @@
 //! The key administers the whole media server, and the service holding it uses it for
 //! three things only: a refusal, an invitation taken back when its window closed, and
 //! the one proof after the key changes. It records the first two, each with when, and
-//! the media server dates the key's making and, where its adapter answers one, its last use. A key
-//! it gives no last use of is said to be one whose use would not show, never one that was
-//! not used. A last use later than the newest of those is a use nothing explains, which is
-//! either the service doing something it should not or the key in somebody else's hands.
+//! the media server dates the key's making and, where its adapter answers one, its last
+//! use. A key given no last use is said to be one whose use would not show, never one that
+//! was not used. A last use later than the newest of those is a use nothing explains, which
+//! is either the service doing something it should not or the key in somebody else's hands.
 
 use std::sync::Arc;
 
