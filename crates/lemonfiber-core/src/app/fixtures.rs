@@ -65,6 +65,8 @@ pub(crate) struct FakeArchive {
     pub(crate) carrying: bool,
     /// The settings it holds, where it holds any.
     pub(crate) settings: Option<Held>,
+    /// The file of keys it holds, where it holds one.
+    pub(crate) keys: Option<String>,
 }
 
 /// The settings an archive holds.
@@ -102,6 +104,12 @@ impl FakeArchive {
             };
             beside.places.push(place);
         }
+        if let (Some(keys), Some(area)) = (&self.keys, ours) {
+            let place = Place::merged(area.target.clone());
+            let _ = std::fs::create_dir_all(place.staged());
+            let _ = std::fs::write(place.staged().join(crate::keys::FILE), keys);
+            beside.places.push(place);
+        }
         Ok(beside)
     }
 
@@ -128,6 +136,7 @@ impl FakeArchive {
             spoiling: None,
             unplaced: false,
             settings: None,
+            keys: None,
             carrying: false,
         }
     }
@@ -289,10 +298,7 @@ impl Reader for FakeArchive {
     }
 
     fn opening(&self, src: &Path) -> Opening {
-        if self.carrying {
-            return carried::opening(src);
-        }
-        Arc::new(|| Err(std::io::Error::other("a fake archive holds no bytes")))
+        carried::opening(src)
     }
 }
 

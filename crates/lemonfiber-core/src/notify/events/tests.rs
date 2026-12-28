@@ -204,3 +204,11 @@ async fn an_event_handed_on_through_dispatch_names_the_service_it_came_from() {
     assert!(refused.is_err_and(|problem| problem.code == EVENTS_REFUSED));
     assert!(!format!("{:?}", telling(&key)).contains(&key));
 }
+
+#[test]
+fn a_run_with_nowhere_to_keep_keys_has_none_to_name_or_forget() {
+    let ctx = crate::test_support::a_context().build();
+
+    assert_eq!(super::keyed(&ctx).ok(), Some(Vec::new()));
+    assert!(super::forgotten(&ctx, &["sonarr-adapter"]).is_ok());
+}

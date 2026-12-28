@@ -1,7 +1,8 @@
 //! Putting an archive back: every check first, a copy beside what it replaces, all of it in
 //! place or none, and what a restore owes once it is.
 
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::app::hosting::renewing;
@@ -91,7 +92,7 @@ pub(super) struct Restored {
     /// What it replaced, still beside it.
     landed: Landed,
     /// What one that was cut off left, and nothing needs.
-    discarded: Vec<std::path::PathBuf>,
+    discarded: Vec<PathBuf>,
     /// Why what it did to the keys could not be settled or journaled, where it could not.
     unsettled: Option<Box<Problem>>,
 }
@@ -156,16 +157,14 @@ pub(super) async fn restored(
     let clear = in_the_way(&lifted.others).map_or(Ok(()), |at| Err(Box::new(occupied(at))));
     let readied = clear.and(readied);
     let placed = match readied.and_then(|revoked| Ok((revoked, forgetting::done(owed)?))) {
-        Ok((revoked, forgot)) => switched(paths, &copy, forgot, is_whole, revoked),
+        Ok((revoked, forgot)) => switched(paths, copy.places(), forgot, is_whole, revoked),
         Err(refused) => Err(refused.into()),
     };
     let landed = match placed {
         Ok(landed) => landed,
-        Err(refused) if refused.overwrote => return Err(still_kept(ctx, refused.problem)),
         Err(refused) => {
-            in_place::left(&stack, &lifted.places, &ctx.settings.project);
-            copy.let_go(ctx).await;
-            return Err(refused.problem);
+            let lay = (stack.as_path(), &lifted.places);
+            return Err(turned_back(ctx, &copy, lay, refused).await);
         }
     };
     let (keys, unsettled) = match Refused::settled(keyed(ctx, paths, standing).await) {
@@ -202,9 +201,26 @@ pub(super) async fn restored(
 
 /// The first of `others`, which are where a removal had left a file, that is no directory: what
 /// is restored would take its place.
-fn in_the_way(others: &[std::path::PathBuf]) -> Option<&Path> {
-    let mut others = others.iter().map(std::path::PathBuf::as_path);
+fn in_the_way(others: &[PathBuf]) -> Option<&Path> {
+    let mut others = others.iter().map(PathBuf::as_path);
     others.find(|at| !at.is_dir())
+}
+
+/// The refusal of a restore whose `copy` did not take its place, as `refused` says: the copy goes
+/// where nothing was replaced, with the files that lay in `places` of `stack` laid there again, and
+/// stays where something could not be put back.
+pub(super) async fn turned_back(
+    ctx: &Ctx,
+    copy: &Copy,
+    (stack, places): (&Path, &BTreeSet<PathBuf>),
+    refused: Refused,
+) -> Box<Problem> {
+    if refused.overwrote {
+        return still_kept(ctx, refused.problem);
+    }
+    in_place::left(stack, places, &ctx.settings.project);
+    copy.let_go(ctx).await;
+    refused.problem
 }
 
 /// What became of the keys `standing` corrected, now that files they are in were replaced.

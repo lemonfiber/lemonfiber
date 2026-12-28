@@ -27,6 +27,8 @@ pub struct Handing {
     left: Mutex<Option<usize>>,
     /// The user it makes the owner of all it unpacks, where it is not the one it is given.
     mapped: Option<u64>,
+    /// Whether it says it handed everything over and handed nothing.
+    is_silent: bool,
 }
 
 impl Handing {
@@ -45,6 +47,15 @@ impl Handing {
         })
     }
 
+    /// One that says it handed everything over and handed nothing.
+    #[must_use]
+    pub fn silent() -> Arc<Self> {
+        Arc::new(Self {
+            is_silent: true,
+            ..Self::default()
+        })
+    }
+
     /// Answer `times` more, and refuse after that.
     pub fn stopping_after(&self, times: usize) {
         if let Ok(mut left) = self.left.lock() {
@@ -54,9 +65,9 @@ impl Handing {
 
     /// Give the file or directory at `path` to `owned`.
     pub fn give(&self, path: &Path, owned: Owned) {
-        if let (Some(file), Ok(mut owners)) = (number(path), self.owners.lock()) {
-            owners.insert(file, owned);
-        }
+        let _ = number(path)
+            .zip(self.owners.lock().ok())
+            .map(|(file, mut owners)| owners.insert(file, owned));
     }
 
     /// Who owns the file or directory at `path`.
@@ -133,15 +144,17 @@ impl Handing {
         taking: Taking,
     ) -> std::result::Result<(), Unmoved> {
         self.answers(owner, false)?;
+        if self.is_silent {
+            return Ok(());
+        }
         let mut archive = tar::Builder::new(Vec::new());
         for (place, tree) in trees.iter().enumerate() {
             let name = Path::new(TREES).join(place.to_string());
-            self.packed(&mut archive, &name, tree)
-                .map_err(|error| here(&error))?;
+            self.packed(&mut archive, &name, tree).map_err(here)?;
         }
-        let archive = archive.into_inner().map_err(|error| here(&error))?;
+        let archive = archive.into_inner().map_err(here)?;
         let mut reading: &mut dyn Read = &mut &*archive;
-        taking(&mut reading).map_err(|error| here(&error))
+        taking(&mut reading).map_err(here)
     }
 
     /// Unpack what `giving` writes over `trees`, as `owner`.
@@ -154,8 +167,8 @@ impl Handing {
         self.answers(owner, true)?;
         let mut archive = Vec::new();
         let mut writing: &mut dyn Write = &mut archive;
-        giving(&mut writing).map_err(|error| here(&error))?;
-        self.unpacked(&archive, trees).map_err(|error| here(&error))
+        giving(&mut writing).map_err(here)?;
+        self.unpacked(&archive, trees).map_err(here)
     }
 
     /// Unpack `archive` over `trees`.
@@ -168,22 +181,27 @@ impl Handing {
                 .next()
                 .and_then(|place| place.as_os_str().to_str()?.parse::<usize>().ok())
                 .and_then(|place| trees.get(place));
-            let Some(tree) = tree else {
-                continue;
-            };
-            let at = parts
-                .filter(|part| matches!(part, Component::Normal(_)))
-                .fold(tree.clone(), |at, part| at.join(part));
-            let header = entry.header().clone();
-            if header.entry_type() == EntryType::Directory {
-                std::fs::create_dir_all(&at)?;
-            } else {
-                std::io::copy(&mut entry, &mut std::fs::File::create(&at)?)?;
-            }
-            set_mode_at(&at, header.mode()? & 0o777)?;
-            let user = self.mapped.unwrap_or(header.uid()?);
-            self.give(&at, (user, header.gid()?, header.mode()?));
+            let at = tree.map(|tree| {
+                parts
+                    .filter(|part| matches!(part, Component::Normal(_)))
+                    .fold(tree.clone(), |at, part| at.join(part))
+            });
+            at.map_or(Ok(()), |at| self.put(&mut entry, &at))?;
         }
+        Ok(())
+    }
+
+    /// Unpack `entry` at `at`, with the mode and the owner it names.
+    fn put(&self, entry: &mut tar::Entry<'_, &[u8]>, at: &Path) -> Result<()> {
+        let header = entry.header().clone();
+        if header.entry_type() == EntryType::Directory {
+            std::fs::create_dir_all(at)?;
+        } else {
+            std::io::copy(entry, &mut std::fs::File::create(at)?)?;
+        }
+        set_mode_at(at, header.mode()? & 0o777)?;
+        let user = self.mapped.unwrap_or(header.uid()?);
+        self.give(at, (user, header.gid()?, header.mode()?));
         Ok(())
     }
 }
@@ -203,7 +221,7 @@ fn mode(path: &Path) -> u32 {
 }
 
 /// What went wrong on this machine, as the engine's client says it.
-fn here(error: &std::io::Error) -> Unmoved {
+fn here(error: impl std::fmt::Display) -> Unmoved {
     Unmoved::Here {
         reason: error.to_string(),
     }

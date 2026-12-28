@@ -181,17 +181,15 @@ impl Place {
     /// not there.
     fn every(&self, what: &str) -> Result<Vec<PathBuf>> {
         let stem = self.named(&format!("{what}-"));
-        let (Some(among), Some(stem)) = (stem.parent(), stem.file_name()) else {
-            return Ok(Vec::new());
-        };
-        let stem = stem.to_string_lossy().into_owned();
+        let among = crate::within::directory_of(&stem);
+        let stem = stem.file_name().unwrap_or_default().to_string_lossy();
         let among_them = match names(among) {
             Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
             read => read?,
         };
         let mut found: Vec<PathBuf> = among_them
             .into_iter()
-            .filter(|name| name.to_string_lossy().starts_with(&stem))
+            .filter(|name| name.to_string_lossy().starts_with(stem.as_ref()))
             .map(|name| among.join(name))
             .collect();
         found.sort();
@@ -325,6 +323,12 @@ pub struct Unswitched {
     /// Each entry that could not be put back afterwards, as where it lies and where it
     /// belongs. Empty where everything is as it was.
     pub astray: Vec<(PathBuf, PathBuf)>,
+}
+
+impl std::fmt::Display for Unswitched {
+    fn fmt(&self, into: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(into, "{}: {}", self.at.display(), self.why)
+    }
 }
 
 /// Every place of an act, switched.

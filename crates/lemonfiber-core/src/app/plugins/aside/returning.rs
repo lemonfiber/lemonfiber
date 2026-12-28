@@ -7,7 +7,7 @@ use lemonfiber_manifest::container::Value;
 use crate::app::{record, Ctx};
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::plugin::seeding::{shipped_by, Shipped};
+use crate::plugin::seeding::{self, shipped_by, Shipped};
 use crate::plugin::{Installed, Secret};
 
 use super::state::Rewriting;
@@ -175,13 +175,8 @@ fn reseeding<'a>(ctx: &'a Ctx, returning: &'a Returning<'_>, file: &'a Shipped) 
             let (false, Some(value)) = (unchanged, secrets.value(&name)) else {
                 continue;
             };
-            let written = crate::plugin::seeding::replaced(
-                &file.bytes,
-                &current,
-                &placeholder.secret,
-                value,
-                ctx.seams.random.as_ref(),
-            )?;
+            let (named, random) = (&placeholder.secret, ctx.seams.random.as_ref());
+            let written = seeding::replaced(&file.bytes, &current, named, value, random)?;
             current = written.unwrap_or(current);
         }
         Ok(current)

@@ -59,9 +59,6 @@ pub(super) async fn out(
     let name = placed.service.as_str();
     let unmade = |why: String| Box::new(unwritten(format!("{name}: {why}")));
     let service = service(ctx, stack, name, &left_out(placed)).standing();
-    if service.directories.is_empty() {
-        return Ok(Vec::new());
-    }
     let found = measured(ctx.seams.trees.as_ref(), &service).await;
     let found = found.map_err(|why| unmade(why.to_string()))?;
     let held = holding(&found, name);
@@ -121,11 +118,11 @@ async fn written(
     meter: Arc<dyn Meter>,
 ) -> Result<(), Unmoved> {
     let spool = into.with_extension("spool");
-    private_directory(&spool, true).map_err(|why| here(&why))?;
+    private_directory(&spool, true).map_err(here)?;
     let mut options = std::fs::File::options();
     options.write(true).create_new(true);
     let file = owner_only(&mut options).open(into);
-    let file = file.map_err(|why| here(&why))?;
+    let file = file.map_err(here)?;
     let archive = tar::Builder::new(GzEncoder::new(file, Compression::default()));
     let engine = ctx.seams.trees.as_ref();
     let copied = keep(
@@ -142,7 +139,7 @@ async fn written(
         .into_inner()
         .and_then(GzEncoder::finish)
         .and_then(|file| file.sync_all())
-        .map_err(|why| here(&why))
+        .map_err(here)
 }
 
 /// Put what `name` kept, whose trees `held` are copied into the archive at `from`, back
@@ -206,14 +203,13 @@ async fn put_in_place(
         Ok(Box::new(GzDecoder::new(file)) as Box<dyn Read>)
     });
     let staged = stage(engine, service, &opening, time, meter).await;
-    let staged = staged.map_err(|why| why.to_string())?;
+    let staged = staged.map_err(said)?;
     for one in rewriting {
         rewritten(ctx, &staged, &service.owner.service, one).await?;
     }
     let mut let_go = staged.discarded.clone();
-    let done =
-        switched(&[staged]).map_err(|failed| format!("{}: {}", failed.at.display(), failed.why))?;
-    let_go.extend(done.settle(time).map_err(|why| why.to_string())?);
+    let done = switched(&[staged]).map_err(said)?;
+    let_go.extend(done.settle(time).map_err(said)?);
     deleted(engine, &service.owner, let_go).await;
     Ok(())
 }
@@ -238,10 +234,10 @@ async fn rewritten(
     let engine = ctx.seams.trees.as_ref();
     let refused = |why: String| format!("{} could not be written: {why}", one.path.display());
     let current = staged.read(engine, &file).await;
-    let current = current.map_err(|why| refused(why.to_string()))?;
+    let current = current.map_err(said).map_err(refused)?;
     let bytes = (one.over)(current).map_err(refused)?;
     let written = staged.write(engine, &file, bytes).await;
-    written.map_err(|why| refused(why.to_string()))
+    written.map_err(said).map_err(refused)
 }
 
 /// The service `name` with each of its trees beneath `stack`, `left_out` left out of a copy of
@@ -286,8 +282,13 @@ fn within(tree: &str, service: &str) -> String {
     format!("{tree}/{service}")
 }
 
+/// `why`, as it says itself.
+fn said(why: impl std::fmt::Display) -> String {
+    why.to_string()
+}
+
 /// What this machine said of `error`.
-fn here(error: &std::io::Error) -> Unmoved {
+fn here(error: impl std::fmt::Display) -> Unmoved {
     Unmoved::Here {
         reason: error.to_string(),
     }

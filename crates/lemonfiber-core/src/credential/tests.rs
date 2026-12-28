@@ -106,3 +106,35 @@ fn a_plugins_secret_says_nothing_holds_it_or_where_a_new_one_comes_from() {
     );
     assert!(!said.contains("nothing holds it yet"), "{said}");
 }
+
+/// What gives a service another key is said by what makes it one, and none where nothing
+/// installed here brings the service.
+#[test]
+fn what_gives_a_service_another_key_is_said() {
+    use super::{CoreKey, Opens, Renewed};
+
+    let key = |plugin: Option<&str>, renewed| CoreKey {
+        plugin: plugin.map(str::to_owned),
+        service: "sonarr-adapter".to_owned(),
+        opens: Opens::Events,
+        renewed,
+        revoke: String::new(),
+    };
+    let said = [
+        (key(Some("sonarr"), Renewed::Seed), "seed gives it one"),
+        (
+            key(Some("sonarr"), Renewed::LettingThrough),
+            "through its fence: ",
+        ),
+        (
+            key(Some("sonarr"), Renewed::Nothing),
+            "declared it unmanaged",
+        ),
+        (key(None, Renewed::Nothing), "it gets none"),
+        (key(None, Renewed::LettingThrough), "it gets none"),
+    ];
+    for (key, says) in said {
+        let renewal = key.renewal();
+        assert!(renewal.contains(says), "{renewal}");
+    }
+}

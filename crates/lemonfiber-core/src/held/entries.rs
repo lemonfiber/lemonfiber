@@ -178,24 +178,14 @@ pub fn copied<W: Write>(
         match waiting.get(first) {
             Some(mut kept) => {
                 kept.rewind()?;
-                written(
-                    into,
-                    &found,
-                    &header,
-                    &mut Metered { inner: kept, meter },
-                    meter,
-                )?;
+                let mut kept = Metered { inner: kept, meter };
+                written(into, &found, &header, &mut kept, meter)?;
             }
-            None => written(
-                into,
-                &found,
-                &header,
-                &mut Metered {
-                    inner: entry,
-                    meter,
-                },
-                meter,
-            )?,
+            None => {
+                let inner = entry;
+                let mut read = Metered { inner, meter };
+                written(into, &found, &header, &mut read, meter)?;
+            }
         }
     }
     match expected.next() {
