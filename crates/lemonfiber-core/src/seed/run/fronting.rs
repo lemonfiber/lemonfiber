@@ -59,10 +59,7 @@ async fn routed(ctx: &Ctx, proxy: &Restarting, routes: Vec<Route>) -> State {
     if ctx.dry_run {
         return proxy.would(Some(said(&served)), &said(&wanted));
     }
-    if let Err(away) = proxy.startable(ctx).await {
-        return away;
-    }
-    proxy.taken_up(ctx, fronting.apply(&wanted).await).await
+    proxy.applied(ctx, fronting.apply(&wanted)).await
 }
 
 /// The filler of `proxy.front`, where it speaks the contract, and the id of the proxy

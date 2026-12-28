@@ -2,6 +2,8 @@
 //! with it, each journalled as a restart of that service, its adapter asked nothing else
 //! until it says the upstream answers.
 
+use std::future::Future;
+
 use lemonfiber_contract::Contracted;
 
 use super::Ctx;
@@ -33,18 +35,27 @@ impl Restarting {
         }
     }
 
-    /// Whether the upstream and its rehearsal sibling may start again, asked before anything
-    /// they take up only then is written: what a report says where they may not, the data
-    /// location one of them mounts not being there.
-    ///
-    /// # Errors
-    ///
-    /// The state a connection that was therefore not made rests in.
-    pub(super) async fn startable(&self, ctx: &Ctx) -> Result<(), State> {
+    /// What `applying` comes to once it is taken up, as [`Self::taken_up`] says it, `applying`
+    /// run only where the upstream may start again.
+    pub(super) async fn applied(
+        &self,
+        ctx: &Ctx,
+        applying: impl Future<Output = Result<Applied, Failure>> + Send,
+    ) -> State {
+        match self.away(ctx).await {
+            Some(reason) => State::Skipped { reason },
+            None => self.taken_up(ctx, applying.await).await,
+        }
+    }
+
+    /// Why nothing the upstream or its rehearsal sibling takes up only once it starts again is
+    /// to be written now, the data location one of them mounts not being there; nothing where
+    /// they may start.
+    pub(super) async fn away(&self, ctx: &Ctx) -> Option<String> {
         let starting: Vec<String> = std::iter::once(self.upstream.clone())
             .chain(self.rehearsal.clone())
             .collect();
-        startable(ctx, &starting).await
+        away(ctx, &starting).await
     }
 
     /// The adapter, to ask it what it fronts.
@@ -137,17 +148,12 @@ impl Restarting {
     }
 }
 
-/// [`Restarting::startable`], of `services`.
-///
-/// # Errors
-///
-/// As [`Restarting::startable`].
-pub(super) async fn startable(ctx: &Ctx, services: &[String]) -> Result<(), State> {
+/// [`Restarting::away`], of `services`.
+pub(super) async fn away(ctx: &Ctx, services: &[String]) -> Option<String> {
     crate::app::engine::grounded::over(ctx, services)
         .await
-        .map_err(|refused| State::Skipped {
-            reason: format!("nothing was changed: {}", refused.summary),
-        })
+        .err()
+        .map(|refused| format!("nothing was changed: {}", refused.summary))
 }
 
 /// What a rehearsal of writing `ours` over `yours` says, where `upstream` takes it up only

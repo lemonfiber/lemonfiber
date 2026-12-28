@@ -365,16 +365,22 @@ async fn an_upstream_whose_data_location_is_not_there_is_not_to_be_written_to() 
     assert!(recorded.is_ok());
     let at = crate::app::plugins::kept_at(&ctx);
     assert!(crate::app::record::keep(at.as_deref(), &register).is_ok());
-    assert_eq!(upstream("filing").startable(&ctx).await, Ok(()));
+    assert_eq!(upstream("filing").away(&ctx).await, None);
 
     ctx.settings.data_root = Some(std::path::PathBuf::from("/Volumes/media"));
     ctx.seams.volume = Arc::new(lemonfiber_fixtures::mounted::Drive::settling(vec![
         crate::ports::filesystem::Presence::Gone,
     ]));
 
+    let written = std::sync::atomic::AtomicBool::new(false);
+    let applying = async {
+        written.store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok(Applied::Now)
+    };
     assert!(
-        matches!(upstream("filing").startable(&ctx).await, Err(State::Skipped { reason })
+        matches!(upstream("filing").applied(&ctx, applying).await, State::Skipped { reason }
             if reason.starts_with("nothing was changed") && reason.contains("/Volumes/media"))
     );
-    assert_eq!(upstream("asking").startable(&ctx).await, Ok(()));
+    assert!(!written.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(upstream("asking").away(&ctx).await, None);
 }

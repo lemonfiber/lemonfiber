@@ -47,9 +47,14 @@ pub(crate) async fn reconciled(
     let mut found = Vec::new();
     for holding in holding(fillers) {
         let Some(syncer) = syncer(ctx, fillers, holding.asker).await else {
-            found.extend(unasked(ctx, &holding));
+            let why = format!("{} cannot be asked yet", holding.asker.name);
+            found.extend(unasked(ctx, &holding, &why));
             continue;
         };
+        if let Some(why) = syncer.away(ctx).await {
+            found.extend(unasked(ctx, &holding, &why));
+            continue;
+        }
         let adapter = sync::Adapter(syncer.adapter().clone());
         let (mut ours, mut restart) = (Vec::new(), false);
         for (curator, which, at) in &holding.curators {

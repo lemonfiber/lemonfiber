@@ -86,8 +86,8 @@ async fn written_anew(
     let reading = [parts.gate.id.clone(), parts.requests.id.clone()];
     let held = kept(ctx.seams.confined.as_ref(), at).map_err(|why| why.to_string())?;
     if !held {
-        if let Err(away) = super::restarting::startable(ctx, &reading).await {
-            return Ok(away);
+        if let Some(reason) = super::restarting::away(ctx, &reading).await {
+            return Ok(State::Skipped { reason });
         }
     }
     let written = kept_or_made(ctx.seams.confined.as_ref(), at).map_err(|why| why.to_string())?;

@@ -70,8 +70,8 @@ async fn routed(ctx: &Ctx, restarting: &Restarting, wanted: &RouteOut) -> State 
             &crate::egress::said(wanted),
         );
     }
-    if let Err(away) = restarting.startable(ctx).await {
-        return away;
+    if let Some(reason) = restarting.away(ctx).await {
+        return State::Skipped { reason };
     }
     let service = restarting.upstream();
     let route = Kind::RoutedOut {

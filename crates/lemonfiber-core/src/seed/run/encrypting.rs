@@ -121,8 +121,8 @@ pub(super) async fn served(
     client: &dyn serve::Fills,
     (path, pin): (&str, &str),
 ) -> State {
-    if let Err(away) = super::restarting::startable(ctx, &[server.id().to_owned()]).await {
-        return away;
+    if let Some(reason) = super::restarting::away(ctx, &[server.id().to_owned()]).await {
+        return State::Skipped { reason };
     }
     match client.serve_tls(path, pin).await {
         Ok(Applied::Now) => State::AlreadyWired,

@@ -121,10 +121,9 @@ pub(super) fn waiting(
     }
 }
 
-/// Every curator `holding` holds, answered unconfigured because its sync cannot be asked
-/// yet.
-pub(super) fn unasked(ctx: &Ctx, holding: &Holding<'_>) -> Vec<QualitySync> {
-    let why = format!("{} cannot be asked yet", holding.asker.name);
+/// Every curator `holding` holds, answered unconfigured because its sync is asked nothing
+/// now, for `why`.
+pub(super) fn unasked(ctx: &Ctx, holding: &Holding<'_>, why: &str) -> Vec<QualitySync> {
     holding
         .curators
         .iter()
@@ -134,7 +133,7 @@ pub(super) fn unasked(ctx: &Ctx, holding: &Holding<'_>) -> Vec<QualitySync> {
                 curator,
                 media_type,
                 SyncState::Unconfigured,
-                why.clone(),
+                why.to_owned(),
                 ctx,
             )
         })

@@ -89,9 +89,10 @@ impl<'a> Reaching<'a> {
     }
 }
 
-/// What `automation` reaches, handed to it in no part, resting in `state`.
-fn unhanded(automation: &Filler, state: State) -> Wiring {
-    Wiring::settled(format!("What {} reaches", automation.name), state)
+/// What `automation` reaches, handed to it in no part, for `reason`.
+fn unhanded(automation: &Filler, reason: String) -> Wiring {
+    let connection = format!("What {} reaches", automation.name);
+    Wiring::settled(connection, State::Skipped { reason })
 }
 
 /// Hand every automation what it reaches: the cross-seed tool its torrent client and its
@@ -103,8 +104,8 @@ pub(super) async fn seed_automations(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring
         let answering = one.asker.answering();
         let crossing = (crossseed::CAPABILITY, crossseed::MAJOR);
         if let Some(tool) = asked(ctx, fillers, answering, crossing).await {
-            if let Err(away) = tool.startable(ctx).await {
-                wirings.push(unhanded(answering, away));
+            if let Some(reason) = tool.away(ctx).await {
+                wirings.push(unhanded(answering, reason));
                 continue;
             }
             wirings.extend(client(ctx, &tool, &one, &held).await);
@@ -112,8 +113,8 @@ pub(super) async fn seed_automations(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring
         }
         let announcing = (announce::CAPABILITY, announce::MAJOR);
         if let Some(watcher) = asked(ctx, fillers, answering, announcing).await {
-            if let Err(away) = watcher.startable(ctx).await {
-                wirings.push(unhanded(answering, away));
+            if let Some(reason) = watcher.away(ctx).await {
+                wirings.push(unhanded(answering, reason));
                 continue;
             }
             wirings.extend(destinations(ctx, &watcher, &one, &held).await);

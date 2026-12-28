@@ -56,6 +56,9 @@ pub(super) async fn claimed_seen(reaching: Reaching<'_>) -> (Result<Owner, Failu
 /// [`claimed_answering`], and whether its adapter said nobody holds the part once its
 /// claim was refused.
 async fn claimed_reading(reaching: Reaching<'_>) -> (bool, Result<Owner, Failure>, bool) {
+    if let Some(away) = reaching.restarts.away().await {
+        return (false, closed(reaching, Err(away)).await, false);
+    }
     match reaching.part.claim().await {
         Ok(Claim::Held(owner)) => {
             let owner = settled(reaching.part, Ok(owner)).await;
