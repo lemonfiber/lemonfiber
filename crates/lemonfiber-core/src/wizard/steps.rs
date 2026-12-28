@@ -4,6 +4,8 @@
 //! would reject is never gathered.
 
 use super::Answers;
+#[cfg(doc)]
+use super::Status;
 use crate::config::{
     Protocols, DATA_ROOT_KEY, INDEXER_APIKEY_KEY, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY,
     MEDIA_SERVER_MODE_KEY, PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY,
@@ -254,7 +256,7 @@ pub const fn offer_setup(configuration_present: bool) -> bool {
 /// from a half-written apply. Only these four are ever written: the two states a
 /// run infers instead of storing — no setup at all, and an apply that stopped
 /// mid-write — are read off the world rather than trusted from a file (see
-/// [`Status`](super::Status)).
+/// [`Status`]).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
 )]
