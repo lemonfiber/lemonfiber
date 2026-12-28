@@ -191,6 +191,7 @@ impl Secrets {
             Some(kept) if earlier.as_deref() == Some(previous) => {
                 let earlier = kept.previous.take().unwrap_or_default();
                 kept.previous = Some(std::mem::replace(&mut kept.value, earlier));
+                kept.refused = None;
                 Undone::Done
             }
             _ => Undone::Unkept,
