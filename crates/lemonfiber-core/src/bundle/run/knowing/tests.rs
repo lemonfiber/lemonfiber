@@ -360,7 +360,12 @@ fn planned(paths: &Paths) {
 /// A household whose media server answers who its members are as `members` says.
 fn asking(name: &str, members: Answer) -> (Ctx, Option<Paths>) {
     let transport = Fake::by_path(vec![(media::identity("household"), members)]);
-    let ctx = moved_household(&format!("knowing-{name}"), transport);
+    let mut ctx = moved_household(&format!("knowing-{name}"), transport);
+    ctx.settings.stack_dir = ctx
+        .settings
+        .env_file
+        .as_deref()
+        .map(|env| env.with_file_name("stack"));
     let paths = crate::app::targets::layout(&ctx);
     (ctx, paths)
 }
@@ -397,6 +402,7 @@ fn every_record_kept_is_one_names_are_read_from_or_is_said_to_hold_none() {
 #[tokio::test]
 async fn every_name_a_record_or_the_media_server_holds_is_replaced_by_its_kind() {
     let (ctx, paths) = asking("all", answering());
+    assert!(paths.is_some(), "nowhere to keep a record");
     for source in &SOURCES {
         let _ = paths.as_ref().map(source.written);
     }
@@ -491,7 +497,7 @@ async fn a_media_server_not_yet_a_plugin_is_said_with_the_update_that_makes_it_o
     let said = unmoved(true).await;
     assert!(said.contains("until it runs as a plugin"), "{said}");
     assert!(
-        said.contains("`lemonfiber update stack` moves it"),
+        said.contains("Running lemonfiber update stack moves it"),
         "{said}"
     );
 }

@@ -161,7 +161,10 @@ fn a_bundle_is_asked_how_much_log_and_what_becomes_of_filenames() {
 
     let asked = showing(&acting);
     assert!(asked.contains("the last 50 lines"), "{asked}");
-    assert!(asked.contains("media filenames shown"), "{asked}");
+    assert!(
+        asked.contains("media filenames and titles shown"),
+        "{asked}"
+    );
     assert_eq!(
         acting.pressed(&Press::Typed('y')),
         Wanted::Carry(Command::Support(Gathering {

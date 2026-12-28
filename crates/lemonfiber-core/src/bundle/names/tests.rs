@@ -157,6 +157,7 @@ fn accents_apostrophes_and_an_ampersand_are_spelled_more_than_one_way() {
             (Kind::Title, "Schitt's Creek"),
             (Kind::Title, "Fleur & Rex"),
             (Kind::Title, "Straße"),
+            (Kind::Title, "Сталкер"),
         ],
         &[
             (
@@ -169,6 +170,7 @@ fn accents_apostrophes_and_an_ampersand_are_spelled_more_than_one_way() {
             ),
             ("Fleur.and.Rex", "<title-1>"),
             ("strasse", "<title-1>"),
+            ("СТАЛКЕР", "<title-1>"),
         ],
     );
 }

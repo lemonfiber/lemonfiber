@@ -161,7 +161,7 @@ async fn unaskable(ctx: &Ctx, manifest: &Manifest) -> String {
             |server| {
                 format!(
                     "{} cannot be asked who its members are until it runs as a plugin, so their \
-                     names can still be in it. `lemonfiber update stack` moves it",
+                     names can still be in it. Running lemonfiber update stack moves it",
                     server.name
                 )
             },
