@@ -13,18 +13,26 @@ function agreed(...a) {
   const said = cli(...a, "--json"); const offer = /"(?:offer|agreement)":\s*"([^"]+)"/.exec(said)?.[1];
   return offer === undefined ? said : cli(...a, "--json", "--offer", offer);
 }
-const HOUSE = "house.test", LAN = process.env.LAN ?? "172.17.0.1";
+const HOUSE = "house.home.arpa", LAN = process.env.LAN ?? "172.17.0.1";
 const browser = await chromium.launch({ channel: "chrome", args: [`--host-resolver-rules=MAP *.${HOUSE} ${LAN}`, "--autoplay-policy=no-user-gesture-required"] });
+const POSTER = /^[^?]*\/api\/(askable|requests)\/[^/?]+\/poster(\?|$)/, blank = new Set(), unpictured = [];
 const expected = [];
 const allowed = (line) => expected.some((one) => one.test(line));
 async function fresh() {
   const context = await browser.newContext({ viewport: { width: 1280, height: 1600 }, ignoreHTTPSErrors: true });
   await context.addInitScript(() => addEventListener("securitypolicyviolation", (e) => console.error(`CSP ${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}`)));
   const page = await context.newPage();
-  page.on("console", (m) => { if (["error", "warning"].includes(m.type())) say(`console.${m.type()}`, `${m.text()} @ ${m.location().url}`); });
+  page.on("console", (m) => { if (["error", "warning"].includes(m.type())) { const where = m.location().url; if (POSTER.test(where) && m.text().includes("404")) return void unpictured.push([at, where]); say(`console.${m.type()}`, `${m.text()} @ ${m.location().url}`); } });
   page.on("pageerror", (e) => say("PAGEERROR", e.stack ?? e));
   page.on("requestfailed", (r) => r.failure()?.errorText === "net::ERR_ABORTED" ? undefined : say("requestfailed", `${r.method()} ${r.url()} ${r.failure()?.errorText}`));
-  page.on("response", async (r) => { if (r.status() >= 400) say("HTTP", `${r.status()} ${r.request().method()} ${r.url()} ${(await r.text().catch(() => "")).slice(0, 400)}`); });
+  page.on("response", async (r) => {
+    const url = r.url(), when = at;
+    if (/\/api\/actions\/(play|tune)$/.test(url)) say("unlocated", JSON.stringify((await r.json().catch(() => ({}))).data?.unlocated ?? null));
+    if (r.status() < 400) return;
+    const said = await r.text().catch(() => "");
+    if (r.status() === 404 && r.request().method() === "GET" && POSTER.test(url) && JSON.parse(said || "{}").data?.code === "WISH-13") { blank.add(url); return say("no picture", url); }
+    say("HTTP", `${r.status()} ${r.request().method()} ${url} (${when}) ${said.slice(0, 400)}`);
+  });
   page.on("request", (r) => { if (!r.url().startsWith(AT) && !new URL(r.url()).hostname.endsWith(HOUSE) && !r.url().startsWith("data:") && !r.url().startsWith("blob:")) say("OTHER ORIGIN", r.url()); });
   return page;
 }
@@ -94,13 +102,16 @@ await phase("household address", async () => {
   cli("config", "set", "LAN_BIND", LAN, "--confirm");
 });
 const watching = spawn("node", ["watch.mjs"], { env: { ...process.env, OUT, LAN }, stdio: "ignore" });
+function unmade(said) {
+  if (!said.includes("Not connected yet:")) say("DRIVER", `setup did not name a connection it left to be made: ${said.slice(0, 300)}`);
+}
 await phase("start", async () => {
   await press(page, "Start the stack");
   await agree(page);
   const wizard = await page.locator(".records").count() > 0;
   say("came to", (await settle(page, wizard ? ".records" : ".asked", 40)).slice(0, 1500));
   await shot(page, "started"); say("containers", docker("ps", "-a", "--format", "{{.Names}} {{.Status}}"));
-  if (wizard) { await press(page, "Connect services"); await page.waitForTimeout(5000); say("connect", (await settle(page, ".records", 15)).slice(0, 1500)); await shot(page, "connected"); await press(page, "Open the console"); }
+  if (wizard) { await press(page, "Connect services"); await page.waitForTimeout(5000); const said = await settle(page, ".records", 15); say("connect", said.slice(0, 1500)); await shot(page, "connected"); unmade(said); await press(page, "Open the console"); }
   else { await press(page, "Wire your programs to each other"); await page.waitForTimeout(5000); say("connect", (await settle(page, ".asked", 15)).slice(0, 1500)); }
 });
 const PLACES = ["/", "/checks", "/storage", "/logs", "/requests", "/settings", "/metrics/stack", "/metrics/nothing"];
@@ -261,12 +272,23 @@ await phase("inviting from the page", async () => {
   const set = await asked(`/Users/Password?userId=${signed.id}`, token, "POST", { CurrentPw: "", NewPw: THEIRS });
   if (!set.ok) say("DRIVER", `the member's password was refused: ${set.status}`);
 });
+expected.push(/^a refusal with two ways out (HTTP|console\.error)/);
+await phase("a refusal with two ways out", async () => {
+  await look(page, "/requests", "before-refusal");
+  await page.route("**/api/actions/invite", (route) => route.continue({ url: `${AT}/api/actions/wiring-fill`, postData: JSON.stringify({ service: "nobody", capability: "media.serve", dry_run: true }) }));
+  await press(page, "Offer an account"); await page.waitForTimeout(1500);
+  await page.getByLabel(/name/i).first().fill("bea"); await press(page, "Preview the offer"); await page.waitForTimeout(8000); await shot(page, "two-ways-out");
+  await page.unroute("**/api/actions/invite");
+  const ways = page.getByRole("list", { name: "Ways out" }).filter({ hasText: "lemonfiber catalogue" });
+  if (await ways.count() === 0) return say("MISSING", "the refusal's ways out");
+  const drawn = await ways.first().getByRole("listitem").allInnerTexts(); say("ways out", drawn.join(" | ").replaceAll("\n", " "));
+  if (drawn.length !== 2 || !drawn[0].includes("What to do") || !drawn[1].includes("Or") || !drawn[1].includes("lemonfiber wiring")) say("MISSING", "both ways out in their order, each with its command");
+});
 await phase("member signs in", async () => {
   person = await fresh(); await person.goto(AT); await person.waitForLoadState("networkidle");
   await person.getByLabel("Your name").fill("ann"); await person.getByLabel("Your password").fill(THEIRS); await press(person, "Sign in"); await person.waitForTimeout(8000);
   if (await person.getByLabel("Your password").count() > 0) say("DRIVER", "the member did not get in"); await shot(person, "member");
 });
-expected.push(/member \/(checks|storage|logs|settings)/);
 for (const p of ["/", "/held", "/find", ...PLACES.slice(1)]) await phase(`member ${p}`, () => look(person, p, `member${p.replaceAll("/", "-")}`));
 await phase("member searches", async () => {
   await look(person, "/find", "find"); await person.getByRole("searchbox").fill("Big Buck Bunny"); await person.keyboard.press("Enter"); await person.waitForTimeout(15000); await shot(person, "found");
@@ -282,19 +304,36 @@ await phase("member plays", async () => {
   }
   await person.keyboard.press("Escape");
 });
+expected.push(/^a refusal a member sees (HTTP|console\.error)/);
+await phase("a refusal a member sees", async () => {
+  const pass = docker("ps", "--format", "{{.Names}}").split("\n").find((one) => /^lemonfiber-pass-\d+$/.test(one));
+  if (pass === undefined) return say("DRIVER", "no pass service runs, so stopping it refuses nothing");
+  docker("stop", pass);
+  await look(person, "/held", "refused-shelf"); await person.getByText("Drive Fixture").first().click(); await person.waitForTimeout(4000);
+  if (await act(person, "Play").count() === 0) { await shot(person, "refused-not-offered"); say("not offered", (await person.locator("body").innerText()).slice(0, 600)); }
+  else {
+    await act(person, "Play").click(); await person.waitForTimeout(12000); await shot(person, "refused-member");
+    const told = (await person.locator("dialog[open]").allInnerTexts()).join(" / ").replaceAll("\n", " "); say("the member reads", told);
+    if (told === "") say("MISSING", "the refusal");
+    const technical = /proxy|domain|certificate|\bpass\b|docker|container|lemonfiber [a-z]+|PLAY-\d+/i.exec(told); if (technical !== null) say("MISSING", `words without a technical side: "${technical[0]}"`);
+    if (await person.locator("dialog[open] code").count() > 0) say("MISSING", "a refusal without a command, which a member cannot type");
+  }
+  docker("start", pass);
+});
 await phase("signing out", async () => {
   for (const one of [person, page]) { await one.goto(AT); await one.waitForTimeout(3000); await press(one, "Sign out"); await one.getByText("You signed out.").waitFor({ timeout: 20000 }); await shot(one, "signed-out"); }
 });
 await phase("a backup restored over settings nobody can read", async () => {
   const env = `${process.env.XDG_CONFIG_HOME}/lemonfiber/.env`, root = () => (JSON.parse(cli("config", "get", "DATA_ROOT", "--json") || "{}").data?.settings ?? [])[0]?.value;
-  const before = root(); cli("backup"); const kept = `${process.env.XDG_DATA_HOME}/lemonfiber/backups`;
-  const archive = readdirSync(kept).sort().at(-1); say("backup", String(archive)); cli("down");
+  const before = root(); cli("down"); cli("backup"); const kept = `${process.env.XDG_DATA_HOME}/lemonfiber/backups`;
+  const archive = readdirSync(kept).sort().at(-1); say("backup", String(archive));
   chmodSync(env, 0o000); const blind = spawnSync(BIN, ["status"], { encoding: "utf8" }); say("unreadable", `${blind.status} ${blind.stdout}${blind.stderr}`.slice(0, 900));
   if (blind.status === 0 || !`${blind.stdout}${blind.stderr}`.includes("move the file aside")) say("DRIVER", "settings nobody can read were not refused with the way out");
   renameSync(env, `${env}.aside`); say("restored", cli("restore", `${kept}/${archive}`).slice(-1200));
   if (before === undefined || root() !== before) say("DRIVER", `the restored data location is ${JSON.stringify(root())}, not ${JSON.stringify(before)}`);
   say("up again", cli("up").slice(-600));
 });
+for (const [when, url] of unpictured) if (!blank.has(url)) { at = when; say("console.error", `404 @ ${url}`); }
 watching.kill();
 timeline();
 await browser.close();
