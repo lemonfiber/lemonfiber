@@ -445,3 +445,29 @@ fn a_service_a_plugin_runs_in_the_place_of_waits_once_for_what_the_plugin_s_does
         );
     }
 }
+
+/// A setting of a service a plugin runs in the place of is read once by it: no reader is
+/// listed twice, whichever service of the stack is taken over.
+#[test]
+fn no_reader_of_a_setting_is_listed_twice() {
+    let ctx = crate::test_support::a_context().build();
+    let Some(manifest) = ctx.stack.checked_manifest(ctx.today()).ok() else {
+        unreachable!("the stack reads");
+    };
+    let mut taken_over = 0;
+    for service in crate::project::declared(&manifest) {
+        let mut taking = guard();
+        for placed in taking.iter_mut().flat_map(|one| &mut one.services) {
+            placed.service.clone_from(&service.id);
+            placed.fields.env.clone_from(&service.env);
+        }
+        let readers = crate::settings::readers::readers(&manifest, &taking, &|_| None);
+        for read in readers.settings.values().chain(readers.secrets.values()) {
+            let mut once = read.clone();
+            once.dedup();
+            assert_eq!(&once, read, "{}", service.id);
+            taken_over += read.iter().filter(|one| one.service == service.id).count();
+        }
+    }
+    assert!(taken_over > 0, "a service of the stack reads a setting");
+}

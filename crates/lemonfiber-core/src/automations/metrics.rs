@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use lemonfiber_metrics::day::Day;
 
+use crate::app::ctx::Wakes;
 use crate::app::{Ctx, Hostable, Outcome};
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -31,7 +32,7 @@ mod tests;
 use targets::{Target, Targets};
 
 /// How long the scraper waits between scrapes.
-const WAKE: Duration = Duration::from_secs(30);
+pub(crate) const WAKE: Duration = Duration::from_secs(30);
 
 /// How many scrape intervals may pass with no sample before the pipeline is stale.
 const STALE_AFTER: u64 = 2;
@@ -216,6 +217,7 @@ async fn scraping_on(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     let mut held = None;
     let mut open = store::Open::default();
     let mut last = None;
+    let mut wakes = Wakes::of(ctx);
     loop {
         rested(last).await;
         last = Some(tokio::time::Instant::now());
@@ -223,7 +225,9 @@ async fn scraping_on(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
             held = store.as_deref().and_then(store::held);
         }
         let kept = store.as_deref().filter(|_| held.is_some());
-        woken(ctx, kept, &mut open).await;
+        if let Some(now) = wakes.next().await {
+            woken(&now, kept, &mut open).await;
+        }
     }
 }
 

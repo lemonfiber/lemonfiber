@@ -214,11 +214,17 @@ async fn closing(ctx: &Ctx, after: u32, interval: Duration) -> CameTo {
     let mut came_to = CameTo::default();
     let mut arranged = true;
     while arranged {
-        swept(ctx, after, &mut came_to).await;
+        let now = ctx.as_it_stands(true).await;
+        match &now {
+            Ok(now) => swept(now, after, &mut came_to).await,
+            Err(problem) => came_to.missed(&problem.summary),
+        }
         if ctx.dry_run {
             return came_to;
         }
-        super::watcher::checking::checked_in(ctx, super::watcher::covering::EXPIRING).await;
+        if let Ok(now) = &now {
+            super::watcher::checking::checked_in(now, super::watcher::covering::EXPIRING).await;
+        }
         tokio::time::sleep(interval).await;
         // Read again rather than remembered, which is the whole of what makes stopping a
         // matter of the record: an operator who withdrew the arrangement an hour ago has
