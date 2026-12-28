@@ -115,8 +115,9 @@ fn asleep(record: &Record, browsers: bool) -> bool {
 /// something only while their account stands and is on.
 async fn delivered(ctx: &Ctx, path: &Path, name: &str) {
     let browsers = crate::settings::browser_push(ctx);
-    while let Some(owner) = owing_to(path, name, browsers) {
-        let goes = ctx.dashboarding.standing.of(ctx, owner.as_deref()).await;
+    while let Some(phone) = still_owed(path, name, browsers) {
+        let owner = phone.owner.as_deref();
+        let goes = ctx.dashboarding.standing.of(ctx, owner).await;
         if goes != Goes::Out {
             unsent(path, name, goes, crate::notify::now(ctx));
             return;
@@ -141,14 +142,12 @@ async fn delivered(ctx: &Ctx, path: &Path, name: &str) {
     }
 }
 
-/// Whose phone `name` is, where it is owed something and may be woken: the operator's where
-/// no member is named.
-fn owing_to(path: &Path, name: &str, browsers: bool) -> Option<Option<String>> {
+/// The phone `name` as it is kept, where it is owed something and may be woken.
+fn still_owed(path: &Path, name: &str, browsers: bool) -> Option<Record> {
     let kept: Kept = crate::settings::kept::read(path).ok()?;
     kept.endpoints
         .into_iter()
         .find(|one| one.name == name && !one.owing.is_empty() && !asleep(one, browsers))
-        .map(|one| one.owner)
 }
 
 /// Drop what `name` is owed where it `goes` nowhere, and otherwise keep it, said among its
