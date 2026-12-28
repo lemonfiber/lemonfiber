@@ -197,6 +197,7 @@ async fn restart_as(ctx: &Ctx, id: &str, chooser: Chooser) -> Result<(), String>
         .await
         .map_err(|failure| failure.to_string())?;
     if ran.succeeded() {
+        crate::app::project::behind::rejoined(ctx, &[id.to_owned()]).await;
         Ok(())
     } else {
         Err(crate::text::plain(ran.stderr.trim()))

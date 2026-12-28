@@ -60,6 +60,7 @@ const ANSWERED_ELSEWHERE: [Code; 11] = [
     plugin::GRANT_WAITING,
     stack::OUTSIDE_FENCE,
     stack::LEFT_OVER,
+    stack::LEFT_BEHIND,
 ];
 
 /// A code at a status of the client's own making is one a client branches on, so each

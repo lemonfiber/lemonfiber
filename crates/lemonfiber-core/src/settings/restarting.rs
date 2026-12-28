@@ -183,6 +183,7 @@ async fn brought(
             let first = claimed(ctx, &before, services, claiming).await.0;
             return (Err(Unrestarted::Refused(why)), first);
         }
+        crate::app::project::behind::rejoined(ctx, services).await;
     }
     let (first, halted) = claimed(ctx, &before, services, claiming).await;
     let manifest = match ctx.stack.manifest() {

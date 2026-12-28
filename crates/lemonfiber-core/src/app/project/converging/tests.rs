@@ -783,3 +783,27 @@ async fn a_service_is_outdated_where_its_running_container_is_labelled_with_anot
     let unwritten = crate::test_support::a_context().build();
     assert!(!super::outdated(&unwritten, "web").await);
 }
+
+#[tokio::test]
+async fn a_service_named_brings_what_runs_inside_its_network_even_where_it_fell_over() {
+    let runner = obeying();
+    let running = [("crawler", None, &[][..]), ("helper", None, &[][..])];
+    let ctx = machine("joined", FENCED, &running, (&Networked::none(), &runner));
+    let named = ["fence".to_owned()];
+
+    let all = super::with_running_insiders(&ctx, &named).await;
+
+    assert_eq!(all, ["fence", "crawler", "helper"]);
+}
+
+#[tokio::test]
+async fn a_service_holding_no_other_in_its_network_is_named_alone() {
+    let runner = obeying();
+    let running = [("fence", None, &[][..]), ("crawler", None, &[][..])];
+    let ctx = machine("apart", FENCED, &running, (&Networked::none(), &runner));
+    let named = ["helper".to_owned()];
+
+    let all = super::with_running_insiders(&ctx, &named).await;
+
+    assert_eq!(all, named);
+}

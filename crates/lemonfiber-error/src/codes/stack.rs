@@ -318,4 +318,17 @@ codes! {
             named beside it.",
         household: fault,
     }
+    /// Raised where a service running in another's network was left in one that is gone.
+    LEFT_BEHIND = "STACK-26" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Each of these services runs in the network of another, and that other was \
+            started again, after a crash for one, without them. They still run, on a network \
+            that is gone: they reach nothing and nothing reaches them. Nothing leaks. The \
+            message names each and whose network it lost.",
+        remedy: "Run lemonfiber up, which starts each of them again in the network they belong \
+            in.",
+        household: fault,
+    }
 }

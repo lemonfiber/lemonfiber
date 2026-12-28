@@ -465,6 +465,9 @@ async fn worked(
         }
     }
     if let Some(before) = restarting {
+        if output.succeeded() {
+            super::project::behind::rejoined(ctx, &addressed).await;
+        }
         report.first = first::started(ctx, &before, &addressed).await;
     }
     if starts(action) || matches!(action, Action::Restart(_)) {

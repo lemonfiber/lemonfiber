@@ -88,6 +88,7 @@ pub(crate) async fn started(
     if services.is_empty() {
         return Ok(());
     }
+    let services = crate::app::project::with_running_insiders(ctx, &services).await;
     let start = Action::Start(services.clone());
     let command = invocation(ctx, &addressed, stack, &start);
     let answered = match readied(
@@ -139,6 +140,7 @@ pub(crate) async fn up(
     if services.is_empty() {
         return None;
     }
+    let services = crate::app::project::with_running_insiders(ctx, &services).await;
     let start = Action::Start(services.clone());
     if let Err(refused) = readied(
         ctx,
