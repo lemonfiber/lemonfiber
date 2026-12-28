@@ -88,7 +88,7 @@ impl Started for Asking {
     }
 
     async fn awake(&self) -> Option<u64> {
-        awake(self).await
+        awake(self, lemonfiber_platform::awake::seconds()).await
     }
 
     async fn not_awake(&self, since: u64, until: u64) -> Result<u64, String> {
@@ -150,11 +150,11 @@ async fn started(asking: &Asking) -> Option<u64> {
     proc_moment(&asking.said(&BOOT_PROC).await?)
 }
 
-/// How long this machine has been awake, from the system's own clock where it can be read,
-/// and from what macOS answers otherwise.
-async fn awake(asking: &Asking) -> Option<u64> {
-    if let Some(seconds) = lemonfiber_platform::awake::seconds() {
-        return Some(seconds);
+/// How long this machine has been awake: what the system's own clock `read`, where it could
+/// be read, and what macOS answers otherwise.
+async fn awake(asking: &Asking, read: Option<u64>) -> Option<u64> {
+    if read.is_some() {
+        return read;
     }
     ticked(&asking.said(&AWAKE_SYSCTL).await?)
 }

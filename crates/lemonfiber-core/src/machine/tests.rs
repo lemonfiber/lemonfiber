@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use super::{drawing, online, proc_moment, sysctl_moment, ticked, Asking, PMSET, PS, SYSCTL};
+use super::{
+    awake, drawing, online, proc_moment, sysctl_moment, ticked, Asking, PMSET, PS, SYSCTL,
+};
 use crate::ports::machine::{Power, Running, Started, Supply};
 use crate::ports::process::{Failure, Output};
 use crate::ports::Runner;
@@ -228,4 +230,11 @@ async fn a_machine_says_how_long_it_has_been_awake_wherever_anything_can_say_it(
     assert!(Asking::over(saying(TICKS)).awake().await.is_some());
     assert_eq!(Asking::over(silent()).awake().await.is_some(), system);
     assert!(Asking::over(silent()).not_awake(1, 2).await.is_err());
+}
+
+#[tokio::test]
+async fn a_mac_is_asked_how_long_it_was_awake_only_where_the_systems_clock_says_nothing() {
+    assert_eq!(awake(&Asking::over(saying(TICKS)), Some(7)).await, Some(7));
+    assert_eq!(awake(&Asking::over(saying(TICKS)), None).await, Some(100));
+    assert_eq!(awake(&Asking::over(silent()), None).await, None);
 }

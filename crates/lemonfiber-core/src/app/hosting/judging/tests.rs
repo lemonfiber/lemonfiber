@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use lemonfiber_fixtures::machine::Woken;
+use lemonfiber_fixtures::machine::{Booted, Woken};
 use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::scratch::Scratch;
 
@@ -68,6 +68,23 @@ fn record(started: (u64, Option<u64>), completed: (u64, Option<u64>)) -> String 
 /// Why nothing may ask.
 fn unasked() -> Result<u64, String> {
     Err("nothing had to ask".to_owned())
+}
+
+#[tokio::test]
+async fn a_machine_that_says_nothing_of_its_sleep_leaves_a_silent_job_not_known() {
+    let kept = record((NOW - 90_000, None), (NOW - ALLOWED - 1, None));
+    let ctx = machine("says-nothing", &kept, None, unasked()).with_started(Arc::new(Booted {
+        at: Some(1),
+        power: None,
+    }));
+    let found = judged(&ctx, Hostable::Metrics)
+        .await
+        .unwrap_or_else(|| unreachable!("metrics wakes on a rhythm"));
+    assert_eq!(found.wakes.state, WakesState::Unknown);
+    assert_eq!(
+        found.unknown.as_deref(),
+        Some("this machine does not say how long it was asleep")
+    );
 }
 
 #[tokio::test]
