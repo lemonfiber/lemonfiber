@@ -31,7 +31,9 @@ Options:
           Take the stack from a run that claimed it and did not give it back
 
       --watch
-          Read them on a screen that can be scrolled back and filtered
+          Read them on a screen that can be scrolled back and filtered.
+
+          `e` there writes what is in view to a file, with passwords and keys replaced. Titles, names of people and devices, and addresses are not, so read all of it before you share it.
 
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one
@@ -48,5 +50,5 @@ Options:
           Keep lemonfiber's own data under a directory of your own
 
   -h, --help
-          Print help
+          Print help (see a summary with '-h')
 ```

@@ -1,4 +1,4 @@
-use lemonfiber_core::app::exporting::Exported;
+use lemonfiber_core::app::exporting::{Exported, UNREPLACED};
 
 use super::exported;
 
@@ -10,7 +10,7 @@ fn an_export_says_where_it_went_or_would_have_gone() {
     };
     assert_eq!(
         exported(&written).text(),
-        "written to lemonfiber-logs-1-1.txt"
+        format!("written to lemonfiber-logs-1-1.txt. {UNREPLACED}")
     );
     let rehearsed = Exported {
         rehearsed: true,
@@ -18,6 +18,6 @@ fn an_export_says_where_it_went_or_would_have_gone() {
     };
     assert_eq!(
         exported(&rehearsed).text(),
-        "would be written to lemonfiber-logs-1-1.txt"
+        format!("would be written to lemonfiber-logs-1-1.txt. {UNREPLACED}")
     );
 }

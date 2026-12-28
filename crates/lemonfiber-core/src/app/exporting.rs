@@ -15,6 +15,10 @@ use crate::ports::docker::LogQuery;
 
 use super::{Ctx, Exporting, Selecting};
 
+/// What an export can still say about the people of a house, on the first line of the file
+/// and wherever one is said to be written.
+pub const UNREPLACED: &str = "Service logs can hold titles, names of people and devices, and addresses, and none of those is replaced: read all of it before you share it.";
+
 /// What the export is called where a residual is found in it.
 const EXPORT: &str = "the export";
 
@@ -38,7 +42,7 @@ pub(super) async fn exported(ctx: &Ctx, asked: Exporting) -> Result<Exported, Bo
     let terms = Terms::default();
     let mut said = prose(&text, &marks, &terms);
     said.push('\n');
-    let said = cleared(said, &terms)?;
+    let said = format!("{UNREPLACED}\n\n{}", cleared(said, &terms)?);
     let shown = path.display().to_string();
     if ctx.dry_run {
         return Ok(Exported {
