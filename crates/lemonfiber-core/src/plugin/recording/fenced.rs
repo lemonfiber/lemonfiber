@@ -88,7 +88,7 @@ impl<'a> Fences<'a> {
         let passes: Vec<Pass> = passes.iter().chain(&reached.passes).cloned().collect();
         let engine = Engine {
             program: recorder.program,
-            pull: recorder.pull,
+            fetching: recorder.fetching,
         };
         probed(engine, image, &[REPORTING])
             .await

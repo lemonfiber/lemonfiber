@@ -13,7 +13,7 @@
 use std::path::Path;
 
 use super::super::Ctx;
-use crate::config::{store, REACH_REGISTRY_KEY};
+use crate::config::store;
 use crate::fence::asking::{ran, unanswered, Engine, Unshown};
 use crate::fence::{HELD, HOLDS, MEMORY_MIB, NFTABLES_HELD};
 use crate::plugin::program::MEBIBYTE;
@@ -26,12 +26,12 @@ pub(crate) use crate::fence::asking::{ASKED, PROBED};
 /// The argument the fence image asks a service from inside its network namespace under.
 pub(crate) const ASKING: &str = "ask";
 
-/// The engine `ctx` runs the fence image on, pulling it first where it may reach a
+/// The engine `ctx` runs the fence image on, fetching it first where it may reach a
 /// registry.
 pub(super) fn engine(ctx: &Ctx) -> Engine<'_> {
     Engine {
         program: ctx.seams.program.as_ref(),
-        pull: ctx.settings.reaching.allows(REACH_REGISTRY_KEY),
+        fetching: ctx.fetching(),
     }
 }
 

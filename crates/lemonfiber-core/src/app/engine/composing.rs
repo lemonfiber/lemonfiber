@@ -200,7 +200,7 @@ pub(super) async fn compose(
         .then(|| super::holding::leaving_held(&accompanied, &project));
     let carried = super::egressed::carried(left.as_ref().unwrap_or(&accompanied), &project);
     let action = &carried;
-    super::gate::gated(action, &project, chooser, || {
+    super::gate::gated(action, &project, chooser, &ctx.given_up, || {
         super::holding::wanting(ctx, &manifest)
     })?;
     super::unmet::refused(ctx, action, &project, &plan).await?;

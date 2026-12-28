@@ -322,7 +322,7 @@ async fn a_pull_the_registry_refuses_is_the_runs_refusal() {
         .await;
 
     assert!(
-        matches!(&ran, Err(Unran::Refused { reason }) if reason.contains("registry unreachable")),
+        matches!(&ran, Err(Unran::Unfetched { reason }) if reason.contains("registry unreachable")),
         "{ran:?}"
     );
     engine.stop().await;

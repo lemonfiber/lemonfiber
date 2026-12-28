@@ -11,6 +11,7 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use super::{GRANTED, HOLDS};
+use crate::app::engine::registry::{one_off, Fetching};
 use crate::plugin::program::MEBIBYTE;
 use crate::ports::program::{Bound, Ended, Joined, Program, Ran, Run};
 use crate::project::entry::{DROPPED, PROCESSES, SECURITY};
@@ -42,13 +43,14 @@ const READ_AT_MOST: usize = 256 * 1024;
 /// The memory it is held to, in bytes.
 const MEMORY: i64 = 64 * MEBIBYTE;
 
-/// The engine the fence image is run on, and whether it pulls the image first.
+/// The engine the fence image is run on, and whether it fetches the image first.
 #[derive(Clone, Copy)]
 pub(crate) struct Engine<'a> {
     /// Runs the image once.
     pub(crate) program: &'a dyn Program,
-    /// Whether the engine pulls the image first, where this machine may reach a registry.
-    pub(crate) pull: bool,
+    /// What each run is made again with where the engine could not fetch the image; nothing
+    /// where this machine may reach no registry, and the engine fetches no image then.
+    pub(crate) fetching: Option<Fetching<'a>>,
 }
 
 /// What [`probed`] answers of the fence `image` a build pins, reaching nothing, or that it
@@ -202,11 +204,9 @@ pub(crate) async fn ran(
         within: WITHIN,
         read_at_most: READ_AT_MOST,
         network,
-        pull: engine.pull,
+        pull: engine.fetching.is_some(),
     };
-    let ran = engine
-        .program
-        .run(&run)
+    let ran = one_off(engine.program, engine.fetching, &run)
         .await
         .map_err(|unran| format!("the engine's host was not asked {what}: {unran}"))?;
     if ran.stdout.len() >= READ_AT_MOST {
