@@ -97,6 +97,15 @@ pub(crate) fn beside_env(ctx: &Ctx, name: &str) -> Option<PathBuf> {
     Some(env.with_file_name(name))
 }
 
+/// Whether the environment file is there: a record written beside one that is gone would
+/// make the directory it was in again.
+pub(crate) fn configured(ctx: &Ctx) -> bool {
+    ctx.settings
+        .env_file
+        .as_deref()
+        .is_some_and(std::path::Path::exists)
+}
+
 /// The whole install layout, as the two locations a context already carries imply
 /// it: the environment file sits directly in the configuration directory, and the
 /// materialised stack directly in the data directory.
