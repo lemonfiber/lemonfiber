@@ -109,7 +109,7 @@ fn a_served_container_is_on_its_own_network_with_its_port_on_loopback_alone() {
     assert_eq!(host.memory, Some(300 * 1024 * 1024));
     assert_eq!(
         host.tmpfs,
-        Some(HashMap::from([("/run".to_owned(), String::new())]))
+        Some(HashMap::from([("/run".to_owned(), "mode=1777".to_owned())]))
     );
     let mounts = host.mounts.unwrap_or_default();
     assert_eq!(

@@ -2051,6 +2051,7 @@ name = "lemonfiber-pinned"
 version = "0.19.2"
 dependencies = [
  "axum",
+ "base64 0.23.1",
  "futures-util",
  "hyper",
  "hyper-util",
@@ -2060,6 +2061,7 @@ dependencies = [
  "rustls",
  "tokio",
  "tokio-rustls",
+ "x509-parser",
 ]
 
 [[package]]
