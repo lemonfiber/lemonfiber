@@ -1,0 +1,33 @@
+name: probe-combined
+# The tree judged.
+on:
+  push:
+    branches: [probe/combined]
+permissions:
+  contents: read
+concurrency:
+  group: probe-combined
+  cancel-in-progress: true
+
+jobs:
+  judged:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --keep-going -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo test --workspace --no-fail-fast
+      - name: The contract as generated
+        if: ${{ !cancelled() }}
+        run: |
+          cargo run --quiet --example contract -p lemonfiber-api
+          git diff --exit-code -- contract
