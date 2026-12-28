@@ -428,6 +428,7 @@
     "ANNOUNCE": "refusals/ANNOUNCE.json",
     "ASK": "refusals/ASK.json",
     "AUTOMATION": "refusals/AUTOMATION.json",
+    "BACKUP": "refusals/BACKUP.json",
     "BUNDLE": "refusals/BUNDLE.json",
     "CLEANUP": "refusals/CLEANUP.json",
     "CRED": "refusals/CRED.json",

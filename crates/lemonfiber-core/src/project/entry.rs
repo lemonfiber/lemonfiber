@@ -15,17 +15,20 @@ use serde::Serialize;
 
 use crate::config::storage::Export;
 use crate::config::{DEFAULT_ZONE, ZONE_KEY};
+use crate::ports::serving::SCRATCH;
 use crate::topology::Placed;
 use checking::Healthcheck;
 use joined::Joined;
 
 mod checking;
 mod joined;
+mod keeping;
 mod mounting;
 mod publishing;
 mod running_as;
 mod sharing;
 
+pub(crate) use keeping::{service_config_dir, services_config_dir, CONFIGURATION_TREE, MOUNT_TREE};
 pub use mounting::Library;
 pub(crate) use mounting::{configuration, mounts, tmpfs};
 pub(crate) use publishing::ports;
@@ -94,14 +97,6 @@ const NO_NETWORK: &str = "none";
 /// The condition a service running inside another's network, or joining a sibling
 /// checked by a command, waits for.
 const HEALTHY: &str = "service_healthy";
-
-/// The directory beneath the project holding each service's own configuration, the one
-/// every entry mounts `./config/<service>` from.
-pub(crate) const CONFIGURATION_TREE: &str = "config";
-
-/// Where each service's own mount tree is kept, beneath the project and apart from its
-/// configuration directory.
-pub(crate) const MOUNT_TREE: &str = "mounts";
 
 /// One service, as its entry needs it, whichever manifest declared it.
 pub struct Unit<'a> {
@@ -388,7 +383,7 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
         },
         volumes: mounting::volumes(unit, values),
         tmpfs: tmpfs(unit.tmpfs, unit.library.mounted())
-            .map(|path| literal(path))
+            .map(|path| format!("{}:{SCRATCH}", literal(path)))
             .collect(),
         networks: Joined::on(networks),
         network_mode,

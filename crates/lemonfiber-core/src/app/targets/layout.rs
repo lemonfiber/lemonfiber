@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use crate::app::Ctx;
 use crate::config::paths::Paths;
 use crate::config::store;
+use crate::project::entry::CONFIGURATION_TREE;
+pub(crate) use crate::project::entry::{service_config_dir, services_config_dir};
 use crate::stack::Source;
 
 /// The directory Compose treats as the project root, where the services' config
@@ -39,13 +41,6 @@ fn beneath<'a>(mount: &str, path: &'a str) -> Option<&'a Path> {
     plain(inside).then_some(inside)
 }
 
-/// The directory on this machine one of the stack's own services owns: its configuration
-/// directory, mounted into its container, and so a directory whatever runs there can
-/// write anything into.
-pub(crate) fn service_config_dir(project: &Path, id: &str) -> PathBuf {
-    project.join(CONFIG_DIR).join(id)
-}
-
 /// A file one of the stack's services wrote, read only where it is a plain file beneath
 /// `within`, the directory its container owns: nothing where it is not there yet, or
 /// where something other than such a file is.
@@ -66,7 +61,7 @@ pub(crate) async fn read_owned(
 pub(crate) fn held_beneath(project: &Path, relative: &Path) -> PathBuf {
     let mut parts = relative.components();
     match (parts.next(), parts.next(), parts.next()) {
-        (Some(top), Some(service), Some(_)) if top.as_os_str() == CONFIG_DIR => {
+        (Some(top), Some(service), Some(_)) if top.as_os_str() == CONFIGURATION_TREE => {
             project.join(top).join(service)
         }
         _ => project.to_path_buf(),
@@ -82,7 +77,7 @@ pub(crate) fn held_beneath(project: &Path, relative: &Path) -> PathBuf {
 pub(crate) fn plugin_config_dir(project: &Path, placed: &crate::plugin::Placed) -> Option<PathBuf> {
     let service = Path::new(&placed.service);
     (plain(service) && service.components().count() == 1)
-        .then(|| project.join(CONFIG_DIR).join(service))
+        .then(|| service_config_dir(project, &placed.service))
 }
 
 /// Whether a path is one or more plain names and nothing else: no root, no `..`, no `.`.
@@ -91,16 +86,6 @@ fn plain(path: &Path) -> bool {
         && path
             .components()
             .all(|part| matches!(part, std::path::Component::Normal(_)))
-}
-
-/// The directory under the project root each service's configuration directory sits in,
-/// one per service and named for it.
-const CONFIG_DIR: &str = "config";
-
-/// The directory on this machine the stack's services keep their configuration and
-/// databases beneath, one directory each.
-pub(crate) fn services_config_dir(project: &Path) -> PathBuf {
-    project.join(CONFIG_DIR)
 }
 
 /// A file kept beside the environment file — the one durable location the context
