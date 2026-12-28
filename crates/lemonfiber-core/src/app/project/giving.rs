@@ -133,7 +133,9 @@ pub(super) fn operated_with(ctx: &Ctx, change: Option<(&str, &str)>) -> Option<(
 fn variables(ctx: &Ctx, bringing: Option<&Installed>) -> BTreeMap<String, IdVariables> {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
     let register = crate::app::plugins::read_or_empty(ctx);
-    let own = manifest.iter().flat_map(|manifest| &manifest.services);
+    let own = manifest
+        .iter()
+        .flat_map(|manifest| crate::project::written(manifest, register.installed()));
     let own = own.map(|service| {
         let user = UserMode::of(service.user_mode.as_ref(), false, service.posture);
         (service.id.clone(), user)
@@ -145,6 +147,16 @@ fn variables(ctx: &Ctx, bringing: Option<&Installed>) -> BTreeMap<String, IdVari
     own.chain(brought)
         .filter_map(|(service, user)| Some((service, user.ids_in()?.clone())))
         .collect()
+}
+
+/// Whether lemonfiber keeps a file of its own in `source`, a directory mounted into a
+/// service.
+pub(super) fn keeps_in(ctx: &Ctx, source: &Path) -> bool {
+    WRITTEN
+        .into_iter()
+        .map(str::to_owned)
+        .chain(crate::certificate::declared::files(ctx))
+        .any(|file| std::fs::symlink_metadata(source.join(file)).is_ok())
 }
 
 /// Each directory on the way from `source` to `file` beneath it, and the file itself.

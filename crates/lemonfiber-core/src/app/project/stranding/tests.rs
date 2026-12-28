@@ -1,19 +1,22 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use lemonfiber_contract::adapter::KEY_FILE;
 use lemonfiber_fixtures::probing::Probing;
+use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_manifest::container::UserMode;
 
 use super::{changing, commands, stranded, Stranded};
 use crate::app::Ctx;
 use crate::config::{PGID_KEY, PUID_KEY};
 use crate::platform::Environment;
+use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::filesystem::Ownership;
 use crate::project::FILE;
 use crate::test_support::Holds as _;
 
-/// A shelf that starts as the operator's ids, its adapter, and a reader whose image hands
-/// its files over itself.
+/// A shelf that starts as the operator's ids, its adapter, a reader whose image hands its
+/// files over itself, and the door this build carries, which speaks a contract.
 const PROJECT: &str = r#"
 services:
   shelf:
@@ -33,17 +36,37 @@ services:
       PGID: "1000"
     volumes:
       - ./config/reader:/config
+  door:
+    user: "1000:1000"
+    volumes:
+      - ./config/door:/config
 "#;
 
 /// A machine in `environment` running [`PROJECT`], every file on it `owner`'s, whose
 /// environment file names 1000 for both ids; and where the project directory is.
 fn machine(name: &str, environment: Environment, owner: Option<u32>) -> (Ctx, PathBuf) {
+    machine_running(
+        name,
+        environment,
+        owner,
+        &["shelf", "shelf-adapter", "door"],
+    )
+}
+
+/// The same, with only `running` of its services running.
+fn machine_running(
+    name: &str,
+    environment: Environment,
+    owner: Option<u32>,
+    running: &[&str],
+) -> (Ctx, PathBuf) {
     let env = crate::test_support::env_without_password(name);
     let project = env.with_file_name("stack");
     for made in [
         "config/shelf",
         "config/shelf-adapter",
         "config/reader",
+        "config/door",
         "mounts/shelf/cache",
     ] {
         assert!(std::fs::create_dir_all(project.join(made)).is_ok());
@@ -52,6 +75,11 @@ fn machine(name: &str, environment: Environment, owner: Option<u32>) -> (Ctx, Pa
     assert!(std::fs::write(&env, "PUID=1000\nPGID=1000\n").is_ok());
     let mut ctx = crate::test_support::a_context()
         .over(crate::test_support::embedded())
+        .engine(Arc::new(Reporting::holding(
+            running,
+            Lifecycle::Running,
+            Health::Healthy,
+        )))
         .build()
         .with_filesystem(Arc::new(Probing {
             owner: owner.map(|uid| Ownership {
@@ -70,7 +98,9 @@ fn machine(name: &str, environment: Environment, owner: Option<u32>) -> (Ctx, Pa
     adapter.speaks = vec!["library.serve@1".to_owned()];
     let reader = crate::test_support::a_placed("reader", &[], None);
     let mut register = crate::plugin::Register::empty();
-    let brought = crate::test_support::an_installed("shelving", vec![shelf, adapter, reader]);
+    let mut door = crate::test_support::a_placed("door", &[], None);
+    door.speaks = vec!["stream.guard@1".to_owned()];
+    let brought = crate::test_support::an_installed("shelving", vec![shelf, adapter, reader, door]);
     assert!(register.record(brought).is_ok());
     let kept = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
     assert!(std::fs::write(kept, register.to_json().unwrap_or_default()).is_ok());
@@ -98,9 +128,52 @@ async fn a_change_of_user_names_what_it_strands_and_the_commands_in_an_order_tha
     );
     assert!(said.contains(&typed), "{said}");
     assert!(said.contains("another user owns, and cannot read them: shelf."));
-    for unnamed in ["adapter", "reader", "/srv/media", "never-made"] {
+    for unnamed in [
+        "adapter",
+        "reader",
+        "door",
+        "/srv/media",
+        "never-made",
+        "itself runs",
+    ] {
         assert!(!said.contains(unnamed), "{unnamed}: {said}");
     }
+}
+
+#[tokio::test]
+async fn a_service_that_does_not_run_is_given_its_files_and_neither_stopped_nor_started() {
+    let (ctx, project) =
+        machine_running("stranding-idle", Environment::LinuxNative, Some(1000), &[]);
+
+    let said = changing(&ctx, PUID_KEY, "1005", false)
+        .await
+        .unwrap_or_default();
+
+    let typed = format!(
+        "makes the change too: sudo chown -hR 1005:1000 '{}' '{}'; \
+         lemonfiber config set PUID '1005' --confirm. They",
+        shown(&project, "config/shelf"),
+        shown(&project, "mounts/shelf/cache"),
+    );
+    assert!(said.contains(&typed), "{said}");
+}
+
+#[tokio::test]
+async fn a_service_lemonfiber_keeps_its_own_files_beside_is_said_to_be_out_of_its_reach() {
+    let (ctx, project) = machine("stranding-kept", Environment::LinuxNative, Some(1000));
+    let kept = project.join("config/shelf").join(KEY_FILE);
+    assert!(std::fs::write(kept, "").is_ok());
+    let owner = crate::plugin::adapting::owner(&project).map(|owner| owner.0);
+
+    let said = changing(&ctx, PUID_KEY, "1005", false)
+        .await
+        .unwrap_or_default();
+
+    assert_eq!(
+        said.contains("in the directories of shelf: it can neither read nor renew them"),
+        owner.is_some_and(|uid| uid != 0),
+        "{said}"
+    );
 }
 
 #[tokio::test]
@@ -145,7 +218,7 @@ async fn an_owner_that_cannot_be_read_is_said_and_gives_no_command() {
             commands: Vec::new(),
         }]
     );
-    assert!(commands(&found, &[]).is_empty());
+    assert!(commands(&found, &[], &[]).is_empty());
 }
 
 #[tokio::test]

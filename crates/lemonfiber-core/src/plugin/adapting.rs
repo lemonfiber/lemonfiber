@@ -69,7 +69,7 @@ pub(crate) fn handed_over_whole(root: &Path, to: (u32, u32)) -> Result<(), Strin
 
 /// The user and group owning `path`, read without following a link; nobody where the
 /// platform names no owner.
-fn owner(path: &Path) -> Option<(u32, u32)> {
+pub(crate) fn owner(path: &Path) -> Option<(u32, u32)> {
     let held = std::fs::symlink_metadata(path).ok()?;
     lemonfiber_platform::fs::owned(&held).map(|owned| (owned.uid, owned.gid))
 }
