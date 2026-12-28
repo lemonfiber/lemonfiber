@@ -24,7 +24,7 @@ jobs:
           find assets/web -type f | wc -l
           du -sb assets/web
       - name: Binary
-        run: cargo build --locked -p lemonfiber
+        run: GITHUB_SHA=e51e6161c2a6c222ce63e8fa6095fa3b5caaf631 cargo build --locked -p lemonfiber
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lemonfiber
