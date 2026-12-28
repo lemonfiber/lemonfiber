@@ -318,10 +318,12 @@ jobs:
             sed --in-place --regexp-extended \
               --expression 's/"navidrome(-adapter)?"/"songs\1"/' \
               --expression '/^replaces +=/d' \
+              --expression 's/^(forms +=.*)"library"/\1"search", "library"/' \
               --expression 's/^(port +=) 4533$/\1 4534\nlistens = 4533/' \
               --expression 's|^fronts +=.*$|&\nargs = ["--upstream", "http://songs:4533"]|' "${manifest}"
             test "$(grep --count --extended-regexp '^id += "songs(-adapter)?"$' "${manifest}")" = 3
             grep --extended-regexp '^port += 4534$' "${manifest}"
+            grep --extended-regexp '^forms +=.*"search"' "${manifest}"
             grep --fixed-strings 'args = ["--upstream", "http://songs:4533"]' "${manifest}"
             mv ".undo/${release}/config/navidrome" ".undo/${release}/config/songs"
           done
