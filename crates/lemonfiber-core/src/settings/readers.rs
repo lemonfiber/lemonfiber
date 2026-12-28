@@ -1,8 +1,8 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_manifest::container::choices::{self, Choice};
 use lemonfiber_manifest::container::egressed::Egress;
-use lemonfiber_manifest::container::{Constant, Value, NAMESPACED};
+use lemonfiber_manifest::container::{answering, Constant, Value, DOMAIN, LAN_HOST, NAMESPACED};
 use lemonfiber_manifest::schedule::Schedule;
 use lemonfiber_manifest::Manifest;
 
@@ -23,6 +23,8 @@ pub(crate) struct Readers {
     pub(crate) choices: BTreeMap<String, Vec<Choosable>>,
     pub(crate) descriptions: BTreeMap<String, String>,
     pub(crate) openings: BTreeMap<String, Vec<Opening>>,
+    /// Each setting naming more addresses its services answer at.
+    pub(crate) answering: BTreeSet<String>,
 }
 
 impl Readers {
@@ -129,6 +131,21 @@ impl Readers {
                 needs: needs.map(texts).unwrap_or_default(),
                 met: needs.is_none_or(|needs| choices::met(needs, &held)),
             });
+        }
+        if let Some((variable, setting)) = answering::marked(env) {
+            self.answering.insert(setting.setting.clone());
+            for placing in [LAN_HOST, DOMAIN] {
+                let reading = self.settings.entry(placing.to_owned()).or_default();
+                if !reading.iter().any(|one| one.service == service) {
+                    reading.push(Reader {
+                        service: service.to_owned(),
+                        variable: variable.to_owned(),
+                        default: None,
+                        needs: BTreeMap::new(),
+                        met: true,
+                    });
+                }
+            }
         }
     }
 }

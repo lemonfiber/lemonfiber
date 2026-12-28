@@ -31,6 +31,7 @@ fn setting(name: &str, recorded_with: Option<RecordedWith>) -> Value {
         needs: lemonfiber_manifest::container::choices::Needs::new(),
         one_of: None,
         description: None,
+        reached_at: false,
     })
 }
 

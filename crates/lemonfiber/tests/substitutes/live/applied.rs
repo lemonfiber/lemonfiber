@@ -137,7 +137,7 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
         return;
     };
     if let Serves::Shown { entry, .. } = part.serves {
-        let drawn = drawn(&substitution.stands_in_for, &household, entry.1, &[]);
+        let drawn = drawn(&core, &substitution.stands_in_for, &household, entry.1, &[]);
         assert!(drawn.is_ok(), "{}: {drawn:?}", substitution.stands_in_for);
     }
     substituted(&core, std::slice::from_ref(substitution));
@@ -266,7 +266,7 @@ fn served(
             let titles = titles(&answered)?;
             if titles.contains(&named) {
                 let stopped = substitution.passed_over();
-                drawn(&substitution.plugin, household, service, &stopped)
+                drawn(core, &substitution.plugin, household, service, &stopped)
             } else {
                 Err(format!("no entry {named} among {titles:?}"))
             }
@@ -279,53 +279,53 @@ fn served(
 /// The browser the page is loaded in, which the runner's image carries.
 const BROWSER: &str = "google-chrome";
 
-/// What a browser asked and drew of the page the dashboard `plugin` serves `household`, held
-/// to it asking no other host for anything, drawing every picture it shows, drawing the one
-/// of `service`, and each service it asks whether it is up, but one of `stopped`, coming back
-/// up.
+/// The page the dashboard `plugin` serves `household`, held to it asking no other host for
+/// anything, drawing every picture it shows, the one of `service` among them, asking of every
+/// service `core` lists on it whether it is up, and each but one of `stopped` coming back up.
 ///
 /// # Errors
 ///
-/// What it asked, left undrawn or found down, or why the page could not be loaded.
-fn drawn(plugin: &str, household: &str, service: &str, stopped: &[String]) -> Result<(), String> {
+/// What it asked, left undrawn, left unasked or found down, or why the page could not be
+/// loaded.
+fn drawn(
+    core: &Core,
+    plugin: &str,
+    household: &str,
+    service: &str,
+    stopped: &[String],
+) -> Result<(), String> {
     let port =
         super::published(plugin, plugin).ok_or_else(|| format!("{plugin} publishes no port"))?;
     let page = format!("http://{household}:{port}/");
-    let loaded = Command::new("node")
-        .arg(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("tests/substitutes/live/page.mjs"),
-        )
-        .args([BROWSER, &page])
-        .output()
-        .map_err(|why| format!("node: {why}"))?;
-    let said = String::from_utf8_lossy(&loaded.stdout);
-    let read: serde_json::Value = serde_json::from_str(said.trim()).map_err(|why| {
-        format!(
-            "{page}: {why}: {said}{}",
-            String::from_utf8_lossy(&loaded.stderr)
-        )
-    })?;
-    let named = |field: &str| -> Vec<&str> {
-        read.get(field)
-            .and_then(serde_json::Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(serde_json::Value::as_str)
-            .collect()
+    let read = loaded(&page)?;
+    let named = |field: &str| strings(&read, field);
+    let (up, down) = (named("up"), named("down"));
+    let of = |check: &str, id: &str, name: &str| {
+        check.contains(&format!("//{id}:"))
+            || check.contains(&format!("//{id}/"))
+            || check.ends_with(&format!("serviceName={name}"))
     };
-    let picture = format!("{service}.png");
-    let down: Vec<&str> = named("down")
-        .into_iter()
+    let expected = checkable(core);
+    let unasked: Vec<&str> = expected
+        .iter()
+        .filter(|(id, name)| !up.iter().chain(&down).any(|check| of(check, id, name)))
+        .map(|(id, _)| id.as_str())
+        .collect();
+    if expected.is_empty() || !unasked.is_empty() {
+        return Err(format!("{page} asks nothing of {unasked:?}: {read}"));
+    }
+    let fallen: Vec<&&str> = down
+        .iter()
         .filter(|check| {
-            !stopped
+            !expected
                 .iter()
-                .any(|one| check.contains(&format!("//{one}:")))
+                .any(|(id, name)| stopped.contains(id) && of(check, id, name))
         })
         .collect();
-    if named("up").is_empty() || !down.is_empty() {
-        return Err(format!("{page} finds {down:?} down: {read}"));
+    if !fallen.is_empty() {
+        return Err(format!("{page} finds {fallen:?} down: {read}"));
     }
+    let picture = format!("{service}.png");
     if named("outside").is_empty()
         && named("undrawn").is_empty()
         && named("drawn").iter().any(|at| at.contains(&picture))
@@ -336,6 +336,70 @@ fn drawn(plugin: &str, household: &str, service: &str, stopped: &[String]) -> Re
             "{page} shows no {picture} from the stack alone: {read}"
         ))
     }
+}
+
+/// What a browser asked and drew of `page`, as [`BROWSER`] loads it.
+///
+/// # Errors
+///
+/// Why it could not be loaded.
+fn loaded(page: &str) -> Result<serde_json::Value, String> {
+    let loaded = Command::new("node")
+        .arg(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/substitutes/live/page.mjs"),
+        )
+        .args([BROWSER, page])
+        .output()
+        .map_err(|why| format!("node: {why}"))?;
+    let said = String::from_utf8_lossy(&loaded.stdout);
+    serde_json::from_str(said.trim()).map_err(|why| {
+        format!(
+            "{page}: {why}: {said}{}",
+            String::from_utf8_lossy(&loaded.stderr)
+        )
+    })
+}
+
+/// The strings `read` lists under `field`.
+fn strings<'r>(read: &'r serde_json::Value, field: &str) -> Vec<&'r str> {
+    read.get(field)
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .collect()
+}
+
+/// The id and the name of every service `core` runs from a plugin that answers its health
+/// over HTTP on a port of its own and that no wiring hides: each a dashboard shows the status
+/// of.
+fn checkable(core: &Core) -> Vec<(String, String)> {
+    let read = core.run(&["plugin", "installed"], "");
+    read.said
+        .pointer("/data/installed")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one.get("services")?.as_array())
+        .flatten()
+        .filter(|placed| {
+            placed
+                .get("hidden")
+                .and_then(serde_json::Value::as_bool)
+                .is_none_or(|hidden| !hidden)
+        })
+        .filter(|placed| {
+            placed
+                .get("reached")
+                .is_some_and(|reached| !reached.is_null())
+        })
+        .filter_map(|placed| {
+            let text = |field: &str| placed.get(field)?.as_str().map(str::to_owned);
+            text("health")?;
+            Some((text("service")?, text("name")?))
+        })
+        .collect()
 }
 
 /// What the core reads the watcher seeing, held to `plugin` filling it, answering, holding

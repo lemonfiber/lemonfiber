@@ -188,4 +188,18 @@ codes! {
         remedy: "Enter the value again, on one line.",
         household: fault,
     }
+    /// Raised where a setting naming more addresses a service answers at holds an entry that is
+    /// not one.
+    NO_ADDRESS = "SETTING-16" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A setting naming more addresses a service answers at holds an entry that is \
+            not a host name or an IP address, with or without a port. The service is not told \
+            that entry, so a page opened there does not fill in; every other address keeps \
+            working. The message names the setting and the entry.",
+        remedy: "Record the setting again with lemonfiber settings set, each address as a host \
+            name or an IP address, with or without a port, and a comma between them.",
+        household: fault,
+    }
 }

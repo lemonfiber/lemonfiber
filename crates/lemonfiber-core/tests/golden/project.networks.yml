@@ -11,6 +11,9 @@ networks:
   ask__bindery__indexer.search__prowlarr:
     external: true
     name: lemonfiber_ask__bindery__indexer.search__prowlarr
+  ask__calibre-web-automated__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__calibre-web-automated__dashboard.show__homepage
   ask__door__media.serve__jellyfin:
     external: true
     name: lemonfiber_ask__door__media.serve__jellyfin
@@ -23,6 +26,9 @@ networks:
   ask__lidarr__dashboard.show__homepage:
     external: true
     name: lemonfiber_ask__lidarr__dashboard.show__homepage
+  ask__navidrome__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__navidrome__dashboard.show__homepage
   ask__nzbhydra2__dashboard.show__homepage:
     external: true
     name: lemonfiber_ask__nzbhydra2__dashboard.show__homepage

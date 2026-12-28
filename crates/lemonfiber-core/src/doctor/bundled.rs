@@ -49,6 +49,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "providers.indexers",
     "providers.usenet",
     "providers.usenet.",
+    "services.addresses",
     "services.astray",
     "services.astray.",
     "services.decline-key",

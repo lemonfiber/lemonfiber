@@ -290,6 +290,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
                 environment: Some("VPN_COUNTRIES".to_owned()),
                 choices: None,
                 description: Some("The countries the tunnel's server is picked from.".to_owned()),
+                note: None,
             },
             SettingRead {
                 name: "LEMONFIBER_GUIDE_HOURS".to_owned(),
@@ -303,6 +304,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
                     "How many hours ahead the live TV guide shows each channel's programmes."
                         .to_owned(),
                 ),
+                note: None,
             },
         ],
         secrets: vec![SecretRead {
