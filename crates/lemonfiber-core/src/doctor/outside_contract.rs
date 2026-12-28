@@ -36,10 +36,15 @@ impl Check for OutsideContractCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
-        match crate::app::plugins::conformance::held(&self.ctx) {
-            Ok(kept) => findings(&kept),
-            Err(unread) => vec![found(Verdict::Fail(*unread))],
-        }
+        read(&self.ctx)
+    }
+}
+
+/// What the record kept on the machine `ctx` is comes to.
+fn read(ctx: &Ctx) -> Vec<Finding> {
+    match crate::app::plugins::conformance::held(ctx) {
+        Ok(kept) => findings(&kept),
+        Err(unread) => vec![found(Verdict::Fail(*unread))],
     }
 }
 

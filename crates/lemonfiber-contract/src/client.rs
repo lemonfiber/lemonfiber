@@ -146,7 +146,7 @@ impl Contracted {
         let path = crate::path(capability, major, operation);
         let written = Some(serde_json::to_string(asked));
         let fetched = self
-            .exchange(Method::Post, &path, operation, written, bounds, true)
+            .exchange(Method::Post, &path, written, bounds, true)
             .await?;
         let answer = self.answer(operation, &fetched)?;
         serde_json::from_str(answer)
@@ -183,7 +183,6 @@ impl Contracted {
         self.exchange(
             Method::Post,
             &operation.path(),
-            operation.name,
             asked,
             Bounds::STANDARD,
             false,
@@ -199,7 +198,7 @@ impl Contracted {
         name: &str,
     ) -> Result<R, Failure> {
         let fetched = self
-            .exchange(Method::Get, path, name, None, Bounds::STANDARD, true)
+            .exchange(Method::Get, path, None, Bounds::STANDARD, true)
             .await?;
         let answer = self.answer(name, &fetched)?;
         serde_json::from_str(answer)
@@ -215,7 +214,6 @@ impl Contracted {
         &self,
         method: Method,
         path: &str,
-        operation: &str,
         written: Option<serde_json::Result<String>>,
         bounds: Bounds,
         keyed: bool,
