@@ -3,7 +3,7 @@
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
     Access, Allowed, Certificate, Failure, HoldAside, Household, Invited, MediaServer, Member,
-    NamedLibrary, Session, SignInCode, Signed, Unrated,
+    NamedLibrary, PasswordChanged, PasswordsChanged, Session, SignInCode, Signed, Unrated,
 };
 
 use super::{Upstream, SERVICE};
@@ -90,6 +90,18 @@ impl Household for Upstream {
             member: "a7f3".to_owned(),
             at: Some(since),
         }])
+    }
+    async fn passwords_changed(
+        &self,
+        since: lemonfiber_ports::Instant,
+    ) -> Result<PasswordsChanged, Failure> {
+        Ok(PasswordsChanged {
+            reaches_back: true,
+            changed: vec![PasswordChanged {
+                member: "a7f3".to_owned(),
+                at: Some(since),
+            }],
+        })
     }
     async fn libraries(&self) -> Result<Vec<NamedLibrary>, Failure> {
         Ok(vec![NamedLibrary {

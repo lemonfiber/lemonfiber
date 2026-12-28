@@ -10,7 +10,7 @@
 
 use lemonfiber_ports::service::{
     Allowed, Certificate, HoldAside, Household, Invited, MediaServer, Member, NamedLibrary,
-    Session, SignInCode, Signed, Unrated,
+    PasswordsChanged, Session, SignInCode, Signed, Unrated,
 };
 use lemonfiber_ports::Instant;
 
@@ -102,6 +102,10 @@ crate::contract! {
             };
             /// When each invitation since a moment was sent.
             fn when_invited(value since: Instant) -> Vec<Invited> where asks = Asked {
+                since: LONG_AGO,
+            };
+            /// Each account whose password was changed since a moment, and whether the record reaches back to it.
+            fn passwords_changed(value since: Instant) -> PasswordsChanged where since = 3, asks = Asked {
                 since: LONG_AGO,
             };
             /// The libraries.

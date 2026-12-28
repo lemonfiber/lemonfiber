@@ -42,6 +42,12 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
                 .when_invited(lemonfiber_ports::Instant::from_seconds(1_790_812_800))
                 .await
         ),
+        format!(
+            "{:?}",
+            source
+                .passwords_changed(lemonfiber_ports::Instant::from_seconds(1_790_812_800))
+                .await
+        ),
         format!("{:?}", source.libraries().await),
         format!("{:?}", source.ratings().await),
         format!("{:?}", source.country().await),
