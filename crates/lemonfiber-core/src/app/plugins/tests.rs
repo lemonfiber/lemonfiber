@@ -7,6 +7,7 @@ use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Recording};
 
 use super::{plugins, Asked};
+use crate::app::fixtures::{archiving, FakeArchive};
 use crate::app::Ctx;
 use crate::config::paths::PLUGINS;
 use crate::journal::Change;
@@ -155,6 +156,7 @@ pub(super) fn ctx(name: &str) -> Ctx {
         })
         .holding(env_file)
         .build()
+        .with_archives(archiving(&Arc::new(FakeArchive::carrying())))
 }
 
 /// The same, with the runner and the transport a run that proves needs.
@@ -179,6 +181,7 @@ pub(super) fn proving(
         })
         .holding(env_file)
         .build()
+        .with_archives(archiving(&Arc::new(FakeArchive::carrying())))
         .with_http(http)
         .with_program(crate::test_support::fencing::alone())
         .with_patience(std::time::Duration::ZERO)

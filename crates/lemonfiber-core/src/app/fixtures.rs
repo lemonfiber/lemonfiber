@@ -16,6 +16,8 @@ use crate::config::paths::Paths;
 use crate::instant::Instant;
 use crate::test_support::a_context;
 
+mod carried;
+
 /// More room than any writer asks to keep free, so a test that is not about room does not
 /// have to know what the writer it drives keeps in reserve.
 const ROOMY: u64 = 512 * 1024 * 1024;
@@ -55,6 +57,8 @@ pub(crate) struct FakeArchive {
     /// A file made a directory once what runs before the commit has run, so nothing can
     /// be written there.
     pub(crate) blocking: Option<PathBuf>,
+    /// Whether what it is asked to write is copied there, and put back when it is unpacked.
+    pub(crate) carrying: bool,
 }
 
 impl FakeArchive {
@@ -78,6 +82,15 @@ impl FakeArchive {
             spoiling: None,
             commit: Ok(()),
             blocking: None,
+            carrying: false,
+        }
+    }
+
+    /// The same archive, copying the files it is asked to write and putting them back.
+    pub(crate) fn carrying() -> Self {
+        Self {
+            carrying: true,
+            ..Self::roomy()
         }
     }
 
@@ -174,10 +187,14 @@ impl Archive for FakeArchive {
         &self,
         dest: &Path,
         _manifest: &Manifest,
-        _items: &[Item],
+        items: &[Item],
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<(), Fault> {
-        self.record(dest)
+        self.record(dest)?;
+        if self.carrying {
+            carried::out(dest, items);
+        }
+        Ok(())
     }
     async fn write_files(&self, dest: &Path, _files: &[(String, String)]) -> Result<(), Fault> {
         self.record(dest)
@@ -299,7 +316,11 @@ fn extract(archive: &FakeArchive, src: &Path, targets: &[(String, PathBuf)]) -> 
         .aimed
         .lock()
         .map(|mut aimed| aimed.push(targets.iter().map(|(within, _)| within.clone()).collect()));
-    archive.extract.clone()
+    archive.extract.clone()?;
+    if archive.carrying {
+        carried::back(src, targets);
+    }
+    Ok(())
 }
 
 /// The archives this fixture keeps: its paths, held by `vault`.

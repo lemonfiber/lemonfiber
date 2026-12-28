@@ -39,15 +39,17 @@ use super::Ctx;
 // here that reaches a service and a container engine should be the one thing a
 // reader has to hold a seam in mind for.
 mod absent;
+pub(crate) mod aside;
 mod bringing_back;
+pub(crate) mod going_back;
 mod reversing;
-use reversing::{still_running, uninstalled, unupdated};
+pub(crate) use reversing::still_running;
+use reversing::{uninstalled, unupdated};
 mod demanding;
 mod proving;
+pub(crate) use proving::removed as containers_off;
 // Asking the stack's own checks what they make of the machine, before the writes and
-// again after them. Apart from the proving because the two answer different
-// questions: one asks the plugin whether it works, the other asks the stack whether
-// it still does.
+// again after them.
 mod verifying;
 // Taking a plugin off the machine. Its own file because a removal is the rollback
 // layer's work with a name on it, and what is here is only the three things that are

@@ -103,6 +103,7 @@ pub(crate) fn carry_out(
             crate::plugin::Lands::Secrets(variables) => {
                 let text = crate::settings::text(ctx, variables)
                     .map_err(|why| Box::new(unwritable(&write.path, &why.to_string())))?;
+                keeping::held_before(ctx, (plugin, stamp, &journal), &write.path, variables)?;
                 made_whole(
                     ctx,
                     plugin,
@@ -497,6 +498,8 @@ pub(super) fn unwritable(at: &Path, why: &str) -> Problem {
     .with_detail(why.to_owned())
 }
 
+mod keeping;
+pub(super) use keeping::begun;
 mod seeding;
 
 #[cfg(test)]

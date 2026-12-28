@@ -360,6 +360,13 @@ pub enum Kind {
         /// The release that moved it.
         release: String,
     },
+    /// A plugin was updated: the version recorded was replaced with another.
+    Updated {
+        /// The version replaced.
+        previous: String,
+        /// The version it brought.
+        current: String,
+    },
     /// A curator dropped a stuck download from its client and blocklisted its release,
     /// then searched for the title again. Undoing asks it to grab that release again.
     ///

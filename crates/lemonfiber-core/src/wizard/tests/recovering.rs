@@ -491,6 +491,13 @@ fn a_device_key_is_named_as_a_key_is() {
         "the restart of recyclarr"
     );
     assert_eq!(
+        described(&change(Kind::Updated {
+            previous: "1.2.0".to_owned(),
+            current: "1.3.0".to_owned(),
+        })),
+        "the move to 1.3.0"
+    );
+    assert_eq!(
         described(&change(Kind::MovedInPlace {
             service: "decline".to_owned(),
             release: "0.18.0".to_owned(),

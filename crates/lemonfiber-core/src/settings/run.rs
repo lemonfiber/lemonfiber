@@ -226,7 +226,7 @@ pub(crate) async fn restarted_with(
     if services.is_empty() {
         return Vec::new();
     }
-    let running = restarting::running(ctx, services).await;
+    let running = restarting::running(ctx, services).await.unwrap_or_default();
     let unrestarted = match unwritten {
         Some(_) => None,
         None => restarting::restarted(ctx, &running).await,

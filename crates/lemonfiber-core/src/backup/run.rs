@@ -134,13 +134,7 @@ pub async fn capture(
     let scope = plan.scope.clone();
     let dir = paths.backups();
 
-    let space = archive
-        .space(&dir, &plan.items)
-        .await
-        .map_err(|fault| Box::new(not_measured(&fault)))?;
-    if !space.fits(HEADROOM) {
-        return Err(Box::new(no_room(space)));
-    }
+    let space = roomy(archive, &dir, &plan).await?;
 
     let manifest = Manifest::describe(&plan, product_version, stamp, data_root);
     let name = archive_name(&scope, stamp);
@@ -155,17 +149,7 @@ pub async fn capture(
             rehearsed: true,
         });
     }
-    let meter = starting.begin(What::Backup, scope.clone(), space.needed, plan.areas());
-    let written = archive
-        .write(
-            &dest,
-            &manifest,
-            &plan.items,
-            Arc::clone(&meter) as Arc<dyn Meter>,
-        )
-        .await;
-    drop(meter);
-    written.map_err(|fault| Box::new(not_written(&fault)))?;
+    packed(archive, (&dest, &manifest), &plan, space, starting).await?;
 
     let pruned = prune(&dir, taking.retention, &scope, &name, archive).await;
 
@@ -177,6 +161,72 @@ pub async fn capture(
         pace: Pace::of(space.needed),
         rehearsed: false,
     })
+}
+
+/// The room `plan` would take in an archive written beneath `dir`, against what is free.
+///
+/// # Errors
+///
+/// Where it could not be measured, or would not fit.
+async fn roomy(archive: &dyn Archive, dir: &Path, plan: &Plan) -> Result<Space, Box<Problem>> {
+    let space = archive
+        .space(dir, &plan.items)
+        .await
+        .map_err(|fault| Box::new(not_measured(&fault)))?;
+    if space.fits(HEADROOM) {
+        Ok(space)
+    } else {
+        Err(Box::new(no_room(space)))
+    }
+}
+
+/// Write what `plan` copies into the archive at `dest`, described by `manifest`, its
+/// reading kept as it goes.
+///
+/// # Errors
+///
+/// Where it could not be written.
+async fn packed(
+    archive: &dyn Archive,
+    (dest, manifest): (&Path, &Manifest),
+    plan: &Plan,
+    space: Space,
+    starting: &Starting,
+) -> Result<(), Box<Problem>> {
+    let meter = starting.begin(What::Backup, plan.scope.clone(), space.needed, plan.areas());
+    let written = archive
+        .write(
+            dest,
+            manifest,
+            &plan.items,
+            Arc::clone(&meter) as Arc<dyn Meter>,
+        )
+        .await;
+    drop(meter);
+    written.map_err(|fault| Box::new(not_written(&fault)))
+}
+
+/// Write what `plan` copies into an archive at `dest`, taken at `stamp`: the room for it
+/// measured first, and nothing pruned, since whoever asked decides how long it is kept.
+///
+/// # Errors
+///
+/// Where this run has nowhere it knows to keep an archive, the room could not be measured
+/// or is not there, or the archive could not be written.
+pub(crate) async fn set_aside(
+    ctx: &Ctx,
+    plan: &Plan,
+    dest: &Path,
+    stamp: Instant,
+) -> Result<(), Box<Problem>> {
+    let archives = ctx
+        .archives
+        .as_ref()
+        .ok_or_else(|| Box::new(nowhere_to_keep()))?;
+    let archive = archives.vault.as_ref();
+    let space = roomy(archive, crate::within::directory_of(dest), plan).await?;
+    let manifest = Manifest::describe(plan, env!("CARGO_PKG_VERSION"), stamp, data_root(ctx));
+    packed(archive, (dest, &manifest), plan, space, &Starting::of(ctx)).await
 }
 
 /// Capture this run's configuration, refusing while anything may be writing to a

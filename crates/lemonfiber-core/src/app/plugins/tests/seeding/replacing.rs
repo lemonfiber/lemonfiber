@@ -7,7 +7,7 @@ use crate::credential::{Reach, Rotation, Settled};
 const CREDENTIAL: &str = "komga upstream-key";
 
 /// What rotating the minted key comes to in `ctx`.
-async fn rotating(ctx: &Ctx) -> Option<Rotation> {
+pub(super) async fn rotating(ctx: &Ctx) -> Option<Rotation> {
     crate::app::credentials::credentials(
         ctx,
         crate::app::command::Asking::Rotate {
@@ -21,18 +21,18 @@ async fn rotating(ctx: &Ctx) -> Option<Rotation> {
 }
 
 /// Where the seeded upstream keeps its settings in `ctx`'s stack.
-fn starting_of(ctx: &Ctx) -> PathBuf {
+pub(super) fn starting_of(ctx: &Ctx) -> PathBuf {
     stack_of(ctx).join("config/komga/application.yml")
 }
 
 /// The upstream's settings once it has run, holding `key`.
-fn settled(key: &str) -> String {
+pub(super) fn settled(key: &str) -> String {
     format!("server:\n  port: 25600\nkomga:\n  api-key: {key}\n  remember: true\n")
 }
 
 /// A context the seeded plugin is installed into, its upstream's settings rewritten as a
 /// run leaves them, with the key it minted.
-async fn installed(name: &str) -> (Ctx, String) {
+pub(super) async fn installed(name: &str) -> (Ctx, String) {
     let ctx = seeding(name);
     let _ = installing(&ctx, &shipped(name)).await;
     let key = minted(&ctx).unwrap_or_default();

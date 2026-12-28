@@ -89,7 +89,9 @@ pub(super) async fn entered(
         .map(|reader| reader.service.clone())
         .filter(|service| !starts.contains(service))
         .collect();
-    let restarts = restarting::running(ctx, &reading_services).await;
+    let restarts = restarting::running(ctx, &reading_services)
+        .await
+        .unwrap_or_default();
     let mut entering = SecretEntered {
         secret: secret.to_owned(),
         whose: readers::whose(secret),

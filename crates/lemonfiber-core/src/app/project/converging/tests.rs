@@ -757,9 +757,10 @@ async fn what_stops_with_a_service_is_every_running_one_inside_its_network_throu
         async move { super::running_with_insiders(ctx, &[named.to_owned()]).await }
     };
 
-    assert_eq!(stopping("fence").await, ["crawler", "fence", "helper"]);
-    assert_eq!(stopping("tv").await, ["tv"]);
-    assert!(stopping("absent").await.is_empty());
+    let every = ["crawler", "fence", "helper"].map(str::to_owned).to_vec();
+    assert_eq!(stopping("fence").await, Ok(every));
+    assert_eq!(stopping("tv").await, Ok(vec!["tv".to_owned()]));
+    assert_eq!(stopping("absent").await, Ok(Vec::new()));
 }
 
 /// Only a running container labelled with another digest than the project gives its service

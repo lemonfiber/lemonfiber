@@ -50,6 +50,7 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
             told(
                 change,
                 super::recover::unseedable(ctx, changes, change)
+                    .or_else(|| super::plugins::going_back::standing(ctx, change))
                     .unwrap_or_else(|| standing(change, later, &holds, &reads)),
                 together(changes, &change.operation, change.at).len(),
             )
@@ -133,7 +134,8 @@ fn did(kind: &Kind) -> String {
         } => format!("wrote the new value of {plugin}'s secret {secret} into {path}"),
         Kind::Pinned {
             previous, current, ..
-        } => format!("moved from {previous} to {current}"),
+        }
+        | Kind::Updated { previous, current } => format!("moved from {previous} to {current}"),
         Kind::Configured { field, .. } => format!("set {field} on the service"),
         Kind::KeyMinted { name, scope } => format!("minted the key {name}, with the scope {scope}"),
         Kind::KeyCollected { name, scope } => {

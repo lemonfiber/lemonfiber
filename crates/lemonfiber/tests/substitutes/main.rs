@@ -527,6 +527,16 @@ fn a_stack_the_last_release_set_up_moves_behind_its_fences_under_this_build() {
     live::upgrading::run(Path::new(&release), &scratch("upgrade"));
 }
 
+#[test]
+fn an_update_that_carried_a_database_forward_is_undone_with_the_data_of_before_it() {
+    let named = |variable: &str| std::env::var_os(variable).map(PathBuf::from);
+    let Some((earlier, later)) = named(live::undoing::EARLIER).zip(named(live::undoing::LATER))
+    else {
+        return;
+    };
+    live::undoing::run(&scratch("undo"), (&earlier, &later));
+}
+
 /// The directory `arm` runs its stack beneath, emptied of any earlier run's.
 fn scratch(arm: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!("lemonfiber-arm-{arm}"));

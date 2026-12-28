@@ -56,9 +56,12 @@ fn owing(
 /// Refuse installing `would` into `stack` where a directory it mounts is reached through a
 /// link, and otherwise forget every record naming no install that lemonfiber holds one of
 /// its services, none being made by this install, or refuse where that cannot be written.
-fn cleared(ctx: &Ctx, would: &Installed, stack: &Path) -> Result<(), Box<Problem>> {
+/// Then keep its record as `stamp`'s until the register holds it.
+fn cleared(ctx: &Ctx, would: &Installed, stack: &Path, stamp: Instant) -> Result<(), Box<Problem>> {
     writing::unlinked(ctx, would, stack)?;
-    crate::seed::run::owning::unvouched(ctx, would).map_err(|failure| Box::new(failure.problem()))
+    crate::seed::run::owning::unvouched(ctx, would)
+        .map_err(|failure| Box::new(failure.problem()))?;
+    writing::begun(ctx, would, stamp)
 }
 
 /// Settle what installing this source decides, write the plugin's wiring, and record
@@ -169,7 +172,7 @@ pub(super) async fn install(
         let networking = super::planned::networked(ctx, &stack_manifest, &would).await?;
         super::planned::fenced(ctx, &would, &asked)?;
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
-        cleared(ctx, &would, stack)?;
+        cleared(ctx, &would, stack, stamp)?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
         carry_out(ctx, &would.plugin, stamp, &planned)?;
         super::granting::journalled(ctx, &would.plugin, &[], &would.granted, stamp)?;
@@ -210,7 +213,7 @@ pub(super) async fn install(
             // proofs held, so the only thing between here and an install is the one
             // file that could not be written — and a plugin whose container is up
             // with nothing recording it is the state this verb exists to not leave.
-            if let Err(why) = super::super::record::keep(kept_at(ctx).as_deref(), &after) {
+            if let Err(why) = registered(ctx, &after, &would) {
                 let back = uninstalled(ctx, &would, stack, stamp).await;
                 return Err(Box::new(unrecordable(&would.plugin, *why, &back)));
             }
@@ -255,6 +258,14 @@ pub(super) async fn install(
         agreement: Some(offer),
         ..Installs::default()
     })
+}
+
+/// Keep `after`, which holds `would`, as the record, and nothing more of what its install kept
+/// until then.
+fn registered(ctx: &Ctx, after: &Register, would: &Installed) -> Result<(), Box<Problem>> {
+    super::super::record::keep(kept_at(ctx).as_deref(), after)?;
+    crate::settings::before::discarded(ctx, would);
+    Ok(())
 }
 
 /// `held` with `would` recorded in it, refused where it already holds a plugin of that id.

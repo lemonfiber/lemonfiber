@@ -1,3 +1,4 @@
+pub(crate) mod before;
 mod changing;
 pub(crate) mod choosing;
 mod entering;
@@ -24,7 +25,9 @@ pub(crate) mod waiting;
 
 pub(crate) use files::{text, written};
 pub(crate) use resolved::{holding, Resolved, OPERATOR_KEYS};
-pub(crate) use restarting::{paused, restarted, resumed, running, unrisen};
+pub(crate) use restarting::{
+    paused, restarted_where_running, resumed, running, unread, unrisen, unseen,
+};
 pub(crate) use secrets::keyed::UNMATCHED;
 pub(crate) use secrets::{
     dropped, filed, kept, keyed_at, lapsing, waking_key, Keeping, Secrets, Source,
@@ -190,6 +193,15 @@ pub(crate) fn backup_limit(ctx: &Ctx) -> Option<u64> {
         .value(own::BACKUP_LIMIT)
         .and_then(|value| own::backup_limit(value).ok().flatten())
         .map(|mebibytes| u64::from(mebibytes) * crate::plugin::program::MEBIBYTE.unsigned_abs())
+}
+
+/// How many days the version of a plugin an update replaced is kept: none where nothing is
+/// recorded, `history` is, or what is recorded is neither, which keeps it for as long as the
+/// change record holds the update.
+pub(crate) fn plugin_undo_days(ctx: &Ctx) -> Option<u32> {
+    recorded::Recorded::of(ctx)
+        .value(own::PLUGIN_UNDO)
+        .and_then(|value| own::plugin_undo(value).ok().flatten())
 }
 
 /// How many seconds a running copy may write nothing before it reads stalled: the minutes
