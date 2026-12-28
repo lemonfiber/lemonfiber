@@ -446,13 +446,17 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     checks
 }
 
-/// What waits on the operator: each secret a service is held back for, and each credential
-/// of theirs a third-party plugin's service waits to be granted.
+/// What waits on the operator: each password a service was handed that is not replaced yet,
+/// each secret a service is held back for, and each credential of theirs a third-party
+/// plugin's service waits to be granted.
 fn waiting_on_the_operator(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
-) -> [Box<dyn Check>; 2] {
+) -> [Box<dyn Check>; 3] {
     [
+        Box::new(crate::doctor::owed::OwedCheck::new(
+            &crate::settings::Stores::of(ctx).secrets,
+        )),
         Box::new(crate::doctor::waiting::WaitingCheck::new(Arc::new(
             crate::settings::run::HeldBack::of(ctx, manifest),
         ))),

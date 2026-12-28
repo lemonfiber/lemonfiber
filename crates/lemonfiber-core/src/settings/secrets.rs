@@ -151,6 +151,13 @@ impl Secrets {
         self.held.get(name)?.shown
     }
 
+    /// Each secret owed another in its place, by its name, with what it is owed.
+    pub(crate) fn owed(&self) -> impl Iterator<Item = (&str, Shown)> {
+        self.held
+            .iter()
+            .filter_map(|(name, kept)| Some((name.as_str(), kept.shown?)))
+    }
+
     fn keep(&mut self, name: &str, value: &str, from: Source, at: u64) {
         let before = self.held.remove(name);
         let previous_shown = before.as_ref().is_some_and(|kept| kept.shown.is_some());

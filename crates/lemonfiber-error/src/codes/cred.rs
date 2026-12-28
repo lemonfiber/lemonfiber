@@ -80,4 +80,18 @@ codes! {
         remedy: "Check the service is reachable, then try again once it answers.",
         household: fault,
     }
+    /// Raised where a password the request service was signed in with was not replaced
+    /// after, so it still opens the media server.
+    STILL_OPENS = "CRED-8" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The request service was signed in as the media server's administrator, and \
+            the password that sign-in carried is replaced right after. That did not happen, so \
+            a password the request service has seen still opens the media server.",
+        remedy: "Run lemonfiber seed, which replaces it. Where the media server refused the \
+            password lemonfiber holds, set a new one in the media server itself and record it \
+            with lemonfiber config set.",
+        household: fault,
+    }
 }
