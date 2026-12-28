@@ -632,8 +632,8 @@ fn stood(path: &Path) -> Option<String> {
 /// Back up the stack the release set up as the first thing this build does with it, take a
 /// service's files away, and put the backup back.
 fn backed_up(core: &Core, root: &Path) {
-    let running = core.run(&["backup"], "");
-    println!("While it runs: {}\n{}", running.succeeded, running.printed);
+    let early = core.run(&["backup"], "");
+    println!("While it runs: {}\n{}", early.succeeded, early.printed);
     step(&core.run(&["down", "--yes"], ""), "down");
     let backup = core.run(&["backup"], "");
     step(&backup, "a backup");
