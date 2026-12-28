@@ -18,6 +18,15 @@ use std::path::{Path, PathBuf};
 /// The arm the job runs, where it runs one.
 const ARM: &str = "SUBSTITUTE_ARM";
 
+/// What the job runs of what the bundle holds, where it runs no arm.
+const BUNDLED_RUN: &str = "SUBSTITUTES_BUNDLED";
+
+/// The run that installs every plugin the bundle offers that no arm installs.
+const OFFERED: &str = "every-offered-plugin";
+
+/// The run that holds the egress guard the bundle ships to its promise.
+const GUARDED: &str = "bundled-egress-guard";
+
 /// Where the job checked the arm's substitute out.
 const TREE: &str = "SUBSTITUTE_TREE";
 
@@ -408,6 +417,48 @@ fn pinned_in<'a>(bundle: &'a toml::Value, table: &str, id: &str) -> Option<&'a s
         .find(|plugin| plugin.get("id").and_then(toml::Value::as_str) == Some(id))
         .and_then(|plugin| plugin.get("revision"))
         .and_then(toml::Value::as_str)
+}
+
+/// Every plugin `bundle` offers that no arm of `pinned` installs, neither as its
+/// substitute nor as what that stands in for.
+fn installed_by_no_arm(pinned: &Pinned, bundle: &toml::Value) -> Vec<String> {
+    let installed: Vec<&str> = pinned
+        .substitute
+        .iter()
+        .flat_map(|one| [one.plugin.as_str(), one.stands_in_for.as_str()])
+        .collect();
+    bundle
+        .get("offered")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one.get("id").and_then(toml::Value::as_str))
+        .filter(|id| !installed.contains(id))
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn every_offered_plugin_no_arm_installs_is_installed_and_taken_off_again() {
+    let read = read_with(&root().join(BUNDLE));
+    assert!(read.is_ok(), "{read:?}");
+    let Ok((pinned, bundle)) = read else {
+        return;
+    };
+    let plugins = installed_by_no_arm(&pinned, &bundle);
+    if std::env::var(BUNDLED_RUN).as_deref() == Ok(OFFERED) {
+        live::offering::run(&scratch("offered"), &plugins);
+    }
+}
+
+#[test]
+fn the_egress_guard_the_bundle_ships_carries_the_torrent_clients_traffic_through_its_tunnel_alone()
+{
+    if std::env::var(BUNDLED_RUN).as_deref() != Ok(GUARDED) {
+        return;
+    }
+    let [films, ..] = &live::ASKED;
+    live::guarding::run_bundled(&scratch(GUARDED), films);
 }
 
 #[test]

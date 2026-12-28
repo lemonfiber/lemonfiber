@@ -65,6 +65,15 @@ fn runs_trackarr(forms: &[&str]) -> bool {
     })
 }
 
+/// The VPN as setup is told of it: what the egress guard the bundle ships asks for, each
+/// as `NAME=VALUE`. It is not debugged, since it holds the guard's key.
+pub(super) struct Told {
+    /// Each setting.
+    pub(super) settings: Vec<String>,
+    /// The one secret.
+    pub(super) secret: String,
+}
+
 /// As [`started`], with each of `settings` given its value beside the household's address
 /// before the stack is first started, and Trackarr's announce URL where the forms run it.
 ///
@@ -77,10 +86,28 @@ pub(super) fn started_with(
     protocol: &str,
     substitutions: &[Substitution],
 ) -> Option<Core> {
+    let core = brought_up(root, (forms, settings), protocol, None)?;
+    substituted(&core, substitutions);
+    Some(core)
+}
+
+/// As [`started_with`], nothing substituted, with the VPN on and its guard given what
+/// `vpn` holds at setup, or declined where it is nothing.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+pub(super) fn brought_up(
+    root: &std::path::Path,
+    (forms, settings): (&[&str], &[(&str, &str)]),
+    protocol: &str,
+    vpn: Option<&Told>,
+) -> Option<Core> {
     let core = Core::beneath(root);
     let media = data_location(root);
     let media = media.to_string_lossy();
-    let setup = [
+    let guarded = vpn.is_some().to_string();
+    let mut setup = vec![
         "setup",
         "--yes",
         "--protocols",
@@ -90,13 +117,22 @@ pub(super) fn started_with(
         "--library",
         "docker",
         "--vpn",
-        "false",
+        &guarded,
         "--household",
         "true",
         "--autostart",
         "false",
     ];
-    let set_up = core.run(&setup, "");
+    let mut withheld = Vec::new();
+    if let Some(told) = vpn {
+        for setting in &told.settings {
+            setup.extend(["--vpn-setting", setting.as_str()]);
+        }
+        setup.extend(["--vpn-secret", told.secret.as_str()]);
+        withheld.push(told.secret.as_str());
+        withheld.extend(told.secret.split_once('=').map(|(_, value)| value));
+    }
+    let set_up = core.withholding(&setup, "", &withheld);
     assert!(
         strings_under(&set_up.said, "outcome")
             .iter()
@@ -137,7 +173,6 @@ pub(super) fn started_with(
         ports_held()
     );
     step(&core.run(&["seed"], ""), "seed");
-    substituted(&core, substitutions);
     Some(core)
 }
 

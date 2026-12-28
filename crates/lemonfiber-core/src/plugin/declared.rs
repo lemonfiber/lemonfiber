@@ -145,15 +145,21 @@ pub struct Declaration {
 }
 
 impl Declaration {
-    /// The id of every secret an `upstream.json` leaves out while nothing holds it: each
-    /// lemonfiber does not mint. A code a part is claimed with lapses, a value a recipe
-    /// captures is held once the recipe has run, and a value only the operator holds is
-    /// held once they give it, the adapter held back until then where it needs it to start.
+    /// The id of every secret an `upstream.json` leaves out while nothing holds it: a code
+    /// a part is claimed with, which lapses, a value a recipe captures, which nothing
+    /// holds until the recipe has run, and a value only the operator holds until they give
+    /// it, the adapter held back until then where it needs it to start. One lemonfiber
+    /// mints and another service's credential are never left out.
     #[must_use]
     pub fn awaited(&self) -> BTreeSet<String> {
         self.secrets
             .iter()
-            .filter(|secret| !secret.minted)
+            .filter(|secret| {
+                secret.lapses_s.is_some()
+                    || secret.captured
+                    || secret.needed_to_start
+                    || secret.optional()
+            })
             .map(|secret| secret.id.clone())
             .collect()
     }

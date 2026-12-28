@@ -464,6 +464,42 @@ async fn a_plugin_is_installed_without_the_secret_its_operator_may_give_and_hand
     );
 }
 
+/// A field naming another service's credential nothing holds stops the write naming it,
+/// beside one the operator may give, which is left out.
+#[test]
+fn another_services_credential_nothing_holds_is_never_left_out_of_an_upstream() {
+    let manifest = lemonfiber_plugin::Manifest::from_toml(&offering());
+    assert!(manifest.is_ok(), "{manifest:?}");
+    let Ok(manifest) = manifest else {
+        return;
+    };
+    let ctx = seeding("seeded-crossing");
+    let mut declared = crate::plugin::Installed::of(&manifest).declared;
+    for secret in &mut declared.secrets {
+        if secret.id == "upstream-key" {
+            secret.minted = false;
+            secret.serves = Some("library.curate".to_owned());
+        }
+    }
+    let refused = carried(
+        &ctx,
+        crate::plugin::Lands::Upstream {
+            fields: [
+                ("api_key".to_owned(), "upstream-key".to_owned()),
+                ("tracker_keys".to_owned(), "tracker-keys".to_owned()),
+            ]
+            .into(),
+            awaited: declared.awaited(),
+        },
+    );
+    assert!(
+        refused
+            .as_deref()
+            .is_some_and(|said| said.contains("api_key names the secret upstream-key")),
+        "{refused:?}"
+    );
+}
+
 #[test]
 fn nothing_is_minted_where_the_secret_store_cannot_be_written() {
     let manifest = lemonfiber_plugin::Manifest::from_toml(&seeded());
