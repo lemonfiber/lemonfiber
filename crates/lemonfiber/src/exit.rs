@@ -20,7 +20,7 @@ use reports::{
     accounting, adopting, carrying, forgetting, installing, letting_go, lifecycle, moving, pausing,
     removing, removing_it, replacing, rotating, setting_up, sharing, standing,
 };
-pub(crate) use reports::{repairing, reset_exit, seed_exit, upgrade_exit};
+pub(crate) use reports::{repairing, reset_exit, seed_exit, unshown, upgrade_exit};
 
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::doctor::Overall;
