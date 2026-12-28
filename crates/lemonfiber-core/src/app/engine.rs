@@ -237,23 +237,8 @@ async fn readied(
         stopping::permitted(ctx, &manifest, forms).await?;
     }
 
-    // Asked only where something is about to bind. A teardown cannot want a port,
-    // and a pre-flight before one would be a question about a machine nobody is
-    // about to bind on. A rehearsal asks it too, and that is most of the point: what
-    // a start would run into is exactly what a rehearsal is for.
-    let (port_conflicts, sweep, copies) = if starts(action) {
-        (
-            super::preflight::conflicting_ports(ctx, &manifest, &addressed).await,
-            super::project::swept(ctx, &project.topology).await,
-            super::project::copies(ctx, &manifest).await,
-        )
-    } else {
-        (
-            Vec::new(),
-            super::project::Sweep::default(),
-            super::project::Copies::default(),
-        )
-    };
+    let asking = (&manifest, &project.topology);
+    let (port_conflicts, sweep, copies) = binding(ctx, action, asking, &addressed).await;
 
     let (plan, installing, offer, restarts) = match action {
         Action::Up => Box::pin(installing::offering(ctx, plan)).await,
@@ -315,6 +300,33 @@ async fn readied(
         addressed,
         action: action.clone(),
     })
+}
+
+/// What a start would run into and does before it runs: each host port it wants that something
+/// else holds, the networks it takes away, and the volumes it copies. Nothing for any other
+/// action, which binds nothing; a rehearsal is told as a real start is.
+async fn binding(
+    ctx: &Ctx,
+    action: &Action,
+    (manifest, topology): (&lemonfiber_manifest::Manifest, &crate::topology::Topology),
+    addressed: &[String],
+) -> (
+    Vec<crate::model::ConflictReport>,
+    super::project::Sweep,
+    super::project::Copies,
+) {
+    if !starts(action) {
+        return (
+            Vec::new(),
+            super::project::Sweep::default(),
+            super::project::Copies::default(),
+        );
+    }
+    (
+        super::preflight::conflicting_ports(ctx, manifest, addressed).await,
+        super::project::swept(ctx, topology).await,
+        super::project::copies(ctx, manifest).await,
+    )
 }
 
 /// What a lifecycle command settled before anything runs.
