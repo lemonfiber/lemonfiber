@@ -106,7 +106,7 @@ async fn checked(at: &Path, http: &Arc<Fake>) -> Recorded {
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
             fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
-            pull: false,
+            fetching: None,
         },
     )
     .await;
