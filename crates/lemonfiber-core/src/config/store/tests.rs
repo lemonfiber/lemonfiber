@@ -338,13 +338,13 @@ fn every_failure_says_something_and_offers_something() {
             path: "/tmp/x/.env".into(),
             reason: "denied".to_owned(),
         },
+        Failure::Vanished {
+            path: "/tmp/x/.env".into(),
+        },
         Failure::Roots {
             path: "/tmp/x/.env".into(),
             reason: "denied".to_owned(),
             to: (1000, 1001),
-        },
-        Failure::Vanished {
-            path: "/tmp/x/.env".into(),
         },
         Failure::NotWritten {
             path: "/tmp/x/.env".into(),

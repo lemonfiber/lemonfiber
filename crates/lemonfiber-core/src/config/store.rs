@@ -36,6 +36,7 @@ use thiserror::Error;
 use super::env::{is_one_line, EnvFile};
 use crate::error::codes::config::{
     CONFIG_NOT_WRITTEN, CONFIG_NOWHERE, CONFIG_SPANS_LINES, CONFIG_TOO_NEW, CONFIG_UNREADABLE,
+    LEFT_BY_ROOT,
 };
 use crate::error::{Diagnose, Problem, Remedy, State};
 
@@ -368,7 +369,7 @@ impl Diagnose for Failure {
             .in_state(State::Guided)
             .with_detail(reason.clone()),
             Self::Roots { path, reason, to } => Problem::new(
-                CONFIG_UNREADABLE,
+                LEFT_BY_ROOT,
                 format!("Your settings at {} belong to root, so they could not be read", path.display()),
                 "Nothing has been changed. The directory they are kept in is not root's, so they can be given back to whoever it belongs to.",
                 given_back(*to, &[path.display().to_string()]),
