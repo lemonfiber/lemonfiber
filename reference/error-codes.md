@@ -354,6 +354,7 @@ that it is a fault of the stack.
 | `LIFE-18` | `UNCLAIMED_STOPPED` | error | 1 | 409 | 0.20.0 | Raised when the first start of a service the stack held back could not claim the part in front of it, and stopped it again. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-19` | `UNCLAIMED_RUNNING` | error | 1 | 500 | 0.20.0 | Raised when a part lemonfiber could not claim is still running because stopping it again failed too. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-20` | `RESTART_UNMET` | error | 1 | 409 | 0.20.0 | Raised when a restart reaches a service waiting for one whose container was never created. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-22` | `RUN_STILL_GOING` | warning | 1 | 409 | 0.20.0 | Raised when a service that runs on a schedule was still running once an operation that stops the stack for its files had waited for it. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `METRICS` — the metrics the stack's exporters are scraped for, and their dashboards
 

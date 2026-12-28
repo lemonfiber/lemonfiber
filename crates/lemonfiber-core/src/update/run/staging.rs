@@ -93,7 +93,7 @@ pub(super) async fn apply(
     // has to wait behind this one is told that word and an update is not any of the
     // Compose verbs it issues along the way.
     let claim = engine::claimed(ctx, OPERATION).await?;
-    let run = moved(ctx, manifest, &taking).await;
+    let run = moved(ctx, &claim, manifest, &taking).await;
     engine::released(claim).await;
     let Ran {
         backup,
@@ -271,8 +271,14 @@ struct Ran {
 /// Stop, capture, and move — the three that must happen in that order — then start again
 /// by name each service that ran, since a start naming none starts every one the stack
 /// declares.
-async fn moved(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> Result<Ran, Box<Problem>> {
+async fn moved(
+    ctx: &Ctx,
+    claim: &engine::Claim,
+    manifest: &Manifest,
+    taking: &[Step],
+) -> Result<Ran, Box<Problem>> {
     fetched(ctx, taking).await;
+    let _rested = crate::app::scheduled::rested(ctx, claim, OPERATION, None).await?;
     let before = engine::Containers::read(ctx).await;
     let interrupts = stopping::every(&before);
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;

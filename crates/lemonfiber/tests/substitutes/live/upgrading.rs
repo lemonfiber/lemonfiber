@@ -19,7 +19,7 @@ use lemonfiber_core::project::{FILE, LABELS};
 use serde_json::Value;
 
 use super::core::{Core, Ran};
-use super::guarding::docker;
+use super::guarding::{docker, TOOLS};
 use super::{http, ports_held, started_by, step, waited, USENET};
 
 /// The variable naming the released lemonfiber the stack is set up by.
@@ -41,6 +41,13 @@ const FENCE: &str = "-fence";
 /// What the id of what a newer copy may bring beside a service ends with after the
 /// service's: its egress, its adapter and its fence.
 const BESIDE: [&str; 3] = ["-egress", "-adapter", FENCE];
+
+/// The service a run is going of while the stack is updated.
+const ONCE: &str = "tidying";
+
+/// How many seconds that run goes for: past the reading before the update stops
+/// anything, and within what the update waits.
+const GOES_FOR: &str = "110";
 
 /// How long every container may take to run and be healthy.
 const SETTLES_WITHIN: Duration = Duration::from_secs(10 * 60);
@@ -406,13 +413,33 @@ fn behind(ran: &Ran, pointer: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// Start a container Compose would list as a run of [`ONCE`], which ends by itself.
+fn going() -> Result<String, String> {
+    docker(&[
+        "run",
+        "--detach",
+        "--rm",
+        "--network",
+        "none",
+        "--label",
+        "com.docker.compose.project=lemonfiber",
+        "--label",
+        &format!("com.docker.compose.service={ONCE}"),
+        "--label",
+        "com.docker.compose.oneoff=True",
+        TOOLS,
+        "sleep",
+        GOES_FOR,
+    ])
+}
+
 /// Bring every plugin `up` named as behind to this build's copy with an update of the
 /// stack, once it is held to naming the same ones; how long that took.
 ///
 /// # Panics
 ///
-/// Where the update names others, makes no backup, leaves one at its copy, or stops
-/// anything of a stack that ran whole.
+/// Where the update names others, makes no backup, leaves one at its copy, does not wait for
+/// a run that is going, or stops anything of a stack that ran whole.
 fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
     let read = core.run(&["update", "stack"], "");
     step(&read, "an update read");
@@ -424,12 +451,21 @@ fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
         .filter_map(Value::as_str)
         .collect();
     println!("The update asks for {approvals:?}.");
+    let run = going();
     let mut confirming = vec!["update", "stack", "--confirm"];
     for approval in &approvals {
         confirming.extend(["--approve", approval]);
     }
     let update = core.run(&confirming, "");
     step(&update, "an update of the stack");
+    assert!(
+        run.is_ok()
+            && update
+                .printed
+                .contains(&format!("waiting for a run of {ONCE} to end")),
+        "the update did not wait for {run:?}:\n{}",
+        update.printed
+    );
     let taken: BTreeSet<&str> = listed(&update, "/data/moved")
         .filter(|one| one.get("taken") == Some(&Value::Bool(true)))
         .map(|one| at(one, "/plugin"))

@@ -117,8 +117,27 @@ pub(crate) fn tail(said: &str) -> Vec<String> {
         .collect()
 }
 
+/// Where an operation that keeps `service` from running says what it is, under `directory`.
+fn note(directory: &Path, service: &str) -> PathBuf {
+    directory.join(format!("{service}.held"))
+}
+
+/// Say under `directory` that `doing`, which holds the lock of `service`, keeps it from
+/// running, and where that is said.
+pub(crate) fn noted(directory: &Path, service: &str, doing: &str) -> PathBuf {
+    let note = note(directory, service);
+    let _ = std::fs::write(&note, doing);
+    note
+}
+
+/// The operation that keeps `service` from running, where one said so under `directory`.
+pub(crate) fn kept_from(directory: &Path, service: &str) -> Option<String> {
+    std::fs::read_to_string(note(directory, service)).ok()
+}
+
 /// The lock one run of `service` holds under `directory`, or nothing where another
-/// run holds it.
+/// run or an operation holds it. What an operation that ended without taking its word back
+/// said is forgotten with it.
 ///
 /// # Errors
 ///
@@ -132,7 +151,11 @@ pub(crate) fn locked(directory: &Path, service: &str) -> std::io::Result<Option<
         .open(directory.join(format!("{service}.lock")))?;
     match file.try_lock() {
         Err(TryLockError::WouldBlock) => Ok(None),
-        locked => locked.map(|()| Some(file)).map_err(std::io::Error::from),
+        locked => {
+            locked.map_err(std::io::Error::from)?;
+            let _ = std::fs::remove_file(note(directory, service));
+            Ok(Some(file))
+        }
     }
 }
 

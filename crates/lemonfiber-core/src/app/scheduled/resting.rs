@@ -1,0 +1,175 @@
+//! Keeping every run-and-exit service from running while an operation has the stack stopped
+//! to copy or replace its files.
+//!
+//! A run is no part of what a stop stops, so one that is going goes on writing what the
+//! operation is about to read. The operation waits for it before it stops anything, by taking
+//! the lock each run holds while it goes, and keeps the locks until the stack is back: a run
+//! that falls due meanwhile finds its lock held and is looked at again the minute after.
+//!
+//! The stack's own claim is held first and a run never waits for it, so neither waits on the
+//! other. A lock belongs to the process that holds it: the machine gives it back when that
+//! process ends, however it ends.
+
+use std::fs::File;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use super::records;
+use crate::app::engine::Claim;
+use crate::app::Ctx;
+use crate::error::codes::life::RUN_STILL_GOING;
+use crate::error::{Diagnose, Problem, Remedy, State};
+use crate::ports::docker::{Container, Lifecycle};
+use crate::scheduled::kept;
+
+/// How often a run that is going is looked at again.
+const AGAIN: Duration = Duration::from_secs(1);
+
+/// How long an operation waits for the runs that are going, holding the stack: well under
+/// what the next operation waits for the stack itself.
+const PATIENCE: Duration = Duration::from_secs(120);
+
+/// Every run-and-exit service an operation reaches, kept from running until this is dropped.
+#[derive(Debug, Default)]
+pub(crate) struct Rested {
+    locks: Vec<(String, File)>,
+    notes: Vec<PathBuf>,
+}
+
+impl Rested {
+    /// Whether the lock of `service` is held.
+    fn holds(&self, service: &str) -> bool {
+        self.locks.iter().any(|(held, _)| held == service)
+    }
+}
+
+impl Drop for Rested {
+    fn drop(&mut self) {
+        for note in &self.notes {
+            let _ = std::fs::remove_file(note);
+        }
+    }
+}
+
+/// Keep each run-and-exit service from running, or each of `among` where services are named,
+/// for the operation `doing` that holds the stack and is about to stop it: once every run that
+/// is going has ended. Nothing is held for a rehearsal, or where the stack is stopped already
+/// and so starts no run.
+///
+/// # Errors
+///
+/// Where a run is still going once this has waited as long as it does, or what is installed or
+/// a lock cannot be read. Nothing was stopped, and no lock is held.
+pub(crate) async fn rested(
+    ctx: &Ctx,
+    _claim: &Claim,
+    doing: &str,
+    among: Option<&[String]>,
+) -> Result<Rested, Box<Problem>> {
+    let mut rested = Rested::default();
+    let Some(directory) = records(ctx).filter(|_| !ctx.dry_run) else {
+        return Ok(rested);
+    };
+    if listed(ctx).await.is_some_and(|held| !held.iter().any(live)) {
+        return Ok(rested);
+    }
+    let reached = |service: &String| among.is_none_or(|among| among.contains(service));
+    let register = crate::app::plugins::read(ctx)?;
+    let services: Vec<String> = crate::scheduled::of(ctx, register.installed())
+        .into_iter()
+        .map(|one| one.service)
+        .filter(reached)
+        .collect();
+    let mut waited = Duration::ZERO;
+    loop {
+        let mut going = Vec::new();
+        for service in &services {
+            if rested.holds(service) {
+                continue;
+            }
+            let locked = kept::locked(&directory, service).map_err(|why| {
+                Box::new(
+                    crate::config::store::Failure::NotWritten {
+                        path: directory.clone(),
+                        reason: why.to_string(),
+                    }
+                    .problem(),
+                )
+            })?;
+            match locked {
+                Some(lock) => {
+                    rested.notes.push(kept::noted(&directory, service, doing));
+                    rested.locks.push((service.clone(), lock));
+                }
+                None => going.push(service.clone()),
+            }
+        }
+        let containers: Vec<Container> = listed(ctx)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|one| one.one_off && live(one) && reached(&one.service))
+            .collect();
+        going.extend(containers.iter().map(|one| one.service.clone()));
+        going.sort();
+        going.dedup();
+        if going.is_empty() {
+            return Ok(rested);
+        }
+        if waited >= PATIENCE {
+            return Err(Box::new(still_going(doing, &going, &containers)));
+        }
+        if waited.is_zero() {
+            ctx.narrator.say(&waiting(doing, &going)).await;
+        }
+        tokio::time::sleep(AGAIN).await;
+        waited = waited.saturating_add(AGAIN);
+    }
+}
+
+/// Every container of the project as the engine lists it, or nothing where it cannot say.
+async fn listed(ctx: &Ctx) -> Option<Vec<Container>> {
+    ctx.seams.engine.list(&ctx.settings.project).await.ok()
+}
+
+/// Whether `container` may still be writing.
+fn live(container: &Container) -> bool {
+    matches!(
+        container.lifecycle,
+        Lifecycle::Running | Lifecycle::Paused | Lifecycle::Restarting
+    )
+}
+
+/// What is said while `doing` waits for the runs of `going` to end.
+fn waiting(doing: &str, going: &[String]) -> String {
+    format!(
+        "waiting for a run of {} to end before anything stops for: {doing}",
+        going.join(", ")
+    )
+}
+
+/// The refusal of `doing` for the runs of `going` that did not end in time, the engine
+/// holding `containers` of them.
+fn still_going(doing: &str, going: &[String], containers: &[Container]) -> Problem {
+    let refused = Problem::new(
+        RUN_STILL_GOING,
+        format!("A run of {} is still going", going.join(", ")),
+        format!(
+            "It may be writing files this would copy or replace, and a stop of the stack does \
+             not stop it. This waited {} seconds for it to end and then stopped nothing and \
+             changed nothing: {doing}.",
+            PATIENCE.as_secs()
+        ),
+        Remedy::new("Try again once the run has ended; the stack's status says whether it has")
+            .with_detail("lemonfiber status"),
+    )
+    .in_state(State::Guided);
+    let ids: Vec<&str> = containers.iter().map(|one| one.id.as_str()).collect();
+    if ids.is_empty() {
+        return refused;
+    }
+    refused.or_try(
+        Remedy::new("If it never ends, stop its container yourself")
+            .with_detail(format!("docker stop {}", ids.join(" "))),
+    )
+}
