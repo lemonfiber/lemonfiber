@@ -1004,7 +1004,7 @@
           "remedies": {
             "description": "What to do about it, most likely first.",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Remedy"
             },
             "type": "array"
           },
@@ -1144,7 +1144,7 @@
           "remedies": {
             "description": "What to do about it, most likely first. An alert that says what happened\nand not what to do is a notification, which is a different and worse thing.",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Remedy"
             },
             "type": "array"
           },
@@ -10869,11 +10869,16 @@
           "rehearsed": {
             "description": "Whether it only said where it would have written.",
             "type": "boolean"
+          },
+          "unreplaced": {
+            "description": "What can still be in it, as every surface says it.",
+            "type": "string"
           }
         },
         "required": [
           "path",
-          "rehearsed"
+          "rehearsed",
+          "unreplaced"
         ],
         "type": "object"
       },
@@ -25840,6 +25845,10 @@
             },
             "type": "array"
           },
+          "unreplaced": {
+            "description": "What can still be in the bundle, as every surface says it before one is made and once\nit is.",
+            "type": "string"
+          },
           "window": {
             "description": "How much of the logs was taken, said as it would be said aloud.",
             "type": "string"
@@ -25848,7 +25857,8 @@
         "required": [
           "window",
           "filenames",
-          "revealed"
+          "revealed",
+          "unreplaced"
         ],
         "type": "object"
       },

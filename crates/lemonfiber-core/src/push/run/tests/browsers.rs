@@ -167,6 +167,7 @@ async fn a_browser_already_registered_is_not_woken_once_browsers_are_not() {
 
 #[tokio::test]
 async fn what_a_wake_said_is_read_back_by_whoever_registered_it_for_a_day() {
+    const SENT: &str = "sonarr: Something needs attention. The console says what: lemonfiber ui";
     let (ctx, distributor) = browsing("push-wake-read", false);
     assert!(asked(&ctx, registering("pixel", "https://push.example/a")).is_ok());
     let ctx = Arc::new(ctx);
@@ -189,10 +190,16 @@ async fn what_a_wake_said_is_read_back_by_whoever_registered_it_for_a_day() {
     let operators = read(&ctx, None);
     assert!(
         matches!(&operators, Ok(Outcome::Wake(wake))
-            if wake.id == id && wake.title == "lemonfiber" && wake.says == onset.said()
+            if wake.id == id && wake.title == "lemonfiber" && wake.says == SENT
                 && wake.sent.seconds() == NOW),
         "{operators:?}"
     );
+    let kept = crate::push::run::kept_at(&ctx)
+        .ok()
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .unwrap_or_default();
+    assert!(kept.contains(SENT), "{kept}");
+    assert!(!kept.contains(&onset.summary), "{kept}");
     assert_eq!(
         read(&ctx, Some("ada")).err().map(|problem| problem.code),
         Some(NO_WAKE_TO_READ)

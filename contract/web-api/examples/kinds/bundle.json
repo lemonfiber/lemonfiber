@@ -36,6 +36,7 @@
       "terms": {
         "filenames": false,
         "revealed": [],
+        "unreplaced": "In service logs, and in what the checks quote, only what looks like a password or a key is replaced. A password that nothing marks as one stays, and so do titles, names of people and devices, and addresses. Read all of it before you share it.",
         "window": "the last 200 lines of each service"
       }
     },
