@@ -1,7 +1,7 @@
 //! Capturing a configuration to a backup archive.
 //!
 //! The decision of what a capture holds is [`crate::backup`]'s, and pure; this is
-//! the executor that carries it out, driving the [`Archive`] port in the order a
+//! the executor that carries it out, driving the [`Archive`](crate::archive::Archive) port in the order a
 //! safe capture needs: measure the room first and refuse where it would not fit,
 //! then write, then prune the surplus. Retention is deliberately the last and
 //! weakest step — a capture that succeeded is not undone because an old archive
