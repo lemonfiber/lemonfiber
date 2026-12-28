@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""lemonfiber as the proof asks it, made up; only what it hands the real adapter is real."""
+import hashlib, json, os, pathlib, socket, ssl, sys, time, urllib.request
+state = pathlib.Path(os.environ["REHEARSAL"])
+root = pathlib.Path(os.environ["PROOF_ROOT"])
+args = sys.argv[1:]
+def say(data, code=0, out=sys.stdout): print(json.dumps({"api_version": 1, "kind": "made-up", "data": data}), file=out); sys.exit(code)
+if args == ["--version"]: print("lemonfiber made up"); sys.exit()
+line = [a for a in args if a != "--json"]
+while "--config-dir" in line or "--data-dir" in line:
+    at = line.index("--config-dir" if "--config-dir" in line else "--data-dir"); del line[at:at + 2]
+word = " ".join(line)
+def provision():
+    der = ssl.PEM_cert_to_DER_cert((state / "cert.pem").read_text())
+    boards = [{"name": "stack", "title": "Stack", "panels": [{"title": n, "query": n} for n in ("up", "scrape_duration_seconds")]},
+              {"name": "gatus", "title": "gatus", "panels": [{"title": n, "query": n} for n in ("gatus_results_total", "gatus_results_duration_seconds", "gatus_results_endpoint_success")]}]
+    body = {"provisioning": {"dashboards": boards, "dry_run": False, "datasource": {"address": "https://host.docker.internal:28765/api/metrics/query",
+            "key": (state / "key").read_text(), "pin": hashlib.sha256(der).hexdigest()}}}
+    asked = urllib.request.Request("http://127.0.0.1:28080/lemonfiber/metrics.render/v1/provision", json.dumps(body).encode(),
+                                   {"Content-Type": "application/json", "Authorization": "Bearer " + (state / "adapter.key").read_text()})
+    try:
+        with urllib.request.urlopen(asked, timeout=60) as answer: return answer.read().decode()
+    except urllib.error.HTTPError as why: sys.exit(f"the adapter answered {why.code}: {why.read().decode()}")
+if word.startswith("setup"):
+    (root / "config/secrets.json").write_text(json.dumps({one: (state / one).read_text() for one in ("key", "adapter.key", "password")}))
+    (root / "data/stack-listener.json").write_text(json.dumps({"port": 28765})); say({"outcome": "applied"})
+if word == "metrics scrape": time.sleep(36000)
+if word.startswith("ui"):
+    s = socket.create_server(("127.0.0.1", 48800))
+    while True: s.accept()[0].close()
+if word == "metrics regenerate": print(provision(), file=sys.stderr); say({"state": "healthy", "proof": {"state": "proven"}, "targets": [{"service": "gatus", "state": "up"}]})
+if word == "metrics show": say({"state": "healthy", "targets": [{"service": "gatus", "state": "up"}]})
+if word.startswith("credentials --reveal grafana:admin-password"):
+    say({"credentials": [], "revealed": {"name": "Grafana's administrator password", "value": (state / "password").read_text() if "--confirm" in line else None, "warning": "made up"}})
+if word.startswith("credentials revoke grafana core"): (state / "closed").touch(); say({})
+if word.startswith("credentials grant grafana core"): (state / "closed").unlink(missing_ok=True); say({})
+if word == "plugin install grafana": say({"offer": "made-up", "approval": "core@grafana"})
+if word.startswith("plugin install grafana --offer") and "--approve" not in line: say({"code": "PLUGIN-58"}, 1, sys.stderr)
+if word.startswith("plugin install grafana --offer"):
+    (state / "installed").touch(); say({"core": {"wirings": []}})
+say({})

@@ -66,9 +66,49 @@ jobs:
           path: target/release/lemonfiber
           retention-days: 3
 
+  rehearsal:
+    needs: settings
+    if: needs.settings.outputs.real == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber-plugins/grafana
+          ref: 28826a86620e9485623fa9c3a943113ac80ad779
+          path: plugin
+          persist-credentials: false
+      - name: The proof's own steps, on the real Grafana and adapter with lemonfiber made up
+        run: |
+          set -euo pipefail
+          sudo install -d -o "$(id -u)" -g "$(id -g)" "$PROOF_ROOT"
+          mapfile -t images < <(python3 -I -c 'import tomllib
+          for one in tomllib.load(open("plugin/plugin.toml", "rb"))["service"]: print(one["image"] + "@" + one["digest"])')
+          [ "${#images[@]}" = 2 ]
+          live/rehearsal/run.sh "${images[0]}" "${images[1]}" plugin
+      - name: What it leaves behind, without a secret
+        if: always()
+        run: |
+          mkdir -p out
+          cp "$RUNNER_TEMP/proof.log" out/ 2>/dev/null || true
+          cp -R "$PROOF_ROOT/shots/." out/ 2>/dev/null || true
+          code=0; python3 -I live/leaks.py "$PROOF_ROOT" out || code=$?
+          if [ "$code" != 0 ] && [ "$code" != 3 ]; then rm -rf out; fi
+          exit "$code"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: grafana-rehearsal
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
   proof:
-    needs: [settings, build]
-    if: always() && needs.settings.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    needs: [settings, build, rehearsal]
+    if: always() && needs.settings.result == 'success' && (needs.rehearsal.result == 'success' || needs.settings.outputs.real != 'true') && (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: ${{ needs.settings.outputs.real == 'true' && 240 || 10 }}
     continue-on-error: ${{ needs.settings.outputs.real != 'true' }}

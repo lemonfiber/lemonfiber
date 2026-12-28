@@ -74,7 +74,7 @@ def ran(*args, typed="", quiet=False):
     if "--reveal" not in args:
         lines = [one for one in (out.stdout + out.stderr).splitlines() if '"kind":"pull"' not in one]
         kept("lemonfiber.log", f"{time.strftime('%H:%M:%S')} $ lemonfiber {' '.join(args)} -> {out.returncode}\n" + "\n".join(lines) + "\n\n", "a")
-    if out.returncode and not quiet:
+    if out.returncode and (not quiet or not said):
         lines = [one for one in (out.stdout + out.stderr).splitlines() if '"kind":"pull"' not in one]
         print(withheld("\n".join(lines)[-3000:]))
     return out.returncode, said
@@ -227,11 +227,11 @@ held("the pipeline is generated and proved", regenerated())
 shown = ran("metrics", "show", quiet=True)[1] or [{}]
 print(json.dumps(shown[0].get("data", shown[0]), indent=1)[:5000])
 
-code, said = ran("credentials", "--reveal", "grafana:admin-password", typed="y\n", quiet=True)
-values = [one for one in under(said, "value") if isinstance(one, str)]
-password = values[0] if values else None
+code, said = ran("credentials", "--reveal", "grafana:admin-password", "--confirm", quiet=True)
+shown_one = next((one for one in under(said, "revealed") if isinstance(one, dict)), {})
+password = shown_one.get("value")
 HELD.extend(one for one in [password] if one)
-held("lemonfiber holds an administrator's password", bool(password))
+held("lemonfiber holds an administrator's password", bool(password), "" if password else (code, shown_one.get("name"), shown_one.get("warning")))
 published = [line.split("-> ")[1] for name in docker("ps", "--format", "{{.Names}}").splitlines() if name.startswith("lemonfiber-grafana-")
              for line in docker("port", name).splitlines() if line.startswith("3000/tcp")]
 BASE = "http://" + (published[0].replace("0.0.0.0", "127.0.0.1").replace("[::]", "127.0.0.1") if published else "127.0.0.1:13000")

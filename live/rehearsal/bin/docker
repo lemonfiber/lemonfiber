@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""Docker as the proof asks it, on this rehearsal's containers alone."""
+import os, pathlib, subprocess, sys
+REAL = "/usr/bin/docker"
+INSTALLED = (pathlib.Path(os.environ["REHEARSAL"]) / "installed").exists()
+MINE = {"lemonfiber-grafana-1": "gfreh-grafana", "lemonfiber-grafana-adapter-1": "gfreh-adapter"}
+args = sys.argv[1:]
+if args[0] == "ps":
+    if "status=restarting" in args: sys.exit()
+    print("\n".join([*(MINE if INSTALLED else []), "lemonfiber-gatus-1"])); sys.exit()
+if args[0] == "port":
+    if args[1] == "lemonfiber-gatus-1": print("127.0.0.1:28766")
+    elif args[1] == "lemonfiber-grafana-1": print("3000/tcp -> 127.0.0.1:23000")
+    sys.exit()
+if args[0] in ("exec", "inspect", "logs") and not any(a in MINE for a in args): sys.exit(1)
+if args[0] not in ("exec", "inspect", "logs", "run"): sys.exit(f"this rehearsal does not pass {args[0]} on")
+sys.exit(subprocess.run([REAL, *(MINE.get(a, a) for a in args)]).returncode)
