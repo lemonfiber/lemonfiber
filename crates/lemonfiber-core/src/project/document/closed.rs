@@ -89,10 +89,10 @@ fn published_here(entry: &mut Value) {
     };
     let mut own: Vec<Value> = Vec::new();
     for port in ports.iter().filter_map(Value::as_str) {
-        let mut parts = port.rsplitn(3, ':');
+        let mut read = port.rsplitn(3, ':');
         let (inside, host) = (
-            parts.next().unwrap_or_default(),
-            parts.next().unwrap_or_default(),
+            read.next().unwrap_or_default(),
+            read.next().unwrap_or_default(),
         );
         let port = Value::from(format!("{LOOPBACK}:{host}:{inside}"));
         if !own.contains(&port) {
