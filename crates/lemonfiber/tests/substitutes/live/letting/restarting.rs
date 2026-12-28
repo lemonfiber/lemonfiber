@@ -344,3 +344,174 @@ impl Asked {
 fn kept_from(network: &Network, name: &str, open: bool) -> bool {
     network.container != "beside" && !(open && name == "core")
 }
+
+/// The fence of the adapter made to wait before it puts its rules in place.
+const SLOW: &str = r#"services:
+  songs-adapter-fence:
+    entrypoint: ["/bin/sh", "-c", "sleep 5; exec /sbin/tini -- /usr/local/bin/fence \"$$@\"", "fence"]
+"#;
+
+/// The adapter and its fence created again, the fence slow where `slow`.
+fn created(root: &Path, slow: bool) {
+    let stack = root.join("data").join("lemonfiber").join("stack");
+    let file = root.join("slow.yml");
+    assert!(std::fs::write(&file, SLOW).is_ok());
+    let at = |name: &str| stack.join(name).to_string_lossy().into_owned();
+    let mut asked: Vec<String> = [
+        "compose",
+        "--project-name",
+        "lemonfiber",
+        "--project-directory",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    asked.push(stack.to_string_lossy().into_owned());
+    for name in ["compose.generated.yml", "compose.labels.yml"] {
+        asked.extend(["--file".to_owned(), at(name)]);
+    }
+    if slow {
+        asked.extend(["--file".to_owned(), file.to_string_lossy().into_owned()]);
+    }
+    asked.extend(
+        [
+            "up",
+            "--detach",
+            "--force-recreate",
+            "--no-deps",
+            FENCE,
+            ADAPTER,
+        ]
+        .map(str::to_owned),
+    );
+    let asked: Vec<&str> = asked.iter().map(String::as_str).collect();
+    println!("created again, slow {slow}: {:?}", docker(&asked));
+    let healthy = waited_every(WITHIN, LOOKING, || {
+        container(FENCE).is_some_and(|id| {
+            docker(&["inspect", "--format", "{{.State.Health.Status}}", &id])
+                .is_ok_and(|said| said == "healthy")
+        }) && container(ADAPTER).is_some()
+    });
+    println!("both run and the fence is healthy: {healthy}");
+}
+
+/// End the first process of the container of `service` as a crash does.
+fn crashed(service: &str) {
+    let pid = container(service)
+        .and_then(|id| docker(&["inspect", "--format", "{{.State.Pid}}", &id]).ok())
+        .unwrap_or_default();
+    let ended = Command::new("sudo")
+        .args(["-n", "kill", "-9", &pid])
+        .status();
+    println!("crashed {service} at {pid}: {ended:?}");
+}
+
+/// The network each of the two runs in, as the engine and the kernel have it.
+fn joined() -> String {
+    [ADAPTER, FENCE]
+        .map(|service| {
+            let state = docker(&[
+                "ps",
+                "--all",
+                "--filter",
+                &format!("label=com.docker.compose.service={service}"),
+                "--format",
+                "{{.ID}} {{.Status}}",
+            ]);
+            let pid = container(service)
+                .and_then(|id| docker(&["inspect", "--format", "{{.State.Pid}}", &id]).ok())
+                .unwrap_or_default();
+            let network = Command::new("sudo")
+                .args(["-n", "readlink", &format!("/proc/{pid}/ns/net")])
+                .output()
+                .map(|said| String::from_utf8_lossy(&said.stdout).trim().to_owned());
+            format!("{service}: {state:?} {network:?}")
+        })
+        .join("\n")
+}
+
+/// Every network of the fence, with how it is made.
+fn networks() -> String {
+    let named = container(FENCE)
+        .and_then(|id| {
+            docker(&[
+                "inspect",
+                "--format",
+                "{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}",
+                &id,
+            ])
+            .ok()
+        })
+        .unwrap_or_default();
+    named
+        .split_whitespace()
+        .map(|name| {
+            docker(&[
+                "network",
+                "inspect",
+                "--format",
+                "{{.Name}} internal={{.Internal}} {{json .Options}}",
+                name,
+            ])
+            .unwrap_or_else(|why| why)
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// What the adapter reaches where its fence is slow, over each way the two start again.
+pub(super) fn slowed(core: &Core, root: &Path, reached: &Reached) {
+    println!("==== networks while approved ====\n{}", networks());
+    let seen = |when: &str, slow: bool, act: &dyn Fn()| {
+        created(root, slow);
+        println!("==== {when}: before ====\n{}", joined());
+        let asking = Asking::begun(root, reached);
+        act();
+        std::thread::sleep(Duration::from_secs(12));
+        let _ = waited_every(Duration::from_secs(60), LOOKING, || {
+            container(ADAPTER).is_some()
+        });
+        std::thread::sleep(Duration::from_secs(10));
+        println!("==== {when}: after ====\n{}\n{}", joined(), stood());
+        let asked = asking.ended();
+        println!(
+            "==== {when}: opened ====\n{}\nfaults {:#?}",
+            asked.opened(true),
+            asked.faults(true)
+        );
+    };
+    let engine = || {
+        let again = Command::new("sudo")
+            .args(["-n", "systemctl", "restart", "docker"])
+            .status();
+        println!("engine restarted: {again:?}");
+    };
+    let fence = || {
+        println!(
+            "{:?}",
+            docker(&["restart", &container(FENCE).unwrap_or_default()])
+        );
+    };
+    seen("A slow fence, engine restarted", true, &engine);
+    seen("B slow fence restarted alone", true, &fence);
+    seen("C slow fence crashed", true, &|| crashed(FENCE));
+    seen("D slow fence and adapter crashed", true, &|| {
+        crashed(FENCE);
+        crashed(ADAPTER);
+    });
+    seen("E slow fence, adapter crashed alone", true, &|| {
+        crashed(ADAPTER)
+    });
+    seen("F fence as it is, crashed", false, &|| crashed(FENCE));
+    seen("G fence as it is, both crashed", false, &|| {
+        crashed(FENCE);
+        crashed(ADAPTER);
+    });
+    created(root, false);
+    println!(
+        "{}",
+        core.agreed(&["credentials", "revoke", super::PLUGIN, "core"])
+            .printed
+            .len()
+    );
+    println!("==== networks once revoked ====\n{}", networks());
+}

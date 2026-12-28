@@ -99,6 +99,10 @@ pub fn run(root: &Path, tree: &Path) {
     let _listening = core.running(&["metrics", "scrape"]);
     let reached = opened(taken);
     only_the_core(&reached, "once installed");
+    if std::env::var_os("LET_THROUGH_SLOW").is_some() {
+        restarting::slowed(&core, root, &reached);
+        return;
+    }
     step(&core.run(&["seed"], ""), "seed");
     only_the_core(&reached, "once seeded");
     let mut faults =
