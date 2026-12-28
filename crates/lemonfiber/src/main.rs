@@ -227,10 +227,7 @@ const fn spaced(agreement: Option<String>, only: Vec<String>) -> Command {
 }
 
 fn main() -> ExitCode {
-    match tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-    {
+    match tokio::runtime::Runtime::new() {
         Ok(runtime) => ending::ended(runtime, Box::pin(run()), ending::LET_GO),
         Err(why) => {
             complain!("error: lemonfiber could not start: {why}");
