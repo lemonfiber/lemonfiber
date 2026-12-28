@@ -28,7 +28,7 @@ pub(crate) use staging::OPERATION;
 use lemonfiber_manifest::Manifest;
 use serde::Serialize;
 
-use crate::error::{Diagnose, Problem, Remedy, State};
+use crate::error::{Code, Diagnose, Problem, Remedy, State};
 use crate::migration::{pins, Ours};
 use crate::model::StackEdit;
 use crate::plural::s;
@@ -39,6 +39,10 @@ use crate::app::{Ctx, Waiting};
 use crate::error::codes::update::{
     BACKUP_NOT_MADE, CAPTURE_LEFT_IT_DOWN, NOT_CHECKED, NO_SUCH_SERVICE, STILL_TRANSFERRING,
 };
+
+/// Each refusal of an update a client branches on by its code, beside the one for an offer that
+/// has moved.
+pub const REFUSALS: [Code; 1] = [STILL_TRANSFERRING];
 
 /// What was asked of an update.
 #[derive(Debug, Clone, PartialEq, Eq)]

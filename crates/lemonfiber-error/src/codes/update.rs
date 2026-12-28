@@ -21,10 +21,11 @@ codes! {
         remedy: "Name one of the services the stack declares; the message lists them.",
         household: fault,
     }
-    /// Raised when transfers are still in flight and the run was not asked to wait.
+    /// Raised when transfers are still in flight and the run was told neither to wait nor to
+    /// interrupt them.
     STILL_TRANSFERRING = "UPDATE-3" {
         severity: Warning,
-        status: 500,
+        status: 409,
         since: "0.14.0",
         meaning: "Something is still coming down, and the run was not told what to do about it. \
             Updating stops the download clients, and what is part-way down does not always \
