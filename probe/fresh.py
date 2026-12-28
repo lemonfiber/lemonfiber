@@ -1,4 +1,3 @@
-import http.cookiejar
 exec(open("probe/restored.py").read().split('(ROOT / "media").mkdir')[0])
 gateway = subprocess.check_output(["docker", "network", "inspect", "bridge", "--format", "{{range .IPAM.Config}}{{.Gateway}} {{end}}"], text=True).split()[0]
 DOOR, ROUNDS = f"http://{gateway}:8096", 6
@@ -16,13 +15,13 @@ def cleared():
         if found: subprocess.run(["docker", kind, "rm", "-f", *found], capture_output=True)
     subprocess.run(["sudo", "rm", "-rf", str(ROOT)], check=True)
 def polling(stop, counted):
-    jar = urllib.request.build_opener(urllib.request.HTTPSHandler(context=BARE), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     base = "https://127.0.0.1:8765"
-    asked = urllib.request.Request(base + "/api/session", method="POST", data=json.dumps({"password": OLD}).encode(), headers={"Content-Type": "application/json"})
-    try: jar.open(asked, timeout=20).read()
-    except OSError as why: counted[f"sign-in: {why}"] = 1; return
+    status, said = http(base + "/api/session", "POST", {"password": OLD})
+    token = next((v for n in walk(said) if isinstance(n, dict) for k, v in n.items() if k in ("token", "session") and isinstance(v, str)), None)
+    if not token: counted[f"sign-in {status} without a token: {sorted(said) if isinstance(said, dict) else said}"] = 1; return
     while not stop.is_set():
-        try: said = str(jar.open(base + "/api/playing", timeout=30).status)
+        asked = urllib.request.Request(base + "/api/playing", headers={"X-Lemonfiber-Token": token})
+        try: said = str(urllib.request.urlopen(asked, timeout=30, context=BARE).status)
         except OSError as why: said = str(why)
         counted[said] = counted.get(said, 0) + 1
         time.sleep(0.2)
