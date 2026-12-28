@@ -483,7 +483,7 @@ async fn a_source_whose_accounts_are_held_elsewhere_offers_no_password() {
     for (operation, response) in [
         (
             "whoever",
-            r#"{"status": 500, "json": {"type": "unsupported", "detail": "no"}}"#,
+            r#"{"status": 500, "headers": {"content-type": "application/problem+json"}, "json": {"type": "unsupported", "detail": "no"}}"#,
         ),
         ("claim", r#"{"status": 200, "json": true}"#),
     ] {

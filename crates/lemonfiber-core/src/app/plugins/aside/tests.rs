@@ -32,11 +32,13 @@ fn a_secret_in_a_services_environment_is_read_by_it() {
     assert_eq!(read(&reader), 1);
 }
 
-/// Something in the way of the directory an update keeps the version in refuses the update,
-/// and is not followed.
+/// Where the directory an update keeps the version in cannot be made the update is refused,
+/// and a link in its place is taken away rather than followed.
 #[cfg(unix)]
 #[test]
 fn an_update_whose_directory_cannot_be_made_does_not_begin() {
+    use std::os::unix::fs::PermissionsExt as _;
+
     let env_file = crate::test_support::env_at("aside-in-the-way", "a-password");
     let ctx = crate::test_support::a_context()
         .settings(crate::config::Settings {
@@ -48,8 +50,8 @@ fn an_update_whose_directory_cannot_be_made_does_not_begin() {
         .build();
     let root = super::root(&ctx).unwrap_or_default();
     assert!(std::fs::create_dir_all(&root).is_ok());
-    let elsewhere = root.join("elsewhere");
-    assert!(std::os::unix::fs::symlink(&elsewhere, root.join("komga.coming")).is_ok());
+    let mode = |mode| std::fs::set_permissions(&root, std::fs::Permissions::from_mode(mode));
+    assert!(mode(0o500).is_ok());
 
     let refused = begun(&ctx, "komga").err();
 
@@ -57,5 +59,15 @@ fn an_update_whose_directory_cannot_be_made_does_not_begin() {
         refused.map(|why| why.code.to_string()).as_deref(),
         Some("CONFIG-2")
     );
-    assert!(!elsewhere.exists());
+
+    assert!(mode(0o700).is_ok());
+    let (elsewhere, coming) = (root.join("elsewhere"), root.join("komga.coming"));
+    assert!(std::fs::create_dir_all(&elsewhere).is_ok());
+    assert!(std::fs::write(elsewhere.join("mine"), "kept").is_ok());
+    assert!(std::os::unix::fs::symlink(&elsewhere, &coming).is_ok());
+
+    assert!(begun(&ctx, "komga").is_ok());
+
+    assert!(!coming.is_symlink() && coming.is_dir());
+    assert!(elsewhere.join("mine").exists());
 }
