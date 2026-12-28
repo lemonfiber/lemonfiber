@@ -92,7 +92,7 @@ async fn administered(
         OnRecord::Neither
     } else {
         server.recorded_password(ctx)?;
-        if ctx.by_itself && crate::app::targets::last_refused(ctx, setting) {
+        if ctx.asker.is_nobody() && crate::app::targets::last_refused(ctx, setting) {
             OnRecord::Refused
         } else {
             OnRecord::Nothing
