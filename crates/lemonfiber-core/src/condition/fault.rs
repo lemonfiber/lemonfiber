@@ -31,7 +31,7 @@ fn withheld(text: &str) -> String {
 }
 
 /// A remedy as it is safe to keep and to send.
-fn offered(remedy: Remedy) -> Remedy {
+fn offered(remedy: &Remedy) -> Remedy {
     Remedy {
         action: withheld(&remedy.action),
         detail: remedy.detail.as_deref().map(withheld),
@@ -106,7 +106,7 @@ impl Fault {
             severity,
             summary: withheld(summary),
             meaning: withheld(meaning),
-            remedies: vec![offered(remedy.into())],
+            remedies: vec![offered(&remedy.into())],
             caused_by: None,
             exit: None,
         }
@@ -120,7 +120,7 @@ impl Fault {
             severity: problem.severity,
             summary: withheld(&problem.summary),
             meaning: withheld(&problem.meaning),
-            remedies: problem.remedies.iter().cloned().map(offered).collect(),
+            remedies: problem.remedies.iter().map(offered).collect(),
             caused_by: None,
             exit: None,
         }
@@ -129,7 +129,7 @@ impl Fault {
     /// A further thing to try, after the ones already offered.
     #[must_use]
     pub fn or_else(mut self, remedy: impl Into<Remedy>) -> Self {
-        self.remedies.push(offered(remedy.into()));
+        self.remedies.push(offered(&remedy.into()));
         self
     }
 
