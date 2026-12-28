@@ -39,7 +39,9 @@ pub(super) fn new(here: &OwnedFd, name: &OsStr, mode: u32) -> rustix::io::Result
         | OFlags::NONBLOCK
         | OFlags::CLOEXEC;
     let file = openat(here, name, flags, permitted(mode))?;
-    inherited(&file, here).inspect_err(|_| drop(unlinkat(here, name, AtFlags::empty())))?;
+    inherited(&file, here).inspect_err(|_| {
+        let _ = unlinkat(here, name, AtFlags::empty());
+    })?;
     Ok(File::from(file))
 }
 
@@ -56,7 +58,9 @@ pub(super) fn put(
     file.write_all(contents)
         .and_then(|()| file.sync_all())
         .and_then(|()| renameat(here, staging, here, name).map_err(io::Error::from))
-        .inspect_err(|_| drop(unlinkat(here, staging, AtFlags::empty())))?;
+        .inspect_err(|_| {
+            let _ = unlinkat(here, staging, AtFlags::empty());
+        })?;
     let _ = fsync(here);
     Ok(())
 }

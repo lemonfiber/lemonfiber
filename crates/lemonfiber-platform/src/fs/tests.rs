@@ -414,11 +414,10 @@ fn a_link_at_the_staging_name_is_never_created_through() {
     );
 }
 
-/// Root for a file of four bytes and for a directory with nothing in it, and somebody else
-/// for the rest.
+/// Root for a file of four bytes, somebody else for the rest, and nobody known for a link.
 fn four_bytes_are_roots(meta: &std::fs::Metadata) -> Option<super::Owned> {
     let root = meta.is_file() && meta.len() == 4;
-    Some(super::Owned {
+    (!meta.is_symlink()).then_some(super::Owned {
         uid: if root { 0 } else { 1000 },
         gid: if root { 0 } else { 1001 },
         mode: OWNER_FILE,
