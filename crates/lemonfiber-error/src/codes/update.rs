@@ -26,12 +26,12 @@ codes! {
         severity: Warning,
         status: 500,
         since: "0.14.0",
-        meaning: "Something is still coming down, and the run was not asked to wait. Updating \
-            stops the download clients, and what is part-way down does not always resume where \
-            it left off — so a run that would interrupt one is refused rather than carried out. \
-            Nothing was changed.",
-        remedy: "Let them finish with lemonfiber update stack --confirm --wait, or wait and \
-            ask again.",
+        meaning: "Something is still coming down, and the run was not told what to do about it. \
+            Updating stops the download clients, and what is part-way down does not always \
+            resume where it left off — so a run that says nothing is refused rather than \
+            carried out. Nothing was changed.",
+        remedy: "Let them finish first with lemonfiber update stack --confirm --wait, or \
+            interrupt them with lemonfiber update stack --confirm --interrupt.",
         household: fault,
     }
     /// Raised when the stack came down for a backup that was not made, and something of it

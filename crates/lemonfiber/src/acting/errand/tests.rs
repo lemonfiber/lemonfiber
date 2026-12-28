@@ -262,6 +262,7 @@ fn an_update(coming: &[&str]) -> Outcome {
         state: lemonfiber_core::update::State::UpdatesAvailable,
         changes: Vec::new(),
         in_flight: coming.iter().map(|one| (*one).to_owned()).collect(),
+        interrupted: Vec::new(),
         confirmed: false,
         backup: None,
         stack_edits: Vec::new(),
@@ -310,7 +311,8 @@ fn an_update_with_nothing_coming_down_asks_nobody_to_wait_for_it() {
 }
 
 /// And one that would interrupt a transfer offers the wait, in the sentence the
-/// yes is given to — which is the only way this screen can reach it.
+/// yes is given to — which is the only way this screen can reach it. What is shown
+/// above it names the command that interrupts the transfer instead.
 #[test]
 fn an_update_that_would_interrupt_a_transfer_carries_the_wait_it_was_agreed_to_with() {
     let errand = sending("update");
@@ -327,6 +329,11 @@ fn an_update_that_would_interrupt_a_transfer_carries_the_wait_it_was_agreed_to_w
             if given.asked().wait == Waiting::ForTheDownloads
                 && given.said().contains("finish")),
         "the wait was not carried into what the yes sends"
+    );
+    let shown = crate::render::shaped(&an_update(&["Ubuntu.iso"])).text();
+    assert!(
+        shown.contains("lemonfiber update stack --confirm --interrupt"),
+        "the screen does not name the command that interrupts the transfer"
     );
 }
 

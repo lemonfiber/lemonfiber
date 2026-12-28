@@ -67,6 +67,13 @@
         "type": "string"
       }
     },
+    "interrupted": {
+      "description": "Each download the run interrupted, as it was asked to, named as `in_flight` names\none.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "left_stopped": {
       "description": "Each service the run had to start and stopped again, since it did not run before.",
       "type": "array",

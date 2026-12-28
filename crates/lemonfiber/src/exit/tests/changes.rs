@@ -206,6 +206,7 @@ fn moved(
             state,
             changes: Vec::new(),
             in_flight: Vec::new(),
+            interrupted: Vec::new(),
             confirmed: true,
             backup: None,
             stack_edits: Vec::new(),

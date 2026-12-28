@@ -60,6 +60,12 @@
       ],
       "required": true
     },
+    "interrupted": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "left_stopped": {
       "type": [
         "array[string]"

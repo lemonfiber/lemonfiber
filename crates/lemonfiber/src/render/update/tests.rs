@@ -25,6 +25,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         state: lemonfiber_core::update::state(&changes, &applied),
         changes,
         in_flight: Vec::new(),
+        interrupted: Vec::new(),
         confirmed,
         backup: confirmed.then(|| "/tmp/one.tar.gz".to_owned()),
         stack_edits: Vec::new(),
@@ -158,6 +159,20 @@ fn what_is_still_coming_down_is_named_with_the_way_to_let_it_finish() {
     let said = update(&waiting).text();
     assert!(said.contains("Ubuntu.iso (94%)"), "{said}");
     assert!(said.contains("--confirm --wait"), "{said}");
+    assert!(said.contains("--confirm --interrupt"), "{said}");
+}
+
+/// A run that interrupted downloads names each, and no way to let one finish that is over.
+#[test]
+fn what_a_run_interrupted_is_named_after_it() {
+    let taken = change(Jump::Patch, false);
+    let applied = vec![Applied::ended(&taken, Ending::Updated, None)];
+    let mut run = report(vec![taken], applied, true);
+    run.interrupted = vec!["Ubuntu.iso (94%)".to_owned()];
+    let said = update(&run).text();
+    assert!(said.contains("Interrupted, and not certain"), "{said}");
+    assert!(said.contains("Ubuntu.iso (94%)"), "{said}");
+    assert!(!said.contains("--wait"), "{said}");
 }
 
 #[test]

@@ -462,6 +462,9 @@ pub enum UpdateCommand {
         /// Let anything still downloading finish before the services are stopped.
         #[arg(long)]
         wait: bool,
+        /// Interrupt anything still downloading, rather than being refused over it.
+        #[arg(long, conflicts_with = "wait")]
+        interrupt: bool,
         /// The offer being answered, as the rehearsal printed it. An update carrying one
         /// is refused where the steps it would take are no longer those.
         #[arg(long, value_name = "NAME")]

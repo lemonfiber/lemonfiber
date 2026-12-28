@@ -1,8 +1,9 @@
 use super::{
-    left_whole, named, narrowed, stands, still_transferring, update, Asked, Moved, Report,
+    left_whole, named, narrowed, stands, still_transferring, update, Asked, Interrupting, Moved,
+    Report, Underway,
 };
 use crate::app::engine::Unfinished;
-use crate::app::{Ctx, Waiting};
+use crate::app::Ctx;
 use crate::dashboard::Protocol;
 use crate::ports::process::{Output, Runner};
 use crate::test_support::{a_context, nowhere};
@@ -17,7 +18,7 @@ fn asking() -> Asked {
         approved: Vec::new(),
         service: None,
         confirm: false,
-        wait: Waiting::Never,
+        underway: Underway::Unsaid,
         offer: None,
     }
 }
@@ -178,6 +179,13 @@ fn a_run_that_would_interrupt_a_transfer_says_how_to_let_it_finish() {
         remedy.as_deref(),
         Some("lemonfiber update stack --confirm --wait")
     );
+    assert!(
+        problem.remedies.iter().any(|one| {
+            one.detail.as_deref() == Some("lemonfiber update stack --confirm --interrupt")
+        }),
+        "{:?}",
+        problem.remedies
+    );
 }
 
 #[test]
@@ -187,6 +195,27 @@ fn a_proposal_carries_nothing_a_run_would_have_left_behind() {
     assert_eq!(report.backup, None);
     assert_eq!(report.halted, None);
     assert!(report.applied.is_empty());
+}
+
+/// A wait asked for stands before an interruption, and neither is nothing said.
+#[test]
+fn what_becomes_of_what_is_coming_down_is_what_was_asked() {
+    use crate::app::Waiting;
+
+    assert_eq!(
+        Underway::asked(Waiting::Never, false.into()),
+        Underway::Unsaid
+    );
+    assert_eq!(
+        Underway::asked(Waiting::Never, true.into()),
+        Underway::Interrupted
+    );
+    for interrupt in [Interrupting::Never, Interrupting::TheDownloads] {
+        assert_eq!(
+            Underway::asked(Waiting::ForTheDownloads, interrupt),
+            Underway::Finishes
+        );
+    }
 }
 
 /// A rehearsal answers an offer, and carrying it back unchanged is answered as asked.
