@@ -137,6 +137,11 @@ fn running() -> Vec<Outcome> {
             forms: vec!["media".to_owned()],
             reason: "the data location went away".to_owned(),
             stopped: true,
+            services: vec!["sonarr".to_owned()],
+            unstopped: vec![lemonfiber_core::model::Unstopped {
+                service: "jellyfin".to_owned(),
+                because: "it had not stopped after 60 seconds".to_owned(),
+            }],
             would: None,
         }),
         Outcome::Upkeep(lemonfiber_core::app::upkeep::UpkeepReport {

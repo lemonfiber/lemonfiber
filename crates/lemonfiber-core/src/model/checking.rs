@@ -31,6 +31,10 @@ pub struct SupervisionReport {
     pub reason: String,
     /// Whether stopping the services succeeded.
     pub stopped: bool,
+    /// Each service that ran and that the watch stopped.
+    pub services: Vec<String>,
+    /// Each service the watch could not stop, with why.
+    pub unstopped: Vec<super::Unstopped>,
     /// The watch this run would have kept, where it only said what it would do.
     ///
     /// A guard has no ending of its own, so a rehearsal of it cannot be the command with

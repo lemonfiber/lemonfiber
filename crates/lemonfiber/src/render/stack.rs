@@ -502,6 +502,12 @@ pub(super) fn watch(report: &SupervisionReport) -> Lines {
             report.forms.join(", ")
         ));
     }
+    if !report.services.is_empty() {
+        lines.put(format!("no longer running: {}", report.services.join(", ")));
+    }
+    for left in &report.unstopped {
+        lines.put(format!("still running: {}: {}", left.service, left.because));
+    }
     lines
 }
 

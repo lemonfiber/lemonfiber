@@ -1,0 +1,226 @@
+//! What a watch goes by: the settings as last read, and what its forms hold under them.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::future::join_all;
+use tokio::runtime::Handle;
+
+use crate::config::store::Failure;
+use crate::error::{Diagnose as _, Problem};
+use crate::model::Unstopped;
+use crate::ports::docker::{Container, Lifecycle};
+use crate::stack::compose::Action;
+
+use super::super::ctx::Wakes;
+use super::super::engine::{invocation, lifecycle};
+use super::super::Ctx;
+use super::asking::Asking;
+use super::recording;
+
+/// How long the project is given to stop as one.
+const PROJECT: Duration = Duration::from_secs(120);
+
+/// How long one container is given to stop, and the engine to say what runs.
+const CONTAINER: Duration = Duration::from_secs(60);
+
+/// Where Docker Desktop puts this machine's own paths.
+const DESKTOP: &str = "/host_mnt";
+
+/// One reading of the settings, with the services the forms come to under it.
+struct Reading {
+    ctx: Arc<Ctx>,
+    services: Option<Vec<String>>,
+}
+
+/// The settings a watch goes by, which stay the last ones it could read.
+pub(super) struct Held<'a> {
+    run: &'a Ctx,
+    forms: &'a [String],
+    wakes: Wakes<'a>,
+    reading: Asking<'a, Option<Result<Reading, Box<Problem>>>>,
+    last: Reading,
+}
+
+impl<'a> Held<'a> {
+    /// The settings `run` holds, for a watch over `forms`.
+    pub(super) async fn of(run: &'a Ctx, forms: &'a [String]) -> Self {
+        Self {
+            run,
+            forms,
+            wakes: Wakes::of(run),
+            reading: Asking::new(),
+            last: Reading {
+                services: reached(run, forms).await,
+                ctx: Arc::new(run.clone()),
+            },
+        }
+    }
+
+    /// The context to go by now.
+    pub(super) fn ctx(&self) -> &Ctx {
+        &self.last.ctx
+    }
+
+    /// Read the settings again, and whether they could be.
+    pub(super) async fn read(&mut self) -> bool {
+        let (run, forms) = (self.run, self.forms);
+        let answer = self.reading.answer(|| {
+            let (run, forms) = (run.clone(), forms.to_vec());
+            async move {
+                let at = Handle::current();
+                let reading = move || at.block_on(read(&run, &forms));
+                tokio::task::spawn_blocking(reading).await.ok()
+            }
+        });
+        let read = answer.await.flatten();
+        let read = read.unwrap_or_else(|| Err(Box::new(unanswered(run).problem())));
+        match self.wakes.taken(read).await {
+            Some(now) => {
+                self.last = now;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Stop every service the forms come to, and what came of it.
+    ///
+    /// Through the project while the settings can be read. Otherwise, and for what that left
+    /// running, each container is stopped by its own id, which reads and writes no file.
+    pub(super) async fn stop(&mut self) -> Halt {
+        let readable = self.read().await;
+        let before = self.running().await;
+        let down = readable && self.brought_down().await;
+        let left = if down {
+            self.running().await.unwrap_or_default()
+        } else {
+            before.clone().unwrap_or_default()
+        };
+        let ctx = self.ctx();
+        let stops = join_all(left.iter().map(|one| stopped(ctx, one))).await;
+        let unstopped: Vec<Unstopped> = stops.into_iter().filter_map(Result::err).collect();
+        let services = named(before.as_deref().unwrap_or_default(), &unstopped);
+        recording::recorded(ctx, &services).await;
+        Halt {
+            stopped: unstopped.is_empty() && (down || before.is_some()),
+            services,
+            unstopped,
+        }
+    }
+
+    async fn brought_down(&self) -> bool {
+        let action = Action::Stop(Vec::new());
+        let stopping = lifecycle(self.ctx(), self.forms, &action);
+        matches!(
+            tokio::time::timeout(PROJECT, stopping).await,
+            Ok(Ok(report)) if report.status == Some(0)
+        )
+    }
+
+    /// Each running container of the project that is of a service the forms come to, or every
+    /// one where what they come to was never read; nothing where the engine does not say.
+    async fn running(&self) -> Option<Vec<Container>> {
+        let ctx = self.ctx();
+        let project = &ctx.settings.project;
+        let listing = ctx.seams.engine.list(project);
+        let listed = tokio::time::timeout(CONTAINER, listing).await.ok()?.ok()?;
+        let services = self.last.services.as_ref();
+        let ours = |one: &Container| {
+            one.project == *project
+                && runs(one)
+                && services.is_none_or(|services| services.contains(&one.service))
+        };
+        Some(listed.into_iter().filter(ours).collect())
+    }
+}
+
+/// What a stop came to.
+pub(super) struct Halt {
+    /// Whether the engine said what runs, and none of it was left running.
+    pub(super) stopped: bool,
+    /// Each service that ran and was stopped.
+    pub(super) services: Vec<String>,
+    /// Each service that was left running, with why.
+    pub(super) unstopped: Vec<Unstopped>,
+}
+
+/// The services of `containers`, without each that is among `unstopped`.
+fn named(containers: &[Container], unstopped: &[Unstopped]) -> Vec<String> {
+    let services: BTreeSet<&String> = containers.iter().map(|one| &one.service).collect();
+    services
+        .into_iter()
+        .filter(|service| unstopped.iter().all(|left| left.service != **service))
+        .cloned()
+        .collect()
+}
+
+/// Stop `container` by its id, waiting only so long for it.
+async fn stopped(ctx: &Ctx, container: &Container) -> Result<(), Unstopped> {
+    let mut argv = ctx.settings.docker.command();
+    argv.extend(["stop".to_owned(), container.id.clone()]);
+    let because = match tokio::time::timeout(CONTAINER, ctx.seams.runner.run(&argv)).await {
+        Ok(Ok(output)) if output.succeeded() => return Ok(()),
+        Ok(Ok(output)) => output.stderr.trim().to_owned(),
+        Ok(Err(failure)) => failure.to_string(),
+        Err(_) => format!("it had not stopped after {} seconds", CONTAINER.as_secs()),
+    };
+    Err(Unstopped {
+        service: container.service.clone(),
+        because,
+    })
+}
+
+/// Whether a running container of the project mounts something on `root`, which one the
+/// engine does not answer for is taken to.
+pub(super) async fn used(ctx: &Ctx, root: &Path) -> bool {
+    ctx.seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .map_or(true, |containers| {
+            containers.iter().any(|one| runs(one) && lies_on(one, root))
+        })
+}
+
+async fn read(run: &Ctx, forms: &[String]) -> Result<Reading, Box<Problem>> {
+    let ctx = run.as_it_stands(true).await?;
+    Ok(Reading {
+        services: reached(&ctx, forms).await,
+        ctx,
+    })
+}
+
+/// The services a stop of `forms` reaches, where that can be told.
+async fn reached(ctx: &Ctx, forms: &[String]) -> Option<Vec<String>> {
+    let rehearsed = ctx.clone().rehearsing();
+    invocation(&rehearsed, forms, &Action::Stop(Vec::new()))
+        .await
+        .ok()
+        .map(|invocation| invocation.addressed)
+}
+
+const fn runs(container: &Container) -> bool {
+    matches!(
+        container.lifecycle,
+        Lifecycle::Running | Lifecycle::Restarting | Lifecycle::Paused
+    )
+}
+
+fn lies_on(container: &Container, root: &Path) -> bool {
+    container.mounts.iter().any(|mount| {
+        let source = &mount.source;
+        let here = source.strip_prefix(DESKTOP);
+        source.starts_with(root)
+            || here.is_ok_and(|rest| Path::new("/").join(rest).starts_with(root))
+    })
+}
+
+fn unanswered(run: &Ctx) -> Failure {
+    Failure::Unreadable {
+        path: run.settings.env_file.clone().unwrap_or_default(),
+        reason: "nothing answered in time".to_owned(),
+    }
+}

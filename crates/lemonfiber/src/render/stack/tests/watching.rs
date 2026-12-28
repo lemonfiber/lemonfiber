@@ -17,6 +17,25 @@ fn a_watch_reports_whether_it_stopped_what_it_guarded() {
 }
 
 #[test]
+fn a_watch_names_each_service_it_stopped_and_each_it_could_not() {
+    let part = SupervisionReport {
+        stopped: false,
+        services: vec!["sonarr".to_owned(), "radarr".to_owned()],
+        unstopped: vec![lemonfiber_core::model::Unstopped {
+            service: "jellyfin".to_owned(),
+            because: "it had not stopped after 60 seconds".to_owned(),
+        }],
+        ..a_watch()
+    };
+    let text = watch(&part).text();
+    assert!(text.contains("no longer running: sonarr, radarr"), "{text}");
+    assert!(
+        text.contains("still running: jellyfin: it had not stopped after 60 seconds"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_rehearsed_watch_prints_the_invocation_it_would_run_and_the_guard_it_would_keep() {
     let rehearsed = SupervisionReport {
         forms: Vec::new(),

@@ -344,6 +344,8 @@ fn what_a_guard_came_to_is_the_whole_of_its_box() {
         forms: vec!["full".to_owned()],
         reason: "the data location is no longer present".to_owned(),
         stopped: true,
+        services: Vec::new(),
+        unstopped: Vec::new(),
         would: None,
     })));
     let ending = showing(&ended);
