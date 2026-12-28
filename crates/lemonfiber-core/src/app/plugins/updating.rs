@@ -26,7 +26,7 @@ use crate::plugin::{Install, Installed, Installs, Register, Restored, Update};
 use super::super::Ctx;
 use super::writing::{carry_out, nowhere_to_write};
 use super::{aside, proving, verifying};
-pub(super) use recording::brought_in;
+pub(super) use recording::finished;
 use recording::recorded;
 use refused::{another_plugin, installed_as, stuck, unheld};
 pub(super) use restoring::restored;
@@ -113,7 +113,6 @@ pub(crate) async fn update(
     // Every value a recipe asks the operator for is given, and nothing else is, before
     // anything moves.
     let consent = &super::following::consented(ctx, &would.plugin, &read.manifest, consent)?;
-    let _alone = aside::alone(ctx, &was.plugin)?;
     aside::swept(ctx);
 
     // Judged before anything is taken, for the reason a removal judges first: a refusal
@@ -126,6 +125,8 @@ pub(crate) async fn update(
     // already failing.
     let (standing, before) = verifying::looked(ctx).await?;
 
+    aside::begun(ctx, &was.plugin)?;
+
     // Said after the last thing that can still refuse and before the first thing that
     // stops, so the sentence is never about a stop that did not happen.
     ctx.narrator
@@ -135,6 +136,7 @@ pub(crate) async fn update(
     // The installed version comes off. Where its containers will not, nothing else has
     // been touched yet, and that is the last point at which that can be said.
     if !proving::removed(ctx, &was, stack).await {
+        aside::dropped(ctx, &was.plugin);
         return Err(Box::new(stuck(&was)));
     }
     let aside = &keeping(ctx, (&was, &would), &held, stack, stamp).await?;
@@ -146,8 +148,11 @@ pub(crate) async fn update(
         Ok(went_back) => account.went_back = went_back,
         Err(why) => {
             account.stopped = Some(untaken(&was, *why));
-            account.restored = Some(restored(ctx, (&was, held.installed()), stack, stamp).await);
-            aside::dropped(ctx, aside);
+            let back = restored(ctx, (&was, held.installed()), stack, stamp).await;
+            if back.placed {
+                aside::dropped(ctx, &was.plugin);
+            }
+            account.restored = Some(back);
             return Ok(answering(held.installed().to_vec(), account, offer));
         }
     }

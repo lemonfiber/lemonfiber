@@ -15,6 +15,15 @@ impl Ctx {
         self
     }
 
+    /// The same context for what an act does while it holds the stack, which claims it no
+    /// second time.
+    pub(crate) fn holding(&self) -> Self {
+        Self {
+            holds: true,
+            ..self.clone()
+        }
+    }
+
     /// The same context for one act of its own, which has given up no image.
     pub(crate) fn acting(&self) -> Arc<Self> {
         let mut acting = self.clone();

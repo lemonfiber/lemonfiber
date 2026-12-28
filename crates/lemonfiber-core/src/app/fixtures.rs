@@ -207,6 +207,8 @@ impl Archive for FakeArchive {
                 Found::Absent
             } else if self.empty.contains(&item.source) {
                 Found::Empty
+            } else if self.carrying {
+                carried::found(item)
             } else {
                 Found::Held
             }

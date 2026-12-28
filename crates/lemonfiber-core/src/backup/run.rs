@@ -224,25 +224,34 @@ async fn packed(
 
 /// Write what `plan` copies into an archive at `dest`, taken at `stamp`: the room for it
 /// measured first, and nothing pruned, since whoever asked decides how long it is kept.
+/// Answers where in the archive each item that held a file lies, with none written where no
+/// item did.
 ///
 /// # Errors
 ///
-/// Where this run has nowhere it knows to keep an archive, the room could not be measured
-/// or is not there, or the archive could not be written.
+/// Where this run has nowhere it knows to keep an archive, an item that is there could not
+/// be read, the room could not be measured or is not there, or the archive could not be
+/// written.
 pub(crate) async fn set_aside(
     ctx: &Ctx,
-    plan: &Plan,
+    plan: Plan,
     dest: &Path,
     stamp: Instant,
-) -> Result<(), Box<Problem>> {
+) -> Result<Vec<String>, Box<Problem>> {
     let archives = ctx
         .archives
         .as_ref()
         .ok_or_else(|| Box::new(nowhere_to_keep()))?;
     let archive = archives.vault.as_ref();
-    let space = roomy(archive, crate::within::directory_of(dest), plan).await?;
-    let manifest = Manifest::describe(plan, env!("CARGO_PKG_VERSION"), stamp, data_root(ctx));
-    packed(archive, (dest, &manifest), plan, space, &Starting::of(ctx)).await
+    let held = filled(archive, &plan.items).await?;
+    let (plan, _) = plan.holding(held, &[]);
+    if plan.items.is_empty() {
+        return Ok(Vec::new());
+    }
+    let space = roomy(archive, crate::within::directory_of(dest), &plan).await?;
+    let manifest = Manifest::describe(&plan, env!("CARGO_PKG_VERSION"), stamp, data_root(ctx));
+    packed(archive, (dest, &manifest), &plan, space, &Starting::of(ctx)).await?;
+    Ok(plan.areas().into_iter().map(|(area, _)| area).collect())
 }
 
 /// Capture this run's configuration, refusing while anything may be writing to a
@@ -336,15 +345,22 @@ async fn held(archive: &dyn Archive, plan: &Plan) -> Result<(Vec<Item>, Vec<Item
         .filter(|(part, found)| **found == Found::Empty && part.service.is_some())
         .map(|(part, _)| part.item.clone())
         .collect();
-    let found = archive.found(&plan.items).await.map_err(refused)?;
-    let held = plan
-        .items
-        .iter()
-        .zip(found)
+    Ok((filled(archive, &plan.items).await?, empty))
+}
+
+/// Each of `items` that holds a file to copy.
+///
+/// # Errors
+///
+/// Returns the refusal where one could not be read.
+async fn filled(archive: &dyn Archive, items: &[Item]) -> Result<Vec<Item>, Box<Problem>> {
+    let found = archive.found(items).await;
+    let found = found.map_err(|fault| Box::new(unread::shut(&fault)))?;
+    let held = items.iter().zip(found);
+    Ok(held
         .filter(|(_, found)| *found == Found::Held)
         .map(|(item, _)| item.clone())
-        .collect();
-    Ok((held, empty))
+        .collect())
 }
 
 /// Every path beneath a service's configuration directory `known` says it rebuilds, as the

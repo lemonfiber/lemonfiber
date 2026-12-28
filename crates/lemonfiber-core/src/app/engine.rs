@@ -37,6 +37,7 @@ mod holding;
 mod inflight;
 mod installing;
 mod invoking;
+mod leaving;
 mod lock;
 mod offered;
 mod parting;
@@ -66,13 +67,14 @@ pub(crate) use inflight::drained;
 pub use inflight::InFlightReport;
 pub(crate) use inflight::{halt, teardown};
 pub use inflight::{in_flight, in_flight_report, Unfinished, Waiting};
-#[cfg(test)]
-pub(crate) use installing::left_out;
+pub(crate) use installing::plugins as plugins_of;
 pub use installing::{
     offline, unstarted, InstallOffered, InstallsAgreed, Offline, REFUSALS as INSTALL_REFUSALS,
 };
-pub(crate) use installing::{plugins as plugins_of, without_waiting};
 pub(crate) use invoking::{invocation, invocation_proving, started_alone};
+#[cfg(test)]
+pub(crate) use leaving::left_out;
+pub(crate) use leaving::without_waiting;
 pub use lock::{claimed, released, Claim};
 pub use recreated::Containers;
 pub(crate) use recreated::{came_up_within, every_filler};

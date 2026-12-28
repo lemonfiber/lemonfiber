@@ -55,6 +55,7 @@ mod verifying;
 // not a journal entry: the containers, the register, and what the machine is left
 // without.
 pub(crate) mod conformance;
+mod holding;
 mod removing;
 mod reproving;
 // Carrying the writes out, and journalling each before it is made. Its own file
@@ -298,7 +299,7 @@ async fn asked(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
             .await
         }
         Asked::Remove { plugin, consent } => {
-            Box::pin(removing::remove(ctx, held, plugin, consent)).await
+            Box::pin(holding::removed(ctx, held, plugin, consent)).await
         }
         Asked::Prove { plugin, consent } => {
             Box::pin(reproving::prove(ctx, held, plugin, consent)).await
@@ -338,7 +339,7 @@ async fn sourced(
 ) -> Result<Installs, Box<Problem>> {
     match source {
         crate::plugin::Source::Path(path) => {
-            Box::pin(carried(ctx, held, path, None, errand, consent)).await
+            Box::pin(holding::carried(ctx, held, path, None, errand, consent)).await
         }
         crate::plugin::Source::Git { url, revision } => {
             let fetching = fetching::Fetching {
@@ -356,29 +357,6 @@ async fn sourced(
                 }
                 None => Box::pin(cataloguing::resolved(ctx, held, name, errand, consent)).await,
             }
-        }
-    }
-}
-
-/// Carry an errand out over a directory this run can read.
-async fn carried(
-    ctx: &Ctx,
-    held: Register,
-    path: &Path,
-    from: Option<&fetching::Fetched<'_>>,
-    errand: Errand<'_>,
-    consent: &Consent,
-) -> Result<Installs, Box<Problem>> {
-    let signers = errand.signers();
-    match errand {
-        Errand::Install { .. } => {
-            Box::pin(installing::install(ctx, held, path, from, signers, consent)).await
-        }
-        Errand::Update { plugin, .. } => {
-            Box::pin(updating::update(
-                ctx, held, plugin, path, from, signers, consent,
-            ))
-            .await
         }
     }
 }

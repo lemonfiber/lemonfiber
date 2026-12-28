@@ -396,7 +396,7 @@ async fn a_stack_that_came_back_is_not_started_twice_and_leaves_nothing_to_repor
 async fn a_confirmation_that_could_not_run_files_nothing_against_the_boot() {
     let ctx = a_context().over(nowhere()).build();
 
-    confirmed(&ctx, &super::nothing_started("")).await;
+    confirmed(&ctx, &super::nothing_started(""), None).await;
 
     assert_eq!(
         standing(&ctx),

@@ -130,7 +130,7 @@ pub(super) async fn embedded(
         vouched: None,
         pinned: Some(keys.as_slice()),
     };
-    let result = super::carried(ctx, held, &into, Some(&from), errand, consent).await;
+    let result = super::holding::carried(ctx, held, &into, Some(&from), errand, consent).await;
     taken_away(&into, &outermost);
     result
 }
