@@ -2,9 +2,16 @@ use super::{
     acting, answered, judged, none_stray, Consent, Standing, INSTALLING, NOTHING_ON_OFFER, UPDATING,
 };
 
-/// An offer of five parts, as an install names one.
+/// An offer of six parts, as an install names one.
 fn standing() -> String {
-    crate::agreement::parted(&[&["plugin"], &["writes"], &["contests"], &["asks"], &["a@b"]])
+    crate::agreement::parted(&[
+        &["plugin"],
+        &["writes"],
+        &["contests"],
+        &["asks"],
+        &["a@b"],
+        &["restarts"],
+    ])
 }
 
 /// What the run is refused with, by code.
@@ -58,6 +65,7 @@ fn an_offer_that_moved_is_refused_naming_only_the_part_that_did() {
             &["contests"],
             &["asks"],
             &["a@b"],
+            &["restarts"],
         ])),
         approved: vec!["a@b".to_owned()],
         declined: Vec::new(),

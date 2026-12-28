@@ -165,6 +165,35 @@ async fn a_guard_is_left_as_it_is_while_a_start_still_installs() {
     );
 }
 
+/// Where a registry keeps back the image a guard is created again on, that is tried again as
+/// a start's own fetch is, and refused in the end for the rate limit.
+#[tokio::test(start_paused = true)]
+async fn a_guard_whose_image_a_registry_keeps_back_is_refused_for_the_rate_limit() {
+    let limited = "error from registry: retry-after: 29.087µs, allowed: 44000/minute";
+    let runner = Keyed::answering(vec![("up", Ok(refused(limited)))], Ok(spoke("")));
+    let running: [Running<'_>; 2] = [("guard", None, &["lemonfiber_a"]), ("client", None, &[])];
+    let networks = Networked::none();
+    let document = guarded(GRANTED);
+    let mut ctx = machine("kept-back", &document, &running, (&networks, &obeying()));
+    ctx.seams.runner = runner.clone();
+
+    let came_to = super::super::renewed(&ctx, &["tv".to_owned()], &[], |_| Vec::new()).await;
+
+    assert_eq!(
+        came_to.map_err(|problem| (problem.code, problem.detail)),
+        Err((
+            crate::error::codes::life::PULL_THROTTLED,
+            Some(limited.to_owned())
+        ))
+    );
+    let ups = runner
+        .seen()
+        .iter()
+        .filter(|argv| argv.iter().any(|word| word == "up"))
+        .count();
+    assert_eq!(ups, 4, "{:?}", runner.seen());
+}
+
 /// The act of a start of `starting`, whose own service is `more`.
 fn acting(starting: &[&str]) -> super::super::Act {
     super::super::Act {

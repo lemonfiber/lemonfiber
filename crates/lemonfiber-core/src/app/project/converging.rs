@@ -27,6 +27,7 @@ use std::path::Path;
 use lemonfiber_ports::docker::{Container, Endpoint, Joining, Lifecycle, ENTRY_LABEL};
 
 use super::super::Ctx;
+use super::handing::{obeyed, Unobeyed};
 use crate::error::codes::stack::CONTAINER_NOT_RENEWED;
 use crate::error::{Problem, Remedy};
 use crate::ports::digest::sha256;
@@ -99,7 +100,7 @@ pub(crate) async fn renewed(
     if !gone.is_empty() {
         obeyed(ctx, &removing(gone.clone()))
             .await
-            .map_err(|why| unrenewed(&gone, &why))?;
+            .map_err(|why| unrenewed(&gone, why))?;
     }
     if unreached.is_empty() {
         return Ok(());
@@ -107,7 +108,7 @@ pub(crate) async fn renewed(
     for command in super::handing::commands(ctx, &unreached) {
         obeyed(ctx, &command)
             .await
-            .map_err(|why| unrenewed(&unreached, &why))?;
+            .map_err(|why| unrenewed(&unreached, why))?;
     }
     Ok(())
 }
@@ -132,17 +133,13 @@ async fn up(ctx: &Ctx) -> Vec<Container> {
         .collect()
 }
 
-/// Run `command`, answering why not where it did not succeed.
-pub(super) async fn obeyed(ctx: &Ctx, command: &[String]) -> Result<(), String> {
-    match ctx.seams.runner.run(command).await {
-        Ok(output) if output.succeeded() => Ok(()),
-        Ok(refused) => Err(refused.stderr.trim().to_owned()),
-        Err(why) => Err(why.to_string()),
-    }
-}
-
-/// The refusal of a start whose containers `gone` could not be taken away first.
-fn unrenewed(gone: &[String], why: &str) -> Box<Problem> {
+/// The refusal of a start whose containers `gone` could not be taken away first, or the
+/// registry's own where it kept back an image they run.
+fn unrenewed(gone: &[String], why: Unobeyed) -> Box<Problem> {
+    let said = match why {
+        Unobeyed::Throttled(problem) => return problem,
+        Unobeyed::Said(said) => said,
+    };
     Box::new(
         Problem::new(
             CONTAINER_NOT_RENEWED,
@@ -156,7 +153,7 @@ fn unrenewed(gone: &[String], why: &str) -> Box<Problem> {
              project no longer names.",
             Remedy::new("Check the container engine is running, then start again"),
         )
-        .with_detail(why.to_owned()),
+        .with_detail(said),
     )
 }
 

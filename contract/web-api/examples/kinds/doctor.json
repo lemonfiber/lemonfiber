@@ -528,8 +528,8 @@
         },
         "title": "Services in a network that is gone",
         "verdict": {
-          "note": null,
-          "outcome": "pass"
+          "outcome": "skipped",
+          "reason": "no service runs in the network of another"
         }
       },
       {

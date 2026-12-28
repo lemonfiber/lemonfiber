@@ -13,7 +13,8 @@ use std::net::IpAddr;
 use futures_util::future::BoxFuture;
 use lemonfiber_ports::docker::{Container, Health};
 
-use super::converging::{obeyed, placed_inside, running, Placing};
+use super::converging::{placed_inside, running, Placing};
+use super::handing::obeyed;
 use crate::app::Ctx;
 use crate::fence::asking::{within, Engine};
 
