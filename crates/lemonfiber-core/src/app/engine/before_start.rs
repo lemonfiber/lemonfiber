@@ -14,8 +14,8 @@ use crate::stack::compose::Action;
 ///
 /// # Errors
 ///
-/// Where the engine is a rootless one, it cannot hold a fence the start or an install needs, or an install was
-/// answered for another offer or did not hold.
+/// Where the engine is a rootless one or cannot hold a fence the start or an install needs,
+/// or an install was answered for another offer or did not hold.
 pub(super) async fn installed(
     ctx: &Ctx,
     forms: &[String],

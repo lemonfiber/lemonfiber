@@ -158,8 +158,7 @@ pub(super) async fn install(
         // An install starts containers, so it owes the pre-flight every start does,
         // and owes it before anything is written: a machine that would resolve the
         // plugin's mounts somewhere else is refused with nothing to put back.
-        super::super::engine::verified(ctx).await?;
-        super::super::engine::rooted(ctx).await?;
+        super::super::engine::startable(ctx).await?;
 
         // Read before a byte of it is written, and that order is the whole of what
         // makes the second reading mean anything. What this has to tell apart is a

@@ -111,6 +111,17 @@ pub(crate) async fn verified(ctx: &Ctx) -> Result<(), Box<Problem>> {
 
 pub(crate) use remote::rooted;
 
+/// Whether containers may be started here: the machine has what the stack mounts, and its
+/// engine is one a stack is started on.
+///
+/// # Errors
+///
+/// Returns the [`Problem`] of [`verified`] or of [`rooted`], whichever refused first.
+pub(crate) async fn startable(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    verified(ctx).await?;
+    rooted(ctx).await
+}
+
 /// What every action does just before it runs: a start or a restart refused where a
 /// directory the project mounts is reached through a link, then what the action brings
 /// back or takes away let go of.
