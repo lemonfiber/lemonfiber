@@ -77,7 +77,7 @@ pub(crate) const QUALITY_PRUNE: &str = "LEMONFIBER_QUALITY_PRUNE";
 pub(crate) const DEFAULT_QUALITY_PRUNE: bool = false;
 
 /// Whether a browser may be woken through its vendor's push service.
-pub(crate) const BROWSER_PUSH: &str = "LEMONFIBER_BROWSER_PUSH";
+pub const BROWSER_PUSH: &str = "LEMONFIBER_BROWSER_PUSH";
 
 /// Whether a browser may be woken where nothing is recorded.
 pub(crate) const DEFAULT_BROWSER_PUSH: bool = false;

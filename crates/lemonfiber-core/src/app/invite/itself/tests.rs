@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::Fake;
 
 use super::signs_in_itself;
 use crate::app::command::Whom;
-use crate::app::standing::Awaiting;
+use crate::app::standing::Unserved;
 use crate::app::{dispatch, Command, Ctx, Filling, Linking, Outcome};
 use crate::error::codes::invite::SIGNS_IN_ITSELF;
 use crate::wiring::FILLS_KEY;
@@ -109,11 +109,11 @@ async fn inviting_is_not_set_up_there_and_is_behind_the_guard() {
         let (ctx, _) = watching(&format!("unready-{server}"), server);
         let unready = crate::app::standing::weighed(&ctx).await.unready;
         assert_eq!(
-            unready.iter().any(|one| one.action == Awaiting::Invite),
+            unready.iter().any(|one| one.action == Unserved::Invite),
             there,
             "{server}"
         );
-        assert!(unready.iter().any(|one| one.action == Awaiting::Play));
+        assert!(unready.iter().any(|one| one.action == Unserved::Play));
     }
 }
 

@@ -5,6 +5,7 @@ use super::*;
 #[test]
 fn the_household_view_names_each_member_and_links_what_it_can_trace() {
     let report = HouseholdReport {
+        signs_in_itself: None,
         rehearsed: false,
         members: vec![HouseholdMember {
             name: "Alex".to_owned(),
@@ -155,6 +156,7 @@ fn a_household(
     allows: Option<&str>,
 ) -> HouseholdReport {
     HouseholdReport {
+        signs_in_itself: None,
         rehearsed: false,
         members: vec![HouseholdMember {
             name: "Alex".to_owned(),
@@ -272,6 +274,7 @@ fn what_a_member_may_ask_for_reads_beside_what_they_may_watch() {
 #[test]
 fn the_answer_for_whoever_asked_is_drawn_under_their_own_list() {
     let report = HouseholdReport {
+        signs_in_itself: None,
         rehearsed: false,
         members: vec![HouseholdMember {
             name: "Ana".to_owned(),
@@ -348,6 +351,7 @@ fn a_whole_household_is_handed_nothing_to_pass_on() {
 #[test]
 fn an_invitation_nobody_took_up_says_so_rather_than_never_signed_in() {
     let report = HouseholdReport {
+        signs_in_itself: None,
         rehearsed: false,
         members: vec![HouseholdMember {
             name: "Ana".to_owned(),
@@ -403,6 +407,7 @@ fn a_limit_reads_in_the_words_it_was_chosen_in() {
 
     for step in offered {
         let report = HouseholdReport {
+            signs_in_itself: None,
             rehearsed: false,
             members: vec![HouseholdMember {
                 name: "Ana".to_owned(),
@@ -438,6 +443,7 @@ fn a_limit_reads_in_the_words_it_was_chosen_in() {
 #[test]
 fn a_limit_that_is_no_step_offered_still_says_what_it_is() {
     let report = HouseholdReport {
+        signs_in_itself: None,
         rehearsed: false,
         members: vec![HouseholdMember {
             name: "Ana".to_owned(),
@@ -468,6 +474,7 @@ fn a_limit_that_is_no_step_offered_still_says_what_it_is() {
 #[test]
 fn the_account_that_runs_the_server_says_so() {
     let report = HouseholdReport {
+        signs_in_itself: None,
         rehearsed: false,
         members: vec![HouseholdMember {
             name: "owner".to_owned(),
@@ -507,6 +514,7 @@ fn the_account_that_runs_the_server_says_so() {
 #[test]
 fn an_account_switched_off_says_so_and_does_not_invent_a_last_visit() {
     let report = HouseholdReport {
+        signs_in_itself: None,
         rehearsed: false,
         members: vec![HouseholdMember {
             name: "Sam".to_owned(),
@@ -588,6 +596,7 @@ fn held(
     restriction: Restriction,
 ) -> HouseholdReport {
     HouseholdReport {
+        signs_in_itself: None,
         rehearsed: false,
         members: vec![HouseholdMember {
             name: "Ana".to_owned(),

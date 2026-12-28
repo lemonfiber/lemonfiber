@@ -189,7 +189,7 @@ pub(super) fn surfaced(answer: &Answer) -> Lines {
 }
 
 /// The stack's identifier, the settings that are off, whether a way to be told, a waiting
-/// push, members' own keys and waking their browsers stand, each action this machine is not
+/// push and members' own keys stand, each action this machine is not
 /// set up for, and each newer operation the stack's services declare.
 fn standing(report: &StackStanding) -> Lines {
     let mut lines = Lines::default();
@@ -205,10 +205,6 @@ fn standing(report: &StackStanding) -> Lines {
     lines.put(format!(
         "Members mint their own keys: {}.",
         said(report.members_mint)
-    ));
-    lines.put(format!(
-        "Members' browsers are woken: {}.",
-        said(report.wakes_browsers)
     ));
     for unready in &report.unready {
         lines.put(format!(

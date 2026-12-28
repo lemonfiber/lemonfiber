@@ -5,6 +5,7 @@ use lemonfiber_fixtures::ports::Chance;
 use super::{standing, StackStanding};
 use crate::app::{dispatch, Command, Ctx, Outcome, Surfacing};
 use crate::config::{Reaching, Settings, MEMBER_KEYS_KEY, REACH_REGISTRY_KEY};
+use crate::settings::own::BROWSER_PUSH;
 use crate::test_support::a_context;
 
 /// A machine keeping everything in a directory of this case's own, with `reaching` as
@@ -38,10 +39,9 @@ fn a_machine_with_nothing_configured_stands_with_every_predicate_off() {
         read,
         StackStanding {
             stack: read.stack.clone(),
-            switched_off: Vec::new(),
+            switched_off: vec![BROWSER_PUSH.to_owned()],
             told: false,
             waiting: false,
-            wakes_browsers: false,
             members_mint: false,
             reaches: Vec::new(),
             plays_from: None,
@@ -55,7 +55,9 @@ fn a_machine_with_nothing_configured_stands_with_every_predicate_off() {
 fn what_the_operator_switched_on_and_off_is_read_as_it_stands() {
     let ctx = a_machine("set", Reaching::without(REACH_REGISTRY_KEY));
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    assert!(crate::config::store::set(&env, MEMBER_KEYS_KEY, "on").is_ok());
+    for switched in [MEMBER_KEYS_KEY, BROWSER_PUSH] {
+        assert!(crate::config::store::set(&env, switched, "on").is_ok());
+    }
 
     let read = standing(&ctx);
 

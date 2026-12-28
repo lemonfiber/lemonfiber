@@ -8,7 +8,9 @@ mod stalled;
 mod unready;
 
 pub use stalled::{stalled, Act};
-pub use unready::{Awaiting, Unready};
+pub use unready::{Unready, Unserved};
+
+pub use crate::settings::own::BROWSER_PUSH;
 
 /// What the web API composes its routes and its answers from.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -16,14 +18,13 @@ pub struct StackStanding {
     /// The stack's own identifier, the one pairing material carries; absent where this
     /// machine has nowhere to keep one.
     pub stack: Option<String>,
-    /// Each setting a command is refused without that is off on this machine.
+    /// Each setting that is off on this machine and without which a command is refused or
+    /// a household member's browser is not woken.
     pub switched_off: Vec<String>,
     /// Whether a way to be told is configured.
     pub told: bool,
     /// Whether a phone's push endpoint is waiting to be woken.
     pub waiting: bool,
-    /// Whether a household member's browser may be woken.
-    pub wakes_browsers: bool,
     /// Whether household members may mint keys for themselves.
     pub members_mint: bool,
     /// Each operation a command asks that its contract gained after its first minor and
@@ -48,7 +49,6 @@ pub(crate) fn standing(ctx: &Ctx) -> StackStanding {
         switched_off: super::switched::switched_off(ctx),
         told: crate::notify::fanning::any_configured(ctx),
         waiting: crate::push::run::any_waiting(ctx),
-        wakes_browsers: crate::settings::browser_push(ctx),
         members_mint: crate::keys::run::members_may_mint(ctx),
         reaches: super::needing::reached(ctx),
         plays_from: crate::screening::plays_from(ctx),
