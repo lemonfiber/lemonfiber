@@ -10371,10 +10371,10 @@
           },
           "still_going": {
             "description": "Each run of a service on its schedule that went on after this stopped what it reaches:\nit ends by itself, so it is no failure of the stop, and not everything is stopped\nuntil it does. Empty for an action that stops nothing, and on a rehearsal.",
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/StillGoing"
-            }
+            },
+            "type": "array"
           },
           "stopped": {
             "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
@@ -23725,6 +23725,11 @@
             "const": "path",
             "description": "A directory or file on this machine.",
             "type": "string"
+          },
+          {
+            "const": "job",
+            "description": "A job this machine keeps running for lemonfiber.",
+            "type": "string"
           }
         ]
       },
@@ -24640,7 +24645,6 @@
       },
       "StillGoing": {
         "description": "A run of a service on its schedule that went on after a stop, which does not reach it.",
-        "type": "object",
         "properties": {
           "service": {
             "description": "The service it is a run of.",
@@ -24654,7 +24658,8 @@
         "required": [
           "service",
           "stop"
-        ]
+        ],
+        "type": "object"
       },
       "Stopped": {
         "description": "A walkthrough that stopped: where, why, what the services were saying, and what to do.",
@@ -24798,6 +24803,16 @@
             },
             "type": "array"
           },
+          "jobs": {
+            "description": "Each job this machine keeps running for lemonfiber, which a removal takes off it but\nfor another installation's. Nothing where they could not be read.",
+            "items": {
+              "$ref": "#/components/schemas/StoredJob"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "kept": {
             "description": "Each thing kept, configuration first and then what can be made again.",
             "items": {
@@ -24875,6 +24890,31 @@
         "required": [
           "what",
           "why"
+        ],
+        "type": "object"
+      },
+      "StoredJob": {
+        "description": "A job this machine keeps running for lemonfiber.",
+        "properties": {
+          "kept": {
+            "description": "Why a removal leaves it, where it is another installation's.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name it is installed under.",
+            "type": "string"
+          },
+          "what": {
+            "description": "What it does.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "what"
         ],
         "type": "object"
       },
@@ -27215,10 +27255,10 @@
           },
           "still_going": {
             "description": "Each run of a service on its schedule that went on after the services were stopped: it\nends by itself, so it is nothing the removal could not take.",
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/StillGoing"
-            }
+            },
+            "type": "array"
           }
         },
         "required": [

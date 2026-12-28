@@ -80,6 +80,15 @@ impl Scratch {
         }
     }
 
+    /// The directory of the test running now, named for its thread, which the harness names
+    /// for the test.
+    #[must_use]
+    #[track_caller]
+    pub fn of_this_test() -> Self {
+        let thread = std::thread::current();
+        Self::named(&thread.name().unwrap_or_default().replace("::", "-"))
+    }
+
     /// The same directory, standing for `relative` inside it.
     #[must_use]
     pub fn within(mut self, relative: &str) -> Self {
