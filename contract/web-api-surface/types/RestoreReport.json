@@ -1,8 +1,50 @@
 {
   "fields": {
+    "claims_revoked": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "core_keys": {
+      "type": [
+        "array[ref:RestoredCoreKey]"
+      ],
+      "required": true
+    },
+    "core_keys_unread": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "earlier": {
+      "type": [
+        "array[ref:KeptAside]"
+      ],
+      "required": true
+    },
     "from_version": {
       "type": [
         "string"
+      ],
+      "required": true
+    },
+    "keys_again": {
+      "type": [
+        "array[ref:RestoredKey]"
+      ],
+      "required": true
+    },
+    "outdated": {
+      "type": [
+        "array[ref:OutdatedCommand]"
+      ],
+      "required": true
+    },
+    "raised": {
+      "type": [
+        "array[ref:ServiceFiles]"
       ],
       "required": true
     },
@@ -12,9 +54,27 @@
       ],
       "required": false
     },
+    "restarted": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "scope": {
       "type": [
         "ref:Scope"
+      ],
+      "required": true
+    },
+    "set_aside": {
+      "type": [
+        "array[ref:RestoreSetAside]"
+      ],
+      "required": true
+    },
+    "undeleted": {
+      "type": [
+        "array[string]"
       ],
       "required": true
     }

@@ -42,7 +42,7 @@
       ]
     },
     "newest_made": {
-      "description": "When that one was made.",
+      "description": "When that one was made, where the platform says.",
       "anyOf": [
         {
           "$ref": "Instant.json"

@@ -18,6 +18,18 @@
       ],
       "required": true
     },
+    "keys": {
+      "type": [
+        "array[ref:CredentialCoreKey]"
+      ],
+      "required": true
+    },
+    "keys_unread": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "protection": {
       "type": [
         "ref:Protection"

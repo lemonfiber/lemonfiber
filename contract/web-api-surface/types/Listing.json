@@ -5,6 +5,12 @@
         "array[string]"
       ],
       "required": true
+    },
+    "not_restorable": {
+      "type": [
+        "array[ref:NotRestorable]"
+      ],
+      "required": true
     }
   },
   "variants": []

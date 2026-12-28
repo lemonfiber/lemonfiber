@@ -9,9 +9,17 @@
       "items": {
         "type": "string"
       }
+    },
+    "not_restorable": {
+      "description": "Each of them a restore by this lemonfiber refuses, and why.",
+      "type": "array",
+      "items": {
+        "$ref": "NotRestorable.json"
+      }
     }
   },
   "required": [
-    "archives"
+    "archives",
+    "not_restorable"
   ]
 }

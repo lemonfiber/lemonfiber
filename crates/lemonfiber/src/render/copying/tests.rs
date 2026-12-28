@@ -62,7 +62,8 @@ fn the_copy_running_is_said_through_the_copies_and_nothing_else_is() {
         copying(&Copying::default()).text()
     );
     assert!(copied(&Outcome::Archives(Listing {
-        archives: Vec::new()
+        archives: Vec::new(),
+        not_restorable: Vec::new(),
     }))
     .text()
     .is_empty());

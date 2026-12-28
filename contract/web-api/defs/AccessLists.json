@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The access lists of the services' files, which no backup holds: a file that had one may\ncome back with wider rights for its group.",
+  "type": "object",
+  "properties": {
+    "found": {
+      "description": "Each file and directory found to have one, by service.",
+      "type": "array",
+      "items": {
+        "$ref": "ServiceFiles.json"
+      }
+    },
+    "looked": {
+      "description": "Whether this machine can say that a file has one. Where it cannot, the rest is empty\nand says nothing about the files.",
+      "type": "boolean"
+    },
+    "unseen": {
+      "description": "Each service with a directory this user may not look into, whose files may have more.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "looked",
+    "found",
+    "unseen"
+  ]
+}

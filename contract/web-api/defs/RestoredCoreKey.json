@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What became of a key the core made a service, once a restore put something back.",
+  "type": "object",
+  "properties": {
+    "became": {
+      "description": "What became of it.",
+      "$ref": "RestoredCoreKeyBecame.json"
+    },
+    "key": {
+      "description": "The key, by whom it was made for, what it opened and what gives its service another.",
+      "$ref": "CredentialCoreKey.json"
+    },
+    "why": {
+      "description": "Why it cannot be told, where it cannot.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "key",
+    "became"
+  ]
+}

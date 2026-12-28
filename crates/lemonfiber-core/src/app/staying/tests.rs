@@ -137,11 +137,11 @@ fn an_administrator_who_came_back_without_a_password_keeps_the_server_shut() {
 
     for (id, name) in [("own", "admin"), ("carl", "Carl")] {
         let older = [bare(id, name)];
-        let has_one = vec![administrator(id, name)];
-        assert_eq!(named(Some(has_one), &older), (Vec::new(), some(id)));
+        let with_one = vec![administrator(id, name)];
+        assert_eq!(named(Some(with_one), &older), (Vec::new(), some(id)));
         assert_eq!(named(None, &older), (Vec::new(), some(id)));
-        let has_none = vec![bare(id, name)];
-        assert_eq!(named(Some(has_none), &older), (some(id), Vec::new()));
+        let without = vec![bare(id, name)];
+        assert_eq!(named(Some(without), &older), (some(id), Vec::new()));
     }
     let carl = bare("carl", "Carl");
     let said = super::left_bare(&carl, "jellyfin").because;
