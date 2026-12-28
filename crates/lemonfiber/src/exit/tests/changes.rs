@@ -59,6 +59,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
                 scope: Scope::WholeStack,
                 from_version: "0.7.0".to_owned(),
                 relocated: None,
+                set_aside: Vec::new(),
             }),
         }))),
         success()

@@ -102,20 +102,16 @@ impl Accounts<'_> {
     /// Put whose everything in `at` is in `held`: false where a file is nobody's here or a
     /// directory could not be read. No link is followed.
     fn walked(&self, at: &Path, held: &mut Held) -> bool {
-        let Ok(entries) = std::fs::read_dir(at) else {
+        let Some(entries) = std::fs::read_dir(at).ok().and_then(whole) else {
             return false;
         };
         for entry in entries {
-            let Ok((path, kind)) =
-                entry.and_then(|entry| entry.file_type().map(|kind| (entry.path(), kind)))
-            else {
-                return false;
-            };
+            let path = entry.path();
             if let Some(service) = self.service(&path) {
                 self.own(&path, service, held);
             } else if let Some(name) = self.other(&path) {
                 held.others.insert(name.to_owned());
-            } else if !kind.is_dir() || !self.walked(&path, held) {
+            } else if !directory(&path) || !self.walked(&path, held) {
                 return false;
             }
         }
@@ -155,6 +151,18 @@ impl Accounts<'_> {
             .find(|(_, theirs)| path.starts_with(theirs))
             .map(|(name, _)| name.as_str())
     }
+}
+
+/// Every entry of `listing`, or nothing where it broke off before its end.
+pub(super) fn whole<Entry>(
+    listing: impl Iterator<Item = std::io::Result<Entry>>,
+) -> Option<Vec<Entry>> {
+    listing.collect::<std::io::Result<_>>().ok()
+}
+
+/// Whether `path` itself, no link followed, is a directory.
+fn directory(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|found| found.is_dir())
 }
 
 /// What is said of `target`, left because files of `others` are in it.

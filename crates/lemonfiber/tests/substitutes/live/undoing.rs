@@ -21,8 +21,8 @@ pub const LATER: &str = "UNDO_LATER";
 /// What setup is told to fetch over: nothing.
 const NOTHING_FETCHED: &str = "none";
 
-/// The form the stack runs.
-const FORMS: [&str; 1] = ["library"];
+/// The form the stack runs, which carries no release of the service of its own.
+const FORMS: [&str; 1] = ["search"];
 
 /// The id both checkouts are given, which no plugin this build carries has.
 const PLUGIN: &str = "songs";

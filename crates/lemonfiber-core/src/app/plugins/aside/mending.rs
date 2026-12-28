@@ -117,7 +117,7 @@ pub(crate) async fn halfway(ctx: &Ctx) {
 }
 
 /// The directory of each update that has not held.
-fn begun(ctx: &Ctx) -> Vec<PathBuf> {
+pub(super) fn begun(ctx: &Ctx) -> Vec<PathBuf> {
     super::root(ctx)
         .and_then(|root| std::fs::read_dir(root).ok())
         .into_iter()
@@ -129,7 +129,7 @@ fn begun(ctx: &Ctx) -> Vec<PathBuf> {
 }
 
 /// The plugin whose update began at `at`.
-fn plugin_of(at: &Path) -> String {
+pub(super) fn plugin_of(at: &Path) -> String {
     let name = at.file_name().unwrap_or_default().to_string_lossy();
     name.trim_end_matches(COMING).to_owned()
 }
@@ -186,7 +186,7 @@ async fn settled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
     }
     let refused = |why: &str| Box::new(cut_off(was, to, why));
     let stack = crate::app::project::directory(ctx)
-        .ok_or_else(|| refused("this machine has no stack directory"))?;
+        .ok_or(refused("this machine has no stack directory"))?;
     let running = ctx.seams.engine.list(&ctx.settings.project).await;
     running.map_err(|why| refused(&crate::settings::unread(&why)))?;
     ctx.narrator
@@ -229,8 +229,7 @@ async fn completed(ctx: &Ctx, aside: &Aside, mut register: Register) -> Result<(
     let refused = |why: Box<Problem>| Box::new(unfinished(was, to, *why));
     let manifest = super::super::writing::stack_manifest(ctx).map_err(refused)?;
     let mut before = register.clone();
-    before.forget(&was.plugin);
-    before.record(was.clone()).unwrap_or_default();
+    before.replace(was.clone());
     crate::settings::before::discarded(ctx, to);
     owning::carried(ctx, (was, to), &[]);
     let run = (&manifest, aside.stamp);

@@ -5,8 +5,8 @@ use crate::error::Problem;
 use super::rehearsal::Rehearsal;
 use super::{boot, credentials, plugins, Command, Ctx};
 
-/// Say what a failed restart left, put back an update of a plugin that was cut off, file
-/// every setting, and settle which of two credentials a service takes, before `command`.
+/// Say what a failed restart left, put back an update of a plugin that was cut off, and
+/// settle which of two credentials a service takes, before `command`.
 ///
 /// # Errors
 ///
@@ -28,7 +28,6 @@ pub(super) async fn settled(command: &Command, ctx: &Ctx) -> Result<(), Box<Prob
     if matches!(command, Command::Backup { .. }) {
         plugins::aside::halfway(ctx).await;
     }
-    crate::settings::filing::everything(ctx).await;
     // Before anything signs in with a credential lemonfiber minted: a rotation that
     // stopped part-way left its replacement beside it, and which of the two the
     // service takes is settled here so every command after it signs in with that one.
@@ -38,8 +37,9 @@ pub(super) async fn settled(command: &Command, ctx: &Ctx) -> Result<(), Box<Prob
 
 /// Whether `command` starts or writes something of the stack: every command but a read, but
 /// one that only takes something away, which is how a plugin that cannot be put back is
-/// left, but a backup, which holds what is there, and but the start of a boot, which puts an
-/// update that was cut off back itself once the engine it waits for answers.
+/// left, but a backup, which holds what is there, but a restore, which settles it itself where
+/// it is not of everything, and but the start of a boot, which puts an update that was cut off
+/// back itself once the engine it waits for answers.
 fn is_acting(command: &Command) -> bool {
     let settles_none = matches!(
         command,
@@ -48,6 +48,7 @@ fn is_acting(command: &Command) -> bool {
             | Command::Uninstall(_)
             | Command::Forget { .. }
             | Command::Backup { .. }
+            | Command::Restore(_)
             | Command::AtBoot
             | Command::Plugins(plugins::Asked::Remove { .. })
     );

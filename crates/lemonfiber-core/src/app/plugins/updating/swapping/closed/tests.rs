@@ -49,7 +49,7 @@ fn installed(ctx: &Ctx) -> Option<Installed> {
     crate::app::plugins::read_or_empty(ctx)
         .installed()
         .iter()
-        .find(|one| super::holds_accounts(one))
+        .find(|one| crate::app::staying::holds_accounts(one))
         .cloned()
 }
 
@@ -114,12 +114,20 @@ async fn removing_shut(ctx: &Ctx, gone: &[&str]) -> Option<(Result<(), String>, 
 
 /// What keeping out everybody but `staying` came to, and what it left stopped and said.
 async fn keeping_out(ctx: &Ctx, staying: &Staying) -> Option<(Result<(), String>, KeptOut)> {
+    keeping_out_noted(ctx, (staying, true)).await
+}
+
+/// [`keeping_out`], where every removal since could be `noted` or not.
+async fn keeping_out_noted(
+    ctx: &Ctx,
+    (staying, noted): (&Staying, bool),
+) -> Option<(Result<(), String>, KeptOut)> {
     let aside = kept(ctx, &[])?;
     let stack = crate::app::project::directory(ctx)?;
     let manifest = ctx.stack.manifest().ok()?;
     let on = (&aside.was, stack.as_path(), &[][..]);
     let mut out = KeptOut::default();
-    let came = withdrawn(ctx, staying, on, (&manifest, &aside, &mut out)).await;
+    let came = withdrawn(ctx, (staying, noted), on, (&manifest, &aside, &mut out)).await;
     Some((came, out))
 }
 
@@ -231,12 +239,29 @@ fn what_leads_the_household_on_is_every_service_of_the_plugin_that_does() {
     assert_eq!(found, expected);
 }
 
+/// Where nobody was removed and the media server did not say who is in it, an account the
+/// older data holds without a password is switched off, and nobody else is.
 #[tokio::test(start_paused = true)]
-async fn nobody_removed_since_asks_nothing() {
-    let (ctx, http) = house("closed-nobody", true);
+async fn an_account_that_came_back_without_a_password_is_switched_off_and_said() {
+    let (ctx, _) = house("closed-open", true);
+    let ada = media::member("a7f3", "Ada", true);
+    let bea = media::member("b8e4", "Bea", false);
+    let http = Fake::by_path_in_turn(media::household(&[ada, bea.clone()], &bea, &[]));
+    let ctx = ctx.with_http(http.clone());
 
-    assert_eq!(removing(&ctx, &[]).await, Some(Ok(())));
-    assert!(http.requests().is_empty());
+    let came = keeping_out(&ctx, &Staying::default()).await;
+
+    assert!(
+        came.as_ref().is_some_and(|(came, out)| came.is_ok()
+            && out
+                .said
+                .iter()
+                .any(|one| one.target == "Bea"
+                    && one.because.contains("came back without a password"))),
+        "{came:?}"
+    );
+    assert_eq!(media::asked_about(&http.requests(), "suspend"), ["b8e4"]);
+    assert!(media::asked_about(&http.requests(), "withdraw").is_empty());
 }
 
 #[tokio::test(start_paused = true)]
@@ -289,9 +314,65 @@ async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
         assert_eq!(came, Ok(()));
         let targets: Vec<&str> = out.said.iter().map(|one| one.target.as_str()).collect();
         assert_eq!(targets, said);
+        assert!(out
+            .said
+            .iter()
+            .all(|one| one.because.contains("lemonfiber reissue Ada")));
         assert_eq!(media::asked_about(&http.requests(), "suspend"), suspended);
         assert!(media::asked_about(&http.requests(), "withdraw").is_empty());
     }
+}
+
+/// A media server set up anew since tells nobody apart: nobody is switched off, whoever is
+/// noted is removed, and where a removal could not be noted the undo goes no further.
+#[tokio::test(start_paused = true)]
+async fn a_media_server_set_up_anew_switches_nobody_off() {
+    let (ctx, http) = house("closed-anew", true);
+    let staying = Staying {
+        now: Some(vec![media::member("new", "Ada", true)]),
+        removed: vec!["b8e4".to_owned()],
+    };
+
+    let refused = keeping_out_noted(&ctx, (&staying, false)).await;
+    let why = refused.and_then(|(came, _)| came.err()).unwrap_or_default();
+    assert!(why.contains("a removal could not be noted"), "{why}");
+    assert!(media::asked_about(&http.requests(), "withdraw").is_empty());
+
+    let came = keeping_out(&ctx, &staying).await;
+
+    assert!(came.is_some_and(|(came, out)| came.is_ok()
+        && out.said.len() == 1
+        && out
+            .said
+            .iter()
+            .all(|one| one.because.contains("set up anew"))));
+    assert!(media::asked_about(&http.requests(), "suspend").is_empty());
+    assert_eq!(media::asked_about(&http.requests(), "withdraw"), ["b8e4"]);
+}
+
+/// The last account that administers the media server is left on, and said with why.
+#[tokio::test(start_paused = true)]
+async fn the_last_who_administers_the_media_server_is_left_on_and_said() {
+    let (ctx, _) = house("closed-last", true);
+    let bea = media::member("b8e4", "Bea", true);
+    let mut ada = media::member("a7f3", "Ada", true);
+    ada.access.administrator = true;
+    let http = Fake::by_path_in_turn(media::household(&[ada, bea.clone()], &bea, &[]));
+    let ctx = ctx.with_http(http.clone());
+    let staying = Staying {
+        now: Some(vec![bea]),
+        removed: Vec::new(),
+    };
+
+    let came = keeping_out(&ctx, &staying).await;
+
+    assert!(
+        came.as_ref().is_some_and(|(came, out)| came.is_ok()
+            && out.said.iter().any(|one| one.target == "Ada"
+                && one.because.contains("the last account that administers"))),
+        "{came:?}"
+    );
+    assert!(media::asked_about(&http.requests(), "suspend").is_empty());
 }
 
 /// An overlay publishing the media server or putting it on the host's network is read with
@@ -384,15 +465,16 @@ async fn an_undo_that_could_let_somebody_removed_in_is_refused() {
     assert!(std::fs::create_dir_all(&at).is_ok());
     assert!(std::fs::write(at.join("noted"), "").is_ok());
     let nobody = judged(&ctx, &[]).await.and_then(Result::ok).flatten();
-    assert!(nobody.is_some_and(|one| one.tells_nobody_apart()));
+    assert_eq!(nobody, Some(Staying::default()));
 
     overlaid(&mut ctx, "include: [other.yml]\n");
-    assert!(judged(&ctx, &[]).await.is_some_and(|came| came.is_ok()));
-    let said = why(judged(&ctx, &["b8e4"]).await);
-    assert!(
-        said.contains("overlay.yml: it includes another file"),
-        "{said}"
-    );
+    for gone in [&[][..], &["b8e4"]] {
+        let said = why(judged(&ctx, gone).await);
+        assert!(
+            said.contains("overlay.yml: it includes another file"),
+            "{said}"
+        );
+    }
 
     ctx.settings.overlays = vec![at.join("gone.yml")];
     let said = why(judged(&ctx, &["b8e4"]).await);
@@ -493,4 +575,30 @@ async fn a_removal_that_leaves_no_mark_names_the_directory_to_take_away() {
                 && one.contains(&at.display().to_string())),
         "{findings:?}"
     );
+}
+
+/// The last who administers the media server, back without the password they have, turns the
+/// undo back, and why is said in words of its own.
+#[tokio::test(start_paused = true)]
+async fn the_last_administrator_back_without_a_password_lets_nobody_in() {
+    let (ctx, _) = house("closed-unlocked", true);
+    let mut ada = media::member("a7f3", "Ada", true);
+    ada.access.administrator = true;
+    let now = ada.clone();
+    ada.claimed = false;
+    let http = Fake::by_path_in_turn(media::household(&[ada.clone()], &ada, &[]));
+    let ctx = ctx.with_http(http.clone());
+    let staying = Staying {
+        now: Some(vec![now]),
+        removed: Vec::new(),
+    };
+
+    let came = keeping_out(&ctx, &staying).await;
+
+    let why = came.and_then(|(came, _)| came.err()).unwrap_or_default();
+    assert!(
+        why.starts_with("Ada administers") && why.contains("came back without a password"),
+        "{why}"
+    );
+    assert!(media::asked_about(&http.requests(), "suspend").is_empty());
 }

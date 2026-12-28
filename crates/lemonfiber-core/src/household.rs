@@ -13,6 +13,7 @@
 
 pub(crate) mod run;
 mod spoken;
+pub use spoken::Told;
 
 use serde::Serialize;
 

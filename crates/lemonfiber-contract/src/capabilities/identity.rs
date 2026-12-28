@@ -113,7 +113,8 @@ crate::contract! {
                     unrated: None,
                 },
             };
-            /// Switch an account off.
+            /// Switch an account off. One that administers the service loses that role with it; the
+            /// only one that does is refused and stays as it is.
             fn suspend(str id: &str) -> () where asks = Asked { id: invited() };
             /// The devices signed in to one account.
             fn sessions(str member: &str) -> Vec<Session> where asks = Asked {

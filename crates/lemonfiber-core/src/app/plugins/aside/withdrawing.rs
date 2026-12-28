@@ -35,8 +35,9 @@ pub(in crate::app::plugins) fn is_noted(at: &Path) -> bool {
 /// update.
 pub(crate) fn withdrawn(ctx: &Ctx, id: &str) -> Vec<String> {
     changed(ctx, |aside| {
-        if !aside.withdrawn.iter().any(|one| one == id) {
-            aside.withdrawn.push(id.to_owned());
+        let id = id.to_owned();
+        if !aside.withdrawn.contains(&id) {
+            aside.withdrawn.push(id);
         }
     })
     .into_iter()
@@ -76,7 +77,7 @@ fn changed(ctx: &Ctx, change: impl Fn(&mut Aside)) -> Vec<(std::path::PathBuf, B
         let Some(mut aside) = record::read::<Option<Aside>>(Some(&about))? else {
             return Ok(());
         };
-        if !super::super::updating::holds_accounts(&aside.was) {
+        if !crate::app::staying::holds_accounts(&aside.was) {
             return Ok(());
         }
         change(&mut aside);

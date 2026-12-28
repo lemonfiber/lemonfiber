@@ -268,7 +268,9 @@ pub trait Household: Send + Sync {
     /// Returns [`Failure`] when the server is unreachable or refuses.
     async fn claimable(&self, id: &str, allowed: &Allowed) -> Result<(), Failure>;
 
-    /// Switch an account off, keeping it and everything hung off it.
+    /// Switch an account off, keeping it and everything hung off it. One that administers
+    /// the server loses that role with it; the only one that does is refused and stays as it
+    /// is.
     ///
     /// # Errors
     ///

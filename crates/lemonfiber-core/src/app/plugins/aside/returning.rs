@@ -11,7 +11,7 @@ use crate::plugin::seeding::shipped_by;
 use crate::plugin::{Installed, Secret};
 use crate::ports::filesystem::{Beneath, Fault, Readable};
 
-use super::{Aside, ABOUT, COMING, SHIPPED};
+use super::{Aside, ABOUT, COMING, LEFT, SHIPPED};
 
 /// A version kept, and where it is.
 pub(in crate::app::plugins) struct Returning<'a> {
@@ -35,7 +35,10 @@ pub(super) fn every(ctx: &Ctx) -> Vec<PathBuf> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|one| !one.file_name().to_string_lossy().ends_with(COMING))
+        .filter(|one| {
+            let name = one.file_name().to_string_lossy().into_owned();
+            !name.ends_with(COMING) && !name.contains(LEFT)
+        })
         .map(|one| one.path())
         .collect()
 }
@@ -62,33 +65,58 @@ pub(in crate::app::plugins) fn earlier(
     (aside.stamp == at && !super::expiring::is_over(ctx, &aside)).then_some((aside, kept))
 }
 
+/// The name of each credential replaced since `returning` was kept, and the secret of the
+/// version kept that it is of, where one is.
+fn replaced<'a>(ctx: &Ctx, returning: &Returning<'a>) -> Vec<(&'a String, Option<&'a Secret>)> {
+    let aside: &'a Aside = returning.aside;
+    let secrets = crate::settings::Stores::of(ctx).secrets;
+    let of = |name: &str| {
+        let mut declared = aside.was.declared.secrets.iter();
+        declared.find(|secret| crate::settings::named(&aside.was.plugin, &secret.id) == name)
+    };
+    aside
+        .credentials
+        .iter()
+        .filter(|(name, kept)| secrets.fingerprint(name).as_ref() != Some(kept))
+        .map(|(name, _)| (name, of(name)))
+        .collect()
+}
+
+/// Each value a recipe captured anew since `returning` was kept, by name, with the service
+/// that gave it and goes back to the one it had.
+pub(in crate::app::plugins) fn captured_since(
+    ctx: &Ctx,
+    returning: &Returning<'_>,
+) -> Vec<(String, String)> {
+    replaced(ctx, returning)
+        .into_iter()
+        .filter_map(|(name, secret)| Some((name.clone(), secret?)))
+        .filter(|(_, secret)| secret.captured && returning.aside.state.contains_key(&secret.of))
+        .map(|(name, secret)| (name, secret.of.clone()))
+        .collect()
+}
+
 /// The first credential replaced since `returning` was kept that only the data coming back
 /// holds: of a service whose data goes back, which reads it from neither its environment
-/// nor a starting file.
+/// nor a starting file. A value a recipe captured is the service's own to give, and a code
+/// is spent once it claimed the service, so neither is one.
 pub(in crate::app::plugins) fn only_held_in_data(
     ctx: &Ctx,
     returning: &Returning<'_>,
 ) -> Option<String> {
     let (was, state) = (&returning.aside.was, &returning.aside.state);
-    let secrets = crate::settings::Stores::of(ctx).secrets;
-    let held_in_data = |name: &str| {
-        let declared = was
-            .declared
-            .secrets
-            .iter()
-            .find(|secret| crate::settings::named(&was.plugin, &secret.id) == name);
+    let held_in_data = |declared: Option<&Secret>| {
         declared.map_or(!state.is_empty(), |secret| {
-            state.contains_key(&secret.of) && !reads(was, secret, &returning.shipped())
+            !secret.captured
+                && secret.lapses_s.is_none()
+                && state.contains_key(&secret.of)
+                && !reads(was, secret, &returning.shipped())
         })
     };
-    returning
-        .aside
-        .credentials
-        .iter()
-        .filter(|(name, kept)| secrets.fingerprint(name).as_ref() != Some(kept))
-        .map(|(name, _)| name)
-        .find(|name| held_in_data(name))
-        .cloned()
+    replaced(ctx, returning)
+        .into_iter()
+        .find(|(_, declared)| held_in_data(*declared))
+        .map(|(name, _)| name.clone())
 }
 
 /// Whether the service `secret` is of reads it from its environment or from a starting file

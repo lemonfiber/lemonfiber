@@ -166,7 +166,7 @@ fn a_stack_service_s_declared_hostname_is_its_container_s_and_no_other_is_writte
 fn a_closed_project_is_reached_from_this_machine_alone() {
     let text = "services:\n  server:\n    ports:\n      - 0.0.0.0:8096:8096\n  narrowed:\n    \
                 ports:\n      - 192.0.2.4:80:81\n      - 127.0.0.1:80:81\n      - 127.0.0.1::9\n  \
-                other:\n    ports:\n      - 0.0.0.0:7:7\n  silent: {}\n";
+                other:\n    ports:\n      - 0.0.0.0:7:7\n  silent:\n    networks:\n";
 
     let (closed, _) = closed(text, &["server", "narrowed", "silent"]).unwrap_or_default();
 

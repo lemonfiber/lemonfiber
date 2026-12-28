@@ -84,3 +84,45 @@ fn a_service_no_speaker_of_the_claim_claims_is_refused() {
         assert!(refused_for(&said, "komga", unclaimed), "{added}: {said:?}");
     }
 }
+
+#[test]
+fn a_source_whose_accounts_a_host_outside_holds_names_one_it_reaches() {
+    let said = |speaks: &str, host: &str, reaches: &str| {
+        running(
+            &format!(
+                "speaks      = [\"{speaks}\"]\naccounts_at = \"{host}\"\nreaches     = \"{reaches}\"\n"
+            ),
+            &[],
+        )
+    };
+    let source = "identity.source@1";
+
+    for reaches in ["accounts.example", "metadata, accounts.example"] {
+        let said = said(source, "accounts.example", reaches);
+        assert!(
+            refused_at(&said, "komga", "accounts_at").is_empty(),
+            "{said:?}"
+        );
+    }
+    for (speaks, host, reaches, why) in [
+        (
+            "media.serve@1",
+            "accounts.example",
+            "accounts.example",
+            "so it answers for no account",
+        ),
+        (source, "accounts", "accounts", "which is not a DNS name"),
+        (
+            source,
+            "accounts.example",
+            "my.accounts.example",
+            "which is not in what the service reaches",
+        ),
+    ] {
+        let said = said(speaks, host, reaches);
+        assert!(
+            matches!(refused_at(&said, "komga", "accounts_at").as_slice(), [one] if one.ends_with(why)),
+            "{said:?}"
+        );
+    }
+}

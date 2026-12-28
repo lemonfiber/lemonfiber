@@ -1,4 +1,7 @@
-use super::unfilled;
+use std::collections::BTreeSet;
+
+use super::{staying, unfilled};
+use crate::app::putting_back::{Left, Reversal, STILL_HOLDING};
 use crate::plugin::Installed;
 
 /// A plugin filling exactly these capabilities, with nothing else recorded about
@@ -153,4 +156,53 @@ fn the_plugin_going_is_not_read_as_something_that_stays() {
 fn a_plugin_that_fills_nothing_leaves_nothing_unfilled() {
     let going = filling("komga", &[]);
     assert!(named(&going, std::slice::from_ref(&going), &[]).is_empty());
+}
+
+/// A directory left for what is in it stays a change that did not go back where a file the
+/// plugin's installs made is still in it, where it holds a file nobody here accounts for, and
+/// where it cannot be read.
+#[test]
+fn a_directory_whose_files_are_not_all_accounted_for_stays_left() {
+    let stack = lemonfiber_fixtures::scratch::Scratch::new("staying-unaccounted");
+    let going = filling("komga", &[]);
+    for name in ["made", "nobodys"] {
+        let into = stack.join(name).join("deeper");
+        assert!(std::fs::create_dir_all(&into).is_ok(), "{name}");
+        assert!(std::fs::write(into.join("file"), "x").is_ok(), "{name}");
+    }
+    let made = BTreeSet::from([stack.join("made/deeper/file").display().to_string()]);
+    for name in ["made", "nobodys", "gone"] {
+        let left = Left {
+            target: stack.join(name).display().to_string(),
+            because: STILL_HOLDING.to_owned(),
+        };
+        let mut back = Reversal {
+            left: vec![left.clone()],
+            ..Reversal::default()
+        };
+
+        staying::Accounts {
+            gone: &going,
+            stack: &stack,
+            made: &made,
+            others: Vec::new(),
+        }
+        .settled(&mut back);
+
+        assert_eq!(back.left, [left], "{name}");
+        assert!(back.noted.is_empty(), "{name}: {:?}", back.noted);
+    }
+}
+
+/// A listing that breaks off halfway is none at all, so what it did name never passes for
+/// everything a directory holds.
+#[test]
+fn a_listing_that_breaks_off_halfway_is_not_read_as_a_whole_one() {
+    let broken = || std::io::Error::from(std::io::ErrorKind::Interrupted);
+
+    assert_eq!(staying::whole([Ok("one"), Err(broken())].into_iter()), None);
+    assert_eq!(
+        staying::whole([Ok("one"), Ok("two")].into_iter()),
+        Some(vec!["one", "two"])
+    );
 }

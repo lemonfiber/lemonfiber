@@ -84,8 +84,8 @@ pub(super) fn started_with(
 }
 
 /// As [`started_with`], by the lemonfiber `core` runs: where it is not `ours`, this build, its
-/// household tier stays on every interface and it is given no announce URL, since a release
-/// may know neither.
+/// household tier stays on every interface, it is given no announce URL and the household's
+/// address is not asked, since a release may do none of these.
 ///
 /// # Panics
 ///
@@ -154,16 +154,27 @@ pub(super) fn started_by(
         ports_held()
     );
     step(&core.run(&["seed"], ""), "seed");
-    if let Some(behind) = Behind::of(&core, forms, &[]) {
-        behind.answers();
+    if ours {
+        household_answered(&core, forms, &[]);
     }
     substituted(&core, substitutions);
-    if !substitutions.is_empty() {
-        if let Some(behind) = Behind::of(&core, forms, &trees(substitutions)) {
-            behind.answers();
-        }
+    if ours && !substitutions.is_empty() {
+        household_answered(&core, forms, &trees(substitutions));
     }
     Some(core)
+}
+
+/// Hold the household's address of the stack `core` runs with `forms` to being answered by the
+/// media server behind it, each substitute put in place checked out at one of `trees`. Nothing
+/// where none of `forms` runs the guard.
+///
+/// # Panics
+///
+/// Where it is not, with what was answered last.
+pub(super) fn household_answered(core: &Core, forms: &[&str], trees: &[std::path::PathBuf]) {
+    if let Some(behind) = Behind::of(core, forms, trees) {
+        behind.answers();
+    }
 }
 
 /// Each of `substitutions` put in place in the seeded stack of `core`, which is then seeded

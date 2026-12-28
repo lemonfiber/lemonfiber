@@ -6,6 +6,8 @@ use lemonfiber_manifest::Manifest;
 
 use super::super::aside::{self, Aside, Returning};
 use super::refused::{cannot, from_source, withdrawn_since};
+use crate::app::putting_back::Noted;
+use crate::app::staying::{elsewhere, held_elsewhere};
 use crate::app::Ctx;
 use crate::config::REACH_REGISTRY_KEY;
 use crate::error::Problem;
@@ -32,6 +34,8 @@ pub(super) struct Judged {
     pub(super) stack_manifest: Manifest,
     /// The account the swap fills in.
     pub(super) account: Update,
+    /// What is said of who is signed in where, once its data is back.
+    pub(super) said: Vec<Noted>,
 }
 
 /// Judge undoing the update `change` says.
@@ -47,8 +51,8 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
         at: &at,
     };
     let manifest = shipped(change, &returning)?;
-    let stack = crate::app::project::directory(ctx)
-        .ok_or_else(|| cannot(&change.target, "This machine has no stack directory", SETUP))?;
+    let homeless = cannot(&change.target, "This machine has no stack directory", SETUP);
+    let stack = crate::app::project::directory(ctx).ok_or(homeless)?;
     crate::app::project::unedited(ctx)?;
     let running = ctx.seams.engine.list(&ctx.settings.project).await;
     running.map_err(|why| {
@@ -85,6 +89,7 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
         super::super::updating::started(&now, &would, &manifest, Vec::new(), wiring, Vec::new());
     account.install.waiting =
         super::super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
+    let said = signed_in(ctx, &returning);
     Ok(Judged {
         held,
         now,
@@ -95,7 +100,27 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
         stack,
         stack_manifest,
         account,
+        said,
     })
+}
+
+/// What is said of each sign-in outside the stack that goes back with the data `returning`
+/// holds: of the accounts held elsewhere, and of each value a recipe captured since.
+fn signed_in(ctx: &Ctx, returning: &Returning<'_>) -> Vec<Noted> {
+    let was = &returning.aside.was;
+    let accounts = held_elsewhere(was).map(|host| elsewhere(&was.plugin, host));
+    let captured = aside::captured_since(ctx, returning)
+        .into_iter()
+        .map(|(name, service)| Noted {
+            because: format!(
+                "{service} gave another value since its data was copied and is back on the one \
+                 it had then: signing in again on {service}'s own page gives a new one, and an \
+                 older one that must not count any more has to be revoked where it was given \
+                 out, which this does not do"
+            ),
+            target: name,
+        });
+    accounts.into_iter().chain(captured).collect()
 }
 
 /// What to do where setup never ran.

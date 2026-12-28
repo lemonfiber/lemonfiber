@@ -5,6 +5,7 @@ use std::path::Path;
 
 use futures_util::future::BoxFuture;
 
+use crate::app::project::Asked;
 use crate::app::putting_back::Noted;
 use crate::app::staying::Staying;
 use crate::app::Ctx;
@@ -22,7 +23,7 @@ use super::restored;
 
 mod closed;
 use closed::KeptOut;
-pub(in crate::app::plugins) use closed::{holds_accounts, opened, staying};
+pub(in crate::app::plugins) use closed::{opened, staying};
 
 /// What a swap of one version for another is made with.
 pub(in crate::app::plugins) struct Swapping<'a> {
@@ -106,7 +107,7 @@ async fn moved(
     crate::app::putting_back::admitted(ctx, &at, &whose)?;
 
     let owing = proving::held_back(&account.install.waiting, would);
-    let asked = &super::super::ahead::replacing(ctx, (was, would), &owing).await?;
+    let asked = super::super::ahead::replacing(ctx, (was, would), &owing).await?;
 
     // The first reading, before a byte moves, for the reason an install takes one: what
     // has to be told apart afterwards is a check this update broke from one that was
@@ -163,10 +164,9 @@ async fn moved(
         consent: swapping.consent,
         returning: swapping.returning,
         staying: staying.as_ref(),
-        asked,
     };
     let mut out = KeptOut::default();
-    let came = match on(ctx, &coming, &mut account.install, &mut out).await {
+    let came = match on(ctx, &coming, asked, &mut account.install, &mut out).await {
         // Recorded last, and only here: until this lands every reader of the record
         // still sees the version being replaced, which is what keeps the machine on
         // one version or the other at every moment of the run.
@@ -257,8 +257,6 @@ pub(super) struct Coming<'a> {
     pub(super) returning: Option<&'a Returning<'a>>,
     /// Who may stay in the household its data brings back, where it brings accounts back.
     pub(super) staying: Option<&'a Staying>,
-    /// What the engine's host was asked for it, before the version it replaces stopped.
-    pub(super) asked: &'a crate::app::project::Asked,
 }
 
 /// How putting the new version on ended.
@@ -284,9 +282,16 @@ impl From<Box<Problem>> for Came {
 /// The same steps as an install, filling in the same account, in the same order: the
 /// writes, the start, the plugin's own proofs, then the stack's checks against the
 /// reading taken before anything moved. It carries out no reversal of its own; the
-/// caller decides what a failure puts back, because on an update that is two things. What
+/// caller decides what a failure puts back, because on an update that is two things.
+/// `asked` is what the engine's host was asked before the version it replaces stopped. What
 /// leads the household to its services and is stopped still is in `out` when it ends.
-async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install, out: &mut KeptOut) -> Came {
+async fn on(
+    ctx: &Ctx,
+    coming: &Coming<'_>,
+    asked: Asked,
+    install: &mut Install,
+    out: &mut KeptOut,
+) -> Came {
     if let Err(why) =
         super::super::planned::networked(ctx, coming.stack_manifest, coming.would).await
     {
@@ -297,7 +302,7 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install, out: &mut Kep
             return Came::Stopped(why);
         }
     }
-    let put = super::super::planned::fenced(ctx, coming.would, coming.asked)
+    let put = super::super::planned::fenced(ctx, coming.would, &asked)
         .and_then(|()| {
             super::super::planned::writes(ctx, coming.would, coming.stack, Some(coming.source))
         })
@@ -314,13 +319,22 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install, out: &mut Kep
                 })
                 .and_then(|()| carry_out(ctx, &coming.would.plugin, coming.stamp, &planned))
         });
+    asked.let_go(ctx);
     if let Err(why) = put {
         return Came::from(why);
     }
     if let Some(staying) = coming.staying {
         let on = (coming.would, coming.stack, coming.waiting);
-        let settled =
-            closed::withdrawn(ctx, staying, on, (coming.stack_manifest, coming.aside, out)).await;
+        let noted = coming
+            .returning
+            .is_some_and(|returning| aside::is_noted(returning.at));
+        let settled = closed::withdrawn(
+            ctx,
+            (staying, noted),
+            on,
+            (coming.stack_manifest, coming.aside, out),
+        )
+        .await;
         if let Err(why) = settled {
             return Came::Stopped(why);
         }

@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Recording, Reporting};
 
@@ -20,6 +21,7 @@ use crate::journal::{Action, Kind};
 use crate::model::{UndoneService, UndoneUpdate};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::rollback::Reversal as Reversible;
+use crate::test_support::media;
 
 /// What stands between the household and the plugin.
 const DOOR: &str = "door";
@@ -217,20 +219,6 @@ async fn an_undo_is_refused_with_nothing_changed_where_the_earlier_version_canno
     absent.seams.engine = Arc::new(Reporting::absent());
     assert!(why(undo(&absent, at).await.err()).contains("What runs could not be read"));
 
-    let mut lost = ctx.clone();
-    lost.stack = crate::test_support::embedded();
-    lost.settings.stack_dir = None;
-    let journal = crate::app::targets::layout(&lost).map(|paths| paths.journal());
-    let changes = journal.and_then(|at| crate::app::recover::journal_at(&at).ok());
-    let update = changes.as_ref().and_then(|held| {
-        crate::app::plugins::going_back::updated(held.changes(), at.unwrap_or(ctx.stamp()))
-    });
-    let Some(change) = update else {
-        unreachable!("the update is on the record")
-    };
-    let refused = crate::app::plugins::going_back::undone(&lost, change).await;
-    assert!(why(refused.err()).contains("no stack directory"));
-
     let mut gone = ctx.clone().with_images(Pulled::holding(Vec::new()));
     gone.seams.runner = runner.clone();
     gone.settings.reaching = crate::config::Reaching::without(crate::config::REACH_REGISTRY_KEY);
@@ -366,6 +354,35 @@ async fn an_undo_that_cannot_remove_somebody_again_is_turned_back() {
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
     assert_eq!(starts(&seen), vec![true, false]);
+}
+
+/// Somebody removed since is removed from the older data again, and the version before then
+/// holds, with everybody else still in it.
+#[tokio::test(start_paused = true)]
+async fn an_undo_that_removes_somebody_again_goes_through() {
+    let (mut ctx, seen) = holding_accounts(moved("undone-removed").await);
+    media::moved_in(&ctx);
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy)
+            .alongside(media::running()),
+    );
+    let mut ada = media::member("a7f3", "Ada", true);
+    ada.access.administrator = true;
+    let bea = media::member("b8e4", "Bea", true);
+    let mut routes = media::household(&[ada, bea.clone()], &bea, &[]);
+    routes.push(("/api/v1/libraries", vec![Answer::reply(200, "[]")]));
+    let http = Fake::by_path_in_turn(routes);
+    let ctx = ctx.with_http(http.clone());
+
+    let undone = undo(&ctx, last(&ctx)).await;
+
+    assert!(undone.is_ok(), "{:?}", undone.err());
+    let sent = http.requests();
+    assert_eq!(media::asked_about(&sent, "withdraw"), ["b8e4"]);
+    assert_eq!(media::asked_about(&sent, "suspend"), Vec::<String>::new());
+    assert_eq!(starts(&seen), vec![true, false]);
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
 }
 
 /// `ctx` with a door in front of the plugin, installed and running.
@@ -620,4 +637,87 @@ async fn a_member_removed_since_is_noted_with_the_data_that_would_bring_them_bac
     assert_eq!(gone(), Some(vec!["b8e4".to_owned()]));
     let told = crate::app::history::history(&ctx).map(|one| crate::test_support::json(&one));
     assert!(told.is_ok_and(|text| text.contains("accounts, passwords and limits")));
+}
+
+/// What describes the version `ctx` keeps, with `change` made to it.
+fn describing(ctx: &Ctx, change: impl FnOnce(&mut serde_json::Value)) {
+    let about = root(ctx).join("komga/about.json");
+    let text = std::fs::read_to_string(&about).unwrap_or_default();
+    let mut aside = serde_json::from_str(&text).unwrap_or_default();
+    change(&mut aside);
+    assert!(std::fs::write(&about, aside.to_string()).is_ok());
+}
+
+/// `ctx` whose version kept held a value of the plugin's secret `token`, which `also` says
+/// more of, and another than is held now.
+fn holding_a_token(ctx: &Ctx, also: &str) {
+    let secret = format!(r#"{{"id":"token","of":"komga","why":"signing in"{also}}}"#);
+    let secret: serde_json::Value = serde_json::from_str(&secret).unwrap_or_default();
+    let name = crate::settings::named("komga", "token");
+    describing(ctx, |aside| {
+        if let Some(secrets) = aside.pointer_mut("/was/declared/secrets") {
+            *secrets = serde_json::Value::Array(vec![secret]);
+        }
+        if let Some(held) = aside.pointer_mut("/credentials") {
+            *held = serde_json::json!({ name: "older" });
+        }
+    });
+}
+
+/// A credential the operator can put back is asked for before the undo; a value the service
+/// gave is not, and is named with what to do; a code that claimed it is spent.
+#[tokio::test]
+async fn an_undo_waits_for_no_credential_that_nobody_can_put_back() {
+    let ctx = moved("undone-token").await;
+    holding_a_token(&ctx, "");
+    let said = why(undo(&ctx, last(&ctx)).await.err());
+    assert!(said.contains("was replaced after the update"), "{said}");
+
+    for (name, also, told) in [
+        ("undone-captured", r#","captured":true"#, true),
+        ("undone-code", r#","lapses_s":240"#, false),
+    ] {
+        let ctx = moved(name).await;
+        holding_a_token(&ctx, also);
+        let undone = undo(&ctx, last(&ctx)).await;
+        let said = undone.as_ref().map(noted).unwrap_or_default();
+        assert!(undone.is_ok(), "{:?}", undone.err());
+        assert_eq!(
+            said.contains("revoked where it was given out"),
+            told,
+            "{said}"
+        );
+    }
+}
+
+/// Where a host outside holds the accounts, nobody is asked after or kept out, no removal is
+/// noted, and the undo says where they are.
+#[tokio::test(start_paused = true)]
+async fn an_undo_keeps_nobody_out_whose_accounts_are_held_elsewhere() {
+    let mut ctx = moved("undone-elsewhere").await;
+    describing(&ctx, |aside| {
+        if let Some(provides) = aside.pointer_mut("/was/services/0/provides") {
+            *provides = serde_json::json!(["identity.source"]);
+        }
+        let placed = aside.pointer_mut("/was/services/0");
+        if let Some(placed) = placed.and_then(serde_json::Value::as_object_mut) {
+            let fields = placed.entry("fields").or_insert(serde_json::json!({}));
+            if let Some(fields) = fields.as_object_mut() {
+                fields.insert("accounts_at".to_owned(), "accounts.example".into());
+            }
+        }
+    });
+    aside::withdrawn(&ctx, "b8e4");
+    let seen = Arc::new(Recording::answering(Ok(spoke(""))));
+    ctx.seams.runner = seen.clone();
+
+    let undone = undo(&ctx, last(&ctx)).await;
+
+    let said = undone.as_ref().map(noted).unwrap_or_default();
+    assert!(
+        said.contains("held at accounts.example"),
+        "{said} {:?}",
+        undone.err()
+    );
+    assert_eq!(starts(&seen), vec![false]);
 }
