@@ -31,10 +31,11 @@ const BETWEEN: Duration = Duration::from_secs(1);
 
 /// When a port is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Drawing {
-    /// Where none is kept, and where another program holds the one that is.
+pub(crate) enum Drawing {
+    /// Where none is kept, and where another program holds the one that is: what a seed and
+    /// an `up` do.
     Afresh,
-    /// Only where none is kept.
+    /// Only where none is kept: what everything else does.
     First,
 }
 

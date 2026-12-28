@@ -22,8 +22,10 @@ mod holding;
 mod record;
 mod serving;
 
-pub(crate) use acting::{outlasting, served, Served};
+pub use acting::Act;
+pub(crate) use acting::{ended, outlasting, served, Served};
 pub(crate) use asked::{answers, pinned, reached, reached_inside, reaching, Inside};
+pub(crate) use drawing::Drawing;
 pub use holding::Keeping;
 pub use record::Holder;
 pub use serving::{Listened, Listens, Nowhere, Untaken};
@@ -96,26 +98,31 @@ pub(crate) fn needed(fillers: &Fillers) -> bool {
 }
 
 /// Settle where the listener is served for `fillers`, as an act would leave them: the
-/// engine asked where a container reaches this machine, and a port drawn where none is kept
-/// or another program holds the one kept. Whether the port or the address changed. Where
-/// nothing here needs the listener, that it is wanted no more; on a rehearsal, nothing.
+/// engine asked where a container reaches this machine, and a port drawn as `drawing` says.
+/// Whether the port or the address changed. Where nothing here needs the listener, that it is
+/// wanted no more; on a rehearsal, nothing.
 ///
 /// # Errors
 ///
 /// Why no port could be drawn or kept.
-pub(crate) async fn settled(ctx: &Ctx, fillers: &Fillers) -> Result<bool, String> {
+pub(crate) async fn settled(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    drawing: Drawing,
+) -> Result<bool, String> {
     if ctx.dry_run {
         return Ok(false);
     }
     if needed(fillers) {
-        return drawing::prepared(ctx, drawing::Drawing::Afresh).await;
+        return drawing::prepared(ctx, drawing).await;
     }
     record::unwanted(ctx)?;
     Ok(false)
 }
 
 /// Settle and serve the listener before a project written from `manifest` and `installed`
-/// is: held for as long as what this answers is, or nothing where nothing in them needs it.
+/// is, a port drawn as `drawing` says: held for as long as what this answers is, or nothing
+/// where nothing in them needs it.
 ///
 /// # Errors
 ///
@@ -124,13 +131,14 @@ pub(crate) async fn readied(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     installed: &[Installed],
+    drawing: Drawing,
 ) -> Result<Option<Served>, String> {
     let project =
         crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
     let alone: BTreeSet<String> = crate::seed::run::unmanaged(ctx, manifest, installed);
     let fillers =
         crate::seed::run::filled(ctx, manifest, installed, project.as_deref()).leaving(alone);
-    settled(ctx, &fillers).await?;
+    settled(ctx, &fillers, drawing).await?;
     if !needed(&fillers) {
         return Ok(None);
     }

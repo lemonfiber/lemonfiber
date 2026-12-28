@@ -364,6 +364,7 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
                 })
                 .and_then(|()| carry_out(ctx, &coming.would.plugin, coming.stamp, &planned))
         });
+    asked.let_go(ctx);
     if let Err(why) = put {
         return Came::from(why);
     }

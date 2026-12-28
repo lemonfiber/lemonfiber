@@ -39,8 +39,7 @@ async fn said(ctx: &Ctx, program: Arc<Proving>, given: &[&str]) -> Verdict {
         .run()
         .await
         .pop()
-        .map(|finding| finding.verdict)
-        .unwrap_or(Verdict::Pass { note: None })
+        .map_or(Verdict::Pass { note: None }, |finding| finding.verdict)
 }
 
 #[tokio::test]

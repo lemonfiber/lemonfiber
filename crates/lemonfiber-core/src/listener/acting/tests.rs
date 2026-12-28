@@ -11,7 +11,7 @@ use super::super::drawing::{prepared, Drawing};
 use super::super::record::Holder;
 use super::super::tests::{desktop, keep, kept};
 use super::super::{opening, Keeping, Nowhere};
-use super::{outlasting, served, Hostable, HOSTED, WITHIN};
+use super::{ended, outlasting, served, Hostable, HOSTED, WITHIN};
 use crate::ports::hosting::{Manager, Standing};
 
 /// With no other run, the act serves it itself, and closes it as it lets go however it ends.
@@ -133,5 +133,60 @@ async fn a_rehearsal_is_served_nothing_and_answers_what_a_run_last_served() {
     drop(served(&ctx).await);
     let rehearsed = served(&rehearsing).await;
     assert!(rehearsed.is_ok());
+    assert!(ports.ours().is_empty());
+}
+
+/// What an act holds is served until it ends, whatever it readies again on the way, and only
+/// then is it said, once, that nothing answers.
+#[tokio::test]
+async fn what_an_act_holds_is_let_go_of_and_said_as_the_act_ends() {
+    let (ctx, ports) = desktop("held");
+    let heard = Arc::new(Heard::default());
+    let ctx = ctx.with_narrator(Arc::clone(&heard) as Arc<dyn crate::ports::Narrator>);
+    ended(&ctx).await;
+    ctx.act.hold(None);
+    ended(&ctx).await;
+    assert!(heard.said().is_empty());
+
+    assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
+    ctx.act.hold(Some(Err("the reason".to_owned())));
+    ctx.act.hold(Some(served(&ctx).await));
+    ctx.act.hold(Some(served(&ctx).await));
+    ctx.act.hold(Some(Err("a later one".to_owned())));
+    ctx.act.hold(None);
+    assert_eq!(ports.ours().len(), 1);
+    assert_eq!(ports.ever(), (1, 1));
+
+    ended(&ctx).await;
+    assert!(ports.ours().is_empty());
+    let said = heard.said();
+    assert!(
+        matches!(said.as_slice(), [one] if one.contains(HOSTED)),
+        "{said:?}"
+    );
+
+    ctx.act.hold(Some(Err("the reason".to_owned())));
+    ended(&ctx).await;
+    assert_eq!(heard.said().last().map(String::as_str), Some("the reason"));
+}
+
+/// An act that ends with nothing here needing the listener takes back that it is wanted, and
+/// owes nobody a word; not from under another act.
+#[tokio::test]
+async fn an_act_that_leaves_nothing_needing_it_says_nothing() {
+    let (mut ctx, ports) = desktop("needless");
+    ctx.stack = crate::test_support::stack();
+    assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
+    let path = super::record::at(&ctx).unwrap_or_default();
+    let (Ok(first), Ok(second)) = (served(&ctx).await, served(&ctx).await) else {
+        unreachable!("the act was served");
+    };
+    let another = crate::config::held::Hold::tried(&super::record::acting(&path));
+    assert!(another.is_none(), "the act under way holds it");
+
+    assert_eq!(outlasting(&ctx, second).await, Ok(()));
+    assert!(kept(&ctx).wanted);
+    assert_eq!(outlasting(&ctx, first).await, Ok(()));
+    assert!(!kept(&ctx).wanted);
     assert!(ports.ours().is_empty());
 }

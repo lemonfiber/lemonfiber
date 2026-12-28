@@ -4,12 +4,11 @@
 use std::net::Ipv4Addr;
 
 use super::super::holding::{looked, Look, Standing};
-use super::super::record::{self, Holder};
-use super::super::tests::{desktop, ended, given, keep, kept, machine, unasked, Ports, GATEWAY};
+use super::super::record::Holder;
+use super::super::tests::{desktop, given, keep, kept, machine, unasked, Ports, GATEWAY};
 use super::{at_random, prepared, Drawing, FIRST, LAST};
-use crate::app::Ctx;
 use crate::platform::Environment;
-use crate::ports::random::Random;
+use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::support::FixedRandom;
 
 /// Every port drawn is in the range, however the randomness falls.
@@ -129,7 +128,10 @@ async fn an_engine_that_was_not_asked_takes_back_nothing_it_said() {
 
     let two = native
         .clone()
-        .with_program(lemonfiber_fixtures::proving::Proving::answering(ended(1)));
+        .with_program(lemonfiber_fixtures::proving::Proving::exiting(
+            1,
+            "it is given two\n",
+        ));
     assert_eq!(prepared(&two, Drawing::Afresh).await, Ok(true));
     assert_eq!(kept(&native).gateway, None);
     assert_eq!(kept(&native).ungiven.as_deref(), Some("it is given two"));
@@ -162,26 +164,15 @@ async fn an_engine_on_another_machine_is_not_asked_and_has_no_port_drawn() {
     assert_eq!(ports.ever(), (0, 0));
 }
 
-/// Randomness another run keeps a port of its own beneath, as it is drawn from.
-struct Meanwhile(Ctx, u16);
-
-impl Random for Meanwhile {
-    fn bytes(&self, _n: usize) -> Option<Vec<u8>> {
-        assert_eq!(
-            record::changed(&self.0, &mut |kept| kept.port = Some(self.1)),
-            Ok(())
-        );
-        Some(vec![0, 0])
-    }
-}
-
 /// Two runs that draw at once settle on one port: the one kept first.
 #[tokio::test]
 async fn a_port_another_run_kept_while_this_one_drew_is_kept() {
     let (ctx, _ports) = desktop("drawn-at-once");
-    let drawing = ctx
-        .clone()
-        .with_random(std::sync::Arc::new(Meanwhile(ctx.clone(), 30_000)));
+    let another = ctx.clone();
+    let meanwhile = Chance::meanwhile(vec![0, 0], move || {
+        keep(&another, &mut |kept| kept.port = Some(30_000));
+    });
+    let drawing = ctx.clone().with_random(std::sync::Arc::new(meanwhile));
     assert_eq!(prepared(&drawing, Drawing::Afresh).await, Ok(true));
     assert_eq!(kept(&ctx).port, Some(30_000));
 }
