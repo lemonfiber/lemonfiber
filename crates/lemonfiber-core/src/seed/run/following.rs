@@ -93,6 +93,11 @@ pub(crate) async fn aloud(ctx: &Ctx, steps: &[Unsettled]) {
     }
 }
 
+/// Say what each step an act refused after it `moved` plugins still owes, as [`left`] says it.
+pub(crate) async fn moved_aloud(ctx: &Ctx, moved: &[Moved]) {
+    aloud(ctx, &left(Vec::new(), moved.iter())).await;
+}
+
 /// What `step` left, resting in `state`: nothing where it came through, or where nothing that
 /// runs fills `capability` at `major`.
 async fn followed(

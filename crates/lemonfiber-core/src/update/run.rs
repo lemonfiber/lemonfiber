@@ -335,8 +335,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         ))
         .await;
         if applied.is_err() {
-            let left = crate::seed::run::left(Vec::new(), guards.iter());
-            crate::seed::run::aloud(ctx, &left).await;
+            crate::seed::run::moved_aloud(ctx, &guards).await;
         }
         applied?
     } else {

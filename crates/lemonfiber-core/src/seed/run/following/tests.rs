@@ -1,4 +1,6 @@
-use super::{left, outstanding, HELD_TO_WHAT_IS_INSTALLED};
+use std::sync::Arc;
+
+use super::{left, moved_aloud, outstanding, HELD_TO_WHAT_IS_INSTALLED};
 use crate::error::Remedy;
 use crate::model::Unsettled;
 use crate::seed::State;
@@ -88,5 +90,30 @@ fn the_last_move_taken_says_what_is_left_of_the_steps_it_held_again() {
             unsettled("The dashboard", "it was closed"),
             unsettled(routes, "last"),
         ]
+    );
+}
+
+/// An act refused after it moved plugins says what the last move taken left, and nothing
+/// where that one left nothing.
+#[tokio::test]
+async fn an_act_refused_after_a_move_says_what_the_move_left() {
+    let [routes, _] = HELD_TO_WHAT_IS_INSTALLED;
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let ctx = crate::test_support::a_context()
+        .build()
+        .with_narrator(heard.clone() as Arc<dyn crate::ports::Narrator>);
+
+    moved_aloud(&ctx, &[moved(true, Vec::new())]).await;
+    assert!(heard.said().is_empty(), "{:?}", heard.said());
+
+    moved_aloud(
+        &ctx,
+        &[moved(true, vec![unsettled(routes, "it was closed")])],
+    )
+    .await;
+    let said = heard.said().join("\n");
+    assert!(
+        said.contains(routes) && said.contains("it was closed") && said.contains("Try it again"),
+        "{said}"
     );
 }
