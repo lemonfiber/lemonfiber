@@ -35,6 +35,7 @@ fn every_state_a_removal_ends_in_renders() {
         Removal::Complete {
             gone: Vec::new(),
             credentials: Vec::new(),
+            not_backed_up: true,
         },
     ] {
         let rendered = answer(
