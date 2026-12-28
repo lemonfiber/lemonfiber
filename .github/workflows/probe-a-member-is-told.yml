@@ -1,0 +1,51 @@
+name: probe-a-member-is-told
+on:
+  push:
+    branches: [probe/a-member-is-told]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --check
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        with:
+          tool: cargo-nextest
+      - name: Contract
+        run: |
+          cargo run --quiet --locked --example contract -p lemonfiber-api
+          cargo run --quiet --locked --example released -p lemonfiber-contract -- check || true
+          git diff --binary -- contract > "$RUNNER_TEMP/contract.patch"
+          git diff --stat -- contract
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contract
+          path: ${{ runner.temp }}/contract.patch
+          retention-days: 3
+      - name: Clippy
+        if: always()
+        run: cargo clippy --all-targets --locked -p lemonfiber-error -p lemonfiber-core -p lemonfiber-api -p lemonfiber -- -D warnings
+      - name: Tests
+        if: always()
+        run: cargo nextest run --locked --no-fail-fast --status-level fail --final-status-level fail -p lemonfiber-error -p lemonfiber-core -p lemonfiber-api -p lemonfiber
+      - name: Red with the fault dropped from an answer
+        if: always()
+        run: |
+          python3 - <<'P'
+          p = "crates/lemonfiber-api/src/read.rs"
+          s = open(p).read()
+          assert "met: fault," in s
+          open(p, "w").write(s.replace("met: fault,", "met: fault.filter(|_| false),"))
+          P
+          out=$(cargo nextest run --locked --no-fail-fast -p lemonfiber-api -E 'test(faulted)' 2>&1) && { echo "::error::green without the cure"; exit 1; }
+          echo "$out" | tail -40
+          echo "$out" | grep 'FAIL.*a_fault_inside_any_answer_is_told_to_the_operator' > /dev/null
