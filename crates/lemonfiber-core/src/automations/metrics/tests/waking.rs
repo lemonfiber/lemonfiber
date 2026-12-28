@@ -8,8 +8,10 @@ use crate::app::Ctx;
 use crate::error::codes;
 use crate::test_support::{nowhere, woke};
 
-/// Scrape for one wake and half the wait to the next.
+/// Scrape on a machine that is set up, for one wake and half the wait to the next.
 async fn scraped(ctx: &Ctx, long: Duration) {
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    assert!(std::fs::write(env, "").is_ok());
     let ran = tokio::time::timeout(long, answered(ctx, MetricsAction::Scrape)).await;
     assert!(ran.is_err(), "the scraper goes on");
 }

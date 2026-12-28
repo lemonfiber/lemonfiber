@@ -8,7 +8,7 @@
 //! The reason is only ever one of this build's own sentences, held to that by its type, so
 //! no secret, address or name a failure carried reaches the file.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -77,8 +77,19 @@ pub(super) fn read(ctx: &Ctx, job: Job) -> Result<Kept, Box<Problem>> {
 /// Forget what `job` kept, for one taken back off this machine.
 pub(super) fn forget(ctx: &Ctx, job: Job) {
     if let Some(at) = place(ctx, job) {
-        let _ = std::fs::remove_file(at);
+        taken_away(&at);
     }
+}
+
+/// Remove the record at `at`, and the directory the records are in once it is empty.
+fn taken_away(at: &Path) {
+    let _ = std::fs::remove_file(at);
+    let _ = at.parent().map(std::fs::remove_dir);
+}
+
+/// Whether the settings the records are kept beside are there.
+fn configured(ctx: &Ctx) -> bool {
+    ctx.settings.env_file.as_deref().is_some_and(Path::exists)
 }
 
 /// Why a wake `problem` stopped came to nothing, as it may be kept: what its code means,
@@ -156,18 +167,21 @@ impl<'a> Waking<'a> {
         self.written.elapsed() >= EVERY
     }
 
-    /// Write what is kept, best effort; nothing on a rehearsal, and nothing while the
-    /// directory the settings are in is gone, which writing would put back empty.
+    /// Write what is kept, best effort; nothing on a rehearsal. Where the settings are gone
+    /// nothing is kept and what was is taken away, so a removal is left with nothing of it,
+    /// also one going on while this writes.
     fn write(&mut self) {
         self.written = tokio::time::Instant::now();
-        if self.ctx.dry_run {
+        let place = place(self.ctx, self.job).filter(|_| !self.ctx.dry_run);
+        let Some(at) = place else {
             return;
-        }
-        let at = place(self.ctx, self.job)
-            .filter(|at| at.ancestors().nth(2).is_some_and(std::path::Path::is_dir));
-        if let Some(at) = at {
+        };
+        if configured(self.ctx) {
             let text = serde_json::to_string(&self.kept).unwrap_or_default();
             let _ = crate::config::store::write(&at, &text);
+        }
+        if !configured(self.ctx) {
+            taken_away(&at);
         }
     }
 }
