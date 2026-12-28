@@ -31,6 +31,12 @@ use crate::error::codes::stack::CONTAINER_NOT_RENEWED;
 use crate::error::{Problem, Remedy};
 use crate::ports::digest::sha256;
 
+mod again;
+mod inside;
+pub(crate) use again::{restarted_by, Act};
+pub(super) use inside::{placed_inside, Placing};
+pub(crate) use inside::{running_with_insiders, with_running_insiders};
+
 /// What the project as written wants of one service.
 #[derive(Debug, Default)]
 struct Wanted {
@@ -112,83 +118,6 @@ fn rebuilding(guard: &str) -> String {
         "{guard} joins another network, which its firewall lets in only from its start on, so \
          {guard} and what runs in its network are started again"
     )
-}
-
-/// What an act on a plugin does with the services of the project.
-#[derive(Debug, Default)]
-pub(crate) struct Act {
-    /// The plugin's own services, with what is written beside them.
-    pub(crate) own: Vec<String>,
-    /// Those of them it starts.
-    pub(crate) starting: Vec<String>,
-    /// Those of the version it replaces, which it takes away.
-    pub(crate) stopping: Vec<String>,
-    /// The proxy, which it brings up to date with the ports the project publishes on it.
-    pub(crate) proxy: Option<String>,
-    /// Each service of the stack's own it moves onto its plugin, or brings to another copy.
-    pub(crate) moving: Vec<String>,
-    /// Each network it takes away and creates again, by the engine's name for it.
-    pub(crate) recreated: Vec<String>,
-}
-
-/// Each running service that is not one of the plugin's own and that `act` stops and starts
-/// again once `document` is the project: what its start reaches and creates again, each it moves
-/// onto its plugin, the proxy where its entry changed, each guard and each fence that joins a
-/// network it is not on or whose network is created again, and everything running inside the
-/// network of one that goes.
-pub(crate) async fn restarted_by(ctx: &Ctx, document: &str, act: &Act) -> Vec<String> {
-    let Some(directory) = super::directory(ctx) else {
-        return Vec::new();
-    };
-    let wanted = wanted(document, &overlays(ctx), &directory, &ctx.settings.project);
-    let up = up(ctx).await;
-    let starting: Vec<String> = with_insiders(&wanted, &up, act.starting.iter().cloned().collect())
-        .into_iter()
-        .collect();
-    let reached = if starting.is_empty() {
-        BTreeSet::new()
-    } else {
-        reached(&wanted, &starting)
-    };
-    let mut again = BTreeSet::new();
-    for container in &up {
-        let service = &container.service;
-        let Some(one) = wanted.get(service) else {
-            continue;
-        };
-        let within = reached.contains(service.as_str());
-        let fronting = act.proxy.as_ref() == Some(service)
-            && container
-                .entry
-                .as_ref()
-                .is_some_and(|held| *held != one.digest);
-        let displaced = container
-            .networks
-            .iter()
-            .any(|network| act.recreated.contains(network));
-        if act.stopping.contains(service)
-            || act.moving.contains(service)
-            || fronting
-            || rejoins(container, one, displaced)
-            || (within
-                && (displaced
-                    || container.entry.as_deref() != Some(one.digest.as_str())
-                    || moved(ctx, container, one).await))
-        {
-            again.insert(service.clone());
-        }
-    }
-    with_insiders(&wanted, &up, again)
-        .into_iter()
-        .filter(|service| !act.own.contains(service) && !act.stopping.contains(service))
-        .collect()
-}
-
-/// Whether `container` is created again to join a network `one` wants, or one created again
-/// where it is `displaced`: a guard, or a fence created handed something else.
-fn rejoins(container: &Container, one: &Wanted, displaced: bool) -> bool {
-    (one.walled && (displaced || missing(container, one)))
-        || (one.handed && (displaced || unhanded(container, one, &[])))
 }
 
 /// Every container of the project that is up, or on its way there.
@@ -341,72 +270,6 @@ fn missing(container: &Container, one: &Wanted) -> bool {
     one.networks
         .iter()
         .any(|(network, ..)| !container.networks.contains(network))
-}
-
-/// Each of `services` running now, and every service running inside the network of one of
-/// them: what stops where they stop, and starts where they start again.
-pub(crate) async fn running_with_insiders(ctx: &Ctx, services: &[String]) -> Vec<String> {
-    let up = up(ctx).await;
-    let named = up
-        .iter()
-        .map(|container| container.service.clone())
-        .filter(|service| services.contains(service))
-        .collect();
-    with_insiders(&read(ctx), &up, named).into_iter().collect()
-}
-
-/// `services`, and every other service running now inside the network of one of them, whether
-/// or not that one runs itself.
-pub(crate) async fn with_running_insiders(ctx: &Ctx, services: &[String]) -> Vec<String> {
-    let wanted = read(ctx);
-    let hosts = wanted.values().filter_map(|one| one.inside.as_ref());
-    if !hosts.into_iter().any(|host| services.contains(host)) {
-        return services.to_vec();
-    }
-    let up = up(ctx).await;
-    let named = services.iter().cloned().collect();
-    let mut all = services.to_vec();
-    all.extend(
-        with_insiders(&wanted, &up, named)
-            .into_iter()
-            .filter(|service| !services.contains(service)),
-    );
-    all
-}
-
-/// One service the project as written runs inside another's network.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Placing {
-    /// The service.
-    pub(super) service: String,
-    /// The service it is written inside.
-    pub(super) host: String,
-    /// The service at the end of each it is inside in turn, which holds the network.
-    pub(super) root: String,
-}
-
-/// Each service the project as written runs inside another's network.
-pub(super) fn placed_inside(ctx: &Ctx) -> Vec<Placing> {
-    let wanted = read(ctx);
-    wanted
-        .iter()
-        .filter_map(|(service, one)| {
-            let host = one.inside.clone()?;
-            let mut seen = BTreeSet::from([service.clone()]);
-            let mut root = host.clone();
-            while let Some(next) = wanted.get(&root).and_then(|one| one.inside.clone()) {
-                if !seen.insert(root.clone()) {
-                    return None;
-                }
-                root = next;
-            }
-            Some(Placing {
-                service: service.clone(),
-                host,
-                root,
-            })
-        })
-        .collect()
 }
 
 /// What the project as written beneath the project directory wants of each service it

@@ -14373,7 +14373,7 @@
             "uniqueItems": true
           },
           "restarts": {
-            "description": "Each running service of another part a start that takes every install in\n[`Self::installing`] stops and starts again, counted in [`Self::offer`]. Empty on every\nplan but a preview's, and where nothing runs yet.",
+            "description": "Each running service of another part a start taking [`Self::installing`] starts again,\ncounted in [`Self::offer`]. Empty on every plan but a preview's.",
             "items": {
               "type": "string"
             },

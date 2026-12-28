@@ -32,9 +32,9 @@ async fn restarted(
         return Vec::new();
     }
     let held: Vec<String> = held.iter().map(|one| one.service.clone()).collect();
-    let (own, starting) = super::proving::addressed(ctx, would, &held);
+    let (own, starting) = super::proving::addressing(ctx, would, &held);
     let stopping = was
-        .map(|was| super::proving::addressed(ctx, was, &[]).0)
+        .map(|was| super::proving::addressing(ctx, was, &[]).0)
         .unwrap_or_default();
     let moving = if super::guarding::guards(&would.plugin) {
         Vec::new()
@@ -65,7 +65,7 @@ pub(crate) fn started_again<'a>(
 async fn starting(ctx: &Ctx, services: &[String], parts: &[Installed]) -> Vec<String> {
     let own: Vec<String> = parts
         .iter()
-        .flat_map(|part| super::proving::addressed(ctx, part, &[]).0)
+        .flat_map(|part| super::proving::addressing(ctx, part, &[]).0)
         .collect();
     let act = Act {
         starting: services.iter().chain(&own).cloned().collect(),

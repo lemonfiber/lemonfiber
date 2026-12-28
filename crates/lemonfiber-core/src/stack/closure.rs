@@ -81,9 +81,8 @@ pub struct Plan {
     /// could be read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offer: Option<String>,
-    /// Each running service of another part a start that takes every install in
-    /// [`Self::installing`] stops and starts again, counted in [`Self::offer`]. Empty on every
-    /// plan but a preview's, and where nothing runs yet.
+    /// Each running service of another part a start taking [`Self::installing`] starts again,
+    /// counted in [`Self::offer`]. Empty on every plan but a preview's.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub restarts: Vec<String>,
 }
