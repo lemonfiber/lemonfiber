@@ -134,7 +134,7 @@ pub use setup::SetupAction;
 pub use engine::{
     claimed, diagnose, in_flight_report, offline, pull_progress, released, start_progress, started,
     unstarted, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed, LogsReport,
-    Offline, Unfinished, Waiting, INSTALL_REFUSALS,
+    Offline, Unfinished, Waiting, INSTALL_REFUSALS, LOCKFILE,
 };
 pub use notify::{notify, Notified, CHANNEL_CHECK};
 pub use walkthrough::{walkthrough, worth_offering};
@@ -493,7 +493,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         } => mended(ctx, &consent, disruptive).await,
         Command::Undo { run } => undone(ctx, run).await,
         Command::Credentials(asked) => inventoried(ctx, asked).await,
-        Command::Stored => stored::listing(ctx).map(Outcome::Stored),
+        Command::Stored => stored::listing(ctx).await.map(Outcome::Stored),
         Command::Plugins(_) | Command::PluginCatalogue => plugins::routed(ctx, command).await,
         Command::Authoring(asked) => authoring::answered(ctx, asked).await,
         Command::Password => password::set(ctx).await,

@@ -261,6 +261,7 @@ that it is a fault of the stack.
 | `GONE-1` | `NEEDS_AGREEING` | error | 1 | 500 | 0.13.0 | Raised when the tier that takes the library was confirmed without its own agreement. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `GONE-2` | `ANOTHER_READING` | error | 1 | 400 | 0.13.0 | Raised when an agreement names a reading of this machine that is not the one standing now. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `GONE-3` | `NOT_BACKED_UP` | error | 1 | 500 | 0.14.0 | Raised when the backup a destructive removal takes first could not be taken. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `GONE-4` | `NOT_MARKED` | error | 1 | 500 | 0.20.0 | Raised when the backup a removal took could not be marked as the one a new install keeps. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `HANDOFF` — pointing somebody's device at the stack
 
@@ -305,6 +306,7 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `KEPT-1` | `NOWHERE_KNOWN` | error | 1 | 500 | 0.10.0 | Raised when this run does not know where lemonfiber's own files go. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `KEPT-2` | `IN_USE` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while a service still runs. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEY` — keys another program reaches the stack with
 
@@ -354,6 +356,7 @@ that it is a fault of the stack.
 | `LIFE-18` | `UNCLAIMED_STOPPED` | error | 1 | 409 | 0.20.0 | Raised when the first start of a service the stack held back could not claim the part in front of it, and stopped it again. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-19` | `UNCLAIMED_RUNNING` | error | 1 | 500 | 0.20.0 | Raised when a part lemonfiber could not claim is still running because stopping it again failed too. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-20` | `RESTART_UNMET` | error | 1 | 409 | 0.20.0 | Raised when a restart reaches a service waiting for one whose container was never created. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-21` | `UNCLAIMABLE` | error | 1 | 500 | 0.20.0 | Raised when the file that says a run is working on the stack can be neither made nor taken away. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `METRICS` — the metrics the stack's exporters are scraped for, and their dashboards
 

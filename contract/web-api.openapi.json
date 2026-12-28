@@ -24542,6 +24542,10 @@
       "Stored": {
         "description": "Everything lemonfiber keeps on this machine, and what became of it.",
         "properties": {
+          "backup": {
+            "description": "That a removal makes no backup, and how to keep what it takes.",
+            "type": "string"
+          },
           "beside": {
             "description": "What is on this machine that is not lemonfiber's to keep or remove.",
             "items": {
@@ -24555,6 +24559,17 @@
               "$ref": "#/components/schemas/Kept"
             },
             "type": "array"
+          },
+          "only_backups": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UninstallBackups"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The backups, where they are all that is left of what lemonfiber keeps here."
           },
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
@@ -24570,11 +24585,30 @@
               "$ref": "#/components/schemas/Root"
             },
             "type": "array"
+          },
+          "running": {
+            "description": "Each service still running, by its id, which a removal is refused for. Nothing where\nthe container engine did not say.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "services": {
+            "description": "Each service whose own files lie in those directories, and so go with them.",
+            "items": {
+              "$ref": "#/components/schemas/StoredService"
+            },
+            "type": "array"
           }
         },
         "required": [
           "roots",
           "kept",
+          "services",
+          "backup",
           "beside",
           "removal",
           "rehearsed"
@@ -24676,6 +24710,27 @@
             "type": "object"
           }
         ]
+      },
+      "StoredService": {
+        "description": "A service's own files among what is kept: what it wrote itself, which nothing can make\nagain.",
+        "properties": {
+          "at": {
+            "description": "Each directory of its own there is.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The service, by its id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "at"
+        ],
+        "type": "object"
       },
       "Straining": {
         "description": "Why playback here is likely to struggle, whatever app the household installs.\n\nPresent only where the preset in force asks for transcoding this platform cannot\ndo in hardware. It belongs to the guidance rather than to any one device: the\npreset and the platform decide it between them, and every device in the table\nmeets it.",
@@ -26921,6 +26976,69 @@
         ],
         "type": "object"
       },
+      "UninstallBackups": {
+        "description": "The directory the backups lie in, which a removal leaves with everything in it.",
+        "properties": {
+          "alone": {
+            "description": "Whether they were all that was left of what lemonfiber keeps on this machine when\nthis was read.",
+            "type": "boolean"
+          },
+          "archives": {
+            "description": "How many archives it holds.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "at": {
+            "description": "Where it is.",
+            "type": "string"
+          },
+          "by_hand": {
+            "description": "How to remove the directory for good, by hand.",
+            "type": "string"
+          },
+          "bytes": {
+            "description": "What everything in it occupies.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "marked": {
+            "description": "Each archive a new install leaves when it prunes its own, by name.",
+            "items": {
+              "$ref": "#/components/schemas/UninstallMarked"
+            },
+            "type": "array"
+          },
+          "newest": {
+            "description": "The archive made last, where there is one: what a new install is given back from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "newest_made": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When that one was made."
+          }
+        },
+        "required": [
+          "at",
+          "archives",
+          "bytes",
+          "marked",
+          "alone",
+          "by_hand"
+        ],
+        "type": "object"
+      },
       "UninstallConfidence": {
         "description": "How much of a manifest was read and how much stood in for what could not be.",
         "properties": {
@@ -26978,6 +27096,17 @@
               "string",
               "null"
             ]
+          },
+          "backups": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UninstallBackups"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The backups that stay on this machine, where this removal would otherwise take the\ndirectory they lie in."
           },
           "bytes": {
             "description": "What the lines that are going occupy, where that is knowable.",
@@ -27051,6 +27180,24 @@
         ],
         "type": "object"
       },
+      "UninstallMarked": {
+        "description": "An archive a new install leaves when it prunes its own.",
+        "properties": {
+          "made": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it was made."
+          },
+          "name": {
+            "description": "What it is called.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "made"
+        ],
+        "type": "object"
+      },
       "UninstallRemoval": {
         "description": "Whether anything was removed on this run, and what became of it.\n\nFour states rather than the five a removal passes through. `removing` is the\ninterval between the last two and is said through the narrator as it happens — a\nvalue returned at the end cannot be the state a run is in while it runs, and a\nvariant nothing could ever answer with would be a state that is documentation\npretending to be a value.",
         "oneOf": [
@@ -27083,6 +27230,17 @@
           {
             "description": "Everything the manifest named as going is gone.",
             "properties": {
+              "backups": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/UninstallBackups"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The backups left on this machine, the one just made among them."
+              },
               "credentials": {
                 "description": "The credentials this destroyed, said rather than left to be inferred.",
                 "items": {
@@ -27117,6 +27275,17 @@
           {
             "description": "Some of it could not be removed, and each of those is named with how to\nfinish it by hand.",
             "properties": {
+              "backups": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/UninstallBackups"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The backups left on this machine, the one just made among them."
+              },
               "credentials": {
                 "description": "The credentials this destroyed.",
                 "items": {

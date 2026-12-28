@@ -9,33 +9,24 @@ use crate::backup::Ran;
 use crate::project::document;
 use crate::project::entry::CONFIGURATION_TREE;
 
-/// Every service that has run, and whether the engine could say.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct Started {
-    /// Each service by name, with what says it has run.
-    pub(super) services: BTreeMap<String, Ran>,
-    /// Whether the engine said which containers it holds.
-    pub(super) asked: bool,
-}
-
 /// Every service of `known` the engine holds a container of, and every one the stack's
-/// last start ran that its project gives a configuration directory of its own.
-pub(super) async fn started(ctx: &Ctx, known: &BTreeSet<String>) -> Started {
-    let held = ctx.seams.engine.list(&ctx.settings.project).await;
-    let asked = held.is_ok();
+/// last start ran that its project gives a configuration directory of its own, each by name
+/// with what says it has run; nothing where the engine did not say what it holds.
+pub(super) async fn started(ctx: &Ctx, known: &BTreeSet<String>) -> Option<BTreeMap<String, Ran>> {
+    let held = ctx.seams.engine.list(&ctx.settings.project).await.ok()?;
     let recorded = recorded(ctx);
     let mut services: BTreeMap<String, Ran> = recorded
         .iter()
         .map(|service| (service.clone(), Ran::Recorded))
         .collect();
-    for container in held.unwrap_or_default() {
+    for container in held {
         if known.contains(&container.service) {
             let recorded = recorded.contains(&container.service);
             let id = container.id;
             services.insert(container.service, Ran::Contained { id, recorded });
         }
     }
-    Started { services, asked }
+    Some(services)
 }
 
 /// Every service the stack's last start ran that keeps a container and mounts its own
