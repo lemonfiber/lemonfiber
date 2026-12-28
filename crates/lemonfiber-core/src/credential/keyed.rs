@@ -66,6 +66,15 @@ impl CoreKey {
         })
     }
 
+    /// The command that lets its plugin reach the core again; none where nothing installed here
+    /// brings its service.
+    #[must_use]
+    pub fn letting_through(&self) -> Option<String> {
+        self.plugin
+            .as_deref()
+            .map(|plugin| crate::plugin::grant_command(plugin, crate::plugin::CORE))
+    }
+
     /// What declares its service unmanaged, so no seed makes it another key.
     #[must_use]
     pub fn unmanaging(&self) -> String {

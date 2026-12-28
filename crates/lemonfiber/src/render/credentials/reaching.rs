@@ -184,7 +184,7 @@ fn dropped(key: &CoreKey) -> Lines {
         "The old key of {} opens nothing any more.",
         plain(&key.service)
     ));
-    let Some(plugin) = &key.plugin else {
+    let Some(letting_through) = key.letting_through() else {
         lines.put("  Nothing installed here brings it, so it gets no new one.");
         return lines;
     };
@@ -198,10 +198,7 @@ fn dropped(key: &CoreKey) -> Lines {
         }
         Renewed::LettingThrough => lines.put(format!(
             "  It gets a new one once you let it through again: {}.",
-            plain(&lemonfiber_core::plugin::grant_command(
-                plugin,
-                lemonfiber_core::plugin::CORE
-            ))
+            plain(&letting_through)
         )),
         Renewed::Seed => {
             lines.put("  lemonfiber seed gives it a new one.");
