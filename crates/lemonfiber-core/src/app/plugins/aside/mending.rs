@@ -109,10 +109,9 @@ async fn one_settled(ctx: &Ctx, at: &Path) -> Result<(), Box<Problem>> {
 /// Say of each update that was cut off, and whose version is not back yet, that a backup made
 /// now holds its data as it stands.
 pub(crate) async fn halfway(ctx: &Ctx) {
-    for at in begun(ctx) {
-        if let Some(aside) = record::kept::<Option<Aside>>(Some(&at.join(ABOUT))) {
-            ctx.narrator.say(&half_way(&aside)).await;
-        }
+    let kept = |at: PathBuf| record::kept::<Option<Aside>>(Some(&at.join(ABOUT)));
+    for aside in begun(ctx).into_iter().filter_map(kept) {
+        ctx.narrator.say(&half_way(&aside)).await;
     }
 }
 
@@ -192,7 +191,7 @@ async fn settled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
 /// Where the stack's manifest cannot be read, or a grant the update ends not be ended.
 async fn completed(ctx: &Ctx, aside: &Aside, mut register: Register) -> Result<(), Box<Problem>> {
     let (was, to) = (&aside.was, &aside.to);
-    let refused = |why: Box<Problem>| Box::new(unfinished(was, to, &why));
+    let refused = |why: Box<Problem>| Box::new(unfinished(was, to, *why));
     let manifest = super::super::writing::stack_manifest(ctx).map_err(refused)?;
     let mut before = register.clone();
     before.forget(&was.plugin);

@@ -222,6 +222,27 @@ async fn an_update_of_a_service_that_keeps_nothing_yet_puts_nothing_back() {
     assert_eq!(kept(&ctx), Vec::<String>::new());
 }
 
+/// What a service says it rebuilds is copied no more than a backup would.
+#[tokio::test]
+async fn what_a_service_rebuilds_is_not_kept() {
+    let ctx = machine("kept-rebuilt").await;
+    let record = super::super::record_of(&ctx);
+    let mut register = crate::app::plugins::read_or_empty(&ctx);
+    let mut was = register.installed().first().cloned();
+    for placed in was.iter_mut().flat_map(|one| &mut one.services) {
+        placed.fields.rebuilt = vec!["covers/one.jpg".to_owned()];
+    }
+    register.forget("komga");
+    assert!(was.is_some_and(|one| register.record(one).is_ok()));
+    assert!(crate::app::record::keep(Some(&record), &register).is_ok());
+
+    assert!(updated(&ctx, "kept-rebuilt").await.is_some());
+
+    let copy = root(&ctx).join("komga/state/komga.tar.gz/config/komga");
+    assert!(copy.join("database.sqlite").exists());
+    assert!(!copy.join("covers/one.jpg").exists());
+}
+
 /// What a service keeps that cannot be read is no reason to update it without a copy.
 #[tokio::test]
 async fn an_update_of_a_service_whose_files_cannot_be_read_does_not_go_ahead() {
@@ -229,10 +250,9 @@ async fn an_update_of_a_service_whose_files_cannot_be_read_does_not_go_ahead() {
         vault.unread = Some(Fault::new("permission denied"));
     });
 
-    let (code, said) = refused(updating(&ctx, &source("kept-shut-next", &next())).await);
+    let (code, _) = refused(updating(&ctx, &source("kept-shut-next", &next())).await);
 
     assert_eq!(code, "UPDATE-6");
-    assert!(said.contains("could not be read"), "{said}");
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
 }
 

@@ -76,13 +76,13 @@ pub(crate) struct Aside {
 /// Where nothing can be kept here, or an update that was cut off before this one still keeps
 /// what describes its version, which may be the only copy of that version's data.
 pub(super) fn begun(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
-    let at = coming(ctx, plugin).ok_or_else(|| Box::new(Failure::Nowhere.problem()))?;
+    let at = coming(ctx, plugin).ok_or_else(nowhere)?;
     if at.join(ABOUT).try_exists().unwrap_or(true) {
         return Err(Box::new(refused::unsettled(plugin)));
     }
     let _ = std::fs::remove_dir_all(&at);
     lemonfiber_platform::fs::private_directory(&at, true)
-        .map_err(|why| Box::new(unwritten(&at, &why).problem()))
+        .map_err(|why| refusing(unwritten(&at, &why)))
 }
 
 /// The moment an update that begins now is journalled under: now, or the first second after
@@ -100,6 +100,16 @@ pub(super) fn moment(ctx: &Ctx) -> Instant {
         at = at.later(1);
     }
     at
+}
+
+/// What an update is refused with for `why`.
+fn refusing(why: Failure) -> Box<Problem> {
+    Box::new(why.problem())
+}
+
+/// What it is refused with on a machine lemonfiber keeps nothing of its own on.
+fn nowhere() -> Box<Problem> {
+    refusing(Failure::Nowhere)
 }
 
 /// The failure for `at`, which would not take what was written there.
@@ -174,8 +184,7 @@ pub(super) async fn kept(
     stack: &Path,
     stamp: Instant,
 ) -> Result<Aside, Box<Problem>> {
-    let into =
-        coming(ctx, &versions.0.plugin).ok_or_else(|| Box::new(Failure::Nowhere.problem()))?;
+    let into = coming(ctx, &versions.0.plugin).ok_or_else(nowhere)?;
     let made = filled(ctx, versions, stack, (&into, stamp)).await;
     if made.is_err() {
         let _ = std::fs::remove_dir_all(&into);
@@ -197,7 +206,7 @@ async fn filled(
         state.insert(placed.service.clone(), held);
     }
     let shipped = super::kept::root(ctx, &was.plugin).unwrap_or_default();
-    copied(&shipped, &into.join(SHIPPED)).map_err(|why| Box::new(why.problem()))?;
+    copied(&shipped, &into.join(SHIPPED)).map_err(refusing)?;
     let aside = Aside {
         stamp,
         was: was.clone(),
@@ -206,10 +215,10 @@ async fn filled(
         credentials: credentials(ctx, was)?,
         state,
     };
-    flushed(into).map_err(|why| Box::new(why.problem()))?;
-    synced(crate::within::directory_of(into)).map_err(|why| Box::new(why.problem()))?;
+    flushed(into).map_err(refusing)?;
+    synced(crate::within::directory_of(into)).map_err(refusing)?;
     record::keep(Some(&into.join(ABOUT)), &aside)?;
-    synced(into).map_err(|why| Box::new(why.problem()))?;
+    synced(into).map_err(refusing)?;
     Ok(aside)
 }
 
@@ -282,8 +291,7 @@ pub(super) fn journalled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
             current: aside.to.version.clone(),
         },
     };
-    let paths =
-        crate::app::targets::layout(ctx).ok_or_else(|| Box::new(Failure::Nowhere.problem()))?;
+    let paths = crate::app::targets::layout(ctx).ok_or_else(nowhere)?;
     crate::app::recover::journalled(&paths.journal(), std::slice::from_ref(&change))
         .map_err(|why| Box::new(why.problem()))
 }
@@ -437,3 +445,6 @@ fn gone(at: &Path) -> std::io::Result<()> {
         _ => Ok(()),
     }
 }
+
+#[cfg(test)]
+mod tests;

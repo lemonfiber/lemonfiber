@@ -732,3 +732,14 @@ async fn a_rehearsal_is_told_nothing_because_being_told_is_a_change() {
 
     assert!(heard.said().is_empty(), "marking one delivered is a write");
 }
+
+/// A start with nothing but what waits says what each waits for.
+#[test]
+fn a_start_whose_every_part_waits_names_each() {
+    let said = super::all_waits(None, &["komga".to_owned(), "komga-adapter".to_owned()]);
+
+    assert_eq!(
+        said,
+        "an update that was cut off holds back komga, komga-adapter"
+    );
+}
