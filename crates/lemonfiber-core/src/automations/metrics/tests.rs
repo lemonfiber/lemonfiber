@@ -8,7 +8,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_manifest::container::Metrics;
 use lemonfiber_metrics::labels::Labels;
 
-use super::targets::{derived, Target, Targets};
+use super::targets::{derived, Declared, Target, Targets};
 use super::{
     answered, drawn_at, latest, scraping, standing, state, store, woken, MetricsAction,
     UNADDRESSED, WAKE,
@@ -21,6 +21,7 @@ use crate::test_support::{a_placed, an_installed, Reporting};
 use crate::topology::{Placed, Topology};
 
 mod drawing;
+mod naming;
 mod provisioning;
 mod querying;
 mod rendered;
@@ -51,6 +52,19 @@ fn target(service: &str, published_by: &str) -> Target {
         service: service.to_owned(),
         metrics: exporter(9707, &["sonarr_queue_total"]),
         published_by: published_by.to_owned(),
+        drawn_as: service.to_owned(),
+    }
+}
+
+fn declared<'a>(
+    service: &'a str,
+    metrics: Option<&'a Metrics>,
+    fronts: Option<&'a str>,
+) -> Declared<'a> {
+    Declared {
+        service,
+        metrics,
+        fronts,
     }
 }
 
@@ -172,7 +186,8 @@ fn each_service_declaring_an_exporter_is_scraped_where_its_network_is_published(
             ("sonarr-exporter", None),
             ("sonarr-exporter", Some(&sonarr)),
         ]
-        .into_iter(),
+        .into_iter()
+        .map(|(service, metrics)| declared(service, metrics, None)),
         &topology,
     );
     assert_eq!(
