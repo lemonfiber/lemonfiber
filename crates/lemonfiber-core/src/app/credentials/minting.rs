@@ -26,7 +26,7 @@ use crate::app::Ctx;
 use crate::credential::{fingerprint, Held, Propagation, Reach, Rotation, Settled};
 use crate::journal::{Change, Kind};
 use crate::plugin::program::Starting;
-use crate::plugin::{Holding, Installed, Placed, Secret};
+use crate::plugin::{Installed, Placed, Secret};
 use crate::ports::filesystem::{Beneath, Readable};
 use crate::seed::State;
 use crate::wiring::{Filler, Fillers};

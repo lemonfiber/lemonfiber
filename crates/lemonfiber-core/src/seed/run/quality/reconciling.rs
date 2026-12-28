@@ -9,7 +9,8 @@ use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::quality::sync;
 
 use super::proving::{
-    held_to, keyless, previewed, read_kept, read_one, unasked, unmasked, unproved, written,
+    held_to, keyless, previewed, read_kept, read_one, unanswered, unasked, unmasked, unproved,
+    written,
 };
 use super::{holding, keyed, syncer, Ctx};
 use crate::journal::{Change, Kind};
@@ -47,8 +48,7 @@ pub(crate) async fn reconciled(
     let mut found = Vec::new();
     for holding in holding(fillers) {
         let Some(syncer) = syncer(ctx, fillers, holding.asker).await else {
-            let why = format!("{} cannot be asked yet", holding.asker.name);
-            found.extend(unasked(ctx, &holding, &why));
+            found.extend(unanswered(ctx, &holding));
             continue;
         };
         if let Some(why) = syncer.away(ctx).await {
