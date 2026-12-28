@@ -304,7 +304,7 @@ async fn a_form_is_up_beside_what_waits_and_what_waits_is_still_named() {
         .filter(|id| !waiting.contains(*id))
         .map(String::as_str)
         .collect();
-    let mut ctx = ctx;
+    let mut ctx = ctx.with_http(let_in(Answer::reply(200, "")));
     ctx.seams.engine = Arc::new(Reporting::holding(
         &running,
         Lifecycle::Running,
