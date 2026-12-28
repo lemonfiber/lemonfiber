@@ -46,7 +46,7 @@ fn remedied(remedy: HandoffRemedy, report: &Handoff) -> String {
     let name = &report.name;
     match (remedy, report.state) {
         (HandoffRemedy::Invite, _) => {
-            format!("Invite them with `{PRODUCT} invite {name} --confirm`.")
+            format!("Invite them with `{PRODUCT} invite {name}`.")
         }
         (HandoffRemedy::AskAgain, HandoffState::Failed) => {
             format!("Run `{PRODUCT} household handoff {name}` again once the server answers.")

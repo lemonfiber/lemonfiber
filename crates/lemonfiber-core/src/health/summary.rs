@@ -85,7 +85,7 @@ impl Summary {
     ///
     /// Takes every condition the store knows, raised or not, and decides for itself
     /// which still count — a fault that has been flapping is not called fixed the
-    /// moment it blinks off (see [`STEADY`]). A fault downstream of another that is
+    /// moment it blinks off (see `STEADY`). A fault downstream of another that is
     /// also counted is folded into its root, so the number is of problems rather
     /// than of symptoms.
     #[must_use]

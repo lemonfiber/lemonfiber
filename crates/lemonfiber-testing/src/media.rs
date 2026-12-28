@@ -5,7 +5,7 @@
 //! its plugins: the plugin's Jellyfin standing in for the stack's, and its adapter keyed
 //! where its configuration is written and published on the host's loopback, answering the
 //! media server's contracts over whatever transport the test scripts. [`identity`] and
-//! [`serve`] name the path each operation is asked at, so a script answers the contract
+//! [`mod@serve`] name the path each operation is asked at, so a script answers the contract
 //! rather than the server behind it.
 
 use lemonfiber_contract::capabilities::{identity::source, media::serve};

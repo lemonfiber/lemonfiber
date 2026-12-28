@@ -231,7 +231,7 @@ pub(crate) const WITHIN: std::time::Duration = std::time::Duration::from_secs(60
 /// quick on an `NVMe`, which is the error worth making.
 const FLOOR_BYTES_PER_SECOND: u64 = 10 * 1024 * 1024;
 
-/// The bytes a capture can move and still be expected to finish inside [`WITHIN`].
+/// The bytes a capture can move and still be expected to finish inside `WITHIN`.
 ///
 /// Derived rather than written down, so the two numbers behind it are the only ones
 /// anybody has to keep true. A third, stated separately, is a third chance to disagree

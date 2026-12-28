@@ -98,7 +98,7 @@ impl Chosen {
 /// Which service the household begins at, and how it came to be that one.
 ///
 /// `named` is what the operator recorded. Nothing there leaves the answer to
-/// [`begins_at`], which is the whole of what decided this before there was a
+/// `begins_at`, which is the whole of what decided this before there was a
 /// setting to consult.
 #[must_use]
 pub fn chosen<'a, 'b>(

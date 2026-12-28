@@ -129,6 +129,8 @@ const fn kept(what: Kept) -> Hostable {
         Kept::Expiring => Hostable::Expiring,
         Kept::Upkeep => Hostable::Upkeep,
         Kept::Boot => Hostable::Boot,
+        Kept::Playback => Hostable::Playback,
+        Kept::Metrics => Hostable::Metrics,
     }
 }
 

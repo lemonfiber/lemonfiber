@@ -16,7 +16,7 @@ mod completing;
 /// Wire a service's download clients: register the ones it lacks, leave the ones
 /// it already has, and record each write as a change.
 ///
-/// The same shape as [`wire_root_folders`], and the same two gates — an
+/// The same shape as [`wire_root_folders`](super::wire_root_folders), and the same two gates — an
 /// unanswering service skips every client so a later run completes them, a
 /// refusal fails. The difference is what "already there" means: a client is
 /// matched by the endpoint it reaches, its host and port, not by its label, so a
