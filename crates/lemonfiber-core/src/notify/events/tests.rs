@@ -79,7 +79,7 @@ async fn an_event_is_taken_only_with_the_key_its_service_was_handed_and_owed_to_
         .unwrap_or_default();
     assert_eq!(
         owed.iter()
-            .map(|one| (one.kind, one.summary.clone()))
+            .map(|one| (one.kind, one.summary.as_str().to_owned()))
             .collect::<Vec<_>>(),
         [(
             Notification::Problem,
@@ -139,7 +139,7 @@ fn each_happening_is_told_in_words_at_its_severity() {
             (
                 "service.health",
                 Severity::Warning,
-                "sonarr: Indexers are unavailable",
+                "sonarr says something is wrong with it; its own page says what",
             ),
         ),
         (
@@ -147,14 +147,12 @@ fn each_happening_is_told_in_words_at_its_severity() {
             (
                 "service.health",
                 Severity::Advisory,
-                "sonarr cleared: Indexers are unavailable",
+                "sonarr says a problem it had is over",
             ),
         ),
     ] {
         assert_eq!((happened.0, happened.1, happened.2.as_str()), expected);
     }
-    let long = told("sonarr", &event(Happened::Failed, &"x".repeat(500), None));
-    assert!(long.2.chars().count() < 220, "{}", long.2);
 }
 
 #[test]

@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How an installed command that wakes on a rhythm has been waking.",
+  "type": "object",
+  "properties": {
+    "every_s": {
+      "description": "The seconds between its wakes.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "grace_s": {
+      "description": "The seconds past them this machine is awake before it is late.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "last_completed": {
+      "description": "When it last completed a wake, in seconds since the Unix epoch and to within five\nminutes, where it ever has.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "missed": {
+      "description": "Its last wake that came to nothing, where none completed since.",
+      "anyOf": [
+        {
+          "$ref": "MissedWake.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "started": {
+      "description": "When the run going on now began, in seconds since the Unix epoch, where it kept that.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "state": {
+      "description": "Whether it wakes on time.",
+      "$ref": "WakesState.json"
+    }
+  },
+  "required": [
+    "every_s",
+    "grace_s",
+    "state"
+  ]
+}

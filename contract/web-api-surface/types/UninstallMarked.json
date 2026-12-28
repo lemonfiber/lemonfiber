@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "made": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -120,6 +120,12 @@ const LISTENS: &[(&str, &str)] = &[
          never into anything released",
     ),
     (
+        "crates/lemonfiber/src/listening.rs",
+        "the two doors the stack's own containers reach the core at, on the one address the core \
+         names for them — this machine's loopback, or the engine's gateway to it — always \
+         encrypted, serving no page and no action and taking only the keys minted for them",
+    ),
+    (
         "crates/lemonfiber/src/passing.rs",
         "the pass service answering the stream guard, in its own container, at the one \
          address the core gives it on the network it shares with the guard alone",
@@ -158,6 +164,14 @@ const REFUSES: &[(&str, &str)] = &[
          ranges nothing out on the internet answers on",
     ),
 ];
+
+/// The files that write out an address they read in something they were handed, and what
+/// that is: none is one this product listens on, and none is written in the source.
+const READS: &[(&str, &str)] = &[(
+    "crates/lemonfiber-pinned/src/certificate.rs",
+    "the address a pinned certificate is made out to, handed on as the name whoever trusts \
+     that certificate checks it as",
+)];
 
 /// The files that name addresses the core assigns on the project's own networks, the
 /// block each such address lies in, and why none of those is one this product listens
@@ -445,6 +459,7 @@ fn every_address_beyond_this_machine_is_one_the_policy_names() {
     );
     let listed: Vec<&str> = REFUSES
         .iter()
+        .chain(READS)
         .map(|(file, _)| *file)
         .chain(ASSIGNS.iter().map(|(file, _, _)| *file))
         .chain(PUBLISHES.iter().map(|(file, _, _)| *file))
@@ -458,7 +473,12 @@ fn every_address_beyond_this_machine_is_one_the_policy_names() {
     let unnamed: Vec<String> = found
         .iter()
         .filter(|address| !address.loopback)
-        .filter(|address| !REFUSES.iter().any(|(file, _)| *file == address.file))
+        .filter(|address| {
+            !REFUSES
+                .iter()
+                .chain(READS)
+                .any(|(file, _)| *file == address.file)
+        })
         .filter(|address| {
             !ASSIGNS
                 .iter()

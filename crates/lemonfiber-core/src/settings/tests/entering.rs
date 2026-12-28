@@ -286,6 +286,118 @@ async fn an_empty_value_or_one_spanning_lines_is_refused_without_saying_it() {
     assert_eq!(kept(&machine, SECRET), None);
 }
 
+/// The tunnelled plugin with an adapter handed the shared key nothing waits for, which it
+/// runs without, under the setting the tunnel is dialled by.
+fn handing() -> String {
+    PLUGIN.replace(
+        "[[secret]]\nid  = \"shared-key\"\n",
+        "[[service]]\nid          = \"tunnel-adapter\"\nname        = \"Tunnel adapter\"\n\
+         image       = \"example.invalid/tunnel-adapter\"\n\
+         digest      = \"sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\"\n\
+         tag         = \"1.0.0\"\ncriticality = \"important\"\nconfig_path = \"/config\"\n\
+         fronts      = \"tunnel\"\nspeaks      = [\"network.egress-guard@1\"]\n\
+         upstream    = { shared_key = { secret = \"shared-key\" }, control = { secret = \"control-key\" } }\n\n\
+         [service.env]\nDIAL = { setting = \"tunnelled:dial\", default = \"tunnel\" }\n\n\
+         [[secret]]\nneeds = { \"tunnelled:dial\" = [\"tunnel\"] }\nid  = \"shared-key\"\n",
+    )
+}
+
+/// `secret` kept on `machine` as lemonfiber mints one.
+fn minted(machine: &Machine, secret: &str) {
+    let store = crate::settings::secrets_at(&machine.ctx).unwrap_or_default();
+    let keeping = [crate::settings::Keeping {
+        name: secret,
+        value: "minted",
+        from: crate::settings::Source::Minted,
+        at: 1,
+    }];
+    assert!(crate::settings::kept(
+        &store,
+        &keeping,
+        &lemonfiber_fixtures::ports::Chance::cycling(),
+        &|_| Ok(())
+    )
+    .is_ok());
+}
+
+/// The adapter's `upstream.json` on `machine`.
+fn handed(machine: &Machine) -> String {
+    let stack = crate::app::project::directory(&machine.ctx).unwrap_or_default();
+    std::fs::read_to_string(
+        crate::plugin::configuration(&stack, "tunnel-adapter")
+            .join(lemonfiber_contract::adapter::UPSTREAM_FILE),
+    )
+    .unwrap_or_default()
+}
+
+const OFFERED: &str = "tunnelled:shared-key";
+
+#[tokio::test]
+async fn a_secret_an_adapter_runs_without_is_listed_given_handed_and_taken_back() {
+    let machine = holding(
+        "entering-offered",
+        running(&["tunnel", "tunnel-adapter"]),
+        &handing(),
+    );
+    minted(&machine, "tunnelled:control-key");
+
+    let report = entered(&machine, OFFERED, VALUE).await;
+    let listed = report.as_ref().ok().and_then(|report| {
+        report
+            .secrets
+            .iter()
+            .find(|one| one.name == OFFERED)
+            .cloned()
+    });
+    assert_eq!(
+        listed.map(|one| (
+            one.held,
+            one.readers
+                .into_iter()
+                .map(|reader| (reader.service, reader.variable, reader.met))
+                .collect::<Vec<_>>()
+        )),
+        Some((
+            true,
+            vec![
+                ("tunnel".to_owned(), "SHARED_KEY".to_owned(), true),
+                (
+                    "tunnel-adapter".to_owned(),
+                    "shared_key in upstream.json".to_owned(),
+                    true
+                ),
+            ]
+        ))
+    );
+    let entering = report.ok().and_then(|report| report.entered);
+    assert_eq!(
+        entering.map(|one| (one.held, one.restarts, one.starts)),
+        Some((
+            true,
+            vec!["tunnel".to_owned(), "tunnel-adapter".to_owned()],
+            Vec::new()
+        ))
+    );
+    assert_eq!(
+        handed(&machine),
+        format!(r#"{{"control":"minted","shared_key":"{VALUE}"}}"#)
+    );
+
+    let last = journal(&machine.ctx).last().map(|change| change.at);
+    let undone = crate::app::putting_back::undo(&machine.ctx, last).await;
+    assert!(undone.is_ok(), "{undone:?}");
+    assert_eq!(kept(&machine, OFFERED), None);
+    assert_eq!(handed(&machine), r#"{"control":"minted"}"#);
+}
+
+#[tokio::test]
+async fn a_secret_an_adapter_runs_without_is_refused_while_a_minted_one_beside_it_is_missing() {
+    let machine = holding("entering-unminted", running(&["tunnel"]), &handing());
+    let report = entered(&machine, OFFERED, VALUE).await;
+    assert!(report.is_err());
+    assert_eq!(handed(&machine), "");
+}
+
 #[test]
 fn a_value_entered_is_never_in_what_is_debugged() {
     let asked = crate::app::Settling::Secret {

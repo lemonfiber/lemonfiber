@@ -131,7 +131,7 @@ pub(crate) struct Errand {
     ///
     /// Two errands can. A restore onto a machine whose data root is not the one the
     /// archive was taken against is held until that move is accepted, and an update
-    /// with something still coming down is held until interrupting it is. Both facts
+    /// with something still coming down is held until letting it finish is. Both facts
     /// are the core's and arrive on the run in front of the question, so the words are
     /// here and what an operator answers is what that account called for.
     accepts: Option<(Accepts, &'static str)>,

@@ -16,8 +16,7 @@ pub(super) async fn recorded(
 ) -> Result<Register, Came> {
     let would = coming.would;
     let mut after = held.clone();
-    after.forget(&was.plugin);
-    let _ = after.record(would.clone());
+    after.replace(would.clone());
     super::super::granting::journalled(
         ctx,
         &would.plugin,

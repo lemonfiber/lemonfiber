@@ -251,12 +251,14 @@ async fn a_removal_the_platform_refused_comes_back_with_the_way_to_finish_it() {
         .filter(|one| one.why != "permission denied" || !one.by_hand.contains("owns it"))
         .collect();
     assert!(unhelpful.is_empty(), "{unhelpful:?}");
+    assert_eq!(eraser.asked(), vec![PathBuf::from("/data/lemonfiber")]);
     assert_eq!(
-        eraser.asked(),
-        vec![
+        eraser.left_standing(),
+        vec![(
             PathBuf::from("/cfg/lemonfiber"),
-            PathBuf::from("/data/lemonfiber")
-        ]
+            vec![PathBuf::from("/cfg/lemonfiber/lifecycle.lock")]
+        )],
+        "the lock stands while the directory it lies in will not go"
     );
 }
 

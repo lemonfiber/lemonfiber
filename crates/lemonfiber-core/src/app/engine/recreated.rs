@@ -49,7 +49,9 @@ impl Containers {
         self.2.contains(service)
     }
 
-    /// Each service's container as the engine holds it now, and what it is doing.
+    /// Each service's container as the engine holds it now, and what it is doing. A container
+    /// that runs one command of its service once is none of them: no stop of the service stops
+    /// it, and no start brings it back.
     ///
     /// # Errors
     ///
@@ -64,7 +66,7 @@ impl Containers {
                 format!("the container engine could not be asked what runs: {failure}")
             })?;
         let mut held: BTreeMap<String, Vec<(String, Lifecycle)>> = BTreeMap::new();
-        for container in listed {
+        for container in listed.into_iter().filter(|one| !one.one_off) {
             held.entry(container.service)
                 .or_default()
                 .push((container.id, container.lifecycle));

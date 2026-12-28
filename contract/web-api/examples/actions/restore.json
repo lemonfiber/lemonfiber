@@ -5,6 +5,10 @@
   "answered": {
     "api_version": 1,
     "data": {
+      "data_location": {
+        "path": "/srv/lemonfiber/data",
+        "there": true
+      },
       "done": null,
       "rehearsed": false,
       "would": {

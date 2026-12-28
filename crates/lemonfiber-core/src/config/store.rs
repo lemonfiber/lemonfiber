@@ -285,6 +285,12 @@ pub enum Failure {
         /// The operating system's own words.
         reason: String,
     },
+    /// A configuration file this run has read is not there any more.
+    #[error("the configuration at {path} is no longer there")]
+    Vanished {
+        /// The file, in full.
+        path: PathBuf,
+    },
     /// Configuration could not be written.
     #[error("the configuration at {path} could not be written: {reason}")]
     NotWritten {
@@ -324,10 +330,18 @@ impl Diagnose for Failure {
                 CONFIG_UNREADABLE,
                 format!("Your settings at {} could not be read", path.display()),
                 "Nothing has been changed. lemonfiber will not guess at settings it cannot read, because guessing wrong here starts the wrong things.",
-                Remedy::new("Check that the file is readable"),
+                Remedy::new("Make the file readable again. To put a backup in its place, move the file aside first, then restore the backup")
+                    .with_detail("lemonfiber restore"),
             )
             .in_state(State::Guided)
             .with_detail(reason.clone()),
+            Self::Vanished { path } => Problem::new(
+                CONFIG_UNREADABLE,
+                format!("Your settings at {} are no longer there", path.display()),
+                "Nothing has been changed. They were there earlier in this run, so lemonfiber does not take this machine for one nobody has set up.",
+                Remedy::new("Connect the drive or mount they are kept on. Where you removed them yourself, start lemonfiber again"),
+            )
+            .in_state(State::Guided),
             Self::NotWritten { path, reason } => Problem::new(
                 CONFIG_NOT_WRITTEN,
                 format!("Your settings at {} could not be saved", path.display()),

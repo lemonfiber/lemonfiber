@@ -52,6 +52,10 @@ pub struct SettingRead {
     /// What it is for, where its manifest, or the core for one of its own, says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// What the value recorded has its readers do, where that is worth saying: answer at any
+    /// address, or leave out an entry they cannot read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 /// One secret, without its value.

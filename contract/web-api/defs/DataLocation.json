@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The data location restored settings name.",
+  "type": "object",
+  "properties": {
+    "path": {
+      "description": "Where it is.",
+      "type": "string"
+    },
+    "there": {
+      "description": "Whether it is there on this machine now.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "path",
+    "there"
+  ]
+}

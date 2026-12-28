@@ -426,7 +426,8 @@ pub enum HostingCommand {
         /// recorder of what is played, or the scraper of what the services measure.
         what: Kept,
         /// The forms the guard stops if the data location is lost. The guard alone
-        /// takes them, and it will not be installed without them.
+        /// takes them. It is not installed a first time without them, and installed
+        /// again with none named it goes on guarding the ones it has.
         forms: Vec<String>,
     },
     /// Take one back off this machine, leaving nothing behind.
@@ -465,6 +466,9 @@ pub enum UpdateCommand {
         /// Let anything still downloading finish before the services are stopped.
         #[arg(long)]
         wait: bool,
+        /// Interrupt anything still downloading, rather than being refused over it.
+        #[arg(long, conflicts_with = "wait")]
+        interrupt: bool,
         /// The offer being answered, as the rehearsal printed it. An update carrying one
         /// is refused where the steps it would take are no longer those.
         #[arg(long, value_name = "NAME")]

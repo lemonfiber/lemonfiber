@@ -421,7 +421,7 @@ async fn a_start_a_registry_keeps_refusing_for_its_rate_limit_is_refused_as_its_
     let mut ctx = a_context()
         .runner(runner.clone())
         .engine(Arc::new(Reporting::holding(
-            &["sabnzbd", "gluetun", "qbittorrent"],
+            &["sabnzbd"],
             Lifecycle::Running,
             Health::Healthy,
         )))
@@ -488,7 +488,7 @@ async fn a_start_whose_layer_was_cut_off_runs_again_only_where_every_image_is_pi
         let ctx = a_context()
             .runner(runner.clone())
             .engine(Arc::new(Reporting::holding(
-                &["sabnzbd", "gluetun", "qbittorrent"],
+                &["sabnzbd"],
                 Lifecycle::Running,
                 Health::Healthy,
             )))

@@ -2,6 +2,7 @@
   "api_version": 1,
   "data": {
     "applied": [],
+    "backs_up": false,
     "changelog": {
       "releases": [
         {
@@ -110,10 +111,20 @@
     "changes": [],
     "confirmed": false,
     "in_flight": [],
+    "interrupts": [
+      "jellyfin",
+      "prowlarr",
+      "qbittorrent",
+      "radarr",
+      "sonarr"
+    ],
     "moves": [
       {
         "approvals": [
           "render@jellyfin"
+        ],
+        "interrupts": [
+          "jellyfin"
         ],
         "plugin": "jellyfin",
         "service": "jellyfin",
@@ -131,23 +142,35 @@
         ]
       },
       {
+        "interrupts": [
+          "prowlarr"
+        ],
         "plugin": "prowlarr",
         "service": "prowlarr"
       },
       {
+        "interrupts": [
+          "qbittorrent"
+        ],
         "plugin": "qbittorrent",
         "service": "qbittorrent"
       },
       {
+        "interrupts": [
+          "radarr"
+        ],
         "plugin": "radarr",
         "service": "radarr"
       },
       {
+        "interrupts": [
+          "sonarr"
+        ],
         "plugin": "sonarr",
         "service": "sonarr"
       }
     ],
-    "offer": "ed43a6fe",
+    "offer": "8be180fa-d298c41c-0622ed83-d9c17884-80672422-56aa5647",
     "rehearsed": false,
     "stack_edits": [],
     "state": "updates-available"

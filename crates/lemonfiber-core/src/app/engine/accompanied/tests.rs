@@ -215,6 +215,7 @@ fn tracklog_waiting_for_a_value() -> Vec<Installed> {
                     needs: lemonfiber_manifest::container::choices::Needs::new(),
                     one_of: None,
                     description: None,
+                    reached_at: false,
                 }),
             )]
             .into();

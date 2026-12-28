@@ -30,6 +30,24 @@ pub trait Started: Send + Sync {
     /// written down by an earlier run: an elapsed time is a different number every
     /// time it is read, and two of them cannot be compared at all.
     async fn at(&self) -> Option<u64>;
+
+    /// How many seconds this machine has been awake since it last started, the time it
+    /// slept left out, or nothing where it will not say cheaply.
+    async fn awake(&self) -> Option<u64> {
+        None
+    }
+
+    /// How many of the seconds from `since` to `until`, both since the epoch, this
+    /// machine was not awake for: asleep, off, or skipped by a clock set forward.
+    ///
+    /// Asked where [`Self::awake`] says nothing, and only once it matters.
+    ///
+    /// # Errors
+    ///
+    /// Why it is not known, in words an operator reads.
+    async fn not_awake(&self, _since: u64, _until: u64) -> Result<u64, String> {
+        Err("this machine does not say how long it was asleep".to_owned())
+    }
 }
 
 /// Where a machine's power is coming from.

@@ -1,6 +1,7 @@
 {
   "api_version": 1,
   "data": {
+    "backup": "Removing this makes no backup first. To keep a copy, run lemonfiber backup and move the archive out of /srv/lemonfiber/backups, which goes too.",
     "beside": [
       {
         "what": "your library and your downloads",
@@ -161,6 +162,12 @@
         "why": "When each run-and-exit service last ran, how it ended and the lines a failed run wrote, its credentials withheld, so a missed time is made up once and a failed run is reported until one ends well."
       },
       {
+        "at": "/srv/lemonfiber/wakes",
+        "secret": false,
+        "what": "when each job this machine keeps running last did its work",
+        "why": "When each hosted job started, when it last completed a wake, and why the last one that came to nothing did, in words of lemonfiber's own. It is how the checks tell a job that hangs from one that is only waiting for its next wake."
+      },
+      {
         "at": "/srv/lemonfiber/watcher.json",
         "secret": false,
         "what": "the monitors lemonfiber made in the outside watcher",
@@ -296,7 +303,7 @@
         "at": "/srv/lemonfiber/invitations.json",
         "secret": false,
         "what": "when each invitation was offered",
-        "why": "When each account nobody has claimed yet was offered. The media server's own record of when an account was made can lose it, and an invitation nobody can date is withdrawn."
+        "why": "When each account nobody has claimed yet was offered. Only an account named here is an invitation that runs out and is taken back."
       },
       {
         "at": "/srv/lemonfiber/playback",
@@ -327,6 +334,12 @@
         "secret": false,
         "what": "what the metrics renderer reads the metrics with",
         "why": "The digest of the renderer's key, so a query of the metrics is answered only to the renderer without the key itself being kept."
+      },
+      {
+        "at": "/srv/lemonfiber/stack-listener.json",
+        "secret": false,
+        "what": "where the stack's services reach the core",
+        "why": "The port drawn for them, which stays the same from run to run, the address the container engine gives this machine, which command last served them there, and why none does where one could not."
       },
       {
         "at": "/srv/lemonfiber/expiring.json",
@@ -369,6 +382,12 @@
         "secret": false,
         "what": "which containers lemonfiber stopped itself",
         "why": "Each container lemonfiber stopped, so one that exits with an error when told to stop reads as stopped rather than as a fault. Starting it again lets go of it."
+      },
+      {
+        "at": "/srv/lemonfiber/unconnected.json",
+        "secret": false,
+        "what": "how many connections between the services the last wiring left to be made",
+        "why": "A start says how many are left and which command makes them, until a wiring leaves none."
       },
       {
         "at": "/srv/lemonfiber/repairs.json",
@@ -443,6 +462,7 @@
         "why": "Whether importing by hardlink worked when it was last looked at, so losing that capability is noticed rather than showing up as a disk filling twice as fast. Losing this costs one run's history and nothing else."
       }
     ],
+    "only_backups": null,
     "rehearsed": false,
     "removal": {
       "state": "not-asked"
@@ -454,7 +474,52 @@
       },
       {
         "at": "/srv/lemonfiber",
-        "what": "What can be made again: the materialised stack, each service's own configuration, the archives, the bundles, and what a command this machine keeps running has said."
+        "what": "The materialised stack, the bundles and what a command this machine keeps running has said, which can be made again, and what cannot: each service's own files and the backups."
+      }
+    ],
+    "running": [
+      "jellyfin",
+      "prowlarr",
+      "qbittorrent",
+      "radarr",
+      "sonarr"
+    ],
+    "services": [
+      {
+        "at": [
+          "/srv/lemonfiber/stack/mounts/audiobookshelf"
+        ],
+        "service": "audiobookshelf"
+      },
+      {
+        "at": [
+          "/srv/lemonfiber/stack/config/jellyfin"
+        ],
+        "service": "jellyfin"
+      },
+      {
+        "at": [
+          "/srv/lemonfiber/stack/config/prowlarr"
+        ],
+        "service": "prowlarr"
+      },
+      {
+        "at": [
+          "/srv/lemonfiber/stack/config/qbittorrent"
+        ],
+        "service": "qbittorrent"
+      },
+      {
+        "at": [
+          "/srv/lemonfiber/stack/config/radarr"
+        ],
+        "service": "radarr"
+      },
+      {
+        "at": [
+          "/srv/lemonfiber/stack/config/sonarr"
+        ],
+        "service": "sonarr"
       }
     ]
   },

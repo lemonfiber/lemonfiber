@@ -327,14 +327,12 @@ async fn everything_else_still_needs_a_secret_this_run_admits() {
     assert_eq!(answer.status, StatusCode::FORBIDDEN);
 }
 
-/// Exactly four paths on this surface are let through the token half of the guard by name:
-/// the door a password is exchanged at, the door a member signs in at by a code, the door a
-/// key minted as a claim is collected at, and the door a service tells the core what happened
-/// at. Beside them, the reads a renderer takes of the metrics store, which the query module
-/// names. The path is read for one thing besides: whether a request naming
-/// `host.docker.internal` is at the events door, posting, or at one of the renderer's reads,
-/// getting, the only ones answering that name. And the path says whether a request is one of
-/// the two a wake cookie may admit, which carry no token and are let through no door.
+/// Exactly three paths on this surface are let through the token half of the guard by name:
+/// the door a password is exchanged at, the door a member signs in at by a code, and the door
+/// a key minted as a claim is collected at. Beside them, the doors a service of the stack
+/// reaches the core at, which are answered only at the address the operator wrote down for
+/// them. The path is read for one thing besides: whether a request is one of the two a wake
+/// cookie may admit, which carry no token and are let through no door.
 ///
 /// Read from the guard's own source rather than by trying every path, because the
 /// failure worth catching is a further exemption written beside these, and a sweep over
@@ -356,9 +354,8 @@ fn only_the_named_doors_and_the_renderers_reads_are_let_through_without_a_token(
     assert_eq!(
         compared,
         [
-            &"let at_the_door = DOORS.contains(&request.uri().path())",
-            &"|| crate::metrics_query::reads_the_store(request.uri().path());",
-            &"let told = from_a_container(method, request.uri().path());",
+            &"let for_the_stack = for_the_stack(request.uri().path());",
+            &"let at_the_door = for_the_stack || DOORS.contains(&request.uri().path());",
             &"&& waking::wakeable(request.method(), request.uri().path())",
         ],
         "the guard reads the path somewhere other than the list of doors and the doors a \
@@ -374,20 +371,20 @@ fn only_the_named_doors_and_the_renderers_reads_are_let_through_without_a_token(
     };
     assert_eq!(
         declared("const DOORS"),
-        "const DOORS: [&str; 4] = [crate::admission::SESSION,crate::admission::coded::CODE,crate::keys::COLLECTING,crate::notify_events::EVENTS,];",
-        "the doors let through without a token by name are not the sign-in, code, claim and \
-         events doors"
+        "const DOORS: [&str; 3] = [crate::admission::SESSION,crate::admission::coded::CODE,crate::keys::COLLECTING,];",
+        "the doors let through without a token by name are not the sign-in, code and claim \
+         doors"
     );
     let reached: String = code
         .iter()
-        .skip_while(|line| !line.starts_with("fn from_a_container"))
-        .take(7)
+        .skip_while(|line| !line.starts_with("fn for_the_stack"))
+        .take(3)
         .copied()
         .collect();
     assert_eq!(
         reached,
-        "fn from_a_container(method: &str, path: &str) -> bool {match method {\"POST\" => path == crate::notify_events::EVENTS || crate::metrics_query::takes_a_form(path),\"GET\" => crate::metrics_query::reads_the_store(path),_ => false,}}",
-        "the doors a container reaches by name are not the events door and the renderer's reads"
+        "fn for_the_stack(path: &str) -> bool {path == crate::notify_events::EVENTS || crate::metrics_query::reads_the_store(path)}",
+        "the doors a service of the stack reaches are not the events door and the renderer's reads"
     );
 }
 

@@ -14,12 +14,11 @@
 use std::collections::HashMap;
 use std::time::{Duration, SystemTime};
 
-use axum::http::StatusCode;
 use axum::response::Response;
 use lemonfiber_core::app::{Command, Ctx};
 use tokio::sync::Mutex;
 
-use super::{enveloped, rendered};
+use super::{rendered, Reply};
 use crate::spoken::Audience;
 
 /// How long a member's household read is handed back before it is read again.
@@ -33,10 +32,8 @@ pub const KEPT_FOR: Duration = Duration::from_secs(10);
 struct Answer {
     /// Until when it is handed back.
     until: SystemTime,
-    /// The status it was answered with.
-    status: StatusCode,
-    /// The envelope, where it could be rendered.
-    body: Option<String>,
+    /// What it was answered with.
+    reply: Reply,
 }
 
 /// The household each member read last.
@@ -60,20 +57,13 @@ impl Kept {
         let mut held = self.held.lock().await;
         held.retain(|_, answer| answer.until > now);
         if let Some(answer) = held.get(member) {
-            return enveloped(answer.status, answer.body.clone());
+            return answer.reply.response();
         }
-        let crate::read::Reply { status, body, .. } =
-            rendered(ctx, command, Audience::Household).await;
+        let reply = rendered(ctx, command, Audience::Household).await;
+        let response = reply.response();
         if let Some(until) = now.checked_add(KEPT_FOR) {
-            held.insert(
-                member.to_owned(),
-                Answer {
-                    until,
-                    status,
-                    body: body.clone(),
-                },
-            );
+            held.insert(member.to_owned(), Answer { until, reply });
         }
-        enveloped(status, body)
+        response
     }
 }

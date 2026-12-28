@@ -98,6 +98,35 @@ fn unreversed(would: &Installed, refused: crate::error::Problem) -> Reversal {
     }
 }
 
+/// What the machine holds now, read off what the putting back actually did.
+///
+/// Written after the reversal rather than beside the failure, because a sentence
+/// written where the failure is raised is a promise about work that has not happened
+/// yet — and on the run where the reversal cannot finish it is false in exactly the
+/// place an operator would act on it.
+///
+/// One sentence for every refusal that puts the install back, so two refusals cannot
+/// describe the same machine differently.
+pub(crate) fn left_behind(back: &Reversal) -> String {
+    let removed = naming(back);
+    if back.left.is_empty() {
+        return format!(
+            "The install was put back, and nothing is recorded as installed.{removed} \
+             lemonfiber history says what went back."
+        );
+    }
+    let standing = back
+        .left
+        .iter()
+        .map(|one| format!("{} — {}", one.target, one.because))
+        .collect::<Vec<_>>()
+        .join("; ");
+    format!(
+        "The install was put back as far as it could go, and nothing is recorded as installed. \
+         Still standing: {standing}.{removed}"
+    )
+}
+
 /// What a reversal leaves standing where `plugin`'s container would not come off.
 pub(crate) fn still_running(plugin: &str) -> Left {
     Left {

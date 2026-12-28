@@ -19,9 +19,8 @@
 //! window on a quiet stack, until the next offer is made.
 //!
 //! **Every offer is written down before it is handed back**, with when it runs out.
-//! The media server's own record of when an account was made is bounded and can be
-//! pushed along, and an offer nothing can date is one the sweep treats as expired —
-//! see [`crate::invitation`].
+//! What is written down is the whole of what the sweep takes back: an account with no
+//! password that it does not name was never an invitation — see [`crate::invitation`].
 
 mod allowing;
 pub(crate) mod declining;
@@ -136,7 +135,7 @@ pub(crate) async fn offer(
         });
     }
 
-    let taken = take_back(server, &sweeping).await;
+    let taken = take_back(ctx, server, &sweeping).await;
 
     // The account comes back from whichever this is about, so the operator is told
     // the name somebody signs in as rather than the one they typed — those differ by
@@ -155,7 +154,7 @@ pub(crate) async fn offer(
     let decline = if standing == InvitationStanding::Joined {
         None
     } else {
-        declining::issued(ctx, &manifest, &held.household, &member).await
+        declining::issued(ctx, &manifest, server, &member).await
     };
 
     let joining = joining::joining(ctx, &member, standing).await;
@@ -382,6 +381,7 @@ fn to_link(held: &Held, made: &Member) -> Vec<String> {
     let mut linking: Vec<String> = held
         .household
         .iter()
+        .flatten()
         .filter(|member| {
             !held
                 .spent

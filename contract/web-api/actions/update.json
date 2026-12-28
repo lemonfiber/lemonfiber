@@ -10,6 +10,14 @@
       }
     },
     {
+      "name": "interrupt",
+      "type": {
+        "default": false,
+        "description": "Whether anything still downloading is interrupted, which an update asks to be told.",
+        "type": "boolean"
+      }
+    },
+    {
       "name": "service",
       "type": {
         "default": null,

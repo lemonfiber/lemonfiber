@@ -532,6 +532,7 @@ fn a_plan_says_what_is_running_only_where_it_was_asked() {
             filtered: Vec::new(),
             vanished: Vec::new(),
             installing: Vec::new(),
+            restarts: Vec::new(),
             offer: None,
             footprint: super::Footprint::default(),
             running,

@@ -47,7 +47,8 @@ pub(super) fn carrying(report: &lemonfiber_core::model::ImportReport) -> ExitCod
 /// A removal is the other run that can arrive as a report and still be a failure: one
 /// that could not put everything back has left something on the machine with nothing
 /// recording it, and *some of it worked* is the sentence a script must not read as
-/// success. What it would have left is not a failure — nothing happened — so a
+/// success. Files a service wrote itself are noted rather than left, and fail nothing.
+/// What it would have left is not a failure — nothing happened — so a
 /// rehearsal exits as the reading it is either way.
 pub(super) fn installing(report: &lemonfiber_core::plugin::Installs) -> ExitCode {
     if report

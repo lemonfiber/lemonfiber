@@ -56,6 +56,20 @@ fn brought<'a>(
         })
 }
 
+/// Every port of this machine a service of the stack or of an installed plugin publishes;
+/// none where the stack cannot be read.
+pub(crate) fn published(ctx: &Ctx) -> BTreeSet<u16> {
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        return BTreeSet::new();
+    };
+    let installed = super::plugins::read(ctx).unwrap_or_default();
+    pins(&manifest)
+        .into_iter()
+        .chain(brought(&manifest, installed.installed()))
+        .filter_map(|one| one.port)
+        .collect()
+}
+
 /// Every host port the services in this plan would publish that another Compose
 /// project on this machine already answers on.
 ///

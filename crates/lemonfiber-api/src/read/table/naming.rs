@@ -11,11 +11,11 @@
 //! rather than an omission: there is nothing for them to mean.
 
 use lemonfiber_core::app::{
-    Command, Diagnosing, QualityAction, Removing, Shelf, Tracing, Viewing, Waiting, Whom, Wishing,
+    Command, Diagnosing, QualityAction, Removing, Shelf, Tracing, Viewing, Whom, Wishing,
 };
 use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::uninstall::Tier;
-use lemonfiber_core::update::run::Asked as Updating;
+use lemonfiber_core::update::run::{Asked as Updating, Underway};
 
 use lemonfiber_core::collected::Unit;
 
@@ -51,7 +51,7 @@ pub(super) fn moving(what: Option<&str>, to: Option<String>) -> Result<Command, 
         Some(THE_STACK) => Ok(Command::Update(Updating {
             service: None,
             confirm: false,
-            wait: Waiting::Never,
+            underway: Underway::Unsaid,
             offer: None,
             approved: Vec::new(),
         })),
