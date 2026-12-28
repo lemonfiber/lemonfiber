@@ -324,6 +324,20 @@
       },
       {
         "category": "services",
+        "check": "services.way-in",
+        "origin": {
+          "origin": "bundled"
+        },
+        "service": "jellyfin",
+        "service_name": "Jellyfin",
+        "title": "The household reaches the media server",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "Door is not running, so the household's way in was not asked"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.decline-key",
         "origin": {
           "origin": "bundled"

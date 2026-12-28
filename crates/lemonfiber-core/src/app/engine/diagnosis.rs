@@ -429,6 +429,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(crate::doctor::waking::ReturnCheck::new(ctx.clone())),
         Box::new(owned),
         Box::new(deferring::gated(ctx, manifest)),
+        Box::new(deferring::way_in(ctx, manifest)),
         Box::new(deferring::declined(ctx, manifest)),
         Box::new(deferring::astray(ctx, manifest)),
         Box::new(plex_link),
