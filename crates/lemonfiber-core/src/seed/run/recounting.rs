@@ -13,7 +13,7 @@ use lemonfiber_contract::capabilities::media::serve;
 use super::Ctx;
 use crate::app::plugins::granting::reaching::{reached, Reaching};
 use crate::app::targets::{spoken, Spoken};
-use crate::notify::events::{Told, PATH};
+use crate::notify::events::{Served, Told};
 use crate::ports::filesystem::Readable;
 use crate::ports::service::{Failure, Heard, Hearing, Recounting};
 use crate::seed::{State, Wiring};
@@ -96,10 +96,7 @@ pub(super) async fn seed_events(
 /// What it is left as where the operator does not let it reach the core, or the core has no
 /// address for it.
 pub(super) fn told_at(ctx: &Ctx, reaching: &[Reaching], service: &str) -> Result<Told, State> {
-    reached(ctx, reaching, &[service]).map(|served| Told {
-        address: format!("{}{PATH}", served.base),
-        pin: served.pin,
-    })
+    reached(ctx, reaching, &[service]).map(Served::told)
 }
 
 /// What became of asking `speaker`, over `capability` at `major`, to tell the core where
