@@ -8,6 +8,7 @@
 //! to tell which kind of guarantee they are looking at.
 
 use std::fs;
+use std::path::{Path, PathBuf};
 
 use crate::source_tree::workspace_root;
 
@@ -148,54 +149,64 @@ fn the_core_cannot_reach_the_network() {
         );
     }
 }
-/// An adapter built on the kit carries no certificate parser.
+/// An adapter carries no certificate parser unless it asks for one.
 ///
-/// Every plugin's adapter is built on the kit, and a parser brings second copies of crates
-/// each plugin's dependency policy refuses. An adapter that reads a certificate depends on
-/// `lemonfiber-pinned` itself, whose defaults bring the parser in.
+/// A parser brings second copies of crates each plugin's dependency policy refuses, and
+/// every adapter is built on crates of this workspace. An adapter that reads a certificate
+/// names the `certificate` feature of `lemonfiber-pinned` itself.
 #[test]
-fn the_adapter_kit_brings_no_certificate_parser() {
-    let read = |at: &str| -> toml::Table {
-        fs::read_to_string(workspace_root().join(at))
+fn no_crate_here_brings_an_adapter_the_certificate_parser() {
+    let read = |at: &Path| -> toml::Table {
+        fs::read_to_string(at)
             .ok()
             .and_then(|text| text.parse().ok())
             .unwrap_or_default()
     };
-    let at = |table: &toml::Table, path: &[&str]| -> Option<toml::Value> {
-        let (first, rest) = path.split_first()?;
-        rest.iter()
-            .try_fold(table.get(*first)?, |value, key| value.get(key))
-            .cloned()
-    };
-    let pinned = read("crates/lemonfiber-pinned/Cargo.toml");
-    let kit = read("crates/lemonfiber-adapter-kit/Cargo.toml");
-
+    let crates = workspace_root().join("crates");
+    let pinned = read(&crates.join("lemonfiber-pinned/Cargo.toml"));
+    let features = pinned.get("features").and_then(toml::Value::as_table);
+    assert!(
+        features.is_some_and(|features| {
+            features.contains_key("certificate") && !features.contains_key("default")
+        }),
+        "lemonfiber-pinned must hold `certificate` as a feature, and no default"
+    );
     for parsing in ["base64", "x509-parser"] {
         assert_eq!(
-            at(&pinned, &["dependencies", parsing, "optional"]),
-            Some(toml::Value::Boolean(true)),
-            "lemonfiber-pinned must bring `{parsing}` in with its `certificate` feature alone"
+            pinned
+                .get("dependencies")
+                .and_then(|dependencies| dependencies.get(parsing)?.get("optional")),
+            Some(&toml::Value::Boolean(true)),
+            "lemonfiber-pinned must bring `{parsing}` in with that feature alone"
         );
     }
+
+    let mut read_of = 0;
+    let naming: Vec<PathBuf> = fs::read_dir(&crates)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|one| one.path().join("Cargo.toml"))
+        .chain([workspace_root().join("Cargo.toml")])
+        .filter(|at| {
+            let manifest = read(at);
+            read_of += usize::from(!manifest.is_empty());
+            let shared = manifest
+                .get("workspace")
+                .and_then(|all| all.get("dependencies"));
+            [manifest.get("dependencies"), shared]
+                .into_iter()
+                .flatten()
+                .filter_map(|dependencies| dependencies.get("lemonfiber-pinned")?.get("features"))
+                .filter_map(toml::Value::as_array)
+                .flatten()
+                .any(|feature| feature.as_str() == Some("certificate"))
+        })
+        .collect();
+    assert!(read_of > 1, "no manifest of this workspace was read");
     assert_eq!(
-        at(
-            &read("Cargo.toml"),
-            &[
-                "workspace",
-                "dependencies",
-                "lemonfiber-pinned",
-                "default-features"
-            ]
-        ),
-        Some(toml::Value::Boolean(false)),
-        "the workspace must take lemonfiber-pinned without its defaults, which every crate \
-         that depends on it inherits"
+        naming,
+        Vec::<PathBuf>::new(),
+        "names the feature, so every adapter built on it would carry the parser"
     );
-    assert_eq!(
-        at(&kit, &["dependencies", "lemonfiber-pinned"]),
-        "workspace = true".parse().ok().map(toml::Value::Table),
-        "lemonfiber-adapter-kit must take lemonfiber-pinned as the workspace does, naming no \
-         feature"
-    );
-    assert_eq!(at(&kit, &["dependencies", "x509-parser"]), None);
 }

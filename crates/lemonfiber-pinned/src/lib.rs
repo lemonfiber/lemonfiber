@@ -17,7 +17,7 @@ use rustls::crypto::{verify_tls12_signature, verify_tls13_signature, CryptoProvi
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{CertificateError, DigitallySignedStruct, SignatureScheme};
 
-#[cfg(feature = "certificate")]
+#[cfg(any(test, feature = "certificate"))]
 pub mod certificate;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fake;
