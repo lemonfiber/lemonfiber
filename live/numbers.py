@@ -80,8 +80,13 @@ def one(ask, expr):
 
 
 def kept_as(labels):
-    """`labels` as the store keeps them: one the target sets itself stands under exported_."""
-    return {(f"exported_{key}" if key in TARGETS_OWN else key, value) for key, value in labels}
+    """`labels` as the store keeps them: one the target sets itself stands under exported_, and an empty one is none."""
+    return {(f"exported_{key}" if key in TARGETS_OWN else key, value) for key, value in labels if value}
+
+
+def same(labels, shown):
+    """Whether the store's series labelled `shown` is the page's labelled `labels`: every label, and no other."""
+    return kept_as(labels) == {(key, value) for key, value in shown.items() if key not in (*TARGETS_OWN, "__name__")}
 
 
 def differing(ask, before, after):
@@ -89,7 +94,7 @@ def differing(ask, before, after):
     kept = {}
     for name in {name for name, _ in after}:
         _, _, series = ask(name)
-        kept[name] = [(set(labels.items()), values[-1]) for labels, values in series if values and number(values[-1])]
+        kept[name] = [(labels, values[-1]) for labels, values in series if values and number(values[-1])]
     wrong = []
     for (name, labels), late in after.items():
         early = before.get((name, labels))
@@ -97,7 +102,7 @@ def differing(ask, before, after):
             continue
         low, high = sorted((early, late))
         slack = 1e-9 * max(1.0, abs(high))
-        values = [value for own, value in kept[name] if kept_as(labels) <= own]
+        values = [value for shown, value in kept[name] if same(labels, shown)]
         if not any(low - slack <= value <= high + slack for value in values):
             wrong.append((name, sorted(labels), early, values, late))
     return wrong

@@ -6,6 +6,7 @@ HELD, FAILED, APPROVED = [], [], set()
 HERE = pathlib.Path(__file__).resolve().parent
 SERVICES = [one for one in os.environ.get("PROOF_SERVICES", "").split() if one != "gatus"]
 KEPT = ROOT / "shots"
+KNOWN = set(os.environ.get("PROOF_KNOWN", "").split())
 TOKEN = re.compile(r"(?=[A-Za-z0-9+/_=-]*[0-9])(?=[A-Za-z0-9+/_=-]*[A-Za-z])[A-Za-z0-9+/_=-]{32,}")
 
 
@@ -116,13 +117,13 @@ def held(name, true, seen=""):
 
 
 def regenerated():
-    """Whether the pipeline was generated again and proved, passing over what is said of a service that has no container here."""
+    """Whether the pipeline was generated again and proved, passing over what is said of a KNOWN service that has no container here."""
     code, said = ran("metrics", "regenerate", quiet=True)
     whys = [one["why"] for one in under(said, "proof") if isinstance(one, dict) and one.get("why")]
     faults = [one for why in whys for one in why.split("; ")]
     made = docker("ps", "-a", "--format", "{{.Names}}").splitlines()
     down = {one.get("service") for many in under(said, "targets") for one in many if one.get("state") == "down"}
-    absent = {one for one in down if f"lemonfiber-{one}-1" not in made}
+    absent = {one for one in down & KNOWN if f"lemonfiber-{one}-1" not in made}
     passed_over = [one for one in faults if any(name in one.split() for name in absent)]
     if passed_over:
         print(f"  KNOWN FAULT OF THE CORE, {sorted(absent)} never ran here: {passed_over}")
@@ -224,7 +225,9 @@ must(ran("seed"), "seed after the installs")
 time.sleep(100)
 held("the hosted job still runs", scraping.poll() is None, scraping.poll())
 held("the pipeline is generated and proved", regenerated())
-shown = ran("metrics", "show", quiet=True)[1] or [{}]
+code, shown = ran("metrics", "show", quiet=True)
+shown = shown or [{}]
+held("what is measured is shown without a fault", not code or bool(KNOWN), code)
 print(json.dumps(shown[0].get("data", shown[0]), indent=1)[:5000])
 
 code, said = ran("credentials", "--reveal", "grafana:admin-password", "--confirm", quiet=True)
@@ -399,8 +402,7 @@ def beside(services):
             own = step.page(docker, title)
             shown = {name: ask(name)[2] for name in step.SEVEN[title][2]}
             for (name, labels), value in sorted(own.items(), key=str)[:80]:
-                fits = [values[-1] for drawn, values in shown[name] if values and
-                        all(value_of in (drawn.get(key), drawn.get(f"exported_{key}")) for key, value_of in labels)]
+                fits = [values[-1] for drawn, values in shown[name] if values and step.same(labels, drawn)]
                 written = " ".join(f"{key}={value_of}" for key, value_of in sorted(labels)).replace("|", "/")
                 lines.append(f"| {name} | {written} | {value:g} | {', '.join(f'{one:g}' for one in fits if one is not None) or 'nothing'} |")
             if not own:

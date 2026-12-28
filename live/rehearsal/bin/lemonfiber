@@ -10,10 +10,11 @@ line = [a for a in args if a != "--json"]
 while "--config-dir" in line or "--data-dir" in line:
     at = line.index("--config-dir" if "--config-dir" in line else "--data-dir"); del line[at:at + 2]
 word = " ".join(line)
+def panels(*each): return [{"title": title, "query": query} for title, query in each]
 def provision():
     der = ssl.PEM_cert_to_DER_cert((state / "cert.pem").read_text())
-    boards = [{"name": "stack", "title": "Stack", "panels": [{"title": n, "query": n} for n in ("up", "scrape_duration_seconds")]},
-              {"name": "gatus", "title": "gatus", "panels": [{"title": n, "query": n} for n in ("gatus_results_total", "gatus_results_duration_seconds", "gatus_results_endpoint_success")]}]
+    boards = [{"name": "stack", "title": "Stack", "panels": panels(("Answered the last scrape (1 is up, 0 is down)", "max by (job) (up)"), ("Time the last scrape took, in seconds", "max by (job) (scrape_duration_seconds)"))},
+              {"name": "gatus", "title": "gatus", "panels": panels(("Results, per minute", "sum by (name) (rate(gatus_results_total[5m])) * 60"), ("Results duration, in seconds", "max by (name) (gatus_results_duration_seconds)"), ("Results endpoint success", "max by (name) (gatus_results_endpoint_success)"))}]
     body = {"provisioning": {"dashboards": boards, "dry_run": False, "datasource": {"address": "https://host.docker.internal:28765/api/metrics/query",
             "key": (state / "key").read_text(), "pin": hashlib.sha256(der).hexdigest()}}}
     asked = urllib.request.Request("http://127.0.0.1:28080/lemonfiber/metrics.render/v1/provision", json.dumps(body).encode(),

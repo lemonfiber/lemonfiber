@@ -24,6 +24,9 @@ jobs:
       services: ${{ steps.read.outputs.services }}
       commit: ${{ steps.read.outputs.commit }}
       bundle: ${{ steps.read.outputs.bundle }}
+      plugin: ${{ steps.read.outputs.plugin }}
+      known: ${{ steps.read.outputs.known }}
+      normal: ${{ steps.read.outputs.normal }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,10 +37,11 @@ jobs:
           import json, re, sys
           said = json.load(open("run.json"))
           if not (isinstance(said["real"], bool) and isinstance(said["run"], int) and re.fullmatch(r"[A-Za-z0-9_-]+", said["artifact"])
-                  and all(re.fullmatch(r"[a-z0-9-]+", one) for one in said["services"])
-                  and all(re.fullmatch(r"[0-9a-f]{40}", said[one]) for one in ("commit", "bundle"))):
+                  and all(re.fullmatch(r"[a-z0-9-]+", one) for one in [*said["services"], *said["known"]]) and isinstance(said["normal"], bool)
+                  and (not said["normal"] or not said["known"])
+                  and all(re.fullmatch(r"[0-9a-f]{40}", said[one]) for one in ("commit", "bundle", "plugin"))):
               sys.exit("run.json does not say what it should")
-          print(f"real={str(said['real']).lower()}\nrun={said['run']}\nartifact={said['artifact']}\nservices={' '.join(said['services'])}\ncommit={said['commit']}\nbundle={said['bundle']}")
+          print(f"real={str(said['real']).lower()}\nrun={said['run']}\nartifact={said['artifact']}\nservices={' '.join(said['services'])}\ncommit={said['commit']}\nbundle={said['bundle']}\nplugin={said['plugin']}\nknown={' '.join(said['known'])}\nnormal={str(said['normal']).lower()}")
           PY
 
   build:
@@ -55,8 +59,13 @@ jobs:
       - name: The bundle this program embeds
         env:
           BUNDLE: ${{ needs.settings.outputs.bundle }}
+          NORMAL: ${{ needs.settings.outputs.normal }}
         run: |
           set -euo pipefail
+          named="$(git rev-parse HEAD:assets/plugins)"
+          if [ "$NORMAL" = true ] && [ "$named" != "$BUNDLE" ]; then
+            echo "::error::the core at this commit names the bundle $named, not $BUNDLE"; exit 1
+          fi
           git -C assets/plugins fetch --depth 1 https://github.com/lemonfiber/lemonfiber-plugins.git "$BUNDLE"
           git -C assets/plugins checkout --detach "$BUNDLE"
       - run: cargo build --locked --release -p lemonfiber
@@ -78,7 +87,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lemonfiber-plugins/grafana
-          ref: 28826a86620e9485623fa9c3a943113ac80ad779
+          ref: ${{ needs.settings.outputs.plugin }}
           path: plugin
           persist-credentials: false
       - name: The proof's own steps, on the real Grafana and adapter with lemonfiber made up
@@ -88,7 +97,8 @@ jobs:
           mapfile -t images < <(python3 -I -c 'import tomllib
           for one in tomllib.load(open("plugin/plugin.toml", "rb"))["service"]: print(one["image"] + "@" + one["digest"])')
           [ "${#images[@]}" = 2 ]
-          live/rehearsal/run.sh "${images[0]}" "${images[1]}" plugin
+          docker build -q -t rehearsed-adapter plugin
+          live/rehearsal/run.sh "${images[0]}" rehearsed-adapter plugin
       - name: What it leaves behind, without a secret
         if: always()
         run: |
@@ -146,6 +156,7 @@ jobs:
         env:
           SCRIPT: ${{ needs.settings.outputs.real == 'true' && 'proof.py all' || 'rehearse.py' }}
           PROOF_SERVICES: ${{ needs.settings.outputs.services }}
+          PROOF_KNOWN: ${{ needs.settings.outputs.known }}
         run: |
           set -o pipefail
           read -r -a script <<< "$SCRIPT"
