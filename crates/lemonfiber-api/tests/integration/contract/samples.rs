@@ -428,6 +428,10 @@ fn keeping() -> Vec<Outcome> {
                 relocation: None,
                 agreement: "5c3a1d20".to_owned(),
             },
+            data_location: Some(lemonfiber_core::app::restore::DataLocation {
+                path: "/srv/media".to_owned(),
+                there: false,
+            }),
             done: None,
         }),
         Outcome::Archives(lemonfiber_core::app::archives::Listing {
