@@ -10,16 +10,20 @@ license-file = "../../LICENSE"
 publish = false
 
 [features]
+default = ["certificate"]
+# Reads the name a certificate is made out to and writes it as PEM, for an adapter that
+# hands it on whole. Off in the workspace, so an adapter built on the kit carries no parser.
+certificate = ["dep:base64", "dep:x509-parser"]
 # A TLS server on loopback presenting a certificate made for one test, for every crate
 # that reaches a pinned service to test against.
 test-support = ["dep:axum", "dep:futures-util", "dep:hyper", "dep:hyper-util", "dep:rcgen", "dep:tokio", "dep:tokio-rustls"]
 
 [dependencies]
-base64 = { workspace = true }
+base64 = { workspace = true, optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 ring = { workspace = true }
 rustls = { workspace = true, features = ["std", "tls12"] }
-x509-parser = { workspace = true }
+x509-parser = { workspace = true, optional = true }
 axum = { workspace = true, optional = true }
 futures-util = { workspace = true, optional = true }
 hyper = { workspace = true, optional = true }

@@ -1,6 +1,6 @@
 //! The boundaries the crate graph holds, rather than the ones a scan hopes for.
 //!
-//! Its own file because these four are answered by the manifests and nothing else:
+//! Its own file because these are answered by the manifests and nothing else:
 //! what a crate declares is where a dependency is actually enforced, so the claim
 //! is a property of the build rather than of what anybody wrote in a source file.
 //! Their siblings next door read source text, which answers a different question —
@@ -147,4 +147,55 @@ fn the_core_cannot_reach_the_network() {
              will"
         );
     }
+}
+/// An adapter built on the kit carries no certificate parser.
+///
+/// Every plugin's adapter is built on the kit, and a parser brings second copies of crates
+/// each plugin's dependency policy refuses. An adapter that reads a certificate depends on
+/// `lemonfiber-pinned` itself, whose defaults bring the parser in.
+#[test]
+fn the_adapter_kit_brings_no_certificate_parser() {
+    let read = |at: &str| -> toml::Table {
+        fs::read_to_string(workspace_root().join(at))
+            .ok()
+            .and_then(|text| text.parse().ok())
+            .unwrap_or_default()
+    };
+    let at = |table: &toml::Table, path: &[&str]| -> Option<toml::Value> {
+        let (first, rest) = path.split_first()?;
+        rest.iter()
+            .try_fold(table.get(*first)?, |value, key| value.get(key))
+            .cloned()
+    };
+    let pinned = read("crates/lemonfiber-pinned/Cargo.toml");
+    let kit = read("crates/lemonfiber-adapter-kit/Cargo.toml");
+
+    for parsing in ["base64", "x509-parser"] {
+        assert_eq!(
+            at(&pinned, &["dependencies", parsing, "optional"]),
+            Some(toml::Value::Boolean(true)),
+            "lemonfiber-pinned must bring `{parsing}` in with its `certificate` feature alone"
+        );
+    }
+    assert_eq!(
+        at(
+            &read("Cargo.toml"),
+            &[
+                "workspace",
+                "dependencies",
+                "lemonfiber-pinned",
+                "default-features"
+            ]
+        ),
+        Some(toml::Value::Boolean(false)),
+        "the workspace must take lemonfiber-pinned without its defaults, which every crate \
+         that depends on it inherits"
+    );
+    assert_eq!(
+        at(&kit, &["dependencies", "lemonfiber-pinned"]),
+        "workspace = true".parse().ok().map(toml::Value::Table),
+        "lemonfiber-adapter-kit must take lemonfiber-pinned as the workspace does, naming no \
+         feature"
+    );
+    assert_eq!(at(&kit, &["dependencies", "x509-parser"]), None);
 }
