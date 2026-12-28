@@ -247,7 +247,8 @@ async fn entered(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Result<
         ctx.settings.supported(),
     );
     crate::app::engine::status::way_in(ctx, manifest, &surveyed)
-        .ok_or_else(|| "no guard stands between the household and a media server here".to_owned())
+        .ok_or("no guard stands between the household and a media server here")
+        .map_err(str::to_owned)
 }
 
 /// The request gate as the core asks it, and where the last place read in its record is

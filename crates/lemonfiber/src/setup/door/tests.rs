@@ -1,4 +1,4 @@
-use super::{awaited, handed, said};
+use super::{awaited, handed, said, unready};
 use lemonfiber_core::app::standing::{Unready, Unserved};
 use lemonfiber_core::door::{Address, Chosen, Facing};
 use lemonfiber_core::model::{FrontDoorReport, Standing};
@@ -102,4 +102,12 @@ async fn a_working_stack_is_asked_and_answers() {
 #[tokio::test(start_paused = true)]
 async fn a_stack_that_cannot_be_read_adds_nothing_rather_than_complaining_twice() {
     assert_eq!(handed(&ctx()).await, Vec::<String>::new());
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_about_something_else_leaves_nothing_to_add_later() {
+    use lemonfiber_core::app::{dispatch, Command};
+    let other = dispatch(Command::Version, &working_ctx()).await;
+    assert!(other.is_ok());
+    assert!(unready(other).is_empty());
 }

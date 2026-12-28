@@ -16,6 +16,7 @@
 use lemonfiber_core::app::standing::{Unready, Unserved};
 use lemonfiber_core::app::surfacing::Answer;
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Surfacing};
+use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::FrontDoorReport;
 
 /// What setup says about the front door, once the stack is up.
@@ -32,16 +33,18 @@ pub(super) async fn handed(ctx: &Ctx) -> Vec<String> {
     {
         Ok(Outcome::FrontDoor(report)) => {
             let mut lines = said(&report);
-            lines.extend(unready(ctx).await.iter().map(awaited));
+            let weighed = dispatch(Command::Surface(Surfacing::Weighed), ctx).await;
+            lines.extend(unready(weighed).iter().map(awaited));
             lines
         }
         _ => Vec::new(),
     }
 }
 
-/// What this machine is not set up for yet, of what a household would be offered.
-async fn unready(ctx: &Ctx) -> Vec<Unready> {
-    match dispatch(Command::Surface(Surfacing::Weighed), ctx).await {
+/// What `weighed` says this machine is not set up for yet, of what a household would be
+/// offered: nothing where it is no such answer.
+fn unready(weighed: Result<Outcome, Box<Problem>>) -> Vec<Unready> {
+    match weighed {
         Ok(Outcome::Surfaced(Answer::Standing(standing))) => standing.unready,
         _ => Vec::new(),
     }

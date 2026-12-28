@@ -112,14 +112,15 @@ pub(crate) fn way_in(
 /// What the household asks for the media server at read as unhealthy among `surveyed` where
 /// they do not get in: the guard in front of it, or the media server itself.
 async fn shut_out(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, surveyed: &mut [Service]) {
-    let Some(way) = way_in(ctx, manifest, surveyed) else {
-        return;
-    };
-    let shut = way.shut(ctx.seams.http.as_ref(), AT_A_GLANCE).await;
-    if shut.is_none() {
-        return;
+    let mut shut = None;
+    if let Some(way) = way_in(ctx, manifest, surveyed) {
+        let found = way.shut(ctx.seams.http.as_ref(), AT_A_GLANCE).await;
+        shut = found.map(|_| way.asked_at().to_owned());
     }
-    for asked in surveyed.iter_mut().filter(|one| one.id == way.asked_at()) {
+    for asked in surveyed
+        .iter_mut()
+        .filter(|one| shut.as_ref() == Some(&one.id))
+    {
         asked.state = State::Unhealthy;
     }
 }
