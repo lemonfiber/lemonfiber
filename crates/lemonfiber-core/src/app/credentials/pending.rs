@@ -144,8 +144,14 @@ async fn settle(ctx: &Ctx, server: &MediaServer) {
     }
 }
 
-/// Put the administrator's password in force before this one back, where `server` takes it,
-/// asking it once.
+/// How long a server that locked its administrator out over wrong passwords is waited for
+/// before it is asked once more.
+const LOCKED: std::time::Duration = std::time::Duration::from_secs(65);
+
+/// Put the administrator's password in force before this one back, where `server` takes it.
+///
+/// It is asked once, and once more after [`LOCKED`] where it did not say, since a server
+/// that locked the account over wrong passwords says nothing of the right one until then.
 ///
 /// # Errors
 ///
@@ -155,7 +161,20 @@ pub(crate) async fn returned(ctx: &Ctx, server: &MediaServer) -> Result<(), Stri
     let name = server.name();
     let earlier = replaced_secret(ctx, &server.setting)
         .ok_or_else(|| format!("no earlier password for {name} is kept, so nothing was changed"))?;
-    match taken(ctx, server, &earlier).await {
+    let mut said = taken(ctx, server, &earlier).await;
+    if said.is_none() {
+        ctx.narrator
+            .say(&format!(
+                "{name} did not say whether it takes the earlier password. It may have locked \
+                 the account for a while over wrong ones, so lemonfiber asks once more in {} \
+                 seconds.",
+                LOCKED.as_secs()
+            ))
+            .await;
+        tokio::time::sleep(LOCKED).await;
+        said = taken(ctx, server, &earlier).await;
+    }
+    match said {
         Some(true) => promoted(ctx, &server.setting, &earlier, super::OPERATION)
             .and_then(|()| server.hand_upstream(&earlier)),
         Some(false) => Err(format!(

@@ -53,12 +53,32 @@ async fn the_earlier_password_is_tried_once_and_held_again_where_the_server_take
     );
 }
 
-/// A server that takes neither, or does not say, leaves the one held, asked once.
-#[tokio::test]
+/// **A server that locked the account is waited out and asked once more**, so the right
+/// password is not taken for a wrong one.
+#[tokio::test(start_paused = true)]
+async fn a_server_that_does_not_say_is_asked_once_more_after_a_while() {
+    let unsaid = crate::test_support::media::refused(lemonfiber_contract::wire::Kind::Unavailable);
+    let (ctx, server, _, asked) = replaced_one("returned-locked", vec![unsaid, signed()]);
+    let began = tokio::time::Instant::now();
+
+    assert_eq!(returned(&ctx, &server).await, Ok(()));
+
+    assert!(began.elapsed() >= std::time::Duration::from_secs(60));
+    assert_eq!(tries(&asked), 2);
+    assert_eq!(
+        recorded_secret(&ctx, &server.setting).as_deref(),
+        Some("earlier")
+    );
+}
+
+/// A server that takes neither, or goes on not saying, leaves the one held.
+#[tokio::test(start_paused = true)]
 async fn an_earlier_password_the_server_does_not_take_changes_nothing() {
-    for (name, answer, said) in [
-        ("returned-neither", Answer::reply(200, "null"), "either"),
-        ("returned-unsaid", Answer::reply(503, ""), "did not say"),
+    let unsaid =
+        || crate::test_support::media::refused(lemonfiber_contract::wire::Kind::Unavailable);
+    for (name, answer, said, asks) in [
+        ("returned-neither", Answer::reply(200, "null"), "either", 1),
+        ("returned-unsaid", unsaid(), "did not say", 2),
     ] {
         let (ctx, server, _, asked) = replaced_one(name, vec![answer]);
 
@@ -74,7 +94,7 @@ async fn an_earlier_password_the_server_does_not_take_changes_nothing() {
             Some("held"),
             "{name}"
         );
-        assert_eq!(tries(&asked), 1, "{name}");
+        assert_eq!(tries(&asked), asks, "{name}");
     }
 }
 

@@ -59,10 +59,15 @@ impl Bounds {
     };
 }
 
-/// Who is told when an adapter answers outside its contract.
+/// Who is told when an adapter answers outside its contract, or that its upstream refused
+/// the credential it asks with.
 pub trait Witness: Send + Sync {
     /// The adapter answered `operation` outside its contract, for `why`.
     fn nonconforming(&self, operation: &str, why: &str);
+
+    /// The adapter refused `operation` since its upstream refused the credential it asks
+    /// with.
+    fn credential_refused(&self, _operation: &str) {}
 }
 
 /// Told nothing: for a client nothing keeps standing for.
@@ -277,6 +282,9 @@ impl Contracted {
             }),
             status if is_problem(fetched) => match serde_json::from_str::<Refusal>(body) {
                 Ok(refusal) if refusal.kind.status() == status => {
+                    if refusal.kind == wire::Kind::Unauthorised {
+                        self.witness.credential_refused(operation);
+                    }
                     Err(refusal.failure(&self.service))
                 }
                 _ => Err(self.outside(operation, &format!("a refusal at {status} did not read"))),
