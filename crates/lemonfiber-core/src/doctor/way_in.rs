@@ -1,6 +1,7 @@
 //! Whether the household reaches the media server: its page asked for as the household
-//! asks, through the stream guard in front of it, at the port the guard publishes,
-//! presenting nothing.
+//! asks, presenting nothing. That is through the stream guard in front of it, at the port
+//! the guard publishes, or at the media server's own port where it lets the household in
+//! itself and the guard passes it nothing.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -40,11 +41,11 @@ struct Standing {
 /// The household's way in to the media server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct WayIn {
-    /// The stream guard.
-    guard: Standing,
-    /// The media server behind it.
+    /// The stream guard, where the household comes through it.
+    guard: Option<Standing>,
+    /// The media server.
     server: Standing,
-    /// The port the guard publishes.
+    /// The port the household asks at: the guard's, or the media server's own.
     port: u16,
 }
 
@@ -57,7 +58,7 @@ pub(crate) enum Shut {
     Unanswered,
     /// The guard holds nothing to enforce, so it lets nobody through.
     Unheld,
-    /// Nothing answered at the guard's port, for this reason.
+    /// Nothing answered at the port the household asks at, for this reason.
     Silent(String),
 }
 
@@ -74,11 +75,12 @@ impl Shut {
 }
 
 impl WayIn {
-    /// The way in through what `fillers` settles, each service standing as `surveyed` says;
-    /// nothing where nothing guards the household's streams, nothing serves its library or
-    /// the guard publishes no port.
+    /// The way in through what `fillers` settles, each service standing as `surveyed` says,
+    /// past the guard where the media server is `open` to the household itself; nothing
+    /// where nothing guards the household's streams, nothing serves its library or what the
+    /// household asks at publishes no port.
     #[must_use]
-    pub(crate) fn of(fillers: &Fillers, surveyed: &[Service]) -> Option<Self> {
+    pub(crate) fn of(fillers: &Fillers, open: bool, surveyed: &[Service]) -> Option<Self> {
         let (guarding, _) = fillers.filling(guard::CAPABILITY)?;
         let (serving, _) = fillers.filling(serve::CAPABILITY)?;
         let server = fillers.fronted_by(serving).unwrap_or(serving);
@@ -90,21 +92,30 @@ impl WayIn {
                 .find(|one| one.id == id)
                 .map_or(State::Absent, |one| one.state),
         };
+        let asked = if open { server } else { guarding };
         Some(Self {
-            guard: standing(&guarding.id, &guarding.name),
+            guard: (!open).then(|| standing(&guarding.id, &guarding.name)),
             server: standing(&server.id, &server.name),
-            port: guarding.published?,
+            port: asked.published?,
         })
     }
 
-    /// The guard's id.
-    pub(crate) fn guard(&self) -> &str {
-        &self.guard.id
+    /// The service the household asks at: the guard, or the media server itself.
+    const fn asked(&self) -> &Standing {
+        match &self.guard {
+            Some(guard) => guard,
+            None => &self.server,
+        }
     }
 
-    /// Which of the two is not up, where one is not.
+    /// The id of the service the household asks at.
+    pub(crate) fn asked_at(&self) -> &str {
+        &self.asked().id
+    }
+
+    /// Which of the services on the way is not up, where one is not.
     fn waiting(&self) -> Option<&Standing> {
-        [&self.guard, &self.server].into_iter().find(|one| {
+        [self.asked(), &self.server].into_iter().find(|one| {
             !matches!(
                 one.state,
                 State::Running | State::Healthy | State::Unhealthy
@@ -127,7 +138,7 @@ impl WayIn {
             deadline: Some(WITHIN),
         };
         match http.send(&asked).await {
-            Ok(answer) => Shut::said(answer.status),
+            Ok(answer) => self.guard.as_ref().and_then(|_| Shut::said(answer.status)),
             Err(unreachable) if unreachable.connected => Some(Shut::Unanswered),
             Err(unreachable) => Some(Shut::Silent(unreachable.reason)),
         }
@@ -135,42 +146,49 @@ impl WayIn {
 
     /// What `shut` comes to, as a problem naming the way out.
     fn problem(&self, shut: &Shut) -> Problem {
-        let (guard, server) = (&self.guard.name, &self.server.name);
-        let again =
-            Remedy::new("Start the stack again, which puts the two back on the network they share")
-                .with_detail("lemonfiber up");
+        let (asked, server) = (&self.asked().name, &self.server.name);
+        let again = Remedy::new(if self.guard.is_some() {
+            "Start the stack again, which puts the two back on the network they share"
+        } else {
+            "Start the stack again"
+        })
+        .with_detail("lemonfiber up");
         let read = |one: &Standing| {
             Remedy::new(format!("Read what {} says for itself", one.name))
                 .with_detail(format!("lemonfiber logs {}", one.id))
         };
         let (found, way_out, then) = match shut {
             Shut::Unreached => (
-                format!("{guard} answers that it cannot reach {server}"),
+                format!("{asked} answers that it cannot reach {server}"),
                 again,
                 read(&self.server),
             ),
             Shut::Unanswered => (
-                format!("{server} did not answer through {guard} in time"),
+                if self.guard.is_some() {
+                    format!("{server} did not answer through {asked} in time")
+                } else {
+                    format!("{server} did not answer in time")
+                },
                 read(&self.server),
                 again,
             ),
             Shut::Unheld => (
-                format!("{guard} answers that it does not know yet what to let through"),
+                format!("{asked} answers that it does not know yet what to let through"),
                 Remedy::new("Wire the stack again, which tells it").with_detail("lemonfiber seed"),
-                read(&self.guard),
+                read(self.asked()),
             ),
             Shut::Silent(why) => (
-                format!("nothing answers at {guard}'s port {}: {why}", self.port),
+                format!("nothing answers at {asked}'s port {}: {why}", self.port),
                 again,
-                read(&self.guard),
+                read(self.asked()),
             ),
         };
         Problem::new(
             SHUT_OUT,
             format!("Your household cannot reach {server}"),
             format!(
-                "{server} runs, and every request at the address an invitation names fails \
-                 before it gets there. Nobody can watch anything until that is put right."
+                "{server} runs, and every request at the address your household asks at fails. \
+                 Nobody can watch anything until that is put right."
             ),
             way_out,
         )
@@ -219,9 +237,9 @@ impl WayInCheck {
         }
         match way.shut(self.http.as_ref()).await {
             None => Verdict::Pass {
-                note: Some(format!(
-                    "{} answers through {}",
-                    way.server.name, way.guard.name
+                note: Some(way.guard.as_ref().map_or_else(
+                    || format!("{} answers", way.server.name),
+                    |guard| format!("{} answers through {}", way.server.name, guard.name),
                 )),
             },
             Some(shut) => Verdict::Fail(way.problem(&shut)),

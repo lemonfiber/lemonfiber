@@ -97,18 +97,29 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
     })
 }
 
-/// The guard in front of the media server read as unhealthy among `surveyed` where the
-/// household does not get through it.
-async fn shut_out(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, surveyed: &mut [Service]) {
+/// The household's way in to the media server, each service on it standing as `surveyed` says.
+pub(crate) fn way_in(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    surveyed: &[Service],
+) -> Option<WayIn> {
     let fillers = crate::app::targets::fillers_here(ctx, manifest);
-    let Some(way) = WayIn::of(&fillers, surveyed) else {
+    let installed = crate::app::plugins::read_or_empty(ctx);
+    let open = crate::door::open_library(&manifest.services, installed.installed(), &fillers);
+    WayIn::of(&fillers, open.is_some(), surveyed)
+}
+
+/// What the household asks for the media server at read as unhealthy among `surveyed` where
+/// they do not get in: the guard in front of it, or the media server itself.
+async fn shut_out(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, surveyed: &mut [Service]) {
+    let Some(way) = way_in(ctx, manifest, surveyed) else {
         return;
     };
     if way.shut(ctx.seams.http.as_ref()).await.is_none() {
         return;
     }
-    for guard in surveyed.iter_mut().filter(|one| one.id == way.guard()) {
-        guard.state = State::Unhealthy;
+    for asked in surveyed.iter_mut().filter(|one| one.id == way.asked_at()) {
+        asked.state = State::Unhealthy;
     }
 }
 

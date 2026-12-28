@@ -224,7 +224,7 @@ async fn entered(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Result<
         &crate::app::engine::halted::load(ctx),
         ctx.settings.supported(),
     );
-    WayIn::of(&crate::app::targets::fillers_here(ctx, manifest), &surveyed)
+    crate::app::engine::status::way_in(ctx, manifest, &surveyed)
         .ok_or_else(|| "no guard stands between the household and a media server here".to_owned())
 }
 

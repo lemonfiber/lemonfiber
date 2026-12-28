@@ -14,7 +14,7 @@ fn way(guard: State, server: State) -> WayIn {
         state,
     };
     WayIn {
-        guard: standing("guard", "The guard", guard),
+        guard: Some(standing("guard", "The guard", guard)),
         server: standing("library", "The library", server),
         port: 8096,
     }
@@ -125,4 +125,48 @@ async fn a_stack_with_no_way_in_says_so() {
         matches!(&finding.verdict, Verdict::Skipped { reason } if reason == "nothing guards it")
     );
     assert_eq!(finding.service, None);
+}
+
+/// A media server that lets the household in itself is asked at its own port, whatever it
+/// answers is its own answer, and one that does not answer is what keeps them out.
+#[tokio::test]
+async fn a_media_server_open_to_the_household_is_asked_itself() {
+    let open = |state| WayIn {
+        guard: None,
+        port: 4533,
+        ..way(State::Absent, state)
+    };
+    assert_eq!(open(State::Healthy).asked_at(), "library");
+    for status in [200, 401, 502, 503, 504] {
+        let http = answering(status);
+        let finding = found(&http, Ok(open(State::Healthy))).await;
+        assert!(
+            matches!(&finding.verdict, Verdict::Pass { note: Some(note) } if note == "The library answers"),
+            "{status}: {finding:?}"
+        );
+        let asked = http.requests();
+        assert_eq!(
+            asked.first().map(|one| one.url.as_str()),
+            Some("http://127.0.0.1:4533/")
+        );
+    }
+
+    let silent = Fake::by_path(Vec::new());
+    let finding = found(&silent, Ok(open(State::Running))).await;
+    let Verdict::Fail(problem) = &finding.verdict else {
+        unreachable!("{finding:?}");
+    };
+    assert_eq!(problem.code, SHUT_OUT);
+    let said = [Shut::Unanswered, Shut::Silent("refused".to_owned())]
+        .map(|shut| open(State::Running).problem(&shut).detail);
+    assert_eq!(
+        said,
+        [
+            Some("The library did not answer in time".to_owned()),
+            Some("nothing answers at The library's port 4533: refused".to_owned())
+        ]
+    );
+
+    let waiting = found(&answering(200), Ok(open(State::Starting))).await;
+    assert!(matches!(waiting.verdict, Verdict::Skipped { .. }));
 }

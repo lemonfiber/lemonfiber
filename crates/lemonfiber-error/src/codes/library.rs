@@ -12,14 +12,14 @@ codes! {
         household: fault,
     }
 
-    /// Raised where the household's requests do not reach the media server through the
-    /// stream guard in front of it.
+    /// Raised where the household's requests do not reach the media server at the address they
+    /// ask at, through the stream guard in front of it or at its own port.
     SHUT_OUT = "LIBRARY-2" {
         severity: Error,
         status: 500,
         since: "0.20.0",
-        meaning: "The media server runs, and every request at the address an invitation \
-            names fails before it gets there: the guard in front of it cannot reach it, is \
+        meaning: "The media server runs, and every request at the address the household \
+            uses fails before it gets there: the guard in front of it cannot reach it, is \
             not answered in time, does not know yet what to let through, or does not answer.",
         remedy: "Start the stack again with lemonfiber up, and read which of these it is \
             with lemonfiber doctor.",
