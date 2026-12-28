@@ -778,6 +778,8 @@ that it is a fault of the stack.
 | `UPDATE-4` | `CAPTURE_LEFT_IT_DOWN` | error | 1 | 500 | 0.14.0 | Raised when the stack came down for a backup that was not made, and something of it would not start again. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UPDATE-5` | `UPDATE_MOVED` | warning | 1 | 400 | 0.18.0 | Raised where an update names an offer that is not the one a fresh look at the releases builds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UPDATE-6` | `BACKUP_NOT_MADE` | error | 1 | 500 | 0.20.0 | Raised when the stack came down for a backup that was not made, and runs again. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `UPDATE-7` | `ANOTHER_RUNS` | warning | 1 | 409 | 0.20.0 | Raised when a plugin is updated while another update of one runs. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `UPDATE-8` | `CUT_OFF` | error | 1 | 500 | 0.20.0 | Raised when an update of a plugin that was cut off could not be put back. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `VPN` — traffic leaving the tunnel
 
