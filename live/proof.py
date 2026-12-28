@@ -6,6 +6,7 @@ HELD, FAILED, APPROVED = [], [], set()
 HERE = pathlib.Path(__file__).resolve().parent
 SERVICES = [one for one in os.environ.get("PROOF_SERVICES", "").split() if one != "gatus"]
 KEPT = ROOT / "shots"
+UNDECIDED = {"Jellyfin's cross-origin reads, from the front door only"}
 KNOWN = set(os.environ.get("PROOF_KNOWN", "").split())
 FOLLOWS = os.environ.get("PROOF_FOLLOWS") == "true"
 TOKEN = re.compile(r"(?=[A-Za-z0-9+/_=-]*[0-9])(?=[A-Za-z0-9+/_=-]*[A-Za-z])[A-Za-z0-9+/_=-]{32,}")
@@ -91,6 +92,16 @@ def under(said, key):
     elif isinstance(said, list):
         for one in said:
             yield from under(one, key)
+
+
+def wirings(said):
+    """Every connection a seed says something of."""
+    if isinstance(said, dict):
+        if "connection" in said:
+            yield said
+        said = list(said.values())
+    for one in said if isinstance(said, list) else []:
+        yield from wirings(one)
 
 
 def agreed(*args):
@@ -192,6 +203,20 @@ _, said = ran("setup", "--yes", "--protocols", "usenet", "--data-location", str(
               "--vpn", "false", "--household", "false", "--autostart", "false", quiet=True)
 if "applied" not in list(under(said, "outcome")):
     sys.exit("STOPPED at setup")
+
+
+def loaded():
+    if not (HERE / "numbers.py").exists():
+        return None
+    spec = importlib.util.spec_from_file_location("numbers_read", HERE / "numbers.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+step = loaded()
+if step:
+    step.film()
 HOME = subprocess.run(["hostname", "-I"], capture_output=True, text=True).stdout.split()[0]
 must(agreed("settings", "set", f"lan-host={HOME}"), "the household's address")
 must(agreed("config", "set", "LAN_BIND", HOME), "the household tier's address")
@@ -342,16 +367,6 @@ def too_long(*_):
     raise TooLong
 
 
-def loaded():
-    if not (HERE / "numbers.py").exists():
-        return None
-    spec = importlib.util.spec_from_file_location("numbers_read", HERE / "numbers.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-step = loaded()
 FIRST = {"gatus": "gatus_results_total", "caddy": "caddy_config_last_reload_successful", "traefik": "traefik_config_last_reload_success",
          "unpackerr": "unpackerr_gauges", "autobrr": "autobrr_filter_enabled_total", "navidrome": "db_model_totals",
          "jellyfin": "lemonfiber_jellyfin_library_items"}
@@ -551,13 +566,19 @@ held("approved again, Grafana reads the store", soon(answers, 150))
 if SERVICES and not [name for name in FAILED if "photographed" not in name]:
     print("\n=== THE OTHER SIX")
     there = {one for one in under(ran("plugin", "installed")[1], "plugin") if isinstance(one, str)}
-    for one in SERVICES:
+    for one in sorted(SERVICES, key="traefik".__eq__):
+        if one == "traefik":
+            held("seed after all but the second proxy", ran("seed")[0] == 0)
         if one in there:
             print(f"  {one} came with the form and is not installed again")
         else:
             held(f"{one}: it is installed", agreed("plugin", "install", one)[0] == 0)
-    held("seed after the six", ran("seed")[0] == 0)
+    code, said = ran("seed", quiet=True)
+    warned = {one["connection"] for one in wirings(said) if one.get("severity", {}).get("severity") != "informational"}
+    held("seed after the six warns of nothing but the front door two proxies leave undecided", (code == 0) == (not warned) and warned <= UNDECIDED, (code, sorted(warned)))
     since = time.time()
+    held("every panel of the seven draws by itself", soon(lambda: all(ask(asks)[2] for one in sorted(FIRST) for asks in drawn(one).values() or [""]), 300),
+         f"{round(time.time() - since)}s after the last install")
     held("the dashboards are generated again", regenerated())
     every = sorted(FIRST)
     first_numbers([one for one in every if one != "gatus"], since)

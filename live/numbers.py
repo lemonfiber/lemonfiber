@@ -131,6 +131,13 @@ def counted(docker, title, name, kind, within, again=None):
     return value
 
 
+def film():
+    """One film, there before the library that holds it is made, since only a scan finds it."""
+    at = MEDIA / "movies" / "Probe Numbers (2020)"
+    at.mkdir(parents=True, exist_ok=True)
+    (at / "Probe Numbers (2020).mkv").write_bytes(b"\x1a\x45\xdf\xa3" + bytes(4096))
+
+
 def given(title, ask, held, docker):
     """Something for the service to count, and whether it did."""
     if title == "navidrome":
@@ -143,9 +150,6 @@ def given(title, ask, held, docker):
         tracks = counted(docker, title, "db_model_totals", "media", 300)
         held("navidrome counts the one track put in its library", tracks == 1, tracks)
     elif title == "jellyfin":
-        at = MEDIA / "movies" / "Probe Numbers (2020)"
-        at.mkdir(parents=True, exist_ok=True)
-        (at / "Probe Numbers (2020).mkv").write_bytes(b"\x1a\x45\xdf\xa3" + bytes(4096))
         films = counted(docker, title, "lemonfiber_jellyfin_library_items", "film", 420, "lemonfiber-jellyfin-adapter-1")
         held("jellyfin counts the one film put in its library", films == 1, films)
     elif title in REQUESTS:
