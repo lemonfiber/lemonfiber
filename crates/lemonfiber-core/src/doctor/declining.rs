@@ -218,7 +218,9 @@ fn unexplained(used: u64, explained: Option<u64>) -> Problem {
             "If nobody declined an invitation or had one run out then, rotate the key and check \
              what the decline service is running",
         )
-        .with_detail("lemonfiber credentials rotate"),
+        .with_detail(crate::plugin::rotate_command(
+            crate::app::credentials::DECLINE_KEY,
+        )),
     )
 }
 

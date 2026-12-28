@@ -1,6 +1,6 @@
 //! Which settings are shown with their values, and why each one is.
 //!
-//! An allow-list, for the reason [`crate::bundle::allowed`] is one: the alternative is a
+//! An allow-list, for the reason the one [`crate::bundle`] holds is: the alternative is a
 //! rule that guesses from a name, and a guess is wrong in whichever direction nobody
 //! chose. Reading `KEY`, `PASS`, `TOKEN` out of a name catches `INDEXER_APIKEY` and
 //! misses `OPENVPN_USER`, where a provider's account number *is* the credential — and it
@@ -353,7 +353,7 @@ pub fn in_full(name: &str) -> bool {
 /// A value that is allowed through therefore keeps its address and loses its parameters
 /// wholesale. A query nobody reads is a smaller loss than a key everybody can.
 ///
-/// [`crate::bundle::allowed`] does the same to the same value for the same reason, and
+/// [`crate::bundle`] does the same to the same value for the same reason, and
 /// differs in one thing: it marks the query rather than dropping it, so a reader can see
 /// where one key turns up twice. That is the whole of the difference, and it is why the
 /// two are not one call.
