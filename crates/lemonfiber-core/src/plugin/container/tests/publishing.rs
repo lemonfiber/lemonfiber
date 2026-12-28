@@ -142,12 +142,17 @@ fn an_adapter_reaches_this_machine_by_the_name_containers_do() {
         })
     };
     for (capability, major) in crate::notify::events::TOLD_OVER {
-        let adapter = speaking(vec![lemonfiber_contract::spoken(capability, major)]);
-        assert_eq!(
-            list(&adapter, "komga", "extra_hosts"),
-            ["host.docker.internal:host-gateway"],
-            "got: {adapter}"
-        );
+        for spoken in [
+            lemonfiber_contract::spoken(capability, major),
+            lemonfiber_contract::spoken_at(capability, major, 11),
+        ] {
+            let adapter = speaking(vec![spoken]);
+            assert_eq!(
+                list(&adapter, "komga", "extra_hosts"),
+                ["host.docker.internal:host-gateway"],
+                "got: {adapter}"
+            );
+        }
     }
     let gate = speaking(vec![lemonfiber_contract::spoken(
         lemonfiber_contract::capabilities::request::gate::CAPABILITY,

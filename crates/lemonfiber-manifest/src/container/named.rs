@@ -53,9 +53,9 @@ pub fn is_picture(text: &str) -> bool {
     })
 }
 
-/// Whether `text` names an icon from the dashboard's own icon set: lowercase letters,
-/// digits, `.` and `-`, and a file name of one of its types or a name from one of its
-/// sets.
+/// Whether `text` names an icon from the dashboard's own icon set, as a record an earlier
+/// release wrote may: lowercase letters, digits, `.` and `-`, and a file name of one of its
+/// types or a name from one of its sets. No manifest names one that is no picture.
 ///
 /// Never an address, which its alphabet already keeps out: the page fetches nothing
 /// a plugin points it at.
@@ -71,15 +71,15 @@ pub fn is_icon(text: &str) -> bool {
             .any(|set| text.len() > set.len() && text.starts_with(set)))
 }
 
-/// What is wrong with `icon` as the icon a service's dashboard entry shows, or nothing: the
-/// one rule a stack's service and a plugin's are both held to.
+/// What is wrong with `icon` as the picture a service's dashboard entry names, or nothing:
+/// the one rule a stack's service and a plugin's are both held to.
 #[must_use]
-pub fn no_icon(icon: &str) -> Option<String> {
-    (!is_icon(icon)).then(|| {
+pub fn no_picture(icon: &str) -> Option<String> {
+    (!is_picture(icon)).then(|| {
         format!(
-            "{icon:?} is not an icon from the dashboard's own set: a file name ending .png, .svg \
-             or .webp, or an mdi- or si- name, of lowercase letters, digits, \".\" and \"-\"; \
-             never an address, because the page fetches nothing a manifest points it at"
+            "{icon:?} is not a picture's name: lowercase letters, digits, \".\" and \"-\", \
+             beginning with a letter or a digit and ending .png; never an address, because the \
+             page fetches nothing a manifest points it at"
         )
     })
 }
