@@ -279,7 +279,7 @@ async fn a_step_on_offer_at_a_terminal_is_asked_and_takes_the_offer_shown() {
 
 /// A machine-readable run, a run with nobody at a terminal and a rehearsal each stay the
 /// update they were typed as, with a step on offer: nothing is asked, confirmed or
-/// approved.
+/// approved, and one saying nothing of a download is left to be refused over it.
 #[tokio::test]
 async fn a_run_nobody_can_answer_stays_as_typed() {
     for (ctx, at) in [
@@ -299,10 +299,13 @@ async fn a_run_nobody_can_answer_stays_as_typed() {
         ),
         (behind().rehearsing(), AT_A_TERMINAL),
     ] {
-        let (command, put) = answering(&ctx, bare(), at).await;
+        for underway in [Underway::Unsaid, Underway::Finishes] {
+            let typed = Asked { underway, ..bare() };
+            let (command, put) = answering(&ctx, typed.clone(), at).await;
 
-        assert_eq!(command, Ok(Command::Update(bare())));
-        assert!(put.is_empty(), "{put:?}");
+            assert_eq!(command, Ok(Command::Update(typed)));
+            assert!(put.is_empty(), "{put:?}");
+        }
     }
 }
 

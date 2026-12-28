@@ -311,7 +311,8 @@ fn an_update_with_nothing_coming_down_asks_nobody_to_wait_for_it() {
 }
 
 /// And one that would interrupt a transfer offers the wait, in the sentence the
-/// yes is given to — which is the only way this screen can reach it.
+/// yes is given to — which is the only way this screen can reach it. The account above
+/// it names the command that interrupts the transfer instead.
 #[test]
 fn an_update_that_would_interrupt_a_transfer_carries_the_wait_it_was_agreed_to_with() {
     let errand = sending("update");
@@ -328,6 +329,11 @@ fn an_update_that_would_interrupt_a_transfer_carries_the_wait_it_was_agreed_to_w
             if given.asked().wait == Waiting::ForTheDownloads
                 && given.said().contains("finish")),
         "the wait was not carried into what the yes sends"
+    );
+    let account = crate::render::shaped(&an_update(&["Ubuntu.iso"])).text();
+    assert!(
+        account.contains("lemonfiber update stack --confirm --interrupt"),
+        "{account}"
     );
 }
 
