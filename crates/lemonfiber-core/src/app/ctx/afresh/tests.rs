@@ -47,6 +47,12 @@ fn unreadable(path: &Path) {
     assert!(std::fs::create_dir_all(path).is_ok());
 }
 
+/// Leave the file at `path` there again, reading as holding nothing.
+fn readable(path: &Path) {
+    let _ = std::fs::remove_dir(path);
+    assert!(std::fs::write(path, "").is_ok());
+}
+
 #[tokio::test]
 async fn a_command_reads_what_was_written_since_the_run_started() {
     let (_held, paths, ctx) = unset("written");
@@ -128,7 +134,7 @@ async fn left_out<T>(
     every: std::time::Duration,
     job: impl std::future::Future<Output = T>,
 ) -> usize {
-    let _ = std::fs::remove_dir(paths.env_file());
+    readable(&paths.env_file());
     let mut job = std::pin::pin!(job);
     let first = tokio::time::timeout(every / 2, &mut job).await;
     assert!(first.is_err(), "the job goes on");
@@ -200,7 +206,7 @@ async fn a_wake_left_out_is_said_once_for_as_long_as_it_lasts() {
     assert!(wakes.next().await.is_none());
     assert_eq!(said(), 1);
 
-    assert!(std::fs::remove_dir(paths.env_file()).is_ok());
+    readable(&paths.env_file());
     assert!(wakes.next().await.is_some());
     unreadable(&paths.env_file());
     assert!(wakes.next().await.is_none());
