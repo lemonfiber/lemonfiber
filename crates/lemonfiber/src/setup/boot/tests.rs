@@ -1,9 +1,11 @@
-use super::{afterwards, condition, found, gating, preflight, start, wire, Wired};
+use super::{afterwards, condition, found, gating, left, preflight, start, wire};
 use crate::exit::{shown, success};
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::config::Protocols;
 use lemonfiber_core::docker::Condition;
 use lemonfiber_core::doctor::{autostart, Category, Finding, Overall, Verdict};
+use lemonfiber_core::model::Unstopped;
+use lemonfiber_core::seed::{Assessment, Report, Severity, State, Wiring};
 use lemonfiber_core::stack::Source;
 use lemonfiber_error::Remedy;
 
@@ -173,30 +175,96 @@ async fn a_start_refused_after_the_pull_is_reported_rather_than_settled() {
     let _ = std::fs::remove_dir_all(&stack_dir);
 }
 
+/// Nothing is dispatched for a stack with nothing running: a context whose stack cannot
+/// even be read would refuse a seed, and it is never asked. The exit stays the start's.
 #[tokio::test(start_paused = true)]
 async fn a_stack_that_did_not_come_up_is_not_wired() {
-    // Nothing is dispatched for a stack with nothing running: a context whose stack
-    // cannot even be read would refuse a seed, and it is never asked.
-    assert_eq!(wire(&ctx(), None).await, Wired::NothingCameUp);
-    assert_eq!(
-        wire(&ctx(), Some(Condition::Inactive)).await,
-        Wired::NothingCameUp
-    );
+    for came in [None, Some(Condition::Inactive)] {
+        let unfinished = wire(&ctx(), came).await;
+        assert!(unfinished.is_some_and(|one| {
+            one.ended.is_none() && one.said.contains("nothing came up") && names_seed(&one.said)
+        }));
+    }
+}
+
+/// Whether `said` names the command that finishes the wiring.
+fn names_seed(said: &str) -> bool {
+    said.contains("`lemonfiber seed`")
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_stack_that_came_up_is_wired_as_seed_wires_it() {
+async fn a_stack_wired_in_full_leaves_nothing_to_finish() {
     let mut ctx = working_ctx();
     ctx.seams.engine = std::sync::Arc::new(engine_quiet());
     ctx.stack = Source::Embedded(&QUIET);
-    assert_eq!(wire(&ctx, Some(Condition::Active)).await, Wired::Seeded);
+    let unfinished = wire(&ctx, Some(Condition::Active)).await;
+    assert!(unfinished.is_none(), "{unfinished:?}");
 }
 
+/// A stack whose manifest cannot be read refuses the seed before it connects anything, and
+/// setup ends as that refusal does.
 #[tokio::test(start_paused = true)]
-async fn a_seed_that_is_refused_is_reported_and_setup_goes_on() {
-    // A stack whose manifest cannot be read refuses the seed before it connects
-    // anything.
+async fn a_seed_that_is_refused_ends_setup_unfinished() {
     let mut ctx = working_ctx();
     ctx.stack = Source::External(std::path::Path::new("/lemonfiber/no/such/stack"));
-    assert_eq!(wire(&ctx, Some(Condition::Partial)).await, Wired::Refused);
+    let unfinished = wire(&ctx, Some(Condition::Partial)).await;
+    assert!(unfinished.is_some_and(|one| {
+        one.ended.is_some_and(|ended| shown(ended) != success()) && names_seed(&one.said)
+    }));
+}
+
+/// What a wiring that came to `states`, one connection each, leaves to be done.
+fn left_by(states: Vec<State>, unstopped: Vec<Unstopped>) -> Option<String> {
+    left(&Outcome::Seed(Report {
+        wirings: states
+            .into_iter()
+            .zip(["first", "second"])
+            .map(|(state, name)| Wiring {
+                connection: name.to_owned(),
+                state,
+                severity: Severity::Informational,
+            })
+            .collect(),
+        assessment: Assessment::Assessed,
+        rehearsed: false,
+        stopped: Vec::new(),
+        unstopped,
+    }))
+}
+
+#[test]
+fn each_connection_left_is_named_with_the_command_that_makes_it() {
+    let skipped = State::Skipped {
+        reason: "not answering".to_owned(),
+    };
+    let said = left_by(vec![State::Wired, skipped], Vec::new()).unwrap_or_default();
+    assert!(said.contains("not connected yet: second."), "{said}");
+    assert!(said.contains(". Run `lemonfiber seed`"), "{said}");
+}
+
+#[test]
+fn a_connection_only_the_operator_can_settle_is_asked_for_first() {
+    let refused = State::Refused {
+        reason: "yours".to_owned(),
+    };
+    let said = left_by(vec![refused], Vec::new()).unwrap_or_default();
+    assert!(said.contains("Settle what is refused"), "{said}");
+    assert!(names_seed(&said), "{said}");
+}
+
+#[test]
+fn a_service_left_running_unclaimed_is_named() {
+    let running = Unstopped {
+        service: "gate".to_owned(),
+        because: "the engine did not answer".to_owned(),
+    };
+    let said = left_by(vec![State::Wired], vec![running]).unwrap_or_default();
+    assert!(said.contains("still running unclaimed: gate"), "{said}");
+}
+
+#[test]
+fn a_wiring_that_left_nothing_says_nothing() {
+    assert_eq!(left_by(vec![State::Wired], Vec::new()), None);
+    let logs = Outcome::Logs(lemonfiber_core::app::LogsReport { lines: 0 });
+    assert_eq!(left(&logs), None);
 }

@@ -114,6 +114,8 @@ pub(crate) const EXPIRING: &str = "expiring.json";
 pub(crate) const OUTBOX: &str = "outbox.json";
 /// Which containers lemonfiber stopped itself.
 pub(crate) const HALTED: &str = "halted.json";
+/// How many connections the last wiring of the stack left to be made.
+pub(crate) const UNCONNECTED: &str = "unconnected.json";
 /// The public halves of the keys a phone proves the operator with.
 pub const DEVICE_KEYS: &str = "device-keys.json";
 /// The authenticator metadata the operator imported, as it was downloaded.
@@ -330,6 +332,12 @@ impl Paths {
     #[must_use]
     pub fn halted(&self) -> PathBuf {
         self.config.join(HALTED)
+    }
+
+    /// How many connections the last wiring of the stack left to be made.
+    #[must_use]
+    pub fn unconnected(&self) -> PathBuf {
+        self.config.join(UNCONNECTED)
     }
 
     /// The public halves of the keys a phone proves the operator with.

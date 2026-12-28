@@ -53,6 +53,8 @@ pub(crate) mod request_keys;
 mod showing;
 mod subtitles;
 mod taken_back;
+pub(crate) mod unconnected;
+pub(crate) use unconnected::seeded;
 // The outside watcher's monitors, one under lemonfiber's own tag for each thing it covers.
 mod watching;
 // The request service's connection to the media server, held at the request gate's route

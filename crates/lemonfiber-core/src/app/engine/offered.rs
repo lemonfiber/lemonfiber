@@ -9,6 +9,7 @@
 use super::{lock, worked, InstallsAgreed};
 use crate::agreement::over;
 use crate::app::{Ctx, Outcome, Restarting};
+use crate::docker::Condition;
 use crate::error::codes::life::RESTART_MOVED;
 use crate::error::{Problem, Remedy, State};
 use crate::model::LifecycleReport;
@@ -38,7 +39,8 @@ pub(crate) async fn restarted(ctx: &Ctx, restart: Restarting) -> Result<Outcome,
     .map(Outcome::from)
 }
 
-/// Bring forms up, answering what the start offers to install with `offer`.
+/// Bring forms up, answering what the start offers to install with `offer`, and say where
+/// the last wiring of the stack left connections to be made.
 ///
 /// # Errors
 ///
@@ -49,9 +51,14 @@ pub(crate) async fn up(
     agreed: Option<InstallsAgreed>,
 ) -> Result<Outcome, Box<Problem>> {
     let (offer, approved) = super::installing::answering(agreed.as_ref());
-    answering(ctx, forms, &Action::Up, offer, approved, false)
-        .await
-        .map(Outcome::from)
+    let report = answering(ctx, forms, &Action::Up, offer, approved, false).await?;
+    if report
+        .condition
+        .is_some_and(|condition| condition != Condition::Inactive)
+    {
+        crate::seed::run::unconnected::said(ctx).await;
+    }
+    Ok(Outcome::from(report))
 }
 
 /// Switch to forms, answering what the start offers to install with `offer`.
