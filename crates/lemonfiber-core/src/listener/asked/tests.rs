@@ -20,8 +20,8 @@ async fn it_answers_while_a_run_serves_it_and_names_the_command_where_none_does(
 
     assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
     let act = served(&ctx).await;
-    assert_eq!(answers(&ctx).await, Ok(()));
     let port = kept(&ctx).port.unwrap_or_default();
+    assert_eq!(answers(&ctx).await, Ok(port));
     assert_eq!(reached(&ctx), pinned(&ctx).map(|pin| (port, pin)));
 
     drop(act);
@@ -43,6 +43,30 @@ async fn it_answers_while_a_run_serves_it_and_names_the_command_where_none_does(
 fn with_nowhere_to_keep_a_certificate_there_is_none_to_pin() {
     let ctx = crate::test_support::a_context().build();
     assert!(pinned(&ctx).is_err_and(|why| why.contains("configuration directory")));
+}
+
+/// Only what serves the listener makes a certificate: asking, telling a service where it is
+/// and a rehearsal write none.
+#[tokio::test]
+async fn asking_and_rehearsing_make_no_certificate() {
+    let (ctx, _ports) = desktop("uncertified");
+    assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
+    let port = kept(&ctx).port.unwrap_or_default();
+    keep(&ctx, &mut |kept| {
+        kept.served = Some((std::net::Ipv4Addr::LOCALHOST, port).into());
+    });
+    let unmade = "no certificate has been made";
+
+    assert!(answers(&ctx).await.is_err_and(|why| why.contains(unmade)));
+    assert!(reached(&ctx).is_err_and(|why| why.contains(unmade)));
+    assert!(pinned(&ctx.clone().rehearsing()).is_err_and(|why| why.contains(unmade)));
+    let directory = ctx.settings.companion.clone().unwrap_or_default();
+    assert!(!directory
+        .join(crate::certificate::own().certificate)
+        .exists());
+
+    assert!(pinned(&ctx).is_ok());
+    assert!(pinned(&ctx.clone().rehearsing()).is_ok());
 }
 
 #[test]

@@ -93,8 +93,8 @@ const UNWANTED: &str = "nothing here tells the core what happened or draws its m
 /// Why nothing is served where no run holds the listener and this one has no sockets.
 fn unserved() -> String {
     format!(
-        "nothing serves the address the stack's services reach the core at; have it served \
-         for as long as this machine runs with `{HOSTED}`"
+        "nothing serves the address the stack's services reach the core at. To have it served \
+         for as long as this machine runs: {HOSTED}"
     )
 }
 
@@ -110,7 +110,7 @@ pub(crate) async fn outlasting(ctx: &Ctx, served: Served) -> Result<(), String> 
     let began = Instant::now();
     let hosted = ours && crate::app::hosting::keeping(ctx, Hostable::Metrics).await;
     loop {
-        let answered = answers(ctx).await;
+        let answered = answers(ctx).await.map(|_| ());
         if answered.is_ok() || !hosted || began.elapsed() >= TAKEN_OVER {
             return answered;
         }

@@ -68,3 +68,6 @@ pub(crate) async fn asked(
         listening: None,
     }
 }
+
+#[cfg(test)]
+mod tests;

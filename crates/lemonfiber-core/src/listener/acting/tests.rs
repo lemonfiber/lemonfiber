@@ -5,12 +5,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lemonfiber_fixtures::heard::Heard;
+use lemonfiber_fixtures::hosting::Hosting;
 
 use super::super::drawing::{prepared, Drawing};
 use super::super::record::Holder;
 use super::super::tests::{desktop, keep, kept};
-use super::super::{keeping, opening, Nowhere};
-use super::{outlasting, served, HOSTED, WITHIN};
+use super::super::{opening, Keeping, Nowhere};
+use super::{outlasting, served, Hostable, HOSTED, WITHIN};
+use crate::ports::hosting::{Manager, Standing};
 
 /// With no other run, the act serves it itself, and closes it as it lets go however it ends.
 #[tokio::test]
@@ -32,6 +34,42 @@ async fn an_act_serves_it_itself_where_nothing_else_does_and_only_while_it_runs(
     assert!(ports.ours().is_empty());
 }
 
+/// Where the job runs and only waited for the act, it is given the time to take the listener
+/// over, and nothing is said to be missing.
+#[tokio::test(start_paused = true)]
+async fn the_job_that_waited_for_an_act_takes_it_over_as_the_act_ends() {
+    let (ctx, ports) = desktop("taken-over");
+    let name = Hostable::Metrics.name();
+    let ctx = ctx.with_hosting(Hosting::holding(
+        Manager::Launchd,
+        name,
+        Hosting::installed(name, Standing::Running),
+    ));
+    assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
+    let Ok(act) = served(&ctx).await else {
+        unreachable!("the act was served");
+    };
+    let _job = Keeping::beside(ctx.clone(), Holder::Metrics);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+
+    assert_eq!(outlasting(&ctx, act).await, Ok(()));
+    assert_eq!(kept(&ctx).by, Some(Holder::Metrics));
+    assert_eq!(ports.ever(), (1, 2));
+}
+
+/// A run with no sockets is served by the run that holds the listener.
+#[tokio::test(start_paused = true)]
+async fn an_act_with_no_sockets_is_served_by_the_run_that_holds_it() {
+    let (ctx, ports) = desktop("socketless");
+    assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
+    let _job = Keeping::beside(ctx.clone(), Holder::Metrics);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let unable = ctx.clone().with_listening(Arc::new(Nowhere));
+
+    assert!(served(&unable).await.is_ok());
+    assert_eq!(ports.ever(), (1, 1));
+}
+
 /// Where the job holds it, the act waits for it and takes nothing over, and nothing is owed
 /// once the act ends.
 #[tokio::test(start_paused = true)]
@@ -40,7 +78,7 @@ async fn an_act_waits_for_the_run_that_holds_it_and_says_so() {
     let heard = Arc::new(Heard::default());
     let ctx = ctx.with_narrator(Arc::clone(&heard) as Arc<dyn crate::ports::Narrator>);
     assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
-    let _job = keeping(ctx.clone(), Holder::Metrics);
+    let _job = Keeping::beside(ctx.clone(), Holder::Metrics);
     tokio::time::sleep(Duration::from_secs(1)).await;
     keep(&ctx, &mut |kept| kept.port = Some(31_000));
 

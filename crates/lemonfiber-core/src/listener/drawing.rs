@@ -60,20 +60,22 @@ pub(super) async fn prepared(ctx: &Ctx, drawing: Drawing) -> Result<bool, String
         kept.refused = None;
     })?;
     let kept = record::read(ctx)?;
-    let draws = match kept.port {
+    let due = match kept.port {
         None => true,
         Some(_) => drawing == Drawing::Afresh && held_by_another(ctx, &kept).await,
     };
-    if draws {
-        let drawn = drawn(ctx, &kept)
+    if due {
+        let port = drawn(ctx, &kept)
             .await
             .map_err(|why| unasked.unwrap_or(why));
-        record::changed(ctx, &mut |kept| match &drawn {
-            Ok(port) if kept.port == before.port => kept.port = Some(*port),
-            Ok(_) => {}
+        record::changed(ctx, &mut |kept| match &port {
+            Ok(port) => {
+                let theirs = kept.port.filter(|_| kept.port != before.port);
+                kept.port = theirs.or(Some(*port));
+            }
             Err(why) => kept.refused = Some(why.clone()),
         })?;
-        drawn?;
+        port?;
     }
     let after = record::read(ctx)?;
     Ok(after.port != before.port || after.gateway != before.gateway)
@@ -117,7 +119,7 @@ async fn held_by_another(ctx: &Ctx, kept: &Record) -> bool {
             return false;
         }
     }
-    let presents = match super::asked::certificate(ctx) {
+    let presents = match super::asked::presented(ctx) {
         Ok(certificate) => ctx.listening.presents(at, &certificate.fingerprint).await,
         Err(_) => false,
     };

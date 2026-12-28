@@ -20,6 +20,7 @@ use axum::response::Response;
 use axum::Router;
 use lemonfiber_core::app::admitting::Arrived;
 use lemonfiber_core::app::Ctx;
+use lemonfiber_core::listener::Door;
 use tokio::sync::Semaphore;
 
 use crate::notify_events::{BEARER, EVENTS};
@@ -49,33 +50,14 @@ impl Commanding for Running {
     }
 }
 
-/// One of the two doors.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Door {
-    /// Where a service tells the core what happened.
-    Telling,
-    /// Where a renderer reads the metrics.
-    Reading,
-}
-
-impl Door {
-    /// The door `path` is, where it is one.
-    fn at(path: &str) -> Option<Self> {
-        if path == EVENTS {
-            Some(Self::Telling)
-        } else if crate::metrics_query::reads_the_store(path) {
-            Some(Self::Reading)
-        } else {
-            None
-        }
-    }
-
-    /// Whether `presented` is a key minted for it.
-    fn opens(self, ctx: &Ctx, presented: &str) -> bool {
-        match self {
-            Self::Telling => lemonfiber_core::notify::events::holds(ctx, presented),
-            Self::Reading => lemonfiber_core::metrics_query::holds(ctx, presented),
-        }
+/// The door `path` is, where it is one.
+fn door_at(path: &str) -> Option<Door> {
+    if path == EVENTS {
+        Some(Door::Telling)
+    } else if crate::metrics_query::reads_the_store(path) {
+        Some(Door::Reading)
+    } else {
+        None
     }
 }
 
@@ -103,10 +85,12 @@ pub fn routes(ctx: &Ctx, within: Duration) -> Router {
     let doors: Router = crate::notify_events::routes()
         .merge(crate::metrics_query::routes())
         .with_state(Running(Arc::clone(&ctx)));
-    doors
+    let doors = doors
         .fallback(|| async { bare(StatusCode::NOT_FOUND) })
         .method_not_allowed_fallback(|| async { bare(StatusCode::METHOD_NOT_ALLOWED) })
-        .layer(DefaultBodyLimit::max(LARGEST))
+        .layer(DefaultBodyLimit::max(LARGEST));
+    Router::new()
+        .fallback_service(doors)
         .layer(middleware::from_fn_with_state(
             Judging {
                 ctx,
@@ -124,7 +108,7 @@ pub fn routes(ctx: &Ctx, within: Duration) -> Router {
 /// What is carried out holds its turn until it ends, even where its time is over first, so
 /// the work under way never exceeds the turns.
 async fn judged(State(judging): State<Judging>, request: Request, next: Next) -> Response {
-    let Some(door) = Door::at(request.uri().path()) else {
+    let Some(door) = door_at(request.uri().path()) else {
         return bare(StatusCode::NOT_FOUND);
     };
     let encrypted = request

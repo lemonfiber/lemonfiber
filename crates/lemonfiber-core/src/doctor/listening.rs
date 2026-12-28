@@ -9,7 +9,7 @@ use crate::app::Ctx;
 use crate::error::codes::serve::CORE_UNREACHED;
 use crate::error::{Problem, Remedy};
 use crate::fence::asking::Engine;
-use crate::listener::{answers, opening, reached, reached_inside, Inside};
+use crate::listener::{answers, opening, reached_inside, Inside};
 use crate::ports::docker::{Container, Lifecycle};
 
 /// The name this check and anything answering it share.
@@ -44,11 +44,8 @@ impl ListeningCheck {
                 reason: "no service tells lemonfiber what happened or draws its metrics".to_owned(),
             };
         }
-        if let Err(why) = answers(&self.ctx).await {
-            return Verdict::Warn(Problem::declared(CORE_UNREACHED, why));
-        }
-        let port = match reached(&self.ctx) {
-            Ok((port, _)) => port,
+        let port = match answers(&self.ctx).await {
+            Ok(port) => port,
             Err(why) => return Verdict::Warn(Problem::declared(CORE_UNREACHED, why)),
         };
         let Ok(containers) = self.ctx.seams.engine.list(&self.ctx.settings.project).await else {

@@ -16,6 +16,7 @@ use lemonfiber_core::certificate::Kept;
 use lemonfiber_core::listener::{Listened, Listens, Untaken};
 use lemonfiber_pinned::Https;
 use tokio::net::{TcpListener, TcpStream};
+use tokio::runtime::Runtime;
 use tokio::sync::{oneshot, watch};
 
 use crate::ui::answering::{answering, Accepting, Limits, Shares};
@@ -114,6 +115,19 @@ fn bound(at: SocketAddr) -> Result<std::net::TcpListener, Untaken> {
         .map_err(|why| untaken(at, &why))
 }
 
+/// A runtime of its own, and `listener` as it accepts there.
+fn begun(listener: std::net::TcpListener) -> std::io::Result<(Runtime, TcpListener)> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(THREADS)
+        .max_blocking_threads(BLOCKING)
+        .enable_all()
+        .build()?;
+    let entered = runtime.enter();
+    let listener = TcpListener::from_std(listener);
+    drop(entered);
+    Ok((runtime, listener?))
+}
+
 /// What answers on `listener` for `ctx`'s stack, presenting `certificate`, in threads of its
 /// own until what this answers is dropped.
 async fn answered(
@@ -130,53 +144,52 @@ async fn answered(
     let (closing, closed) = channel();
     let (standing, stands) = oneshot::channel();
     let answers = move || {
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(THREADS)
-            .max_blocking_threads(BLOCKING)
-            .enable_all()
-            .build();
-        let runtime = match runtime {
-            Ok(runtime) => runtime,
-            Err(why) => {
-                let _ = standing.send(Err(why.to_string()));
-                return;
-            }
-        };
-        runtime.block_on(async move {
-            let listener = match TcpListener::from_std(listener) {
-                Ok(listener) => listener,
-                Err(why) => {
-                    let _ = standing.send(Err(why.to_string()));
-                    return;
-                }
-            };
-            let _ = standing.send(Ok(()));
+        let begun = begun(listener);
+        let _ = standing.send(begun.as_ref().map(|_| ()).map_err(ToString::to_string));
+        if let Ok((runtime, listener)) = begun {
             let accepted = Accepted {
                 listener,
                 _closed: closing,
             };
-            answering(
+            runtime.block_on(answering(
                 Box::new(accepted),
                 surface,
                 stopped,
                 LIMITS,
                 Some(presenting.acceptor),
-            )
-            .await;
-        });
-        runtime.shutdown_timeout(LIMITS.let_go);
+            ));
+            runtime.shutdown_timeout(LIMITS.let_go);
+        }
     };
     std::thread::Builder::new()
         .name("stack-listener".to_owned())
         .spawn(answers)
         .map_err(|why| refused(why.to_string()))?;
-    match stands.await {
-        Ok(Ok(())) => Ok(Listening {
-            stop,
-            closed: Mutex::new(closed),
-        }),
-        Ok(Err(why)) => Err(refused(why)),
-        Err(_) => Err(refused("what answers there ended as it began".to_owned())),
+    stands
+        .await
+        .map_err(|_| refused("what answers there ended as it began".to_owned()))?
+        .map_err(refused)?;
+    Ok(Listening {
+        stop,
+        closed: Mutex::new(closed),
+    })
+}
+
+/// Whether nothing listens at `at` and this machine could: asked as a client first, since a
+/// program listening on every address would not keep this one from being taken.
+async fn untaken_yet(at: SocketAddr) -> Result<(), Untaken> {
+    let answers = tokio::time::timeout(LOOKED_WITHIN, TcpStream::connect(at)).await;
+    if matches!(answers, Ok(Ok(_))) {
+        return Err(Untaken::Held(at));
+    }
+    bound(at).map(drop)
+}
+
+/// Whether what answers at `base` presents the certificate whose SHA-256 is `pin`.
+async fn presented(base: &str, pin: &str) -> bool {
+    match Https::parse(base) {
+        Some(base) => lemonfiber_pinned::presents(&base, pin, PRESENTED_WITHIN).await,
+        None => false,
     }
 }
 
@@ -187,11 +200,7 @@ impl Listens for Sockets {
     }
 
     async fn free(&self, at: SocketAddr) -> Result<(), Untaken> {
-        let answers = tokio::time::timeout(LOOKED_WITHIN, TcpStream::connect(at)).await;
-        if matches!(answers, Ok(Ok(_))) {
-            return Err(Untaken::Held(at));
-        }
-        bound(at).map(drop)
+        untaken_yet(at).await
     }
 
     async fn opened(
@@ -206,10 +215,7 @@ impl Listens for Sockets {
     }
 
     async fn presents(&self, at: SocketAddr, pin: &str) -> bool {
-        match Https::parse(&format!("https://{at}")) {
-            Some(base) => lemonfiber_pinned::presents(&base, pin, PRESENTED_WITHIN).await,
-            None => false,
-        }
+        presented(&format!("https://{at}"), pin).await
     }
 }
 

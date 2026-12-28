@@ -132,8 +132,8 @@ impl Listens for Ports {
     }
 }
 
-/// A machine whose stack cannot be read, on `environment`, keeping its configuration under a directory of its own, whose
-/// engine answers `fence gateway` with `answered`, with `ports`.
+/// A machine whose stack cannot be read, on `environment`, keeping its configuration under a
+/// directory of its own, whose engine answers `fence gateway` with `answered`, with `ports`.
 pub(super) fn machine(
     named: &str,
     environment: Environment,
@@ -185,13 +185,15 @@ pub(crate) async fn wanting(named: &str) -> Ctx {
     ctx
 }
 
-/// Keep that a run has served the listener on `port`, as the run that did would.
+/// Keep that a run has served the listener on `port` with a certificate made, as the run that
+/// did would.
 pub(crate) fn serving_on(ctx: &Ctx, port: u16) {
     let at = if ctx.environment.resolves_host_gateway() {
         Ipv4Addr::LOCALHOST
     } else {
         GATEWAY
     };
+    assert!(super::asked::certificate(ctx).is_ok());
     keep(ctx, &mut |kept| {
         kept.wanted = true;
         kept.port = Some(port);
@@ -374,4 +376,25 @@ pub(super) fn ended(status: i64) -> Result<Ran, Unran> {
         ended: Ended::Exited(status),
         stdout: b"it is given two\n".to_vec(),
     })
+}
+
+/// A run with no sockets of its own says so, and answers that nothing it could serve is
+/// presented anywhere.
+#[tokio::test]
+async fn a_run_with_no_sockets_serves_nothing() {
+    let (ctx, _ports) = desktop("nowhere");
+    let at = (Ipv4Addr::LOCALHOST, 20_001).into();
+    let certificate = super::asked::certificate(&ctx);
+    let Ok(certificate) = certificate else {
+        unreachable!("a certificate is made where none is kept");
+    };
+    let nowhere = super::Nowhere;
+
+    assert!(!nowhere.serves());
+    assert_eq!(nowhere.free(at).await, Ok(()));
+    assert!(matches!(
+        nowhere.opened(&ctx, at, &certificate).await.map(drop),
+        Err(Untaken::Refused { .. })
+    ));
+    assert!(!nowhere.presents(at, &certificate.fingerprint).await);
 }

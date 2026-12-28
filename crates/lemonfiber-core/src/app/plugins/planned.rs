@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use futures_util::future::OptionFuture;
 use lemonfiber_manifest::Manifest;
 
 use super::super::project::Asked;
@@ -65,12 +66,12 @@ pub(crate) async fn asked(ctx: &Ctx, installed: &Installed) -> Asked {
     let asked =
         super::super::project::host_asked(ctx, &[], std::slice::from_ref(installed), &guarded)
             .await;
-    let listening = match &with_it {
-        Some((manifest, beside)) => {
-            super::super::project::listener_readied(ctx, manifest, beside).await
-        }
-        None => None,
-    };
+    let listening =
+        OptionFuture::from(with_it.as_ref().map(|(manifest, beside)| {
+            super::super::project::listener_readied(ctx, manifest, beside)
+        }))
+        .await
+        .flatten();
     Asked { listening, ..asked }
 }
 

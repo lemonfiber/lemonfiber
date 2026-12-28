@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::proving::Proving;
-use lemonfiber_fixtures::support::Reporting;
+use lemonfiber_fixtures::support::{Question, Reporting};
 
 use super::{ListeningCheck, CHECK};
 use crate::app::Ctx;
@@ -91,4 +91,15 @@ async fn each_service_given_the_address_is_asked_from_inside_the_network_it_runs
     );
     let unasked = said(&ctx, Proving::unreachable(), &["drawer"]).await;
     assert!(matches!(unasked, Verdict::Unverified { .. }), "{unasked:?}");
+}
+
+#[tokio::test]
+async fn an_engine_that_does_not_say_what_runs_leaves_it_unknown() {
+    let (mut ctx, _served) = serving("doctor-unlisted", &["drawer"]).await;
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["drawer"], Lifecycle::Running, Health::Healthy)
+            .refusing(&[Question::List]),
+    );
+    let verdict = said(&ctx, Proving::exiting(0, "reached\n"), &["drawer"]).await;
+    assert!(matches!(verdict, Verdict::Unverified { .. }), "{verdict:?}");
 }

@@ -141,8 +141,7 @@ pub(crate) async fn intake(
 
 /// Whether `presented` is the key of a service that tells the core what happened, in a time
 /// that says nothing of how much of it is right. Digests that cannot be read hold no key.
-#[must_use]
-pub fn holds(ctx: &Ctx, presented: &str) -> bool {
+pub(crate) fn holds(ctx: &Ctx, presented: &str) -> bool {
     teller(ctx, presented).is_some()
 }
 
