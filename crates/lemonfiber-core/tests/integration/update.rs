@@ -182,7 +182,7 @@ fn reported(
     outcome: Result<Outcome, Box<lemonfiber_core::error::Problem>>,
 ) -> Option<lemonfiber_core::update::run::Report> {
     match outcome {
-        Ok(Outcome::Update(report)) => Some(report),
+        Ok(Outcome::Update(report)) => Some(*report),
         _ => None,
     }
 }

@@ -2505,6 +2505,13 @@
           "tunnel": {
             "$ref": "#/components/schemas/BootTunnel",
             "description": "Whether the tunnel came back with the stack."
+          },
+          "unsettled": {
+            "description": "Each step after the start that did not come through, with why and what to do about it.\nThe start held all the same. Absent where every such step came through and where the\nstart owed none.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -10369,6 +10376,13 @@
               "null"
             ]
           },
+          "still_going": {
+            "description": "Each run of a service on its schedule that went on after this stopped what it reaches:\nit ends by itself, so it is no failure of the stop, and not everything is stopped\nuntil it does. Empty for an action that stops nothing, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/StillGoing"
+            },
+            "type": "array"
+          },
           "stopped": {
             "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
             "items": {
@@ -10433,6 +10447,13 @@
             "description": "Each service taking `render` a start writes without the host's render devices, in\nwords naming it. Empty for every other action.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
             },
             "type": "array"
           },
@@ -15899,6 +15920,13 @@
             "description": "Whether the stack runs no proxy, so a proxied service is reached on this machine\nalone.",
             "type": "boolean"
           },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
           "unvetted": {
             "anyOf": [
               {
@@ -19817,6 +19845,13 @@
             },
             "type": "array"
           },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
           "unstopped": {
             "description": "Each service a stop of a part the reset could not claim back left running, with why;\nnone where every such part was stopped.",
             "items": {
@@ -20991,7 +21026,7 @@
             "type": "array"
           },
           "unrestarted": {
-            "description": "Why the services it restarts or starts were not, where they were not.",
+            "description": "Why the services it restarts or starts were not, or could not be on a reading that\nwrites nothing, where that is so.",
             "type": [
               "string",
               "null"
@@ -22604,7 +22639,7 @@
             "type": "array"
           },
           "unrestarted": {
-            "description": "Why the services it restarts were not restarted, where they were not.",
+            "description": "Why the services it restarts were not restarted, or could not be on a reading that\nwrites nothing, where that is so.",
             "type": [
               "string",
               "null"
@@ -22983,6 +23018,13 @@
             "description": "Every setting, in name order.",
             "items": {
               "$ref": "#/components/schemas/SettingRead"
+            },
+            "type": "array"
+          },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
             },
             "type": "array"
           },
@@ -23718,6 +23760,11 @@
             "const": "path",
             "description": "A directory or file on this machine.",
             "type": "string"
+          },
+          {
+            "const": "job",
+            "description": "A job this machine keeps running for lemonfiber.",
+            "type": "string"
           }
         ]
       },
@@ -24259,6 +24306,13 @@
             },
             "type": "array"
           },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
           "unstopped": {
             "description": "Every service it started that a claim or a proof did not hold for and that could\nnot be stopped again, each with why.",
             "items": {
@@ -24631,6 +24685,24 @@
           }
         ]
       },
+      "StillGoing": {
+        "description": "A run of a service on its schedule that went on after a stop, which does not reach it.",
+        "properties": {
+          "service": {
+            "description": "The service it is a run of.",
+            "type": "string"
+          },
+          "stop": {
+            "description": "The command that ends it before it ends by itself.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "stop"
+        ],
+        "type": "object"
+      },
       "Stopped": {
         "description": "A walkthrough that stopped: where, why, what the services were saying, and what to do.",
         "properties": {
@@ -24773,6 +24845,16 @@
             },
             "type": "array"
           },
+          "jobs": {
+            "description": "Each job this machine keeps running for lemonfiber, which a removal takes off it but\nfor another installation's. Nothing where they could not be read.",
+            "items": {
+              "$ref": "#/components/schemas/StoredJob"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "kept": {
             "description": "Each thing kept, configuration first and then what can be made again.",
             "items": {
@@ -24850,6 +24932,31 @@
         "required": [
           "what",
           "why"
+        ],
+        "type": "object"
+      },
+      "StoredJob": {
+        "description": "A job this machine keeps running for lemonfiber.",
+        "properties": {
+          "kept": {
+            "description": "Why a removal leaves it, where it is another installation's.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name it is installed under.",
+            "type": "string"
+          },
+          "what": {
+            "description": "What it does.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "what"
         ],
         "type": "object"
       },
@@ -25203,6 +25310,13 @@
             "description": "Each part the change was to stop or start and could not, and each service it\nbrought up that did not become healthy or answer, with why.",
             "items": {
               "$ref": "#/components/schemas/SubstitutionUnran"
+            },
+            "type": "array"
+          },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
             },
             "type": "array"
           },
@@ -27203,6 +27317,13 @@
           "removal": {
             "$ref": "#/components/schemas/UninstallRemoval",
             "description": "Whether anything was removed on this run."
+          },
+          "still_going": {
+            "description": "Each run of a service on its schedule that went on after the services were stopped: it\nends by itself, so it is nothing the removal could not take.",
+            "items": {
+              "$ref": "#/components/schemas/StillGoing"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -27675,6 +27796,29 @@
         "required": [
           "service",
           "why"
+        ],
+        "type": "object"
+      },
+      "Unsettled": {
+        "description": "A step that follows an act and did not come through, while the act itself held.",
+        "properties": {
+          "remedy": {
+            "$ref": "#/components/schemas/Remedy",
+            "description": "What to do about it."
+          },
+          "step": {
+            "description": "The step, by what it holds in step with the act.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it did not come through.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "why",
+          "remedy"
         ],
         "type": "object"
       },

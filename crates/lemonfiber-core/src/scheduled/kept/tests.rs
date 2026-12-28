@@ -1,4 +1,4 @@
-use super::{locked, owe, read, tail, write, Kept, ScheduledRun, LINES};
+use super::{locked, locks, owe, read, tail, write, Kept, ScheduledRun, LINES};
 use crate::instant::Instant;
 use lemonfiber_fixtures::scratch::Scratch;
 
@@ -62,14 +62,15 @@ fn a_line_carrying_a_credential_is_kept_with_it_withheld() {
 #[test]
 fn a_run_holding_the_lock_keeps_a_second_from_taking_it() {
     let scratch = Scratch::new("lock");
+    let directory = scratch.path().join("scheduled");
     let first =
-        locked(scratch.path(), "configarr").unwrap_or_else(|why| unreachable!("opened: {why:?}"));
+        locked(&directory, "configarr").unwrap_or_else(|why| unreachable!("opened: {why:?}"));
     assert!(first.is_some());
-    assert!(locked(scratch.path(), "configarr")
+    assert!(locked(&directory, "configarr")
         .unwrap_or_else(|why| unreachable!("opened: {why:?}"))
         .is_none());
     drop(first);
-    assert!(locked(scratch.path(), "configarr")
+    assert!(locked(&directory, "configarr")
         .unwrap_or_else(|why| unreachable!("opened: {why:?}"))
         .is_some());
 }
@@ -93,8 +94,9 @@ fn a_record_or_a_lock_where_a_file_stands_for_its_directory_is_refused() {
     let directory = scratch.path().join("scheduled");
     let _ = std::fs::write(&directory, "");
     assert!(write(&directory, "configarr", &Kept::default()).is_err());
+    let _ = std::fs::write(locks(&directory), "");
     assert!(locked(&directory, "configarr").is_err());
-    let _ = std::fs::remove_file(&directory);
-    let _ = std::fs::create_dir_all(directory.join("configarr.lock"));
+    let _ = std::fs::remove_file(locks(&directory));
+    let _ = std::fs::create_dir_all(locks(&directory).join("configarr.lock"));
     assert!(locked(&directory, "configarr").is_err());
 }

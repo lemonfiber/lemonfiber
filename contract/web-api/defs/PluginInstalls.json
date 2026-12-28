@@ -101,6 +101,13 @@
       "type": "boolean",
       "default": false
     },
+    "unsettled": {
+      "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+      "type": "array",
+      "items": {
+        "$ref": "Unsettled.json"
+      }
+    },
     "unvetted": {
       "description": "The operator's overlay and every service it changes, where there is one: merged\nover the project this run would start, and held to nothing lemonfiber vets.",
       "anyOf": [

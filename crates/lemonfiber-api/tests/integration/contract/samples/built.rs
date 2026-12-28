@@ -80,6 +80,7 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
             },
         ],
         guards: Vec::new(),
+        unsettled: what_did_not_follow(),
         pulled_into: Some(lemonfiber_core::space::Room::Unverified {
             reason: "the container engine keeps its images inside a virtual machine, and it \
                      does not say how much room is left there"
@@ -272,6 +273,7 @@ pub(super) fn a_substitution() -> SubstitutionReport {
         applied: true,
         agreement: "1a2b3c4d-5e6f7a8b-9c0d1e2f".to_owned(),
         guards: Vec::new(),
+        unsettled: what_did_not_follow(),
     }
 }
 
@@ -351,6 +353,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
         unvetted: None,
         waiting: Vec::new(),
         guards: Vec::new(),
+        unsettled: what_did_not_follow(),
     }
 }
 
@@ -447,7 +450,8 @@ pub(super) fn a_reckoning() -> lemonfiber_core::space::Reckoning {
 
 /// A removal with every optional half of the shape filled: a line going and a
 /// line kept, something beside the library, a volume worth a note, a download
-/// still coming down, something left behind, and a reading that is short.
+/// still coming down, something left behind, a run that goes on, and a reading that is
+/// short.
 pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
     use lemonfiber_core::uninstall::{
         Coming, Confidence, Foreign, Item, Left, Manifest, Outside, Removal, Sort, Tier, Uninstall,
@@ -510,6 +514,25 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 by_hand: "rm -rf '/srv/media/media/tv'".to_owned(),
             }],
         },
+        still_going: vec![a_run_going()],
+    }
+}
+
+/// A step after an act that did not come through, with the command that tries it again.
+pub(super) fn what_did_not_follow() -> Vec<lemonfiber_core::model::Unsettled> {
+    vec![lemonfiber_core::model::Unsettled {
+        step: "The proxy's routes".to_owned(),
+        why: "caddy is not answering".to_owned(),
+        remedy: lemonfiber_error::Remedy::new("Try it again once it answers")
+            .with_detail("lemonfiber seed"),
+    }]
+}
+
+/// A run of a scheduled service that goes on after a stop.
+pub(super) fn a_run_going() -> lemonfiber_core::model::StillGoing {
+    lemonfiber_core::model::StillGoing {
+        service: "configarr".to_owned(),
+        stop: "docker stop 1a2b3c4d5e6f".to_owned(),
     }
 }
 

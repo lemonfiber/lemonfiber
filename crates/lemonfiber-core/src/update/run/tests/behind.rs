@@ -285,6 +285,28 @@ async fn a_run_that_is_going_leaves_the_offer_as_it_is_without_it() {
     assert_eq!(read.first(), read.last());
 }
 
+/// A run of a service on its schedule that does not end refuses the update before anything
+/// stops, since the backup copies what that run may be writing.
+#[tokio::test(start_paused = true)]
+async fn an_update_a_run_stands_in_the_way_of_stops_nothing() {
+    let once = Reporting::holding(&["recyclarr"], Lifecycle::Running, Health::None).running_once();
+    let kept = Reporting::holding(&[PART], Lifecycle::Running, Health::Healthy);
+    let machine = Machine::coming(Coming::Answering).beside(Arc::new(kept.alongside(once)));
+    let archive = Arc::new(FakeArchive::roomy());
+    let ctx = behind("update-behind-a-run", (&machine, &archive), |_| ());
+
+    let refused = Box::pin(update(&ctx, confirmed())).await.err();
+
+    assert!(
+        refused.as_ref().is_some_and(|problem| {
+            problem.code == crate::error::codes::life::RUN_STILL_GOING
+                && problem.summary.contains("recyclarr")
+        }),
+        "{refused:?}"
+    );
+    assert!(!ran(&machine, "stop"));
+}
+
 /// A service that keeps falling over and coming back is the same service on every reading, so
 /// the yes given to one reading stands for the next.
 #[tokio::test]
