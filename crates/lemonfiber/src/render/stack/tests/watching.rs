@@ -25,7 +25,7 @@ fn a_watch_names_each_service_it_stopped_and_each_it_could_not() {
             service: "jellyfin".to_owned(),
             because: "it had not stopped after 60 seconds".to_owned(),
         }],
-        outside: vec![lemonfiber_core::model::Outside {
+        outside: vec![lemonfiber_core::model::Unguarded {
             service: "prowlarr".to_owned(),
             command: vec!["docker".to_owned(), "stop".to_owned(), "0f1e2d".to_owned()],
         }],

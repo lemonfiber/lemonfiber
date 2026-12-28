@@ -1,9 +1,6 @@
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
-
-use async_trait::async_trait;
 
 use super::{nothing_running, rereading, watching};
 use crate::app::watch::supervise;
@@ -12,34 +9,14 @@ use crate::config::paths::Paths;
 use crate::model::SupervisionReport;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::filesystem::{Presence, Volume};
-use crate::ports::process::{Failure, Output, Runner};
+use crate::ports::process::{Failure, Output};
 use crate::test_support::{spoke, Reporting};
-use lemonfiber_fixtures::support::Recording;
+use lemonfiber_fixtures::mounted::Drive;
+use lemonfiber_fixtures::support::{Keyed, Recording};
 
-/// A drive that is there for two looks, and takes what is at `with` along as it goes.
-struct Pulled {
-    with: PathBuf,
-    looks: AtomicUsize,
-}
-
-impl Pulled {
-    fn taking(with: &Path) -> Self {
-        Self {
-            with: with.to_path_buf(),
-            looks: AtomicUsize::new(0),
-        }
-    }
-}
-
-#[async_trait]
-impl Volume for Pulled {
-    async fn presence(&self, _path: &Path) -> Presence {
-        if self.looks.fetch_add(1, Ordering::SeqCst) < 2 {
-            return Presence::On(9);
-        }
-        let _ = std::fs::remove_dir_all(&self.with);
-        Presence::Gone
-    }
+/// A drive that is there for two looks.
+fn pulled() -> Drive {
+    Drive::playing(vec![Presence::On(9), Presence::On(9)])
 }
 
 async fn guarding(ctx: &Ctx, drive: &dyn Volume) -> Option<SupervisionReport> {
@@ -95,9 +72,9 @@ async fn a_drive_that_takes_the_settings_along_stops_what_it_was_guarding() {
     let (held, ctx) = rereading(ctx, "watch-taken-along", mine);
     let config = kept(&held).config_dir().to_path_buf();
 
-    let report = guarding(&ctx, &Pulled::taking(&config)).await;
+    let report = guarding(&ctx, &pulled().taking(&config)).await;
 
-    let outside = crate::model::Outside {
+    let outside = crate::model::Unguarded {
         service: "sonarr".to_owned(),
         command: stop(&["id-sonarr"]),
     };
@@ -108,50 +85,15 @@ async fn a_drive_that_takes_the_settings_along_stops_what_it_was_guarding() {
     assert!(!config.exists());
 }
 
-/// A runner whose engine takes no compose command, and never answers for `hung`.
-struct Composeless {
-    answers: Recording,
-    hung: &'static str,
-}
-
-impl Composeless {
-    fn hanging_on(hung: &'static str) -> Arc<Self> {
-        Arc::new(Self {
-            answers: Recording::answering(Ok(spoke(""))),
-            hung,
-        })
-    }
-}
-
-#[async_trait]
-impl Runner for Composeless {
-    async fn run(&self, argv: &[String]) -> Result<Output, Failure> {
-        let says = |said: &str| argv.iter().any(|word| word == said);
-        if says("compose") {
-            return Err(Failure::NotFound {
-                program: "docker".to_owned(),
-            });
-        }
-        if says(self.hung) {
-            std::future::pending::<()>().await;
-        }
-        self.answers.run(argv).await
-    }
-
-    async fn run_with(
-        &self,
-        argv: &[String],
-        _env: &[(String, String)],
-    ) -> Result<Output, Failure> {
-        self.run(argv).await
-    }
-}
-
 /// Where the project cannot be stopped as one, each container of it is, one that hangs holding
 /// up no other, and what was stopped is written down with the settings.
 #[tokio::test(start_paused = true)]
 async fn a_container_that_hangs_holds_up_no_other_and_is_named() {
-    let runner = Composeless::hanging_on("id-sonarr");
+    let composeless = Failure::NotFound {
+        program: "docker".to_owned(),
+    };
+    let answers = vec![("compose", Err(composeless))];
+    let runner = Keyed::hanging_on("id-sonarr", answers, Ok(spoke("")));
     let mut ctx = watching(Ok(spoke("")), Some("/data"));
     ctx.seams.engine = Arc::new(beside_a_stranger(&["jellyfin", "sonarr"]));
     ctx.seams.runner = runner.clone();
@@ -159,7 +101,7 @@ async fn a_container_that_hangs_holds_up_no_other_and_is_named() {
     ctx.settings.env_file = Some(kept(&held).env_file());
     let forms = ["full".to_owned()];
 
-    let drive = Pulled::taking(Path::new(""));
+    let drive = pulled();
     let report = supervise(&ctx, &drive, &forms, Duration::ZERO).await.ok();
 
     let report = report.map(|one| (one.stopped, one.services, one.unstopped));
@@ -171,7 +113,11 @@ async fn a_container_that_hangs_holds_up_no_other_and_is_named() {
         report,
         Some((false, vec!["jellyfin".to_owned()], vec![left]))
     );
-    assert_eq!(runner.answers.seen(), vec![stop(&["id-jellyfin"])]);
+    let mut stops = runner.seen();
+    stops.retain(|argv| argv.starts_with(&stop(&[])));
+    stops.sort();
+    let each = vec![stop(&["id-jellyfin"]), stop(&["id-sonarr"])];
+    assert_eq!(stops, each);
     let journal = crate::app::recover::journal_at(&kept(&held).journal()).ok();
     let written: Vec<crate::journal::Kind> = journal
         .iter()
@@ -201,7 +147,7 @@ async fn a_container_that_will_not_stop_is_named_with_why() {
         let mut ctx = watching(answer, Some("/data"));
         ctx.seams.engine = Arc::new(holding("jellyfin", "lemonfiber", &[]));
 
-        let report = guarding(&ctx, &Pulled::taking(Path::new(""))).await;
+        let report = guarding(&ctx, &pulled()).await;
 
         assert!(
             report.as_ref().is_some_and(|one| !one.stopped
@@ -221,7 +167,7 @@ async fn a_journal_that_cannot_be_written_ends_no_stop() {
     ctx.settings.env_file = Some(kept(&held).env_file());
     assert!(std::fs::create_dir_all(kept(&held).journal()).is_ok());
 
-    let report = guarding(&ctx, &Pulled::taking(Path::new(""))).await;
+    let report = guarding(&ctx, &pulled()).await;
 
     let report = report.map(|one| (one.stopped, one.services));
     assert_eq!(report, Some((true, vec!["jellyfin".to_owned()])));
@@ -240,7 +186,7 @@ async fn settings_that_never_answer_hold_up_neither_the_guarding_nor_the_stop() 
     let env = kept(&held).env_file();
 
     let limit = Duration::from_secs(30);
-    let report = tokio::time::timeout(limit, guarding(&ctx, &Pulled::taking(Path::new("")))).await;
+    let report = tokio::time::timeout(limit, guarding(&ctx, &pulled())).await;
 
     let answering = std::fs::OpenOptions::new().write(true).open(&env);
     assert!(std::fs::remove_file(&env).is_ok());
