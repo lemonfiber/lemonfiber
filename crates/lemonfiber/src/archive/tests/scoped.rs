@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use lemonfiber_core::archive::{Fault, Reader};
-use lemonfiber_core::backup::{self, Scope};
+use lemonfiber_core::backup::{self, Grounds, Scope};
 
 use super::{forge, install, regular, scratch, unmetered, write_file};
 use crate::archive::Tar;
@@ -17,6 +17,7 @@ async fn an_archive_of_one_service_carrying_anything_else_is_refused_with_nothin
         ("scoped-baseline", "config/baseline.json"),
         ("scoped-stack", "stack/compose.yaml"),
         ("scoped-prefix", "services/sonarr-other/config.xml"),
+        ("scoped-mounted", "stack/config/sonarr/config.xml"),
     ] {
         let root = scratch(name);
         let paths = install(&root);
@@ -31,7 +32,7 @@ async fn an_archive_of_one_service_carrying_anything_else_is_refused_with_nothin
             regular(builder, stray, b"<Stray/>");
         });
         let targets = backup::restored_areas(
-            &paths,
+            &Grounds::carried(&paths),
             &Scope::Service {
                 name: "sonarr".to_owned(),
             },
@@ -93,7 +94,7 @@ async fn an_archive_staged_whole_is_not_committed_where_what_runs_before_it_fail
         regular(builder, "services/sonarr/config.xml", b"<Restored/>");
     });
     let targets = backup::restored_areas(
-        &paths,
+        &Grounds::carried(&paths),
         &Scope::Service {
             name: "sonarr".to_owned(),
         },
@@ -111,7 +112,7 @@ async fn an_archive_staged_whole_is_not_committed_where_what_runs_before_it_fail
     assert!(ran.load(Ordering::SeqCst));
     let kept = fs::read_to_string(paths.service_config().join("sonarr/config.xml"));
     assert_eq!(kept.ok().as_deref(), Some("<Config/>"));
-    let staged = fs::read_dir(paths.service_config().parent().unwrap_or(&root));
+    let staged = fs::read_dir(paths.service_config());
     let left: Vec<String> = staged
         .into_iter()
         .flatten()
