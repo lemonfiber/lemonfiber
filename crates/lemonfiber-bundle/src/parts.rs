@@ -30,12 +30,23 @@ pub const REACHING_THE_CORE: [(&str, u32); 3] = [
 /// The capability of [`REACHING_THE_CORE`] whose filler's upstream reaches the core itself.
 const RENDERING: &str = "metrics.render";
 
+/// What of a fence a service's manifest has it run behind.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Fence {
+    /// None.
+    #[default]
+    None,
+    /// The one it declares itself behind with `fenced`.
+    Declared,
+    /// One it is given for running inside the stack, or for publishing while confined.
+    Given,
+}
+
 /// One service of a part, as its manifest declares it.
 #[derive(Debug, Default)]
 pub(crate) struct Declared {
     pub(crate) id: String,
-    fenced: bool,
-    behind: bool,
+    fence: Fence,
     fronts: Option<String>,
     renders: bool,
     egress: bool,
@@ -85,7 +96,7 @@ pub(crate) fn broken(bundle: &Bundle, copies: &BTreeMap<String, Copy>, broken: &
     if bundle.fence.is_none() {
         for (id, part) in parts.iter().chain(&offered) {
             for service in &part.services {
-                let needs = if service.fenced {
+                let needs = if service.fence == Fence::Declared {
                     "is fenced"
                 } else if service.renders {
                     "takes render, whose group the fence reads"
@@ -257,7 +268,7 @@ fn staged(pin: &Pin, part: &Part, bundle: &Bundle, broken: &mut Vec<String>) {
 fn held_to_stage(pin: &Pin, part: &Part, broken: &mut Vec<String>) {
     let id = &pin.id;
     if pin.stage != Some(Stage::Offered) {
-        for service in part.services.iter().filter(|one| one.behind) {
+        for service in part.services.iter().filter(|one| one.fence != Fence::None) {
             if let Some(capability) = reaching(part, service) {
                 broken.push(format!(
                     "plugin {id}'s service {} reaches the core for {capability} from behind its \
@@ -477,12 +488,7 @@ pub(crate) fn declared(manifest: &str) -> Part {
         .iter()
         .map(|one| Declared {
             id: text(one, "id").unwrap_or_default(),
-            fenced: one
-                .get("network")
-                .and_then(|network| network.get("fenced"))
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-            behind: behind(one),
+            fence: fence(one),
             fronts: text(one, "fronts"),
             renders: text(one, "shape").as_deref() == Some(Shape::Render.name()),
             egress: one.get("egress").is_some(),
@@ -515,10 +521,10 @@ pub(crate) fn declared(manifest: &str) -> Part {
     }
 }
 
-/// Whether `service` runs behind a fence, which refuses it this machine: where it declares
-/// itself fenced or held inside the stack, and where it is confined and publishes a port on
-/// a network of its own.
-fn behind(service: &Value) -> bool {
+/// What of a fence `service` runs behind, which refuses it this machine: the one it declares,
+/// or the one it is given where it is held inside the stack, or is confined and publishes a
+/// port on a network of its own.
+fn fence(service: &Value) -> Fence {
     let network = service.get("network");
     let declares = |key: &str| {
         network
@@ -529,9 +535,15 @@ fn behind(service: &Value) -> bool {
     let publishes = ["port", "publish", "speaks", "metrics"]
         .iter()
         .any(|key| service.get(*key).is_some());
-    declares("fenced")
-        || declares("internal")
+    if declares("fenced") {
+        Fence::Declared
+    } else if declares("internal")
         || (confined && publishes && !declares("via") && !declares("fronted"))
+    {
+        Fence::Given
+    } else {
+        Fence::None
+    }
 }
 
 /// The capability `service` of `part` reaches the core for, where it does.
