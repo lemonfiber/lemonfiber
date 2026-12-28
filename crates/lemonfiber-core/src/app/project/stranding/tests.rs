@@ -322,3 +322,30 @@ async fn only_the_services_asked_for_are_judged_by_the_ids_in_force() {
             && one.commands.len() == 3
     }));
 }
+
+/// Where nothing says who the services run as, no service is named.
+#[tokio::test]
+async fn nothing_is_stranded_where_nobody_says_who_the_services_run_as() {
+    let ctx = crate::test_support::a_context().build();
+
+    let found = stranded(&ctx, &[], None).await;
+
+    assert!(found.is_empty(), "{found:?}");
+}
+
+/// Setting the user says what the change affects and then what it strands.
+#[tokio::test]
+async fn a_change_of_user_put_to_the_settings_says_what_it_affects_and_what_it_strands() {
+    let (ctx, _) = machine("stranding-set", Environment::LinuxNative, Some(1000));
+
+    let answered =
+        crate::app::configuring::set(&ctx, crate::app::Setting::to(PUID_KEY, "1005")).await;
+
+    let said = answered
+        .ok()
+        .and_then(|report| report.consequence)
+        .unwrap_or_default();
+    let affects = said.find("changing this affects");
+    let strands = said.find(". These services start as 1005:1000");
+    assert!(affects.is_some() && affects < strands, "{said}");
+}

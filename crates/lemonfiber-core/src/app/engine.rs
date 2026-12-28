@@ -426,7 +426,7 @@ async fn worked(
     // Nothing is spawned over a data location that is not there. Compose would make
     // the directory rather than refuse, on whatever sits under the mount point, and
     // the stack would then look entirely healthy while filing a second library onto
-    // the system disk. The streamed start asks the same thing at the same point.
+    // the system disk.
     grounded::grounded(ctx, action).await?;
     sweep.taken_away(ctx).await;
     copies.made(ctx).await?;

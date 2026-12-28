@@ -229,8 +229,8 @@ async fn completed(ctx: &Ctx, aside: &Aside, mut register: Register) -> Result<(
     owning::carried(ctx, (was, to), &[]);
     let run = (&manifest, aside.stamp);
     let done = finished(ctx, (was, to), (&before, &mut register), run).await;
-    let (_, unsettled) = done.map_err(refused)?;
-    crate::seed::run::aloud(ctx, &unsettled).await;
+    let done = done.map_err(refused)?;
+    crate::seed::run::aloud(ctx, &done.unsettled).await;
     journalled(ctx, aside).map_err(refused)?;
     held(ctx, aside);
     let_in(ctx, aside).await;

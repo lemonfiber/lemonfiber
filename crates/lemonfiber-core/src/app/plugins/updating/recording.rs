@@ -45,7 +45,8 @@ pub(super) async fn recorded(
     }
     account.install.ended = super::super::granting::unkept(was, &would.granted);
     let run = (coming.stack_manifest, coming.stamp);
-    let (lapsed, unsettled) = finished(ctx, (was, would), (held, &mut after), run).await?;
+    let Finished { lapsed, unsettled } =
+        finished(ctx, (was, would), (held, &mut after), run).await?;
     account.install.ended.extend(lapsed);
     super::super::aside::journalled(ctx, coming.aside)?;
     super::super::aside::held(ctx, coming.aside);
@@ -54,11 +55,19 @@ pub(super) async fn recorded(
     Ok((after, unsettled))
 }
 
+/// What finishing an update came to.
+pub(in crate::app::plugins) struct Finished {
+    /// Each grant it ended.
+    pub(in crate::app::plugins) lapsed: Vec<Ended>,
+    /// Each step after it that did not come through.
+    pub(in crate::app::plugins) unsettled: Vec<Unsettled>,
+}
+
 /// Finish the update of `was` to `would` once the record holds it: end each grant lapsing
 /// between the record `before` and the one `after`, against the stack's manifest and
 /// journalled under `run`'s stamp, and bring what lemonfiber runs and shows for the plugin in
 /// step, its scheduled runs, what was kept against it, and the routes and monitors of what is
-/// installed. Answers each grant it ended, and each step after it that did not come through.
+/// installed.
 ///
 /// # Errors
 ///
@@ -68,7 +77,7 @@ pub(in crate::app::plugins) fn finished<'a>(
     (was, would): (&'a Installed, &'a Installed),
     (before, after): (&'a Register, &'a mut Register),
     (manifest, stamp): (&'a lemonfiber_manifest::Manifest, Instant),
-) -> BoxFuture<'a, Result<(Vec<Ended>, Vec<Unsettled>), Box<Problem>>> {
+) -> BoxFuture<'a, Result<Finished, Box<Problem>>> {
     use super::super::granting::{ended, ending_now};
     use crate::app::{hosting, scheduled};
     Box::pin(async move {
@@ -79,6 +88,6 @@ pub(in crate::app::plugins) fn finished<'a>(
         scheduled::owe(ctx, std::slice::from_ref(would), None);
         let _ = super::super::conformance::cleared(ctx, &would.plugin);
         let unsettled = crate::seed::run::reinstalled(ctx).await;
-        Ok((lapsed, unsettled))
+        Ok(Finished { lapsed, unsettled })
     })
 }
