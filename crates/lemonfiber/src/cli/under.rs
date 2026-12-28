@@ -397,6 +397,10 @@ pub enum Kept {
     Upkeep,
     /// The start that brings the stack back after this machine restarts.
     Boot,
+    /// The recorder of what the media server plays.
+    Playback,
+    /// The scraper of each exporter the stack declares.
+    Metrics,
 }
 
 /// What can be done about what this machine keeps running.
@@ -414,7 +418,8 @@ pub enum HostingCommand {
     /// would have said in one.
     Install {
         /// Which one: the guard on the data location, the clock on requests, the
-        /// hourly upkeep, or the start that brings the stack back after a restart.
+        /// hourly upkeep, the start that brings the stack back after a restart, the
+        /// recorder of what is played, or the scraper of what the services measure.
         what: Kept,
         /// The forms the guard stops if the data location is lost. The guard alone
         /// takes them, and it will not be installed without them.
