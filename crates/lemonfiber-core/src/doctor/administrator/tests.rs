@@ -1,54 +1,88 @@
+use std::path::Path;
 use std::sync::Arc;
 
-use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::wire::Kind;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{Administrator, AdministratorCheck};
+use super::{Administrator, AdministratorCheck, OnRecord};
+use crate::app::targets::{last_refused, record_secret, MediaServer};
+use crate::app::Ctx;
+use crate::config::Settings;
 use crate::doctor::{Category, Check, Finding, Verdict};
 use crate::test_support::media;
 
 /// The setting the administrator's password is recorded under here.
 const SETTING: &str = crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY;
 
-/// The media server's administrator, `refused` as the record says, asked through `asked`.
-fn administrator(refused: bool, asked: Option<Arc<dyn source::Fills>>) -> Administrator {
-    Administrator {
-        id: "jellyfin".to_owned(),
-        name: "Jellyfin".to_owned(),
-        setting: SETTING.to_owned(),
-        refused,
-        asked,
-        earlier: None,
-    }
+/// A machine whose media server is contracted, holding a password for its administrator,
+/// the adapter answering who is in the household with each of `answers` in turn.
+struct Machine {
+    ctx: Ctx,
+    server: MediaServer,
+    http: Arc<Fake>,
 }
 
-/// The media server over its contract, answering who is in the household with `answer`.
-async fn answering(answer: Answer) -> (Option<Arc<dyn source::Fills>>, Arc<Fake>) {
-    let http = Fake::by_path(vec![(media::identity("household"), answer)]);
-    let project = lemonfiber_fixtures::scratch::Scratch::new("administrator-asked");
-    let ctx =
-        crate::test_support::contracted_context(&project, crate::test_support::MEDIA_ADAPTER, true)
-            .build()
-            .with_http(http.clone());
-    let server = crate::test_support::stack()
-        .manifest()
-        .ok()
-        .and_then(|manifest| {
-            crate::app::targets::MediaServer::of(&crate::wiring::Fillers::of(
-                &manifest,
-                &[crate::test_support::a_contracted_media_server(Some(
-                    "upstream",
-                ))],
-                &crate::wiring::Chosen::read(Some("identity.source=media-adapter")),
-                Some(&project),
-            ))
-        });
-    let asked = match server {
-        Some(server) => server.identifying(&ctx).await,
-        None => None,
-    };
-    (asked, http)
+impl Machine {
+    /// The machine, its files in a directory of the test's own named for `tag`.
+    fn answering(tag: &str, answers: Vec<Answer>) -> Self {
+        let env = crate::test_support::env_without_password(tag);
+        let project = env.parent().unwrap_or(Path::new(".")).join("stack");
+        let http = Fake::by_path_in_turn(vec![(media::identity("household"), answers)]);
+        let ctx = crate::test_support::contracted_context(
+            &project,
+            crate::test_support::MEDIA_ADAPTER,
+            true,
+        )
+        .settings(Settings {
+            env_file: Some(env.to_path_buf()),
+            stack_dir: Some(project.clone()),
+            ..Settings::default()
+        })
+        .holding(env)
+        .build()
+        .with_http(http.clone());
+        let server = crate::test_support::stack()
+            .manifest()
+            .ok()
+            .and_then(|manifest| {
+                MediaServer::of(&crate::wiring::Fillers::of(
+                    &manifest,
+                    &[crate::test_support::a_contracted_media_server(Some(
+                        "upstream",
+                    ))],
+                    &crate::wiring::Chosen::read(Some("identity.source=media-adapter")),
+                    Some(&project),
+                ))
+            });
+        let Some(server) = server else {
+            unreachable!("the contracted media server fills the identity source");
+        };
+        assert!(record_secret(&ctx, SETTING, "held", crate::app::credentials::OPERATION).is_ok());
+        Self { ctx, server, http }
+    }
+
+    /// Its administrator, with `on_record` of the password, asked where nothing is.
+    async fn administrator(&self, on_record: OnRecord) -> Administrator {
+        let asked = match on_record {
+            OnRecord::Nothing => self.server.identifying(&self.ctx).await,
+            OnRecord::Neither | OnRecord::Refused => None,
+        };
+        assert_eq!(asked.is_some(), on_record == OnRecord::Nothing);
+        Administrator {
+            id: "jellyfin".to_owned(),
+            name: "Jellyfin".to_owned(),
+            setting: SETTING.to_owned(),
+            on_record,
+            asked,
+            ctx: self.ctx.clone(),
+            earlier: None,
+        }
+    }
+
+    /// The one finding over it.
+    async fn found(&self, on_record: OnRecord) -> Finding {
+        found(self.administrator(on_record).await).await
+    }
 }
 
 /// The one finding over `administrator`.
@@ -81,32 +115,45 @@ async fn no_administrator_is_no_finding() {
 /// media server is not asked again over it.
 #[tokio::test]
 async fn a_password_on_record_as_refused_fails_with_the_way_back() {
-    let (asked, http) = answering(Answer::reply(200, "[]")).await;
+    for on_record in [OnRecord::Neither, OnRecord::Refused] {
+        let machine = Machine::answering("administrator-on-record", vec![Answer::reply(200, "[]")]);
 
-    let finding = found(administrator(true, asked)).await;
+        let finding = machine.found(on_record).await;
 
-    assert_eq!(finding.check, "credentials.jellyfin");
-    assert!(names_the_way_back(&finding), "{finding:?}");
-    assert!(
-        !http.asked_for(media::identity("household")),
-        "{:?}",
-        http.requests()
-    );
+        assert_eq!(finding.check, "credentials.jellyfin");
+        assert!(names_the_way_back(&finding), "{finding:?}");
+        assert_eq!(
+            format!("{finding:?}").contains("lemonfiber doctor asks it again"),
+            on_record == OnRecord::Refused
+        );
+        assert!(
+            machine.http.requests().is_empty(),
+            "{:?}",
+            machine.http.requests()
+        );
+    }
 }
 
 /// A media server that refuses the password held fails the same way, one that takes it
 /// passes, and one that does not say leaves it unproven.
 #[tokio::test]
 async fn the_password_held_is_proven_by_asking_as_the_administrator() {
-    let (refusing, _) = answering(media::refused(Kind::Unauthorised)).await;
-    let (taking, _) = answering(Answer::reply(200, "[]")).await;
-    let (silent, _) = answering(media::refused(Kind::Unavailable)).await;
-    assert!(refusing.is_some() && taking.is_some() && silent.is_some());
+    let refusing = Machine::answering(
+        "administrator-refusing",
+        vec![media::refused(Kind::Unauthorised)],
+    );
+    let taking = Machine::answering("administrator-taking", vec![Answer::reply(200, "[]")]);
+    let silent = Machine::answering(
+        "administrator-silent",
+        vec![media::refused(Kind::Unavailable)],
+    );
 
-    let refused = found(administrator(false, refusing)).await;
-    let taken = found(administrator(false, taking)).await;
-    let unsaid = found(administrator(false, silent)).await;
-    let unasked = found(administrator(false, None)).await;
+    let refused = refusing.found(OnRecord::Nothing).await;
+    let taken = taking.found(OnRecord::Nothing).await;
+    let unsaid = silent.found(OnRecord::Nothing).await;
+    let mut unreached = silent.administrator(OnRecord::Nothing).await;
+    unreached.asked = None;
+    let unasked = found(unreached).await;
 
     assert!(names_the_way_back(&refused), "{refused:?}");
     assert!(matches!(taken.verdict, Verdict::Pass { .. }), "{taken:?}");
@@ -118,4 +165,35 @@ async fn the_password_held_is_proven_by_asking_as_the_administrator() {
         matches!(unasked.verdict, Verdict::Skipped { .. }),
         "{unasked:?}"
     );
+}
+
+/// **A refusal is kept with the password it is about**, until the server takes that
+/// password or another is recorded.
+#[tokio::test]
+async fn a_refusal_is_kept_until_the_password_is_taken_or_replaced() {
+    let machine = Machine::answering(
+        "administrator-remembered",
+        vec![
+            media::refused(Kind::Unauthorised),
+            Answer::reply(200, "[]"),
+            media::refused(Kind::Unauthorised),
+        ],
+    );
+    assert!(!last_refused(&machine.ctx, SETTING));
+
+    let _ = machine.found(OnRecord::Nothing).await;
+    assert!(last_refused(&machine.ctx, SETTING));
+
+    let _ = machine.found(OnRecord::Nothing).await;
+    assert!(!last_refused(&machine.ctx, SETTING), "the server takes it");
+
+    let _ = machine.found(OnRecord::Nothing).await;
+    assert!(last_refused(&machine.ctx, SETTING));
+    let replaced = record_secret(
+        &machine.ctx,
+        SETTING,
+        "another",
+        crate::app::credentials::OPERATION,
+    );
+    assert!(replaced.is_ok() && !last_refused(&machine.ctx, SETTING));
 }

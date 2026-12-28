@@ -131,6 +131,9 @@ pub struct Ctx {
     /// silently — so the surface answers, and today it answers with what it can
     /// see until the engine adapter can tell it the rest.
     pub environment: Environment,
+    /// Whether a surface asks this by itself, as a page read again and again does, rather
+    /// than somebody asking for it now.
+    pub by_itself: bool,
     /// Where this run keeps archives, and what writes them.
     ///
     /// Optional because where lemonfiber's own files live is the surface's answer
@@ -240,6 +243,7 @@ impl Ctx {
             stack,
             settings,
             around: None,
+            by_itself: false,
             environment,
             // Nowhere, until a surface says where. Resolving the configuration
             // home means asking the operating system, which is the surface's
@@ -423,6 +427,13 @@ impl Ctx {
     #[must_use]
     pub fn with_narrator(mut self, narrator: Arc<dyn Narrator>) -> Self {
         self.narrator = narrator;
+        self
+    }
+
+    /// The same context, asked by a surface by itself rather than by somebody now.
+    #[must_use]
+    pub const fn by_itself(mut self) -> Self {
+        self.by_itself = true;
         self
     }
 

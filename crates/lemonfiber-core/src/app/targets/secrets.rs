@@ -201,11 +201,29 @@ pub(crate) fn refused_since(ctx: &Ctx, replacing: &str, key: &str) -> bool {
         .refused_since(&replacing, &key)
 }
 
-/// Note that the service took neither the credential recorded for `replacing` nor the one
-/// it replaces. Best effort: where it cannot be noted, the next command asks once more.
-pub(crate) fn refused_now(ctx: &Ctx, replacing: &str) {
-    if let (Some(secrets), Some(name)) = (crate::settings::secrets_at(ctx), held_as(replacing)) {
+/// Note that the service refused the credential recorded for `key`: for a replacement, that
+/// it took neither it nor the one it replaces. Best effort: where it cannot be noted, it is
+/// asked once more.
+pub(crate) fn refused_now(ctx: &Ctx, key: &str) {
+    if let (Some(secrets), Some(name)) = (crate::settings::secrets_at(ctx), held_as(key)) {
         let _ = crate::settings::refused(&secrets, &name, ctx.seconds());
+    }
+}
+
+/// Whether the service refused the credential recorded for `key` when it was last asked,
+/// and none was recorded since.
+pub(crate) fn last_refused(ctx: &Ctx, key: &str) -> bool {
+    held_as(key).is_some_and(|name| crate::settings::Stores::of(ctx).secrets.is_refused(&name))
+}
+
+/// Note that the service takes the credential recorded for `key`, where it refused it when
+/// it was last asked.
+pub(crate) fn taken_now(ctx: &Ctx, key: &str) {
+    if !last_refused(ctx, key) {
+        return;
+    }
+    if let (Some(secrets), Some(name)) = (crate::settings::secrets_at(ctx), held_as(key)) {
+        let _ = crate::settings::taken(&secrets, &name);
     }
 }
 
