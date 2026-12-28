@@ -1,6 +1,7 @@
 //! A stack the last release set up and runs, carried on by this build: everything keeps
 //! working at the copies the release installed, and an update of the stack then brings every
-//! plugin to this build's copy. How the stack stands otherwise is [`super::standing`]'s to
+//! plugin to this build's copy, after which each container is on its networks alone and a
+//! second start changes nothing. How a stack stands otherwise is [`super::standing`]'s to
 //! hold.
 //!
 //! The release's own stack is held to running and answering first, so what is wrong with it
@@ -22,8 +23,8 @@ use fronted::routes_left;
 use super::core::{Core, Ran};
 use super::guarding::docker;
 use super::standing::{
-    answers, at, containers, documents, fronted_again, listed, port_of, published, running, since,
-    Going, DOOR, FENCE, SETTLES_WITHIN, WAITING,
+    answers, at, containers, documents, fronted_again, listed, on_its_networks, port_of, published,
+    running, since, started_again, Going, DOOR, FENCE, SETTLES_WITHIN, WAITING,
 };
 use super::{household_answered, ports_held, started_by, step, waited, USENET};
 
@@ -318,6 +319,7 @@ pub fn run(release: &Path, root: &Path) {
     let updated = running("this build, updated", left_out);
     println!("The update created {:?} again.", created(&after, &updated));
     kept_whole(&after, &updated);
+    on_its_networks(&updated);
     fronted_again(&core, root);
     household_answered(&core, &FORMS, &[]);
     let fails = failing(&core);
@@ -325,6 +327,7 @@ pub fn run(release: &Path, root: &Path) {
     let broken: Vec<_> = fails.difference(&failed).collect();
     assert!(broken.is_empty(), "the update broke {broken:?}");
 
+    started_again(&core, root, &UP);
     assert!(
         behind(&core.run(&["update", "stack"], ""), "/data/moves").is_empty(),
         "a plugin is still behind"

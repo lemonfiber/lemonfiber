@@ -44,7 +44,7 @@ const IN_PLACE: [&str; 2] = ["restarted", "already-wired"];
 /// What the id of the fence of a service ends with after the service's.
 pub(super) const FENCE: &str = "-fence";
 
-/// The service a run is going of while the stack is updated.
+/// The service a run is going of while an operation needs the files still.
 const ONCE: &str = "tidying";
 
 /// The container that run goes in.
@@ -250,7 +250,7 @@ fn joined(container: &Value) -> Result<BTreeMap<String, BTreeSet<String>>, Strin
 /// # Panics
 ///
 /// Where one misses a network or stands on one more, naming each service with both.
-fn on_its_networks(held: &BTreeMap<String, Value>) {
+pub(super) fn on_its_networks(held: &BTreeMap<String, Value>) {
     let written = held
         .get(&format!("{DOOR}{FENCE}"))
         .ok_or_else(|| format!("no fence of {DOOR}"))
@@ -368,7 +368,7 @@ fn stands(container: &Value) -> String {
 ///
 /// Where one was created or started again, with what the project and the engine say of it
 /// before and after.
-fn started_again(core: &Core, root: &Path, up: &[&str]) {
+pub(super) fn started_again(core: &Core, root: &Path, up: &[&str]) {
     let first = running(OURS, None);
     let before: BTreeMap<&String, [String; 2]> = first
         .keys()
