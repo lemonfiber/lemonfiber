@@ -109,7 +109,7 @@ _, said, _ = must("the invited is invited", run(["invite", INVITED], quiet=True)
 join = next((n["join"] for n in walk(said) if isinstance(n, dict) and n.get("join")), "")
 claim = (re.search(r"[?&]claim=([^&]+)", join) or [None, None])[1]
 seen("the invitation carries a claim token", bool(claim) or [n.get("unjoinable") for n in walk(said) if isinstance(n, dict) and n.get("unjoinable")])
-must("the borrower installs", agreed(["plugin", "install", str(pathlib.Path("probe/borrower").resolve())]))
+code, said, printed = agreed(["plugin", "install", str(pathlib.Path("probe/borrower").resolve())]); held("the borrower installs", code == 0, told(said, printed))
 given = grants(); print(json.dumps(given), flush=True)
 held("the borrower holds a grant", any(one.get("state") == "granted" for one in given)); seen("the borrower's container before the backup", borrowed())
 seen("the operator's first password before the backup", operator(OLD)); closed(ui)
@@ -127,7 +127,7 @@ held("the removed member is refused", signed(at, GONE, WORDS[GONE])[0] != 200); 
 for one in grants():
     if one.get("state") == "granted":
         named = one.get("setting") or one.get("credential") or one.get("name")
-        must("the grant is ended", agreed(["credentials", "revoke", "borrower", named]))
+        code, said, printed = agreed(["credentials", "revoke", "borrower", named]); held("the grant is ended", code == 0, told(said, printed))
 print(json.dumps(grants()), flush=True); seen("the borrower's container after the revoke", borrowed())
 closed(console(NEW)); ui = console()
 held("the new password signs in and the first does not", operator(NEW) == 200 and operator(OLD) != 200)

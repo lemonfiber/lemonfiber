@@ -23,6 +23,7 @@ memory_mib  = 50
 reaches     = ""
 asks_for    = "Nothing."
 user_mode   = "puid-env"
+provides    = ["borrower:holds-a-key"]
 
 [service.env]
 UN_WEBSERVER_METRICS     = "true"
@@ -32,6 +33,7 @@ BORROWED                 = { secret = "curator" }
 [[secret]]
 id  = "curator"
 of  = "sonarr"
+for = "borrower:holds-a-key"
 why = "Holds the curator's key, so that ending the grant can be seen"
 
 [[proof]]
