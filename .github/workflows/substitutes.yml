@@ -321,6 +321,7 @@ jobs:
               --expression 's/^(port +=) 4533$/\1 4534/' "${manifest}"
             test "$(grep --count --extended-regexp '^id += "songs(-adapter)?"$' "${manifest}")" = 3
             grep --extended-regexp '^port += 4534$' "${manifest}"
+            mv ".undo/${release}/config/navidrome" ".undo/${release}/config/songs"
           done
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         if: env.RUNS == 'true'
