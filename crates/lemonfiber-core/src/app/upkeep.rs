@@ -15,7 +15,7 @@ use crate::model::UpdateReport;
 
 use super::command::BandwidthAsked;
 use super::ctx::Wakes;
-use super::watcher::checking::checked_in;
+use super::hosting::waking::reason;
 use super::watcher::covering::UPKEEP;
 use super::Ctx;
 
@@ -38,27 +38,29 @@ pub struct UpkeepReport {
     pub rehearsed: bool,
 }
 
-/// Wake every `interval`, keeping what each look learns and checking in after it.
+/// Wake every `interval`, keeping what each look learns and checking in after one that
+/// learned it.
 ///
 /// A rehearsal looks once and does not wait, because what it is asked is what a wake
 /// would keep and not what will happen in an hour. Nothing else ends it.
 pub(crate) async fn upkeep(ctx: &Ctx, interval: Duration) -> UpkeepReport {
     if ctx.dry_run {
-        return woken(ctx).await;
+        return woken(ctx).await.0;
     }
-    let mut wakes = Wakes::of(ctx);
+    let mut wakes = Wakes::of(ctx, UPKEEP).await;
     loop {
         if let Some(now) = wakes.next().await {
-            drop(woken(&now).await);
-            checked_in(&now, UPKEEP).await;
+            let (_, why) = woken(&now).await;
+            wakes.came_to(&now, why).await;
         }
         tokio::time::sleep(interval).await;
     }
 }
 
-/// One look: the line read as a run that asked nothing reads it, and the update check.
-async fn woken(ctx: &Ctx) -> UpkeepReport {
-    let (line, unread) =
+/// One look: the line read as a run that asked nothing reads it, and the update check. With
+/// it, why it came to nothing where the line could not be read.
+async fn woken(ctx: &Ctx) -> (UpkeepReport, Option<&'static str>) {
+    let (line, unread, why) =
         match crate::bandwidth::run::bandwidth(ctx, &BandwidthAsked::default()).await {
             Ok(sharing) => (
                 Some(Sharing {
@@ -66,14 +68,19 @@ async fn woken(ctx: &Ctx) -> UpkeepReport {
                     ..sharing
                 }),
                 None,
+                None,
             ),
-            Err(problem) => (None, Some(problem.summary)),
+            Err(problem) => {
+                let why = reason(&problem);
+                (None, Some(problem.summary), Some(why))
+            }
         };
     crate::automations::cleanup_pressed(ctx).await;
-    UpkeepReport {
+    let report = UpkeepReport {
         line,
         unread,
         update: crate::self_update::run::standing(ctx, None).await,
         rehearsed: ctx.dry_run,
-    }
+    };
+    (report, why)
 }

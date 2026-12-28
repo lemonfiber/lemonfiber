@@ -158,7 +158,8 @@ async fn waited(
 }
 
 /// What to say where the engine never turned up.
-const ENGINE_NEVER_CAME: &str = "the container engine never answered, so nothing could be started";
+pub(crate) const ENGINE_NEVER_CAME: &str =
+    "the container engine never answered, so nothing could be started";
 
 /// What to say where Compose ran and would not bring the stack up.
 const COMPOSE_REFUSED: &str = "the stack would not start";

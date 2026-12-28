@@ -3,6 +3,7 @@
 //! One binary rather than one per file: each file is a module here, so the
 //! suite links once and the shared fakes are compiled once.
 
+mod a_hung_job_is_started_again;
 mod a_phone_handed_over;
 mod a_reset_is_an_invitation;
 mod a_restart_claims_only_what_it_first_starts;
