@@ -32,7 +32,7 @@ pub use certified::{Certificate, MOST_NAMES};
 pub use checked::{Checked, Checking, INTERVAL_S, RETRIES, RUN_S, START_S};
 pub use described::{draws_nothing, undescribed, LONGEST_DESCRIPTION};
 pub use metered::{is_series_name, Metrics};
-pub use named::{is_icon, is_label, is_picture, no_icon};
+pub use named::{is_icon, is_label, is_picture, no_picture};
 use paths::target;
 pub use paths::{holds_pictures, is_plain, is_source, is_target, lies_inside, shares_a_source};
 pub use paths::{PICTURES, PICTURES_OWED};

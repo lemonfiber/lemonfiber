@@ -32,7 +32,7 @@ fn curators(
     plugin
         .services
         .iter_mut()
-        .filter(|placed| placed.speaks.iter().any(|one| one == "library.curate@1"))
+        .filter(|placed| lemonfiber_contract::speaks(&placed.speaks, "library.curate", 1))
 }
 
 /// A context over `http` asking `adapted`, the television curator's minted key kept, with

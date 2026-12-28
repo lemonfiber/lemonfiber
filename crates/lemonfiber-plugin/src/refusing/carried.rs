@@ -58,7 +58,7 @@ pub fn is_plugin_id(text: &str) -> bool {
             .all(|letter| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-')
 }
 
-use lemonfiber_manifest::container::no_icon;
+use lemonfiber_manifest::container::no_picture;
 pub use lemonfiber_manifest::container::{is_icon, is_label};
 
 /// Whether `text` is a registry path as a registry reads one, with no tag and no
@@ -251,7 +251,7 @@ pub(super) fn carried(manifest: &Manifest, found: &mut Vec<Violation>) {
             prose(&at, description, found);
         }
         if let Some(icon) = &wiring.dashboard_icon {
-            found.extend(no_icon(icon).map(|message| Violation {
+            found.extend(no_picture(icon).map(|message| Violation {
                 location: format!("{location}.dashboard_icon"),
                 message,
             }));
