@@ -1,5 +1,7 @@
 //! The household's address, asked as a household's own player asks it: at the address and
-//! port an invitation names, through the stack's guard, of the media server behind it.
+//! port the core names for watching, of the media server chosen, through the stack's guard
+//! where the server publishes to this machine alone and at its own port where it lets the
+//! household in itself.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -12,6 +14,9 @@ use crate::{root, strings, BUNDLED, SERVES};
 
 /// How long the media server may take to answer there.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(3 * 60);
+
+/// What the core calls the place the household watches at.
+const WATCHING: &str = "watching";
 
 /// How often a wait for it looks again.
 const LOOKING: Duration = Duration::from_secs(5);
@@ -141,6 +146,32 @@ impl Asked {
     }
 }
 
+/// Hold `core` to naming `at` as where the household watches, and as nowhere else.
+///
+/// # Panics
+///
+/// Where it names another address, or none.
+fn named(core: &Core, at: &str) {
+    let door = core.run(&["front-door"], "");
+    let data = door.said.get("data").cloned().unwrap_or_default();
+    let beside = data
+        .get("beside")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let watching: Vec<String> = std::iter::once(data)
+        .chain(beside)
+        .filter(|one| one.get("facing").and_then(serde_json::Value::as_str) == Some(WATCHING))
+        .filter_map(|one| Some(one.pointer("/address/url")?.as_str()?.to_owned()))
+        .collect();
+    assert_eq!(
+        watching,
+        [at],
+        "where the household watches:\n{}",
+        door.printed
+    );
+}
+
 impl Behind {
     /// The media server behind the guard of the stack `core` runs with `forms`, each
     /// substitute put in place checked out at one of `trees` or held by the bundle; nothing
@@ -206,6 +237,13 @@ impl Behind {
         let (Some(address), Some(port), Some(speaking), Some(tree), Some(behind)) = found else {
             return None;
         };
+        let lets_in = behind.get("bind").and_then(toml::Value::as_str) == Some("lan");
+        let own = behind
+            .get("port")
+            .and_then(toml::Value::as_integer)
+            .and_then(|port| u16::try_from(port).ok());
+        let port = own.filter(|_| lets_in).unwrap_or(port);
+        named(core, &format!("http://{address}:{port}"));
         let answers = answered_anybody(&tree, &behind);
         assert!(!answers.is_empty(), "{behind:?} says nothing to anybody");
         Some(Self {
