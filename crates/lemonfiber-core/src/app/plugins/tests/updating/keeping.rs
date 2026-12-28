@@ -248,6 +248,7 @@ async fn a_version_that_cannot_be_kept_whole_is_not_kept_at_all() {
     assert_eq!(kept(&ctx), Vec::<String>::new());
 
     let _ = std::fs::remove_dir_all(root(&ctx));
+    let _ = root(&ctx).parent().map(std::fs::create_dir_all);
     assert!(std::fs::write(root(&ctx), "in the way").is_ok());
     assert!(aside::alone(&ctx, "komga").is_err());
 

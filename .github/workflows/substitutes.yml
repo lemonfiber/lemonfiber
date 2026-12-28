@@ -304,7 +304,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lemonfiber-plugins/navidrome
-          ref: 4a629062a43816d1932d4a2419b462be33501725
+          ref: eae0779a32cb780144e6ff913b8e898a201a57d6
           path: .undo/later
           persist-credentials: false
       # The build carries this plugin and runs it in the same stack, so each checkout is given
@@ -318,9 +318,11 @@ jobs:
             sed --in-place --regexp-extended \
               --expression 's/"navidrome(-adapter)?"/"songs\1"/' \
               --expression '/^replaces +=/d' \
-              --expression 's/^(port +=) 4533$/\1 4534/' "${manifest}"
+              --expression 's/^(port +=) 4533$/\1 4534/' \
+              --expression 's|^fronts +=.*$|&\nargs = ["--upstream", "http://songs:4533"]|' "${manifest}"
             test "$(grep --count --extended-regexp '^id += "songs(-adapter)?"$' "${manifest}")" = 3
             grep --extended-regexp '^port += 4534$' "${manifest}"
+            grep --fixed-strings 'args = ["--upstream", "http://songs:4533"]' "${manifest}"
             mv ".undo/${release}/config/navidrome" ".undo/${release}/config/songs"
           done
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable

@@ -44,7 +44,8 @@ fn unwhole(account: &Update) -> String {
 /// stays stopped.
 fn kept_out(change: &Change, account: &Update, shut: &[String]) -> Problem {
     let plugin = &account.plugin;
-    let start: String = shut.iter().map(|one| format!(" --service {one}")).collect();
+    let named = shut.iter().flat_map(|one| ["--service", one.as_str()]);
+    let start: Vec<&str> = [crate::PRODUCT, "up"].into_iter().chain(named).collect();
     Problem::new(
         CANNOT_SUCCEED,
         format!(
@@ -65,7 +66,7 @@ fn kept_out(change: &Change, account: &Update, shut: &[String]) -> Problem {
              its data back first, in which nobody removed is, and starts nothing while it cannot",
             account.from
         ))
-        .with_detail(format!("{} up{start}", crate::PRODUCT)),
+        .with_detail(start.join(" ")),
     )
     .with_detail(account.stopped.clone().unwrap_or_default())
 }

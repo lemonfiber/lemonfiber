@@ -61,12 +61,12 @@ pub fn run(root: &Path, (earlier, later): (&Path, &Path)) {
         return;
     };
     let install = ["plugin", "install", &earlier.to_string_lossy()];
-    step(&core.approved(&install), "install");
+    held_to(&core.approved(&install), "install");
     store(&core, STORED[0]);
     let before = held(&core);
 
     let update = ["plugin", "update", PLUGIN, &later.to_string_lossy()];
-    step(&core.approved(&update), "update");
+    held_to(&core.approved(&update), "update");
     store(&core, STORED[1]);
     let after = held(&core);
     assert_ne!(before.image, after.image);
@@ -88,6 +88,31 @@ pub fn run(root: &Path, (earlier, later): (&Path, &Path)) {
         "the undo undone",
     );
     assert_eq!(held(&core), after);
+}
+
+/// Hold `ran` to having succeeded.
+///
+/// # Panics
+///
+/// Where it did not, with what each proof and check came to and what was put back.
+fn held_to(ran: &super::core::Ran, what: &str) {
+    let said: Vec<String> = [
+        "/data/update/stopped",
+        "/data/update/restored",
+        "/data/update/install/proofs",
+        "/data/update/install/verified/broke",
+        "/data/update/install/reversed/left",
+        "/data/install/proofs",
+        "/data/install/verified/broke",
+        "/data/install/reversed/left",
+    ]
+    .iter()
+    .flat_map(|at| {
+        super::upgrading::documents(ran)
+            .filter_map(move |said| Some(format!("{at}: {}", said.pointer(at)?)))
+    })
+    .collect();
+    assert!(ran.succeeded, "{what} did not hold:\n{}", said.join("\n"));
 }
 
 /// Where the service keeps its data.

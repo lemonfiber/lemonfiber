@@ -211,7 +211,10 @@ fn what_leads_the_household_on_is_every_service_of_the_plugin_that_does() {
     let found = super::leading(&manifest, &[proxy, other]);
 
     let brought = ["caddy", "caddy-adapter"].map(str::to_owned);
-    assert_eq!(found, own.into_iter().chain(brought).collect::<Vec<_>>());
+    let mut expected: Vec<String> = own.into_iter().chain(brought).collect();
+    expected.sort();
+    expected.dedup();
+    assert_eq!(found, expected);
 }
 
 #[tokio::test(start_paused = true)]

@@ -1,6 +1,7 @@
 //! An update undone after the key it did not touch was replaced: the data comes back with the
 //! key of then, and is given the one held now.
 
+use super::super::speaking::{released_at, UPSTREAM};
 use super::replacing::{installed, rotating, settled, starting_of};
 use super::*;
 use crate::app::putting_back::undo;
@@ -25,10 +26,11 @@ fn moved_on(manifest: &str) -> String {
         .replace(PINNED, REPINNED)
 }
 
-/// The machine updated, its key replaced since, with the key of before the update and the
-/// update's stamp.
+/// The machine updated, its key replaced since, its adapter then answering as the one of
+/// before the update does, with the key of before it and its stamp.
 async fn replaced_since(name: &str) -> (Ctx, String, Option<Instant>) {
-    let (mut ctx, before) = installed(name).await;
+    let (ctx, before) = installed(name).await;
+    let mut ctx = ctx.with_http(released_at(REPINNED));
     let done = update(updating(&ctx, &following(&format!("{name}-next"))).await);
     assert!(
         done.as_ref().is_some_and(|one| one.install.recorded),
@@ -41,7 +43,7 @@ async fn replaced_since(name: &str) -> (Ctx, String, Option<Instant>) {
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
     let _ = rotating(&ctx).await;
     assert_ne!(minted(&ctx), Some(before.clone()));
-    (ctx, before, at)
+    (ctx.with_http(released_at(UPSTREAM)), before, at)
 }
 
 #[tokio::test(start_paused = true)]
@@ -102,6 +104,7 @@ async fn a_restored_file_the_key_cannot_be_written_into_puts_the_newer_version_b
 async fn a_key_the_newer_version_no_longer_has_is_held_until_the_older_one_goes() {
     let name = "returning-dropped";
     let (ctx, key) = installed(name).await;
+    let ctx = ctx.with_http(released_at(REPINNED));
     let next = source("returning-dropped-next", &moved_on(&speaking()));
     let done = update(updating(&ctx, &next).await);
     assert_eq!(done.map(|one| one.install.recorded), Some(true));

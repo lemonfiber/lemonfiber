@@ -1,6 +1,7 @@
 //! Removing again whoever was removed since the data coming back was copied, before the
 //! household can reach the service that holds the accounts.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -61,7 +62,7 @@ pub(super) async fn withdrawn(
 }
 
 /// Each service that leads the household to another: of the stack's own, and every service
-/// of a plugin one of whose services does.
+/// of a plugin one of whose services does, each once.
 fn leading(manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
     let leads = |provides: &[String]| provides.iter().any(|one| LEADING.contains(&one.as_str()));
     let own = manifest.services.iter().filter(|one| leads(&one.provides));
@@ -71,6 +72,8 @@ fn leading(manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
         .flat_map(|one| &one.services);
     own.map(|one| one.id.clone())
         .chain(brought.map(|placed| placed.service.clone()))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
         .collect()
 }
 
