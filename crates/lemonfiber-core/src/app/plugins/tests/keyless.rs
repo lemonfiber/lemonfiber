@@ -35,7 +35,7 @@ async fn installed(name: &str) -> (Ctx, String) {
         &[(TELLING, "127.0.0.1", 8080)],
         r#"["media.serve@1"]"#,
     )
-    .with_random(Arc::new(Chance::cycling()));
+    .with_random(Arc::new(Chance::turning(1)));
     assert_eq!(
         counted(installing(&ctx, &source(name, &speaking())).await),
         Some(1)
@@ -306,7 +306,7 @@ async fn an_undone_update_that_is_turned_back_says_which_service_is_without_its_
         &[(TELLING, "127.0.0.1", 8080)],
         r#"["media.serve@1"]"#,
     )
-    .with_random(Arc::new(Chance::cycling()));
+    .with_random(Arc::new(Chance::turning(1)));
     assert_eq!(
         counted(installing(&ctx, &source("keyless-turned-back", PROVING)).await),
         Some(1)

@@ -24,6 +24,10 @@ fn machine(tag: &str) -> Ctx {
     ctx.settings.companion = Some(project.to_path_buf());
     ctx.settings.events_address = Some("https://lemonfiber.example:8471".to_owned());
     recorded(&ctx, contracted(PLUGIN, RENDERER, render::CAPABILITY));
+    let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+    let key = crate::plugin::key_file(&directory, RENDERER);
+    assert!(std::fs::create_dir_all(key.parent().unwrap_or(&key)).is_ok());
+    assert!(std::fs::write(&key, crate::test_support::CONTRACTED_KEY).is_ok());
     ctx.holding(project)
 }
 
