@@ -807,3 +807,122 @@ async fn a_service_holding_no_other_in_its_network_is_named_alone() {
 
     assert_eq!(all, named);
 }
+
+/// The project with `client` inside the network of `guard`, which is on `a` and `b` and keeps
+/// a firewall there where `granted` gives it the capability, beside `tv` on `b`.
+fn guarded(granted: &str) -> String {
+    format!(
+        "\
+services:
+  guard:
+    image: guard:1
+{granted}    networks: [a, b]
+  client:
+    image: client:1
+    network_mode: service:guard
+    depends_on: [guard]
+  tv:
+    image: tv:1
+    networks: [b]
+networks:
+  a:
+    name: lemonfiber_a
+    external: true
+  b:
+    name: lemonfiber_b
+    external: true
+"
+    )
+}
+
+/// What a start of `start` ran in the project `document` whose guard is on the networks `on`
+/// alone, during a start still installing where `installing`, and what it joined.
+async fn walled(
+    name: &str,
+    document: &str,
+    (on, start, installing): (&[&str], &str, bool),
+) -> (Vec<Vec<String>>, Vec<String>) {
+    let first = digested(&format!("walled-{name}-first"), document).await;
+    let networks = Networked::holding(&[("lemonfiber", "a"), ("lemonfiber", "b")]);
+    let running: [Running<'_>; 2] = [
+        ("guard", of(&first, "guard"), on),
+        ("client", of(&first, "client"), &[]),
+    ];
+    let runner = obeying();
+    let mut ctx = machine(
+        &format!("walled-{name}"),
+        document,
+        &running,
+        (&networks, &runner),
+    );
+    if installing {
+        ctx = ctx.expecting(vec![crate::test_support::an_installed("more", Vec::new())]);
+    }
+    let ran = renewed(&ctx, &[start], &[], &runner).await;
+    (ran, networks.joined())
+}
+
+/// Whether `ran` takes the guard away with what runs inside it.
+fn taken(ran: &[Vec<String>]) -> bool {
+    ran.iter().any(|argv| {
+        ["rm", "guard", "client"]
+            .iter()
+            .all(|word| argv.iter().any(|said| said == word))
+    })
+}
+
+const GRANTED: &str = "    cap_add: [NET_ADMIN]\n";
+
+/// A guard keeping a firewall for what runs inside it is created again with it where the
+/// project puts it on another network, whether or not the start reaches it, and is never only
+/// joined to one; one already on every network of its own is left.
+#[tokio::test]
+async fn a_guard_put_on_another_network_is_created_again_with_what_runs_inside_it() {
+    let one: &[&str] = &["lemonfiber_a"];
+    let both: &[&str] = &["lemonfiber_a", "lemonfiber_b"];
+    for (name, on, start, created) in [
+        ("beside", one, "tv", true),
+        ("reached", one, "client", true),
+        ("whole", both, "client", false),
+    ] {
+        let (ran, joined) = walled(name, &guarded(GRANTED), (on, start, false)).await;
+
+        assert_eq!(taken(&ran), created, "{name}: {ran:?}");
+        assert!(
+            !joined.iter().any(|one| one.contains("id-guard")),
+            "{name}: {joined:?}"
+        );
+    }
+}
+
+/// A host keeping no firewall joins a network where it runs, as any service does.
+#[tokio::test]
+async fn a_host_keeping_no_firewall_joins_another_network_where_it_runs() {
+    let (ran, joined) = walled("plain", &guarded(""), (&["lemonfiber_a"], "client", false)).await;
+
+    assert!(!taken(&ran), "{ran:?}");
+    assert!(
+        joined
+            .iter()
+            .any(|one| one.starts_with("+lemonfiber_b id-guard")),
+        "{joined:?}"
+    );
+}
+
+/// While a start installs one part after the other, a guard waits for the last of them, so its
+/// tunnel is rebuilt once.
+#[tokio::test]
+async fn a_guard_is_left_as_it_is_while_a_start_still_installs() {
+    let (ran, joined) = walled(
+        "installing",
+        &guarded(GRANTED),
+        (&["lemonfiber_a"], "client", true),
+    )
+    .await;
+
+    assert!(!taken(&ran), "{ran:?}");
+    assert!(
+        !joined.iter().any(|one| one.contains("id-guard")),
+        "{joined:?}"
+    );
+}

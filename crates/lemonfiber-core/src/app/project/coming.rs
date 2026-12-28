@@ -19,6 +19,12 @@ impl Ctx {
         self.coming = Arc::new(parts);
         self
     }
+
+    /// Whether this run still installs parts, one after the other.
+    #[must_use]
+    pub(crate) fn installs_more(&self) -> bool {
+        !self.coming.is_empty()
+    }
 }
 
 /// Where the project places every service and network once each part `ctx` installs is
