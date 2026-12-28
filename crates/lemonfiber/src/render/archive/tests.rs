@@ -247,6 +247,7 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
         scope: Scope::WholeStack,
         from_version: "0.7.0".to_owned(),
         relocated: None,
+        set_aside: Vec::new(),
     };
     for done in [None, Some(restored)] {
         for (there, words) in [
