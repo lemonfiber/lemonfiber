@@ -156,6 +156,14 @@ async fn a_version_a_service_moves_to_is_said_of_its_plugin_and_not_of_the_stack
     .await;
 
     let read = reading(&ctx, offered(&ctx).await).await;
+    let walked_back = |read: &[crate::update::run::moving::Read]| -> Vec<bool> {
+        let steps = read.iter().flat_map(|one| &one.changes);
+        steps.map(|step| !step.irreversible).collect()
+    };
+    assert_eq!(walked_back(&read), vec![true]);
+    crate::test_support::settings_recorded(&ctx, &[("LEMONFIBER_PLUGIN_UNDO_DAYS", "0")]);
+    let unkept = reading(&ctx, offered(&ctx).await).await;
+    assert_eq!(walked_back(&unkept), vec![false]);
     let steps: Vec<(String, String)> = read
         .iter()
         .flat_map(|one| &one.changes)

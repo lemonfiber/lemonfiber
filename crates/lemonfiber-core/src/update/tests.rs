@@ -45,6 +45,39 @@ fn the_step_says_it_cannot_be_walked_back_before_it_is_taken() {
     assert!(said.contains("not possible"), "{said}");
 }
 
+/// A step an update of a plugin takes says how long undoing it walks it back, and one that
+/// is refused, or of an update that keeps nothing, reads as it did.
+#[test]
+fn a_step_whose_earlier_version_is_kept_says_for_how_long() {
+    let said = |days: Option<u32>| {
+        moving("4.0.15", "4.1.0")
+            .map(|one| one.undoable_for(days))
+            .map(|one| (one.irreversible, one.because))
+            .unwrap_or_default()
+    };
+    for (days, how_long) in [
+        (None, "for as long as the history holds the update"),
+        (Some(1), "for 1 day,"),
+        (Some(30), "for 30 days,"),
+    ] {
+        let (irreversible, because) = said(days);
+        assert!(!irreversible, "{because}");
+        assert!(
+            because.contains("4.0.15 is kept with its data"),
+            "{because}"
+        );
+        assert!(because.contains(how_long), "{because}");
+    }
+    let (irreversible, because) = said(Some(0));
+    assert!(
+        irreversible && because.contains("not possible"),
+        "{because}"
+    );
+
+    let refused = moving("4.1.0", "4.0.15");
+    assert_eq!(refused.clone().map(|one| one.undoable_for(None)), refused);
+}
+
 #[test]
 fn a_pin_older_than_what_is_running_is_refused_rather_than_attempted() {
     let change = moving("4.1.0", "4.0.15");

@@ -1,4 +1,4 @@
-use super::{held, taken, updates, Read, UNRECORDED};
+use super::{held, stepped, taken, updates, Read, UNRECORDED};
 use crate::app::plugins::MoveOffered;
 use crate::doctor::{Category, Finding, Verdict};
 use crate::plugin::{Changed, Restored, Update, Verification};
@@ -98,6 +98,27 @@ async fn an_update_to_an_earlier_version_than_a_service_has_been_through_is_not_
     );
     assert!(!updates(&[reading("3.3.0")], &[]));
     assert!(updates(&[reading("3.5.0")], &[]));
+}
+
+/// An update of a plugin says it can be undone, and one of a guard, which stays on its
+/// plugin, does not.
+#[test]
+fn an_update_of_a_guard_is_no_step_an_undo_walks_back() {
+    let ctx = crate::test_support::a_context().build();
+    let at = |plugin: &str, tag: &str| {
+        let mut placed = crate::test_support::a_placed(plugin, &[], None);
+        tag.clone_into(&mut placed.tag);
+        crate::test_support::an_installed(plugin, vec![placed])
+    };
+    let irreversible = |plugin: &str| -> Vec<bool> {
+        stepped(&ctx, &at(plugin, "1.0.0"), &at(plugin, "2.0.0"))
+            .iter()
+            .map(|step| step.irreversible)
+            .collect()
+    };
+
+    assert_eq!(irreversible("komga"), vec![false]);
+    assert_eq!(irreversible("decline"), vec![true]);
 }
 
 /// An install that was taken back names each check of the stack's it broke.

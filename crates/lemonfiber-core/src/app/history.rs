@@ -9,8 +9,8 @@
 
 use crate::config::store::is_secret;
 use crate::journal::{horizon, Change, Kind};
-use crate::model::{ChangeReport, HistoryReport};
-use crate::rollback::{standing, together};
+use crate::model::{ChangeReport, HistoryReport, UndoneUpdate};
+use crate::rollback::{standing, together, Standing};
 
 use super::Ctx;
 
@@ -47,13 +47,18 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
         .enumerate()
         .map(|(at, change)| {
             let later = changes.get(at + 1..).unwrap_or_default();
-            told(
-                change,
-                super::recover::unseedable(ctx, changes, change)
-                    .or_else(|| super::plugins::going_back::standing(ctx, change))
-                    .unwrap_or_else(|| standing(change, later, &holds, &reads)),
-                together(changes, &change.operation, change.at).len(),
-            )
+            let update = super::plugins::going_back::undoable(ctx, changes, change);
+            let judged = super::recover::unseedable(ctx, changes, change)
+                .or_else(|| update.as_ref().map(kept_version))
+                .unwrap_or_else(|| standing(change, later, &holds, &reads));
+            ChangeReport {
+                update,
+                ..told(
+                    change,
+                    judged,
+                    together(changes, &change.operation, change.at).len(),
+                )
+            }
         })
         .collect();
     read.reverse();
@@ -62,6 +67,12 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
         changes: read,
         horizon: horizon(changes),
     })
+}
+
+/// How far an update of a plugin whose earlier version is kept goes back: with the data each
+/// service had, and without what it stored since.
+fn kept_version(update: &UndoneUpdate) -> Standing {
+    Standing::partly(&update.said().join("; "), None)
 }
 
 /// One change, as an operator reads it.
@@ -73,7 +84,7 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
 ///
 /// That it *had* a value before is still said, because that is what separates a
 /// setting being given one from a setting being changed, and neither is the value.
-fn told(change: &Change, standing: crate::rollback::Standing, alongside: usize) -> ChangeReport {
+fn told(change: &Change, standing: Standing, alongside: usize) -> ChangeReport {
     let (because, instead) = standing
         .refusal
         .map_or((None, None), |why| (Some(why.because), why.instead));
@@ -86,6 +97,7 @@ fn told(change: &Change, standing: crate::rollback::Standing, alongside: usize) 
         reversal: standing.reversal,
         because,
         instead,
+        update: None,
         alongside,
     }
 }

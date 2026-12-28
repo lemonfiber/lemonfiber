@@ -116,6 +116,32 @@ pub struct Change {
     pub because: String,
 }
 
+impl Change {
+    /// This step where an update of a plugin takes it, which keeps the version it is
+    /// standing on, with its data, for `days`, or for as long as the history holds the update
+    /// where no days are named: undoing the update walks it back. One refused, or of an
+    /// update that keeps nothing, stays as it is.
+    #[must_use]
+    pub(crate) fn undoable_for(self, days: Option<u32>) -> Self {
+        let kept = match days {
+            _ if self.refused => return self,
+            Some(0) => return self,
+            Some(1) => "for 1 day".to_owned(),
+            Some(days) => format!("for {days} days"),
+            None => "for as long as the history holds the update".to_owned(),
+        };
+        Self {
+            irreversible: false,
+            because: format!(
+                "{} may migrate its state on first start, so {} is kept with its data {kept}, \
+                 and undoing the update puts both back",
+                self.target, self.current
+            ),
+            ..self
+        }
+    }
+}
+
 /// What one service's update came to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "UpdateApplied")]

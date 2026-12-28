@@ -191,6 +191,18 @@ fn diagnosing() -> Vec<Outcome> {
             }],
             left: Vec::new(),
             noted: Vec::new(),
+            update: Some(lemonfiber_core::model::UndoneUpdate {
+                plugin: "navidrome".to_owned(),
+                from: "0.20.0".to_owned(),
+                to: "0.19.2".to_owned(),
+                services: vec![lemonfiber_core::model::UndoneService {
+                    service: "navidrome".to_owned(),
+                    goes_back_to: Some(lemonfiber_core::instant::Instant::from_seconds(
+                        1_709_287_200,
+                    )),
+                    accounts: false,
+                }],
+            }),
             rehearsed: false,
             ended: Vec::new(),
             given: Vec::new(),

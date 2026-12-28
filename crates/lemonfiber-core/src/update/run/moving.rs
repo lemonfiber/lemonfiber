@@ -91,7 +91,7 @@ async fn read_now(ctx: &Ctx, offered: MoveOffered) -> Read {
     if let Some(install) = installs.as_ref().ok().and_then(account) {
         taking = crate::plugin::taking(&install.would);
         asked = install.would.asked(&taking);
-        changes = was.map_or_else(Vec::new, |was| stepped(&was, &install.would));
+        changes = was.map_or_else(Vec::new, |was| stepped(ctx, &was, &install.would));
     }
     let (standing, approvals): (Vec<String>, Vec<String>) =
         asked.into_iter().partition(|one| before.contains(one));
@@ -118,8 +118,14 @@ fn installed(ctx: &Ctx, offered: &MoveOffered) -> Option<Installed> {
 }
 
 /// Each service `was` and `would` both hold that the update moves to another version of
-/// what it runs, but the adapters, which keep no state of their own.
-fn stepped(was: &Installed, would: &Installed) -> Vec<Change> {
+/// what it runs, but the adapters, which keep no state of their own. A step of an update
+/// that can be undone says so.
+fn stepped(ctx: &Ctx, was: &Installed, would: &Installed) -> Vec<Change> {
+    let days = if crate::app::plugins::guarding::guards(&would.plugin) {
+        Some(0)
+    } else {
+        crate::settings::plugin_undo_days(ctx)
+    };
     would
         .services
         .iter()
@@ -130,6 +136,7 @@ fn stepped(was: &Installed, would: &Installed) -> Vec<Change> {
                 .iter()
                 .find(|one| one.service == placed.service)?;
             crate::update::change(&placed.service, &before.tag, &placed.tag)
+                .map(|change| change.undoable_for(days))
         })
         .collect()
 }

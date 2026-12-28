@@ -17,6 +17,8 @@ use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::journal::{Action, Kind};
+use crate::model::{UndoneService, UndoneUpdate};
+use crate::rollback::Reversal as Reversible;
 
 /// What an operator reads of a refusal.
 fn why(refused: Option<Box<Problem>>) -> String {
@@ -60,6 +62,36 @@ fn image(ctx: &Ctx) -> String {
         .unwrap_or_default()
 }
 
+/// What undoing the update stamped `at` does with what the plugin keeps.
+fn put_back(at: Instant) -> UndoneUpdate {
+    UndoneUpdate {
+        plugin: "komga".to_owned(),
+        from: "1.3.0".to_owned(),
+        to: "1.2.0".to_owned(),
+        services: vec![UndoneService {
+            service: "komga".to_owned(),
+            goes_back_to: Some(at),
+            accounts: false,
+        }],
+    }
+}
+
+/// What the history says of the last update: how far it goes back, what undoing it does, and
+/// why it goes no further.
+fn told(ctx: &Ctx) -> Option<(Option<Reversible>, Option<UndoneUpdate>, String)> {
+    let report = crate::app::history::history(ctx).ok()?;
+    let at = last(ctx)?;
+    let row = report
+        .changes
+        .into_iter()
+        .find(|one| one.at == at && one.did.starts_with("moved from"))?;
+    Some((
+        Some(row.reversal),
+        row.update,
+        row.because.unwrap_or_default(),
+    ))
+}
+
 /// Each sentence `reversal` says beyond what went back.
 fn noted(reversal: &Reversal) -> String {
     reversal
@@ -88,7 +120,7 @@ async fn an_undone_update_brings_the_earlier_version_back_with_its_data_and_can_
             current: "1.3.0".to_owned(),
         }]
     );
-    assert!(noted(&back).contains("its data goes back to"), "{back:?}");
+    assert_eq!(back.update, first.map(put_back));
     assert!(noted(&back).contains("seed"), "{back:?}");
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
     assert!(document(&ctx).contains(PINNED) && !document(&ctx).contains(REPINNED));
@@ -111,11 +143,30 @@ async fn a_rehearsed_undo_says_what_becomes_of_the_data_and_the_history_does_too
     let back = undo(&ctx, last(&ctx)).await.unwrap_or_default();
 
     assert!(back.rehearsed);
-    assert!(noted(&back).contains("just before the update"), "{back:?}");
+    assert_eq!(back.update, last(&ctx).map(put_back));
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
-    let told = crate::app::history::history(&ctx).map(|one| crate::test_support::json(&one));
-    assert!(told.is_ok_and(|text| text.contains("just before the update")));
+    let (reversal, update, because) = told(&ctx).unwrap_or_default();
+    assert_eq!(reversal, Some(Reversible::Partial));
+    assert_eq!(update, back.update);
+    assert!(because.contains("just before the update"), "{because}");
+}
+
+/// The history offers an update to be undone while the version before it is kept, and not
+/// once the days the operator keeps one for have passed.
+#[tokio::test]
+async fn the_history_offers_an_undo_only_while_the_earlier_version_is_kept() {
+    let mut ctx = moved("undone-told").await;
+    crate::test_support::settings_recorded(&ctx, &[("LEMONFIBER_PLUGIN_UNDO_DAYS", "3")]);
+    let kept = told(&ctx).unwrap_or_default();
+    assert_eq!(kept.0, Some(Reversible::Partial));
+    assert!(kept.1.is_some());
+
+    let later = ctx.stamp().later(4 * crate::instant::DAY);
+    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::at(later.seconds());
+    let gone = told(&ctx).unwrap_or_default();
+    assert_eq!((gone.0, gone.1), (Some(Reversible::None), None));
+    assert!(undo(&ctx, last(&ctx)).await.is_err());
 }
 
 #[tokio::test]
