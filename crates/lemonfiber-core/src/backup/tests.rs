@@ -124,9 +124,10 @@ fn what_a_service_rebuilds_is_left_out_of_the_capture_and_nothing_else_is() {
         "{services:?}"
     );
     assert_eq!(services.len(), super::REBUILT.len());
-    assert!(
-        left_out(area::CONFIG).is_empty(),
-        "lemonfiber's own configuration is taken whole"
+    assert_eq!(
+        left_out(area::CONFIG),
+        [PathBuf::from(crate::app::engine::LOCKFILE)],
+        "lemonfiber's own configuration is taken whole but for this run's own lock"
     );
     assert_eq!(
         left_out(area::STACK),
@@ -349,6 +350,12 @@ fn a_restore_to_a_different_data_root_is_offered_a_re_point() {
         moved.map(|move_| (move_.was, move_.now)),
         Some(("/srv/media".to_owned(), "/mnt/library".to_owned()))
     );
+}
+
+#[test]
+fn a_machine_with_no_data_root_keeps_the_archives_own() {
+    let manifest = manifest_of("0.3.0", SCHEMA);
+    assert_eq!(relocation(&manifest, Path::new("")), None);
 }
 
 #[test]

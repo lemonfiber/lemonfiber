@@ -91,6 +91,12 @@ impl Hostable {
         matches!(self, Self::Watch)
     }
 
+    /// Whether a run of it is over once its work is done, rather than going on.
+    #[must_use]
+    pub const fn runs_once(self) -> bool {
+        matches!(self, Self::Boot)
+    }
+
     /// The words after the program — the command as it would have been typed.
     #[must_use]
     pub fn arguments(self, forms: &[String]) -> Vec<String> {

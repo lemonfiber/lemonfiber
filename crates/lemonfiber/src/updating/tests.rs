@@ -2,21 +2,21 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use lemonfiber_core::app::plugins::MoveOffered;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Waiting};
+use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
 use lemonfiber_core::migration::version::Jump;
-use lemonfiber_core::update::run::{Asked, Report};
+use lemonfiber_core::update::run::{Asked, Report, Underway};
 use lemonfiber_core::update::Change;
 
 use lemonfiber_fixtures::pulled::Pulled;
 
-use super::{agreed, answered, settled_by, Agreed, ASK_TO_UPDATE};
+use super::{agreed, answered, settled_by, Agreed, ASK_TO_INTERRUPT, ASK_TO_UPDATE};
 
 /// An update of every service, rehearsed, letting the downloads finish first.
 fn bare() -> Asked {
     Asked {
         service: None,
         confirm: false,
-        wait: Waiting::ForTheDownloads,
+        underway: Underway::Finishes,
         offer: None,
         approved: Vec::new(),
     }
@@ -40,6 +40,7 @@ fn moving(plugin: &str, approvals: &[&str]) -> MoveOffered {
     MoveOffered {
         plugin: plugin.to_owned(),
         service: plugin.to_owned(),
+        interrupts: Vec::new(),
         configured_by: None,
         from: None,
         shipped_in: None,
@@ -58,6 +59,10 @@ fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
         state: lemonfiber_core::update::state(&changes, &[]),
         changes,
         in_flight: Vec::new(),
+        interrupted: Vec::new(),
+        interrupts: Vec::new(),
+        proxy: None,
+        backs_up: false,
         confirmed: false,
         backup: None,
         stack_edits: Vec::new(),
@@ -125,6 +130,42 @@ fn each_approval_is_asked_on_its_own_after_the_steps() {
             ..bare()
         })
     );
+}
+
+/// Something still coming down is asked about once, after the steps, where nothing typed
+/// says what to do with it: a yes interrupts it and anything else takes nothing.
+#[test]
+fn what_is_still_coming_down_is_interrupted_only_by_a_yes_of_its_own() {
+    let mut report = rehearsed(vec![step(false)], Vec::new());
+    report.in_flight = vec!["Ubuntu.iso (94%)".to_owned()];
+    let answering = |underway, says: &[&str]| {
+        let put = RefCell::new(Vec::new());
+        let ask = |question: &str| {
+            let mut put = put.borrow_mut();
+            let said = says.get(put.len()).copied().unwrap_or_default();
+            put.push(question.to_owned());
+            said.to_owned()
+        };
+        let agreed = agreed(Asked { underway, ..bare() }, &report, &ask);
+        let took = match agreed {
+            Agreed::Yes(asked) => Some(asked.underway),
+            Agreed::No | Agreed::Nothing => None,
+        };
+        (took, put.into_inner())
+    };
+    let both = vec![ASK_TO_UPDATE.to_owned(), ASK_TO_INTERRUPT.to_owned()];
+
+    assert_eq!(
+        answering(Underway::Unsaid, &["y", "y"]),
+        (Some(Underway::Interrupted), both.clone())
+    );
+    assert_eq!(answering(Underway::Unsaid, &["y", ""]), (None, both));
+    for said in [Underway::Finishes, Underway::Interrupted] {
+        assert_eq!(
+            answering(said, &["y"]),
+            (Some(said), vec![ASK_TO_UPDATE.to_owned()])
+        );
+    }
 }
 
 /// A no, or a stray return, to the steps or to any one approval takes nothing, and
@@ -243,7 +284,7 @@ async fn a_step_on_offer_at_a_terminal_is_asked_and_takes_the_offer_shown() {
 
 /// A machine-readable run, a run with nobody at a terminal and a rehearsal each stay the
 /// update they were typed as, with a step on offer: nothing is asked, confirmed or
-/// approved.
+/// approved, and one saying nothing of a download is left to be refused over it.
 #[tokio::test]
 async fn a_run_nobody_can_answer_stays_as_typed() {
     for (ctx, at) in [
@@ -263,10 +304,13 @@ async fn a_run_nobody_can_answer_stays_as_typed() {
         ),
         (behind().rehearsing(), AT_A_TERMINAL),
     ] {
-        let (command, put) = answering(&ctx, bare(), at).await;
+        for underway in [Underway::Unsaid, Underway::Finishes] {
+            let typed = Asked { underway, ..bare() };
+            let (command, put) = answering(&ctx, typed.clone(), at).await;
 
-        assert_eq!(command, Ok(Command::Update(bare())));
-        assert!(put.is_empty(), "{put:?}");
+            assert_eq!(command, Ok(Command::Update(typed)));
+            assert!(put.is_empty(), "{put:?}");
+        }
     }
 }
 

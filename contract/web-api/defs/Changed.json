@@ -3,6 +3,26 @@
   "description": "What one run of this command did to the machine.",
   "type": "object",
   "properties": {
+    "forms": {
+      "description": "The forms the guard on the data location guards from now on; none for every other\ncommand, and where it was taken back.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "forms_before": {
+      "description": "The forms it guarded before, where it was installed already.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
     "installed": {
       "description": "Whether it installed it, rather than took it back.",
       "type": "boolean"

@@ -378,6 +378,24 @@ fn viewing() -> Vec<Outcome> {
     ]
 }
 
+/// A backup read before it is restored, onto a machine without its data location.
+fn a_restoration() -> lemonfiber_core::app::restore::Restoration {
+    lemonfiber_core::app::restore::Restoration {
+        rehearsed: false,
+        would: lemonfiber_core::app::restore::Preview {
+            manifest: manifest(),
+            downgrade: false,
+            relocation: None,
+            agreement: "5c3a1d20".to_owned(),
+        },
+        data_location: Some(lemonfiber_core::app::restore::DataLocation {
+            path: "/srv/media".to_owned(),
+            there: false,
+        }),
+        done: None,
+    }
+}
+
 /// What keeping, moving and accounting for things answers with.
 fn keeping() -> Vec<Outcome> {
     vec![
@@ -404,16 +422,7 @@ fn keeping() -> Vec<Outcome> {
             path: None,
             would_go: None,
         }),
-        Outcome::Restore(lemonfiber_core::app::restore::Restoration {
-            rehearsed: false,
-            would: lemonfiber_core::app::restore::Preview {
-                manifest: manifest(),
-                downgrade: false,
-                relocation: None,
-                agreement: "5c3a1d20".to_owned(),
-            },
-            done: None,
-        }),
+        Outcome::Restore(a_restoration()),
         Outcome::Archives(lemonfiber_core::app::archives::Listing {
             archives: vec!["lemonfiber-full-1.tar.gz".to_owned()],
         }),

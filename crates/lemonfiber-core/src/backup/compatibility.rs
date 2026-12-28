@@ -125,13 +125,16 @@ pub struct Relocation {
 /// archive's recorded paths onto a machine whose library lives elsewhere would
 /// recreate directories that point at nothing — the operator is offered the chance
 /// to re-point instead.
+///
+/// A machine with no data root configured has no other one to re-point to, so the archive's
+/// own is kept.
 #[must_use]
 pub fn relocation(manifest: &Manifest, current_root: &Path) -> Option<Relocation> {
     // Compared as paths, not as strings: `/srv/media` and `/srv/media/` are the
     // same root, and a cosmetic difference must not raise a re-point the operator
     // then has to dismiss. Path equality is by component, so a trailing separator
     // and other spellings of the same place fall together.
-    if Path::new(&manifest.data_root) == current_root {
+    if current_root.as_os_str().is_empty() || Path::new(&manifest.data_root) == current_root {
         None
     } else {
         Some(Relocation {

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{read, up, with_insiders};
+use super::{read, running, up, with_insiders};
 use crate::app::Ctx;
 
 /// Each of `services` running now, and every service running inside the network of one of
@@ -15,10 +15,15 @@ pub(crate) async fn running_with_insiders(
     ctx: &Ctx,
     services: &[String],
 ) -> Result<Vec<String>, String> {
-    let engine = ctx.seams.engine.as_ref();
-    let listed = engine.list(&ctx.settings.project).await;
-    let mut up = listed.map_err(|why| crate::settings::unread(&why))?;
-    up.retain(super::running);
+    let up: Vec<_> = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .map_err(|why| crate::settings::unread(&why))?
+        .into_iter()
+        .filter(running)
+        .collect();
     let named = up
         .iter()
         .map(|container| container.service.clone())

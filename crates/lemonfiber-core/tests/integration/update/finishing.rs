@@ -3,7 +3,7 @@
 use super::{
     asking, behind, curator_pin, recording, reported, Coming, Kept, Machine, CURATOR_BEHIND,
 };
-use lemonfiber_core::app::{dispatch, Ctx, Waiting};
+use lemonfiber_core::app::{dispatch, Command, Ctx, Waiting};
 use lemonfiber_core::archive::{Archiving, Vault};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::{Protocols, Settings};
@@ -11,6 +11,7 @@ use lemonfiber_core::ports::docker::Engine;
 use lemonfiber_core::ports::http::Http;
 use lemonfiber_core::ports::process::Runner;
 use lemonfiber_core::stack::Source;
+use lemonfiber_core::update::run::{Asked, Underway};
 use lemonfiber_core::update::State;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::http::Fake;
@@ -110,6 +111,33 @@ async fn a_run_that_would_interrupt_a_transfer_is_refused_rather_than_carried_ou
     assert_eq!(code.as_deref(), Some("UPDATE-3"));
     assert_eq!(archive.written(), 0, "the stack was captured anyway");
     assert!(machine.started().is_empty(), "a service was moved anyway");
+}
+
+/// A run told to interrupt goes ahead at once and names what it interrupted.
+#[tokio::test(start_paused = true)]
+async fn a_run_told_to_interrupt_goes_ahead_and_names_what_it_interrupted() {
+    let machine = Machine::coming(Coming::Answering);
+    let archive = Kept::writing(true);
+    let context = transferring(&machine, &archive, still_coming_down(), "interrupted");
+    let began = tokio::time::Instant::now();
+
+    let asked = Command::Update(Asked {
+        approved: Vec::new(),
+        service: None,
+        confirm: true,
+        underway: Underway::Interrupted,
+        offer: None,
+    });
+    let report = reported(dispatch(asked, &context).await);
+
+    let read = report.map(|report| (report.state, report.in_flight, report.interrupted));
+    assert!(
+        matches!(&read, Some((State::Updated, coming, interrupted))
+            if coming.is_empty()
+                && matches!(interrupted.as_slice(), [one] if one.contains(torrent::CARRIED))),
+        "{read:?}"
+    );
+    assert!(began.elapsed() < Duration::from_secs(10), "it waited");
 }
 
 #[tokio::test(start_paused = true)]

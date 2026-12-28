@@ -296,3 +296,30 @@ fn the_store_names_each_series_with_a_point_within_reach_once() {
     );
     assert_eq!(named(i64::MIN, i64::MAX, &only_two), [up("two")]);
 }
+
+/// While the settings cannot be read, a query with the renderer's key reads nothing, and a key
+/// taken out of its file is the renderer's no more.
+#[tokio::test]
+async fn nothing_is_read_and_a_key_taken_away_is_refused_while_the_settings_cannot_be_read() {
+    let (project, ctx) = machine("metrics-query-unread", true);
+    let dir: &std::path::Path = &project;
+    let ctx = ctx.surrounded_by(crate::config::Surroundings {
+        paths: Some(crate::config::paths::Paths::at(dir, dir)),
+        ..crate::config::Surroundings::default()
+    });
+    assert!(std::fs::create_dir_all(project.join(".env")).is_ok());
+    let query = asked(KEY, Asking::Labels, &[]);
+    let command = crate::app::Command::Surface(crate::app::Surfacing::Query(Box::new(query)));
+
+    let refused = crate::app::dispatch(command, &ctx).await.err();
+
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|problem| problem.code == crate::error::codes::config::CONFIG_UNREADABLE),
+        "{refused:?}"
+    );
+    assert!(super::super::querying::holds(&ctx, KEY));
+    assert!(std::fs::remove_file(project.join("metrics-renderer.json")).is_ok());
+    assert!(!super::super::querying::holds(&ctx, KEY));
+}

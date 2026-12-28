@@ -36,6 +36,7 @@ mod what_a_rehearsed_revocation_answers;
 mod what_a_renderer_reads;
 mod what_a_repair_action_means;
 mod what_a_request_meets;
+mod what_a_run_reads_after_setup;
 mod what_a_running_copy_answers;
 mod what_a_searching_trace_means;
 mod what_a_service_tells_the_core;

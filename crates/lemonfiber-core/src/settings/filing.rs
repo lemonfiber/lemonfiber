@@ -228,7 +228,8 @@ fn change(
 }
 
 /// Moves every value the stack's environment file holds for a part or a published setting
-/// into the stores, once.
+/// into the stores, once. On a machine that keeps neither file there is nothing to move, and
+/// nothing is written.
 ///
 /// # Errors
 ///
@@ -241,6 +242,9 @@ pub fn stack(ctx: &Ctx) -> Result<(), Failure> {
         return Ok(());
     };
     let settings = env.with_file_name(SETTINGS);
+    if !env.exists() && !settings.exists() {
+        return Ok(());
+    }
     if Settings::at(&settings)?.is_stack_filed() {
         return Ok(());
     }

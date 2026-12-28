@@ -28,6 +28,32 @@ impl Supply for Booted {
     }
 }
 
+/// A machine that says how long it has been awake, or how long it was away for, or neither.
+pub struct Woken {
+    /// When it started, in seconds since the epoch, where it says.
+    pub at: Option<u64>,
+    /// The seconds it has been awake since it started, where it says.
+    pub awake: Option<u64>,
+    /// The seconds it was not awake for, whatever stretch it is asked about, or why it
+    /// does not say.
+    pub away: Result<u64, String>,
+}
+
+#[async_trait]
+impl Started for Woken {
+    async fn at(&self) -> Option<u64> {
+        self.at
+    }
+
+    async fn awake(&self) -> Option<u64> {
+        self.awake
+    }
+
+    async fn not_awake(&self, _since: u64, _until: u64) -> Result<u64, String> {
+        self.away.clone()
+    }
+}
+
 /// Something done the first time a machine is asked whether a process is alive.
 type Meanwhile = Box<dyn Fn() + Send + Sync>;
 

@@ -9,6 +9,7 @@ use crate::ports::filesystem::Presence;
 use crate::ports::process::{Failure, Output};
 use crate::test_support::{a_context, spoke, Reporting, Scripted};
 use lemonfiber_fixtures::mounted::Drive;
+use lemonfiber_fixtures::scratch::Scratch;
 
 /// A context whose runner answers the stop with `result`, watching the given
 /// data location.
@@ -217,6 +218,27 @@ async fn services_that_cannot_be_stopped_are_reported_not_hidden() {
         .await
         .ok();
     assert_eq!(report.map(|report| report.stopped), Some(false));
+}
+
+/// The guard keeps a wake where this machine says the drive is there, and why it came to
+/// nothing where it says nothing.
+#[tokio::test]
+async fn a_guard_keeps_whether_it_could_ask_after_the_drive() {
+    for (named, seen, came_to) in [
+        ("guard-wakes", Presence::On(9), (true, None)),
+        (
+            "guard-unasked",
+            Presence::Unknown,
+            (false, Some(super::UNASKED.to_owned())),
+        ),
+    ] {
+        let held = Scratch::new(named);
+        let mut ctx = watching(Ok(spoke("")), Some("/data"));
+        ctx.settings.env_file = Some(held.join(".env"));
+        let drive = Drive::playing(vec![Presence::On(9), seen, Presence::Gone]);
+        assert!(watch(&ctx, drive).await.is_ok());
+        assert_eq!(crate::test_support::woke(&ctx, "guard"), came_to, "{named}");
+    }
 }
 
 mod forwarding;

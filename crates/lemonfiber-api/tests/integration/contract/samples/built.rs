@@ -16,6 +16,7 @@ fn offered(plugin: &str, from: Option<&str>) -> lemonfiber_core::app::plugins::M
     lemonfiber_core::app::plugins::MoveOffered {
         plugin: plugin.to_owned(),
         service: plugin.to_owned(),
+        interrupts: vec![plugin.to_owned()],
         from: from.map(str::to_owned),
         shipped_in: None,
         withdrawn: None,
@@ -52,6 +53,10 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         )],
         changes: vec![change.clone()],
         in_flight: vec!["Ubuntu.iso (94%)".to_owned()],
+        interrupted: vec!["Debian.iso (12%)".to_owned()],
+        interrupts: vec!["caddy".to_owned(), "sonarr".to_owned()],
+        proxy: Some("caddy".to_owned()),
+        backs_up: true,
         confirmed: true,
         changelog: lemonfiber_core::changelog::Notes::unread(),
         backup: Some("/home/op/.local/share/lemonfiber/backups/one.tar.gz".to_owned()),
@@ -298,6 +303,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
                 environment: Some("VPN_COUNTRIES".to_owned()),
                 choices: None,
                 description: Some("The countries the tunnel's server is picked from.".to_owned()),
+                note: None,
             },
             SettingRead {
                 name: "LEMONFIBER_GUIDE_HOURS".to_owned(),
@@ -311,6 +317,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
                     "How many hours ahead the live TV guide shows each channel's programmes."
                         .to_owned(),
                 ),
+                note: None,
             },
         ],
         secrets: vec![SecretRead {
@@ -500,6 +507,7 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 found: true,
             }],
             backup: Some("Take a backup first".to_owned()),
+            backups: None,
             confidence: Confidence::whole().short("the engine would not answer"),
             agreement: "deadbeef".to_owned(),
         },
@@ -507,6 +515,7 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
             gone: vec!["/srv/media/downloads".to_owned()],
             credentials: vec!["/home/op/.config/lemonfiber/.env".to_owned()],
             not_backed_up: false,
+            backups: None,
             left: vec![Left {
                 name: "/srv/media/media/tv".to_owned(),
                 why: "permission denied".to_owned(),

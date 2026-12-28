@@ -26,8 +26,7 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use crate::alert::{Alert, Moment};
-use crate::condition::{Condition, Fault};
+use crate::condition::Fault;
 use crate::error::{Problem, Severity};
 use crate::model::{BootOutcome, BootTunnel, LifecycleReport};
 use crate::ports::machine::Power;
@@ -81,9 +80,11 @@ const AGAIN: Duration = Duration::from_secs(2);
 
 mod halfway;
 mod kept;
+mod telling;
 mod tunnel;
 
 pub(crate) use kept::booted;
+pub(crate) use telling::reported;
 
 /// Bring back what this machine was running, if anything should come back at all.
 ///
@@ -166,7 +167,8 @@ async fn waited(
 }
 
 /// What to say where the engine never turned up.
-const ENGINE_NEVER_CAME: &str = "the container engine never answered, so nothing could be started";
+pub(crate) const ENGINE_NEVER_CAME: &str =
+    "the container engine never answered, so nothing could be started";
 
 /// What to say where Compose ran and would not bring the stack up.
 const COMPOSE_REFUSED: &str = "the stack would not start";
@@ -470,68 +472,6 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
         unrendered: Vec::new(),
         first: crate::model::FirstStart::default(),
     }
-}
-
-/// Say what the last boot left, once, at the next thing the operator does.
-///
-/// The other half of the requirement, and the half a log file cannot do: a boot that
-/// failed at four in the morning is a thing nobody was there for, so the only moment
-/// it can reach them is the next one they are present at. Said through the narrator
-/// rather than folded into the answer of whatever they typed, because it is not about
-/// what they asked for — and every surface has one, so all three say it.
-///
-/// Once. The outbox records which spell of this fault the operator has been told
-/// about, so a machine that has been failing to come back for a fortnight says so at
-/// the next interaction and then stops, rather than prefixing every command they type
-/// for a fortnight.
-pub(crate) async fn reported(ctx: &Ctx) {
-    // A rehearsal changes nothing, and marking an alert delivered is a change.
-    if ctx.dry_run {
-        return;
-    }
-    let conditions = super::conditions::load(ctx);
-    let Some(condition) = conditions.get(CHECK) else {
-        return;
-    };
-    let mut outbox = super::outbox::load(ctx);
-    if !condition.is_worth_saying(outbox.told(CHECK)) {
-        return;
-    }
-    outbox.owe(vec![owed(condition)]);
-    ctx.narrator.say(&said(condition)).await;
-    // Delivered because the narrator cannot fail: whatever else happens, the operator
-    // has the sentence and the outbox has the history of its having been given.
-    outbox.delivered(&|_| condition.recurrences);
-    super::outbox::save(ctx, &outbox);
-}
-
-/// The alert a standing boot failure amounts to.
-fn owed(condition: &Condition) -> Alert {
-    Alert {
-        id: Some(Alert::named(CHECK, condition.recurrences)),
-        check: CHECK.to_owned(),
-        kind: condition.kind.clone(),
-        notification: crate::alert::Notification::of(&condition.kind, condition.severity),
-        moment: Moment::Onset,
-        severity: condition.severity,
-        summary: condition.summary.clone(),
-        meaning: condition.meaning.clone(),
-        remedies: condition.remedies.clone(),
-        affected: vec![CHECK.to_owned()],
-        exit: condition.exit,
-    }
-}
-
-/// The sentence itself: what happened, and when it started happening.
-///
-/// The date is the point. "The stack did not come back" is a thing to look into this
-/// morning; "the stack has not come back since the fourteenth" is a fortnight of
-/// downloads that never happened, and the two lead to different afternoons.
-fn said(condition: &Condition) -> String {
-    format!(
-        "at the last restart of this machine, {} (first seen {})",
-        condition.summary, condition.since
-    )
 }
 
 #[cfg(test)]

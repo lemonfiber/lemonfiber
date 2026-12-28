@@ -23,8 +23,12 @@ use crate::copying::{Meter, Starting, What};
 use crate::error::Problem;
 use crate::instant::Instant;
 
+use crate::app::engine::{self, Claim};
 use crate::app::{quiesced, Ctx};
 use crate::error::codes::backup::STILL_RUNNING;
+
+/// What a capture is called where it holds the stack, and where it is refused.
+const BACKUP: &str = "backup";
 
 /// Bytes kept free beyond the estimate, so a capture never spends the last of the
 /// disk it exists to protect.
@@ -140,11 +144,7 @@ pub async fn capture(
 
     let (held, empty) = held(archive, &plan).await?;
     if held.is_empty() {
-        return Err(Box::new(if plan.unproven {
-            unread::unasked()
-        } else {
-            nothing_to_keep(&scope)
-        }));
+        return Err(Box::new(nothing_to_keep(&scope)));
     }
     let (plan, missing) = plan.holding(held, &empty);
 
@@ -269,8 +269,24 @@ pub(crate) async fn set_aside(
 /// Returns a [`Problem`] where the stack is not confirmed stopped, where this run
 /// has nowhere it knows to keep an archive, or for any reason [`capture`] gives.
 pub async fn backup(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Problem>> {
-    quiesced::required(ctx, STILL_RUNNING, "backup").await?;
-    behind(ctx, service).await
+    let claim = engine::claimed(ctx, BACKUP).await?;
+    let taken = within(ctx, &claim, service).await;
+    engine::released(claim).await;
+    taken
+}
+
+/// The same, for an operation that holds the stack already.
+///
+/// # Errors
+///
+/// What [`backup`] returns, but for the stack being held.
+pub async fn within(
+    ctx: &Ctx,
+    claim: &Claim,
+    service: Option<String>,
+) -> Result<Report, Box<Problem>> {
+    quiesced::required(ctx, STILL_RUNNING, BACKUP).await?;
+    behind(ctx, claim, service).await
 }
 
 /// Capture this run's configuration, for a caller that has already stopped the stack.
@@ -285,7 +301,11 @@ pub async fn backup(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Pr
 ///
 /// Returns a [`Problem`] where this run has nowhere it knows to keep an archive, or for
 /// any reason [`capture`] gives.
-pub async fn behind(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Problem>> {
+pub async fn behind(
+    ctx: &Ctx,
+    _claim: &Claim,
+    service: Option<String>,
+) -> Result<Report, Box<Problem>> {
     let archives = ctx
         .archives
         .as_ref()
@@ -302,14 +322,11 @@ pub async fn behind(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Pr
     let known = known(ctx);
     let declared = rebuilt(&known);
     let known = known.into_iter().map(|(service, _)| service).collect();
-    let started = started(ctx, &known).await;
-    let plan = backup::plan(&grounds, &scope, &declared).proven_by(
-        &grounds,
-        &known,
-        &declared,
-        &started.services,
-        started.asked,
-    );
+    let started = started(ctx, &known)
+        .await
+        .ok_or_else(|| Box::new(quiesced::unproven(STILL_RUNNING, BACKUP)))?;
+    let plan =
+        backup::plan(&grounds, &scope, &declared).proven_by(&grounds, &known, &declared, &started);
     capture(
         archives,
         plan,
@@ -435,7 +452,19 @@ pub async fn existing(
     project: &str,
     host_paths: &[String],
 ) -> Result<Report, Box<Problem>> {
-    quiesced::required_of(ctx, project, STILL_RUNNING, "backup").await?;
+    let claim = engine::claimed(ctx, BACKUP).await?;
+    let taken = taking_over(ctx, project, host_paths).await;
+    engine::released(claim).await;
+    taken
+}
+
+/// Capture the setup `project` with the stack held.
+async fn taking_over(
+    ctx: &Ctx,
+    project: &str,
+    host_paths: &[String],
+) -> Result<Report, Box<Problem>> {
+    quiesced::required_of(ctx, project, STILL_RUNNING, BACKUP).await?;
 
     let archives = ctx
         .archives
@@ -458,92 +487,15 @@ pub async fn existing(
     .await
 }
 
-/// The name that marks an archive's scope in its filename, so retention can tell a
-/// whole-stack backup from a single service's without opening either.
-fn scope_slug(scope: &Scope) -> String {
-    match scope {
-        Scope::WholeStack => "full".to_owned(),
-        Scope::Service { name } => name.clone(),
-        // Per project, so taking over two setups in turn does not leave the second
-        // capture pruning the first — they protect different machines' worth of
-        // configuration and neither is a spare copy of the other.
-        Scope::Existing { project, .. } => format!("existing-{project}"),
-    }
-}
-
-/// The filename a capture of `scope` taken at `stamp` is written under.
-///
-/// Carries the scope so retention keeps each kind of backup on its own count, and
-/// the instant in whole seconds, which is legal in a name on every platform. Two
-/// captures of the same scope within one second would name the same file; the
-/// archive adapter refuses to overwrite one already there, so the collision
-/// surfaces rather than silently replacing a backup.
-fn archive_name(scope: &Scope, stamp: Instant) -> String {
-    format!("{}-{}-{}.tar.gz", crate::PRODUCT, scope_slug(scope), stamp)
-}
-
-/// Prune the archives of this scope older than the retention count allows, oldest
-/// first — but never the one just written.
-///
-/// Per scope, so a targeted single-service backup is never pruned merely because
-/// later whole-stack ones are newer. Best-effort: the capture has already
-/// succeeded, so a directory that cannot be listed leaves the pruning for next
-/// time, and an archive that will not delete is left in place while the rest are
-/// pruned. The archive just written is excluded whatever a skewed clock made its
-/// recorded time, since keeping the freshest capture is the one thing retention
-/// must not get wrong.
-async fn prune(
-    dir: &std::path::Path,
-    retention: Retention,
-    scope: &Scope,
-    fresh: &str,
-    archive: &dyn Archive,
-) -> Vec<String> {
-    let mut removed = Vec::new();
-    for name in surplus(dir, retention, scope, fresh, archive).await {
-        if archive.remove(dir, &name).await.is_ok() {
-            removed.push(name);
-        }
-    }
-    removed
-}
-
-/// Which archives of this scope retention has no more room for, oldest first.
-///
-/// The deciding half of [`prune`], apart from the removing half so a rehearsal can
-/// report what a capture would drop without dropping it. One reckoning rather than
-/// two: a preview worked out separately would be a second opinion about what retention
-/// keeps, and the one nobody runs is the one that goes wrong — here, by naming an
-/// archive as safe that the next real capture deletes.
-async fn surplus(
-    dir: &std::path::Path,
-    retention: Retention,
-    scope: &Scope,
-    fresh: &str,
-    archive: &dyn Archive,
-) -> Vec<String> {
-    let Ok(existing) = archive.existing(dir).await else {
-        return Vec::new();
-    };
-    let prefix = format!("{}-{}-", crate::PRODUCT, scope_slug(scope));
-    let mine: Vec<_> = existing
-        .into_iter()
-        .filter(|backup| backup.name.starts_with(&prefix))
-        .collect();
-    retention
-        .prune(mine)
-        .into_iter()
-        .map(|old| old.name)
-        .filter(|name| name != fresh)
-        .collect()
-}
-
 mod refusing;
+mod retaining;
+pub(crate) mod spared;
 mod started;
 mod unread;
 
 pub use refusing::REFUSALS;
 use refusing::{no_room, not_measured, not_written, nothing_to_keep, nowhere_to_keep};
+use retaining::{archive_name, prune, surplus};
 use started::started;
 
 #[cfg(test)]

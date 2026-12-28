@@ -15,6 +15,7 @@
 //! See `.docs/architecture/ports-and-adapters.md`.
 
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use async_trait::async_trait;
 
@@ -351,8 +352,18 @@ pub trait FileSystem: Storage + Send + Sync {
     /// Read rather than a presence check, because reading is what this trait can do
     /// and it answers the same question a claim asks: something is there to be read,
     /// or nothing is.
-    async fn claim(&self, path: &Path, contents: &str) -> bool {
-        claimed(self, path, contents).await
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`Fault`] where the file is not there and could not be created either.
+    async fn claim(&self, path: &Path, contents: &str) -> Result<bool, Fault> {
+        Ok(claimed(self, path, contents).await)
+    }
+
+    /// When the file was last written, or `None` where it is not there or the platform does
+    /// not say.
+    async fn written_at(&self, _path: &Path) -> Option<SystemTime> {
+        None
     }
 
     /// Read a small file lemonfiber wrote itself, or `None` where it is not there
@@ -517,6 +528,14 @@ pub trait Eraser: Send + Sync {
     /// Returns a [`Fault`] where the tree could not be removed, in the platform's own
     /// words — which is what the operator needs in order to finish it by hand.
     async fn erase(&self, path: &Path) -> Result<(), Fault>;
+
+    /// Remove everything beneath `path` but each of `leaving`, with everything beneath it,
+    /// and the directories those lie in.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Fault`] as [`Eraser::erase`] does.
+    async fn erase_leaving(&self, path: &Path, leaving: &[PathBuf]) -> Result<(), Fault>;
 }
 
 #[cfg(test)]

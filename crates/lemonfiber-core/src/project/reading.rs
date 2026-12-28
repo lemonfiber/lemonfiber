@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use crate::config::storage::Export;
 use crate::model::MovedReport;
+use crate::platform::Environment;
 
 /// What the project's values are read from beyond the manifest and the register.
 pub struct Reading<'a> {
@@ -49,6 +50,10 @@ pub struct Reading<'a> {
     /// The user and group owning the stack directory, root's handed to the fallback user,
     /// where that owner can be read.
     pub owner: Option<(u32, u32)>,
+    /// What this machine calls itself, as it last answered.
+    pub machine: Option<&'a str>,
+    /// The platform, which decides whether the household is handed that name.
+    pub environment: Environment,
 }
 
 /// No network answered by the engine.
@@ -77,6 +82,8 @@ impl Reading<'_> {
             nftables: false,
             coming: None,
             owner: None,
+            machine: None,
+            environment: Environment::Unsupported,
         }
     }
 }

@@ -59,6 +59,8 @@ pub(crate) struct Read {
     pub(crate) standing: Vec<String>,
     /// Each service an update moves to another version of what it runs.
     pub(crate) changes: Vec<Change>,
+    /// Each service of its own that taking it stops.
+    pub(crate) interrupts: Vec<String>,
 }
 
 /// Every move on offer against `manifest`, narrowed to `service` where one is named, each
@@ -104,6 +106,9 @@ async fn read_now(ctx: &Ctx, offered: MoveOffered) -> Read {
     let (standing, approvals): (Vec<String>, Vec<String>) = asked.into_iter().partition(|one| {
         before.contains(one) && reaching.iter().all(|asked| asked.approval != *one)
     });
+    let interrupts = installs
+        .as_ref()
+        .map_or_else(|_| Vec::new(), |installs| interrupting(&offered, installs));
     taking.retain(|one| !before.contains(&one.approval));
     Read {
         offered,
@@ -113,7 +118,17 @@ async fn read_now(ctx: &Ctx, offered: MoveOffered) -> Read {
         approvals,
         standing,
         changes,
+        interrupts,
     }
+}
+
+/// Each service taking `offered` stops, as `installs`, its reading, accounts for it: what its
+/// update says it interrupts, or the stack's own service a move in place takes the place of.
+fn interrupting(offered: &MoveOffered, installs: &Installs) -> Vec<String> {
+    installs.update.as_ref().map_or_else(
+        || vec![offered.service.clone()],
+        |update| update.interrupts.clone(),
+    )
 }
 
 /// The plugin `offered` updates as it is installed; nothing for a move in place, which
@@ -176,11 +191,11 @@ pub(super) fn updates(read: &[Read], approved: &[String]) -> bool {
     })
 }
 
-/// Whether `read` holds an update of a plugin that could be read, which stops the stack for
-/// its backup once it is taken.
+/// Whether a run given every approval `read` lists would update a plugin it holds, which
+/// stops the stack for its backup.
 pub(super) fn would_update(read: &[Read]) -> bool {
     read.iter()
-        .any(|one| one.offered.from.is_some() && one.agreement.is_ok())
+        .any(|one| updates(std::slice::from_ref(one), &one.approvals))
 }
 
 impl Read {
@@ -217,6 +232,7 @@ pub(super) fn stated(offered: Vec<MoveOffered>, read: &[Read]) -> Vec<MoveOffere
                     reaching: reading.reaching.clone(),
                     approvals: reading.approvals.clone(),
                     changes: reading.changes.clone(),
+                    interrupts: reading.interrupts.clone(),
                     ..one
                 },
                 None => one,

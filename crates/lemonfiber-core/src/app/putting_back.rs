@@ -122,6 +122,9 @@ pub struct Noted {
 /// asked: a guard moved onto its plugin for good, whether by an undo or a removal.
 pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::undo::MOVED_FOR_GOOD];
 
+/// Why a directory a run made stays where something else was put in it since.
+pub(crate) const STILL_HOLDING: &str = "it still holds something this run did not put there";
+
 /// The operation a reversal records its own work under, so it can be put back in turn.
 pub const OPERATION: &str = "undo";
 
@@ -485,10 +488,7 @@ fn standing_after(unreached: &[String], carried: &super::recover::Carried) -> Ve
             carried.unread.as_slice(),
             "the record of what it held is sealed under a key this machine no longer has",
         ),
-        (
-            carried.still_holding.as_slice(),
-            "it still holds something this run did not put there",
-        ),
+        (carried.still_holding.as_slice(), STILL_HOLDING),
         (
             carried.to_replace.as_slice(),
             "it is a secret that must be replaced at the terminal: it holds something other \

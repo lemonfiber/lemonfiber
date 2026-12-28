@@ -2,6 +2,7 @@ use super::{first_start, held as held_by, longest_first, text, wiring};
 use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
 use crate::plugin::{FailingAsDeclared, Proving, Verdict};
 use crate::seed::{Severity, State, Wiring};
+use crate::test_support::Holds as _;
 
 /// A value the store holds, and a longer one that begins with it.
 fn held() -> Vec<String> {
@@ -300,4 +301,98 @@ fn held_values_of_one_length_are_each_kept_in_one_order_and_a_short_one_is_not()
         .to_vec();
 
     assert_eq!(longest_first(values), ["dddddd", "aaaa", "bbbb"]);
+}
+
+/// A machine whose store holds each of `held` for the plugin `aggregating`, one of whose
+/// adapters signs in to its upstream with the secrets `admin-username` and `admin-password`;
+/// installed where `installed`.
+fn signing_in(name: &str, held: &[(&str, &str)], installed: bool) -> crate::app::Ctx {
+    let env = crate::test_support::env_without_password(name);
+    let names: Vec<String> = held
+        .iter()
+        .map(|(secret, _)| crate::settings::named("aggregating", secret))
+        .collect();
+    let keeping: Vec<crate::settings::Keeping<'_>> = names
+        .iter()
+        .zip(held)
+        .map(|(name, (_, value))| crate::settings::Keeping {
+            name,
+            value,
+            from: crate::settings::Source::Minted,
+            at: 1,
+        })
+        .collect();
+    assert!(crate::settings::kept(
+        &env.with_file_name(crate::config::paths::SECRETS),
+        &keeping,
+        &lemonfiber_fixtures::ports::Chance::cycling(),
+        &|_| Ok(()),
+    )
+    .is_ok());
+    let mut ctx = crate::test_support::a_context().build();
+    ctx.settings.env_file = Some(env.to_path_buf());
+    let mut placed = crate::test_support::a_placed("aggregating-adapter", &[], None);
+    placed.upstream = [
+        ("username", "admin-username"),
+        ("password", "admin-password"),
+    ]
+    .map(|(field, secret)| (field.to_owned(), secret.to_owned()))
+    .into();
+    let mut register = crate::plugin::Register::empty();
+    if installed {
+        assert!(register
+            .record(crate::test_support::an_installed(
+                "aggregating",
+                vec![placed]
+            ))
+            .is_ok());
+    }
+    let kept = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
+    assert!(std::fs::write(kept, register.to_json().unwrap_or_default()).is_ok());
+    ctx.holding(env)
+}
+
+const SENTENCE: &str = "Jellyfin's administrator password";
+
+#[test]
+fn the_name_of_an_account_lemonfiber_sets_up_cuts_no_word_and_a_glued_secret_is_withheld() {
+    let secret = ["0f1e2d3c", "4b5a6978"].concat();
+    let ctx = signing_in(
+        "withheld-account-name",
+        &[
+            ("admin-username", crate::config::TORRENT_USER),
+            ("admin-password", &secret),
+        ],
+        true,
+    );
+
+    let held = held_by(&ctx);
+
+    assert_eq!(text(held.as_deref(), SENTENCE), SENTENCE);
+    assert_eq!(
+        text(
+            held.as_deref(),
+            &format!("GET http://admin:{secret}@host/api?apikey={secret}&x=ab{secret}cd")
+        ),
+        "GET http://admin:<withheld>@host/api?apikey=<withheld>&x=ab<withheld>cd"
+    );
+}
+
+#[test]
+fn a_username_lemonfiber_made_at_random_is_withheld() {
+    let made = ["a1b2c3d4", "e5f60718"].concat();
+    let ctx = signing_in("withheld-made-name", &[("admin-username", &made)], true);
+
+    assert_eq!(held_by(&ctx), Some(vec![made]));
+}
+
+#[test]
+fn an_account_s_name_held_as_a_password_or_by_nothing_installed_is_withheld() {
+    let name = crate::config::TORRENT_USER;
+    let password = signing_in("withheld-password", &[("admin-password", name)], true);
+    let unknown = signing_in("withheld-unknown", &[("admin-username", name)], false);
+
+    for ctx in [password, unknown] {
+        assert_eq!(held_by(&ctx), Some(vec![name.to_owned()]));
+    }
 }

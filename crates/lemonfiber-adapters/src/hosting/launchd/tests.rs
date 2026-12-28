@@ -22,6 +22,7 @@ fn a_command(output: PathBuf) -> Hosted {
         output,
         about: "guards the data location".to_owned(),
         cadence: Cadence::Kept,
+        ends: false,
     }
 }
 
@@ -139,6 +140,35 @@ async fn an_install_the_manager_refused_leaves_no_definition_behind() {
 }
 
 #[tokio::test]
+async fn an_install_refused_over_one_that_was_installed_puts_that_one_back_and_loads_it() {
+    let dir = agents("launchd-put-back");
+    let at = dir.join("com.lemonfiber.watch.plist");
+    let _ = std::fs::create_dir_all(&*dir);
+    assert!(std::fs::write(&at, "before").is_ok());
+    let (launchd, runner) = over(
+        &dir,
+        vec![
+            spoke(0, "501\n"),
+            spoke(0, "501\n"),
+            spoke(0, ""),
+            spoke(5, "Load failed"),
+            spoke(0, ""),
+        ],
+    );
+
+    let placed = launchd.place(&a_command(dir.join("watch.log"))).await;
+
+    assert!(matches!(placed, Err(Failure::Refused { .. })));
+    assert_eq!(std::fs::read_to_string(&at).ok().as_deref(), Some("before"));
+    let loads = runner
+        .seen()
+        .iter()
+        .filter(|argv| argv.iter().any(|word| word == "bootstrap"))
+        .count();
+    assert_eq!(loads, 2);
+}
+
+#[tokio::test]
 async fn an_install_that_cannot_name_the_session_or_run_launchctl_leaves_nothing() {
     let dir = agents("launchd-no-session");
     let (launchd, _) = over(&dir, vec![spoke(1, "")]);
@@ -225,6 +255,7 @@ async fn what_is_installed_is_read_back_out_of_the_definition_that_was_written()
                 present: false,
             }),
             runs: Some("/nowhere/lemonfiber watch full".to_owned()),
+            arguments: vec!["watch".to_owned(), "full".to_owned()],
             output: Some(log),
         })
     );

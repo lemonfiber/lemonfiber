@@ -45,6 +45,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
         shown(settled(&Outcome::Restore(Restoration {
             rehearsed: false,
             would: would.clone(),
+            data_location: None,
             done: None,
         }))),
         shown(std::process::ExitCode::from(VALIDATION))
@@ -53,6 +54,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
         shown(settled(&Outcome::Restore(Restoration {
             rehearsed: false,
             would,
+            data_location: None,
             done: Some(Restored {
                 scope: Scope::WholeStack,
                 from_version: "0.7.0".to_owned(),
@@ -204,6 +206,10 @@ fn moved(
             state,
             changes: Vec::new(),
             in_flight: Vec::new(),
+            interrupted: Vec::new(),
+            interrupts: Vec::new(),
+            proxy: None,
+            backs_up: false,
             confirmed: true,
             backup: None,
             stack_edits: Vec::new(),
@@ -267,6 +273,7 @@ fn a_removal(
             coming: Vec::new(),
             outside: Vec::new(),
             backup: None,
+            backups: None,
             confidence: lemonfiber_core::uninstall::Confidence::whole(),
             agreement: String::new(),
         },
@@ -290,6 +297,7 @@ fn only_a_removal_that_left_something_behind_earns_a_failure() {
             gone: vec!["/srv/media".to_owned()],
             credentials: Vec::new(),
             not_backed_up: false,
+            backups: None,
         }),
         std::process::ExitCode::SUCCESS
     );
@@ -298,6 +306,7 @@ fn only_a_removal_that_left_something_behind_earns_a_failure() {
             gone: Vec::new(),
             credentials: Vec::new(),
             not_backed_up: false,
+            backups: None,
             left: vec![Left {
                 name: "/srv/media".to_owned(),
                 why: "permission denied".to_owned(),

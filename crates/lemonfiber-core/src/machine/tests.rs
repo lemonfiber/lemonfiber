@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use super::{drawing, online, proc_moment, sysctl_moment, Asking, PMSET, PS, SYSCTL};
+use super::{
+    awake, drawing, online, proc_moment, sysctl_moment, ticked, Asking, PMSET, PS, SYSCTL,
+};
 use crate::ports::machine::{Power, Running, Started, Supply};
 use crate::ports::process::{Failure, Output};
 use crate::ports::Runner;
@@ -209,4 +211,30 @@ async fn where_there_is_no_ps_the_windows_listing_is_asked() {
     );
     assert_eq!(is_running(missing(), Ok(exited(1, ""))).await, None);
     assert_eq!(is_running(missing(), missing()).await, None);
+}
+
+/// What macOS answers for a clock of 24 million ticks a second that ran 100 seconds.
+const TICKS: &str = "18355618947448 2400000000\n24000000\n";
+
+#[test]
+fn how_long_a_mac_has_been_awake_is_its_ticks_over_how_many_a_second_holds() {
+    assert_eq!(ticked(TICKS), Some(100));
+    for unsaid in ["", "18355618947448", "1 2", "1 two 3", "1 2 0"] {
+        assert_eq!(ticked(unsaid), None, "{unsaid}");
+    }
+}
+
+#[tokio::test]
+async fn a_machine_says_how_long_it_has_been_awake_wherever_anything_can_say_it() {
+    let system = lemonfiber_platform::awake::seconds().is_some();
+    assert!(Asking::over(saying(TICKS)).awake().await.is_some());
+    assert_eq!(Asking::over(silent()).awake().await.is_some(), system);
+    assert!(Asking::over(silent()).not_awake(1, 2).await.is_err());
+}
+
+#[tokio::test]
+async fn a_mac_is_asked_how_long_it_was_awake_only_where_the_systems_clock_says_nothing() {
+    assert_eq!(awake(&Asking::over(saying(TICKS)), Some(7)).await, Some(7));
+    assert_eq!(awake(&Asking::over(saying(TICKS)), None).await, Some(100));
+    assert_eq!(awake(&Asking::over(silent()), None).await, None);
 }

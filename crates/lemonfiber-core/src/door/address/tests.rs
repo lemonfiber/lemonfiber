@@ -1,4 +1,6 @@
-use super::{address, publishes_a_name, reaches_the_household, Address, MAY_CHANGE};
+use super::{
+    address, publishes_a_name, reached_at, reaches_the_household, Address, Place, MAY_CHANGE,
+};
 use crate::platform::Environment;
 
 #[test]
@@ -179,4 +181,61 @@ fn a_service_through_the_proxy_is_reached_by_name_else_at_the_proxy_port() {
         );
         assert_eq!(through_proxy("requests", None, &place(domain)), None);
     }
+}
+
+#[test]
+fn an_ipv6_address_is_handed_out_in_brackets() {
+    assert_eq!(
+        address(None, Some("2001:db8::7"), Environment::LinuxNative, 8096),
+        Some(Address {
+            url: "http://[2001:db8::7]:8096".to_owned(),
+            caution: Some(MAY_CHANGE.to_owned()),
+        })
+    );
+}
+
+/// This machine, called `named`, on `environment`, with everything recorded.
+const fn place(named: Option<&str>, environment: Environment) -> Place<'_> {
+    Place {
+        named,
+        recorded: Some("192.0.2.7"),
+        domain: Some("home.arpa"),
+        environment,
+    }
+}
+
+#[test]
+fn a_service_is_reached_at_every_address_the_household_is_handed() {
+    assert_eq!(
+        reached_at(
+            Some("home"),
+            3000,
+            &place(Some("my-mac"), Environment::MacOs)
+        ),
+        [
+            "localhost:3000",
+            "my-mac.local:3000",
+            "192.0.2.7:3000",
+            "home.home.arpa"
+        ]
+    );
+}
+
+#[test]
+fn a_machine_not_handed_out_by_its_name_is_not_reached_at_it() {
+    let reached = reached_at(None, 3000, &place(Some("nas"), Environment::LinuxNative));
+
+    assert!(!reached.iter().any(|one| one.contains("nas")));
+    assert!(reached.contains(&"192.0.2.7:3000".to_owned()));
+}
+
+#[test]
+fn nothing_recorded_leaves_this_machine_alone() {
+    let nothing = Place {
+        named: None,
+        recorded: Some("localhost"),
+        domain: Some("home.example"),
+        environment: Environment::LinuxNative,
+    };
+    assert_eq!(reached_at(Some("home"), 3000, &nothing), ["localhost:3000"]);
 }

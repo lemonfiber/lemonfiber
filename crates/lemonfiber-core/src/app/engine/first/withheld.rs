@@ -4,6 +4,12 @@
 //!
 //! A value under four characters is not withheld, and a value is found only as it is
 //! stored: one an adapter writes encoded, as base64, URL-encoded or JSON-escaped, is left.
+//! The name lemonfiber gives an account it sets up is no secret and is not withheld where it
+//! is held as the username an adapter signs in with; the same value held as anything else is.
+
+use std::collections::BTreeSet;
+
+use lemonfiber_contract::adapter::UPSTREAM_USERNAME;
 
 use crate::app::Ctx;
 use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
@@ -23,13 +29,40 @@ pub(crate) fn wirings(ctx: &Ctx, wirings: Vec<Wiring>) -> Vec<Wiring> {
 /// What each withheld value is written as.
 const WITHHELD: &str = "<withheld>";
 
-/// Every value the secret store holds that is long enough to stand for nothing else, the
-/// longest first, so none is left in part where a shorter one is found inside it; nothing
-/// where the store cannot be read.
+/// Every value the secret store holds that is a secret and long enough to stand for nothing
+/// else, the longest first, so none is left in part where a shorter one is found inside it;
+/// nothing where the store cannot be read.
 pub(crate) fn held(ctx: &Ctx) -> Option<Vec<String>> {
-    crate::settings::Stores::read(ctx)
-        .ok()
-        .map(|stores| longest_first(stores.secrets.values().map(str::to_owned).collect()))
+    crate::settings::Stores::read(ctx).ok().map(|stores| {
+        let usernames = usernames(ctx);
+        let secret = |name: &str, value: &str| {
+            !(usernames.contains(name) && crate::credential::names_an_account(value))
+        };
+        longest_first(
+            stores
+                .secrets
+                .values()
+                .filter(|(name, value)| secret(name, value))
+                .map(|(_, value)| value.to_owned())
+                .collect(),
+        )
+    })
+}
+
+/// The name each username an installed adapter signs in to its upstream with is held under;
+/// none where what is installed cannot be read.
+fn usernames(ctx: &Ctx) -> BTreeSet<String> {
+    crate::app::plugins::read_or_empty(ctx)
+        .installed()
+        .iter()
+        .flat_map(|plugin| {
+            plugin.services.iter().filter_map(|placed| {
+                placed
+                    .upstream_held(&plugin.plugin)
+                    .remove(UPSTREAM_USERNAME)
+            })
+        })
+        .collect()
 }
 
 /// `values` of four characters or more, the longest first.

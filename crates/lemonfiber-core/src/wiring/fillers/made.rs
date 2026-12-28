@@ -8,7 +8,7 @@ use lemonfiber_manifest::Service;
 
 use super::{Address, Filler};
 use crate::origin::Origin;
-use crate::plugin::{Accounts, Installed, Placed};
+use crate::plugin::{Accounts, Installed, Placed, Reached};
 
 /// The `upstream.json` fields an adapter hands its upstream an account in.
 const ACCOUNT: [&str; 2] = [UPSTREAM_USERNAME, UPSTREAM_PASSWORD];
@@ -19,7 +19,7 @@ pub(super) fn bundled(service: &Service, services: &[Service], project: Option<&
         id: service.id.clone(),
         name: service.name.clone(),
         origin: Origin::Bundled,
-        address: service.listens.map(|port| Address {
+        address: service.listens.or(service.port).map(|port| Address {
             host: host(service, services),
             port,
         }),
@@ -52,6 +52,14 @@ pub(super) fn bundled(service: &Service, services: &[Service], project: Option<&
     }
 }
 
+/// The port `placed` answers on inside the project's networks: the one it says it listens on,
+/// and the one it is published on where it says none.
+fn answering(placed: &Placed) -> Option<u16> {
+    placed
+        .listens
+        .or_else(|| placed.reached.as_ref().map(Reached::port))
+}
+
 /// One installed plugin's service, as something reaching it needs it.
 ///
 /// Reached at its own id until [`Fillers::trusting`] places one taking `network.via` at
@@ -69,7 +77,7 @@ pub(super) fn brought(
         origin: Origin::Plugin {
             named: plugin.to_owned(),
         },
-        address: placed.listens.map(|port| Address {
+        address: answering(placed).map(|port| Address {
             host: placed.service.clone(),
             port,
         }),

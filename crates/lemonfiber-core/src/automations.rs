@@ -22,8 +22,8 @@ mod crossseeding;
 #[cfg(test)]
 mod fixtures;
 mod kept;
-mod metrics;
-mod playback;
+pub(crate) mod metrics;
+pub(crate) mod playback;
 #[cfg(test)]
 mod tests;
 

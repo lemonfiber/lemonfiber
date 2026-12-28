@@ -61,6 +61,12 @@ fn behind(one: &MoveOffered, from: &str) -> Lines {
     for change in &one.changes {
         lines.extend(crate::render::update::step(change));
     }
+    if !one.interrupts.is_empty() {
+        lines.put(format!(
+            "Updating it stops {} once more, after the backup, until the new copy runs.",
+            plain(&one.interrupts.join(", "))
+        ));
+    }
     lines.extend(crate::render::plugin::taking(&one.taking, false));
     lines.extend(crate::render::plugin::reaching(&one.reaching, false));
     lines

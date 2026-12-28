@@ -110,7 +110,8 @@ async fn missing<'a>(
 /// `refused`, saying that the containers of `going` were left as they are.
 fn leaving(mut refused: Problem, going: &[String]) -> Box<Problem> {
     refused.meaning = format!(
-        "{} Nothing was taken away first: the containers of {} are as they were.",
+        "{} Nothing was taken away first: the containers of {} are as they were, and each that \
+         was running still runs.",
         refused.meaning,
         going.join(", ")
     );

@@ -20,6 +20,7 @@ use crate::model::{SupervisionReport, Vigil};
 use crate::ports::filesystem::{Presence, Volume};
 use crate::stack::compose::Action;
 
+use super::ctx::Wakes;
 use super::engine::{invocation, lifecycle};
 use super::Ctx;
 use crate::error::codes::watch::{ALREADY_GONE, NOTHING_TO_WATCH};
@@ -75,6 +76,9 @@ fn assess(baseline: u64, current: Presence) -> Availability {
     }
 }
 
+/// Why a wake came to nothing where nothing said whether the data location is there.
+const UNASKED: &str = "This machine did not say whether the data location is still there.";
+
 /// Poll the data root until it is lost, and say how it was lost, passing the forwarded
 /// port on and checking in to its heartbeat each minute while it holds.
 async fn watch_until_lost(
@@ -85,9 +89,11 @@ async fn watch_until_lost(
     interval: Duration,
 ) -> Loss {
     let mut readings = Readings::default();
+    let mut wakes = Wakes::of(ctx, super::watcher::covering::GUARD).await;
     loop {
         tokio::time::sleep(interval).await;
-        if let Availability::Lost(loss) = assess(baseline, volume.presence(root).await) {
+        let standing = volume.presence(root).await;
+        if let Availability::Lost(loss) = assess(baseline, standing) {
             return loss;
         }
         let now = ctx.seams.clock.now();
@@ -105,7 +111,8 @@ async fn watch_until_lost(
         }
         if readings.due(Paced::CheckedIn, now) {
             readings.read(Paced::CheckedIn, now);
-            super::watcher::checking::checked_in(ctx, super::watcher::covering::GUARD).await;
+            let unasked = matches!(standing, Presence::Unknown);
+            wakes.came_to(ctx, unasked.then_some(UNASKED)).await;
         }
     }
 }

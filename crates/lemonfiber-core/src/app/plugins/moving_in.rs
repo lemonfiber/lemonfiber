@@ -41,6 +41,10 @@ pub struct MoveOffered {
     /// that step means, where an update read it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changes: Vec<crate::update::Change>,
+    /// Each service of its own that taking it stops, running or not: after an update's backup,
+    /// once more until the new copy runs. Empty where an update did not read it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interrupts: Vec<String>,
     /// The part's adapter that writes the configuration the service reads, where one does:
     /// it runs only once the move is taken, so until then the service starts without what
     /// that configuration holds, the credentials it reaches other services with included.
@@ -88,6 +92,7 @@ pub fn offered(
             shipped_in: None,
             withdrawn: None,
             changes: Vec::new(),
+            interrupts: Vec::new(),
             configured_by: configuring(one.copy, one.first_party.plugin),
         })
         .collect()
@@ -109,6 +114,7 @@ fn behind(installed: &[Installed]) -> impl Iterator<Item = MoveOffered> + '_ {
             shipped_in: behind.release.map(str::to_owned),
             withdrawn: behind.withdrawn.map(str::to_owned),
             changes: Vec::new(),
+            interrupts: Vec::new(),
             configured_by: None,
             taking: Vec::new(),
             reaching: Vec::new(),
