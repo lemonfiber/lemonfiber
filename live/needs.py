@@ -20,9 +20,29 @@ def said(*args, within=20):
 
 
 settings = json.load(open("run.json"))
+
+
+def built_from():
+    """The commit and bundle the program of the run asked for was built from, as that run says it."""
+    run = f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{settings['run']}"
+    code, text = said("gh", "api", run, "-q", '[.head_sha, .path, .head_branch] | join(" ")')
+    if code or len(text.split()) != 3:
+        return None, text[:80]
+    head, path, branch = text.split()
+    if (path, branch) != (".github/workflows/grafana-live.yml", "probe/grafana-live"):
+        return (head, settings["bundle"]), head
+    code, text = said("gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/run.json?ref={head}",
+                      "-H", "Accept: application/vnd.github.raw")
+    try:
+        asked = json.loads(text)
+        return (None if code or asked["run"] else (asked["commit"], asked["bundle"])), text[:200]
+    except (ValueError, KeyError, TypeError):
+        return None, text[:80]
+
+
 if settings["run"]:
-    code, text = said("gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{settings['run']}", "-q", ".head_sha")
-    need("the program is the one of the commit asked for", code == 0 and text == settings["commit"], text[:80])
+    came, seen = built_from()
+    need("the program is the one of the commit asked for", came == (settings["commit"], settings["bundle"]), seen)
 for args in (["--version"], ["metrics", "scrape", "--help"], ["credentials", "revoke", "--help"], ["plugin", "install", "--help"]):
     code, text = said("lemonfiber", *args)
     need(f"lemonfiber {' '.join(args)}", code == 0, text.splitlines()[0][:80] if text else "")
