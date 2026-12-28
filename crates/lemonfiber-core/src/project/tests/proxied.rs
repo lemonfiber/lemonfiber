@@ -2,6 +2,9 @@ use super::super::{generated, Project, Reading};
 use super::{carried, entry, ports};
 use crate::wiring::Chosen;
 
+/// The port the proxy's own numbers are read at, on this machine's loopback alone.
+const COUNTED: &str = "127.0.0.1::9180";
+
 /// The stack this build carries, with `domain` recorded where there is one.
 fn written(domain: Option<&str>) -> Project {
     let setting = |name: &str| {
@@ -21,12 +24,12 @@ fn written(domain: Option<&str>) -> Project {
 }
 
 #[test]
-fn with_no_domain_recorded_the_proxy_publishes_only_the_ports_of_the_services_it_alone_fronts() {
+fn with_no_domain_recorded_the_proxy_publishes_no_port_of_its_own_to_the_household() {
     let project = written(None);
 
     assert_eq!(
         ports(&entry(&project, "caddy")),
-        ["0.0.0.0:5055:5055", "0.0.0.0:3030:3030"]
+        ["0.0.0.0:5055:5055", "0.0.0.0:3030:3030", COUNTED]
     );
     assert!(ports(&entry(&project, "seerr")).is_empty());
     let trackarr = entry(&project, "trackarr");
@@ -45,7 +48,8 @@ fn with_a_domain_recorded_the_proxy_publishes_its_own_ports_beside_the_fronted_s
                 "0.0.0.0:80:8080",
                 "0.0.0.0:443:8443",
                 "0.0.0.0:5055:5055",
-                "0.0.0.0:3030:3030"
+                "0.0.0.0:3030:3030",
+                COUNTED
             ],
             "{domain}"
         );
@@ -60,6 +64,6 @@ fn a_domain_kept_for_examples_is_no_domain_recorded() {
 
     assert_eq!(
         ports(&entry(&project, "caddy")),
-        ["0.0.0.0:5055:5055", "0.0.0.0:3030:3030"]
+        ["0.0.0.0:5055:5055", "0.0.0.0:3030:3030", COUNTED]
     );
 }

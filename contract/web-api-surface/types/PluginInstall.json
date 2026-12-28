@@ -66,6 +66,12 @@
       ],
       "required": true
     },
+    "restarts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "reversed": {
       "type": [
         "anyOf(null,ref:UndoReversal)"

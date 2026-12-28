@@ -197,9 +197,8 @@ pub(super) const RECORDED: &[Entry] = &[
     Entry {
         accessor: "invitations",
         what: "when each invitation was offered",
-        why: "When each account nobody has claimed yet was offered. The media server's own \
-              record of when an account was made can lose it, and an invitation nobody can \
-              date is withdrawn.",
+        why: "When each account nobody has claimed yet was offered. Only an account named \
+              here is an invitation that runs out and is taken back.",
         secret: false,
         at: Paths::invitations,
     },
@@ -249,6 +248,15 @@ pub(super) const RECORDED: &[Entry] = &[
               the renderer without the key itself being kept.",
         secret: false,
         at: Paths::metrics_renderer,
+    },
+    Entry {
+        accessor: "stack_listener",
+        what: "where the stack's services reach the core",
+        why: "The port drawn for them, which stays the same from run to run, the address the \
+              container engine gives this machine, which command last served them there, and \
+              why none does where one could not.",
+        secret: false,
+        at: Paths::stack_listener,
     },
     Entry {
         accessor: "expiring",
@@ -312,6 +320,14 @@ pub(super) const RECORDED: &[Entry] = &[
               it.",
         secret: false,
         at: Paths::halted,
+    },
+    Entry {
+        accessor: "unconnected",
+        what: "how many connections between the services the last wiring left to be made",
+        why: "A start says how many are left and which command makes them, until a wiring \
+              leaves none.",
+        secret: false,
+        at: Paths::unconnected,
     },
     Entry {
         accessor: "repairs",

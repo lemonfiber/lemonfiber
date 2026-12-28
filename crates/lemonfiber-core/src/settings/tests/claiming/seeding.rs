@@ -51,6 +51,22 @@ async fn a_seed_whose_adapter_echoes_the_minted_password_reports_none_of_it() {
         said.contains("could not sign in as <withheld>"),
         "the refusal is said with the password withheld"
     );
+    assert!(
+        !report.outstanding().is_empty(),
+        "the claim is left to be made"
+    );
+    let heard = std::sync::Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let mut later = machine.ctx.clone();
+    later.narrator = heard.clone();
+    crate::seed::run::unconnected::said(&later).await;
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|line| line.contains("still to be made")),
+        "a later start says it: {:?}",
+        heard.said()
+    );
 }
 
 /// A runner every stop it is asked answers with `status`, and every other program as done.

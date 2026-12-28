@@ -85,17 +85,6 @@ pub(super) fn shut(fault: &Fault) -> Problem {
     .with_detail(fault.message.clone())
 }
 
-/// The refusal for finding nothing while the engine would not say what has run.
-pub(super) fn unasked() -> Problem {
-    refused(
-        "Whether there is anything to back up could not be settled",
-        "No file was found, and the container engine would not say whether anything has run \
-         here.",
-        Remedy::new("Start the container engine, then ask for this again"),
-        Vec::new(),
-    )
-}
-
 /// A refusal saying `summary` and `why`, with `first` and each of `ways` out in order.
 fn refused(summary: &str, why: &str, first: Remedy, ways: Vec<Remedy>) -> Problem {
     ways.into_iter().fold(

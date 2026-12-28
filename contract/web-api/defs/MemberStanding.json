@@ -18,7 +18,7 @@
       "const": "declined"
     },
     {
-      "description": "Claimed, and able to sign in.",
+      "description": "A member, or an account nobody has claimed that is no invitation of lemonfiber's.",
       "type": "string",
       "const": "active"
     },

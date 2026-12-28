@@ -8,12 +8,11 @@ use lemonfiber_ports::service::{Dashboard, Handed, Panel};
 
 use super::super::renderer::{self, Keyed, QUERY};
 use crate::app::Ctx;
-use crate::companion::served::{record, Served};
 use crate::config::Settings;
 use crate::platform::Environment;
 use crate::ports::digest::sha256;
 
-/// The port the web surface was served on in these cases.
+/// The port the listener was served on in these cases.
 const PORT: u16 = 8471;
 
 fn dashboards(query: &str) -> Vec<Dashboard> {
@@ -27,20 +26,10 @@ fn dashboards(query: &str) -> Vec<Dashboard> {
     }]
 }
 
-/// A machine whose web surface was served encrypted on the network, where `served`.
+/// A machine a run has served the listener on, where `served`.
 fn machine(name: &str, served: bool) -> Ctx {
     let dir = Scratch::new(&format!("metrics-provisioning-{name}"));
     let path = dir.to_path_buf();
-    if served {
-        let _ = record(
-            &path,
-            Served {
-                port: PORT,
-                encrypted: true,
-                network: true,
-            },
-        );
-    }
     let mut ctx = crate::test_support::a_context()
         .environment(Environment::LinuxNative)
         .settings(Settings {
@@ -50,6 +39,9 @@ fn machine(name: &str, served: bool) -> Ctx {
         .holding(dir)
         .build();
     ctx.settings.env_file = Some(path.join(".env"));
+    if served {
+        crate::listener::tests::serving_on(&ctx, PORT);
+    }
     ctx
 }
 
@@ -140,6 +132,7 @@ async fn a_renderer_is_handed_nothing_where_no_address_reaches_the_core() {
 async fn a_renderer_is_handed_nothing_where_its_key_has_nowhere_to_be_kept_or_cannot_be_made() {
     let mut placeless = machine("placeless", true);
     placeless.settings.env_file = None;
+    placeless.settings.events_address = Some("https://192.168.1.20:8471".to_owned());
     let random = std::sync::Arc::new(lemonfiber_fixtures::support::FixedRandom(None));
     let keyless = machine("keyless", true).with_random(random);
     let held = Held::default();

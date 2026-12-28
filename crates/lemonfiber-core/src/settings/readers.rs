@@ -1,15 +1,16 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use lemonfiber_contract::adapter::UPSTREAM_FILE;
 use lemonfiber_manifest::container::choices::{self, Choice};
 use lemonfiber_manifest::container::egressed::Egress;
-use lemonfiber_manifest::container::{Constant, Value, NAMESPACED};
+use lemonfiber_manifest::container::{answering, Constant, Value, DOMAIN, LAN_HOST, NAMESPACED};
 use lemonfiber_manifest::schedule::Schedule;
 use lemonfiber_manifest::Manifest;
 
 use crate::config::reads_as_off;
 use crate::egress::CLOSED;
 use crate::model::{Choosable, Owner, Reader};
-use crate::plugin::Installed;
+use crate::plugin::{Installed, Placed};
 
 use super::opening::{self, Opening};
 
@@ -23,6 +24,8 @@ pub(crate) struct Readers {
     pub(crate) choices: BTreeMap<String, Vec<Choosable>>,
     pub(crate) descriptions: BTreeMap<String, String>,
     pub(crate) openings: BTreeMap<String, Vec<Opening>>,
+    /// Each setting naming more addresses its services answer at.
+    pub(crate) answering: BTreeSet<String>,
 }
 
 impl Readers {
@@ -88,6 +91,38 @@ impl Readers {
                 .is_some_and(|reading| reading.iter().all(|one| one.variable == opening::READ_AS))
     }
 
+    /// Each secret only the operator holds that `placed`, an adapter of `plugin`, is handed in
+    /// its `upstream.json`, read by it under the field it is handed as.
+    fn handed(
+        &mut self,
+        plugin: &Installed,
+        placed: &Placed,
+        recorded: &dyn Fn(&str) -> Option<String>,
+    ) {
+        let env = &placed.fields.env;
+        let held = |name: &str| recorded(name).or_else(|| choices::defaulted(env, name));
+        for (field, id) in &placed.upstream {
+            let declared = plugin
+                .declared
+                .secrets
+                .iter()
+                .find(|one| one.id == *id && (one.needed_to_start || one.optional()));
+            let Some(secret) = declared else {
+                continue;
+            };
+            self.secrets
+                .entry(super::named(&plugin.plugin, id))
+                .or_default()
+                .push(Reader {
+                    service: placed.service.clone(),
+                    variable: format!("{field} in {UPSTREAM_FILE}"),
+                    default: None,
+                    needs: texts(&secret.needs),
+                    met: choices::met(&secret.needs, &held),
+                });
+        }
+    }
+
     fn add(
         &mut self,
         service: &str,
@@ -129,6 +164,21 @@ impl Readers {
                 needs: needs.map(texts).unwrap_or_default(),
                 met: needs.is_none_or(|needs| choices::met(needs, &held)),
             });
+        }
+        if let Some((variable, setting)) = answering::marked(env) {
+            self.answering.insert(setting.setting.clone());
+            for placing in [LAN_HOST, DOMAIN] {
+                let reading = self.settings.entry(placing.to_owned()).or_default();
+                if !reading.iter().any(|one| one.service == service) {
+                    reading.push(Reader {
+                        service: service.to_owned(),
+                        variable: variable.to_owned(),
+                        default: None,
+                        needs: BTreeMap::new(),
+                        met: true,
+                    });
+                }
+            }
         }
     }
 }
@@ -203,6 +253,7 @@ pub(crate) fn readers(
     for one in installed {
         for placed in &one.services {
             readers.add(&placed.service, &one.plugin, &placed.fields.env, recorded);
+            readers.handed(one, placed, recorded);
             if let Some(schedule) = &placed.fields.schedule {
                 readers.timed(&placed.service, schedule);
             }

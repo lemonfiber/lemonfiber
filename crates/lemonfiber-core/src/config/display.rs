@@ -194,8 +194,8 @@ pub const SHOWN: &[(&str, &str)] = &[
     (
         super::EVENTS_ADDRESS_KEY,
         "the https address the stack's services tell the core what happened at, in place of \
-         host.docker.internal and the port the web interface was served on, which explains \
-         services that were never asked to tell it",
+         host.docker.internal and the port kept for them, which explains a service \
+         that tells it nothing",
     ),
     (
         super::EVENTS_POLL_KEY,

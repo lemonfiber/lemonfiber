@@ -76,6 +76,16 @@ fn take(at: &Path) -> Result<(), Failure> {
     std::fs::remove_file(at).map_err(|error| unwritable(at, &error))
 }
 
+/// `at` as it stood before it was written over: `former` put back, or nothing left there where
+/// there was none. Answers whether what stood there stands again.
+fn put_back(at: &Path, former: Option<&str>) -> bool {
+    let Some(former) = former else {
+        let _ = take(at);
+        return false;
+    };
+    put(at, former).is_ok()
+}
+
 /// The failure for a definition that would not go where it belongs.
 fn unwritable(at: &Path, error: &std::io::Error) -> Failure {
     Failure::Unwritable {

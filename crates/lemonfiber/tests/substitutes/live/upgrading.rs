@@ -8,19 +8,20 @@
 //! is not read as the upgrade's.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use lemonfiber_core::plugin::configuration;
 use lemonfiber_core::ports::docker::ENTRY_LABEL;
 use lemonfiber_core::project::{FILE, LABELS};
 use serde_json::Value;
 
 use super::core::{Core, Ran};
 use super::guarding::docker;
-use super::{http, ports_held, started_by, step, waited, USENET};
+use super::{household_answered, http, ports_held, started_by, step, waited, USENET};
 
 /// The variable naming the released lemonfiber the stack is set up by.
 pub const RELEASE: &str = "UPGRADE_RELEASE";
@@ -29,11 +30,21 @@ pub const RELEASE: &str = "UPGRADE_RELEASE";
 /// build is given it.
 const STUCK: &str = "UPGRADE_STUCK";
 
-/// The form the stack runs.
-const FORM: &str = "library";
+/// The forms the stack runs: every curator and download client beside the household's library,
+/// and the proxy its names lead through.
+const FORMS: [&str; 3] = ["auto", "library", "proxy"];
+
+/// The start of the stack in them.
+const UP: [&str; 4] = ["up", FORMS[0], FORMS[1], FORMS[2]];
 
 /// The service that publishes a port and keeps an address of its own, behind a fence.
 const DOOR: &str = "door";
+
+/// The household's proxy.
+const PROXY: &str = "caddy";
+
+/// The table its adapter keeps in its configuration directory.
+const TABLE: &str = "routing.json";
 
 /// What the id of the fence of a service ends with after the service's.
 const FENCE: &str = "-fence";
@@ -416,6 +427,7 @@ fn behind(ran: &Ran, pointer: &str) -> BTreeMap<String, String> {
 fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
     let read = core.run(&["update", "stack"], "");
     step(&read, "an update read");
+    println!("As it is shown:\n{}", core.shown(&["update", "stack"]));
     assert_eq!(&behind(&read, "/data/moves"), named, "what is behind");
     let begun = Instant::now();
     let approvals: Vec<&str> = listed(&read, "/data/moves")
@@ -474,10 +486,35 @@ fn kept_whole(after: &BTreeMap<String, Value>, updated: &BTreeMap<String, Value>
     );
 }
 
+/// The directory of the project beneath `root`.
+fn stack_of(root: &Path) -> PathBuf {
+    root.join("data").join("lemonfiber").join("stack")
+}
+
+/// Seed `core` once the proxy's table is deleted, as an operator does where the proxy refuses
+/// a configuration written by another than its adapter, and hold the core to applying the
+/// table again.
+///
+/// The adapter 0.19.2 shipped wrote a configuration without the server Caddy answers its
+/// metrics on, and the one this build ships reads such a file as edited by hand. This is
+/// done while the last release is 0.19.2, and goes once it is 0.20.0.
+///
+/// # Panics
+///
+/// Where there is no table to delete, where the seed fails, or where no table is written.
+fn refronted(core: &Core, root: &Path) {
+    let table = configuration(&stack_of(root), PROXY).join(TABLE);
+    let deleted = std::fs::remove_file(&table);
+    assert!(deleted.is_ok(), "{}: {deleted:?}", table.display());
+    println!("Deleted {}, as an operator would.", table.display());
+    step(&core.run(&["seed"], ""), "seed with the proxy's table gone");
+    assert!(table.is_file(), "{} is not written again", table.display());
+}
+
 /// What the project says of `service` beneath `root`: its entry, and the digest a container
 /// of it is labelled with.
 fn written(root: &Path, service: &str) -> [String; 2] {
-    let stack = root.join("data").join("lemonfiber").join("stack");
+    let stack = stack_of(root);
     [FILE, LABELS].map(|file| {
         let text = std::fs::read_to_string(stack.join(file)).unwrap_or_default();
         text.lines()
@@ -509,7 +546,7 @@ fn started_again(core: &Core, root: &Path, left_out: Option<&str>) {
         .keys()
         .map(|service| (service, written(root, service)))
         .collect();
-    step(&core.approved_installs(&["up", FORM]), "a second up");
+    step(&core.approved_installs(&UP), "a second up");
     let second = running("this build", left_out);
     let (was, is) = (since(&first), since(&second));
     let moved: Vec<String> = first
@@ -530,6 +567,21 @@ fn started_again(core: &Core, root: &Path, left_out: Option<&str>) {
         "a second up created or started a container again:\n{}",
         moved.join("\n\n")
     );
+}
+
+/// Each service of `updated` that another container runs than did in `after`.
+fn created<'a>(
+    after: &BTreeMap<String, Value>,
+    updated: &'a BTreeMap<String, Value>,
+) -> BTreeSet<&'a str> {
+    let id = |held: &BTreeMap<String, Value>, service: &str| {
+        held.get(service).map(|one| at(one, "/Id").to_owned())
+    };
+    updated
+        .keys()
+        .map(String::as_str)
+        .filter(|service| id(after, service) != id(updated, service))
+        .collect()
 }
 
 /// Which container runs each service, and since when.
@@ -555,7 +607,7 @@ fn stuck(root: &Path) {
         return;
     };
     let before = running("the release", None);
-    let up = Core::of(Path::new(&release), root).approved_installs(&["up", FORM]);
+    let up = Core::of(Path::new(&release), root).approved_installs(&UP);
     assert!(!up.succeeded, "it is not stuck:\n{}", up.printed);
     let after = running("the release between", None);
     assert_eq!(since(&before), since(&after), "the start that failed");
@@ -571,7 +623,7 @@ fn stuck(root: &Path) {
 /// At the first step that does not come to what it should, naming it and what was said.
 pub fn run(release: &Path, root: &Path) {
     let released = Core::of(release, root);
-    let Some(released) = started_by(released, root, (&[FORM], &[], false), USENET.protocol, &[])
+    let Some(released) = started_by(released, root, (&FORMS, &[], false), USENET.protocol, &[])
     else {
         return;
     };
@@ -595,7 +647,7 @@ pub fn run(release: &Path, root: &Path) {
 
     let core = Core::beneath(root);
     let watched = port.map(Watched::on);
-    let up = core.approved_installs(&["up", FORM]);
+    let up = core.approved_installs(&UP);
     let away = watched.map(Watched::away).unwrap_or_default();
     assert!(
         up.succeeded,
@@ -638,9 +690,11 @@ pub fn run(release: &Path, root: &Path) {
         took.as_secs_f64()
     );
     let updated = running("this build, updated", left_out);
+    println!("The update created {:?} again.", created(&after, &updated));
     kept_whole(&after, &updated);
     on_its_networks(&updated, left_out);
-    step(&core.run(&["seed"], ""), "seed");
+    refronted(&core, root);
+    household_answered(&core, &FORMS, &[]);
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
     let broken: Vec<_> = fails.difference(&failed).collect();

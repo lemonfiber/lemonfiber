@@ -101,6 +101,7 @@ services:
     ports:
     - 0.0.0.0:5055:5055
     - 0.0.0.0:3030:3030
+    - 127.0.0.1::9180
     volumes:
     - ./config/caddy:/etc/caddy:ro
     - ./mounts/caddy/data:/data
@@ -134,6 +135,7 @@ services:
     - ./data:/data
     - ./config/calibre-web-automated:/config
     networks:
+    - ask__calibre-web-automated__dashboard.show__homepage
     - own__calibre-web-automated
     security_opt:
     - no-new-privileges:true
@@ -170,7 +172,7 @@ services:
     read_only: true
     mem_limit: 64m
   door:
-    image: ghcr.io/lemonfiber/door@sha256:9c6fd9254c40925d0f91104e745002fb4c2e1c58b8c72983f9ae59f7a7113b05
+    image: ghcr.io/lemonfiber/door@sha256:df431d798f48f3f3ca69e6f3f87c1ce55f78fbb0ef8b09a8f62b7c22703f9ef1
     profiles:
     - media
     restart: unless-stopped
@@ -276,9 +278,11 @@ services:
     - ask__audiobookshelf__dashboard.show__homepage
     - ask__bazarr__dashboard.show__homepage
     - ask__bindery__dashboard.show__homepage
+    - ask__calibre-web-automated__dashboard.show__homepage
     - ask__gluetun__dashboard.show__homepage
     - ask__jellyfin__dashboard.show__homepage
     - ask__lidarr__dashboard.show__homepage
+    - ask__navidrome__dashboard.show__homepage
     - ask__nzbhydra2__dashboard.show__homepage
     - ask__prowlarr__dashboard.show__homepage
     - ask__radarr__dashboard.show__homepage
@@ -377,6 +381,7 @@ services:
     - ./data:/data
     - ./config/navidrome:/config
     networks:
+    - ask__navidrome__dashboard.show__homepage
     - own__navidrome
     security_opt:
     - no-new-privileges:true
@@ -692,6 +697,8 @@ services:
       UMASK: '002'
       UN_WEBSERVER_LISTEN_ADDR: 0.0.0.0:5656
       UN_WEBSERVER_METRICS: 'true'
+    ports:
+    - 127.0.0.1::5656
     volumes:
     - ./data:/data
     - ./config/unpackerr:/config

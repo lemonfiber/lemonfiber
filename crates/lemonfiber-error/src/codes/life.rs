@@ -257,4 +257,18 @@ codes! {
         remedy: "Run lemonfiber up, which creates what is missing, then restart again.",
         household: fault,
     }
+    /// Raised when the file that says a run is working on the stack can be neither made nor
+    /// taken away.
+    UNCLAIMABLE = "LIFE-21" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "lemonfiber writes a file beside its settings while it works on the stack, so \
+            that no two runs do at once, and it could not write or remove that file. No other \
+            run is in the way, and nothing was done. The message names the directory and what \
+            the machine said about it.",
+        remedy: "Let the account lemonfiber runs as write to the directory named, then run this \
+            again.",
+        household: fault,
+    }
 }

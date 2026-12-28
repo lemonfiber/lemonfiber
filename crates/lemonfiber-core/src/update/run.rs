@@ -18,27 +18,31 @@
 //! capture with the archive. Nothing here is a second implementation of any of them.
 
 pub(crate) mod moving;
+mod offering;
 mod resting;
 mod staging;
+mod stopping;
 pub use moving::Moved;
 pub(crate) use staging::OPERATION;
 
 use lemonfiber_manifest::Manifest;
 use serde::Serialize;
 
-use crate::error::{Diagnose, Problem, Remedy, State};
+use crate::error::{Code, Diagnose, Problem, Remedy, State};
 use crate::migration::{pins, Ours};
 use crate::model::StackEdit;
 use crate::plural::s;
 use crate::update::{self, Applied, Change, State as Standing};
 
-use crate::agreement::over;
 use crate::app::engine::{in_flight, Unfinished};
 use crate::app::{Ctx, Waiting};
 use crate::error::codes::update::{
     BACKUP_NOT_MADE, CAPTURE_LEFT_IT_DOWN, NOT_CHECKED, NO_SUCH_SERVICE, STILL_TRANSFERRING,
-    UPDATE_MOVED,
 };
+
+/// Each refusal of an update a client branches on by its code, beside the one for an offer that
+/// has moved.
+pub const REFUSALS: [Code; 2] = [NO_SUCH_SERVICE, STILL_TRANSFERRING];
 
 /// What was asked of an update.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,14 +51,65 @@ pub struct Asked {
     pub service: Option<String>,
     /// Whether the operator agreed to the steps being taken.
     pub confirm: bool,
-    /// Whether anything still downloading is let finish first.
-    pub wait: Waiting,
+    /// What becomes of anything still downloading.
+    pub underway: Underway,
     /// The offer a rehearsal answered, where the update carries one back: refused where
-    /// the steps it would take are no longer those. None acts as without one.
+    /// the steps it would take, or the services it would stop, are no longer those. None
+    /// acts as without one.
     pub offer: Option<String>,
     /// Every approval the moves in place on offer list, given apart from the offer, each
     /// as its install's reading names it.
     pub approved: Vec<String>,
+}
+
+/// Whether an update goes ahead over what is still coming down.
+///
+/// Read from the bare flag a surface carries: `--interrupt` on a command line and an
+/// `interrupt` in a request body.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(from = "bool")]
+pub enum Interrupting {
+    /// It was not told to.
+    #[default]
+    Never,
+    /// Each download is interrupted.
+    TheDownloads,
+}
+
+impl From<bool> for Interrupting {
+    fn from(interrupts: bool) -> Self {
+        if interrupts {
+            Self::TheDownloads
+        } else {
+            Self::Never
+        }
+    }
+}
+
+/// What a confirmed update does about what is still coming down, which stopping the stack
+/// for the backup would interrupt.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Underway {
+    /// Nothing was said: the run is refused, naming each and both ways out.
+    #[default]
+    Unsaid,
+    /// Let each finish first.
+    Finishes,
+    /// Interrupt each.
+    Interrupted,
+}
+
+impl Underway {
+    /// What asking to `wait` and asking to `interrupt` come to, a wait asked for standing
+    /// before an interruption.
+    #[must_use]
+    pub const fn asked(wait: Waiting, interrupt: Interrupting) -> Self {
+        match (wait, interrupt) {
+            (Waiting::ForTheDownloads, _) => Self::Finishes,
+            (Waiting::Never, Interrupting::TheDownloads) => Self::Interrupted,
+            (Waiting::Never, Interrupting::Never) => Self::Unsaid,
+        }
+    }
 }
 
 /// What updating the stack would change, or what a run of it came to.
@@ -68,6 +123,22 @@ pub struct Report {
     /// What the download clients are still working on, named so an operator can
     /// tell whether the thing they have been waiting for is among them.
     pub in_flight: Vec<String>,
+    /// Each download the run interrupted, as it was asked to, named as `in_flight` names
+    /// one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interrupted: Vec<String>,
+    /// Each running service the update stops and starts again, counted in [`Self::offer`]: every
+    /// one while its backup is made, the updated ones among them, and where it makes none each a
+    /// move in place takes the place of.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interrupts: Vec<String>,
+    /// The one of [`Self::interrupts`] that answers at the household's names, where one does:
+    /// none of them answers while it is stopped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<String>,
+    /// Whether the update makes a backup before anything moves, or would once confirmed:
+    /// everything running stops for as long as that takes.
+    pub backs_up: bool,
     /// Whether the steps were agreed to, or only shown.
     pub confirmed: bool,
     /// Where the backup taken before anything moved was written.
@@ -114,8 +185,8 @@ pub struct Report {
     /// its wording alone.
     pub rehearsed: bool,
     /// The offer this answers: every step, from the release each service stands on to
-    /// the one it would move to, named so that an update carrying it back takes those
-    /// steps or is refused.
+    /// the one it would move to, and each service the update stops, named so that an update
+    /// carrying it back takes those steps and stops those services or is refused.
     pub offer: String,
     /// The operator's overlay and every service it changes, where there is one: merged
     /// over the project this run would start, and held to nothing lemonfiber vets.
@@ -173,6 +244,10 @@ impl Report {
             state: update::state(&changes, &[]),
             changes,
             in_flight,
+            interrupted: Vec::new(),
+            interrupts: Vec::new(),
+            proxy: None,
+            backs_up: false,
             confirmed,
             backup: None,
             stack_edits: Vec::new(),
@@ -219,9 +294,17 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     let changes = update::changes(&moving, &images, &ctx.settings.project);
     let changes = moving::apart(ctx, changes);
     let moving_in = moving::read(ctx, &manifest, asked.service.as_deref()).await;
-    let offer = offered(&changes, &moving::words(&moving_in));
+    let stops = staging::stops(ctx, &manifest, &changes, moving::would_update(&moving_in));
+    let interrupts = stopping::now(ctx, stops, &moving_in).await;
+    let offer = offering::offered(&changes, &moving::words(&moving_in), &interrupts);
     if let Some(answered) = asked.offer.as_deref().filter(|answered| *answered != offer) {
-        return Err(Box::new(moved(answered, &offer)));
+        let since = offering::since(
+            answered,
+            &offer,
+            &interrupts,
+            &offering::known(ctx, &manifest),
+        );
+        return Err(Box::new(offering::moved(answered, &offer, &since)));
     }
     moving::unstray(&moving_in, &asked.approved)?;
 
@@ -242,13 +325,11 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
             ctx,
             &manifest,
             (changes, bringing),
-            asked.wait,
+            asked.underway,
         ))
         .await?
     } else {
-        let stopping = !changes.is_empty() || moving::would_update(&moving_in);
-        let active = waiting(ctx, stopping).await;
-        Report::proposed(changes, active, false)
+        Report::proposed(changes, waiting(ctx, stops).await, false)
     };
     let moved = if asked.confirm && !ctx.dry_run && left_whole(&report) {
         Box::pin(moving::taken(ctx, &moving_in, &asked.approved)).await
@@ -261,6 +342,12 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     } else {
         resting::stopped_again(ctx, &manifest, before).await
     };
+    let (interrupts, backs_up) = if asked.confirm && !ctx.dry_run {
+        let stopped = stopping::ran(report.interrupts, &interrupts, &moved);
+        (stopped, report.backup.is_some())
+    } else {
+        (interrupts, stops)
+    };
     let on_offer = moving::stated(
         crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,
         &moving_in,
@@ -268,6 +355,9 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     Ok(Report {
         state: stands(report.state, &moved, !on_offer.is_empty()),
         offer,
+        proxy: stopping::proxy(ctx, &interrupts),
+        interrupts,
+        backs_up,
         left_stopped,
         unvetted: crate::overlay::unvetted(ctx),
         moves: on_offer,
@@ -302,37 +392,6 @@ fn left_whole(report: &Report) -> bool {
         && report.first.unclaimed.is_empty()
         && report.first.stopped.is_empty()
         && report.first.unstopped.is_empty()
-}
-
-/// The offer an update answers: each step, by the service it moves and the releases
-/// it moves between, and each move in place, by its plugin and its install's offer.
-fn offered(changes: &[Change], moves: &[String]) -> String {
-    let words: Vec<&str> = changes
-        .iter()
-        .flat_map(|change| {
-            [
-                change.service.as_str(),
-                change.current.as_str(),
-                change.target.as_str(),
-            ]
-        })
-        .chain(moves.iter().map(String::as_str))
-        .collect();
-    over(&words)
-}
-
-/// An update answering an offer that is not the one standing now.
-fn moved(answered: &str, standing: &str) -> Problem {
-    Problem::new(
-        UPDATE_MOVED,
-        "That agreement was given for a different update",
-        format!(
-            "It answered {answered}, and the update now names {standing}: a release arrived \
-             or was withdrawn since it was rehearsed. Nothing was updated."
-        ),
-        Remedy::new("Rehearse the update again, and answer the offer it gives now"),
-    )
-    .in_state(State::Guided)
 }
 
 /// The services this run is about: the one named, or every one the stack declares.
@@ -435,7 +494,8 @@ fn left_down(down: &[String], cause: Problem) -> Problem {
     .caused_by(cause)
 }
 
-/// The refusal for a run that would interrupt what is still coming down.
+/// The refusal for a run that would interrupt what is still coming down and was not told
+/// what to do about it.
 ///
 /// Refused rather than reported and carried out. The wait is the offer, and an
 /// offer nothing stops the run from walking past is not one — a torrent at ninety-four
@@ -450,6 +510,10 @@ fn still_transferring(active: &[String]) -> Problem {
          where it left off. Nothing has been pulled, stopped or changed.",
         Remedy::new("Let them finish first, then update")
             .with_detail("lemonfiber update stack --confirm --wait"),
+    )
+    .or_try(
+        Remedy::new("Or interrupt them and update now")
+            .with_detail("lemonfiber update stack --confirm --interrupt"),
     )
     .in_state(State::Guided)
     .with_detail(active.join("\n"))

@@ -59,6 +59,16 @@ impl Drop for Core {
     }
 }
 
+/// A run of it that goes on until this is dropped.
+pub struct Running(std::process::Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// What one run of it said, debugged as it is printed.
 pub struct Ran {
     /// Whether it exited zero.
@@ -211,6 +221,36 @@ impl Core {
             OsStr::new("--data-dir"),
             self.data.as_os_str(),
         ]
+    }
+
+    /// What `args` prints to somebody reading it, or why it could not be run.
+    #[must_use]
+    pub fn shown(&self, args: &[&str]) -> String {
+        Command::new(&self.program)
+            .args(self.dirs())
+            .args(args)
+            .stdin(Stdio::null())
+            .output()
+            .map_or_else(
+                |why| format!("{args:?}: {why}"),
+                |output| String::from_utf8_lossy(&output.stdout).into_owned(),
+            )
+    }
+
+    /// It running `args` for as long as what is answered is held.
+    ///
+    /// # Errors
+    ///
+    /// Why it could not be started.
+    pub fn kept_running(&self, args: &[&str]) -> Result<Running, String> {
+        Command::new(&self.program)
+            .args(self.dirs())
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .spawn()
+            .map(Running)
+            .map_err(|why| format!("{args:?}: {why}"))
     }
 
     /// Where it keeps everything, laid out as it lays it out.

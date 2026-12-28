@@ -51,7 +51,7 @@ async fn settle(
     // How much of the wait has already been spoken for, which is what keeps the
     // narration on its own interval rather than on the poll's.
     let mut spoken = 0;
-    let beside = crate::app::plugins::profiled(ctx);
+    let beside = crate::app::plugins::read_beside(ctx, manifest);
 
     loop {
         let containers = ctx
@@ -291,6 +291,7 @@ pub(crate) async fn settled_into(
     report: &mut LifecycleReport,
     (addressed, before): (&[String], &Containers),
 ) -> Result<(), Box<Problem>> {
+    crate::app::project::behind::rejoined(ctx, addressed).await;
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
     let (first, halted) = super::first::halting(ctx, before, addressed).await;
     let waited = (addressed, report.waiting.as_slice(), &halted);
@@ -342,7 +343,7 @@ pub(crate) async fn fell_short_into(
     let read = unheld(
         survey_beside(
             manifest,
-            &crate::app::plugins::profiled(ctx),
+            &crate::app::plugins::read_beside(ctx, manifest),
             &profiles,
             &containers,
             &super::halted::load(ctx),

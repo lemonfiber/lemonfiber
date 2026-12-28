@@ -41,7 +41,11 @@ pub(super) fn held(ctx: &crate::app::Ctx) -> Result<Vec<String>, String> {
         .ok_or_else(|| "there is no secret store to hold the edit against".to_owned())?;
     let stores = crate::settings::Stores::read(ctx)
         .map_err(|_| "the secret store could not be read to hold the edit against".to_owned())?;
-    Ok(stores.secrets.values().map(str::to_owned).collect())
+    Ok(stores
+        .secrets
+        .values()
+        .map(|(_, value)| value.to_owned())
+        .collect())
 }
 
 /// What a sync said in refusing, as it may be shown: withheld as prose is, with every one

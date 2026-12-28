@@ -100,8 +100,12 @@ async fn answered(
     if ctx.dry_run {
         report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);
         let plan = report.plan.clone();
-        (report.plan, report.installing, report.offer) =
-            Box::pin(super::installing::offering(ctx, plan)).await;
+        (
+            report.plan,
+            report.installing,
+            report.offer,
+            report.restarts,
+        ) = Box::pin(super::installing::offering(ctx, plan)).await;
     }
     Ok(report)
 }
@@ -115,15 +119,14 @@ async fn standing(ctx: &Ctx, manifest: &Manifest) -> Result<Vec<Service>, Box<Pr
         .list(&ctx.settings.project)
         .await
         .map_err(|err| Box::new(err.problem()))?;
-    let beside = crate::plugin::every(
-        crate::app::plugins::read(ctx)
-            .unwrap_or_default()
-            .installed(),
-    );
+    let beside = crate::plugin::Beside {
+        services: crate::plugin::every(crate::app::plugins::read_or_empty(ctx).installed()),
+        ..crate::app::plugins::read_beside(ctx, manifest)
+    };
     let profiles: Vec<String> = manifest
         .profile_ids::<Vec<String>>()
         .into_iter()
-        .chain(beside.iter().map(|one| one.profile.clone()))
+        .chain(beside.services.iter().map(|one| one.profile.clone()))
         .collect();
     Ok(survey_beside(
         manifest,
@@ -222,6 +225,7 @@ async fn moving(
         moves: crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,
         guards,
         installing: Vec::new(),
+        restarts: Vec::new(),
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
         networks_created: networking.created,
@@ -400,6 +404,7 @@ fn leaving(running: &[Service], stopping: &[String]) -> Plan {
         running: crate::stack::closure::Running::Unasked,
         vanished: Vec::new(),
         installing: Vec::new(),
+        restarts: Vec::new(),
         offer: None,
     }
 }

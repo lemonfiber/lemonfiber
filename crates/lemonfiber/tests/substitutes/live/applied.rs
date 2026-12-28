@@ -28,6 +28,18 @@ pub struct Part {
     connection: Connection,
     /// What it serves out of what the core applied, asked for once the seed holds it.
     serves: Serves,
+    /// Each plugin the bundle offers that is installed beside what runs before it stands in.
+    beside: &'static [&'static str],
+    /// Each service held to answering the series it declares, among every other that declares
+    /// any: before it stands in, and once it does.
+    metered: [&'static [&'static str]; 2],
+}
+
+impl Part {
+    /// Each service its arm holds to answering the series it declares.
+    pub fn metered(&self) -> impl Iterator<Item = &'static str> {
+        self.metered.into_iter().flatten().copied()
+    }
 }
 
 /// How the seed's report names a connection.
@@ -76,11 +88,14 @@ pub const FRONTED: Part = Part {
         path: "/api/v1/status",
         carries: "version",
     },
+    beside: &[],
+    metered: [&["caddy"], &["traefik"]],
 };
 
 /// The dashboard, proved through the page it serves holding the media server's entry, and,
 /// for it and for the one it stands in for, a browser drawing every picture on the page from
-/// the stack alone and finding every service that runs up.
+/// the stack alone and finding every service that runs up, one asking its caller to sign in
+/// among them.
 pub const SHOWN: Part = Part {
     forms: &["full"],
     connection: Connection::Named("The dashboard's panels"),
@@ -88,6 +103,8 @@ pub const SHOWN: Part = Part {
         path: "/conf.yml",
         entry: ("jellyfin", "jellyfin"),
     },
+    beside: &["autobrr"],
+    metered: [&["autobrr", "unpackerr"], &[]],
 };
 
 /// The quality sync, proved through every curator's profiles held to the preset.
@@ -95,6 +112,8 @@ pub const SYNCED: Part = Part {
     forms: &["auto", "library"],
     connection: Connection::EachEnding("'s quality profiles"),
     serves: Serves::Held,
+    beside: &[],
+    metered: [&[], &[]],
 };
 
 /// The subtitle finder, proved through every curator the seed tells it to watch held.
@@ -102,6 +121,8 @@ pub const SUBTITLED: Part = Part {
     forms: &["movies"],
     connection: Connection::EachEnding(" watched for subtitles"),
     serves: Serves::Held,
+    beside: &[],
+    metered: [&[], &[]],
 };
 
 /// The outside watcher, proved through what the core reads it seeing once it holds the
@@ -110,6 +131,8 @@ pub const WATCHED: Part = Part {
     forms: &["library"],
     connection: Connection::Named("The outside watcher's monitors"),
     serves: Serves::Watched,
+    beside: &[],
+    metered: [&[], &["gatus"]],
 };
 
 /// Run `substitution` live as `part` says, through a stack this build sets up beneath
@@ -137,9 +160,22 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
         return;
     };
     if let Serves::Shown { entry, .. } = part.serves {
-        let drawn = drawn(&substitution.stands_in_for, &household, entry.1, &[]);
+        super::refusing::installed(&core, root, &substitution.stands_in_for);
+        let drawn = drawn(&core, &substitution.stands_in_for, &household, entry.1, &[]);
         assert!(drawn.is_ok(), "{}: {drawn:?}", substitution.stands_in_for);
     }
+    for plugin in part.beside {
+        super::metered::beside(&core, plugin);
+    }
+    let [before, after] = part.metered;
+    let metered = super::metered::held(&core, before, &[]);
+    assert!(metered.is_ok(), "{metered:?}");
+    let forms = active(&core);
+    assert!(
+        !forms.is_empty(),
+        "no form reads as up over {:?}",
+        part.forms
+    );
     substituted(&core, std::slice::from_ref(substitution));
     for service in substitution.passed_over() {
         assert!(
@@ -148,10 +184,25 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
             substitution.stands_in_for
         );
     }
+    assert_eq!(active(&core), forms, "the forms up are others since");
     held(&core, part.connection);
     let served = served(part.serves, substitution, &household, &core);
     assert!(served.is_ok(), "{substitution:?}: {served:?}");
+    let metered = super::metered::held(&core, after, &substitution.passed_over());
+    assert!(metered.is_ok(), "{metered:?}");
     undone(&core);
+}
+
+/// Every form `core` reads as up, and nothing where its status names none.
+fn active(core: &Core) -> Vec<String> {
+    core.run(&["status"], "")
+        .said
+        .pointer("/data/active_forms")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|form| form.as_str().map(str::to_owned))
+        .collect()
 }
 
 /// The setting naming the hosts the dashboard `plugin` answers and what it is given to
@@ -266,7 +317,7 @@ fn served(
             let titles = titles(&answered)?;
             if titles.contains(&named) {
                 let stopped = substitution.passed_over();
-                drawn(&substitution.plugin, household, service, &stopped)
+                drawn(core, &substitution.plugin, household, service, &stopped)
             } else {
                 Err(format!("no entry {named} among {titles:?}"))
             }
@@ -279,53 +330,53 @@ fn served(
 /// The browser the page is loaded in, which the runner's image carries.
 const BROWSER: &str = "google-chrome";
 
-/// What a browser asked and drew of the page the dashboard `plugin` serves `household`, held
-/// to it asking no other host for anything, drawing every picture it shows, drawing the one
-/// of `service`, and each service it asks whether it is up, but one of `stopped`, coming back
-/// up.
+/// The page the dashboard `plugin` serves `household`, held to it asking no other host for
+/// anything, drawing every picture it shows, the one of `service` among them, asking of every
+/// service `core` lists on it whether it is up, and each but one of `stopped` coming back up.
 ///
 /// # Errors
 ///
-/// What it asked, left undrawn or found down, or why the page could not be loaded.
-fn drawn(plugin: &str, household: &str, service: &str, stopped: &[String]) -> Result<(), String> {
+/// What it asked, left undrawn, left unasked or found down, or why the page could not be
+/// loaded.
+fn drawn(
+    core: &Core,
+    plugin: &str,
+    household: &str,
+    service: &str,
+    stopped: &[String],
+) -> Result<(), String> {
     let port =
         super::published(plugin, plugin).ok_or_else(|| format!("{plugin} publishes no port"))?;
     let page = format!("http://{household}:{port}/");
-    let loaded = Command::new("node")
-        .arg(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("tests/substitutes/live/page.mjs"),
-        )
-        .args([BROWSER, &page])
-        .output()
-        .map_err(|why| format!("node: {why}"))?;
-    let said = String::from_utf8_lossy(&loaded.stdout);
-    let read: serde_json::Value = serde_json::from_str(said.trim()).map_err(|why| {
-        format!(
-            "{page}: {why}: {said}{}",
-            String::from_utf8_lossy(&loaded.stderr)
-        )
-    })?;
-    let named = |field: &str| -> Vec<&str> {
-        read.get(field)
-            .and_then(serde_json::Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(serde_json::Value::as_str)
-            .collect()
+    let read = loaded(&page)?;
+    let named = |field: &str| strings(&read, field);
+    let (up, down) = (named("up"), named("down"));
+    let of = |check: &str, id: &str, name: &str| {
+        check.contains(&format!("//{id}:"))
+            || check.contains(&format!("//{id}/"))
+            || check.ends_with(&format!("serviceName={name}"))
     };
-    let picture = format!("{service}.png");
-    let down: Vec<&str> = named("down")
-        .into_iter()
+    let expected = checkable(core);
+    let unasked: Vec<&str> = expected
+        .iter()
+        .filter(|(id, name)| !up.iter().chain(&down).any(|check| of(check, id, name)))
+        .map(|(id, _)| id.as_str())
+        .collect();
+    if expected.is_empty() || !unasked.is_empty() {
+        return Err(format!("{page} asks nothing of {unasked:?}: {read}"));
+    }
+    let fallen: Vec<&&str> = down
+        .iter()
         .filter(|check| {
-            !stopped
+            !expected
                 .iter()
-                .any(|one| check.contains(&format!("//{one}:")))
+                .any(|(id, name)| stopped.contains(id) && of(check, id, name))
         })
         .collect();
-    if named("up").is_empty() || !down.is_empty() {
-        return Err(format!("{page} finds {down:?} down: {read}"));
+    if !fallen.is_empty() {
+        return Err(format!("{page} finds {fallen:?} down: {read}"));
     }
+    let picture = format!("{service}.png");
     if named("outside").is_empty()
         && named("undrawn").is_empty()
         && named("drawn").iter().any(|at| at.contains(&picture))
@@ -336,6 +387,70 @@ fn drawn(plugin: &str, household: &str, service: &str, stopped: &[String]) -> Re
             "{page} shows no {picture} from the stack alone: {read}"
         ))
     }
+}
+
+/// What a browser asked and drew of `page`, as [`BROWSER`] loads it.
+///
+/// # Errors
+///
+/// Why it could not be loaded.
+fn loaded(page: &str) -> Result<serde_json::Value, String> {
+    let loaded = Command::new("node")
+        .arg(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/substitutes/live/page.mjs"),
+        )
+        .args([BROWSER, page])
+        .output()
+        .map_err(|why| format!("node: {why}"))?;
+    let said = String::from_utf8_lossy(&loaded.stdout);
+    serde_json::from_str(said.trim()).map_err(|why| {
+        format!(
+            "{page}: {why}: {said}{}",
+            String::from_utf8_lossy(&loaded.stderr)
+        )
+    })
+}
+
+/// The strings `read` lists under `field`.
+fn strings<'r>(read: &'r serde_json::Value, field: &str) -> Vec<&'r str> {
+    read.get(field)
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .collect()
+}
+
+/// The id and the name of every service `core` runs from a plugin that answers its health
+/// over HTTP on a port of its own and that no wiring hides: each a dashboard shows the status
+/// of.
+fn checkable(core: &Core) -> Vec<(String, String)> {
+    let read = core.run(&["plugin", "installed"], "");
+    read.said
+        .pointer("/data/installed")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one.get("services")?.as_array())
+        .flatten()
+        .filter(|placed| {
+            placed
+                .get("hidden")
+                .and_then(serde_json::Value::as_bool)
+                .is_none_or(|hidden| !hidden)
+        })
+        .filter(|placed| {
+            placed
+                .get("reached")
+                .is_some_and(|reached| !reached.is_null())
+        })
+        .filter_map(|placed| {
+            let text = |field: &str| placed.get(field)?.as_str().map(str::to_owned);
+            text("health")?;
+            Some((text("service")?, text("name")?))
+        })
+        .collect()
 }
 
 /// What the core reads the watcher seeing, held to `plugin` filling it, answering, holding

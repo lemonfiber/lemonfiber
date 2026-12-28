@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A service's own files among what is kept: what it wrote itself, which nothing can make\nagain.",
+  "type": "object",
+  "properties": {
+    "at": {
+      "description": "Each directory of its own there is.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "service": {
+      "description": "The service, by its id.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "at"
+  ]
+}

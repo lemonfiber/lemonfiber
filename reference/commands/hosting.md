@@ -66,7 +66,7 @@ Arguments:
           - metrics:  The scraper of each exporter the stack declares
 
   [FORMS]...
-          The forms the guard stops if the data location is lost. The guard alone takes them, and it will not be installed without them
+          The forms the guard stops if the data location is lost. The guard alone takes them. It is not installed a first time without them, and installed again with none named it goes on guarding the ones it has
 
 Options:
       --json

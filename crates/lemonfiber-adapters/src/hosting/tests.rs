@@ -19,6 +19,7 @@ fn a_command() -> Hosted {
         output: PathBuf::from("/records/watch.log"),
         about: "guards the data location".to_owned(),
         cadence: lemonfiber_ports::hosting::Cadence::Kept,
+        ends: false,
     }
 }
 

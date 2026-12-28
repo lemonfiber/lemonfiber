@@ -1,11 +1,12 @@
 //! Putting a replaced key back, in the order replacing it takes: the service whose settings
 //! hold it stops, its file is read and written, and it starts again.
 
-use super::stopping::{beside, noted, noting};
+use super::stopping::{beside, environment_alone, leaving_once_written, noted, noting};
 use super::*;
 use crate::app::putting_back::{undo, Reversal};
 use crate::instant::Instant;
 use crate::ports::docker::Lifecycle;
+use lemonfiber_fixtures::support::Reporting;
 
 /// A context whose running upstream's key was replaced once, with the key it replaced, the
 /// one that replaced it and the stamp of the replacement.
@@ -19,7 +20,7 @@ async fn replaced_once(name: &str) -> (Ctx, String, String, Option<Instant>) {
 /// it mounts made.
 async fn started(ctx: &Ctx) {
     assert_eq!(
-        crate::settings::restarted(ctx, &["komga".to_owned()]).await,
+        crate::settings::restarting::restarted(ctx, &["komga".to_owned()]).await,
         None
     );
 }
@@ -213,25 +214,7 @@ async fn a_replacement_another_followed_is_not_put_back_before_it() {
 
 #[tokio::test(start_paused = true)]
 async fn a_service_reading_the_key_from_its_environment_alone_is_started_again_on_the_old_one() {
-    let name = "seeded-undone-environment";
-    let mut ctx = seeding(name);
-    let at = shipped(name);
-    let _ = std::fs::write(at.join("config/komga/application.yml"), "komga: {}\n");
-    let _ = std::fs::write(
-        at.join("plugin.toml"),
-        seeded().replacen(
-            "config_path = \"/app/data\"\n",
-            "config_path = \"/app/data\"\n\n[service.env]\nKOMGA_KEY = { secret = \"upstream-key\" }\n",
-            1,
-        ),
-    );
-    let _ = installing(&ctx, &at).await;
-    ctx.seams.engine = Arc::new(lemonfiber_fixtures::support::Reporting::holding(
-        &["komga"],
-        Lifecycle::Running,
-        crate::ports::docker::Health::Healthy,
-    ));
-    let before = minted(&ctx).unwrap_or_default();
+    let (mut ctx, before) = environment_alone("seeded-undone-environment").await;
     started(&ctx).await;
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
     let _ = rotating(&ctx).await;
@@ -244,4 +227,78 @@ async fn a_service_reading_the_key_from_its_environment_alone_is_started_again_o
     assert_eq!(minted(&ctx), Some(before));
     let words: Vec<&str> = noted(&told).iter().map(|(word, _)| *word).collect();
     assert_eq!(words, vec!["up"]);
+}
+
+/// A context whose upstream reads its key from its environment alone, that key replaced
+/// once, with the key it replaced, the one that replaced it and the stamp.
+async fn environment_replaced(name: &str) -> (Ctx, String, String, Option<Instant>) {
+    let (mut ctx, before) = environment_alone(name).await;
+    started(&ctx).await;
+    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
+    let _ = rotating(&ctx).await;
+    let after = minted(&ctx).unwrap_or_default();
+    assert_ne!(after, before);
+    let run = journalled(&ctx).last().map(|change| change.at);
+    (ctx, before, after, run)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_replacement_is_not_put_back_where_what_runs_cannot_be_read() {
+    for (replaced, alone) in [
+        (replaced_once("seeded-undone-unread").await, false),
+        (
+            environment_replaced("seeded-undone-unread-environment").await,
+            true,
+        ),
+    ] {
+        let (mut ctx, _, after, run) = replaced;
+        ctx.seams.engine = Arc::new(Reporting::absent());
+        let told = noting(&mut ctx, None);
+
+        let refused = undo(&ctx, run).await.err();
+
+        assert!(
+            refused
+                .as_ref()
+                .is_some_and(|problem| problem.meaning.contains("what runs could not be read")),
+            "{alone}: {refused:?}"
+        );
+        assert_eq!(minted(&ctx), Some(after.clone()));
+        assert!(alone || read(&starting_of(&ctx)) == settled(&after));
+        assert_eq!(noted(&told), Vec::new());
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rehearsed_undo_says_what_runs_could_not_be_read() {
+    let (mut ctx, _, _, run) = replaced_once("seeded-undone-unread-rehearsed").await;
+    ctx.seams.engine = Arc::new(Reporting::absent());
+    ctx.dry_run = true;
+
+    let reversal = undo(&ctx, run).await;
+
+    assert!(
+        reversal.as_ref().is_ok_and(|one| says(
+            one,
+            "would put nothing back, since what runs could not be read"
+        )),
+        "{reversal:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_service_not_known_to_run_once_the_old_key_is_back_is_named_with_what_starts_it() {
+    let (mut ctx, before, after, run) = environment_replaced("seeded-undone-unseen").await;
+    leaving_once_written(&mut ctx, &after);
+
+    let reversal = undo(&ctx, run).await;
+
+    assert_eq!(minted(&ctx), Some(before));
+    assert!(
+        reversal
+            .as_ref()
+            .is_ok_and(|one| says(one, "it may still run on the old value")
+                && says(one, "lemonfiber up --service komga starts it")),
+        "{reversal:?}"
+    );
 }

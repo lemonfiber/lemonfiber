@@ -14,6 +14,17 @@
         "null"
       ]
     },
+    "backups": {
+      "description": "The backups that stay on this machine, where this removal would otherwise take the\ndirectory they lie in.",
+      "anyOf": [
+        {
+          "$ref": "UninstallBackups.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "bytes": {
       "description": "What the lines that are going occupy, where that is knowable.",
       "type": "integer",

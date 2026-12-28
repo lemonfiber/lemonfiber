@@ -22,7 +22,9 @@ mod http;
 mod hydra;
 mod importing;
 mod member;
+pub mod metered;
 mod news;
+mod refusing;
 pub mod serving;
 mod site;
 pub mod solving;
@@ -37,7 +39,7 @@ use std::time::{Duration, Instant};
 
 use self::core::{strings_under, Core};
 use self::site::{Carried, Release, Site};
-use self::starting::{started, started_by, started_with, substituted};
+use self::starting::{household_answered, started, started_by, started_with, substituted};
 
 /// The service whose key adds the site as an indexer, and where its port is declared.
 const INDEXER: &str = "prowlarr";

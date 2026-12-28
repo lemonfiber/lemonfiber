@@ -15,6 +15,7 @@ use serde::Serialize;
 
 use crate::config::Supported;
 use crate::docker::{condition, Condition, Service, State};
+use crate::plugin::Beside;
 
 use super::closure::{filtered, resolve, Dropped, Filtered, Plan};
 
@@ -35,7 +36,8 @@ pub enum Standing {
     },
     /// Nothing it declares can run with the configuration as it stands.
     Unavailable,
-    /// Everything it holds is up.
+    /// Everything it holds is up, but what runs only at the times its schedule names, what
+    /// another stands in for and what waits for the operator.
     Active,
     /// Its services are up, under a broader form that is also up.
     ///
@@ -53,11 +55,12 @@ pub enum Standing {
 ///
 /// `running` is a survey of the whole stack rather than of any one form: whether a
 /// form is up is a question about its own services, and taking the survey once
-/// answers it for all of them.
+/// answers it for all of them. `beside` is what that survey read beside the manifest.
 #[must_use]
 pub fn standings(
     manifest: &Manifest,
     supported: impl Into<Supported>,
+    beside: &Beside,
     running: &[Service],
 ) -> Vec<(String, Standing)> {
     let supported = supported.into();
@@ -78,8 +81,9 @@ pub fn standings(
     let up: Vec<(&str, &[String])> = plans
         .iter()
         .filter_map(|(id, plan)| {
-            let services = plan.as_ref()?.services.as_slice();
-            all_up(running, services).then_some((*id, services))
+            let plan = plan.as_ref()?;
+            all_up(running, &staying_up(manifest, beside, plan))
+                .then_some((*id, plan.services.as_slice()))
         })
         .collect();
 
@@ -126,6 +130,56 @@ fn stands(form: &str, plan: Option<&Plan>, up: &[(&str, &[String])]) -> Standing
     }
 }
 
+/// Each service starting `plan` brings up here, by id: every one the plan holds, and those
+/// `beside` them in its profiles, but none another filler was chosen over, nor a plugin's
+/// that stands in for one of the stack's the plan leaves out.
+pub(crate) fn brings(manifest: &Manifest, beside: &Beside, plan: &Plan) -> Vec<String> {
+    let brought = beside
+        .services
+        .iter()
+        .filter(|one| plan.profiles.contains(&one.profile))
+        .map(|one| &one.id)
+        .filter(|id| !plan.services.contains(id))
+        .filter(|id| manifest.services.iter().all(|service| service.id != **id));
+    plan.services
+        .iter()
+        .chain(brought)
+        .filter(|id| !beside.replaced.contains(*id))
+        .cloned()
+        .collect()
+}
+
+/// Each service `plan` [`brings`] up and leaves up in the profiles of the form's own. None
+/// that runs at the times its schedule names, which no survey of what is up lists, and none
+/// the form is up without.
+fn staying_up(manifest: &Manifest, beside: &Beside, plan: &Plan) -> Vec<String> {
+    let apart = |profile: &str| {
+        manifest
+            .profiles
+            .iter()
+            .any(|one| one.beside && one.id == profile)
+    };
+    let stays = |id: &String| {
+        manifest
+            .services
+            .iter()
+            .find(|service| &service.id == id)
+            .map_or_else(
+                || {
+                    !beside
+                        .services
+                        .iter()
+                        .any(|one| &one.id == id && apart(&one.profile))
+                },
+                |service| service.schedule.is_none(),
+            )
+    };
+    brings(manifest, beside, plan)
+        .into_iter()
+        .filter(|id| !beside.aside(id) && stays(id))
+        .collect()
+}
+
 /// Whether every one of those services is up.
 ///
 /// Asked through the same [`condition`] the status report uses rather than a second
@@ -159,6 +213,7 @@ fn all_up(running: &[Service], services: &[String]) -> bool {
 pub(crate) fn needed_by(
     manifest: &Manifest,
     supported: impl Into<Supported>,
+    beside: &Beside,
     running: &[Service],
     stopping: &[String],
 ) -> Vec<String> {
@@ -175,7 +230,7 @@ pub(crate) fn needed_by(
     // otherwise be refused on behalf of a form the operator has never named and cannot
     // meaningfully stop. Naming those would make the refusal noise, and a refusal that
     // is noise is one an operator learns to override without reading.
-    let up: Vec<String> = standings(manifest, supported, running)
+    let up: Vec<String> = standings(manifest, supported, beside, running)
         .into_iter()
         .filter(|(_, standing)| matches!(standing, Standing::Active))
         .map(|(form, _)| form)
@@ -200,14 +255,17 @@ pub(crate) fn needed_by(
 /// working; this asks why its services are there, and a service that failed is still
 /// part of the form somebody started. So a form counts here while every service it
 /// holds has been started and none of them has been stopped, whatever state each is
-/// in. A form wholly inside a broader one that counts is left out, for the reason a
-/// superseded form is: its services are there because of the broader one.
+/// in, but one that runs only at the times its schedule names, one another stands in for
+/// and one that waits for the operator. A form wholly inside a broader one that counts is
+/// left out, for the reason a superseded form is: its services are there because of the
+/// broader one.
 ///
-/// In the stack's order. `running` is a survey of the whole stack.
+/// In the stack's order. `running` is a survey of the whole stack, read with `beside`.
 #[must_use]
 pub(crate) fn brought(
     manifest: &Manifest,
     supported: impl Into<Supported>,
+    beside: &Beside,
     running: &[Service],
 ) -> Vec<(String, Plan)> {
     let supported = supported.into();
@@ -216,7 +274,7 @@ pub(crate) fn brought(
         .iter()
         .filter_map(|form| {
             let plan = resolve(manifest, std::slice::from_ref(&form.id), supported).ok()?;
-            held(running, &plan.services).then(|| (form.id.clone(), plan))
+            held(running, &staying_up(manifest, beside, &plan)).then(|| (form.id.clone(), plan))
         })
         .collect();
 
