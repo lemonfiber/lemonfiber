@@ -49,6 +49,24 @@ fn a_run_reading_the_hosts_addresses_joins_the_hosts_network_and_nothing_else_ch
 }
 
 #[test]
+fn a_run_reading_where_the_host_is_reached_is_given_its_name_and_no_network() {
+    let named = Run {
+        network: Joined::HostNamed("host.docker.internal".to_owned()),
+        ..run()
+    };
+    let asked = body(&named);
+    assert_eq!(asked.network_disabled, Some(false));
+    let config = asked.host_config.unwrap_or_default();
+    assert_eq!(config.network_mode.as_deref(), Some("none"));
+    assert_eq!(
+        config.extra_hosts,
+        Some(vec!["host.docker.internal:host-gateway".to_owned()])
+    );
+    let nothing = body(&run()).host_config.unwrap_or_default();
+    assert_eq!(nothing.extra_hosts, None);
+}
+
+#[test]
 fn a_run_asking_a_service_inside_its_network_joins_that_containers_namespace_alone() {
     let inside = Run {
         network: Joined::Namespace("0f1e2d".to_owned()),

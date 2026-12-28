@@ -34,6 +34,10 @@
         "$ref": "SettingChoice.json"
       }
     },
+    "reached_at": {
+      "description": "Whether the variable holds the addresses its service answers at, which lemonfiber\nfills in with those the household reaches it at, the operator's value beside them.",
+      "type": "boolean"
+    },
     "recorded_with": {
       "description": "What a recording gives the service in the operator's place, where only the\noperator holds the value and the service needs one to start.",
       "anyOf": [

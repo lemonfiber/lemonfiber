@@ -1,0 +1,7 @@
+{
+  "KEPT-2": {
+    "name": "IN_USE",
+    "status": 409,
+    "description": "Raised when everything kept was to be removed while a service still runs."
+  }
+}

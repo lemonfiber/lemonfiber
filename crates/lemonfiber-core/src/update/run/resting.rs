@@ -49,7 +49,7 @@ async fn unparked(ctx: &Ctx, parked: &[Container]) {
     }
 }
 
-/// The backup of a stack that was stopped for it, `ran` being the services that ran before.
+/// The backup of a stack that this act holds and that was stopped for it, `ran` being the services that ran before.
 ///
 /// # Errors
 ///
@@ -57,11 +57,12 @@ async fn unparked(ctx: &Ctx, parked: &[Container]) {
 /// everything runs as before, or which of them does not.
 pub(super) async fn captured(
     ctx: &Ctx,
+    claim: &engine::Claim,
     manifest: &Manifest,
     ran: &BTreeSet<String>,
 ) -> Result<backup::Report, Box<Problem>> {
     let parked = parked(ctx, manifest).await;
-    let captured = backup::backup(ctx, None).await;
+    let captured = backup::within(ctx, claim, None).await;
     unparked(ctx, &parked).await;
     let cause = match captured {
         Ok(report) => return Ok(report),

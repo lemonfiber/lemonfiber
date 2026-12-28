@@ -198,11 +198,11 @@
         "service": "caddy"
       },
       {
-        "destination": "book metadata providers",
+        "destination": "book metadata providers, and GitHub, where its releases are listed",
         "origin": {
           "origin": "bundled"
         },
-        "purpose": "Reads covers and descriptions for the ebooks in your library when you ask it to.",
+        "purpose": "Reads covers and descriptions for the ebooks in your library when you ask it to, and asks GitHub for its latest release each time it starts.",
         "recorded": true,
         "service": "calibre-web-automated"
       },

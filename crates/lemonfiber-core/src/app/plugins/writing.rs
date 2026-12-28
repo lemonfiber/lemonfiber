@@ -60,12 +60,10 @@ pub(crate) fn carry_out(
     // files live is the machine setup has not run on, which is the very refusal every
     // other record raises — reused rather than restated, so an operator meets one
     // sentence about it rather than two.
-    let (Some(paths), Some(stack)) = (
-        crate::app::targets::layout(ctx),
-        super::super::project::directory(ctx),
-    ) else {
-        return Err(Box::new(crate::config::store::Failure::Nowhere.problem()));
-    };
+    let held = crate::app::targets::layout(ctx)
+        .zip(super::super::project::directory(ctx))
+        .ok_or(crate::config::store::Failure::Nowhere);
+    let (paths, stack) = held.as_ref().map_err(super::following::diagnosed)?;
     let journal = paths.journal();
     let project = planned
         .iter()
@@ -84,7 +82,7 @@ pub(crate) fn carry_out(
                 }
                 made_whole(ctx, plugin, stamp, &journal, (&write.path, beneath), None)?;
                 let made = std::slice::from_ref(&write.path);
-                super::super::project::given(ctx, (&stack, &project), made, Some(installed))?;
+                super::super::project::given(ctx, (stack, &project), made, Some(installed))?;
             }
             crate::plugin::Lands::Document { previous, text } => {
                 crate::app::recover::journalled(
@@ -103,11 +101,12 @@ pub(crate) fn carry_out(
                 super::super::project::overlaid(ctx)?;
             }
             crate::plugin::Lands::Key => {
-                keyed(ctx, plugin, stamp, &journal, (&write.path, &stack))?;
+                keyed(ctx, plugin, stamp, &journal, (&write.path, stack))?;
             }
             crate::plugin::Lands::Secrets(variables) => {
                 let text = crate::settings::text(ctx, variables)
                     .map_err(|why| Box::new(unwritable(&write.path, &why.to_string())))?;
+                keeping::held_before(ctx, (plugin, stamp, &journal), &write.path, variables)?;
                 made_whole(
                     ctx,
                     plugin,
@@ -121,7 +120,7 @@ pub(crate) fn carry_out(
                 seeding::starting(
                     ctx,
                     (plugin, stamp, &journal),
-                    &stack,
+                    stack,
                     &write.path,
                     bytes,
                     *seeded,
@@ -131,7 +130,7 @@ pub(crate) fn carry_out(
                 seeding::upstream(
                     ctx,
                     (plugin, stamp, &journal),
-                    &stack,
+                    stack,
                     &write.path,
                     (fields, awaited),
                 )?;
@@ -490,6 +489,8 @@ pub(super) fn unwritable(at: &Path, why: &str) -> Problem {
     .with_detail(why.to_owned())
 }
 
+mod keeping;
+pub(super) use keeping::begun;
 mod seeding;
 
 #[cfg(test)]

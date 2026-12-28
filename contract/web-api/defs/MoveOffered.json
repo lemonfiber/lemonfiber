@@ -31,6 +31,13 @@
         "null"
       ]
     },
+    "interrupts": {
+      "description": "Each service of its own that taking it stops, running or not: after an update's backup,\nonce more until the new copy runs. Empty where an update did not read it.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "plugin": {
       "description": "The plugin the bundle installs.",
       "type": "string"

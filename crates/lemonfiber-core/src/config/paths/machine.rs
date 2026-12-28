@@ -1,10 +1,10 @@
 //! Where what this machine does on its own is kept: whether the operator asked for the
-//! stack to come back after a restart, which restart was last acted on, and what each
-//! run-and-exit service's runs left.
+//! stack to come back after a restart, which restart was last acted on, what each
+//! run-and-exit service's runs left, and what each hosted job keeps of its wakes.
 
 use std::path::PathBuf;
 
-use super::{Paths, AUTOSTART, BOOT, SCHEDULED};
+use super::{Paths, AUTOSTART, BOOT, SCHEDULED, WAKES};
 
 impl Paths {
     /// The operator's autostart answer: whether they asked for the stack to come
@@ -40,5 +40,13 @@ impl Paths {
     #[must_use]
     pub fn scheduled(&self) -> PathBuf {
         self.config.join(SCHEDULED)
+    }
+
+    /// What each hosted job keeps of its wakes, one record per job. Kept with
+    /// configuration, beside what the jobs go by, so a job that can read its settings can
+    /// say that it woke.
+    #[must_use]
+    pub fn wakes(&self) -> PathBuf {
+        self.config.join(WAKES)
     }
 }

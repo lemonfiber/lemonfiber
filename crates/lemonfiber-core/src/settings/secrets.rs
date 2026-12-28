@@ -67,11 +67,13 @@ impl Secrets {
         self.held.keys().map(String::as_str)
     }
 
-    /// Every value held, and every value each replaced.
-    pub(crate) fn values(&self) -> impl Iterator<Item = &str> {
-        self.held
-            .values()
-            .flat_map(|kept| std::iter::once(kept.value.as_str()).chain(kept.previous.as_deref()))
+    /// Every value held and every value each replaced, each with the name it is held under.
+    pub(crate) fn values(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.held.iter().flat_map(|(name, kept)| {
+            std::iter::once(kept.value.as_str())
+                .chain(kept.previous.as_deref())
+                .map(move |value| (name.as_str(), value))
+        })
     }
 
     pub(crate) fn source(&self, name: &str) -> Option<Source> {

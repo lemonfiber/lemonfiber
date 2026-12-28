@@ -38,6 +38,7 @@ fn holding(items: Vec<Item>) -> Manifest {
         coming: Vec::new(),
         outside: Vec::new(),
         backup: None,
+        backups: None,
         confidence: crate::uninstall::Confidence::whole(),
         agreement: String::new(),
     }

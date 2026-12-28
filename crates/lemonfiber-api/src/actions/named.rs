@@ -29,7 +29,7 @@ use lemonfiber_core::app::{
 use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::uninstall::{Tier, TIERS};
-use lemonfiber_core::update::run::Asked;
+use lemonfiber_core::update::run::{Asked, Interrupting, Underway};
 
 mod automating;
 mod choosing;
@@ -248,6 +248,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         forms,
         services,
         wait,
+        interrupt,
         service,
         archive,
         at,
@@ -300,7 +301,12 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         // browser agrees to is what it was shown. Which removal is required: one
         // with none named has lost the only part of it that decides what goes.
         "uninstall" => removing(tier, confirm, offer, wait),
-        "update" => Ok(updating(service, confirm, wait, (offer.clone(), approved))),
+        "update" => Ok(updating(
+            service,
+            confirm,
+            Underway::asked(wait, interrupt),
+            (offer.clone(), approved),
+        )),
         "backup" => Ok(Command::Backup { service }),
         // The two reads this surface serves twice, each reaching the same command its
         // own endpoint reaches and widened by the same word the command line widens
@@ -429,13 +435,13 @@ fn removing(
 fn updating(
     service: Option<String>,
     confirm: bool,
-    wait: Waiting,
+    underway: Underway,
     (offer, approved): (Option<String>, Vec<String>),
 ) -> Command {
     Command::Update(Asked {
         service,
         confirm,
-        wait,
+        underway,
         offer,
         approved,
     })
@@ -493,6 +499,13 @@ fn beforehand(action: &str, given: &Arguments) -> Option<Refused> {
     }
     if let Some(refused) = viewing::alongside(action, given) {
         return Some(refused);
+    }
+    if given.interrupt == Interrupting::TheDownloads && given.wait == Waiting::ForTheDownloads {
+        return Some(Refused::Together {
+            action: action.to_owned(),
+            argument: "interrupt".to_owned(),
+            alongside: "wait".to_owned(),
+        });
     }
     if action != "up" || given.services.is_empty() {
         return None;

@@ -91,6 +91,9 @@ pub struct Offline {
     pub offer: Option<String>,
     /// Each plugin whose install could be read, as it is recorded once installed.
     pub coming: Vec<crate::plugin::Installed>,
+    /// Each running service that is not one of theirs and that the start stops and starts
+    /// again, counted in the offer.
+    pub restarts: Vec<String>,
 }
 
 /// Every part the bundle installs that `plan` holds, whose plugin is not installed and
@@ -203,6 +206,8 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
     if installs.is_empty() {
         return None;
     }
+    let restarts = crate::app::plugins::started_again(ctx, &plan.services, &before).await;
+    let again = restarts.join(" ");
     let offer = installs.iter().all(|one| one.why.is_none()).then(|| {
         let words: Vec<&str> = installs
             .iter()
@@ -212,6 +217,7 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
                     one.offer.as_deref().unwrap_or_default(),
                 ]
             })
+            .chain(std::iter::once(again.as_str()))
             .collect();
         over(&words)
     });
@@ -219,19 +225,25 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
         installs,
         offer,
         coming: before,
+        restarts,
     })
 }
 
+/// A plan, each install on offer over it, the offer that answers them all, and each running
+/// service of another part the start then stops and starts again.
+type Offering = (Plan, Vec<InstallOffered>, Option<String>, Vec<String>);
+
 /// `plan` with what a start of it offers to install counted in its memory estimate, each
-/// install on offer, and the offer that answers them all.
-pub(crate) async fn offering(ctx: &Ctx, plan: Plan) -> (Plan, Vec<InstallOffered>, Option<String>) {
+/// install on offer, the offer that answers them all, and what it starts again.
+pub(crate) async fn offering(ctx: &Ctx, plan: Plan) -> Offering {
     match offered(ctx, &plan).await {
         Some(offline) => (
             super::estimating::counting(ctx, plan, &offline.coming),
             offline.installs,
             offline.offer,
+            offline.restarts,
         ),
-        None => (plan, Vec::new(), None),
+        None => (plan, Vec::new(), None, Vec::new()),
     }
 }
 
@@ -330,66 +342,6 @@ pub(crate) enum Answered {
     Installed(Vec<String>),
 }
 
-/// What a start at boot starts while installs wait: every service the forms hold, those an
-/// installed plugin brings into their profiles among them, but each
-/// part awaiting its install and every service placed inside one's network, which Compose
-/// would otherwise start with it. Nothing where no install waits.
-///
-/// Boot is no `up`: nobody is there to answer, and a machine left with nothing running
-/// after a restart costs the household everything, so the rest of the forms start and
-/// the waiting install is left for the operator to answer.
-///
-/// # Errors
-///
-/// Where the forms or the stack's topology cannot be resolved.
-pub(crate) async fn without_waiting(
-    ctx: &Ctx,
-    forms: &[String],
-) -> Result<Option<(Vec<String>, Offline)>, Box<Problem>> {
-    let (manifest, plan) = super::resolved(ctx, forms)?;
-    let Some(offline) = Box::pin(offered(ctx, &plan)).await else {
-        return Ok(None);
-    };
-    let topology = crate::app::project::topology(ctx, &manifest)?;
-    let left = left_out(
-        offline
-            .installs
-            .iter()
-            .map(|one| one.plugin.clone())
-            .collect(),
-        &topology.placed,
-    );
-    let installed = super::estimating::beside(ctx, &[]);
-    let started = super::estimating::Running::of(ctx, &manifest, (&installed, &[]), &plan)
-        .started_without(&left);
-    Ok(Some((started, offline)))
-}
-
-/// `waiting`, and every service `placed` puts inside the network of one of them or of a
-/// service already left out, which Compose would start along with it.
-#[must_use]
-pub(crate) fn left_out(
-    mut waiting: Vec<String>,
-    placed: &std::collections::BTreeMap<String, crate::topology::Placed>,
-) -> Vec<String> {
-    loop {
-        let inside: Vec<String> = placed
-            .iter()
-            .filter_map(|(service, placed)| match placed {
-                crate::topology::Placed::Inside(host) if waiting.contains(host) => {
-                    Some(service.clone())
-                }
-                _ => None,
-            })
-            .filter(|service| !waiting.contains(service))
-            .collect();
-        if inside.is_empty() {
-            return waiting;
-        }
-        waiting.extend(inside);
-    }
-}
-
 /// The report of a start that wrote and started nothing, because it answered none of the
 /// installs `offline` offers over `plan`.
 #[must_use]
@@ -414,6 +366,7 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         unvetted: None,
         moves: Vec::new(),
         installing: offline.installs,
+        restarts: offline.restarts,
         guards: Vec::new(),
         swept: Vec::new(),
         networks_created: Vec::new(),
@@ -541,6 +494,11 @@ pub(crate) fn plugins(offline: &Offline) -> String {
         .collect::<Vec<_>>()
         .join(", ")
 }
+
+mod waiting;
+#[cfg(test)]
+pub(crate) use waiting::left_out;
+pub(crate) use waiting::without_waiting;
 
 #[cfg(test)]
 mod tests;

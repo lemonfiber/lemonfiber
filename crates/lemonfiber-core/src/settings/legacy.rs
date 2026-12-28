@@ -84,6 +84,13 @@ pub(crate) fn held_as(key: &str) -> Option<String> {
         .then(|| key.to_owned())
 }
 
+/// Whether the secret store holds under `name` what a service of the stack or of a plugin is
+/// reached with, or what a recipe captured from one, rather than what the operator brought
+/// from outside the machine.
+pub(crate) fn of_a_service(name: &str) -> bool {
+    keyed(name).is_none() && held_as(name).is_some()
+}
+
 /// The environment file at `env` without the line an earlier release wrote for the
 /// credential `key`, once the secret store holds it or it is forgotten, so the file is
 /// never a second home for it.

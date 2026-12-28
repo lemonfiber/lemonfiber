@@ -9,6 +9,8 @@ use futures_util::future::OptionFuture;
 use lemonfiber_contract::capabilities::media::serve;
 
 use super::kept;
+use crate::app::ctx::Wakes;
+use crate::app::hosting::waking::reason;
 use crate::app::needing::Needed;
 use crate::app::{Ctx, Hostable, Outcome};
 use crate::error::Problem;
@@ -25,6 +27,7 @@ mod recording;
 mod tests;
 mod watched;
 
+pub(crate) use recording::WAKE;
 pub(crate) use watched::{hidden, watched};
 
 /// What the proof runs against.
@@ -107,26 +110,32 @@ pub(crate) async fn answered(
     report(ctx, runs).await.map(Outcome::PlaybackStats)
 }
 
-/// Record for as long as the command runs: a wake every [`recording::WAKE`].
+/// Record for as long as the command runs: a wake every [`WAKE`].
 ///
 /// # Errors
 ///
 /// Where the record cannot be read or written.
 async fn recorded(ctx: &Ctx) -> Result<(), Box<Problem>> {
     let mut last = None;
+    let mut wakes = Wakes::of(ctx, crate::app::watcher::covering::PLAYBACK).await;
     loop {
         rested(last).await;
         let began = tokio::time::Instant::now();
         last = Some(began);
-        woken(ctx, began).await?;
+        if let Some(now) = wakes.next().await {
+            let woke = woken(&now, began).await;
+            let why = woke.as_ref().err().map(|problem| reason(problem));
+            wakes.came_to(&now, why).await;
+            woke?;
+        }
     }
 }
 
-/// Wait out what is left of a [`recording::WAKE`] since the wake that began at `last`; not at
+/// Wait out what is left of a [`WAKE`] since the wake that began at `last`; not at
 /// all before the first.
 async fn rested(last: Option<tokio::time::Instant>) {
     if let Some(began) = last {
-        tokio::time::sleep(recording::WAKE.saturating_sub(began.elapsed())).await;
+        tokio::time::sleep(WAKE.saturating_sub(began.elapsed())).await;
     }
 }
 
@@ -140,7 +149,7 @@ async fn woken(ctx: &Ctx, began: tokio::time::Instant) -> Result<(), Box<Problem
     match reached(ctx).await {
         (_, Some(server)) => {
             recording::woke(ctx, server.as_ref()).await?;
-            while began.elapsed() + recording::PAGE_PAUSE < recording::WAKE
+            while began.elapsed() + recording::PAGE_PAUSE < WAKE
                 && recording::paged(ctx, server.as_ref()).await?
             {
                 tokio::time::sleep(recording::PAGE_PAUSE).await;
@@ -149,7 +158,6 @@ async fn woken(ctx: &Ctx, began: tokio::time::Instant) -> Result<(), Box<Problem
         (true, None) => recording::unheard(ctx)?,
         (false, None) => {}
     }
-    crate::app::watcher::checking::checked_in(ctx, crate::app::watcher::covering::PLAYBACK).await;
     Ok(())
 }
 

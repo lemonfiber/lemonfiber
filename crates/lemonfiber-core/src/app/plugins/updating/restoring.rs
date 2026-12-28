@@ -36,10 +36,12 @@ pub(super) async fn restored(
         super::owing::held(ctx, manifest, (was, others))
     });
     let startable = networked && super::super::planned::fenced(ctx, was, &asked).is_ok();
+    asked.let_go(ctx);
     let placed = super::super::writing::unlinked(ctx, was, stack).is_ok()
         && super::super::planned::writes(ctx, was, stack, None)
             .and_then(|planned| carry_out(ctx, was, stamp, &planned))
             .is_ok();
+    crate::settings::before::discarded(ctx, was);
     let running = placed && startable && proving::up(ctx, was, stack, &held).await.is_none();
     Restored {
         version: was.version.clone(),

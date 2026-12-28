@@ -23,6 +23,7 @@ mod engine;
 mod exit;
 mod installing;
 mod keyboard;
+mod listening;
 mod logs;
 mod pane;
 mod passing;
@@ -508,6 +509,9 @@ async fn explaining(ctx: &Ctx, word: &[String], json: bool, rehearsing: bool) ->
 async fn answered(command: Command, ctx: &Ctx, json: bool) -> ExitCode {
     match dispatch(command, ctx).await {
         Ok(outcome) => {
+            if !json {
+                engine::name_interrupted(ctx, &outcome).await;
+            }
             render(&outcome, json);
             settled(&outcome)
         }

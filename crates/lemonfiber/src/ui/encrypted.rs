@@ -13,6 +13,7 @@
 use std::sync::Arc;
 
 use lemonfiber_api::guard::Binding;
+use lemonfiber_core::certificate::Kept;
 use lemonfiber_core::companion::served::ServedReport;
 use lemonfiber_core::PRODUCT;
 use lemonfiber_error::codes::serve::UNSETTLED_PORT;
@@ -48,9 +49,15 @@ pub(crate) fn port_settled(tls: bool, port: Option<u16>) -> Result<(), Box<Probl
 ///
 /// The [`Problem`] to report where the certificate kept would not serve.
 pub(crate) fn encrypting(served: &ServedReport) -> Result<Option<Encrypting>, Box<Problem>> {
-    let Some(kept) = served.presented.as_ref() else {
-        return Ok(None);
-    };
+    served.presented.as_ref().map(presenting).transpose()
+}
+
+/// What presenting `kept` takes.
+///
+/// # Errors
+///
+/// The [`Problem`] to report where it would not serve.
+pub(crate) fn presenting(kept: &Kept) -> Result<Encrypting, Box<Problem>> {
     let (certificate, key) = kept.presented();
     let config = rustls::ServerConfig::builder_with_provider(Arc::new(
         rustls::crypto::aws_lc_rs::default_provider(),
@@ -71,10 +78,10 @@ pub(crate) fn encrypting(served: &ServedReport) -> Result<Option<Encrypting>, Bo
             "the certificate kept would not serve",
         ))
     })?;
-    Ok(Some(Encrypting {
+    Ok(Encrypting {
         acceptor: TlsAcceptor::from(Arc::new(config)),
         fingerprint: kept.fingerprint.clone(),
-    }))
+    })
 }
 
 /// What a request has to name to be answered by a run on `port`, as settling how it is

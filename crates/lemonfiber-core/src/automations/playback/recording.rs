@@ -17,7 +17,7 @@ use crate::model::PlaybackReporting;
 use crate::ports::service::{Played, Streaming};
 
 /// How long the recorder sleeps between wakes.
-pub(super) const WAKE: Duration = Duration::from_secs(30);
+pub(crate) const WAKE: Duration = Duration::from_secs(30);
 
 /// How long it pauses between two pages of a backfill.
 pub(super) const PAGE_PAUSE: Duration = Duration::from_secs(5);
