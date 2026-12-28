@@ -143,17 +143,18 @@ async fn answering(
     ctx: &Ctx,
     manifest: &Manifest,
 ) -> Option<(Arc<dyn source::Fills>, Vec<crate::ports::service::Member>)> {
-    let deadline = ctx.seams.clock.now() + ctx.patience;
+    let mut waited = Duration::ZERO;
     loop {
         if let Some(server) = crate::app::targets::identity(ctx, manifest).await {
             if let Ok(household) = server.household().await {
                 return Some((server, household));
             }
         }
-        if ctx.seams.clock.now() >= deadline {
+        if waited >= ctx.patience {
             return None;
         }
         tokio::time::sleep(POLL).await;
+        waited += POLL;
     }
 }
 

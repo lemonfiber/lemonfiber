@@ -75,15 +75,18 @@ pub fn run(root: &Path, (earlier, later): (&Path, &Path)) {
         "the update carried nothing forward"
     );
 
-    let rehearsed = core.run(&["--dry-run", "undo", &updated(&core)], "");
+    let rehearsed = core.run(&["--dry-run", "undo", &updated(&core, PLUGIN)], "");
     step(&rehearsed, "the rehearsed undo");
     assert_eq!(held(&core), after, "a rehearsal changed something");
 
-    step(&core.run(&["undo", &updated(&core)], ""), "undo");
+    step(&core.run(&["undo", &updated(&core, PLUGIN)], ""), "undo");
     assert_eq!(held(&core), before);
     step(&core.agreed(&["plugin", "prove", PLUGIN]), "conformance");
 
-    step(&core.run(&["undo", &updated(&core)], ""), "the undo undone");
+    step(
+        &core.run(&["undo", &updated(&core, PLUGIN)], ""),
+        "the undo undone",
+    );
     assert_eq!(held(&core), after);
 }
 
@@ -149,12 +152,12 @@ fn running() -> Result<String, String> {
     docker(&["inspect", "--format", "{{.Config.Image}}", &listed])
 }
 
-/// The stamp of the newest update of the plugin, as the history shows it.
+/// The stamp of the newest update of `plugin`, as the history shows it.
 ///
 /// # Panics
 ///
 /// Where the history shows none.
-fn updated(core: &Core) -> String {
+pub fn updated(core: &Core, plugin: &str) -> String {
     let history = core.run(&["history"], "");
     let stamp = history
         .said
@@ -164,7 +167,7 @@ fn updated(core: &Core) -> String {
         .flatten()
         .find(|change| {
             let said = |key: &str| change.get(key).and_then(serde_json::Value::as_str);
-            said("target") == Some(PLUGIN)
+            said("target") == Some(plugin)
                 && said("did").is_some_and(|did| did.starts_with("moved from"))
         })
         .and_then(|change| change.get("at"))

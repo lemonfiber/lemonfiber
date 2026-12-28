@@ -30,7 +30,10 @@ fn moved_on(manifest: &str) -> String {
 async fn replaced_since(name: &str) -> (Ctx, String, Option<Instant>) {
     let (mut ctx, before) = installed(name).await;
     let done = update(updating(&ctx, &following(&format!("{name}-next"))).await);
-    assert_eq!(done.map(|one| one.install.recorded), Some(true));
+    assert!(
+        done.as_ref().is_some_and(|one| one.install.recorded),
+        "{done:#?}"
+    );
     let at = journalled(&ctx)
         .iter()
         .find(|change| matches!(change.kind, Kind::Updated { .. }))

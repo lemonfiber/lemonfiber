@@ -3,7 +3,7 @@
 use crate::error::codes::undo::CANNOT_SUCCEED;
 use crate::error::{Problem, Remedy};
 use crate::journal::Change;
-use crate::plugin::Update;
+use crate::plugin::{Installed, Update};
 
 /// The update `change` says cannot be undone for `why`, with nothing changed.
 pub(super) fn cannot(change: &Change, why: &str, remedy: impl Into<String>) -> Box<Problem> {
@@ -13,6 +13,17 @@ pub(super) fn cannot(change: &Change, why: &str, remedy: impl Into<String>) -> B
         format!("{why}. Nothing was changed."),
         Remedy::new(remedy),
     ))
+}
+
+/// What brings a version of `plugin` on that is not kept.
+pub(super) fn from_source(plugin: &str) -> String {
+    format!("Install the version you want with lemonfiber plugin update {plugin} and its source")
+}
+
+/// `was`, the version `change` replaced, was withdrawn since for `why`.
+pub(super) fn withdrawn_since(change: &Change, was: &Installed, why: &str) -> Box<Problem> {
+    let why = format!("{} {} was withdrawn: {why}", was.plugin, was.version);
+    cannot(change, &why, from_source(&was.plugin))
 }
 
 /// What `account` leaves of a plugin whose version could not be put back whole.

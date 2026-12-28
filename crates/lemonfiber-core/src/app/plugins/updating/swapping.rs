@@ -161,10 +161,9 @@ async fn moved(
     account.install.recorded = false;
     let (back, restored) = aside::put_back(ctx, aside, held, stack).await;
     account.install.reversed = Some(back);
-    if let Some(still) = closed::opened(ctx, &shut, restored.placed).await {
-        let why = account.stopped.take().unwrap_or_default();
-        account.stopped = Some(format!("{why}. {still}"));
-    }
+    let still = closed::opened(ctx, &shut, restored.placed).await;
+    let said: Vec<String> = account.stopped.take().into_iter().chain(still).collect();
+    account.stopped = (!said.is_empty()).then(|| said.join(". "));
     account.restored = Some(restored);
     Ok(None)
 }

@@ -197,7 +197,7 @@ async fn an_undo_whose_data_cannot_go_back_says_the_next_command_tries_again() {
 
     let said = why(undo(&ctx, last(&ctx)).await.err());
 
-    assert!(said.contains("the next command tries again"), "{said}");
+    assert!(said.contains("The next command tries again"), "{said}");
     assert!(said.contains("the disk is full"), "{said}");
 }
 
@@ -287,6 +287,69 @@ async fn an_update_with_no_earlier_version_kept_cannot_be_undone() {
         .await
         .is_ok());
     assert!(undo(&ctx, at).await.is_err());
+}
+
+/// `ctx` whose version kept holds the household's accounts, with somebody removed since, and
+/// what remembers each command its engine is given.
+fn holding_accounts(ctx: Ctx) -> (Ctx, Arc<Recording>) {
+    let about = root(&ctx).join("komga/about.json");
+    let text = std::fs::read_to_string(&about).unwrap_or_default();
+    let holding = text.replace("\"provides\":[]", "\"provides\":[\"identity.source\"]");
+    assert_ne!(holding, text);
+    assert!(std::fs::write(&about, holding).is_ok());
+    aside::withdrawn(&ctx, "b8e4");
+    let seen = Arc::new(Recording::answering(Ok(spoke(""))));
+    let mut ctx = ctx;
+    ctx.seams.runner = seen.clone();
+    (ctx, seen)
+}
+
+/// Every start `runner` was asked for, and whether each was from the closed project.
+fn starts(runner: &Recording) -> Vec<bool> {
+    runner
+        .seen()
+        .iter()
+        .filter(|argv| argv.iter().any(|word| word == "up"))
+        .map(|argv| argv.iter().any(|word| word.ends_with("closed.yml")))
+        .collect()
+}
+
+/// Nobody answers for the accounts, so the undo goes back to the newer version, which is
+/// the only one the household can reach.
+#[tokio::test(start_paused = true)]
+async fn an_undo_that_cannot_remove_somebody_again_is_turned_back() {
+    let (ctx, seen) = holding_accounts(moved("undone-unremoved").await);
+
+    let said = why(undo(&ctx, last(&ctx)).await.err());
+
+    assert!(said.contains("could not be removed from it"), "{said}");
+    assert!(
+        said.contains("komga 1.3.0 is on again, with its data"),
+        "{said}"
+    );
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
+    assert_eq!(held(&ctx).as_deref(), Some(NEWER));
+    assert_eq!(starts(&seen), vec![true, false]);
+}
+
+/// Where turning it back does not get through either, the service that holds the accounts
+/// stays stopped, and is named with why.
+#[tokio::test(start_paused = true)]
+async fn an_undo_that_cannot_be_turned_back_leaves_the_accounts_stopped_and_named() {
+    let (ctx, seen) = holding_accounts(moved("undone-unturned").await);
+    let mut vault = crate::app::fixtures::FakeArchive::carrying();
+    vault.extract = Err(crate::archive::Fault::new("the disk is full"));
+    vault.unpacks = 1;
+    let ctx = ctx.with_archives(crate::app::fixtures::archiving(&Arc::new(vault)));
+
+    let said = why(undo(&ctx, last(&ctx)).await.err());
+
+    assert!(said.contains("could not be removed from it"), "{said}");
+    assert!(said.contains("the disk is full"), "{said}");
+    assert!(said.contains("komga stays stopped"), "{said}");
+    assert!(said.contains("The next command tries again"), "{said}");
+    assert_eq!(starts(&seen), vec![true]);
+    assert!(seen.ran("rm"));
 }
 
 /// Somebody removed from the household is noted in the version kept that holds its

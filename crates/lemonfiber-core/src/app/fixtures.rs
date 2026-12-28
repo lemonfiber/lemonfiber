@@ -44,6 +44,8 @@ pub(crate) struct FakeArchive {
     pub(crate) remove: Result<(), Fault>,
     pub(crate) manifest: Result<Manifest, Fault>,
     pub(crate) extract: Result<(), Fault>,
+    /// How many archives it unpacks before unpacking comes to what `extract` says.
+    pub(crate) unpacks: usize,
     pub(crate) written: Mutex<Vec<PathBuf>>,
     pub(crate) removed: Mutex<Vec<String>>,
     pub(crate) extracted: Mutex<Vec<PathBuf>>,
@@ -75,6 +77,7 @@ impl FakeArchive {
             remove: Ok(()),
             manifest: Ok(manifest_of(CURRENT, SCHEMA)),
             extract: Ok(()),
+            unpacks: 0,
             written: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
             extracted: Mutex::new(Vec::new()),
@@ -246,11 +249,9 @@ fn unpacked(
     targets: &[(String, PathBuf)],
     ready: crate::archive::Ready,
 ) -> Result<(), Fault> {
-    if archive
-        .extract
-        .as_ref()
-        .is_err_and(|fault| !fault.committed)
-    {
+    let sound = archive.extractions().len() < archive.unpacks;
+    let failing = archive.extract.as_ref();
+    if !sound && failing.is_err_and(|fault| !fault.committed) {
         return archive.extract.clone();
     }
     if let Some(spoiled) = &archive.spoiling {
@@ -321,7 +322,9 @@ fn extract(archive: &FakeArchive, src: &Path, targets: &[(String, PathBuf)]) -> 
         .aimed
         .lock()
         .map(|mut aimed| aimed.push(targets.iter().map(|(within, _)| within.clone()).collect()));
-    archive.extract.clone()?;
+    if archive.extractions().len() > archive.unpacks {
+        archive.extract.clone()?;
+    }
     if archive.carrying {
         carried::back(src, targets);
     }
