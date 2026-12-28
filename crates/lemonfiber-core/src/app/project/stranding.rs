@@ -189,7 +189,8 @@ pub(crate) fn locked_out(ctx: &Ctx, uid: Option<u32>) -> Option<String> {
         format!(
             "With the services running as {uid} and lemonfiber as {mine}, lemonfiber can neither \
              read nor renew the keys and certificates it keeps for: {named}. lemonfiber seed \
-             cannot finish their wiring until both are the same user or lemonfiber runs as root"
+             cannot finish their wiring until PUID is {mine} again. Running lemonfiber with sudo \
+             is no way round it: what it writes then belongs to root, and {mine} cannot read it"
         )
     })
 }
