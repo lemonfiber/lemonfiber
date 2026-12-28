@@ -162,7 +162,11 @@ pub(crate) async fn greeting(ctx: Ctx, paths: &Paths, surface: &dyn Surface) -> 
     }
 
     if !report.offered {
-        return crate::terminal::configured(ctx, bare_run(surface.drawable())).await;
+        return Box::pin(crate::terminal::configured(
+            ctx,
+            bare_run(surface.drawable()),
+        ))
+        .await;
     }
 
     say!("No configuration found.");

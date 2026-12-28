@@ -624,6 +624,44 @@ async fn a_claim_that_changed_while_the_machine_was_asked_is_left_alone() {
     );
 }
 
+/// A claim that names its run by something else than a number names no process to ask about,
+/// so nobody says that run has gone and its claim is not taken.
+#[tokio::test(start_paused = true)]
+async fn a_claim_whose_holder_is_no_number_is_waited_on_and_never_taken() {
+    let files = Arc::new(Remembering::default());
+    let theirs = "somebody\n1\nup";
+    files.put(&lockfile(), theirs);
+    let heard = Arc::new(Heard::default());
+    let everything_gone = Living::saying(&[Some(false)]);
+
+    let refused = claimed(&ctx_asking(&files, &heard, &everything_gone), "down").await;
+
+    assert!(refused.is_err(), "the wait ran out and was refused");
+    assert_eq!(everything_gone.times(), 0, "no process was asked about");
+    assert_eq!(files.at(&lockfile()).as_deref(), Some(theirs));
+}
+
+/// A claim given back between two looks is not one a run left behind: the next look takes
+/// the stack as from a run that finished, and no process is asked about.
+#[tokio::test(start_paused = true)]
+async fn a_claim_given_back_before_it_is_read_is_not_taken_over() {
+    let files = Arc::new(Remembering::default());
+    files.put(&lockfile(), &written(somebody_else(), 1, "up"));
+    files.leave(&lockfile());
+    let heard = Arc::new(Heard::default());
+    let everything_gone = Living::saying(&[Some(false)]);
+    let started = tokio::time::Instant::now();
+
+    let taken = claimed(&ctx_asking(&files, &heard, &everything_gone), "down").await;
+
+    assert!(taken.is_ok(), "the stack was free at the next look");
+    assert_eq!(started.elapsed(), Duration::from_millis(500));
+    assert_eq!(everything_gone.times(), 0, "no process was asked about");
+    let said = heard.said().join(" / ");
+    assert!(said.contains("the other operation finished"), "{said}");
+    assert!(!said.contains("no longer running"), "{said}");
+}
+
 /// An uninstall takes the settings away while another run waits for its turn. That run
 /// was asked for on a machine that had them, so it does not go on as on one that never
 /// did, and it puts nothing back where the configuration was.
