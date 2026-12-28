@@ -23,8 +23,8 @@ pub(in crate::app::plugins) fn cannot(
 pub(super) fn from_source(plugin: &str) -> String {
     format!(
         "Install the version you want with lemonfiber plugin update {plugin} and its source. An \
-         earlier one starts on the data {plugin} has now, which it may not be able to read; it is \
-         taken off again where it does not hold"
+         earlier one starts on the data {plugin} has now, which it may not be able to read: \
+         undo that update where it does not work"
     )
 }
 
