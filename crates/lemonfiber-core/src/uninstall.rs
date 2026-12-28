@@ -42,6 +42,8 @@ pub enum Sort {
     Image,
     /// A directory or file on this machine.
     Path,
+    /// A job this machine keeps running for lemonfiber.
+    Job,
 }
 
 /// One thing a removal reaches, said to be going or said to be kept.

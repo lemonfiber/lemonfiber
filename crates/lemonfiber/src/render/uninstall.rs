@@ -9,7 +9,7 @@
 //! list is putting it where a long list buries it.
 
 use lemonfiber_core::instant::Instant;
-use lemonfiber_core::uninstall::{Backups, Item, Manifest, Removal, Uninstall};
+use lemonfiber_core::uninstall::{Backups, Item, Manifest, Removal, Sort, Uninstall};
 use lemonfiber_error::plural::s;
 use lemonfiber_words::bytes::humanize;
 
@@ -18,7 +18,12 @@ use super::Lines;
 /// What a removal would come to, or what it came to.
 pub(crate) fn removal(report: &Uninstall) -> Lines {
     let mut lines = manifest(&report.manifest);
-    lines.extend(became(&report.removal));
+    let jobs = report.manifest.items.iter();
+    let jobs: Vec<&str> = jobs
+        .filter(|item| item.sort == Sort::Job)
+        .map(|item| item.name.as_str())
+        .collect();
+    lines.extend(became(&report.removal, &jobs));
     lines.extend(super::left_over::still_going(&report.still_going));
     lines
 }
@@ -207,8 +212,8 @@ fn outside(manifest: &Manifest) -> Lines {
     lines
 }
 
-/// What became of the removal, where one was asked for.
-fn became(removal: &Removal) -> Lines {
+/// What became of the removal, where one was asked for, over a machine that keeps `jobs`.
+fn became(removal: &Removal, jobs: &[&str]) -> Lines {
     let mut lines = Lines::default();
     match removal {
         Removal::Surveyed => {
@@ -223,7 +228,7 @@ fn became(removal: &Removal) -> Lines {
             not_backed_up,
             backups,
         } => {
-            lines.extend(went(gone, credentials));
+            lines.extend(went(gone, credentials, jobs));
             lines.extend(unkept(*not_backed_up));
             if let Some(left) = backups {
                 lines.extend(staying(left));
@@ -241,14 +246,14 @@ fn became(removal: &Removal) -> Lines {
             backups,
             left,
         } => {
-            lines.extend(went(gone, credentials));
+            lines.extend(went(gone, credentials, jobs));
             lines.extend(unkept(*not_backed_up));
             if let Some(left) = backups {
                 lines.extend(staying(left));
             }
             lines.spaced("These could not be removed:");
             for one in left {
-                lines.put(format!("  {}", one.name));
+                lines.put(format!("  {}", called(&one.name, jobs)));
                 lines.put(format!("      {}", one.why));
                 lines.put(format!("      to finish: {}", one.by_hand));
             }
@@ -266,13 +271,22 @@ fn unkept(not_backed_up: bool) -> Lines {
     lines
 }
 
+/// `name` as it is read on its own: one of `jobs` is said to be a job.
+fn called(name: &str, jobs: &[&str]) -> String {
+    if jobs.contains(&name) {
+        format!("the job {name}")
+    } else {
+        name.to_owned()
+    }
+}
+
 /// What went, and the credentials that went with it.
-fn went(gone: &[String], credentials: &[String]) -> Lines {
+fn went(gone: &[String], credentials: &[String], jobs: &[&str]) -> Lines {
     let mut lines = Lines::default();
     if !gone.is_empty() {
         lines.spaced("Removed:");
         for one in gone {
-            lines.put(format!("  {one}"));
+            lines.put(format!("  {}", called(one, jobs)));
         }
     }
     if !credentials.is_empty() {

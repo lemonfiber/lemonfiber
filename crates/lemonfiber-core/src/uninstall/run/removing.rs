@@ -18,7 +18,9 @@
 use std::path::{Path, PathBuf};
 
 use crate::app::engine::Claim;
+use crate::app::hosting::jobs::{self, Job};
 use crate::app::{Ctx, Waiting};
+use crate::autostart::run::halted;
 use crate::backup::run::spared;
 use crate::error::codes::backup::NOTHING_TO_KEEP;
 use crate::error::codes::gone::{NOT_BACKED_UP, NOT_MARKED};
@@ -86,8 +88,9 @@ pub(super) async fn remove(
 
 /// Stop the stack and remove what this manifest describes, with the stack held from before
 /// the stop to after the last file has gone. A tier that takes the files keeps every service
-/// run on a schedule from running until they are copied: the locks that keep it lie among what
-/// goes after that. Any other stops what a stop reaches, and answers with each run that went on.
+/// run on a schedule from running until they are copied and the jobs that go are off: the locks
+/// that keep it lie among what goes after that. Any other stops what a stop reaches, and answers
+/// with each run that went on.
 async fn removed(
     ctx: &Ctx,
     claim: &Claim,
@@ -102,6 +105,9 @@ async fn removed(
             Some(crate::app::scheduled::rested(ctx, claim, REMOVAL, None).await?)
         }
     };
+    if tier != Tier::Configuration {
+        halted(ctx);
+    }
     if !(alone && unheld(ctx).await) {
         stopping(ctx, claim, tier, &mut went).await;
     }
@@ -109,11 +115,10 @@ async fn removed(
         Tier::Stop => {}
         Tier::Services => pulled(ctx, manifest, &mut went).await,
         Tier::Configuration | Tier::Media => {
-            if !alone {
-                went.not_backed_up = !captured(ctx, claim).await?;
-            }
+            let copied = copied(ctx, claim, tier, alone).await;
+            went.not_backed_up = !copied.inspect_err(|_| halted(ctx))?;
             if tier == Tier::Configuration {
-                newest_noted(ctx)?;
+                unhosted(ctx, &mut went).await;
             }
             drop(rested);
             paths(ctx, claim, manifest, alone, &mut went).await;
@@ -138,6 +143,36 @@ async fn removed(
         }
     };
     Ok((removal, went.still_going))
+}
+
+/// Take the backup that comes before a removal, unless the backups are all there is, and note
+/// the newest one for a new install where the settings go: whether what there was to copy is
+/// copied.
+async fn copied(ctx: &Ctx, claim: &Claim, tier: Tier, alone: bool) -> Result<bool, Box<Problem>> {
+    let copied = alone || captured(ctx, claim).await?;
+    if tier == Tier::Configuration {
+        newest_noted(ctx)?;
+    }
+    Ok(copied)
+}
+
+/// What the jobs are called where none of them could be read.
+const JOBS: &str = "the jobs this machine keeps running for lemonfiber";
+
+/// The command that says which jobs this machine keeps running.
+const LISTED: &str = "lemonfiber hosting";
+
+/// Take each job this installation put on this machine off it. Read again here and not from
+/// the manifest: one may have been installed while this run waited for the stack.
+async fn unhosted(ctx: &Ctx, went: &mut Went) {
+    let standing = match jobs::standing(ctx).await {
+        Ok(standing) => standing,
+        Err(why) => return went.step(JOBS, LISTED.to_owned(), Err(why)),
+    };
+    for job in standing.into_iter().filter(Job::ours) {
+        let outcome = jobs::taken_off(ctx, &job.name).await;
+        went.step(&job.name, job.by_hand(), outcome);
+    }
 }
 
 /// Take the backup that comes before a removal: whether there was a file of the
@@ -245,16 +280,17 @@ async fn stopping(ctx: &Ctx, claim: &Claim, tier: Tier, went: &mut Went) {
     // stop that failed and one that worked are the same `Ok` here — and a removal
     // that read the first as the second would carry on removing a running service's
     // files.
-    let outcome = match crate::app::engine::within(ctx, claim, &action).await {
-        Err(problem) => Err(problem.summary.clone()),
+    let failed = match crate::app::engine::within(ctx, claim, &action).await {
+        Err(problem) => Some(problem.summary.clone()),
         Ok(report) => {
             went.still_going = report.still_going;
-            if report.status.unwrap_or_default() == 0 {
-                Ok(())
-            } else {
-                Err(format!("docker compose {} did not succeed", action.name()))
-            }
+            (report.status.unwrap_or_default() != 0)
+                .then(|| format!("docker compose {} did not succeed", action.name()))
         }
+    };
+    let outcome = match failed {
+        Some(why) => Err(format!("{why}; {}", still(ctx).await)),
+        None => Ok(()),
     };
     went.step(
         name,
@@ -265,6 +301,15 @@ async fn stopping(ctx: &Ctx, claim: &Claim, tier: Tier, went: &mut Went) {
         ),
         outcome,
     );
+}
+
+/// What still runs after a stop that did not work.
+async fn still(ctx: &Ctx) -> String {
+    match crate::stored::run::running(ctx).await {
+        None => "the container engine does not say what still runs".to_owned(),
+        Some(names) if names.is_empty() => "nothing of the stack still runs".to_owned(),
+        Some(names) => format!("still running: {}", names.join(", ")),
+    }
 }
 
 /// Remove the images the manifest said would go.

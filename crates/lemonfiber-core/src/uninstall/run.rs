@@ -25,11 +25,12 @@ pub(crate) use removing::backups;
 
 use crate::error::{Problem, Remedy, State};
 use crate::uninstall::{
-    against, naming, reclaimable, Manifest, Removal, Tier, Uninstall, ANOTHER_READING, BESIDE,
-    NEEDS_AGREEING,
+    against, naming, reclaimable, Backups, Manifest, Removal, Tier, Uninstall, ANOTHER_READING,
+    BESIDE, NEEDS_AGREEING,
 };
 
 use crate::app::command::Removing;
+use crate::app::hosting::jobs::Job;
 use crate::app::Ctx;
 
 /// What a removal would come to, or what it came to.
@@ -118,7 +119,11 @@ async fn survey(ctx: &Ctx, tier: Tier) -> Manifest {
         .then(|| BACKUP.to_owned()),
         backups: gathered
             .backups
-            .filter(|_| matches!(tier, Tier::Configuration | Tier::Media)),
+            .filter(|_| matches!(tier, Tier::Configuration | Tier::Media))
+            .map(|left| Backups {
+                alone: left.alone && !gathered.jobs.iter().any(Job::ours),
+                ..left
+            }),
         items,
         foreign,
         volume: gathered.volume,
