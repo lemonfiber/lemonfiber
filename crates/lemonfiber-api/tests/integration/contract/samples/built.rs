@@ -124,7 +124,7 @@ pub(super) fn a_credential_inventory() -> Inventory {
             plugin: Some("sonarr".to_owned()),
             service: "sonarr-adapter".to_owned(),
             opens: lemonfiber_core::credential::Opens::Events,
-            managed: true,
+            renewed: lemonfiber_core::credential::Renewed::Seed,
             revoke: "lemonfiber credentials revoke sonarr core".to_owned(),
         }],
         unread: Some("a file of keys could not be read".to_owned()),
