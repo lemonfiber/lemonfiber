@@ -18,8 +18,8 @@ use super::super::super::going_back::cannot;
 use super::super::super::proving;
 use crate::app::putting_back::Noted;
 use crate::app::staying::{
-    came_back_reset, came_open, household, left_bare, left_on, own_secured, switched_off, unlocked,
-    Out, Staying,
+    came_back_reset, came_open, holds_accounts, household, left_bare, left_on, own_secured,
+    switched_off, unlocked, Out, Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -46,6 +46,20 @@ pub(super) struct KeptOut {
     pub(super) shut: Vec<String>,
     /// What is said of whoever was kept out, and of what could not be told.
     pub(super) said: Vec<Noted>,
+}
+
+/// Why the older data may not be let in.
+enum Unkept {
+    /// Somebody of it could not be kept out.
+    Somebody(String),
+    /// Whoever administers the service with it has lost the password they had.
+    Unlocked(String),
+}
+
+impl From<String> for Unkept {
+    fn from(why: String) -> Self {
+        Self::Somebody(why)
+    }
 }
 
 /// Who may stay in the household once the data `returning` holds is back: nothing where no
@@ -77,19 +91,17 @@ pub(in crate::app::plugins) async fn staying(
             format!("Start {plugin}, then undo the update again"),
         ));
     }
-    if !staying.tells_nobody_apart() {
-        files(ctx, &aside.was).map_err(|why| {
-            cannot(
-                plugin,
-                &format!(
-                    "Its data of before the update may hold people who left the household \
-                     since, so {plugin} first has to start where only this machine reaches it, \
-                     and it cannot: {why}"
-                ),
-                "Take that out, undo the update, then put it back",
-            )
-        })?;
-    }
+    files(ctx, &aside.was).map_err(|why| {
+        cannot(
+            plugin,
+            &format!(
+                "Its data of before the update may hold people who left the household since, so \
+                 {plugin} first has to start where only this machine reaches it, and it cannot: \
+                 {why}"
+            ),
+            "Take that out, undo the update, then put it back",
+        )
+    })?;
     Ok(Some(staying))
 }
 
@@ -113,12 +125,10 @@ pub(super) async fn withdrawn(
         out.said.push(Noted {
             target: would.plugin.clone(),
             because: "it did not say who was in the household before the update was undone, so \
-                      only whoever lemonfiber removed since is kept out of it"
+                      only whoever lemonfiber removed since, and whoever had no password when \
+                      its data was copied, is kept out of it"
                 .to_owned(),
         });
-    }
-    if staying.tells_nobody_apart() {
-        return Ok(());
     }
     let unremoved = |why: String| {
         format!(
@@ -146,7 +156,10 @@ pub(super) async fn withdrawn(
     for at in &at {
         let _ = std::fs::remove_file(at);
     }
-    out.said.extend(removed.map_err(unremoved)?);
+    out.said.extend(removed.map_err(|why| match why {
+        Unkept::Somebody(why) => unremoved(why),
+        Unkept::Unlocked(why) => why,
+    })?);
     let _ = opened(ctx, &out.shut).await;
     out.shut.clear();
     Ok(())
@@ -213,13 +226,6 @@ pub(in crate::app::plugins) async fn opened(ctx: &Ctx, shut: &[String]) -> Optio
     (!unrisen.is_empty()).then(|| unrisen.join("; "))
 }
 
-/// Whether a service of `installed` holds the household's accounts.
-pub(in crate::app::plugins) fn holds_accounts(installed: &Installed) -> bool {
-    let provided = |capability: &String| capability == source::CAPABILITY;
-    let mut services = installed.services.iter();
-    services.any(|placed| placed.provides.iter().any(provided))
-}
-
 /// Start `would` from the project `files` write, each at its own of `at`, and keep out
 /// everybody in it who does not belong in the household as `staying` says: what is said of each whose account was
 /// not taken away.
@@ -233,17 +239,17 @@ async fn removed(
     (at, files): (&[PathBuf], &[String]),
     manifest: &Manifest,
     (staying, noted): (&Staying, bool),
-) -> Result<Vec<Noted>, String> {
+) -> Result<Vec<Noted>, Unkept> {
     for (at, text) in at.iter().zip(files) {
         crate::config::store::write(at, text).map_err(|why| why.to_string())?;
     }
     let read: Vec<String> = at.iter().map(|at| at.display().to_string()).collect();
     if let Some(why) = proving::up_from(ctx, would, stack, held, Some(&read)).await {
-        return Err(why);
+        return Err(why.into());
     }
     let (server, all) = answering(ctx, manifest)
         .await
-        .ok_or("the service that holds the accounts did not answer")?;
+        .ok_or_else(|| "the service that holds the accounts did not answer".to_owned())?;
     let mut said = Vec::new();
     let among = staying.among(&all);
     if staying.now.is_some() && !among.is_told {
@@ -253,7 +259,8 @@ async fn removed(
     let bare = among.bare.iter();
     said.extend(bare.map(|one| left_bare(one, &would.plugin)));
     if !among.unlocked.is_empty() {
-        return Err(unlocked(&among.unlocked, &would.plugin));
+        let why = unlocked(&among.unlocked, &would.plugin);
+        return Err(Unkept::Unlocked(why));
     }
     for (member, out) in among.out {
         let kept_out = match out {
@@ -287,7 +294,8 @@ fn set_up_anew(plugin: &str, noted: bool) -> Result<Noted, String> {
     Ok(Noted {
         target: plugin.to_owned(),
         because: "it had been set up anew since the update and held none of the accounts that \
-                  came back, so only whoever lemonfiber removed since is kept out of it"
+                  came back, so only whoever lemonfiber removed since, and whoever had no \
+                  password when its data was copied, is kept out of it"
             .to_owned(),
     })
 }

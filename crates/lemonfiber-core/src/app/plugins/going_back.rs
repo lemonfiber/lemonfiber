@@ -9,6 +9,7 @@
 use futures_util::future::BoxFuture;
 
 use crate::app::putting_back::{Noted, Reversal};
+use crate::app::staying::holds_accounts;
 use crate::app::{engine, Ctx};
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -17,7 +18,7 @@ use crate::model::{UndoneService, UndoneUpdate};
 use crate::plugin::Placed;
 
 use super::aside::{Aside, Returning};
-use super::updating::{holds_accounts, swapped, Swapped, Swapping};
+use super::updating::{swapped, Swapped, Swapping};
 
 mod judging;
 mod refused;
@@ -152,6 +153,7 @@ fn reported(judged: &Judged, update: UndoneUpdate, rehearsed: bool) -> Reversal 
                 crate::PRODUCT
             ),
         });
+        noted.extend(judged.said.iter().cloned());
     }
     Reversal {
         reversed: vec![Undo {

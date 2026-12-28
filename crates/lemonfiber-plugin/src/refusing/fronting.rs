@@ -112,7 +112,7 @@ fn spoken_case(service: &Service, named: &str) -> bool {
 
 /// Whether `host` is a DNS name of at least two labels, each of letters, digits and `-`
 /// that neither begins nor ends with `-`.
-fn dns_name(host: &str) -> bool {
+pub(super) fn dns_name(host: &str) -> bool {
     let (most, label_most) = DNS_MOST;
     let labels: Vec<&str> = host.split('.').collect();
     host.len() <= most

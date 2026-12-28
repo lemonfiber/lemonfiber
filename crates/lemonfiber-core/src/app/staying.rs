@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::putting_back::Noted;
 use super::Ctx;
 use crate::config::MEDIA_SERVER_ADMIN_USER;
+use crate::plugin::{Installed, Placed};
 use crate::ports::service::Member;
 
 /// Who was in the household before older data of it comes back.
@@ -126,11 +127,6 @@ impl Staying {
             _ => None,
         }
     }
-
-    /// Whether nothing tells anybody of the older data apart from the household.
-    pub(crate) const fn tells_nobody_apart(&self) -> bool {
-        self.now.is_none() && self.removed.is_empty()
-    }
 }
 
 /// Whether `member` is the account lemonfiber signs in with.
@@ -155,19 +151,55 @@ fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option
         .map(|(one, _)| *one)
 }
 
+/// What is said beside it where `member` administered `plugin`, whose account is switched off.
+fn role_lost(member: &Member, plugin: &str) -> String {
+    if !member.access.administrator {
+        return String::new();
+    }
+    format!(
+        ". They administered {plugin} and come back as a member, so make them administrator \
+         again in {plugin}"
+    )
+}
+
+/// Whether `placed` answers for the household's accounts.
+fn answers_for_accounts(placed: &Placed) -> bool {
+    placed.provides.iter().any(|one| one == source::CAPABILITY)
+}
+
+/// Whether the data of a service of `installed` holds the household's accounts.
+pub(crate) fn holds_accounts(installed: &Installed) -> bool {
+    let mut services = installed.services.iter();
+    services.any(|placed| answers_for_accounts(placed) && placed.fields.accounts_at.is_none())
+}
+
+/// The host outside the stack that holds the accounts `installed` answers for, where its own
+/// data does not.
+pub(crate) fn held_elsewhere(installed: &Installed) -> Option<&str> {
+    let mut services = installed.services.iter();
+    let answering = services.find(|placed| answers_for_accounts(placed))?;
+    answering.fields.accounts_at.as_deref()
+}
+
+/// What is said of `plugin`, whose accounts `host` holds, where its own older data comes back.
+pub(crate) fn elsewhere(plugin: &str, host: &str) -> Noted {
+    Noted {
+        target: plugin.to_owned(),
+        because: format!(
+            "the household's accounts are held at {host}, so they stay as they are and nobody \
+             is kept out. {plugin} itself is signed in there as it was when that data was \
+             copied: signing in again on {plugin}'s own page changes that, and an older \
+             sign-in that must not count any more has to be revoked at {host}, which this does \
+             not do"
+        ),
+    }
+}
+
 /// What is said of `member`, whose account in `plugin` is switched off since they were not in
 /// the household when `came` brought the older data back, with the one step that switches it
 /// on again.
 pub(crate) fn switched_off(member: &Member, plugin: &str, came: &str) -> Noted {
-    let name = &member.name;
-    let role = if member.access.administrator {
-        format!(
-            ". They administered {plugin} and come back as a member, so make them administrator \
-             again in {plugin}"
-        )
-    } else {
-        String::new()
-    };
+    let (name, role) = (&member.name, role_lost(member, plugin));
     Noted {
         target: name.clone(),
         because: format!(
@@ -182,14 +214,14 @@ pub(crate) fn switched_off(member: &Member, plugin: &str, came: &str) -> Noted {
 /// What is said of `member`, whose account in `plugin` is switched off since the older data
 /// that `came` brought back holds it without a password, with the step that switches it on.
 pub(crate) fn came_open(member: &Member, plugin: &str, came: &str) -> Noted {
-    let name = &member.name;
+    let (name, role) = (&member.name, role_lost(member, plugin));
     Noted {
         target: name.clone(),
         because: format!(
             "when {came}, their account in {plugin} came back without a password, as it was \
              before they chose one, and anybody who knows the name could have signed in, so it \
              is switched off. Run lemonfiber reissue {name} to switch it on again with \
-             everything in it, and they choose a new password"
+             everything in it, and they choose a new password{role}"
         ),
     }
 }
@@ -197,14 +229,14 @@ pub(crate) fn came_open(member: &Member, plugin: &str, came: &str) -> Noted {
 /// What is said of `member`, whose account in `plugin` is switched off since the older data
 /// that `came` brought back holds the password that was taken off it.
 pub(crate) fn came_back_reset(member: &Member, plugin: &str, came: &str) -> Noted {
-    let name = &member.name;
+    let (name, role) = (&member.name, role_lost(member, plugin));
     Noted {
         target: name.clone(),
         because: format!(
             "when {came}, their account in {plugin} came back with the password that had been \
              taken off it since, so it is switched off and that password opens nothing. Run \
              lemonfiber reissue {name} to switch it on again with everything in it, and they \
-             choose a new password"
+             choose a new password{role}"
         ),
     }
 }
@@ -252,9 +284,9 @@ pub(crate) fn left_on(member: &Member, plugin: &str, came: &str) -> Noted {
     Noted {
         target: member.name.clone(),
         because: format!(
-            "they were not in the household any more when {came}, or were switched off in it, \
-             and theirs is the last account that administers {plugin}, so it stays on. To keep \
-             them out, let somebody else administer {plugin}, then switch it off there"
+            "their account would have been kept out when {came}, and it is the last that \
+             administers {plugin}, so it stays on. To keep them out, let somebody else \
+             administer {plugin}, then switch it off there"
         ),
     }
 }
