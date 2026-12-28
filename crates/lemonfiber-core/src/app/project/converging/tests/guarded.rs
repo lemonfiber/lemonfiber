@@ -213,9 +213,9 @@ async fn a_guard_whose_image_a_registry_keeps_back_is_left_running() {
         problem.as_ref().is_some_and(|problem| {
             problem.code == crate::error::codes::life::PULL_THROTTLED
                 && problem.detail.as_deref() == Some(limited)
-                && problem
-                    .meaning
-                    .contains("the containers of client, guard are as they were")
+                && problem.meaning.contains(
+                    "client, guard are as they were, and each that was running still runs.",
+                )
         }),
         "{problem:?}"
     );
