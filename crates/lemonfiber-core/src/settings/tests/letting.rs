@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use super::changing::{machine, running, Machine};
 use crate::app::plugins::granting::{grant, revoke};
-use crate::credential::{CoreKey, GrantState, Granted, Inventory, Opens};
+use crate::credential::{CoreKey, GrantState, Granted, Inventory, Opens, Renewed};
 use crate::instant::Instant;
 use crate::journal::Kind;
 use crate::notify::events::minted;
@@ -150,7 +150,7 @@ async fn a_revoke_is_read_first_then_stops_every_service_its_keys_and_its_openin
         unreachable!("{ended:?}")
     };
     assert!(ended.ended, "{ended:?}");
-    assert_eq!(ended.keys.len(), 1);
+    assert_eq!(ended.keys, [telling(Renewed::LettingThrough)]);
     assert!(!ended.held);
     assert_eq!(ended.rotate, None);
     assert_eq!(ended.unrestarted, None);
@@ -321,6 +321,14 @@ async fn undoing_a_revoke_lets_it_through_again_and_undoing_that_stops_its_keys_
     assert!(!opened(&machine));
 }
 
+#[tokio::test]
+async fn a_key_of_a_service_let_through_is_renewed_by_a_seed_until_its_approval_ends() {
+    let machine = holding("letting-renewed", &a_renderer_let_through());
+    assert!(minted(&machine.ctx, RENDERER_ADAPTER).is_ok());
+
+    assert_eq!(listed(&machine).await.0, [telling(Renewed::Seed)]);
+}
+
 /// What the credentials list says of the keys on `machine`: each, and why some are missing.
 async fn listed(machine: &Machine) -> (Vec<CoreKey>, Option<String>) {
     crate::app::credentials::credentials(&machine.ctx, crate::app::Asking::Read)
@@ -342,12 +350,12 @@ async fn revoking(machine: &Machine, named: &str, agreement: Option<String>) -> 
 }
 
 /// The key the core made for the renderer's adapter to tell it what happened.
-fn telling(managed: bool) -> CoreKey {
+fn telling(renewed: Renewed) -> CoreKey {
     CoreKey {
         plugin: Some(RENDERER.to_owned()),
         service: RENDERER_ADAPTER.to_owned(),
         opens: Opens::Events,
-        managed,
+        renewed,
         revoke: format!("lemonfiber credentials revoke {RENDERER} core"),
     }
 }
@@ -358,7 +366,7 @@ fn orphaned() -> CoreKey {
         plugin: None,
         service: "another".to_owned(),
         revoke: "lemonfiber credentials revoke another core".to_owned(),
-        ..telling(false)
+        ..telling(Renewed::Nothing)
     }
 }
 
@@ -372,7 +380,11 @@ async fn a_key_is_listed_and_dropped_without_an_approval_whether_or_not_it_is_ma
         assert_eq!(listed(&machine).await, (Vec::new(), None));
         assert!(minted(&machine.ctx, RENDERER_ADAPTER).is_ok());
         assert!(minted(&machine.ctx, "another").is_ok());
-        let key = telling(!unmanaged);
+        let key = telling(if unmanaged {
+            Renewed::Nothing
+        } else {
+            Renewed::LettingThrough
+        });
         assert_eq!(
             listed(&machine).await,
             (vec![orphaned(), key.clone()], None),
@@ -430,7 +442,7 @@ async fn keys_that_cannot_be_read_are_said_so_and_only_dropping_them_is_refused(
 
     let (keys, unread) = listed(&machine).await;
 
-    assert_eq!(keys, [telling(true)]);
+    assert_eq!(keys, [telling(Renewed::LettingThrough)]);
     assert!(
         unread
             .as_ref()
@@ -458,7 +470,7 @@ async fn the_renderers_key_is_listed_as_reading_the_numbers() {
 
     let drawing = CoreKey {
         opens: Opens::Metrics,
-        ..telling(true)
+        ..telling(Renewed::LettingThrough)
     };
     assert_eq!(keys, [drawing]);
 }

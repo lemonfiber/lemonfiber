@@ -11,7 +11,7 @@ use lemonfiber_manifest::Manifest;
 use super::super::Ctx;
 use super::{journalled, no_grant, GIVING, REVOKING};
 use crate::app::plugins::{offering, writing, Consent};
-use crate::credential::{CoreReached, Given, Granted, Revoked};
+use crate::credential::{CoreReached, Given, Granted, Renewed, Revoked};
 use crate::error::codes::plugin::{CORE_UNAPPROVED, UNAPPROVED};
 use crate::error::{Diagnose as _, Problem, Remedy, State};
 use crate::listener::Drawing;
@@ -258,11 +258,19 @@ pub(crate) async fn revoke(
     let one = register.holds(plugin);
     let ending = held(one);
     let stack = writing::stack_manifest(ctx)?;
-    let keys = super::keys::of(ctx, (&stack, register.installed()), plugin)?;
+    let mut keys = super::keys::of(ctx, (&stack, register.installed()), plugin)?;
     if ending.is_empty() && keys.is_empty() {
         return Err(Box::new(no_grant(plugin, CORE, one, &[])));
     }
     let restarts = services(&ending);
+    for key in keys
+        .iter_mut()
+        .filter(|key| restarts.contains(&key.service))
+    {
+        if key.renewed == Renewed::Seed {
+            key.renewed = Renewed::LettingThrough;
+        }
+    }
     let offer = offered(&(&ending, &keys), &restarts);
     let mut revoked = Revoked {
         grant: ending.first().map(|first| Granted::of(plugin, first)),

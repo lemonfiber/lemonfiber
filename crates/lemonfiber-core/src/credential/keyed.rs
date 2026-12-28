@@ -16,12 +16,24 @@ pub struct CoreKey {
     pub service: String,
     /// What it opens.
     pub opens: Opens,
-    /// Whether lemonfiber manages the service, so the next seed makes it a new key once this
-    /// one is dropped and it may reach the core; false where nothing installed here brings it.
-    pub managed: bool,
+    /// What makes the service another once this one is dropped.
+    pub renewed: Renewed,
     /// The command that drops it, with every other such key of the plugin, or by the service's
     /// name where nothing installed here brings it.
     pub revoke: String,
+}
+
+/// What makes a service another key once the one it holds is dropped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+#[schemars(rename = "CredentialCoreKeyRenewed")]
+pub enum Renewed {
+    /// The next seed.
+    Seed,
+    /// The operator letting it reach the core through its fence.
+    LettingThrough,
+    /// Nothing: the operator declared it unmanaged, or nothing installed here brings it.
+    Nothing,
 }
 
 /// Every key the core made that the files of keys hold.
