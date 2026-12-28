@@ -147,10 +147,11 @@ fn what_is_missing_is_named_by_area_and_each_tree_of_a_setup_by_itself() {
 #[test]
 fn a_file_a_hold_is_taken_on_is_left_out_of_a_copy() {
     let dir = lemonfiber_fixtures::scratch::Scratch::new("grounds-held");
-    for file in ["keys.json", "keys.json.lock"] {
-        assert!(std::fs::write(dir.join(file), "").is_ok());
-    }
     let paths = Paths::rooted(&dir, &dir.join("data"));
+    assert!(std::fs::create_dir_all(paths.config_dir()).is_ok());
+    for file in ["keys.json", "keys.json.lock"] {
+        assert!(std::fs::write(paths.config_dir().join(file), "").is_ok());
+    }
     let left_out: Vec<PathBuf> = plan(&Grounds::carried(&paths), &Scope::WholeStack, &[])
         .items
         .into_iter()

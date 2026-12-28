@@ -206,3 +206,50 @@ fn a_listing_that_breaks_off_halfway_is_not_read_as_a_whole_one() {
         Some(vec!["one", "two"])
     );
 }
+
+/// Another part's files are told apart wherever they lie: in a directory of the removed
+/// plugin's own service, and a level down in one that is nobody's.
+#[test]
+fn another_parts_files_are_named_in_a_services_own_directory_and_a_level_down() {
+    let stack = lemonfiber_fixtures::scratch::Scratch::new("staying-shared");
+    let going = crate::test_support::an_installed(
+        "komga",
+        vec![crate::test_support::a_placed("komga", &[], None)],
+    );
+    let own = crate::plugin::configuration(&stack, "komga");
+    let nobodys = stack.join("both");
+    let theirs = [own.join("shared"), nobodys.join("deeper/shared")];
+    for at in &theirs {
+        assert!(std::fs::create_dir_all(at).is_ok(), "{}", at.display());
+    }
+    let left = |at: &std::path::Path| Left {
+        target: at.display().to_string(),
+        because: STILL_HOLDING.to_owned(),
+    };
+    let mut back = Reversal {
+        left: vec![left(&own), left(&nobodys)],
+        ..Reversal::default()
+    };
+
+    staying::Accounts {
+        gone: &going,
+        stack: &stack,
+        made: &BTreeSet::new(),
+        others: theirs.map(|at| ("kavita".to_owned(), at)).to_vec(),
+    }
+    .settled(&mut back);
+
+    assert!(back.left.is_empty(), "{:?}", back.left);
+    let named: Vec<&str> = back.noted.iter().map(|one| one.target.as_str()).collect();
+    assert_eq!(
+        named,
+        [own.display().to_string(), nobodys.display().to_string()]
+    );
+    assert!(
+        back.noted
+            .iter()
+            .all(|one| one.because.contains("files of kavita are in it")),
+        "{:?}",
+        back.noted
+    );
+}

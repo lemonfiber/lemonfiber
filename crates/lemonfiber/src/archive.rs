@@ -26,7 +26,7 @@ use lemonfiber_core::archive::{Archive, Beside, Contents, Fault, Found, Reader, 
 use lemonfiber_core::backup::{Area, Existing, Item, Manifest};
 use lemonfiber_core::copying::Meter;
 use lemonfiber_core::held::passage::Exit;
-use lemonfiber_core::held::switching::is_ours;
+use lemonfiber_core::held::switching::Place;
 use lemonfiber_core::held::Opening;
 use lemonfiber_core::instant::Instant;
 
@@ -215,7 +215,7 @@ fn skipped(item: &Item) -> Vec<PathBuf> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|entry| is_ours(&entry.file_name().to_string_lossy()))
+        .filter(|entry| Place::is_ours(&entry.file_name().to_string_lossy()))
         .map(|entry| entry.path());
     item.left_out
         .iter()

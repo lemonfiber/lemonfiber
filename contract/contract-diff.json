@@ -198,6 +198,7 @@
       "GrantReport",
       "GuardQuestion",
       "HostedCommand",
+      "HouseholdMember",
       "HouseholdRemoval",
       "Indexer",
       "Inventory",
@@ -208,6 +209,7 @@
       "ListedDeviceKey",
       "Listing",
       "LogsExported",
+      "MemberStanding",
       "MintedKey",
       "MoveOffered",
       "Plan",
@@ -405,6 +407,7 @@
     "changed": [
       "ASK-11",
       "PLUGIN-47",
+      "PLUGIN-8",
       "PUSH-3",
       "QUOTA-7"
     ]

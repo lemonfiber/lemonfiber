@@ -31,7 +31,7 @@ fn weighed(name: &str, at: &Path) -> Weighed {
 fn each_file_with_an_access_list_is_named_and_each_directory_that_is_shut_once() {
     use std::os::unix::fs::PermissionsExt as _;
 
-    use lemonfiber_fixtures::listed;
+    use lemonfiber_platform::listed;
 
     let scratch = Scratch::new("access-lists");
     let (open, shut) = (scratch.path().join("open"), scratch.path().join("shut"));

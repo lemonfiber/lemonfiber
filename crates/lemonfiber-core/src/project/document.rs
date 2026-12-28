@@ -6,15 +6,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use super::entry::{literal, Entry, CONFIGURATION_TREE, INSIDE, LIBRARY_VOLUME, MOUNT_TREE};
-use crate::config::storage::Export;
+use super::entry::{literal, Entry, CONFIGURATION_TREE, INSIDE, MOUNT_TREE};
 use crate::topology::{Network, Topology};
 
 mod closed;
 mod fenced;
+mod library;
 
 pub(crate) use closed::closed;
 pub(crate) use fenced::{environment, fence_of};
+pub(crate) use library::{library, Volume};
 
 /// `document` as the YAML Compose reads, or nothing where it cannot be written.
 pub(crate) fn yaml(document: &impl Serialize) -> String {
@@ -34,14 +35,28 @@ pub(crate) fn unreadable(text: &str) -> Option<String> {
         .map(|why| why.to_string())
 }
 
+/// The services of the document `text`, none where it is no document.
+fn services(text: &str) -> serde_norway::Mapping {
+    let document: serde_norway::Value = read(text);
+    let services = document
+        .get("services")
+        .and_then(serde_norway::Value::as_mapping);
+    services.cloned().unwrap_or_default()
+}
+
+/// Each service of the document `text` with its entry as plain values, in the order written.
+pub(super) fn entries(text: &str) -> Vec<(String, serde_json::Value)> {
+    let read = services(text).into_iter().filter_map(|(name, entry)| {
+        let plain = serde_json::to_value(entry).unwrap_or_default();
+        Some((name.as_str()?.to_owned(), plain))
+    });
+    read.collect()
+}
+
 /// Every profile a service of the document `text` sits in.
 pub(crate) fn profiles(text: &str) -> std::collections::BTreeSet<String> {
-    let document: serde_norway::Value = read(text);
-    document
-        .get("services")
-        .and_then(serde_norway::Value::as_mapping)
-        .into_iter()
-        .flat_map(serde_norway::Mapping::values)
+    services(text)
+        .values()
         .filter_map(|entry| entry.get("profiles")?.as_sequence())
         .flatten()
         .filter_map(|profile| profile.as_str().map(str::to_owned))
@@ -51,18 +66,10 @@ pub(crate) fn profiles(text: &str) -> std::collections::BTreeSet<String> {
 /// The services named in `names` of the document `text`, as the document writes them,
 /// under its own `services` heading.
 pub(crate) fn sliced(text: &str, names: &[&str]) -> String {
-    let document: serde_norway::Value = read(text);
-    let services: serde_norway::Mapping = document
-        .get("services")
-        .and_then(serde_norway::Value::as_mapping)
-        .map(|services| {
-            services
-                .iter()
-                .filter(|(name, _)| name.as_str().is_some_and(|name| names.contains(&name)))
-                .map(|(name, entry)| (name.clone(), entry.clone()))
-                .collect()
-        })
-        .unwrap_or_default();
+    let services: serde_norway::Mapping = services(text)
+        .into_iter()
+        .filter(|(name, _)| name.as_str().is_some_and(|name| names.contains(&name)))
+        .collect();
     let mut sliced = serde_norway::Mapping::new();
     sliced.insert("services".into(), services.into());
     yaml(&sliced)
@@ -186,11 +193,6 @@ pub(crate) fn started_with(text: &str, addressed: &[String]) -> BTreeSet<String>
     started
 }
 
-/// The options every NFS library volume is mounted with, after the server's address:
-/// version 4, read and write, and blocking until a dropped server returns rather than
-/// handing a service a short read it would record as a corrupt import.
-const NFS_OPTIONS: &str = "nfsvers=4,rw,hard,timeo=600,retrans=2";
-
 /// The document: its name, services, then networks, then the library's volume.
 #[derive(Serialize)]
 pub(super) struct Document {
@@ -204,47 +206,6 @@ pub(super) struct Document {
     /// The library's volume, where it is kept on an NFS export and something takes it.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) volumes: BTreeMap<&'static str, Volume>,
-}
-
-/// A named volume the document declares.
-#[derive(Debug, Serialize)]
-pub(crate) struct Volume {
-    /// The driver that mounts it.
-    driver: &'static str,
-    /// What the driver is told.
-    driver_opts: Mounted,
-}
-
-/// What the local driver is told to mount.
-#[derive(Debug, Serialize)]
-struct Mounted {
-    /// The filesystem.
-    #[serde(rename = "type")]
-    kind: &'static str,
-    /// The mount options, the server's address first.
-    o: String,
-    /// The export, as the mount names it.
-    device: String,
-}
-
-/// The library's volume, where `nfs` keeps it and `taken` says something mounts it.
-pub(crate) fn library(nfs: Option<&Export>, taken: bool) -> BTreeMap<&'static str, Volume> {
-    nfs.filter(|_| taken)
-        .map(|export| {
-            (
-                LIBRARY_VOLUME,
-                Volume {
-                    driver: "local",
-                    driver_opts: Mounted {
-                        kind: "nfs",
-                        o: format!("addr={},{NFS_OPTIONS}", literal(&export.server)),
-                        device: format!(":{}", literal(&export.path)),
-                    },
-                },
-            )
-        })
-        .into_iter()
-        .collect()
 }
 
 /// Services in the order they were written: the stack's in its manifest's order, then

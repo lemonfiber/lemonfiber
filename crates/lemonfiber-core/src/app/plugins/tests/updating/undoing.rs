@@ -370,7 +370,15 @@ async fn an_undo_that_removes_somebody_again_goes_through() {
     let mut ada = media::member("a7f3", "Ada", true);
     ada.access.administrator = true;
     let bea = media::member("b8e4", "Bea", true);
-    let mut routes = media::household(&[ada, bea.clone()], &bea, &[]);
+    let mut routes = vec![(
+        media::identity("household"),
+        vec![
+            media::answered(&[&ada]),
+            media::answered(&[&ada]),
+            media::answered(&[&ada, &bea]),
+        ],
+    )];
+    routes.extend(media::household(&[], &bea, &[]));
     routes.push(("/api/v1/libraries", vec![Answer::reply(200, "[]")]));
     let http = Fake::by_path_in_turn(routes);
     let ctx = ctx.with_http(http.clone());

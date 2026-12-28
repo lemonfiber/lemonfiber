@@ -97,6 +97,32 @@ async fn a_backup_of_everything_holds_each_file_once_without_what_is_rebuilt_and
     }
 }
 
+/// On a machine that has neither lemonfiber's configuration nor the project yet, a backup of
+/// everything goes back whole.
+#[tokio::test]
+async fn a_backup_of_everything_goes_back_where_nothing_was_set_up() {
+    let machine = Machine::laid_out("onto-nothing", false);
+    let report = machine.taken(None).await;
+    let configuration = machine.scratch.path().join("cfg/lemonfiber");
+    let every = || (beneath(&machine.project), beneath(&configuration));
+    let kept = ["config/sonarr/config.xml", "config/radarr/config.xml"];
+    let before = kept.map(|path| machine.read(path));
+    for gone in [&machine.project, &configuration] {
+        assert!(std::fs::remove_dir_all(gone).is_ok(), "{}", gone.display());
+    }
+    assert_eq!(every(), (Vec::new(), Vec::new()));
+
+    let _ = machine.put_back(&report.path).await;
+
+    assert_eq!(kept.map(|path| machine.read(path)), before);
+    assert!(before.iter().all(Option::is_some), "{before:?}");
+    assert_eq!(
+        std::fs::read_to_string(configuration.join(".env")).ok(),
+        Some("PUID=1000\n".to_owned())
+    );
+    assert_eq!(machine.aside(), Vec::<String>::new());
+}
+
 /// The archive at `path` written again as one of the format before.
 #[cfg(unix)]
 fn of_the_format_before(path: &Path) {

@@ -174,6 +174,8 @@ async fn a_job_that_goes_on_reads_its_settings_at_every_wake() {
     let every = crate::app::upkeep::WAKING;
     let upkeep = crate::app::upkeep::upkeep(&at, every);
     assert_eq!(left_out(&heard, &paths, every, upkeep).await, 1);
+    let once = crate::app::upkeep::upkeep(&ctx.clone().rehearsing(), every).await;
+    assert!(once.rehearsed, "a rehearsal looks once and goes no further");
 
     let (heard, at) = telling(&ctx);
     let scraping = metrics::answered(&at, MetricsAction::Scrape);

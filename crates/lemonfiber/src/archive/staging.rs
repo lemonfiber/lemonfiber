@@ -10,9 +10,9 @@ use std::path::{Component, Path, PathBuf};
 
 use flate2::read::GzDecoder;
 use lemonfiber_core::archive::{Beside, Fault};
-use lemonfiber_core::backup::{names_a_service, Area};
+use lemonfiber_core::backup::Area;
 use lemonfiber_core::copying::Meter;
-use lemonfiber_core::held::switching::{found, Place};
+use lemonfiber_core::held::switching::Place;
 use tar::EntryType;
 
 use super::unpack::{contained, fault, free_bytes, remove_any, unpacking, unwritten};
@@ -149,7 +149,7 @@ fn begun(target: &Path, time: u64, beside: &mut Beside) -> Result<PathBuf, Fault
     if beside.places.contains(&place) {
         return Ok(staged);
     }
-    let left = found(std::slice::from_ref(&place), time).map_err(unwritten(target))?;
+    let left = Place::found(std::slice::from_ref(&place), time).map_err(unwritten(target))?;
     beside.earlier.extend(left.kept);
     beside.discarded.extend(left.discarded);
     lemonfiber_platform::fs::private_directory(&staged, true).map_err(unwritten(&staged))?;
@@ -226,7 +226,7 @@ fn judged<'a, R: Read>(entry: &tar::Entry<'_, R>, areas: &'a [Area]) -> Result<E
 /// nothing where no service could be called that.
 fn of_service(rest: &Path) -> Option<String> {
     let first = rest.components().next()?.as_os_str().to_str()?;
-    names_a_service(first).then(|| first.to_owned())
+    Area::names_a_service(first).then(|| first.to_owned())
 }
 
 /// The refusal of the archive's entry `name`, which `why` says.

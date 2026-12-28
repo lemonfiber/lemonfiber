@@ -248,7 +248,7 @@ async fn alone(ctx: &Ctx, claim: &Claim, service: Option<String>) -> Result<Repo
 ///
 /// # Errors
 ///
-/// What [`backup`] returns, but for the stack being held.
+/// What [`backup()`] returns, but for the stack being held.
 pub async fn within(
     ctx: &Ctx,
     claim: &Claim,
@@ -284,7 +284,7 @@ pub async fn behind(
         .ok_or_else(|| Box::new(nowhere_to_keep()))?;
 
     let scope = match service {
-        Some(name) if super::names_a_service(&name) => Scope::Service { name },
+        Some(name) if super::Area::names_a_service(&name) => Scope::Service { name },
         Some(name) => return Err(Box::new(nothing_to_keep(&Scope::Service { name }))),
         None => Scope::WholeStack,
     };

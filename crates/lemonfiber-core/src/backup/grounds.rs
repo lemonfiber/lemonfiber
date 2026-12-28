@@ -141,7 +141,7 @@ impl Grounds {
                 })
             })
             .filter_map(|entry| entry.file_name().into_string().ok())
-            .filter(|name| super::names_a_service(name))
+            .filter(|name| super::Area::names_a_service(name))
             .collect()
     }
 

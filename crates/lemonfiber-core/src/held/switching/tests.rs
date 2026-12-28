@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{found, is_ours, switch, Found, Place, RECORD};
+use super::{switch, Found, Place, RECORD};
 
 /// The moment everything here is set aside at.
 const TIME: u64 = 7;
@@ -92,7 +92,7 @@ fn every_place_is_switched_and_what_was_there_is_let_go() {
     }
     assert!(!places.iter().any(|place| place.staged().exists()));
     assert_eq!(
-        found(&places, TIME).ok(),
+        Place::found(&places, TIME).ok(),
         Some(Found {
             kept: Vec::new(),
             discarded: discarded.to_vec()
@@ -186,7 +186,7 @@ fn a_switch_cut_off_between_any_two_renames_loses_nothing() {
             assert!(std::fs::rename(&rename.0, &rename.1).is_ok());
         }
 
-        let after = found(std::slice::from_ref(&place), TIME).unwrap_or_default();
+        let after = Place::found(std::slice::from_ref(&place), TIME).unwrap_or_default();
 
         if made == 2 {
             let kept = scratch.path().join("one.kept-7");
@@ -221,7 +221,7 @@ fn a_switch_inside_a_mount_point_cut_off_anywhere_goes_back() {
         }
 
         for _ in 0..2 {
-            let after = found(std::slice::from_ref(&place), TIME).unwrap_or_default();
+            let after = Place::found(std::slice::from_ref(&place), TIME).unwrap_or_default();
             assert_eq!(held(&place), old(), "{made}");
             assert_eq!(after.kept, Vec::<PathBuf>::new());
             let discarded = place.at().join(".discarded-7");
@@ -240,7 +240,7 @@ fn a_record_cut_off_while_it_was_written_moved_nothing() {
     assert!(std::fs::create_dir(place.at().join(".replaced")).is_ok());
     write(&place.at().join(RECORD), "{\"before\":[");
 
-    assert!(found(std::slice::from_ref(&place), TIME).is_ok());
+    assert!(Place::found(std::slice::from_ref(&place), TIME).is_ok());
 
     assert_eq!(held(&place), old());
     assert!(!place.at().join(RECORD).exists());
@@ -252,7 +252,7 @@ fn what_was_replaced_inside_a_mount_point_with_no_record_is_kept() {
     let place = place(&scratch, "one", true);
     write(&place.at().join(".replaced/before"), "older");
 
-    let after = found(std::slice::from_ref(&place), TIME).unwrap_or_default();
+    let after = Place::found(std::slice::from_ref(&place), TIME).unwrap_or_default();
 
     assert_eq!(after.kept, [place.at().join(".kept-7")]);
     assert_eq!(held(&place), old());
@@ -264,10 +264,10 @@ fn what_is_set_aside_at_one_moment_twice_overwrites_nothing() {
     let place = Place::new(scratch.path().join("one"), false);
     for text in ["first", "second", "third"] {
         write(&place.staged().join("file"), text);
-        assert!(found(std::slice::from_ref(&place), TIME).is_ok());
+        assert!(Place::found(std::slice::from_ref(&place), TIME).is_ok());
     }
 
-    let after = found(std::slice::from_ref(&place), TIME).unwrap_or_default();
+    let after = Place::found(std::slice::from_ref(&place), TIME).unwrap_or_default();
 
     let names = ["one.discarded-7", "one.discarded-7-2", "one.discarded-7-3"];
     assert_eq!(after.discarded, names.map(|name| scratch.path().join(name)));
@@ -280,7 +280,7 @@ fn a_place_that_cannot_be_read_is_an_error() {
     assert!(std::fs::create_dir_all(inside.at().join(RECORD)).is_ok());
 
     assert!(inside.recorded().is_err());
-    assert!(found(&[inside], TIME).is_err());
+    assert!(Place::found(&[inside], TIME).is_err());
     let missing = Place::new(scratch.path().join("nowhere/one"), false);
     assert!(missing.kept().is_err());
     let nameless = Place::new(PathBuf::from("/"), false);
@@ -297,7 +297,7 @@ fn only_the_names_a_switch_gives_are_ours() {
         ".restoring",
         RECORD,
     ] {
-        assert!(is_ours(ours), "{ours}");
+        assert!(Place::is_ours(ours), "{ours}");
     }
     for theirs in [
         "sonarr",
@@ -306,7 +306,7 @@ fn only_the_names_a_switch_gives_are_ours() {
         "sonarr.db",
         "kept-7",
     ] {
-        assert!(!is_ours(theirs), "{theirs}");
+        assert!(!Place::is_ours(theirs), "{theirs}");
     }
 }
 
@@ -371,7 +371,7 @@ fn a_merged_copy_that_is_put_back_or_cut_off_leaves_what_was_there() {
             assert_eq!(switched.back(), Vec::new());
         }
 
-        let left = found(std::slice::from_ref(&place), TIME);
+        let left = Place::found(std::slice::from_ref(&place), TIME);
 
         let Ok(left) = left else {
             unreachable!("what was left is put right: {left:?}")
@@ -381,5 +381,30 @@ fn a_merged_copy_that_is_put_back_or_cut_off_leaves_what_was_there() {
             assert!(std::fs::remove_dir_all(gone).is_ok());
         }
         assert_eq!(holds(place.at()), before, "{is_cut_off}");
+    }
+}
+
+/// A directory that is not there holds nothing an act left, and its copy goes to it.
+#[test]
+fn a_copy_goes_to_a_directory_that_was_not_there() {
+    let scratch = Scratch::named("switched-to-nothing");
+    let at = scratch.path().join("above/one");
+    for place in [
+        Place::new(at.clone(), false),
+        Place::new(at.clone(), true),
+        Place::merged(at.clone()),
+    ] {
+        let found = Place::found(std::slice::from_ref(&place), TIME);
+        assert_eq!(found.ok(), Some(Found::default()), "{place:?}");
+        write(&place.staged().join("after"), "new");
+
+        let switched = switch(vec![place.clone()]);
+
+        assert!(
+            switched.is_ok_and(|switched| switched.settle(TIME).is_ok()),
+            "{place:?}"
+        );
+        assert_eq!(held(&place), [("after".to_owned(), "new".to_owned())]);
+        assert!(std::fs::remove_dir_all(scratch.path().join("above")).is_ok());
     }
 }

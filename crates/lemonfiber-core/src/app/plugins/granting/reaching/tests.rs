@@ -32,7 +32,7 @@ fn asking() -> Installed {
     }
 }
 
-/// An offer of five parts, as an install names one.
+/// An offer of an install's six parts, as one is named.
 fn offer() -> String {
     crate::agreement::parted(&[
         &["plugin"],
@@ -40,6 +40,7 @@ fn offer() -> String {
         &["contests"],
         &["asks"],
         &["sent"],
+        &["restarts"],
     ])
 }
 

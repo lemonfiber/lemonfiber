@@ -326,10 +326,12 @@ async fn carried_out(
         });
     }
     let reading = read.map_err(|why| Box::new(unread(at, why)))?;
-    leaving::keyless(ctx, run, (at, containers))?;
+    let keyless = leaving::keyless(ctx, run, (at, containers))?;
+    let unkeyed = (keyless.as_ref(), reading.going.is_some());
     let stopping = &reading.stopping;
     if let Err(refused) = Box::pin(halted(ctx, changes, run, (at, stopping))).await {
-        return Box::pin(brought_back(ctx, Err(refused), stopping, noted)).await;
+        let refused = Box::pin(brought_back(ctx, Err(refused), stopping, noted)).await;
+        return leaving::unkeyed(ctx, unkeyed, refused);
     }
 
     let off = leaving::off(ctx, &reading, (at, stack, containers)).await;
@@ -343,7 +345,8 @@ async fn carried_out(
         .collect();
     let put = put_back(ctx, (paths, stack), run, &undos, leaving).await;
     let reversal = Box::pin(brought_back(ctx, put, stopping, noted)).await;
-    leaving::settled(ctx, &reading, off, &returned, reversal)
+    let reversal = leaving::settled(ctx, &reading, off, &returned, reversal);
+    leaving::unkeyed(ctx, unkeyed, reversal)
 }
 
 /// `undos` carried out, newest first, and `run` recorded as put back: what went back and

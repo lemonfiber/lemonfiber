@@ -138,7 +138,7 @@ impl Machine {
             .chain([&config])
             .flat_map(|within| std::fs::read_dir(within).into_iter().flatten().flatten())
             .map(|entry| entry.file_name().to_string_lossy().into_owned())
-            .filter(|name| lemonfiber_core::held::switching::is_ours(name))
+            .filter(|name| lemonfiber_core::held::switching::Place::is_ours(name))
             .collect();
         left.sort();
         left

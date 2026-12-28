@@ -1,4 +1,4 @@
-use super::{dropped, wanting};
+use super::{dropped, taken, wanting};
 use crate::app::Ctx;
 use crate::automations::metrics_query;
 use crate::config::paths::{METRICS_RENDERER, NOTIFY_EVENTS};
@@ -96,6 +96,25 @@ fn a_key_that_cannot_be_taken_away_is_named_and_costs_no_other_plugin_its_remova
     );
     assert!(dropped(&ctx, &a_renderer(), None).is_ok());
     assert!(dropped(&ctx, &a_curator(&[]), None).is_ok());
+}
+
+#[test]
+fn a_key_that_went_beside_one_that_would_not_is_said_with_what_makes_another() {
+    let ctx = machine("keys-taken-in-part");
+    let at = crate::app::targets::beside_env(&ctx, NOTIFY_EVENTS).unwrap_or_default();
+    assert!(std::fs::write(&at, "{").is_ok());
+    let mut both = a_curator(&["library.curate@1"]);
+    both.services.extend(a_renderer().services);
+
+    let refused = taken(&ctx, &both).err();
+
+    let said = refused.and_then(|one| one.detail).unwrap_or_default();
+    assert!(
+        said.contains(&format!("{RENDERER_ADAPTER}: it holds no key"))
+            && said.contains("lemonfiber seed makes it one")
+            && !said.contains(CURATOR),
+        "{said}"
+    );
 }
 
 #[test]

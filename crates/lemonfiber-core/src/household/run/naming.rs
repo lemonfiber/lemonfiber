@@ -100,10 +100,8 @@ pub(super) struct Naming<'a> {
     /// naming a period and saying nothing runs it, on a machine that is running it, is
     /// as misleading as one implying a background that is not there.
     pub(super) hosted: bool,
-    /// The invitations that have run out, by the account's id.
-    pub(super) expired: &'a std::collections::BTreeSet<String>,
-    /// The invitations their person declined, by the account's id.
-    pub(super) declined: &'a std::collections::BTreeSet<String>,
+    /// Where the household's invitations stand.
+    pub(super) invitations: &'a super::standing::Invitations,
 }
 
 /// The title each curator knows its items by, keyed by the service and the id the request

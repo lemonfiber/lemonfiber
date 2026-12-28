@@ -2,7 +2,8 @@
 //! the core what happened from inside its fence is installed only once `core@<plugin>` is
 //! approved. While it is, the adapter's network reaches the one port the core listens on and
 //! neither another port of this machine, nor a machine on its network, nor the internet; once a
-//! revoke, an undo or a removal ends it, it reaches nothing of them.
+//! revoke, an undo or a removal ends it, it reaches nothing of them. The engine is restarted
+//! once while it is approved and once after a revoke, and neither opens anything on the way.
 
 use std::net::TcpListener;
 use std::path::Path;
@@ -12,6 +13,8 @@ use std::time::Duration;
 use super::core::{offer_in, strings_under, Core};
 use super::guarding::docker;
 use super::{started, step, waited_every};
+
+mod restarting;
 
 /// The variable naming the checkout of the plugin, its adapter held inside the stack.
 pub const TREE: &str = "LET_THROUGH";
@@ -85,14 +88,7 @@ pub fn run(root: &Path, tree: &Path) {
         return;
     };
     let _neighbour = neighbour();
-    let other = TcpListener::bind(("0.0.0.0", 0));
-    let taken = other
-        .as_ref()
-        .ok()
-        .and_then(|bound| bound.local_addr().ok());
-    let Some(taken) = taken else {
-        unreachable!("no port of this machine could be taken: {other:?}");
-    };
+    let taken = other_port();
     let tree = tree.to_string_lossy();
     let install = ["plugin", "install", &tree];
 
@@ -100,24 +96,33 @@ pub fn run(root: &Path, tree: &Path) {
 
     step(&core.approved_installs(&install), "install");
     let _listening = core.running(&["metrics", "scrape"]);
-    let reached = opened(taken.port());
+    let reached = opened(taken);
     only_the_core(&reached, "once installed");
     step(&core.run(&["seed"], ""), "seed");
     only_the_core(&reached, "once seeded");
+    let mut faults =
+        restarting::restarted(&core, root, &reached, (true, "restarted while approved"));
+    only_the_core(&reached, "once the engine restarted");
 
     step(
         &core.agreed(&["credentials", "revoke", PLUGIN, "core"]),
         "revoke",
     );
+    let revoked = newest(&core);
     nothing(&reached, "once revoked");
+    faults.extend(restarting::restarted(
+        &core,
+        root,
+        &reached,
+        (false, "restarted once revoked"),
+    ));
+    nothing(&reached, "once the engine restarted after the revoke");
+    assert!(faults.is_empty(), "{faults:#?}");
     let seeded = core.run(&["seed"], "");
     assert!(seeded.printed.contains("not-granted"), "{}", seeded.printed);
     nothing(&reached, "once seeded after the revoke");
 
-    step(
-        &core.run(&["undo", &newest(&core)], ""),
-        "the revoke undone",
-    );
+    step(&core.run(&["undo", &revoked], ""), "the revoke undone");
     only_the_core(&reached, "once the revoke is undone");
     step(&core.run(&["undo", &newest(&core)], ""), "the undo undone");
     nothing(&reached, "once the undo is undone");
@@ -144,6 +149,20 @@ pub fn run(root: &Path, tree: &Path) {
         "{}",
         inventory.printed
     );
+}
+
+/// Another port of this machine, taking every connection made to it.
+fn other_port() -> u16 {
+    let other = TcpListener::bind(("0.0.0.0", 0));
+    let taken = other
+        .as_ref()
+        .ok()
+        .and_then(|bound| bound.local_addr().ok());
+    let (Ok(other), Some(taken)) = (other, taken) else {
+        unreachable!("no port of this machine could be taken");
+    };
+    std::thread::spawn(move || other.incoming().for_each(drop));
+    taken.port()
 }
 
 /// Hold the install to being refused without its approval, leaving nothing.

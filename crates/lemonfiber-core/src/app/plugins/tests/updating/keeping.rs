@@ -126,7 +126,7 @@ pub(super) fn handed(mut ctx: Ctx, times: Option<usize>) -> Ctx {
 pub(super) const KEEPING: usize = 2;
 
 /// Each file the archive at `at` holds, by its name in it.
-pub(super) fn files_in(at: &std::path::Path) -> BTreeMap<String, String> {
+pub(in crate::app::plugins::tests) fn files_in(at: &std::path::Path) -> BTreeMap<String, String> {
     let Ok(file) = std::fs::File::open(at) else {
         return BTreeMap::new();
     };
@@ -140,6 +140,42 @@ pub(super) fn files_in(at: &std::path::Path) -> BTreeMap<String, String> {
             (name.unwrap_or_default(), text.unwrap_or_default())
         })
         .collect()
+}
+
+/// Write the archive at `at` again with `text` in its file `name`, or without that file.
+pub(in crate::app::plugins::tests) fn rewritten(
+    at: &std::path::Path,
+    name: &str,
+    text: Option<&str>,
+) {
+    let held = std::fs::read(at).unwrap_or_default();
+    let mut read = tar::Archive::new(flate2::read::GzDecoder::new(held.as_slice()));
+    let made = std::fs::File::create(at)
+        .map(|file| flate2::write::GzEncoder::new(file, flate2::Compression::default()));
+    let Ok(mut written) = made.map(tar::Builder::new) else {
+        unreachable!("{} cannot be written again", at.display())
+    };
+    for mut entry in read.entries().into_iter().flatten().flatten() {
+        let path = entry
+            .path()
+            .map(std::borrow::Cow::into_owned)
+            .unwrap_or_default();
+        let mut header = entry.header().clone();
+        let mut bytes = Vec::new();
+        assert!(std::io::copy(&mut entry, &mut bytes).is_ok());
+        if path == std::path::Path::new(name) {
+            let Some(text) = text else { continue };
+            bytes = text.as_bytes().to_vec();
+        }
+        header.set_size(u64::try_from(bytes.len()).unwrap_or_default());
+        assert!(written
+            .append_data(&mut header, &path, bytes.as_slice())
+            .is_ok());
+    }
+    let whole = written
+        .into_inner()
+        .and_then(flate2::write::GzEncoder::finish);
+    assert!(whole.is_ok(), "{whole:?}");
 }
 
 /// Move the version kept back to where an update that has not held keeps it.

@@ -356,6 +356,7 @@ fn an_invitation_nobody_took_up_says_so_rather_than_never_signed_in() {
                 age_limit: Some(12),
                 ..MemberAccess::default()
             },
+            standing: MemberStanding::Invited,
             ..HouseholdMember::default()
         }],
         available: true,
@@ -731,6 +732,28 @@ fn what_a_limit_is_not_is_printed_under_the_list() {
         !unwarned.contains("not a security boundary"),
         "a household nobody narrowed was warned about a limit it does not have:              {unwarned}"
     );
+}
+
+/// An account nobody claimed that is no invitation says so, and is not counted as one.
+#[test]
+fn an_account_nobody_claimed_is_not_counted_as_an_invitation() {
+    let report = HouseholdReport {
+        members: vec![HouseholdMember {
+            name: "Guest".to_owned(),
+            claimed: false,
+            standing: MemberStanding::Active,
+            ..HouseholdMember::default()
+        }],
+        available: true,
+        ..HouseholdReport::default()
+    };
+
+    let text = household(&report).text();
+    assert!(
+        text.contains("nobody has claimed the account, and lemonfiber did not invite it"),
+        "{text}"
+    );
+    assert!(!text.contains("invitation(s)"), "{text}");
 }
 
 /// An invitation that ran out says so, rather than reading as one still standing.
