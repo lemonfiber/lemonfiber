@@ -1,5 +1,5 @@
 name: probe-stack-listener
-# Which sessions a reset and a removal leave open, at each door of a real stack.
+# Whether an invitation can be declined in a house that watches on Emby.
 on:
   push:
     branches: [probe/stack-listener]
@@ -24,7 +24,7 @@ jobs:
       - name: Built
         run: cargo build --locked -p lemonfiber
       - name: Installed afresh
-        run: python3 probe/reset.py
+        run: python3 probe/emby.py
       - name: What the containers said
         if: failure()
         run: |
