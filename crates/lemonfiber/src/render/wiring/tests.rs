@@ -362,9 +362,58 @@ fn a_reason_is_said_and_handed_back_quoted() {
     let said = substituted(&report).text();
     assert!(said.contains(r#"because  it's "faster""#), "{said}");
     assert!(
-        said.contains(r#"--reason "it's \"faster\" at \$5 \\ \`month\`" --offer"#),
+        said.contains(&format!(
+            "--reason {} --offer",
+            super::quoted(r#"it's "faster" at $5 \ `month`"#)
+        )),
         "{said}"
     );
+}
+
+/// What a shell would read as anything but itself is handed back in single quotes, in which
+/// it reads nothing but the quote that ends them.
+#[test]
+fn what_a_posix_shell_would_read_is_handed_back_as_text() {
+    for (said, held) in [
+        ("two words", r#""two words""#),
+        ("it's", r#""it's""#),
+        ("/srv/$(id)", "'/srv/$(id)'"),
+        ("`id`", "'`id`'"),
+        (r#"a "b""#, r#"'a "b"'"#),
+        (r"a\b", r"'a\b'"),
+        ("go!", "'go!'"),
+        ("it's $5", r"'it'\''s $5'"),
+    ] {
+        assert_eq!(super::quoting(said, false), held);
+    }
+}
+
+/// `PowerShell` keeps a backslash and an exclamation mark, reads curly quotes as straight
+/// ones, and takes a quote inside single quotes written twice.
+#[test]
+fn what_powershell_would_read_is_handed_back_as_text() {
+    for (said, held) in [
+        (r"C:\my media", r#""C:\my media""#),
+        ("go!", r#""go!""#),
+        (r"C:\$(id)", r"'C:\$(id)'"),
+        ("a`b", "'a`b'"),
+        ("it's $5", "'it''s $5'"),
+        ("\u{201d};id", "'\u{201d};id'"),
+        ("\u{2019}$5", "'\u{2019}\u{2019}$5'"),
+    ] {
+        assert_eq!(super::quoting(said, true), held);
+    }
+}
+
+/// A word no shell reads anything into is typed as it is, and any other in quotes.
+#[test]
+fn a_plain_word_is_typed_without_quotes() {
+    for plain in ["tv", "render@jellyfin", "/srv/media", "https://host:80/a=b"] {
+        assert_eq!(super::typed(plain), plain);
+    }
+    for other in ["", "two words", "@splatted", "=command", "a,b", "~/media"] {
+        assert_eq!(super::typed(other), format!("\"{other}\""));
+    }
 }
 
 /// A choice made says nothing about answering an offer.

@@ -272,26 +272,41 @@ fn parts(report: &SubstitutionReport) -> Lines {
 /// [`quoted`] where it would not.
 pub(crate) fn typed(said: &str) -> String {
     let kept = |letter: char| {
-        letter.is_alphanumeric()
-            || "-_./:@=,+".contains(letter)
-            || (cfg!(windows) && letter == '\\')
+        letter.is_alphanumeric() || "-_./:@=+".contains(letter) || (cfg!(windows) && letter == '\\')
     };
-    if !said.is_empty() && said.chars().all(kept) {
+    if !said.is_empty() && !said.starts_with(['@', '=']) && said.chars().all(kept) {
         return said.to_owned();
     }
     quoted(said)
 }
 
-/// Words an operator typed, quoted so a shell hands them back as one argument.
+/// Words an operator typed, quoted so this machine's shell hands them back as one argument.
 pub(super) fn quoted(said: &str) -> String {
-    let mut held = String::from('"');
-    for letter in said.chars() {
-        if matches!(letter, '"' | '\\' | '$' | '`') {
-            held.push('\\');
-        }
-        held.push(letter);
+    quoting(said, cfg!(windows))
+}
+
+/// `said` quoted for `PowerShell` where `powershell` says so, and for a POSIX shell where it
+/// does not: in double quotes, or in single ones where it holds a letter that shell reads
+/// inside double quotes as anything but itself.
+fn quoting(said: &str, powershell: bool) -> String {
+    let read = |letter: char| match letter {
+        '"' | '$' | '`' => true,
+        '\\' | '!' => !powershell,
+        '\u{201c}'..='\u{201e}' => powershell,
+        _ => false,
+    };
+    if !said.chars().any(read) {
+        return format!("\"{said}\"");
     }
-    held.push('"');
+    let mut held = String::from('\'');
+    for letter in said.chars() {
+        match letter {
+            '\'' if !powershell => held.push_str(r"'\''"),
+            '\'' | '\u{2018}'..='\u{201b}' if powershell => held.extend([letter, letter]),
+            _ => held.push(letter),
+        }
+    }
+    held.push('\'');
     held
 }
 
