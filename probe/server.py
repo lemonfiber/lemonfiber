@@ -75,7 +75,7 @@ class Server:
     def answers(self, most=180):
         for _ in range(most * 4):
             status, said = self.call("/System/Info/Public", timeout=5)
-            if status == 200 and isinstance(said, dict) and said.get("Version"):
+            if status == 200 and isinstance(said, dict) and said.get("Version") and self.call("/Users/Public", timeout=5)[0] == 200:
                 return said
             time.sleep(0.25)
         raise SystemExit("the server never answered\n" + docker("logs", "--tail", "60", "server"))

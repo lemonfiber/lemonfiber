@@ -115,10 +115,14 @@ def converted():
     seen("converted: the older entries still in the log", moved(old, has) + moved(old, emptied))
 
 
+STOPPED = []
+
+
 def attempted(name, measure):
     try:
         measure()
     except Exception as why:
+        STOPPED.append(name)
         print(f"STOPPED {name}: {why!r}\n{traceback.format_exc()[-1500:]}", flush=True)
         print(docker("logs", "--tail", "30", "server")[-3000:], flush=True)
 
@@ -127,3 +131,4 @@ attempted("12.4", lambda: measured("12.4", JELLYFIN_12, "jellyfin"))
 attempted("10.11.11", lambda: measured("10.11.11", JELLYFIN_10, "jellyfin"))
 attempted("converted", converted)
 attempted("emby", lambda: measured("emby", EMBY, "emby"))
+raise SystemExit(f"never measured: {STOPPED}" if STOPPED else 0)
