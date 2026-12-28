@@ -283,7 +283,6 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         .await,
     );
 
-    published::retire_keys(ctx, &fillers).await;
     wirings.extend(crossing::unhanded(ctx, &manifest, &installed, &fillers));
 
     wirings.extend(
@@ -338,6 +337,7 @@ async fn seed_surroundings(
     fillers: &crate::wiring::Fillers,
     baseline: &crate::baseline::Baseline,
 ) -> Vec<crate::seed::Wiring> {
+    published::retire_keys(ctx, fillers).await;
     let mut wirings = Vec::new();
     // The subtitle finder, told which curators to watch. Until it is, it has nothing
     // to look at, and a household gets subtitles for nothing — which looks exactly

@@ -125,7 +125,7 @@ async fn a_seed_beside_a_backup_or_a_restore_touches_nothing_until_it_is_done() 
                 "{holder}: {:?}",
                 http.requests()
             );
-            assert!(ran.asked().is_empty(), "{holder}: {:?}", ran.asked());
+            assert!(ran.seen().is_empty(), "{holder}: {:?}", ran.seen());
             released(held).await;
         });
 
