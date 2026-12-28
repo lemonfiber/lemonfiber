@@ -79,7 +79,8 @@ enum Serves {
 }
 
 /// The proxy, proved through a request for the request service's status reaching it by
-/// its household name.
+/// its household name. Its stack is held to standing as [`super::standing`] says before
+/// another proxy stands in, and to being backed up behind a run at its end.
 pub const FRONTED: Part = Part {
     forms: &["movies", "library", "proxy"],
     connection: Connection::Named("The proxy's routes"),
@@ -167,6 +168,9 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
     for plugin in part.beside {
         super::metered::beside(&core, plugin);
     }
+    if let Serves::Routed { .. } = part.serves {
+        super::standing::held(&core, root, part.forms);
+    }
     let [before, after] = part.metered;
     let metered = super::metered::held(&core, before, &[]);
     assert!(metered.is_ok(), "{metered:?}");
@@ -191,6 +195,9 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
     let metered = super::metered::held(&core, after, &substitution.passed_over());
     assert!(metered.is_ok(), "{metered:?}");
     undone(&core);
+    if let Serves::Routed { .. } = part.serves {
+        super::standing::backed_up_behind_a_run(&core);
+    }
 }
 
 /// Every form `core` reads as up, and nothing where its status names none.

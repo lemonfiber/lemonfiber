@@ -29,6 +29,7 @@ pub mod serving;
 mod site;
 pub mod solving;
 pub mod sourcing;
+mod standing;
 mod starting;
 mod substitute;
 pub mod upgrading;
