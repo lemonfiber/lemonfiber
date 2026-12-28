@@ -10,6 +10,8 @@ moved = said.replace("sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6
 assert moved != said, "the bundle's Jellyfin is not the one expected"
 at.write_text(moved)
 held = at.parent
+for one in [*held.glob("conformance/**/*.json"), *held.glob("fixtures/*.json")]:
+    one.write_text(one.read_text().replace("sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db", "sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771"))
 manifest = "sha256:" + hashlib.sha256(at.read_bytes()).hexdigest()
 whole = tree.digest(tree.read(held, tree.manifest_of(held)))
 bundle = root / "bundle.toml"

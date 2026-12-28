@@ -25,6 +25,14 @@ before = kept()
 seen("what is kept", before)
 seen("the owner signs in with it", bool(owner()[0]))
 jellyfin = container("jellyfin-1")
+shell("docker", "restart", "-t", "20", jellyfin)
+for _ in range(60):
+    said = inside("jellyfin-1", 8096, "/System/Info/Public")
+    if said.endswith(" 200"):
+        seen("the start-up page's own words at /System/Info/Public", said)
+        break
+    time.sleep(0.1)
+answering()
 for wait in (0.0, 0.3, 0.6, 0.9, 1.2, 1.5, 2.0, 2.5, 3.0):
     shell("docker", "restart", "-t", "20", jellyfin)
     time.sleep(wait)
