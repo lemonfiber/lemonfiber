@@ -27,6 +27,7 @@ fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come
             agreement: "1a2b3c4d-5e6f7a8b-9c0d1e2f".to_owned(),
             applied,
             guards: Vec::new(),
+            unsettled: Vec::new(),
         })
     };
     assert_eq!(
@@ -83,6 +84,7 @@ fn a_setting_changed_and_left_unrestarted_is_a_failure() {
             unvetted: None,
             waiting: Vec::new(),
             guards: Vec::new(),
+            unsettled: Vec::new(),
         })
     };
     assert_eq!(
@@ -123,6 +125,7 @@ fn a_secret_entered_and_left_unrestarted_is_a_failure() {
             unvetted: None,
             waiting: Vec::new(),
             guards: Vec::new(),
+            unsettled: Vec::new(),
         })
     };
     assert_eq!(
@@ -165,6 +168,7 @@ fn a_secret_whose_owed_proofs_did_not_hold_or_went_unasked_is_a_failure() {
             unvetted: None,
             waiting: Vec::new(),
             guards: Vec::new(),
+            unsettled: Vec::new(),
         })
     };
     assert_eq!(

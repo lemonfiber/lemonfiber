@@ -51,6 +51,9 @@ pub(super) fn carrying(report: &lemonfiber_core::model::ImportReport) -> ExitCod
 /// What it would have left is not a failure — nothing happened — so a
 /// rehearsal exits as the reading it is either way.
 pub(super) fn installing(report: &lemonfiber_core::plugin::Installs) -> ExitCode {
+    if !report.unsettled.is_empty() {
+        return ExitCode::from(FAILURE);
+    }
     if report
         .removal
         .as_ref()
@@ -115,7 +118,7 @@ pub(super) fn moving(report: &lemonfiber_core::update::run::Report) -> ExitCode 
         // stack being up. A run brings back everything it took down for the capture,
         // and a start that would not run leaves that undone and says so here — so a
         // script reading this would otherwise go on against services that are down.
-        _ if report.halted.is_some() => ExitCode::from(FAILURE),
+        _ if report.halted.is_some() || !report.unsettled.is_empty() => ExitCode::from(FAILURE),
         State::Current | State::UpdatesAvailable | State::Updated => ExitCode::SUCCESS,
     }
 }
@@ -191,7 +194,8 @@ pub(super) fn lifecycle(report: &LifecycleReport) -> ExitCode {
                 .exit(),
         );
     }
-    if report.rehearsed || (report.status == Some(0) && report.first.unstopped.is_empty()) {
+    let whole = report.first.unstopped.is_empty() && report.unsettled.is_empty();
+    if report.rehearsed || (report.status == Some(0) && whole) {
         return ExitCode::SUCCESS;
     }
     ExitCode::from(FAILURE)
@@ -385,7 +389,7 @@ pub(crate) fn reset_exit(report: &ResetReport) -> ExitCode {
                 .exit(),
         );
     }
-    if report.confirmed && !report.not_put_back.is_empty() {
+    if report.confirmed && (!report.not_put_back.is_empty() || !report.unsettled.is_empty()) {
         return ExitCode::from(FAILURE);
     }
     if !report.confirmed && pending {

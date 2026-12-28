@@ -80,6 +80,7 @@ fn listing() -> SettingsReport {
         unvetted: None,
         waiting: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
     }
 }
 

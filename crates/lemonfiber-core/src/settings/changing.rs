@@ -11,7 +11,8 @@ use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::model::{
-    Owner, ReaderDefault, SettingChange, SettingDefault, SettingMove, SettingsReport, Waiting,
+    Owner, ReaderDefault, SettingChange, SettingDefault, SettingMove, SettingsReport, Unsettled,
+    Waiting,
 };
 use crate::plugin::Installed;
 
@@ -115,38 +116,47 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     (change.claimed, change.proved, change.unasked) =
         (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
     let Some(answered) = asked.agreement else {
-        return Ok(SettingsReport {
-            guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
-            ..super::listing::report(ctx, &manifest, installed, Some(change))
-        });
+        return Ok(only_read(ctx, &manifest, installed, change).await);
     };
     let moved = crate::agreement::differs(answered, &standing, &OFFERED);
     if !moved.is_empty() {
         return Err(Box::new(offer_moved(&changing, &moved, &standing)));
     }
     if ctx.dry_run {
-        return Ok(SettingsReport {
-            guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
-            ..super::listing::report(ctx, &manifest, installed, Some(change))
-        });
+        return Ok(only_read(ctx, &manifest, installed, change).await);
     }
     let overwrites =
         writing::networked(ctx, &manifest, &register, &chosen, after, overwrites).await?;
-    written(ctx, &mut change, &changing, &overwrites).await?;
+    let unsettled = written(ctx, &mut change, &changing, &overwrites).await?;
+    let guards = crate::app::plugins::guarding::taken(ctx, &manifest).await;
     Ok(SettingsReport {
-        guards: crate::app::plugins::guarding::taken(ctx, &manifest).await,
+        unsettled: crate::seed::run::left(unsettled, guards.iter()),
+        guards,
         ..super::listing::report(ctx, &manifest, installed, Some(change))
     })
 }
 
+/// What `change` would come to, with each guard it would move, and nothing written.
+async fn only_read(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &[Installed],
+    change: SettingChange,
+) -> SettingsReport {
+    SettingsReport {
+        guards: crate::app::plugins::guarding::rehearsed(ctx, manifest).await,
+        ..super::listing::report(ctx, manifest, installed, Some(change))
+    }
+}
+
 /// Write `change`: journalled, recorded, the entries it regenerates overwritten, and what
-/// reads it restarted.
+/// reads it restarted. Answers each step after it that did not come through.
 async fn written(
     ctx: &Ctx,
     change: &mut SettingChange,
     changing: &BTreeMap<&str, Option<&str>>,
     overwrites: &[writing::Overwrite],
-) -> Result<(), Box<Problem>> {
+) -> Result<Vec<Unsettled>, Box<Problem>> {
     let (Some(env), Some(paths)) = (
         ctx.settings.env_file.as_deref(),
         crate::app::targets::layout(ctx),
@@ -186,17 +196,7 @@ async fn written(
         )
         .await?;
     }
-    if changing.contains_key(super::own::DASHBOARD_SEARCH) {
-        let _ = crate::seed::run::reshow(ctx).await;
-    }
-    if changing.contains_key(super::own::DOMAIN) {
-        let _ = crate::seed::run::refront(ctx).await;
-    }
-    if changing.contains_key(super::own::DOMAIN)
-        || changing.contains_key(crate::config::HOUSEHOLD_HOST_SETTING)
-    {
-        let _ = crate::seed::run::remonitor(ctx).await;
-    }
+    let unsettled = followed(ctx, changing).await;
     if changing
         .get(super::own::MEMBER_HISTORY)
         .is_some_and(|value| !value.is_none_or(crate::config::reads_as_on))
@@ -225,7 +225,25 @@ async fn written(
     ) = (first.claimed, first.proved, first.stopped, first.unstopped);
     change.unasked = first.unasked;
     change.unchecked = first.unchecked;
-    Ok(())
+    Ok(unsettled)
+}
+
+/// Bring what is made from a setting `changing` moves in step with it: the dashboard's panels
+/// with the search, the proxy's routes with the domain, and the outside watcher's monitors
+/// with the domain and the household's host. Answers each that did not come through.
+async fn followed(ctx: &Ctx, changing: &BTreeMap<&str, Option<&str>>) -> Vec<Unsettled> {
+    let mut unsettled = Vec::new();
+    if changing.contains_key(super::own::DASHBOARD_SEARCH) {
+        unsettled.extend(crate::seed::run::reshown(ctx).await);
+    }
+    let domain = changing.contains_key(super::own::DOMAIN);
+    if domain {
+        unsettled.extend(crate::seed::run::rerouted(ctx).await);
+    }
+    if domain || changing.contains_key(crate::config::HOUSEHOLD_HOST_SETTING) {
+        unsettled.extend(crate::seed::run::rewatched(ctx).await);
+    }
+    unsettled
 }
 
 fn named(ctx: &Ctx, setting: &str, readers: &Readers) -> Result<(), Box<Problem>> {
