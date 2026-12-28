@@ -130,7 +130,7 @@ async fn only_a_service_that_mounts_the_location_is_held_to_it_and_at_once() {
     assert!(!mounting.is_empty() && !other.is_empty());
 
     for service in mounting {
-        let refused = over_the(&ctx, &[service.clone()]).await.err();
+        let refused = over_the(&ctx, std::slice::from_ref(&service)).await.err();
         assert_eq!(
             refused.map(|problem| problem.code),
             Some(NO_DATA_LOCATION),

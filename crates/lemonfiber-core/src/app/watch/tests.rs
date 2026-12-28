@@ -261,7 +261,7 @@ async fn a_data_location_moved_while_it_runs_is_the_one_a_watch_guards() {
         (Presence::Gone, "a different volume"),
     ] {
         let (_held, ctx) = rereading(over_nothing(), "watch-moved", |env| {
-            assert!(std::fs::write(env, format!("{DATA_ROOT_KEY}=/moved\n")).is_ok())
+            assert!(std::fs::write(env, format!("{DATA_ROOT_KEY}=/moved\n")).is_ok());
         });
         let readings = vec![
             Presence::On(9),
@@ -282,7 +282,7 @@ async fn a_data_location_moved_while_it_runs_is_the_one_a_watch_guards() {
 #[tokio::test]
 async fn a_watch_whose_settings_cannot_be_read_goes_on_guarding() {
     let (_held, ctx) = rereading(over_nothing(), "watch-unread", |env| {
-        assert!(std::fs::create_dir_all(env).is_ok())
+        assert!(std::fs::create_dir_all(env).is_ok());
     });
     let readings = vec![Presence::On(9), Presence::On(9), Presence::Gone];
     let report = watch(&ctx, Drive::playing(readings)).await.ok();
