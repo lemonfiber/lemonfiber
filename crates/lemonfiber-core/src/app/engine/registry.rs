@@ -22,7 +22,8 @@
 //! `LIFE-16`, naming the engine's line. For a digest, three more runs at most, after
 //! [`FETCHING`]; where it is still not fetched after the last, the last run is what the
 //! command came to, so the engine's own account reaches whoever reports it. Each wait is
-//! said before it starts.
+//! said before it starts. A one-off run of an image the core names itself is made again
+//! under the same rules, in [`one_off`].
 
 use std::future::Future;
 use std::pin::Pin;
@@ -33,6 +34,10 @@ use crate::error::{Diagnose, Problem};
 use crate::ports::process::{Failure, Output};
 use crate::ports::registry::familiar;
 use crate::ports::Narrator;
+
+mod once;
+pub(crate) use once::one_off;
+pub use once::{Fetching, GivenUp};
 
 /// What the container engine writes before the wait a registry that refused an image for
 /// its rate limit asks for.
@@ -79,9 +84,12 @@ const SEVERED: [&str; 4] = [
 /// the other side ended.
 const STREAM: (&str, &str) = ("stream error: ", "received from peer");
 
+/// What the container engine writes before the reference of an image Compose fetches.
+const FETCHED: &str = "Image ";
+
 /// What the container engine writes before a reference it names: as Compose fetches an
 /// image, and as a run looks for one.
-const NAMING: [&str; 2] = ["Image ", "Unable to find image '"];
+const NAMING: [&str; 2] = [FETCHED, "Unable to find image '"];
 
 /// What the address of a registry carries before its host.
 const SCHEME: &str = "://";
@@ -180,41 +188,91 @@ impl std::fmt::Display for Unrun {
 /// Where the program could not be run at all, and where the registry still refused for its
 /// rate limit after the last run.
 pub(crate) async fn ran(narrator: &dyn Narrator, running: &Running<'_>) -> Result<Output, Unrun> {
-    let mut output = running().await.map_err(Unrun::Program)?;
-    let (mut limited, mut unfetched) = (WAITS.into_iter(), FETCHING.into_iter());
+    let mut tries = Tries::all();
     loop {
-        let wait = if let Some((said, asked)) = limited_by(&output) {
-            let Some(step) = limited.next() else {
-                return Err(Unrun::Throttled(Box::new(spent(said))));
+        let output = running().await.map_err(Unrun::Program)?;
+        let again = tries.another(narrator, &output).await;
+        if !again.map_err(Unrun::Throttled)? {
+            return Ok(output);
+        }
+    }
+}
+
+/// The waits a run has left before each run again.
+struct Tries {
+    /// Those after a registry refused an image for its rate limit.
+    limited: &'static [Duration],
+    /// Those after an image pinned by its digest could not be fetched.
+    unfetched: &'static [Duration],
+    /// How many times a registry refused an image for its rate limit.
+    refused: usize,
+}
+
+impl Tries {
+    /// Every wait, before a first run.
+    const fn all() -> Self {
+        Self {
+            limited: &WAITS,
+            unfetched: &FETCHING,
+            refused: 0,
+        }
+    }
+
+    /// No wait, where a registry refused the image `refused` times before.
+    const fn after(refused: usize) -> Self {
+        Self {
+            limited: &[],
+            unfetched: &[],
+            refused,
+        }
+    }
+
+    /// Whether what came to `output` is to run again, having said the wait before it to
+    /// `narrator` and waited; `output` is what it came to otherwise.
+    ///
+    /// # Errors
+    ///
+    /// The refusal for the rate limit, where a registry still refused and no wait is left.
+    async fn another(
+        &mut self,
+        narrator: &dyn Narrator,
+        output: &Output,
+    ) -> Result<bool, Box<Problem>> {
+        let wait = if let Some((said, asked)) = limited_by(output) {
+            self.refused += 1;
+            let Some((step, left)) = self.limited.split_first() else {
+                return Err(Box::new(spent(said, self.refused)));
             };
-            let wait = step.max(asked.min(LONGEST));
+            self.limited = left;
+            let wait = (*step).max(asked.min(LONGEST));
             narrator
                 .say(&format!(
                     "A registry refused an image for its rate limit, so lemonfiber waits {} s \
                      and tries again ({} of {TRIES})",
                     wait.as_secs(),
-                    TRIES - limited.len()
+                    TRIES - left.len()
                 ))
                 .await;
             wait
-        } else if unfetched_by(&output) {
-            let Some(wait) = unfetched.next() else {
-                return Ok(output);
+        } else if unfetched_by(output) {
+            let Some((wait, left)) = self.unfetched.split_first() else {
+                return Ok(false);
             };
+            self.unfetched = left;
             narrator
                 .say(&format!(
                     "lemonfiber could not fetch an image pinned by its digest, so it waits {} s \
                      and tries again ({} of {FETCHES})",
                     wait.as_secs(),
-                    FETCHES - unfetched.len()
+                    FETCHES - left.len()
                 ))
                 .await;
-            wait
+            *wait
         } else {
-            return Ok(output);
+            return Ok(false);
         };
         tokio::time::sleep(wait).await;
-        output = running().await.map_err(Unrun::Program)?;
+        Ok(true)
     }
 }
 
@@ -316,11 +374,12 @@ fn manifest(address: &str) -> Option<String> {
     Some(format!("{host}/{repository}"))
 }
 
-/// The name of each reference carrying its digest `printed` names.
+/// The repository of each reference carrying its digest `printed` names.
 fn by_digest(printed: &str) -> impl Iterator<Item = &str> {
     printed
         .split(|c: char| c.is_whitespace() || QUOTES.contains(&c))
-        .filter_map(|word| word.split_once(DIGEST).map(|(name, _)| name))
+        .filter(|word| word.contains(DIGEST))
+        .map(crate::fence::repository)
 }
 
 /// The line of `output` the engine said a registry refused an image for its rate limit in,
@@ -371,12 +430,18 @@ fn line(output: &Output) -> Option<&str> {
         .map(str::trim)
 }
 
-/// The refusal of a run the registry still refused after every try, naming the engine's
-/// line `said`.
-fn spent(said: &str) -> Problem {
+/// The refusal of a run the registry still refused after its last try, the last of
+/// `refused` times, naming the engine's line `said`.
+fn spent(said: &str, refused: usize) -> Problem {
+    let times = match refused {
+        1 => "once".to_owned(),
+        more => format!("{more} times"),
+    };
     Problem::declared(
         PULL_THROTTLED,
-        format!("A registry refused an image for its rate limit {TRIES} times, so nothing more was started"),
+        format!(
+            "A registry refused an image for its rate limit {times}, so nothing more was started"
+        ),
     )
     .with_detail(said.to_owned())
 }

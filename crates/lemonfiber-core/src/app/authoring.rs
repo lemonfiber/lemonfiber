@@ -115,10 +115,7 @@ async fn recorded(ctx: &Ctx, path: &Path, taking: &Retaking) -> Result<Outcome, 
         confined: ctx.seams.confined.as_ref(),
         patience: ctx.patience,
         fence: lemonfiber_bundled::FENCE,
-        pull: ctx
-            .settings
-            .reaching
-            .allows(crate::config::REACH_REGISTRY_KEY),
+        fetching: ctx.fetching(),
     };
     crate::plugin::record(path, recorder)
         .await

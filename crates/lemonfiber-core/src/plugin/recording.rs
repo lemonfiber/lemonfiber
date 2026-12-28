@@ -92,9 +92,9 @@ pub struct Recorder<'a> {
     /// The fence image this build's bundle pins, which every container served for a
     /// recording runs inside; none where it pins none, and nothing is served then.
     pub fence: Option<&'a str>,
-    /// Whether the engine pulls the fence image first, where this machine may reach a
-    /// registry.
-    pub pull: bool,
+    /// What a run of the fence image is made again with where the engine could not fetch it;
+    /// nothing where this machine may reach no registry, and the engine fetches no image then.
+    pub fetching: Option<crate::app::engine::registry::Fetching<'a>>,
 }
 
 /// What taking one recording came to.
