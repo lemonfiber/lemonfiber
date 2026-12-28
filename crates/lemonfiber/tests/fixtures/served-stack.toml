@@ -1,0 +1,29 @@
+# A stack with a form, a profile and one service connected to nothing.
+
+schema_version  = 1
+stack_version   = "0.1.0"
+min_cli_version = "0.1.0"
+
+[[profile]]
+id = "tv"
+name = "Television"
+description = "TV automation"
+
+[[form]]
+id = "tv"
+name = "Television"
+description = "The form a first run brings up."
+profiles = ["tv"]
+
+[[service]]
+id           = "sonarr"
+name         = "Sonarr"
+profile      = "tv"
+image        = "example.invalid/sonarr"
+tag          = "1.0.0"
+criticality  = "core"
+license      = "GPL-3.0-only"
+upstream     = "https://example.invalid/sonarr"
+last_release = "2026-01-01"
+describes    = "Files series into the library."
+without_it   = "Nothing files series."

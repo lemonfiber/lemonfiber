@@ -212,7 +212,7 @@ pub(crate) fn updating(
         return Vec::new();
     }
     let mut previewed = without.clone();
-    let _ = previewed.record(Installed {
+    previewed.replace(Installed {
         granted: kept.iter().chain(&would.granted).cloned().collect(),
         ..would.clone()
     });

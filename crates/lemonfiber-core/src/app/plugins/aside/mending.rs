@@ -231,8 +231,7 @@ async fn completed(ctx: &Ctx, aside: &Aside, mut register: Register) -> Result<(
     let refused = |why: Box<Problem>| Box::new(unfinished(was, to, *why));
     let manifest = super::super::writing::stack_manifest(ctx).map_err(refused)?;
     let mut before = register.clone();
-    before.forget(&was.plugin);
-    before.record(was.clone()).unwrap_or_default();
+    before.replace(was.clone());
     crate::settings::before::discarded(ctx, to);
     owning::carried(ctx, (was, to), &[]);
     let run = (&manifest, aside.stamp);

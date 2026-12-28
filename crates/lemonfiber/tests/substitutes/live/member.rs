@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use lemonfiber_sdk::contract::actions::AskAction;
 use lemonfiber_sdk::contract::reads;
-use lemonfiber_sdk::contract::refusals::NOT_CHECKED;
+use lemonfiber_sdk::contract::refusals::{NOT_CHECKED, NOT_WORKING};
 use lemonfiber_sdk::{Address, Client, Credential, Error};
 
 use super::core::{strings_under, Core};
@@ -24,15 +24,24 @@ const PURPOSE: &str = "other";
 /// How many times an ask the core could not check yet is asked again.
 const CHECKED_AGAIN: u32 = 3;
 
-/// How long a member whose ask was refused waits before searching and asking once more,
-/// as a member does who searches again.
+/// How long a member waits before searching and asking once more, as a member does who
+/// searches again.
 const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(60);
 
 /// How many times a member searches and asks once more while what stands between them and
 /// the title is an outside look-up that has not answered: an ask the core could not check
-/// yet, a search or an ask that timed out, or a search that came back without the title.
-/// Any other refusal is searched and asked once more, then said.
+/// yet, or refused because what answers the asks did not answer; a search or an ask that
+/// timed out; or a search that came back without the title. Any other refusal is said at
+/// once.
 const ASKED_AGAIN: u32 = 4;
+
+/// What a failure opens with where its last round still waited on an outside look-up.
+const LOOKED_UP_OUTSIDE: &str = "every round ended as it does while a look-up outside this \
+    machine goes unanswered. ASKING-9 below is the request service leaving a title's \
+    look-up unanswered, which a name server's fault on the runner causes too.\n";
+
+/// The refusals an outside look-up that has not answered is said with.
+const UNANSWERED: [&str; 2] = [NOT_CHECKED.code, NOT_WORKING.code];
 
 /// Why a search and an ask did not go through, and whether it was an outside look-up that
 /// had not answered.
@@ -44,14 +53,15 @@ struct Unasked {
 }
 
 impl Unasked {
-    /// What the SDK said, waiting where it timed out or the core could not check the title.
+    /// What the SDK said, waiting where it timed out or was refused as one of
+    /// [`UNANSWERED`].
     fn said(why: &Error) -> Self {
         let waiting = match why {
             Error::TimedOut(_) => true,
             Error::Refused(refusal) => refusal
                 .code
                 .as_ref()
-                .is_some_and(|code| code.code == NOT_CHECKED.code),
+                .is_some_and(|code| UNANSWERED.contains(&code.code)),
             _ => false,
         };
         Self {
@@ -109,13 +119,15 @@ impl Served {
 }
 
 /// `member`'s request for `asked`, sent with a key the operator minted for them alone,
-/// searched for and asked once more after [`ASKED_AGAIN_AFTER`] where the first is refused,
-/// and up to [`ASKED_AGAIN`] times while an outside look-up has not answered.
+/// searched for and asked once more after [`ASKED_AGAIN_AFTER`], up to [`ASKED_AGAIN`]
+/// times, while an outside look-up has not answered. The wait runs on the client's runtime,
+/// which so notices the web surface closing the connection it left idle.
 ///
 /// # Errors
 ///
-/// Where the key is not minted, or the web surface takes neither request, each named with
-/// the title it asked for, and the causes the core kept for asking not working.
+/// Where the key is not minted, or the web surface takes no request, each named with the
+/// title it asked for, whether an outside look-up was waited on to the last, and the causes
+/// the core kept for asking not working.
 pub fn asked(
     core: &Core,
     served: &Served,
@@ -156,21 +168,27 @@ pub fn asked(
         .map_err(|why| why.to_string())?;
     let asking = || runtime.block_on(searched_and_acted(&client, member, asked, &seasons));
     let mut said = Vec::new();
+    let mut opening = "";
     for round in 0..=ASKED_AGAIN {
         if round > 0 {
-            std::thread::sleep(ASKED_AGAIN_AFTER);
+            runtime.block_on(async { tokio::time::sleep(ASKED_AGAIN_AFTER).await });
         }
         let Err(unasked) = asking() else {
             return Ok(());
         };
         said.push(unasked.why);
-        if round > 0 && !unasked.waiting {
+        opening = if unasked.waiting {
+            LOOKED_UP_OUTSIDE
+        } else {
+            ""
+        };
+        if !unasked.waiting {
             break;
         }
     }
     let kept = std::fs::read_to_string(core.paths().asking_faults()).unwrap_or_default();
     Err(format!(
-        "{}\nwhat asking was kept as not working for: {kept}",
+        "{opening}{}\nwhat asking was kept as not working for: {kept}",
         said.join("\nasked once more: ")
     ))
 }
@@ -285,13 +303,21 @@ fn only_an_outside_look_up_that_has_not_answered_is_waited_on() {
         })
     };
     let unchecked = refused(Some(&NOT_CHECKED));
+    let unanswered = refused(Some(&NOT_WORKING));
     let pictureless = refused(Some(&lemonfiber_sdk::contract::refusals::NO_PICTURE));
     let uncoded = refused(None);
     let timed_out = Error::TimedOut(Duration::from_secs(30));
     let unreachable = Error::Unreachable(String::new());
 
-    let waited = [&unchecked, &timed_out, &pictureless, &uncoded, &unreachable]
-        .map(|said| Unasked::said(said).waiting);
+    let waited = [
+        &unchecked,
+        &unanswered,
+        &timed_out,
+        &pictureless,
+        &uncoded,
+        &unreachable,
+    ]
+    .map(|said| Unasked::said(said).waiting);
 
-    assert_eq!(waited, [true, true, false, false, false]);
+    assert_eq!(waited, [true, true, true, false, false, false]);
 }

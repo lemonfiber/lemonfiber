@@ -599,12 +599,13 @@ fn offered_to_bo_and_cy(directory: &std::path::Path) {
 }
 
 /// An invitation that ran out is neither removed nor switched off where its account
-/// administers the media server now, and the reading says so once for each.
+/// administers the media server now, and the reading says so once for each; an invitation
+/// that still stands is said nothing of.
 #[tokio::test]
 async fn an_invitation_that_ran_out_is_left_where_its_account_administers_now() {
     let mut household = household();
     for member in &mut household {
-        member.access.administrator = ["1", "7", "5"].contains(&member.id.as_str());
+        member.access.administrator = ["1", "7", "5", "11"].contains(&member.id.as_str());
     }
     let dee = media::member("4", "dee", false);
     let http = Fake::by_path_in_turn(media::household(&household, &dee, &recorded()));

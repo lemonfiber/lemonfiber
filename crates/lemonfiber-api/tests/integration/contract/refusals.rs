@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use axum::http::StatusCode;
 use lemonfiber_api::contract::Contract;
 use lemonfiber_core::agreement::MOVED;
-use lemonfiber_error::codes::{self, notify, plugin, quota, serve, setting, stack};
+use lemonfiber_error::codes::{self, notify, plugin, quota, restore, serve, setting, stack};
 use lemonfiber_error::Code;
 
 /// A generator names a value per refusal after the name it is declared under, so two
@@ -47,9 +47,9 @@ fn a_claim_that_collects_nothing_is_listed_as_unauthorised() {
 /// place on offer, a setting naming an address that is not one, the standing notice of the
 /// Plex link's `owner` mode, a credential of the operator's waiting for its grant, a service
 /// not let reach the core, one running outside its fence, one left behind on a network that
-/// went and a container left of a service nothing declares are each said inside a diagnosis
-/// rather than refusing one.
-const ANSWERED_ELSEWHERE: [Code; 16] = [
+/// went, a container left of a service nothing declares and what a restore moved out of the
+/// way are each said inside a diagnosis rather than refusing one.
+const ANSWERED_ELSEWHERE: [Code; 17] = [
     quota::NOTHING_AGREED,
     quota::TOO_SOON,
     plugin::CONTRIBUTED_FAILED,
@@ -64,6 +64,7 @@ const ANSWERED_ELSEWHERE: [Code; 16] = [
     stack::OUTSIDE_FENCE,
     stack::LEFT_OVER,
     stack::LEFT_BEHIND,
+    restore::SET_ASIDE_KEPT,
     serve::CORE_UNREACHED,
     notify::ALERTS_WAITING,
 ];

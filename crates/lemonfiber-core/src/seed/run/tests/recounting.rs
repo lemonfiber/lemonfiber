@@ -74,6 +74,38 @@ async fn with_no_address_known_no_service_is_asked_and_each_says_why() {
     assert!(!http.asked_for(EVENTS));
 }
 
+/// Every connection a wiring makes of the curators `chosen` leaves, with no address known.
+async fn telling(chosen: &str) -> Vec<String> {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("recounting-chosen");
+    let ctx = contracted_ctx(&project, SERVICE, true, Fake::by_path(Vec::new()));
+    super::super::recounting::seed_events(
+        &ctx,
+        &super::curating::two_series_curators(chosen),
+        Err("no address here".to_owned()),
+    )
+    .await
+    .into_iter()
+    .map(|one| one.connection)
+    .collect()
+}
+
+/// A curator the operator's choice stands in for is stopped, so it is not asked, and leaves
+/// no connection to be made.
+#[tokio::test]
+async fn a_curator_passed_over_is_not_asked_and_every_other_one_is() {
+    let sonarr = "sonarr the stand-in telling the core what happened".to_owned();
+    let medusa = "medusa the stand-in telling the core what happened".to_owned();
+
+    let unchosen = telling("").await;
+    assert!(
+        unchosen.contains(&sonarr) && unchosen.contains(&medusa),
+        "{unchosen:?}"
+    );
+    let mut chosen = unchosen.clone();
+    chosen.retain(|one| *one != sonarr);
+    assert_eq!(telling("library.curate=medusa-adapter").await, chosen);
+}
+
 #[tokio::test]
 async fn each_filler_is_asked_how_often_to_look_and_the_report_says_how_it_hears() {
     let polled = |answer: &'static str, tag: &str| {
