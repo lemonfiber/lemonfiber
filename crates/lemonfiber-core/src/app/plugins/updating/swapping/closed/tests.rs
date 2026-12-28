@@ -114,12 +114,20 @@ async fn removing_shut(ctx: &Ctx, gone: &[&str]) -> Option<(Result<(), String>, 
 
 /// What keeping out everybody but `staying` came to, and what it left stopped and said.
 async fn keeping_out(ctx: &Ctx, staying: &Staying) -> Option<(Result<(), String>, KeptOut)> {
+    keeping_out_noted(ctx, (staying, true)).await
+}
+
+/// [`keeping_out`], where every removal since could be `noted` or not.
+async fn keeping_out_noted(
+    ctx: &Ctx,
+    (staying, noted): (&Staying, bool),
+) -> Option<(Result<(), String>, KeptOut)> {
     let aside = kept(ctx, &[])?;
     let stack = crate::app::project::directory(ctx)?;
     let manifest = ctx.stack.manifest().ok()?;
     let on = (&aside.was, stack.as_path(), &[][..]);
     let mut out = KeptOut::default();
-    let came = withdrawn(ctx, staying, on, (&manifest, &aside, &mut out)).await;
+    let came = withdrawn(ctx, (staying, noted), on, (&manifest, &aside, &mut out)).await;
     Some((came, out))
 }
 
@@ -296,6 +304,33 @@ async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
         assert_eq!(media::asked_about(&http.requests(), "suspend"), suspended);
         assert!(media::asked_about(&http.requests(), "withdraw").is_empty());
     }
+}
+
+/// A media server set up anew since tells nobody apart: nobody is switched off, whoever is
+/// noted is removed, and where a removal could not be noted the undo goes no further.
+#[tokio::test(start_paused = true)]
+async fn a_media_server_set_up_anew_switches_nobody_off() {
+    let (ctx, http) = house("closed-anew", true);
+    let staying = Staying {
+        now: Some(vec![media::member("new", "Ada", true)]),
+        removed: vec!["b8e4".to_owned()],
+    };
+
+    let refused = keeping_out_noted(&ctx, (&staying, false)).await;
+    let why = refused.and_then(|(came, _)| came.err()).unwrap_or_default();
+    assert!(why.contains("a removal could not be noted"), "{why}");
+    assert!(media::asked_about(&http.requests(), "withdraw").is_empty());
+
+    let came = keeping_out(&ctx, &staying).await;
+
+    assert!(came.is_some_and(|(came, out)| came.is_ok()
+        && out.said.len() == 1
+        && out
+            .said
+            .iter()
+            .all(|one| one.because.contains("set up anew"))));
+    assert!(media::asked_about(&http.requests(), "suspend").is_empty());
+    assert_eq!(media::asked_about(&http.requests(), "withdraw"), ["b8e4"]);
 }
 
 /// Whoever administers the media server is switched on again there, where no invitation of

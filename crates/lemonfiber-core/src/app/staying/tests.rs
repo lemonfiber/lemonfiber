@@ -56,6 +56,59 @@ fn where_the_service_did_not_say_only_whoever_is_noted_is_told_apart() {
     assert!(Staying::default().tells_nobody_apart());
 }
 
+/// Each of `older` whom `staying` tells apart, by identity, with why.
+fn told(staying: &Staying, older: &[Member]) -> Vec<(String, Out)> {
+    let among = staying.among(older);
+    among
+        .out
+        .into_iter()
+        .map(|(one, out)| (one.id.clone(), out))
+        .collect()
+}
+
+/// A media server set up anew since holds none of the older accounts, whatever they are
+/// called, so what it says tells nothing of them, and whoever is noted is still told apart.
+#[test]
+fn a_server_set_up_anew_tells_nobody_apart() {
+    let named = |id: &str, name: &str| media::member(id, name, true);
+    let older = [
+        administrator("own", "admin"),
+        named("ada", "Ada"),
+        named("bea", "Bea"),
+    ];
+    let staying = Staying {
+        now: Some(vec![
+            administrator("new-own", "admin"),
+            named("new-ada", "Ada"),
+        ]),
+        removed: vec!["bea".to_owned()],
+    };
+
+    assert!(!staying.among(&older).is_told);
+    assert_eq!(told(&staying, &older), [("bea".to_owned(), Out::Removed)]);
+}
+
+/// The same server under another administrator still tells who left it.
+#[test]
+fn a_server_with_another_administrator_still_tells_who_left() {
+    let older = [
+        administrator("old-admin", "Carl"),
+        somebody("in", false),
+        somebody("gone", false),
+    ];
+    let staying = Staying {
+        now: Some(vec![
+            administrator("new-admin", "Dora"),
+            somebody("in", false),
+        ]),
+        removed: Vec::new(),
+    };
+
+    assert!(staying.among(&older).is_told);
+    let gone = ["old-admin", "gone"].map(|id| (id.to_owned(), Out::Gone));
+    assert_eq!(told(&staying, &older), gone);
+}
+
 /// Who a media server holding `members` says is in the household.
 async fn said(name: &str, members: &[Member]) -> Option<Vec<Member>> {
     let env_file = env_at(name, "a-password");

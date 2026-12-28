@@ -325,8 +325,16 @@ async fn on(
     }
     if let Some(staying) = coming.staying {
         let on = (coming.would, coming.stack, coming.waiting);
-        let settled =
-            closed::withdrawn(ctx, staying, on, (coming.stack_manifest, coming.aside, out)).await;
+        let noted = coming
+            .returning
+            .is_some_and(|returning| aside::is_noted(returning.at));
+        let settled = closed::withdrawn(
+            ctx,
+            (staying, noted),
+            on,
+            (coming.stack_manifest, coming.aside, out),
+        )
+        .await;
         if let Err(why) = settled {
             return Came::Stopped(why);
         }
