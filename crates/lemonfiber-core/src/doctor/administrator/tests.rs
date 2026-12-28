@@ -11,9 +11,6 @@ use crate::config::Settings;
 use crate::doctor::{Category, Check, Finding, Verdict};
 use crate::test_support::media;
 
-/// The setting the administrator's password is recorded under here.
-const SETTING: &str = crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY;
-
 /// A machine whose media server is contracted, holding a password for its administrator,
 /// the adapter answering who is in the household with each of `answers` in turn.
 struct Machine {
@@ -57,7 +54,13 @@ impl Machine {
         let Some(server) = server else {
             unreachable!("the contracted media server fills the identity source");
         };
-        assert!(record_secret(&ctx, SETTING, "held", crate::app::credentials::OPERATION).is_ok());
+        assert!(record_secret(
+            &ctx,
+            &server.setting,
+            "held",
+            crate::app::credentials::OPERATION
+        )
+        .is_ok());
         Self { ctx, server, http }
     }
 
@@ -71,7 +74,7 @@ impl Machine {
         Administrator {
             id: "jellyfin".to_owned(),
             name: "Jellyfin".to_owned(),
-            setting: SETTING.to_owned(),
+            setting: self.server.setting.clone(),
             on_record,
             asked,
             ctx: self.ctx.clone(),
@@ -93,11 +96,12 @@ async fn found(administrator: Administrator) -> Finding {
 }
 
 /// Whether `finding` fails naming the account, and the command that records a password.
-fn names_the_way_back(finding: &Finding) -> bool {
+fn names_the_way_back(machine: &Machine, finding: &Finding) -> bool {
+    let setting = &machine.server.setting;
     let said = format!("{finding:?}");
     matches!(finding.verdict, Verdict::Fail(_))
         && said.contains(crate::config::MEDIA_SERVER_ADMIN_USER)
-        && said.contains(&format!("lemonfiber config set {SETTING} <password>"))
+        && said.contains(&format!("lemonfiber config set {setting} <password>"))
         && said.contains("lemonfiber seed")
         && said.contains("signs in and watches as before")
 }
@@ -121,7 +125,7 @@ async fn a_password_on_record_as_refused_fails_with_the_way_back() {
         let finding = machine.found(on_record).await;
 
         assert_eq!(finding.check, "credentials.jellyfin");
-        assert!(names_the_way_back(&finding), "{finding:?}");
+        assert!(names_the_way_back(&machine, &finding), "{finding:?}");
         assert_eq!(
             format!("{finding:?}").contains("lemonfiber doctor asks it again"),
             on_record == OnRecord::Refused
@@ -155,7 +159,7 @@ async fn the_password_held_is_proven_by_asking_as_the_administrator() {
     unreached.asked = None;
     let unasked = found(unreached).await;
 
-    assert!(names_the_way_back(&refused), "{refused:?}");
+    assert!(names_the_way_back(&refusing, &refused), "{refused:?}");
     assert!(matches!(taken.verdict, Verdict::Pass { .. }), "{taken:?}");
     assert!(
         matches!(unsaid.verdict, Verdict::Unverified { .. }),
@@ -179,21 +183,24 @@ async fn a_refusal_is_kept_until_the_password_is_taken_or_replaced() {
             media::refused(Kind::Unauthorised),
         ],
     );
-    assert!(!last_refused(&machine.ctx, SETTING));
+    assert!(!last_refused(&machine.ctx, &machine.server.setting));
 
     let _ = machine.found(OnRecord::Nothing).await;
-    assert!(last_refused(&machine.ctx, SETTING));
+    assert!(last_refused(&machine.ctx, &machine.server.setting));
 
     let _ = machine.found(OnRecord::Nothing).await;
-    assert!(!last_refused(&machine.ctx, SETTING), "the server takes it");
+    assert!(
+        !last_refused(&machine.ctx, &machine.server.setting),
+        "the server takes it"
+    );
 
     let _ = machine.found(OnRecord::Nothing).await;
-    assert!(last_refused(&machine.ctx, SETTING));
+    assert!(last_refused(&machine.ctx, &machine.server.setting));
     let replaced = record_secret(
         &machine.ctx,
-        SETTING,
+        &machine.server.setting,
         "another",
         crate::app::credentials::OPERATION,
     );
-    assert!(replaced.is_ok() && !last_refused(&machine.ctx, SETTING));
+    assert!(replaced.is_ok() && !last_refused(&machine.ctx, &machine.server.setting));
 }

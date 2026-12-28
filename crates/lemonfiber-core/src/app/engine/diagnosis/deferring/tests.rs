@@ -414,16 +414,17 @@ async fn a_refused_administrators_password_is_asked_about_again_only_where_someb
         crate::wiring::FILLS_KEY,
         "identity.source=media-adapter",
     );
-    crate::test_support::recorded_as(
-        &env,
-        crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY,
-        "held",
-    );
     let manifests: Vec<_> = ctx
         .stack
         .checked_manifest(ctx.today())
         .into_iter()
         .collect();
+    for server in manifests
+        .iter()
+        .filter_map(|manifest| crate::app::targets::hosted(&ctx, manifest))
+    {
+        crate::test_support::recorded_as(&env, &server.setting, "held");
+    }
     let page = ctx.clone().by_itself();
 
     for (asking, asked_in_all) in [(&page, 1), (&page, 1), (&ctx, 2), (&page, 2)] {

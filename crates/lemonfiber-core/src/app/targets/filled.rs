@@ -194,10 +194,10 @@ pub(super) async fn spoken_with(
     else {
         return Spoken::Unanswered;
     };
-    if ctx.by_itself && credential.is_some_and(|one| super::last_refused(ctx, one)) {
+    if ctx.asker.is_nobody() && credential.is_some_and(|one| super::last_refused(ctx, one)) {
         return Spoken::Unanswered;
     }
-    let witness = conformance::witness_of(ctx, named, capability, credential);
+    let witness = conformance::witness(ctx, named, capability, credential);
     match crate::plugin::reaching::filling(ctx, filler).await {
         Ok(adapter) => Spoken::Over(adapter.witnessed_by(witness)),
         Err(_) => Spoken::Unanswered,

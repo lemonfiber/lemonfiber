@@ -300,7 +300,10 @@ async fn a_wake_is_asked_by_the_job_itself() {
 
     let woken = wakes.next().await;
 
-    assert!(woken.is_some_and(|now| now.by_itself));
-    assert!(ctx.at_a_wake().await.is_ok_and(|now| now.by_itself));
-    assert!(ctx.as_it_stands(true).await.is_ok_and(|now| !now.by_itself));
+    assert!(woken.is_some_and(|now| now.asker.is_nobody()));
+    assert!(ctx.at_a_wake().await.is_ok_and(|now| now.asker.is_nobody()));
+    assert!(ctx
+        .as_it_stands(true)
+        .await
+        .is_ok_and(|now| !now.asker.is_nobody()));
 }

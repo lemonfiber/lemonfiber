@@ -56,14 +56,10 @@ pub(crate) fn cleared(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
     super::super::record::keep(kept_at(ctx).as_deref(), &held)
 }
 
-/// Who is told when `plugin`'s adapter answers `capability` outside its contract.
-pub(crate) fn witness(ctx: &Ctx, plugin: &str, capability: &str) -> Arc<dyn Witness> {
-    witness_of(ctx, plugin, capability, None)
-}
-
-/// [`witness`], for an adapter that signs in with the credential recorded for `credential`:
-/// told where its upstream refuses that one, too.
-pub(crate) fn witness_of(
+/// Who is told when `plugin`'s adapter answers `capability` outside its contract, and, for one
+/// that signs in with the credential recorded for `credential`, where its upstream refuses
+/// that one.
+pub(crate) fn witness(
     ctx: &Ctx,
     plugin: &str,
     capability: &str,
