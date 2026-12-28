@@ -51,7 +51,7 @@ pub mod stability;
 
 use std::collections::BTreeMap;
 
-use schemars::{schema_for, Schema};
+use schemars::Schema;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -277,18 +277,18 @@ fn answered(kinds: &mut BTreeMap<String, Schema>) {
 /// which is what a count could not tell anybody: the doc said one thing, the code did
 /// another, and the guard compared two integers that agreed.
 fn beside(kinds: &mut BTreeMap<String, Schema>) {
-    describing(kinds, ALERT, schema_for!(Envelope<Alert>));
-    describing(kinds, CAPABILITIES, schema_for!(Envelope<Capabilities>));
-    describing(kinds, ENDED, schema_for!(Envelope<Ended>));
-    describing(kinds, ERROR, schema_for!(Envelope<Problem>));
-    describing(kinds, JOB, schema_for!(Envelope<Started>));
-    describing(kinds, LOG, schema_for!(Envelope<LogLine>));
-    describing(kinds, NEWS, schema_for!(Envelope<Newest>));
-    describing(kinds, PULL, schema_for!(Envelope<String>));
-    describing(kinds, REPLAY, schema_for!(Envelope<Replay>));
-    describing(kinds, SETUP, schema_for!(Envelope<SetupReport>));
-    describing(kinds, START, schema_for!(Envelope<String>));
-    describing(kinds, STEP, schema_for!(Envelope<Line>));
+    describing(kinds, ALERT, Envelope::<Alert>::sent());
+    describing(kinds, CAPABILITIES, Envelope::<Capabilities>::sent());
+    describing(kinds, ENDED, Envelope::<Ended>::sent());
+    describing(kinds, ERROR, Envelope::<Problem>::sent());
+    describing(kinds, JOB, Envelope::<Started>::sent());
+    describing(kinds, LOG, Envelope::<LogLine>::sent());
+    describing(kinds, NEWS, Envelope::<Newest>::sent());
+    describing(kinds, PULL, Envelope::<String>::sent());
+    describing(kinds, REPLAY, Envelope::<Replay>::sent());
+    describing(kinds, SETUP, Envelope::<SetupReport>::sent());
+    describing(kinds, START, Envelope::<String>::sent());
+    describing(kinds, STEP, Envelope::<Line>::sent());
 }
 
 /// Every refusal of the core's that a request on this surface may be answered with, family

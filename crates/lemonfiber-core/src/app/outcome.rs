@@ -44,7 +44,7 @@ macro_rules! schemas_of {
         <$payload>::schemas(&mut $each)
     };
     ($each:ident, $payload:ty, $kind:ident) => {
-        $each(kind::$kind, schemars::schema_for!(Envelope<$payload>))
+        $each(kind::$kind, Envelope::<$payload>::sent())
     };
 }
 

@@ -6,6 +6,7 @@
 
 use std::sync::OnceLock;
 
+use schemars::{generate::SchemaSettings, JsonSchema, Schema};
 use serde::Serialize;
 
 use super::kind::Kind;
@@ -95,6 +96,19 @@ impl<T: Serialize> Envelope<T> {
     }
 }
 
+impl<T: JsonSchema> Envelope<T> {
+    /// The shape this payload arrives in, as it is sent: a field that is always written is
+    /// required, whatever a reader would take for it where it is missing, and only one that
+    /// is sometimes left out is optional.
+    #[must_use]
+    pub fn sent() -> Schema {
+        SchemaSettings::default()
+            .for_serialize()
+            .into_generator()
+            .into_root_schema_for::<Self>()
+    }
+}
+
 impl<T> Envelope<T> {
     /// Wrap a payload for machine-readable output.
     ///
@@ -118,3 +132,6 @@ impl<T> Envelope<T> {
         self
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -38,17 +38,11 @@ impl Answer {
 
     /// The shape of each answer, under its kind.
     pub fn schemas(each: &mut impl FnMut(Kind, schemars::Schema)) {
-        each(kind::ADMISSION, schemars::schema_for!(Envelope<Admitted>));
-        each(
-            kind::SIGN_IN_CODE,
-            schemars::schema_for!(Envelope<SignInCode>),
-        );
-        each(kind::CALLER, schemars::schema_for!(Envelope<Calling>));
-        each(
-            kind::DEVICE_CHALLENGE,
-            schemars::schema_for!(Envelope<Challenged>),
-        );
-        each(kind::SIGNED_OUT, schemars::schema_for!(Envelope<SignedOut>));
+        each(kind::ADMISSION, Envelope::<Admitted>::sent());
+        each(kind::SIGN_IN_CODE, Envelope::<SignInCode>::sent());
+        each(kind::CALLER, Envelope::<Calling>::sent());
+        each(kind::DEVICE_CHALLENGE, Envelope::<Challenged>::sent());
+        each(kind::SIGNED_OUT, Envelope::<SignedOut>::sent());
     }
 }
 

@@ -51,17 +51,11 @@ impl Answer {
 
     /// The shape of each answer, under its kind.
     pub fn schemas(each: &mut impl FnMut(Kind, schemars::Schema)) {
-        each(
-            kind::STANDING,
-            schemars::schema_for!(Envelope<StackStanding>),
-        );
-        each(kind::NOTIFY_HEARD, schemars::schema_for!(Envelope<Heard>));
-        each(kind::UNTUNED, schemars::schema_for!(Envelope<Untuned>));
-        each(
-            kind::LOGS_EXPORTED,
-            schemars::schema_for!(Envelope<Exported>),
-        );
-        each(kind::DASHBOARD, schemars::schema_for!(Envelope<Snapshot>));
+        each(kind::STANDING, Envelope::<StackStanding>::sent());
+        each(kind::NOTIFY_HEARD, Envelope::<Heard>::sent());
+        each(kind::UNTUNED, Envelope::<Untuned>::sent());
+        each(kind::LOGS_EXPORTED, Envelope::<Exported>::sent());
+        each(kind::DASHBOARD, Envelope::<Snapshot>::sent());
         Octets::schemas(each);
     }
 }

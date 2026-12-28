@@ -21,7 +21,7 @@ use lemonfiber_core::model::{
 use lemonfiber_core::news::Newest;
 use lemonfiber_core::plugin::Installs;
 use lemonfiber_core::walkthrough::Line as StepLine;
-use schemars::{schema_for, Schema};
+use schemars::Schema;
 use serde::Serialize;
 
 use super::backlog::Replay;
@@ -186,7 +186,7 @@ macro_rules! event_kinds {
             #[must_use]
             pub fn schema(self) -> Schema {
                 match self {
-                    $(Self::$variant => schema_for!(Envelope<$payload>),)*
+                    $(Self::$variant => Envelope::<$payload>::sent(),)*
                 }
             }
         }

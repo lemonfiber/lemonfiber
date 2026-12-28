@@ -39,7 +39,7 @@ requirement = [
   { id = "ARCH-R52", state = "done", evidence = ["crates/lemonfiber-api/src/guard.rs"] },
   { id = "ARCH-R53", state = "done", evidence = ["crates/lemonfiber-api/src/guard.rs"] },
   { id = "ARCH-R54", state = "done", evidence = ["crates/lemonfiber/build.rs", "crates/lemonfiber-core/tests/fixtures/frontend/index.html"] },
-  { id = "ARCH-R56", state = "done", evidence = ["crates/lemonfiber-api/src/contract.rs"] },
+  { id = "ARCH-R56", state = "done", evidence = ["crates/lemonfiber-api/src/contract.rs", "crates/lemonfiber-core/src/model/envelope.rs", "crates/lemonfiber-core/src/model/envelope/tests.rs::a_field_always_sent_is_required_and_one_sometimes_left_out_is_not", "crates/lemonfiber/tests/architecture/every_answer_is_described_as_sent.rs::no_answer_is_described_as_it_is_read"] },
   { id = "ARCH-R57", state = "done", evidence = ["crates/lemonfiber-api/src/contract.rs"] },
   { id = "ARCH-R58", state = "done", evidence = [".github/workflows/release-contract.yml", ".github/workflows/contract-moved.yml"] },
   { id = "ARCH-R59", state = "done", evidence = ["crates/lemonfiber-api/src/guard.rs", "crates/lemonfiber-api/src/router.rs::.get(TOKEN_HEADER)", "crates/lemonfiber-api/src/guard/tests.rs::the_header_is_the_one_both_sides_agreed_on", "crates/lemonfiber/src/ui/tests.rs::an_endpoint_reached_with_the_token_is_admitted_and_then_answered"], landed = "62769216658a" },
