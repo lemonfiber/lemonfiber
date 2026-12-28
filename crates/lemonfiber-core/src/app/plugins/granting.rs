@@ -482,8 +482,9 @@ fn crossing_as(ctx: &Ctx, stack: &Manifest, after: &Register, grant: &Grant) -> 
 /// Every service of a plugin of `installed` that reaches the core from behind its fence and is
 /// not let to, by its plugin; and every credential a third-party plugin of `installed` asks
 /// for, by a secret, an ask or a service filling what an operator's credential is handed for,
-/// that no grant it holds covers, each with the plugin waiting for it: declined, never asked, or of a service its
-/// asks came to reach after its install or that replaced the one its grant was given for.
+/// that no grant it holds covers, each with the plugin waiting for it: declined, never asked,
+/// or of a service its asks came to reach after its install or that replaced the one its grant
+/// was given for.
 pub(crate) fn waiting(
     ctx: &Ctx,
     stack: &Manifest,
