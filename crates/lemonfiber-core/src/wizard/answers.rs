@@ -205,6 +205,14 @@ pub enum ContainerUser {
     Set(u32, u32),
 }
 
+impl ContainerUser {
+    /// Why the services do not run as `given`, and what to give instead, where it is root's.
+    #[must_use]
+    pub fn refused(given: (u32, u32)) -> Option<(String, String)> {
+        super::is_root(given).then(super::not_as_root)
+    }
+}
+
 impl From<Option<(u32, u32)>> for ContainerUser {
     fn from(given: Option<(u32, u32)>) -> Self {
         given.map_or(Self::Kept, |(user, group)| Self::Set(user, group))

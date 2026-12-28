@@ -19,7 +19,7 @@ use lemonfiber_core::platform::Environment;
 use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::storage::COPY_CONSEQUENCE;
-use lemonfiber_core::wizard::{is_root, not_as_root, House, Library};
+use lemonfiber_core::wizard::{ContainerUser, House, Library};
 use lemonfiber_core::zone::Zone;
 
 use super::{Answers, CredentialChoice, Prompt, ProviderEntry};
@@ -318,10 +318,9 @@ impl Prompt for Terminal {
                     .answers
                     .ask("User and group as UID:GID, or blank to keep the image default:"),
             );
-            if !given.is_some_and(is_root) {
+            let Some((why, instead)) = given.and_then(ContainerUser::refused) else {
                 return given;
-            }
-            let (why, instead) = not_as_root();
+            };
             say!("{why}. {instead}.");
         }
     }

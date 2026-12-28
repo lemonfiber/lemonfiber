@@ -412,15 +412,13 @@ impl Wizard {
 }
 
 /// Whether a user or group the services would run as is root's.
-#[must_use]
-pub const fn is_root((uid, gid): (u32, u32)) -> bool {
+pub(crate) const fn is_root((uid, gid): (u32, u32)) -> bool {
     uid == 0 || gid == 0
 }
 
 /// Why the services do not run as root, and what to give instead: whoever runs setup, or the
 /// user a stack of root's runs its services as where that is root.
-#[must_use]
-pub fn not_as_root() -> (String, String) {
+pub(crate) fn not_as_root() -> (String, String) {
     let ordinary = lemonfiber_platform::host::running_as().filter(|user| !is_root(*user));
     let (uid, gid) = ordinary.unwrap_or(crate::plugin::adapting::HANDED_TO);
     (
