@@ -92,6 +92,20 @@ pub(super) fn adoption(report: &AdoptReport) -> Lines {
             lines.put(format!("  {path}"));
         }
     }
+    if report.stance == Stance::Applied {
+        lines.put(String::new());
+        lines.put(report.backed_up.as_ref().map_or_else(
+            || "no backup was made: nothing it mounts holds a file".to_owned(),
+            |path| format!("backed up to {}", path.display()),
+        ));
+    }
+    if !report.not_backed_up.is_empty() {
+        lines.put(String::new());
+        lines.put("not backed up, because no file was there to copy:".to_owned());
+        for path in &report.not_backed_up {
+            lines.put(format!("  {path}"));
+        }
+    }
     lines.put(String::new());
     if report.stance == Stance::Applied {
         lines.put("nothing was started, stopped, or moved".to_owned());

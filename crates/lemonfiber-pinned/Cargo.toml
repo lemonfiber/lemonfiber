@@ -15,9 +15,11 @@ publish = false
 test-support = ["dep:axum", "dep:futures-util", "dep:hyper", "dep:hyper-util", "dep:rcgen", "dep:tokio", "dep:tokio-rustls"]
 
 [dependencies]
+base64 = { workspace = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 ring = { workspace = true }
 rustls = { workspace = true, features = ["std", "tls12"] }
+x509-parser = { workspace = true }
 axum = { workspace = true, optional = true }
 futures-util = { workspace = true, optional = true }
 hyper = { workspace = true, optional = true }

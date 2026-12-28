@@ -20,7 +20,9 @@ use async_trait::async_trait;
 use lemonfiber_core::app::support::{run, Destination};
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::app::Gathering;
-use lemonfiber_core::archive::{Archive, Archiving, Fault as ArchiveFault, Reader, Space, Vault};
+use lemonfiber_core::archive::{
+    Archive, Archiving, Fault as ArchiveFault, Found, Reader, Space, Vault,
+};
 use lemonfiber_core::backup::{Existing, Item, Manifest as BackupManifest};
 use lemonfiber_core::bundle::run::{collect, write, Wanted};
 use lemonfiber_core::bundle::{Contents, Filenames, Piece, Taken, Terms, MANIFEST};
@@ -380,6 +382,9 @@ impl Archive for Recorder {
             });
         }
         Err(ArchiveFault::new("the volume would not say"))
+    }
+    async fn found(&self, _items: &[Item]) -> Result<Vec<Found>, ArchiveFault> {
+        Err(ArchiveFault::new("a bundle copies no directory"))
     }
     async fn write(
         &self,

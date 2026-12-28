@@ -105,6 +105,8 @@ that it is a fault of the stack.
 | `BACKUP-5` | `NOWHERE_TO_KEEP` | error | 1 | 500 | 0.9.0 | Raised when this run has nowhere it knows to keep an archive. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `BACKUP-6` | `NOWHERE_KEPT` | error | 1 | 500 | 0.9.0 | Raised when this run has nowhere it knows to look for archives. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `BACKUP-7` | `NOT_LISTED` | error | 1 | 500 | 0.9.0 | Raised when the directory the archives are kept in could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `BACKUP-8` | `NOTHING_TO_KEEP` | error | 1 | 409 | 0.20.0 | Raised when a capture finds no file to copy. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `BACKUP-9` | `NOT_READ` | error | 1 | 500 | 0.20.0 | Raised when what a capture has to hold could not be found and read. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `BIND` — where the stack is actually listening
 
