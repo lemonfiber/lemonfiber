@@ -20,7 +20,7 @@ pub(super) fn listing(digest: &str, release: &str) -> (&'static str, Vec<Answer>
     });
     (
         "/lemonfiber/adapter/v1/about",
-        vec![Answer::served(200, "application/json", &about.to_string())],
+        vec![Answer::served(200, "application/json", about.to_string())],
     )
 }
 
