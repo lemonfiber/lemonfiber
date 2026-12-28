@@ -20,7 +20,7 @@ Commands:
   restart         Restart services without touching the rest
   run             Run a run-and-exit service where one of its times fell due since its last run
   pull            Fetch newer images without applying them
-  ps              Report what each service is actually doing
+  ps              Report what each service is actually doing [alias: status]
   logs            Show what services are saying
   config          Read or change one setting
   alerts          Choose how much lemonfiber tells you about, in plain language
@@ -80,7 +80,7 @@ Commands:
   reset           Put the stack back to lemonfiber's own state, reverting every edit you made
   update          Move something onto a newer version, naming which
   backup          Back up your configuration to an archive, so it stops being precious
-  support         Gather everything a person helping you would ask for, with every value not named safe replaced by a stand-in
+  support         Gather everything a person helping you would ask for, with passwords and keys replaced by a stand-in
   ui              Serve the web interface, for as long as you leave it running
   companion       Pair a phone with this stack, or replace the certificate a paired phone pins
   key             Mint, list or revoke the keys another program reaches the web interface with

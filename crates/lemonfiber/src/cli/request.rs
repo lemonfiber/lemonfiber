@@ -88,6 +88,7 @@ pub enum Request {
         forms: Vec<String>,
     },
     /// Report what each service is actually doing.
+    #[command(visible_alias = "status")]
     Ps {
         /// The forms to report on; none reports the whole stack.
         forms: Vec<String>,
@@ -498,14 +499,18 @@ pub enum Request {
         #[arg(long, value_name = "SERVICE")]
         service: Option<String>,
     },
-    /// Gather everything a person helping you would ask for, with every value not
-    /// named safe replaced by a stand-in.
+    /// Gather everything a person helping you would ask for, with passwords and keys
+    /// replaced by a stand-in.
     ///
     /// A bare run writes nothing. It collects, redacts, and reads the result back
     /// looking for anything that still resembles a credential, then says what the
     /// bundle would hold and how large it is — so the decision to make a file worth
     /// attaching to a public thread is taken after seeing what goes in it. Run it
     /// again with `--write` to produce it.
+    ///
+    /// Service logs, and what the checks quote, can hold titles, names of people and
+    /// devices, and addresses, and none of those is replaced. Read all of it before you
+    /// share it.
     ///
     /// Nothing is ever sent anywhere. The bundle is written here and stays here.
     Support(Asked),

@@ -7,7 +7,7 @@
 //! are exactly the ones that matter, because a key inside a query string in a log line
 //! does not look like a key.
 //!
-//! So nothing is taken out here. Things are *let through*. Every field not named safe is
+//! So no setting is taken out here. Settings are *let through*. Every field not named safe is
 //! replaced, which is the whole difference between a bundle that leaks whatever nobody
 //! anticipated and one that leaks nothing: a list of what is secret is only as good as the
 //! last time somebody thought about it, and new fields arrive with every service release.
@@ -111,7 +111,7 @@ impl Terms {
     /// somewhere public and the operator is not there to explain it.
     fn stated(&self) -> String {
         let filenames = match self.filenames {
-            Filenames::Replaced => "replaced",
+            Filenames::Replaced => "replaced, except the part before a space in one",
             Filenames::Shown => "shown, because this bundle's operator asked",
         };
         let said = format!("\nLogs: {}.\nMedia filenames: {filenames}.\n", self.window);
@@ -176,7 +176,11 @@ pub struct Contents {
 
 /// What every bundle says about its own redaction, so a reader knows what the marks in it
 /// mean without having to be told separately.
-const NOTE: &str = "Every value not named safe has been replaced. A replacement reads the same wherever the same value appeared in this bundle, and means nothing in any other.";
+const NOTE: &str = "Every setting not named safe has been replaced, and in every other file whatever reads as a password or a key. A replacement reads the same wherever the same value appeared in this bundle, and means nothing in any other.";
+
+/// What a bundle can still say about the people of a house, told before one is made and on
+/// its own first page.
+pub const UNREPLACED: &str = "Service logs, and what the checks quote, can hold titles, names of people and devices, and addresses. None of those is replaced. Read all of it before you share it.";
 
 /// The name the bundle's own first page carries.
 pub const MANIFEST: &str = "README.txt";
@@ -199,7 +203,7 @@ impl Contents {
             at,
         } = &self.taken;
         format!(
-            "lemonfiber support bundle\n\nlemonfiber {lemonfiber}\nstack {stack}\ntaken {at}\n\nHolds:\n{holds}{gaps}{terms}\n{NOTE}\n"
+            "lemonfiber support bundle\n\nlemonfiber {lemonfiber}\nstack {stack}\ntaken {at}\n\n{UNREPLACED}\n\nHolds:\n{holds}{gaps}{terms}\n{NOTE}\n"
         )
     }
 
