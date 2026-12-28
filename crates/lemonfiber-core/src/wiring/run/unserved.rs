@@ -78,6 +78,3 @@ fn said(media: &[String]) -> String {
         words => words.concat(),
     }
 }
-
-#[cfg(test)]
-mod tests;

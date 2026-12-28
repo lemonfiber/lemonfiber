@@ -548,6 +548,7 @@ fn the_listing_carries_an_installed_plugins_ask_after_the_stacks_with_its_origin
 
 mod parting;
 mod regenerating;
+mod unserved;
 
 /// A curator another files some of its media beside is refused under its own code, naming
 /// the other curator and both sets of media, and saying nothing was changed.
