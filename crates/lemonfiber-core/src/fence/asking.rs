@@ -5,9 +5,11 @@
 //! run on no network, holding no capability but `NET_ADMIN`, with a read-only root
 //! filesystem and no mount. The addresses of the engine's host: `fence addresses`, run on
 //! the host's network with every capability dropped, a read-only root filesystem and no
-//! mount.
+//! mount. Where a container reaches the engine's host: `fence gateway`, run on no network
+//! with every capability dropped, a read-only root filesystem, no mount and the name the
+//! containers know the host by in its hosts file.
 
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
 use super::{GRANTED, HOLDS};
@@ -30,8 +32,14 @@ pub(crate) const REPORTING: &str = "reported";
 /// What the engine is asked when it is asked whether its containers hold the rules.
 const PROBING: &str = "whether its containers can hold nftables rules";
 
-/// The exit the fence image answers `fence nftables` with where the container it ran in
-/// could not hold the rules, having written why.
+/// The argument the fence image answers where a container reaches its host under.
+pub(crate) const GATEWAY: &str = "gateway";
+
+/// What the engine is asked when it is asked where a container reaches its host.
+const REACHING: &str = "where a container reaches it";
+
+/// The exit the fence image answers `fence nftables` and `fence gateway` with where the container it ran in
+/// could not hold the rules, or was given no one address, having written why.
 const UNHELD: i64 = 1;
 
 /// How long the engine is given to run it.
@@ -98,6 +106,61 @@ pub(crate) async fn asked(engine: Engine<'_>, image: &str) -> Result<Vec<IpAddr>
         return Err("the engine's host answered no address that can be read".to_owned());
     }
     Ok(held)
+}
+
+/// Where a container reaches the engine's host, and why a fence lets nothing through to it,
+/// where it does not.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Gateway {
+    /// The one IPv4 address the engine gives the host in a container's hosts file.
+    pub(crate) address: Ipv4Addr,
+    /// Why a fence stays closed to it, where it does.
+    pub(crate) closed: Option<String>,
+}
+
+/// Where a container reaches the engine's host, as `image` answers it run as
+/// `fence gateway`.
+///
+/// # Errors
+///
+/// Why it is not known: the engine was not asked, gives the host no one IPv4 address, or
+/// answered nothing that can be read.
+pub(crate) async fn gateway(engine: Engine<'_>, image: &str) -> Result<Gateway, String> {
+    let named = Joined::HostNamed(crate::notify::events::HOST.to_owned());
+    let ran = ran(
+        engine,
+        image,
+        &[GATEWAY],
+        (named, None),
+        (&[], MEMORY),
+        REACHING,
+    )
+    .await?;
+    match ran.ended {
+        Ended::Exited(0) => {
+            let said = text(ran.stdout)?;
+            read_gateway(&said).ok_or_else(|| {
+                format!(
+                    "asked {REACHING}, the engine answered {:?} rather than an address",
+                    said.trim()
+                )
+            })
+        }
+        Ended::Exited(UNHELD) => Err(text(ran.stdout)?.trim().to_owned()),
+        ended => Err(unanswered(ended, REACHING)),
+    }
+}
+
+/// What `fence gateway` wrote: the address on its first line, and on a second why a fence
+/// stays closed to it, where it does.
+fn read_gateway(said: &str) -> Option<Gateway> {
+    let mut lines = said.lines();
+    let address = lines.next()?.trim().parse().ok()?;
+    let closed = lines.next().map(|why| why.trim().to_owned());
+    lines
+        .next()
+        .is_none()
+        .then_some(Gateway { address, closed })
 }
 
 /// Whether the engine's containers hold the rules a fence installs, as `image` answers,
@@ -235,3 +298,6 @@ pub(crate) fn unanswered(ended: Ended, what: &str) -> String {
 fn text(stdout: Vec<u8>) -> Result<String, String> {
     String::from_utf8(stdout).map_err(|_| "the engine's host answered what is not text".to_owned())
 }
+
+#[cfg(test)]
+mod tests;
