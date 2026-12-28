@@ -132,8 +132,7 @@ pub(super) async fn install(
     let changes = crate::plugin::changes(&planned);
     let offer = offering::installing(&read.digest, &would, &changes, &wiring);
     let (acting, taking) = offering::answered(ctx, consent, &would, &offer, &offering::INSTALLING)?;
-    let mut stated = crate::plugin::proofs(&read.manifest);
-    let mut waiting = Vec::new();
+    let (mut stated, mut waiting) = (crate::plugin::proofs(&read.manifest), Vec::new());
     if acting {
         (would.granted, would.declined) =
             super::granting::decided(&would.plugin, &would.granted, consent, Some(stamp));
