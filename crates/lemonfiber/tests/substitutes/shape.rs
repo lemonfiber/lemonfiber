@@ -6,8 +6,8 @@ use std::path::Path;
 
 use super::{
     bundled_at, downloading, fills, live, pinned_in, read, read_with, root, strings, Pinned,
-    APPLIED, ARM, ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, SOURCES,
-    TREE, WORKFLOW,
+    APPLIED, ARM, ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, SERVES,
+    SOURCES, TREE, WORKFLOW,
 };
 
 /// Whether `revision` is a full commit, written as git writes it.

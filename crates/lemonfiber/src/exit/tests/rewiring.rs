@@ -21,6 +21,8 @@ fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come
                 leaves_behind: Vec::new(),
                 stops: Vec::new(),
                 starts: Vec::new(),
+                stops_called: Vec::new(),
+                starts_called: Vec::new(),
                 setting: "indexer.search=nzbhydra2".to_owned(),
                 why: None,
             },

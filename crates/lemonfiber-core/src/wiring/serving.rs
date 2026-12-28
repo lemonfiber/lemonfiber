@@ -12,8 +12,6 @@ use crate::plugin::{Installed, Reached};
 
 /// One media server here.
 struct Server<'a> {
-    /// The service claiming `media.serve`.
-    service: String,
     /// The media it serves.
     media: &'a [String],
     /// Whether it serves something watched, so it stands behind the guard where it is chosen.
@@ -61,7 +59,6 @@ fn servers<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -> Vec<Server
                 media,
                 watched: watched(media),
                 by_itself: published(manifest, installed, &one.service),
-                service: one.service,
             }
         })
         .collect()
