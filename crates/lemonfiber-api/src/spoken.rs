@@ -63,8 +63,7 @@ impl Audience {
     /// been told of it.
     #[must_use]
     pub fn fault(self, problem: &Problem) -> Option<Code> {
-        (self == Self::Household && household::Words::of(problem.code).fault)
-            .then_some(problem.code)
+        (self == Self::Household && household::Words::of(problem.code).told).then_some(problem.code)
     }
 
     /// `problem` as this audience is answered with it.

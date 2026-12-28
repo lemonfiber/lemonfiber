@@ -102,7 +102,7 @@ impl Wording {
 
     /// `obstacle`, worded for the household.
     fn obstacle(&mut self, obstacle: &Obstacle) -> Obstacle {
-        if self.fault.is_none() && Words::of(obstacle.code).fault {
+        if self.fault.is_none() && Words::of(obstacle.code).told {
             self.fault = Some(obstacle.code);
         }
         obstacle.spoken()
