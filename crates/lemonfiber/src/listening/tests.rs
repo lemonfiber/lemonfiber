@@ -81,6 +81,11 @@ async fn it_answers_over_tls_with_its_certificate_until_it_is_let_go_of() {
         unreachable!("a free loopback port could not be taken");
     };
 
+    assert_eq!(
+        Arc::strong_count(&ctx.act),
+        1,
+        "what answers holds the act that serves it"
+    );
     assert!(Sockets.serves());
     assert!(Sockets.presents(at, &pin).await);
     assert!(!Sockets.presents(at, &sha256("another certificate")).await);

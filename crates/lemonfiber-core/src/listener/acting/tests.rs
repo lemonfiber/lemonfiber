@@ -11,7 +11,7 @@ use super::super::drawing::{prepared, Drawing};
 use super::super::record::Holder;
 use super::super::tests::{desktop, keep, kept};
 use super::super::{opening, Keeping, Nowhere};
-use super::{ended, outlasting, served, Hostable, HOSTED, WITHIN};
+use super::{during, ended, outlasting, served, Hostable, HOSTED, WITHIN};
 use crate::ports::hosting::{Manager, Standing};
 
 /// With no other run, the act serves it itself, and closes it as it lets go however it ends.
@@ -168,6 +168,38 @@ async fn what_an_act_holds_is_let_go_of_and_said_as_the_act_ends() {
     ctx.act.hold(Some(Err("the reason".to_owned())));
     ended(&ctx).await;
     assert_eq!(heard.said().last().map(String::as_str), Some("the reason"));
+}
+
+/// An act stopped part-way, as a console stops a job, leaves no port served and neither lock
+/// held, though what answers holds the act's own context.
+#[tokio::test]
+async fn an_act_stopped_part_way_leaves_nothing_served_and_no_lock_held() {
+    let (ctx, ports) = desktop("stopped");
+    assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
+    let acting = ctx.acting();
+    let (serves, serving) = tokio::sync::oneshot::channel();
+    let act = tokio::spawn(async move {
+        let work = async {
+            acting.act.hold(Some(served(&acting).await));
+            let _ = serves.send(());
+            std::future::pending::<()>().await;
+        };
+        during(&acting, work).await;
+    });
+    assert_eq!(serving.await, Ok(()));
+    let path = super::record::at(&ctx).unwrap_or_default();
+    let locks = [super::record::serving(&path), super::record::acting(&path)];
+    assert_eq!(ports.ours().len(), 1);
+    for lock in &locks {
+        assert!(crate::config::held::taken_elsewhere(lock), "{lock:?}");
+    }
+
+    act.abort();
+    assert!(act.await.is_err_and(|ended| ended.is_cancelled()));
+    assert!(ports.ours().is_empty());
+    for lock in &locks {
+        assert!(crate::config::held::Hold::tried(lock).is_some(), "{lock:?}");
+    }
 }
 
 /// An act that ends with nothing here needing the listener takes back that it is wanted, and

@@ -91,14 +91,21 @@ impl Ports {
     }
 }
 
-/// An address answered on, let go of once dropped.
-struct Taken(Ports, SocketAddr);
+/// An address answered on for a run, let go of once dropped.
+struct Taken {
+    /// The machine's ports.
+    ports: Ports,
+    /// Where.
+    at: SocketAddr,
+    /// The run it answers for, which what answers holds.
+    _ctx: Ctx,
+}
 
 impl Listened for Taken {}
 
 impl Drop for Taken {
     fn drop(&mut self) {
-        self.0.with(|held| held.ours.remove(&self.1));
+        self.ports.with(|held| held.ours.remove(&self.at));
     }
 }
 
@@ -114,7 +121,7 @@ impl Listens for Ports {
 
     async fn opened(
         &self,
-        _ctx: &Ctx,
+        ctx: &Ctx,
         at: SocketAddr,
         _certificate: &Kept,
     ) -> Result<Box<dyn Listened>, Untaken> {
@@ -124,7 +131,11 @@ impl Listens for Ports {
             held.most = held.most.max(held.ours.len());
             held.taken += 1;
         });
-        Ok(Box::new(Taken(self.clone(), at)))
+        Ok(Box::new(Taken {
+            ports: self.clone(),
+            at,
+            _ctx: ctx.clone(),
+        }))
     }
 
     async fn presents(&self, at: SocketAddr, _pin: &str) -> bool {
