@@ -1,0 +1,163 @@
+name: probe-cure-1740
+on:
+  push:
+    branches: [probe/cure-1740]
+permissions:
+  contents: read
+concurrency:
+  group: probe-cure-1740
+  cancel-in-progress: true
+jobs:
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets --workspace -- -D warnings
+  coverage:
+    runs-on: ubuntu-latest
+    # Two minutes to set up and the budgets of the longest path below, a failing gate's
+    # with its three diagnosis steps, so the job's own limit never cuts off a step that
+    # names a miss. Each budget is the longest that step was measured taking, a quarter
+    # again and rounded up: the tests 27.4 minutes, reckoned at the pace of a run cut off
+    # at 26 with 14,287 of its 15,121 done, and each `report`, which re-reads the whole
+    # profile, 5.9.
+    timeout-minutes: 63
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      # The outermost edge only, where a test cannot follow — the justfile's
+      # `coverage` recipe says what each exclusion is and why. Read from the file the
+      # recipe reads, so the gate and a local run measure the same thing.
+      - name: What the gate does not measure
+        run: echo "SKIPPED=$(cat .config/coverage-skipped)" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      # Its own key: instrumented artifacts are not the ones `check` builds, and a
+      # shared key would have each job evicting the other's work.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: llvm-cov
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        with:
+          tool: cargo-nextest
+      # One instrumented run, read by two steps, so a failing test and a line nothing
+      # reached are told apart rather than both reading as a red gate.
+      #
+      # `--no-fail-fast` because a run stopped at its first failure leaves a profile of
+      # whatever had been reached, and the coverage step would report that partial
+      # profile as missed lines across every crate.
+      - name: Tests
+        timeout-minutes: 35
+        run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: Coverage (100% on applicable code)
+        if: success() || failure()
+        timeout-minutes: 8
+        run: cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info
+      # A gate that says only "below the threshold" sends whoever tripped it looking
+      # for a line the run already knew. `report` re-reads the profile just gathered.
+      #
+      # Two questions. `--show-missing-lines` reads the export's merged segments, while
+      # `--fail-under-lines` counts each instantiation, so a line one instantiation
+      # missed and another took is a miss the line list cannot show; the second
+      # question reads the regions, which do not merge. `just uncovered` asks the same
+      # two from a shell.
+      #
+      # The regions come first: they name every miss the gate counted, and each answer
+      # is its own step, so one that is cut short leaves the other's.
+      - name: The reader names a miss the line list cannot
+        if: failure()
+        timeout-minutes: 1
+        run: python3 scripts/counted_but_not_named.py --self-test
+      - name: The lines behind the count, and which kind each is
+        if: failure()
+        timeout-minutes: 8
+        run: |
+          cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
+          python3 scripts/counted_but_not_named.py < report.json
+      # The profile is gone with the runner, and rebuilding it costs the whole run; the
+      # report is a few megabytes and answers what the steps around it did not ask.
+      - name: Keep the report the gate read
+        if: failure()
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: report.json
+          retention-days: 7
+      - name: Which lines the gate missed
+        if: failure()
+        timeout-minutes: 8
+        run: cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines || true
+      # The report names each file by its absolute path, which is the same path in
+      # the scan job's checkout: both run in this repository's workspace.
+      - name: Hand the report to the scan
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lcov
+          path: lcov.info
+          retention-days: 1
+          if-no-files-found: error
+  upgrade:
+    name: upgrade-from-the-last-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RUNS: 'true'
+      RELEASED: v0.19.2
+      BUILT_FOR: lemonfiber-x86_64-unknown-linux-gnu
+    steps:
+      - name: Why the upgrade does not run
+        if: env.RUNS != 'true'
+        run: echo "::notice title=The upgrade is skipped::Nothing it reads changed in this pull request."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUNS == 'true'
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: The released lemonfiber, held to the sum published with it
+        if: env.RUNS == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/released"
+          cd "${RUNNER_TEMP}/released"
+          for asset in "${BUILT_FOR}.tar.xz" "${BUILT_FOR}.tar.xz.sha256"; do
+            curl --fail --silent --show-error --location --proto '=https' --retry 5 \
+              --output "${asset}" \
+              "https://github.com/lemonfiber/lemonfiber/releases/download/${RELEASED}/${asset}"
+          done
+          sha256sum --check --strict "${BUILT_FOR}.tar.xz.sha256"
+          tar --extract --xz --file "${BUILT_FOR}.tar.xz" --strip-components 1
+          ./lemonfiber --version | grep --fixed-strings "${RELEASED#v}"
+          echo "UPGRADE_RELEASE=${PWD}/lemonfiber" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        if: env.RUNS == 'true'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: env.RUNS == 'true'
+      - name: The upgrade
+        if: env.RUNS == 'true'
+        run: cargo test -p lemonfiber --test substitutes -- --nocapture
+      - name: What every container said, where the upgrade failed, anything token-like withheld
+        if: failure()
+        env:
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${name}"
+            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
+            echo "::endgroup::"
+          done
