@@ -29,11 +29,12 @@ pub const RELEASE: &str = "UPGRADE_RELEASE";
 /// build is given it.
 const STUCK: &str = "UPGRADE_STUCK";
 
-/// The forms the stack runs: the household's library, and the proxy its names lead through.
-const FORMS: [&str; 2] = ["library", "proxy"];
+/// The forms the stack runs: every curator and download client beside the household's library,
+/// and the proxy its names lead through.
+const FORMS: [&str; 3] = ["auto", "library", "proxy"];
 
 /// The start of the stack in them.
-const UP: [&str; 3] = ["up", FORMS[0], FORMS[1]];
+const UP: [&str; 4] = ["up", FORMS[0], FORMS[1], FORMS[2]];
 
 /// The service that publishes a port and keeps an address of its own, behind a fence.
 const DOOR: &str = "door";
