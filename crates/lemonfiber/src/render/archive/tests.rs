@@ -473,3 +473,12 @@ fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
         "{said}"
     );
 }
+
+#[test]
+fn a_dropped_key_is_never_said_to_have_a_newer_one() {
+    let dropped = crate::render::credentials::reaching::settled(&settled(Became::Dropped)).text();
+    assert!(!dropped.contains("made after the backup"), "{dropped}");
+    let replaced = crate::render::credentials::reaching::settled(&settled(Became::Replaced)).text();
+    let line = replaced.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(line.contains("made after the backup"), "{replaced}");
+}
