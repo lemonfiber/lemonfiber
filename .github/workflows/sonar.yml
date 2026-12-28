@@ -59,9 +59,10 @@ jobs:
     # Two minutes to set up and the budgets of the longest path below, a failing gate's
     # with its three diagnosis steps, so the job's own limit never cuts off a step that
     # names a miss. Each budget is the longest that step was measured taking, a quarter
-    # again and rounded up: the tests 24.3 minutes, and each `report`, which re-reads the
-    # whole profile, 4.6.
-    timeout-minutes: 53
+    # again and rounded up: the tests 27.4 minutes, reckoned at the pace of a run cut off
+    # at 26 with 14,287 of its 15,121 done, and each `report`, which re-reads the whole
+    # profile, 5.9.
+    timeout-minutes: 63
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,11 +91,11 @@ jobs:
       # whatever had been reached, and the coverage step would report that partial
       # profile as missed lines across every crate.
       - name: Tests
-        timeout-minutes: 31
+        timeout-minutes: 35
         run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
       - name: Coverage (100% on applicable code)
         if: success() || failure()
-        timeout-minutes: 6
+        timeout-minutes: 8
         run: cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info
       # A gate that says only "below the threshold" sends whoever tripped it looking
       # for a line the run already knew. `report` re-reads the profile just gathered.
@@ -113,7 +114,7 @@ jobs:
         run: python3 scripts/counted_but_not_named.py --self-test
       - name: The lines behind the count, and which kind each is
         if: failure()
-        timeout-minutes: 6
+        timeout-minutes: 8
         run: |
           cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
           python3 scripts/counted_but_not_named.py < report.json
@@ -129,7 +130,7 @@ jobs:
           retention-days: 7
       - name: Which lines the gate missed
         if: failure()
-        timeout-minutes: 6
+        timeout-minutes: 8
         run: cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines || true
       # The report names each file by its absolute path, which is the same path in
       # the scan job's checkout: both run in this repository's workspace.
@@ -265,7 +266,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: lemonfiber/spec/.github/workflows/sonar-gate.yml@80dc8ad5222669598eca5b5402850875859f5833 # v1.0.218
+    uses: lemonfiber/spec/.github/workflows/sonar-gate.yml@148e3e1bde648f2af987d02f1a4b1741e6c835dd # v1.0.223
     with:
       # What this repository carries, declared here so it can be read without a
       # SonarCloud login. A ceiling rather than an allowance: it may not rise past

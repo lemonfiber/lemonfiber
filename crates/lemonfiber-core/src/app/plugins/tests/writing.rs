@@ -595,3 +595,40 @@ fn a_setting_is_written_as_the_operator_recorded_it_and_as_its_default_otherwise
     assert!(document.contains("MODE: fast"), "{document}");
     assert!(document.contains("SPEED: slow"), "{document}");
 }
+
+/// The project written while a plugin is updated is the one its record then asks for, in the
+/// order it names the services in too, so no container is created again for it.
+#[test]
+fn the_project_names_the_services_in_one_order_whichever_plugin_it_is_written_for() {
+    let ctx = ctx("one-order");
+    let plugins = ["indexers", "requests", "subtitles"].map(|plugin| {
+        crate::test_support::an_installed(
+            plugin,
+            vec![crate::test_support::a_placed(plugin, &[], None)],
+        )
+    });
+    let mut register = crate::plugin::Register::empty();
+    for plugin in &plugins {
+        assert!(register.record(plugin.clone()).is_ok());
+    }
+    assert!(
+        crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()
+    );
+
+    let [indexers, requests, subtitles] = plugins.map(|plugin| {
+        super::super::planned::writes(&ctx, &plugin, &stack_of(&ctx), None)
+            .unwrap_or_default()
+            .into_iter()
+            .find_map(|write| match write.lands {
+                crate::plugin::Lands::Document { text, .. } => Some(text),
+                _ => None,
+            })
+            .unwrap_or_default()
+    });
+
+    let at = |plugin: &str| indexers.find(&format!("\n  {plugin}:\n"));
+    assert!(at("indexers").is_some() && at("indexers") < at("requests"));
+    assert!(at("requests") < at("subtitles"));
+    assert_eq!(indexers, requests);
+    assert_eq!(indexers, subtitles);
+}

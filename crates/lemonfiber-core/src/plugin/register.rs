@@ -241,11 +241,23 @@ impl Register {
                 from: held.from.clone(),
             });
         }
+        self.place(one);
+        Ok(())
+    }
+
+    /// Record `one` in place of whatever is recorded for its plugin, keeping the order the
+    /// file is read back in.
+    pub fn replace(&mut self, one: Installed) {
+        self.forget(&one.plugin);
+        self.place(one);
+    }
+
+    /// Put `one`, whose plugin nothing is recorded for, where the order has it.
+    fn place(&mut self, one: Installed) {
         let at = self
             .installed
             .partition_point(|held| held.plugin < one.plugin);
         self.installed.insert(at, one);
-        Ok(())
     }
 
     /// Take a plugin out of the record.
