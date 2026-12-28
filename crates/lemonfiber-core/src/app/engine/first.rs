@@ -183,7 +183,7 @@ fn firsts(ctx: &Ctx) -> Result<Firsts, String> {
         .map_err(|failure| format!("the stack could not be read: {failure}"))?;
     let installed = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
-        .map_err(|problem| problem.summary)?;
+        .map_err(|problem| problem.with_why())?;
     let mut firsts: BTreeSet<String> = crate::settings::run::holdable(ctx, &manifest, &installed)
         .into_iter()
         .collect();
@@ -462,7 +462,7 @@ async fn stopped(ctx: &Ctx, parts: &[String]) -> Result<Vec<String>, String> {
     let action = Action::Stop(parts.to_vec());
     let invocation = super::invocation(ctx, &[], &action)
         .await
-        .map_err(|problem| problem.summary)?;
+        .map_err(|problem| problem.with_why())?;
     let said = stopping(ctx, &invocation.command)
         .await
         .map(|()| invocation.addressed.clone());

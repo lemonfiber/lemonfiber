@@ -155,7 +155,7 @@ pub(super) async fn seed_quality(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring> {
                     wirings.push(Wiring::settled(
                         connection,
                         State::Failed {
-                            detail: problem.summary.clone(),
+                            detail: problem.with_why(),
                         },
                     ));
                     continue;
@@ -211,7 +211,7 @@ pub(crate) async fn reprofile(
                 syncer.taken_up(ctx, applied).await
             }
             Err(problem) => State::Failed {
-                detail: problem.summary,
+                detail: problem.with_why(),
             },
         };
         found.push((holding.asker.name.clone(), state));

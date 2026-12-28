@@ -45,7 +45,7 @@ fn said_left(
     let (because, unchecked) = match started {
         Ok((true, unchecked)) => (None, unchecked),
         Ok((false, unchecked)) => (Some(NOT_STARTED.to_owned()), unchecked),
-        Err(problem) => (Some(problem.summary), Vec::new()),
+        Err(problem) => (Some(problem.with_why()), Vec::new()),
     };
     let unstarted = because.into_iter().flat_map(|because| {
         replaced.iter().map(move |service| Left {

@@ -94,7 +94,7 @@ async fn ran(files: &dyn FileSystem, gate: Option<&Gate>) -> Vec<Finding> {
             return vec![finding(Verdict::Unverified {
                 reason: format!(
                     "the request gate's record could not be read: {}",
-                    failure.problem().summary
+                    failure.problem().with_why()
                 ),
                 remedy: Remedy::new("Check the request gate is running")
                     .with_detail("lemonfiber status"),

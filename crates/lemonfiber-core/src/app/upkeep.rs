@@ -72,7 +72,7 @@ async fn woken(ctx: &Ctx) -> (UpkeepReport, Option<&'static str>) {
             ),
             Err(problem) => {
                 let why = reason(&problem);
-                (None, Some(problem.summary), Some(why))
+                (None, Some(problem.with_why()), Some(why))
             }
         };
     crate::automations::cleanup_pressed(ctx).await;

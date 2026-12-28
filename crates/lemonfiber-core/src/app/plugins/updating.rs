@@ -341,7 +341,7 @@ enum Came {
 
 impl From<Box<Problem>> for Came {
     fn from(why: Box<Problem>) -> Self {
-        Self::Stopped(why.detail.unwrap_or(why.summary))
+        Self::Stopped(why.with_why())
     }
 }
 

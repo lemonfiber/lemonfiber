@@ -119,7 +119,7 @@ impl Restarting {
                             refused.summary
                         )),
                     ),
-                    Err(refused) => return Err(refused.summary),
+                    Err(refused) => return Err(refused.with_why()),
                 }
             }
         };
@@ -181,9 +181,9 @@ async fn restart_as(ctx: &Ctx, id: &str, chooser: Chooser) -> Result<(), String>
         })
         .zip(crate::app::project::directory(ctx))
         .ok_or_else(|| format!("{id} is not a service of the stack written to disk"))?;
-    crate::app::project::unlinked(ctx, &[id.to_owned()]).map_err(|refused| refused.summary)?;
+    crate::app::project::unlinked(ctx, &[id.to_owned()]).map_err(|refused| refused.with_why())?;
     crate::app::engine::admitted(ctx, &Action::Restart(vec![id.to_owned()]), None, chooser)
-        .map_err(|refused| refused.summary)?;
+        .map_err(|refused| refused.with_why())?;
     journalled(
         ctx,
         id,

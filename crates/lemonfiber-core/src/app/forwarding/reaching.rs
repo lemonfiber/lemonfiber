@@ -30,7 +30,7 @@ pub(crate) async fn up(ctx: &Ctx, fillers: &Fillers) -> Up {
         Err(failure) => Up::Unasked(format!(
             "{} gave no answer within its contract: {}",
             holding.name,
-            failure.problem().summary
+            failure.problem().with_why()
         )),
     }
 }

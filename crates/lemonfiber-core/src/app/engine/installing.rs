@@ -198,7 +198,7 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
                 .as_ref()
                 .ok()
                 .map(|installs| installs.agreement.clone().unwrap_or_default()),
-            why: read.err().map(|problem| problem.summary),
+            why: read.err().map(|problem| problem.with_why()),
             taking,
             approvals,
         });

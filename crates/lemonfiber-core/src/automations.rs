@@ -77,7 +77,7 @@ pub(crate) async fn listed(ctx: &Ctx) -> Result<AutomationsReport, Box<Problem>>
                 state: ProofState::Unknown,
                 checked: None,
                 against: THE_PRESET.to_owned(),
-                why: Some(problem.summary),
+                why: Some(problem.with_why()),
             },
         };
         automations.push(Automation {

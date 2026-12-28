@@ -116,7 +116,7 @@ pub(crate) fn carried(problem: Box<Problem>, first: &FirstStart) -> Box<Problem>
     if let Err(refusal) = refused(first) {
         let ended = std::iter::once(format!(
             "the start then ended before it settled: {}",
-            problem.summary
+            problem.with_why()
         ));
         let detail: Vec<String> = refusal.detail.clone().into_iter().chain(ended).collect();
         return Box::new((*refusal).with_detail(detail.join("; ")));

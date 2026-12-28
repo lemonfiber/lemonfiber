@@ -138,7 +138,7 @@ async fn answered(
 ) -> Result<Listening, Untaken> {
     let refused = |why: std::io::Error| untaken(at, &why);
     let presenting = encrypted::presenting(certificate)
-        .map_err(|problem| refused(std::io::Error::other(problem.summary)))?;
+        .map_err(|problem| refused(std::io::Error::other(problem.with_why())))?;
     let surface = lemonfiber_api::listener::routes(ctx, REQUEST_WITHIN);
     let (stop, stopped) = watch::channel(false);
     let (closing, closed) = channel();

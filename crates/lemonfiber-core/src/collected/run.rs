@@ -238,7 +238,7 @@ pub(crate) fn closing(
         settle(*named).map_err(|why| why.to_string())?;
         reasons.closed(*named, reason, Some(now));
     }
-    crate::app::refusals::keep(ctx, &reasons).map_err(|why| why.summary)?;
+    crate::app::refusals::keep(ctx, &reasons).map_err(|why| why.with_why())?;
     Ok(overdue.len())
 }
 
