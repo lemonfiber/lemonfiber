@@ -463,7 +463,7 @@ fn an_archive(scope: Scope, sensitive: bool, members: Vec<Member>) -> crate::bac
 #[test]
 fn a_listing_names_what_an_operator_reads_in_it() {
     let whole = an_archive(Scope::WholeStack, true, Vec::new());
-    let name = super::agreement(&whole, false, None);
+    let name = super::agreement(&whole, false, None, None);
 
     for (differing, said) in [
         (
@@ -500,12 +500,26 @@ fn a_listing_names_what_an_operator_reads_in_it() {
             "what is inside it",
         ),
     ] {
-        assert_ne!(super::agreement(&differing, false, None), name, "{said}");
+        assert_ne!(
+            super::agreement(&differing, false, None, None),
+            name,
+            "{said}"
+        );
     }
     assert_ne!(
-        super::agreement(&whole, true, None),
+        super::agreement(&whole, true, None, None),
         name,
         "whether it is a step backwards"
+    );
+    let crossing = crate::backup::releases::Crossing {
+        was: Some("4.1.0".to_owned()),
+        now: Some("4.0.0".to_owned()),
+        is_older: false,
+    };
+    assert_ne!(
+        super::agreement(&whole, false, None, Some(&crossing)),
+        name,
+        "which release its files are of"
     );
 }
 
