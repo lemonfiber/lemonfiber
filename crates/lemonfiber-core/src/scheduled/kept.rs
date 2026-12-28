@@ -117,22 +117,15 @@ pub(crate) fn tail(said: &str) -> Vec<String> {
         .collect()
 }
 
-/// What the name of the lock a run holds ends with.
-const LOCK: &str = "lock";
-
-/// What the name of the word of what keeps a service from running ends with.
-const HELD: &str = "held";
-
-/// Whether `path` is a lock a run holds, or the word of what holds one, and no record.
-pub(crate) fn is_hold(path: &Path) -> bool {
-    [LOCK, HELD]
-        .iter()
-        .any(|ending| path.extension().is_some_and(|held| held == *ending))
+/// Where the lock of each service whose record lies in `directory` is kept: beside that
+/// directory, which a restore replaces whole.
+pub(crate) fn locks(directory: &Path) -> PathBuf {
+    directory.with_file_name(crate::config::paths::RUN_LOCKS)
 }
 
-/// Where an operation that keeps `service` from running says what it is, under `directory`.
+/// Where an operation that keeps `service` from running says what it is, for a record in `directory`.
 fn note(directory: &Path, service: &str) -> PathBuf {
-    directory.join(format!("{service}.{HELD}"))
+    locks(directory).join(format!("{service}.held"))
 }
 
 /// Say under `directory` that `doing`, which holds the lock of `service`, keeps it from
@@ -156,12 +149,12 @@ pub(crate) fn kept_from(directory: &Path, service: &str) -> Option<String> {
 ///
 /// Where the lock file cannot be opened.
 pub(crate) fn locked(directory: &Path, service: &str) -> std::io::Result<Option<File>> {
-    std::fs::create_dir_all(directory)?;
+    std::fs::create_dir_all(locks(directory))?;
     let file = File::options()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(directory.join(format!("{service}.{LOCK}")))?;
+        .open(locks(directory).join(format!("{service}.lock")))?;
     match file.try_lock() {
         Err(TryLockError::WouldBlock) => Ok(None),
         locked => {

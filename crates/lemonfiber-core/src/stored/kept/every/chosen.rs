@@ -229,6 +229,15 @@ pub(super) const CHOSEN: &[Entry] = &[
         at: Paths::scheduled,
     },
     Entry {
+        accessor: "run_locks",
+        what: "which services run on a schedule are kept from running",
+        why: "Held while such a service runs, so it never runs twice at once, and while its files \
+              are copied or replaced, so no run writes them meanwhile. Each says which operation \
+              holds it. A backup leaves them out.",
+        secret: false,
+        at: Paths::run_locks,
+    },
+    Entry {
         accessor: "watcher",
         what: "the monitors lemonfiber made in the outside watcher",
         why: "The id the watcher answered for each monitor lemonfiber provisioned, what each \

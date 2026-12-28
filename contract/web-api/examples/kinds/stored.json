@@ -162,6 +162,12 @@
         "why": "When each run-and-exit service last ran, how it ended and the lines a failed run wrote, its credentials withheld, so a missed time is made up once and a failed run is reported until one ends well."
       },
       {
+        "at": "/srv/lemonfiber/run-locks",
+        "secret": false,
+        "what": "which services run on a schedule are kept from running",
+        "why": "Held while such a service runs, so it never runs twice at once, and while its files are copied or replaced, so no run writes them meanwhile. Each says which operation holds it. A backup leaves them out."
+      },
+      {
         "at": "/srv/lemonfiber/watcher.json",
         "secret": false,
         "what": "the monitors lemonfiber made in the outside watcher",

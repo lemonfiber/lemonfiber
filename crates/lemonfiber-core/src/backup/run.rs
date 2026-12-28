@@ -24,6 +24,7 @@ use crate::error::Problem;
 use crate::instant::Instant;
 
 use crate::app::engine::{self, Claim};
+use crate::app::scheduled::rested;
 use crate::app::{quiesced, Ctx};
 use crate::error::codes::backup::STILL_RUNNING;
 
@@ -211,12 +212,19 @@ pub async fn capture(
 /// has nowhere it knows to keep an archive, or for any reason [`capture`] gives.
 pub async fn backup(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Problem>> {
     let claim = engine::claimed(ctx, BACKUP).await?;
-    let taken = within(ctx, &claim, service).await;
+    let taken = alone(ctx, &claim, service).await;
     engine::released(claim).await;
     taken
 }
 
-/// The same, for an operation that holds the stack already.
+/// [`within`], with every service run on a schedule kept from running meanwhile.
+async fn alone(ctx: &Ctx, claim: &Claim, service: Option<String>) -> Result<Report, Box<Problem>> {
+    let _rested = rested(ctx, claim, BACKUP, None).await?;
+    within(ctx, claim, service).await
+}
+
+/// The same, for an operation that holds the stack already and keeps every service run on a
+/// schedule from running.
 ///
 /// # Errors
 ///
@@ -387,7 +395,7 @@ pub async fn existing(
     host_paths: &[String],
 ) -> Result<Report, Box<Problem>> {
     let claim = engine::claimed(ctx, BACKUP).await?;
-    let taken = taking_over(ctx, project, host_paths).await;
+    let taken = taking_over(ctx, &claim, project, host_paths).await;
     engine::released(claim).await;
     taken
 }
@@ -395,9 +403,11 @@ pub async fn existing(
 /// Capture the setup `project` with the stack held.
 async fn taking_over(
     ctx: &Ctx,
+    claim: &Claim,
     project: &str,
     host_paths: &[String],
 ) -> Result<Report, Box<Problem>> {
+    let _rested = rested(ctx, claim, BACKUP, None).await?;
     quiesced::required_of(ctx, project, STILL_RUNNING, BACKUP).await?;
 
     let archives = ctx

@@ -83,7 +83,8 @@ pub(super) async fn remove(
 }
 
 /// Stop the stack and remove what this manifest describes, with the stack held from before
-/// the stop to after the last file has gone.
+/// the stop to after the last file has gone, and every service run on a schedule kept from
+/// running until its files are copied: the locks that keep it lie among what goes after that.
 async fn removed(
     ctx: &Ctx,
     claim: &Claim,
@@ -92,6 +93,7 @@ async fn removed(
 ) -> Result<Removal, Box<Problem>> {
     let mut went = Went::default();
     let alone = backups(ctx).is_some_and(|left| left.alone);
+    let rested = crate::app::scheduled::rested(ctx, claim, REMOVAL, None).await?;
     if !(alone && unheld(ctx).await) {
         stopping(ctx, claim, tier, &mut went).await;
     }
@@ -105,6 +107,7 @@ async fn removed(
             if tier == Tier::Configuration {
                 newest_noted(ctx)?;
             }
+            drop(rested);
             paths(ctx, claim, manifest, alone, &mut went).await;
         }
     }

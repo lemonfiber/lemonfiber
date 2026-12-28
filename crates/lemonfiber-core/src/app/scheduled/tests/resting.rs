@@ -2,6 +2,11 @@
 
 use super::super::resting::{rested, Rested};
 use super::*;
+use crate::app::fixtures::{keeping, FakeArchive};
+use crate::app::restore::{self, Consent, Kept};
+use crate::backup::run::{backup, within};
+use crate::backup::SCHEMA;
+use crate::error::codes::backup::STILL_RUNNING;
 use crate::error::codes::life::RUN_STILL_GOING;
 use crate::error::Problem;
 
@@ -113,22 +118,79 @@ async fn a_run_that_does_not_end_refuses_the_operation_by_name() {
     assert!(free(&ctx));
 }
 
-/// A rehearsal, a stack that is stopped already and a machine with nothing configured hold
-/// nothing.
+/// A rehearsal and a machine with nothing configured hold nothing.
 #[tokio::test]
-async fn what_stops_nothing_holds_nothing() {
+async fn what_changes_nothing_holds_nothing() {
     let scratch = Scratch::new("holds-nothing");
     let (ctx, _) = holding(&scratch, "@daily", true, spoke(""));
-    let mut stopped = ctx.clone();
-    stopped.seams.engine = engine(Lifecycle::Exited, &[]);
     let mut unconfigured = ctx.clone();
     unconfigured.settings.env_file = None;
 
-    for quiet in [ctx.clone().rehearsing(), stopped, unconfigured] {
+    for quiet in [ctx.clone().rehearsing(), unconfigured] {
         let kept_from = resting(&quiet, None).await;
         assert!(kept_from.is_ok());
         assert!(free(&ctx));
     }
+}
+
+/// A run that found the stack running may start its container after the stack stopped, so a
+/// stack that is stopped is no reason to hold nothing.
+#[tokio::test]
+async fn a_stack_that_is_stopped_keeps_its_services_from_running_as_well() {
+    let scratch = Scratch::new("stopped-holds");
+    let (mut ctx, _) = holding(&scratch, "@daily", true, spoke(""));
+    ctx.seams.engine = engine(Lifecycle::Exited, &[]);
+
+    let kept_from = resting(&ctx, None).await;
+
+    assert!(kept_from.is_ok());
+    assert!(!free(&ctx));
+}
+
+/// A backup and a restore keep the service from running before they ask whether the stack
+/// stands still, and give it back where they are refused.
+#[tokio::test(start_paused = true)]
+async fn a_backup_and_a_restore_wait_for_a_run_before_they_look() {
+    let scratch = Scratch::new("before-they-look");
+    let (ctx, _) = holding(&scratch, "@daily", true, spoke(""));
+    let vault = Arc::new(FakeArchive::holding(env!("CARGO_PKG_VERSION"), SCHEMA));
+    let ctx = keeping(ctx, &vault);
+    let named = Kept::Named("lemonfiber-one.tar.gz".to_owned());
+    let lock = kept::locked(&directory(&ctx), "configarr")
+        .unwrap_or_else(|why| unreachable!("opened: {why:?}"));
+
+    let backed_up = backup(&ctx, None).await.err();
+    let restored = restore::run(&ctx, &named, false, &Consent::Standing).await;
+    drop(lock);
+    let looked = backup(&ctx, None).await.err();
+
+    assert_eq!(backed_up.map(|why| why.code), Some(RUN_STILL_GOING));
+    assert_eq!(restored.err().map(|why| why.code), Some(RUN_STILL_GOING));
+    assert_eq!(looked.map(|why| why.code), Some(STILL_RUNNING));
+    assert!(free(&ctx));
+    assert!(vault.writes().is_empty() && vault.extractions().is_empty());
+}
+
+/// The backup an operation makes while it keeps the service from running does not wait for
+/// that operation.
+#[tokio::test(start_paused = true)]
+async fn a_backup_within_an_operation_does_not_wait_for_it() {
+    let scratch = Scratch::new("within");
+    let (mut ctx, _) = holding(&scratch, "@daily", true, spoke(""));
+    ctx.seams.engine = engine(Lifecycle::Exited, &[]);
+    let vault = Arc::new(FakeArchive::roomy());
+    let ctx = keeping(ctx, &vault);
+    let claim = crate::app::engine::claimed(&ctx.clone().rehearsing(), "update")
+        .await
+        .unwrap_or_else(|why| unreachable!("a rehearsal claims nothing: {why:?}"));
+    let kept_from = rested(&ctx, &claim, "update", None).await;
+    let began = tokio::time::Instant::now();
+
+    let taken = within(&ctx, &claim, None).await;
+
+    assert!(kept_from.is_ok() && taken.is_ok(), "{taken:?}");
+    assert_eq!(began.elapsed(), Duration::ZERO);
+    assert_eq!(vault.writes().len(), 1);
 }
 
 /// An operation on some services keeps those from running and waits for no other.
@@ -149,7 +211,7 @@ async fn an_operation_on_other_services_leaves_a_run_alone() {
 async fn a_lock_that_cannot_be_opened_refuses_the_operation() {
     let scratch = Scratch::new("unopened");
     let (ctx, _) = holding(&scratch, "@daily", true, spoke(""));
-    let _ = std::fs::create_dir_all(directory(&ctx).join("configarr.lock"));
+    let _ = std::fs::create_dir_all(kept::locks(&directory(&ctx)).join("configarr.lock"));
 
     assert!(resting(&ctx, None).await.is_err());
 }

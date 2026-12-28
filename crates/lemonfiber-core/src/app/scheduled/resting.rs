@@ -1,5 +1,5 @@
-//! Keeping every run-and-exit service from running while an operation has the stack stopped
-//! to copy or replace its files.
+//! Keeping every run-and-exit service from running while an operation copies or replaces the
+//! files of the stack.
 //!
 //! A run is no part of what a stop stops, so one that is going goes on writing what the
 //! operation is about to read. The operation waits for it before it stops anything, by taking
@@ -52,14 +52,19 @@ impl Drop for Rested {
 }
 
 /// Keep each run-and-exit service from running, or each of `among` where services are named,
-/// for the operation `doing` that holds the stack and is about to stop it: once every run that
-/// is going has ended. Nothing is held for a rehearsal, or where the stack is stopped already
-/// and so starts no run.
+/// for the operation `doing` that holds the stack and is about to copy or replace their files:
+/// once every run that is going has ended. A stack that is stopped already is no exception,
+/// since a run that found it running may start its container a moment after. Nothing is held for
+/// a rehearsal.
+///
+/// Before the stack is stopped, and before it is asked whether it stands still. An operation
+/// that holds this carries out no other that takes it: that one would wait for its own.
 ///
 /// # Errors
 ///
-/// Where a run is still going once this has waited as long as it does, or what is installed or
-/// a lock cannot be read. Nothing was stopped, and no lock is held.
+/// Where a run is still going once this has waited as long as it does, or a lock cannot be
+/// opened. Nothing was stopped, and no lock is held. A record of what is installed that cannot
+/// be read is no error: no run starts without it either.
 pub(crate) async fn rested(
     ctx: &Ctx,
     _claim: &Claim,
@@ -70,11 +75,8 @@ pub(crate) async fn rested(
     let Some(directory) = records(ctx).filter(|_| !ctx.dry_run) else {
         return Ok(rested);
     };
-    if listed(ctx).await.is_some_and(|held| !held.iter().any(live)) {
-        return Ok(rested);
-    }
     let reached = |service: &String| among.is_none_or(|among| among.contains(service));
-    let register = crate::app::plugins::read(ctx)?;
+    let register = crate::app::plugins::read_or_empty(ctx);
     let services: Vec<String> = crate::scheduled::of(ctx, register.installed())
         .into_iter()
         .map(|one| one.service)
@@ -90,7 +92,7 @@ pub(crate) async fn rested(
             let locked = kept::locked(&directory, service).map_err(|why| {
                 Box::new(
                     crate::config::store::Failure::NotWritten {
-                        path: directory.clone(),
+                        path: kept::locks(&directory),
                         reason: why.to_string(),
                     }
                     .problem(),
@@ -106,7 +108,6 @@ pub(crate) async fn rested(
         }
         let containers: Vec<Container> = listed(ctx)
             .await
-            .unwrap_or_default()
             .into_iter()
             .filter(|one| one.one_off && live(one) && reached(&one.service))
             .collect();
@@ -127,9 +128,10 @@ pub(crate) async fn rested(
     }
 }
 
-/// Every container of the project as the engine lists it, or nothing where it cannot say.
-async fn listed(ctx: &Ctx) -> Option<Vec<Container>> {
-    ctx.seams.engine.list(&ctx.settings.project).await.ok()
+/// Every container of the project as the engine lists it, or none where it cannot say.
+async fn listed(ctx: &Ctx) -> Vec<Container> {
+    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
+    listed.unwrap_or_default()
 }
 
 /// Whether `container` may still be writing.
@@ -143,7 +145,7 @@ fn live(container: &Container) -> bool {
 /// What is said while `doing` waits for the runs of `going` to end.
 fn waiting(doing: &str, going: &[String]) -> String {
     format!(
-        "waiting for a run of {} to end before anything stops for: {doing}",
+        "waiting for a run of {} to end before going on with: {doing}",
         going.join(", ")
     )
 }

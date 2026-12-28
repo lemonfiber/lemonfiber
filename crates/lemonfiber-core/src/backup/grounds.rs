@@ -7,7 +7,7 @@ use super::{area, Item};
 use crate::app::engine::LOCKFILE;
 use crate::app::project::WRITTEN;
 use crate::app::Ctx;
-use crate::config::paths::{Paths, SCHEDULED};
+use crate::config::paths::Paths;
 use crate::project::entry::{
     service_config_dir, services_config_dir, CONFIGURATION_TREE, MOUNT_TREE,
 };
@@ -37,6 +37,7 @@ impl Grounds {
                 paths.backups(),
                 paths.copying(),
                 paths.config_dir().join(LOCKFILE),
+                paths.run_locks(),
             ],
             project: paths.stack(),
             own: false,
@@ -71,8 +72,8 @@ impl Grounds {
     }
 
     /// What lies inside the configuration directory and is copied apart or not at all, as
-    /// paths relative to it: the stack, the backups themselves, the reading of a copy, and what
-    /// keeps a service from running twice.
+    /// paths relative to it: the stack, the backups themselves, the reading of a copy, and
+    /// every lock.
     pub(super) fn beside_configuration(&self) -> Vec<PathBuf> {
         self.apart
             .iter()
@@ -80,22 +81,7 @@ impl Grounds {
             .filter_map(|path| path.strip_prefix(&self.configuration).ok())
             .filter(|path| !path.as_os_str().is_empty())
             .map(Path::to_path_buf)
-            .chain(self.holds())
             .collect()
-    }
-
-    /// Each lock a run of a service holds while it goes and each word of what holds one, as
-    /// paths relative to the configuration directory.
-    fn holds(&self) -> Vec<PathBuf> {
-        let mut holds: Vec<PathBuf> = std::fs::read_dir(self.configuration.join(SCHEDULED))
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|entry| Path::new(SCHEDULED).join(entry.file_name()))
-            .filter(|path| crate::scheduled::kept::is_hold(path))
-            .collect();
-        holds.sort();
-        holds
     }
 
     /// The directory holding every service's configuration, as the containers mount it.

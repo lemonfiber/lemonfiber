@@ -89,40 +89,13 @@ fn a_configuration_directory_holding_the_rest_is_copied_without_it() {
     };
 
     let carried = left_out(&Grounds::carried(&one));
-    for part in ["stack", "backups", "copying", "lifecycle.lock"] {
+    for part in ["stack", "backups", "copying", "lifecycle.lock", "run-locks"] {
         assert!(carried.contains(&PathBuf::from(part)), "{part}");
     }
     let nested = Grounds::own(&one, Path::new("/srv/lf/mine"));
     assert!(left_out(&nested).contains(&PathBuf::from("mine")));
     let same = Grounds::own(&one, Path::new("/srv/lf"));
     assert!(!left_out(&same).contains(&PathBuf::new()));
-}
-
-/// A copy keeps what a scheduled service's runs left, and neither the lock of a run nor the
-/// word of what holds it, which a restore would put back long after either ended.
-#[test]
-fn a_lock_a_run_holds_is_no_part_of_a_copy() {
-    let scratch = lemonfiber_fixtures::scratch::Scratch::new("backup-holds");
-    let one = Paths::at(scratch.path(), &scratch.path().join("data"));
-    let runs = one.config_dir().join("scheduled");
-    let _ = std::fs::create_dir_all(&runs);
-    for name in ["recyclarr.held", "recyclarr.json", "recyclarr.lock"] {
-        let _ = std::fs::write(runs.join(name), "");
-    }
-
-    let whole = plan(&Grounds::carried(&one), &Scope::WholeStack, &[]);
-
-    let left_out: Vec<PathBuf> = whole
-        .items
-        .iter()
-        .flat_map(|item| &item.left_out)
-        .filter(|path| path.starts_with("scheduled"))
-        .cloned()
-        .collect();
-    assert_eq!(
-        left_out,
-        ["recyclarr.held", "recyclarr.lock"].map(|name| Path::new("scheduled").join(name))
-    );
 }
 
 #[test]

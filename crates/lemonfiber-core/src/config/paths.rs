@@ -144,6 +144,9 @@ pub(crate) const TUNED: &str = "tuned.json";
 pub(crate) const CONDITIONS: &str = "conditions.json";
 /// What each run-and-exit service's runs left, one record per service.
 pub(crate) const SCHEDULED: &str = "scheduled";
+/// The locks that keep each run-and-exit service from running twice, or while its files are
+/// copied or replaced.
+pub(crate) const RUN_LOCKS: &str = "run-locks";
 
 impl Paths {
     /// The layout beneath a configuration base and a data base.
