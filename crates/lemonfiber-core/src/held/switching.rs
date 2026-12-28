@@ -3,7 +3,8 @@
 //!
 //! Renames and nothing else: each works on a directory whoever owns what is in it, since the
 //! directory above it is the operator's. A directory that is a mount point cannot be renamed,
-//! so its entries are moved one by one within it, from a record written before the first.
+//! and one that keeps what a copy does not hold must stay, so the entries of either are moved
+//! one by one within it, from a record written before the first.
 
 use std::ffi::OsString;
 use std::io::{Error, ErrorKind, Result, Write};
@@ -24,7 +25,7 @@ const DISCARDED: &str = "discarded";
 /// found.
 const KEPT: &str = "kept";
 
-/// The record of a switch inside a mount point.
+/// The record of a switch inside a directory.
 const RECORD: &str = ".switching";
 
 /// Whether `name` is one a switch gives beside or in a directory it puts back, and so
@@ -50,10 +51,21 @@ fn is_given(what: &str) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
     at: PathBuf,
-    mounted: bool,
+    how: How,
 }
 
-/// The entries of a mount point before a switch and after it.
+/// How a copy takes the place of what is at a directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum How {
+    /// The directory itself is renamed.
+    Renamed,
+    /// Every entry of it is, the directory being a mount point.
+    Emptied,
+    /// Each entry the copy has one of is, and any other stays.
+    Merged,
+}
+
+/// The entries a switch within a directory takes out of it and puts in it.
 #[derive(Debug, Serialize, Deserialize)]
 struct Record {
     before: Vec<OsString>,
@@ -64,7 +76,18 @@ impl Place {
     /// The directory `at`, which is a mount point where `mounted`.
     #[must_use]
     pub const fn new(at: PathBuf, mounted: bool) -> Self {
-        Self { at, mounted }
+        let how = if mounted { How::Emptied } else { How::Renamed };
+        Self { at, how }
+    }
+
+    /// The directory `at`, whose entries are replaced where the copy has one of that name and
+    /// stay where it has none.
+    #[must_use]
+    pub const fn merged(at: PathBuf) -> Self {
+        Self {
+            at,
+            how: How::Merged,
+        }
     }
 
     /// The directory at `path`, or the one it leads to where it is a link: that one is put
@@ -79,7 +102,12 @@ impl Place {
         };
         let at = at.unwrap_or_else(|_| path.to_path_buf());
         let mounted = lemonfiber_platform::fs::is_mount_point(&at);
-        Self { at, mounted }
+        Self::new(at, mounted)
+    }
+
+    /// Whether the copy is staged in the directory and its entries are switched one by one.
+    fn is_within(&self) -> bool {
+        self.how != How::Renamed
     }
 
     /// The directory itself.
@@ -94,9 +122,10 @@ impl Place {
         self.named(RESTORING)
     }
 
-    /// The path of `what` belongs to this place, inside a mount point and beside any other.
+    /// The path of `what` belongs to this place, inside the directory where its entries are
+    /// switched and beside it otherwise.
     fn named(&self, what: &str) -> PathBuf {
-        if self.mounted {
+        if self.is_within() {
             return self.at.join(format!(".{what}"));
         }
         let mut name = self.at.file_name().unwrap_or_default().to_os_string();
@@ -139,7 +168,7 @@ impl Place {
         self.every(KEPT)
     }
 
-    /// The entries of this mount point that are not lemonfiber's own.
+    /// The entries of this directory that are not a switch's own.
     fn entries(&self) -> Result<Vec<OsString>> {
         Ok(names(&self.at)?
             .into_iter()
@@ -153,14 +182,17 @@ impl Place {
     /// Every rename that puts the staged copy here, in order.
     fn renames(&self) -> Result<Vec<Rename>> {
         let (staged, replaced) = (self.staged(), self.named(REPLACED));
-        if !self.mounted {
+        if !self.is_within() {
             let out = there(&self.at).then(|| Rename(self.at.clone(), replaced));
             return Ok(out
                 .into_iter()
                 .chain([Rename(staged, self.at.clone())])
                 .collect());
         }
-        let (before, after) = (self.entries()?, names(&staged)?);
+        let (mut before, after) = (self.entries()?, names(&staged)?);
+        if self.how == How::Merged {
+            before.retain(|name| after.contains(name));
+        }
         let renames = before
             .iter()
             .map(|name| Rename(self.at.join(name), replaced.join(name)))
@@ -182,7 +214,7 @@ impl Place {
         file.sync_all()
     }
 
-    /// Put every entry a switch cut off inside this mount point moved back where it was.
+    /// Put every entry a switch cut off inside this directory moved back where it was.
     fn unwound(&self, record: &Record) -> Result<()> {
         let (staged, replaced) = (self.staged(), self.named(REPLACED));
         for name in &record.after {
@@ -199,7 +231,7 @@ impl Place {
         self.closed()
     }
 
-    /// Take away what a switch inside this mount point needed, once nothing is in it.
+    /// Take away what a switch inside this directory needed, once nothing is in it.
     fn closed(&self) -> Result<()> {
         gone(std::fs::remove_file(self.at.join(RECORD)))?;
         gone(std::fs::remove_dir(self.named(REPLACED)))
@@ -208,7 +240,7 @@ impl Place {
     /// The record of a switch cut off inside this place, where there is one. One that was cut
     /// off while it was written names nothing yet moved.
     fn recorded(&self) -> Result<Option<Record>> {
-        if !self.mounted {
+        if !self.is_within() {
             return Ok(None);
         }
         match std::fs::read(self.at.join(RECORD)) {
@@ -251,7 +283,7 @@ pub fn found(places: &[Place], time: u64) -> Result<Found> {
         } else if there(&replaced) {
             if !there(&place.at) {
                 std::fs::rename(&replaced, &place.at)?;
-            } else if !place.mounted || std::fs::remove_dir(&replaced).is_err() {
+            } else if !place.is_within() || std::fs::remove_dir(&replaced).is_err() {
                 let kept = place.aside(KEPT, time);
                 std::fs::rename(&replaced, &kept)?;
                 found.kept.push(kept);
@@ -336,7 +368,7 @@ impl Switched {
             .map(|Rename(from, to)| (to, from))
             .collect();
         if astray.is_empty() {
-            for place in self.places.iter().filter(|place| place.mounted) {
+            for place in self.places.iter().filter(|place| place.is_within()) {
                 let _ = place.closed();
             }
         }
@@ -352,7 +384,7 @@ impl Switched {
     pub fn settle(self, time: u64) -> Result<Vec<PathBuf>> {
         let mut let_go = Vec::new();
         for place in &self.places {
-            if place.mounted {
+            if place.is_within() {
                 gone(std::fs::remove_file(place.at.join(RECORD)))?;
                 gone(std::fs::remove_dir(place.staged()))?;
             }

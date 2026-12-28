@@ -9,7 +9,6 @@ use crate::app::engine::LOCKFILE;
 use crate::app::project::WRITTEN;
 use crate::app::Ctx;
 use crate::config::paths::Paths;
-use crate::held::switching::is_ours;
 use crate::project::entry::{
     service_config_dir, service_mount_dir, services_config_dir, services_mount_dir,
     CONFIGURATION_TREE, MOUNT_TREE,
@@ -109,8 +108,8 @@ impl Grounds {
         service_mount_dir(&self.project, name)
     }
 
-    /// The name of every directory in the one at `within`, a link that leads to no file
-    /// included.
+    /// The name of every directory in the one at `within` that could be a service's, a link
+    /// that leads to no file included. Any other is nothing the engine is asked for.
     pub(super) fn directories(within: &Path) -> BTreeSet<String> {
         std::fs::read_dir(within)
             .into_iter()
@@ -122,6 +121,7 @@ impl Grounds {
                 })
             })
             .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| lemonfiber_manifest::container::is_label(name))
             .collect()
     }
 
@@ -130,7 +130,6 @@ impl Grounds {
         [self.services(), self.mounts()]
             .iter()
             .flat_map(|within| Self::directories(within))
-            .filter(|name| !is_ours(name))
             .collect()
     }
 

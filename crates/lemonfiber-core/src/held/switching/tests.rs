@@ -322,6 +322,64 @@ fn the_directory_a_link_leads_to_is_what_is_switched() {
     let led = Place::of(&link);
 
     assert_eq!(Some(led.at().to_path_buf()), elsewhere.canonicalize().ok());
-    assert!(!led.mounted);
+    assert!(!led.is_within());
     assert_eq!(Place::of(&elsewhere).at(), elsewhere);
+}
+
+/// A copy beneath `scratch` of one entry that is there and one that is not, to go into a
+/// directory that keeps another.
+fn merging(scratch: &Scratch) -> Place {
+    let place = Place::merged(scratch.path().join("config"));
+    write(&place.at().join("both"), "old");
+    write(&place.at().join("theirs"), "kept");
+    write(&place.staged().join("both"), "new");
+    write(&place.staged().join("after"), "new");
+    place
+}
+
+#[test]
+fn a_merged_copy_replaces_what_it_holds_and_leaves_the_rest() {
+    let scratch = Scratch::new("switched-merged");
+    let place = merging(&scratch);
+    let theirs = ("theirs".to_owned(), "kept".to_owned());
+
+    let switched = switch(vec![place.clone()]);
+
+    let Ok(switched) = switched else {
+        unreachable!("nothing stands in its way: {switched:?}")
+    };
+    assert!(switched.settle(TIME).is_ok_and(|let_go| let_go
+        .iter()
+        .all(|gone| std::fs::remove_dir_all(gone).is_ok())));
+    let expected = [new(), vec![theirs]].concat();
+    assert_eq!(holds(place.at()), expected);
+}
+
+#[test]
+fn a_merged_copy_that_is_put_back_or_cut_off_leaves_what_was_there() {
+    let before = [("both", "old"), ("theirs", "kept")]
+        .map(|(name, text)| (name.to_owned(), text.to_owned()));
+    for is_cut_off in [false, true] {
+        let scratch = Scratch::new(&format!("switched-merged-back-{is_cut_off}"));
+        let place = merging(&scratch);
+        let Ok(switched) = switch(vec![place.clone()]) else {
+            unreachable!("nothing stands in its way")
+        };
+        if is_cut_off {
+            drop(switched);
+        } else {
+            assert_eq!(switched.back(), Vec::new());
+        }
+
+        let left = found(std::slice::from_ref(&place), TIME);
+
+        let Ok(left) = left else {
+            unreachable!("what was left is put right: {left:?}")
+        };
+        assert_eq!(left.kept, Vec::<PathBuf>::new());
+        for gone in left.discarded {
+            assert!(std::fs::remove_dir_all(gone).is_ok());
+        }
+        assert_eq!(holds(place.at()), before, "{is_cut_off}");
+    }
 }
