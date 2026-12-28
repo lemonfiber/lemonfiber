@@ -188,6 +188,13 @@ fn brought() -> crate::changelog::Notes {
 }
 
 impl Report {
+    /// The one word the stack's own services come to, apart from what is installed beside
+    /// them.
+    #[must_use]
+    pub fn services(&self) -> Standing {
+        update::state(&self.changes, &self.applied)
+    }
+
     /// What a run that changed nothing answers with.
     #[must_use]
     fn proposed(changes: Vec<Change>, in_flight: Vec<String>, confirmed: bool) -> Self {
@@ -270,8 +277,8 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         ))
         .await?
     } else {
-        let moves = !changes.is_empty() || moving::would_update(&moving_in);
-        let active = waiting(ctx, moves).await;
+        let stopping = !changes.is_empty() || moving::would_update(&moving_in);
+        let active = waiting(ctx, stopping).await;
         Report::proposed(changes, active, false)
     };
     let moved = if asked.confirm && !ctx.dry_run && left_whole(&report) {
@@ -285,16 +292,16 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     } else {
         resting::stopped_again(ctx, &manifest, before).await
     };
-    let moves = moving::stated(
+    let on_offer = moving::stated(
         crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,
         &moving_in,
     );
     Ok(Report {
-        state: stands(report.state, &moved, !moves.is_empty()),
+        state: stands(report.state, &moved, !on_offer.is_empty()),
         offer,
         left_stopped,
         unvetted: crate::overlay::unvetted(ctx),
-        moves,
+        moves: on_offer,
         moved,
         guards,
         ..report
@@ -378,13 +385,13 @@ fn narrowed(manifest: &Manifest, service: Option<&str>) -> Result<Vec<Ours>, Box
     Ok(only)
 }
 
-/// What the download clients are working on, where a run `moves` anything that stops them.
+/// What the download clients are working on, where a run is `stopping` them.
 ///
 /// Asked only when there is a step to take. A stack already on every pin has nothing
 /// to warn anybody about, and going to two clients to establish that would be this
 /// command making work out of an answer of "nothing".
-async fn waiting(ctx: &Ctx, moves: bool) -> Vec<String> {
-    if !moves {
+async fn waiting(ctx: &Ctx, stopping: bool) -> Vec<String> {
+    if !stopping {
         return Vec::new();
     }
     named(&in_flight(ctx, &[], &[]).await)

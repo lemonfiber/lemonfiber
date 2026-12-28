@@ -97,34 +97,9 @@ fn a_capture_and_a_bundle_succeed_by_having_arrived() {
 /// exactly the case a script must not read as done.
 #[test]
 fn only_an_update_that_stopped_part_way_is_a_failure() {
-    use lemonfiber_core::update::run::Report as Moving;
     use lemonfiber_core::update::State;
 
-    let moving = |state| {
-        shown(settled(&Outcome::Update(Moving {
-            rehearsed: false,
-            state,
-            changes: Vec::new(),
-            in_flight: Vec::new(),
-            interrupted: Vec::new(),
-            confirmed: true,
-            backup: None,
-            stack_edits: Vec::new(),
-            applied: Vec::new(),
-            halted: None,
-            held: Vec::new(),
-            stayed_down: Vec::new(),
-            left_stopped: Vec::new(),
-            changelog: lemonfiber_core::changelog::Notes::unread(),
-            offer: String::new(),
-            unvetted: None,
-            moved: Vec::new(),
-            moves: Vec::new(),
-            guards: Vec::new(),
-            pulled_into: None,
-            first: lemonfiber_core::model::FirstStart::default(),
-        })))
-    };
+    let moving = |state| moved(state, None, lemonfiber_core::model::FirstStart::default());
 
     assert_eq!(moving(State::Current), success());
     assert_eq!(moving(State::UpdatesAvailable), success());
@@ -142,33 +117,14 @@ fn only_an_update_that_stopped_part_way_is_a_failure() {
 /// answering.
 #[test]
 fn an_update_that_worked_and_left_the_stack_down_is_not_a_success() {
-    use lemonfiber_core::update::run::Report as Moving;
     use lemonfiber_core::update::State;
 
     let left_down = |state| {
-        shown(settled(&Outcome::Update(Moving {
-            rehearsed: false,
+        moved(
             state,
-            changes: Vec::new(),
-            in_flight: Vec::new(),
-            interrupted: Vec::new(),
-            confirmed: true,
-            backup: Some("/var/lib/lemonfiber/backups/before-update".to_owned()),
-            stack_edits: Vec::new(),
-            applied: Vec::new(),
-            halted: Some("the stack would not start again — lemonfiber up".to_owned()),
-            held: Vec::new(),
-            stayed_down: Vec::new(),
-            left_stopped: Vec::new(),
-            changelog: lemonfiber_core::changelog::Notes::unread(),
-            offer: String::new(),
-            unvetted: None,
-            moved: Vec::new(),
-            moves: Vec::new(),
-            guards: Vec::new(),
-            pulled_into: None,
-            first: lemonfiber_core::model::FirstStart::default(),
-        })))
+            Some("the stack would not start again — lemonfiber up"),
+            lemonfiber_core::model::FirstStart::default(),
+        )
     };
 
     for state in [State::Updated, State::UpdatesAvailable] {

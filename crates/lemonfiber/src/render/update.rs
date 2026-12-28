@@ -13,7 +13,7 @@
 use lemonfiber_core::migration::version::Jump;
 use lemonfiber_core::space::Room;
 use lemonfiber_core::update::run::Report;
-use lemonfiber_core::update::{state, Applied, Change, Ending, Reversal, State};
+use lemonfiber_core::update::{Applied, Change, Ending, Reversal, State};
 use lemonfiber_words::text::plain;
 
 use super::Lines;
@@ -33,7 +33,7 @@ pub(crate) fn asking(report: &Report) -> Lines {
 /// where `telling` says so.
 fn read(report: &Report, telling: bool) -> Lines {
     let mut lines = Lines::default();
-    let services = state(&report.changes, &report.applied);
+    let services = report.services();
     let current = services == State::Current;
     let behind = report.moves.iter().any(|one| one.from.is_some());
     if current && behind {
