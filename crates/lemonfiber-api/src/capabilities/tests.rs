@@ -2,7 +2,7 @@ use super::{declared, served_at, Standing};
 use crate::admission::Caller;
 use crate::read::published::{Ruled, BESIDE};
 use lemonfiber_core::app::needing::{Needed, NEEDED};
-use lemonfiber_core::app::standing::{Awaiting, StackStanding, Unready};
+use lemonfiber_core::app::standing::{StackStanding, Unready, Unserved};
 use lemonfiber_core::config::{Settings, REACH_REGISTRY_KEY};
 use lemonfiber_core::keys::Scope;
 
@@ -190,7 +190,7 @@ fn a_request_whose_setting_is_off_is_unconfigured_and_nothing_else_is() {
 #[test]
 fn an_action_the_machine_is_not_set_up_for_is_unconfigured_and_nothing_else_is() {
     let mut standing = reaching(None);
-    standing.unready = [Awaiting::Play, Awaiting::Invite]
+    standing.unready = [Unserved::Play, Unserved::Invite]
         .map(|action| Unready {
             action,
             said: "it lacks something".to_owned(),
@@ -209,10 +209,7 @@ fn an_action_the_machine_is_not_set_up_for_is_unconfigured_and_nothing_else_is()
         ["/api/actions/invite", "/api/actions/play"]
     );
     let member = Caller::Member("someone".to_owned());
-    assert_eq!(
-        unconfigured(&member),
-        ["/api/actions/play", crate::push_endpoints::PUSH_KEY]
-    );
+    assert_eq!(unconfigured(&member), ["/api/actions/play"]);
     assert_eq!(
         declared(&standing, &member)
             .capabilities
@@ -225,12 +222,9 @@ fn an_action_the_machine_is_not_set_up_for_is_unconfigured_and_nothing_else_is()
 /// operator may read the key whether or not it does.
 #[test]
 fn a_members_browser_is_offered_to_be_woken_only_while_browsers_are_woken() {
-    let at = |wakes_browsers, caller: &Caller| {
-        let standing = StackStanding {
-            wakes_browsers,
-            ..reaching(None)
-        };
-        declared(&standing, caller)
+    let at = |woken: bool, caller: &Caller| {
+        let off = (!woken).then_some(lemonfiber_core::app::standing::BROWSER_PUSH);
+        declared(&reaching(off), caller)
             .capabilities
             .get(crate::push_endpoints::PUSH_KEY)
             .copied()

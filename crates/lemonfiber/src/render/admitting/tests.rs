@@ -115,13 +115,12 @@ fn what_the_web_api_composes_from_is_said_line_by_line() {
         switched_off: vec!["LEMONFIBER_REACH_REGISTRY".to_owned()],
         told: true,
         waiting: false,
-        wakes_browsers: true,
         members_mint: true,
         reaches: vec!["media.serve@1/approve_code".to_owned()],
         plays_from: lemonfiber_core::screening::Origin::of("https://watch.home.lan"),
         stalled: Vec::new(),
         unready: vec![lemonfiber_core::app::standing::Unready {
-            action: lemonfiber_core::app::standing::Awaiting::Play,
+            action: lemonfiber_core::app::standing::Unserved::Play,
             said: "It lacks something.".to_owned(),
         }],
     };
@@ -133,7 +132,6 @@ fn what_the_web_api_composes_from_is_said_line_by_line() {
     assert!(said.contains("LEMONFIBER_REACH_REGISTRY is off."), "{said}");
     assert!(said.contains("A way to be told: yes."), "{said}");
     assert!(said.contains("A push waiting: no."), "{said}");
-    assert!(said.contains("Members' browsers are woken: yes."), "{said}");
     assert!(
         said.contains("play is not set up: It lacks something."),
         "{said}"

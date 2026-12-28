@@ -13,7 +13,7 @@
 //! else is on the network and why none of it is the door — is a question, and this
 //! is not the moment somebody is asking it.
 
-use lemonfiber_core::app::standing::{Awaiting, Unready};
+use lemonfiber_core::app::standing::{Unready, Unserved};
 use lemonfiber_core::app::surfacing::Answer;
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Surfacing};
 use lemonfiber_core::model::FrontDoorReport;
@@ -50,12 +50,12 @@ async fn unready(ctx: &Ctx) -> Vec<Unready> {
 /// One thing the household cannot do yet, and how it is set up later.
 fn awaited(unready: &Unready) -> String {
     match unready.action {
-        Awaiting::Play => format!(
+        Unserved::Play => format!(
             "Watching in a browser isn't set up yet: {} Everything else works without it, and \
              lemonfiber doctor says how to add it.",
             unready.said
         ),
-        Awaiting::Invite => unready.said.clone(),
+        Unserved::Invite => unready.said.clone(),
     }
 }
 

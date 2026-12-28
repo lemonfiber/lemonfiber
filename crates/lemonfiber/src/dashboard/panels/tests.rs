@@ -33,6 +33,7 @@ fn said(lines: &[ratatui::text::Line<'static>]) -> Vec<String> {
 /// A household with one request in each state, for the panel to choose from.
 fn asked(states: &[Option<State>]) -> Panel<HouseholdReport> {
     Panel::Ready(HouseholdReport {
+        signs_in_itself: None,
         rehearsed: false,
         members: vec![HouseholdMember {
             name: "Ana".to_owned(),

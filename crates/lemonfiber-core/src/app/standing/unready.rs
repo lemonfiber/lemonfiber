@@ -7,14 +7,14 @@ use crate::app::Ctx;
 /// An action a surface offers only where the machine is set up for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
-pub enum Awaiting {
+pub enum Unserved {
     /// Playing a title in a browser.
     Play,
     /// Inviting somebody.
     Invite,
 }
 
-impl Awaiting {
+impl Unserved {
     /// The action it is, by name.
     #[must_use]
     pub const fn action(self) -> &'static str {
@@ -29,7 +29,7 @@ impl Awaiting {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Unready {
     /// Which it is.
-    pub action: Awaiting,
+    pub action: Unserved,
     /// Why, as the operator is told it.
     pub said: String,
 }
@@ -37,7 +37,7 @@ pub struct Unready {
 /// Every action this machine is not set up for.
 pub(crate) async fn unready(ctx: &Ctx) -> Vec<Unready> {
     let playing = crate::screening::lacking(ctx).await.map(|lacking| Unready {
-        action: Awaiting::Play,
+        action: Unserved::Play,
         said: lacking.said().to_owned(),
     });
     let inviting = ctx
@@ -46,7 +46,7 @@ pub(crate) async fn unready(ctx: &Ctx) -> Vec<Unready> {
         .ok()
         .and_then(|manifest| crate::app::invite::itself::said(ctx, &manifest))
         .map(|said| Unready {
-            action: Awaiting::Invite,
+            action: Unserved::Invite,
             said,
         });
     playing.into_iter().chain(inviting).collect()

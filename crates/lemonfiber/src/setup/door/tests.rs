@@ -1,5 +1,5 @@
 use super::{awaited, handed, said};
-use lemonfiber_core::app::standing::{Awaiting, Unready};
+use lemonfiber_core::app::standing::{Unready, Unserved};
 use lemonfiber_core::door::{Address, Chosen, Facing};
 use lemonfiber_core::model::{FrontDoorReport, Standing};
 
@@ -78,11 +78,11 @@ fn what_the_household_cannot_do_yet_is_said_once_with_how_it_is_added_later() {
         action,
         said: "It lacks something.".to_owned(),
     };
-    let playing = awaited(&one(Awaiting::Play));
+    let playing = awaited(&one(Unserved::Play));
     assert!(playing.contains("isn't set up yet"), "{playing}");
     assert!(playing.contains("It lacks something."), "{playing}");
     assert!(playing.contains("lemonfiber doctor"), "{playing}");
-    assert_eq!(awaited(&one(Awaiting::Invite)), "It lacks something.");
+    assert_eq!(awaited(&one(Unserved::Invite)), "It lacks something.");
 }
 
 #[tokio::test(start_paused = true)]

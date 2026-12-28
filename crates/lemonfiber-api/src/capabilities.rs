@@ -27,7 +27,7 @@ use std::collections::BTreeMap;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Response;
-use lemonfiber_core::app::standing::StackStanding;
+use lemonfiber_core::app::standing::{StackStanding, BROWSER_PUSH};
 use lemonfiber_core::app::{Command, Ctx};
 use lemonfiber_core::keys::Scope as KeyScope;
 use lemonfiber_core::model::kind::CAPABILITIES as ANSWERED_UNDER;
@@ -215,9 +215,14 @@ pub fn declared(standing: &StackStanding, caller: &Caller) -> Capabilities {
 fn waking(standing: &StackStanding, caller: &Caller) -> Standing {
     match crate::push_endpoints::owner(caller) {
         Err(_) => Standing::Unpermitted,
-        Ok(Some(_)) if !standing.wakes_browsers => Standing::Unconfigured,
+        Ok(Some(_)) if is_off(standing, BROWSER_PUSH) => Standing::Unconfigured,
         Ok(_) => Standing::Available,
     }
+}
+
+/// Whether `setting` is off, as `standing` says.
+fn is_off(standing: &StackStanding, setting: &str) -> bool {
+    standing.switched_off.iter().any(|off| off == setting)
 }
 
 /// The path the action named `action` is served at.
@@ -241,7 +246,7 @@ fn offered(standing: &StackStanding, caller: &Caller, door: Door, command: Comma
         Permitted::Nothing | Permitted::NotForAKey(_) => Standing::Unpermitted,
         Permitted::This(command) => match command
             .needed_setting()
-            .filter(|setting| standing.switched_off.iter().any(|off| off == setting))
+            .filter(|setting| is_off(standing, setting))
         {
             Some(_) => Standing::Unconfigured,
             None => Standing::Available,
