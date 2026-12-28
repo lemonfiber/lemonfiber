@@ -31,7 +31,8 @@ pub(crate) use restarting::{
 };
 pub(crate) use secrets::keyed::UNMATCHED;
 pub(crate) use secrets::{
-    dropped, filed, kept, keyed_at, lapsing, waking_key, Keeping, Secrets, Source,
+    dropped, filed, kept, keyed_at, lapsing, noted_shown, waking_key, Keeping, Secrets, Shown,
+    Source,
 };
 pub(crate) use store::Settings;
 pub(crate) use view::Stores;

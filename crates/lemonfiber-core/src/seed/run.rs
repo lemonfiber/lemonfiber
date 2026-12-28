@@ -66,6 +66,11 @@ mod listening;
 // The request service linked to Plex in the mode PLEX_LINK_MODE names.
 mod handing;
 mod plex_linking;
+// The request service signed in as the media server's administrator, the password that
+// hands it, and the keys left at a media server the household does not watch on.
+mod left;
+mod owed;
+mod signing_in;
 // The request gate's tokens, one per route, held raw by the request service alone.
 pub(crate) mod tokens;
 use fulfilment::{fulfilling, seed_fulfilment_targets};

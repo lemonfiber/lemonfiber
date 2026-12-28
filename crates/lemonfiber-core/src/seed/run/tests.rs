@@ -650,7 +650,8 @@ fn served(services: &[lemonfiber_manifest::Service]) -> Option<crate::app::targe
 ///
 /// `completed` is what the media server says about its own first run. `signed_in` is
 /// whether the request service is already initialised: where it is not, the catch-all
-/// answers "no" and then "yes", which is the read-write-read the identity wiring performs.
+/// answers "no" twice and then "yes", which is the read before the sign-in and the
+/// read-write-read the identity wiring performs.
 /// Scripting the change in order rather than flipping a flag says which write is meant to
 /// cause it.
 fn household(completed: bool, signed_in: bool) -> Arc<Fake> {
@@ -665,7 +666,7 @@ fn household_changing(completed: bool, signed_in: bool, changed: Answer) -> Arc<
     let initialised = if signed_in {
         vec![answered(&true)]
     } else {
-        vec![answered(&false), answered(&true)]
+        vec![answered(&false), answered(&false), answered(&true)]
     };
     Fake::by_path_in_turn(vec![
         (
@@ -693,6 +694,17 @@ fn household_changing(completed: bool, signed_in: bool, changed: Answer) -> Arc<
         ),
         (media_serve_at("revoke"), vec![media::taken()]),
     ])
+}
+
+/// Whether a request service is set up, answered as each of `initialised` in turn, the first
+/// of them to the read before its owner signs in as well.
+fn asked_first(initialised: &[bool]) -> Vec<Answer> {
+    initialised
+        .first()
+        .into_iter()
+        .chain(initialised)
+        .map(crate::test_support::requests::answered)
+        .collect()
 }
 
 /// Where `operation` of `media.serve` is asked, of whichever adapter speaks it.

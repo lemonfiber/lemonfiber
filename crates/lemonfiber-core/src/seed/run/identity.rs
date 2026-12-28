@@ -8,8 +8,8 @@
 //! against — so a service standing in for the bundled one is reached without a line
 //! here changing, which is the test of whether the wiring was really converted.
 
+use super::signing_in::{SignedIn, SigningIn};
 use super::Ctx;
-use crate::app::credentials::Replacing;
 use crate::app::targets::MediaServer;
 use crate::instant::Instant;
 
@@ -147,31 +147,36 @@ pub(super) async fn seed_request_identity(
     };
     // The gate answers for the server only where it speaks the server's API.
     let gate = crate::app::gating::service(services).is_some() && server.gates();
-    let server_url = signed_in_at(server, pairing, gate);
 
     let answering = fillers.fronting(&requests).unwrap_or(&requests);
     let Some(client) = crate::app::targets::requests_as_owner(ctx, answering).await else {
         return (Vec::new(), records);
     };
     let claimed = matches!(administered, Ok(Signing::Claimed));
-    let wiring = match administered {
-        Ok(Signing::Claimed) => {
-            super::plex_linking::signed_in(ctx, fillers, client.as_ref(), server, gate).await
-        }
+    let SignedIn {
+        identity: wiring,
+        password: changed,
+        moved,
+    } = match administered {
+        Ok(Signing::Claimed) => SignedIn::unowed(
+            super::plex_linking::signed_in(ctx, fillers, client.as_ref(), server, gate).await,
+        ),
         Ok(Signing::Administrator(password)) => {
-            let handing =
-                super::handing::handing(ctx, fillers, server, &requests, client.as_ref(), gate);
-            crate::seed::wire_request_identity(
-                client.as_ref(),
-                pairing.protocol.clone(),
-                &password,
-                &server_url,
-                handing.as_ref(),
-                ctx.dry_run,
-            )
-            .await
+            let signing = SigningIn {
+                ctx,
+                fillers,
+                server,
+                pairing,
+                asker: &requests,
+                requests: client.as_ref(),
+                gate,
+            };
+            Box::pin(signing.done(&password)).await
         }
-        Err(state) => crate::seed::Wiring::settled(crate::seed::IDENTITY.to_owned(), state),
+        Err(state) => SignedIn::unowed(crate::seed::Wiring::settled(
+            crate::seed::IDENTITY.to_owned(),
+            state,
+        )),
     };
 
     // What the household is told and where the request service reaches the media server
@@ -202,14 +207,22 @@ pub(super) async fn seed_request_identity(
         _ => None,
     };
 
-    // The run that set the request service up is the one that showed it the
-    // administrator's password, so that password is changed straight after it and the
-    // one the request service saw opens nothing.
-    let changed = (!claimed && wiring.state == crate::seed::State::Wired && !ctx.dry_run)
-        .then(|| changed_after_setup(ctx, server));
-    let changed = match changed {
-        Some(changing) => Some(changing.await),
-        None => None,
+    // Once both the gate and the request service reach the chosen server, no key filed for
+    // either at one the household left still opens it.
+    let reaches = |state: &crate::seed::State| {
+        matches!(
+            state,
+            crate::seed::State::Wired | crate::seed::State::AlreadyWired
+        )
+    };
+    let settled = reaches(&wiring.state)
+        && linked
+            .as_ref()
+            .map_or(!gate, |linked| reaches(&linked.state));
+    let left = if settled {
+        super::left::seed_keys_left(ctx, fillers, server, owner.as_ref(), moved).await
+    } else {
+        Vec::new()
     };
 
     // What the household is told is its own managed field, reconciled whether or not
@@ -224,34 +237,13 @@ pub(super) async fn seed_request_identity(
     remember(&mut records, &requests.id, &told.state, &held, ctx.stamp());
 
     (
-        [Some(wiring), linked, changed, Some(told)]
+        [Some(wiring), linked, changed]
             .into_iter()
             .flatten()
+            .chain(left)
+            .chain([told])
             .collect(),
         records,
-    )
-}
-
-/// Where the request service signs in through `server`: at the gate's route to it where
-/// `gate` says the gate answers for it, and where `pairing` says it is where it does not.
-fn signed_in_at(
-    server: &MediaServer,
-    pairing: &crate::app::targets::Pairing,
-    gate: bool,
-) -> String {
-    if gate {
-        let at = super::tokens::through_the_gate(server.id());
-        format!("http://{}:{}{}", at.host, at.port, at.base)
-    } else {
-        pairing.at.url()
-    }
-}
-
-/// What the report calls the change made after the request service was set up.
-fn changed(server: &MediaServer) -> String {
-    format!(
-        "{}'s administrator password, changed once the request service was set up",
-        server.name()
     )
 }
 
@@ -312,48 +304,6 @@ fn administrator(server: &MediaServer) -> String {
         "{}'s administrator, which its adapter signs in with",
         server.name()
     )
-}
-
-/// Change the administrator's password, and say how that went.
-async fn changed_after_setup(ctx: &Ctx, server: &MediaServer) -> crate::seed::Wiring {
-    let failed = match crate::app::credentials::replace_admin_password(ctx, server, false).await {
-        Ok(_) => return crate::seed::Wiring::settled(changed(server), crate::seed::State::Wired),
-        Err(Replacing::Refused) => {
-            format!("{} refused the password lemonfiber holds", server.name())
-        }
-        Err(Replacing::Unproven(detail) | Replacing::Unkept(detail)) => detail,
-    };
-    let mut wiring = crate::seed::Wiring::settled(
-        changed(server),
-        crate::seed::State::Failed { detail: failed },
-    );
-    wiring.escalate(
-        format!(
-            "The password the request service saw at setup still opens {}.",
-            server.name()
-        ),
-        rotated_by(server),
-    );
-    wiring
-}
-
-/// What replaces the administrator's password by hand: the rotation for a first-party
-/// server standing in for the stack's own, which keeps the stack's names, and the server
-/// itself for any other plugin's, whose credentials lemonfiber does not rotate.
-fn rotated_by(server: &MediaServer) -> String {
-    if server.served.stands_in() {
-        format!(
-            "Run {}.",
-            crate::plugin::rotate_command(crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY)
-        )
-    } else {
-        format!(
-            "Change the administrator's password in {} itself, then record it with \
-             lemonfiber config set {} <password>.",
-            server.name(),
-            server.setting
-        )
-    }
 }
 
 /// Write down what this pass leaves the telling at.

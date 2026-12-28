@@ -473,6 +473,22 @@ fn unestablished(failure: &Failure, source: &IdentitySource) -> State {
         Failure::Refused { detail, .. } if source.credential.is_none() => State::Skipped {
             reason: detail.clone(),
         },
+        _ => unsigned(failure, source),
+    }
+}
+
+/// What `failure` leaves the identity in: failed, naming both and what to do, where the
+/// request service cannot sign a household in through `source`, and unreached otherwise.
+fn unsigned(failure: &Failure, source: &IdentitySource) -> State {
+    match failure {
+        Failure::Unsupported { service, detail } => State::Failed {
+            detail: format!(
+                "{service} cannot sign the household in through {}: {detail}. Nobody can ask \
+                 for anything until another request service or another media server is chosen, \
+                 with lemonfiber wiring fill",
+                source.protocol.0
+            ),
+        },
         _ => unreached(failure),
     }
 }
@@ -522,7 +538,7 @@ async fn configure_requests(
     let configured = requests.configure_identity(&finishing).await;
     let kept = handing.kept(configured.is_ok()).await;
     if let Err(failure) = configured {
-        return unreached(&failure);
+        return unsigned(&failure, source);
     }
     if let Err(state) = kept {
         return state;

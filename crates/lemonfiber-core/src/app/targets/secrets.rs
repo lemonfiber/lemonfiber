@@ -9,7 +9,7 @@ use crate::config::store;
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::settings::legacy::held_as;
-use crate::settings::{Keeping, Source};
+use crate::settings::{Keeping, Shown, Source};
 
 /// What lemonfiber recorded under `key`, or nothing where nothing is recorded yet: a
 /// credential from the secret store alone, under the name it holds it as, and anything
@@ -154,6 +154,25 @@ pub(crate) fn record_secret(
         crate::app::recover::journalled(&journal, &changes)
     })?;
     unfiled_where(ctx, key)
+}
+
+/// What the credential recorded for `key` is owed, where a service that keeps none of it
+/// was handed it.
+pub(crate) fn owed_secret(ctx: &Ctx, key: &str) -> Option<Shown> {
+    crate::settings::Stores::of(ctx)
+        .secrets
+        .shown(&held_as(key)?)
+}
+
+/// The credential recorded for `key` noted as `owed`.
+///
+/// # Errors
+///
+/// Returns the [`store::Failure`] that stopped it being noted, or
+/// [`store::Failure::Nowhere`] where there is no store.
+pub(crate) fn note_owed(ctx: &Ctx, key: &str, owed: Shown) -> Result<(), store::Failure> {
+    let (secrets, _) = held_where(ctx)?;
+    crate::settings::noted_shown(&secrets, &stored_as(&secrets, key)?, owed)
 }
 
 /// The line an earlier release wrote for the credential `key` taken out of the

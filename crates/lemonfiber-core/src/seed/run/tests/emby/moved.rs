@@ -1,0 +1,268 @@
+//! A household that came to Emby from the media server its request service was set up
+//! through, and the administrator's password that request service is handed there.
+
+use super::*;
+use crate::ports::service::MediaServerLink;
+use crate::settings::Shown;
+
+/// Where the gate answers for the media server the household left.
+fn left() -> Endpoint {
+    Endpoint {
+        host: crate::app::gating::SERVICE.to_owned(),
+        port: PORT,
+        base: "/jellyfin".to_owned(),
+    }
+}
+
+/// Where the gate answers for Emby.
+fn here() -> Endpoint {
+    Endpoint {
+        base: format!("/{EMBY_API}"),
+        ..left()
+    }
+}
+
+/// A request service set up at the media server the household left, that answers its owner's
+/// sign-in with `signed_in` and is pointed at Emby from then on, where Emby answers each
+/// replacement of its administrator's password as the next of `changed`.
+fn coming(signed_in: Answer, changed: Vec<Answer>) -> Arc<Fake> {
+    let linked = |at: Endpoint, key: String| requests::answered(&MediaServerLink { at, key });
+    Fake::by_path_in_turn(vec![
+        (
+            media::identity("startup_completed"),
+            vec![media::answered(&true)],
+        ),
+        (media::identity("replace_admin_password"), changed),
+        (media::serve("filed_as"), vec![media::answered(&[KEY])]),
+        (requests::intake("establish"), vec![signed_in]),
+        (
+            requests::intake("initialized"),
+            vec![requests::answered(&true)],
+        ),
+        (
+            requests::intake("media_server_link"),
+            vec![
+                linked(left(), "a-former-token".to_owned()),
+                linked(
+                    here(),
+                    crate::secret::render(&[0xab; crate::secret::SECRET_BYTES]),
+                ),
+            ],
+        ),
+        (
+            requests::intake("link_media_server"),
+            vec![requests::taken()],
+        ),
+        (
+            requests::intake("telling"),
+            vec![requests::answered(&crate::seed::wanted_telling())],
+        ),
+    ])
+}
+
+/// Both halves of the identity step in `ctx`, on the stack at `at`.
+async fn seeded(ctx: &Ctx, at: &std::path::Path) -> Vec<Wiring> {
+    let fillers = fillers(at);
+    let server = crate::app::targets::MediaServer::of(&fillers);
+    let admin = super::super::super::identity::seed_media_server_admin(ctx, server.as_ref()).await;
+    super::super::super::seed_request_identity(
+        ctx,
+        &services(),
+        &fillers,
+        &crate::baseline::Baseline::new(),
+        server.as_ref(),
+        admin,
+    )
+    .await
+    .0
+}
+
+/// The state of the identity among `wirings`.
+fn identity(wirings: &[Wiring]) -> Option<&State> {
+    wirings
+        .iter()
+        .find(|one| one.connection == crate::seed::IDENTITY)
+        .map(|one| &one.state)
+}
+
+/// What became of the administrator's password, among `wirings`.
+fn password(wirings: &[Wiring]) -> Option<&State> {
+    wirings
+        .iter()
+        .find(|one| one.connection.contains("administrator password"))
+        .map(|one| &one.state)
+}
+
+/// What the administrator's password recorded for Emby is owed in `ctx`.
+fn owed(ctx: &Ctx, at: &std::path::Path) -> Option<Shown> {
+    crate::app::targets::owed_secret(ctx, &server(at)?.setting)
+}
+
+/// Each write `http` was sent that hands something over, in the order it was sent.
+fn handed(http: &Fake) -> Vec<String> {
+    http.requests()
+        .iter()
+        .filter_map(|one| one.url.rsplit('/').next().map(str::to_owned))
+        .filter(|asked| {
+            ["replace_admin_password", "link_media_server", "establish"].contains(&asked.as_str())
+        })
+        .collect()
+}
+
+/// **The request service moves with the household.** It is pointed at Emby first, its owner
+/// signs in there with a password Emby took just before, and that password is replaced.
+#[tokio::test]
+async fn the_request_service_is_pointed_at_the_chosen_server_and_its_owner_signed_in_there() {
+    let http = coming(requests::taken(), vec![media::taken()]);
+    let (at, env) = project("emby-moved");
+    let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+
+    let wirings = seeded(&ctx, &at).await;
+
+    assert_eq!(identity(&wirings), Some(&State::Wired), "{wirings:?}");
+    assert_eq!(password(&wirings), Some(&State::Wired), "{wirings:?}");
+    assert_eq!(
+        handed(&http),
+        [
+            "replace_admin_password",
+            "link_media_server",
+            "establish",
+            "replace_admin_password"
+        ]
+    );
+    assert_eq!(
+        requests::told::<Endpoint>(&http.requests(), "link_media_server", "at"),
+        [here()]
+    );
+    let sources = requests::told::<IdentitySource>(&http.requests(), "establish", "source");
+    assert!(
+        sources.iter().all(|source| source.protocol.0 == EMBY_API
+            && !format!("{:?}", source.credential).contains(RECORDED)),
+        "the password handed over was not a new one"
+    );
+    assert_eq!(owed(&ctx, &at), None);
+}
+
+/// **A sign-in that did not come back has handed the password over all the same.**
+#[tokio::test]
+async fn the_password_is_replaced_whatever_the_sign_in_came_to() {
+    for (name, signed_in) in [
+        ("cut-off", Answer::went_quiet("the connection was cut")),
+        ("unanswered", requests::unavailable()),
+        (
+            "refused",
+            media::refused(lemonfiber_contract::wire::Kind::Unauthorised),
+        ),
+    ] {
+        let http = coming(signed_in, vec![media::taken()]);
+        let (at, env) = project(&format!("emby-moved-{name}"));
+        let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+
+        let wirings = seeded(&ctx, &at).await;
+
+        assert_ne!(identity(&wirings), Some(&State::Wired), "{name}");
+        assert_eq!(password(&wirings), Some(&State::Wired), "{name}");
+        assert_eq!(
+            handed(&http).last().map(String::as_str),
+            Some("replace_admin_password"),
+            "{name}"
+        );
+        assert_eq!(owed(&ctx, &at), None, "{name}");
+    }
+}
+
+/// **A server that takes no new password is handed to nobody.**
+#[tokio::test]
+async fn nothing_is_handed_over_where_the_server_takes_no_new_password() {
+    let http = coming(requests::taken(), vec![media::refusing()]);
+    let (at, env) = project("emby-moved-unreplaceable");
+    let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+
+    let wirings = seeded(&ctx, &at).await;
+
+    assert!(
+        matches!(identity(&wirings), Some(State::Skipped { reason }) if reason.contains("could not be replaced")),
+        "{wirings:?}"
+    );
+    assert!(
+        matches!(password(&wirings), Some(State::Failed { .. })),
+        "{wirings:?}"
+    );
+    assert_eq!(handed(&http), ["replace_admin_password"]);
+}
+
+/// **A password that could not be replaced after the sign-in is owed**, kept as the one in
+/// force, and replaced first thing by the next seed.
+#[tokio::test]
+async fn a_password_owed_another_is_replaced_by_the_next_seed() {
+    let unreplaced = coming(requests::taken(), vec![media::taken(), media::refusing()]);
+    let (at, env) = project("emby-moved-owed");
+    let (ctx, gate) = emby_ctx((&at, env), holding_emby(), unreplaced);
+
+    let first = seeded(&ctx, &at).await;
+
+    assert!(
+        matches!(password(&first), Some(State::Failed { .. })),
+        "{first:?}"
+    );
+    assert_eq!(owed(&ctx, &at), Some(Shown::Owed));
+
+    let replacing = coming(requests::taken(), vec![media::taken()]);
+    let ctx = crate::test_support::gated(ctx.with_http(replacing.clone()), &at, &gate);
+    let next = seeded(&ctx, &at).await;
+
+    assert_eq!(password(&next), Some(&State::Wired), "{next:?}");
+    assert_eq!(
+        handed(&replacing).first().map(String::as_str),
+        Some("replace_admin_password")
+    );
+    assert_eq!(owed(&ctx, &at), None);
+}
+
+/// **A server that refuses the password lemonfiber holds is not asked again at every seed**,
+/// since each would be a wrong password against the account.
+#[tokio::test]
+async fn a_replacement_the_server_refuses_is_said_again_and_not_made_again() {
+    let refusing = coming(
+        requests::taken(),
+        vec![
+            media::taken(),
+            media::refused(lemonfiber_contract::wire::Kind::Unauthorised),
+        ],
+    );
+    let (at, env) = project("emby-moved-refused");
+    let (ctx, gate) = emby_ctx((&at, env), holding_emby(), refusing);
+    let _ = seeded(&ctx, &at).await;
+    assert_eq!(owed(&ctx, &at), Some(Shown::Refused));
+
+    let again = coming(requests::taken(), vec![media::taken()]);
+    let ctx = crate::test_support::gated(ctx.with_http(again.clone()), &at, &gate);
+    let next = seeded(&ctx, &at).await;
+
+    assert!(handed(&again).is_empty(), "{:?}", handed(&again));
+    assert!(
+        matches!(password(&next), Some(State::Failed { .. })),
+        "{next:?}"
+    );
+}
+
+/// A rehearsal says where the request service would move from and to, and hands over nothing.
+#[tokio::test]
+async fn a_rehearsed_move_says_both_ends_and_hands_over_nothing() {
+    let http = coming(requests::taken(), vec![media::taken()]);
+    let (at, env) = project("emby-moved-rehearsed");
+    let (mut ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+    ctx.dry_run = true;
+
+    let wirings = seeded(&ctx, &at).await;
+
+    assert_eq!(
+        identity(&wirings),
+        Some(&State::WouldWire {
+            yours: Some(crate::seed::reached_at(&left())),
+            ours: Some(crate::seed::reached_at(&here())),
+        }),
+        "{wirings:?}"
+    );
+    assert!(handed(&http).is_empty());
+}

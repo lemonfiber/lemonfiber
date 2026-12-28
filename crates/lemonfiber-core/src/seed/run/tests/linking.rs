@@ -105,7 +105,7 @@ fn answering(
         (requests::intake("configure_identity"), vec![configured]),
         (
             requests::intake("initialized"),
-            initialised.iter().map(requests::answered).collect(),
+            super::asked_first(initialised),
         ),
         (requests::intake("media_server_link"), vec![linked]),
         (requests::intake("link_media_server"), vec![relinked]),

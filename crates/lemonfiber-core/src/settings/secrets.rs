@@ -27,6 +27,21 @@ pub(crate) struct Kept {
     at: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     previous: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shown: Option<Shown>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    previous_shown: bool,
+}
+
+/// What a secret handed to a service that keeps none of it is owed: another in its place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Shown {
+    /// Its replacement, not made yet.
+    Owed,
+    /// Its replacement, which the service it opens refused it for: making it again would
+    /// only sign in with a secret that is not in force.
+    Refused,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -131,8 +146,15 @@ impl Secrets {
         self.held.get(name).map(|kept| kept.at)
     }
 
+    /// What the secret `name` is owed, where a service that keeps none of it was handed it.
+    pub(crate) fn shown(&self, name: &str) -> Option<Shown> {
+        self.held.get(name)?.shown
+    }
+
     fn keep(&mut self, name: &str, value: &str, from: Source, at: u64) {
-        let previous = self.held.remove(name).map(|kept| kept.value);
+        let before = self.held.remove(name);
+        let previous_shown = before.as_ref().is_some_and(|kept| kept.shown.is_some());
+        let previous = before.map(|kept| kept.value);
         self.held.insert(
             name.to_owned(),
             Kept {
@@ -140,6 +162,8 @@ impl Secrets {
                 from,
                 at,
                 previous,
+                shown: None,
+                previous_shown,
             },
         );
     }
@@ -165,6 +189,9 @@ impl Secrets {
             Some(kept) if earlier.as_deref() == Some(previous) => {
                 let earlier = kept.previous.take().unwrap_or_default();
                 kept.previous = Some(std::mem::replace(&mut kept.value, earlier));
+                let shown = kept.shown.is_some();
+                kept.shown = kept.previous_shown.then_some(Shown::Owed);
+                kept.previous_shown = shown;
                 Undone::Done
             }
             _ => Undone::Unkept,
@@ -286,8 +313,21 @@ pub(crate) fn lapsing(path: &Path, name: &str, value: &str, at: u64) -> Result<(
                 from: Source::Operator,
                 at,
                 previous: None,
+                shown: None,
+                previous_shown: false,
             },
         );
+        Ok(())
+    })
+}
+
+/// The secret `name` in the store at `path` noted as `owed`, or as nothing where the store
+/// holds no such secret; the note goes with the value, so a replacement carries none.
+pub(crate) fn noted_shown(path: &Path, name: &str, owed: Shown) -> Result<(), Failure> {
+    super::kept::changed(path, &mut |secrets: &mut Secrets| {
+        if let Some(kept) = secrets.held.get_mut(name) {
+            kept.shown = Some(owed);
+        }
         Ok(())
     })
 }

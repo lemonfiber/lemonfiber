@@ -201,7 +201,7 @@ fn signing(initialised: &[bool]) -> Arc<Fake> {
         ),
         (
             requests::intake("initialized"),
-            initialised.iter().map(requests::answered).collect(),
+            super::asked_first(initialised),
         ),
         (
             requests::intake("media_server_link"),
@@ -290,3 +290,6 @@ async fn the_request_service_is_set_up_through_the_gates_emby_route_in_embys_pro
         }]
     );
 }
+
+mod left;
+mod moved;
