@@ -110,8 +110,8 @@ pub(crate) async fn answers(ctx: &Ctx) -> Result<u16, String> {
 /// `why` the listener does not answer, with the command that has it served.
 fn served_by(why: &str) -> String {
     format!(
-        "the address the stack's services reach the core at does not answer: {why}. To have it \
-         served for as long as this machine runs: {HOSTED}"
+        "the address the stack's services reach the core at does not answer: {why}. Nothing is \
+         told or drawn until this has run: {HOSTED}"
     )
 }
 

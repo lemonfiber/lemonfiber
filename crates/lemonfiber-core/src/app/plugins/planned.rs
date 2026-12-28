@@ -10,6 +10,7 @@ use lemonfiber_manifest::Manifest;
 use super::super::project::Asked;
 use super::super::Ctx;
 use crate::error::Problem;
+use crate::listener::Drawing;
 use crate::plugin::{Installed, Write};
 use crate::settings::Resolved;
 use crate::stack::compose::Action;
@@ -66,12 +67,11 @@ pub(crate) async fn asked(ctx: &Ctx, installed: &Installed) -> Asked {
     let asked =
         super::super::project::host_asked(ctx, &[], std::slice::from_ref(installed), &guarded)
             .await;
-    let listening =
-        OptionFuture::from(with_it.as_ref().map(|(manifest, beside)| {
-            super::super::project::listener_readied(ctx, manifest, beside)
-        }))
-        .await
-        .flatten();
+    let listening = OptionFuture::from(with_it.as_ref().map(|(manifest, beside)| {
+        super::super::project::listener_readied(ctx, manifest, beside, Drawing::First)
+    }))
+    .await
+    .flatten();
     Asked { listening, ..asked }
 }
 

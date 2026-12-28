@@ -5,7 +5,7 @@
 use lemonfiber_manifest::{Manifest, Service};
 
 use super::super::Ctx;
-use crate::listener::Served;
+use crate::listener::{Drawing, Served};
 use crate::plugin::Installed;
 use crate::project::Guarded;
 
@@ -22,32 +22,26 @@ pub(crate) struct Asked {
 }
 
 impl Asked {
-    /// Let go of the listener, and say through the context's narrator where nothing answers
-    /// the stack's services from then on, with the command that has it served.
-    pub(crate) async fn let_go(self, ctx: &Ctx) {
-        let why = match self.listening {
-            None => None,
-            Some(Err(why)) => Some(why),
-            Some(Ok(served)) => crate::listener::outlasting(ctx, served).await.err(),
-        };
-        if let Some(why) = why {
-            ctx.narrator.say(&why).await;
-        }
+    /// Hand what serves the listener to the act `ctx` carries out, which lets go of it as it
+    /// ends.
+    pub(crate) fn let_go(self, ctx: &Ctx) {
+        ctx.act.hold(self.listening);
     }
 }
 
 /// Have the listener served before the project `manifest` and `installed` come to is written,
 /// where a service in them reaches the core, so a fence written with it is open from its
-/// first start. A rehearsal has nothing served.
+/// first start, a port drawn as `drawing` says. A rehearsal has nothing served.
 pub(crate) async fn listening(
     ctx: &Ctx,
     manifest: &Manifest,
     installed: &[Installed],
+    drawing: Drawing,
 ) -> Option<Result<Served, String>> {
     if ctx.dry_run {
         return None;
     }
-    Box::pin(crate::listener::readied(ctx, manifest, installed))
+    Box::pin(crate::listener::readied(ctx, manifest, installed, drawing))
         .await
         .transpose()
 }
@@ -68,6 +62,3 @@ pub(crate) async fn asked(
         listening: None,
     }
 }
-
-#[cfg(test)]
-mod tests;
