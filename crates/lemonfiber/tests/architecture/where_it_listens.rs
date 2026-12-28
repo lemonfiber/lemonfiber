@@ -165,6 +165,14 @@ const REFUSES: &[(&str, &str)] = &[
     ),
 ];
 
+/// The files that write out an address they read in something they were handed, and what
+/// that is: none is one this product listens on, and none is written in the source.
+const READS: &[(&str, &str)] = &[(
+    "crates/lemonfiber-pinned/src/certificate.rs",
+    "the address a pinned certificate is made out to, handed on as the name whoever trusts \
+     that certificate checks it as",
+)];
+
 /// The files that name addresses the core assigns on the project's own networks, the
 /// block each such address lies in, and why none of those is one this product listens
 /// on or connects to.
@@ -451,6 +459,7 @@ fn every_address_beyond_this_machine_is_one_the_policy_names() {
     );
     let listed: Vec<&str> = REFUSES
         .iter()
+        .chain(READS)
         .map(|(file, _)| *file)
         .chain(ASSIGNS.iter().map(|(file, _, _)| *file))
         .chain(PUBLISHES.iter().map(|(file, _, _)| *file))
@@ -464,7 +473,12 @@ fn every_address_beyond_this_machine_is_one_the_policy_names() {
     let unnamed: Vec<String> = found
         .iter()
         .filter(|address| !address.loopback)
-        .filter(|address| !REFUSES.iter().any(|(file, _)| *file == address.file))
+        .filter(|address| {
+            !REFUSES
+                .iter()
+                .chain(READS)
+                .any(|(file, _)| *file == address.file)
+        })
         .filter(|address| {
             !ASSIGNS
                 .iter()

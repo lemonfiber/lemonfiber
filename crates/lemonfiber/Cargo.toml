@@ -38,8 +38,9 @@ lemonfiber-words = { workspace = true }
 # The endpoints and the app the web surface serves. Only this crate starts a
 # server; the core cannot, and the api crate does not choose an address.
 lemonfiber-api = { workspace = true }
-# The archive and the directory it is kept in, made private to their owner.
+# Whether what answers at an address presents this machine's own certificate.
 lemonfiber-pinned = { workspace = true }
+# The archive and the directory it is kept in, made private to their owner.
 lemonfiber-platform = { workspace = true }
 axum = { workspace = true }
 hyper = { workspace = true }
