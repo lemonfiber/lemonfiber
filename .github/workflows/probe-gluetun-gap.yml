@@ -11,9 +11,21 @@ jobs:
   gap:
     name: gluetun-gap
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Which tools take the rule on this kernel
+        run: |
+          uname -r
+          sudo modprobe -n -v xt_HL || true
+          G=qmcgaw/gluetun@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+          F=ghcr.io/lemonfiber/fence:main-527114f77efc
+          for t in iptables iptables-nft iptables-legacy; do
+            echo "== $t"
+            docker run --rm --network none --cap-drop ALL --cap-add NET_ADMIN --entrypoint "$t" "$G" -t mangle -A POSTROUTING -j TTL --ttl-set 64 && echo taken || echo "refused $?"
+          done
+          docker run --rm --network none --cap-drop ALL --cap-add NET_ADMIN --entrypoint sh "$F" -c 'printf "table inet o { chain c { type filter hook postrouting priority mangle; ip ttl set 64; ip6 hoplimit set 64; }; }" | nft -f - && nft list table inet o' || echo "nft refused"
+          lsmod | grep -iE 'xt_HL|ip_tables|nf_tables' || true
       - run: bash .probe/set.sh

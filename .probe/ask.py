@@ -21,8 +21,18 @@ def asked(fd, out):
         told["taken"] += 1; due = time.monotonic() + 0.02
         if kept is None: kept = s; told["kept"] = s.getsockname()[1]
         else: s.close()
+    names, look = socket.socket(socket.AF_INET, socket.SOCK_DGRAM), 0; names.setblocking(False)
+    six = []
     while not os.path.exists(ended):
         now = time.monotonic()
+        if now - look > 0.03:
+            look = now; told["names"] = told.get("names", 0) + 1
+            try: names.sendto(os.urandom(2) + b"\1\0\0\1\0\0\0\0\0\0" + b"\x08%08x\3far\7example\0\0\1\0\1" % told["names"], ("127.0.0.11", 53))
+            except OSError: pass
+            s = socket.socket(socket.AF_INET6); s.setblocking(False); r = s.connect_ex(("2001:db8:51::10", 6970))
+            w = errno.errorcode.get(r, str(r)); told["six"] = told.get("six", {}); told["six"][w] = told["six"].get(w, 0) + 1
+            six.append(s)
+            if len(six) > 10: six.pop(0).close()
         if due <= now:
             due = now + 0.005; s = socket.socket(); s.setblocking(False); told["asked"] += 1
             r = s.connect_ex(FAR)
