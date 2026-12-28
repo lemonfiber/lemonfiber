@@ -123,18 +123,14 @@ async fn substituting(
 
     let standing = offer(&substitution);
     let unvetted = crate::overlay::unvetted(ctx);
+    let chosen = held.recorded(&substitution.setting);
     let (lapsing, ending) = crate::app::plugins::granting::ending(
         ctx,
         &manifest,
         (installed.installed(), installed.installed()),
-        (&held, &held.recorded(&substitution.setting)),
+        (&held, &chosen),
     );
-    let signing_in = signing_in(
-        ctx,
-        &manifest,
-        &installed,
-        &held.recorded(&substitution.setting),
-    );
+    let signing_in = signing_in(ctx, &manifest, &installed, &chosen);
     let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
         rehearsed: false,
         substitution: substitution.clone(),
@@ -158,7 +154,6 @@ async fn substituting(
             &standing,
         )));
     }
-    let chosen = held.recorded(&substitution.setting);
     let resolved = crate::settings::Resolved::of(ctx, Some(&manifest), installed.installed());
     let overwrites =
         crate::app::plugins::writing::regenerated(ctx, &manifest, &installed, &chosen, &resolved)?;
