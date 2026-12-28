@@ -1,10 +1,10 @@
-//! What waits for the operator to grant it.
+//! What a plugin asks the operator to grant, and what of it waits.
 
 use lemonfiber_manifest::Manifest;
 
-use super::{crossed, reaching};
+use super::{approved, asked, crossed, reaching};
 use crate::app::Ctx;
-use crate::plugin::{Grant, Installed};
+use crate::plugin::{Grant, Installed, Register};
 
 /// Every service of a plugin of `installed` that reaches the core from behind its fence and is
 /// not let to, by its plugin; and every credential a third-party plugin of `installed` asks
@@ -32,4 +32,18 @@ pub(crate) fn waiting(
         })
         .chain(closed)
         .collect()
+}
+
+/// Every grant `would` asks for beside what `held` records, as approving it at `stamp` records
+/// it.
+pub(crate) fn asking(
+    ctx: &Ctx,
+    stack: &Manifest,
+    held: &Register,
+    would: &Installed,
+    stamp: crate::instant::Instant,
+) -> Vec<Grant> {
+    let trusted = crate::plugin::first_party::TRUSTED;
+    let asked = asked(ctx, stack, held.installed(), would, trusted);
+    approved(&asked, Some(stamp))
 }

@@ -536,7 +536,7 @@ mod waiting;
 pub(crate) use lapses::{ended, ending, ending_now, lapsing, removed_with};
 pub(crate) use operators::{filled_by, OperatorsWaiting};
 use readers::readers;
-pub(crate) use waiting::waiting;
+pub(crate) use waiting::{asking, waiting};
 
 #[cfg(test)]
 mod tests;
