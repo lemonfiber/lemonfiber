@@ -5,6 +5,8 @@
 
 mod a_backup_holds_what_the_containers_mount;
 mod a_rehearsal_changes_nothing;
+#[cfg(unix)]
+mod a_run_ends_in_time;
 mod every_plugin_step_runs_unattended;
 mod piped;
 mod prompting;

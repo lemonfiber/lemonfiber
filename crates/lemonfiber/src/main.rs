@@ -19,6 +19,7 @@ mod acting;
 mod authoring;
 mod context;
 mod dashboard;
+mod ending;
 mod engine;
 mod exit;
 mod installing;
@@ -225,8 +226,21 @@ const fn spaced(agreement: Option<String>, only: Vec<String>) -> Command {
     Command::Space(lemonfiber_core::app::Reclaiming { agreement, only })
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
+    match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => ending::ended(runtime, Box::pin(run()), ending::LET_GO),
+        Err(why) => {
+            complain!("error: lemonfiber could not start: {why}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Everything one run does, from what was typed to the code it ends with.
+async fn run() -> ExitCode {
     // Settled before anything is printed, because it decides how everything is.
     say::settle(locale().as_deref());
     let mut cli = Cli::parse();
@@ -470,7 +484,7 @@ async fn serving(ctx: Ctx, asked: RawUi) -> ExitCode {
 /// Say what a word means, or list what there is to ask about, and record what this
 /// operator has been told.
 ///
-/// Kept apart from the fall-through in [`main`] by the record it writes: an
+/// Kept apart from the fall-through in [`run`] by the record it writes: an
 /// explanation a person read is recorded, and one a script fetched is not. A word
 /// with no entry is refused by the core through the same error model as everything
 /// else, so it carries a code and a way forward rather than being this one
