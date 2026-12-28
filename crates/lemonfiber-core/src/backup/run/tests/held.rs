@@ -1,12 +1,13 @@
 //! Each act that copies or replaces the services' files, and the stack it holds meanwhile.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::machine::Living;
 use lemonfiber_fixtures::remembering::Remembering;
+use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Reporting;
 
 use crate::app::engine::{claimed, released, LOCKFILE};
@@ -24,11 +25,14 @@ use crate::ports::filesystem::FileSystem;
 use crate::ports::machine::Running;
 use crate::ports::Narrator;
 
-const SETTINGS: &str = "/cfg/held/.env";
+/// The settings file of the machine this test drives.
+fn settings() -> PathBuf {
+    Scratch::of_this_test().path().join(".env")
+}
 
 /// Where the stack is held, given the settings above.
 fn lock() -> PathBuf {
-    Path::new(SETTINGS).with_file_name(LOCKFILE)
+    settings().with_file_name(LOCKFILE)
 }
 
 /// A run whose services are `lifecycle`, keeping its lock in `files`, saying what it waits
@@ -47,9 +51,10 @@ fn machine(
         )))
         .filesystem(Arc::clone(files) as Arc<dyn FileSystem>)
         .settings(Settings {
-            env_file: Some(PathBuf::from(SETTINGS)),
+            env_file: Some(settings()),
             ..Settings::default()
         })
+        .holding(Scratch::of_this_test())
         .build()
         .with_narrator(Arc::clone(heard) as Arc<dyn Narrator>);
     keeping(ctx, vault)

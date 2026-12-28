@@ -273,11 +273,17 @@ async fn a_run_that_does_not_know_where_its_files_are_is_refused() {
 async fn the_directory_the_stacks_lock_lies_in_goes_after_the_other() {
     let eraser = Erasing::willing();
     let files = Arc::new(lemonfiber_fixtures::remembering::Remembering::default());
+    let own = lemonfiber_fixtures::scratch::Scratch::named("goes-after");
+    let paths = Paths::rooted(&own.join("config"), &own.join("data"));
     let mut ctx = ctx(Arc::clone(&eraser))
-        .with_filesystem(Arc::clone(&files) as Arc<dyn lemonfiber_core::ports::FileSystem>);
-    ctx.settings.env_file = Some(layout().env_file());
+        .with_filesystem(Arc::clone(&files) as Arc<dyn lemonfiber_core::ports::FileSystem>)
+        .with_archives(Archiving {
+            paths: paths.clone(),
+            vault: Arc::new(Unasked),
+        });
+    ctx.settings.env_file = Some(paths.env_file());
 
-    let lock = layout()
+    let lock = paths
         .env_file()
         .with_file_name(lemonfiber_core::app::LOCKFILE);
 
@@ -287,9 +293,9 @@ async fn the_directory_the_stacks_lock_lies_in_goes_after_the_other() {
     assert_eq!(
         eraser.asked(),
         vec![
-            PathBuf::from("/scratch/data/lemonfiber"),
+            paths.data_dir().to_path_buf(),
             lock.clone(),
-            PathBuf::from("/scratch/config/lemonfiber"),
+            paths.config_dir().to_path_buf(),
         ]
     );
     assert_eq!(files.at(&lock), None);
