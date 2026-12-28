@@ -61,7 +61,7 @@ mod waiting;
 pub use diagnosis::diagnose;
 pub(crate) use diagnosis::{assembled, assembling, examined, Stack};
 pub(crate) use fenced::held_back;
-pub(crate) use holding::{held_among, held_now};
+pub(crate) use holding::{belonging, declaring, held_among, held_now, returning};
 pub(crate) use inflight::drained;
 pub use inflight::InFlightReport;
 pub(crate) use inflight::{halt, teardown};
@@ -280,11 +280,14 @@ async fn readied(
         guards,
         installing,
         swept: networking.swept_with(&sweep),
+        left_over: networking.left_over(&sweep),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
+        unwatched: sweep.unwatched(beside.passing.as_deref()),
         passing: beside.passing,
         fencing: beside.fencing,
         unfenced,
+        outside_fence: Vec::new(),
         unegressed,
         waiting,
         rendering: beside.rendering,
@@ -463,6 +466,9 @@ async fn worked(
     }
     if let Some(before) = restarting {
         report.first = first::started(ctx, &before, &addressed).await;
+    }
+    if starts(action) || matches!(action, Action::Restart(_)) {
+        report.outside_fence = super::project::outside::left_outside(ctx, &manifest).await;
     }
 
     Ok(report)

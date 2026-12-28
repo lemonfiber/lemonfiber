@@ -293,4 +293,29 @@ codes! {
             lemonfiber itself, go back to the version that ran before.",
         household: fault,
     }
+    /// Raised where a service the project places behind a fence runs outside it.
+    OUTSIDE_FENCE = "STACK-24" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "These services have a fence of firewall rules around them, and each still \
+            runs as it did before it had one, or its fence stopped. It works, and nothing \
+            keeps it from reaching the rest of your network. A start of one service leaves the \
+            others as they run, so they stay like this until the whole stack is started.",
+        remedy: "Run lemonfiber up, which creates each of them again behind its fence.",
+        household: fault,
+    }
+    /// Raised where the engine holds a container of the project of a service nothing
+    /// declares.
+    LEFT_OVER = "STACK-25" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The container engine still holds a container of a service this stack no \
+            longer has, such as one a newer version left out. lemonfiber does not remove it, \
+            because it may hold something you want to keep.",
+        remedy: "Look whether you still need what it holds, then remove it with the command \
+            named beside it.",
+        household: fault,
+    }
 }

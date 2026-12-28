@@ -125,6 +125,11 @@ pub(crate) fn active(text: &str, profiles: &BTreeSet<String>) -> Vec<String> {
         .collect()
 }
 
+/// Every service the document `text` declares.
+pub(crate) fn declared(text: &str) -> Vec<String> {
+    active(text, &profiles(text))
+}
+
 /// Each service of the document `text` no start keeps a container of, since it runs only at
 /// the times its schedule names.
 pub(crate) fn unkept(text: &str) -> Vec<String> {

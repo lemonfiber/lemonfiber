@@ -60,6 +60,12 @@
       ],
       "required": true
     },
+    "left_stopped": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "moved": {
       "type": [
         "array[ref:StackMoveTaken]"
