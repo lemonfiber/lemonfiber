@@ -1,8 +1,8 @@
 //! Every `lemonfiber …` the product tells somebody to type is one the command line takes.
 //!
 //! A remedy naming a command nobody can type is worse than none: it is followed, and
-//! refused. So each command named in the words this product ships, and in the pages kept
-//! beside it, is walked through the declarations the binary parses with: each word a
+//! refused. So each command named in the words this product ships, in the contract it
+//! publishes and in the pages kept beside it, is walked through the declarations the binary parses with: each word a
 //! subcommand, a value its argument takes or a flag it declares.
 //!
 //! Prose names the product too, and prose is not judged. A command is one where it stands in
@@ -10,9 +10,11 @@
 //! where its first word is a command's.
 
 use std::fs;
+use std::path::Path;
 
 use clap::{Arg, Command, CommandFactory as _};
 use lemonfiber::cli::Cli;
+use serde_json::Value;
 
 use crate::plain_language::shipped_prose;
 use crate::source_tree::{sources, workspace_root};
@@ -45,6 +47,11 @@ const PAGES: [&str; 6] = [
     ".docs",
     "packaging",
 ];
+
+/// Where the contract is kept, and what of it was published with a release, which names the
+/// commands of its day.
+const CONTRACT: &str = "contract";
+const RELEASED: &str = "contract/released";
 
 /// The command line as the binary parses with it.
 fn command_line() -> Command {
@@ -165,17 +172,31 @@ fn judged(line: &Command, said: &str, detail: bool) -> (usize, Vec<String>) {
     (named.len(), wrong)
 }
 
-/// The Markdown pages at `path` or beneath it, by their path.
-fn pages(path: &std::path::Path, found: &mut Vec<(String, String)>) {
+/// Each file of the `kind` its extension names at `path` or beneath it, by its path, passing
+/// over what is at `aside`.
+fn kept(path: &Path, kind: &str, aside: &Path, found: &mut Vec<(String, String)>) {
+    if path == aside {
+        return;
+    }
     if path.is_dir() {
         for entry in fs::read_dir(path).into_iter().flatten().flatten() {
-            pages(&entry.path(), found);
+            kept(&entry.path(), kind, aside, found);
         }
-    } else if path.extension().is_some_and(|extension| extension == "md") {
+    } else if path.extension().is_some_and(|extension| extension == kind) {
         let Ok(text) = fs::read_to_string(path) else {
             unreachable!("{} was just listed", path.display());
         };
         found.push((path.display().to_string(), text));
+    }
+}
+
+/// Every text `value` holds, each on one line.
+fn texts(value: &Value) -> Vec<String> {
+    match value {
+        Value::String(text) => vec![text.replace('\n', " ")],
+        Value::Array(values) => values.iter().flat_map(texts).collect(),
+        Value::Object(fields) => fields.values().flat_map(texts).collect(),
+        Value::Null | Value::Bool(_) | Value::Number(_) => Vec::new(),
     }
 }
 
@@ -187,7 +208,7 @@ fn every_command_a_message_names_is_one_the_command_line_takes() {
     let mut wrong = Vec::new();
     for (path, number, said) in shipped_prose() {
         let detail = sources
-            .get(std::path::Path::new(&path))
+            .get(Path::new(&path))
             .into_iter()
             .flat_map(|text| text.lines().skip(number.saturating_sub(2)).take(2))
             .any(|written| written.contains(DETAIL));
@@ -208,7 +229,12 @@ fn every_command_a_page_names_is_one_the_command_line_takes() {
     let line = command_line();
     let mut read = Vec::new();
     for page in PAGES {
-        pages(&workspace_root().join(page), &mut read);
+        kept(
+            &workspace_root().join(page),
+            "md",
+            &workspace_root().join(RELEASED),
+            &mut read,
+        );
     }
     let mut named = 0;
     let mut wrong = Vec::new();
@@ -227,6 +253,37 @@ fn every_command_a_page_names_is_one_the_command_line_takes() {
     assert!(
         named > 100,
         "{named} commands were found in {} pages",
+        read.len()
+    );
+    assert_eq!(wrong, Vec::<String>::new(), "commands nobody can type");
+}
+
+#[test]
+fn every_command_the_contract_names_is_one_the_command_line_takes() {
+    let line = command_line();
+    let root = workspace_root();
+    let mut read = Vec::new();
+    kept(
+        &root.join(CONTRACT),
+        "json",
+        &root.join(RELEASED),
+        &mut read,
+    );
+    let mut named = 0;
+    let mut wrong = Vec::new();
+    for (path, text) in &read {
+        let Ok(value) = serde_json::from_str::<Value>(text) else {
+            unreachable!("{path} is JSON");
+        };
+        for said in texts(&value) {
+            let (count, found) = judged(&line, &said, false);
+            named += count;
+            wrong.extend(found.into_iter().map(|one| format!("{path}: {one}")));
+        }
+    }
+    assert!(
+        named > 100,
+        "{named} commands were found in {} files of the contract",
         read.len()
     );
     assert_eq!(wrong, Vec::<String>::new(), "commands nobody can type");
