@@ -34,6 +34,7 @@ mod bundled;
 pub mod carried;
 mod choosing;
 mod colliding;
+mod dating;
 mod discovering;
 mod earlier;
 mod egress;
@@ -211,6 +212,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         }
         pinned(service, found);
         building::built(service, found);
+        dating::dated(service, found);
         filing(service, found);
         contained(manifest, service, found);
         speaking::spoken(service, &manifest.services, found);

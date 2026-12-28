@@ -453,6 +453,7 @@ fn a_plugins_service_declares_exactly_the_fields_the_contract_permits() {
         "container_hostname",
         "contract",
         "criticality",
+        "data",
         "data_ro",
         "digest",
         "discovery",

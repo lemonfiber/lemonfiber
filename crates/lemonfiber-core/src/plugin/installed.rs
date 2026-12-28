@@ -200,6 +200,7 @@ impl Placed {
                 args: service.args.clone().unwrap_or_default(),
                 schedule: service.schedule.clone(),
                 metrics: service.metrics.clone(),
+                data: service.data.clone(),
             },
             service: service.id.clone(),
             image: service.image.clone(),

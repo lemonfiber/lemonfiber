@@ -213,11 +213,8 @@ pub struct Service {
     /// Which media types it handles, in the stack manifest's vocabulary.
     #[serde(default)]
     pub media_types: Vec<String>,
-    /// The capabilities this service claims.
-    ///
-    /// A core name comes from the published vocabulary and means the contracted thing
-    /// that vocabulary defines; a plugin's own must be namespaced with the plugin's id
-    /// and is inert until something asks for it.
+    /// The capabilities it claims: names of the published vocabulary, meaning what it
+    /// defines, and its own, namespaced with the plugin's id and inert until asked for.
     #[serde(default)]
     pub provides: Vec<String>,
     /// Where it reaches outside the machine, in words an operator reads, as a stack
@@ -227,6 +224,9 @@ pub struct Service {
     /// What it asks for out there, in the same terms; never blank.
     #[serde(default)]
     pub asks_for: Option<String>,
+    /// What it asks of data that is already there when it starts.
+    #[serde(default)]
+    pub data: Option<lemonfiber_manifest::container::Data>,
     /// The memory it expects to need, in MiB, never written as a limit.
     #[serde(default)]
     pub memory_mib: Option<u32>,

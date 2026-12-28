@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Certificate, Metrics, Mount, Network, Posture, Publish, Rehearsal, UserMode, Value};
+use super::{
+    Certificate, Data, Metrics, Mount, Network, Posture, Publish, Rehearsal, UserMode, Value,
+};
 
 /// The container fields an install record keeps for a service, beyond those every
 /// record already holds.
@@ -91,6 +93,9 @@ pub struct Fields {
     /// The exporter it is scraped through, where it declares one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metrics: Option<Metrics>,
+    /// What it asks of data that is already there, where it declares it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<Data>,
 }
 
 impl Fields {
