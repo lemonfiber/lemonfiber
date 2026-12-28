@@ -62,6 +62,14 @@ impl Saying {
     }
 }
 
+/// Write down what the work `saying` belongs to waits for, where it belongs to any whose
+/// waits are written down.
+async fn noted(saying: &Saying, waiting: Option<&str>) {
+    if let (Some(jobs), Some(job)) = (&saying.jobs, &saying.job) {
+        jobs.waits(job, waiting).await;
+    }
+}
+
 #[async_trait]
 impl Narrator for Saying {
     /// Say one line to every listener.
@@ -71,9 +79,7 @@ impl Narrator for Saying {
 
     /// Write down what the work this belongs to waits for, or that it waits no more.
     async fn waits(&self, waiting: Option<&str>) {
-        if let (Some(jobs), Some(job)) = (&self.jobs, &self.job) {
-            jobs.waits(job, waiting).await;
-        }
+        noted(self, waiting).await;
     }
 
     /// Hand one line of a pull to every listener, as the terminal shows it.
