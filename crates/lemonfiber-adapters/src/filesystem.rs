@@ -12,7 +12,7 @@
 //! `sysinfo` lives here and nowhere else, which an architecture test enforces.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use lemonfiber_platform::fs;
@@ -105,6 +105,10 @@ impl FileSystem for Disk {
         claimed(path, contents).await
     }
 
+    async fn written_at(&self, path: &Path) -> Option<SystemTime> {
+        tokio::fs::metadata(path).await.ok()?.modified().ok()
+    }
+
     async fn write(&self, path: &Path, contents: &str) {
         written(path, contents).await;
     }
@@ -116,33 +120,48 @@ impl FileSystem for Disk {
 
 /// Create the file and write it, or say somebody else got there first.
 ///
-/// The file existing is the claim, and what is written in it only names the holder to
-/// whoever is refused. So a claim whose contents would not write is still held: giving
-/// it up would leave a file nobody holds in the way of every run, or a window for a
-/// second one, and a holder that says nothing is a case the reader already handles.
+/// The file existing is the claim, and what is written in it decides who may take it away:
+/// the run that wrote it, by reading back its own words, and any other once the process it
+/// names has gone. So a claim whose contents would not write is none: the file is removed
+/// again, and the caller is told what the machine said.
 ///
 /// Flushed before it is reported won. A tokio file hands each write to a blocking
 /// task and returns, so an unflushed claim can be read back empty by the next run.
-/// Not synced to disk: after a crash the claim stands until `--force` whatever it
-/// says, and all its contents decide is the wording of a refusal.
+/// Not synced to disk: after a crash the claim may stand with nothing in it, which names
+/// nobody.
 async fn claimed(path: &Path, contents: &str) -> Result<bool, Fault> {
-    use tokio::io::AsyncWriteExt as _;
-    let refused = |error: std::io::Error| Fault::new(error.to_string());
     if let Some(parent) = path.parent() {
-        tokio::fs::create_dir_all(parent).await.map_err(refused)?;
+        tokio::fs::create_dir_all(parent)
+            .await
+            .map_err(|error| fault(&error))?;
     }
     let opened = tokio::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(path)
         .await;
-    let mut file = match opened {
-        Ok(file) => file,
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => return Ok(false),
-        Err(error) => return Err(refused(error)),
-    };
-    let _ = file.write_all(contents.as_bytes()).await;
-    let _ = file.flush().await;
+    match opened {
+        Ok(file) => filled(file, path, contents).await,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
+        Err(error) => Err(fault(&error)),
+    }
+}
+
+/// Write `contents` into the claim just made at `path`, or take it away again.
+async fn filled<W>(mut file: W, path: &Path, contents: &str) -> Result<bool, Fault>
+where
+    W: tokio::io::AsyncWrite + Unpin,
+{
+    use tokio::io::AsyncWriteExt as _;
+    let mut wrote = file.write_all(contents.as_bytes()).await;
+    if wrote.is_ok() {
+        wrote = file.flush().await;
+    }
+    drop(file);
+    if let Err(error) = wrote {
+        let _ = tokio::fs::remove_file(path).await;
+        return Err(fault(&error));
+    }
     Ok(true)
 }
 

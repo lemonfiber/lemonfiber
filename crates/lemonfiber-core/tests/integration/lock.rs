@@ -24,9 +24,11 @@ use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::codes::life::UNCLAIMABLE;
 use lemonfiber_core::ports::filesystem::FileSystem;
 use lemonfiber_core::ports::machine::Running;
+use lemonfiber_core::ports::time::Clock;
 use lemonfiber_core::ports::Narrator;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::machine::Living;
+use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::remembering::Remembering;
 
 /// Where a claim would go, given the settings below.
@@ -699,5 +701,45 @@ async fn a_claim_that_cannot_be_taken_away_is_refused_and_stands() {
 
         assert_eq!(refused.map(|problem| problem.code), Some(UNCLAIMABLE));
         assert_eq!(files.at(&lockfile()), Some(left));
+    }
+}
+
+/// A claim that lost a part of what was written in it is still the one this run made, so
+/// giving the stack back takes it away.
+#[tokio::test(start_paused = true)]
+async fn a_claim_cut_short_is_given_back_and_does_not_hold_the_stack() {
+    for kept in [0, 3] {
+        let files = Arc::new(Remembering::default());
+        let Ok(claim) = claimed(&ctx(&files), "up").await else {
+            unreachable!("nothing holds the stack")
+        };
+        let whole = files.at(&lockfile()).unwrap_or_default();
+        files.put(&lockfile(), whole.get(..kept).unwrap_or_default());
+
+        released(claim).await;
+
+        assert_eq!(files.at(&lockfile()), None, "{kept}");
+    }
+}
+
+/// A claim with nothing in it names no process to ask about. One that has stood for longer
+/// than a run waits is taken, and one just made is waited on: its run may still be writing it.
+#[tokio::test(start_paused = true)]
+async fn a_claim_that_names_nobody_is_taken_once_it_has_stood_for_minutes() {
+    let now = Stopped::today().now();
+    let minutes = |many: u64| now.checked_sub(Duration::from_secs(many * 60));
+    for (made, freed) in [(minutes(6), true), (minutes(1), false), (None, false)] {
+        let files = Arc::new(Remembering::default());
+        files.put(&lockfile(), "");
+        if let Some(made) = made {
+            files.dated(made);
+        }
+        let heard = Arc::new(Heard::default());
+
+        let taken = claimed(&ctx_narrating(&files, &heard), "down").await;
+
+        assert_eq!(taken.is_ok(), freed, "{made:?}");
+        let said = heard.said().join(" / ");
+        assert_eq!(said.contains("names no run"), freed, "{said}");
     }
 }

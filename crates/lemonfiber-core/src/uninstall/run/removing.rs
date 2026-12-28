@@ -21,7 +21,7 @@ use crate::app::engine::Claim;
 use crate::app::{Ctx, Waiting};
 use crate::backup::run::spared;
 use crate::error::codes::backup::NOTHING_TO_KEEP;
-use crate::error::codes::gone::NOT_BACKED_UP;
+use crate::error::codes::gone::{NOT_BACKED_UP, NOT_MARKED};
 use crate::error::{Problem, Remedy, State};
 use crate::platform::Environment;
 use crate::stack::compose::Action;
@@ -143,11 +143,26 @@ fn newest_noted(ctx: &Ctx) -> Result<(), Box<Problem>> {
     let Some((name, at)) = newest else {
         return Ok(());
     };
-    spared::note(Path::new(&at), &name).map_err(|error| {
-        Box::new(not_backed_up(&format!(
-            "the newest archive in {at} could not be marked as one to keep: {error}"
-        )))
-    })
+    let at = Path::new(&at);
+    spared::note(at, &name)
+        .map_err(|error| Box::new(not_marked(&at.join(&name), &error.to_string())))
+}
+
+/// The refusal for a removal whose backup was made and could not be marked as one to keep.
+fn not_marked(backup: &Path, why: &str) -> Problem {
+    Problem::new(
+        NOT_MARKED,
+        "The backup could not be marked as the one to keep",
+        format!(
+            "Nothing has been removed. The newest backup is at {}, and stays there. A new install \
+             would prune it with its own, because it could not be marked: {why}. What was stopped \
+             for the removal stays stopped.",
+            backup.display()
+        ),
+        Remedy::new("Make that directory writable, then ask for the removal again"),
+    )
+    .or_try(Remedy::new("To keep everything instead, start the stack").with_detail("lemonfiber up"))
+    .in_state(State::Actionable)
 }
 
 /// Whether the engine says it holds no container of this project.

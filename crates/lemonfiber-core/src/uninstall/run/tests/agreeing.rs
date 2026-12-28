@@ -617,8 +617,8 @@ async fn a_removal_that_cannot_mark_its_newest_backup_removes_nothing() {
 
     assert!(
         refused.is_some_and(
-            |problem| problem.code == crate::error::codes::gone::NOT_BACKED_UP
-                && problem.meaning.contains("marked as one to keep")
+            |problem| problem.code == crate::error::codes::gone::NOT_MARKED
+                && problem.meaning.contains("lemonfiber-full-1.tar.gz")
         ),
         "the removal went on"
     );

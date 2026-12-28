@@ -15,6 +15,7 @@
 //! See `.docs/architecture/ports-and-adapters.md`.
 
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use async_trait::async_trait;
 
@@ -357,6 +358,12 @@ pub trait FileSystem: Storage + Send + Sync {
     /// Returns the [`Fault`] where the file is not there and could not be created either.
     async fn claim(&self, path: &Path, contents: &str) -> Result<bool, Fault> {
         Ok(claimed(self, path, contents).await)
+    }
+
+    /// When the file was last written, or `None` where it is not there or the platform does
+    /// not say.
+    async fn written_at(&self, _path: &Path) -> Option<SystemTime> {
+        None
     }
 
     /// Read a small file lemonfiber wrote itself, or `None` where it is not there

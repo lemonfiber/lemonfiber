@@ -291,6 +291,31 @@ async fn a_claim_makes_the_directory_it_needs() {
     assert_eq!(Disk.read(&path).await.as_deref(), Some("held"));
 }
 
+/// A full disk makes the file and refuses what goes in it. The file goes again, so nothing
+/// stands that names nobody.
+#[tokio::test]
+async fn a_claim_whose_contents_do_not_land_leaves_no_file() {
+    let dir = scratch();
+    let path = dir.join("lifecycle.lock");
+    assert!(std::fs::write(&path, "").is_ok());
+    let (full, other_end) = tokio::io::duplex(1);
+    drop(other_end);
+
+    let refused = super::filled(full, &path, "4711\n1\nup").await;
+
+    assert!(refused.is_err_and(|fault| !fault.message.is_empty()));
+    assert!(!path.exists());
+}
+
+#[tokio::test]
+async fn when_a_file_was_written_is_what_the_platform_says() {
+    let dir = scratch();
+    let path = dir.join("lifecycle.lock");
+    assert_eq!(Disk.written_at(&path).await, None);
+    assert!(std::fs::write(&path, "").is_ok());
+    assert!(Disk.written_at(&path).await.is_some());
+}
+
 /// A claim that cannot be written is not one somebody else holds: a directory that cannot
 /// be made and a name no file can have each answer with what the platform said.
 #[tokio::test]

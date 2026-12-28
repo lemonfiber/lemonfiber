@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::time::SystemTime;
 
 use async_trait::async_trait;
 use lemonfiber_ports::filesystem::{
@@ -20,6 +21,7 @@ use lemonfiber_ports::filesystem::{
 pub struct Remembering {
     held: Mutex<HashMap<PathBuf, String>>,
     fixed: AtomicBool,
+    written: Mutex<Option<SystemTime>>,
 }
 
 impl Remembering {
@@ -30,6 +32,13 @@ impl Remembering {
             .lock()
             .ok()
             .and_then(|held| held.get(path).cloned())
+    }
+
+    /// Say every file was last written at `at`.
+    pub fn dated(&self, at: SystemTime) {
+        if let Ok(mut written) = self.written.lock() {
+            *written = Some(at);
+        }
     }
 
     /// Remove nothing from now on, as where a directory may be read and not written.
@@ -65,6 +74,10 @@ impl FileSystem for Remembering {
 
     async fn remove(&self, path: &Path) {
         remove(self, path);
+    }
+
+    async fn written_at(&self, _path: &Path) -> Option<SystemTime> {
+        self.written.lock().ok().and_then(|written| *written)
     }
 
     async fn read(&self, path: &Path) -> Option<String> {

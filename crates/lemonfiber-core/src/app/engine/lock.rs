@@ -119,10 +119,11 @@ struct Held {
 }
 
 impl Held {
-    /// Remove the claim, where it is still the one this operation wrote.
+    /// Remove the claim, where it is still the one this operation wrote. One cut short after
+    /// it was written, as by a disk that filled up, still is.
     async fn given_back(self) {
         let standing = self.filesystem.read(&self.path).await;
-        if standing.as_deref() == Some(self.written.as_str()) {
+        if standing.is_some_and(|standing| self.written.starts_with(&standing)) {
             self.filesystem.remove(&self.path).await;
         }
     }
@@ -295,8 +296,17 @@ fn removed_meanwhile(waited: Duration) -> Problem {
 /// it said when that was asked — another run arriving at the same answer may already
 /// have taken the stack, and its claim is not this one's to remove. A claim this
 /// process wrote is never asked about: it is another client of this server, still going.
+///
+/// A claim with nothing in it names nobody to ask about: a run stopped between making it and
+/// writing it left it. It is taken once it has stood for as long as a run waits, since a run
+/// that is still going writes its claim at once.
 async fn gone(ctx: &Ctx, path: &Path) -> Result<bool, Box<Problem>> {
-    let read = ctx.seams.filesystem.read(path).await.unwrap_or_default();
+    let Some(read) = ctx.seams.filesystem.read(path).await else {
+        return Ok(false);
+    };
+    if read.is_empty() {
+        return left_empty(ctx, path).await;
+    }
     let held = holding(&read);
     let Some(pid) = held.pid.parse::<u32>().ok() else {
         return Ok(false);
@@ -311,6 +321,24 @@ async fn gone(ctx: &Ctx, path: &Path) -> Result<bool, Box<Problem>> {
     ctx.narrator.say(&abandoned(&held)).await;
     Ok(true)
 }
+
+/// Whether the claim at `path`, which has nothing in it, has stood for as long as a run
+/// waits, having been taken away if so.
+async fn left_empty(ctx: &Ctx, path: &Path) -> Result<bool, Box<Problem>> {
+    let made = ctx.seams.filesystem.written_at(path).await;
+    let stood = made.and_then(|made| ctx.seams.clock.now().duration_since(made).ok());
+    let standing = ctx.seams.filesystem.read(path).await;
+    if stood.is_none_or(|stood| stood < TURN) || standing.is_none_or(|read| !read.is_empty()) {
+        return Ok(false);
+    }
+    taken_away(ctx, path).await?;
+    ctx.narrator.say(NOBODYS).await;
+    Ok(true)
+}
+
+/// What is said when the stack is taken from a claim that names nobody.
+const NOBODYS: &str =
+    "the claim on the stack names no run and has stood for minutes — taking the stack";
 
 /// What is said when the stack is taken from a run that has gone.
 fn abandoned(held: &Holder) -> String {
