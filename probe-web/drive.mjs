@@ -1,5 +1,5 @@
 import { chromium } from "@playwright/test";
-import { appendFileSync, writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
+import { appendFileSync, writeFileSync, mkdirSync, readFileSync, existsSync, readdirSync, chmodSync, renameSync } from "node:fs";
 import { execFileSync, spawnSync, spawn } from "node:child_process";
 const HEADER = process.env.TOKEN_HEADER ?? "x-lemonfiber-token";
 const { AT, TOKEN, PASSWORD, DATA, OUT, BIN } = process.env;
@@ -300,6 +300,16 @@ await phase("member plays", async () => {
 });
 await phase("signing out", async () => {
   for (const one of [person, page]) { await one.goto(AT); await one.waitForTimeout(3000); await press(one, "Sign out"); await one.getByText("You signed out.").waitFor({ timeout: 20000 }); await shot(one, "signed-out"); }
+});
+await phase("a backup restored over settings nobody can read", async () => {
+  const env = `${process.env.XDG_CONFIG_HOME}/lemonfiber/.env`, root = () => (JSON.parse(cli("config", "get", "DATA_ROOT", "--json") || "{}").data?.settings ?? [])[0]?.value;
+  const before = root(); cli("backup"); const kept = `${process.env.XDG_DATA_HOME}/lemonfiber/backups`;
+  const archive = readdirSync(kept).sort().at(-1); say("backup", String(archive)); cli("down");
+  chmodSync(env, 0o000); const blind = spawnSync(BIN, ["status"], { encoding: "utf8" }); say("unreadable", `${blind.status} ${blind.stdout}${blind.stderr}`.slice(0, 900));
+  if (blind.status === 0 || !`${blind.stdout}${blind.stderr}`.includes("move the file aside")) say("DRIVER", "settings nobody can read were not refused with the way out");
+  renameSync(env, `${env}.aside`); say("restored", cli("restore", `${kept}/${archive}`).slice(-1200));
+  if (before === undefined || root() !== before) say("DRIVER", `the restored data location is ${JSON.stringify(root())}, not ${JSON.stringify(before)}`);
+  say("up again", cli("up").slice(-600));
 });
 watching.kill();
 timeline();
