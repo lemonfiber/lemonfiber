@@ -17,11 +17,19 @@ must("Emby is installed", agreed(["plugin", "install", "emby"]))
 def chosen(capability):
     done = agreed(["wiring", "fill", capability, "emby-adapter", "--reason", "This house watches on Emby"]); seen(f"EMBY chosen for {capability}", [str(part)[:600] for part in done] if isinstance(done, tuple) else str(done)[:600])
 for capability in ("media.serve", "identity.source"): chosen(capability)
-code, said, printed = run(["up", "library"], quiet=True); seen("EMBY the library up again exits with", code); time.sleep(20)
+code, said, printed = run(["up", "library"], quiet=True); seen("EMBY the library up again exits with", (code, told(said, printed)))
+if code:
+    code, said, printed = agreed(["up", "library"]); seen("EMBY the same with its offer agreed to exits with", (code, told(said, printed) if code else ""))
+time.sleep(20)
 _, said, _ = run(["wiring"], quiet=True)
 for n in walk(said):
     if isinstance(n, dict) and n.get("by") and re.search("identity.source|media.serve|invite.decline", json.dumps(n)): seen("EMBY wired", json.dumps(n)[:330])
 code, said, printed = run(["seed"], quiet=True); seen("EMBY the seed exits with", code)
+def amiss(said): return [json.dumps(n)[:700] for n in walk(said) if isinstance(n, dict) and "connection" in n and ((n.get("state") or {}).get("state") not in ("wired", "already", "unmatched", "restarted") or (n.get("severity") or {}).get("severity") != "informational")]
+for one in amiss(said): seen("EMBY the seed, a line that is not in order", one)
+if code and not amiss(said): seen("EMBY the seed gave no such line; its end", told(said, printed))
+code, said, printed = run(["seed"], quiet=True); seen("EMBY a second seed exits with", code)
+for one in amiss(said): seen("EMBY the second seed, a line that is not in order", one)
 for n in walk(said):
     if isinstance(n, dict) and "connection" in n and re.search("decline|emby", json.dumps(n), re.I): seen("EMBY the seed says", json.dumps(n)[:420])
 print(shell("docker", "ps", "--format", "{{.Names}} {{.Status}}"))
@@ -45,4 +53,6 @@ _, said, _ = run(["household"], quiet=True); seen("EMBY how lemonfiber lists the
 code, said, _ = run(["doctor"], quiet=True)
 for n in walk(said):
     if isinstance(n, dict) and "declin" in json.dumps(n).lower() and ("check" in n or "id" in n) and len(json.dumps(n)) < 900: seen("EMBY the doctor says", json.dumps(n)[:500])
+code, said, printed = agreed(["remove", "ana"]); seen("EMBY taking ana back by hand exits with", (code, told(said, printed) if code else ""))
+seen("EMBY the name with no password after that", emby("/Users/AuthenticateByName", None, "POST", {"Username": "ana", "Pw": ""}, "third")[0])
 print("FAILED:", bad); sys.exit(1 if bad else 0)
