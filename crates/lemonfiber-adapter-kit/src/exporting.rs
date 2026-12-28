@@ -30,6 +30,12 @@ pub const PATH: &str = "/metrics";
 /// What the page is typed as: Prometheus' text exposition format.
 const SORT: &str = "text/plain; version=0.0.4; charset=utf-8";
 
+/// What begins the line saying what a series is, after its `#`.
+const HELP: &str = "HELP";
+
+/// What begins the line saying how a series is typed, after its `#`.
+const TYPE: &str = "TYPE";
+
 /// How long one reading answers every scrape after it, well inside the core's thirty
 /// seconds, so no caller makes the upstream be read more often than this.
 const FRESH: Duration = Duration::from_secs(10);
@@ -117,7 +123,7 @@ fn named(line: &str) -> (&str, bool) {
     if let Some(comment) = line.strip_prefix('#') {
         let mut words = comment.split_ascii_whitespace();
         return match words.next() {
-            Some("HELP" | "TYPE") => (words.next().unwrap_or_default(), false),
+            Some(HELP | TYPE) => (words.next().unwrap_or_default(), false),
             _ => ("", false),
         };
     }
@@ -154,7 +160,7 @@ pub fn written(series: &[Counts]) -> Option<String> {
         samples,
     } in series.iter().filter(|counts| !counts.samples.is_empty())
     {
-        let _ = writeln!(page, "# HELP {name} {help}\n# TYPE {name} gauge");
+        let _ = writeln!(page, "# {HELP} {name} {help}\n# {TYPE} {name} gauge");
         for (value, count) in samples {
             let _ = writeln!(page, "{name}{{{label}=\"{value}\"}} {count}");
         }
