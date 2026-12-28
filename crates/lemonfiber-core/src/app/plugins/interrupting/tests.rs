@@ -1,17 +1,11 @@
 use super::interruption;
 
 #[test]
-fn an_install_names_what_it_starts_again_and_each_download_it_interrupts() {
+fn what_is_started_again_is_named_with_how_many_downloads_it_interrupts_and_no_title() {
     let services = ["guard".to_owned(), "client".to_owned()];
+    let said = |downloads| interruption("more", &services, downloads);
 
-    assert_eq!(
-        interruption("more", &services, &[]),
-        "installing more starts guard and client again, to put it on a network with more"
-    );
-    assert!(interruption(
-        "more",
-        &services,
-        &["a film".to_owned(), "an album".to_owned()]
-    )
-    .ends_with("which interrupts what is downloading: a film, an album"));
+    assert_eq!(said(0), "putting more on starts guard, client again");
+    assert!(said(1).ends_with("which interrupts 1 download"));
+    assert!(said(2).ends_with("which interrupts 2 downloads"));
 }

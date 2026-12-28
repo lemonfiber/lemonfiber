@@ -128,14 +128,16 @@ pub(super) async fn install(
     let served = crate::seed::run::served(ctx).await;
     super::occupied::unoccupied(ctx, &would, held.installed(), &served)?;
     let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
-    let wiring = standing::standing(ctx, &stack_manifest, &held, &would);
+    let mut wiring = standing::standing(ctx, &stack_manifest, &held, &would);
+    let held_back = standing::waiting(ctx, &stack_manifest, held.installed(), &would);
+    wiring.restarts = super::interrupting::restarts(ctx, &would, None, &held_back).await;
     let changes = crate::plugin::changes(&planned);
     let offer = offering::installing(&read.digest, &would, &changes, &wiring);
     let (acting, taking) = offering::answered(ctx, consent, &would, &offer, &offering::INSTALLING)?;
     let mut stated = crate::plugin::proofs(&read.manifest);
     let mut waiting = Vec::new();
     if !acting {
-        super::interrupting::said(ctx, &would).await;
+        super::interrupting::said(ctx, &would, &wiring.restarts).await;
     }
     if acting {
         (would.granted, would.declined) =
@@ -246,6 +248,7 @@ pub(super) async fn install(
             proofs: stated,
             against,
             verified: checked,
+            restarts: wiring.restarts,
             contests: wiring.contests,
             asks: wiring.asks,
             overrides: crate::plugin::overrides(&read.manifest),

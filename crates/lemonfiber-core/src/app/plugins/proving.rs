@@ -162,6 +162,18 @@ pub(crate) async fn up(
     }
 }
 
+/// What an act on `installed` addresses, and what of it a start brings up but each of `held`
+/// and what is written beside it.
+pub(super) fn addressed(
+    ctx: &Ctx,
+    installed: &Installed,
+    held: &[String],
+) -> (Vec<String>, Vec<String>) {
+    let addressed = Addressed::of(ctx, installed);
+    let starting = addressed.but(held);
+    (addressed.services, starting)
+}
+
 /// Take the plugin's containers back off the machine.
 ///
 /// Answers whether it could, rather than failing: this runs inside an install that is

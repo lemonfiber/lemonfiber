@@ -15366,6 +15366,13 @@
             "description": "Whether it was written down. A rehearsal leaves this false.",
             "type": "boolean"
           },
+          "restarts": {
+            "description": "Each running service that is not one of the plugin's own and that the act stops and\nstarts again, by its id: part of the offer. What is downloading in one is read from\nthe downloads in flight.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "reversed": {
             "anyOf": [
               {
@@ -15433,7 +15440,8 @@
           "taking",
           "granting",
           "sharing",
-          "waiting"
+          "waiting",
+          "restarts"
         ],
         "type": "object"
       },

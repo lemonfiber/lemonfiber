@@ -927,6 +927,15 @@ async fn a_guard_is_left_as_it_is_while_a_start_still_installs() {
     );
 }
 
+/// The act of a start of `starting`, whose own service is `more`.
+fn acting(starting: &[&str]) -> super::Act {
+    super::Act {
+        own: vec!["more".to_owned()],
+        starting: starting.iter().map(|one| (*one).to_owned()).collect(),
+        ..super::Act::default()
+    }
+}
+
 /// Before it is agreed to, an act is told what the project it would write starts again: the
 /// guard that joins a network and what runs inside it, and nothing where none does.
 #[tokio::test]
@@ -935,11 +944,44 @@ async fn what_a_project_would_start_again_is_known_before_it_is_written() {
     let running: [Running<'_>; 2] = [("guard", None, &["lemonfiber_a"]), ("client", None, &[])];
     let networks = Networked::none();
     let ctx = machine("rebuilt", FIRST, &running, (&networks, &runner));
+    let act = acting(&[]);
 
     assert_eq!(
-        super::rebuilt_by(&ctx, &guarded(GRANTED)).await,
+        super::restarted_by(&ctx, &guarded(GRANTED), &act).await,
         ["client", "guard"]
     );
-    assert!(super::rebuilt_by(&ctx, &guarded("")).await.is_empty());
-    assert!(super::rebuilt_by(&ctx, FIRST).await.is_empty());
+    for untouched in [guarded(""), FIRST.to_owned()] {
+        assert!(super::restarted_by(&ctx, &untouched, &act).await.is_empty());
+    }
+}
+
+/// What a start reaches and creates again is named, and so is a proxy brought up to date and
+/// what runs inside a version that is replaced; the plugin's own services never are.
+#[tokio::test]
+async fn whatever_else_an_act_starts_again_is_named_and_never_its_own() {
+    let runner = obeying();
+    let running: [Running<'_>; 2] = [
+        ("guard", Some("another"), &["lemonfiber_a", "lemonfiber_b"]),
+        ("client", None, &[]),
+    ];
+    let networks = Networked::none();
+    let ctx = machine("whatever", FIRST, &running, (&networks, &runner));
+    let document = guarded(GRANTED);
+    let named = |act: super::Act| {
+        let (ctx, document) = (ctx.clone(), document.clone());
+        async move { super::restarted_by(&ctx, &document, &act).await }
+    };
+
+    assert!(named(acting(&[])).await.is_empty(), "nothing reaches it");
+    assert_eq!(named(acting(&["guard"])).await, ["client", "guard"]);
+    let fronted = super::Act {
+        proxy: Some("guard".to_owned()),
+        ..acting(&[])
+    };
+    assert_eq!(named(fronted).await, ["client", "guard"]);
+    let replaced = super::Act {
+        stopping: vec!["guard".to_owned()],
+        ..acting(&[])
+    };
+    assert_eq!(named(replaced).await, ["client"]);
 }
