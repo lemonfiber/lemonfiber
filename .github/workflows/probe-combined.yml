@@ -1,5 +1,5 @@
 name: probe-combined
-# The tree judged.
+# The tree judged, and the bundled egress guard held to its promise on it.
 on:
   push:
     branches: [probe/combined]
@@ -31,3 +31,32 @@ jobs:
         run: |
           cargo run --quiet --example contract -p lemonfiber-api
           git diff --exit-code -- contract
+
+  bundled:
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [bundled-egress-guard]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The run
+        env:
+          SUBSTITUTES_BUNDLED: ${{ matrix.run }}
+        run: cargo test -p lemonfiber --test substitutes -- --nocapture
+      - name: What the containers said
+        if: failure()
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            echo "::group::$(docker inspect --format '{{.Name}}' "${container}")"
+            docker logs --tail 80 "${container}" 2>&1 | sed -E 's/[A-Za-z0-9+\/]{24,}/<withheld>/g' || true
+            echo "::endgroup::"
+          done
