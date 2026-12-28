@@ -92,9 +92,12 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
     assert_eq!(kept(&there), Vec::<String>::new());
 }
 
+/// Whether the newer image was named and what the plugin held, at each start.
+type Starts = Arc<std::sync::Mutex<Vec<(bool, Option<String>)>>>;
+
 /// What the plugin holds each time a container of it starts from here on, and on which image.
-fn starting(ctx: &mut Ctx) -> Arc<std::sync::Mutex<Vec<(bool, Option<String>)>>> {
-    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+fn starting(ctx: &mut Ctx) -> Starts {
+    let seen = Starts::default();
     let (project, data) = (project_of(ctx), database(ctx));
     let told = Arc::clone(&seen);
     ctx.seams.runner = Arc::new(Recording::answering(Ok(spoke(""))).on("up", move || {
