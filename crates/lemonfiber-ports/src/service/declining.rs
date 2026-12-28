@@ -259,6 +259,10 @@ pub enum LockUntold {
     Uncounted,
     /// Whether its invitation was declined or taken back could not be read.
     Unread,
+    /// The media server would not let the account be read or written.
+    Refused,
+    /// No password opens the account, and nothing records why.
+    Unrecorded,
 }
 
 /// How the lock on an account stands.
@@ -298,6 +302,23 @@ pub struct LockedOut {
     pub until: u64,
     /// How it stands.
     pub standing: LockStanding,
+    /// Since when the media server has refused to let the account be read or written, in
+    /// seconds since the Unix epoch, where it does: until it no longer does, a hold on it is
+    /// not lifted.
+    pub refused_since: Option<u64>,
+}
+
+/// An entry of a lock in the media server's log that could not be read whole, so whose account
+/// it is about is not known.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct UnreadLock {
+    /// The media server's number for it, where that could be read.
+    pub number: Option<u64>,
+    /// When it was met, in seconds since the Unix epoch.
+    pub met: u64,
 }
 
 /// Every account the media server locked for wrong passwords.
@@ -311,6 +332,8 @@ pub struct LockedOuts {
     /// Since when the service could not look for locks, in seconds since the Unix epoch,
     /// where it cannot now.
     pub unlooked_since: Option<u64>,
+    /// Every entry of a lock of the last thirty days that could not be read whole.
+    pub unread: Vec<UnreadLock>,
 }
 
 /// A decline service, told the key it acts with and the invitations it may act on.

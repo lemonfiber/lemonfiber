@@ -104,7 +104,7 @@ pub use declaring::{
 pub use declining::{
     ActedOn, Claim, Claimed, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined,
     Declining, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut,
-    LockedOuts, TakenBack,
+    LockedOuts, TakenBack, UnreadLock,
 };
 pub use encrypting::Encrypting;
 pub use extracting::{Curated, Extracting, Extraction};
