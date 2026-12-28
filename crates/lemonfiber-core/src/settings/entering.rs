@@ -200,10 +200,9 @@ fn waited_for(waiting: &[crate::model::Waiting], secret: &str) -> bool {
 /// one of `reading`, the references to it, is written under the settings as they stand.
 fn offered(installed: &[Installed], secret: &str, reading: &[Reader]) -> bool {
     reading.iter().any(|reader| reader.met)
-        && installed.iter().any(|one| {
-            one.offered()
-                .any(|offered| super::named(&one.plugin, &offered.secret.id) == secret)
-        })
+        && installed
+            .iter()
+            .any(|one| one.offered().any(|offered| offered.name == secret))
 }
 
 /// What holds `secret`'s value where the operator does not: lemonfiber, minting it, or a
