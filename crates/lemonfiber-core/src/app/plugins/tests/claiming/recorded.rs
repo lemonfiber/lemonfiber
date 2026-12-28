@@ -415,6 +415,7 @@ mod unwritable {
     use crate::error::codes::config::CONFIG_NOT_WRITTEN;
     use crate::test_support::Unwritable;
     use lemonfiber_fixtures::remembering::Remembering;
+    use std::sync::Arc;
 
     #[tokio::test(start_paused = true)]
     async fn a_fresh_install_that_cannot_forget_a_record_naming_no_install_is_refused() {
