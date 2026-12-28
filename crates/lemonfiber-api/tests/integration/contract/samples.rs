@@ -403,6 +403,7 @@ fn keeping() -> Vec<Outcome> {
             path: std::path::PathBuf::new(),
             scope: lemonfiber_core::backup::Scope::WholeStack,
             sensitive: true,
+            missing: Vec::new(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(0),
             rehearsed: false,

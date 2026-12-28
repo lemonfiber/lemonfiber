@@ -17,6 +17,13 @@
         "null"
       ]
     },
+    "not_backed_up": {
+      "description": "The host paths of those the capture does not hold, because no file was there to\ncopy.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "project": {
       "description": "The project lemonfiber would manage, where exactly one could be adopted.",
       "type": [
@@ -51,6 +58,7 @@
     "stance",
     "upgrades",
     "back_up",
+    "not_backed_up",
     "rehearsed"
   ]
 }
