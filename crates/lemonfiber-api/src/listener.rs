@@ -28,7 +28,7 @@ use crate::routing::{Commanding, Rehearsable};
 use crate::serve::{carrying, SENTENCE};
 
 /// The most bytes of a request's body that are read.
-const LARGEST: usize = 64 * 1024;
+const LARGEST: usize = crate::metrics_query::LARGEST;
 
 /// How many of each door's requests are carried out at once; one more waits its turn within
 /// its own time.
