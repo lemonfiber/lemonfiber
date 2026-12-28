@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_manifest::container::IdVariables;
 
-use super::document::is_a_source;
+use super::document::{entries, is_a_source};
 
 /// The user and group each directory a service of the document `text` mounts from the
 /// configuration or mount tree belongs to, by the directory as the engine is handed it:
@@ -16,14 +16,13 @@ pub(crate) fn belonging(
     otherwise: (u32, u32),
     named: &BTreeMap<String, IdVariables>,
 ) -> BTreeMap<String, (u32, u32)> {
-    let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
+    let entries: BTreeMap<String, serde_json::Value> = entries(text).into_iter().collect();
     holders(text)
         .into_iter()
         .map(|(source, service)| {
-            let entry = document
-                .get("services")
-                .and_then(|services| services.get(service.as_str()));
-            let runs = entry.and_then(|entry| runs_as(entry, named.get(&service)));
+            let runs = entries
+                .get(&service)
+                .and_then(|entry| runs_as(entry, named.get(&service)));
             (source, runs.unwrap_or(otherwise))
         })
         .collect()
@@ -35,15 +34,8 @@ pub(crate) fn belonging(
 /// none writes.
 pub(crate) fn holders(text: &str) -> BTreeMap<String, String> {
     let mut mounts: BTreeMap<String, Vec<(String, bool)>> = BTreeMap::new();
-    let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
-    let services = document
-        .get("services")
-        .and_then(serde_norway::Value::as_mapping);
-    for (name, entry) in services.into_iter().flatten() {
-        let service = name.as_str().unwrap_or_default();
-        let volumes = entry
-            .get("volumes")
-            .and_then(serde_norway::Value::as_sequence);
+    for (service, entry) in entries(text) {
+        let volumes = entry.get("volumes").and_then(serde_json::Value::as_array);
         for volume in volumes.into_iter().flatten().filter_map(|one| one.as_str()) {
             let mut parts = volume.split(':');
             let source = parts.next().unwrap_or_default();
@@ -52,7 +44,7 @@ pub(crate) fn holders(text: &str) -> BTreeMap<String, String> {
                 mounts
                     .entry(source.replace("$$", "$"))
                     .or_default()
-                    .push((service.to_owned(), writes));
+                    .push((service.clone(), writes));
             }
         }
     }
@@ -70,7 +62,7 @@ pub(crate) fn holders(text: &str) -> BTreeMap<String, String> {
 
 /// The user and group the service whose entry is `entry` runs as, where the entry says: its
 /// container's user, or the pair its image is handed in `variables`.
-fn runs_as(entry: &serde_norway::Value, variables: Option<&IdVariables>) -> Option<(u32, u32)> {
+fn runs_as(entry: &serde_json::Value, variables: Option<&IdVariables>) -> Option<(u32, u32)> {
     let id = |text: &str| text.parse::<u32>().ok();
     let held = |key: &str| id(entry.get("environment")?.get(key)?.as_str()?);
     entry.get("user").map_or_else(
