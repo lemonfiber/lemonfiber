@@ -241,18 +241,32 @@ async fn removed(
         };
         kept_out.map_err(|why| format!("{}: {why}", member.name))?;
         if out == Out::Gone {
-            said.push(Noted {
-                target: member.name.clone(),
-                because: format!(
-                    "they were not in the household any more when the update was undone, and \
-                     the data that came back holds their account, so it is switched off: \
-                     remove them with lemonfiber remove, or switch it on again in {}",
-                    would.plugin
-                ),
-            });
+            said.push(switched_off(member, &would.plugin));
         }
     }
     Ok(said)
+}
+
+/// What is said of `member`, whose account in `plugin` is switched off since nothing says why
+/// they had left, with the one step that switches it on again.
+fn switched_off(member: &Member, plugin: &str) -> Noted {
+    let name = &member.name;
+    let again = if member.access.administrator {
+        format!("switch it on again in {plugin}, since they administer it")
+    } else {
+        format!(
+            "run lemonfiber reissue {name} to switch it on again with everything in it, and \
+             they choose a new password"
+        )
+    };
+    Noted {
+        target: name.clone(),
+        because: format!(
+            "they were not in the household any more when the update was undone, and the data \
+             that came back holds their account, so it is switched off. Where that is a mistake, \
+             {again}"
+        ),
+    }
 }
 
 /// The service that holds the accounts, once it answers, with who it holds; nothing where it

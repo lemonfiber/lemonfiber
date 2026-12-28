@@ -289,9 +289,24 @@ async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
         assert_eq!(came, Ok(()));
         let targets: Vec<&str> = out.said.iter().map(|one| one.target.as_str()).collect();
         assert_eq!(targets, said);
+        assert!(out
+            .said
+            .iter()
+            .all(|one| one.because.contains("lemonfiber reissue Ada")));
         assert_eq!(media::asked_about(&http.requests(), "suspend"), suspended);
         assert!(media::asked_about(&http.requests(), "withdraw").is_empty());
     }
+}
+
+/// Whoever administers the media server is switched on again there, where no invitation of
+/// lemonfiber's reaches them.
+#[test]
+fn an_administrator_switched_off_is_switched_on_again_in_the_media_server() {
+    let mut bob = media::member("c9d5", "Bob", true);
+    bob.access.administrator = true;
+    let said = super::switched_off(&bob, "jellyfin").because;
+    assert!(said.contains("switch it on again in jellyfin"), "{said}");
+    assert!(!said.contains("reissue"), "{said}");
 }
 
 /// An overlay publishing the media server or putting it on the host's network is read with
