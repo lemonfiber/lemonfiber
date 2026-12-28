@@ -317,14 +317,18 @@ async fn when_a_file_was_written_is_what_the_platform_says() {
 }
 
 /// A claim that cannot be written is not one somebody else holds: a directory that cannot
-/// be made and a name no file can have each answer with what the platform said.
+/// be made, a name no file can have and no name at all each answer with what the platform said.
 #[tokio::test]
 async fn a_claim_that_cannot_be_written_is_a_fault_and_not_a_claim_held() {
     let dir = scratch();
     let file = dir.join("a-file");
     assert!(std::fs::write(&file, "not a directory").is_ok());
 
-    for path in [file.join("lifecycle.lock"), dir.join("a".repeat(300))] {
+    for path in [
+        file.join("lifecycle.lock"),
+        dir.join("a".repeat(300)),
+        std::path::PathBuf::new(),
+    ] {
         let refused = Disk.claim(&path, "held").await.err();
         assert!(
             refused.is_some_and(|fault| !fault.message.is_empty()),
