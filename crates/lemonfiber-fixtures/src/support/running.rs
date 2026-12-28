@@ -209,6 +209,8 @@ pub struct Keyed {
     after: Option<String>,
     /// The answers that take precedence once `after` has been seen.
     then: Vec<(String, Result<Output, Failure>)>,
+    /// The word no call carrying it is ever answered for.
+    hanging: Option<String>,
     seen: Mutex<Vec<Vec<String>>>,
 }
 
@@ -259,6 +261,19 @@ impl Keyed {
         Arc::new(keyed)
     }
 
+    /// A runner that never answers a call carrying `word`, answers each other call carrying
+    /// every word of a key its own way, and everything else alike.
+    #[must_use]
+    pub fn hanging_on(
+        word: &str,
+        answers: Vec<(&str, Result<Output, Failure>)>,
+        otherwise: Result<Output, Failure>,
+    ) -> Arc<Self> {
+        let mut keyed = Self::built(answers, Some(otherwise), Matching::Words);
+        keyed.hanging = Some(word.to_owned());
+        Arc::new(keyed)
+    }
+
     /// Whether any call it was handed contained this word.
     #[must_use]
     pub fn ran(&self, word: &str) -> bool {
@@ -287,6 +302,7 @@ impl Keyed {
             matching,
             after: None,
             then: Vec::new(),
+            hanging: None,
             seen: Mutex::new(Vec::new()),
         }
     }
@@ -319,7 +335,17 @@ impl Keyed {
 #[async_trait]
 impl Runner for Keyed {
     async fn run(&self, argv: &[String]) -> Result<Output, Failure> {
+        held(self, argv).await;
         keyed_run(self, argv)
+    }
+}
+
+/// Waits for good where `argv` is a call nothing answers, noting it first.
+async fn held(fake: &Keyed, argv: &[String]) {
+    let hangs = |word: &String| argv.contains(word);
+    if fake.hanging.as_ref().is_some_and(hangs) {
+        crate::noted(&fake.seen, argv.to_vec());
+        std::future::pending::<()>().await;
     }
 }
 

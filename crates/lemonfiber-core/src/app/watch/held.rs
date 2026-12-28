@@ -10,7 +10,7 @@ use tokio::runtime::Handle;
 
 use crate::config::store::Failure;
 use crate::error::{Diagnose as _, Problem};
-use crate::model::{Outside, Unstopped};
+use crate::model::{Unguarded, Unstopped};
 use crate::ports::docker::{Container, Lifecycle};
 use crate::stack::compose::Action;
 
@@ -114,7 +114,7 @@ impl<'a> Held<'a> {
             outside: beside
                 .iter()
                 .filter(|one| lies_on(one, lost))
-                .map(|one| Outside {
+                .map(|one| Unguarded {
                     service: one.service.clone(),
                     command: stopping(ctx, one),
                 })
@@ -160,7 +160,7 @@ pub(super) struct Halt {
     /// Each service that was left running, with why.
     pub(super) unstopped: Vec<Unstopped>,
     /// Each service outside the forms that still mounts what was lost.
-    pub(super) outside: Vec<Outside>,
+    pub(super) outside: Vec<Unguarded>,
 }
 
 /// The services of `containers`, without each that is among `unstopped`.
