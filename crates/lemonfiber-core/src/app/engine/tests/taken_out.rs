@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use crate::app::Ctx;
 use crate::docker::Condition;
+use crate::error::codes::life::NEVER_SETTLED;
 use crate::model::LifecycleReport;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::stack::compose::Action;
@@ -79,4 +80,44 @@ async fn a_start_that_falls_short_does_not_report_a_part_taken_out_of_its_form()
     let report = started.unwrap_or_else(|why| unreachable!("the start answers: {why:?}"));
     assert_eq!(report.condition, Some(Condition::Active));
     assert!(!names_one(&report, &taken_out), "{:?}", report.services);
+}
+
+/// A part taken out of its form that is started by its own name is waited for and reported,
+/// as any other service is.
+#[tokio::test]
+async fn a_part_taken_out_of_its_form_and_started_by_name_is_waited_for() {
+    let (ctx, _) = chosen_over("named");
+    let prowlarr = vec!["prowlarr".to_owned()];
+    let before = crate::app::Containers::default();
+
+    let waited = super::super::lifecycle(&ctx, &[], &Action::Start(prowlarr.clone())).await;
+    let short = crate::app::started(&ctx, &[], &prowlarr, (Some(1), &before)).await;
+
+    assert_eq!(waited.err().map(|why| why.code), Some(NEVER_SETTLED));
+    assert!(
+        short
+            .as_ref()
+            .is_ok_and(|report| names_one(report, &prowlarr)),
+        "{short:?}"
+    );
+}
+
+/// A service started by name does not wait on another that is stopped, which it does not start.
+#[tokio::test]
+async fn a_service_started_by_name_does_not_wait_on_one_that_is_stopped() {
+    let (mut ctx, _) = chosen_over("beside-stopped");
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["nzbhydra2"], Lifecycle::Running, Health::Healthy).alongside(
+            Reporting::holding(&["sonarr"], Lifecycle::Exited, Health::None),
+        ),
+    );
+
+    let started =
+        super::super::lifecycle(&ctx, &[], &Action::Start(vec!["nzbhydra2".to_owned()])).await;
+
+    assert_eq!(
+        started.as_ref().map(|report| report.condition).ok(),
+        Some(Some(Condition::Partial)),
+        "{started:?}"
+    );
 }

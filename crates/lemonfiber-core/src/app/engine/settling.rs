@@ -37,10 +37,9 @@ const POLL: std::time::Duration = std::time::Duration::from_millis(500);
 /// that is the moment this begins — so without it the operator meets minutes of
 /// silence exactly where they have most reason to think the command has hung.
 ///
-/// A service the start did not address that has no container is not waited for: nothing
-/// is going to start it. Nor is one of `held`, held back until the operator gives what it
-/// needs to start, which the start does not start, nor a part a choice of filler took out of
-/// its form, whose stopped container the engine keeps.
+/// A service the start did not address that has no container, or a stopped one, is not waited
+/// for: nothing is going to start it. Nor is one of `held`, held back until the operator gives
+/// what it needs to start, which the start does not start.
 async fn settle(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -70,13 +69,16 @@ async fn settle(
                 &super::halted::load(ctx),
                 ctx.settings.supported(),
             ),
-            (held, &beside.replaced),
+            (addressed, held, &beside.replaced),
         );
 
         let waiting: Vec<String> = unsettled(&services)
             .into_iter()
             .filter(|service| {
-                service.state != crate::docker::State::Absent || addressed.contains(&service.id)
+                !matches!(
+                    service.state,
+                    crate::docker::State::Absent | crate::docker::State::Stopped
+                ) || addressed.contains(&service.id)
             })
             .filter(|service| !held.iter().any(|one| one.service == service.id))
             .filter(|service| !halted.contains(&service.id))
@@ -113,16 +115,16 @@ async fn settle(
     }
 }
 
-/// `services` without each of `replaced`, which a choice of filler took out of its form, and
-/// without each of `held` the engine holds no container for: it was not started, and is named
-/// among what waits rather than as a service that fell short.
+/// `services` without each of `replaced`, which a choice of filler took out of its form, but
+/// for one `addressed` by name, and without each of `held` the engine holds no container for:
+/// it was not started, and is named among what waits rather than as a service that fell short.
 fn started_here(
     services: Vec<Service>,
-    (held, replaced): (&[Waiting], &BTreeSet<String>),
+    (addressed, held, replaced): (&[String], &[Waiting], &BTreeSet<String>),
 ) -> Vec<Service> {
     services
         .into_iter()
-        .filter(|service| !replaced.contains(&service.id))
+        .filter(|service| addressed.contains(&service.id) || !replaced.contains(&service.id))
         .filter(|service| {
             service.state != crate::docker::State::Absent
                 || !held.iter().any(|one| one.service == service.id)
@@ -341,6 +343,7 @@ pub(crate) async fn fell_short_into(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     report: &mut LifecycleReport,
+    addressed: &[String],
 ) {
     let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
         return;
@@ -356,7 +359,7 @@ pub(crate) async fn fell_short_into(
             &super::halted::load(ctx),
             ctx.settings.supported(),
         ),
-        (&report.waiting, &beside.replaced),
+        (addressed, &report.waiting, &beside.replaced),
     );
     report.condition = Some(condition(&read));
     report.services = read;
