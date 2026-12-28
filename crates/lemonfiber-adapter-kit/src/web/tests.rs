@@ -181,19 +181,17 @@ async fn nothing_listening_within_a_deadline_never_connected() {
 
 const BODY: &str = r#"{"Name":"admin"}"#;
 
-#[tokio::test]
-async fn a_body_is_sent_as_it_was_written() {
-    let Ok(listener) = TcpListener::bind("127.0.0.1:0").await else {
-        return;
-    };
-    let address = listener.local_addr().ok();
+/// A listener's address, and what it hears up to and with `last`, answered with a 204.
+async fn hearing(last: &'static [u8]) -> Option<(String, tokio::task::JoinHandle<Vec<u8>>)> {
+    let listener = TcpListener::bind("127.0.0.1:0").await.ok()?;
+    let address = listener.local_addr().ok()?;
     let heard = tokio::spawn(async move {
-        let Ok((mut stream, _)) = listener.accept().await else {
-            return String::new();
-        };
         let mut heard = Vec::new();
+        let Ok((mut stream, _)) = listener.accept().await else {
+            return heard;
+        };
         let mut chunk = [0_u8; 1024];
-        while !heard.ends_with(BODY.as_bytes()) {
+        while !heard.ends_with(last) {
             match stream.read(&mut chunk).await {
                 Ok(0) | Err(_) => break,
                 Ok(read) => heard.extend_from_slice(chunk.get(..read).unwrap_or_default()),
@@ -202,27 +200,52 @@ async fn a_body_is_sent_as_it_was_written() {
         let _ = stream
             .write_all(b"HTTP/1.1 204 No Content\r\ncontent-length: 0\r\n\r\n")
             .await;
-        String::from_utf8_lossy(&heard).into_owned()
+        heard
     });
-    let sent = match (address, Web::new()) {
-        (Some(address), Ok(web)) => web
-            .send(&Request {
-                method: Method::Post,
-                url: format!("http://{address}/Startup/User"),
-                headers: vec![("Content-Type".to_owned(), "application/json".to_owned())],
-                body: Some(BODY.to_owned()),
-                pinned: None,
-                deadline: None,
-            })
-            .await
-            .ok()
-            .map(|answer| answer.status),
-        _ => None,
+    Some((format!("http://{address}/Startup/User"), heard))
+}
+
+/// A request to `url` posting [`BODY`].
+fn posting(url: String) -> Request {
+    Request {
+        method: Method::Post,
+        url,
+        headers: vec![("Content-Type".to_owned(), "application/json".to_owned())],
+        body: Some(BODY.to_owned()),
+        pinned: None,
+        deadline: None,
+    }
+}
+
+#[tokio::test]
+async fn a_body_is_sent_as_it_was_written() {
+    let (Some((url, heard)), Ok(web)) = (hearing(BODY.as_bytes()).await, Web::new()) else {
+        unreachable!("a listener on the loopback interface and a client are to be had");
     };
-    let heard = heard.await.unwrap_or_default();
-    assert_eq!(sent, Some(204));
+
+    let sent = web.send(&posting(url)).await;
+
+    let heard = String::from_utf8_lossy(&heard.await.unwrap_or_default()).into_owned();
+    assert_eq!(sent.ok().map(|answer| answer.status), Some(204));
     assert!(heard.starts_with("POST /Startup/User"), "{heard}");
     assert!(heard.ends_with(BODY), "{heard}");
+}
+
+/// Octets that are no text.
+const OCTETS: &[u8] = &[0, 159, 146, 150, 255];
+
+#[tokio::test]
+async fn octets_are_sent_as_they_are_in_place_of_the_body() {
+    let (Some((url, heard)), Ok(web)) = (hearing(OCTETS).await, Web::new()) else {
+        unreachable!("a listener on the loopback interface and a client are to be had");
+    };
+
+    let sent = web.send_octets(&posting(url), OCTETS).await;
+
+    let heard = heard.await.unwrap_or_default();
+    assert_eq!(sent.ok().map(|answer| answer.status), Some(204));
+    assert!(heard.ends_with(OCTETS), "{heard:?}");
+    assert!(!String::from_utf8_lossy(&heard).contains(BODY), "{heard:?}");
 }
 
 #[test]
@@ -250,7 +273,11 @@ fn every_method_is_sent_as_itself() {
 async fn a_text_answer_past_the_bound_is_no_answer_at_all() {
     let url = answering("HTTP/1.1 200 OK\r\ncontent-length: 10\r\n\r\n0123456789").await;
     let read = match (url, Web::new()) {
-        (Some(url), Ok(web)) => Some(read_as_text(&web.client, &asking(url), 4).await.is_err()),
+        (Some(url), Ok(web)) => Some(
+            read_as_text(&web.client, &asking(url), None, 4)
+                .await
+                .is_err(),
+        ),
         _ => None,
     };
     assert_eq!(read, Some(true));

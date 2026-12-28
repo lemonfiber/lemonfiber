@@ -141,21 +141,33 @@ fn with_tls(tls: Option<ClientConfig>) -> reqwest::ClientBuilder {
 #[async_trait]
 impl Http for Web {
     async fn send(&self, request: &Request) -> Result<Response, Unreachable> {
-        read_as_text(&self.client_for(request), request, BODY_LIMIT).await
+        read_as_text(&self.client_for(request), request, None, BODY_LIMIT).await
+    }
+
+    async fn send_octets(&self, request: &Request, octets: &[u8]) -> Result<Response, Unreachable> {
+        read_as_text(&self.client_for(request), request, Some(octets), BODY_LIMIT).await
     }
 
     async fn fetch(&self, request: &Request, most: usize) -> Result<Fetched, Unreachable> {
-        sent(&self.client_for(request), request, most.min(BODY_LIMIT)).await
+        sent(
+            &self.client_for(request),
+            request,
+            None,
+            most.min(BODY_LIMIT),
+        )
+        .await
     }
 }
 
-/// What `request` was answered, read as text, refused where it is larger than `most`.
+/// What `request`, carrying `octets` in place of its own body where there are any, was
+/// answered, read as text, refused where it is larger than `most`.
 async fn read_as_text(
     client: &reqwest::Client,
     request: &Request,
+    octets: Option<&[u8]>,
     most: usize,
 ) -> Result<Response, Unreachable> {
-    let fetched = sent(client, request, most).await?;
+    let fetched = sent(client, request, octets, most).await?;
     let Some(bytes) = fetched.bytes else {
         return Err(Unreachable::once(
             &request.url,
@@ -169,10 +181,12 @@ async fn read_as_text(
     })
 }
 
-/// What `request` was answered: its status, headers and up to `most` bytes of its body.
+/// What `request`, carrying `octets` in place of its own body where there are any, was
+/// answered: its status, headers and up to `most` bytes of its body.
 async fn sent(
     client: &reqwest::Client,
     request: &Request,
+    octets: Option<&[u8]>,
     most: usize,
 ) -> Result<Fetched, Unreachable> {
     let unreached = |why: reqwest::Error| unanswered(request, !why.is_connect(), why);
@@ -180,8 +194,9 @@ async fn sent(
     for (name, value) in &request.headers {
         built = built.header(name, value);
     }
-    if let Some(body) = &request.body {
-        built = built.body(body.clone());
+    let text = request.body.as_deref().map(str::as_bytes);
+    if let Some(body) = octets.or(text) {
+        built = built.body(body.to_vec());
     }
     if let Some(deadline) = request.deadline {
         built = built.timeout(deadline);
