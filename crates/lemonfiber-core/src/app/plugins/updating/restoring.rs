@@ -41,6 +41,7 @@ pub(super) async fn restored(
         && super::super::planned::writes(ctx, was, stack, None)
             .and_then(|planned| carry_out(ctx, &was.plugin, stamp, &planned))
             .is_ok();
+    crate::settings::before::discarded(ctx, was);
     let running = placed && startable && proving::up(ctx, was, stack, &held).await.is_none();
     Restored {
         version: was.version.clone(),

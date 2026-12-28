@@ -15,7 +15,7 @@ use lemonfiber_core::ports::docker::Engine;
 use lemonfiber_core::ports::filesystem::{FsKind, StorageFacts};
 use lemonfiber_core::ports::process::Runner;
 use lemonfiber_core::space::Room;
-use lemonfiber_core::update::run::Asked;
+use lemonfiber_core::update::run::{Asked, Underway};
 use lemonfiber_core::update::State;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::pulled::Pulled;
@@ -101,6 +101,23 @@ async fn a_pin_older_than_what_is_running_is_reported_and_never_attempted() {
     });
     assert_eq!(read, Some((Some(true), 0)));
     assert!(machine.started().is_empty(), "a refused step was taken");
+}
+
+/// A step no run takes stops nothing, so nothing is said to stop.
+#[tokio::test]
+async fn a_step_that_is_refused_is_not_said_to_stop_anything() {
+    let machine = super::running(Machine::coming(Coming::Answering), &["jellyfin"]);
+    let archive = Kept::writing(true);
+    let context = ctx(&machine, behind(&[("sonarr", "9.0.0")]), &archive);
+
+    let report = reported(dispatch(asking(false, Waiting::Never), &context).await);
+
+    assert!(
+        report
+            .as_ref()
+            .is_some_and(|report| report.interrupts.is_empty() && !report.backs_up),
+        "{report:?}"
+    );
 }
 
 /// Where the engine says it keeps the images it pulls.
@@ -207,7 +224,7 @@ async fn a_run_answering_another_offer_is_refused_before_anything_stops() {
         approved: Vec::new(),
         service: None,
         confirm: true,
-        wait: Waiting::Never,
+        underway: Underway::Unsaid,
         offer: Some("another".to_owned()),
     });
 

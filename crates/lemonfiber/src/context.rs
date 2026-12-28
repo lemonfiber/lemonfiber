@@ -105,7 +105,7 @@ pub(crate) async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bo
     };
     ctx.filed().await;
     ctx.settings = read_settings(Some(&ctx));
-    ctx
+    ctx.surrounded_by(surroundings(here().as_ref()))
 }
 
 /// This operator's home directory, where the platform will say.
@@ -156,9 +156,8 @@ fn manager(runner: &Arc<dyn Runner>) -> Arc<dyn Host> {
 /// `run` reads hold for each name a setting or a secret was read into, and nothing for
 /// those names where there is no run to read them for yet.
 ///
-/// Read fresh rather than passed around, because setup writes the file mid-run:
-/// the settings this process started with predate what it just applied, and
-/// starting the stack against the stale set would run the wrong thing.
+/// What a run starts from. Every command it carries out reads them again as it begins,
+/// from the same [`surroundings`].
 pub(crate) fn read_settings(run: Option<&Ctx>) -> Settings {
     settings_at(run, here().as_ref())
 }
@@ -166,17 +165,20 @@ pub(crate) fn read_settings(run: Option<&Ctx>) -> Settings {
 /// The settings kept beneath `paths`, the run's own records laid over the file's where
 /// `run` is given: what a run that has just written its settings there reads them back from.
 pub(crate) fn settings_at(run: Option<&Ctx>, paths: Option<&Paths>) -> Settings {
-    Settings::read(
-        run,
-        &Surroundings {
-            paths: paths.cloned(),
-            program: std::env::current_exe().ok(),
-            home: home_directory(),
-            docker: lemonfiber_adapters::docker_target(),
-            host_locale: std::env::var(lemonfiber_core::locale::HOST).ok(),
-            mounts: std::fs::read_to_string(MOUNT_TABLE).ok(),
-        },
-    )
+    Settings::read(run, &surroundings(paths))
+}
+
+/// What only this program knows about where it runs, with lemonfiber's own files kept
+/// beneath `paths`.
+fn surroundings(paths: Option<&Paths>) -> Surroundings {
+    Surroundings {
+        paths: paths.cloned(),
+        program: std::env::current_exe().ok(),
+        home: home_directory(),
+        docker: lemonfiber_adapters::docker_target(),
+        host_locale: std::env::var(lemonfiber_core::locale::HOST).ok(),
+        mounts: std::fs::read_to_string(MOUNT_TABLE).ok(),
+    }
 }
 
 /// Record that a word has been gone and found out about.

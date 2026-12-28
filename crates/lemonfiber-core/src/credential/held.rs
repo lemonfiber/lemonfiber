@@ -295,6 +295,16 @@ pub(crate) struct Account {
     pub(crate) holds: &'static str,
 }
 
+/// Whether `value` is the name of an account lemonfiber sets up on one of the stack's own
+/// services.
+#[must_use]
+pub(crate) fn names_an_account(value: &str) -> bool {
+    ApiKind::ALL
+        .into_iter()
+        .filter_map(account)
+        .any(|account| account.username == value)
+}
+
 /// The account lemonfiber sets up on the stack's own service answering in `kind`, where
 /// it sets one up.
 #[must_use]

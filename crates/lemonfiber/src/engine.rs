@@ -5,7 +5,9 @@
 
 use std::process::ExitCode;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, InstallsAgreed, Outcome, ReadingLogs, Waiting};
+use lemonfiber_core::app::{
+    dispatch, Command, Ctx, InstallsAgreed, Outcome, ReadingLogs, Unfinished, Waiting,
+};
 use lemonfiber_core::logs::Line;
 use lemonfiber_core::model::kind::{Kind, LOG, PULL, START};
 use lemonfiber_core::model::Envelope;
@@ -172,14 +174,7 @@ pub(crate) async fn settle(
     wait: bool,
     yes: bool,
 ) -> Choice {
-    let asked = Command::InFlight {
-        forms: forms.to_vec(),
-        services: services.to_vec(),
-    };
-    let active = match dispatch(asked, ctx).await {
-        Ok(Outcome::InFlight(report)) => report.downloads,
-        Ok(_) | Err(_) => Vec::new(),
-    };
+    let active = coming_down(ctx, forms, services).await;
     if active.is_empty() {
         return Choice::Stop;
     }
@@ -188,6 +183,52 @@ pub(crate) async fn settle(
     match asking(wait, yes, Console.interactive()) {
         Asking::Settled(choice) => choice,
         Asking::Ask => answered(&Keyboard.ask(ASK_TO_WAIT)),
+    }
+}
+
+/// What is coming down in what `forms` hold or in `services`; nothing where it cannot be
+/// read.
+async fn coming_down(ctx: &Ctx, forms: &[String], services: &[String]) -> Vec<Unfinished> {
+    let asked = Command::InFlight {
+        forms: forms.to_vec(),
+        services: services.to_vec(),
+    };
+    match dispatch(asked, ctx).await {
+        Ok(Outcome::InFlight(report)) => report.downloads,
+        Ok(_) | Err(_) => Vec::new(),
+    }
+}
+
+/// Name each download the install, the update or the start `outcome` read would interrupt,
+/// before the offer it is agreed to.
+pub(crate) async fn name_interrupted(ctx: &Ctx, outcome: &Outcome) {
+    name_coming_down(ctx, started_again(outcome)).await;
+}
+
+/// Name each download coming down in `services`, which are about to start again: nothing where
+/// there are none.
+pub(crate) async fn name_coming_down(ctx: &Ctx, services: &[String]) {
+    if services.is_empty() {
+        return;
+    }
+    let active = coming_down(ctx, &[], services).await;
+    if !active.is_empty() {
+        interrupting(&active).print();
+    }
+}
+
+/// The services the install, the update or the start `outcome` read would start again; none
+/// where it acted or is none of them.
+fn started_again(outcome: &Outcome) -> &[String] {
+    let report = match outcome {
+        Outcome::Plugins(report) => report,
+        Outcome::Lifecycle(report) => return &report.restarts,
+        _ => return &[],
+    };
+    let updating = report.update.as_deref().map(|one| &one.install);
+    match report.install.as_deref().or(updating) {
+        Some(one) if !one.recorded && one.reversed.is_none() => &one.restarts,
+        _ => &[],
     }
 }
 
@@ -213,6 +254,9 @@ pub(crate) async fn start(
     };
     match dispatch(command, ctx).await {
         Ok(outcome) => {
+            if !json {
+                name_interrupted(ctx, &outcome).await;
+            }
             render(&outcome, json);
             settled(&outcome)
         }

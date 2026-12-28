@@ -55,6 +55,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
             fences::valued(setting, value)?;
             fences::timed(&scheduled, setting, value)?;
             fences::opens(&readers, setting, value)?;
+            fences::answers(&readers, setting, value)?;
         }
     }
     let changing: BTreeMap<&str, Option<&str>> = asked
@@ -88,7 +89,9 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     let overwrites = writing::regenerated(ctx, &manifest, &register, &chosen, &after)?;
     let waiting = super::run::waiting_after(ctx, &manifest, installed, &changing);
     let (starts, deferred) = starting(ctx, (&manifest, installed), &regenerates, &waiting).await;
-    let restarts = restarting::running(ctx, &unstarted(&regenerates, &starts)).await;
+    let restarts = restarting::running(ctx, &unstarted(&regenerates, &starts))
+        .await
+        .unwrap_or_default();
     let standing = offer(&settings, &regenerates, &restarts, &starts);
     let mut change = SettingChange {
         settings,
@@ -201,7 +204,7 @@ async fn written(
         crate::automations::turned_off(ctx)?;
     }
     let seeded = if changing.contains_key(crate::plex_link::SETTING) {
-        Box::pin(crate::seed::run::seed(ctx, false)).await.ok()
+        Box::pin(crate::seed::run::seeded(ctx, false)).await.ok()
     } else {
         None
     };
@@ -314,6 +317,9 @@ fn consequence(ctx: &Ctx, readers: &Readers, setting: &str, value: Option<&str>)
     if let Some(openings) = readers.openings.get(setting) {
         let on = value.is_some_and(crate::config::reads_as_on);
         return Some(super::opening::meaning(openings, on));
+    }
+    if readers.answering.contains(setting) {
+        return super::answering::noted(readers, setting, value);
     }
     if setting == crate::plex_link::SETTING {
         return crate::plex_link::consequence(value);

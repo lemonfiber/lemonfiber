@@ -31,7 +31,8 @@ codes! {
         since: "0.1.0",
         meaning: "The tunnel is up and the client could not reach the internet through it. \
             Nothing is leaking, and torrents will not transfer until it can.",
-        remedy: "Confirm the client uses the VPN container's network.",
+        remedy: "Run lemonfiber up, which puts the client back in the VPN's network where it lost \
+            it.",
         household: fault,
     }
     /// Raised when port forwarding was asked for but the provider granted no port.

@@ -14,9 +14,9 @@ pub(in crate::stored) fn roots(paths: &Paths) -> Vec<Root> {
         },
         Root {
             at: paths.data_dir().display().to_string(),
-            what: "What can be made again: the materialised stack, each service's own \
-                   configuration, the archives, the bundles, and what a command this machine \
-                   keeps running has said."
+            what: "The materialised stack, the bundles and what a command this machine keeps \
+                   running has said, which can be made again, and what cannot: each service's \
+                   own files and the backups."
                 .to_owned(),
         },
     ]

@@ -81,6 +81,13 @@
       "description": "Whether it was written down. A rehearsal leaves this false.",
       "type": "boolean"
     },
+    "restarts": {
+      "description": "Each running service that is not one of the plugin's own and that the act stops and\nstarts again, by its id: part of the offer. What is downloading in one is read from\nthe downloads in flight.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "reversed": {
       "description": "What putting the install back came to, where something failed and it was.\n\nThe rollback layer's own report rather than a shape of this verb's: what went\nback, and what did not with the reason each is still standing. Absent on a run\nthat had nothing to put back, which is both a rehearsal and an install that\nheld.",
       "anyOf": [
@@ -148,6 +155,7 @@
     "taking",
     "granting",
     "sharing",
-    "waiting"
+    "waiting",
+    "restarts"
   ]
 }

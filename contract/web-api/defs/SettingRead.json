@@ -38,6 +38,13 @@
       "description": "Its name.",
       "type": "string"
     },
+    "note": {
+      "description": "What the value recorded has its readers do, where that is worth saying: answer at any\naddress, or leave out an entry they cannot read.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "readers": {
       "description": "Each service that reads it.",
       "type": "array",

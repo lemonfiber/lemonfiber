@@ -14,6 +14,7 @@ fn keeping(plugin: &str, setting: &str, was: &str, secret: Option<&str>) -> supe
             needs: lemonfiber_manifest::container::choices::Needs::new(),
             one_of: None,
             description: None,
+            reached_at: false,
         }),
     );
     let mut installed = an_installed(plugin, vec![placed]);

@@ -84,6 +84,7 @@ fn job(name: &str) -> Hosted {
         output: "/records/run.log".into(),
         about: String::new(),
         cadence: Cadence::Minutely,
+        ends: false,
     }
 }
 

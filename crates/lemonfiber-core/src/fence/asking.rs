@@ -9,6 +9,7 @@
 //! with every capability dropped, a read-only root filesystem, no mount and the name the
 //! containers know the host by in its hosts file.
 
+use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
@@ -170,6 +171,23 @@ fn read_gateway(said: &str) -> Option<Gateway> {
         .next()
         .is_none()
         .then_some(Gateway { address, closed })
+}
+
+/// The addresses in the network namespace of the running container `container`, as `image`
+/// answers, run as `fence addresses` joined to it.
+///
+/// # Errors
+///
+/// Why they could not be read.
+pub(crate) async fn within(
+    engine: Engine<'_>,
+    image: &str,
+    container: &str,
+) -> Result<BTreeSet<IpAddr>, String> {
+    let joined = Joined::Namespace(container.to_owned());
+    let what = format!("the addresses in the network of {container}");
+    let said = answered(engine, image, ASKED, (joined, None), &what).await?;
+    Ok(super::kept(&said).into_iter().collect())
 }
 
 /// Whether the engine's containers hold the rules a fence installs, as `image` answers,

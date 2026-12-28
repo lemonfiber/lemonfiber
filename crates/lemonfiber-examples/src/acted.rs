@@ -50,7 +50,7 @@ fn every_action() -> Vec<(&'static str, About, Value)> {
 
 /// Each action about running the stack, its quality, its migration and its removal.
 fn stack() -> Vec<(&'static str, About, Value)> {
-    use About::{Automating, Pulling, Stack};
+    use About::{Automating, Pulling, Stack, Stopped};
     vec![
         ("up", Stack, json!({ "forms": ["library"] })),
         ("down", Stack, json!({ "forms": ["library"] })),
@@ -99,7 +99,7 @@ fn stack() -> Vec<(&'static str, About, Value)> {
         ("migrate-replace", Stack, json!({})),
         ("migrate-import", Stack, json!({ "confirm": true })),
         ("reset", Stack, json!({})),
-        ("forget", Stack, json!({ "confirm": true })),
+        ("forget", Stopped, json!({ "confirm": true })),
         ("uninstall", Stack, json!({ "tier": "services" })),
         ("space", Stack, json!({})),
     ]

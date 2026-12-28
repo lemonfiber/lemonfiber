@@ -17,6 +17,7 @@ use lemonfiber_ports::filesystem::{Eraser, Fault};
 pub struct Erasing {
     refuses: Option<String>,
     asked: Mutex<Vec<PathBuf>>,
+    left: Mutex<Vec<(PathBuf, Vec<PathBuf>)>>,
 }
 
 impl Erasing {
@@ -26,6 +27,7 @@ impl Erasing {
         Arc::new(Self {
             refuses: None,
             asked: Mutex::new(Vec::new()),
+            left: Mutex::new(Vec::new()),
         })
     }
 
@@ -35,6 +37,7 @@ impl Erasing {
         Arc::new(Self {
             refuses: Some(why.to_owned()),
             asked: Mutex::new(Vec::new()),
+            left: Mutex::new(Vec::new()),
         })
     }
 
@@ -46,12 +49,26 @@ impl Erasing {
             .map(|asked| asked.clone())
             .unwrap_or_default()
     }
+
+    /// Every directory it was asked to empty but for what was named, with that.
+    #[must_use]
+    pub fn left_standing(&self) -> Vec<(PathBuf, Vec<PathBuf>)> {
+        self.left
+            .lock()
+            .map(|left| left.clone())
+            .unwrap_or_default()
+    }
 }
 
 #[async_trait]
 impl Eraser for Erasing {
     async fn erase(&self, path: &Path) -> Result<(), Fault> {
         crate::noted(&self.asked, path.to_path_buf());
+        refusal(self.refuses.as_ref())
+    }
+
+    async fn erase_leaving(&self, path: &Path, leaving: &[PathBuf]) -> Result<(), Fault> {
+        crate::noted(&self.left, (path.to_path_buf(), leaving.to_vec()));
         refusal(self.refuses.as_ref())
     }
 }

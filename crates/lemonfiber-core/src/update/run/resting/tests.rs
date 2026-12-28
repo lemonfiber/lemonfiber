@@ -3,9 +3,11 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
+use lemonfiber_manifest::Manifest;
 
 use super::{captured, parked, unparked};
 use crate::app::Ctx;
+use crate::error::Problem;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Failure;
 use crate::ports::Narrator;
@@ -30,6 +32,16 @@ fn asked(runner: &Recording) -> Vec<Vec<String>> {
         .into_iter()
         .map(|argv| argv.into_iter().skip(1).collect())
         .collect()
+}
+
+/// What refused the backup of a stack this act holds, on which `ran` ran before.
+async fn not_captured(ctx: &Ctx, manifest: &Manifest, ran: &[&str]) -> Option<Problem> {
+    let ran: BTreeSet<String> = ran.iter().map(|&service| service.to_owned()).collect();
+    let claim = crate::app::engine::claimed(ctx, "update").await.ok()?;
+    captured(ctx, &claim, manifest, &ran)
+        .await
+        .err()
+        .map(|refused| *refused)
 }
 
 /// Only what the project does not declare is stopped apart from it, and it is started again.
@@ -90,9 +102,8 @@ async fn a_refused_backup_starts_the_container_the_stack_does_not_hold_again() {
         unreachable!("the carried stack has a manifest");
     };
 
-    let refused = captured(&ctx, &manifest, &BTreeSet::from(["orphan".to_owned()])).await;
+    let problem = not_captured(&ctx, &manifest, &["orphan"]).await;
 
-    let problem = refused.err();
     assert_eq!(
         problem.as_ref().map(|one| one.code),
         Some(crate::error::codes::update::BACKUP_NOT_MADE)
@@ -121,9 +132,8 @@ async fn a_refused_backup_names_what_does_not_run_again() {
     let Ok(manifest) = crate::test_support::stack().manifest() else {
         unreachable!("the carried stack has a manifest");
     };
-    let ran = BTreeSet::from(["caddy".to_owned(), "gone".to_owned()]);
 
-    let problem = captured(&ctx, &manifest, &ran).await.err();
+    let problem = not_captured(&ctx, &manifest, &["caddy", "gone"]).await;
 
     assert_eq!(
         problem.as_ref().map(|one| one.code),

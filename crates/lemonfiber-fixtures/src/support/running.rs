@@ -38,6 +38,8 @@ pub struct Recording {
     delay: Option<Duration>,
     /// What runs when a call carrying each word arrives, before it is answered.
     hooks: Vec<(String, Hook)>,
+    /// What a call carrying each word is answered with instead.
+    otherwise: Vec<(String, Output)>,
 }
 
 impl Recording {
@@ -50,6 +52,7 @@ impl Recording {
             environments: Mutex::new(Vec::new()),
             delay: None,
             hooks: Vec::new(),
+            otherwise: Vec::new(),
         }
     }
 
@@ -64,6 +67,13 @@ impl Recording {
     #[must_use]
     pub fn on(mut self, word: &str, hook: impl Fn() + Send + Sync + 'static) -> Self {
         self.hooks.push((word.to_owned(), Box::new(hook)));
+        self
+    }
+
+    /// The same runner, answering `output` whenever a call carries `word`.
+    #[must_use]
+    pub fn but(mut self, word: &str, output: Output) -> Self {
+        self.otherwise.push((word.to_owned(), output));
         self
     }
 
@@ -109,7 +119,10 @@ impl Recording {
         if let Some(delay) = self.delay {
             tokio::time::sleep(delay).await;
         }
-        echoed(&self.answer)
+        self.otherwise
+            .iter()
+            .find(|(word, _)| argv.contains(word))
+            .map_or_else(|| echoed(&self.answer), |(_, output)| Ok(output.clone()))
     }
 }
 

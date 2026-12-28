@@ -263,12 +263,14 @@ async fn only_the_first_claim_of_a_path_succeeds() {
     let path_dir = scratch();
     let path = path_dir.join("lifecycle.lock");
 
-    assert!(
-        Disk.claim(&path, "first").await,
+    assert_eq!(
+        Disk.claim(&path, "first").await.ok(),
+        Some(true),
         "nothing was there, so this call created it"
     );
-    assert!(
-        !Disk.claim(&path, "second").await,
+    assert_eq!(
+        Disk.claim(&path, "second").await.ok(),
+        Some(false),
         "it was there, so this call did not"
     );
     assert_eq!(
@@ -285,8 +287,55 @@ async fn a_claim_makes_the_directory_it_needs() {
     let path_dir = scratch();
     let path = path_dir.join("nested").join("lifecycle.lock");
 
-    assert!(Disk.claim(&path, "held").await);
+    assert_eq!(Disk.claim(&path, "held").await.ok(), Some(true));
     assert_eq!(Disk.read(&path).await.as_deref(), Some("held"));
+}
+
+/// A full disk makes the file and refuses what goes in it. The file goes again, so nothing
+/// stands that names nobody.
+#[tokio::test]
+async fn a_claim_whose_contents_do_not_land_leaves_no_file() {
+    let dir = scratch();
+    let path = dir.join("lifecycle.lock");
+    assert!(std::fs::write(&path, "").is_ok());
+    let (full, other_end) = tokio::io::duplex(1);
+    drop(other_end);
+
+    let refused = super::filled(full, &path, "4711\n1\nup").await;
+
+    assert!(refused.is_err_and(|fault| !fault.message.is_empty()));
+    assert!(!path.exists());
+}
+
+#[tokio::test]
+async fn when_a_file_was_written_is_what_the_platform_says() {
+    let dir = scratch();
+    let path = dir.join("lifecycle.lock");
+    assert_eq!(Disk.written_at(&path).await, None);
+    assert!(std::fs::write(&path, "").is_ok());
+    assert!(Disk.written_at(&path).await.is_some());
+}
+
+/// A claim that cannot be written is not one somebody else holds: a directory that cannot
+/// be made, a name no file can have and no name at all each answer with what the platform said.
+#[tokio::test]
+async fn a_claim_that_cannot_be_written_is_a_fault_and_not_a_claim_held() {
+    let dir = scratch();
+    let file = dir.join("a-file");
+    assert!(std::fs::write(&file, "not a directory").is_ok());
+
+    for path in [
+        file.join("lifecycle.lock"),
+        dir.join("a".repeat(300)),
+        std::path::PathBuf::new(),
+    ] {
+        let refused = Disk.claim(&path, "held").await.err();
+        assert!(
+            refused.is_some_and(|fault| !fault.message.is_empty()),
+            "{}",
+            path.display()
+        );
+    }
 }
 
 /// A container's own directory, holding a plain key file, and a secret beside it that
@@ -559,4 +608,52 @@ async fn a_record_is_replaced_whole_and_never_written_in_place() {
     assert_eq!(Disk.read(&record).await.as_deref(), Some("after"));
     assert!(!dir.join("state").join("record.json.writing").exists());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What is named stays with everything in it, at whatever depth, and nothing beside it does.
+#[tokio::test]
+async fn a_tree_is_emptied_but_for_what_is_named_in_it() {
+    let dir = scratch();
+    let kept = dir.join("deep/backups");
+    let lock = dir.join("held.lock");
+    for directory in ["deep/backups/older", "deep/beside", "stack/config"] {
+        assert!(std::fs::create_dir_all(dir.join(directory)).is_ok());
+    }
+    for file in [
+        "deep/backups/one",
+        "deep/backups/older/two",
+        "deep/beside/three",
+        "deep/four",
+        "stack/config/five",
+        "held.lock",
+    ] {
+        assert!(Disk.touch(&dir.join(file)).await.is_ok());
+    }
+
+    let emptied = Disk
+        .erase_leaving(&dir, &[kept.clone(), lock.clone()])
+        .await;
+
+    assert!(emptied.is_ok(), "{emptied:?}");
+    assert!(kept.join("one").exists() && kept.join("older/two").exists());
+    assert!(lock.exists());
+    for gone in ["deep/beside", "deep/four", "stack"] {
+        assert!(!dir.join(gone).exists(), "{gone}");
+    }
+    let absent = Disk
+        .erase_leaving(&dir.join("never-there"), std::slice::from_ref(&kept))
+        .await;
+    assert!(absent.is_ok(), "{absent:?}");
+}
+
+/// Where something will not go the platform says so, and so does one that is no directory.
+#[tokio::test]
+async fn a_tree_that_cannot_be_read_through_is_refused() {
+    let dir = scratch();
+    let file = dir.join("not-a-directory");
+    assert!(Disk.touch(&file).await.is_ok());
+
+    let refused = Disk.erase_leaving(&file, &[file.join("kept")]).await;
+
+    assert!(refused.is_err());
 }

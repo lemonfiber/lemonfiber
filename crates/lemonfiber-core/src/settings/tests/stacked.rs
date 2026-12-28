@@ -392,6 +392,7 @@ fn keeping(plugin: &str, was: &str) -> crate::plugin::Installed {
             needs: lemonfiber_manifest::container::choices::Needs::new(),
             one_of: None,
             description: None,
+            reached_at: false,
         }),
     );
     let mut installed = crate::test_support::an_installed(plugin, vec![placed]);
@@ -587,4 +588,18 @@ fn a_rehearsal_after_a_plugins_secrets_were_filed_plans_only_the_stack_and_its_c
         .secrets
         .iter()
         .any(|(name, value, _)| name == "INDEXER_APIKEY" && value == "indexer-key"));
+}
+
+/// Every command files first, one that only reads and one after an uninstall among them, so
+/// filing on a machine that keeps nothing leaves it keeping nothing.
+#[test]
+fn a_machine_that_keeps_no_settings_is_left_without_any() {
+    let (ctx, env) = stacked("kept-nothing", &[]);
+    let _ = std::fs::remove_file(&env);
+    assert!(!env.exists());
+
+    assert!(crate::filed_stack(&ctx).is_ok());
+
+    assert!(!env.exists());
+    assert!(!env.with_file_name(SETTINGS).exists());
 }

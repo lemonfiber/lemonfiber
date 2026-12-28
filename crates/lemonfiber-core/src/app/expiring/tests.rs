@@ -259,8 +259,8 @@ fn what_was_closed_is_counted_and_what_was_missed_is_said_beside_it() {
         closed: 2,
         ..CameTo::default()
     };
-    came_to.missed("the request service would not answer");
-    came_to.missed("the media server would not answer");
+    came_to.missed("the request service would not answer", super::UNLOOKED);
+    came_to.missed("the media server would not answer", super::UNLOOKED);
 
     let said = came_to.said(&a_context().build(), 30);
 
@@ -574,4 +574,94 @@ async fn asks_the_core_keeps_that_cannot_be_read_are_a_wake_missed_and_said_why(
 
     assert!(came_to.missed >= 1);
     assert!(came_to.why.is_some());
+}
+
+/// A look whose settings cannot be read closes nothing, and says why.
+#[tokio::test]
+async fn a_look_whose_settings_cannot_be_read_came_to_nothing() {
+    let held = lemonfiber_fixtures::scratch::Scratch::named("expiring-unread");
+    let paths = crate::config::paths::Paths::rooted(&held.join("config"), &held.join("data"));
+    assert!(std::fs::create_dir_all(paths.env_file()).is_ok());
+    let ctx = a_context()
+        .build()
+        .surrounded_by(crate::config::Surroundings {
+            paths: Some(paths),
+            ..crate::config::Surroundings::default()
+        })
+        .rehearsing();
+
+    let came_to = closing(&ctx, 30, Duration::ZERO).await;
+
+    assert_eq!((came_to.closed, came_to.missed), (0, 1));
+    assert!(came_to
+        .why
+        .is_some_and(|why| why.starts_with("Your settings at")));
+}
+
+/// What the clock keeps of a wake names neither who asked, nor what for, nor a credential.
+#[tokio::test]
+async fn a_wake_that_could_not_close_a_request_is_kept_in_words_that_name_nobody() {
+    let (ctx, _) = install("kept-refused", refusing());
+    assert_eq!(closing(&ctx, 30, Duration::ZERO).await.closed, 0);
+    let (completed, why) = crate::test_support::woke(&ctx, "expiring");
+    assert!(!completed);
+    assert_eq!(why.as_deref(), Some(super::UNCLOSED));
+}
+
+/// A wake with every request looked at is completed, and one that could look at none is
+/// not, unless the stack was stopped on purpose.
+#[tokio::test]
+async fn a_wake_is_completed_where_it_looked_or_was_not_expected_to() {
+    let (looked, _) = install("kept-looked", taken());
+    let _ = closing(&looked, 30, Duration::ZERO).await;
+    assert_eq!(crate::test_support::woke(&looked, "expiring"), (true, None));
+
+    let (down, _) = listing("kept-down", taken(), refusing());
+    let _ = closing(&down, 30, Duration::ZERO).await;
+    assert_eq!(
+        crate::test_support::woke(&down, "expiring"),
+        (false, Some(super::UNLOOKED.to_owned()))
+    );
+
+    let (stopped, _) = listing("kept-stopped", taken(), refusing());
+    let mut returning = crate::autostart::Returning::default();
+    returning.stopped();
+    crate::autostart::run::save(&stopped, &returning);
+    let _ = closing(&stopped, 30, Duration::ZERO).await;
+    assert_eq!(
+        crate::test_support::woke(&stopped, "expiring"),
+        (true, None)
+    );
+}
+
+/// Settings that are gone withdraw no period: the run goes on until they are back and say so.
+#[tokio::test(start_paused = true)]
+async fn a_period_stands_while_the_settings_that_hold_it_are_gone() {
+    let held = lemonfiber_fixtures::scratch::Scratch::named("expiring-gone");
+    let paths = crate::config::paths::Paths::rooted(&held.join("config"), &held.join("data"));
+    assert!(std::fs::create_dir_all(paths.config_dir()).is_ok());
+    assert!(std::fs::write(paths.env_file(), "").is_ok());
+    let ctx = a_context()
+        .settings(Settings {
+            env_file: Some(paths.env_file()),
+            ..Settings::default()
+        })
+        .build()
+        .surrounded_by(crate::config::Surroundings {
+            paths: Some(paths.clone()),
+            ..crate::config::Surroundings::default()
+        });
+    assert!(agreeing(&ctx, Arranged::After(30)).is_ok());
+    let every = Duration::from_secs(60);
+    let mut closing = std::pin::pin!(closing(&ctx, 30, every));
+    assert!(tokio::time::timeout(every / 2, &mut closing).await.is_err());
+
+    let aside = held.join("aside");
+    assert!(std::fs::rename(paths.config_dir(), &aside).is_ok());
+    assert!(tokio::time::timeout(every * 3, &mut closing).await.is_err());
+
+    assert!(std::fs::rename(&aside, paths.config_dir()).is_ok());
+    assert!(agreeing(&ctx, Arranged::After(7)).is_ok());
+    let came_to = tokio::time::timeout(every * 2, closing).await;
+    assert!(came_to.is_ok_and(|came_to| came_to.missed >= 1));
 }

@@ -21,11 +21,14 @@ use std::time::Duration;
 
 use lemonfiber_core::app::{claimed, dispatch, released, Command, Ctx};
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::error::codes::life::UNCLAIMABLE;
 use lemonfiber_core::ports::filesystem::FileSystem;
 use lemonfiber_core::ports::machine::Running;
+use lemonfiber_core::ports::time::Clock;
 use lemonfiber_core::ports::Narrator;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::machine::Living;
+use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::remembering::Remembering;
 
 /// Where a claim would go, given the settings below.
@@ -619,4 +622,162 @@ async fn a_claim_that_changed_while_the_machine_was_asked_is_left_alone() {
         Some(theirs),
         "and its claim was left in place"
     );
+}
+
+/// A claim that names its run by something else than a number names no process to ask about,
+/// so nobody says that run has gone and its claim is not taken.
+#[tokio::test(start_paused = true)]
+async fn a_claim_whose_holder_is_no_number_is_waited_on_and_never_taken() {
+    let files = Arc::new(Remembering::default());
+    let theirs = "somebody\n1\nup";
+    files.put(&lockfile(), theirs);
+    let heard = Arc::new(Heard::default());
+    let everything_gone = Living::saying(&[Some(false)]);
+
+    let refused = claimed(&ctx_asking(&files, &heard, &everything_gone), "down").await;
+
+    assert!(refused.is_err(), "the wait ran out and was refused");
+    assert_eq!(everything_gone.times(), 0, "no process was asked about");
+    assert_eq!(files.at(&lockfile()).as_deref(), Some(theirs));
+}
+
+/// A claim given back between two looks is not one a run left behind: the next look takes
+/// the stack as from a run that finished, and no process is asked about.
+#[tokio::test(start_paused = true)]
+async fn a_claim_given_back_before_it_is_read_is_not_taken_over() {
+    let files = Arc::new(Remembering::default());
+    files.put(&lockfile(), &written(somebody_else(), 1, "up"));
+    files.leave(&lockfile());
+    let heard = Arc::new(Heard::default());
+    let everything_gone = Living::saying(&[Some(false)]);
+    let started = tokio::time::Instant::now();
+
+    let taken = claimed(&ctx_asking(&files, &heard, &everything_gone), "down").await;
+
+    assert!(taken.is_ok(), "the stack was free at the next look");
+    assert_eq!(started.elapsed(), Duration::from_millis(500));
+    assert_eq!(everything_gone.times(), 0, "no process was asked about");
+    let said = heard.said().join(" / ");
+    assert!(said.contains("the other operation finished"), "{said}");
+    assert!(!said.contains("no longer running"), "{said}");
+}
+
+/// An uninstall takes the settings away while another run waits for its turn. That run
+/// was asked for on a machine that had them, so it does not go on as on one that never
+/// did, and it puts nothing back where the configuration was.
+#[tokio::test(start_paused = true)]
+async fn a_run_whose_configuration_went_while_it_waited_says_so_and_does_nothing() {
+    let files = Arc::new(Remembering::default());
+    let settings = lockfile().with_file_name(".env");
+    files.write(&settings, "PUID=1000").await;
+    let removal = claimed(&ctx(&files), "uninstall").await.ok();
+    assert!(removal.is_some());
+
+    let waiting = ctx(&files);
+    let (refused, ()) = tokio::join!(claimed(&waiting, "up"), async {
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        files.remove(&settings).await;
+        if let Some(removal) = removal {
+            released(removal).await;
+        }
+    });
+
+    let refused = refused.err();
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|problem| problem.summary.contains("was removed while this waited")),
+        "{refused:?}"
+    );
+    assert_eq!(files.at(&lockfile()), None, "and it claims nothing");
+}
+
+/// A directory the claim cannot be written to is no other run's doing, so nobody is told
+/// to wait for one: the refusal comes at once, with the directory and what the machine said.
+#[tokio::test(start_paused = true)]
+async fn a_claim_that_cannot_be_written_is_refused_at_once_naming_the_directory() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("unwritable-claim");
+    let directory = scratch.path().join("settings");
+    assert!(std::fs::write(&directory, "a file where a directory belongs").is_ok());
+    let heard = Arc::new(Heard::default());
+    let ctx = lemonfiber_testing::a_context()
+        .settings(Settings {
+            env_file: Some(directory.join(".env")),
+            ..Settings::default()
+        })
+        .build()
+        .with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
+    let began = tokio::time::Instant::now();
+
+    let refused = claimed(&ctx, "up").await.err();
+
+    assert!(began.elapsed() < Duration::from_secs(2));
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(UNCLAIMABLE)
+    );
+    assert!(
+        refused.is_some_and(|problem| problem.summary.contains(&directory.display().to_string()))
+    );
+    assert!(heard.said().is_empty(), "a wait was announced");
+}
+
+/// The claim of a run that has gone, or one taken by force, that will not go away: said at
+/// once rather than looked at for ever.
+#[tokio::test(start_paused = true)]
+async fn a_claim_that_cannot_be_taken_away_is_refused_and_stands() {
+    for force in [false, true] {
+        let files = Arc::new(Remembering::default());
+        let left = written(somebody_else(), TWELVE_SECONDS_AGO, "up");
+        files.put(&lockfile(), &left);
+        files.fix();
+        let heard = Arc::new(Heard::default());
+        let mut ctx = ctx_asking(&files, &heard, &Living::saying(&[Some(false)]));
+        ctx.force = force;
+
+        let refused = claimed(&ctx, "down").await.err();
+
+        assert_eq!(refused.map(|problem| problem.code), Some(UNCLAIMABLE));
+        assert_eq!(files.at(&lockfile()), Some(left));
+    }
+}
+
+/// A claim that lost a part of what was written in it is still the one this run made, so
+/// giving the stack back takes it away.
+#[tokio::test(start_paused = true)]
+async fn a_claim_cut_short_is_given_back_and_does_not_hold_the_stack() {
+    for kept in [0, 3] {
+        let files = Arc::new(Remembering::default());
+        let Ok(claim) = claimed(&ctx(&files), "up").await else {
+            unreachable!("nothing holds the stack")
+        };
+        let whole = files.at(&lockfile()).unwrap_or_default();
+        files.put(&lockfile(), whole.get(..kept).unwrap_or_default());
+
+        released(claim).await;
+
+        assert_eq!(files.at(&lockfile()), None, "{kept}");
+    }
+}
+
+/// A claim with nothing in it names no process to ask about. One that has stood for longer
+/// than a run waits is taken, and one just made is waited on: its run may still be writing it.
+#[tokio::test(start_paused = true)]
+async fn a_claim_that_names_nobody_is_taken_once_it_has_stood_for_minutes() {
+    let now = Stopped::today().now();
+    let minutes = |many: u64| now.checked_sub(Duration::from_secs(many * 60));
+    for (made, freed) in [(minutes(6), true), (minutes(1), false), (None, false)] {
+        let files = Arc::new(Remembering::default());
+        files.put(&lockfile(), "");
+        if let Some(made) = made {
+            files.dated(made);
+        }
+        let heard = Arc::new(Heard::default());
+
+        let taken = claimed(&ctx_narrating(&files, &heard), "down").await;
+
+        assert_eq!(taken.is_ok(), freed, "{made:?}");
+        let said = heard.said().join(" / ");
+        assert_eq!(said.contains("names no run"), freed, "{said}");
+    }
 }

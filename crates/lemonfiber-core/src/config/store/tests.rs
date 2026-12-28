@@ -337,6 +337,9 @@ fn every_failure_says_something_and_offers_something() {
             path: "/tmp/x/.env".into(),
             reason: "denied".to_owned(),
         },
+        Failure::Vanished {
+            path: "/tmp/x/.env".into(),
+        },
         Failure::NotWritten {
             path: "/tmp/x/.env".into(),
             reason: "full".to_owned(),
@@ -359,6 +362,7 @@ fn every_failure_says_something_and_offers_something() {
         // gone on passing about the ones the array happened to hold.
         match failure {
             Failure::Unreadable { .. }
+            | Failure::Vanished { .. }
             | Failure::NotWritten { .. }
             | Failure::Nowhere
             | Failure::SpansLines { .. }
@@ -366,12 +370,19 @@ fn every_failure_says_something_and_offers_something() {
         }
         assert!(!failure.to_string().is_empty());
         assert!(!failure.problem().remedies.is_empty());
-        codes.insert(failure.problem().code.as_str());
+        if !matches!(failure, Failure::Vanished { .. }) {
+            codes.insert(failure.problem().code.as_str());
+        }
     }
     assert_eq!(
         codes.len(),
-        failures.len(),
+        failures.len() - 1,
         "and each of them raises a code of its own, so a log names which"
+    );
+    assert_eq!(
+        failures.get(1).map(|gone| gone.problem().code),
+        failures.first().map(|unread| unread.problem().code),
+        "but settings gone from where they were read, which are unreadable too"
     );
 }
 
