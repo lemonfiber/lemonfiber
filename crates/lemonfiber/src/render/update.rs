@@ -49,7 +49,10 @@ fn read(report: &Report, telling: bool) -> Lines {
             lines.extend(step(change));
         }
     }
-    lines.extend(transfers(&report.in_flight));
+    if !report.confirmed {
+        lines.extend(stopping(report));
+        lines.extend(transfers(&report.in_flight));
+    }
     if current && report.moves.is_empty() && report.moved.is_empty() {
         lines.extend(super::moving::guards(&report.guards));
         return lines;
@@ -133,6 +136,28 @@ fn size(jump: Jump) -> &'static str {
     }
 }
 
+/// What the update stops and starts again, each service by name, and what that means for whoever
+/// opens one by its name.
+fn stopping(report: &Report) -> Lines {
+    let mut lines = Lines::default();
+    if report.interrupts.is_empty() {
+        return lines;
+    }
+    lines.spaced(if report.backs_up {
+        "Everything running stops while the backup is made, and starts again after it:"
+    } else {
+        "Taking them stops these, and starts them again:"
+    });
+    lines.put(format!("  {}", plain(&report.interrupts.join(", "))));
+    if let Some(proxy) = &report.proxy {
+        lines.put(format!(
+            "While {} is stopped, nothing answers at the names your household opens.",
+            plain(proxy)
+        ));
+    }
+    lines
+}
+
 /// What is still coming down, where anything is.
 fn transfers(active: &[String]) -> Lines {
     let mut lines = Lines::default();
@@ -144,12 +169,19 @@ fn transfers(active: &[String]) -> Lines {
         lines.put(format!("  {one}"));
     }
     lines.put("Let them finish first with:  lemonfiber update stack --confirm --wait");
+    lines.put("Interrupt them with:  lemonfiber update stack --confirm --interrupt");
     lines
 }
 
 /// What the run itself did: the backup it took, each service, and where it stopped.
 fn carried(report: &Report) -> Lines {
     let mut lines = Lines::default();
+    if !report.interrupted.is_empty() {
+        lines.spaced("Interrupted, and not certain to resume where they left off:");
+    }
+    for one in &report.interrupted {
+        lines.put(format!("  {}", plain(one)));
+    }
     if let Some(Room::Unverified { reason }) = &report.pulled_into {
         lines.spaced(format!(
             "Room for the new images was not checked before they were fetched: {reason}."

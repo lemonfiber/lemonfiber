@@ -5,8 +5,8 @@ use crate::error::Problem;
 use super::rehearsal::Rehearsal;
 use super::{boot, credentials, plugins, Command, Ctx};
 
-/// Say what a failed restart left, put back an update of a plugin that was cut off, file
-/// every setting, and settle which of two credentials a service takes, before `command`.
+/// Say what a failed restart left, put back an update of a plugin that was cut off, and
+/// settle which of two credentials a service takes, before `command`.
 ///
 /// # Errors
 ///
@@ -28,7 +28,6 @@ pub(super) async fn settled(command: &Command, ctx: &Ctx) -> Result<(), Box<Prob
     if matches!(command, Command::Backup { .. }) {
         plugins::aside::halfway(ctx).await;
     }
-    crate::settings::filing::everything(ctx).await;
     // Before anything signs in with a credential lemonfiber minted: a rotation that
     // stopped part-way left its replacement beside it, and which of the two the
     // service takes is settled here so every command after it signs in with that one.

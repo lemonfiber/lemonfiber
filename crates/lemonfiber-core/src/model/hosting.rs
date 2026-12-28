@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
+use crate::instant::Instant;
 use crate::ports::hosting::Manager;
 
 /// What stands between one long-running command and the machine.
@@ -72,6 +73,56 @@ pub struct HostedCommand {
     pub output: Option<PathBuf>,
     /// The program the definition names, where nothing is there any more.
     pub missing: Option<PathBuf>,
+    /// Whether it is installed with the forms it is to watch over, whether or not it is
+    /// installed now.
+    pub takes_forms: bool,
+    /// The forms the installed guard on the data location guards; none for every other
+    /// command, and where the guard is not installed.
+    pub forms: Option<Vec<String>>,
+    /// How it wakes, for an installed command that wakes on a rhythm.
+    pub wakes: Option<HostedWakes>,
+}
+
+/// How an installed command that wakes on a rhythm has been waking.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct HostedWakes {
+    /// The seconds between its wakes.
+    pub every_s: u64,
+    /// The seconds past them this machine is awake before it is late.
+    pub grace_s: u64,
+    /// Whether it wakes on time.
+    pub state: WakesState,
+    /// When the run going on now began, in seconds since the Unix epoch, where it kept that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started: Option<Instant>,
+    /// When it last completed a wake, in seconds since the Unix epoch and to within five
+    /// minutes, where it ever has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_completed: Option<Instant>,
+    /// Its last wake that came to nothing, where none completed since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missed: Option<MissedWake>,
+}
+
+/// Whether a hosted command wakes on time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum WakesState {
+    /// It completed a wake, or started, no longer ago than its rhythm and its grace.
+    OnTime,
+    /// This machine has been awake for longer than that since either.
+    Late,
+    /// It cannot be told.
+    Unknown,
+}
+
+/// A wake that came to nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct MissedWake {
+    /// When it did, in seconds since the Unix epoch.
+    pub at: Instant,
+    /// Why, in the stack's words.
+    pub why: String,
 }
 
 /// What one run of this command did to the machine.
@@ -87,6 +138,11 @@ pub struct Changed {
     pub started: bool,
     /// Whether this was a rehearsal, in which case nothing above happened.
     pub rehearsed: bool,
+    /// The forms the guard on the data location guards from now on; none for every other
+    /// command, and where it was taken back.
+    pub forms: Option<Vec<String>>,
+    /// The forms it guarded before, where it was installed already.
+    pub forms_before: Option<Vec<String>>,
 }
 
 /// What this machine keeps running on lemonfiber's behalf.

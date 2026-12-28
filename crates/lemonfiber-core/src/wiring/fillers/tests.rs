@@ -29,6 +29,37 @@ fn usenet_stand_in(listens: Option<u16>) -> crate::plugin::Placed {
     a_placed("nzbget", &["download.usenet"], listens)
 }
 
+/// A service saying nothing of where it listens is reached on the port it publishes, the
+/// stack's own and a plugin's alike, and one with neither is reached nowhere.
+#[test]
+fn a_service_saying_nowhere_it_listens_is_reached_on_the_port_it_publishes() {
+    let mut published = a_placed("reader", &[], Some(8083));
+    published.listens = None;
+    let mut nowhere = a_placed("quiet", &[], None);
+    nowhere.reached = None;
+    let fillers = shipped(
+        &[an_installed("books", vec![published, nowhere])],
+        &Chosen::default(),
+        |manifest| {
+            for service in &mut manifest.services {
+                if service.id == "sabnzbd" {
+                    service.listens = None;
+                    service.port = Some(8085);
+                }
+            }
+        },
+    );
+    let port = |id: &str| {
+        fillers
+            .service(id)
+            .map(|one| one.address.as_ref().map(|at| at.port))
+    };
+
+    assert_eq!(port("reader"), Some(Some(8083)));
+    assert_eq!(port("sabnzbd"), Some(Some(8085)));
+    assert_eq!(port("quiet"), Some(None));
+}
+
 /// Each of the stack's services is reached at its own id on the port it says it listens
 /// on, not the one it publishes — and the torrent client at the tunnel whose network it
 /// shares.

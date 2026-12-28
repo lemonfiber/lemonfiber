@@ -15,6 +15,7 @@
 //! See `.docs/architecture/module-layout.md`.
 
 pub mod acknowledged;
+pub(crate) mod answering;
 mod asking;
 pub mod astray;
 pub mod autostart;
@@ -38,6 +39,7 @@ pub mod headroom;
 pub mod indexer;
 pub(crate) mod left_behind;
 pub(crate) mod left_over;
+pub(crate) mod listening;
 pub mod moving;
 pub mod narrowing;
 pub mod overlay;
@@ -54,9 +56,11 @@ pub mod seasons;
 pub(crate) mod set_aside;
 pub mod storage;
 pub mod telling;
+pub(crate) mod undelivered;
 pub(crate) mod unfenced;
 pub mod vpn;
 pub mod waiting;
+pub(crate) mod waking;
 pub mod wiring;
 pub mod withheld;
 

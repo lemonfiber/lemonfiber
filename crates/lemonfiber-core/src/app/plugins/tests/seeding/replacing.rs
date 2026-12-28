@@ -480,12 +480,16 @@ async fn a_plugin_whose_service_wrote_its_settings_since_a_replacement_is_remove
         "the reading does not say the settings file goes: {said:?}"
     );
     assert!(removed.is_ok(), "{removed:?}");
-    let left = removal(removed)
-        .map(|one| one.went_back.left)
+    let back = removal(removed)
+        .map(|one| one.went_back)
         .unwrap_or_default();
+    assert!(back.left.is_empty(), "{:?}", back.left);
     assert!(
-        left.iter().any(|one| one.target.ends_with("config/komga")),
-        "what the service wrote itself is not named: {left:?}"
+        back.noted
+            .iter()
+            .any(|one| one.target.ends_with("config/komga")),
+        "what the service wrote itself is not named: {:?}",
+        back.noted
     );
     assert_eq!(read(&own), "theirs");
     assert_eq!(minted(&ctx), None);

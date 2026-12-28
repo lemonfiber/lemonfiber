@@ -40,6 +40,9 @@ pub(crate) struct Job {
     pub(crate) every_s: u64,
     /// The seconds past them its heartbeat waits before it alarms.
     pub(crate) grace_s: u64,
+    /// The seconds past them this machine is awake before lemonfiber itself says the job
+    /// is late: longer than a slow wake, and than its record is left unwritten.
+    pub(crate) slack_s: u64,
 }
 
 impl Job {
@@ -49,12 +52,16 @@ impl Job {
     }
 }
 
+/// The slack of a job that wakes every minute or sooner.
+const MINUTES: u64 = 600;
+
 /// The guard on the data location, which checks in each minute it holds.
 pub(crate) const GUARD: Job = Job {
     hosted: Hostable::Watch,
     id: "guard",
     every_s: 60,
     grace_s: 60,
+    slack_s: MINUTES,
 };
 
 /// The clock that closes requests nobody ruled on, which checks in at each hourly wake.
@@ -63,6 +70,7 @@ pub(crate) const EXPIRING: Job = Job {
     id: "expiring",
     every_s: 3_600,
     grace_s: 3_600,
+    slack_s: 3_600,
 };
 
 /// The wake that learns the line and looks for an update, which checks in at each hourly
@@ -72,6 +80,7 @@ pub(crate) const UPKEEP: Job = Job {
     id: "upkeep",
     every_s: 3_600,
     grace_s: 3_600,
+    slack_s: 3_600,
 };
 
 /// The recorder of what the media server plays, which checks in at each wake every 30
@@ -81,6 +90,7 @@ pub(crate) const PLAYBACK: Job = Job {
     id: "playback",
     every_s: 30,
     grace_s: 60,
+    slack_s: MINUTES,
 };
 
 /// The scraper of each exporter the stack declares, which checks in at each wake every 30
@@ -90,6 +100,7 @@ pub(crate) const METRICS: Job = Job {
     id: "metrics",
     every_s: 30,
     grace_s: 60,
+    slack_s: MINUTES,
 };
 
 /// Every job that checks in.

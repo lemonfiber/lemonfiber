@@ -33,11 +33,13 @@ pub use super::plugins::aside::SetAside;
 
 mod consent;
 mod forgetting;
+mod location;
 mod naming;
 mod refusals;
 
 use crate::error::codes::restore::STILL_RUNNING;
 pub use consent::Consent;
+pub use location::DataLocation;
 
 use refusals::{
     corrupt, incompatible, left_behind, needs_repoint, not_kept_here, not_ours, not_repointed,
@@ -111,6 +113,9 @@ pub struct Restoration {
     /// What the archive holds and what restoring it would come to, read before
     /// anything was touched.
     pub would: Preview,
+    /// The data location the restored settings name, and whether it is there. Absent where
+    /// the archive holds no settings or names none.
+    pub data_location: Option<DataLocation>,
     /// What was put back, or nothing where nothing was.
     pub done: Option<Report>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
@@ -170,9 +175,11 @@ pub async fn run(
     )
     .await?;
     naming::known(ctx, &would.manifest.scope)?;
+    let data_location = location::located(ctx, &would).await;
     if !consent.overwrites() {
         return Ok(Restoration {
             would,
+            data_location,
             done: None,
             rehearsed: false,
         });
@@ -191,6 +198,7 @@ pub async fn run(
     Ok(Restoration {
         rehearsed: false,
         would,
+        data_location,
         done: Some(report),
     })
 }

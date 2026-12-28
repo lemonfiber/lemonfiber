@@ -13,13 +13,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 /// How the slots are shared out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::ui) struct Shares {
+pub(crate) struct Shares {
     /// How many connections the socket holds at once, from everybody together.
-    pub(in crate::ui) at_once: usize,
+    pub(crate) at_once: usize,
     /// How many one address may hold. This machine is held to the ceiling alone.
-    pub(in crate::ui) each_peer: usize,
+    pub(crate) each_peer: usize,
     /// How many of the ceiling only this machine may take.
-    pub(in crate::ui) kept_for_here: usize,
+    pub(crate) kept_for_here: usize,
 }
 
 /// What is held now.

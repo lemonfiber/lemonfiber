@@ -162,6 +162,12 @@
         "why": "When each run-and-exit service last ran, how it ended and the lines a failed run wrote, its credentials withheld, so a missed time is made up once and a failed run is reported until one ends well."
       },
       {
+        "at": "/srv/lemonfiber/wakes",
+        "secret": false,
+        "what": "when each job this machine keeps running last did its work",
+        "why": "When each hosted job started, when it last completed a wake, and why the last one that came to nothing did, in words of lemonfiber's own. It is how the checks tell a job that hangs from one that is only waiting for its next wake."
+      },
+      {
         "at": "/srv/lemonfiber/watcher.json",
         "secret": false,
         "what": "the monitors lemonfiber made in the outside watcher",
@@ -330,6 +336,12 @@
         "why": "The digest of the renderer's key, so a query of the metrics is answered only to the renderer without the key itself being kept."
       },
       {
+        "at": "/srv/lemonfiber/stack-listener.json",
+        "secret": false,
+        "what": "where the stack's services reach the core",
+        "why": "The port drawn for them, which stays the same from run to run, the address the container engine gives this machine, which command last served them there, and why none does where one could not."
+      },
+      {
         "at": "/srv/lemonfiber/expiring.json",
         "secret": false,
         "what": "how long a request may wait for a decision",
@@ -370,6 +382,12 @@
         "secret": false,
         "what": "which containers lemonfiber stopped itself",
         "why": "Each container lemonfiber stopped, so one that exits with an error when told to stop reads as stopped rather than as a fault. Starting it again lets go of it."
+      },
+      {
+        "at": "/srv/lemonfiber/unconnected.json",
+        "secret": false,
+        "what": "how many connections between the services the last wiring left to be made",
+        "why": "A start says how many are left and which command makes them, until a wiring leaves none."
       },
       {
         "at": "/srv/lemonfiber/repairs.json",

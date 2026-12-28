@@ -304,6 +304,7 @@ fn a_guard_restarted_to_take_up_its_control_credential_is_said_to_have_been() {
 }
 
 mod installed;
+mod listed;
 mod proven;
 mod reached;
 mod reversed;

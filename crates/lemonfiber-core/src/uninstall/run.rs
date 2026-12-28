@@ -55,7 +55,9 @@ pub(crate) async fn uninstall(ctx: &Ctx, asked: Removing) -> Result<Uninstall, B
         return Ok(answered(manifest, Removal::Confirmed));
     }
 
-    let removal = removing::remove(ctx, asked.tier, &manifest, asked.waiting).await?;
+    let removal = removing::remove(ctx, asked.tier, &manifest, asked.waiting).await;
+    ctx.unset();
+    let removal = removal?;
     Ok(answered(manifest, removal))
 }
 

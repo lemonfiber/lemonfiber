@@ -147,9 +147,8 @@ pub(super) async fn install(
     let (lapsing, ended) =
         super::granting::ending_now(ctx, &stack_manifest, held.installed(), after.installed());
 
-    let (mut against, mut checked, mut secured) = (None, None, None);
-    let (mut put_back, mut recorded) = (None, false);
-    let (mut recipes_ran, mut awaits) = (Vec::new(), Vec::new());
+    let (mut against, mut checked, mut secured, mut put_back) = (None, None, None, None);
+    let (mut recorded, mut recipes_ran, mut awaits) = (false, Vec::new(), Vec::new());
 
     if acting {
         // Every value a recipe asks the operator for is given, and nothing else is,
@@ -170,6 +169,7 @@ pub(super) async fn install(
         let asked = super::ahead::installing(ctx, &would, &waiting).await?;
         let networking = super::planned::networked(ctx, &stack_manifest, &would).await?;
         super::planned::fenced(ctx, &would, &asked)?;
+        asked.let_go(ctx);
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
         cleared(ctx, &would, stack, stamp)?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;

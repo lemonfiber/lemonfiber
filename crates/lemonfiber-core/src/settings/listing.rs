@@ -48,6 +48,7 @@ fn settings(recorded: &Recorded, readers: &Readers) -> Vec<SettingRead> {
             environment: legacy::setting_key(name).map(str::to_owned),
             choices: readers.choices.get(name).cloned(),
             description: readers::description(name, &readers.descriptions),
+            note: super::answering::noted(readers, name, recorded.value(name)),
         })
         .collect()
 }

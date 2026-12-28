@@ -13,7 +13,7 @@ codes! {
     /// Raised when the service an update was narrowed to is not one the stack declares.
     NO_SUCH_SERVICE = "UPDATE-2" {
         severity: Error,
-        status: 500,
+        status: 404,
         since: "0.14.0",
         meaning: "An update was narrowed to one service by a name the stack does not declare. A \
             name matching nothing would otherwise read as a stack already up to date, so it is \
@@ -21,17 +21,18 @@ codes! {
         remedy: "Name one of the services the stack declares; the message lists them.",
         household: fault,
     }
-    /// Raised when transfers are still in flight and the run was not asked to wait.
+    /// Raised when transfers are still in flight and the run was told neither to wait nor to
+    /// interrupt them.
     STILL_TRANSFERRING = "UPDATE-3" {
         severity: Warning,
-        status: 500,
+        status: 409,
         since: "0.14.0",
-        meaning: "Something is still coming down, and the run was not asked to wait. Updating \
-            stops the download clients, and what is part-way down does not always resume where \
-            it left off — so a run that would interrupt one is refused rather than carried out. \
-            Nothing was changed.",
-        remedy: "Let them finish with lemonfiber update stack --confirm --wait, or wait and \
-            ask again.",
+        meaning: "Something is still coming down, and the run was not told what to do about it. \
+            Updating stops the download clients, and what is part-way down does not always \
+            resume where it left off — so a run that says nothing is refused rather than \
+            carried out. Nothing was changed.",
+        remedy: "Let them finish first with lemonfiber update stack --confirm --wait, or \
+            interrupt them with lemonfiber update stack --confirm --interrupt.",
         household: fault,
     }
     /// Raised when the stack came down for a backup that was not made, and something of it
@@ -65,9 +66,10 @@ codes! {
         status: 400,
         since: "0.18.0",
         meaning: "What was agreed to is not what the update would apply now. A newer release \
-            arrived, or one was withdrawn, since the update was rehearsed, so nothing was \
-            updated.",
-        remedy: "Rehearse the update again, and answer the offer it gives now.",
+            arrived, one was withdrawn, or other services run than it said it would stop, since \
+            the update was rehearsed, so nothing was updated.",
+        remedy: "Look at the update again with lemonfiber update stack, and agree to what it \
+            says now.",
         household: fault,
     }
     /// Raised when an update of a plugin that was cut off could not be put back.

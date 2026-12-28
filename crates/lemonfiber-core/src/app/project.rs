@@ -14,6 +14,7 @@ mod host;
 mod linking;
 mod mounting;
 mod moving;
+mod naming;
 mod networking;
 pub(crate) mod outside;
 pub(crate) mod passing;
@@ -53,10 +54,10 @@ pub(crate) use converging::{
     with_running_insiders, Act,
 };
 pub(crate) use copying::{pending as copies, Copies};
-pub(crate) use fencing::{asked_inside, shown as fences_shown};
+pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
-pub(crate) use host::{asked as host_asked, Asked};
+pub(crate) use host::{asked as host_asked, listening as listener_readied, Asked};
 pub(crate) use linking::unlinked;
 pub(crate) use moving::{beneath as moved_beneath, moved};
 pub(crate) use networking::{
@@ -198,6 +199,12 @@ pub(crate) fn pinned(ctx: &Ctx) -> Option<String> {
 /// it, where it answered one.
 pub(crate) fn render_group(ctx: &Ctx) -> Option<u32> {
     held_as(ctx, crate::fence::RENDER_HELD).and_then(|held| crate::fence::group(&held))
+}
+
+/// What this machine calls itself, as it last answered for a service told the addresses it
+/// answers at, where it answered.
+pub(crate) fn machine_name(ctx: &Ctx) -> Option<String> {
+    held_as(ctx, naming::NAMED).filter(|name| !name.is_empty())
 }
 
 /// The addresses of the engine's host, as the engine last answered them for a fence or

@@ -6,7 +6,7 @@ use crate::companion::served::{record, Served};
 use crate::config::Settings;
 use crate::platform::Environment;
 
-/// The port the web surface was served on in these cases.
+/// The port served on in these cases.
 const PORT: u16 = 8471;
 
 /// A machine on `environment`, keeping its configuration under a directory of its own,
@@ -17,26 +17,12 @@ fn machine(named: &str, environment: Environment, written: Option<&str>) -> Ctx 
         .environment(environment)
         .settings(Settings {
             companion: Some(dir.to_path_buf()),
+            env_file: Some(dir.join(".env")),
             events_address: written.map(str::to_owned),
             ..Settings::default()
         })
         .holding(dir)
         .build()
-}
-
-/// `ctx` with the web surface served on [`PORT`] as `encrypted` and `network` say.
-fn served(ctx: Ctx, encrypted: bool, network: bool) -> Ctx {
-    if let Some(dir) = ctx.settings.companion.as_deref() {
-        let _ = record(
-            dir,
-            Served {
-                port: PORT,
-                encrypted,
-                network,
-            },
-        );
-    }
-    ctx
 }
 
 /// The digest of the certificate `ctx` keeps.
@@ -51,45 +37,41 @@ fn pinned(ctx: &Ctx) -> String {
 }
 
 #[test]
-fn a_surface_served_encrypted_on_the_network_is_reached_by_its_host_name_and_pinned() {
-    let ctx = served(
-        machine("network", Environment::LinuxNative, None),
-        true,
-        true,
-    );
+fn a_service_is_told_the_listeners_port_by_its_host_name_and_pins_its_certificate() {
+    for environment in [Environment::LinuxNative, Environment::MacOs] {
+        let ctx = machine("listener", environment, None);
+        crate::listener::tests::serving_on(&ctx, PORT);
 
-    let told = address(&ctx);
+        let told = address(&ctx);
 
-    assert_eq!(
-        told,
-        Ok(Told {
-            address: format!("https://{HOST}:{PORT}{PATH}"),
-            pin: pinned(&ctx),
-        })
-    );
-    assert_eq!(told.map(|told| told.pin.len()), Ok(64));
+        assert_eq!(
+            told,
+            Ok(Told {
+                address: format!("https://{HOST}:{PORT}{PATH}"),
+                pin: pinned(&ctx),
+            })
+        );
+        assert_eq!(told.map(|told| told.pin.len()), Ok(64));
+    }
 }
 
+/// However the web surface was served, no service is told its port.
 #[test]
-fn a_surface_served_on_loopback_alone_is_reached_only_where_the_engine_forwards_there() {
-    let forwarded = served(machine("forwarded", Environment::MacOs, None), true, false);
-    let unforwarded = served(
-        machine("unforwarded", Environment::LinuxNative, None),
-        true,
-        false,
-    );
+fn a_service_is_never_told_the_web_surfaces_own_port() {
+    let ctx = machine("web-surface", Environment::MacOs, None);
+    if let Some(dir) = ctx.settings.companion.as_deref() {
+        assert!(record(
+            dir,
+            Served {
+                port: PORT,
+                encrypted: true,
+                network: true,
+            },
+        )
+        .is_ok());
+    }
 
-    assert!(address(&forwarded).is_ok());
-    assert!(address(&unforwarded).is_err_and(|why| why.contains("only on the network")));
-}
-
-#[test]
-fn a_surface_never_served_or_served_in_the_clear_is_reached_by_no_service() {
-    let never = machine("never", Environment::MacOs, None);
-    let clear = served(machine("clear", Environment::MacOs, None), false, true);
-
-    assert!(address(&never).is_err_and(|why| why.contains("LEMONFIBER_EVENTS_ADDRESS")));
-    assert!(address(&clear).is_err());
+    assert!(address(&ctx).is_err_and(|why| why.contains("lemonfiber hosting install metrics")));
 }
 
 #[test]

@@ -213,6 +213,28 @@ async fn a_restore_onto_a_different_data_root_waits_for_the_re_point_to_be_accep
     assert!(reader.extractions().is_empty(), "nothing was unpacked");
 }
 
+/// A machine whose settings file was moved aside names no data root, so a restore writes the
+/// archive's back and none over it.
+#[tokio::test]
+async fn a_restore_onto_a_machine_with_no_data_root_keeps_the_archives_own() {
+    for accepted in [false, true] {
+        let reader = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
+        let report = restore(
+            &archive(),
+            &archiving(&reader),
+            "0.3.0",
+            SCHEMA,
+            Path::new(""),
+            accepted,
+            &stopped(),
+        )
+        .await
+        .map_err(|problem| *problem);
+        assert_eq!(report.map(|report| report.relocated), Ok(None));
+        assert_eq!(reader.extractions(), vec![archive()]);
+    }
+}
+
 #[tokio::test]
 async fn a_restore_onto_a_different_data_root_proceeds_once_re_pointing_is_accepted() {
     let reader = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
@@ -713,80 +735,44 @@ fn pixel_stands(device_keys: &Path) -> bool {
         .is_some()
 }
 
-/// What `ctx`'s operator was told a restore did to the device keys.
-fn told_of_the_restore(ctx: &Ctx) -> bool {
-    crate::app::outbox::load(ctx)
-        .history()
-        .into_iter()
-        .any(|alert| alert.meaning.contains("backup was restored"))
-}
-
-#[tokio::test]
-async fn a_restore_that_lands_revokes_every_device_key_and_says_why() {
-    let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
-    let (ctx, device_keys) = holding_a_device_key("restore-device-keys", "/srv/media", &vault);
-    assert!(pixel_stands(&device_keys));
-    let restoration = run(&ctx, &kept(), false, &Consent::Standing).await;
-    assert!(restoration.is_ok_and(|said| said.done.is_some()));
-    assert!(!pixel_stands(&device_keys));
-    assert!(told_of_the_restore(&ctx));
-}
-
-#[tokio::test]
-async fn a_restore_whose_unpacking_fails_part_way_still_revokes_every_device_key() {
-    let vault = Arc::new(FakeArchive {
-        extract: Err(Fault::new("disk full").once_committed()),
-        ..FakeArchive::holding(CURRENT, SCHEMA)
-    });
-    let (ctx, device_keys) =
-        holding_a_device_key("restore-device-keys-unpacking", "/srv/media", &vault);
-    let refusal = run(&ctx, &kept(), false, &Consent::Standing)
-        .await
-        .err()
-        .map(|problem| problem.code);
-    assert_eq!(refusal, Some(NOT_RESTORED));
-    assert!(!pixel_stands(&device_keys));
-    assert!(told_of_the_restore(&ctx));
-}
-
-#[tokio::test]
-async fn a_restore_whose_settings_could_not_be_re_pointed_still_revokes_every_device_key() {
-    let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
-    let (ctx, device_keys) =
-        holding_a_device_key("restore-device-keys-repoint", "/mnt/library", &vault);
-    let _ = std::fs::remove_file(device_keys.with_file_name(".env"));
-    assert!(std::fs::create_dir_all(device_keys.with_file_name(".env")).is_ok());
-    let refusal = run(&ctx, &kept(), true, &Consent::Standing)
-        .await
-        .err()
-        .map(|problem| problem.code);
-    assert_eq!(refusal, Some(NOT_REPOINTED));
-    assert!(!pixel_stands(&device_keys));
-}
-
-#[tokio::test]
-async fn a_restore_whose_device_keys_could_not_be_revoked_does_not_answer_as_landed() {
-    let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
-    let (ctx, device_keys) =
-        holding_a_device_key("restore-device-keys-unwritable", "/srv/media", &vault);
-    assert!(std::fs::remove_file(&device_keys).is_ok());
-    assert!(std::fs::create_dir_all(&device_keys).is_ok());
-    let restoration = run(&ctx, &kept(), false, &Consent::Standing).await;
-    assert!(restoration.is_err());
-}
-
-#[tokio::test]
-async fn a_restore_whose_journal_cannot_be_written_still_revokes_every_device_key() {
-    let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
-    let (ctx, device_keys) =
-        holding_a_device_key("restore-device-keys-journal", "/srv/media", &vault);
-    let journal = device_keys.with_file_name(crate::config::paths::JOURNAL);
-    let _ = std::fs::remove_file(&journal);
-    assert!(std::fs::create_dir_all(&journal).is_ok());
-    let restoration = run(&ctx, &kept(), false, &Consent::Standing).await;
-    assert!(restoration.is_err());
-    assert!(!pixel_stands(&device_keys));
-    assert!(told_of_the_restore(&ctx));
-}
-
 mod claimed;
+mod device_keys;
+
+/// A restore onto a machine with no data location of its own takes the archive's, says which
+/// and whether it is there, and writes no other over it, whether or not a re-point is
+/// accepted.
+#[tokio::test]
+async fn a_restore_onto_an_empty_machine_takes_the_archives_location_and_says_whether_it_is_there()
+{
+    use crate::ports::filesystem::Presence;
+
+    for (repoint, found) in [
+        (false, Presence::Gone),
+        (true, Presence::Gone),
+        (false, Presence::On(9)),
+        (true, Presence::On(9)),
+    ] {
+        let there = found == Presence::On(9);
+        let dir = scratch(&format!("restore-empty-{repoint}-{there}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(std::fs::create_dir_all(&dir).is_ok());
+        let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
+        let mut ctx = rooted_at(&dir, "", &vault).with_volume(Arc::new(
+            lemonfiber_fixtures::mounted::Drive::settling(vec![found]),
+        ));
+        ctx.settings.data_root = None;
+
+        let said = run(&ctx, &kept(), repoint, &Consent::Standing)
+            .await
+            .map_err(|problem| problem.code);
+
+        let took = Some(super::DataLocation {
+            path: "/srv/media".to_owned(),
+            there,
+        });
+        assert_eq!(said.as_ref().map(|said| &said.data_location), Ok(&took));
+        let relocated = said.map(|said| said.done.map(|done| done.relocated));
+        assert_eq!(relocated, Ok(Some(None)));
+        assert!(!Paths::at(&dir, &dir).env_file().exists());
+    }
+}

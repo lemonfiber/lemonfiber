@@ -159,7 +159,7 @@ fn a_removal_says_what_went_back_and_that_nothing_is_left() {
         "{said}"
     );
     assert!(
-        said.contains("Nothing it wrote is left on the machine."),
+        said.contains("Nothing lemonfiber wrote for it is left on the machine."),
         "{said}"
     );
     assert!(
@@ -199,7 +199,7 @@ fn rehearsing_a_removal_reads_in_the_tense_it_is_in() {
     );
     assert!(said.contains("What would go back:"), "{said}");
     assert!(
-        said.contains("Nothing of its would be left on the machine."),
+        said.contains("Nothing lemonfiber wrote for it would be left on the machine."),
         "{said}"
     );
     assert!(!said.contains("It was put back"), "{said}");
@@ -330,7 +330,7 @@ fn an_install_that_went_back_names_what_went_and_what_stayed() {
         "{said}"
     );
     assert!(
-        said.contains("Nothing it wrote is left on the machine."),
+        said.contains("Nothing lemonfiber wrote for it is left on the machine."),
         "{said}"
     );
     assert!(
@@ -381,7 +381,7 @@ fn a_reversal_that_could_not_finish_names_what_is_still_standing() {
         "{said}"
     );
     assert!(
-        !said.contains("Nothing it wrote is left"),
+        !said.contains("Nothing lemonfiber wrote for it is left"),
         "the two sentences are opposites: {said}"
     );
 }
