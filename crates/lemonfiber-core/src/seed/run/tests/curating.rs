@@ -686,7 +686,7 @@ async fn the_moved_book_curator_is_seeded_its_folder_and_clients_over_its_contra
 
 /// Two curators of series and one of films behind a subtitle finder asking every curator,
 /// as `chosen` settles them.
-fn two_series_curators(chosen: &str) -> crate::wiring::Fillers {
+pub(super) fn two_series_curators(chosen: &str) -> crate::wiring::Fillers {
     use crate::test_support::{a_curator, asking_every};
     lemonfiber_manifest::Manifest::from_toml(
         "schema_version = 1\nstack_version = \"0.1.0\"\nmin_cli_version = \"0.1.0\"\n",

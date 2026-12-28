@@ -37,12 +37,14 @@ pub async fn household(ctx: &Ctx) -> Option<Arc<dyn Household>> {
 #[must_use]
 pub fn vouched_for(ctx: &Ctx, id: &str) -> bool {
     let now = ctx.stamp();
-    let mut offers: Offers = record::beside(ctx, RECORD);
+    let offers: Offers = record::beside(ctx, RECORD);
     if lapsed_unseen(&offers, id, now) {
         return false;
     }
-    if offers.remove(id).is_some() {
-        record::keep_beside(ctx, RECORD, &offers);
+    if let Some(taken_up) = offers.get(id) {
+        let _ = record::changed(ctx, RECORD, &mut |held: &mut Offers| {
+            held.retain(|one, offer| one != id || offer != taken_up);
+        });
     }
     true
 }
@@ -63,14 +65,15 @@ pub async fn offers_claim(ctx: &Ctx, id: &str, token: &str) -> bool {
 /// Take the claim off the offer standing on account `id`, so its token claims nothing
 /// again.
 pub fn claim_spent(ctx: &Ctx, id: &str) {
-    let mut offers: Offers = record::beside(ctx, RECORD);
-    if offers
-        .get_mut(id)
-        .and_then(|offer| offer.claim.take())
-        .is_some()
-    {
-        record::keep_beside(ctx, RECORD, &offers);
-    }
+    let offers: Offers = record::beside(ctx, RECORD);
+    let Some(spent) = offers.get(id).and_then(|offer| offer.claim.as_ref()) else {
+        return;
+    };
+    let _ = record::changed(ctx, RECORD, &mut |held: &mut Offers| {
+        let _ = held
+            .get_mut(id)
+            .and_then(|offer| offer.claim.take_if(|claim| &*claim == spent));
+    });
 }
 
 #[cfg(test)]

@@ -228,7 +228,7 @@ async fn alone(ctx: &Ctx, claim: &Claim, service: Option<String>) -> Result<Repo
 ///
 /// # Errors
 ///
-/// What [`backup`] returns, but for the stack being held.
+/// What [`backup()`] returns, but for the stack being held.
 pub async fn within(
     ctx: &Ctx,
     claim: &Claim,
