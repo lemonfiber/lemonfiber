@@ -91,6 +91,9 @@ pub struct Offline {
     pub offer: Option<String>,
     /// Each plugin whose install could be read, as it is recorded once installed.
     pub coming: Vec<crate::plugin::Installed>,
+    /// Each running service that is not one of theirs and that the start stops and starts
+    /// again, counted in the offer.
+    pub restarts: Vec<String>,
 }
 
 /// Every part the bundle installs that `plan` holds, whose plugin is not installed and
@@ -203,6 +206,8 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
     if installs.is_empty() {
         return None;
     }
+    let restarts = crate::app::plugins::started_again(ctx, &plan.services, &before).await;
+    let again = restarts.join(" ");
     let offer = installs.iter().all(|one| one.why.is_none()).then(|| {
         let words: Vec<&str> = installs
             .iter()
@@ -212,6 +217,7 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
                     one.offer.as_deref().unwrap_or_default(),
                 ]
             })
+            .chain(std::iter::once(again.as_str()))
             .collect();
         over(&words)
     });
@@ -219,19 +225,25 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
         installs,
         offer,
         coming: before,
+        restarts,
     })
 }
 
+/// A plan, each install on offer over it, the offer that answers them all, and each running
+/// service of another part the start then stops and starts again.
+type Offering = (Plan, Vec<InstallOffered>, Option<String>, Vec<String>);
+
 /// `plan` with what a start of it offers to install counted in its memory estimate, each
-/// install on offer, and the offer that answers them all.
-pub(crate) async fn offering(ctx: &Ctx, plan: Plan) -> (Plan, Vec<InstallOffered>, Option<String>) {
+/// install on offer, the offer that answers them all, and what it starts again.
+pub(crate) async fn offering(ctx: &Ctx, plan: Plan) -> Offering {
     match offered(ctx, &plan).await {
         Some(offline) => (
             super::estimating::counting(ctx, plan, &offline.coming),
             offline.installs,
             offline.offer,
+            offline.restarts,
         ),
-        None => (plan, Vec::new(), None),
+        None => (plan, Vec::new(), None, Vec::new()),
     }
 }
 
@@ -356,6 +368,7 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         unvetted: None,
         moves: Vec::new(),
         installing: offline.installs,
+        restarts: offline.restarts,
         guards: Vec::new(),
         swept: Vec::new(),
         networks_created: Vec::new(),
@@ -483,6 +496,11 @@ pub(crate) fn plugins(offline: &Offline) -> String {
         .collect::<Vec<_>>()
         .join(", ")
 }
+
+mod waiting;
+#[cfg(test)]
+pub(crate) use waiting::left_out;
+pub(crate) use waiting::without_waiting;
 
 #[cfg(test)]
 mod tests;

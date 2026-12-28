@@ -98,6 +98,7 @@ fn running() -> Vec<Outcome> {
             unvetted: None,
             moves: Vec::new(),
             installing: Vec::new(),
+            restarts: Vec::new(),
             swept: Vec::new(),
             networks_created: Vec::new(),
             networks_recreated: Vec::new(),

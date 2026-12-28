@@ -131,26 +131,25 @@ pub(super) async fn install(
     let served = crate::seed::run::served(ctx).await;
     super::occupied::unoccupied(ctx, &would, held.installed(), &served)?;
     let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
-    let wiring = standing::standing(ctx, &stack_manifest, &held, &would);
+    let wiring = stood(ctx, &stack_manifest, &held, &would).await;
     let changes = crate::plugin::changes(&planned);
     let offer = offering::installing(&read.digest, &would, &changes, &wiring);
     let (acting, taking) = offering::answered(ctx, consent, &would, &offer, &offering::INSTALLING)?;
-    let mut stated = crate::plugin::proofs(&read.manifest);
-    let mut waiting = Vec::new();
+    let (mut stated, mut waiting) = (crate::plugin::proofs(&read.manifest), Vec::new());
     if acting {
         (would.granted, would.declined) =
             super::granting::decided(&would.plugin, &would.granted, consent, Some(stamp));
         waiting = owing(ctx, (&stack_manifest, &held), &mut would, &stated);
         after = beside(&held, &would, &named)?;
+    } else {
+        super::interrupting::said(ctx, &would, &wiring.restarts).await;
     }
     let (lapsing, ended) =
         super::granting::ending_now(ctx, &stack_manifest, held.installed(), after.installed());
 
     let (mut against, mut checked, mut secured) = (None, None, None);
-    let mut put_back = None;
-    let mut recorded = false;
-    let mut recipes_ran = Vec::new();
-    let mut awaits = Vec::new();
+    let (mut put_back, mut recorded) = (None, false);
+    let (mut recipes_ran, mut awaits) = (Vec::new(), Vec::new());
 
     if acting {
         // Every value a recipe asks the operator for is given, and nothing else is,
@@ -246,6 +245,7 @@ pub(super) async fn install(
             proofs: stated,
             against,
             verified: checked,
+            restarts: wiring.restarts,
             contests: wiring.contests,
             asks: wiring.asks,
             overrides: crate::plugin::overrides(&read.manifest),
@@ -266,6 +266,20 @@ fn registered(ctx: &Ctx, after: &Register, would: &Installed) -> Result<(), Box<
     super::super::record::keep(kept_at(ctx).as_deref(), after)?;
     crate::settings::before::discarded(ctx, would);
     Ok(())
+}
+
+/// What installing `would` beside `held` does to the wiring, and what it starts again.
+async fn stood(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    held: &Register,
+    would: &Installed,
+) -> standing::Standing {
+    let waiting = standing::waiting(ctx, manifest, held.installed(), would);
+    standing::Standing {
+        restarts: super::interrupting::restarts(ctx, would, None, &waiting).await,
+        ..standing::standing(ctx, manifest, held, would)
+    }
 }
 
 /// `held` with `would` recorded in it, refused where it already holds a plugin of that id.

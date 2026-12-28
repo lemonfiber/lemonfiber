@@ -62,7 +62,7 @@ pub async fn diagnose(
 /// The checks only a diagnosis runs, each running an image: whether the engine holds a
 /// fence's rules, and every run proof an installed plugin declares; beside them, whether
 /// each service behind a fence runs behind it, which an install that starts one service
-/// leaves as it found it, and what is left of services the stack no longer has.
+/// leaves as it found it, whether one inside another's network still has it, and what is left of services the stack no longer has.
 fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
     let running = crate::doctor::proved::Running {
         program: Arc::clone(&ctx.seams.program),
@@ -84,6 +84,8 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         ctx.settings.project.clone(),
         fenced,
     );
+    let left_behind =
+        crate::doctor::left_behind::LeftBehindCheck::new(ctx.clone(), lemonfiber_bundled::FENCE);
     let left_over = crate::doctor::left_over::LeftOverCheck::new(
         ctx.clone(),
         crate::app::project::placed_on(ctx, &stack.manifest, &stack.installed),
@@ -91,6 +93,7 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
     [
         Box::new(fence) as Box<dyn Check>,
         Box::new(unfenced),
+        Box::new(left_behind),
         Box::new(left_over),
     ]
     .into_iter()

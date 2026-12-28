@@ -109,8 +109,12 @@ async fn answered(
     if ctx.dry_run {
         report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);
         let plan = report.plan.clone();
-        (report.plan, report.installing, report.offer) =
-            Box::pin(super::installing::offering(ctx, plan)).await;
+        (
+            report.plan,
+            report.installing,
+            report.offer,
+            report.restarts,
+        ) = Box::pin(super::installing::offering(ctx, plan)).await;
     }
     Ok(report)
 }
@@ -232,6 +236,7 @@ async fn moving(
         moves: crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,
         guards,
         installing: Vec::new(),
+        restarts: Vec::new(),
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
         networks_created: networking.created,
@@ -408,6 +413,7 @@ fn leaving(running: &[Service], stopping: &[String]) -> Plan {
         running: crate::stack::closure::Running::Unasked,
         vanished: Vec::new(),
         installing: Vec::new(),
+        restarts: Vec::new(),
         offer: None,
     }
 }

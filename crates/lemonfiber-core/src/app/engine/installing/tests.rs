@@ -116,6 +116,7 @@ fn guarding() -> Offline {
         }],
         offer: Some("the-offer".to_owned()),
         coming: Vec::new(),
+        restarts: Vec::new(),
     }
 }
 

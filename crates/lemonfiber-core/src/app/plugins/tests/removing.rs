@@ -574,6 +574,11 @@ async fn what_a_plugin_contributed_goes_with_it_when_the_plugin_does() {
             ),
         ]),
     );
+    let project = super::super::writing::stack_manifest(&ctx)
+        .map(|manifest| crate::app::project::current(&ctx, &manifest, &[]).text)
+        .unwrap_or_default();
+    assert!(crate::app::project::kept(&ctx, &project).is_ok());
+
     // Every finding but the one that counts lemonfiber's own files. A machine that
     // has installed and removed a plugin has a history of having done so, and the
     // journal holding it is one of the files whose permissions are checked. That is

@@ -39,6 +39,7 @@ pub(crate) async fn up_from(
     if services.is_empty() {
         return None;
     }
+    let services = crate::app::project::with_running_insiders(ctx, &services).await;
     let start = Action::Start(services.clone());
     if let Err(refused) = readied(
         ctx,
