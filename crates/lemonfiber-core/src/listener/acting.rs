@@ -56,8 +56,20 @@ impl Act {
     }
 }
 
-/// What `act`, which `ctx` carries out, comes to, the listener let go of once it has.
+/// Lets go of what an act has the listener served with as it is dropped, so an act stopped
+/// part-way leaves nothing served.
+struct Ending<'a>(&'a Act);
+
+impl Drop for Ending<'_> {
+    fn drop(&mut self) {
+        drop(self.0.taken());
+    }
+}
+
+/// What `act`, which `ctx` carries out, comes to, the listener let go of once it has, and
+/// where it is stopped before.
 pub(crate) async fn during<T>(ctx: &Ctx, act: impl Future<Output = T>) -> T {
+    let _ending = Ending(&ctx.act);
     let came = act.await;
     ended(ctx).await;
     came

@@ -77,10 +77,11 @@ struct Judging {
 /// Everything the listener answers for `ctx`'s stack, each request given `within`.
 ///
 /// What it counts of keys presented is its own, so nothing offered at the web surface holds
-/// back a service here.
+/// back a service here; and so is the act it carries out, so it never holds what serves it.
 pub fn routes(ctx: &Ctx, within: Duration) -> Router {
     let mut ctx = ctx.clone();
     ctx.admitting = Arc::default();
+    ctx.act = Arc::default();
     let ctx = Arc::new(ctx);
     let doors: Router = crate::notify_events::routes()
         .merge(crate::metrics_query::routes())
