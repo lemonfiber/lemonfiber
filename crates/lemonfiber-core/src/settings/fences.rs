@@ -35,7 +35,7 @@ pub(crate) fn settings_takes(name: &str, read: bool) -> Result<(), Box<Problem>>
         return Err(Box::new(secret(name)));
     }
     if own::is_configs(name) {
-        return Err(Box::new(taken(name, "lemonfiber config set")));
+        return Err(Box::new(taken(name, "lemonfiber config set", " ")));
     }
     if let Some(held) = super::published_from(name) {
         return Err(Box::new(published(name, held)));
@@ -49,7 +49,7 @@ pub(crate) fn settings_takes(name: &str, read: bool) -> Result<(), Box<Problem>>
 pub(crate) fn config_takes(key: &str, writing: bool) -> Result<(), Box<Problem>> {
     match setting_of(key) {
         Some(name) if writing || own::is_core(key) => {
-            Err(Box::new(taken(name, "lemonfiber settings set")))
+            Err(Box::new(taken(name, "lemonfiber settings set", "=")))
         }
         _ => Ok(()),
     }
@@ -148,12 +148,14 @@ fn published(name: &str, held: &str) -> Problem {
     )
 }
 
-fn taken(name: &str, command: &str) -> Problem {
+/// `name` is written with `command`, which takes its value after `between`.
+fn taken(name: &str, command: &str, between: &str) -> Problem {
     Problem::new(
         TAKEN_ELSEWHERE,
         format!("{name} is written with {command}"),
         "Nothing was changed. One name has one writer, and this one is the other command's.",
-        Remedy::new(format!("Run {command}")).with_detail(format!("{command} {name} <value>")),
+        Remedy::new(format!("Run {command}"))
+            .with_detail(format!("{command} {name}{between}<value>")),
     )
 }
 
