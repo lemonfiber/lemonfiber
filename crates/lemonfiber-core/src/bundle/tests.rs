@@ -566,3 +566,17 @@ fn a_filename_with_a_space_in_it_loses_only_its_end_which_the_first_page_says() 
     assert!(said.contains("Zilverschip"), "{said}");
     assert!(!said.contains("Boven"), "{said}");
 }
+
+#[test]
+fn a_filename_in_quotes_or_before_a_comma_is_replaced_and_reads_as_the_same_one() {
+    let terms = terms(&[], Filenames::Replaced);
+    let marks = marks(salt());
+    let mark = marks.of("Zilverschip.mkv");
+    for (said, expected) in [
+        ("\"Zilverschip.mkv\",", format!("\"{mark}\",")),
+        ("(Zilverschip.mkv).", format!("({mark}).")),
+        ("Zilverschip.mkv", mark.clone()),
+    ] {
+        assert_eq!(prose(said, &marks, &terms), expected);
+    }
+}

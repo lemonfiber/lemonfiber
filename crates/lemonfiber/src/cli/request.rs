@@ -499,8 +499,8 @@ pub enum Request {
         #[arg(long, value_name = "SERVICE")]
         service: Option<String>,
     },
-    /// Gather everything a person helping you would ask for, with passwords and keys
-    /// replaced by a stand-in.
+    /// Gather everything a person helping you would ask for, with what looks like a
+    /// password or a key replaced by a stand-in.
     ///
     /// A bare run writes nothing. It collects, redacts, and reads the result back
     /// looking for anything that still resembles a credential, then says what the
@@ -508,9 +508,9 @@ pub enum Request {
     /// attaching to a public thread is taken after seeing what goes in it. Run it
     /// again with `--write` to produce it.
     ///
-    /// Service logs, and what the checks quote, can hold titles, names of people and
-    /// devices, and addresses, and none of those is replaced. Read all of it before you
-    /// share it.
+    /// In service logs, and in what the checks quote, only what looks like a password or
+    /// a key is replaced. A password that nothing marks as one stays, and so do titles,
+    /// names of people and devices, and addresses. Read all of it before you share it.
     ///
     /// Nothing is ever sent anywhere. The bundle is written here and stays here.
     Support(Asked),

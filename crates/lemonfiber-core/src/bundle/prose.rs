@@ -53,8 +53,10 @@ fn said(line: &str, marks: &Marks, terms: &Terms) -> String {
 
 /// One word of free text.
 fn spoken(word: &str, marks: &Marks, terms: &Terms) -> String {
-    if terms.filenames == Filenames::Replaced && names_media(word) {
-        return marks.of(word);
+    if terms.filenames == Filenames::Replaced {
+        if let Some(name) = named_media(word) {
+            return word.replacen(name, &marks.of(name), 1);
+        }
     }
     let word = without_userinfo(word, marks);
     match word.split_once('?') {
@@ -184,8 +186,19 @@ const MEDIA: [&str; 8] = [
     ".mkv", ".mp4", ".avi", ".m4v", ".mov", ".srt", ".nfo", ".iso",
 ];
 
-/// Whether a word names a media file.
-fn names_media(word: &str) -> bool {
-    let word = word.to_ascii_lowercase();
-    MEDIA.iter().any(|extension| word.ends_with(extension))
+/// What closes a quote, a list or a sentence around a name.
+const AROUND: [char; 13] = [
+    '"', '\'', '`', ',', ';', ':', '.', '!', '(', ')', '[', ']', '}',
+];
+
+/// The media file a word names, without what stands around it.
+fn named_media(word: &str) -> Option<&str> {
+    let name = word
+        .trim_start_matches(['"', '\'', '`', '(', '['])
+        .trim_end_matches(AROUND);
+    let lowered = name.to_ascii_lowercase();
+    MEDIA
+        .iter()
+        .any(|extension| lowered.ends_with(extension))
+        .then_some(name)
 }

@@ -180,7 +180,7 @@ const NOTE: &str = "Every setting not named safe has been replaced, and in every
 
 /// What a bundle can still say about the people of a house, told before one is made and on
 /// its own first page.
-pub const UNREPLACED: &str = "Service logs, and what the checks quote, can hold titles, names of people and devices, and addresses. None of those is replaced. Read all of it before you share it.";
+pub const UNREPLACED: &str = "In service logs, and in what the checks quote, only what looks like a password or a key is replaced. A password that nothing marks as one stays, and so do titles, names of people and devices, and addresses. Read all of it before you share it.";
 
 /// The name the bundle's own first page carries.
 pub const MANIFEST: &str = "README.txt";
