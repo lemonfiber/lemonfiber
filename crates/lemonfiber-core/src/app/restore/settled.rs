@@ -6,7 +6,7 @@ use std::path::Path;
 use lemonfiber_contract::adapter::EVENTS_KEY_FILE;
 use serde::Serialize;
 
-use crate::app::plugins::granting::keys::{asking, said, standing};
+use crate::app::plugins::granting::keys::{asking, described, said};
 use crate::app::Ctx;
 use crate::credential::{CoreKey, Opens};
 use crate::error::{Diagnose as _, Problem};
@@ -65,7 +65,7 @@ impl Settled {
         let keys = if services.is_empty() {
             Vec::new()
         } else {
-            match standing(ctx, services).await {
+            match described(ctx, services).await {
                 Ok(keys) => keys,
                 Err(problem) => {
                     unread.push(format!(
@@ -144,7 +144,7 @@ async fn compared(ctx: &Ctx, named: &str) -> Result<Vec<CoreKeySettled>, Box<Pro
         .iter()
         .map(|(service, opens, _, _)| (service.clone(), *opens))
         .collect();
-    let keys = standing(ctx, services).await?;
+    let keys = described(ctx, services).await?;
     Ok(keys
         .into_iter()
         .zip(found)

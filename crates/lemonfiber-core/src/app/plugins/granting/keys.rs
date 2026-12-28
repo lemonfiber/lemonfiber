@@ -98,7 +98,7 @@ impl Renewing {
 /// # Errors
 ///
 /// Where either cannot be read.
-pub(crate) async fn standing(
+pub(crate) async fn described(
     ctx: &Ctx,
     services: impl IntoIterator<Item = (String, Opens)> + Send,
 ) -> Result<Vec<CoreKey>, Box<Problem>> {
