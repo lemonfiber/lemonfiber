@@ -18,7 +18,7 @@ use bollard::Docker;
 use tokio_stream::StreamExt as _;
 
 use lemonfiber_ports::program::{Unran, LEFT_BEHIND};
-use lemonfiber_ports::serving::{Network, Serve, Served, Standing};
+use lemonfiber_ports::serving::{Network, Serve, Served, Standing, SCRATCH};
 
 use super::program::{launched, refused, uncreated, PROOF_LABEL};
 use super::Daemon;
@@ -349,7 +349,7 @@ pub(super) fn body(serve: &Serve, network: &str) -> ContainerCreateBody {
                 serve
                     .tmpfs
                     .iter()
-                    .map(|path| (path.clone(), String::new()))
+                    .map(|path| (path.clone(), SCRATCH.to_owned()))
                     .collect(),
             ),
             mounts: Some(
