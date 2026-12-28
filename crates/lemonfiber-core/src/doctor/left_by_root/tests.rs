@@ -66,11 +66,12 @@ fn what_is_roots_is_named_with_the_command_that_gives_each_back_to_its_own() {
     );
 }
 
-/// Root for a directory nobody may write in, and somebody else for the rest.
+/// Root for a directory nobody may write in, nobody known for a link, and somebody else for
+/// the rest.
 #[cfg(unix)]
 fn closed_are_roots(meta: &std::fs::Metadata) -> Option<Owned> {
     let root = meta.is_dir() && meta.permissions().readonly();
-    Some(somebody(if root { 0 } else { 1000 }))
+    (!meta.is_symlink()).then(|| somebody(if root { 0 } else { 1000 }))
 }
 
 /// A stack directory of root's is given back without what the services keep in it, which no
