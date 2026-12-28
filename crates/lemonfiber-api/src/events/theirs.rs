@@ -16,7 +16,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use axum::http::Method;
-use lemonfiber_core::app::{dispatch, Command, Ctx, MemberCall, Outcome, Told};
+use lemonfiber_core::app::{dispatch, Command, Ctx, MemberCall, Outcome};
+use lemonfiber_core::household::Told;
 use lemonfiber_core::model::kind::Kind;
 use lemonfiber_core::model::{HeldReport, HouseholdReport, PlayingReport};
 use lemonfiber_error::household::Obstacle;

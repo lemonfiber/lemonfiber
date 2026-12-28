@@ -125,7 +125,6 @@ pub use command::{
     Wishing, HOSTABLE,
 };
 pub(crate) mod outcome;
-pub use crate::household::Told;
 pub use ctx::{Ctx, PATIENCE};
 pub use member_faults::MemberCall;
 pub use outcome::Outcome;
