@@ -26,7 +26,7 @@ jobs:
           out="$RUNNER_TEMP/generated"; mkdir -p "$out"
           export CARGO_PROFILE_DEV_DEBUG=0
           here=$(git rev-parse HEAD)
-          for one in guard:28cdf4e4cf43a9afbd51fa203a4569c7b2614d8e alerts:5bceb3c416a8b771d48bc2f0339a6f68f7187a27 fault:063325bc7e7ab886f8676cd94f975151b07cb624 way:3bdcc45785af24171a4486d3a08d24b471df53e5 play:b3212bc98310fb347be6f69469a8cd82e2a04a5b together:$here; do
+          for one in guard:762724dfcb89010d40e714c3a42bc742692fb901 alerts:5bceb3c416a8b771d48bc2f0339a6f68f7187a27 fault:457cbe6ff7c890860e47da4ac35fa4a6cfb5c82c way:3bdcc45785af24171a4486d3a08d24b471df53e5 play:b3212bc98310fb347be6f69469a8cd82e2a04a5b together:$here; do
             name=${one%%:*}; sha=${one#*:}
             git checkout -q --detach -f "$sha"; git submodule update -q --init --recursive
             {
