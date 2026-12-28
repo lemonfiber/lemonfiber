@@ -11,7 +11,7 @@ use crate::app::Ctx;
 use crate::bundle::run::{collect, Wanted};
 use crate::bundle::{Contents, Filenames};
 use crate::collected::store::{Asking, Standing};
-use crate::collected::{MusicUnit, Unit};
+use crate::collected::Unit;
 use crate::config::paths::Paths;
 use crate::device_keys::Backing;
 use crate::household::run::as_owner;
@@ -20,7 +20,7 @@ use crate::model::{BackendKind, BackendProof, ChosenBy, CleanupRule};
 use crate::notify::backends::Backend;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::media::Kind;
-use crate::ports::service::Medium;
+use crate::ports::service::{Medium, MusicUnit};
 use crate::stored::every;
 use crate::test_support::{a_context, media, moved_household, nowhere, Reporting};
 

@@ -39,15 +39,13 @@ pub(super) async fn exported(ctx: &Ctx, asked: Exporting) -> Result<Exported, Bo
     };
     let marks = Marks::new(ctx.seams.random.as_ref()).ok_or_else(|| Box::new(markless()))?;
     let known = knowing::known(ctx).await;
-    let unread = known
-        .unread()
-        .map(|gap| format!("{gap}\n"))
-        .collect::<String>();
+    let unread: Vec<String> = known.unread().collect();
     let marks = marks.knowing(known.names());
     let terms = Terms::default();
     let mut said = prose(&text, &marks, &terms);
     said.push('\n');
-    let said = format!("{UNREPLACED}\n{unread}\n{}", cleared(said, &terms)?);
+    let told = [vec![UNREPLACED.to_owned()], unread].concat().join("\n");
+    let said = format!("{told}\n\n{}", cleared(said, &terms)?);
     let shown = path.display().to_string();
     if ctx.dry_run {
         return Ok(Exported {
