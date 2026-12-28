@@ -10,7 +10,7 @@
 //! reaches here as a run that changes nothing, which is what it means everywhere
 //! else; it reports what a confirmed run would take rather than taking it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::config::paths::Paths;
@@ -168,11 +168,11 @@ pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Probl
         engine::released(claim).await;
         return Err(stays);
     }
-    let places = before
-        .unseen
-        .is_some()
-        .then(|| in_place::places(ctx, &paths.stack()))
-        .unwrap_or_default();
+    let places = if before.unseen.is_some() {
+        in_place::places(ctx, &paths.stack())
+    } else {
+        BTreeSet::new()
+    };
     let roots = [paths.config_dir(), paths.data_dir()].map(Path::to_path_buf);
     drop(rested);
     let erased = engine::erased(ctx, &claim, roots.into(), None).await;

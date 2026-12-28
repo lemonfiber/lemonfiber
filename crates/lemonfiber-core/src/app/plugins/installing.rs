@@ -57,10 +57,16 @@ fn owing(
 /// link, and otherwise forget every record naming no install that lemonfiber holds one of
 /// its services, none being made by this install, or refuse where that cannot be written.
 /// Then keep its record as `stamp`'s until the register holds it.
-fn cleared(ctx: &Ctx, would: &Installed, stack: &Path, stamp: Instant) -> Result<(), Box<Problem>> {
+async fn cleared(
+    ctx: &Ctx,
+    would: &Installed,
+    stack: &Path,
+    stamp: Instant,
+) -> Result<(), Box<Problem>> {
     writing::unlinked(ctx, would, stack)?;
     crate::seed::run::owning::unvouched(ctx, would)
         .map_err(|failure| Box::new(failure.problem()))?;
+    crate::uninstall::in_place::cleared(ctx).await;
     writing::begun(ctx, would, stamp)
 }
 
@@ -168,8 +174,7 @@ pub(super) async fn install(
 
         let networking = super::ahead::installing(ctx, &stack_manifest, &would, &waiting).await?;
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
-        crate::uninstall::in_place::cleared(ctx).await;
-        cleared(ctx, &would, stack, stamp)?;
+        cleared(ctx, &would, stack, stamp).await?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
         carry_out(ctx, &would, stamp, &planned)?;
         super::granting::journalled(ctx, &would.plugin, &[], &would.granted, stamp)?;
