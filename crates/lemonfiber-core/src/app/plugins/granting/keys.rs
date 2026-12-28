@@ -11,13 +11,6 @@ use crate::credential::{CoreKey, CoreKeys, Opens};
 use crate::error::{Diagnose as _, Problem};
 use crate::plugin::{Installed, CORE};
 
-/// What a service put back without the key it asks lemonfiber something with needs.
-const KEYLESS: &str = "it holds no key lemonfiber answers to: lemonfiber seed makes it one";
-
-/// What such a service is left as where the operator declared it unmanaged.
-const KEYLESS_BY_HAND: &str = "it holds no key lemonfiber answers to, and you declared it \
-                               unmanaged, so lemonfiber makes it none";
-
 /// Every key the core made that opens anything, by what the files of keys hold, whether or not
 /// a plugin of `installed`, beside `stack`, brings its service: with why each file that could not
 /// be read could not.
@@ -53,7 +46,7 @@ pub(crate) fn held(ctx: &Ctx, stack: &Manifest, installed: &[Installed]) -> Core
     }
     CoreKeys {
         held,
-        unread: (!unread.is_empty()).then(|| unread.join(": ")),
+        unread: (!unread.is_empty()).then(|| unread.join("; ")),
     }
 }
 
@@ -84,30 +77,69 @@ pub(crate) fn of(
     Ok(held)
 }
 
-/// What is said of each service of `was`, put back, that is without a key it asks something with:
-/// only a seed makes it one.
+/// What is said of each service of `was`, put back, that is without a key it asks something with,
+/// and what makes it one; or that it cannot be told, why.
 pub(crate) fn wanting(ctx: &Ctx, was: &Installed) -> Vec<Noted> {
-    let telling = crate::notify::events::keyed(ctx).unwrap_or_default();
-    let drawing = crate::automations::renderer_keyed(ctx).unwrap_or_default();
-    let unmanaged = crate::seed::run::unmanaged_here(ctx);
-    asking(was)
-        .into_iter()
-        .filter(|(service, opens)| {
-            let keyed = match opens {
-                Opens::Events => &telling,
-                Opens::Metrics => &drawing,
+    let files = [
+        (crate::notify::events::keyed(ctx), Opens::Events),
+        (crate::automations::renderer_keyed(ctx), Opens::Metrics),
+    ];
+    let mut wanting = Vec::new();
+    for (keyed, door) in files {
+        let asking = asking(was).into_iter().filter(|(_, opens)| *opens == door);
+        for (service, _) in asking {
+            let because = match &keyed {
+                Ok(keyed) if keyed.iter().any(|one| one == service) => continue,
+                Ok(_) => cured(ctx, &was.plugin, service),
+                Err(failure) => format!(
+                    "whether it holds a key could not be read, and lemonfiber answers to none until \
+                     it can: {}",
+                    said(failure.problem())
+                ),
             };
-            !keyed.iter().any(|one| one == service)
-        })
-        .map(|(service, _)| Noted {
-            target: service.to_owned(),
-            because: if unmanaged.contains(service) {
-                KEYLESS_BY_HAND.to_owned()
-            } else {
-                KEYLESS.to_owned()
-            },
-        })
-        .collect()
+            wanting.push(Noted {
+                target: service.to_owned(),
+                because,
+            });
+        }
+    }
+    wanting
+}
+
+/// What makes `service` of `plugin`, which holds no key, one: a seed, once the operator lets it
+/// through where it waits for that, or nothing where they manage it themselves.
+fn cured(ctx: &Ctx, plugin: &str, service: &str) -> String {
+    let cure = if crate::seed::run::unmanaged_here(ctx).contains(service) {
+        "and you declared it unmanaged, so lemonfiber makes it none".to_owned()
+    } else {
+        match super::reaching::every_here(ctx) {
+            Err(problem) => format!(
+                "and what it needs for one could not be read: {}",
+                said(*problem)
+            ),
+            Ok(reaching) => {
+                let waits = reaching
+                    .iter()
+                    .any(|one| !one.granted && one.grant.reaching() == Some(service));
+                if waits {
+                    let granting = crate::plugin::grant_command(plugin, CORE);
+                    format!("and gets one once you let it through its fence: {granting}")
+                } else {
+                    "and lemonfiber seed makes it one".to_owned()
+                }
+            }
+        }
+    };
+    format!("it holds no key lemonfiber answers to, {cure}")
+}
+
+/// What `problem` says happened, with its detail.
+fn said(problem: Problem) -> String {
+    [Some(problem.summary), problem.detail]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(": ")
 }
 
 /// Stop every key of `services`, at every door, whatever became of the one before.

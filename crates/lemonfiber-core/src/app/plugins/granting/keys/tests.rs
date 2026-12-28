@@ -121,3 +121,36 @@ fn a_service_put_back_without_its_key_is_said_to_need_a_seed_unless_it_is_not_ma
     );
     assert!(wanting(&ctx, &a_curator(&[])).is_empty());
 }
+
+#[test]
+fn a_service_put_back_that_waits_to_be_let_through_is_said_to_need_that() {
+    let ctx = machine("keys-wanting-fenced");
+    let fenced = a_renderer();
+    crate::test_support::letting::recorded(&ctx, fenced.clone());
+    assert!(dropped(&ctx, &fenced, None).is_ok());
+
+    let noted = wanting(&ctx, &fenced);
+
+    assert!(
+        matches!(noted.as_slice(), [one] if one.target == RENDERER_ADAPTER
+            && one.because.contains("lemonfiber credentials grant charts core")
+            && !one.because.contains("seed")),
+        "{noted:?}"
+    );
+}
+
+#[test]
+fn a_service_put_back_whose_keys_cannot_be_read_is_said_so_with_why() {
+    let ctx = machine("keys-wanting-unread");
+    let at = crate::app::targets::beside_env(&ctx, NOTIFY_EVENTS).unwrap_or_default();
+    assert!(std::fs::write(&at, "{").is_ok());
+
+    let noted = wanting(&ctx, &a_curator(&["library.curate@1"]));
+
+    assert!(
+        matches!(noted.as_slice(), [one] if one.because.contains("could not be read")
+            && one.because.contains(NOTIFY_EVENTS)
+            && !one.because.contains("seed")),
+        "{noted:?}"
+    );
+}
