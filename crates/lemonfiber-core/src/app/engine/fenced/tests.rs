@@ -45,7 +45,11 @@ fn a_start_or_restart_naming_it_is_refused_naming_it_and_why() {
                 && problem
                     .detail
                     .as_deref()
-                    .is_some_and(|detail| detail.contains("host are not known"))),
+                    .is_some_and(|detail| detail.contains("host are not known"))
+                && problem
+                    .remedies
+                    .iter()
+                    .any(|remedy| remedy.action == crate::fence::asking::UNMAPPED)),
             "{refused:?}"
         );
     }

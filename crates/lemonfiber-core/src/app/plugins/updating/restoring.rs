@@ -39,7 +39,7 @@ pub(in crate::app::plugins) async fn restored(
     asked.let_go(ctx);
     let placed = super::super::writing::unlinked(ctx, was, stack).is_ok()
         && super::super::planned::writes(ctx, was, stack, None)
-            .and_then(|planned| carry_out(ctx, &was.plugin, stamp, &planned))
+            .and_then(|planned| carry_out(ctx, was, stamp, &planned))
             .is_ok();
     crate::settings::before::discarded(ctx, was);
     let running = placed && startable && proving::up(ctx, was, stack, &held).await.is_none();

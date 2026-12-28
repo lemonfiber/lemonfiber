@@ -170,7 +170,7 @@ pub(super) async fn install(
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
         cleared(ctx, &would, stack, stamp)?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
-        carry_out(ctx, &would.plugin, stamp, &planned)?;
+        carry_out(ctx, &would, stamp, &planned)?;
         super::granting::journalled(ctx, &would.plugin, &[], &would.granted, stamp)?;
 
         // Started before it is registered, which is why the invocation carries this

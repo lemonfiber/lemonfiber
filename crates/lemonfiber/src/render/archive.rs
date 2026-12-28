@@ -232,11 +232,47 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
                 ));
             }
             lines.extend(located(report));
+            lines.extend(another_users(done));
             lines.extend(running(done));
             lines.extend(next_steps());
             lines
         }
     }
+}
+
+/// Which services cannot use what came back, since it is another user's, and what to type.
+fn another_users(done: &Restored) -> Lines {
+    let mut lines = Lines::default();
+    let theirs: Vec<&str> = done
+        .stranded
+        .iter()
+        .filter(|one| !one.directories.is_empty())
+        .map(|one| one.service.as_str())
+        .collect();
+    if !theirs.is_empty() {
+        lines.put(format!(
+            "The files of these services came back as another user's than they run as, so they \
+             cannot use them: {}. Before you bring the stack up, type:",
+            theirs.join(", ")
+        ));
+        for typed in &done.give_back {
+            lines.put(format!("  {typed}"));
+        }
+    }
+    let unread: Vec<&str> = done
+        .stranded
+        .iter()
+        .flat_map(|one| &one.unread)
+        .map(String::as_str)
+        .collect();
+    if !unread.is_empty() {
+        lines.put(format!(
+            "Who owns these could not be read, so whether their services can use them is not \
+             known: {}. Once the stack is up, lemonfiber doctor --only storage looks again.",
+            unread.join(", ")
+        ));
+    }
+    lines
 }
 
 /// What became of lemonfiber's own commands that ran while its settings were put back.

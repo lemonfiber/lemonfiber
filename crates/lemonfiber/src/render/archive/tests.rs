@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use lemonfiber_core::app::archives::Listing;
 use lemonfiber_core::app::restore::{
-    Became, Outdated, Preview, Report as Restored, Restoration, SetAside,
+    Became, Outdated, Preview, Report as Restored, Restoration, SetAside, Stranded,
 };
 use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::backup::run::Report as Capture;
@@ -235,14 +235,33 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
                 },
             ],
             core_keys: Vec::new(),
+            stranded: vec![Stranded {
+                service: "sonarr".to_owned(),
+                uid: 1000,
+                gid: 1000,
+                directories: vec!["/stack/config/sonarr".to_owned()],
+                unread: vec!["/stack/mounts/sonarr".to_owned()],
+                commands: Vec::new(),
+            }],
+            give_back: vec!["sudo chown -hR 1000:1000 /stack/config/sonarr".to_owned()],
             core_keys_unread: None,
         }),
     })
     .text();
+    assert!(
+        said.contains("they cannot use them: sonarr. Before you bring the stack up, type:")
+            && said.contains("  sudo chown -hR 1000:1000 /stack/config/sonarr"),
+        "{said}"
+    );
+    assert!(
+        said.contains("is not known: /stack/mounts/sonarr"),
+        "{said}"
+    );
     assert!(said.contains("Restored the whole stack"), "{said}");
     assert!(said.contains("Re-pointed the data root"), "{said}");
     assert!(
-        said.contains("stop lemonfiber ui and start it again"),
+        said.contains("stop it and run lemonfiber ui again")
+            && said.contains("Start it again: lemonfiber hosting install watch"),
         "{said}"
     );
     assert!(
@@ -278,6 +297,8 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             restarted: Vec::new(),
             outdated: Vec::new(),
             core_keys: Vec::new(),
+            stranded: Vec::new(),
+            give_back: Vec::new(),
             core_keys_unread: None,
         }),
     })
@@ -303,6 +324,8 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
         restarted: Vec::new(),
         outdated: Vec::new(),
         core_keys: Vec::new(),
+        stranded: Vec::new(),
+        give_back: Vec::new(),
         core_keys_unread: None,
     };
     for done in [None, Some(restored)] {
@@ -549,6 +572,8 @@ fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
                 .into_iter()
                 .map(settled)
                 .collect(),
+            stranded: Vec::new(),
+            give_back: Vec::new(),
             core_keys_unread: Some("a file of keys is damaged".to_owned()),
         }),
     })
@@ -601,6 +626,8 @@ fn a_restore_names_what_it_did_not_give_back_and_what_it_left_beside() {
             restarted: Vec::new(),
             outdated: Vec::new(),
             core_keys: Vec::new(),
+            stranded: Vec::new(),
+            give_back: Vec::new(),
             core_keys_unread: None,
             set_aside: Vec::new(),
             raised: vec![Named {
