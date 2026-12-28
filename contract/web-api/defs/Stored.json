@@ -3,6 +3,10 @@
   "description": "Everything lemonfiber keeps on this machine, and what became of it.",
   "type": "object",
   "properties": {
+    "backup": {
+      "description": "That a removal makes no backup, and how to keep what it takes.",
+      "type": "string"
+    },
     "beside": {
       "description": "What is on this machine that is not lemonfiber's to keep or remove.",
       "type": "array",
@@ -16,6 +20,17 @@
       "items": {
         "$ref": "Kept.json"
       }
+    },
+    "only_backups": {
+      "description": "The backups, where they are all that is left of what lemonfiber keeps here.",
+      "anyOf": [
+        {
+          "$ref": "UninstallBackups.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "rehearsed": {
       "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
@@ -31,11 +46,30 @@
       "items": {
         "$ref": "Root.json"
       }
+    },
+    "running": {
+      "description": "Each service still running, by its id, which a removal is refused for. Nothing where\nthe container engine did not say.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "services": {
+      "description": "Each service whose own files lie in those directories, and so go with them.",
+      "type": "array",
+      "items": {
+        "$ref": "StoredService.json"
+      }
     }
   },
   "required": [
     "roots",
     "kept",
+    "services",
+    "backup",
     "beside",
     "removal",
     "rehearsed"

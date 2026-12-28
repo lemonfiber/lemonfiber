@@ -107,6 +107,19 @@ pub(crate) async fn answering(
     outcome
 }
 
+/// A lifecycle action over the whole stack, for an operation that holds it already.
+///
+/// # Errors
+///
+/// What [`super::lifecycle`] returns, but for the stack being held.
+pub(crate) async fn within(
+    ctx: &Ctx,
+    claim: &super::Claim,
+    action: &Action,
+) -> Result<LifecycleReport, Box<Problem>> {
+    worked(ctx, claim, &[], action, None, &[], false).await
+}
+
 /// Put the offer a restart of `services` answers on its report, refusing an answered one
 /// that is not it. Nothing for any other action.
 pub(super) fn answered(

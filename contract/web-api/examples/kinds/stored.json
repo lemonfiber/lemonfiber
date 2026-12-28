@@ -1,6 +1,7 @@
 {
   "api_version": 1,
   "data": {
+    "backup": "Removing this makes no backup first. To keep a copy, run lemonfiber backup and move the archive out of /srv/lemonfiber/backups, which goes too.",
     "beside": [
       {
         "what": "your library and your downloads",
@@ -449,6 +450,7 @@
         "why": "Whether importing by hardlink worked when it was last looked at, so losing that capability is noticed rather than showing up as a disk filling twice as fast. Losing this costs one run's history and nothing else."
       }
     ],
+    "only_backups": null,
     "rehearsed": false,
     "removal": {
       "state": "not-asked"
@@ -460,7 +462,52 @@
       },
       {
         "at": "/srv/lemonfiber",
-        "what": "What can be made again: the materialised stack, each service's own configuration, the archives, the bundles, and what a command this machine keeps running has said."
+        "what": "The materialised stack, the bundles and what a command this machine keeps running has said, which can be made again, and what cannot: each service's own files and the backups."
+      }
+    ],
+    "running": [
+      "jellyfin",
+      "prowlarr",
+      "qbittorrent",
+      "radarr",
+      "sonarr"
+    ],
+    "services": [
+      {
+        "at": [
+          "/srv/lemonfiber/stack/mounts/audiobookshelf"
+        ],
+        "service": "audiobookshelf"
+      },
+      {
+        "at": [
+          "/srv/lemonfiber/stack/config/jellyfin"
+        ],
+        "service": "jellyfin"
+      },
+      {
+        "at": [
+          "/srv/lemonfiber/stack/config/prowlarr"
+        ],
+        "service": "prowlarr"
+      },
+      {
+        "at": [
+          "/srv/lemonfiber/stack/config/qbittorrent"
+        ],
+        "service": "qbittorrent"
+      },
+      {
+        "at": [
+          "/srv/lemonfiber/stack/config/radarr"
+        ],
+        "service": "radarr"
+      },
+      {
+        "at": [
+          "/srv/lemonfiber/stack/config/sonarr"
+        ],
+        "service": "sonarr"
       }
     ]
   },

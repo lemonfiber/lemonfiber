@@ -12,6 +12,12 @@
       ],
       "required": false
     },
+    "backups": {
+      "type": [
+        "anyOf(null,ref:UninstallBackups)"
+      ],
+      "required": false
+    },
     "bytes": {
       "type": [
         "integer/uint64"

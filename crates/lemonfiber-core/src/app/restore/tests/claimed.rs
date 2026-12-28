@@ -367,7 +367,9 @@ mod unwritable {
     #[tokio::test]
     async fn a_restore_that_cannot_forget_who_holds_the_service_is_refused_and_unpacks_nothing() {
         let vault = Arc::new(FakeArchive::of_service(SERVICE));
-        let ctx = recorded("restore-claimed-unwritable", &vault);
+        let locks = Arc::new(lemonfiber_fixtures::remembering::Remembering::default());
+        let ctx = recorded("restore-claimed-unwritable", &vault)
+            .with_filesystem(locks as Arc<dyn crate::ports::FileSystem>);
         let unwritable = Unwritable::beside(&ctx);
 
         let restoration = restored(&ctx).await;

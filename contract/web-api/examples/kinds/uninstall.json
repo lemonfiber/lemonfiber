@@ -4,6 +4,7 @@
     "manifest": {
       "agreement": "a1fd3c9f",
       "backup": null,
+      "backups": null,
       "bytes": 0,
       "coming": [],
       "confidence": {

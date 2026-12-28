@@ -59,7 +59,6 @@ pub(super) async fn out(
         ],
         sensitive: true,
         parts: Vec::new(),
-        unproven: false,
     };
     let held = crate::backup::run::set_aside(ctx, plan, into, stamp).await?;
     Ok([CONFIGURATION_TREE, MOUNT_TREE]
