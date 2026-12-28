@@ -1,4 +1,4 @@
-name: probe-four-full
+name: probe-four-second
 # Clippy over every target, and every test with the coverage gate, on the branch that asks.
 on:
   push:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: probe-four-full
+  group: probe-four-second
   cancel-in-progress: true
 
 jobs:
