@@ -97,7 +97,7 @@ fn verdict(linked: &Linked) -> Verdict {
             reason: crate::plex_link::refusal(linked.recorded.as_deref().unwrap_or_default())
                 .unwrap_or_default(),
             remedy: Remedy::new(format!("Set {SETTING} to managed, owner or fronted"))
-                .with_detail(format!("lemonfiber settings set {SETTING} managed")),
+                .with_detail(format!("lemonfiber settings set {SETTING}=managed")),
         },
     }
 }

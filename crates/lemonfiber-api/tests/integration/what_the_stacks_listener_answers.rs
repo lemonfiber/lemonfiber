@@ -52,19 +52,30 @@ fn a_listener(named: &str, within: Duration) -> axum::Router {
 /// What a listener answered: its status, its headers and its body.
 type Answered = (StatusCode, axum::http::HeaderMap, String);
 
-/// What `router` answers `method` of `path` carrying `key` and `body`, over TLS where
+/// What `router` answers `method` of `path` carrying `key` and `body` as JSON, over TLS where
 /// `encrypted`.
 async fn answer(
     router: &axum::Router,
+    asked: (&str, &str),
+    presented: (Option<&str>, bool),
+    body: Body,
+) -> Answered {
+    answer_to(router, asked, presented, ("application/json", body)).await
+}
+
+/// What `router` answers `method` of `path` carrying `key` and `body` as `kind`, over TLS
+/// where `encrypted`.
+async fn answer_to(
+    router: &axum::Router,
     (method, path): (&str, &str),
     (key, encrypted): (Option<&str>, bool),
-    body: Body,
+    (kind, body): (&str, Body),
 ) -> Answered {
     let mut building = Request::builder()
         .method(method)
         .uri(path)
         .header("host", "whatever.example:1")
-        .header(header::CONTENT_TYPE, "application/json");
+        .header(header::CONTENT_TYPE, kind);
     if let Some(key) = key {
         building = building.header(header::AUTHORIZATION, format!("Bearer {key}"));
     }
@@ -225,6 +236,80 @@ async fn with_its_key_a_door_still_takes_only_its_own_method_and_a_body_of_its_s
 
     assert_eq!(method, StatusCode::METHOD_NOT_ALLOWED);
     assert!(oversized.is_client_error(), "{oversized}");
+}
+
+/// A renderer that posts its queries as forms is answered here as one that asks in the
+/// address, up to the most a form may hold; without its key a form is the same bare refusal
+/// as anything else, however large.
+#[tokio::test]
+async fn a_query_posted_as_a_form_is_answered_with_the_key_and_up_to_its_size() {
+    let router = a_listener("posted", ENOUGH);
+    let form = "application/x-www-form-urlencoded";
+    let base = "/api/metrics/query/api/v1";
+    let post = |path: String, key: Option<&'static str>, kind: &'static str, body: String| {
+        let router = router.clone();
+        async move {
+            answer_to(
+                &router,
+                ("POST", &path),
+                (key, true),
+                (kind, Body::from(body)),
+            )
+            .await
+        }
+    };
+    for (read, asking) in [
+        ("query", "query=vector(1)&time=60"),
+        ("query_range", "query=vector(2)&start=0&end=60&step=60"),
+        ("labels", "start=0&end=60"),
+        ("series", "match[]=up"),
+    ] {
+        let path = format!("{base}/{read}");
+        let asked = format!("{path}?{asking}");
+        let (fetched, _, there) = answer(
+            &router,
+            ("GET", &asked),
+            (Some(READING), true),
+            Body::empty(),
+        )
+        .await;
+        let (posted, _, said) = post(path, Some(READING), form, asking.to_owned()).await;
+        assert_eq!((posted, &said), (fetched, &there), "{read}");
+        assert_eq!(posted, StatusCode::OK, "{read}: {said}");
+    }
+    let (labelled, _, named) = answer(
+        &router,
+        ("GET", &format!("{base}/label/job/values")),
+        (Some(READING), true),
+        Body::empty(),
+    )
+    .await;
+    assert_eq!(labelled, StatusCode::OK, "{named}");
+
+    let largest = 64 * 1024;
+    let padded = |length: usize| {
+        let asking = "query=vector(1)&time=60&pad=";
+        format!("{asking}{}", "a".repeat(length - asking.len()))
+    };
+    let path = || format!("{base}/query");
+    let (fits, _, said) = post(path(), Some(READING), form, padded(largest)).await;
+    assert_eq!(fits, StatusCode::OK, "{said}");
+    let (over, _, _) = post(path(), Some(READING), form, padded(largest + 1)).await;
+    assert_eq!(over, StatusCode::PAYLOAD_TOO_LARGE);
+    let (untyped, _, _) = post(path(), Some(READING), "text/plain", padded(largest)).await;
+    assert_eq!(untyped, StatusCode::UNSUPPORTED_MEDIA_TYPE);
+
+    let refusal = answer(&router, ("GET", QUERY), (None, true), Body::empty()).await;
+    assert_eq!(refusal.0, StatusCode::UNAUTHORIZED);
+    for (key, kind, length) in [
+        (None, form, largest),
+        (None, form, 1024 * 1024),
+        (Some("a-guess"), form, largest + 1),
+        (Some(TELLING), form, largest),
+        (None, "text/plain", largest),
+    ] {
+        assert_eq!(post(path(), key, kind, padded(length)).await, refusal);
+    }
 }
 
 /// Wrong keys earn a service holding the right one no wait.
