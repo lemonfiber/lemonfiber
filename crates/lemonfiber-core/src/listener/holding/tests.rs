@@ -288,7 +288,7 @@ async fn a_wake_has_it_served_where_something_installed_needs_it() {
     drop(job);
 
     keep(&ctx, &mut |kept| {
-        kept.gateway = Some(Ipv4Addr::new(172, 18, 0, 1))
+        kept.gateway = Some(Ipv4Addr::new(172, 18, 0, 1));
     });
     super::reconsidered(&ctx, false).await;
     assert_ne!(kept(&ctx).gateway, Some(GATEWAY));
