@@ -600,6 +600,7 @@ fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 by_hand: "rm -rf '/srv/media/media/tv'".to_owned(),
             }],
         },
+        still_going: Vec::new(),
     }
 }
 

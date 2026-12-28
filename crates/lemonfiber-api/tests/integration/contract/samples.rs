@@ -102,6 +102,10 @@ fn running() -> Vec<Outcome> {
             passing: None,
             unwatched: None,
             left_over: Vec::new(),
+            still_going: vec![lemonfiber_core::model::StillGoing {
+                service: "configarr".to_owned(),
+                stop: "docker stop 1a2b3c4d5e6f".to_owned(),
+            }],
             fencing: None,
             unfenced: Vec::new(),
             outside_fence: Vec::new(),

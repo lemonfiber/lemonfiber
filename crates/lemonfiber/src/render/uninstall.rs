@@ -19,6 +19,7 @@ use super::Lines;
 pub(crate) fn removal(report: &Uninstall) -> Lines {
     let mut lines = manifest(&report.manifest);
     lines.extend(became(&report.removal));
+    lines.extend(super::left_over::still_going(&report.still_going));
     lines
 }
 

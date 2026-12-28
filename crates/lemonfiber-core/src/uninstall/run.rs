@@ -55,8 +55,12 @@ pub(crate) async fn uninstall(ctx: &Ctx, asked: Removing) -> Result<Uninstall, B
         return Ok(answered(manifest, Removal::Confirmed));
     }
 
-    let removal = removing::remove(ctx, asked.tier, &manifest, asked.waiting).await?;
-    Ok(answered(manifest, removal))
+    let (removal, still_going) =
+        removing::remove(ctx, asked.tier, &manifest, asked.waiting).await?;
+    Ok(Uninstall {
+        still_going,
+        ..answered(manifest, removal)
+    })
 }
 
 /// The manifest and what became of it, as one answer.
@@ -64,6 +68,7 @@ fn answered(manifest: Manifest, removal: Removal) -> Uninstall {
     Uninstall {
         manifest,
         removal,
+        still_going: Vec::new(),
         rehearsed: false,
     }
 }

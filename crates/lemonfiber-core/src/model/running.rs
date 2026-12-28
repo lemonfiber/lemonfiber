@@ -33,6 +33,15 @@ pub struct LeftOver {
     pub cut_off: bool,
 }
 
+/// A run of a service on its schedule that went on after a stop, which does not reach it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct StillGoing {
+    /// The service it is a run of.
+    pub service: String,
+    /// The command that ends it before it ends by itself.
+    pub stop: String,
+}
+
 /// What a lifecycle command did, or would have done.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct LifecycleReport {
@@ -169,6 +178,11 @@ pub struct LifecycleReport {
     /// overlay declares, which lemonfiber leaves alone. Empty for every action but a start.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub left_over: Vec<LeftOver>,
+    /// Each run of a service on its schedule that went on after this stopped what it reaches:
+    /// it ends by itself, so it is no failure of the stop, and not everything is stopped
+    /// until it does. Empty for an action that stops nothing, and on a rehearsal.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub still_going: Vec<StillGoing>,
     /// Why the addresses of the engine's host were not asked or not kept for a fence, where
     /// a service is fenced and they were not; on a rehearsal, that a start asks the engine
     /// first. Absent for every other action.

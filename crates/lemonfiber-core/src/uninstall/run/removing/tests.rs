@@ -2,6 +2,7 @@ use std::path::Path;
 
 use super::{by_hand, destroyed, ran, remove, said, Went};
 use crate::app::Waiting;
+use crate::model::StillGoing;
 use crate::platform::Environment;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Output;
@@ -56,7 +57,7 @@ async fn a_removal_of_the_files_a_run_stands_in_the_way_of_stops_nothing() {
 }
 
 /// A removal that takes no file stops the stack without waiting, and names the run that goes
-/// on with what ends it.
+/// on with what ends it, which is nothing it could not take.
 #[tokio::test(start_paused = true)]
 async fn a_stop_with_a_run_going_stops_the_stack_and_names_the_run() {
     for (tier, word) in [(Tier::Stop, "stop"), (Tier::Services, "down")] {
@@ -72,9 +73,14 @@ async fn a_stop_with_a_run_going_stops_the_stack_and_names_the_run() {
             "{ran:?}"
         );
         assert!(
-            matches!(&stopped, Ok(Removal::Partial { left, .. }) if left
-                .iter()
-                .any(|one| one.name == "a run of recyclarr" && one.by_hand == "docker stop id-recyclarr")),
+            stopped.as_ref().is_ok_and(|(removal, still_going)| {
+                matches!(removal, Removal::Complete { .. })
+                    && *still_going
+                        == [StillGoing {
+                            service: "recyclarr".to_owned(),
+                            stop: "docker stop id-recyclarr".to_owned(),
+                        }]
+            }),
             "{stopped:?}"
         );
     }

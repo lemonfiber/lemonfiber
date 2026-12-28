@@ -218,6 +218,10 @@ pub struct Uninstall {
     pub manifest: Manifest,
     /// Whether anything was removed on this run.
     pub removal: Removal,
+    /// Each run of a service on its schedule that went on after the services were stopped: it
+    /// ends by itself, so it is nothing the removal could not take.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub still_going: Vec<crate::model::StillGoing>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     ///
     /// Said in a field of its own so that a rehearsal is never told from the real run by

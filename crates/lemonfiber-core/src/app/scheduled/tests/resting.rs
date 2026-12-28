@@ -1,6 +1,6 @@
 //! What keeps a run-and-exit service from running while an operation has the stack stopped.
 
-use super::super::resting::{rested, Rested};
+use super::super::resting::{rested, still_going, Rested};
 use super::*;
 use crate::app::fixtures::{keeping, FakeArchive};
 use crate::app::restore::{self, Consent, Kept};
@@ -214,4 +214,44 @@ async fn a_lock_that_cannot_be_opened_refuses_the_operation() {
     let _ = std::fs::create_dir_all(kept::locks(&directory(&ctx)).join("configarr.lock"));
 
     assert!(resting(&ctx, None).await.is_err());
+}
+
+/// What a stop did not reach is named where the stop was of the whole stack or of that
+/// service, and by nothing that stops neither.
+#[tokio::test]
+async fn a_run_that_goes_on_is_named_by_the_stop_that_was_to_stop_its_service() {
+    let scratch = Scratch::new("goes-on");
+    let (mut ctx, _) = holding(&scratch, "@daily", true, spoke(""));
+    ctx.seams.engine = engine(Lifecycle::Exited, &["configarr"]);
+    let one = |service: &str| vec![service.to_owned()];
+    let form = one("automation");
+
+    for (forms, action, addressed, named) in [
+        (vec![], Action::Down, vec![], true),
+        (vec![], Action::Stop(vec![]), vec![], true),
+        (form.clone(), Action::Down, one("configarr"), true),
+        (form, Action::Down, one("jellyfin"), false),
+        (
+            vec![],
+            Action::Stop(one("configarr")),
+            one("configarr"),
+            true,
+        ),
+        (
+            vec![],
+            Action::Stop(one("jellyfin")),
+            one("jellyfin"),
+            false,
+        ),
+        (vec![], Action::Up, one("configarr"), false),
+    ] {
+        let going = still_going(&ctx, &forms, &action, &addressed).await;
+        let stops: Vec<&str> = going.iter().map(|run| run.stop.as_str()).collect();
+        let expected: &[&str] = if named {
+            &["docker stop id-configarr"]
+        } else {
+            &[]
+        };
+        assert_eq!(stops, expected, "{action:?} of {forms:?}");
+    }
 }

@@ -10238,6 +10238,13 @@
               "null"
             ]
           },
+          "still_going": {
+            "description": "Each run of a service on its schedule that went on after this stopped what it reaches:\nit ends by itself, so it is no failure of the stop, and not everything is stopped\nuntil it does. Empty for an action that stops nothing, and on a rehearsal.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StillGoing"
+            }
+          },
           "stopped": {
             "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
             "items": {
@@ -24444,6 +24451,24 @@
           }
         ]
       },
+      "StillGoing": {
+        "description": "A run of a service on its schedule that went on after a stop, which does not reach it.",
+        "type": "object",
+        "properties": {
+          "service": {
+            "description": "The service it is a run of.",
+            "type": "string"
+          },
+          "stop": {
+            "description": "The command that ends it before it ends by itself.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "stop"
+        ]
+      },
       "Stopped": {
         "description": "A walkthrough that stopped: where, why, what the services were saying, and what to do.",
         "properties": {
@@ -27000,6 +27025,13 @@
           "removal": {
             "$ref": "#/components/schemas/UninstallRemoval",
             "description": "Whether anything was removed on this run."
+          },
+          "still_going": {
+            "description": "Each run of a service on its schedule that went on after the services were stopped: it\nends by itself, so it is nothing the removal could not take.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StillGoing"
+            }
           }
         },
         "required": [

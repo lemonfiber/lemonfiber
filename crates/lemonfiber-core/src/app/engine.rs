@@ -283,6 +283,7 @@ async fn readied(
         installing,
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
+        still_going: Vec::new(),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
         unwatched: sweep.unwatched(beside.passing.as_deref()),
@@ -440,6 +441,7 @@ async fn worked(
     report.status = output.status;
     report.compose_said = failing::said(ctx, &output);
     halted::after(ctx, action, &addressed).await;
+    report.still_going = super::scheduled::still_going(ctx, forms, action, &addressed).await;
     let down = (action == &Action::Down && output.succeeded())
         .then(|| super::project::topology(ctx, &manifest).ok())
         .flatten();

@@ -23,6 +23,7 @@ use crate::backup::run::spared;
 use crate::error::codes::backup::NOTHING_TO_KEEP;
 use crate::error::codes::gone::{NOT_BACKED_UP, NOT_MARKED};
 use crate::error::{Problem, Remedy, State};
+use crate::model::StillGoing;
 use crate::platform::Environment;
 use crate::stack::compose::Action;
 use crate::uninstall::{Backups, Left, Manifest, Removal, Sort, Tier};
@@ -37,6 +38,7 @@ struct Went {
     left: Vec<Left>,
     not_backed_up: bool,
     backups: Option<Backups>,
+    still_going: Vec<StillGoing>,
 }
 
 impl Went {
@@ -71,7 +73,7 @@ pub(super) async fn remove(
     tier: Tier,
     manifest: &Manifest,
     waiting: Waiting,
-) -> Result<Removal, Box<Problem>> {
+) -> Result<(Removal, Vec<StillGoing>), Box<Problem>> {
     if waiting == Waiting::ForTheDownloads {
         crate::app::engine::drained(ctx, &[], &[]).await;
     }
@@ -85,13 +87,13 @@ pub(super) async fn remove(
 /// Stop the stack and remove what this manifest describes, with the stack held from before
 /// the stop to after the last file has gone. A tier that takes the files keeps every service
 /// run on a schedule from running until they are copied: the locks that keep it lie among what
-/// goes after that. Any other stops what a stop reaches and names a run that is still going.
+/// goes after that. Any other stops what a stop reaches, and answers with each run that went on.
 async fn removed(
     ctx: &Ctx,
     claim: &Claim,
     tier: Tier,
     manifest: &Manifest,
-) -> Result<Removal, Box<Problem>> {
+) -> Result<(Removal, Vec<StillGoing>), Box<Problem>> {
     let mut went = Went::default();
     let alone = backups(ctx).is_some_and(|left| left.alone);
     let rested = match tier {
@@ -102,9 +104,6 @@ async fn removed(
     };
     if !(alone && unheld(ctx).await) {
         stopping(ctx, claim, tier, &mut went).await;
-    }
-    if rested.is_none() {
-        went.left.extend(still_going(ctx).await);
     }
     match tier {
         Tier::Stop => {}
@@ -122,35 +121,23 @@ async fn removed(
     }
 
     let credentials = destroyed(manifest);
-    if went.left.is_empty() {
-        return Ok(Removal::Complete {
+    let removal = if went.left.is_empty() {
+        Removal::Complete {
             gone: went.gone,
             credentials,
             not_backed_up: went.not_backed_up,
             backups: went.backups,
-        });
-    }
-    Ok(Removal::Partial {
-        gone: went.gone,
-        credentials,
-        not_backed_up: went.not_backed_up,
-        backups: went.backups,
-        left: went.left,
-    })
-}
-
-/// Each run of a service on its schedule that goes on after the stop, and how to end it.
-async fn still_going(ctx: &Ctx) -> Vec<Left> {
-    crate::app::scheduled::still(ctx)
-        .await
-        .into_iter()
-        .map(|run| Left {
-            name: format!("a run of {}", run.service),
-            why: "it runs once on its schedule, and a stop of the stack does not reach it"
-                .to_owned(),
-            by_hand: format!("docker stop {}", run.id),
-        })
-        .collect()
+        }
+    } else {
+        Removal::Partial {
+            gone: went.gone,
+            credentials,
+            not_backed_up: went.not_backed_up,
+            backups: went.backups,
+            left: went.left,
+        }
+    };
+    Ok((removal, went.still_going))
 }
 
 /// Take the backup that comes before a removal: whether there was a file of the
@@ -260,8 +247,14 @@ async fn stopping(ctx: &Ctx, claim: &Claim, tier: Tier, went: &mut Went) {
     // files.
     let outcome = match crate::app::engine::within(ctx, claim, &action).await {
         Err(problem) => Err(problem.summary.clone()),
-        Ok(report) if report.status.unwrap_or_default() == 0 => Ok(()),
-        Ok(_) => Err(format!("docker compose {} did not succeed", action.name())),
+        Ok(report) => {
+            went.still_going = report.still_going;
+            if report.status.unwrap_or_default() == 0 {
+                Ok(())
+            } else {
+                Err(format!("docker compose {} did not succeed", action.name()))
+            }
+        }
     };
     went.step(
         name,

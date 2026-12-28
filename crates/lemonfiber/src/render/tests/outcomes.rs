@@ -44,6 +44,7 @@ fn every_state_a_removal_ends_in_renders() {
                 rehearsed: false,
                 manifest: one.manifest.clone(),
                 removal,
+                still_going: Vec::new(),
             }),
             false,
         )
@@ -83,6 +84,7 @@ fn a_removal_over_only_the_backups_says_they_are_all_there_was() {
                 not_backed_up: false,
                 backups: Some(left.clone()),
             },
+            still_going: Vec::new(),
         };
         answer(&Outcome::Uninstall(report), false).text()
     };
@@ -137,6 +139,7 @@ fn a_removal_that_keeps_none_of_what_it_lists_counts_only_what_goes() {
             ..one.manifest.clone()
         },
         removal: one.removal.clone(),
+        still_going: Vec::new(),
     };
 
     let rendered = answer(&Outcome::Uninstall(whole), false).text();
@@ -168,6 +171,7 @@ fn a_removal_that_found_nothing_says_so() {
             agreement: "deadbeef".to_owned(),
         },
         removal: Removal::Surveyed,
+        still_going: Vec::new(),
     };
 
     let rendered = answer(&Outcome::Uninstall(nothing), false).text();

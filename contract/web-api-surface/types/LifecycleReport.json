@@ -162,6 +162,12 @@
       ],
       "required": false
     },
+    "still_going": {
+      "type": [
+        "array[ref:StillGoing]"
+      ],
+      "required": false
+    },
     "stopped": {
       "type": [
         "array[string]"

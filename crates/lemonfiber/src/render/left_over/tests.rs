@@ -41,3 +41,21 @@ fn each_container_left_over_is_named_with_what_removes_it() {
     assert!(!still.contains("cut off"), "{still}");
     assert!(cut.contains("readarr is cut off"), "{cut}");
 }
+
+/// A run a stop does not reach is named with what ends it, and nothing is said where none is.
+#[test]
+fn a_run_that_went_on_after_a_stop_is_named_with_what_ends_it() {
+    let run = lemonfiber_core::model::StillGoing {
+        service: "recyclarr".to_owned(),
+        stop: "docker stop 1a2b".to_owned(),
+    };
+
+    let named = super::still_going(&[run]).text();
+
+    assert!(named.contains("a run of recyclarr"), "{named}");
+    assert!(
+        named.contains("End it now with `docker stop 1a2b`"),
+        "{named}"
+    );
+    assert!(super::still_going(&[]).text().is_empty());
+}

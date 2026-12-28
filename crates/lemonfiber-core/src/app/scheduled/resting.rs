@@ -19,8 +19,10 @@ use crate::app::engine::Claim;
 use crate::app::Ctx;
 use crate::error::codes::life::RUN_STILL_GOING;
 use crate::error::{Diagnose, Problem, Remedy, State};
+use crate::model::StillGoing;
 use crate::ports::docker::{Container, Lifecycle};
 use crate::scheduled::kept;
+use crate::stack::compose::Action;
 
 /// How often a run that is going is looked at again.
 const AGAIN: Duration = Duration::from_secs(1);
@@ -118,7 +120,7 @@ pub(crate) async fn rested(
             return Ok(rested);
         }
         if waited >= PATIENCE {
-            return Err(Box::new(still_going(doing, &going, &containers)));
+            return Err(Box::new(unended(doing, &going, &containers)));
         }
         if waited.is_zero() {
             ctx.narrator.say(&waiting(doing, &going)).await;
@@ -128,9 +130,34 @@ pub(crate) async fn rested(
     }
 }
 
+/// Each run that went on after `action` stopped what it reaches of `forms`: every one where it
+/// was to stop the whole stack, and otherwise each of a service `addressed`. None after an
+/// action that stops nothing.
+pub(crate) async fn still_going(
+    ctx: &Ctx,
+    forms: &[String],
+    action: &Action,
+    addressed: &[String],
+) -> Vec<StillGoing> {
+    let whole = match action {
+        Action::Down => forms.is_empty(),
+        Action::Stop(named) => forms.is_empty() && named.is_empty(),
+        _ => return Vec::new(),
+    };
+    still(ctx)
+        .await
+        .into_iter()
+        .filter(|run| whole || addressed.contains(&run.service))
+        .map(|run| StillGoing {
+            service: run.service,
+            stop: format!("docker stop {}", run.id),
+        })
+        .collect()
+}
+
 /// Each container that runs one command of its service once and is still going, which no stop
 /// of the stack reaches; none where the engine cannot say.
-pub(crate) async fn still(ctx: &Ctx) -> Vec<Container> {
+async fn still(ctx: &Ctx) -> Vec<Container> {
     let listed = ctx.seams.engine.list(&ctx.settings.project).await;
     listed
         .unwrap_or_default()
@@ -157,7 +184,7 @@ fn waiting(doing: &str, going: &[String]) -> String {
 
 /// The refusal of `doing` for the runs of `going` that did not end in time, the engine
 /// holding `containers` of them.
-fn still_going(doing: &str, going: &[String], containers: &[Container]) -> Problem {
+fn unended(doing: &str, going: &[String], containers: &[Container]) -> Problem {
     let refused = Problem::new(
         RUN_STILL_GOING,
         format!("A run of {} is still going", going.join(", ")),
