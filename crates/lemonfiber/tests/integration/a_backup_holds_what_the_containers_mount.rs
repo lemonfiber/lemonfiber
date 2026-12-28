@@ -285,3 +285,15 @@ async fn a_backup_of_a_service_that_keeps_nothing_here_is_refused_and_writes_no_
         .join("share/lemonfiber/backups")
         .exists());
 }
+
+#[tokio::test]
+async fn a_removal_of_the_configuration_leaves_no_lock_and_no_directory_behind() {
+    let machine = Machine::laid_out("removed-whole", false);
+    let configuration = machine.scratch.path().join("cfg/lemonfiber");
+    let asked = Removing::surveying(Tier::Configuration).confirmed(true);
+
+    let removed = dispatch(Command::Uninstall(asked), &machine.ctx).await;
+
+    assert!(removed.is_ok(), "{:?}", removed.err());
+    assert!(!configuration.exists(), "something was left or made again");
+}

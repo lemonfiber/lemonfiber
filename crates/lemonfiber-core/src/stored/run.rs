@@ -10,12 +10,17 @@
 //! reaches here as a run that changes nothing, which is what it means everywhere
 //! else; it reports what a confirmed run would take rather than taking it.
 
+use std::path::Path;
+
 use crate::config::paths::Paths;
 use crate::error::{Problem, Remedy};
 use crate::stored::{stored, Left, Removal, Stored};
 
-use crate::app::Ctx;
+use crate::app::{engine, Ctx};
 use crate::error::codes::kept::NOWHERE_KNOWN;
+
+/// What forgetting is called where it holds the stack.
+const FORGET: &str = "forget";
 
 /// What lemonfiber keeps on this machine, listed and not touched.
 ///
@@ -31,16 +36,21 @@ pub(crate) fn listing(ctx: &Ctx) -> Result<Stored, Box<Problem>> {
 ///
 /// # Errors
 ///
-/// Returns a [`Problem`] where this run could not resolve where its own files go.
+/// Returns a [`Problem`] where this run could not resolve where its own files go, and where
+/// another run holds the stack for longer than this one waits.
 pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Problem>> {
     let paths = layout(ctx)?.clone();
     if !confirm || ctx.dry_run {
         return Ok(stored(&paths, Removal::Unconfirmed));
     }
+    let claim = engine::claimed(ctx, FORGET).await?;
+    let roots = [paths.config_dir(), paths.data_dir()].map(Path::to_path_buf);
+    let erased = engine::erased(ctx, &claim, roots.into()).await;
+    engine::released(claim).await;
     let mut gone = Vec::new();
     let mut left = Vec::new();
-    for root in [paths.config_dir(), paths.data_dir()] {
-        match ctx.seams.eraser.erase(root).await {
+    for (root, outcome) in erased {
+        match outcome {
             Ok(()) => gone.push(root.display().to_string()),
             Err(fault) => left.push(Left {
                 at: root.display().to_string(),

@@ -228,6 +228,37 @@ impl Eraser for Disk {
     async fn erase(&self, path: &Path) -> Result<(), Fault> {
         erased(path).await
     }
+
+    async fn erase_ending_with(&self, path: &Path, last: &Path) -> Result<(), Fault> {
+        emptied_but(path, last).await?;
+        erased(last).await?;
+        erased(path).await
+    }
+}
+
+/// Remove everything beneath `path` but `last` and the directories it lies in.
+async fn emptied_but(path: &Path, last: &Path) -> Result<(), Fault> {
+    let mut within = path.to_path_buf();
+    loop {
+        let mut entries = match tokio::fs::read_dir(&within).await {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(fault(&error)),
+        };
+        let mut onward = None;
+        while let Some(entry) = entries.next_entry().await.map_err(|error| fault(&error))? {
+            let entry = entry.path();
+            if last.starts_with(&entry) {
+                onward = Some(entry).filter(|entry| entry != last);
+            } else {
+                erased(&entry).await?;
+            }
+        }
+        match onward {
+            Some(entry) => within = entry,
+            None => return Ok(()),
+        }
+    }
 }
 
 /// The reading and the removal that [`Eraser::erase`] is.

@@ -255,3 +255,29 @@ async fn a_run_that_does_not_know_where_its_files_are_is_refused() {
         );
     }
 }
+
+/// The stack is held meanwhile, and its lock lies among the settings: they go last, so no
+/// other run finds the stack free while its files are still going.
+#[tokio::test]
+async fn the_directory_the_stacks_lock_lies_in_goes_after_the_other() {
+    let eraser = Erasing::willing();
+    let files = Arc::new(lemonfiber_fixtures::remembering::Remembering::default());
+    let mut ctx = ctx(Arc::clone(&eraser))
+        .with_filesystem(Arc::clone(&files) as Arc<dyn lemonfiber_core::ports::FileSystem>);
+    ctx.settings.env_file = Some(layout().env_file());
+
+    let forgotten = dispatch(Command::Forget { confirm: true }, &ctx).await;
+
+    assert!(forgotten.is_ok(), "{forgotten:?}");
+    assert_eq!(
+        eraser.asked(),
+        vec![
+            PathBuf::from("/scratch/data/lemonfiber"),
+            PathBuf::from("/scratch/config/lemonfiber"),
+        ]
+    );
+    let lock = layout()
+        .env_file()
+        .with_file_name(lemonfiber_core::app::LOCKFILE);
+    assert_eq!(files.at(&lock), None);
+}

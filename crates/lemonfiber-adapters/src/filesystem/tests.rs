@@ -560,3 +560,44 @@ async fn a_record_is_replaced_whole_and_never_written_in_place() {
     assert!(!dir.join("state").join("record.json.writing").exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The last file goes after everything beside it, wherever in the tree it lies, and then
+/// the tree itself does.
+#[tokio::test]
+async fn a_tree_goes_with_the_file_named_last_in_it_and_leaves_no_directory() {
+    let dir = scratch();
+    let last = dir.join("deep/kept.lock");
+    let _ = std::fs::create_dir_all(dir.join("deep/beside"));
+    for file in [&last, &dir.join("deep/beside/one"), &dir.join("two")] {
+        assert!(Disk.touch(file).await.is_ok());
+    }
+
+    assert!(Disk.erase_ending_with(&dir, &last).await.is_ok());
+    assert!(!dir.exists());
+    assert!(Disk.erase_ending_with(&dir, &last).await.is_ok());
+}
+
+/// Where something in the tree will not go, the file named last still stands, so whoever
+/// reads it as a sign that the work is not done reads it right.
+#[cfg(unix)]
+#[tokio::test]
+async fn the_file_named_last_stands_while_anything_else_in_the_tree_does() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = scratch();
+    let last = dir.join("kept.lock");
+    let shut = dir.join("shut");
+    let _ = std::fs::create_dir_all(&shut);
+    for file in [&last, &shut.join("one")] {
+        assert!(Disk.touch(file).await.is_ok());
+    }
+    let mode = |bits| std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(bits));
+    assert!(mode(0o500).is_ok());
+
+    let refused = Disk.erase_ending_with(&dir, &last).await;
+    let stands = last.exists();
+    assert!(mode(0o700).is_ok());
+
+    assert!(refused.is_err());
+    assert!(stands);
+}

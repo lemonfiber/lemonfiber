@@ -620,3 +620,33 @@ async fn a_claim_that_changed_while_the_machine_was_asked_is_left_alone() {
         "and its claim was left in place"
     );
 }
+
+/// An uninstall takes the settings away while another run waits for its turn. That run
+/// was asked for on a machine that had them, so it does not go on as on one that never
+/// did, and it puts nothing back where the configuration was.
+#[tokio::test(start_paused = true)]
+async fn a_run_whose_configuration_went_while_it_waited_says_so_and_does_nothing() {
+    let files = Arc::new(Remembering::default());
+    let settings = lockfile().with_file_name(".env");
+    files.write(&settings, "PUID=1000").await;
+    let removal = claimed(&ctx(&files), "uninstall").await.ok();
+    assert!(removal.is_some());
+
+    let waiting = ctx(&files);
+    let (refused, ()) = tokio::join!(claimed(&waiting, "up"), async {
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        files.remove(&settings).await;
+        if let Some(removal) = removal {
+            released(removal).await;
+        }
+    });
+
+    let refused = refused.err();
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|problem| problem.summary.contains("was removed while this waited")),
+        "{refused:?}"
+    );
+    assert_eq!(files.at(&lockfile()), None, "and it claims nothing");
+}

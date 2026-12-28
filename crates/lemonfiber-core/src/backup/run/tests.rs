@@ -14,6 +14,8 @@ use crate::error::codes::backup::{
 use crate::instant::Instant;
 use crate::ports::docker::{Health, Lifecycle};
 
+mod held;
+
 async fn capturing(archive: &Arc<FakeArchive>) -> Result<Report, Box<crate::error::Problem>> {
     capture(
         &archiving(archive),
@@ -549,7 +551,12 @@ async fn finding_nothing_where_the_engine_will_not_say_what_ran_proves_nothing()
         absent: vec![services(&ctx).join("sonarr")],
         ..FakeArchive::roomy()
     });
-    let refused = super::behind(&keeping(ctx, &vault), Some("sonarr".to_owned())).await;
+    let ctx = keeping(ctx, &vault);
+    let claim = crate::app::engine::claimed(&ctx, "uninstall").await;
+    let refused = match &claim {
+        Ok(claim) => super::behind(&ctx, claim, Some("sonarr".to_owned())).await,
+        Err(_) => unreachable!("nothing holds the stack"),
+    };
     assert_eq!(refused.err().map(|problem| problem.code), Some(NOT_READ));
 }
 

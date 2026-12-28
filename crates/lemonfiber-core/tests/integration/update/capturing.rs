@@ -1,6 +1,10 @@
 //! The capture taken before anything moves.
 
-use super::{asking, behind, came_to, ctx, reported, Coming, Kept, Machine, CURATOR_BEHIND};
+use std::sync::Arc;
+
+use super::{
+    asking, behind, came_to, ctx, recording, reported, Coming, Kept, Machine, CURATOR_BEHIND,
+};
 use lemonfiber_core::app::{dispatch, Waiting};
 use lemonfiber_core::config::{Reaching, REACH_REGISTRY_KEY};
 use lemonfiber_core::ports::process::Failure as RunFailure;
@@ -232,4 +236,23 @@ async fn a_stack_that_will_not_come_down_is_never_captured_and_never_moved() {
         "a stack that never stopped was captured"
     );
     assert!(machine.started().is_empty(), "a service was moved anyway");
+}
+
+/// The update holds the stack from before its first stop, so the backup it takes on the
+/// way must not ask for the stack a second time and wait for the run it is part of.
+#[tokio::test(start_paused = true)]
+async fn an_update_takes_its_backup_on_the_stack_it_holds_already() {
+    let files = Arc::new(lemonfiber_fixtures::remembering::Remembering::default());
+    let machine = Machine::coming(Coming::Answering);
+    let archive = Kept::writing(true);
+    let (context, journal) = recording(&machine, &archive, "held-once");
+    let context =
+        context.with_filesystem(Arc::clone(&files) as Arc<dyn lemonfiber_core::ports::FileSystem>);
+
+    let report = reported(dispatch(asking(true, Waiting::Never), &context).await);
+
+    assert_eq!(report.map(|report| report.state), Some(State::Updated));
+    assert_eq!(archive.written(), 1);
+    let lock = journal.with_file_name(lemonfiber_core::app::LOCKFILE);
+    assert_eq!(files.at(&lock), None, "and gives the stack back");
 }

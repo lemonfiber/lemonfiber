@@ -524,3 +524,37 @@ async fn a_removal_whose_backup_finds_a_running_services_directory_gone_removes_
     assert_eq!(eraser.asked(), Vec::<PathBuf>::new());
     assert!(vault.writes().is_empty());
 }
+
+/// A removal holds the stack from before its stop to after the last file has gone, so
+/// neither the stop nor the backup inside it asks for the stack a second time.
+#[tokio::test(start_paused = true)]
+async fn a_removal_stops_and_backs_up_on_the_stack_it_holds_already() {
+    for tier in [Tier::Stop, Tier::Services, Tier::Configuration, Tier::Media] {
+        let files = Arc::new(lemonfiber_fixtures::remembering::Remembering::default());
+        let vault = Arc::new(crate::app::fixtures::FakeArchive::roomy());
+        let eraser = Erasing::willing();
+        let machine = running(Lifecycle::Running, Health::Healthy)
+            .with_filesystem(Arc::clone(&files) as Arc<dyn crate::ports::filesystem::FileSystem>)
+            .with_eraser(Arc::clone(&eraser) as Arc<dyn Eraser>);
+        let ctx = crate::app::fixtures::keeping(machine, &vault);
+
+        let started = tokio::time::Instant::now();
+        let removal = confirmed(&ctx, tier).await;
+
+        assert!(removal.is_some(), "{tier:?} was refused");
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(60),
+            "{tier:?} waited for itself"
+        );
+        let destroys = matches!(tier, Tier::Configuration | Tier::Media);
+        assert_eq!(vault.writes().len(), usize::from(destroys), "{tier:?}");
+        let configuration = PathBuf::from("/cfg/lemonfiber");
+        assert_eq!(
+            eraser.asked().last(),
+            Some(&configuration).filter(|_| destroys),
+            "{tier:?}: what the lock lies in goes last"
+        );
+        let lock = PathBuf::from("/cfg/lemonfiber").join(crate::app::engine::LOCKFILE);
+        assert_eq!(files.at(&lock), None, "{tier:?} gives the stack back");
+    }
+}

@@ -23,8 +23,12 @@ use crate::copying::{Meter, Starting, What};
 use crate::error::Problem;
 use crate::instant::Instant;
 
+use crate::app::engine::{self, Claim};
 use crate::app::{quiesced, Ctx};
 use crate::error::codes::backup::STILL_RUNNING;
+
+/// What a capture is called where it holds the stack, and where it is refused.
+const BACKUP: &str = "backup";
 
 /// Bytes kept free beyond the estimate, so a capture never spends the last of the
 /// disk it exists to protect.
@@ -210,8 +214,24 @@ pub async fn capture(
 /// Returns a [`Problem`] where the stack is not confirmed stopped, where this run
 /// has nowhere it knows to keep an archive, or for any reason [`capture`] gives.
 pub async fn backup(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Problem>> {
-    quiesced::required(ctx, STILL_RUNNING, "backup").await?;
-    behind(ctx, service).await
+    let claim = engine::claimed(ctx, BACKUP).await?;
+    let taken = within(ctx, &claim, service).await;
+    engine::released(claim).await;
+    taken
+}
+
+/// The same, for an operation that holds the stack already.
+///
+/// # Errors
+///
+/// What [`backup`] returns, but for the stack being held.
+pub async fn within(
+    ctx: &Ctx,
+    claim: &Claim,
+    service: Option<String>,
+) -> Result<Report, Box<Problem>> {
+    quiesced::required(ctx, STILL_RUNNING, BACKUP).await?;
+    behind(ctx, claim, service).await
 }
 
 /// Capture this run's configuration, for a caller that has already stopped the stack.
@@ -226,7 +246,11 @@ pub async fn backup(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Pr
 ///
 /// Returns a [`Problem`] where this run has nowhere it knows to keep an archive, or for
 /// any reason [`capture`] gives.
-pub async fn behind(ctx: &Ctx, service: Option<String>) -> Result<Report, Box<Problem>> {
+pub async fn behind(
+    ctx: &Ctx,
+    _claim: &Claim,
+    service: Option<String>,
+) -> Result<Report, Box<Problem>> {
     let archives = ctx
         .archives
         .as_ref()
@@ -369,7 +393,19 @@ pub async fn existing(
     project: &str,
     host_paths: &[String],
 ) -> Result<Report, Box<Problem>> {
-    quiesced::required_of(ctx, project, STILL_RUNNING, "backup").await?;
+    let claim = engine::claimed(ctx, BACKUP).await?;
+    let taken = taking_over(ctx, project, host_paths).await;
+    engine::released(claim).await;
+    taken
+}
+
+/// Capture the setup `project` with the stack held.
+async fn taking_over(
+    ctx: &Ctx,
+    project: &str,
+    host_paths: &[String],
+) -> Result<Report, Box<Problem>> {
+    quiesced::required_of(ctx, project, STILL_RUNNING, BACKUP).await?;
 
     let archives = ctx
         .archives

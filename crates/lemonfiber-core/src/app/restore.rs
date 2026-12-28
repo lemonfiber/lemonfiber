@@ -25,7 +25,7 @@ use crate::config::{self, store};
 use crate::copying::{Meter, Starting, What};
 use crate::error::{Diagnose as _, Problem};
 
-use super::{quiesced, Ctx};
+use super::{engine, quiesced, Ctx};
 
 mod consent;
 mod forgetting;
@@ -39,6 +39,9 @@ use refusals::{
     corrupt, incompatible, left_behind, needs_repoint, not_kept_here, not_ours, not_repointed,
     not_restored, nowhere, too_new, unsafe_entry, unsafe_paths, unstaged,
 };
+
+/// What a restore is called where it holds the stack, and where it is refused.
+const RESTORE: &str = "restore";
 
 /// What a restore would do, shown before anything is overwritten.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -171,19 +174,35 @@ pub async fn run(
     // operator a stack that was taken down for a restore they did not agree to.
     consent.held(&would)?;
 
-    quiesced::required(ctx, STILL_RUNNING, "restore").await?;
-    let landed = match landed(ctx, archives, &path, &current_root, repoint).await {
+    let claim = engine::claimed(ctx, RESTORE).await?;
+    let put_back = put_back(ctx, archives, &path, &current_root, repoint).await;
+    engine::released(claim).await;
+    let report = put_back?;
+    Ok(Restoration {
+        rehearsed: false,
+        would,
+        done: Some(report),
+    })
+}
+
+/// The archive at `path` put back with the stack held, and every device key revoked once
+/// anything was overwritten.
+async fn put_back(
+    ctx: &Ctx,
+    archives: &Archiving,
+    path: &Path,
+    current_root: &Path,
+    repoint: bool,
+) -> Result<Report, Box<Problem>> {
+    quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
+    let landed = match landed(ctx, archives, path, current_root, repoint).await {
         Err(refused) if !refused.overwrote => return Err(refused.problem),
         landed => landed,
     };
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
     let report = landed.map_err(|refused| refused.problem)?;
     revoked?;
-    Ok(Restoration {
-        rehearsed: false,
-        would,
-        done: Some(report),
-    })
+    Ok(report)
 }
 
 /// A restore refused, and whether anything had been moved over what it restores by then.

@@ -67,7 +67,7 @@ use crate::plural::s;
 use crate::ports::FileSystem;
 
 /// What the claim is called, beside the settings it belongs to.
-const LOCKFILE: &str = "lifecycle.lock";
+pub const LOCKFILE: &str = "lifecycle.lock";
 
 /// How often a run waiting for its turn looks again.
 ///
@@ -112,7 +112,19 @@ pub struct Claim(Option<Held>);
 /// The claim file, and the filesystem it is removed through.
 struct Held {
     path: PathBuf,
+    /// What this operation wrote, so a claim another took by force is not removed with it.
+    written: String,
     filesystem: Arc<dyn FileSystem>,
+}
+
+impl Held {
+    /// Remove the claim, where it is still the one this operation wrote.
+    async fn given_back(self) {
+        let standing = self.filesystem.read(&self.path).await;
+        if standing.as_deref() == Some(self.written.as_str()) {
+            self.filesystem.remove(&self.path).await;
+        }
+    }
 }
 
 impl Drop for Claim {
@@ -121,7 +133,7 @@ impl Drop for Claim {
     /// stays for `--force` or the next run that finds its process gone.
     fn drop(&mut self) {
         if let (Some(held), Ok(runtime)) = (self.0.take(), tokio::runtime::Handle::try_current()) {
-            runtime.spawn(async move { held.filesystem.remove(&held.path).await });
+            runtime.spawn(async move { held.given_back().await });
         }
     }
 }
@@ -143,6 +155,9 @@ pub async fn claimed(ctx: &Ctx, doing: &str) -> Result<Claim, Box<Problem>> {
         return Ok(Claim(None));
     };
     if ctx.dry_run {
+        if ctx.seams.filesystem.read(&path).await.is_some() {
+            ctx.narrator.say(&beside(ctx, &path).await).await;
+        }
         return Ok(Claim(None));
     }
     if ctx.force {
@@ -159,11 +174,16 @@ pub async fn claimed(ctx: &Ctx, doing: &str) -> Result<Claim, Box<Problem>> {
 /// actually has to wait says that it is waiting, and it says so once rather than on
 /// every look: a line repeated twice a second is one whoever is reading scrolls past.
 async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Problem>> {
+    let written = marker(ctx, doing);
     let mut waited = Duration::ZERO;
     let mut looks: u32 = 0;
     let mut taken = false;
+    let configured = configured(ctx).await;
     loop {
-        if ctx.seams.filesystem.claim(path, &marker(ctx, doing)).await {
+        if configured && !self::configured(ctx).await {
+            return Err(Box::new(removed_meanwhile(waited)));
+        }
+        if ctx.seams.filesystem.claim(path, &written).await {
             // Said only to somebody who was told to wait, and not to one already told
             // the stack was taken from a run that had gone. Whoever read the waiting
             // line is owed the moment it stopped being true, and whoever never saw one
@@ -173,6 +193,7 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
             }
             return Ok(Claim(Some(Held {
                 path: path.to_path_buf(),
+                written,
                 filesystem: Arc::clone(&ctx.seams.filesystem),
             })));
         }
@@ -194,6 +215,30 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
         tokio::time::sleep(AGAIN).await;
         waited = waited.saturating_add(AGAIN);
     }
+}
+
+/// Whether the settings this run was started with are still there to work with.
+async fn configured(ctx: &Ctx) -> bool {
+    match ctx.settings.env_file.as_deref() {
+        Some(settings) => ctx.seams.filesystem.read(settings).await.is_some(),
+        None => false,
+    }
+}
+
+/// The refusal for a run whose configuration was removed while it waited: going on would
+/// set the machine up anew with settings somebody has just taken away.
+fn removed_meanwhile(waited: Duration) -> Problem {
+    Problem::new(
+        super::super::ALREADY_WORKING,
+        "lemonfiber's configuration was removed while this waited",
+        format!(
+            "Another run removed it from this machine during the {} this one waited for its \
+             turn, so this one stopped without doing anything.",
+            counted(waited.as_secs(), "second")
+        ),
+        Remedy::new("Set lemonfiber up again if you still want it on this machine"),
+    )
+    .with_detail("lemonfiber setup".to_owned())
 }
 
 /// Whether the run holding the stack has gone, having taken the claim from it if so.
@@ -241,7 +286,7 @@ fn abandoned(held: &Holder) -> String {
 /// is a `--force` away rather than a second failure to read.
 pub async fn released(mut claim: Claim) {
     if let Some(held) = claim.0.take() {
-        held.filesystem.remove(&held.path).await;
+        held.given_back().await;
     }
 }
 
@@ -249,7 +294,7 @@ pub async fn released(mut claim: Claim) {
 ///
 /// Beside the settings rather than beside the stack: two projects sharing one stack
 /// directory are two stacks, and the settings are what tell them apart.
-fn lockfile(ctx: &Ctx) -> Option<PathBuf> {
+pub(super) fn lockfile(ctx: &Ctx) -> Option<PathBuf> {
     ctx.settings
         .env_file
         .as_deref()
@@ -316,6 +361,17 @@ async fn meanwhile(ctx: &Ctx, path: &Path) -> String {
     let held = holder(ctx, path).await;
     format!(
         "{} is already working on this stack{} — waiting for it to finish",
+        another(&held.pid),
+        about(&held.doing)
+    )
+}
+
+/// What a rehearsal says where another run holds the stack: what it answers with was read
+/// beside work still going on, and the run it rehearses waits for that work.
+async fn beside(ctx: &Ctx, path: &Path) -> String {
+    let held = holder(ctx, path).await;
+    format!(
+        "{} is working on this stack{} — what this rehearses would wait for it to finish",
         another(&held.pid),
         about(&held.doing)
     )

@@ -17,6 +17,7 @@
 
 use std::path::Path;
 
+use crate::app::engine::Claim;
 use crate::app::{Ctx, Waiting};
 use crate::error::codes::backup::NOTHING_TO_KEEP;
 use crate::error::codes::gone::NOT_BACKED_UP;
@@ -24,6 +25,9 @@ use crate::error::{Problem, Remedy, State};
 use crate::platform::Environment;
 use crate::stack::compose::Action;
 use crate::uninstall::{Left, Manifest, Removal, Sort, Tier};
+
+/// What a removal is called where it holds the stack.
+const REMOVAL: &str = "uninstall";
 
 /// What one removal accumulated as it went.
 #[derive(Default)]
@@ -70,19 +74,33 @@ pub(super) async fn remove(
         crate::app::engine::drained(ctx, &[], &[]).await;
     }
 
+    let claim = crate::app::engine::claimed(ctx, REMOVAL).await?;
+    let removed = removed(ctx, &claim, tier, manifest).await;
+    crate::app::engine::released(claim).await;
+    removed
+}
+
+/// Stop the stack and remove what this manifest describes, with the stack held from before
+/// the stop to after the last file has gone.
+async fn removed(
+    ctx: &Ctx,
+    claim: &Claim,
+    tier: Tier,
+    manifest: &Manifest,
+) -> Result<Removal, Box<Problem>> {
     let mut went = Went::default();
-    stopping(ctx, tier, &mut went).await;
+    stopping(ctx, claim, tier, &mut went).await;
     match tier {
         Tier::Stop => {}
         Tier::Services => pulled(ctx, manifest, &mut went).await,
         Tier::Configuration | Tier::Media => {
-            match crate::backup::run::behind(ctx, None).await {
+            match crate::backup::run::behind(ctx, claim, None).await {
                 Err(problem) if problem.code != NOTHING_TO_KEEP => {
                     return Err(Box::new(not_backed_up(&problem)));
                 }
                 captured => went.not_backed_up = captured.is_err(),
             }
-            paths(ctx, manifest, &mut went).await;
+            paths(ctx, claim, manifest, &mut went).await;
         }
     }
 
@@ -145,7 +163,7 @@ fn destroyed(manifest: &Manifest) -> Vec<String> {
 ///
 /// The tier that removes the containers stops them by removing them, which is the
 /// same Compose invocation and one step rather than two.
-async fn stopping(ctx: &Ctx, tier: Tier, went: &mut Went) {
+async fn stopping(ctx: &Ctx, claim: &Claim, tier: Tier, went: &mut Went) {
     let action = if tier == Tier::Services {
         Action::Down
     } else {
@@ -162,7 +180,7 @@ async fn stopping(ctx: &Ctx, tier: Tier, went: &mut Went) {
     // stop that failed and one that worked are the same `Ok` here — and a removal
     // that read the first as the second would carry on removing a running service's
     // files.
-    let outcome = match crate::app::engine::lifecycle(ctx, &[], &action).await {
+    let outcome = match crate::app::engine::within(ctx, claim, &action).await {
         Err(problem) => Err(problem.summary.clone()),
         Ok(report) if report.status.unwrap_or_default() == 0 => Ok(()),
         Ok(_) => Err(format!("docker compose {} did not succeed", action.name())),
@@ -232,7 +250,7 @@ fn said(output: &crate::ports::process::Output) -> String {
 /// The data location itself is on the list only where everything beneath it is the
 /// stack's, so a tree with anything of the operator's in it is removed directory by
 /// directory or not at all.
-async fn paths(ctx: &Ctx, manifest: &Manifest, went: &mut Went) {
+async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, went: &mut Went) {
     let mut attempted: Vec<std::path::PathBuf> = Vec::new();
     for item in manifest
         .items
@@ -244,13 +262,13 @@ async fn paths(ctx: &Ctx, manifest: &Manifest, went: &mut Went) {
             continue;
         }
         attempted.push(at.to_path_buf());
-        let outcome = ctx
-            .seams
-            .eraser
-            .erase(at)
-            .await
-            .map_err(|fault| fault.message.clone());
-        went.step(&item.name, by_hand(ctx.environment, at), outcome);
+    }
+    for (at, outcome) in crate::app::engine::erased(ctx, claim, attempted).await {
+        went.step(
+            &at.display().to_string(),
+            by_hand(ctx.environment, &at),
+            outcome.map_err(|fault| fault.message),
+        );
     }
 }
 

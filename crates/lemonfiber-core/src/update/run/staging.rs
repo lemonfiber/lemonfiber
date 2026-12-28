@@ -94,7 +94,7 @@ pub(super) async fn apply(
     // has to wait behind this one is told that word and an update is not any of the
     // Compose verbs it issues along the way.
     let claim = engine::claimed(ctx, OPERATION).await?;
-    let run = moved(ctx, manifest, &taking).await;
+    let run = moved(ctx, &claim, manifest, &taking).await;
     engine::released(claim).await;
     let Ran {
         backup,
@@ -256,7 +256,12 @@ struct Ran {
 }
 
 /// Stop, capture, and move — the three that must happen in that order.
-async fn moved(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> Result<Ran, Box<Problem>> {
+async fn moved(
+    ctx: &Ctx,
+    claim: &engine::Claim,
+    manifest: &Manifest,
+    taking: &[Step],
+) -> Result<Ran, Box<Problem>> {
     fetched(ctx, taking).await;
     let before = engine::Containers::read(ctx).await;
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;
@@ -266,7 +271,7 @@ async fn moved(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> Result<Ran, B
     // The safety net, and a precondition rather than an offer: a capture that will
     // not write is a refusal here, so nothing opens its state on a newer binary
     // without something to go back to.
-    let archive = backup::backup(ctx, None)
+    let archive = backup::within(ctx, claim, None)
         .await
         .map_err(|cause| Box::new(left_down(*cause)))?;
     let (applied, halted) = staged(ctx, manifest, taking).await;
