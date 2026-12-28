@@ -154,6 +154,15 @@ fn staying(backups: &Backups) -> Lines {
         lines.put(format!(
             "  to put this machine back on a new install: lemonfiber restore {newest}"
         ));
+        if let Some(made) = &backups.newest_made {
+            lines.put(format!("  that one is the newest, made {made} UTC"));
+        }
+    }
+    for one in &backups.marked {
+        lines.put(format!(
+            "  stays for sure when a new install prunes its own: {}, made {} UTC",
+            one.name, one.made
+        ));
     }
     lines.put(format!("  to remove them for good: {}", backups.by_hand));
     lines

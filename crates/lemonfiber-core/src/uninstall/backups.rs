@@ -5,11 +5,22 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::app::engine::LOCKFILE;
-use crate::backup::run::spared::NOTED;
+use crate::backup::run::spared::{spared, NOTED};
 use crate::config::paths::Paths;
+use crate::instant;
 
 /// What an archive's name ends in.
 const ARCHIVE: &str = ".tar.gz";
+
+/// An archive a new install leaves when it prunes its own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "UninstallMarked")]
+pub struct Marked {
+    /// What it is called.
+    pub name: String,
+    /// When it was made, in UTC.
+    pub made: String,
+}
 
 /// The directory the backups lie in, which a removal leaves with everything in it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -23,6 +34,10 @@ pub struct Backups {
     pub bytes: u64,
     /// The archive made last, where there is one: what a new install is given back from.
     pub newest: Option<String>,
+    /// When that one was made, in UTC.
+    pub newest_made: Option<String>,
+    /// Each archive a new install leaves when it prunes its own, by name.
+    pub marked: Vec<Marked>,
     /// Whether they were all that was left of what lemonfiber keeps on this machine when
     /// this was read.
     pub alone: bool,
@@ -40,25 +55,36 @@ impl Backups {
             archives: 0,
             bytes: 0,
             newest: None,
+            newest_made: None,
+            marked: Vec::new(),
             alone: false,
             by_hand,
         };
+        let noted = spared(at).unwrap_or_default();
         let mut last = None;
         for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
             let Some(meta) = entry.metadata().ok().filter(|_| entry.file_name() != NOTED) else {
                 continue;
             };
             held.bytes = held.bytes.saturating_add(meta.len());
-            if !entry.file_name().to_string_lossy().ends_with(ARCHIVE) {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !name.ends_with(ARCHIVE) {
                 continue;
             }
             held.archives = held.archives.saturating_add(1);
+            let written = meta.modified().ok().and_then(instant::written);
+            if noted.contains(&name) {
+                let made = written.clone().unwrap_or_default();
+                held.marked.push(Marked { name, made });
+            }
             let made = (meta.modified().ok(), entry.path());
             if last.as_ref() < Some(&made) {
                 held.newest = Some(entry.path().display().to_string());
+                held.newest_made = written;
                 last = Some(made);
             }
         }
+        held.marked.sort_by(|one, other| one.name.cmp(&other.name));
         held.alone = held.bytes > 0 && nothing_beside(paths);
         held
     }

@@ -490,6 +490,15 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
     write(&backups.join("lemonfiber-full-1.tar.gz"), "an earlier one");
     let (_, left) = left_by(taken_off(&machine, Tier::Configuration).await);
     let before = left.newest.map(PathBuf::from).unwrap_or_default();
+    let marked: Vec<PathBuf> = left
+        .marked
+        .iter()
+        .map(|one| backups.join(&one.name))
+        .collect();
+    assert_eq!(marked, [before.clone()]);
+    let made = left.marked.first().map(|one| one.made.clone());
+    assert!(made.as_ref().is_some_and(|made| !made.is_empty()));
+    assert_eq!(made, left.newest_made);
 
     let mut machine = machine;
     for day in 1..=7_u64 {

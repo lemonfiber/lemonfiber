@@ -55,13 +55,18 @@ fn every_state_a_removal_ends_in_renders() {
 /// A removal that finds only the backups left says so first, and that nothing else went.
 #[test]
 fn a_removal_over_only_the_backups_says_they_are_all_there_was() {
-    use lemonfiber_core::uninstall::{Backups, Manifest, Removal, Uninstall};
+    use lemonfiber_core::uninstall::{Backups, Manifest, Marked, Removal, Uninstall};
 
     let left = Backups {
         at: "/srv/backups".to_owned(),
         archives: 1,
         bytes: 1_000,
         newest: Some("/srv/backups/one.tar.gz".to_owned()),
+        newest_made: Some("2026-12-28T05:00:00".to_owned()),
+        marked: vec![Marked {
+            name: "one.tar.gz".to_owned(),
+            made: "2026-12-28T05:00:00".to_owned(),
+        }],
         alone: true,
         by_hand: "rm -rf /srv/backups".to_owned(),
     };
@@ -88,6 +93,8 @@ fn a_removal_over_only_the_backups_says_they_are_all_there_was() {
         "{nothing}"
     );
     assert!(nothing.contains("1 archive,"), "{nothing}");
+    assert!(nothing.contains("that one is the newest, made 2026-12-28T05:00:00 UTC"));
+    assert!(nothing.contains("prunes its own: one.tar.gz, made 2026-12-28T05:00:00 UTC"));
     assert!(nothing.contains("There was nothing else of lemonfiber's to remove."));
     let something = rendered(vec!["/srv/media".to_owned()]);
     assert!(something.contains("Everything listed as going is gone."));

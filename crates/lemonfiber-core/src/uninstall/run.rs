@@ -133,8 +133,8 @@ const BACKUP: &str = "A backup is taken before any of this goes — after the se
      It stays here beside your earlier ones, which stay too: remove them yourself once you are \
      sure. lemonfiber restore puts one back on a new install, which is a great deal less work \
      than answering setup again. When a new install prunes its own backups it leaves the \
-     newest of these, until you remove it or restore everything from a backup; the others \
-     count among the ones it keeps. If that backup cannot be taken, nothing is removed.";
+     one made now, or the newest there is where no file was there to copy, until you remove it \
+     or restore everything from a backup; the others count among the ones it keeps. If that backup cannot be taken, nothing is removed.";
 
 /// The tier that takes the library was confirmed without an agreement.
 fn needs_agreeing(agreement: &str, bytes: u64) -> Problem {

@@ -161,6 +161,8 @@ fn what_is_left_after_a_removal_is_said_to_be_only_the_backups() {
         archives: 2,
         bytes: 2_000,
         newest: None,
+        newest_made: None,
+        marked: Vec::new(),
         alone: true,
         by_hand: "rm -rf /srv/backups".to_owned(),
     };
