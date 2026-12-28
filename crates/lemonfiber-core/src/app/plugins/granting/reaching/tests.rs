@@ -221,8 +221,11 @@ fn a_grant_lapses_with_what_it_was_given_for() {
     let mut quiet = standing.clone();
     quiet.services.retain(|placed| placed.service == RENDERER);
 
-    assert!(lapsing(&ctx, &stack, &[standing.clone()], &chosen).is_empty());
-    assert_eq!(lapsing(&ctx, &stack, &[unfenced.clone()], &chosen).len(), 2);
+    assert!(lapsing(&ctx, &stack, std::slice::from_ref(&standing), &chosen).is_empty());
+    assert_eq!(
+        lapsing(&ctx, &stack, std::slice::from_ref(&unfenced), &chosen).len(),
+        2
+    );
     assert_eq!(lapsing(&ctx, &stack, &[quiet], &chosen).len(), 2);
     assert_eq!(
         lapsing_across(&ctx, &stack, (&[unfenced], &[standing]), (&chosen, &chosen)).len(),
