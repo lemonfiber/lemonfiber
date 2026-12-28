@@ -314,6 +314,14 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::halted,
     },
     Entry {
+        accessor: "unconnected",
+        what: "how many connections between the services the last wiring left to be made",
+        why: "A start says how many are left and which command makes them, until a wiring \
+              leaves none.",
+        secret: false,
+        at: Paths::unconnected,
+    },
+    Entry {
         accessor: "repairs",
         what: "every repair lemonfiber carried out",
         why: "Each repair and what it came to, the ones that changed nothing included, so a \

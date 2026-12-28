@@ -14,7 +14,7 @@ requirement = [
   { id = "F6-R10", state = "done", evidence = ["crates/lemonfiber-plugin/src/refusing.rs", "crates/lemonfiber-core/src/app/plugins.rs"] },
   { id = "F6-R11", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/owning.rs", "crates/lemonfiber-core/src/journal.rs", "crates/lemonfiber-core/src/rollback.rs"] },
   { id = "F6-R12", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/owning.rs", "crates/lemonfiber-core/src/journal.rs", "crates/lemonfiber-core/src/rollback.rs"] },
-  { id = "F6-R13", state = "done", evidence = ["crates/lemonfiber/src/exit/reports.rs", "crates/lemonfiber/tests/integration/every_plugin_step_runs_unattended.rs"] },
+  { id = "F6-R13", state = "done", evidence = ["crates/lemonfiber/src/exit/reports.rs", "crates/lemonfiber/tests/integration/every_plugin_step_runs_unattended.rs", "crates/lemonfiber-core/src/app/plugins/tests/staying.rs::what_a_service_wrote_itself_stays_and_is_named_without_failing_the_removal", "crates/lemonfiber-core/src/app/plugins/tests/staying.rs::a_directory_another_plugin_uses_stays_and_says_whose_files_are_in_it", "crates/lemonfiber-core/src/app/plugins/tests/staying.rs::a_directory_holding_what_nobody_accounts_for_stays_a_change_that_did_not_go_back"] },
   { id = "F6-R14", state = "done", evidence = ["crates/lemonfiber-api/src/read/table.rs", "crates/lemonfiber-core/src/wiring.rs", "crates/lemonfiber-core/src/stack.rs"] },
   { id = "F6-R15", state = "done", evidence = ["crates/lemonfiber-api/src/actions/named/extending.rs", "crates/lemonfiber-core/src/app/plugins/refusals.rs"] },
   { id = "F6-R16", state = "done", evidence = ["crates/lemonfiber-api/src/actions/named/extending.rs", "crates/lemonfiber-core/src/app/plugins/refusals.rs"] },

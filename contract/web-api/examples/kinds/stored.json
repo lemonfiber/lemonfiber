@@ -371,6 +371,12 @@
         "why": "Each container lemonfiber stopped, so one that exits with an error when told to stop reads as stopped rather than as a fault. Starting it again lets go of it."
       },
       {
+        "at": "/srv/lemonfiber/unconnected.json",
+        "secret": false,
+        "what": "how many connections between the services the last wiring left to be made",
+        "why": "A start says how many are left and which command makes them, until a wiring leaves none."
+      },
+      {
         "at": "/srv/lemonfiber/repairs.json",
         "secret": false,
         "what": "every repair lemonfiber carried out",
