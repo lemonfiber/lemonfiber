@@ -356,7 +356,9 @@
       "XSEED-1",
       "XSEED-2"
     ],
-    "removed": [],
+    "removed": [
+      "LIFE-13"
+    ],
     "changed": [
       "ASK-11",
       "PLUGIN-47",

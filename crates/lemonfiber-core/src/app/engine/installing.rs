@@ -16,8 +16,7 @@ use crate::app::plugins::Consent;
 use crate::app::Ctx;
 use crate::doctor::Verdict;
 use crate::error::codes::life::{
-    OFFLINE_INSTALL_MOVED, OFFLINE_INSTALL_UNANSWERED, OFFLINE_INSTALL_UNHELD,
-    OFFLINE_INSTALL_UNREAD,
+    OFFLINE_INSTALL_MOVED, OFFLINE_INSTALL_UNHELD, OFFLINE_INSTALL_UNREAD,
 };
 use crate::error::{Problem, Remedy, State};
 use crate::model::LifecycleReport;
@@ -26,11 +25,7 @@ use crate::stack::closure::Plan;
 
 /// Every refusal a start answering what it offers to install may meet, beside the offer
 /// that moved.
-pub const REFUSALS: [crate::error::Code; 3] = [
-    OFFLINE_INSTALL_UNANSWERED,
-    OFFLINE_INSTALL_UNHELD,
-    OFFLINE_INSTALL_UNREAD,
-];
+pub const REFUSALS: [crate::error::Code; 2] = [OFFLINE_INSTALL_UNHELD, OFFLINE_INSTALL_UNREAD];
 
 /// An install of a part the bundle installs that a start offers, by the plugin and the
 /// offer its install reads as.
@@ -386,24 +381,6 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         forwarded: None,
         first: crate::model::FirstStart::default(),
     }
-}
-
-/// A start that would install a part and was given no yes to it.
-#[must_use]
-pub(crate) fn unanswered(offline: &Offline) -> Problem {
-    if offline.offer.is_none() {
-        return unread(offline);
-    }
-    Problem::new(
-        OFFLINE_INSTALL_UNANSWERED,
-        format!(
-            "Starting this installs {} from this build, and nobody agreed to it",
-            plugins(offline)
-        ),
-        "Nothing of the form was written or started.",
-        Remedy::new("Rehearse the start, and answer the install it offers"),
-    )
-    .in_state(State::Guided)
 }
 
 /// A start answering an offer that is not the one standing now.
