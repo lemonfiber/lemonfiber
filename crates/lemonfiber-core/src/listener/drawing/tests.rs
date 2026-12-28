@@ -4,10 +4,12 @@
 use std::net::Ipv4Addr;
 
 use super::super::holding::{looked, Look, Standing};
-use super::super::record::Holder;
+use super::super::record::{self, Holder};
 use super::super::tests::{desktop, ended, given, keep, kept, machine, unasked, Ports, GATEWAY};
 use super::{at_random, prepared, Drawing, FIRST, LAST};
+use crate::app::Ctx;
 use crate::platform::Environment;
+use crate::ports::random::Random;
 use lemonfiber_fixtures::support::FixedRandom;
 
 /// Every port drawn is in the range, however the randomness falls.
@@ -144,4 +146,60 @@ async fn an_address_that_is_not_this_machines_is_drawn_no_port_on() {
     assert!(prepared(&ctx, Drawing::Afresh)
         .await
         .is_err_and(|why| why.contains("not an address of this machine")));
+}
+
+#[tokio::test]
+async fn an_engine_on_another_machine_is_not_asked_and_has_no_port_drawn() {
+    let (mut ctx, ports) = desktop("drawn-remote");
+    ctx.settings.docker = crate::ports::docker::Target::at(
+        "ssh://operator@server",
+        crate::ports::docker::Origin::Variable,
+    );
+    assert!(prepared(&ctx, Drawing::Afresh)
+        .await
+        .is_err_and(|why| why.contains("another machine")));
+    assert_eq!((kept(&ctx).port, kept(&ctx).gateway), (None, None));
+    assert_eq!(ports.ever(), (0, 0));
+}
+
+/// Randomness another run keeps a port of its own beneath, as it is drawn from.
+struct Meanwhile(Ctx, u16);
+
+impl Random for Meanwhile {
+    fn bytes(&self, _n: usize) -> Option<Vec<u8>> {
+        assert_eq!(
+            record::changed(&self.0, &mut |kept| kept.port = Some(self.1)),
+            Ok(())
+        );
+        Some(vec![0, 0])
+    }
+}
+
+/// Two runs that draw at once settle on one port: the one kept first.
+#[tokio::test]
+async fn a_port_another_run_kept_while_this_one_drew_is_kept() {
+    let (ctx, _ports) = desktop("drawn-at-once");
+    let drawing = ctx
+        .clone()
+        .with_random(std::sync::Arc::new(Meanwhile(ctx.clone(), 30_000)));
+    assert_eq!(prepared(&drawing, Drawing::Afresh).await, Ok(true));
+    assert_eq!(kept(&ctx).port, Some(30_000));
+}
+
+/// The port another program holds is not drawn again, and with no certificate to know this
+/// machine's own listener by, what holds it is another program.
+#[tokio::test(start_paused = true)]
+async fn the_port_another_program_holds_is_never_the_one_drawn_again() {
+    let (mut ctx, ports) = desktop("drawn-same");
+    ctx.settings.companion = None;
+    let always = std::sync::Arc::new(FixedRandom(Some(vec![0, 0])));
+    let fixed = ctx.clone().with_random(always);
+    assert_eq!(prepared(&fixed, Drawing::Afresh).await, Ok(true));
+    assert_eq!(kept(&ctx).port, Some(FIRST));
+    ports.taken_by_another(FIRST);
+
+    assert!(prepared(&fixed, Drawing::Afresh)
+        .await
+        .is_err_and(|why| why.contains("32767")));
+    assert_eq!(kept(&ctx).port, Some(FIRST));
 }

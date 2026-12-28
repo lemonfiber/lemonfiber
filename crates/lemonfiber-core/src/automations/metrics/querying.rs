@@ -89,8 +89,7 @@ pub struct Queried {
 
 /// Whether `presented` is the key the renderer was minted, in a time that says nothing of how
 /// much of it is right. A digest that cannot be read holds no key.
-#[must_use]
-pub fn holds(ctx: &Ctx, presented: &str) -> bool {
+pub(crate) fn holds(ctx: &Ctx, presented: &str) -> bool {
     super::renderer::holds(ctx, presented)
 }
 

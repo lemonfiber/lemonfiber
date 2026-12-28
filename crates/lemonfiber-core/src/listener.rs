@@ -24,7 +24,7 @@ mod serving;
 
 pub(crate) use acting::{outlasting, served, Served};
 pub(crate) use asked::{answers, pinned, reached, reached_inside, reaching, Inside};
-pub use holding::{keeping, Keeping};
+pub use holding::Keeping;
 pub use record::Holder;
 pub use serving::{Listened, Listens, Nowhere, Untaken};
 
@@ -33,6 +33,27 @@ pub(crate) const HOSTED: &str = "lemonfiber hosting install metrics";
 
 /// How often the run that serves it, or waits to, reads what is kept.
 pub(crate) const LOOK: Duration = Duration::from_secs(2);
+
+/// One of the two doors the listener answers at.
+#[derive(Debug, Clone, Copy)]
+pub enum Door {
+    /// Where a service tells the core what happened.
+    Telling,
+    /// Where a renderer reads the metrics.
+    Reading,
+}
+
+impl Door {
+    /// Whether `presented` is a key minted for it, in a time that says nothing of how much of
+    /// it is right.
+    #[must_use]
+    pub fn opens(self, ctx: &Ctx, presented: &str) -> bool {
+        match self {
+            Self::Telling => crate::notify::events::holds(ctx, presented),
+            Self::Reading => crate::metrics_query::holds(ctx, presented),
+        }
+    }
+}
 
 /// What a fence is handed: the address a container reaches this machine at, and the
 /// listener's port.

@@ -378,6 +378,22 @@ pub(crate) async fn connected(
     }
 }
 
+/// Let go of what an install of `would` `asked` the machine for: [`connected`] first where one of
+/// its services is let reach the core and none of `awaits` keeps them from running, and
+/// otherwise saying where nothing answers the stack from here on.
+pub(crate) async fn let_go(
+    ctx: &Ctx,
+    would: &Installed,
+    awaits: &[String],
+    asked: crate::app::project::Asked,
+) -> Option<CoreReached> {
+    if !awaits.is_empty() || would.asks_for_the_core().is_none() {
+        asked.let_go(ctx).await;
+        return None;
+    }
+    Some(connected(ctx, &would.plugin, asked.listening.transpose()).await)
+}
+
 /// [`connected`] for `would`, which `after` records in place of another version of it, with the
 /// core listening for as long as that takes; nothing where none of its services is let reach
 /// the core.

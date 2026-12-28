@@ -103,6 +103,8 @@ async fn it_answers_over_tls_with_its_certificate_until_it_is_let_go_of() {
         Some((404, String::new()))
     );
 
+    assert!(!super::presented("not an address", &pin).await);
+
     drop(answering);
     assert_eq!(Sockets.free(at).await, Ok(()), "the port closes with it");
     assert!(!Sockets.presents(at, &pin).await);

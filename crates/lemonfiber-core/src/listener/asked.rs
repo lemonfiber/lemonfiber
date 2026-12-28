@@ -1,10 +1,12 @@
 //! What the listener answers when it is asked: from this machine, by its certificate, and
 //! from inside the network of a service that is given its address.
 
+use std::path::Path;
+
 use super::record;
 use super::HOSTED;
 use crate::app::Ctx;
-use crate::certificate::Kept;
+use crate::certificate::{Kept, Unkept};
 use crate::fence::asking::Engine;
 use crate::plugin::Installed;
 use crate::ports::program::{Ended, Joined};
@@ -19,20 +21,46 @@ const REACHING: &str = "whether a service reaches the core";
 /// written why.
 const UNREACHED: i64 = 1;
 
-/// The certificate the listener presents: the web interface's, made where none is kept.
+/// The certificate the listener presents: the web interface's, made where none is kept,
+/// though not on a rehearsal.
 ///
 /// # Errors
 ///
 /// Why there is none.
 pub(super) fn certificate(ctx: &Ctx) -> Result<Kept, String> {
-    let kept_in = ctx
-        .settings
+    if ctx.dry_run {
+        return presented(ctx);
+    }
+    crate::certificate::kept_or_made(ctx.seams.confined.as_ref(), kept_in(ctx)?)
+        .map_err(|why| unread(&why))
+}
+
+/// The certificate the listener presents where one was made, and nothing made otherwise.
+///
+/// # Errors
+///
+/// Why there is none.
+pub(super) fn presented(ctx: &Ctx) -> Result<Kept, String> {
+    crate::certificate::kept(ctx.seams.confined.as_ref(), kept_in(ctx)?)
+        .map_err(|why| unread(&why))?
+        .ok_or_else(|| UNMADE.to_owned())
+}
+
+/// The directory the web interface's certificate is kept in.
+fn kept_in(ctx: &Ctx) -> Result<&Path, String> {
+    ctx.settings
         .companion
         .as_deref()
-        .ok_or_else(|| UNKEPT.to_owned())?;
-    crate::certificate::kept_or_made(ctx.seams.confined.as_ref(), kept_in)
-        .map_err(|why| format!("the certificate the web interface presents cannot be read: {why}"))
+        .ok_or_else(|| UNKEPT.to_owned())
 }
+
+/// `why` a certificate that is kept cannot be presented.
+fn unread(why: &Unkept) -> String {
+    format!("the certificate the web interface presents cannot be read: {why}")
+}
+
+/// Why there is no certificate where none was made yet.
+const UNMADE: &str = "no certificate has been made for the web interface yet";
 
 /// The digest of the certificate the listener presents, which a service pins.
 ///
@@ -54,24 +82,25 @@ const UNKEPT: &str = "there is no configuration directory to keep the web interf
 ///
 /// Why no service is told one, naming the command that has it served.
 pub(crate) fn reached(ctx: &Ctx) -> Result<(u16, String), String> {
-    let certificate = certificate(ctx)?;
     let port = record::read(ctx)
         .and_then(|kept| kept.reached(ctx))
         .map_err(|why| served_by(&why))?;
+    let certificate = presented(ctx)?;
     Ok((port, certificate.fingerprint))
 }
 
-/// Whether the listener answers now, asked from this machine and held to its certificate.
+/// The port the listener answers on now, asked from this machine and held to its
+/// certificate.
 ///
 /// # Errors
 ///
 /// Why it does not, naming the command that has it served.
-pub(crate) async fn answers(ctx: &Ctx) -> Result<(), String> {
+pub(crate) async fn answers(ctx: &Ctx) -> Result<u16, String> {
     let kept = record::read(ctx).map_err(|why| served_by(&why))?;
     let at = kept.bound(ctx).map_err(|why| served_by(&why))?;
-    let certificate = certificate(ctx).map_err(|why| served_by(&why))?;
+    let certificate = presented(ctx).map_err(|why| served_by(&why))?;
     if ctx.listening.presents(at, &certificate.fingerprint).await {
-        return Ok(());
+        return Ok(at.port());
     }
     Err(served_by(&kept.refused.unwrap_or_else(|| {
         format!("nothing presenting its certificate answers at {at}")
