@@ -2,6 +2,8 @@
 //! other parts here: named in the answer it is agreed to, and said before that with how many
 //! downloads it interrupts.
 
+use futures_util::future::BoxFuture;
+
 use crate::app::project::Act;
 use crate::app::Ctx;
 use crate::model::Waiting;
@@ -10,7 +12,17 @@ use crate::plugin::Installed;
 /// Each running service that is not one of `would`'s own and that installing it, in place of
 /// `was` on an update, stops and starts again, where `held` waits and is not started: none
 /// where the act is a part of a larger one, whose own offer names them.
-pub(super) async fn restarts(
+pub(super) fn restarts<'a>(
+    ctx: &'a Ctx,
+    would: &'a Installed,
+    was: Option<&'a Installed>,
+    held: &'a [Waiting],
+) -> BoxFuture<'a, Vec<String>> {
+    Box::pin(restarted(ctx, would, was, held))
+}
+
+/// What [`restarts`] answers.
+async fn restarted(
     ctx: &Ctx,
     would: &Installed,
     was: Option<&Installed>,
@@ -41,11 +53,16 @@ pub(super) async fn restarts(
 
 /// Each running service that is not one of `parts`' own and that a start of `services`
 /// installing them stops and starts again.
-pub(crate) async fn started_again(
-    ctx: &Ctx,
-    services: &[String],
-    parts: &[Installed],
-) -> Vec<String> {
+pub(crate) fn started_again<'a>(
+    ctx: &'a Ctx,
+    services: &'a [String],
+    parts: &'a [Installed],
+) -> BoxFuture<'a, Vec<String>> {
+    Box::pin(starting(ctx, services, parts))
+}
+
+/// What [`started_again`] answers.
+async fn starting(ctx: &Ctx, services: &[String], parts: &[Installed]) -> Vec<String> {
     let own: Vec<String> = parts
         .iter()
         .flat_map(|part| super::proving::addressed(ctx, part, &[]).0)
