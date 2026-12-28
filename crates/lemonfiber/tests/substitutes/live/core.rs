@@ -417,7 +417,8 @@ fn asked_in(said: &serde_json::Value) -> Vec<String> {
 }
 
 /// Each of `named` that the listing of what is installed, `listed`, does not hold.
-fn uninstalled(named: &[String], listed: &serde_json::Value) -> Vec<String> {
+#[must_use]
+pub fn uninstalled(named: &[String], listed: &serde_json::Value) -> Vec<String> {
     let installed: Vec<&str> = listed
         .pointer("/data/installed")
         .and_then(serde_json::Value::as_array)
