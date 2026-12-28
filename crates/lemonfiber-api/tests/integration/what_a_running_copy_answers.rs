@@ -15,8 +15,8 @@ use lemonfiber_api::jobs::Jobs;
 use lemonfiber_api::read::{self, table};
 use lemonfiber_api::router::Serving;
 use lemonfiber_core::app::Ctx;
-use lemonfiber_core::archive::{Archive, Archiving, Fault, Reader, Space};
-use lemonfiber_core::backup::{self, Existing, Item, Manifest, Scope as Copied};
+use lemonfiber_core::archive::{Archive, Archiving, Fault, Found, Reader, Space};
+use lemonfiber_core::backup::{self, Existing, Grounds, Item, Manifest, Scope as Copied};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::copying::pacing::Stopwatch;
 use lemonfiber_core::copying::run::Recorder;
@@ -38,6 +38,9 @@ fn unasked() -> Fault {
 #[async_trait]
 impl Archive for Unasked {
     async fn space(&self, _dir: &Path, _items: &[Item]) -> Result<Space, Fault> {
+        Err(unasked())
+    }
+    async fn found(&self, _items: &[Item]) -> Result<Vec<Found>, Fault> {
         Err(unasked())
     }
     async fn write(
@@ -105,7 +108,7 @@ fn a_backup_running(paths: &Paths) -> Arc<Recorder> {
         What::Backup,
         Copied::WholeStack,
         2 << 30,
-        backup::plan(paths, &Copied::WholeStack, &[]).areas(),
+        backup::plan(&Grounds::carried(paths), &Copied::WholeStack, &[]).areas(),
     );
     meter.writing("services/sonarr/sonarr.db");
     stopwatch.pass(Duration::from_secs(14));
@@ -133,7 +136,7 @@ const HOST_PATH: &str = "/srv/media/sonarr";
 /// A capture of an existing setup, part-way through its one tree.
 fn an_existing_setup_copying(paths: &Paths) -> Arc<Recorder> {
     let scope = Copied::existing("media", &[HOST_PATH.to_owned()]);
-    let areas = backup::plan(paths, &scope, &[]).areas();
+    let areas = backup::plan(&Grounds::carried(paths), &scope, &[]).areas();
     let meter = Starting::on(
         Stopped::at(STAMPED.seconds()),
         Waited::started() as Arc<dyn Stopwatch>,

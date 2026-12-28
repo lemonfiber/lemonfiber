@@ -75,6 +75,7 @@ fn a_capture_and_a_bundle_succeed_by_having_arrived() {
             path: std::path::PathBuf::from("/data/lemonfiber/backups/full.tar.gz"),
             scope: Scope::WholeStack,
             sensitive: true,
+            missing: Vec::new(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(1_024),
             rehearsed: false,
@@ -322,6 +323,7 @@ fn only_a_removal_that_left_something_behind_earns_a_failure() {
         code(Removal::Complete {
             gone: vec!["/srv/media".to_owned()],
             credentials: Vec::new(),
+            not_backed_up: false,
         }),
         std::process::ExitCode::SUCCESS
     );
@@ -329,6 +331,7 @@ fn only_a_removal_that_left_something_behind_earns_a_failure() {
         code(Removal::Partial {
             gone: Vec::new(),
             credentials: Vec::new(),
+            not_backed_up: false,
             left: vec![Left {
                 name: "/srv/media".to_owned(),
                 why: "permission denied".to_owned(),

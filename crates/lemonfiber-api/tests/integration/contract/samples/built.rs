@@ -474,6 +474,7 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
         removal: Removal::Partial {
             gone: vec!["/srv/media/downloads".to_owned()],
             credentials: vec!["/home/op/.config/lemonfiber/.env".to_owned()],
+            not_backed_up: false,
             left: vec![Left {
                 name: "/srv/media/media/tv".to_owned(),
                 why: "permission denied".to_owned(),

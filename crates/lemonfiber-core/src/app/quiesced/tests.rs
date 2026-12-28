@@ -45,6 +45,17 @@ async fn a_running_stack_is_refused_and_told_to_stop_first() {
 }
 
 #[tokio::test]
+async fn a_paused_or_restarting_stack_is_refused_as_a_running_one() {
+    for lifecycle in [Lifecycle::Paused, Lifecycle::Restarting] {
+        let ctx = ctx(engine(lifecycle));
+        assert!(
+            required(&ctx, ASKED, "backup").await.is_err(),
+            "{lifecycle:?}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn an_engine_that_will_not_answer_is_refused_as_firmly_as_a_running_stack() {
     // Failing closed: unable to prove nothing is writing is not the same as
     // knowing nothing is, and only one of the two is safe to act on.

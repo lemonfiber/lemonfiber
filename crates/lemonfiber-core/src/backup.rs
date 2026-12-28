@@ -204,14 +204,12 @@ pub struct Existing {
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path, PathBuf};
 
-use crate::config::paths::Paths;
-
 /// The archive format this build writes and knows how to read back.
 ///
 /// Bumped only when the layout inside the archive changes incompatibly. An
 /// archive stamped with any other schema is refused rather than half-read, since
 /// a backup that restores into a subtly wrong state is worse than none.
-pub const SCHEMA: u32 = 1;
+pub const SCHEMA: u32 = 2;
 
 /// The time a capture of a typical configuration is meant to finish inside.
 ///
@@ -270,170 +268,6 @@ impl Pace {
             budget: BUDGET,
             brisk: moved <= BUDGET,
         }
-    }
-}
-
-/// What a capture will copy, decided from the layout and the scope alone.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Plan {
-    /// The scope this plan covers.
-    pub scope: Scope,
-    /// Each thing to copy, in a stable order.
-    pub items: Vec<Item>,
-    /// Whether the captured set carries credentials, and so is sensitive.
-    pub sensitive: bool,
-}
-
-/// Where inside the archive each captured area lands.
-///
-/// Constants rather than inline strings so the writer and the reader cannot drift
-/// onto different names for the same area.
-mod area {
-    /// lemonfiber's own configuration — `.env`, the change journal, setup progress.
-    pub const CONFIG: &str = "config";
-    /// The per-service configuration directories the containers mount.
-    pub const SERVICES: &str = "services";
-    /// The materialised stack: the project and every service's starting files.
-    pub const STACK: &str = "stack";
-    /// The trees of a setup lemonfiber does not manage, captured before a takeover.
-    ///
-    /// Absent from [`super::destinations`] on purpose: there is no place on this
-    /// machine lemonfiber may write these back to, so the area a restore would need
-    /// to aim at simply does not exist.
-    pub(crate) const EXISTING: &str = "existing";
-}
-
-/// Decide what a capture of `scope` copies, from the install layout.
-///
-/// Whole-stack takes lemonfiber's configuration (which defines the expected
-/// state), every service's configuration and database, and the materialised
-/// stack. A single service takes only its own configuration directory. Neither
-/// takes the media library, downloads or images — those live outside this layout
-/// entirely, so excluding them is structural rather than a filter that could be
-/// forgotten — and neither takes what [`REBUILT`] names inside it.
-///
-/// The set is marked sensitive when it carries credentials: lemonfiber's `.env`
-/// holds the VPN key and provider passwords, and each service's configuration
-/// holds its API key, so any capture of either is exactly as sensitive as the
-/// secrets inside it.
-#[must_use]
-pub fn plan(paths: &Paths, scope: &Scope, declared: &[(String, String)]) -> Plan {
-    let items = match scope {
-        Scope::WholeStack => vec![
-            Item {
-                source: paths.config_dir().to_path_buf(),
-                archive_path: area::CONFIG.to_owned(),
-                label: "lemonfiber configuration".to_owned(),
-                left_out: Vec::new(),
-            },
-            Item {
-                source: paths.service_config(),
-                archive_path: area::SERVICES.to_owned(),
-                label: "service configuration".to_owned(),
-                left_out: rebuilt(None, declared),
-            },
-            Item {
-                source: paths.stack(),
-                archive_path: area::STACK.to_owned(),
-                label: "materialised stack".to_owned(),
-                left_out: Vec::new(),
-            },
-        ],
-        Scope::Service { name } => vec![Item {
-            source: paths.service_config().join(name),
-            archive_path: format!("{}/{name}", area::SERVICES),
-            label: configuration_of(name),
-            left_out: rebuilt(Some(name), declared),
-        }],
-        // The only scope that reads nothing from `paths`: an existing setup keeps
-        // its configuration where it keeps it, and the survey is what found out
-        // where that is.
-        Scope::Existing { trees, .. } => trees
-            .iter()
-            .map(|tree| Item {
-                source: PathBuf::from(&tree.host_path),
-                archive_path: tree.archive_path.clone(),
-                label: tree.host_path.clone(),
-                left_out: Vec::new(),
-            })
-            .collect(),
-    };
-
-    // Every scope captures credential-bearing configuration — the `.env`'s VPN key
-    // and provider passwords, a service's own API key — so a capture is always as
-    // sensitive as those secrets, and is marked so rather than inferred loosely.
-    Plan {
-        scope: scope.clone(),
-        items,
-        sensitive: true,
-    }
-}
-
-/// Where each archived area is written back to on this machine's layout.
-///
-/// The mirror of what [`plan`] reads from — the same directory for each area — so
-/// a capture and a restore cannot drift onto different places for the same thing.
-/// What one service's configuration is called, as a part of a copy.
-fn configuration_of(service: &str) -> String {
-    format!("{service} configuration")
-}
-
-/// The area the entry at `entry` inside an archive belongs to, named, from the
-/// `(archive path, label)` of each area a plan or manifest lists: a service's own where the
-/// entry is inside the services area. Nothing for an entry no area holds.
-#[must_use]
-pub(crate) fn part(entry: &str, areas: &[(String, String)]) -> Option<String> {
-    let entry: Vec<&str> = entry
-        .split('/')
-        .filter(|step| !step.is_empty() && *step != ".")
-        .collect();
-    let (holding, label) = areas
-        .iter()
-        .filter(|(holding, _)| {
-            let steps: Vec<&str> = holding.split('/').collect();
-            entry.starts_with(&steps)
-        })
-        .max_by_key(|(holding, _)| holding.len())?;
-    match entry.get(1) {
-        Some(service) if holding == area::SERVICES => Some(configuration_of(service)),
-        _ => Some(label.clone()),
-    }
-}
-
-/// The restore hands these to the archive reader, which unpacks each member under
-/// the directory its area names and commits the areas in this order: lemonfiber's
-/// configuration last.
-#[must_use]
-pub fn destinations(paths: &Paths) -> Vec<(String, PathBuf)> {
-    vec![
-        (area::SERVICES.to_owned(), paths.service_config()),
-        (area::STACK.to_owned(), paths.stack()),
-        (area::CONFIG.to_owned(), paths.config_dir().to_path_buf()),
-    ]
-}
-
-/// Where a restore of `scope` may write: each path inside the archive an entry must lie
-/// under, with the directory its area unpacks into. A single service's restore writes
-/// that service's configuration alone, and an existing setup's nowhere.
-#[must_use]
-pub fn restored_areas(paths: &Paths, scope: &Scope) -> Vec<(String, PathBuf)> {
-    match scope {
-        Scope::WholeStack => destinations(paths),
-        Scope::Service { name } => {
-            vec![(format!("{}/{name}", area::SERVICES), paths.service_config())]
-        }
-        Scope::Existing { .. } => Vec::new(),
-    }
-}
-
-impl Plan {
-    /// Each area this plan copies, as its path inside the archive and its label.
-    #[must_use]
-    pub fn areas(&self) -> Vec<(String, String)> {
-        self.items
-            .iter()
-            .map(|item| (item.archive_path.clone(), item.label.clone()))
-            .collect()
     }
 }
 
@@ -518,10 +352,16 @@ fn contained(path: &str) -> bool {
 }
 
 mod compatibility;
+mod grounds;
+mod planned;
 mod retention;
 pub mod run;
 
 pub use compatibility::{relocation, Compatibility, Relocation};
+pub use grounds::Grounds;
+use planned::area;
+pub(crate) use planned::part;
+pub use planned::{destinations, plan, restored_areas, Part, Plan, Ran};
 pub use retention::Retention;
 
 #[cfg(test)]

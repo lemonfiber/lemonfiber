@@ -58,6 +58,12 @@ pub(crate) fn backup(report: &Capture) -> Lines {
              Keep it as private as the secrets inside it.",
         );
     }
+    if !report.missing.is_empty() {
+        lines.put(format!(
+            "Not in it, because no file was there to copy: {}.",
+            report.missing.join(", ")
+        ));
+    }
     if !report.pruned.is_empty() {
         lines.put(format!(
             "{} {} older backup(s): {}.",

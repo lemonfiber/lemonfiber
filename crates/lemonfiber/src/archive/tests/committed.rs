@@ -4,7 +4,7 @@
 use std::fs;
 
 use lemonfiber_core::archive::Reader;
-use lemonfiber_core::backup::{self, Scope};
+use lemonfiber_core::backup::{self, Grounds, Scope};
 use lemonfiber_core::config::paths::Paths;
 
 use super::{forge, install, regular, scratch, unmetered, write_file};
@@ -47,7 +47,7 @@ async fn a_restore_of_the_whole_stack_ends_with_the_archives_baseline_where_it_c
             fs::write(&forgotten, "forgotten")
                 .map_err(|_| lemonfiber_core::archive::Fault::new("unwritten"))
         });
-        let targets = backup::restored_areas(&paths, &Scope::WholeStack);
+        let targets = backup::restored_areas(&Grounds::carried(&paths), &Scope::WholeStack);
 
         let unpacked = Tar
             .extract_when(&root.join("whole.tar.gz"), &targets, unmetered(), ready)
@@ -67,7 +67,7 @@ mod failing {
     use std::path::PathBuf;
 
     use lemonfiber_core::archive::Reader;
-    use lemonfiber_core::backup::{self, Scope};
+    use lemonfiber_core::backup::{self, Grounds, Scope};
 
     use super::{baseline, unmetered, whole};
     use crate::archive::Tar;
@@ -86,15 +86,18 @@ mod failing {
     async fn a_restore_of_the_whole_stack_stopped_before_the_configuration_leaves_it_as_it_was() {
         let (root, paths) = whole("committed-stopped", Some(b"archived"));
         let stack = Unwritable(paths.stack());
-        assert!(fs::set_permissions(&stack.0, fs::Permissions::from_mode(0o555)).is_ok());
-        let targets = backup::restored_areas(&paths, &Scope::WholeStack);
+        let shut = paths.stack();
+        let targets = backup::restored_areas(&Grounds::carried(&paths), &Scope::WholeStack);
 
         let unpacked = Tar
             .extract_when(
                 &root.join("whole.tar.gz"),
                 &targets,
                 unmetered(),
-                Box::new(|| Ok(())),
+                Box::new(move || {
+                    fs::set_permissions(&shut, fs::Permissions::from_mode(0o555))
+                        .map_err(|_| lemonfiber_core::archive::Fault::new("left writable"))
+                }),
             )
             .await;
 
