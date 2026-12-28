@@ -81,6 +81,11 @@ pub struct Plan {
     /// could be read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offer: Option<String>,
+    /// Each running service of another part a start that takes every install in
+    /// [`Self::installing`] stops and starts again, counted in [`Self::offer`]. Empty on every
+    /// plan but a preview's, and where nothing runs yet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub restarts: Vec<String>,
 }
 
 /// Which of a plan's services are already running, as far as anything asked.
@@ -230,6 +235,7 @@ impl Plan {
             running: Running::Unasked,
             vanished: Vec::new(),
             installing: Vec::new(),
+            restarts: Vec::new(),
             offer: None,
         }
     }
@@ -399,6 +405,7 @@ fn planned(
         running: Running::Unasked,
         vanished: Vec::new(),
         installing: Vec::new(),
+        restarts: Vec::new(),
         offer: None,
     })
 }

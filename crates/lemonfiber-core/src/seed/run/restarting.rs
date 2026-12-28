@@ -62,7 +62,7 @@ impl Restarting {
     pub(super) async fn taken_up(&self, ctx: &Ctx, applied: Result<Applied, Failure>) -> State {
         match applied {
             Ok(Applied::Now) => State::Wired,
-            Ok(Applied::OnRestart) => match self.restarted(ctx, Chooser::Naming).await {
+            Ok(Applied::OnRestart) => match self.restarted_said(ctx).await {
                 Ok(left) => State::Restarted {
                     service: if left.is_some() {
                         self.upstream.clone()
@@ -81,6 +81,15 @@ impl Restarting {
             },
             Err(failure) => crate::seed::unreached(&failure),
         }
+    }
+
+    /// The upstream started again as [`Self::restarted`] does it, said by name before it
+    /// stops, with how many downloads that interrupts.
+    async fn restarted_said(&self, ctx: &Ctx) -> Result<Option<String>, String> {
+        let again = format!("{} starts again to take up what changed", self.upstream);
+        let upstream = std::slice::from_ref(&self.upstream);
+        crate::app::engine::said_interrupting(ctx, &again, upstream).await;
+        self.restarted(ctx, Chooser::Naming).await
     }
 
     /// The upstream started again where the one gate passes it as `chooser` chose it, and

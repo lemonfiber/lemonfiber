@@ -50,6 +50,7 @@ fn plan() -> crate::stack::closure::Plan {
         running: crate::stack::closure::Running::Unasked,
         vanished: Vec::new(),
         installing: Vec::new(),
+        restarts: Vec::new(),
         offer: None,
     }
 }

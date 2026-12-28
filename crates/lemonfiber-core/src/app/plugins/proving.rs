@@ -207,6 +207,7 @@ pub(super) fn invocation(
         running: crate::stack::closure::Running::Unasked,
         vanished: Vec::new(),
         installing: Vec::new(),
+        restarts: Vec::new(),
         offer: None,
     };
     build(&plan, &ctx.settings, stack, action, ctx.environment)

@@ -99,6 +99,19 @@ pub(crate) fn installing(installs: &[InstallOffered], answering: Option<(&str, &
     lines
 }
 
+/// The `services` of other parts a start that installs what it offers starts again; nothing
+/// where there are none.
+pub(crate) fn restarting(services: &[String]) -> Lines {
+    let mut lines = Lines::default();
+    if !services.is_empty() {
+        lines.spaced(format!(
+            "Starting also starts {} again.",
+            services.join(", ")
+        ));
+    }
+    lines
+}
+
 /// What a start that answered none of the installs it offers says: that it wrote and
 /// started nothing, and what is on offer, which is the whole of what it has to say.
 /// Nothing for any other report.
@@ -116,6 +129,7 @@ pub(crate) fn unanswered(report: &LifecycleReport) -> Option<Lines> {
             "an install could not be read"
         }
     ));
+    lines.extend(restarting(&report.restarts));
     lines.extend(installing(&report.installing, answering(report)));
     Some(lines)
 }
@@ -123,7 +137,9 @@ pub(crate) fn unanswered(report: &LifecycleReport) -> Option<Lines> {
 /// What a rehearsed start offers to install, and the offer that takes it.
 pub(crate) fn rehearsed(report: &LifecycleReport) -> Lines {
     if report.rehearsed {
-        installing(&report.installing, answering(report))
+        let mut lines = restarting(&report.restarts);
+        lines.extend(installing(&report.installing, answering(report)));
+        lines
     } else {
         Lines::default()
     }

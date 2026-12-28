@@ -199,10 +199,15 @@ async fn coming_down(ctx: &Ctx, forms: &[String], services: &[String]) -> Vec<Un
     }
 }
 
-/// Name each download the install or update `outcome` read would interrupt, before the offer
-/// it is agreed to.
+/// Name each download the install, the update or the start `outcome` read would interrupt,
+/// before the offer it is agreed to.
 pub(crate) async fn name_interrupted(ctx: &Ctx, outcome: &Outcome) {
-    let services = started_again(outcome);
+    name_coming_down(ctx, started_again(outcome)).await;
+}
+
+/// Name each download coming down in `services`, which are about to start again: nothing where
+/// there are none.
+pub(crate) async fn name_coming_down(ctx: &Ctx, services: &[String]) {
     if services.is_empty() {
         return;
     }
@@ -212,11 +217,13 @@ pub(crate) async fn name_interrupted(ctx: &Ctx, outcome: &Outcome) {
     }
 }
 
-/// The services the install or update `outcome` read would start again; none where it acted
-/// or is neither.
+/// The services the install, the update or the start `outcome` read would start again; none
+/// where it acted or is none of them.
 fn started_again(outcome: &Outcome) -> &[String] {
-    let Outcome::Plugins(report) = outcome else {
-        return &[];
+    let report = match outcome {
+        Outcome::Plugins(report) => report,
+        Outcome::Lifecycle(report) => return &report.restarts,
+        _ => return &[],
     };
     let updating = report.update.as_deref().map(|one| &one.install);
     match report.install.as_deref().or(updating) {
@@ -247,6 +254,9 @@ pub(crate) async fn start(
     };
     match dispatch(command, ctx).await {
         Ok(outcome) => {
+            if !json {
+                name_interrupted(ctx, &outcome).await;
+            }
             render(&outcome, json);
             settled(&outcome)
         }

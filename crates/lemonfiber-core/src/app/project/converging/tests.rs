@@ -985,3 +985,43 @@ async fn whatever_else_an_act_starts_again_is_named_and_never_its_own() {
     };
     assert_eq!(named(replaced).await, ["client"]);
 }
+
+/// What runs in the network of a service put on for the first time is named, and so is a guard
+/// whose network is created again and a service moved onto its plugin.
+#[tokio::test]
+async fn what_a_new_host_a_new_network_or_a_move_starts_again_is_named() {
+    let runner = obeying();
+    let networks = Networked::none();
+    let document = guarded(GRANTED);
+    let both: &[&str] = &["lemonfiber_a", "lemonfiber_b"];
+
+    let hostless: [Running<'_>; 1] = [("client", None, &[])];
+    let ctx = machine("hostless", FIRST, &hostless, (&networks, &runner));
+    let act = super::Act {
+        own: vec!["guard".to_owned()],
+        starting: vec!["guard".to_owned()],
+        ..super::Act::default()
+    };
+    assert_eq!(super::restarted_by(&ctx, &document, &act).await, ["client"]);
+
+    let up: [Running<'_>; 3] = [
+        ("guard", None, both),
+        ("client", None, &[]),
+        ("tv", None, &["lemonfiber_b"]),
+    ];
+    let ctx = machine("recreated", FIRST, &up, (&networks, &runner));
+    let recreating = super::Act {
+        recreated: vec!["lemonfiber_b".to_owned()],
+        ..acting(&[])
+    };
+    assert_eq!(
+        super::restarted_by(&ctx, &document, &recreating).await,
+        ["client", "guard"],
+        "a service nothing reaches is only connected again"
+    );
+    let moving = super::Act {
+        moving: vec!["tv".to_owned()],
+        ..acting(&[])
+    };
+    assert_eq!(super::restarted_by(&ctx, &document, &moving).await, ["tv"]);
+}

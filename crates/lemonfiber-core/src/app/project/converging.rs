@@ -125,22 +125,30 @@ pub(crate) struct Act {
     pub(crate) stopping: Vec<String>,
     /// The proxy, which it brings up to date with the ports the project publishes on it.
     pub(crate) proxy: Option<String>,
+    /// Each service of the stack's own it moves onto its plugin, or brings to another copy.
+    pub(crate) moving: Vec<String>,
+    /// Each network it takes away and creates again, by the engine's name for it.
+    pub(crate) recreated: Vec<String>,
 }
 
 /// Each running service that is not one of the plugin's own and that `act` stops and starts
-/// again once `document` is the project: what its start reaches and creates again, the proxy
-/// where its entry changed, each guard and each fence that joins a network it is not on, and
-/// everything running inside the network of one that goes.
+/// again once `document` is the project: what its start reaches and creates again, each it moves
+/// onto its plugin, the proxy where its entry changed, each guard and each fence that joins a
+/// network it is not on or whose network is created again, and everything running inside the
+/// network of one that goes.
 pub(crate) async fn restarted_by(ctx: &Ctx, document: &str, act: &Act) -> Vec<String> {
     let Some(directory) = super::directory(ctx) else {
         return Vec::new();
     };
     let wanted = wanted(document, &overlays(ctx), &directory, &ctx.settings.project);
     let up = up(ctx).await;
-    let reached = if act.starting.is_empty() {
+    let starting: Vec<String> = with_insiders(&wanted, &up, act.starting.iter().cloned().collect())
+        .into_iter()
+        .collect();
+    let reached = if starting.is_empty() {
         BTreeSet::new()
     } else {
-        reached(&wanted, &act.starting)
+        reached(&wanted, &starting)
     };
     let mut again = BTreeSet::new();
     for container in &up {
@@ -154,11 +162,17 @@ pub(crate) async fn restarted_by(ctx: &Ctx, document: &str, act: &Act) -> Vec<St
                 .entry
                 .as_ref()
                 .is_some_and(|held| *held != one.digest);
+        let displaced = container
+            .networks
+            .iter()
+            .any(|network| act.recreated.contains(network));
         if act.stopping.contains(service)
+            || act.moving.contains(service)
             || fronting
-            || rejoins(container, one)
+            || rejoins(container, one, displaced)
             || (within
-                && (container.entry.as_deref() != Some(one.digest.as_str())
+                && (displaced
+                    || container.entry.as_deref() != Some(one.digest.as_str())
                     || moved(ctx, container, one).await))
         {
             again.insert(service.clone());
@@ -170,10 +184,11 @@ pub(crate) async fn restarted_by(ctx: &Ctx, document: &str, act: &Act) -> Vec<St
         .collect()
 }
 
-/// Whether `container` is created again to join a network `one` wants: a guard, or a fence
-/// created handed something else.
-fn rejoins(container: &Container, one: &Wanted) -> bool {
-    (one.walled && missing(container, one)) || (one.handed && unhanded(container, one, &[]))
+/// Whether `container` is created again to join a network `one` wants, or one created again
+/// where it is `displaced`: a guard, or a fence created handed something else.
+fn rejoins(container: &Container, one: &Wanted, displaced: bool) -> bool {
+    (one.walled && (displaced || missing(container, one)))
+        || (one.handed && (displaced || unhanded(container, one, &[])))
 }
 
 /// Every container of the project that is up, or on its way there.

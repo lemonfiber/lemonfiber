@@ -64,7 +64,7 @@ pub(crate) use fenced::held_back;
 pub(crate) use holding::{belonging, declaring, held_among, held_now, returning};
 pub(crate) use inflight::drained;
 pub use inflight::InFlightReport;
-pub(crate) use inflight::{halt, teardown};
+pub(crate) use inflight::{halt, said_interrupting, teardown};
 pub use inflight::{in_flight, in_flight_report, Unfinished, Waiting};
 #[cfg(test)]
 pub(crate) use installing::left_out;
@@ -252,9 +252,9 @@ async fn readied(
         )
     };
 
-    let (plan, installing, offer) = match action {
+    let (plan, installing, offer, restarts) = match action {
         Action::Up => Box::pin(installing::offering(ctx, plan)).await,
-        _ => (plan, Vec::new(), None),
+        _ => (plan, Vec::new(), None, Vec::new()),
     };
     let (moves, waiting) = holding::moved_and_waiting(ctx, action, &manifest).await;
     let (unfenced, unegressed) = holding::held_back_by(action, &project)?;
@@ -279,6 +279,7 @@ async fn readied(
         moves,
         guards,
         installing,
+        restarts,
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
         networks_created: networking.created,
