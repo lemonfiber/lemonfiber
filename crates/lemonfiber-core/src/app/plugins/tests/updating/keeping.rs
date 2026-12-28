@@ -325,7 +325,6 @@ async fn a_version_that_cannot_be_kept_whole_is_not_kept_at_all() {
         claimed: Vec::new(),
         credentials: BTreeMap::new(),
         state: BTreeMap::new(),
-        withdrawn: Vec::new(),
     };
     aside::held(&nowhere, &aside);
 }
