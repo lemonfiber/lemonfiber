@@ -17,7 +17,7 @@ use crate::stack::compose::Action;
 use super::Ctx;
 
 mod resting;
-pub(crate) use resting::rested;
+pub(crate) use resting::{rested, still};
 
 /// Every code a run of a service on its schedule is refused with before it runs, and the one
 /// an operation that waited for such a run is refused with.

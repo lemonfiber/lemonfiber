@@ -6,7 +6,7 @@ use crate::platform::Environment;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Output;
 use crate::test_support::{spoke, Recording, Reporting};
-use crate::uninstall::{Item, Manifest, Sort, Tier};
+use crate::uninstall::{Item, Manifest, Removal, Sort, Tier};
 
 /// Running a program is driven here as well as from `tests/`: this crate is
 /// compiled twice, and a step reached only from outside is counted by the copy
@@ -28,23 +28,56 @@ async fn running_a_program_that_failed_carries_its_sentence_back() {
     assert_eq!(went, Err("no such container".to_owned()));
 }
 
-/// A run of a service on its schedule that does not end refuses the removal before anything
-/// stops, since the backup it makes copies what that run may be writing.
-#[tokio::test(start_paused = true)]
-async fn a_removal_a_run_stands_in_the_way_of_stops_nothing() {
+/// A machine on which a run of a service on its schedule is going, and what it was asked for.
+fn with_a_run_going(name: &str) -> (crate::app::Ctx, std::sync::Arc<Recording>) {
     let once = Reporting::holding(&["recyclarr"], Lifecycle::Running, Health::None).running_once();
     let runner = std::sync::Arc::new(Recording::answering(Ok(spoke(""))));
-    let mut ctx = crate::app::fixtures::ctx_at("removal-behind-a-run");
+    let mut ctx = crate::app::fixtures::ctx_at(name);
     ctx.seams.engine = std::sync::Arc::new(once);
     ctx.seams.runner = runner.clone();
+    (ctx, runner)
+}
 
-    let refused = remove(&ctx, Tier::Stop, &holding(Vec::new()), Waiting::Never).await;
+/// A run that does not end refuses a removal of the files before anything stops, since the
+/// backup it makes copies what that run may be writing.
+#[tokio::test(start_paused = true)]
+async fn a_removal_of_the_files_a_run_stands_in_the_way_of_stops_nothing() {
+    for tier in [Tier::Configuration, Tier::Media] {
+        let (ctx, runner) = with_a_run_going("removal-behind-a-run");
 
-    assert_eq!(
-        refused.err().map(|problem| problem.code),
-        Some(crate::error::codes::life::RUN_STILL_GOING)
-    );
-    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+        let refused = remove(&ctx, tier, &holding(Vec::new()), Waiting::Never).await;
+
+        assert_eq!(
+            refused.err().map(|problem| problem.code),
+            Some(crate::error::codes::life::RUN_STILL_GOING)
+        );
+        assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+    }
+}
+
+/// A removal that takes no file stops the stack without waiting, and names the run that goes
+/// on with what ends it.
+#[tokio::test(start_paused = true)]
+async fn a_stop_with_a_run_going_stops_the_stack_and_names_the_run() {
+    for (tier, word) in [(Tier::Stop, "stop"), (Tier::Services, "down")] {
+        let (ctx, runner) = with_a_run_going("stop-beside-a-run");
+        let began = tokio::time::Instant::now();
+
+        let stopped = remove(&ctx, tier, &holding(Vec::new()), Waiting::Never).await;
+
+        assert!(began.elapsed() < std::time::Duration::from_secs(60));
+        let ran = runner.seen();
+        assert!(
+            ran.iter().any(|argv| argv.iter().any(|one| one == word)),
+            "{ran:?}"
+        );
+        assert!(
+            matches!(&stopped, Ok(Removal::Partial { left, .. }) if left
+                .iter()
+                .any(|one| one.name == "a run of recyclarr" && one.by_hand == "docker stop id-recyclarr")),
+            "{stopped:?}"
+        );
+    }
 }
 
 /// A manifest holding exactly these lines, since nothing else here is read.

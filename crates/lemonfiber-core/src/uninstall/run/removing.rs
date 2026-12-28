@@ -83,8 +83,9 @@ pub(super) async fn remove(
 }
 
 /// Stop the stack and remove what this manifest describes, with the stack held from before
-/// the stop to after the last file has gone, and every service run on a schedule kept from
-/// running until its files are copied: the locks that keep it lie among what goes after that.
+/// the stop to after the last file has gone. A tier that takes the files keeps every service
+/// run on a schedule from running until they are copied: the locks that keep it lie among what
+/// goes after that. Any other stops what a stop reaches and names a run that is still going.
 async fn removed(
     ctx: &Ctx,
     claim: &Claim,
@@ -93,9 +94,17 @@ async fn removed(
 ) -> Result<Removal, Box<Problem>> {
     let mut went = Went::default();
     let alone = backups(ctx).is_some_and(|left| left.alone);
-    let rested = crate::app::scheduled::rested(ctx, claim, REMOVAL, None).await?;
+    let rested = match tier {
+        Tier::Stop | Tier::Services => None,
+        Tier::Configuration | Tier::Media => {
+            Some(crate::app::scheduled::rested(ctx, claim, REMOVAL, None).await?)
+        }
+    };
     if !(alone && unheld(ctx).await) {
         stopping(ctx, claim, tier, &mut went).await;
+    }
+    if rested.is_none() {
+        went.left.extend(still_going(ctx).await);
     }
     match tier {
         Tier::Stop => {}
@@ -128,6 +137,20 @@ async fn removed(
         backups: went.backups,
         left: went.left,
     })
+}
+
+/// Each run of a service on its schedule that goes on after the stop, and how to end it.
+async fn still_going(ctx: &Ctx) -> Vec<Left> {
+    crate::app::scheduled::still(ctx)
+        .await
+        .into_iter()
+        .map(|run| Left {
+            name: format!("a run of {}", run.service),
+            why: "it runs once on its schedule, and a stop of the stack does not reach it"
+                .to_owned(),
+            by_hand: format!("docker stop {}", run.id),
+        })
+        .collect()
 }
 
 /// Take the backup that comes before a removal: whether there was a file of the

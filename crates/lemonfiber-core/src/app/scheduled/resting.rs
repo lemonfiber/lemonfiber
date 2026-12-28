@@ -106,10 +106,10 @@ pub(crate) async fn rested(
                 None => going.push(service.clone()),
             }
         }
-        let containers: Vec<Container> = listed(ctx)
+        let containers: Vec<Container> = still(ctx)
             .await
             .into_iter()
-            .filter(|one| one.one_off && live(one) && reached(&one.service))
+            .filter(|one| reached(&one.service))
             .collect();
         going.extend(containers.iter().map(|one| one.service.clone()));
         going.sort();
@@ -128,10 +128,15 @@ pub(crate) async fn rested(
     }
 }
 
-/// Every container of the project as the engine lists it, or none where it cannot say.
-async fn listed(ctx: &Ctx) -> Vec<Container> {
+/// Each container that runs one command of its service once and is still going, which no stop
+/// of the stack reaches; none where the engine cannot say.
+pub(crate) async fn still(ctx: &Ctx) -> Vec<Container> {
     let listed = ctx.seams.engine.list(&ctx.settings.project).await;
-    listed.unwrap_or_default()
+    listed
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|one| one.one_off && live(one))
+        .collect()
 }
 
 /// Whether `container` may still be writing.
