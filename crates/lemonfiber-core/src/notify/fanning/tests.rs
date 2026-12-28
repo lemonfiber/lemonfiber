@@ -450,7 +450,8 @@ async fn with_no_back_end_configured_nothing_is_owed_or_written() {
     let path = backends::at(&ctx).unwrap_or_default();
 
     Fanning::default().owing(&ctx, &[alert("jellyfin", Severity::Error)]);
-    super::owe_now(&ctx, Notification::Completion, "Dune arrived", false);
+    let arrived = Outside::written("something you asked for arrived");
+    super::owe_now(&ctx, Notification::Completion, &arrived, false);
     super::ready(&ctx, "ada");
 
     assert!(!path.exists());

@@ -90,6 +90,12 @@ pub struct RawTransport {
     pub tls: bool,
 }
 
+/// What `support` says of itself in full.
+pub(super) const SUPPORT: &str = "Gather everything a person helping you would ask for, with what looks like a password or a key replaced by a stand-in.\n\n\
+     A bare run writes nothing. It collects, redacts, and reads the result back looking for anything that still resembles a credential, then says what the bundle would hold and how large it is — so the decision to make a file worth attaching to a public thread is taken after seeing what goes in it. Run it again with `--write` to produce it.\n\n\
+     In service logs, and in what the checks quote, only what looks like a password or a key is replaced. A password that nothing marks as one stays, and so do titles, names of people and devices, and addresses. Read all of it before you share it.\n\n\
+     Nothing is ever sent anywhere. The bundle is written here and stays here.";
+
 /// What a support bundle was asked for.
 ///
 /// Declared as one thing rather than as six loose values on a variant, because the same
