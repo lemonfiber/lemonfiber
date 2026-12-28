@@ -229,7 +229,7 @@ pub fn opened_by(before: Protocols, after: Protocols) -> Vec<Step> {
         .collect()
 }
 
-/// Which way [`Wizard::neighbour`] looks.
+/// Which way `Wizard::neighbour` looks.
 #[derive(Clone, Copy)]
 pub enum Direction {
     /// Toward review.
@@ -254,7 +254,7 @@ pub const fn offer_setup(configuration_present: bool) -> bool {
 /// from a half-written apply. Only these four are ever written: the two states a
 /// run infers instead of storing — no setup at all, and an apply that stopped
 /// mid-write — are read off the world rather than trusted from a file (see
-/// [`Status`]).
+/// [`Status`](super::Status)).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
 )]

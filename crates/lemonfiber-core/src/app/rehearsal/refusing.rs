@@ -65,7 +65,7 @@ pub(super) fn refused(asked: &Asked, why: &'static str) -> Problem {
 /// The refusal a command gives when it changes things and has not been taught to
 /// report what it would change.
 ///
-/// Separate from [`refused`] because the two are separate facts about the world, and
+/// Separate from `refused` because the two are separate facts about the world, and
 /// an operator can act on the difference: this one is a gap somebody is closing, and
 /// the message says so rather than implying a limitation that is not there.
 ///
