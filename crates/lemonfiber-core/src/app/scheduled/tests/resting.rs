@@ -7,8 +7,11 @@ use crate::app::restore::{self, Consent, Kept};
 use crate::backup::run::{backup, within};
 use crate::backup::SCHEMA;
 use crate::error::codes::backup::STILL_RUNNING;
+use crate::error::codes::kept::IN_USE;
 use crate::error::codes::life::RUN_STILL_GOING;
 use crate::error::Problem;
+use crate::stored::run::forget;
+use lemonfiber_fixtures::erasing::Erasing;
 
 /// An engine holding the media server as `lifecycle` says, and a run of `once` that is going.
 fn engine(lifecycle: Lifecycle, once: &[&str]) -> Arc<Reporting> {
@@ -169,6 +172,27 @@ async fn a_backup_and_a_restore_wait_for_a_run_before_they_look() {
     assert_eq!(looked.map(|why| why.code), Some(STILL_RUNNING));
     assert!(free(&ctx));
     assert!(vault.writes().is_empty() && vault.extractions().is_empty());
+}
+
+/// Removing everything lemonfiber keeps waits for a run as well, and takes nothing where it
+/// does not end.
+#[tokio::test(start_paused = true)]
+async fn forgetting_everything_waits_for_a_run_and_takes_nothing_over_one() {
+    let scratch = Scratch::new("forgetting");
+    let (ctx, _) = holding(&scratch, "@daily", true, spoke(""));
+    let eraser = Erasing::willing();
+    let ctx = keeping(ctx, &Arc::new(FakeArchive::roomy())).with_eraser(eraser.clone());
+    let lock = kept::locked(&directory(&ctx), "configarr")
+        .unwrap_or_else(|why| unreachable!("opened: {why:?}"));
+
+    let over_a_run = forget(&ctx, true).await.err();
+    drop(lock);
+    let over_a_service = forget(&ctx, true).await.err();
+
+    assert_eq!(over_a_run.map(|why| why.code), Some(RUN_STILL_GOING));
+    assert_eq!(over_a_service.map(|why| why.code), Some(IN_USE));
+    assert!(eraser.asked().is_empty());
+    assert!(free(&ctx));
 }
 
 /// The backup an operation makes while it keeps the service from running does not wait for

@@ -116,8 +116,8 @@ async fn running(ctx: &Ctx) -> Option<Vec<String>> {
 /// # Errors
 ///
 /// Returns a [`Problem`] where this run could not resolve where its own files go, where
-/// another run holds the stack for longer than this one waits, and where a service still
-/// runs. An engine that does not answer is no reason: this is how somebody whose engine is
+/// another run holds the stack for longer than this one waits, where a service still runs, and
+/// where a run of one on its schedule does not end in time. An engine that does not answer is no reason: this is how somebody whose engine is
 /// gone takes lemonfiber off the machine.
 pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Problem>> {
     let paths = layout(ctx)?.clone();
@@ -125,12 +125,20 @@ pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Probl
         return Ok(standing(ctx, &paths, Removal::Unconfirmed).await);
     }
     let claim = engine::claimed(ctx, FORGET).await?;
+    let rested = match crate::app::scheduled::rested(ctx, &claim, FORGET, None).await {
+        Ok(rested) => rested,
+        Err(refused) => {
+            engine::released(claim).await;
+            return Err(refused);
+        }
+    };
     let before = standing(ctx, &paths, Removal::Unconfirmed).await;
     if let Some(running) = before.running.as_ref().filter(|names| !names.is_empty()) {
         engine::released(claim).await;
         return Err(Box::new(in_use(running)));
     }
     let roots = [paths.config_dir(), paths.data_dir()].map(Path::to_path_buf);
+    drop(rested);
     let erased = engine::erased(ctx, &claim, roots.into(), None).await;
     engine::released(claim).await;
     let mut gone = Vec::new();
