@@ -371,15 +371,12 @@ pub(crate) fn removing(asked: RawRemoving) -> Command {
         RawRemoval::Configuration => Tier::Configuration,
         RawRemoval::Media => Tier::Media,
     };
+    let given = |named: &String| !named.trim().is_empty();
     Command::Uninstall(
         Removing::surveying(tier)
             .confirmed(asked.confirm)
-            .agreeing(asked.agreed.filter(|named| !named.trim().is_empty()))
-            .unbacked(
-                asked
-                    .without_backup
-                    .filter(|named| !named.trim().is_empty()),
-            )
+            .agreeing(asked.agreed.filter(given))
+            .unbacked(asked.without_backup.filter(given))
             .waiting(asked.wait.into()),
     )
 }

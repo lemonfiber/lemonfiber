@@ -85,7 +85,7 @@ fn directories(stack: &Path, within: &Path) -> Vec<PathBuf> {
         .flatten()
         .flatten()
         .filter(|entry| entry.path().is_dir())
-        .filter(|entry| !switching::is_ours(&entry.file_name().to_string_lossy()))
+        .filter(|entry| !switching::Place::is_ours(&entry.file_name().to_string_lossy()))
         .map(|entry| within.join(entry.file_name()))
         .collect()
 }
