@@ -8,7 +8,7 @@ description = "Holds a key of the curator, so a grant can be given and ended"
 without_it  = "Nothing is lost"
 upstream    = "https://github.com/Unpackerr/unpackerr"
 license     = "MIT"
-forms       = ["full"]
+forms       = ["library"]
 
 [[service]]
 id          = "borrower"

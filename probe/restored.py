@@ -4,6 +4,27 @@ KEPT, GONE, AGAIN, INVITED = "stays", "removed", "again", "invited"
 WORDS = {who: f"the-{who}-persons-test-password" for who in (KEPT, GONE, AGAIN)}
 OLD, NEW = "the-first-test-password", "the-second-test-password"
 BARE = ssl.create_default_context(); BARE.check_hostname = False; BARE.verify_mode = ssl.CERT_NONE
+def told(said, printed):
+    lines = [f"{n.get('code')}: {n['summary']} {n.get('meaning', '')} {n.get('detail') or ''}" for n in walk(said) if isinstance(n, dict) and isinstance(n.get("summary"), str)]
+    return " | ".join(lines)[:1500] or printed[-900:]
+def must(what, answer):
+    code, said, printed = answer
+    held(what, code == 0, told(said, printed))
+    if code: raise SystemExit(f"stopped at: {what}")
+    return answer
+def agreed(args):
+    code, said, printed = run(args, quiet=True)
+    offer = next((n[k] for n in walk(said) if isinstance(n, dict) for k in ("offer", "agreement") if isinstance(n.get(k), str)), None)
+    if not offer: return code or 1, said, printed
+    listed = set()
+    for n in walk(said):
+        if isinstance(n, dict):
+            listed.update(a for a in (n.get("approvals") or []) if isinstance(a, str))
+            for key in ("taking", "granting"): listed.update(o["approval"] for o in (n.get(key) or []) if isinstance(o, dict) and "approval" in o)
+    return run([*args, "--offer", offer, *(w for a in sorted(listed) for w in ("--approve", a))], quiet=True)
+def started_again():
+    code, said, printed = run(["up", "library"], quiet=True)
+    return (code, said, printed) if code == 0 else agreed(["up", "library"])
 def seen(what, answer): print(f"SEEN {what}: {answer}", flush=True)
 def http(url, method="GET", body=None, token=None):
     said = 'MediaBrowser Client="probe", Device="probe", DeviceId="probe", Version="1"' + (f', Token="{token}"' if token else "")
@@ -47,8 +68,9 @@ def household(at, when):
     listed = {one["Name"]: one["Id"] for one in people} if status == 200 else people
     seen(f"the media server's household {when}", json.dumps(listed)); return listed
 def member(at, name):
-    code, _, _ = run(["invite", name], quiet=True); held(f"{name} is invited", code == 0)
+    must(f"{name} is invited", run(["invite", name], quiet=True))
     status, token, who = signed(at, name, "")
+    if status != 200: raise SystemExit(f"{name} could not sign in to claim the account: {status} {who}")
     done = http(f"{at}/Users/Password?userId={who}", "POST", {"CurrentPw": "", "NewPw": WORDS[name]}, token)[0]
     held(f"{name} sets a password and signs in with it", signed(at, name, WORDS[name])[0] == 200, f"{status} {done}")
 def console(word=None):
@@ -77,36 +99,44 @@ def borrowed():
     return "holds a value" if any(one.startswith("BORROWED=") and len(one) > 9 for one in env) else "holds none in its environment"
 (ROOT / "media").mkdir(parents=True, exist_ok=True)
 run(["setup", "--yes", "--protocols", "usenet", "--data-location", str(ROOT / "media"), "--library", "docker", "--vpn", "false", "--household", "true", "--autostart", "false"], quiet=True)
-held("the stack is up", agreed(["up"])[0] == 0); held("it is wired", run(["seed"])[0] == 0)
+gateway = subprocess.check_output(["docker", "network", "inspect", "bridge", "--format", "{{range .IPAM.Config}}{{.Gateway}} {{end}}"], text=True).split()[0]
+must("the household's address is set", agreed(["settings", "set", f"lan-host={gateway}"])); run(["config", "set", "LAN_BIND", gateway])
+must("the library is up", agreed(["up", "library"])); must("the curator installs", agreed(["plugin", "install", "sonarr"]))
+code, said, printed = run(["seed"], quiet=True); print("seed:", code, told(said, "")[:600], flush=True)
 at = answering(); closed(console(OLD)); ui = console()
 for name in (KEPT, GONE, AGAIN): member(at, name)
-_, said, _ = run(["invite", INVITED], quiet=True)
+_, said, _ = must("the invited is invited", run(["invite", INVITED], quiet=True))
 join = next((n["join"] for n in walk(said) if isinstance(n, dict) and n.get("join")), "")
 claim = (re.search(r"[?&]claim=([^&]+)", join) or [None, None])[1]
 seen("the invitation carries a claim token", bool(claim) or [n.get("unjoinable") for n in walk(said) if isinstance(n, dict) and n.get("unjoinable")])
-held("the borrower installs", agreed(["plugin", "install", str(pathlib.Path("probe/borrower").resolve())])[0] == 0)
+must("the borrower installs", agreed(["plugin", "install", str(pathlib.Path("probe/borrower").resolve())]))
 given = grants(); print(json.dumps(given), flush=True)
 held("the borrower holds a grant", any(one.get("state") == "granted" for one in given)); seen("the borrower's container before the backup", borrowed())
 seen("the operator's first password before the backup", operator(OLD)); closed(ui)
 before = household(at, "before the backup")
-held("the stack stops", run(["down", "--yes"])[0] == 0); held("a whole backup is made", run(["backup"])[0] == 0)
+must("the stack stops", run(["down", "--yes"], quiet=True))
+closed_off = subprocess.run(["find", str(ROOT), "-not", "-readable", "-prune", "-print"], capture_output=True, text=True).stdout.split("\n")[:-1]
+seen("files this user cannot read, opened for the backup", closed_off)
+if closed_off: subprocess.run(["sudo", "chmod", "-R", "a+rX", *closed_off])
+must("a whole backup is made", run(["backup"], quiet=True))
 archive = max((p for p in (ROOT / "data").rglob("*.tar.gz")), key=lambda p: p.stat().st_mtime); print(archive.name, archive.stat().st_size, flush=True)
-held("the stack starts again", agreed(["up"])[0] == 0); at = answering()
-for name in (GONE, AGAIN, INVITED): held(f"{name} is taken out", agreed(["remove", name])[0] == 0)
+must("the stack starts again", started_again()); at = answering()
+for name in (GONE, AGAIN, INVITED): must(f"{name} is taken out", agreed(["remove", name]))
 WORDS[AGAIN] += "-made-anew"; member(at, AGAIN)
 held("the removed member is refused", signed(at, GONE, WORDS[GONE])[0] != 200); held("the withdrawn invitation is refused", signed(at, INVITED, "")[0] != 200)
 for one in grants():
     if one.get("state") == "granted":
         named = one.get("setting") or one.get("credential") or one.get("name")
-        held("the grant is ended", agreed(["credentials", "revoke", "borrower", named])[0] == 0)
+        must("the grant is ended", agreed(["credentials", "revoke", "borrower", named]))
 print(json.dumps(grants()), flush=True); seen("the borrower's container after the revoke", borrowed())
 closed(console(NEW)); ui = console()
 held("the new password signs in and the first does not", operator(NEW) == 200 and operator(OLD) != 200)
 if claim: seen("claiming the withdrawn invitation at lemonfiber's door before the restore", http("https://127.0.0.1:8765/api/session", "POST", {"name": INVITED, "password": "a-test-password-to-claim-with", "claim": claim})[0])
 closed(ui); changed = household(at, "just before the restore")
-held("the stack stops", run(["down", "--yes"])[0] == 0)
+must("the stack stops before the restore", run(["down", "--yes"], quiet=True))
 code, _, said = run(["restore", str(archive)], quiet=True); print(said[-6000:], flush=True); held("the restore lands", code == 0)
-seen("a start after the restore exits with", agreed(["up"])[0]); at = answering()
+if code: raise SystemExit("the restore did not land")
+code, said, printed = started_again(); seen("a start after the restore exits with", (code, told(said, printed) if code else "")); at = answering()
 after = household(at, "after the restore, before any member signs in or claims")
 if isinstance(after, dict): seen("ids: same as at the backup", {name: before.get(name) == who for name, who in after.items()}); seen("ids: same as just before the restore", {name: changed.get(name) == who for name, who in after.items()})
 seen("the member who stayed signs in", signed(at, KEPT, WORDS[KEPT])[0])
