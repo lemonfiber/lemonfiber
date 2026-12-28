@@ -65,9 +65,10 @@ codes! {
         status: 400,
         since: "0.18.0",
         meaning: "What was agreed to is not what the update would apply now. A newer release \
-            arrived, or one was withdrawn, since the update was rehearsed, so nothing was \
-            updated.",
-        remedy: "Rehearse the update again, and answer the offer it gives now.",
+            arrived, one was withdrawn, or other services run than it said it would stop, since \
+            the update was rehearsed, so nothing was updated.",
+        remedy: "Look at the update again with lemonfiber update stack, and agree to what it \
+            says now.",
         household: fault,
     }
 }

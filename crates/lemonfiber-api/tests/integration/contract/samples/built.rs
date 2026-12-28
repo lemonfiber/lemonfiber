@@ -16,6 +16,7 @@ fn offered(plugin: &str, from: Option<&str>) -> lemonfiber_core::app::plugins::M
     lemonfiber_core::app::plugins::MoveOffered {
         plugin: plugin.to_owned(),
         service: plugin.to_owned(),
+        interrupts: vec![plugin.to_owned()],
         from: from.map(str::to_owned),
         shipped_in: None,
         withdrawn: None,
@@ -52,6 +53,9 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         changes: vec![change.clone()],
         in_flight: vec!["Ubuntu.iso (94%)".to_owned()],
         interrupted: vec!["Debian.iso (12%)".to_owned()],
+        interrupts: vec!["caddy".to_owned(), "sonarr".to_owned()],
+        proxy: Some("caddy".to_owned()),
+        backs_up: true,
         confirmed: true,
         changelog: lemonfiber_core::changelog::Notes::unread(),
         backup: Some("/home/op/.local/share/lemonfiber/backups/one.tar.gz".to_owned()),

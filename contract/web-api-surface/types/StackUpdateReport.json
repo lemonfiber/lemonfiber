@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "backs_up": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
     "backup": {
       "type": [
         "null|string"
@@ -66,6 +72,12 @@
       ],
       "required": false
     },
+    "interrupts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "left_stopped": {
       "type": [
         "array[string]"
@@ -93,6 +105,12 @@
     "proved": {
       "type": [
         "array[ref:PluginProving]"
+      ],
+      "required": false
+    },
+    "proxy": {
+      "type": [
+        "null|string"
       ],
       "required": false
     },

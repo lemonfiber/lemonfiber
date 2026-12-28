@@ -68,6 +68,7 @@ fn a_move_on_offer_names_the_part_and_the_reading_that_takes_it() {
         approvals: Vec::new(),
         plugin: "jellyfin".to_owned(),
         service: "jellyfin".to_owned(),
+        interrupts: Vec::new(),
         configured_by: None,
         from: None,
         shipped_in: None,
@@ -208,6 +209,7 @@ fn a_move_taking_a_shape_says_what_it_gives() {
     let said = offered(&[MoveOffered {
         plugin: "jellyfin".to_owned(),
         service: "jellyfin".to_owned(),
+        interrupts: Vec::new(),
         configured_by: None,
         from: None,
         shipped_in: None,
@@ -230,6 +232,7 @@ fn a_plugin_that_is_behind_says_what_it_runs_and_what_updating_it_changes() {
     let said = offered(&[MoveOffered {
         plugin: "seerr".to_owned(),
         service: "seerr".to_owned(),
+        interrupts: vec!["seerr".to_owned(), "seerr-adapter".to_owned()],
         configured_by: None,
         from: Some("0.19.2".to_owned()),
         shipped_in: Some("0.19.2".to_owned()),
@@ -254,6 +257,10 @@ fn a_plugin_that_is_behind_says_what_it_runs_and_what_updating_it_changes() {
     );
     assert!(said.contains("keeps running as it is until then"), "{said}");
     assert!(said.contains("withdrawn"), "{said}");
+    assert!(
+        said.contains("stops seerr, seerr-adapter once more, after the backup"),
+        "{said}"
+    );
     assert!(said.contains("seerr  3.2.0 to 3.3.0"), "{said}");
     assert!(said.contains("it migrates its state"), "{said}");
 }

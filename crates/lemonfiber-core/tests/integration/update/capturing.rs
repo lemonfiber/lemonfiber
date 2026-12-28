@@ -48,6 +48,25 @@ async fn a_confirmed_run_captures_before_anything_opens_its_state_on_the_new_ima
     );
 }
 
+/// Every service the run stops for the capture is named by the reading before it.
+#[tokio::test]
+async fn what_the_capture_stops_is_named_before_it_is_agreed_to() {
+    let machine = running(Machine::coming(Coming::Answering), &["jellyfin", "sonarr"]);
+    let archive = Kept::writing(true);
+    let context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
+
+    let read = reported(dispatch(asking(false, Waiting::Never), &context).await);
+    let run = reported(dispatch(asking(true, Waiting::Never), &context).await);
+
+    let named = |report: Option<lemonfiber_core::update::run::Report>| {
+        report.map(|report| report.interrupts).unwrap_or_default()
+    };
+    let read = named(read);
+    assert_eq!(read, ["jellyfin", "sonarr"]);
+    assert_eq!(named(run), read);
+    assert_eq!(archive.written(), 1);
+}
+
 /// The new images are fetched while everything is still running, so the stack is down
 /// for the capture and the starts and not for the downloads as well.
 #[tokio::test]
