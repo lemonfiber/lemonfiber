@@ -19,7 +19,7 @@ use serde::Serialize;
 
 use crate::archive::Reader;
 use crate::backup::run::Named;
-use crate::backup::{self, Compatibility, Manifest, Relocation, Scope, SCHEMA};
+use crate::backup::{self, Compatibility, Grounds, Manifest, Relocation, Scope, SCHEMA};
 use crate::error::Problem;
 
 use super::{engine, Ctx};
@@ -44,10 +44,15 @@ pub use reviving::Again;
 pub(crate) use whole::mended;
 
 use landing::{put_back, Asked};
-use refusals::{corrupt, incompatible, not_kept_here, not_ours, nowhere, too_new, unsafe_paths};
+use refusals::{
+    by_hand, corrupt, incompatible, not_kept_here, not_ours, nowhere, too_new, unsafe_paths,
+};
 
 /// What a restore is called where it holds the stack, and where it is refused.
 const RESTORE: &str = "restore";
+
+/// The directory an archive that no restore takes is unpacked in by hand.
+const BY_HAND: &str = "unpacked-by-hand";
 
 /// What a restore would do, shown before anything is overwritten.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -195,7 +200,11 @@ pub async fn run(
         &current_root,
         vault,
     )
-    .await?;
+    .await
+    .map_err(|refused| {
+        let beside = archives.paths.backups().with_file_name(BY_HAND);
+        by_hand(refused, &path, &beside, &Grounds::of(ctx, &archives.paths))
+    })?;
     naming::known(ctx, &would.manifest.scope)?;
     let data_location = location::located(ctx, &would).await;
     if !consent.overwrites() {

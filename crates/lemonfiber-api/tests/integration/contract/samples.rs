@@ -427,6 +427,7 @@ fn keeping() -> Vec<Outcome> {
         Outcome::Restore(a_restoration()),
         Outcome::Archives(lemonfiber_core::app::archives::Listing {
             archives: vec!["lemonfiber-full-1.tar.gz".to_owned()],
+            not_restorable: Vec::new(),
         }),
         Outcome::Stored(lemonfiber_core::stored::stored(
             &lemonfiber_core::config::paths::Paths::rooted(

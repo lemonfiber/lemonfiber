@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
-use super::{archives, Listing, NOT_LISTED, NOWHERE_KEPT};
+use super::{archives, refused, Listing, NOT_LISTED, NOWHERE_KEPT};
 use crate::app::fixtures::FakeArchive;
+use crate::archive::Fault;
+use crate::backup::{Manifest, Scope, SCHEMA};
 use crate::instant::Instant;
 use crate::test_support::a_context;
 
@@ -53,7 +55,8 @@ async fn the_archives_are_listed_newest_first() {
                 "lemonfiber-full-3.tar.gz".to_owned(),
                 "lemonfiber-full-2.tar.gz".to_owned(),
                 "lemonfiber-full-1.tar.gz".to_owned(),
-            ]
+            ],
+            not_restorable: Vec::new(),
         })
     );
 }
@@ -85,4 +88,39 @@ async fn a_machine_that_has_kept_nothing_says_it_has_kept_nothing() {
         }),
         "an empty list is an answer, not a refusal"
     );
+}
+
+#[test]
+fn an_archive_a_restore_would_refuse_says_why() {
+    let of = |schema: u32, version: &str, scope: Scope| Manifest {
+        schema,
+        product_version: version.to_owned(),
+        created_at: Instant::from_seconds(1),
+        data_root: "/srv/media".to_owned(),
+        scope,
+        sensitive: true,
+        members: Vec::new(),
+    };
+    let theirs = Scope::existing("media", &["/srv/theirs".to_owned()]);
+    for (manifest, said) in [
+        (Ok(of(SCHEMA, "0.1.0", Scope::WholeStack)), None),
+        (
+            Ok(of(SCHEMA - 1, "0.1.0", Scope::WholeStack)),
+            Some("reads format"),
+        ),
+        (
+            Ok(of(SCHEMA, "999.0.0", Scope::WholeStack)),
+            Some("which is newer"),
+        ),
+        (Ok(of(SCHEMA, "0.1.0", theirs)), Some("does not manage")),
+        (
+            Err(Fault::new("cut short")),
+            Some("cannot be read: cut short"),
+        ),
+    ] {
+        let why = refused(manifest);
+        assert_eq!(why.is_some(), said.is_some(), "{why:?}");
+        let why = why.unwrap_or_default();
+        assert!(why.contains(said.unwrap_or_default()), "{why}");
+    }
 }

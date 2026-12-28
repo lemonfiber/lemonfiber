@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use lemonfiber::archive::Tar;
 use lemonfiber::carried::STACK;
-use lemonfiber_core::app::restore::{self, Consent, Kept};
+use lemonfiber_core::app::restore::{self, Consent, Kept, Restoration};
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::archive::Archiving;
 use lemonfiber_core::backup::run::{backup, Report};
@@ -107,19 +107,41 @@ impl Machine {
         }
     }
 
-    /// Put `archive` back, agreed to.
-    pub(crate) async fn put_back(&self, archive: &Path) {
-        let restored = restore::run(
+    /// What asking for `archive` back, agreed to, came to.
+    pub(crate) async fn asked_back(
+        &self,
+        archive: &Path,
+    ) -> Result<Restoration, Box<lemonfiber_core::error::Problem>> {
+        restore::run(
             &self.ctx,
             &Kept::At(archive.to_path_buf()),
             false,
             &Consent::Standing,
         )
-        .await;
-        assert!(
-            restored.is_ok_and(|said| said.done.is_some()),
-            "nothing was put back"
-        );
+        .await
+    }
+
+    /// Put `archive` back, agreed to.
+    pub(crate) async fn put_back(&self, archive: &Path) -> restore::Report {
+        match self.asked_back(archive).await.map(|said| said.done) {
+            Ok(Some(done)) => done,
+            other => unreachable!("nothing was put back: {other:?}"),
+        }
+    }
+
+    /// Everything a restore named beside or in what it replaced that still stands.
+    pub(crate) fn aside(&self) -> Vec<String> {
+        let config = self.scratch.path().join("cfg/lemonfiber");
+        let within = ["", "config", "mounts"].map(|tree| self.project.join(tree));
+        let mut left: Vec<String> = within
+            .iter()
+            .chain([&config])
+            .flat_map(|within| std::fs::read_dir(within).into_iter().flatten().flatten())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| lemonfiber_core::held::switching::is_ours(name))
+            .collect();
+        left.sort();
+        left
     }
 }
 

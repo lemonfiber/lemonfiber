@@ -146,8 +146,57 @@ pub(crate) fn kept(listing: &Listing) -> Lines {
     lines.put("Backups kept on this machine, newest first:");
     for name in &listing.archives {
         lines.put(format!("  {name}"));
+        let refused = listing.not_restorable.iter().find(|one| one.name == *name);
+        if let Some(refused) = refused {
+            lines.put(format!(
+                "    not one this lemonfiber can put back: {}",
+                refused.why
+            ));
+        }
     }
     lines.spaced("Put one back with:  lemonfiber restore <archive>");
+    lines
+}
+
+/// What a restore did not put back as it was, and what it leaves beside what it put back.
+fn beside(done: &Restored) -> Lines {
+    let mut lines = Lines::default();
+    let raised: Vec<String> = done
+        .raised
+        .iter()
+        .flat_map(|one| &one.paths)
+        .map(|path| path.display().to_string())
+        .collect();
+    if !raised.is_empty() {
+        lines.put(format!(
+            "These ran with the rights of the user or group that owns them, which no backup \
+             gives back: {}.",
+            raised.join(", ")
+        ));
+    }
+    for one in &done.earlier {
+        let size = one
+            .bytes
+            .map(|bytes| format!(" It takes {}.", humanize(bytes)))
+            .unwrap_or_default();
+        lines.put(format!(
+            "An earlier restore was cut off, and what it had replaced is kept in {}.{size} \
+             Delete it once you are sure you do not need it.",
+            one.at.display()
+        ));
+    }
+    if !done.undeleted.is_empty() {
+        let left: Vec<String> = done
+            .undeleted
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect();
+        lines.put(format!(
+            "Replaced and no longer needed, and could not be deleted, which the next restore \
+             tries again: {}.",
+            left.join(", ")
+        ));
+    }
     lines
 }
 
@@ -173,6 +222,7 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
                 ));
             }
             lines.extend(keyed(done));
+            lines.extend(beside(done));
             for one in &done.set_aside {
                 lines.put(format!(
                     "An update of {} was cut off before this restore, so nothing of it is put \

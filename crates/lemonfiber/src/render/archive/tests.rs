@@ -217,6 +217,9 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
                 plugin: "komga".to_owned(),
                 at: "/data/plugin-earlier/komga.left-1".to_owned(),
             }],
+            raised: Vec::new(),
+            earlier: Vec::new(),
+            undeleted: Vec::new(),
         }),
     })
     .text();
@@ -250,6 +253,9 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             claims_revoked: Vec::new(),
             reseeding: false,
             set_aside: Vec::new(),
+            raised: Vec::new(),
+            earlier: Vec::new(),
+            undeleted: Vec::new(),
         }),
     })
     .text();
@@ -268,6 +274,10 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
         keys_again: Vec::new(),
         claims_revoked: Vec::new(),
         reseeding: false,
+        set_aside: Vec::new(),
+        raised: Vec::new(),
+        earlier: Vec::new(),
+        undeleted: Vec::new(),
     };
     for done in [None, Some(restored)] {
         for (there, words) in [
@@ -385,6 +395,10 @@ fn the_backups_kept_here_are_listed_with_how_to_put_one_back() {
             "lemonfiber-full-2.tar.gz".to_owned(),
             "lemonfiber-full-1.tar.gz".to_owned(),
         ],
+        not_restorable: vec![lemonfiber_core::app::archives::NotRestorable {
+            name: "lemonfiber-full-1.tar.gz".to_owned(),
+            why: "the archive is format 2".to_owned(),
+        }],
     })
     .text();
     assert!(said.contains("lemonfiber-full-2.tar.gz"), "{said}");
@@ -401,6 +415,7 @@ fn a_machine_that_has_kept_nothing_is_told_how_to_keep_something() {
     // heading with nothing under it, which is the shape that reads as broken.
     let said = kept(&Listing {
         archives: Vec::new(),
+        not_restorable: Vec::new(),
     })
     .text();
     assert!(said.contains("No backups have been taken"), "{said}");
@@ -416,6 +431,7 @@ fn an_archive_answer_is_said_through_its_own_lines_and_nothing_else_is() {
     use lemonfiber_core::app::Outcome;
     let listing = || Listing {
         archives: Vec::new(),
+        not_restorable: Vec::new(),
     };
     assert_eq!(
         super::shown(&Outcome::Archives(listing())).text(),
@@ -483,6 +499,10 @@ fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
             }],
             claims_revoked: vec!["mcp".to_owned()],
             reseeding: true,
+            set_aside: Vec::new(),
+            raised: Vec::new(),
+            earlier: Vec::new(),
+            undeleted: Vec::new(),
         }),
     })
     .text();
@@ -498,4 +518,51 @@ fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
         said.contains("been collected after it: mcp. Mint a new claim"),
         "{said}"
     );
+}
+
+#[test]
+fn a_restore_names_what_it_did_not_give_back_and_what_it_left_beside() {
+    use lemonfiber_core::app::restore::Earlier;
+    use lemonfiber_core::backup::run::Named;
+    let earlier = |at: &str, bytes| Earlier {
+        at: PathBuf::from(at),
+        bytes,
+    };
+    let said = restoration(&Restoration {
+        rehearsed: false,
+        would: Preview {
+            manifest: manifest(),
+            downgrade: false,
+            relocation: None,
+            agreement: "5c3a1d20".to_owned(),
+        },
+        data_location: None,
+        done: Some(Restored {
+            scope: Scope::WholeStack,
+            from_version: "0.20.0".to_owned(),
+            relocated: None,
+            keys_again: Vec::new(),
+            claims_revoked: Vec::new(),
+            reseeding: false,
+            set_aside: Vec::new(),
+            raised: vec![Named {
+                service: "sonarr".to_owned(),
+                paths: vec![PathBuf::from("services/sonarr/helper")],
+            }],
+            earlier: vec![
+                earlier("/s/config/sonarr.kept-7", Some(2_048)),
+                earlier("/s/config/radarr.kept-7", None),
+            ],
+            undeleted: vec![PathBuf::from("/s/config/sonarr.discarded-9")],
+        }),
+    })
+    .text();
+    for part in [
+        "no backup gives back: services/sonarr/helper.",
+        "is kept in /s/config/sonarr.kept-7. It takes",
+        "is kept in /s/config/radarr.kept-7. Delete it",
+        "tries again: /s/config/sonarr.discarded-9.",
+    ] {
+        assert!(said.contains(part), "{part}: {said}");
+    }
 }

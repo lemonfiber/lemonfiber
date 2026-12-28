@@ -482,6 +482,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
         Outcome::Undo(Reversal::default()),
         Outcome::Archives(Listing {
             archives: vec!["lemonfiber-full-1.tar.gz".to_owned()],
+            not_restorable: Vec::new(),
         }),
         Outcome::Invitation(lemonfiber_core::model::Invitation {
             name: "ana".to_owned(),

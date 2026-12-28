@@ -195,7 +195,7 @@ async fn a_record_that_cannot_be_read_refuses_everything_but_stopping() {
     let refused = mended(&acting(), &machine.ctx).await.err();
     let stopping = Command::Down(Teardown {
         forms: Vec::new(),
-        wait: crate::app::engine::Waiting::None,
+        wait: crate::app::engine::Waiting::default(),
     });
     let stopped = mended(&stopping, &machine.ctx).await;
 

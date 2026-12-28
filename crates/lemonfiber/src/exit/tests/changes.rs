@@ -63,6 +63,9 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
                 claims_revoked: Vec::new(),
                 reseeding: false,
                 set_aside: Vec::new(),
+                raised: Vec::new(),
+                earlier: Vec::new(),
+                undeleted: Vec::new(),
             }),
         }))),
         success()

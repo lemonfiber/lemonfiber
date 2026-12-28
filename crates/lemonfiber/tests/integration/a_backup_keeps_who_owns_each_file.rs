@@ -172,3 +172,163 @@ async fn where_the_engine_does_not_answer_the_refusal_says_where_the_files_are()
     }
     assert!(said.contains("Start Docker first"), "{said}");
 }
+
+#[tokio::test]
+async fn a_restore_gives_each_file_back_to_whom_the_backup_says() {
+    for service in [Some("sonarr"), None] {
+        let machine = Machine::laid_out(&format!("back-owners-{}", service.is_some()), false);
+        let database = machine.project.join("mounts/sonarr/state/sonarr.db");
+        write(&database, "rows");
+        machine.engine.give(&database, (911, 1911, 0o640));
+        let program = machine.project.join("config/sonarr/helper");
+        write(&program, "a program");
+        machine.engine.give(&program, (0, 0, 0o4755));
+        let report = machine.taken(service).await;
+        write(&database, "changed since");
+        machine.engine.give(&database, (1, 1, 0o600));
+        write(
+            &machine.project.join("config/sonarr/since.txt"),
+            "made since",
+        );
+
+        let done = machine.put_back(&report.path).await;
+
+        assert_eq!(
+            std::fs::read_to_string(&database).ok().as_deref(),
+            Some("rows"),
+            "{service:?}"
+        );
+        assert_eq!(machine.engine.owner(&database), (911, 1911, 0o640));
+        assert_eq!(machine.engine.owner(&program), (0, 0, 0o755));
+        assert!(!machine.project.join("config/sonarr/since.txt").exists());
+        let raised: Vec<String> = done
+            .raised
+            .iter()
+            .flat_map(|one| &one.paths)
+            .map(|path| path.display().to_string())
+            .collect();
+        assert_eq!(raised, ["services/sonarr/helper"], "{service:?}");
+        assert_eq!(done.undeleted, Vec::<std::path::PathBuf>::new());
+        assert_eq!(machine.aside(), Vec::<String>::new(), "{service:?}");
+    }
+}
+
+#[tokio::test]
+async fn what_a_restore_that_was_cut_off_had_replaced_is_kept_and_named_with_its_size() {
+    let machine = Machine::laid_out("back-kept", false);
+    let report = machine.taken(Some("sonarr")).await;
+    let replaced = machine.project.join("config/sonarr.replaced/sonarr.db");
+    write(&replaced, "the only one");
+
+    let done = machine.put_back(&report.path).await;
+
+    let sizes: Vec<Option<u64>> = done.earlier.iter().map(|one| one.bytes).collect();
+    assert_eq!(sizes, [Some(12)]);
+    for one in done.earlier {
+        let kept = std::fs::read_to_string(one.at.join("sonarr.db"));
+        assert_eq!(kept.ok().as_deref(), Some("the only one"));
+    }
+}
+
+/// An engine that gives files to somebody else than it is told refuses the restore while the
+/// old files are still in place.
+#[tokio::test]
+async fn files_that_come_back_as_somebody_elses_replace_nothing() {
+    let machine = Machine::laid_out("back-mapped", false);
+    let report = machine.taken(None).await;
+    write(
+        &machine.project.join("config/sonarr/config.xml"),
+        "changed since",
+    );
+    let mapping = lemonfiber_fixtures::handing::Handing::mapping_all_to(501);
+    let mut machine = machine;
+    machine.ctx.seams.trees = mapping;
+
+    let refused = machine.asked_back(&report.path).await.err();
+
+    assert_eq!(
+        refused
+            .as_ref()
+            .map(|problem| problem.code.to_string())
+            .as_deref(),
+        Some("CONFIG-2")
+    );
+    let said = format!("{refused:?}");
+    assert!(said.contains("1000:1000") && said.contains("501"), "{said}");
+    assert_eq!(
+        machine.read("config/sonarr/config.xml").as_deref(),
+        Some("changed since")
+    );
+    assert_eq!(machine.aside(), Vec::<String>::new());
+}
+
+/// Every command the refusal of an older format names is run as it stands, and gives the files
+/// back.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_archive_of_an_older_format_is_refused_with_a_way_that_gives_its_files_back() {
+    let machine = Machine::laid_out("back-older", false);
+    let backups = machine.scratch.path().join("share/lemonfiber/backups");
+    assert!(std::fs::create_dir_all(&backups).is_ok());
+    let archive = backups.join("lemonfiber-full-1.tar.gz");
+    let manifest = serde_json::json!({
+        "schema": 2, "product_version": "0.19.2", "created_at": 1,
+        "data_root": "", "scope": { "scope": "whole_stack" },
+        "sensitive": true, "members": [],
+    });
+    let held = [
+        ("manifest.json", manifest.to_string()),
+        ("config/.env", "PUID=1\n".to_owned()),
+        ("services/sonarr/config.xml", "older".to_owned()),
+        ("stack/mounts/caddy/site/Caddyfile", "older".to_owned()),
+    ];
+    let Ok(file) = std::fs::File::create(&archive) else {
+        unreachable!("the archive is written beneath the machine")
+    };
+    let packing = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+    let mut packed = tar::Builder::new(packing);
+    for (name, text) in &held {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(u64::try_from(text.len()).unwrap_or_default());
+        header.set_mode(0o600);
+        assert!(packed
+            .append_data(&mut header, name, text.as_bytes())
+            .is_ok());
+    }
+    let written = packed
+        .into_inner()
+        .and_then(flate2::write::GzEncoder::finish);
+    assert!(written.is_ok());
+
+    let refused = machine.asked_back(&archive).await.err();
+    let Some(refused) = refused else {
+        unreachable!("a format this build cannot read is refused")
+    };
+
+    assert_eq!(refused.code.to_string(), "RESTORE-3");
+    let commands: Vec<String> = refused
+        .remedies
+        .iter()
+        .filter_map(|way| way.detail.clone())
+        .collect();
+    assert_eq!(commands.len(), 4, "{commands:?}");
+    for command in commands {
+        let ran = std::process::Command::new("sh")
+            .args(["-c", &command])
+            .status();
+        assert!(ran.is_ok_and(|ran| ran.success()), "{command}");
+    }
+    assert_eq!(
+        machine.read("config/sonarr/config.xml").as_deref(),
+        Some("older")
+    );
+    assert_eq!(
+        machine.read("mounts/caddy/site/Caddyfile").as_deref(),
+        Some("older")
+    );
+    let settings = machine.scratch.path().join("cfg/lemonfiber/.env");
+    assert_eq!(
+        std::fs::read_to_string(settings).ok().as_deref(),
+        Some("PUID=1\n")
+    );
+}
