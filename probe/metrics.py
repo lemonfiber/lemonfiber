@@ -1,4 +1,4 @@
-import json, pathlib, subprocess, sys, time
+import json, pathlib, subprocess, sys, time, urllib.request
 ROOT = pathlib.Path("/tmp/lf"); BIN = "target/debug/lemonfiber"
 OFFERS = ("offer", "agreement")
 def walk(node):
@@ -48,16 +48,23 @@ _, said = run(["metrics", "show"])
 report = next(n for n in walk(said) if isinstance(n, dict) and "targets" in n and "dashboards" in n)
 print(json.dumps({k: report[k] for k in ("state", "proof", "targets", "dashboards") if k in report}, indent=1))
 bad = [t for t in report["targets"] if t["state"] == "down" or t.get("missing")]
-empty = []
+empty = [(one["name"], title) for one in report["dashboards"] for title in one["empty"]]
+minted = subprocess.run([BIN, "--json", "--config-dir", ROOT / "config", "--data-dir", ROOT / "data", "key", "mint", "probe", "--scope", "read", "--purpose", "other"], capture_output=True, text=True)
+key = json.loads(minted.stdout)["data"]["secret"]
+ui = subprocess.Popen([BIN, "--config-dir", ROOT / "config", "--data-dir", ROOT / "data", "ui", "--no-browser", "--port", "8765"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(8)
+def read(path):
+    asked = urllib.request.Request("http://127.0.0.1:8765" + path, headers={"Authorization": f"Bearer {key}"})
+    with urllib.request.urlopen(asked, timeout=60) as answer: return json.loads(answer.read())
 for one in report["dashboards"]:
-    _, said = run(["metrics", "dashboard", one["name"]])
+    said = read(f"/api/metrics/dashboards/{one['name']}?range=300")
     drawn = next(n for n in walk(said) if isinstance(n, dict) and "panels" in n)
     print(f"== {drawn['name']} ({drawn['title']})")
     for panel in drawn["panels"]:
         for series in panel["series"]:
             labels = {k: v for k, v in series["labels"].items() if k not in ("instance", "job", "__name__")}
             print(f"  {panel['query']}  {labels}  {series['points'][-1]['value'] if series['points'] else None}")
-        if not panel["series"]: empty.append((drawn["name"], panel["title"]))
+ui.terminate()
 print("down or missing:", bad, "\nempty panels:", empty)
 services = {t["service"] for t in report["targets"] if t["state"] == "up"}
 print("up:", sorted(services))
