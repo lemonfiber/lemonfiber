@@ -353,7 +353,7 @@ fn rotation(rotated: &Rotation) -> Lines {
     let stranded = rotated.stranded();
     if !stranded.is_empty() {
         lines.spaced(format!(
-            "Still holding the old value, and it no longer works: {}.",
+            "Not on the new value, and the old one no longer works: {}.",
             stranded.join(", ")
         ));
     }

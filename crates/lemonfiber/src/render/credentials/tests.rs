@@ -114,7 +114,7 @@ fn a_landed_rotation_names_every_consumer_and_how_far_it_reached_each() {
     );
     assert!(
         text.contains(
-            "Still holding the old value, and it no longer works: Sonarr's \
+            "Not on the new value, and the old one no longer works: Sonarr's \
                        download client."
         ),
         "{text}"
