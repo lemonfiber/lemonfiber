@@ -170,9 +170,10 @@ codes! {
         status: 409,
         leaves: Validation,
         since: "0.20.0",
-        meaning: "No service is waiting for that secret now: none needs it to start, or the \
-            settings it is asked under do not hold what it needs. A value is entered only for \
-            a secret a service waits for, so nothing was changed.",
+        meaning: "No service is waiting for that secret now, and no adapter runs without it: \
+            none needs it to start, or the settings it is asked under do not hold what it \
+            needs. A value is entered only for a secret a service waits for or an adapter can \
+            be handed, so nothing was changed.",
         remedy: "List the services held back, and what each waits for, with lemonfiber \
             settings.",
         household: fault,

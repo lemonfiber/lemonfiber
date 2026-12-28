@@ -406,6 +406,100 @@ fn an_adapter_waiting_for_a_key_only_the_operator_holds_is_written_an_upstream_w
     assert_eq!(read(&at), "{}");
 }
 
+/// The seeded plugin with a second key its adapter is handed, one only the operator holds
+/// and nothing waits for.
+fn offering() -> String {
+    seeded().replace(
+        "{ api_key = { secret = \"upstream-key\" } }",
+        "{ api_key = { secret = \"upstream-key\" }, tracker_keys = { secret = \"tracker-keys\" } }",
+    ) + "\n[[secret]]\nid  = \"tracker-keys\"\nof  = \"komga-adapter\"\nwhy = \"The keys your trackers \
+         gave you\"\n"
+}
+
+/// The fields of the adapter's `upstream.json` as it stands.
+fn handed_fields(ctx: &Ctx) -> Vec<(String, String)> {
+    serde_json::from_str::<std::collections::BTreeMap<String, String>>(&read(
+        &stack_of(ctx).join("config/komga-adapter/upstream.json"),
+    ))
+    .unwrap_or_default()
+    .into_iter()
+    .collect()
+}
+
+/// Installed with a secret only the operator holds not given, the adapter is handed every
+/// other field, and the secret too once it is given.
+#[tokio::test]
+async fn a_plugin_is_installed_without_the_secret_its_operator_may_give_and_handed_it_once_given() {
+    let name = "seeded-offering";
+    let ctx = seeding(name);
+    let source = shipped(name);
+    let _ = std::fs::write(source.join(lemonfiber_bundle::MANIFEST), offering());
+
+    let outcome = installing(&ctx, &source).await;
+    assert!(
+        verdicts(outcome)
+            .iter()
+            .all(|verdict| came_to(verdict.as_ref()) == "passed"),
+        "the offering plugin was not installed"
+    );
+    let minted_field = ("api_key".to_owned(), minted(&ctx).unwrap_or_default());
+    assert!(!minted_field.1.is_empty());
+    assert_eq!(handed_fields(&ctx), vec![minted_field.clone()]);
+
+    let entered = crate::app::dispatch(
+        crate::app::Command::Settings(crate::app::Settling::Secret {
+            secret: "komga:tracker-keys".to_owned(),
+            value: crate::app::Entered::new("announce=a-key".to_owned()),
+        }),
+        &ctx,
+    )
+    .await;
+    assert!(entered.is_ok(), "{entered:?}");
+    assert_eq!(
+        handed_fields(&ctx),
+        vec![
+            minted_field,
+            ("tracker_keys".to_owned(), "announce=a-key".to_owned())
+        ]
+    );
+}
+
+/// A field naming another service's credential nothing holds stops the write naming it,
+/// beside one the operator may give, which is left out.
+#[test]
+fn another_services_credential_nothing_holds_is_never_left_out_of_an_upstream() {
+    let manifest = lemonfiber_plugin::Manifest::from_toml(&offering());
+    assert!(manifest.is_ok(), "{manifest:?}");
+    let Ok(manifest) = manifest else {
+        return;
+    };
+    let ctx = seeding("seeded-crossing");
+    let mut declared = crate::plugin::Installed::of(&manifest).declared;
+    for secret in &mut declared.secrets {
+        if secret.id == "upstream-key" {
+            secret.minted = false;
+            secret.serves = Some("library.curate".to_owned());
+        }
+    }
+    let refused = carried(
+        &ctx,
+        crate::plugin::Lands::Upstream {
+            fields: [
+                ("api_key".to_owned(), "upstream-key".to_owned()),
+                ("tracker_keys".to_owned(), "tracker-keys".to_owned()),
+            ]
+            .into(),
+            awaited: declared.awaited(),
+        },
+    );
+    assert!(
+        refused
+            .as_deref()
+            .is_some_and(|said| said.contains("api_key names the secret upstream-key")),
+        "{refused:?}"
+    );
+}
+
 #[test]
 fn nothing_is_minted_where_the_secret_store_cannot_be_written() {
     let manifest = lemonfiber_plugin::Manifest::from_toml(&seeded());

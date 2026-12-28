@@ -73,6 +73,7 @@ pub(crate) fn installs(report: &Installs) -> Lines {
         lines.extend(answering::taking(&install.taking, acted));
         lines.extend(answering::sharing(&install.sharing, acted));
         lines.extend(answering::granting(&install.would, acted));
+        lines.extend(answering::offered(&install.would));
         lines.extend(crate::render::credentials::ended(
             &install.ended,
             install.recorded,
