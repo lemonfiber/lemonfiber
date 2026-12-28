@@ -8,6 +8,7 @@ use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 use serde::{Deserialize, Serialize};
 
+use super::putting_back::Noted;
 use super::Ctx;
 use crate::config::MEDIA_SERVER_ADMIN_USER;
 use crate::ports::service::Member;
@@ -120,6 +121,43 @@ fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option
                 .find(|(one, said)| *said == why && administers(one))
         })
         .map(|(one, _)| *one)
+}
+
+/// What is said of `member`, whose account in `plugin` is switched off since they were not in
+/// the household when `came` brought the older data back, with the one step that switches it
+/// on again.
+pub(crate) fn switched_off(member: &Member, plugin: &str, came: &str) -> Noted {
+    let name = &member.name;
+    let role = if member.access.administrator {
+        format!(
+            ". They administered {plugin} and come back as a member, so make them administrator \
+             again in {plugin}"
+        )
+    } else {
+        String::new()
+    };
+    Noted {
+        target: name.clone(),
+        because: format!(
+            "they were not in the household any more when {came}, and the data that came back \
+             holds their account, so it is switched off. Where that is a mistake, run \
+             lemonfiber reissue {name} to switch it on again with everything in it, and they \
+             choose a new password{role}"
+        ),
+    }
+}
+
+/// What is said of `member`, whose account stays on as the last that administers `plugin`
+/// when `came` brought the older data back.
+pub(crate) fn left_on(member: &Member, plugin: &str, came: &str) -> Noted {
+    Noted {
+        target: member.name.clone(),
+        because: format!(
+            "they were not in the household any more when {came}, or were switched off in it, \
+             and theirs is the last account that administers {plugin}, so it stays on. To keep \
+             them out, let somebody else administer {plugin}, then switch it off there"
+        ),
+    }
 }
 
 /// The service that holds the accounts, with who it holds, where it answers now.

@@ -17,7 +17,7 @@ use super::super::super::aside::{self, Aside, Returning};
 use super::super::super::going_back::cannot;
 use super::super::super::proving;
 use crate::app::putting_back::Noted;
-use crate::app::staying::{household, Out, Staying};
+use crate::app::staying::{household, left_on, switched_off, Out, Staying};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::plugin::Installed;
@@ -26,6 +26,9 @@ use crate::ports::service::Member;
 /// What each file a service is started from while only this machine may reach it ends with:
 /// the project's, then each overlay's with its number before it.
 const CLOSED: &str = "closed.yml";
+
+/// What brings the older data back, as what is said of whoever is kept out names it.
+const UNDONE: &str = "the update was undone";
 
 /// How often a service that has not answered yet is asked again.
 const POLL: Duration = Duration::from_millis(500);
@@ -243,7 +246,7 @@ async fn removed(
     if staying.now.is_some() && !among.is_told {
         said.push(set_up_anew(&would.plugin, noted)?);
     }
-    said.extend(among.last.map(|last| left_on(last, &would.plugin)));
+    said.extend(among.last.map(|last| left_on(last, &would.plugin, UNDONE)));
     for (member, out) in among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
@@ -251,7 +254,7 @@ async fn removed(
         };
         kept_out.map_err(|why| format!("{}: {why}", member.name))?;
         if out == Out::Gone {
-            said.push(switched_off(member, &would.plugin));
+            said.push(switched_off(member, &would.plugin, UNDONE));
         }
     }
     Ok(said)
@@ -276,41 +279,6 @@ fn set_up_anew(plugin: &str, noted: bool) -> Result<Noted, String> {
                   came back, so only whoever lemonfiber removed since is kept out of it"
             .to_owned(),
     })
-}
-
-/// What is said of `member`, whose account in `plugin` is switched off since nothing says why
-/// they had left, with the one step that switches it on again.
-fn switched_off(member: &Member, plugin: &str) -> Noted {
-    let name = &member.name;
-    let again = if member.access.administrator {
-        format!("switch it on again in {plugin}, since they administer it")
-    } else {
-        format!(
-            "run lemonfiber reissue {name} to switch it on again with everything in it, and \
-             they choose a new password"
-        )
-    };
-    Noted {
-        target: name.clone(),
-        because: format!(
-            "they were not in the household any more when the update was undone, and the data \
-             that came back holds their account, so it is switched off. Where that is a mistake, \
-             {again}"
-        ),
-    }
-}
-
-/// What is said of `member`, whose account stays on as the last that administers `plugin`.
-fn left_on(member: &Member, plugin: &str) -> Noted {
-    Noted {
-        target: member.name.clone(),
-        because: format!(
-            "they were not in the household any more when the update was undone, or were \
-             switched off in it, and theirs is the last account that administers {plugin}, so \
-             it stays on. To keep them out, let somebody else administer {plugin}, then switch \
-             it off there"
-        ),
-    }
 }
 
 /// The service that holds the accounts, once it answers, with who it holds; nothing where it

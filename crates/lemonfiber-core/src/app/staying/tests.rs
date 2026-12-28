@@ -145,6 +145,25 @@ fn the_last_who_administers_the_server_stays() {
     assert_eq!(stays.as_deref(), Some("carl"));
 }
 
+/// Whoever is switched off is told the step that switches them on again, and one who
+/// administered the media server that they come back without that.
+#[test]
+fn whoever_is_switched_off_is_told_how_they_come_back() {
+    let bob = administrator("bob", "Bob");
+    let mut ada = bob.clone();
+    ada.access.administrator = false;
+
+    let of_bob = super::switched_off(&bob, "jellyfin", "the backup was restored").because;
+    let of_ada = super::switched_off(&ada, "jellyfin", "the backup was restored").because;
+
+    for said in [&of_bob, &of_ada] {
+        assert!(said.contains("when the backup was restored"), "{said}");
+        assert!(said.contains("run lemonfiber reissue Bob"), "{said}");
+    }
+    let role = "make them administrator again in jellyfin";
+    assert!(of_bob.contains(role) && !of_ada.contains(role), "{of_bob}");
+}
+
 /// Who a media server holding `members` says is in the household.
 async fn said(name: &str, members: &[Member]) -> Option<Vec<Member>> {
     let env_file = env_at(name, "a-password");
