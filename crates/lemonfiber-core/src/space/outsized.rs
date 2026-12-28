@@ -49,7 +49,7 @@ pub struct Outsized {
 /// The files far enough out of line with the rest to be worth pointing at.
 ///
 /// `typical` is the size of the walk's middle file and `largest` its largest files
-/// at or above [`FLOOR`], largest first, which is all of the walk this reads — see
+/// at or above `FLOOR`, largest first, which is all of the walk this reads — see
 /// [`crate::space::survey::Survey`]. Largest first, and at most a handful of them.
 #[must_use]
 pub fn outsized(typical: Option<u64>, largest: &[Occupant]) -> Vec<Outsized> {

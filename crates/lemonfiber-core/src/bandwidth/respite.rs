@@ -78,7 +78,7 @@ impl Standing {
 
     /// Whether the record behind this has done its work and should go.
     ///
-    /// Read apart from [`Self::lifting`] deliberately: one decides what the limits
+    /// Read apart from `Self::lifting` deliberately: one decides what the limits
     /// are and the other decides what the record on disk should be, and folding
     /// them would mean an expiry that was cleared before it was ever reported.
     #[must_use]

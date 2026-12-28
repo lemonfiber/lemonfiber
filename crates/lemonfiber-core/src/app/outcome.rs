@@ -140,11 +140,11 @@ impl From<LifecycleReport> for Outcome {
 }
 
 outcomes! {
-    /// The answer to [`Command::Version`].
+    /// The answer to [`Command::Version`](super::Command::Version).
     Version(VersionReport) => VERSION,
-    /// The answer to [`Command::Forms`].
+    /// The answer to [`Command::Forms`](super::Command::Forms).
     Forms(FormsReport) => FORMS,
-    /// The answer to [`Command::Preview`].
+    /// The answer to [`Command::Preview`](super::Command::Preview).
     Preview(Plan) => PREVIEW,
     /// What a lifecycle command did, or would have done.
     Lifecycle(Box<LifecycleReport>) => LIFECYCLE [rehearsed],

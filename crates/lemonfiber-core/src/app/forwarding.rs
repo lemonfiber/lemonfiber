@@ -23,6 +23,7 @@ use crate::instant::Instant;
 use super::targets::{host_fillers, managed_fillers, project_directory};
 use super::Ctx;
 
+pub(crate) use deciding::NOT_PASSED;
 pub use deciding::{acts, came_to, unheld, Asking, CameTo, Client, Last, Pass};
 
 /// How often the guard is asked while the stack runs.

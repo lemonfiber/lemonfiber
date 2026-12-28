@@ -7,16 +7,21 @@
 //! mount that holds nothing yet, journalled first, and the volume is left as it was. A
 //! copy that cannot be made, or an engine that cannot say whether it keeps the volume,
 //! stops the start: a service started on an empty mount would write its own state there,
-//! and the copy would never be made again.
+//! and the copy would never be made again. The image a copy is made through is fetched where
+//! the engine does not hold it and this machine may reach a registry, and asked for again
+//! where it could not be, as a one-off run's is.
 
 use std::path::PathBuf;
 
 use lemonfiber_manifest::Manifest;
 
 use super::super::Ctx;
+use crate::app::engine::registry::fetched;
+use crate::config::REACH_REGISTRY_KEY;
 use crate::error::codes::stack::VOLUME_NOT_COPIED;
 use crate::error::{Diagnose, Problem, Remedy};
 use crate::journal::{Change, Kind};
+use crate::ports::docker::{Uncopied, VolumeCopy};
 use crate::ports::filesystem::Lying;
 use crate::project::entry::{mounts, MOUNT_TREE};
 use crate::stack::Source;
@@ -120,6 +125,7 @@ impl Copies {
         let Some(paths) = super::super::targets::layout(ctx) else {
             return Ok(());
         };
+        let fetching = ctx.fetching();
         for copy in &self.pending {
             let to = copy.to.display().to_string();
             let change = Change {
@@ -133,18 +139,56 @@ impl Copies {
             };
             crate::app::recover::journalled(&paths.journal(), &[change])
                 .map_err(|failure| Box::new(failure.problem()))?;
-            ctx.seams
-                .engine_volumes
-                .copied(&copy.volume, &copy.image, &copy.to, &self.within)
-                .await
-                .map_err(|failure| Box::new(uncopied(copy, &failure.to_string())))?;
+            let asked = VolumeCopy {
+                name: &copy.volume,
+                image: &copy.image,
+                into: &copy.to,
+                within: &self.within,
+                pull: fetching.is_some(),
+            };
+            fetched(
+                fetching,
+                &copy.image,
+                || ctx.seams.engine_volumes.copied(&asked),
+                unfetched,
+            )
+            .await
+            .map_err(|why| Box::new(refused(ctx, copy, &why)))?;
         }
         Ok(())
     }
 }
 
-/// The refusal of a start whose volume could not be copied.
-fn uncopied(copy: &Copy, why: &str) -> Problem {
+/// Why the engine could not fetch the image of a copy, where that is `why` it was not made.
+fn unfetched(why: &Uncopied) -> Option<String> {
+    match why {
+        Uncopied::Unfetched { reason } => Some(reason.clone()),
+        Uncopied::NoImage { .. } | Uncopied::Failed(_) => None,
+    }
+}
+
+/// The refusal of a start whose volume could not be copied over `why`, with the rate limit
+/// its image was refused for beneath it, where that is why.
+fn refused(ctx: &Ctx, copy: &Copy, why: &Uncopied) -> Problem {
+    let refusal = |remedy: String| uncopied(copy, why, Remedy::new(remedy));
+    match why {
+        Uncopied::NoImage { .. } => refusal(format!(
+            "Turn fetching back on with lemonfiber config set {REACH_REGISTRY_KEY} on, then \
+             start again"
+        )),
+        Uncopied::Unfetched { .. } => ctx.given_up.beneath(refusal(
+            "Check this machine reaches the registry and has room for the image, then start \
+             again"
+                .to_owned(),
+        )),
+        Uncopied::Failed(_) => {
+            refusal("Check the container engine is running, then start again".to_owned())
+        }
+    }
+}
+
+/// The refusal of a start whose volume could not be copied over `why`, undone by `remedy`.
+fn uncopied(copy: &Copy, why: &Uncopied, remedy: Remedy) -> Problem {
     Problem::new(
         VOLUME_NOT_COPIED,
         format!(
@@ -154,7 +198,7 @@ fn uncopied(copy: &Copy, why: &str) -> Problem {
         ),
         "The service keeps its state in its own directory from now on, and starting it \
          before the copy is made would start it on nothing.",
-        Remedy::new("Check the container engine is running, then start again"),
+        remedy,
     )
-    .with_detail(why.to_owned())
+    .with_detail(why.to_string())
 }
