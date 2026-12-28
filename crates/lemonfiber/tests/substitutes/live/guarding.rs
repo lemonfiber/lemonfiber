@@ -8,7 +8,9 @@
 //! reads its tunnel up, the client runs in its network namespace, what the client sends
 //! outside the stack arrives through the tunnel from the guard's address in it, and no name
 //! it looks up leaves this machine but through the tunnel. The guard is killed while the
-//! client sends: the client keeps no way out and has none of its own. The start that brings
+//! client sends: the client keeps no way out and has none of its own. A plugin that asks the client is
+//! installed, which puts the guard on a network more, and the client answers there. The start
+//! that brings
 //! the guard back, a restart of the guard alone and a changed setting of it each leave the
 //! client sending through the tunnel again. The peer is then taken down while the
 //! client sends: nothing more arrives, and it reaches and looks up nothing outside. Last the
@@ -48,6 +50,10 @@ const PEER: &str = "lemonfiber-arm-peer";
 
 /// How long the peer's container waits, in seconds, longer than any arm runs.
 const PEER_LIVES: &str = "86400";
+
+/// A plugin the bundle offers that asks the torrent client, which puts the guard on a network
+/// more while it runs.
+const JOINING: &str = "cross-seed";
 
 /// The container that sends without end from inside the client's network namespace.
 const SENDER: &str = "lemonfiber-arm-sender";
@@ -661,6 +667,7 @@ fn held_to_its_promise(core: &Core, forms: &[&str], guard: &str, changed: Option
     );
     held.joined();
     held.through_the_tunnel("up");
+    held.answers(core);
 
     let sending = held.sending();
     let killed = docker(&["kill", &container(guard)]);
@@ -675,19 +682,36 @@ fn held_to_its_promise(core: &Core, forms: &[&str], guard: &str, changed: Option
     held.joined();
     held.through_the_tunnel("back");
 
+    let sending = held.sending();
+    step(
+        &core.approved_installs(&["plugin", "install", JOINING]),
+        "installing what asks the torrent client",
+    );
+    held.only_through_the_tunnel();
+    drop(sending);
+    held.joined();
+    held.through_the_tunnel("joined");
+    held.answers(core);
+
+    let sending = held.sending();
     let restart: Vec<&str> = std::iter::once("restart")
         .chain(forms.first().copied())
         .chain([guard])
         .collect();
     step(&core.agreed(&restart), "the guard alone restarted");
+    held.only_through_the_tunnel();
+    drop(sending);
     held.joined();
     held.through_the_tunnel("restarted");
 
     if let Some(changed) = changed {
+        let sending = held.sending();
         step(
             &core.agreed(&["settings", "set", changed]),
             "a setting of the guard changed",
         );
+        held.only_through_the_tunnel();
+        drop(sending);
         held.joined();
         held.through_the_tunnel("changed");
     }
@@ -723,6 +747,17 @@ impl Held<'_> {
             "{} does not run in {}'s network namespace: {inside:?}",
             self.client,
             self.guard
+        );
+    }
+
+    /// The torrent client answers `core` on every network the guard is on: a seed connects
+    /// everything.
+    fn answers(&self, core: &Core) {
+        let seeded = core.run(&["seed"], "");
+        assert!(
+            seeded.succeeded,
+            "{} does not answer behind {}:\n{}",
+            self.client, self.guard, seeded.printed
         );
     }
 
