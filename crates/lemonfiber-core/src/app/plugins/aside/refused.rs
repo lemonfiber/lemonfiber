@@ -58,7 +58,7 @@ pub(super) fn cut_off(was: &Installed, to: &Installed, why: &str) -> Problem {
 
 /// The update of `was` to `to` was cut off once the record named `to`, and what is left of it
 /// could not be done for `why`.
-pub(super) fn unfinished(was: &Installed, to: &Installed, why: Problem) -> Problem {
+pub(super) fn unfinished(was: &Installed, to: &Installed, why: String) -> Problem {
     Problem::new(
         CUT_OFF,
         format!(
@@ -69,7 +69,7 @@ pub(super) fn unfinished(was: &Installed, to: &Installed, why: Problem) -> Probl
          tries to finish it again.",
         Remedy::new("Fix what stands in the way, then ask again"),
     )
-    .with_detail(why.detail.unwrap_or(why.summary))
+    .with_detail(why)
 }
 
 /// An update of `plugin` while one cut off before it still keeps the version it took off.
