@@ -271,6 +271,19 @@ class Watching:
     def done(self):
         self.over.set()
         self.asking.join()
+        ended, off, since = round(time.time() - self.began, 1), [], None
+        for at, what, answer in self.lines:
+            if what != "door, public info":
+                continue
+            if answer[0] != 200 and since is None:
+                since = at
+            if answer[0] == 200 and since is not None:
+                off.append((since, at, round(at - since, 1)))
+                since = None
+        if since is not None:
+            off.append((since, "not back when it ended", round(ended - since, 1)))
+        seen("  the door did not answer (from, to, seconds), of so many seconds in all", (off, ended))
+        seen("  images Jellyfin ran on, in turn", [(at, answer) for at, what, answer in self.lines if what == "engine, jellyfin-1"])
         for one in self.lines:
             seen("  after seconds", one)
 

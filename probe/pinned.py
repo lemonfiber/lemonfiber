@@ -6,7 +6,7 @@ import tree
 root = pathlib.Path("core/assets/plugins/bundle")
 at = root / "plugins/jellyfin/plugin.toml"
 said = at.read_text()
-moved = said.replace("sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db", "sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771").replace('"10.11.11"', '"12.4"')
+moved = said.replace("sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db", "sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771").replace('"10.11.11"', '"12.4"').replace('version     = "0.19.2"', 'version     = "0.20.0"', 1)
 assert moved != said, "the bundle's Jellyfin is not the one expected"
 at.write_text(moved)
 held = at.parent
@@ -24,6 +24,7 @@ text = bundle.read_text()
 start = text.index('id           = "jellyfin"')
 end = text.index("[[plugin.key]]", start)
 part = re.sub(r'manifest( +)= "[^"]+"', f'manifest\\1= "{manifest}"', text[start:end])
+part = re.sub(r'release( +)= "[^"]+"', 'release\\1= "0.20.0"', part)
 part = re.sub(r'tree( +)= "[^"]+"', f'tree\\1= "{whole}"', part)
 bundle.write_text(text[:start] + part + text[end:])
 proving = pathlib.Path("core/crates/lemonfiber-core/src/app/plugins/proving.rs")
