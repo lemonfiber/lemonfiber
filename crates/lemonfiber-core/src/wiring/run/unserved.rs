@@ -2,14 +2,15 @@
 //! nothing to serve them.
 
 use lemonfiber_contract::capabilities::media::serve;
-use lemonfiber_manifest::{Bind, Manifest};
+use lemonfiber_manifest::Manifest;
+use lemonfiber_plugin::Bind;
 
 use super::bringing::{brought, carried};
 use crate::app::Ctx;
-use crate::door::SHELF_MEDIA;
 use crate::error::codes::wire::MEDIA_UNSERVED;
 use crate::error::{Problem, Remedy};
 use crate::plugin::Installed;
+use crate::wiring::serving::watched;
 use crate::wiring::substituting::name;
 
 /// Why `service` may not fill `media.serve` in the place of `filler`: `media`, which `filler`
@@ -36,7 +37,7 @@ pub(super) fn problem(
         part.services
             .iter()
             .filter(|one| one.provides.iter().any(|named| named == serve::CAPABILITY))
-            .filter(|one| shelved(&one.media_types))
+            .filter(|one| !watched(&one.media_types))
             .filter(|one| serves(one.fronts.as_deref().unwrap_or(&one.id)))
             .any(|one| media.iter().all(|medium| one.media_types.contains(medium)))
     });
@@ -54,13 +55,6 @@ pub(super) fn problem(
         ),
         remedy,
     )
-}
-
-/// Whether `media` holds nothing that is watched.
-fn shelved(media: &[String]) -> bool {
-    media
-        .iter()
-        .all(|medium| SHELF_MEDIA.contains(&medium.as_str()))
 }
 
 /// `media` in the household's words.

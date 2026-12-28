@@ -215,7 +215,7 @@ fn the_media_servers_this_build_carries_serve_what_the_tables_say() {
         };
         assert_eq!(service.media_types, media, "{id}");
         assert_eq!(
-            service.bind == Some(lemonfiber_manifest::Bind::Lan),
+            service.bind == Some(lemonfiber_plugin::Bind::Lan),
             by_itself,
             "{id}"
         );

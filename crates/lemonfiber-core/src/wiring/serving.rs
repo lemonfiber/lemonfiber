@@ -23,7 +23,7 @@ struct Server<'a> {
 }
 
 /// Whether any of `media` is watched rather than kept on a shelf.
-fn watched(media: &[String]) -> bool {
+pub(super) fn watched(media: &[String]) -> bool {
     media
         .iter()
         .any(|medium| !SHELF_MEDIA.contains(&medium.as_str()))
@@ -70,11 +70,12 @@ fn servers<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -> Vec<Server
 /// Whether the household goes on being served `medium` with `chosen` filling `media.serve`:
 /// by the chosen one, or by one that serves nothing watched, which no choice stops, and that
 /// the household reaches by itself.
-fn stays(servers: &[Server<'_>], chosen: &[String], medium: &String) -> bool {
-    chosen.contains(medium)
+fn stays(servers: &[Server<'_>], chosen: &[String], medium: &str) -> bool {
+    let among = |media: &[String]| media.iter().any(|one| one == medium);
+    among(chosen)
         || servers
             .iter()
-            .any(|one| !one.watched && one.by_itself && one.media.contains(medium))
+            .any(|one| !one.watched && one.by_itself && among(one.media))
 }
 
 /// Whether the choice of `chosen` for `media.serve` stands in for the media server `other`: one
