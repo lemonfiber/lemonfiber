@@ -61,6 +61,8 @@ struct Converged {
     /// service there keeping a firewall for another that joins one it is not on, and every
     /// service running inside it, but those not running.
     unreached: Vec<String>,
+    /// Each service keeping a firewall for another that is created again to join a network.
+    rebuilt: Vec<String>,
 }
 
 /// Bring every container of the project onto its service's networks, take away first each
@@ -80,7 +82,14 @@ pub(crate) async fn renewed(
     displaced: &[String],
     removing: impl FnOnce(Vec<String>) -> Vec<String>,
 ) -> Result<(), Box<Problem>> {
-    let Converged { gone, unreached } = converged(ctx, scope, displaced).await;
+    let Converged {
+        gone,
+        unreached,
+        rebuilt,
+    } = converged(ctx, scope, displaced).await;
+    for guard in &rebuilt {
+        ctx.narrator.say(&rebuilding(guard)).await;
+    }
     if !gone.is_empty() {
         obeyed(ctx, &removing(gone.clone()))
             .await
@@ -95,6 +104,46 @@ pub(crate) async fn renewed(
             .map_err(|why| unrenewed(&unreached, &why))?;
     }
     Ok(())
+}
+
+/// What is said of `guard`, created again to join a network.
+fn rebuilding(guard: &str) -> String {
+    format!(
+        "{guard} joins another network, which its firewall lets in only from its start on, so \
+         {guard} and what runs in its network are started again"
+    )
+}
+
+/// Each running service that keeps a firewall for another and would join a network once
+/// `document` is the project, with everything running inside its network: what an act writing
+/// that project starts again.
+pub(crate) async fn rebuilt_by(ctx: &Ctx, document: &str) -> Vec<String> {
+    let Some(directory) = super::directory(ctx) else {
+        return Vec::new();
+    };
+    let wanted = wanted(document, &overlays(ctx), &directory, &ctx.settings.project);
+    if !wanted.values().any(|one| one.walled) {
+        return Vec::new();
+    }
+    let up: Vec<Container> = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(running)
+        .collect();
+    let joining = up
+        .iter()
+        .filter(|container| {
+            wanted
+                .get(&container.service)
+                .is_some_and(|one| one.walled && missing(container, one))
+        })
+        .map(|container| container.service.clone())
+        .collect();
+    with_insiders(&wanted, &up, joining).into_iter().collect()
 }
 
 /// Run `command`, answering why not where it did not succeed.
@@ -149,6 +198,7 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
     let starting_more = ctx.installs_more();
     let mut renewed = BTreeSet::new();
     let mut unreached = BTreeSet::new();
+    let mut rebuilt = Vec::new();
     for container in &containers {
         let Some(one) = wanted.get(&container.service) else {
             continue;
@@ -163,6 +213,9 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
         }
         let cut_off = one.walled && (missing || displaced.contains(&container.service));
         let unhanded = one.handed && unhanded(container, one, displaced);
+        if cut_off && running(container) {
+            rebuilt.push(container.service.clone());
+        }
         if !within && running(container) && (unhanded || cut_off) {
             unreached.insert(container.service.clone());
             continue;
@@ -188,6 +241,7 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
             .filter(|service| !gone.contains(service))
             .collect(),
         gone: gone.into_iter().collect(),
+        rebuilt,
     }
 }
 

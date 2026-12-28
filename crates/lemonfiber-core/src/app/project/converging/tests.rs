@@ -926,3 +926,20 @@ async fn a_guard_is_left_as_it_is_while_a_start_still_installs() {
         "{joined:?}"
     );
 }
+
+/// Before it is agreed to, an act is told what the project it would write starts again: the
+/// guard that joins a network and what runs inside it, and nothing where none does.
+#[tokio::test]
+async fn what_a_project_would_start_again_is_known_before_it_is_written() {
+    let runner = obeying();
+    let running: [Running<'_>; 2] = [("guard", None, &["lemonfiber_a"]), ("client", None, &[])];
+    let networks = Networked::none();
+    let ctx = machine("rebuilt", FIRST, &running, (&networks, &runner));
+
+    assert_eq!(
+        super::rebuilt_by(&ctx, &guarded(GRANTED)).await,
+        ["client", "guard"]
+    );
+    assert!(super::rebuilt_by(&ctx, &guarded("")).await.is_empty());
+    assert!(super::rebuilt_by(&ctx, FIRST).await.is_empty());
+}
