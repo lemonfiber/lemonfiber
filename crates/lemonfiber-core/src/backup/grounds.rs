@@ -38,6 +38,7 @@ impl Grounds {
                 paths.stack(),
                 paths.backups(),
                 paths.copying(),
+                paths.restoring(),
                 paths.config_dir().join(LOCKFILE),
             ],
             project: paths.stack(),

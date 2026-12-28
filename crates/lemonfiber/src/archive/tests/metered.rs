@@ -7,7 +7,7 @@ use lemonfiber_core::backup::{self, Grounds, Manifest, Scope};
 use lemonfiber_core::copying::Meter;
 use lemonfiber_fixtures::ports::STAMPED;
 
-use super::{everything, install, install_empty, scratch, unmetered, write_file};
+use super::{everything, install, scratch, unmetered, write_file};
 use crate::archive::Tar;
 
 /// What a meter was told, in the order it was told it.
@@ -108,46 +108,32 @@ async fn a_capture_tells_its_meter_each_entry_and_every_byte_the_room_check_meas
 }
 
 #[tokio::test]
-async fn a_restore_tells_its_meter_the_whole_first_and_then_all_of_it() {
+async fn a_restore_tells_its_meter_the_whole_first_and_then_what_it_stages_itself() {
     let root = scratch("metered-restore");
     let paths = install(&root);
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let dest = paths.backups().join("metered.tar.gz");
+    let contents = Contents::of(&everything(&plan));
     assert!(Tar
-        .write(
-            &dest,
-            &manifest,
-            Contents::of(&everything(&plan)),
-            unmetered()
-        )
+        .write(&dest, &manifest, contents, unmetered())
         .await
         .is_ok());
     let told = Arc::new(Told::default());
+    let areas = backup::destinations(&Grounds::carried(&paths));
 
-    let restored = install_empty(&scratch("metered-restore-into"));
-    let extracted = Tar
-        .extract(
-            &dest,
-            &backup::destinations(&Grounds::carried(&restored)),
-            Arc::clone(&told) as Arc<dyn Meter>,
-        )
+    let staged = Tar
+        .staged(&dest, &areas, 7, Arc::clone(&told) as Arc<dyn Meter>)
         .await;
 
-    assert!(extracted.is_ok(), "{extracted:?}");
-    let heard = told.heard();
-    let whole = match heard.first() {
-        Some(Heard::Whole(whole)) => *whole,
-        other => unreachable!("the whole was not told first: {other:?}"),
-    };
-    assert!(whole > 0);
+    assert!(staged.is_ok(), "{staged:?}");
+    let (settings, service) = ("DATA_ROOT=/srv/media\n".len(), "<Config/>".len());
+    let ours = settings + "services: {}".len();
     assert_eq!(
-        told.wrote(),
-        whole,
-        "less or more was written than the whole"
+        told.heard().first(),
+        Some(&Heard::Whole((ours + service) as u64))
     );
-    assert!(told
-        .writing()
-        .iter()
-        .any(|entry| entry == "services/sonarr/config.xml"));
+    assert_eq!(told.wrote(), ours as u64, "the engine tells the rest");
+    let entries = told.writing();
+    assert!(entries.contains(&"config/.env".to_owned()), "{entries:?}");
 }

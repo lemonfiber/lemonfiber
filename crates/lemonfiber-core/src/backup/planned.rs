@@ -238,36 +238,68 @@ pub(crate) fn part(entry: &str, areas: &[(String, String)]) -> Option<String> {
 /// the directory its area names and commits the areas in this order: lemonfiber's
 /// configuration last.
 #[must_use]
-pub fn destinations(grounds: &Grounds) -> Vec<(String, PathBuf)> {
+pub fn destinations(grounds: &Grounds) -> Vec<Area> {
+    let ours = grounds.restored().into_iter().chain([(
+        area::CONFIG.to_owned(),
+        grounds.configuration().to_path_buf(),
+    )]);
     served(grounds)
         .into_iter()
-        .chain(grounds.restored())
-        .chain([(
-            area::CONFIG.to_owned(),
-            grounds.configuration().to_path_buf(),
-        )])
+        .chain(ours.map(|(within, target)| Area {
+            within,
+            target,
+            is_served: false,
+        }))
         .collect()
 }
 
+/// An area a restore writes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Area {
+    /// The path inside the archive each entry of it lies under.
+    pub within: String,
+    /// The directory it unpacks into.
+    pub target: PathBuf,
+    /// Whether each directory in it is a service's own, which the engine puts back.
+    pub is_served: bool,
+}
+
 /// Each area holding services' own directories, with where on this machine they lie.
-#[must_use]
-pub fn served(grounds: &Grounds) -> [(String, PathBuf); 2] {
+fn served(grounds: &Grounds) -> [Area; 2] {
     [
-        (area::SERVICES.to_owned(), grounds.services()),
-        (area::MOUNTS.to_owned(), grounds.mounts()),
+        (area::SERVICES, grounds.services()),
+        (area::MOUNTS, grounds.mounts()),
     ]
+    .map(|(within, target)| Area {
+        within: within.to_owned(),
+        target,
+        is_served: true,
+    })
+}
+
+/// The one service `name` as a restore puts it back: each directory it may have, wherever the
+/// archive has it from.
+#[must_use]
+pub(crate) fn returning(grounds: &Grounds, name: &str) -> Served {
+    Served {
+        name: name.to_owned(),
+        directories: vec![of_service(grounds, name, &[]), beside_it(grounds, name)],
+    }
 }
 
 /// Where a restore of `scope` may write: each path inside the archive an entry must lie
 /// under, with the directory its area unpacks into. A single service's restore writes
 /// that service's own directories alone, and an existing setup's nowhere.
 #[must_use]
-pub fn restored_areas(grounds: &Grounds, scope: &Scope) -> Vec<(String, PathBuf)> {
+pub fn restored_areas(grounds: &Grounds, scope: &Scope) -> Vec<Area> {
     match scope {
         Scope::WholeStack => destinations(grounds),
         Scope::Service { name } => served(grounds)
             .into_iter()
-            .map(|(area, within)| (format!("{area}/{name}"), within))
+            .map(|area| Area {
+                within: format!("{}/{name}", area.within),
+                ..area
+            })
             .collect(),
         Scope::Existing { .. } => Vec::new(),
     }

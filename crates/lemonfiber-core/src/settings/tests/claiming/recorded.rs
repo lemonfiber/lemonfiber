@@ -332,7 +332,7 @@ async fn a_part_whose_state_a_restore_put_back_is_stopped_where_its_adapter_errs
     let http = said(vec![holding("ours")], vec![Answer::Silent]);
     let machine = machine("restored-silent", http.clone(), true);
     let vault = Arc::new(crate::app::fixtures::FakeArchive::of_service("answering"));
-    let mut restoring = crate::app::fixtures::keeping(machine.ctx.clone(), &vault);
+    let mut restoring = crate::app::fixtures::keeping_apart(machine.ctx.clone(), &vault);
     restoring.seams.engine = Arc::new(lemonfiber_fixtures::support::Reporting::holding(
         &["answering"],
         crate::ports::docker::Lifecycle::Exited,

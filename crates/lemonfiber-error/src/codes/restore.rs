@@ -57,10 +57,10 @@ codes! {
         severity: Error,
         status: 500,
         since: "0.3.0",
-        meaning: "The archive could not be unpacked, and the restore stopped part-way through \
-            writing the configuration back.",
-        remedy: "Check the configuration location is writable and restore again. A seed \
-            afterwards reconciles anything left half-written.",
+        meaning: "Part of what the backup holds was put in place, and what it replaced could \
+            not all be put back. Nothing is lost: the message names what lies where.",
+        remedy: "Check the locations the message names can be written, then run any command \
+            that changes something: it puts everything back as it was first.",
         household: fault,
     }
     /// Raised when a restore could not be shown that nothing is writing to a database.
@@ -97,14 +97,14 @@ codes! {
         remedy: "Set a home directory for this user, then restore again.",
         household: fault,
     }
-    /// Raised when the restored settings could not be pointed at this machine's data root.
+    /// Raised when a backup's settings could not be pointed at this machine's data root.
     NOT_REPOINTED = "RESTORE-10" {
         severity: Error,
         status: 500,
         since: "0.9.0",
-        meaning: "The archive was unpacked, and the data root it recorded could not be changed \
-            to this machine's — so the settings that landed name a library that is not here.",
-        remedy: "Set the data root by hand, then run lemonfiber seed.",
+        meaning: "The settings in the backup name the data root it was taken with, and could \
+            not be changed to this machine's before they were put in place. Nothing was moved.",
+        remedy: "Check the configuration directory can be written, then restore again.",
         household: fault,
     }
     /// Raised when consent was given for a listing that no longer stands.

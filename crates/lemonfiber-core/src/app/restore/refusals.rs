@@ -10,6 +10,8 @@
 //! Each code is declared beside the refusal that raises it. There is no registry of codes
 //! to keep in step, so the declaration and the words an operator reads are one thing.
 
+use std::path::{Path, PathBuf};
+
 use crate::archive::Fault;
 use crate::backup::Relocation;
 use crate::error::codes::config::CONFIG_NOT_WRITTEN;
@@ -18,6 +20,7 @@ use crate::error::codes::restore::{
     NOT_REPOINTED, NOT_RESTORED, NOWHERE_KEPT, TOO_NEW, UNSAFE,
 };
 use crate::error::{Problem, Remedy, State};
+use crate::held::Refused;
 
 /// The refusal for a run that cannot say where its own files go.
 pub(crate) fn nowhere() -> Problem {
@@ -49,18 +52,17 @@ pub(crate) fn not_kept_here(name: &str) -> Problem {
     .in_state(State::Guided)
 }
 
-/// The refusal for settings that landed but could not be pointed at this machine.
-///
-/// Its own refusal rather than the store's, because what failed is the last step of
-/// a restore that has already replaced the files: the archive is in place and its
-/// recorded data root is the one it was taken against, which is not here.
+/// The refusal for settings of a backup that could not be pointed at this machine before they
+/// were put in place.
 pub(crate) fn not_repointed(cause: &Problem) -> Problem {
     Problem::new(
         NOT_REPOINTED,
-        "The restored settings still name the backup's own data root",
-        "The archive was unpacked, and the data root it recorded could not be changed to this \
-         machine's — so the restored settings point at a library that is not here.",
-        Remedy::new("Set the data root by hand, then run a seed"),
+        "The backup was not restored: its settings could not be pointed at this machine's data \
+         root",
+        "The settings in the backup name the data root it was taken with, which is not here, \
+         and they are changed before anything is put in place. That failed, so nothing was \
+         moved and everything is as it was.",
+        Remedy::new("Check the configuration directory can be written, then restore again"),
     )
     .in_state(State::Guided)
     .caused_by(cause.clone())
@@ -102,22 +104,6 @@ pub(crate) fn unrestored(cause: &Problem) -> Problem {
     )
     .in_state(State::Guided)
     .caused_by(cause.clone())
-}
-
-/// The refusal for a restore that would commit over what a restore that stopped part-way
-/// left, as `fault` names it.
-pub(crate) fn left_behind(fault: &Fault) -> Problem {
-    Problem::new(
-        CONFIG_NOT_WRITTEN,
-        "The backup was not restored: a restore that was stopped earlier left something where \
-         this one would write",
-        "A restore moves what it replaces aside before it puts the new copy in place, and one \
-         that stopped part-way left that aside behind. It may be the only copy of what it held, \
-         so nothing was moved and the configuration is as it was.",
-        Remedy::new("Move what is named below somewhere safe, then restore again"),
-    )
-    .in_state(State::Guided)
-    .with_detail(fault.left.clone().unwrap_or_default())
 }
 
 /// The refusal for a restore that could not write where it restores to, as `fault` says,
@@ -270,13 +256,67 @@ pub(crate) fn needs_repoint(relocation: &Relocation) -> Problem {
     .with_detail(format!("was {}, now {}", relocation.was, relocation.now))
 }
 
-/// The problem for an archive that could not be unpacked.
-pub(crate) fn not_restored(fault: &Fault) -> Problem {
+/// The refusal for files of `service` that were not unpacked, or did not come back as the
+/// backup holds them.
+pub(crate) fn unreturned(service: &str, why: &Refused) -> Problem {
+    Problem::new(
+        CONFIG_NOT_WRITTEN,
+        "The backup was not restored: a service's files could not be put back as they were",
+        "A service's files are unpacked by Docker beside what they replace, and held to the \
+         backup before anything is moved. That did not come out the same, so nothing was moved \
+         and everything is as it was.",
+        Remedy::new(
+            "Check that Docker answers and that the location named below has room, then restore \
+             again",
+        )
+        .with_detail("docker info"),
+    )
+    .in_state(State::Guided)
+    .with_detail(format!("{service}: {why}"))
+}
+
+/// The refusal for a restore whose copy could not take its place at `at`, everything being as
+/// it was.
+pub(crate) fn not_switched(at: &Path, why: &std::io::Error) -> Problem {
+    Problem::new(
+        CONFIG_NOT_WRITTEN,
+        "The backup was not restored: what it holds could not be put in its place",
+        "The whole backup was unpacked beside what it replaces, and one part of it could not \
+         be put in its place. Every part that had been was put back, so everything is as it was.",
+        Remedy::new("Check the location named below can be written, then restore again"),
+    )
+    .in_state(State::Guided)
+    .with_detail(format!("{}: {why}", at.display()))
+}
+
+/// The refusal for a restore that could neither be finished nor put back, since `left` lies
+/// where it does not belong.
+pub(crate) fn astray(at: &Path, why: &std::io::Error, left: &[(PathBuf, PathBuf)]) -> Problem {
+    let left: Vec<String> = left
+        .iter()
+        .map(|(lies, belongs)| format!("{} belongs at {}", lies.display(), belongs.display()))
+        .collect();
     Problem::new(
         NOT_RESTORED,
-        "The backup could not be unpacked",
-        "The restore was stopped part-way through writing the configuration back. Run it again once the cause is fixed; a seed afterwards will reconcile anything left half-written.",
-        Remedy::new("Check the configuration location is writable and restore again"),
+        "The backup was put back in part, and what it replaced could not all be put back",
+        "One part could not be put in its place, and undoing the others failed too. Nothing is \
+         lost: what is named below lies beside where it belongs. The next command that changes \
+         something tries again to put everything back as it was.",
+        Remedy::new("Check the locations named below can be written, then run any command again")
+            .with_detail("lemonfiber down"),
     )
-    .with_detail(fault.message.clone())
+    .with_detail(format!("{}: {why}; {}", at.display(), left.join("; ")))
+}
+
+/// The refusal of every command that changes something while a restore that was cut off, whose
+/// record is at `at`, could not be settled.
+pub(crate) fn unmended(at: &Path, why: &std::io::Error) -> Problem {
+    Problem::new(
+        NOT_RESTORED,
+        "A restore was cut off, and what it left could not be settled",
+        "Some of what stands here may be from the backup and some from before it, so nothing is \
+         started or changed on top of that. The record of what was where is kept.",
+        Remedy::new("Check that what is named below can be read and written, then run this again"),
+    )
+    .with_detail(format!("{}: {why}", at.display()))
 }

@@ -433,6 +433,17 @@ fn a_directory_something_is_mounted_at_is_told_from_one_of_its_volume() {
 }
 
 #[test]
+fn flushing_every_disk_leaves_what_was_written() {
+    let dir = Scratch::new("flushed");
+    let file = dir.path().join("rows");
+    assert!(std::fs::write(&file, "rows").is_ok());
+
+    super::sync_everything();
+
+    assert_eq!(std::fs::read_to_string(&file).ok().as_deref(), Some("rows"));
+}
+
+#[test]
 fn a_file_nobody_gave_an_access_list_has_none() {
     let dir = Scratch::new("unlisted");
 

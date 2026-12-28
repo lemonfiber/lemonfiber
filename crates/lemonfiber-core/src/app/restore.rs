@@ -9,46 +9,42 @@
 //! archive was taken against is held until the operator accepts re-pointing rather
 //! than silently recreating paths that lead nowhere.
 //!
-//! Only once all of that passes does [`restore`] unpack the archive back over the
-//! install layout. The services whose state is replaced must be stopped first, and
-//! the inter-service wiring reconciled by a seed afterwards; both wrap this the way
-//! quiescing wraps a capture, so this stays the decide-and-replace core they drive.
+//! Only once all of that passes is the archive unpacked, beside what it replaces, and then
+//! all of it put in place by renames or none. The services whose state is replaced must be
+//! stopped first, and the inter-service wiring reconciled by a seed afterwards.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::archive::{Archiving, Reader};
-use crate::backup::run::spared;
-use crate::backup::{self, Compatibility, Grounds, Manifest, Relocation, Scope, SCHEMA};
-use crate::config::{self, store};
-use crate::copying::{Meter, Starting, What};
-use crate::error::{Diagnose as _, Problem};
+use crate::archive::Reader;
+use crate::backup::run::Named;
+use crate::backup::{self, Compatibility, Manifest, Relocation, Scope, SCHEMA};
+use crate::error::Problem;
 
-use super::plugins::aside::{mended_under, overtaken, still_kept};
-use super::{engine, quiesced, Ctx};
+use super::{engine, Ctx};
 
 pub use super::plugins::aside::SetAside;
 
 mod consent;
+mod copy;
 mod forgetting;
+mod landing;
 mod location;
 mod naming;
 mod refusals;
 mod refused;
 mod reviving;
+mod whole;
 
-use crate::error::codes::restore::STILL_RUNNING;
 pub use consent::Consent;
+pub use copy::Earlier;
 pub use location::DataLocation;
 pub use reviving::Again;
+pub(crate) use whole::mended;
 
-use refusals::{
-    corrupt, incompatible, needs_repoint, not_kept_here, not_ours, not_repointed, nowhere, too_new,
-    unsafe_paths,
-};
-use refused::{unlanded, Refused};
+use landing::{put_back, Asked};
+use refusals::{corrupt, incompatible, not_kept_here, not_ours, nowhere, too_new, unsafe_paths};
 
 /// What a restore is called where it holds the stack, and where it is refused.
 const RESTORE: &str = "restore";
@@ -94,6 +90,14 @@ pub struct Report {
     /// What each plugin update that was cut off before a restore of everything kept, moved out
     /// of the way.
     pub set_aside: Vec<SetAside>,
+    /// Each file of a service that ran with the rights of its owner or group, and does not any
+    /// more: no restore gives those back.
+    pub raised: Vec<Named>,
+    /// What a restore that was cut off earlier had replaced where nobody can say whether it was
+    /// done. Nobody deletes it but the operator.
+    pub earlier: Vec<Earlier>,
+    /// What this restore replaced and could not delete, which the next one tries again.
+    pub undeleted: Vec<PathBuf>,
 }
 
 /// Which archive a restore is from.
@@ -167,7 +171,7 @@ pub struct Restoration {
 /// on, where the stack is not confirmed stopped, where an update of a plugin that was cut off
 /// cannot be settled before a restore of less than everything, or what it kept be moved away
 /// after one of everything, where the restored settings could not be re-pointed, where the device keys could not be revoked, or for any reason
-/// [`inspect`] and [`restore`] give.
+/// [`inspect`] gives.
 pub async fn run(
     ctx: &Ctx,
     archive: &Kept,
@@ -208,9 +212,15 @@ pub async fn run(
     consent.held(&would)?;
 
     let claim = engine::claimed(ctx, RESTORE).await?;
-    let whole = would.manifest.scope == Scope::WholeStack;
-    let from = (path.as_path(), current_root.as_path());
-    let put_back = put_back(ctx, &claim, archives, from, (repoint, whole)).await;
+    let is_whole = would.manifest.scope == Scope::WholeStack;
+    let asked = Asked {
+        archive: &path,
+        version: env!("CARGO_PKG_VERSION"),
+        schema: SCHEMA,
+        root: &current_root,
+        repoint,
+    };
+    let put_back = put_back(ctx, &claim, archives, &asked, is_whole).await;
     engine::released(claim).await;
     let report = put_back?;
     Ok(Restoration {
@@ -219,73 +229,6 @@ pub async fn run(
         data_location,
         done: Some(report),
     })
-}
-
-/// The archive at `path` put back with the stack held, and every device key revoked once
-/// anything was overwritten.
-///
-/// Where it holds the `whole` stack, an update of a plugin that was cut off is not settled
-/// first: once the archive has landed the machine is the backup's, and what that update kept
-/// is moved out of the way. Any other archive waits for that update to be settled.
-async fn put_back(
-    ctx: &Ctx,
-    claim: &engine::Claim,
-    archives: &Archiving,
-    (path, current_root): (&Path, &Path),
-    (repoint, whole): (bool, bool),
-) -> Result<Report, Box<Problem>> {
-    if !whole {
-        mended_under(ctx, claim).await?;
-    }
-    quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
-    let landed = match landed(ctx, archives, path, current_root, repoint).await {
-        Err(refused) if !refused.overwrote => return Err(refused.problem),
-        landed => landed,
-    };
-    let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
-    let mut report = landed.map_err(|refused| still_kept(ctx, refused.problem))?;
-    if whole {
-        spared::settled(&archives.paths.backups());
-        report.set_aside = overtaken(ctx)?;
-    }
-    revoked?;
-    Ok(report)
-}
-
-/// The archive at `path` unpacked over the files `archives` keeps, and the restored
-/// settings re-pointed at this machine's data root where the operator agreed to it.
-async fn landed(
-    ctx: &Ctx,
-    archives: &Archiving,
-    path: &Path,
-    current_root: &Path,
-    repoint: bool,
-) -> Result<Report, Refused> {
-    let report = restored(
-        path,
-        archives,
-        env!("CARGO_PKG_VERSION"),
-        SCHEMA,
-        current_root,
-        repoint,
-        ctx,
-    )
-    .await?;
-
-    // The restored settings still name the data root the backup was taken with,
-    // which is not on this machine; this is the adjustment the re-point offered,
-    // applied now that the files are in place.
-    if let Some(relocation) = &report.relocated {
-        store::set(
-            &archives.paths.env_file(),
-            config::DATA_ROOT_KEY,
-            &relocation.now,
-        )
-        .map_err(|failure| {
-            Refused::overwriting(Box::new(not_repointed(&failure.problem())), &report)
-        })?;
-    }
-    Ok(report)
 }
 
 /// The archive one name reaches beneath the backups directory, or nothing where it
@@ -407,136 +350,6 @@ fn agreement(manifest: &Manifest, downgrade: bool, relocation: Option<&Relocatio
         words.push(&relocation.now);
     }
     crate::agreement::over(&words)
-}
-
-/// Restore a configuration from `archive`, unpacking it back over the install
-/// layout once every check has passed.
-///
-/// Inspects first, so a corrupt, too-new, unrestorable or escaping archive is
-/// refused before anything is overwritten. A restore onto a different data root
-/// than the archive was taken against is refused unless `accept_relocation` says
-/// the operator has agreed to re-point, so paths that lead nowhere are never
-/// silently recreated. An accepted re-point is recorded in the report's
-/// `relocated`; setting the restored configuration's data root to this machine's
-/// from it is the surface's follow-through, alongside the seed. The services being
-/// replaced must already be stopped, and a seed must follow to reconcile the
-/// wiring; see the module note.
-///
-/// # Errors
-///
-/// A refusal of the archive's unpacking is [`UNSAFE`](crate::error::codes::restore::UNSAFE)
-/// for an entry it would not write,
-/// [`CONFIG_NOT_WRITTEN`](crate::error::codes::config::CONFIG_NOT_WRITTEN) for a fault raised
-/// writing on this machine before anything was moved,
-/// [`CORRUPT`](crate::error::codes::restore::CORRUPT) for one raised reading the archive,
-/// and [`NOT_RESTORED`](crate::error::codes::restore::NOT_RESTORED) for one raised once
-/// something was moved. Where nothing was moved, the record of who holds the services is
-/// written back as it was before the forgetting, and a failure to write it back is
-/// [`CLAIM_UNFORGOTTEN`](crate::error::codes::restore::CLAIM_UNFORGOTTEN).
-///
-/// Returns a [`Problem`] for any reason [`inspect`] would, for a needed re-point
-/// the operator has not accepted, where lemonfiber's record of who holds the services it
-/// puts back could not be read or updated, or where the archive could not be unpacked.
-pub async fn restore(
-    archive: &Path,
-    archives: &Archiving,
-    current_version: &str,
-    current_schema: u32,
-    current_root: &Path,
-    accept_relocation: bool,
-    ctx: &Ctx,
-) -> Result<Report, Box<Problem>> {
-    restored(
-        archive,
-        archives,
-        current_version,
-        current_schema,
-        current_root,
-        accept_relocation,
-        ctx,
-    )
-    .await
-    .map_err(|refused| refused.problem)
-}
-
-/// [`restore`], saying of a refusal whether anything had been moved over what it
-/// restores by then.
-async fn restored(
-    archive: &Path,
-    archives: &Archiving,
-    current_version: &str,
-    current_schema: u32,
-    current_root: &Path,
-    accept_relocation: bool,
-    ctx: &Ctx,
-) -> Result<Report, Refused> {
-    let (paths, reader) = (&archives.paths, archives.vault.as_ref());
-    let preview = inspect(
-        archive,
-        current_version,
-        current_schema,
-        current_root,
-        reader,
-    )
-    .await?;
-
-    if let Some(relocation) = &preview.relocation {
-        if !accept_relocation {
-            return Err(Box::new(needs_repoint(relocation)).into());
-        }
-    }
-
-    naming::known(ctx, &preview.manifest.scope)?;
-    let targets = backup::restored_areas(&Grounds::of(ctx, paths), &preview.manifest.scope);
-    let (forgetting, forgot) = forgetting::forgetting(ctx, &preview.manifest.scope)?;
-    let (standing, ready) = reviving::standing(ctx, paths, &targets, forgetting).await?;
-    let meter = Starting::of(ctx).begin(
-        What::Restore,
-        preview.manifest.scope.clone(),
-        0,
-        preview.manifest.areas(),
-    );
-    let extracted = reader
-        .extract_when(
-            archive,
-            &targets,
-            Arc::clone(&meter) as Arc<dyn Meter>,
-            ready,
-        )
-        .await;
-    drop(meter);
-    let overwrote = extracted
-        .as_ref()
-        .map_or_else(|fault| fault.committed, |()| true);
-    let landed = match standing.filter(|_| overwrote) {
-        Some(standing) => standing.landed(ctx, &paths.journal()).await,
-        None => Ok(reviving::Landed::default()),
-    };
-    if let Some(refusal) = forgot.refusal() {
-        return Err(Box::new(refusal).into());
-    }
-    extracted.map_err(|fault| unlanded(&fault, &forgot).keyed(&landed))?;
-    let reviving::Landed {
-        again,
-        claims,
-        reseeding,
-        ..
-    } = Refused::settled(landed)?;
-
-    let Preview {
-        manifest,
-        relocation,
-        ..
-    } = preview;
-    Ok(Report {
-        scope: manifest.scope,
-        from_version: manifest.product_version,
-        relocated: relocation,
-        keys_again: again,
-        claims_revoked: claims,
-        reseeding,
-        set_aside: Vec::new(),
-    })
 }
 
 #[cfg(test)]

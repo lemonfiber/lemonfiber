@@ -359,7 +359,8 @@ pub use compatibility::{relocation, Compatibility, Relocation};
 pub use grounds::Grounds;
 use planned::area;
 pub(crate) use planned::part;
-pub use planned::{destinations, plan, restored_areas, served, Part, Plan, Ran, Served};
+pub(crate) use planned::returning;
+pub use planned::{destinations, plan, restored_areas, Area, Part, Plan, Ran, Served};
 pub use retention::Retention;
 
 #[cfg(test)]

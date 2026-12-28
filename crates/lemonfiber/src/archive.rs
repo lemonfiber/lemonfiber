@@ -22,18 +22,18 @@ use async_trait::async_trait;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
-use lemonfiber_core::archive::{Archive, Contents, Fault, Found, Reader, Ready, Space};
-use lemonfiber_core::backup::{Existing, Item, Manifest};
+use lemonfiber_core::archive::{Archive, Beside, Contents, Fault, Found, Reader, Space};
+use lemonfiber_core::backup::{Area, Existing, Item, Manifest};
 use lemonfiber_core::copying::Meter;
 use lemonfiber_core::held::passage::Exit;
 use lemonfiber_core::held::switching::is_ours;
+use lemonfiber_core::held::Opening;
 use lemonfiber_core::instant::Instant;
 
 /// Where the manifest rides inside the archive.
 const MANIFEST: &str = "manifest.json";
 
-/// The name a half-written archive ends in, and an area being restored is staged under
-/// inside its target.
+/// The name a half-written archive ends in.
 const STAGING: &str = "restoring";
 
 /// How hard an archive is compressed: the fastest level there is.
@@ -44,12 +44,10 @@ const STAGING: &str = "restoring";
 /// smaller.
 const LEVEL: Compression = Compression::fast();
 
+mod staging;
 mod unpack;
 
-use unpack::{
-    aside_of, beneath, fault, free_bytes, holds, left_aside, remove_any, something, stage,
-    staging_for, unwritten, write_staging,
-};
+use unpack::{beneath, fault, free_bytes, holds, write_staging};
 
 /// A backup archive on the local filesystem, as a gzip-compressed tar.
 pub struct Tar;
@@ -329,12 +327,6 @@ fn removed(path: &Path) -> Result<(), Fault> {
     fs::remove_file(path).map_err(fault)
 }
 
-/// The bytes an archive holds once it is unpacked from its compression.
-fn unpacked(src: &Path) -> Result<u64, Fault> {
-    let file = File::open(src).map_err(fault)?;
-    std::io::copy(&mut GzDecoder::new(file), &mut std::io::sink()).map_err(fault)
-}
-
 /// The manifest riding inside an archive.
 fn manifest_in(src: &Path) -> Result<Manifest, Fault> {
     let file = File::open(src).map_err(fault)?;
@@ -347,104 +339,6 @@ fn manifest_in(src: &Path) -> Result<Manifest, Fault> {
         }
     }
     Err(Fault::new("the archive holds no manifest"))
-}
-
-/// Unpack each named area beside its target, run `ready`, and commit only once all of them
-/// landed and `ready` passed.
-fn extracted(
-    src: &Path,
-    targets: &[(String, PathBuf)],
-    meter: &dyn Meter,
-    ready: Ready,
-) -> Result<(), Fault> {
-    meter.whole(unpacked(src)?);
-    // Each area is unpacked into a staging directory inside its target first; what the
-    // targets hold is not touched until every entry has been read and found safe,
-    // so a corrupt or hostile archive is refused with nothing overwritten.
-    let plan: Vec<(&str, &Path, PathBuf)> = targets
-        .iter()
-        .map(|(area, target)| (area.as_str(), target.as_path(), staging_for(target)))
-        .collect();
-    // Cleared whatever shape an interrupted run left it in. A stop part-way can
-    // leave a staging that is a file rather than a directory, and clearing only
-    // directories would wedge every later restore of that area: `stage` would
-    // then be creating directories underneath a regular file.
-    for (_, _, staging) in &plan {
-        let _ = remove_any(staging);
-    }
-
-    let staged = stage(src, &plan, meter)
-        .and_then(|()| something(&plan))
-        .and_then(|()| left_aside(&plan))
-        .and_then(|()| ready(&beside(&plan)));
-    if let Err(error) = staged {
-        cleared(&plan);
-        return Err(error);
-    }
-
-    committed(&plan).inspect_err(|fault| {
-        if !fault.committed {
-            cleared(&plan);
-        }
-    })
-}
-
-/// Each directory `plan` replaces, with where its copy is staged.
-fn beside(plan: &[(&str, &Path, PathBuf)]) -> Vec<(PathBuf, PathBuf)> {
-    plan.iter()
-        .map(|(_, target, staging)| (target.to_path_buf(), staging.clone()))
-        .collect()
-}
-
-/// Remove every staging of `plan`, whatever shape it is in.
-fn cleared(plan: &[(&str, &Path, PathBuf)]) {
-    for (_, _, staging) in plan {
-        let _ = remove_any(staging);
-    }
-}
-
-/// Commit each staged area of `plan` over its target, in order, one top-level child at a
-/// time, moving any existing child aside and deleting it once the new one is in place. A
-/// fault is raised writing, naming the path it was writing, and is marked committed once a
-/// child has been moved.
-///
-/// Replacing children rather than the whole area keeps a single-service restore from
-/// wiping the other services, and every rename stays on one filesystem, since the staging
-/// is inside its target.
-fn committed(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
-    let said = |began: bool, path: &Path| {
-        let path = path.to_path_buf();
-        move |error: std::io::Error| marked(unwritten(&path)(error), began)
-    };
-    let mut began = false;
-    for (_, target, staging) in plan {
-        if !staging.exists() {
-            continue;
-        }
-        for child in fs::read_dir(staging).map_err(said(began, staging))? {
-            let child = child.map_err(said(began, staging))?;
-            let landed = target.join(child.file_name());
-            let aside = aside_of(&landed);
-            if landed.symlink_metadata().is_ok() {
-                fs::rename(&landed, &aside).map_err(said(began, &landed))?;
-                began = true;
-            }
-            fs::rename(child.path(), &landed).map_err(said(began, &landed))?;
-            began = true;
-            let _ = remove_any(&aside);
-        }
-        let _ = fs::remove_dir_all(staging);
-    }
-    Ok(())
-}
-
-/// `fault`, marked committed where something had been moved when it was raised.
-fn marked(fault: Fault, began: bool) -> Fault {
-    if began {
-        fault.once_committed()
-    } else {
-        fault
-    }
 }
 
 #[async_trait]
@@ -518,26 +412,21 @@ impl Reader for Tar {
         away(move || manifest_in(&src)).await
     }
 
-    async fn extract(
+    async fn staged(
         &self,
         src: &Path,
-        targets: &[(String, PathBuf)],
+        areas: &[Area],
+        time: u64,
         meter: Arc<dyn Meter>,
-    ) -> Result<(), Fault> {
-        self.extract_when(src, targets, meter, Box::new(|_| Ok(())))
-            .await
+    ) -> Result<Beside, Fault> {
+        let src = src.to_path_buf();
+        let areas = areas.to_vec();
+        away(move || staging::staged(&src, &areas, time, meter.as_ref())).await
     }
 
-    async fn extract_when(
-        &self,
-        src: &Path,
-        targets: &[(String, PathBuf)],
-        meter: Arc<dyn Meter>,
-        ready: Ready,
-    ) -> Result<(), Fault> {
+    fn opening(&self, src: &Path) -> Opening {
         let src = src.to_path_buf();
-        let targets = targets.to_vec();
-        away(move || extracted(&src, &targets, meter.as_ref(), ready)).await
+        Arc::new(move || Ok(Box::new(GzDecoder::new(File::open(&src)?)) as Box<dyn Read>))
     }
 }
 

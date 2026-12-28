@@ -72,13 +72,18 @@ impl Reader for Unasked {
         Err(ArchiveFault::new("unused"))
     }
 
-    async fn extract(
+    async fn staged(
         &self,
-        _src: &Path,
-        _targets: &[(String, PathBuf)],
+        _src: &std::path::Path,
+        _areas: &[lemonfiber_core::backup::Area],
+        _time: u64,
         _meter: std::sync::Arc<dyn lemonfiber_core::copying::Meter>,
-    ) -> Result<(), ArchiveFault> {
+    ) -> Result<lemonfiber_core::archive::Beside, lemonfiber_core::archive::Fault> {
         Err(ArchiveFault::new("unused"))
+    }
+
+    fn opening(&self, _src: &std::path::Path) -> lemonfiber_core::held::Opening {
+        std::sync::Arc::new(|| Err(std::io::Error::other("nothing reads this archive")))
     }
 }
 

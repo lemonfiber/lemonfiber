@@ -38,7 +38,7 @@ pub(crate) struct Forgetting {
 }
 
 /// The baseline text a forgetting wrote over, and where.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Replaced {
     path: PathBuf,
     text: String,

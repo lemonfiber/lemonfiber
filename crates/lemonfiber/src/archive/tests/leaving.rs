@@ -1,11 +1,9 @@
 //! What a capture leaves out of the archive: what an item names, and a link planted in a
 //! captured directory. And what it is refused for: a source that is not there.
 
-#[cfg(unix)]
-use std::fs::File;
 use std::path::PathBuf;
 
-use lemonfiber_core::archive::{Archive, Contents, Reader};
+use lemonfiber_core::archive::{Archive, Contents};
 use lemonfiber_core::backup::{self, Grounds, Item, Manifest, Scope};
 use lemonfiber_fixtures::ports::STAMPED;
 
@@ -57,21 +55,17 @@ async fn what_an_item_leaves_out_is_neither_packed_nor_measured() {
         .write(&dest, &manifest, Contents::of(&items), unmetered())
         .await
         .is_ok());
-    let back = scratch("left-out-back");
-    let restored = install(&back);
-    assert!(tar
-        .extract(
-            &dest,
-            &backup::destinations(&Grounds::carried(&restored)),
-            unmetered()
-        )
-        .await
-        .is_ok());
-    assert!(restored
-        .service_config()
-        .join("jellyfin/data/library.db")
-        .exists());
-    assert!(!restored.service_config().join("jellyfin/cache").exists());
+    let packed = super::holding::entries(&dest);
+    assert!(
+        packed.contains(&"services/jellyfin/data/library.db".to_owned()),
+        "{packed:?}"
+    );
+    assert!(
+        !packed
+            .iter()
+            .any(|name| name.starts_with("services/jellyfin/cache")),
+        "{packed:?}"
+    );
 }
 
 #[tokio::test]
@@ -119,23 +113,7 @@ async fn a_link_in_a_captured_directory_is_left_out() {
         .await
         .is_ok());
 
-    let names: Vec<String> = File::open(&dest)
-        .ok()
-        .map(|file| {
-            let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(file));
-            archive
-                .entries()
-                .map(|entries| {
-                    entries
-                        .filter_map(Result::ok)
-                        .filter_map(|entry| {
-                            entry.path().ok().map(|path| path.display().to_string())
-                        })
-                        .collect()
-                })
-                .unwrap_or_default()
-        })
-        .unwrap_or_default();
+    let names = super::holding::entries(&dest);
     assert!(
         names.iter().any(|name| name.ends_with("sonarr/config.xml")),
         "{names:?}"

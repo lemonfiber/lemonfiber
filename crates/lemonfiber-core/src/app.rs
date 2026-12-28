@@ -354,6 +354,9 @@ async fn mended(
 /// and the one that says so where a rehearsal was asked for and this command cannot give one.
 pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     rehearsal::permitted(&command, ctx)?;
+    if !rehearsal::unsettled(&command) {
+        restore::mended(&command, ctx).await?;
+    }
     let ctx = &ctx.as_it_stands(!rehearsal::unsettled(&command)).await?;
     let reported = command.asked().rehearsal == rehearsal::Rehearsal::Reports;
     if !rehearsal::unsettled(&command) {

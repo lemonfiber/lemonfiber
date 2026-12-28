@@ -1,0 +1,256 @@
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use lemonfiber_fixtures::handing::Handing;
+use lemonfiber_fixtures::heard::Heard;
+
+use super::{mended, Record, Stage};
+use crate::app::command::Teardown;
+use crate::app::fixtures::{keeping_apart, FakeArchive, CURRENT};
+use crate::app::{Command, Ctx};
+use crate::backup::SCHEMA;
+use crate::config::paths::Paths;
+use crate::error::codes::restore::{CLAIM_UNFORGOTTEN, NOT_RESTORED};
+use crate::held::switching::{switch, Before, Place, Unswitched};
+use crate::ports::Narrator;
+use crate::seed::run::owning::Replaced;
+
+/// `text` in the file at `path`, with each directory above it.
+fn write(path: &Path, text: &str) {
+    let _ = path.parent().map(std::fs::create_dir_all);
+    assert!(std::fs::write(path, text).is_ok(), "{}", path.display());
+}
+
+/// What the file at `path` holds.
+fn read(path: &Path) -> Option<String> {
+    std::fs::read_to_string(path).ok()
+}
+
+/// A machine a restore has staged all of its copy on: of a service that was there, of one that
+/// was not and of lemonfiber's configuration, in that order.
+struct Machine {
+    ctx: Ctx,
+    paths: Paths,
+    heard: Arc<Heard>,
+    places: Vec<Place>,
+}
+
+impl Machine {
+    fn staged() -> Self {
+        let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
+        let heard = Arc::new(Heard::default());
+        let ctx = crate::test_support::a_context()
+            .trees(Handing::willing())
+            .build()
+            .with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
+        let ctx = keeping_apart(ctx, &vault);
+        let Some(paths) = ctx.archives.as_ref().map(|kept| kept.paths.clone()) else {
+            unreachable!("the run keeps its archives somewhere")
+        };
+        let config = paths.config_dir().to_path_buf();
+        let service = |name: &str| Place::of(&paths.service_config().join(name));
+        let (was, new) = (service("sonarr"), service("radarr"));
+        write(&was.at().join("db"), "old");
+        write(&was.staged().join("db"), "restored");
+        write(&new.staged().join("db"), "restored");
+        let ours = Place::merged(config.clone());
+        write(&config.join(".env"), "old");
+        write(&config.join("theirs"), "kept");
+        write(&config.join("baseline.json"), "forgotten");
+        write(&ours.staged().join(".env"), "restored");
+        Self {
+            ctx,
+            paths,
+            heard,
+            places: vec![was, new, ours],
+        }
+    }
+
+    /// The record of its restore at `stage`, written where the next command looks.
+    fn recorded(&self, stage: Stage, forgot: &Path) {
+        let record = Record {
+            stage,
+            before: self.places.iter().map(Before::of).collect(),
+            forgot: serde_json::from_value::<Replaced>(serde_json::json!({
+                "path": forgot,
+                "text": "as it was",
+            }))
+            .ok(),
+            is_whole: true,
+        };
+        assert!(record.written(&self.paths.restoring()).is_ok());
+    }
+
+    /// Where who holds each part is recorded.
+    fn baseline(&self) -> PathBuf {
+        self.paths.config_dir().join("baseline.json")
+    }
+
+    /// Put the first `count` of its copies in place, and be cut off.
+    fn cut_off_after(&self, count: usize) {
+        let first = self.places.iter().take(count).cloned().collect();
+        assert!(switch(first).is_ok());
+    }
+
+    /// What the service that was there, the one that was not and the settings hold.
+    fn holds(&self) -> [Option<String>; 3] {
+        [
+            read(&self.paths.service_config().join("sonarr/db")),
+            read(&self.paths.service_config().join("radarr/db")),
+            read(&self.paths.env_file()),
+        ]
+    }
+
+    /// Everything a switch named beside or in what it switched that still stands.
+    fn left(&self) -> Vec<String> {
+        [
+            self.paths.service_config(),
+            self.paths.config_dir().to_path_buf(),
+        ]
+        .iter()
+        .flat_map(|within| std::fs::read_dir(within).into_iter().flatten().flatten())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| crate::held::switching::is_ours(name))
+        .collect()
+    }
+}
+
+/// A command that changes something of the stack.
+fn acting() -> Command {
+    Command::Up {
+        forms: Vec::new(),
+        offer: None,
+    }
+}
+
+fn some(texts: [&str; 3]) -> [Option<String>; 3] {
+    texts.map(|text| (!text.is_empty()).then(|| text.to_owned()))
+}
+
+/// However many of its renames were made, a restore cut off before the last is put back whole,
+/// and the record of who holds each part with it.
+#[tokio::test]
+async fn a_restore_cut_off_while_it_switches_is_put_back_whole_by_the_next_command() {
+    for count in 0..=3 {
+        let machine = Machine::staged();
+        machine.recorded(Stage::Switching, &machine.baseline());
+        machine.cut_off_after(count);
+
+        let settled = mended(&acting(), &machine.ctx).await;
+
+        assert!(settled.is_ok(), "after {count}: {settled:?}");
+        assert_eq!(machine.holds(), some(["old", "", "old"]), "after {count}");
+        let baseline = read(&machine.baseline());
+        assert_eq!(baseline.as_deref(), Some("as it was"), "after {count}");
+        assert_eq!(machine.left(), Vec::<String>::new(), "after {count}");
+        assert!(!machine.paths.restoring().exists(), "after {count}");
+        let said = machine.heard.said().join(" ");
+        assert!(said.contains("everything is as it was before it"), "{said}");
+    }
+}
+
+/// Once every rename was made the restore stands, and only its last steps are left to do.
+#[tokio::test]
+async fn a_restore_cut_off_once_it_had_switched_is_finished_by_the_next_command() {
+    let machine = Machine::staged();
+    machine.recorded(Stage::Switched, &machine.baseline());
+    machine.cut_off_after(3);
+
+    let settled = mended(&acting(), &machine.ctx).await;
+
+    assert!(settled.is_ok(), "{settled:?}");
+    assert_eq!(machine.holds(), some(["restored"; 3]));
+    assert_eq!(
+        read(&machine.paths.config_dir().join("theirs")).as_deref(),
+        Some("kept")
+    );
+    assert_eq!(machine.left(), Vec::<String>::new());
+    assert!(!machine.paths.restoring().exists());
+    let said = machine.heard.said().join(" ");
+    assert!(said.contains("its last steps are done now"), "{said}");
+}
+
+/// A command that changes nothing says so and leaves it to one that does.
+#[tokio::test]
+async fn a_read_says_that_a_restore_was_cut_off_and_settles_nothing() {
+    let machine = Machine::staged();
+    machine.recorded(Stage::Switching, &machine.baseline());
+    machine.cut_off_after(1);
+
+    assert!(mended(&Command::History, &machine.ctx).await.is_ok());
+
+    assert_eq!(machine.holds(), some(["restored", "", "old"]));
+    assert!(machine.paths.restoring().exists());
+    let said = machine.heard.said().join(" ");
+    assert!(said.contains("A restore was cut off"), "{said}");
+}
+
+/// A record that cannot be read stops what would start or change something, and never what
+/// stops it.
+#[tokio::test]
+async fn a_record_that_cannot_be_read_refuses_everything_but_stopping() {
+    let machine = Machine::staged();
+    write(&machine.paths.restoring(), "[[not a record");
+
+    let refused = mended(&acting(), &machine.ctx).await.err();
+    let stopping = Command::Down(Teardown {
+        forms: Vec::new(),
+        wait: crate::app::engine::Waiting::None,
+    });
+    let stopped = mended(&stopping, &machine.ctx).await;
+
+    assert_eq!(refused.map(|problem| problem.code), Some(NOT_RESTORED));
+    assert!(stopped.is_ok());
+    let said = machine.heard.said().join(" ");
+    assert!(said.contains("could not be settled"), "{said}");
+}
+
+#[tokio::test]
+async fn a_restore_put_back_whose_claims_could_not_be_is_said_once() {
+    let machine = Machine::staged();
+    let taken = machine.paths.config_dir().join("taken");
+    assert!(std::fs::create_dir(&taken).is_ok());
+    machine.recorded(Stage::Switching, &taken);
+
+    let refused = mended(&acting(), &machine.ctx).await.err();
+
+    assert_eq!(refused.map(|problem| problem.code), Some(CLAIM_UNFORGOTTEN));
+    assert!(mended(&acting(), &machine.ctx).await.is_ok());
+}
+
+#[tokio::test]
+async fn a_run_that_keeps_no_archives_has_no_restore_to_settle() {
+    let ctx = crate::test_support::a_context().build();
+    assert!(mended(&acting(), &ctx).await.is_ok());
+}
+
+/// What could not be put back stays on record for the next command, and a refusal that
+/// replaced nothing takes the record away.
+#[test]
+fn a_refused_switch_keeps_its_record_only_while_something_is_astray() {
+    for is_astray in [true, false] {
+        let machine = Machine::staged();
+        machine.recorded(Stage::Switching, &machine.baseline());
+        let at = machine.paths.restoring();
+        let Ok(Some(record)) = Record::read(&at) else {
+            unreachable!("the record was just written")
+        };
+        let lies = PathBuf::from("/s/sonarr.replaced");
+        let refused = Unswitched {
+            at: PathBuf::from("/s/radarr"),
+            why: std::io::Error::other("busy"),
+            astray: if is_astray {
+                vec![(lies, PathBuf::from("/s/sonarr"))]
+            } else {
+                Vec::new()
+            },
+        };
+
+        let refused = record.unplaced(&at, &refused);
+
+        assert_eq!(refused.overwrote, is_astray);
+        assert_eq!(at.exists(), is_astray);
+        let detail = refused.problem.detail.unwrap_or_default();
+        assert!(detail.contains("busy"), "{detail}");
+    }
+}

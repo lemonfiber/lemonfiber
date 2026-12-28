@@ -1,14 +1,17 @@
 //! What a restore does to the device keys registered under the password it puts back.
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use super::super::landing::overwritten;
+use super::super::refusals::astray;
+use super::super::refused::Refused;
 use super::super::{run, Consent};
 use super::{holding_a_device_key, kept, pixel_stands};
 use crate::app::fixtures::{FakeArchive, CURRENT};
 use crate::app::Ctx;
-use crate::archive::Fault;
 use crate::backup::SCHEMA;
-use crate::error::codes::restore::{NOT_REPOINTED, NOT_RESTORED};
+use crate::error::codes::restore::NOT_RESTORED;
 
 /// What `ctx`'s operator was told a restore did to the device keys.
 fn told_of_the_restore(ctx: &Ctx) -> bool {
@@ -29,36 +32,36 @@ async fn a_restore_that_lands_revokes_every_device_key_and_says_why() {
     assert!(told_of_the_restore(&ctx));
 }
 
+/// A restore that could neither be finished nor put back may have put any part of the backup
+/// in place, so no device key stands after it.
 #[tokio::test]
-async fn a_restore_whose_unpacking_fails_part_way_still_revokes_every_device_key() {
-    let vault = Arc::new(FakeArchive {
-        extract: Err(Fault::new("disk full").once_committed()),
-        ..FakeArchive::holding(CURRENT, SCHEMA)
-    });
-    let (ctx, device_keys) =
-        holding_a_device_key("restore-device-keys-unpacking", "/srv/media", &vault);
-    let refusal = run(&ctx, &kept(), false, &Consent::Standing)
-        .await
-        .err()
-        .map(|problem| problem.code);
-    assert_eq!(refusal, Some(NOT_RESTORED));
-    assert!(!pixel_stands(&device_keys));
-    assert!(told_of_the_restore(&ctx));
-}
-
-#[tokio::test]
-async fn a_restore_whose_settings_could_not_be_re_pointed_still_revokes_every_device_key() {
+async fn a_restore_that_left_something_overwritten_revokes_every_device_key() {
     let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
     let (ctx, device_keys) =
-        holding_a_device_key("restore-device-keys-repoint", "/mnt/library", &vault);
-    let _ = std::fs::remove_file(device_keys.with_file_name(".env"));
-    assert!(std::fs::create_dir_all(device_keys.with_file_name(".env")).is_ok());
-    let refusal = run(&ctx, &kept(), true, &Consent::Standing)
-        .await
-        .err()
-        .map(|problem| problem.code);
-    assert_eq!(refusal, Some(NOT_REPOINTED));
+        holding_a_device_key("restore-device-keys-astray", "/srv/media", &vault);
+    let Some(archives) = ctx.archives.as_ref() else {
+        unreachable!("the run keeps its archives somewhere")
+    };
+    let left = [(
+        PathBuf::from("/s/sonarr.replaced"),
+        PathBuf::from("/s/sonarr"),
+    )];
+    let why = std::io::Error::other("read-only");
+    let refused = Refused {
+        problem: Box::new(astray(Path::new("/s/radarr"), &why, &left)),
+        overwrote: true,
+    };
+
+    let problem = overwritten(&ctx, &archives.paths, None, refused).await;
+
+    assert_eq!(problem.code, NOT_RESTORED);
+    let said = problem.detail.unwrap_or_default();
+    assert!(
+        said.contains("/s/sonarr.replaced belongs at /s/sonarr"),
+        "{said}"
+    );
     assert!(!pixel_stands(&device_keys));
+    assert!(told_of_the_restore(&ctx));
 }
 
 #[tokio::test]

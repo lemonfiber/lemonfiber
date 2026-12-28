@@ -89,13 +89,18 @@ impl Reader for Kept {
     async fn read_manifest(&self, _src: &Path) -> Result<BackupManifest, ArchiveFault> {
         Err(ArchiveFault::new("a removal never reads an archive back"))
     }
-    async fn extract(
+    async fn staged(
         &self,
-        _src: &Path,
-        _targets: &[(String, PathBuf)],
+        _src: &std::path::Path,
+        _areas: &[lemonfiber_core::backup::Area],
+        _time: u64,
         _meter: std::sync::Arc<dyn lemonfiber_core::copying::Meter>,
-    ) -> Result<(), ArchiveFault> {
+    ) -> Result<lemonfiber_core::archive::Beside, lemonfiber_core::archive::Fault> {
         Err(ArchiveFault::new("a removal never reads an archive back"))
+    }
+
+    fn opening(&self, _src: &std::path::Path) -> lemonfiber_core::held::Opening {
+        std::sync::Arc::new(|| Err(std::io::Error::other("nothing reads this archive")))
     }
 }
 

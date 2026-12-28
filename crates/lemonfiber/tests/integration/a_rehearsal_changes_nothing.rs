@@ -275,15 +275,20 @@ impl Reader for Vaulting {
         Err(Fault::new("no archive here holds a manifest"))
     }
 
-    async fn extract(
+    async fn staged(
         &self,
-        _src: &Path,
-        _targets: &[(String, PathBuf)],
+        _src: &std::path::Path,
+        _areas: &[lemonfiber_core::backup::Area],
+        _time: u64,
         _meter: std::sync::Arc<dyn lemonfiber_core::copying::Meter>,
-    ) -> Result<(), Fault> {
+    ) -> Result<lemonfiber_core::archive::Beside, lemonfiber_core::archive::Fault> {
         Err(Fault::new(
             "a rehearsal asked for an archive to be unpacked",
         ))
+    }
+
+    fn opening(&self, _src: &std::path::Path) -> lemonfiber_core::held::Opening {
+        std::sync::Arc::new(|| Err(std::io::Error::other("nothing reads this archive")))
     }
 }
 

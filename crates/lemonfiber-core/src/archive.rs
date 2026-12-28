@@ -5,15 +5,18 @@
 //! has behaviour, so its type and its methods cannot live in different crates. A port whose
 //! nouns carry logic belongs beside them.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use crate::backup::{Existing, Item, Manifest};
+use crate::backup::{Area, Existing, Item, Manifest};
 use crate::config::paths::Paths;
 use crate::copying::Meter;
 use crate::held::passage::{passage, Exit};
+use crate::held::switching::Place;
+use crate::held::Opening;
 
 /// The room a capture would take, against what is free where it would be written.
 ///
@@ -92,14 +95,8 @@ pub struct Fault {
     /// The entry of an archive refused as unsafe to write, where that is what was
     /// refused: one that lies outside where it may be written, or is a link.
     pub refused: Option<String>,
-    /// Whether an unpacking had moved anything over what it restores when this was
-    /// raised.
-    pub committed: bool,
     /// Whether this was raised writing on this machine, rather than reading the archive.
     pub writing: bool,
-    /// What a restore that stopped part-way left where an unpacking would commit, where
-    /// that is what was refused.
-    pub left: Option<String>,
 }
 
 impl Fault {
@@ -109,18 +106,7 @@ impl Fault {
         Self {
             message: message.into(),
             refused: None,
-            committed: false,
             writing: false,
-            left: None,
-        }
-    }
-
-    /// The refusal to commit over `path`, which a restore that stopped part-way left.
-    #[must_use]
-    pub fn left(path: &std::path::Path, message: impl Into<String>) -> Self {
-        Self {
-            left: Some(path.display().to_string()),
-            ..Self::new(message)
         }
     }
 
@@ -129,16 +115,6 @@ impl Fault {
     pub fn while_writing(self) -> Self {
         Self {
             writing: true,
-            ..self
-        }
-    }
-
-    /// The same fault, raised once an unpacking had moved something over what it
-    /// restores.
-    #[must_use]
-    pub fn once_committed(self) -> Self {
-        Self {
-            committed: true,
             ..self
         }
     }
@@ -154,9 +130,7 @@ impl Fault {
         Self {
             message: message.into(),
             refused: Some(named.join("/")),
-            committed: false,
             writing: false,
-            left: None,
         }
     }
 }
@@ -265,69 +239,50 @@ pub trait Reader: Send + Sync {
     /// hold a manifest this build understands.
     async fn read_manifest(&self, src: &Path) -> Result<Manifest, Fault>;
 
-    /// Unpack the archive at `src`, writing each member under the directory its
-    /// area names in `targets`.
+    /// Read the archive at `src` to its end, and unpack each entry that is not of a service's
+    /// own directory beside what it is to replace. Nothing is replaced: what is staged here is
+    /// switched by whoever asked, with the services' directories, which the engine unpacks.
     ///
-    /// Sanitises every real entry itself, independently of any manifest: the
-    /// manifest is read from the same untrusted archive and its member list need
-    /// not match the bytes beside it, so a caller's manifest-level check is no
-    /// guarantee about what unpacking actually writes. Each entry whose path
-    /// contains `..`, is absolute, or is a symlink or hardlink pointing outside its
-    /// target is refused rather than followed — the archive-traversal footgun a
-    /// self-describing manifest cannot close.
+    /// Every entry is judged by itself, whatever the manifest says: that is read from the same
+    /// archive and cannot vouch for the bytes beside it. One is refused whose path climbs or
+    /// is absolute, that is neither a file nor a directory, that lies under none of `areas`,
+    /// or that would land in a directory another of them restores; so is a file where a
+    /// service's own directory belongs, and an archive holding no file at all. A refusal
+    /// rather than an omission, so a partial restore is never mistaken for a whole one.
     ///
-    /// An entry that lies under none of the paths `targets` names is not written to a
-    /// guessed place: each names the path inside the archive an entry must lie under,
-    /// and a restore of one service names that service's alone. One outside them is
-    /// refused rather than silently dropped, so a partial restore is never mistaken
-    /// for a complete one. So is one of an area that would land in a directory another
-    /// area restores, and an archive holding no file at all.
-    ///
-    /// Atomic against failure, as [`Archive::write`] is: it stages the contents and
-    /// swaps them into place, so a fault part-way leaves the prior configuration
-    /// intact rather than half-overwritten — a restore that fails is worse than one
-    /// that refuses to start. Where a swap is not possible, any partial state left
-    /// is reconciled by the seed a restore is always followed by.
+    /// What an act that was cut off left at each place something is staged is put right first,
+    /// `time` naming what it sets aside. The bytes the archive holds are told to `meter` before
+    /// anything is written, then each entry staged here and its bytes.
     ///
     /// # Errors
     ///
-    /// Returns a [`Fault`] where the archive could not be read, an entry would
-    /// escape its target, an area is unrecognised, or a member could not be
-    /// written.
-    ///
-    /// The bytes the archive holds are told to `meter` before anything is written, then
-    /// each entry as it is written and its bytes as they are read out of the archive.
-    async fn extract(
+    /// Returns a [`Fault`] where the archive cannot be read or holds an entry it refuses, and
+    /// one raised writing where there is no room or something could not be written. Nothing
+    /// that was staged is left then.
+    async fn staged(
         &self,
         src: &Path,
-        targets: &[(String, PathBuf)],
+        areas: &[Area],
+        time: u64,
         meter: Arc<dyn Meter>,
-    ) -> Result<(), Fault>;
+    ) -> Result<Beside, Fault>;
 
-    /// Unpack the archive at `src` as [`Reader::extract`] does, running `ready` once every
-    /// entry has been read and found safe and before anything is overwritten.
-    ///
-    /// A reader that stages nothing runs `ready`, told so, before it unpacks.
-    ///
-    /// # Errors
-    ///
-    /// Returns what [`Reader::extract`] would, and `ready`'s own fault, with nothing
-    /// overwritten.
-    async fn extract_when(
-        &self,
-        src: &Path,
-        targets: &[(String, PathBuf)],
-        meter: Arc<dyn Meter>,
-        ready: Ready,
-    ) -> Result<(), Fault> {
-        ready(&[])?;
-        self.extract(src, targets, meter).await
-    }
+    /// How the archive at `src` is read from its beginning, as the entries it holds.
+    fn opening(&self, src: &Path) -> Opening;
 }
 
-/// What runs once an archive is staged and before anything it holds is committed, given each
-/// directory the restore replaces with where its copy is staged: none where nothing is staged.
-pub type Ready = Box<dyn FnOnce(&[(PathBuf, PathBuf)]) -> Result<(), Fault> + Send>;
+/// What an archive holds beside what it is to replace, once all of it was read.
+#[derive(Debug, Default)]
+pub struct Beside {
+    /// Each directory something is staged in, in the order they are to be switched in.
+    pub places: Vec<Place>,
+    /// Each service the archive holds a directory of, which is not staged here.
+    pub served: BTreeSet<String>,
+    /// What an act that was cut off had replaced, and nobody may delete.
+    pub earlier: Vec<PathBuf>,
+    /// What nothing needs any more, left by such an act.
+    pub discarded: Vec<PathBuf>,
+}
 
 /// Both halves of one adapter: what writes archives and what reads them back.
 ///

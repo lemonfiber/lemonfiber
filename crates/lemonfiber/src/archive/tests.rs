@@ -78,7 +78,7 @@ fn install(root: &Path) -> Paths {
 }
 
 #[tokio::test]
-async fn a_backup_written_reads_its_manifest_and_unpacks_its_contents_back() {
+async fn a_backup_written_reads_its_manifest_back() {
     let root = scratch("round-trip");
     let paths = install(&root);
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
@@ -103,127 +103,8 @@ async fn a_backup_written_reads_its_manifest_and_unpacks_its_contents_back() {
         Some(&manifest),
         "the manifest round-trips"
     );
-
-    // Restore onto a fresh, empty layout and confirm each area came back.
-    let restored = install_empty(&scratch("round-trip-into"));
-    let targets = backup::destinations(&Grounds::carried(&restored));
-    assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
-    assert_eq!(
-        fs::read_to_string(restored.env_file()).ok().as_deref(),
-        Some("DATA_ROOT=/srv/media\n")
-    );
-    assert_eq!(
-        fs::read_to_string(restored.service_config().join("sonarr/config.xml"))
-            .ok()
-            .as_deref(),
-        Some("<Config/>")
-    );
-    assert!(restored.stack().join("compose.yaml").exists());
 }
 
-/// The paths for an install whose directories do not exist yet.
-fn install_empty(root: &Path) -> Paths {
-    Paths::rooted(&root.join("config"), &root.join("data"))
-}
-
-#[tokio::test]
-async fn restoring_one_service_leaves_the_others_untouched() {
-    let root = scratch("one-service");
-    let paths = install(&root);
-    // A sibling service beside the one that will be backed up and restored.
-    write_file(
-        &paths.service_config().join("radarr/config.xml"),
-        "<Radarr/>",
-    );
-
-    // **This one has to be permissive, and it is the only one here that does.**
-    //
-    // The file is made group- and other-readable so the archive provably stores those
-    // bits regardless of the runner's umask — otherwise a tight umask would leave it
-    // 0600 at the source and the mode assertion below would pass without the mask
-    // having done anything. The test exists to prove the restore *strips* these bits,
-    // so the bits have to be there to strip.
-    //
-    // An analyser asking whether this permission is safe cannot be answered: the
-    // fixture's whole job is to be unsafe. Hence the rule is turned off for files that
-    // are nothing but tests — see `sonar-project.properties`.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        let _ = fs::set_permissions(
-            paths.service_config().join("sonarr/config.xml"),
-            std::fs::Permissions::from_mode(0o644),
-        );
-    }
-
-    let tar = Tar;
-    let plan = backup::plan(
-        &Grounds::carried(&paths),
-        &Scope::Service {
-            name: "sonarr".to_owned(),
-        },
-        &[],
-    );
-    let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
-    let dest = paths.backups().join("sonarr.tar.gz");
-    assert!(tar
-        .write(
-            &dest,
-            &manifest,
-            Contents::of(&everything(&plan)),
-            unmetered()
-        )
-        .await
-        .is_ok());
-
-    // Change the curator since the backup, so a real restore is observable.
-    write_file(
-        &paths.service_config().join("sonarr/config.xml"),
-        "<Changed/>",
-    );
-
-    let targets = backup::restored_areas(
-        &Grounds::carried(&paths),
-        &Scope::Service {
-            name: "sonarr".to_owned(),
-        },
-    );
-    assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
-
-    assert_eq!(
-        fs::read_to_string(paths.service_config().join("radarr/config.xml"))
-            .ok()
-            .as_deref(),
-        Some("<Radarr/>"),
-        "a single-service restore must not wipe the other services"
-    );
-    assert_eq!(
-        fs::read_to_string(paths.service_config().join("sonarr/config.xml"))
-            .ok()
-            .as_deref(),
-        Some("<Config/>"),
-        "the restored service is back to the backed-up content"
-    );
-
-    // A restored file is owner-only, whatever mode the archive stored. The
-    // backed-up source sits at the 0644 umask default (group- and other-
-    // readable); if the restore trusted that mode a secret-bearing file would
-    // land readable to every user on the host. The mask clears those bits.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        let mode = fs::metadata(paths.service_config().join("sonarr/config.xml"))
-            .map_or(0o777, |meta| meta.permissions().mode() & 0o777);
-        assert_eq!(
-            mode & 0o077,
-            0,
-            "a restored file carries no group or other permission bits"
-        );
-    }
-}
-
-/// A bundle's files are generated rather than copied, so they arrive in hand and go
-/// straight into the archive — and come back out reading exactly as they went in.
 #[tokio::test]
 async fn a_bundle_of_files_in_hand_is_written_and_reads_back() {
     let root = scratch("bundle");
@@ -418,10 +299,9 @@ fn regular(builder: &mut tar::Builder<GzEncoder<File>>, path: &str, data: &[u8])
 }
 
 #[test]
-fn an_area_is_staged_inside_its_target_and_an_archive_beside_its_destination() {
-    use super::{staging_for, write_staging};
+fn an_archive_is_staged_beside_its_destination() {
+    use super::write_staging;
     let plain = Path::new("/srv/config");
-    assert_eq!(staging_for(plain), Path::new("/srv/config/.restoring"));
     // A destination that ends in `..` has no file name to build a sibling from, so a
     // fixed one stands in.
     let odd = Path::new("/srv/media/..");
@@ -480,129 +360,6 @@ async fn an_archive_that_is_not_there_is_a_fault_in_the_platforms_own_words() {
     assert!(fault.is_some_and(|fault| !fault.message.is_empty()));
 }
 
-#[tokio::test]
-async fn a_directory_item_is_packed_whole_and_comes_back() {
-    let root = scratch("dir-item");
-    let paths = install(&root);
-    let dest = root.join("backups/dir.tar.gz");
-    let tar = Tar;
-    // A whole tree as one item, rather than the single files the other tests use.
-    let items = vec![Item {
-        source: paths.service_config(),
-        archive_path: "services".to_owned(),
-        label: "services".to_owned(),
-        left_out: Vec::new(),
-    }];
-    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
-    let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
-    assert!(tar
-        .write(&dest, &manifest, Contents::of(&items), unmetered())
-        .await
-        .is_ok());
-
-    let back = scratch("dir-item-back");
-    let restored = install(&back);
-    let targets = backup::destinations(&Grounds::carried(&restored));
-    assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
-    assert!(restored.service_config().join("sonarr/config.xml").exists());
-}
-
-#[tokio::test]
-async fn an_archive_root_marker_is_not_taken_for_a_member() {
-    let root = scratch("root-marker");
-    let restored = install(&root);
-    let dest = root.join("marker.tar.gz");
-    // `.` is the archive's own root, not something to place under an area.
-    let _ = forge(&dest, |builder| {
-        let mut header = tar::Header::new_gnu();
-        header.set_entry_type(tar::EntryType::Directory);
-        header.set_size(0);
-        header.set_cksum();
-        let _ = builder.append_data(&mut header, "./", std::io::empty());
-        regular(builder, "./config/.env", b"DATA_ROOT=/srv\n");
-    });
-
-    let tar = Tar;
-    let targets = backup::destinations(&Grounds::carried(&restored));
-    assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
-    // The leading `./` was dropped rather than the entry being skipped, so the
-    // member landed where its area says — the partial-restore hazard.
-    assert!(restored.env_file().exists());
-}
-
-#[tokio::test]
-async fn a_nested_entry_has_its_parents_made_for_it() {
-    let root = scratch("nested");
-    let restored = install(&root);
-    let dest = root.join("nested.tar.gz");
-    // No directory entries, only a deep file: unpacking has to make its parents
-    // or the write fails on a path that does not exist yet.
-    let _ = forge(&dest, |builder| {
-        regular(builder, "services/sonarr/deep/config.xml", b"<Config/>");
-    });
-
-    let tar = Tar;
-    let targets = backup::destinations(&Grounds::carried(&restored));
-    assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
-    assert!(restored
-        .service_config()
-        .join("sonarr/deep/config.xml")
-        .exists());
-}
-
-#[tokio::test]
-async fn a_staging_left_by_an_interrupted_restore_is_cleared_first() {
-    let root = scratch("stale-staging");
-    let restored = install(&root);
-    let dest = root.join("clean.tar.gz");
-    let _ = forge(&dest, |builder| regular(builder, "config/.env", b"NEW=1\n"));
-
-    // Both shapes an interrupted run can leave behind: a directory and a file.
-    let stale_dir = super::staging_for(restored.config_dir());
-    let _ = fs::create_dir_all(stale_dir.join("left-over"));
-    let stale_file = super::staging_for(&restored.service_config());
-    write_file(&stale_file, "half a restore");
-
-    let tar = Tar;
-    let targets = backup::destinations(&Grounds::carried(&restored));
-    assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
-    assert!(!stale_dir.join("left-over").exists());
-}
-
-#[tokio::test]
-async fn an_entry_that_would_escape_its_area_is_refused() {
-    // tar refuses to *write* a traversing path, so the name is put into the
-    // header's raw bytes the way another tool's archive could carry it — which
-    // is the whole reason the guard reads paths back rather than trusting them.
-    let root = scratch("traversal");
-    let restored = install(&root);
-    let dest = root.join("evil.tar.gz");
-    let _ = forge(&dest, |builder| {
-        let data = b"pwned";
-        let mut header = tar::Header::new_gnu();
-        header.set_size(data.len() as u64);
-        // Owner-only: what makes this archive malicious is the name below, not the mode.
-        header.set_mode(0o600);
-        let name = b"../../etc/passwd";
-        // Written into the header's raw name bytes: `set_path` refuses a
-        // traversing name, which is exactly why an archive from another tool
-        // can carry one and the guard has to read it back.
-        if let Some(slot) = header.as_old_mut().name.get_mut(..name.len()) {
-            slot.copy_from_slice(name);
-        }
-        header.set_cksum();
-        let _ = builder.append(&header, &data[..]);
-    });
-
-    let tar = Tar;
-    let targets = backup::destinations(&Grounds::carried(&restored));
-    let refused = tar.extract(&dest, &targets, unmetered()).await;
-    assert!(
-        refused.is_err_and(|fault| fault.message.contains("outside its area")),
-        "a traversing entry is refused rather than written"
-    );
-}
-
 #[test]
 fn a_traversing_or_absolute_path_is_not_contained() {
     // tar refuses to *write* a `..` entry, but an archive made by another tool
@@ -614,41 +371,6 @@ fn a_traversing_or_absolute_path_is_not_contained() {
     assert!(!contained(Path::new("/etc/passwd")));
     assert!(!contained(Path::new("services/../secret")));
     assert!(!contained(Path::new("")));
-}
-
-#[tokio::test]
-async fn a_symlink_entry_is_refused() {
-    let root = scratch("symlink");
-    let restored = install(&root);
-    let dest = root.join("linky.tar.gz");
-    let _ = forge(&dest, |builder| {
-        let mut header = tar::Header::new_gnu();
-        header.set_entry_type(tar::EntryType::Symlink);
-        header.set_size(0);
-        let _ = builder.append_link(&mut header, "config/link", "/etc/passwd");
-    });
-
-    let tar = Tar;
-    let targets = backup::destinations(&Grounds::carried(&restored));
-    assert!(
-        tar.extract(&dest, &targets, unmetered()).await.is_err(),
-        "a symlink entry is refused rather than followed"
-    );
-}
-
-#[tokio::test]
-async fn an_entry_in_an_unknown_area_is_refused() {
-    let root = scratch("unknown-area");
-    let restored = install(&root);
-    let dest = root.join("odd.tar.gz");
-    let _ = forge(&dest, |builder| regular(builder, "secrets/leak", b"x"));
-
-    let tar = Tar;
-    let targets = backup::destinations(&Grounds::carried(&restored));
-    assert!(
-        tar.extract(&dest, &targets, unmetered()).await.is_err(),
-        "an area this build does not know is refused, not written to a guess"
-    );
 }
 
 #[tokio::test]
@@ -777,9 +499,7 @@ async fn the_room_check_counts_the_bytes_that_are_really_there() {
     let _ = fs::remove_dir_all(&root);
 }
 
-mod committed;
 mod holding;
 mod leaving;
 mod metered;
-mod refused;
-mod scoped;
+mod staged;

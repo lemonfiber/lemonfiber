@@ -1,8 +1,7 @@
 //! A restore that was refused, and whether it had overwritten anything by then.
 
-use super::refusals::{corrupt, left_behind, not_restored, unsafe_entry, unstaged};
+use super::refusals::{corrupt, unsafe_entry, unstaged};
 use super::reviving::{amended, Landed};
-use super::{forgetting, Report};
 use crate::archive::Fault;
 use crate::error::Problem;
 
@@ -34,19 +33,6 @@ impl Refused {
         }
     }
 
-    /// The refusal `problem` of a restore that put everything back as `report` says.
-    pub(super) fn overwriting(problem: Box<Problem>, report: &Report) -> Self {
-        let landed = Ok(Landed {
-            claims: report.claims_revoked.clone(),
-            reseeding: report.reseeding,
-            ..Landed::default()
-        });
-        Self {
-            problem: amended(problem, &landed),
-            overwrote: true,
-        }
-    }
-
     /// What `landed` left, or the refusal of a restore that put everything back where its keys
     /// could not be settled, or what it revoked could not be journaled.
     pub(super) fn settled(landed: Result<Landed, Box<Problem>>) -> Result<Landed, Self> {
@@ -65,21 +51,13 @@ impl Refused {
     }
 }
 
-/// The refusal for an unpacking that failed with `fault`, having written back the record
-/// `forgot` wrote over where nothing had been moved.
-pub(super) fn unlanded(fault: &Fault, forgot: &forgetting::Forgot) -> Refused {
-    if fault.committed {
-        return Refused {
-            problem: Box::new(not_restored(fault)),
-            overwrote: true,
-        };
-    }
-    let problem = match forgot.undone() {
-        Err(unrestored) => unrestored,
-        Ok(()) if fault.refused.is_some() => Box::new(unsafe_entry(fault)),
-        Ok(()) if fault.left.is_some() => Box::new(left_behind(fault)),
-        Ok(()) if fault.writing => Box::new(unstaged(fault)),
-        Ok(()) => Box::new(corrupt(fault)),
-    };
-    problem.into()
+/// The refusal for an archive that was not staged, as `fault` says, with nothing replaced.
+pub(super) fn unread(fault: &Fault) -> Box<Problem> {
+    Box::new(if fault.refused.is_some() {
+        unsafe_entry(fault)
+    } else if fault.writing {
+        unstaged(fault)
+    } else {
+        corrupt(fault)
+    })
 }

@@ -170,6 +170,13 @@ pub fn set_mode_at(_at: &Path, _mode: u32) -> io::Result<()> {
     Ok(())
 }
 
+/// Flush everything written to this machine's disks, so what is renamed next is whole after a
+/// power cut whoever wrote it; nothing where the platform offers no such call.
+pub fn sync_everything() {
+    #[cfg(unix)]
+    rustix::fs::sync();
+}
+
 /// Flush the directory `at`, so a rename into it survives a power cut and not only the
 /// bytes it moved; nothing where a directory cannot be opened to be flushed, and the
 /// platform's own rename is what there is.

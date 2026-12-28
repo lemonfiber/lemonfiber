@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde::Serialize;
 
 use crate::app::Ctx;
-use crate::archive::{Fault, Ready};
+use crate::archive::Fault;
+use crate::backup::Area;
 use crate::config::paths::Paths;
 use crate::config::store::Failure;
 use crate::error::{Diagnose as _, Problem};
@@ -25,8 +26,8 @@ pub struct Again {
     pub revoke: String,
 }
 
-/// What a restore of `targets` over `paths` corrects its keys by, where it replaces lemonfiber's
-/// own configuration, and what runs once its archive is staged: that correction, then `ready`.
+/// What a restore of `areas` over `paths` corrects its keys by, where it replaces lemonfiber's
+/// own configuration.
 ///
 /// # Errors
 ///
@@ -34,20 +35,13 @@ pub struct Again {
 pub(super) async fn standing(
     ctx: &Ctx,
     paths: &Paths,
-    targets: &[(String, PathBuf)],
-    ready: Ready,
-) -> Result<(Option<Standing>, Ready), Box<Problem>> {
+    areas: &[Area],
+) -> Result<Option<Standing>, Box<Problem>> {
     let config = paths.config_dir();
-    if !targets.iter().any(|(_, target)| target == config) {
-        return Ok((None, ready));
+    if !areas.iter().any(|area| area.target == config) {
+        return Ok(None);
     }
-    let standing = Standing::taken(config, ctx.stamp()).await?;
-    let correcting = Arc::clone(&standing.correcting);
-    let ready: Ready = Box::new(move |staged| {
-        correcting.staged(staged)?;
-        ready(staged)
-    });
-    Ok((Some(standing), ready))
+    Standing::taken(config, ctx.stamp()).await.map(Some)
 }
 
 /// The keys of this machine as they stood before a restore, held until it is over so none is made
@@ -117,6 +111,16 @@ impl Standing {
                 }),
             }),
         })
+    }
+
+    /// Correct the copy of the configuration directory among `staged` before it is switched, each
+    /// directory named with where its copy is.
+    ///
+    /// # Errors
+    ///
+    /// A fault where a staged file of keys could not be read or written.
+    pub(super) fn staged(&self, staged: &[(PathBuf, PathBuf)]) -> Result<(), Fault> {
+        self.correcting.staged(staged)
     }
 
     /// Correct what stands in the configuration directory once something of it was replaced, and

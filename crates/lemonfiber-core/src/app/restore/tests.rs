@@ -5,16 +5,16 @@ use crate::test_support::Holds as _;
 use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{inspect, restore, run, Consent, Kept, STILL_RUNNING};
+use super::landing::Asked;
+use super::{inspect, run, Consent, Kept};
 use crate::admission::Credential;
-use crate::app::fixtures::{archiving, keeping, scratch, FakeArchive, CURRENT};
+use crate::app::fixtures::{keeping_apart, scratch, FakeArchive, CURRENT};
 use crate::app::Ctx;
 use crate::archive::{Archiving, Fault};
 use crate::backup::{Member, Scope, SCHEMA};
 use crate::config::paths::Paths;
 use crate::config::Settings;
 use crate::device_keys::{Backing, Kept as DeviceKeys, Record as DeviceKey};
-use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::restore::CORRUPT;
 use crate::error::codes::restore::INCOMPATIBLE;
 use crate::error::codes::restore::MOVED_ON;
@@ -22,10 +22,11 @@ use crate::error::codes::restore::NEEDS_REPOINT;
 use crate::error::codes::restore::NOT_KEPT_HERE;
 use crate::error::codes::restore::NOT_OURS;
 use crate::error::codes::restore::NOT_REPOINTED;
-use crate::error::codes::restore::NOT_RESTORED;
 use crate::error::codes::restore::NOWHERE_KEPT;
+use crate::error::codes::restore::STILL_RUNNING;
 use crate::error::codes::restore::TOO_NEW;
 use crate::error::codes::restore::UNSAFE;
+use crate::error::Problem;
 use crate::ports::docker::{Health, Lifecycle};
 
 fn archive() -> PathBuf {
@@ -34,23 +35,36 @@ fn archive() -> PathBuf {
 
 /// Restore against a machine at version 0.3.0 and data root `/srv/media`,
 /// accepting no re-point.
-async fn restoring(reader: &Arc<FakeArchive>) -> Result<super::Report, Box<super::super::Problem>> {
-    restore(
-        &archive(),
-        &archiving(reader),
-        "0.3.0",
-        SCHEMA,
-        Path::new("/srv/media"),
-        false,
-        &stopped(),
-    )
-    .await
+async fn restoring(reader: &Arc<FakeArchive>) -> Result<super::Report, Box<Problem>> {
+    restoring_onto(reader, "/srv/media", false).await
+}
+
+/// Restore against a machine at version 0.3.0 and data root `root`, accepting a re-point
+/// where `repoint`.
+async fn restoring_onto(
+    reader: &Arc<FakeArchive>,
+    root: &str,
+    repoint: bool,
+) -> Result<super::Report, Box<Problem>> {
+    let ctx = keeping_apart(stopped(), reader);
+    let Some(archives) = ctx.archives.as_ref() else {
+        unreachable!("the run keeps its archives somewhere")
+    };
+    let asked = Asked {
+        archive: &archive(),
+        version: "0.3.0",
+        schema: SCHEMA,
+        root: Path::new(root),
+        repoint,
+    };
+    let restored = super::landing::restored(&ctx, archives, &asked).await;
+    restored.map(|restored| restored.report)
 }
 
 async fn inspecting(
     reader: &Arc<FakeArchive>,
     current_root: &str,
-) -> Result<super::Preview, Box<super::super::Problem>> {
+) -> Result<super::Preview, Box<Problem>> {
     inspect(
         &archive(),
         "0.3.0",
@@ -197,18 +211,10 @@ async fn a_different_data_root_is_reported_by_inspect_rather_than_refused() {
 #[tokio::test]
 async fn a_restore_onto_a_different_data_root_waits_for_the_re_point_to_be_accepted() {
     let reader = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
-    let refusal = restore(
-        &archive(),
-        &archiving(&reader),
-        "0.3.0",
-        SCHEMA,
-        Path::new("/mnt/library"),
-        false,
-        &stopped(),
-    )
-    .await
-    .err()
-    .map(|problem| problem.code);
+    let refusal = restoring_onto(&reader, "/mnt/library", false)
+        .await
+        .err()
+        .map(|problem| problem.code);
     assert_eq!(refusal, Some(NEEDS_REPOINT));
     assert!(reader.extractions().is_empty(), "nothing was unpacked");
 }
@@ -219,17 +225,9 @@ async fn a_restore_onto_a_different_data_root_waits_for_the_re_point_to_be_accep
 async fn a_restore_onto_a_machine_with_no_data_root_keeps_the_archives_own() {
     for accepted in [false, true] {
         let reader = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
-        let report = restore(
-            &archive(),
-            &archiving(&reader),
-            "0.3.0",
-            SCHEMA,
-            Path::new(""),
-            accepted,
-            &stopped(),
-        )
-        .await
-        .map_err(|problem| *problem);
+        let report = restoring_onto(&reader, "", accepted)
+            .await
+            .map_err(|problem| *problem);
         assert_eq!(report.map(|report| report.relocated), Ok(None));
         assert_eq!(reader.extractions(), vec![archive()]);
     }
@@ -238,17 +236,9 @@ async fn a_restore_onto_a_machine_with_no_data_root_keeps_the_archives_own() {
 #[tokio::test]
 async fn a_restore_onto_a_different_data_root_proceeds_once_re_pointing_is_accepted() {
     let reader = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
-    let report = restore(
-        &archive(),
-        &archiving(&reader),
-        "0.3.0",
-        SCHEMA,
-        Path::new("/mnt/library"),
-        true,
-        &stopped(),
-    )
-    .await
-    .map_err(|problem| *problem);
+    let report = restoring_onto(&reader, "/mnt/library", true)
+        .await
+        .map_err(|problem| *problem);
     assert_eq!(
         report.map(|report| report.relocated.map(|move_| move_.now)),
         Ok(Some("/mnt/library".to_owned())),
@@ -258,75 +248,15 @@ async fn a_restore_onto_a_different_data_root_proceeds_once_re_pointing_is_accep
 }
 
 #[tokio::test]
-async fn a_restore_whose_extraction_fails_says_whether_it_had_moved_anything() {
-    for (fault, code) in [
-        (
-            Fault::new("read-only filesystem").once_committed(),
-            NOT_RESTORED,
-        ),
-        (Fault::new("unexpected end of file"), CORRUPT),
-    ] {
-        let reader = Arc::new(FakeArchive {
-            extract: Err(fault),
-            ..FakeArchive::holding(CURRENT, SCHEMA)
-        });
-        let refusal = restoring(&reader).await.err().map(|problem| problem.code);
-        assert_eq!(refusal, Some(code));
-    }
-}
-
-#[tokio::test]
-async fn the_fake_reader_unpacks_alike_asked_with_or_without_what_runs_first() {
-    use crate::archive::Reader as _;
-    let reader = FakeArchive::holding(CURRENT, SCHEMA);
-    let targets = [("services".to_owned(), PathBuf::from("/srv/config"))];
-    let meter = crate::app::fixtures::unkept().begin(
-        crate::copying::What::Restore,
-        Scope::WholeStack,
-        0,
-        Vec::new(),
-    );
-
-    let unpacked = reader
-        .extract(
-            &archive(),
-            &targets,
-            meter as Arc<dyn crate::copying::Meter>,
-        )
-        .await;
-
-    assert_eq!(unpacked, Ok(()));
-    assert_eq!(reader.extractions(), vec![archive()]);
-    assert_eq!(reader.aims(), [["services"]]);
-}
-
-#[tokio::test]
-async fn a_restore_refused_over_what_a_stopped_restore_left_says_to_move_it() {
-    let left = Path::new("/srv/config/sonarr.replaced");
+async fn a_restore_whose_archive_ends_early_is_refused_as_unread() {
     let reader = Arc::new(FakeArchive {
-        extract: Err(Fault::left(left, "left by a restore that stopped part-way")),
+        extract: Err(Fault::new("unexpected end of file")),
         ..FakeArchive::holding(CURRENT, SCHEMA)
     });
 
-    let Err(refusal) = restoring(&reader).await else {
-        unreachable!("a restore over what a stopped one left is refused")
-    };
+    let refusal = restoring(&reader).await.err().map(|problem| problem.code);
 
-    assert_eq!(refusal.code, CONFIG_NOT_WRITTEN);
-    assert!(refusal.summary.contains("stopped earlier"));
-    assert_eq!(
-        refusal.detail.as_deref(),
-        Some("/srv/config/sonarr.replaced")
-    );
-    let remedied: Vec<&str> = refusal
-        .remedies
-        .iter()
-        .map(|one| one.action.as_str())
-        .collect();
-    assert!(
-        remedied.iter().any(|one| one.contains("somewhere safe")),
-        "{remedied:?}"
-    );
+    assert_eq!(refusal, Some(CORRUPT));
 }
 
 /// The name a whole-stack archive is kept under.
@@ -350,7 +280,7 @@ fn stopped() -> Ctx {
 
 /// The same run, keeping its archives through `vault`.
 fn a_stopped_run(vault: &Arc<FakeArchive>) -> Ctx {
-    keeping(stopped(), vault)
+    keeping_apart(stopped(), vault)
 }
 
 #[tokio::test]
@@ -409,8 +339,10 @@ async fn an_unconfirmed_restore_lists_what_it_would_overwrite_and_touches_nothin
 #[tokio::test]
 async fn a_confirmed_restore_reads_the_archive_by_that_name_from_the_backups_directory() {
     let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
+    let ctx = a_stopped_run(&vault);
+    let backups = ctx.archives.as_ref().map(|kept| kept.paths.backups());
     let restoration = run(
-        &a_stopped_run(&vault),
+        &ctx,
         &Kept::Named(KEPT.to_owned()),
         false,
         &Consent::Standing,
@@ -418,10 +350,8 @@ async fn a_confirmed_restore_reads_the_archive_by_that_name_from_the_backups_dir
     .await
     .map_err(|problem| problem.code);
     assert_eq!(restoration.map(|said| said.done.is_some()), Ok(true));
-    assert_eq!(
-        vault.extractions(),
-        vec![PathBuf::from(format!("/data/lemonfiber/backups/{KEPT}"))]
-    );
+    let expected: Vec<PathBuf> = backups.map(|kept| kept.join(KEPT)).into_iter().collect();
+    assert_eq!(vault.extractions(), expected);
 }
 
 #[tokio::test]
@@ -456,7 +386,7 @@ async fn a_restore_is_refused_while_the_services_may_be_writing() {
         })
         .build();
     let refusal = run(
-        &keeping(running, &vault),
+        &keeping_apart(running, &vault),
         &Kept::Named(KEPT.to_owned()),
         false,
         &Consent::Standing,
@@ -632,14 +562,15 @@ async fn a_yes_is_not_spent_on_a_listing_that_moved_between_the_two_requests() {
 
 #[tokio::test]
 async fn an_accepted_re_point_leaves_the_restored_settings_naming_this_machine() {
-    // The archive's own data root is not on this machine, so the file that
-    // landed names a library that is not here until this puts it right.
     let dir = scratch("restore-repoint");
     let _ = std::fs::remove_dir_all(&dir);
     let created = std::fs::create_dir_all(&dir);
     assert!(created.is_ok(), "the scratch directory was made");
 
-    let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
+    let vault = Arc::new(FakeArchive {
+        settings: Some(Some("DATA_ROOT=/srv/media\n".to_owned())),
+        ..FakeArchive::holding(CURRENT, SCHEMA)
+    });
     let restoration = run(
         &rooted_at(&dir, "/mnt/library", &vault),
         &Kept::Named(KEPT.to_owned()),
@@ -657,25 +588,25 @@ async fn an_accepted_re_point_leaves_the_restored_settings_naming_this_machine()
 }
 
 #[tokio::test]
-async fn settings_that_landed_but_could_not_be_re_pointed_are_reported() {
-    // The archive is in place and its recorded root is not this machine's, so
-    // the restore is not the success its own report would otherwise claim.
-    let dir = scratch("restore-unwritable");
-    let _ = std::fs::remove_dir_all(&dir);
-    let blocked = std::fs::create_dir_all(dir.join(".env"));
-    assert!(blocked.is_ok(), "the environment file's place is taken");
+async fn settings_that_could_not_be_re_pointed_refuse_the_restore_with_nothing_replaced() {
+    let vault = Arc::new(FakeArchive {
+        settings: Some(None),
+        ..FakeArchive::holding(CURRENT, SCHEMA)
+    });
+    let (ctx, device_keys) = holding_a_device_key("restore-unwritable", "/mnt/library", &vault);
+    let settings = device_keys.with_file_name(".env");
+    assert!(std::fs::write(&settings, "DATA_ROOT=/mnt/library\n").is_ok());
 
-    let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
-    let refusal = run(
-        &rooted_at(&dir, "/mnt/library", &vault),
-        &Kept::Named(KEPT.to_owned()),
-        true,
-        &Consent::Standing,
-    )
-    .await
-    .err()
-    .map(|problem| problem.code);
-    assert_eq!(refusal, Some(NOT_REPOINTED));
+    let refusal = run(&ctx, &kept(), true, &Consent::Standing).await.err();
+
+    assert_eq!(refusal.map(|problem| problem.code), Some(NOT_REPOINTED));
+    assert_eq!(
+        std::fs::read_to_string(&settings).ok().as_deref(),
+        Some("DATA_ROOT=/mnt/library\n")
+    );
+    assert!(pixel_stands(&device_keys));
+    let config = device_keys.parent().unwrap_or(Path::new(""));
+    assert!(!config.join(".restoring").exists(), "its copy is left");
 }
 
 /// A stopped run keeping its configuration and its archives in a directory of its own,
