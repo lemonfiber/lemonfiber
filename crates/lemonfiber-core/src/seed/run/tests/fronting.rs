@@ -454,10 +454,7 @@ async fn a_proxy_another_stands_in_for_is_neither_watched_nor_measured() {
     let replaced = ctx
         .stack
         .manifest()
-        .map(|manifest| {
-            let chosen = crate::app::targets::chosen_fillers(&ctx);
-            crate::wiring::replaced(&manifest, &installed(true), &chosen)
-        })
+        .map(|manifest| crate::app::plugins::beside(&ctx, &manifest).replaced)
         .unwrap_or_default();
     assert!(
         !replaced.is_empty(),

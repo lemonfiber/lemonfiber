@@ -41,16 +41,17 @@ pub(crate) async fn permitted(
         .list(&ctx.settings.project)
         .await
         .map_err(|err| Box::new(err.problem()))?;
+    let beside = crate::app::plugins::beside(ctx, manifest);
     let running = survey_beside(
         manifest,
-        &crate::app::plugins::profiled(ctx),
+        &beside,
         &declared,
         &containers,
         &super::halted::load(ctx),
         ctx.settings.supported(),
     );
 
-    let needed = needed_by(manifest, ctx.settings.supported(), &running, forms);
+    let needed = needed_by(manifest, ctx.settings.supported(), &beside, &running, forms);
     if needed.is_empty() {
         return Ok(());
     }

@@ -119,15 +119,14 @@ async fn standing(ctx: &Ctx, manifest: &Manifest) -> Result<Vec<Service>, Box<Pr
         .list(&ctx.settings.project)
         .await
         .map_err(|err| Box::new(err.problem()))?;
-    let beside = crate::plugin::every(
-        crate::app::plugins::read(ctx)
-            .unwrap_or_default()
-            .installed(),
-    );
+    let beside = crate::plugin::Beside {
+        services: crate::plugin::every(crate::app::plugins::read_or_empty(ctx).installed()),
+        ..crate::app::plugins::beside(ctx, manifest)
+    };
     let profiles: Vec<String> = manifest
         .profile_ids::<Vec<String>>()
         .into_iter()
-        .chain(beside.iter().map(|one| one.profile.clone()))
+        .chain(beside.services.iter().map(|one| one.profile.clone()))
         .collect();
     Ok(survey_beside(
         manifest,
