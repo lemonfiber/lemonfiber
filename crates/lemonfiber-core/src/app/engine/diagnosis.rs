@@ -411,6 +411,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(storage),
         Box::new(vpn),
         Box::new(credentials),
+        Box::new(deferring::administrator(ctx, manifest)),
         Box::new(indexer),
         Box::new(providers),
         Box::new(guides),

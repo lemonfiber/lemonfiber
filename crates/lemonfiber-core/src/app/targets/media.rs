@@ -24,7 +24,7 @@ use crate::wiring::{Address, Filler, Fillers};
 use super::downloads::host_fillers;
 use super::filled::{spoken, Spoken};
 use super::layout::project_directory;
-use super::secrets::{record_secret, recorded_secret};
+use super::secrets::recorded_secret;
 
 /// What the request service asks the stack for: a service that answers, for the services
 /// that ask, whether a person is who they say they are.
@@ -228,18 +228,6 @@ impl MediaServer {
     #[must_use]
     pub(crate) fn recorded_password(&self, ctx: &Ctx) -> Option<String> {
         recorded_secret(ctx, &self.setting)
-    }
-
-    /// Record the administrator's password minted for this server, or say why it could
-    /// not be.
-    ///
-    /// # Errors
-    ///
-    /// Why the record would not take it, in words.
-    pub(crate) fn record_password(&self, ctx: &Ctx, password: &str) -> Result<(), String> {
-        record_secret(ctx, &self.setting, password, crate::seed::OPERATION)
-            .map_err(|failure| failure.to_string())?;
-        self.hand_upstream(password)
     }
 
     /// The administrator's credential written where the server's adapter reads its
