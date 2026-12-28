@@ -270,7 +270,8 @@ def standing(binary, when):
 
 def set_up(binary):
     (ROOT / "media").mkdir(parents=True, exist_ok=True)
-    must("setup", run(binary, "setup", "--yes", "--protocols", "usenet", "--data-location", str(ROOT / "media"), "--library", "docker", "--vpn", "false", "--household", "true", "--autostart", "false")[0] == 0)
+    code, said, printed = run(binary, "setup", "--yes", "--protocols", "usenet", "--data-location", str(ROOT / "media"), "--library", "docker", "--vpn", "false", "--household", "true", "--autostart", "false")
+    must("setup", code == 0, printed[-6000:])
     code, said, printed = agreed(binary, "settings", "set", f"lan-host={GATEWAY}")
     must("the household's address", code == 0, told(said, printed))
     run(binary, "config", "set", "LAN_BIND", GATEWAY)

@@ -1,5 +1,5 @@
 """A house that used 10.11.11: its library, its people and what they watched, and how two readings of it are compared."""
-import os, secrets, subprocess, sys, time
+import json, os, secrets, subprocess, sys, time
 from server import JELLYFIN_10, JELLYFIN_12, Server, docker, seen, started
 
 FILMS, SERIES, EPISODES = int(sys.argv[1]), int(sys.argv[2]), 20
@@ -41,14 +41,16 @@ def up(image, room=""):
     started(image, "--user", f"{os.getuid()}:{os.getgid()}", "-v", f"{ROOT}/config{room}:/config", "-v", f"{ROOT}/cache{room}:/cache", "-v", f"{ROOT}/media:/media:ro")
 
 
-def scanned(server, most=2400):
+def scanned(server, most=12000):
     server.call("/Library/Refresh", "POST", token=server.key)
-    began = time.time()
+    began, counts = time.time(), []
     time.sleep(3)
     while time.time() - began < most:
         tasks = server.call("/ScheduledTasks", token=server.key)[1]
         task = next((t for t in tasks if t.get("Key") == "RefreshLibrary"), {}) if isinstance(tasks, list) else {}
-        if task.get("State") == "Idle":
+        count = server.call("/Items/Counts", token=server.key)[1]
+        counts.append(json.dumps(count, sort_keys=True))
+        if task.get("State") == "Idle" and len(counts) > 5 and len(set(counts[-5:])) == 1:
             return round(time.time() - began, 1), (task.get("LastExecutionResult") or {}).get("Status")
         time.sleep(2)
     return "never finished", None

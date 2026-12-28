@@ -4,13 +4,26 @@ on:
     branches: [probe/jellyfin-12]
 permissions:
   contents: read
+  actions: read
 jobs:
-  mode:
-    name: 12.4 converting as a step of its own
+  twice:
+    name: why setup ends as it does, and Seerr asked twice
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 probe/mode.py 600 30
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 52381301062 -R lemonfiber/lemonfiber -n bin -D bin && chmod +x bin/*
+      - run: python3 probe/twice.py
+  large:
+    name: a large used server moved, once its scan stands still
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 probe/converting.py 8000 400
