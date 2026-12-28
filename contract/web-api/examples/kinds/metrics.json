@@ -36,7 +36,7 @@
     "keep_days": 30,
     "projected_bytes": 0,
     "proof": {
-      "against": "the metrics store and the dashboards generated from the stack",
+      "against": "the metrics store and the dashboards generated from the stack, without asking a renderer whether the numbers reach it",
       "state": "unproven",
       "why": "its proof has not run"
     },

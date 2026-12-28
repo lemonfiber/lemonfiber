@@ -341,6 +341,10 @@ async fn a_wake_keeps_the_counters_writes_the_dashboards_and_the_read_names_what
     assert_eq!(report.renderer, None);
     assert_eq!(report.proof.state, ProofState::Unproven);
     assert_eq!(report.proof.checked, None);
+    assert!(report
+        .proof
+        .against
+        .ends_with("without asking a renderer whether the numbers reach it"));
 
     let proved = shown(&ctx, MetricsAction::Prove)
         .await
