@@ -1,0 +1,51 @@
+name: probe-stack-listener
+# Clippy over every target, and every test with the coverage gate, on the branch that asks.
+on:
+  push:
+    branches: [probe/stack-listener]
+permissions:
+  contents: read
+concurrency:
+  group: probe-stack-listener
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: clippy, tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        if: always()
+        run: cargo clippy --all-targets --workspace --keep-going -- -D warnings
+      - name: Documentation
+        if: always()
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+      - name: Room
+        if: always()
+        run: sudo rm -rf target /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Tests
+        if: always()
+        run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: Coverage
+        if: always()
+        run: |
+          SKIPPED=$(cat .config/coverage-skipped)
+          cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info || {
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
+            python3 scripts/counted_but_not_named.py < report.json
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines | tail -60
+            exit 1
+          }
