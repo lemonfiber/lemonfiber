@@ -103,7 +103,7 @@ fn a_link_in_the_way_is_never_written_through() {
     assert_eq!(owned(&outside), before);
     assert_eq!(
         std::fs::read(&outside).ok().as_deref(),
-        Some(&b"theirs"[..])
+        Some(b"theirs".as_slice())
     );
     assert!(std::fs::symlink_metadata(&record).is_ok_and(|found| found.is_file()));
 }

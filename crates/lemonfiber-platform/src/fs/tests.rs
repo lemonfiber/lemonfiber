@@ -438,11 +438,11 @@ fn what_root_left_in_a_directory_of_somebody_elses_is_found_and_nothing_apart_is
         assert!(super::shared_directory(at.parent().unwrap_or(&root)).is_ok());
         assert!(super::write_shared(&at, held.as_bytes()).is_ok());
     }
-    let apart = [root.join("stack")];
-    assert!(super::shared_directory(&apart[0]).is_ok());
-    assert!(super::write_shared(&apart[0].join("service"), b"root").is_ok());
+    let stack = root.join("stack");
+    assert!(super::shared_directory(&stack).is_ok());
+    assert!(super::write_shared(&stack.join("service"), b"root").is_ok());
 
-    let found = super::left_by_root(&root, &apart, four_bytes_are_roots);
+    let found = super::left_by_root(&root, &[stack], four_bytes_are_roots);
 
     let named: Vec<_> = found.iter().map(|(at, _)| at.clone()).collect();
     assert_eq!(named, [root.join("deeper/key"), root.join("settings")]);
