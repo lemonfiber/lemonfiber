@@ -61,6 +61,23 @@ pub(crate) fn unseedable(ctx: &Ctx, changes: &[Change], change: &Change) -> Opti
     })
 }
 
+/// Every service, running or not, that reads a starting file one of `run` wrote a new value
+/// into, but the plugin `leaving`'s.
+pub(crate) fn written_for(ctx: &Ctx, run: &[&Change], leaving: Option<&str>) -> Vec<String> {
+    crate::app::project::directory(ctx)
+        .map(|stack| {
+            run.iter()
+                .filter_map(|change| match &change.kind {
+                    Kind::Seeded { path, plugin, .. } if leaving != Some(plugin.as_str()) => {
+                        beneath(&stack, Path::new(path)).map(|(service, _)| service)
+                    }
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Every running service that reads a starting file one of `run` wrote a new value into,
 /// but the plugin `leaving`'s, and every service inside the network of one: what stops while
 /// those files are written.
@@ -74,18 +91,7 @@ pub(crate) async fn read_by(
     run: &[&Change],
     leaving: Option<&str>,
 ) -> Result<Vec<String>, String> {
-    let owners: Vec<String> = crate::app::project::directory(ctx)
-        .map(|stack| {
-            run.iter()
-                .filter_map(|change| match &change.kind {
-                    Kind::Seeded { path, plugin, .. } if leaving != Some(plugin.as_str()) => {
-                        beneath(&stack, Path::new(path)).map(|(service, _)| service)
-                    }
-                    _ => None,
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let owners = written_for(ctx, run, leaving);
     let replaced = run.iter().any(|change| {
         matches!(
             &change.kind,

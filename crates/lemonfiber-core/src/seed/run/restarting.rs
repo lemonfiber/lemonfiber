@@ -123,11 +123,11 @@ impl Restarting {
                 }
             }
         };
-        restart_as(ctx, &self.upstream, chooser).await?;
+        ctx.step(restart_as(ctx, &self.upstream, chooser)).await?;
         if let Some(rehearsal) = sibling {
-            restart(ctx, rehearsal).await?;
+            ctx.step(restart(ctx, rehearsal)).await?;
         }
-        answering(&self.adapter).await;
+        ctx.step(answering(&self.adapter)).await;
         Ok(left)
     }
 }

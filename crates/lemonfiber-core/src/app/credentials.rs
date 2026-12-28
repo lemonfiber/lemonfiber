@@ -31,6 +31,7 @@ mod tokening;
 /// settling of one records it.
 pub(crate) const OPERATION: &str = "credentials";
 
+use super::engine::{claimed, released};
 use super::targets::project_directory;
 use super::{Ctx, Problem};
 use crate::app::command::Asking;
@@ -40,12 +41,33 @@ use crate::error::Diagnose;
 pub(crate) use minting::{reminted, Amid};
 pub(crate) use rotating::{replace_admin_password, Replacing};
 
-/// What was asked about the credentials this stack holds.
+/// What was asked about the credentials this stack holds: a replacement of one holding the
+/// stack, over what stands once it does.
+///
+/// # Errors
+///
+/// Returns the [`Problem`] for a stack that could not be read, or that another operation holds
+/// longer than a replacement waits for it.
+pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, Box<Problem>> {
+    if !matches!(asked, Asking::Rotate { .. }) {
+        return answered(ctx, asked).await;
+    }
+    let claim = claimed(ctx, OPERATION).await?;
+    let replaced = async {
+        let now = ctx.as_it_stands(false).await?.holding(&claim);
+        Box::pin(answered(&now, asked)).await
+    }
+    .await;
+    released(claim).await;
+    replaced
+}
+
+/// [`credentials`], with the stack held where one is replaced.
 ///
 /// # Errors
 ///
 /// Returns the [`Problem`] for a stack that could not be read.
-pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, Box<Problem>> {
+async fn answered(ctx: &Ctx, asked: Asking) -> Result<Inventory, Box<Problem>> {
     let manifest = ctx
         .stack
         .manifest()

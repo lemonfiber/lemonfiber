@@ -43,7 +43,8 @@
 //! still there and never finishes would otherwise be a terminal that never comes
 //! back — indistinguishable from a hang, and with nothing said about the one thing
 //! that would fix it. The bound is what turns it back into a refusal an operator can
-//! act on.
+//! act on. It counts from the last step the holder said it finished ([`going`]), so
+//! nobody is turned away for work that is slow and still going on.
 //!
 //! **A refusal names the operation, not the process.** A process id is the wrong
 //! noun for the case this feature exists for: two browser tabs on one server share a
@@ -65,7 +66,9 @@ use crate::app::Ctx;
 use crate::error::codes::life::UNCLAIMABLE;
 use crate::error::{Problem, Remedy};
 use crate::plural::s;
-use crate::ports::FileSystem;
+
+mod going;
+pub use going::Going;
 
 /// What the claim is called, beside the settings it belongs to.
 pub const LOCKFILE: &str = "lifecycle.lock";
@@ -78,7 +81,7 @@ pub const LOCKFILE: &str = "lifecycle.lock";
 /// bound costs six hundred reads of a small file rather than a spin.
 const AGAIN: Duration = Duration::from_millis(500);
 
-/// How long a run waits for its turn before giving up on it.
+/// How long a run waits behind an operation that finishes no step before giving up on it.
 ///
 /// Five minutes, sized against the operation most likely to be in the way rather
 /// than against a person's patience: a first `up` on a slow disk spends three
@@ -108,24 +111,13 @@ const TOOK_IT: &str = "the other operation finished — taking the stack now";
 /// reaches the line that releases it, and a claim held by this server's own process
 /// is never taken as abandoned, so without this every later operation would wait
 /// out its whole turn and be refused until the server restarted.
-pub struct Claim(Option<Held>);
+pub struct Claim(Option<Arc<Going>>);
 
-/// The claim file, and the filesystem it is removed through.
-struct Held {
-    path: PathBuf,
-    /// What this operation wrote, so a claim another took by force is not removed with it.
-    written: String,
-    filesystem: Arc<dyn FileSystem>,
-}
-
-impl Held {
-    /// Remove the claim, where it is still the one this operation wrote. One cut short after
-    /// it was written, as by a disk that filled up, still is.
-    async fn given_back(self) {
-        let standing = self.filesystem.read(&self.path).await;
-        if standing.is_some_and(|standing| self.written.starts_with(&standing)) {
-            self.filesystem.remove(&self.path).await;
-        }
+impl Claim {
+    /// Where the operation holding the stack by this says that it goes on; nothing where
+    /// nothing was claimed.
+    pub(crate) fn going(&self) -> Option<Arc<Going>> {
+        self.0.clone()
     }
 }
 
@@ -152,7 +144,13 @@ impl Drop for Claim {
 ///
 /// Returns the [`Problem`] naming the operation that still holds the stack once this
 /// one has waited as long as it is going to, with what it would take to overrule it.
+///
+/// An operation carried out within one that holds the stack is part of it, and claims
+/// nothing of its own: it would wait for itself.
 pub async fn claimed(ctx: &Ctx, doing: &str) -> Result<Claim, Box<Problem>> {
+    if ctx.going.is_some() {
+        return Ok(Claim(None));
+    }
     let Some(path) = lockfile(ctx) else {
         return Ok(Claim(None));
     };
@@ -178,6 +176,8 @@ pub async fn claimed(ctx: &Ctx, doing: &str) -> Result<Claim, Box<Problem>> {
 async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Problem>> {
     let written = marker(ctx, doing);
     let mut waited = Duration::ZERO;
+    let mut silent = Duration::ZERO;
+    let mut standing = None;
     let mut looks: u32 = 0;
     let mut taken = false;
     let mut unwritten = false;
@@ -204,11 +204,12 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
             if !waited.is_zero() && !taken {
                 ctx.narrator.say(TOOK_IT).await;
             }
-            return Ok(Claim(Some(Held {
-                path: path.to_path_buf(),
+            let filesystem = Arc::clone(&ctx.seams.filesystem);
+            return Ok(Claim(Some(Going::made(
+                path.to_path_buf(),
                 written,
-                filesystem: Arc::clone(&ctx.seams.filesystem),
-            })));
+                filesystem,
+            ))));
         }
         // Checked after the attempt rather than before it, so the last look before
         // the bound is a real attempt at the claim rather than a sleep followed by a
@@ -219,7 +220,12 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
             continue;
         }
         looks = looks.saturating_add(1);
-        if waited >= TURN {
+        let stands = ctx.seams.filesystem.read(path).await;
+        if stands.is_some() && stands != standing {
+            standing = stands;
+            silent = Duration::ZERO;
+        }
+        if silent >= TURN {
             return Err(Box::new(refusal(ctx, path, waited).await));
         }
         if waited.is_zero() {
@@ -227,6 +233,7 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
         }
         tokio::time::sleep(AGAIN).await;
         waited = waited.saturating_add(AGAIN);
+        silent = silent.saturating_add(AGAIN);
     }
 }
 
@@ -536,3 +543,6 @@ fn counted(many: u64, noun: &str) -> String {
     let counted = usize::try_from(many).unwrap_or(usize::MAX);
     format!("{many} {noun}{}", s(counted))
 }
+
+#[cfg(test)]
+mod tests;

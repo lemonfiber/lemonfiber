@@ -39,7 +39,7 @@ pub(super) async fn seed_watcher(ctx: &Ctx, stack: &Watched, fillers: &Fillers) 
         }));
     }
     let (record, failed, changed) =
-        provisioned(watcher.as_ref(), &held, &monitors, &should, gone).await;
+        provisioned(ctx, watcher.as_ref(), (&held, &monitors), &should, gone).await;
     kept::keep(ctx, &record);
     Some(settled(match failed {
         Some(failure) => crate::seed::unreached(&failure),
@@ -54,9 +54,9 @@ pub(super) async fn seed_watcher(ctx: &Ctx, stack: &Watched, fillers: &Fillers) 
 /// A monitor that could not be provisioned or retired keeps what the record held of it,
 /// so the pairing it had is not lost to one refusal.
 async fn provisioned(
+    ctx: &Ctx,
     watcher: &dyn Monitoring,
-    held: &Kept,
-    monitors: &[Monitor],
+    (held, monitors): (&Kept, &[Monitor]),
     should: &[Wanted],
     gone: BTreeSet<String>,
 ) -> (Kept, Option<Failure>, bool) {
@@ -65,7 +65,7 @@ async fn provisioned(
     let mut changed = false;
     for one in should {
         let tag = one.covers.tag();
-        match watcher.provision(&one.provision).await {
+        match ctx.step(watcher.provision(&one.provision)).await {
             Ok(answered) => {
                 let made = Made::provisioned(one, answered);
                 changed |= !standing(held, monitors, one) || held.made.get(&tag) != Some(&made);
@@ -80,7 +80,7 @@ async fn provisioned(
         }
     }
     for tag in gone {
-        match watcher.retire(&tag).await {
+        match ctx.step(watcher.retire(&tag)).await {
             Ok(()) => changed = true,
             Err(failure) => {
                 if let Some(made) = held.made.get(&tag) {

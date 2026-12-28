@@ -171,6 +171,8 @@ pub struct Ctx {
     pub job: Option<String>,
     /// The images the act this run carries out waits for no more, shared by every clone.
     pub given_up: Arc<super::engine::registry::GivenUp>,
+    /// Where this run says it goes on, while it holds the stack.
+    pub going: Option<Arc<super::engine::Going>>,
 }
 
 /// A validator proving credentials against the real services, over `http` and over
@@ -256,6 +258,7 @@ impl Ctx {
             act: Arc::default(),
             job: None,
             given_up: Arc::default(),
+            going: None,
         }
     }
 
