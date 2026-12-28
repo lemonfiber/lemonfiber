@@ -54,6 +54,26 @@ pub(crate) fn samples() -> Vec<Outcome> {
     every
 }
 
+/// A guard that found the data location gone and stopped all but one service.
+fn a_guard_that_stopped() -> SupervisionReport {
+    SupervisionReport {
+        rehearsed: false,
+        forms: vec!["media".to_owned()],
+        reason: "the data location went away".to_owned(),
+        stopped: true,
+        services: vec!["sonarr".to_owned()],
+        unstopped: vec![lemonfiber_core::model::Unstopped {
+            service: "jellyfin".to_owned(),
+            because: "it had not stopped after 60 seconds".to_owned(),
+        }],
+        outside: vec![lemonfiber_core::model::Outside {
+            service: "prowlarr".to_owned(),
+            command: vec!["docker".to_owned(), "stop".to_owned(), "0f1e2d".to_owned()],
+        }],
+        would: None,
+    }
+}
+
 /// What running the stack answers with.
 fn running() -> Vec<Outcome> {
     vec![
@@ -132,22 +152,7 @@ fn running() -> Vec<Outcome> {
             held: Some("a run of it is still going".to_owned()),
         }),
         Outcome::Wizard(a_setup_part_way()),
-        Outcome::Watch(SupervisionReport {
-            rehearsed: false,
-            forms: vec!["media".to_owned()],
-            reason: "the data location went away".to_owned(),
-            stopped: true,
-            services: vec!["sonarr".to_owned()],
-            unstopped: vec![lemonfiber_core::model::Unstopped {
-                service: "jellyfin".to_owned(),
-                because: "it had not stopped after 60 seconds".to_owned(),
-            }],
-            outside: vec![lemonfiber_core::model::Outside {
-                service: "prowlarr".to_owned(),
-                command: vec!["docker".to_owned(), "stop".to_owned(), "0f1e2d".to_owned()],
-            }],
-            would: None,
-        }),
+        Outcome::Watch(a_guard_that_stopped()),
         Outcome::Upkeep(lemonfiber_core::app::upkeep::UpkeepReport {
             line: Some(a_shared_line()),
             unread: Some("the download client would not answer".to_owned()),
