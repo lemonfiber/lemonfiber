@@ -7,7 +7,7 @@
 //! which answer nothing else.
 //!
 //! **Asked either way Prometheus is.** A renderer asks with its parameters in the address, or
-//! posts them as a form where Prometheus takes one; [`Told`] reads both the same way.
+//! posts them as a form where Prometheus takes one; `Told` reads both the same way.
 
 use axum::extract::{FromRequest, Request, State};
 use axum::http::{header, HeaderMap, Method, StatusCode, Uri};
