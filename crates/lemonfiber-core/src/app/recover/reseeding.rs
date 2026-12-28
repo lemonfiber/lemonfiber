@@ -64,7 +64,16 @@ pub(crate) fn unseedable(ctx: &Ctx, changes: &[Change], change: &Change) -> Opti
 /// Every running service that reads a starting file one of `run` wrote a new value into,
 /// but the plugin `leaving`'s, and every service inside the network of one: what stops while
 /// those files are written.
-pub(crate) async fn read_by(ctx: &Ctx, run: &[&Change], leaving: Option<&str>) -> Vec<String> {
+///
+/// # Errors
+///
+/// Why what runs could not be read, where one of `run` replaced a secret a service may be
+/// running on.
+pub(crate) async fn read_by(
+    ctx: &Ctx,
+    run: &[&Change],
+    leaving: Option<&str>,
+) -> Result<Vec<String>, String> {
     let owners: Vec<String> = crate::app::project::directory(ctx)
         .map(|stack| {
             run.iter()
@@ -77,8 +86,17 @@ pub(crate) async fn read_by(ctx: &Ctx, run: &[&Change], leaving: Option<&str>) -
                 .collect()
         })
         .unwrap_or_default();
-    if owners.is_empty() {
-        return owners;
+    let replaced = run.iter().any(|change| {
+        matches!(
+            change.kind,
+            Kind::Secret {
+                previous: Some(_),
+                ..
+            }
+        )
+    });
+    if owners.is_empty() && (leaving.is_some() || !replaced) {
+        return Ok(owners);
     }
     crate::app::project::running_with_insiders(ctx, &owners).await
 }

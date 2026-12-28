@@ -237,6 +237,43 @@ pub(crate) fn reread_without(
         })
 }
 
+/// Each secrets file of the installed plugin `plugin` still there written again with what its
+/// services may be handed now, and the `upstream.json` of each of its adapters still there
+/// written with nothing where a secret it hands is no longer held.
+///
+/// # Errors
+///
+/// Where a store cannot be read or a file cannot be written.
+pub(crate) fn kept_by(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    let register = crate::app::plugins::read(ctx)?;
+    let resolved = Resolved::of(ctx, manifest.as_ref(), register.installed());
+    let going: Vec<Installed> = register.holds(plugin).cloned().into_iter().collect();
+    let mut kept: Vec<(PathBuf, String)> = every_file(None, &going, &resolved)
+        .into_iter()
+        .filter(|(_, path, _)| path.exists())
+        .map(|(_, path, variables)| Ok((path, text(ctx, &variables)?)))
+        .collect::<Result<_, Failure>>()
+        .map_err(|failure| Box::new(failure.problem()))?;
+    let stack = crate::app::project::directory(ctx).unwrap_or_default();
+    kept.extend(going.iter().flat_map(|one| {
+        one.services
+            .iter()
+            .filter(|placed| !placed.upstream.is_empty())
+            .filter_map(|placed| {
+                let at = crate::plugin::configuration(&stack, &placed.service)
+                    .join(lemonfiber_contract::adapter::UPSTREAM_FILE);
+                (at.exists()
+                    && crate::app::credentials::upstream_anew(ctx, one, &stack, placed).is_err())
+                .then(|| (at, "{}".to_owned()))
+            })
+            .collect::<Vec<_>>()
+    }));
+    kept.iter()
+        .try_for_each(|(path, text)| store::write(path, text))
+        .map_err(|failure| Box::new(failure.problem()))
+}
+
 /// Every variable of a stack service's secrets file, each with where its value is read
 /// from.
 pub(crate) fn of_stack_service(service: &Service, resolved: &Resolved) -> Vec<Variable> {

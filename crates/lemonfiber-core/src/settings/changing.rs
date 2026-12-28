@@ -88,7 +88,9 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     let overwrites = writing::regenerated(ctx, &manifest, &register, &chosen, &after)?;
     let waiting = super::run::waiting_after(ctx, &manifest, installed, &changing);
     let (starts, deferred) = starting(ctx, (&manifest, installed), &regenerates, &waiting).await;
-    let restarts = restarting::running(ctx, &unstarted(&regenerates, &starts)).await;
+    let restarts = restarting::running(ctx, &unstarted(&regenerates, &starts))
+        .await
+        .unwrap_or_default();
     let standing = offer(&settings, &regenerates, &restarts, &starts);
     let mut change = SettingChange {
         settings,

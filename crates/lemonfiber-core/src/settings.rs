@@ -24,7 +24,9 @@ pub(crate) mod waiting;
 
 pub(crate) use files::{text, written};
 pub(crate) use resolved::{holding, Resolved, OPERATOR_KEYS};
-pub(crate) use restarting::{paused, restarted, resumed, running, unrisen};
+pub(crate) use restarting::{
+    paused, restarted, restarted_where_running, resumed, running, unread, unrisen, unseen,
+};
 pub(crate) use secrets::keyed::UNMATCHED;
 pub(crate) use secrets::{
     dropped, filed, kept, keyed_at, lapsing, waking_key, Keeping, Secrets, Source,

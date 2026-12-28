@@ -66,7 +66,7 @@ pub(super) async fn reversing(
 ) -> Reversal {
     let off = super::proving::removed(ctx, would, stack).await;
     super::super::project::picturing::cleared(ctx, would);
-    let mut back = super::super::putting_back::undo(ctx, Some(stamp))
+    let mut back = super::super::putting_back::unwound(ctx, stamp)
         .await
         .unwrap_or_default();
     if !off {
@@ -81,7 +81,7 @@ pub(super) async fn reversing(
 }
 
 /// What a reversal leaves standing where `plugin`'s container would not come off.
-pub(super) fn still_running(plugin: &str) -> Left {
+pub(crate) fn still_running(plugin: &str) -> Left {
     Left {
         target: plugin.to_owned(),
         because: "its container could not be taken off the machine, so it may still be \
