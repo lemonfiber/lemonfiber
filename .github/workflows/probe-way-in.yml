@@ -1,0 +1,39 @@
+name: probe-way-in
+on:
+  push:
+    branches: [probe/way-in]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --check
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        with:
+          tool: cargo-nextest
+      - name: Generated
+        run: |
+          cargo run --quiet --locked --example codes -p lemonfiber -- reference > reference/error-codes.md.next && mv reference/error-codes.md.next reference/error-codes.md
+          cargo run --quiet --locked --example contract -p lemonfiber-api
+          git diff --binary -- contract reference > "$RUNNER_TEMP/generated.patch"
+          git diff --stat -- contract reference
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated
+          path: ${{ runner.temp }}/generated.patch
+          retention-days: 3
+      - name: Clippy
+        if: always()
+        run: cargo clippy --all-targets --locked -p lemonfiber-core -p lemonfiber-api -p lemonfiber -- -D warnings
+      - name: Tests
+        if: always()
+        run: cargo nextest run --locked --no-fail-fast --status-level fail --final-status-level fail -p lemonfiber-core -p lemonfiber-api -p lemonfiber
