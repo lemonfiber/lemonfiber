@@ -147,6 +147,7 @@ fn a_restore_that_has_touched_nothing_lists_what_it_would_overwrite() {
             relocation: Some(moved()),
             agreement: "5c3a1d20".to_owned(),
         },
+        data_location: None,
         done: None,
     })
     .text();
@@ -169,6 +170,7 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             relocation: Some(moved()),
             agreement: "5c3a1d20".to_owned(),
         },
+        data_location: None,
         done: Some(Restored {
             scope: Scope::WholeStack,
             from_version: "0.6.0".to_owned(),
@@ -192,6 +194,7 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             relocation: None,
             agreement: "5c3a1d20".to_owned(),
         },
+        data_location: None,
         done: Some(Restored {
             scope: Scope::WholeStack,
             from_version: "0.7.0".to_owned(),
@@ -200,6 +203,40 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
     })
     .text();
     assert!(!said.contains("Re-pointed"), "{said}");
+}
+
+/// The location a restore leaves the settings naming is said before it and after it, with
+/// what to do where it is not there.
+#[test]
+fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
+    let restored = Restored {
+        scope: Scope::WholeStack,
+        from_version: "0.7.0".to_owned(),
+        relocated: None,
+    };
+    for done in [None, Some(restored)] {
+        for (there, words) in [
+            (true, "is /srv/media, which is there."),
+            (false, "lemonfiber config set DATA_ROOT <path>"),
+        ] {
+            let said = restoration(&Restoration {
+                rehearsed: false,
+                would: Preview {
+                    manifest: manifest(),
+                    downgrade: false,
+                    relocation: None,
+                    agreement: "5c3a1d20".to_owned(),
+                },
+                data_location: Some(lemonfiber_core::app::restore::DataLocation {
+                    path: "/srv/media".to_owned(),
+                    there,
+                }),
+                done: done.clone(),
+            })
+            .text();
+            assert!(said.contains(words), "{said}");
+        }
+    }
 }
 
 /// A bundle holding one file, with whatever terms and gaps a test needs.

@@ -812,3 +812,42 @@ async fn a_restore_whose_journal_cannot_be_written_still_revokes_every_device_ke
 }
 
 mod claimed;
+
+/// A restore onto a machine with no data location of its own takes the archive's, says which
+/// and whether it is there, and writes no other over it, whether or not a re-point is
+/// accepted.
+#[tokio::test]
+async fn a_restore_onto_an_empty_machine_takes_the_archives_location_and_says_whether_it_is_there()
+{
+    use crate::ports::filesystem::Presence;
+
+    for (repoint, found) in [
+        (false, Presence::Gone),
+        (true, Presence::Gone),
+        (false, Presence::On(9)),
+        (true, Presence::On(9)),
+    ] {
+        let there = found == Presence::On(9);
+        let dir = scratch(&format!("restore-empty-{repoint}-{there}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(std::fs::create_dir_all(&dir).is_ok());
+        let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
+        let mut ctx = rooted_at(&dir, "", &vault).with_volume(Arc::new(
+            lemonfiber_fixtures::mounted::Drive::settling(vec![found]),
+        ));
+        ctx.settings.data_root = None;
+
+        let said = run(&ctx, &kept(), repoint, &Consent::Standing)
+            .await
+            .map_err(|problem| problem.code);
+
+        let took = Some(super::DataLocation {
+            path: "/srv/media".to_owned(),
+            there,
+        });
+        assert_eq!(said.as_ref().map(|said| &said.data_location), Ok(&took));
+        let relocated = said.map(|said| said.done.map(|done| done.relocated));
+        assert_eq!(relocated, Ok(Some(None)));
+        assert!(!Paths::at(&dir, &dir).env_file().exists());
+    }
+}
