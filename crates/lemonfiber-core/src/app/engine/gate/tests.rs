@@ -9,6 +9,7 @@ use crate::error::Code;
 use crate::stack::compose::Action;
 
 use super::super::holding::tests::holding_back;
+use super::super::registry::GivenUp;
 
 /// Each service of [`holding_back`] the stack holds, with the refusal a chooser that may
 /// not pass its hold meets: owed, held with an owed one, waiting for a value, held beside
@@ -50,7 +51,7 @@ fn every_action_running_a_held_service_by_name_is_refused_for_its_hold_by_every_
         for action in running(service) {
             for chooser in CHOOSERS {
                 let passed = chooser == Chooser::Proving && code == SERVICE_OWED;
-                let refused = gated(&action, &project, chooser, wanting)
+                let refused = gated(&action, &project, chooser, &GivenUp::default(), wanting)
                     .err()
                     .map(|problem| problem.code);
                 assert_eq!(
@@ -81,7 +82,7 @@ fn an_action_naming_nothing_held_or_running_nothing_by_name_passes_for_every_cho
     for action in actions {
         for chooser in CHOOSERS {
             assert!(
-                gated(&action, &project, chooser, wanting).is_ok(),
+                gated(&action, &project, chooser, &GivenUp::default(), wanting).is_ok(),
                 "{action:?} {chooser:?}"
             );
         }
@@ -94,6 +95,7 @@ fn a_refusal_for_a_value_names_what_the_service_waits_for_never_its_value() {
         &Action::Restart(vec!["reader".to_owned()]),
         &holding_back(),
         Chooser::Naming,
+        &GivenUp::default(),
         wanting,
     )
     .err();
@@ -114,6 +116,7 @@ fn a_service_both_owed_and_unfenced_is_refused_for_its_fence_where_its_proof_may
             &Action::Start(vec!["tunnel".to_owned()]),
             &project,
             Chooser::Proving,
+            &GivenUp::default(),
             Vec::new
         )
         .err()
@@ -130,6 +133,7 @@ fn why_a_service_is_held_back_is_said_in_the_words_a_start_naming_it_is_refused_
             &Action::Start(vec![service.to_owned()]),
             &project,
             Chooser::Naming,
+            &GivenUp::default(),
             wanting,
         )
         .err();

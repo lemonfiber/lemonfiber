@@ -38,7 +38,7 @@ pub(super) async fn checked(
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
             fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
-            pull: false,
+            fetching: None,
         },
     )
     .await;
@@ -202,7 +202,7 @@ async fn writing_from_the_adapter_it_names_writes_what_that_adapter_answered() {
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
             fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
-            pull: false,
+            fetching: None,
         },
     )
     .await;

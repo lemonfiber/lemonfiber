@@ -161,6 +161,11 @@ pub enum Unegressed {
 }
 
 impl Unegressed {
+    /// Whether it is for want of what the engine answers a run of the fence's image.
+    pub(crate) const fn unanswered(self) -> bool {
+        matches!(self, Self::Unaddressed)
+    }
+
     /// Why `service` is not started, in words naming it.
     #[must_use]
     pub fn why(self, service: &str) -> String {

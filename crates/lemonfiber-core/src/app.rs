@@ -363,7 +363,7 @@ pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Proble
         // about the run the operator is in the middle of asking for.
         disturbance::said(&command, ctx).await;
     }
-    Box::pin(routed(rehearsal::carried(command, ctx), ctx))
+    Box::pin(routed(rehearsal::carried(command, ctx), &ctx.acting()))
         .await
         .map(|outcome| match (ctx.dry_run, reported) {
             (false, _) => outcome,

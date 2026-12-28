@@ -30,6 +30,7 @@ use crate::stack::Source;
 use crate::validate::{Live, Validator};
 use crate::walkthrough::{Narrator as Stepwise, Unheard};
 
+mod acting;
 mod moment;
 pub(crate) use moment::instant;
 
@@ -157,6 +158,8 @@ pub struct Ctx {
     pub served: Arc<crate::companion::served::Settled>,
     /// The name an accepting reply gave the work this run does, where one did.
     pub job: Option<String>,
+    /// The images the act this run carries out waits for no more, shared by every clone.
+    pub given_up: Arc<super::engine::registry::GivenUp>,
 }
 
 /// A validator proving credentials against the real services, over `http` and over
@@ -237,6 +240,7 @@ impl Ctx {
             early: Arc::new(super::dashboarding::Unheard),
             served: Arc::default(),
             job: None,
+            given_up: Arc::default(),
         }
     }
 
@@ -250,13 +254,6 @@ impl Ctx {
     #[must_use]
     pub fn with_archives(mut self, archives: Archiving) -> Self {
         self.archives = Some(archives);
-        self
-    }
-
-    /// The same context, doing the work an accepting reply named `job`.
-    #[must_use]
-    pub fn as_job(mut self, job: &str) -> Self {
-        self.job = Some(job.to_owned());
         self
     }
 
