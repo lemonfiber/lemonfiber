@@ -229,6 +229,8 @@ async fn only_an_installed_command_that_wakes_on_a_rhythm_says_how_it_wakes() {
 async fn a_job_taken_back_leaves_nothing_it_kept_of_its_wakes() {
     let manager = Fake::with(Manager::Systemd);
     let ctx = recording("forgotten", Arc::clone(&manager));
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    assert!(std::fs::write(env, "").is_ok());
     drop(waking::Waking::begun(&ctx, crate::app::watcher::covering::METRICS).await);
     let at = crate::app::targets::beside_env(&ctx, crate::config::paths::WAKES)
         .unwrap_or_default()

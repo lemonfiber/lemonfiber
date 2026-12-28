@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,8 +18,8 @@ use crate::test_support::{a_context, Holds as _};
 const DOWN: &str = "It was down.";
 const FULL: &str = "It was full.";
 
-/// A machine awake for a hundred seconds, keeping its records in a directory of its own,
-/// whose clock follows the runtime's.
+/// A machine set up and awake for a hundred seconds, keeping its records in a directory of
+/// its own, whose clock follows the runtime's.
 fn machine(named: &str) -> Ctx {
     let scratch = Scratch::new(&format!("waking-{named}"));
     let mut ctx = a_context().build().with_started(Arc::new(Woken {
@@ -27,7 +28,9 @@ fn machine(named: &str) -> Ctx {
         away: Ok(0),
     }));
     ctx.seams.clock = Following::started();
-    ctx.settings.env_file = Some(scratch.join(".env"));
+    let env = scratch.join(".env");
+    assert!(std::fs::write(&env, "").is_ok());
+    ctx.settings.env_file = Some(env);
     ctx.holding(scratch)
 }
 
@@ -160,10 +163,50 @@ async fn settings_that_are_gone_are_not_put_back_empty_by_what_a_job_keeps() {
     assert!(!settings.exists());
 
     assert!(std::fs::create_dir(&settings).is_ok());
+    assert!(std::fs::write(settings.join(".env"), "").is_ok());
     let back = ctx.seconds();
     run.completed(&ctx).await;
     assert_eq!(completed(&ctx), Some(back));
     assert_eq!(kept(&ctx, METRICS).missed, None);
+}
+
+/// A removal that leaves the backups in the directory the settings were in finds nothing of
+/// a job beside them, neither of the one going on nor of one the machine starts again.
+#[tokio::test(start_paused = true)]
+async fn a_job_going_on_after_a_removal_leaves_nothing_beside_what_the_removal_left() {
+    let ctx = machine("removed");
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let settings = env.parent().map(Path::to_path_buf).unwrap_or_default();
+    assert!(std::fs::create_dir(settings.join("backups")).is_ok());
+    let left = || -> Vec<String> {
+        std::fs::read_dir(&settings)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect()
+    };
+    let mut run = Waking::begun(&ctx, METRICS).await;
+    run.completed(&ctx).await;
+    assert_eq!(left().len(), 3, "{:?}", left());
+
+    assert!(std::fs::remove_file(&env).is_ok());
+    run.missed(DOWN);
+    assert_eq!(left(), vec!["backups".to_owned()]);
+
+    drop(Waking::begun(&ctx, METRICS).await);
+    assert_eq!(left(), vec!["backups".to_owned()]);
+}
+
+#[tokio::test]
+async fn a_job_taken_back_leaves_what_another_keeps() {
+    let ctx = machine("beside");
+    drop(Waking::begun(&ctx, METRICS).await);
+    drop(Waking::begun(&ctx, GUARD).await);
+
+    forget(&ctx, METRICS);
+    assert_eq!(kept(&ctx, METRICS), Kept::default());
+    assert!(kept(&ctx, GUARD).started.is_some());
 }
 
 /// What a failure says of this house stays out of what is kept.
