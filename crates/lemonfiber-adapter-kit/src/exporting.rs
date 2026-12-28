@@ -45,7 +45,6 @@ pub type Reading =
     Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Option<String>> + Send>> + Send + Sync>;
 
 /// The route answering `reading` at [`PATH`], for [`crate::Kit::answering`].
-#[must_use]
 pub fn page(reading: Reading) -> Router {
     routed(reading, FRESH, WITHIN)
 }
