@@ -19,7 +19,9 @@
 //! back, is left on them until a start reaches it. A service's
 //! digest takes in that of each service it runs inside the network of, and a container
 //! running inside the network of one that goes goes too, so none is left on a namespace that
-//! went. Where a container cannot be taken away, the start is refused.
+//! went. Each image such a start needs that is not here is fetched before any container is
+//! taken away, so one a registry refuses leaves them all as they are. Where one cannot be
+//! fetched, or a container cannot be taken away, the start is refused.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -27,14 +29,15 @@ use std::path::Path;
 use lemonfiber_ports::docker::{Container, Endpoint, Joining, Lifecycle, ENTRY_LABEL};
 
 use super::super::Ctx;
-use super::handing::{obeyed, Unobeyed};
-use crate::error::codes::stack::CONTAINER_NOT_RENEWED;
-use crate::error::{Problem, Remedy};
+use super::handing::{obeyed, recreated};
+use crate::error::Problem;
 use crate::ports::digest::sha256;
 
 mod again;
+mod fetching;
 mod inside;
 pub(crate) use again::{restarted_by, Act};
+pub(super) use fetching::fetched;
 pub(super) use inside::{placed_inside, Placing};
 pub(crate) use inside::{running_with_insiders, with_running_insiders};
 
@@ -81,8 +84,9 @@ struct Converged {
 ///
 /// # Errors
 ///
-/// Where the containers to be created again could not be taken away, or those of such a fence
-/// could not be created again.
+/// Where an image of those containers, or of another service of `scope`, is not here and could
+/// not be fetched, which leaves every container as it was; and where the containers to be
+/// created again could not be taken away, or those of such a fence could not be created again.
 pub(crate) async fn renewed(
     ctx: &Ctx,
     scope: &[String],
@@ -94,23 +98,21 @@ pub(crate) async fn renewed(
         unreached,
         rebuilt,
     } = converged(ctx, scope, displaced).await;
+    let going = [gone.as_slice(), unreached.as_slice()].concat();
+    if going.is_empty() {
+        return Ok(());
+    }
+    fetched(ctx, &going, scope).await?;
     for guard in &rebuilt {
         ctx.narrator.say(&rebuilding(guard)).await;
     }
     if !gone.is_empty() {
-        obeyed(ctx, &removing(gone.clone()))
-            .await
-            .map_err(|why| unrenewed(&gone, why))?;
+        obeyed(ctx, &gone, &removing(gone.clone())).await?;
     }
     if unreached.is_empty() {
         return Ok(());
     }
-    for command in super::handing::commands(ctx, &unreached) {
-        obeyed(ctx, &command)
-            .await
-            .map_err(|why| unrenewed(&unreached, why))?;
-    }
-    Ok(())
+    recreated(ctx, &unreached).await
 }
 
 /// What is said of `guard`, created again to join a network.
@@ -131,30 +133,6 @@ async fn up(ctx: &Ctx) -> Vec<Container> {
         .into_iter()
         .filter(running)
         .collect()
-}
-
-/// The refusal of a start whose containers `gone` could not be taken away first, or the
-/// registry's own where it kept back an image they run.
-fn unrenewed(gone: &[String], why: Unobeyed) -> Box<Problem> {
-    let said = match why {
-        Unobeyed::Throttled(problem) => return problem,
-        Unobeyed::Said(said) => said,
-    };
-    Box::new(
-        Problem::new(
-            CONTAINER_NOT_RENEWED,
-            format!(
-                "The containers of {} could not be taken away and created again, so nothing \
-                 was started",
-                gone.join(", ")
-            ),
-            "lemonfiber creates these containers again from the project as written, and one \
-             started now would run as it was created, outside its fence or on an image the \
-             project no longer names.",
-            Remedy::new("Check the container engine is running, then start again"),
-        )
-        .with_detail(said),
-    )
 }
 
 /// What a start of `scope`, or of everything, creates again, every other container of the
