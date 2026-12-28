@@ -198,7 +198,7 @@ pub(super) fn offered(would: &Installed) -> Lines {
     let mut lines = Lines::default();
     for (at, offered) in would.offered().enumerate() {
         if at == 0 {
-            lines.spaced("    What only you hold, which it runs without until you give it:");
+            lines.spaced("    What it takes where you give it, and runs without otherwise:");
         }
         lines.put(format!(
             "      {}, for {} — {}",

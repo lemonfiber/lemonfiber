@@ -491,7 +491,7 @@ fn what_an_adapter_runs_without_is_named_with_why_and_the_command_that_gives_it(
         .unwrap_or_default();
     let said = super::super::answering::offered(&would).text();
     assert!(
-        said.contains("What only you hold, which it runs without until you give it:"),
+        said.contains("What it takes where you give it, and runs without otherwise:"),
         "{said}"
     );
     assert!(
@@ -508,12 +508,12 @@ fn what_an_adapter_runs_without_is_named_with_why_and_the_command_that_gives_it(
     let listed = installs(&listing(vec![would])).text();
     assert!(
         listed.contains(
-            "runs without tracker-keys until you give it, with lemonfiber settings secret \
+            "takes      tracker-keys where you give it, with lemonfiber settings secret \
              komga:tracker-keys"
         ),
         "{listed}"
     );
-    assert!(!listed.contains("runs without unhanded"), "{listed}");
+    assert!(!listed.contains("takes      unhanded"), "{listed}");
     assert!(super::super::answering::offered(&recorded("bare", None))
         .text()
         .is_empty());

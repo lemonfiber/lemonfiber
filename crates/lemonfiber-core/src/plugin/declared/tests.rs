@@ -176,25 +176,42 @@ fn a_secret_nothing_waits_for_is_awaited_and_optional_and_a_minted_one_is_neithe
         assert_eq!(declared.awaited().contains("tracker-keys"), !minted);
         assert_eq!(secret(minted).optional(), !minted);
     }
-    for waited in [
-        Secret {
-            captured: true,
-            ..secret(false)
-        },
-        Secret {
-            needed_to_start: true,
-            ..secret(false)
-        },
-        Secret {
-            lapses_s: Some(240),
-            ..secret(false)
-        },
-        Secret {
-            serves: Some("library.curate".to_owned()),
-            ..secret(false)
-        },
+    for (waited, awaited) in [
+        (
+            Secret {
+                captured: true,
+                ..secret(false)
+            },
+            true,
+        ),
+        (
+            Secret {
+                needed_to_start: true,
+                ..secret(false)
+            },
+            true,
+        ),
+        (
+            Secret {
+                lapses_s: Some(240),
+                ..secret(false)
+            },
+            true,
+        ),
+        (
+            Secret {
+                serves: Some("library.curate".to_owned()),
+                ..secret(false)
+            },
+            false,
+        ),
     ] {
         assert!(!waited.optional(), "{waited:?}");
+        let declared = Declaration {
+            secrets: vec![waited],
+            ..Declaration::default()
+        };
+        assert_eq!(declared.awaited().contains("tracker-keys"), awaited);
     }
 }
 
