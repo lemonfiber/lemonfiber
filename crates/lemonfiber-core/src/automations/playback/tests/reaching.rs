@@ -517,3 +517,20 @@ async fn a_wake_with_members_history_off_lets_go_of_who_played_on_every_day() {
     assert!(!plays.is_empty());
     assert!(plays.iter().all(|play| !play.is_members()));
 }
+
+/// A media server that does not answer is the statistics' own news; a record that cannot be
+/// read is a wake that came to nothing, and ends the run.
+#[tokio::test(start_paused = true)]
+async fn the_recorder_keeps_what_each_of_its_wakes_came_to() {
+    let (_project, ctx) = reporting("playback-wakes", playing());
+    let ran = tokio::time::timeout(WAKE / 2, counted(&ctx, PlaybackStatsAction::Record)).await;
+    assert!(ran.is_err(), "the recorder goes on");
+    assert_eq!(crate::test_support::woke(&ctx, "playback"), (true, None));
+
+    let (_project, broken) = reporting("playback-wakes-broken", playing());
+    let at = record::at(&broken).map(|directory| directory.join(RECORDER));
+    assert!(at.is_some_and(|at| std::fs::create_dir_all(at).is_ok()));
+    assert!(counted(&broken, PlaybackStatsAction::Record).await.is_err());
+    let (completed, why) = crate::test_support::woke(&broken, "playback");
+    assert!(!completed && why.is_some());
+}

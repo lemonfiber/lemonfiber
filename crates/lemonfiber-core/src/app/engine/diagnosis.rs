@@ -412,6 +412,8 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
             ctx.stamp(),
         )),
         Box::new(crate::app::scheduled::checked(ctx)),
+        Box::new(crate::doctor::waking::WakingCheck::new(ctx.clone())),
+        Box::new(crate::doctor::waking::ReturnCheck::new(ctx.clone())),
         Box::new(owned),
         Box::new(gate),
         Box::new(decline),

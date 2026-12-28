@@ -353,6 +353,12 @@ fn a_restore_to_a_different_data_root_is_offered_a_re_point() {
 }
 
 #[test]
+fn a_machine_with_no_data_root_keeps_the_archives_own() {
+    let manifest = manifest_of("0.3.0", SCHEMA);
+    assert_eq!(relocation(&manifest, Path::new("")), None);
+}
+
+#[test]
 fn a_trailing_slash_on_the_data_root_is_not_a_relocation() {
     // The same place spelled with a trailing separator is the same root, and
     // must not raise a re-point the operator then has to wave away.

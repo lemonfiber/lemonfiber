@@ -3189,6 +3189,26 @@
       "Changed": {
         "description": "What one run of this command did to the machine.",
         "properties": {
+          "forms": {
+            "description": "The forms the guard on the data location guards from now on; none for every other\ncommand, and where it was taken back.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "forms_before": {
+            "description": "The forms it guarded before, where it was installed already.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "installed": {
             "description": "Whether it installed it, rather than took it back.",
             "type": "boolean"
@@ -5388,6 +5408,24 @@
             "type": "object"
           }
         ]
+      },
+      "DataLocation": {
+        "description": "The data location restored settings name.",
+        "properties": {
+          "path": {
+            "description": "Where it is.",
+            "type": "string"
+          },
+          "there": {
+            "description": "Whether it is there on this machine now.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "there"
+        ],
+        "type": "object"
       },
       "DecisionKey": {
         "description": "The setting an answer setup writes is held in.",
@@ -8683,6 +8721,16 @@
               "null"
             ]
           },
+          "forms": {
+            "description": "The forms the installed guard on the data location guards; none for every other\ncommand, and where the guard is not installed.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "guarantees": {
             "description": "What it does for as long as it runs, in one sentence.",
             "type": "string"
@@ -8715,13 +8763,89 @@
           "standing": {
             "$ref": "#/components/schemas/Hosting",
             "description": "What stands between it and the machine."
+          },
+          "takes_forms": {
+            "description": "Whether it is installed with the forms it is to watch over, whether or not it is\ninstalled now.",
+            "type": "boolean"
+          },
+          "wakes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HostedWakes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it wakes, for an installed command that wakes on a rhythm."
           }
         },
         "required": [
           "name",
           "guarantees",
           "command",
-          "standing"
+          "standing",
+          "takes_forms"
+        ],
+        "type": "object"
+      },
+      "HostedWakes": {
+        "description": "How an installed command that wakes on a rhythm has been waking.",
+        "properties": {
+          "every_s": {
+            "description": "The seconds between its wakes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "grace_s": {
+            "description": "The seconds past them this machine is awake before it is late.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "last_completed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last completed a wake, in seconds since the Unix epoch and to within five\nminutes, where it ever has."
+          },
+          "missed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissedWake"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its last wake that came to nothing, where none completed since."
+          },
+          "started": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the run going on now began, in seconds since the Unix epoch, where it kept that."
+          },
+          "state": {
+            "$ref": "#/components/schemas/WakesState",
+            "description": "Whether it wakes on time."
+          }
+        },
+        "required": [
+          "every_s",
+          "grace_s",
+          "state"
         ],
         "type": "object"
       },
@@ -11921,6 +12045,24 @@
           "scope",
           "purpose",
           "secret"
+        ],
+        "type": "object"
+      },
+      "MissedWake": {
+        "description": "A wake that came to nothing.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it did, in seconds since the Unix epoch."
+          },
+          "why": {
+            "description": "Why, in the stack's words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "why"
         ],
         "type": "object"
       },
@@ -19771,6 +19913,17 @@
       "Restoration": {
         "description": "What a restore said: what it would overwrite, and whether it did.\n\nThe listing is present either way, and that is the point of the shape. It is not\na separate request a surface may or may not make — it is the half of a restore\nthat happens before anything is overwritten, so every answer carries it and an\nanswer that overwrote nothing is one whose `done` is absent.",
         "properties": {
+          "data_location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataLocation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The data location the restored settings name, and whether it is there. Absent where\nthe archive holds no settings or names none."
+          },
           "done": {
             "anyOf": [
               {
@@ -28639,6 +28792,26 @@
           "sent"
         ],
         "type": "object"
+      },
+      "WakesState": {
+        "description": "Whether a hosted command wakes on time.",
+        "oneOf": [
+          {
+            "const": "on-time",
+            "description": "It completed a wake, or started, no longer ago than its rhythm and its grace.",
+            "type": "string"
+          },
+          {
+            "const": "late",
+            "description": "This machine has been awake for longer than that since either.",
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "It cannot be told.",
+            "type": "string"
+          }
+        ]
       },
       "WalkthroughReport": {
         "description": "What a first-content walkthrough did — the whole of it, narrated line by line as it\nhappened and gathered here so the ending can be rendered, serialised and exited on.",

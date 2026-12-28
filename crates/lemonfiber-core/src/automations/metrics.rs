@@ -8,6 +8,8 @@ use std::time::Duration;
 
 use lemonfiber_metrics::day::Day;
 
+use crate::app::ctx::Wakes;
+use crate::app::hosting::waking::reason;
 use crate::app::{Ctx, Hostable, Outcome};
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -31,7 +33,7 @@ mod tests;
 use targets::{Target, Targets};
 
 /// How long the scraper waits between scrapes.
-const WAKE: Duration = Duration::from_secs(30);
+pub(crate) const WAKE: Duration = Duration::from_secs(30);
 
 /// How many scrape intervals may pass with no sample before the pipeline is stale.
 const STALE_AFTER: u64 = 2;
@@ -210,12 +212,14 @@ async fn proved(ctx: &Ctx) -> Result<(), Box<Problem>> {
 }
 
 /// Scrape for as long as the command runs: a wake every [`WAKE`], what each reads kept
-/// only while this scraper holds the store, which it tries to take at each wake.
+/// only while this scraper holds the store, which it tries to take at each wake. While
+/// another holds it, that one keeps what the wakes come to, and this one says nothing.
 async fn scraping_on(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     let store = store::at(ctx);
     let mut held = None;
     let mut open = store::Open::default();
     let mut last = None;
+    let mut wakes = Wakes::of(ctx, crate::app::watcher::covering::METRICS).await;
     loop {
         rested(last).await;
         last = Some(tokio::time::Instant::now());
@@ -223,9 +227,21 @@ async fn scraping_on(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
             held = store.as_deref().and_then(store::held);
         }
         let kept = store.as_deref().filter(|_| held.is_some());
-        woken(ctx, kept, &mut open).await;
+        let Some(now) = wakes.next().await else {
+            continue;
+        };
+        let why = woken(&now, kept, &mut open).await;
+        if kept.is_some() || !store.as_deref().is_some_and(store::writable) {
+            wakes.came_to(&now, why).await;
+        }
     }
 }
+
+/// Why a wake came to nothing where the store cannot be written.
+const UNWRITABLE: &str = "What it reads cannot be kept: the metrics store cannot be written.";
+
+/// Why a wake came to nothing where part of what it read was not kept.
+const LOST: &str = "Not everything it read could be kept in the metrics store.";
 
 /// Wait out what is left of a [`WAKE`] since the wake that began at `last`; not at all before
 /// the first.
@@ -238,8 +254,14 @@ async fn rested(last: Option<tokio::time::Instant>) {
 /// One wake: every target scraped at once and, where there is a store `kept` to, what each
 /// read appended to its day's file, why each that failed did kept, and every day older than
 /// the days kept deleted.
-async fn woken(ctx: &Ctx, kept: Option<&Path>, open: &mut store::Open) {
-    let targets = targets::of(ctx).unwrap_or_default();
+///
+/// Answers why it came to nothing where it did: a target that does not answer is no such
+/// reason, since what it failed by is kept for the reading to say.
+async fn woken(ctx: &Ctx, kept: Option<&Path>, open: &mut store::Open) -> Option<&'static str> {
+    let (targets, mut why) = match targets::of(ctx) {
+        Ok(targets) => (targets, None),
+        Err(problem) => (Targets::default(), Some(reason(&problem))),
+    };
     let at = ctx.seams.clock.now();
     let now = Instant::of(at);
     let at_ms = milliseconds(at);
@@ -254,7 +276,12 @@ async fn woken(ctx: &Ctx, kept: Option<&Path>, open: &mut store::Open) {
         let mut failed = BTreeMap::new();
         let mut counters = store::counters(store);
         for (target, scraped) in targets.scraped.iter().zip(scrapes) {
-            let _ = open.append(store, &target.service, today, at_ms, &scraped.samples);
+            if open
+                .append(store, &target.service, today, at_ms, &scraped.samples)
+                .is_err()
+            {
+                why = Some(LOST);
+            }
             if let Some(why) = scraped.failed {
                 failed.insert(target.service.clone(), why);
             }
@@ -270,8 +297,9 @@ async fn woken(ctx: &Ctx, kept: Option<&Path>, open: &mut store::Open) {
             let _ = dashboards::write(&directory, store, &generated, false);
         }
         store::forget_older(store, today, crate::settings::metrics_keep_days(ctx));
+        return why;
     }
-    crate::app::watcher::checking::checked_in(ctx, crate::app::watcher::covering::METRICS).await;
+    Some(why.unwrap_or(UNWRITABLE))
 }
 
 /// `at` in milliseconds since the epoch, or before it where negative.
