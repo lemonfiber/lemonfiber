@@ -2,6 +2,7 @@
 
 use super::refusals::{corrupt, left_behind, not_restored, unsafe_entry, unstaged};
 use super::reviving::{amended, Landed};
+use super::settled::Settled;
 use super::{forgetting, Report};
 use crate::archive::Fault;
 use crate::error::Problem;
@@ -38,7 +39,10 @@ impl Refused {
     pub(super) fn overwriting(problem: Box<Problem>, report: &Report) -> Self {
         let landed = Ok(Landed {
             claims: report.claims_revoked.clone(),
-            reseeding: report.reseeding,
+            settled: Settled {
+                keys: report.core_keys.clone(),
+                unread: report.core_keys_unread.clone(),
+            },
             ..Landed::default()
         });
         Self {

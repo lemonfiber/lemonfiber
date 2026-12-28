@@ -1,6 +1,7 @@
 //! Services let reach lemonfiber from behind their fence, on a terminal: which may, which wait,
 //! and what letting them or stopping them came to.
 
+use lemonfiber_core::app::restore::{Became, CoreKeySettled};
 use lemonfiber_core::credential::{
     CoreKey, CoreReached, Given, GrantState, Granted, Opens, Renewed, Revoked,
 };
@@ -184,6 +185,38 @@ fn dropped(key: &CoreKey) -> Lines {
         "The old key of {} opens nothing any more.",
         plain(&key.service)
     ));
+    lines.extend(until(key));
+    lines
+}
+
+/// What a restore did to a key lemonfiber made a service, and what the service needs now.
+pub(crate) fn settled(settled: &CoreKeySettled) -> Lines {
+    let key = &settled.key;
+    let service = plain(&key.service);
+    let mut lines = Lines::default();
+    match settled.became {
+        Became::Dropped => return dropped(key),
+        Became::Replaced => lines.spaced(format!(
+            "{service} came back without the key lemonfiber answers to, which was made after the \
+             backup, so what it holds opens nothing."
+        )),
+        Became::Untold => lines.spaced(format!(
+            "The key {service} came back with may have been replaced since the backup, and then \
+             opens nothing{}.",
+            settled
+                .why
+                .as_deref()
+                .map(|why| format!(": {}", plain(why)))
+                .unwrap_or_default()
+        )),
+    }
+    lines.extend(until(key));
+    lines
+}
+
+/// What the service of `key` cannot do until it has a new one, and what gives it one.
+fn until(key: &CoreKey) -> Lines {
+    let mut lines = Lines::default();
     let Some(plugin) = &key.plugin else {
         lines.put("  Nothing installed here brings it, so it gets no new one.");
         return lines;

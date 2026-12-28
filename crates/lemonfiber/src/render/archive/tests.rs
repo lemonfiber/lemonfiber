@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use lemonfiber_core::app::archives::Listing;
+use lemonfiber_core::app::restore::Became;
 use lemonfiber_core::app::restore::{Preview, Report as Restored, Restoration};
 use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::backup::run::Report as Capture;
@@ -200,7 +201,8 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             relocated: Some(moved()),
             keys_again: Vec::new(),
             claims_revoked: Vec::new(),
-            reseeding: false,
+            core_keys: Vec::new(),
+            core_keys_unread: None,
         }),
     })
     .text();
@@ -227,7 +229,8 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             relocated: None,
             keys_again: Vec::new(),
             claims_revoked: Vec::new(),
-            reseeding: false,
+            core_keys: Vec::new(),
+            core_keys_unread: None,
         }),
     })
     .text();
@@ -244,7 +247,8 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
         relocated: None,
         keys_again: Vec::new(),
         claims_revoked: Vec::new(),
-        reseeding: false,
+        core_keys: Vec::new(),
+        core_keys_unread: None,
     };
     for done in [None, Some(restored)] {
         for (there, words) in [
@@ -405,6 +409,21 @@ fn an_archive_answer_is_said_through_its_own_lines_and_nothing_else_is() {
     .is_empty());
 }
 
+/// A key lemonfiber made a service, which `became` of a restore.
+fn settled(became: Became) -> lemonfiber_core::app::restore::CoreKeySettled {
+    lemonfiber_core::app::restore::CoreKeySettled {
+        key: lemonfiber_core::credential::CoreKey {
+            plugin: Some("sonarr".to_owned()),
+            service: "sonarr-adapter".to_owned(),
+            opens: lemonfiber_core::credential::Opens::Events,
+            renewed: lemonfiber_core::credential::Renewed::Seed,
+            revoke: "lemonfiber credentials revoke sonarr core".to_owned(),
+        },
+        became,
+        why: (became == Became::Untold).then(|| "it keeps it itself".to_owned()),
+    }
+}
+
 #[test]
 fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
     let said = restoration(&Restoration {
@@ -425,13 +444,25 @@ fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
                 revoke: "lemonfiber key revoke ha".to_owned(),
             }],
             claims_revoked: vec!["mcp".to_owned()],
-            reseeding: true,
+            core_keys: [Became::Dropped, Became::Replaced, Became::Untold]
+                .into_iter()
+                .map(settled)
+                .collect(),
+            core_keys_unread: Some("a file of keys is damaged".to_owned()),
         }),
     })
     .text();
-    assert!(
-        said.contains("until lemonfiber seed makes them new ones"),
-        "{said}"
+    for words in [
+        "The old key of sonarr-adapter opens nothing any more",
+        "sonarr-adapter came back without the key lemonfiber answers to",
+        "may have been replaced since the backup, and then opens nothing: it keeps it itself",
+        "cannot all be told: a file of keys is damaged",
+    ] {
+        assert!(said.contains(words), "{words}: {said}");
+    }
+    assert_eq!(
+        said.matches("lemonfiber seed gives it a new one").count(),
+        3
     );
     assert!(
         said.contains("ha; lemonfiber key revoke ha revokes it"),

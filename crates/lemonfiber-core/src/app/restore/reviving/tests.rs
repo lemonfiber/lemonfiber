@@ -5,8 +5,10 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::{amended, Landed, Standing};
 use crate::app::restore::refused::Refused;
+use crate::app::restore::settled::{Became, CoreKeySettled, Settled};
 use crate::app::Ctx;
 use crate::config::paths::{METRICS_RENDERER, NOTIFY_EVENTS};
+use crate::credential::{CoreKey, Opens, Renewed};
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::journal::Kind;
@@ -244,7 +246,6 @@ async fn a_claim_the_backup_holds_uncollected_comes_back_revoked() {
 async fn the_cores_own_keys_come_back_from_neither_the_backup_nor_today() {
     let restoring = restoring("reviving-core", Some(Vec::new()), Some(Vec::new()));
     assert_eq!(of_the_core(&restoring.copy), Some(2));
-    assert!(std::fs::write(restoring.copy.join(METRICS_RENDERER), "{").is_ok());
     let lock = restoring.copy.join(format!("{FILE}.lock"));
     assert!(std::fs::write(&lock, "").is_ok());
     let standing = restoring.standing().await;
@@ -254,7 +255,7 @@ async fn the_cores_own_keys_come_back_from_neither_the_backup_nor_today() {
     assert!(!lock.exists(), "a file a hold is taken on was put back");
 
     let landed = restoring.landed(&standing).await;
-    assert!(landed.is_ok_and(|landed| landed.reseeding && landed.again.is_empty()));
+    assert!(landed.is_ok_and(|landed| landed.settled.keys.len() == 2 && landed.again.is_empty()));
     assert_eq!(of_the_core(&restoring.config), Some(0));
     assert!(restoring.config.join(format!("{FILE}.lock")).exists());
 }
@@ -339,7 +340,9 @@ async fn a_machine_with_no_configuration_yet_has_no_key_to_hold() {
     let ctx = a_context().build();
     let landed = standing.landed(&ctx, &dir.join("journal")).await;
 
-    assert!(landed.is_ok_and(|landed| !landed.reseeding && landed.again.is_empty()));
+    assert!(
+        landed.is_ok_and(|landed| landed.settled == Settled::default() && landed.again.is_empty())
+    );
     assert!(!config.exists());
 }
 
@@ -387,7 +390,7 @@ async fn nothing_is_said_to_be_dropped_where_no_service_had_a_key() {
 
     let landed = restoring.landed(&standing).await;
 
-    assert!(landed.is_ok_and(|landed| !landed.reseeding));
+    assert!(landed.is_ok_and(|landed| landed.settled == Settled::default()));
 }
 
 #[tokio::test]
@@ -438,16 +441,90 @@ fn a_restore_that_failed_part_way_says_what_became_of_the_keys() {
 
     let dropped = detail(Ok(Landed {
         claims: vec!["ha".to_owned()],
-        reseeding: true,
+        settled: Settled {
+            keys: vec![CoreKeySettled {
+                key: CoreKey {
+                    plugin: Some("sonarr".to_owned()),
+                    service: "sonarr-adapter".to_owned(),
+                    opens: Opens::Events,
+                    renewed: Renewed::Seed,
+                    revoke: String::new(),
+                },
+                became: Became::Dropped,
+                why: None,
+            }],
+            unread: Some("damaged".to_owned()),
+        },
         ..Landed::default()
     }));
     assert!(
         dropped.starts_with("disk full; ")
-            && dropped.contains("lemonfiber seed makes new ones")
+            && dropped
+                .contains("sonarr-adapter was dropped, so it cannot tell lemonfiber what happened")
+            && dropped.contains("lemonfiber seed gives it one")
+            && dropped.contains("cannot all be told: damaged")
             && dropped.contains("mint new ones: ha"),
         "{dropped}"
     );
     let unsettled = detail(Err(problem()));
     assert!(unsettled.contains("may work again"), "{unsettled}");
     assert_eq!(detail(Ok(Landed::default())), "disk full");
+}
+
+#[tokio::test]
+async fn a_key_dropped_is_told_by_what_was_put_back_and_not_by_what_stood() {
+    let restoring = restoring("reviving-told", None, None);
+    let mut register = crate::plugin::Register::empty();
+    let mut adapter = crate::test_support::a_placed("sonarr-adapter", &[], Some(8080));
+    adapter.speaks = vec!["library.curate@1".to_owned()];
+    let plugin = crate::test_support::an_installed("sonarr", vec![adapter]);
+    assert!(register.record(plugin).is_ok());
+    let text = register.to_json().unwrap_or_default();
+    assert!(std::fs::write(restoring.copy.join(crate::config::paths::PLUGINS), text).is_ok());
+    let standing = restoring.standing().await;
+    assert!(restoring.staged(&standing).is_ok());
+    restoring.committed();
+
+    let landed = restoring.landed(&standing).await.unwrap_or_default();
+
+    let told: Vec<(&str, Option<&str>, Renewed)> = landed
+        .settled
+        .keys
+        .iter()
+        .map(|one| {
+            (
+                one.key.service.as_str(),
+                one.key.plugin.as_deref(),
+                one.key.renewed,
+            )
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("grafana-adapter", None, Renewed::Nothing),
+            ("sonarr-adapter", Some("sonarr"), Renewed::Seed)
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_file_of_the_cores_keys_that_does_not_read_is_said_with_why() {
+    let restoring = restoring("reviving-core-unread", None, None);
+    assert!(std::fs::write(restoring.copy.join(METRICS_RENDERER), "{").is_ok());
+    let standing = restoring.standing().await;
+    assert!(restoring.staged(&standing).is_ok());
+
+    let landed = restoring.landed(&standing).await.unwrap_or_default();
+
+    assert_eq!(of_the_core(&restoring.copy), Some(0));
+    assert!(
+        landed
+            .settled
+            .unread
+            .as_ref()
+            .is_some_and(|why| why.contains(METRICS_RENDERER)),
+        "{:?}",
+        landed.settled
+    );
 }

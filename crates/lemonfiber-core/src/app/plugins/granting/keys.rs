@@ -26,16 +26,11 @@ pub(crate) fn held(ctx: &Ctx, stack: &Manifest, installed: &[Installed]) -> Core
     let mut unread = Vec::new();
     for (services, opens) in files {
         match services {
-            Ok(services) => held.extend(services.into_iter().map(|service| {
-                let plugin = bringing(installed, &service);
-                CoreKey {
-                    renewed: renewing.of_service(plugin, &service),
-                    revoke: crate::plugin::revoke_command(plugin.unwrap_or(&service), CORE),
-                    plugin: plugin.map(str::to_owned),
-                    service,
-                    opens,
-                }
-            })),
+            Ok(services) => held.extend(
+                services
+                    .into_iter()
+                    .map(|service| renewing.key(installed, service, opens)),
+            ),
             Err(failure) => {
                 let problem = failure.problem();
                 unread.extend(
@@ -73,6 +68,18 @@ impl Renewing {
         }
     }
 
+    /// The key of `service`, one of `installed`'s where one brings it, which opens `opens`.
+    fn key(&self, installed: &[Installed], service: String, opens: Opens) -> CoreKey {
+        let plugin = bringing(installed, &service);
+        CoreKey {
+            renewed: self.of_service(plugin, &service),
+            revoke: crate::plugin::revoke_command(plugin.unwrap_or(&service), CORE),
+            plugin: plugin.map(str::to_owned),
+            service,
+            opens,
+        }
+    }
+
     /// What makes `service`, which `plugin` brings, one.
     fn of_service(&self, plugin: Option<&str>, service: &str) -> Renewed {
         if plugin.is_none() || self.unmanaged.contains(service) {
@@ -83,6 +90,27 @@ impl Renewing {
             Renewed::Seed
         }
     }
+}
+
+/// The key of each of `services`, by what it opens, as the settings and the record of what is
+/// installed stand now.
+///
+/// # Errors
+///
+/// Where either cannot be read.
+pub(crate) async fn standing(
+    ctx: &Ctx,
+    services: impl IntoIterator<Item = (String, Opens)> + Send,
+) -> Result<Vec<CoreKey>, Box<Problem>> {
+    let ctx = ctx.as_it_stands(false).await?;
+    let stack = crate::app::plugins::writing::stack_manifest(&ctx)?;
+    let register = crate::app::plugins::read(&ctx)?;
+    let installed = register.installed();
+    let renewing = Renewing::of(&ctx, &stack, installed);
+    Ok(services
+        .into_iter()
+        .map(|(service, opens)| renewing.key(installed, service, opens))
+        .collect())
 }
 
 /// The plugin of `installed` that brings `service`.
@@ -168,7 +196,7 @@ fn cured(ctx: &Ctx, plugin: &str, service: &str) -> String {
 }
 
 /// What `problem` says happened, with its detail.
-fn said(problem: Problem) -> String {
+pub(crate) fn said(problem: Problem) -> String {
     [Some(problem.summary), problem.detail]
         .into_iter()
         .flatten()
@@ -188,7 +216,7 @@ pub(crate) fn ended(ctx: &Ctx, services: &[&str]) -> Result<(), Failure> {
 }
 
 /// A service and what a key of it opens.
-type Keyed<'a> = (&'a str, Opens);
+pub(crate) type Keyed<'a> = (&'a str, Opens);
 
 /// Stop each of `keys`, every one of them `plugin`'s.
 ///
@@ -224,7 +252,7 @@ pub(crate) fn dropped(
 
 /// Each service of `one` the core mints a key for, with what it opens: telling the core what
 /// happened, or reading its numbers.
-fn asking(one: &Installed) -> Vec<Keyed<'_>> {
+pub(crate) fn asking(one: &Installed) -> Vec<Keyed<'_>> {
     let mut asking = Vec::new();
     for placed in &one.services {
         let service = placed.service.as_str();

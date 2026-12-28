@@ -35,11 +35,13 @@ mod naming;
 mod refusals;
 mod refused;
 mod reviving;
+mod settled;
 
 use crate::error::codes::restore::STILL_RUNNING;
 pub use consent::Consent;
 pub use location::DataLocation;
 pub use reviving::Again;
+pub use settled::{Became, CoreKeySettled};
 
 use refusals::{
     corrupt, incompatible, needs_repoint, not_kept_here, not_ours, not_repointed, nowhere, too_new,
@@ -85,9 +87,13 @@ pub struct Report {
     /// Each claim the backup held uncollected, by name: the restore revoked it, since it may have
     /// been collected since, and its program needs a new one where it has no key.
     pub claims_revoked: Vec<String>,
-    /// Whether the keys the core made its services were dropped, so none tells it what happened
-    /// and its numbers are not drawn until a seed makes them others.
-    pub reseeding: bool,
+    /// What became of the keys the core made its services: each dropped where lemonfiber's own
+    /// configuration was put back, and each a service restored alone came back with that was
+    /// replaced since, or of which that cannot be told.
+    pub core_keys: Vec<CoreKeySettled>,
+    /// Why `core_keys` may leave some out, where it may.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core_keys_unread: Option<String>,
 }
 
 /// Which archive a restore is from.
@@ -502,9 +508,13 @@ async fn restored(
     let reviving::Landed {
         again,
         claims,
-        reseeding,
+        settled,
         ..
     } = Refused::settled(landed)?;
+    let settled = match &preview.manifest.scope {
+        Scope::Service { name } => settled::Settled::replaced(ctx, name).await,
+        Scope::WholeStack | Scope::Existing { .. } => settled,
+    };
 
     let Preview {
         manifest,
@@ -517,7 +527,8 @@ async fn restored(
         relocated: relocation,
         keys_again: again,
         claims_revoked: claims,
-        reseeding,
+        core_keys: settled.keys,
+        core_keys_unread: settled.unread,
     })
 }
 

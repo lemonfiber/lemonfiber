@@ -1,15 +1,19 @@
 //! What a restore does with the keys a backup would bring back: none that was taken away since
 //! opens anything after it.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::Serialize;
 
+use super::settled::Settled;
+use crate::app::plugins::granting::keys::said;
 use crate::app::Ctx;
 use crate::archive::{Fault, Ready};
 use crate::config::paths::Paths;
 use crate::config::store::Failure;
+use crate::credential::Opens;
 use crate::error::{Diagnose as _, Problem};
 use crate::instant::Instant;
 use crate::keys::{Held, Kept, Record, Unkept, FILE};
@@ -78,8 +82,27 @@ struct Came {
     again: Vec<Record>,
     /// Each claim the backup held uncollected.
     claims: Vec<Record>,
-    /// Whether the core had made a service a key that was dropped, or it cannot be told.
-    keyed: bool,
+    /// Each service whose key the core dropped, by what it opened.
+    dropped: BTreeSet<(String, Opens)>,
+    /// Why a file of those keys could not be read.
+    unread: Vec<String>,
+}
+
+impl Came {
+    /// Note each service whose key the file `at` one of `door`'s holds, or why it cannot be told.
+    fn reading(&mut self, door: &Door, dir: &Path) {
+        match (door.keyed)(&dir.join(door.file)) {
+            Ok(keyed) => self
+                .dropped
+                .extend(keyed.into_keys().map(|service| (service, door.opens))),
+            Err(failure) => {
+                let why = said(failure.problem());
+                if !self.unread.contains(&why) {
+                    self.unread.push(why);
+                }
+            }
+        }
+    }
 }
 
 impl Standing {
@@ -103,18 +126,17 @@ impl Standing {
         } else {
             Some(Kept::at(&path).map_err(refused)?)
         };
+        let mut came = Came::default();
+        for door in &DOORS {
+            came.reading(door, config);
+        }
         Ok(Self {
             _held: held,
             correcting: Arc::new(Correcting {
                 config: config.to_path_buf(),
                 today,
                 now,
-                came: Mutex::new(Came {
-                    keyed: EMPTYING
-                        .iter()
-                        .any(|(name, keyed, _)| keyed(&config.join(name))),
-                    ..Came::default()
-                }),
+                came: Mutex::new(came),
             }),
         })
     }
@@ -152,7 +174,7 @@ impl Standing {
         Ok(Landed {
             again,
             claims: came.claims.into_iter().map(|record| record.name).collect(),
-            reseeding: came.keyed,
+            settled: Settled::dropped(ctx, came.dropped.into_iter().collect(), came.unread).await,
             unjournaled,
         })
     }
@@ -165,8 +187,8 @@ pub(super) struct Landed {
     pub(super) again: Vec<Again>,
     /// Each claim the backup held uncollected, which the restore revoked, by name.
     pub(super) claims: Vec<String>,
-    /// Whether the services' own keys were dropped, which only a seed makes again.
-    pub(super) reseeding: bool,
+    /// What became of the keys the core made its services.
+    pub(super) settled: Settled,
     /// Why the journal does not name what the restore revoked, where it could not be written.
     pub(super) unjournaled: Option<Box<Problem>>,
 }
@@ -177,36 +199,30 @@ pub(super) fn amended(
     mut problem: Box<Problem>,
     landed: &Result<Landed, Box<Problem>>,
 ) -> Box<Problem> {
-    let mut said: Vec<String> = problem.detail.take().into_iter().collect();
+    let mut saying: Vec<String> = problem.detail.take().into_iter().collect();
     match landed {
-        Err(why) => said.push(format!("{UNSETTLED}: {}", why.summary)),
+        Err(why) => saying.push(format!("{UNSETTLED}: {}", why.summary)),
         Ok(landed) => {
-            if landed.reseeding {
-                said.push(DROPPED.to_owned());
-            }
+            saying.extend(landed.settled.said());
             if !landed.claims.is_empty() {
-                said.push(format!(
+                saying.push(format!(
                     "claims waiting to be collected were revoked, so mint new ones: {}",
                     landed.claims.join(", ")
                 ));
             }
             if let Some(why) = &landed.unjournaled {
-                said.push(format!(
+                saying.push(format!(
                     "the journal does not name the keys this restore revoked: {}",
                     why.summary
                 ));
             }
         }
     }
-    if !said.is_empty() {
-        problem.detail = Some(said.join("; "));
+    if !saying.is_empty() {
+        problem.detail = Some(saying.join("; "));
     }
     problem
 }
-
-/// What is said where the services' own keys went though the restore did not land.
-const DROPPED: &str = "the keys lemonfiber made for its services were dropped all the same, and \
-                       lemonfiber seed makes new ones";
 
 /// What is said where it cannot be told that every key taken away stays so.
 const UNSETTLED: &str = "a key that was revoked or dropped before the restore may work again";
@@ -243,12 +259,11 @@ impl Correcting {
                 came.claims.extend(revived.claims);
             });
         }
-        for (name, keyed, emptied) in EMPTYING {
-            let there = |dir: &Path| !matches!(dir.join(name).try_exists(), Ok(false));
+        for door in &DOORS {
+            let there = |dir: &Path| !matches!(dir.join(door.file).try_exists(), Ok(false));
             if there(dir) || there(&self.config) {
-                let held = keyed(&dir.join(name));
-                emptied(&dir.join(name)).map_err(Unkept::NotWritten)?;
-                self.noted(|came| came.keyed |= held);
+                self.noted(|came| came.reading(door, dir));
+                (door.emptied)(&dir.join(door.file)).map_err(Unkept::NotWritten)?;
             }
         }
         Ok(())
@@ -268,26 +283,32 @@ impl Correcting {
     }
 }
 
-/// A file of the keys the core makes its services: its name, whether it holds one, and what
-/// empties it.
-type Emptying = (
-    &'static str,
-    fn(&Path) -> bool,
-    fn(&Path) -> Result<(), Failure>,
-);
+/// A file of the keys the core makes its services.
+struct Door {
+    /// What it is called.
+    file: &'static str,
+    /// What its keys open.
+    opens: Opens,
+    /// The services it holds one of.
+    keyed: fn(&Path) -> Result<BTreeMap<String, String>, Failure>,
+    /// What empties it.
+    emptied: fn(&Path) -> Result<(), Failure>,
+}
 
 /// Each file of the keys the core makes its services.
-const EMPTYING: [Emptying; 2] = [
-    (
-        crate::config::paths::NOTIFY_EVENTS,
-        crate::notify::events::keyed_at,
-        crate::notify::events::emptied,
-    ),
-    (
-        crate::config::paths::METRICS_RENDERER,
-        crate::automations::renderer_keyed_at,
-        crate::automations::renderer_emptied,
-    ),
+const DOORS: [Door; 2] = [
+    Door {
+        file: crate::config::paths::NOTIFY_EVENTS,
+        opens: Opens::Events,
+        keyed: crate::notify::events::keyed_at,
+        emptied: crate::notify::events::emptied,
+    },
+    Door {
+        file: crate::config::paths::METRICS_RENDERER,
+        opens: Opens::Metrics,
+        keyed: crate::automations::renderer_keyed_at,
+        emptied: crate::automations::renderer_emptied,
+    },
 ];
 
 /// Take every file a hold is taken on out of `copy`: one of today's is held open while the

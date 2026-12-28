@@ -147,11 +147,14 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
 /// What a restore did with the keys the backup held.
 fn keyed(done: &Restored) -> Lines {
     let mut lines = Lines::default();
-    if done.reseeding {
-        lines.put(
-            "The keys lemonfiber made for its services were dropped: none of them tells it what \
-             happened, and its numbers are not drawn, until lemonfiber seed makes them new ones.",
-        );
+    for settled in &done.core_keys {
+        lines.extend(super::credentials::reaching::settled(settled));
+    }
+    if let Some(why) = &done.core_keys_unread {
+        lines.put(format!(
+            "Which services were left without a key lemonfiber answers to cannot all be told: {}",
+            plain(why)
+        ));
     }
     if !done.claims_revoked.is_empty() {
         lines.put(format!(
