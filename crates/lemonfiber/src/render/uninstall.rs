@@ -163,16 +163,23 @@ fn became(removal: &Removal) -> Lines {
         Removal::Confirmed => {
             lines.spaced("Agreed to, and nothing was removed: this was a rehearsal.");
         }
-        Removal::Complete { gone, credentials } => {
+        Removal::Complete {
+            gone,
+            credentials,
+            not_backed_up,
+        } => {
             lines.extend(went(gone, credentials));
+            lines.extend(unkept(*not_backed_up));
             lines.spaced("Everything listed is gone.");
         }
         Removal::Partial {
             gone,
             credentials,
+            not_backed_up,
             left,
         } => {
             lines.extend(went(gone, credentials));
+            lines.extend(unkept(*not_backed_up));
             lines.spaced("These could not be removed:");
             for one in left {
                 lines.put(format!("  {}", one.name));
@@ -180,6 +187,15 @@ fn became(removal: &Removal) -> Lines {
                 lines.put(format!("      to finish: {}", one.by_hand));
             }
         }
+    }
+    lines
+}
+
+/// That no backup was made, where none was.
+fn unkept(not_backed_up: bool) -> Lines {
+    let mut lines = Lines::default();
+    if not_backed_up {
+        lines.spaced("No backup was made: no file of the configuration was there to copy.");
     }
     lines
 }

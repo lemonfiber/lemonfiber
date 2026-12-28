@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::backends::{Backend, Held};
-use crate::alert::Notification;
+use crate::alert::{Notification, Outside};
 use crate::app::Ctx;
 use crate::endpoint::AUTHORIZATION;
 use crate::model::{BackendKind, DeliveryOutcome};
@@ -51,7 +51,7 @@ pub(crate) struct Message {
     /// What kind of alert it carries.
     pub kind: Notification,
     /// What it says.
-    pub summary: String,
+    pub summary: Outside,
     /// Whether it matters enough to be loud.
     pub urgent: bool,
     /// When it is sent, in seconds since the Unix epoch.
@@ -156,7 +156,7 @@ fn request(backend: &Backend, held: &Held, message: &Message) -> Option<Request>
             headers.extend(bearer(held.token.as_deref()));
             (
                 format!("{}/{}", backend.url, backend.topic.as_deref()?),
-                message.summary.clone(),
+                message.summary.as_str().to_owned(),
             )
         }
         BackendKind::Gotify => {
@@ -164,7 +164,7 @@ fn request(backend: &Backend, held: &Held, message: &Message) -> Option<Request>
             headers.push(("Content-Type".to_owned(), JSON.to_owned()));
             let body = json!({
                 "title": titled(message.kind),
-                "message": message.summary,
+                "message": message.summary.as_str(),
                 "priority": if message.urgent { 8 } else { 5 },
             });
             (format!("{}/message", backend.url), body.to_string())
@@ -174,7 +174,7 @@ fn request(backend: &Backend, held: &Held, message: &Message) -> Option<Request>
             headers.extend(bearer(held.token.as_deref()));
             let body = json!({
                 "notification": message.kind,
-                "summary": message.summary,
+                "summary": message.summary.as_str(),
                 "at": message.at,
             });
             (backend.url.clone(), body.to_string())
@@ -183,7 +183,7 @@ fn request(backend: &Backend, held: &Held, message: &Message) -> Option<Request>
             headers.push(("Content-Type".to_owned(), JSON.to_owned()));
             let body = json!({
                 "title": titled(message.kind),
-                "body": message.summary,
+                "body": message.summary.as_str(),
                 "type": if message.urgent { "failure" } else { "info" },
             });
             (backend.url.clone(), body.to_string())

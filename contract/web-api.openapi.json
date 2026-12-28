@@ -920,6 +920,13 @@
               "null"
             ]
           },
+          "not_backed_up": {
+            "description": "The host paths of those the capture does not hold, because no file was there to\ncopy.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "project": {
             "description": "The project lemonfiber would manage, where exactly one could be adopted.",
             "type": [
@@ -954,6 +961,7 @@
           "stance",
           "upgrades",
           "back_up",
+          "not_backed_up",
           "rehearsed"
         ],
         "type": "object"
@@ -2001,6 +2009,13 @@
       "BackupReport": {
         "description": "What a capture produced.",
         "properties": {
+          "missing": {
+            "description": "What the backup does not hold because no file of it was there to copy, each part as\na listing names it. For a setup taken over, each is the host path it was looked for\nat.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "pace": {
             "$ref": "#/components/schemas/Pace",
             "description": "What the capture moved, against what a capture is meant to stay inside.\n\nRead off the room check that already ran, so saying it costs nothing: the trees\nwere walked to decide whether the archive would fit, and this is the same number\nput to a second use."
@@ -2033,6 +2048,7 @@
           "path",
           "scope",
           "sensitive",
+          "missing",
           "pruned",
           "pace",
           "rehearsed"
@@ -27081,6 +27097,10 @@
                 },
                 "type": "array"
               },
+              "not_backed_up": {
+                "description": "Whether no backup was made of the configuration this destroyed, because no file\nof it was there to copy.",
+                "type": "boolean"
+              },
               "state": {
                 "const": "complete",
                 "type": "string"
@@ -27089,7 +27109,8 @@
             "required": [
               "state",
               "gone",
-              "credentials"
+              "credentials",
+              "not_backed_up"
             ],
             "type": "object"
           },
@@ -27117,6 +27138,10 @@
                 },
                 "type": "array"
               },
+              "not_backed_up": {
+                "description": "Whether no backup was made of the configuration this destroyed, because no file\nof it was there to copy.",
+                "type": "boolean"
+              },
               "state": {
                 "const": "partial",
                 "type": "string"
@@ -27126,6 +27151,7 @@
               "state",
               "gone",
               "credentials",
+              "not_backed_up",
               "left"
             ],
             "type": "object"

@@ -3,6 +3,13 @@
   "description": "What a capture produced.",
   "type": "object",
   "properties": {
+    "missing": {
+      "description": "What the backup does not hold because no file of it was there to copy, each part as\na listing names it. For a setup taken over, each is the host path it was looked for\nat.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "pace": {
       "description": "What the capture moved, against what a capture is meant to stay inside.\n\nRead off the room check that already ran, so saying it costs nothing: the trees\nwere walked to decide whether the archive would fit, and this is the same number\nput to a second use.",
       "$ref": "Pace.json"
@@ -35,6 +42,7 @@
     "path",
     "scope",
     "sensitive",
+    "missing",
     "pruned",
     "pace",
     "rehearsed"

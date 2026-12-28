@@ -46,7 +46,7 @@ use super::Ctx;
 pub const CHECK: &str = "boot.start";
 
 /// The kind of event it is, shared by every instance of it.
-const KIND: &str = "boot.failed";
+pub(crate) const KIND: &str = "boot.failed";
 
 /// What a boot run is called in the report it produces.
 ///
