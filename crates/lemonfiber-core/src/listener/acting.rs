@@ -1,6 +1,7 @@
 //! The listener served for one act: by the act itself where no other run holds it, for as
 //! long as the act runs.
 
+use std::future::Future;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
