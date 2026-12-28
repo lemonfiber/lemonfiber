@@ -400,6 +400,7 @@ async fn on_again(
     };
     let whole = !stands && unreturned.is_empty();
     back.left.extend(unreturned);
+    back.noted.extend(super::granting::keys::wanting(ctx, was));
     if !whole {
         return (back, missing(was));
     }
@@ -407,7 +408,6 @@ async fn on_again(
         super::updating::restored(ctx, (was, names.installed()), stack, aside.stamp).await;
     if restored.placed {
         dropped(ctx, &was.plugin);
-        back.noted.extend(super::granting::keys::wanting(ctx, was));
     }
     (back, restored)
 }

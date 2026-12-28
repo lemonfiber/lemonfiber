@@ -115,11 +115,17 @@ pub(crate) fn of(
 /// What is said of each service of `was`, put back, that is without a key it asks something with,
 /// and what makes it one; or that it cannot be told, why.
 pub(crate) fn wanting(ctx: &Ctx, was: &Installed) -> Vec<Noted> {
+    without(ctx, was).into_iter().map(|(_, one)| one).collect()
+}
+
+/// Each service of `was` without a key it asks something with, as it is said, and whether the
+/// keys at its door could be read.
+fn without(ctx: &Ctx, was: &Installed) -> Vec<(bool, Noted)> {
     let files = [
         (crate::notify::events::keyed(ctx), Opens::Events),
         (crate::automations::renderer_keyed(ctx), Opens::Metrics),
     ];
-    let mut wanting = Vec::new();
+    let mut without = Vec::new();
     for (keyed, door) in files {
         let asking = asking(was).into_iter().filter(|(_, opens)| *opens == door);
         for (service, _) in asking {
@@ -132,13 +138,63 @@ pub(crate) fn wanting(ctx: &Ctx, was: &Installed) -> Vec<Noted> {
                     said(failure.problem())
                 ),
             };
-            wanting.push(Noted {
+            let one = Noted {
                 target: service.to_owned(),
                 because,
-            });
+            };
+            without.push((keyed.is_ok(), one));
         }
     }
-    wanting
+    without
+}
+
+/// Stop every key of `going`, which goes off this machine.
+///
+/// # Errors
+///
+/// Where a key could not be taken away, naming whose may still work, and beneath it each
+/// service whose key did go.
+pub(crate) fn taken(ctx: &Ctx, going: &Installed) -> Result<(), Box<Problem>> {
+    dropped(ctx, going, None).map_err(|why| {
+        let gone = without(ctx, going).into_iter().filter(|(read, _)| *read);
+        beneath(why, gone.map(|(_, one)| one).collect())
+    })
+}
+
+/// `why` an act that stopped the keys of `going` was refused, and beneath it each service of it
+/// still installed that is without one, with what makes it one.
+pub(crate) fn unkeyed(ctx: &Ctx, going: &Installed, why: Box<Problem>) -> Box<Problem> {
+    beneath(why, standing(ctx, going))
+}
+
+/// What is said of each service of `going` without a key where it is still installed: of the
+/// version the record names, and of `going` itself where the record cannot be read.
+pub(crate) fn standing(ctx: &Ctx, going: &Installed) -> Vec<Noted> {
+    match crate::app::plugins::read(ctx) {
+        Ok(register) => register
+            .holds(&going.plugin)
+            .map(|held| wanting(ctx, held))
+            .unwrap_or_default(),
+        Err(_) => wanting(ctx, going),
+    }
+}
+
+/// `why`, with each of `noted` said beneath it.
+fn beneath(why: Box<Problem>, noted: Vec<Noted>) -> Box<Problem> {
+    if noted.is_empty() {
+        return why;
+    }
+    let said: Vec<String> = why
+        .detail
+        .iter()
+        .cloned()
+        .chain(
+            noted
+                .into_iter()
+                .map(|one| format!("{}: {}", one.target, one.because)),
+        )
+        .collect();
+    Box::new(why.with_detail(said.join("; ")))
 }
 
 /// What makes `service` of `plugin`, which holds no key, one.

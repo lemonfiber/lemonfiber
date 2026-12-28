@@ -315,9 +315,13 @@ async fn a_register_that_cannot_be_rewritten_stops_the_removal() {
 
     let (code, said) = refused(removing(&ctx, "komga").await);
     assert_eq!(code, "PLUGIN-8");
-    assert!(said.contains("was put back"), "{said}");
+    assert!(said.contains("What it placed went back"), "{said}");
+    assert!(!said.contains("Still standing"), "{said}");
+    assert_eq!(counted(reading(&ctx).await), Some(1));
 
     let _ = std::fs::remove_dir_all(staging_of(&register));
+    assert!(removal(removing(&ctx, "komga").await).is_some_and(|one| one.removed));
+    assert_eq!(counted(reading(&ctx).await), Some(0));
 }
 
 /// **A removal inherits the rollback layer's refusals rather than restating them.**

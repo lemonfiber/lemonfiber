@@ -133,7 +133,10 @@ async fn put_back(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> 
             }));
             Ok(back)
         }
-        Swapped::Back(shut) => Err(Box::new(refused::unheld(change, &judged.account, &shut))),
+        Swapped::Back(shut) => {
+            let refused = Box::new(refused::unheld(change, &judged.account, &shut));
+            Err(super::granting::keys::unkeyed(ctx, &judged.now, refused))
+        }
     }
 }
 

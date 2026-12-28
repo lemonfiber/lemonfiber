@@ -11,6 +11,7 @@ use crate::settings::before::Returned;
 
 use super::naming::made;
 use super::{Left, Noted, Reversal};
+use crate::app::plugins::granting::keys;
 use crate::app::plugins::{containers_off, still_running};
 use crate::app::Ctx;
 
@@ -109,6 +110,7 @@ fn recorded(ctx: &Ctx, plugin: &str) -> Result<Option<Installed>, String> {
 
 /// Stop every key the core made for a service of the plugin whose files `run`, put back as `at`,
 /// put on this machine, where its containers stand: whoever took them off stopped them already.
+/// Answers the plugin whose keys it stopped.
 ///
 /// # Errors
 ///
@@ -117,22 +119,45 @@ pub(super) fn keyless(
     ctx: &Ctx,
     run: &[&Change],
     (at, containers): (&str, Containers),
-) -> Result<(), Box<Problem>> {
+) -> Result<Option<Installed>, Box<Problem>> {
     let brought = run
         .iter()
         .filter(|_| containers == Containers::Standing)
         .filter(|change| made(change) || matches!(change.kind, Kind::Made { .. }))
         .find_map(|change| crate::plugin::owned_by(&change.operation));
     let Some(plugin) = brought else {
-        return Ok(());
+        return Ok(None);
     };
     let going = recorded(ctx, plugin).map_err(|why| {
         let remedy = Remedy::new(RESTORED);
         Box::new(super::unread(at, Unread { why, remedy }))
     })?;
-    going.map_or(Ok(()), |going| {
-        crate::app::plugins::granting::keys::dropped(ctx, &going, None)
-    })
+    if let Some(going) = &going {
+        keys::taken(ctx, going)?;
+    }
+    Ok(going)
+}
+
+/// What `reversal` came to once the keys of `keyless` were stopped: each service of it still
+/// installed that is without one said, beneath the refusal where the reversal did not get
+/// through, and otherwise where its containers did not come `off`.
+///
+/// # Errors
+///
+/// What `reversal` was refused with.
+pub(super) fn unkeyed(
+    ctx: &Ctx,
+    (keyless, off): (Option<&Installed>, bool),
+    reversal: Result<Reversal, Box<Problem>>,
+) -> Result<Reversal, Box<Problem>> {
+    let Some(going) = keyless else {
+        return reversal;
+    };
+    let mut reversal = reversal.map_err(|why| keys::unkeyed(ctx, going, why))?;
+    if !off {
+        reversal.noted.extend(keys::standing(ctx, going));
+    }
+    Ok(reversal)
 }
 
 /// What is said of `going`, whose containers come off.
