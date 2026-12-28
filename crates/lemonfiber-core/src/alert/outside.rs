@@ -194,8 +194,8 @@ impl Outside {
             return Self(line);
         }
         let to_do = words.to_do.iter().enumerate().map(|(at, what)| {
-            let lead = if at == 0 { TO_DO } else { OR };
-            format!("{lead}: {what}")
+            let first = if at == 0 { TO_DO } else { OR };
+            format!("{first}: {what}")
         });
         Self(
             std::iter::once(line)
