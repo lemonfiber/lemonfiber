@@ -1,0 +1,57 @@
+name: probe-together
+on:
+  push:
+    branches: [probe/together]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        with:
+          tool: cargo-nextest
+      - name: Generated
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/generated"; mkdir -p "$out"
+          export CARGO_PROFILE_DEV_DEBUG=0
+          here=$(git rev-parse HEAD)
+          for one in guard:28cdf4e4cf43a9afbd51fa203a4569c7b2614d8e alerts:5bceb3c416a8b771d48bc2f0339a6f68f7187a27 fault:063325bc7e7ab886f8676cd94f975151b07cb624 way:3bdcc45785af24171a4486d3a08d24b471df53e5 play:b3212bc98310fb347be6f69469a8cd82e2a04a5b together:$here; do
+            name=${one%%:*}; sha=${one#*:}
+            git checkout -q --detach -f "$sha"; git submodule update -q --init --recursive
+            {
+              cargo run --quiet --locked --example codes -p lemonfiber -- json > "$RUNNER_TEMP/codes" && cp "$RUNNER_TEMP/codes" contract/codes.json
+              cargo run --quiet --locked --example codes -p lemonfiber -- reference > "$RUNNER_TEMP/codes" && cp "$RUNNER_TEMP/codes" reference/error-codes.md
+              cargo run --quiet --locked --example reference -p lemonfiber
+              cargo run --quiet --locked --example extension_points -p lemonfiber-core > "$RUNNER_TEMP/points" && cp "$RUNNER_TEMP/points" contract/extension-points.json
+              cargo run --quiet --locked --example contract -p lemonfiber-api
+              cargo run --quiet --locked --example surface -p lemonfiber-api
+              cargo run --quiet --locked --example released -p lemonfiber-contract -- check
+            } > "$out/$name.log" 2>&1
+            git add -A contract reference
+            git diff --cached --binary -- contract reference > "$out/$name.patch"
+            echo "== $name"; tail -20 "$out/$name.log"; git diff --cached --stat -- contract reference | tail -40
+            [ "$name" = together ] || git reset -q --hard
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: generated
+          path: ${{ runner.temp }}/generated
+          retention-days: 3
+      - name: Clippy
+        if: always()
+        run: cargo clippy --all-targets --locked -p lemonfiber-error -p lemonfiber-core -p lemonfiber-api -p lemonfiber -- -D warnings
+      - name: Tests
+        if: always()
+        run: cargo nextest run --locked --no-fail-fast --status-level fail --final-status-level fail -p lemonfiber-error -p lemonfiber-core -p lemonfiber-api -p lemonfiber
