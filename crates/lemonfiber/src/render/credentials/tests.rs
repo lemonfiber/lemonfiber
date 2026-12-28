@@ -651,3 +651,45 @@ fn the_operators_own_credential_is_said_as_theirs() {
         "{revoking}"
     );
 }
+
+/// The one grant of a service let reach lemonfiber, whatever becomes of it, is said as reaching
+/// lemonfiber: listed, given, revoked, and ended with a plugin's update.
+#[test]
+fn a_service_let_reach_lemonfiber_is_never_said_as_a_credential() {
+    let grant = lemonfiber_core::plugin::Grant::of_the_core("charts-adapter", "metrics.render");
+    let granted = lemonfiber_core::credential::Granted::of("charts", &grant);
+    let mut listed = Inventory::of(Vec::new());
+    listed.grants = vec![granted.clone()];
+    let given = Inventory::of(Vec::new()).giving(lemonfiber_core::credential::Given {
+        grant: granted.clone(),
+        restarts: vec!["charts-adapter".to_owned()],
+        agreement: "1a2b3c4d".to_owned(),
+        given: false,
+        unrestarted: None,
+        core: None,
+    });
+    let revoked = Inventory::of(Vec::new()).revoking(lemonfiber_core::credential::Revoked {
+        grant: granted,
+        restarts: vec!["charts-adapter".to_owned()],
+        agreement: "1a2b3c4d".to_owned(),
+        ended: false,
+        unrestarted: None,
+        held: false,
+        rotate: None,
+    });
+
+    assert!(drawn(listed).contains("Reaching lemonfiber from behind a fence"));
+    assert!(drawn(given).contains("This lets charts-adapter of charts reach lemonfiber"));
+    assert!(drawn(revoked).contains("This stops charts-adapter of charts reaching lemonfiber"));
+    let ended = super::ended(
+        &[lemonfiber_core::credential::Ended::of("charts", &grant)],
+        true,
+        "",
+    )
+    .text();
+    assert!(
+        ended.contains("reaching lemonfiber from behind its fence: charts-adapter")
+            && !ended.contains("may still hold it"),
+        "{ended}"
+    );
+}

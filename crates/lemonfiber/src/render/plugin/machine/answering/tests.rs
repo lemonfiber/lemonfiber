@@ -413,3 +413,34 @@ fn a_claim_recipe_is_said_to_run_once_the_part_is_claimed() {
     );
     assert!(!said.contains("asked for by name"), "{said}");
 }
+
+/// **An install that has to reach lemonfiber says what it opens, what stays closed and how it is
+/// approved, before it is approved; and once it was, what stops it.** It is never listed among
+/// the credentials that may be declined.
+#[test]
+fn what_has_to_reach_lemonfiber_is_said_apart_from_the_credentials() {
+    let mut would = super::super::tests::recorded("charts", None);
+    would.granted = vec![lemonfiber_core::plugin::Grant::of_the_core(
+        "charts-adapter",
+        "metrics.render",
+    )];
+
+    let asked = granting(&would, false).text();
+    let given = granting(&would, true).text();
+
+    for said in [
+        "It has to reach lemonfiber, which only you can let it",
+        "charts-adapter, to ",
+        "Everything else stays closed",
+        "Approve it with --approve core@charts; without it nothing is installed",
+    ] {
+        assert!(asked.contains(said), "{said}: {asked}");
+    }
+    assert!(!asked.contains("--decline"), "{asked}");
+    assert!(
+        given.contains("You let it reach lemonfiber")
+            && given.contains("lemonfiber credentials revoke charts core stops it"),
+        "{given}"
+    );
+    assert!(!given.contains("--approve"), "{given}");
+}

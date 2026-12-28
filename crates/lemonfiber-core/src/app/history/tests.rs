@@ -576,3 +576,23 @@ fn a_cleared_setting_reads_with_the_default_kept_at_the_act() {
         "cleared komga:mode, so its readers' defaults were written again"
     );
 }
+
+/// A service let reach the core, or stopped, reads as which it is and never as a credential.
+#[test]
+fn letting_a_service_reach_the_core_and_stopping_it_each_read_as_what_they_did() {
+    let read = |given: bool| {
+        did(&crate::journal::Kind::Granted {
+            plugin: "charts".to_owned(),
+            grant: crate::plugin::Grant::of_the_core("charts-adapter", "metrics.render"),
+            given,
+        })
+    };
+    assert_eq!(
+        read(true),
+        "let charts-adapter of charts reach lemonfiber from behind its fence"
+    );
+    assert_eq!(
+        read(false),
+        "stopped charts-adapter of charts reaching lemonfiber"
+    );
+}

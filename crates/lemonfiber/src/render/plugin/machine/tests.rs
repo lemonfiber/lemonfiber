@@ -330,3 +330,30 @@ fn a_starting_files_placeholders_are_drawn_and_an_updates_changed_ones_set_side_
         .text()
         .contains("naming secrets differently"));
 }
+
+/// What became of a plugin's services reaching lemonfiber is said of an install and of an update.
+#[test]
+fn what_became_of_reaching_lemonfiber_is_said_last() {
+    let core = Some(lemonfiber_core::credential::CoreReached {
+        closed: Some("no port is drawn".to_owned()),
+        wirings: Vec::new(),
+    });
+    let mut report = moving(true, None, None);
+    if let Some(update) = report.update.as_mut() {
+        update.install.core.clone_from(&core);
+    }
+    let updated = installs(&report).text();
+    report.update = None;
+    report.install = Some(Box::new(Install {
+        core,
+        ..install(self::recorded("komga", None), true)
+    }));
+    let installed = installs(&report).text();
+
+    for said in [updated, installed] {
+        assert!(
+            said.contains("stays closed to lemonfiber for now: no port is drawn"),
+            "{said}"
+        );
+    }
+}

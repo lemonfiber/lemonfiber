@@ -184,3 +184,29 @@ fn what_a_fence_is_handed_and_which_holds_a_service_are_read_from_the_project_wr
     assert_eq!(crate::project::document::fence_of(text, "caddy"), None);
     assert_eq!(crate::project::document::fence_of("", RENDERER), None);
 }
+
+/// **A service sharing the network namespace of a fenced one opens that fence once it is let
+/// through**, and until then the fence stays closed.
+#[test]
+fn a_guest_let_through_opens_the_fence_of_the_service_it_runs_inside() {
+    let mut host = a_placed("host", &["egress.guard"], Some(9000));
+    host.fields.posture = Posture::Confined;
+    let mut guest = a_placed("guest", &["media.serve"], None);
+    guest.speaks = vec!["media.serve@1".to_owned()];
+    guest.fronts = Some("host".to_owned());
+    guest.fields.network = Some(Network {
+        fronted: true,
+        ..Network::default()
+    });
+    let plugin = an_installed("guarding", vec![host, guest]);
+    let let_through = Installed {
+        granted: vec![Grant::of_the_core("guest", "media.serve")],
+        ..plugin.clone()
+    };
+
+    assert_eq!(handed(&written(&[plugin], Some(AT)), "host"), "");
+    assert_eq!(
+        handed(&written(&[let_through], Some(AT)), "host"),
+        AT.to_string()
+    );
+}

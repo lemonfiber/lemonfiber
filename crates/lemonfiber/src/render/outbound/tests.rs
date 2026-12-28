@@ -209,3 +209,25 @@ fn a_stack_with_no_services_says_nothing_about_them_at_all() {
     assert!(!said.contains("theirs"), "{said}");
     assert!(!said.contains("on behalf"), "{said}");
 }
+
+#[test]
+fn what_reaches_lemonfiber_itself_is_headed_as_staying_here_with_what_ends_it() {
+    let said = leaving(&Leaving {
+        ours: Vec::new(),
+        on_behalf: Vec::new(),
+        theirs: Vec::new(),
+        staying: vec![lemonfiber_core::outbound::Staying {
+            plugin: "charts".to_owned(),
+            service: "charts-adapter".to_owned(),
+            purpose: "To draw the numbers it keeps.".to_owned(),
+            revoke: "lemonfiber credentials revoke charts core".to_owned(),
+        }],
+    })
+    .text();
+    assert!(said.contains("never leaves this machine"), "{said}");
+    assert!(
+        said.contains("charts-adapter (plugin charts)")
+            && said.contains("off by  lemonfiber credentials revoke charts core"),
+        "{said}"
+    );
+}

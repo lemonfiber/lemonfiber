@@ -713,3 +713,26 @@ fn what_was_vouched_for_is_carried_in_an_envelope_where_a_script_asked() {
     assert!(json.contains(r#""id":"komga""#), "{json}");
     assert!(json.contains(r#""installable":false"#), "{json}");
 }
+
+/// A plugin whose service has to reach lemonfiber from behind its fence says which, what for and
+/// what approves it.
+#[test]
+fn a_plugin_that_has_to_reach_lemonfiber_says_which_service_and_what_approves_it() {
+    let text = claims(&Claimed {
+        reaching: vec![lemonfiber_core::plugin::Reaching {
+            plugin: "kavita".to_owned(),
+            approval: "core@kavita".to_owned(),
+            services: vec![lemonfiber_core::plugin::ReachingService {
+                service: "kavita-adapter".to_owned(),
+                needs: "media.serve".to_owned(),
+            }],
+        }],
+        ..read(Vec::new(), Vec::new())
+    })
+    .text();
+    assert!(
+        text.contains("asks the operator to approve core@kavita")
+            && text.contains("kavita-adapter, over media.serve, to "),
+        "{text}"
+    );
+}

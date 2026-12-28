@@ -2,7 +2,7 @@
 //! the operator to let it through. Read from the very inputs the project is written from, so
 //! what is asked and what is written are one answer.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_manifest::Manifest;
 
@@ -28,9 +28,9 @@ pub(crate) fn needed(
         .filter_map(|standing| Some((standing.id.as_str(), standing.inside.as_deref()?)))
         .collect();
     let behind = |service: &str| {
+        let mut seen = BTreeSet::new();
         let mut at = Some(service);
-        for _ in 0..=inside.len() {
-            let Some(id) = at else { return false };
+        while let Some(id) = at.filter(|id| seen.insert(*id)) {
             if inputs.fenced.iter().any(|one| one.service == id) {
                 return true;
             }
