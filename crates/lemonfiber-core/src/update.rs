@@ -35,15 +35,17 @@ use crate::ports::docker::Image;
 #[serde(rename_all = "kebab-case")]
 #[schemars(rename = "UpdateState")]
 pub enum State {
-    /// Every service is standing on the version pinned for it.
+    /// Every service is standing on the version pinned for it, and no plugin has an update
+    /// or a move on offer.
     Current,
-    /// Newer versions are pinned than what is running, and nothing has been applied.
+    /// Newer versions are pinned than what is running, of a service or a plugin, and
+    /// nothing has been applied.
     UpdatesAvailable,
     /// Everything that had an update took it.
     Updated,
-    /// Some were updated and one was not; the run stopped there.
+    /// Some were updated and one was not; a service that was not stopped the run there.
     Partial,
-    /// Nothing was updated, and the run stopped where it did.
+    /// Nothing was updated of what was asked for.
     Failed,
 }
 

@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::container::{choices, earlier, no_icon, within};
+use crate::container::{choices, earlier, no_picture, within};
 use crate::{Date, Manifest, Protocol, Service};
 
 mod proxied;
@@ -115,14 +115,14 @@ pub fn validate(manifest: &Manifest, today: Date) -> Vec<Violation> {
     found
 }
 
-/// Each service's dashboard icon, where it names one, is one from the dashboard's own set.
+/// Each service's dashboard icon, where it names one, is a picture's name.
 fn check_icons(manifest: &Manifest, found: &mut Vec<Violation>) {
     found.extend(manifest.services.iter().filter_map(|service| {
         service
             .dashboard
             .icon
             .as_deref()
-            .and_then(no_icon)
+            .and_then(no_picture)
             .map(|message| Violation {
                 location: format!("service {}.dashboard.icon", service.id),
                 message,

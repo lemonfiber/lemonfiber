@@ -15,10 +15,7 @@ fn each_moved_plugin_is_its_curators_with_an_adapter_curating_in_front_of_it() {
             installed.is_some_and(|one| one.services.iter().any(|placed| {
                 placed.service == curator.adapter
                     && placed.fronts.as_deref() == Some(curator.plugin)
-                    && placed
-                        .speaks
-                        .iter()
-                        .any(|spoken| spoken == "library.curate@1")
+                    && lemonfiber_contract::speaks(&placed.speaks, "library.curate", 1)
             })),
             "{}",
             curator.plugin

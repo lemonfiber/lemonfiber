@@ -166,6 +166,13 @@ pub(super) fn updates(read: &[Read], approved: &[String]) -> bool {
     })
 }
 
+/// Whether `read` holds an update of a plugin that could be read, which stops the stack for
+/// its backup once it is taken.
+pub(super) fn would_update(read: &[Read]) -> bool {
+    read.iter()
+        .any(|one| one.offered.from.is_some() && one.agreement.is_ok())
+}
+
 impl Read {
     /// Why this is not taken by a run given `approved`: an approval it lists that was not
     /// given, or a service that has been through a later version than the one it would run.

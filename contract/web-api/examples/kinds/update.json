@@ -147,10 +147,10 @@
         "service": "sonarr"
       }
     ],
-    "offer": "89670ec6",
+    "offer": "ed43a6fe",
     "rehearsed": false,
     "stack_edits": [],
-    "state": "current"
+    "state": "updates-available"
   },
   "kind": "update"
 }

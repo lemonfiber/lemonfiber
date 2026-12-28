@@ -87,7 +87,9 @@
 # panels, each curator's quality profiles, the watcher's monitors, each curator the
 # subtitle finder watches) as held, the request service's status is asked for through the
 # proxy's TLS port at its household name, the dashboard's page is read for the media
-# server's entry, and the core reads the watcher answering, filled by the substitute,
+# server's entry and, as the page of the dashboard it stands in for is before it, loaded in
+# a browser that draws every picture on it and asks no other host for anything, and the core
+# reads the watcher answering, filled by the substitute,
 # holding monitors and leaving nothing it should cover uncovered.
 #
 # An egress guard standing in is run live as a download client standing in is, through the
@@ -149,7 +151,7 @@ arm           = "media-serve-music"
 capability    = "media.serve"
 plugin        = "navidrome"
 origin        = "https://github.com/lemonfiber-plugins/navidrome"
-revision      = "ed80fb5713aecff5df48621bdda04ac0cfe28c37"
+revision      = "9c197b82a2c3c7b2c7b03aa03146bcfafc1bb959"
 stands_in_for = "jellyfin"
 media_type    = "music"
 claimed       = true
@@ -222,7 +224,7 @@ arm           = "indexer-proxy"
 capability    = "indexer.proxy"
 plugin        = "byparr"
 origin        = "https://github.com/lemonfiber-plugins/byparr"
-revision      = "91a3914271f749c4a238228e60f5dfcb2264f5e1"
+revision      = "20abe2d22f34c2faf01144e4fbc77e41265b0b32"
 stands_in_for = "flaresolverr"
 claimed       = true
 
@@ -251,7 +253,7 @@ arm           = "network-egress-guard"
 capability    = "network.egress-guard"
 plugin        = "wireguard"
 origin        = "https://github.com/lemonfiber-plugins/wireguard"
-revision      = "cb138ebbaa573fbb542c9d8fdc0d845492020764"
+revision      = "3ed7a2d94c0d596727d952126abe6946c0f26219"
 stands_in_for = "gluetun"
 media_type    = "movies"
 claimed       = true
@@ -271,7 +273,7 @@ arm           = "dashboard-show"
 capability    = "dashboard.show"
 plugin        = "dashy"
 origin        = "https://github.com/lemonfiber-plugins/dashy"
-revision      = "f5c5824cb0be578178a88cb84ddc7b47f4332e19"
+revision      = "ac6c55b91d82ec2b5a8a903d8403aaace4b6930d"
 stands_in_for = "homepage"
 claimed       = true
 
@@ -337,7 +339,7 @@ imports       = true
 arm        = "curator-radarr"
 plugin     = "radarr"
 origin     = "https://github.com/lemonfiber-plugins/radarr"
-revision   = "95b0c3b9e8a34cd1860d88363274bf628e5098c8"
+revision   = "257fff2bbdc21dcc09df289743f0f120c7690e86"
 media_type = "movies"
 
 [[curator]]

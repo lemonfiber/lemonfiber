@@ -48,12 +48,12 @@
         "upstream": "https://github.com/crocodilestick/Calibre-Web-Automated"
       },
       {
-        "digest": "sha256:13f957a7e52d9b40b02f40c7ece322aa4702af45a23b88272b0d3f673c46cb3f",
+        "digest": "sha256:84a47c2e9913d87a15dbcd47cb48256f228c76266d3d2a62e861f6b3d4ca1a66",
         "id": "decline",
         "image": "ghcr.io/lemonfiber/decline",
         "license": "Hippocratic-3.0",
         "name": "Decline service",
-        "pinned": "0.19.2",
+        "pinned": "main-ab92a3dee7fa",
         "upstream": "https://github.com/lemonfiber/lemonfiber-decline"
       },
       {
@@ -111,12 +111,12 @@
         "upstream": "https://github.com/Lidarr/Lidarr"
       },
       {
-        "digest": "sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4",
+        "digest": "sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f",
         "id": "navidrome",
         "image": "ghcr.io/navidrome/navidrome",
         "license": "GPL-3.0-only",
         "name": "Navidrome",
-        "pinned": "0.65.0",
+        "pinned": "0.66.0",
         "upstream": "https://github.com/navidrome/navidrome"
       },
       {
@@ -147,12 +147,12 @@
         "upstream": "https://github.com/qbittorrent/qBittorrent"
       },
       {
-        "digest": "sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b",
+        "digest": "sha256:07d984c203ea7f124d7382cf8155b3a84737f2d7877447259c9d20b69702d994",
         "id": "radarr",
         "image": "lscr.io/linuxserver/radarr",
         "license": "GPL-3.0-only",
         "name": "Radarr",
-        "pinned": "7.0.3.10918-ls329",
+        "pinned": "7.0.3.10918-ls331",
         "upstream": "https://github.com/Radarr/Radarr"
       },
       {
@@ -165,12 +165,12 @@
         "upstream": "https://github.com/recyclarr/recyclarr"
       },
       {
-        "digest": "sha256:a7b860b6707a01ded86fe52623c03421390ff08022608dd33d7895bc0410a402",
+        "digest": "sha256:048755fd4e713e0fe302ba81f71d22335806a44ed9f2444560464b2cf700f419",
         "id": "request-gate",
         "image": "ghcr.io/lemonfiber/request-gate",
         "license": "Hippocratic-3.0",
         "name": "Request gate",
-        "pinned": "main-86e2ab9927f2",
+        "pinned": "main-910769a11df0",
         "upstream": "https://github.com/lemonfiber/lemonfiber-request-gate"
       },
       {
