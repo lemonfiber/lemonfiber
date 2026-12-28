@@ -296,9 +296,7 @@ async fn readied(
         unegressed,
         waiting,
         rendering: beside.rendering,
-        unrendered: starts(action)
-            .then(|| super::project::unrendered(&project))
-            .unwrap_or_default(),
+        unrendered: unrendered(action, &project),
         forwarded: None,
         first: crate::model::FirstStart::default(),
     };
@@ -312,6 +310,16 @@ async fn readied(
         addressed,
         action: action.clone(),
     })
+}
+
+/// Each service `action` leaves out of `project` because its picture could not be drawn, where
+/// it starts anything.
+fn unrendered(action: &Action, project: &crate::project::Project) -> Vec<String> {
+    if starts(action) {
+        super::project::unrendered(project)
+    } else {
+        Vec::new()
+    }
 }
 
 /// What a lifecycle command settled before anything runs.

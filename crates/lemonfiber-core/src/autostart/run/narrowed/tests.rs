@@ -1,8 +1,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_fixtures::stack::LIBRARY;
-
 use super::narrowed;
 use crate::app::Ctx;
 use crate::autostart::run::tests::{named, ran};
@@ -112,19 +110,26 @@ fn after_tv(place: &str) -> Ctx {
     let scratch = lemonfiber_fixtures::scratch::Scratch::new(&format!("narrowed-{place}"));
     let settings = crate::config::Settings {
         env_file: Some(scratch.join(".env")),
+        stack_dir: Some(scratch.join("stack")),
         ..crate::config::Settings::default()
     };
-    let engine = Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy);
-    let ctx = a_context()
+    let mut ctx = a_context()
         .holding(scratch)
         .runner(Arc::new(Scripted(Ok(spoke("")))))
-        .engine(Arc::new(engine))
         .settings(settings)
         .build()
         .with_patience(Duration::ZERO)
         .with_http(lemonfiber_fixtures::http::Fake::silent())
         .with_program(crate::test_support::fencing::alone());
-    crate::test_support::adapted::parts_recorded(&ctx);
+    crate::test_support::every_part_has_run(&ctx);
+    let (_, plan) = crate::app::engine::resolved(&ctx, &named(&["library"]))
+        .unwrap_or_else(|why| unreachable!("the form resolves: {why:?}"));
+    let running: Vec<&str> = plan.services.iter().map(String::as_str).collect();
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &running,
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
     let mut returning = load(&ctx);
     returning.started(&named(&["tv"]));
     save(&ctx, &returning);
