@@ -109,7 +109,7 @@ async fn lost(
     if host.map(|host| &host.id) != service.inside.as_ref() {
         return Ok(true);
     }
-    let image = image.ok_or_else(|| "this build pins no fence image".to_owned())?;
+    let image = image.ok_or("this build pins no fence image")?;
     for _ in 0..READINGS {
         let held: BTreeSet<IpAddr> = within(engine, image, &root.id).await?;
         let seen: BTreeSet<IpAddr> = within(engine, image, &service.id).await?;

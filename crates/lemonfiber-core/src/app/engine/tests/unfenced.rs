@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
 
 use super::sweeping::{machine_running, running};
 use crate::app::{Command, Ctx, Restarting};
@@ -266,4 +266,26 @@ async fn a_restart_over_an_engine_that_will_not_list_what_it_holds_is_not_refuse
 
     let seen = machine.runner.seen();
     assert!(aimed(&seen, "restart").is_some(), "{seen:?}");
+}
+
+/// A restart the engine refuses ends as that refusal: nothing is taken away for it and
+/// nothing is started again after it.
+#[tokio::test]
+async fn a_restart_the_engine_refuses_starts_nothing_again() {
+    let mut machine = machine("unfenced-refused").await;
+    let runner = Arc::new(Recording::answering(Ok(refused("no space left"))));
+    machine.ctx.seams.runner = runner.clone();
+    let door = Action::Restart(vec!["door".to_owned()]);
+
+    let came_to = Box::pin(crate::app::engine::lifecycle(&machine.ctx, &[], &door)).await;
+
+    let seen = runner.seen();
+    assert_eq!(
+        came_to.map(|report| report.status).ok(),
+        Some(Some(1)),
+        "{seen:?}"
+    );
+    for verb in ["rm", "up"] {
+        assert_eq!(aimed(&seen, verb), None, "{seen:?}");
+    }
 }

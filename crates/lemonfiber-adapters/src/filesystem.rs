@@ -141,17 +141,18 @@ async fn claimed(path: &Path, contents: &str) -> Result<bool, Fault> {
         .open(path)
         .await;
     match opened {
-        Ok(file) => filled(file, path, contents).await,
+        Ok(file) => filled(Box::new(file), path, contents).await,
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
         Err(error) => Err(fault(&error)),
     }
 }
 
 /// Write `contents` into the claim just made at `path`, or take it away again.
-async fn filled<W>(mut file: W, path: &Path, contents: &str) -> Result<bool, Fault>
-where
-    W: tokio::io::AsyncWrite + Unpin,
-{
+async fn filled(
+    mut file: Box<dyn tokio::io::AsyncWrite + Send + Unpin>,
+    path: &Path,
+    contents: &str,
+) -> Result<bool, Fault> {
     use tokio::io::AsyncWriteExt as _;
     let mut wrote = file.write_all(contents.as_bytes()).await;
     if wrote.is_ok() {
@@ -262,13 +263,12 @@ impl Eraser for Disk {
 async fn emptied_but(path: &Path, leaving: &[PathBuf]) -> Result<(), Fault> {
     let mut within = vec![path.to_path_buf()];
     while let Some(directory) = within.pop() {
-        let mut entries = match tokio::fs::read_dir(&directory).await {
+        let entries = match listed(&directory).await {
             Ok(entries) => entries,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => return Err(fault(&error)),
         };
-        while let Some(entry) = entries.next_entry().await.map_err(|error| fault(&error))? {
-            let entry = entry.path();
+        for entry in entries {
             if leaving.contains(&entry) {
                 continue;
             }
@@ -280,6 +280,16 @@ async fn emptied_but(path: &Path, leaving: &[PathBuf]) -> Result<(), Fault> {
         }
     }
     Ok(())
+}
+
+/// The path of everything directly in `directory`.
+async fn listed(directory: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let mut entries = tokio::fs::read_dir(directory).await?;
+    let mut listed = Vec::new();
+    while let Some(entry) = entries.next_entry().await? {
+        listed.push(entry.path());
+    }
+    Ok(listed)
 }
 
 /// The reading and the removal that [`Eraser::erase`] is.

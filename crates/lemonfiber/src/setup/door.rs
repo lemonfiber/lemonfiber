@@ -24,25 +24,14 @@ use lemonfiber_core::model::FrontDoorReport;
 /// and the least of what setup did: everything above has already reported on a stack
 /// this broken, and a second complaint about it here would only bury them.
 pub(super) async fn handed(ctx: &Ctx) -> Vec<String> {
-    match dispatch(
-        Command::FrontDoor(lemonfiber_core::app::Doorway::default()),
-        ctx,
-    )
-    .await
-    {
-        Ok(Outcome::FrontDoor(report)) => {
+    let door = Command::FrontDoor(lemonfiber_core::app::Doorway::default());
+    let weighing = Command::Surface(Surfacing::Weighed);
+    match (dispatch(door, ctx).await, dispatch(weighing, ctx).await) {
+        (Ok(Outcome::FrontDoor(report)), Ok(Outcome::Surfaced(Answer::Standing(standing)))) => {
             let mut lines = said(&report);
-            lines.extend(unready(ctx).await.iter().map(awaited));
+            lines.extend(standing.unready.iter().map(awaited));
             lines
         }
-        _ => Vec::new(),
-    }
-}
-
-/// What this machine is not set up for yet, of what a household would be offered.
-async fn unready(ctx: &Ctx) -> Vec<Unready> {
-    match dispatch(Command::Surface(Surfacing::Weighed), ctx).await {
-        Ok(Outcome::Surfaced(Answer::Standing(standing))) => standing.unready,
         _ => Vec::new(),
     }
 }

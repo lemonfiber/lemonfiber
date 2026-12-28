@@ -197,9 +197,8 @@ pub(super) const RECORDED: &[Entry] = &[
     Entry {
         accessor: "invitations",
         what: "when each invitation was offered",
-        why: "When each account nobody has claimed yet was offered. The media server's own \
-              record of when an account was made can lose it, and an invitation nobody can \
-              date is withdrawn.",
+        why: "When each account nobody has claimed yet was offered. Only an account named \
+              here is an invitation that runs out and is taken back.",
         secret: false,
         at: Paths::invitations,
     },
