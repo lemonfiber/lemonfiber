@@ -21,7 +21,7 @@ pub enum KeyCommand {
     Mint {
         /// What to call it, as in home-assistant.
         name: String,
-        /// What it admits: read, act or member:<account>.
+        /// What it admits: read, act or `member:<account>`.
         #[arg(long)]
         scope: String,
         /// What it is for: home-assistant, mcp or other.

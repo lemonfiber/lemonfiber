@@ -158,6 +158,13 @@ fn brought() -> crate::changelog::Notes {
 }
 
 impl Report {
+    /// The one word the stack's own services come to, apart from what is installed beside
+    /// them.
+    #[must_use]
+    pub fn services(&self) -> Standing {
+        update::state(&self.changes, &self.applied)
+    }
+
     /// What a run that changed nothing answers with.
     #[must_use]
     fn proposed(changes: Vec<Change>, in_flight: Vec<String>, confirmed: bool) -> Self {
@@ -239,7 +246,8 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         ))
         .await?
     } else {
-        let active = waiting(ctx, &changes).await;
+        let stopping = !changes.is_empty() || moving::would_update(&moving_in);
+        let active = waiting(ctx, stopping).await;
         Report::proposed(changes, active, false)
     };
     let moved = if asked.confirm && !ctx.dry_run && left_whole(&report) {
@@ -253,18 +261,35 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     } else {
         resting::stopped_again(ctx, &manifest, before).await
     };
+    let on_offer = moving::stated(
+        crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,
+        &moving_in,
+    );
     Ok(Report {
+        state: stands(report.state, &moved, !on_offer.is_empty()),
         offer,
         left_stopped,
         unvetted: crate::overlay::unvetted(ctx),
-        moves: moving::stated(
-            crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,
-            &moving_in,
-        ),
+        moves: on_offer,
         moved,
         guards,
         ..report
     })
+}
+
+/// The one word a run comes to over the stack's own `services` and what is installed beside
+/// them: each plugin it `moved` or could not, and whether one is still `on_offer`.
+fn stands(services: Standing, moved: &[Moved], on_offer: bool) -> Standing {
+    let took = moved.iter().any(|one| one.taken);
+    let left = moved.iter().any(|one| !one.taken);
+    match services {
+        Standing::Current if took && left => Standing::Partial,
+        Standing::Current if took => Standing::Updated,
+        Standing::Current if left => Standing::Failed,
+        Standing::Current if on_offer => Standing::UpdatesAvailable,
+        Standing::Updated if left => Standing::Partial,
+        services => services,
+    }
 }
 
 /// Whether a run left the stack as it means to: nothing halted it, it could say what it
@@ -329,13 +354,13 @@ fn narrowed(manifest: &Manifest, service: Option<&str>) -> Result<Vec<Ours>, Box
     Ok(only)
 }
 
-/// What the download clients are working on, where anything would move at all.
+/// What the download clients are working on, where a run is `stopping` them.
 ///
 /// Asked only when there is a step to take. A stack already on every pin has nothing
 /// to warn anybody about, and going to two clients to establish that would be this
 /// command making work out of an answer of "nothing".
-async fn waiting(ctx: &Ctx, changes: &[Change]) -> Vec<String> {
-    if changes.is_empty() {
+async fn waiting(ctx: &Ctx, stopping: bool) -> Vec<String> {
+    if !stopping {
         return Vec::new();
     }
     named(&in_flight(ctx, &[], &[]).await)

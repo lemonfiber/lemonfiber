@@ -47,9 +47,10 @@ pub struct Mount {
 
 /// Asking an engine whether a path is on the machine it runs on.
 ///
-/// A trait of its own rather than another method on [`Engine`], for the reason
-/// [`Images`] is apart: one guard asks it, and every other implementation of the
-/// wider trait — the test fakes among them — would gain a method it never calls.
+/// A trait of its own rather than another method on [`Engine`](super::Engine), for the
+/// reason [`Images`](super::Images) is apart: one guard asks it, and every
+/// other implementation of the wider trait — the test fakes among them — would gain a
+/// method it never calls.
 ///
 /// The engine is asked rather than a shell because the engine is what resolves a
 /// bind mount. A login on the same host can see a different filesystem than the

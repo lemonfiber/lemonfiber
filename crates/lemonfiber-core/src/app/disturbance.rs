@@ -54,7 +54,7 @@ pub enum Awaiting {
 /// Between the command and the length is a situation: several commands put the
 /// stack in the same one, and two surfaces spell the same command differently.
 /// Naming the situation gives both the length to read off — [`of`] maps a command
-/// onto it, [`everything`] lists every one of them — so a verb's bound and a
+/// onto it, [`Situation::EVERY`] lists every one of them — so a verb's bound and a
 /// payload's bound are one answer rather than two that agree today.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Situation {

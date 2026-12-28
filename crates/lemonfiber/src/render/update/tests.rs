@@ -255,8 +255,12 @@ fn a_plugin_that_is_behind_is_never_shown_as_up_to_date() {
         approvals: vec!["render@seerr".to_owned()],
     }];
 
+    behind.state = lemonfiber_core::update::State::UpdatesAvailable;
+    behind.in_flight = vec!["Ubuntu.iso (94%)".to_owned()];
+
     let told = update(&behind).text();
 
+    assert!(told.contains("Ubuntu.iso (94%)"), "{told}");
     assert!(
         told.contains("what is installed from an earlier release is not"),
         "{told}"

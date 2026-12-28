@@ -173,6 +173,21 @@ impl Shared {
             .map_err(failed(name.as_str()))?
     }
 
+    /// Remove the file `name`, a link at it rather than what it leads to, and nothing where
+    /// nothing is there, or no directory on the way to it beneath the shared one.
+    ///
+    /// # Errors
+    ///
+    /// [`Unshared`] where a directory on the way is a link, a directory stands at the name,
+    /// or a step fails.
+    pub async fn remove(&self, name: &SharedName) -> Result<(), Unshared> {
+        let (directory, beneath) = (self.directory.clone(), self.beneath.clone());
+        let owned = name.clone();
+        tokio::task::spawn_blocking(move || removed(&directory, &beneath, owned.as_str()))
+            .await
+            .map_err(failed(name.as_str()))?
+    }
+
     /// When the file `name` was last written, in whole Unix seconds, or none where nothing
     /// is there, or no directory on the way to it beneath the shared one, following no
     /// link.
@@ -289,11 +304,7 @@ fn written(
         Unshared::Failed(name.to_owned(), "its directory is not there".to_owned())
     })?;
     let staging = format!(".{name}{STAGING}");
-    match unlinkat(&directory, staging.as_str(), AtFlags::empty()) {
-        Ok(()) | Err(Errno::NOENT) => {}
-        Err(Errno::ISDIR | Errno::PERM) => return Err(Unshared::Linked(staging)),
-        Err(why) => return Err(failed(name)(why)),
-    }
+    unlinked(&directory, &staging, name)?;
     let permitted =
         Mode::from_bits_truncate(rustix::fs::RawMode::try_from(mode & KEPT).unwrap_or_default());
     let created = openat(
@@ -312,6 +323,26 @@ fn written(
     }
     let _ = fsync(&directory);
     Ok(())
+}
+
+/// Remove `name` from the directory at `path`, or beneath it, through its handle alone.
+fn removed(path: &Path, beneath: &[SharedName], name: &str) -> Result<(), Unshared> {
+    let Some(directory) = opened(path, beneath)? else {
+        return Ok(());
+    };
+    unlinked(&directory, name, name)?;
+    let _ = fsync(&directory);
+    Ok(())
+}
+
+/// Remove `entry` from `directory`, never following a link at it, and nothing where nothing
+/// is there: refused where a directory stands there, and a step that fails names `name`.
+fn unlinked(directory: &OwnedFd, entry: &str, name: &str) -> Result<(), Unshared> {
+    match unlinkat(directory, entry, AtFlags::empty()) {
+        Ok(()) | Err(Errno::NOENT) => Ok(()),
+        Err(Errno::ISDIR | Errno::PERM) => Err(Unshared::Linked(entry.to_owned())),
+        Err(why) => Err(failed(name)(why)),
+    }
 }
 
 /// Write `contents` into the file `name` just created, set its mode and flush it.

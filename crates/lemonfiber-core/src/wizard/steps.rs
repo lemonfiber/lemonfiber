@@ -4,6 +4,8 @@
 //! would reject is never gathered.
 
 use super::Answers;
+#[cfg(doc)]
+use super::Status;
 use crate::config::{
     Protocols, DATA_ROOT_KEY, INDEXER_APIKEY_KEY, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY,
     MEDIA_SERVER_MODE_KEY, PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY,
@@ -229,7 +231,7 @@ pub fn opened_by(before: Protocols, after: Protocols) -> Vec<Step> {
         .collect()
 }
 
-/// Which way [`Wizard::neighbour`] looks.
+/// Which way `Wizard::neighbour` looks.
 #[derive(Clone, Copy)]
 pub enum Direction {
     /// Toward review.
