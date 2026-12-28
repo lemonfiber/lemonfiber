@@ -35,8 +35,9 @@ pub(in crate::app::plugins) fn is_noted(at: &Path) -> bool {
 /// update.
 pub(crate) fn withdrawn(ctx: &Ctx, id: &str) -> Vec<String> {
     changed(ctx, |aside| {
-        if !aside.withdrawn.iter().any(|one| one == id) {
-            aside.withdrawn.push(id.to_owned());
+        let id = id.to_owned();
+        if !aside.withdrawn.contains(&id) {
+            aside.withdrawn.push(id);
         }
     })
     .into_iter()

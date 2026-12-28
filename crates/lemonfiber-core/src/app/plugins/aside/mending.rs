@@ -186,7 +186,7 @@ async fn settled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
     }
     let refused = |why: &str| Box::new(cut_off(was, to, why));
     let stack = crate::app::project::directory(ctx)
-        .ok_or_else(|| refused("this machine has no stack directory"))?;
+        .ok_or(refused("this machine has no stack directory"))?;
     let running = ctx.seams.engine.list(&ctx.settings.project).await;
     running.map_err(|why| refused(&crate::settings::unread(&why)))?;
     ctx.narrator
