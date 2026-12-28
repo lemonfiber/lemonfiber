@@ -25,7 +25,7 @@ async fn a_first_setup_starts_nothing_again_and_a_later_start_names_what_it_does
         Reporting::default(),
         Reporting::holding(&up, Lifecycle::Running, Health::Healthy),
     ] {
-        let env = crate::test_support::env_at("starting-again", "");
+        let env = crate::test_support::env_without_password("starting-again");
         let settings = crate::config::Settings {
             env_file: Some(env.path().to_path_buf()),
             ..crate::config::Settings::default()
