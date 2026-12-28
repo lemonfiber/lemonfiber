@@ -59,9 +59,9 @@ jobs:
     # Two minutes to set up and the budgets of the longest path below, a failing gate's
     # with its three diagnosis steps, so the job's own limit never cuts off a step that
     # names a miss. Each budget is the longest that step was measured taking, a quarter
-    # again and rounded up: the tests 20.4 minutes, and each `report`, which re-reads the
+    # again and rounded up: the tests 24.3 minutes, and each `report`, which re-reads the
     # whole profile, 4.6.
-    timeout-minutes: 48
+    timeout-minutes: 53
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,7 +90,7 @@ jobs:
       # whatever had been reached, and the coverage step would report that partial
       # profile as missed lines across every crate.
       - name: Tests
-        timeout-minutes: 26
+        timeout-minutes: 31
         run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
       - name: Coverage (100% on applicable code)
         if: success() || failure()

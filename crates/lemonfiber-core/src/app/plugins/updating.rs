@@ -75,7 +75,7 @@ pub(crate) async fn update(
     let wiring = super::standing::standing(ctx, &stack_manifest, &without, &would);
     let served = crate::seed::run::served(ctx).await;
     unheld(ctx, &stack_manifest, &would, without.installed(), &served)?;
-    let trusted = crate::plugin::first_party::EMBEDDED;
+    let trusted = crate::plugin::first_party::TRUSTED;
     super::granting::aimed(&would, trusted)?;
     let (named, kept) =
         super::granting::asked_again(ctx, &stack_manifest, (&without, &was), &mut would, stamp);
@@ -219,12 +219,12 @@ fn carried_across(change: &crate::journal::Change) -> bool {
     )
 }
 
-/// What the update recorded comes to once the claim recipes of the new version have run,
-/// where its claim made its part `Ours`.
+/// What the update recorded comes to once a guard's is journalled as made for good and the
+/// claim recipes of the new version have run, where its claim made its part `Ours`.
 ///
 /// # Errors
 ///
-/// The problem a claim recipe that did not hold is said as; the record stays as it is.
+/// Where a guard's cannot be journalled, and the problem a claim recipe that did not hold is said as; the record stays as it is.
 async fn claimed(
     ctx: &Ctx,
     coming: &Coming<'_>,
@@ -233,6 +233,7 @@ async fn claimed(
     offer: String,
 ) -> Result<Installs, Box<Problem>> {
     let (manifest, stack) = (coming.manifest, coming.stack_manifest);
+    super::guarding::journalled(ctx, stack, coming.would)?;
     let ran = super::claimed::recorded(ctx, manifest, coming.would, stack).await?;
     account.install.recipes_ran.extend(ran);
     Ok(answering(after.installed().to_vec(), account, offer))
@@ -358,7 +359,7 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
                         coming.would,
                         coming.manifest,
                         coming.stamp,
-                        crate::plugin::first_party::EMBEDDED,
+                        crate::plugin::first_party::TRUSTED,
                     )
                 })
                 .and_then(|()| carry_out(ctx, &coming.would.plugin, coming.stamp, &planned))

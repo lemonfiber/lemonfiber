@@ -80,6 +80,18 @@ pub(super) fn joined(settings: Option<ContainerSummaryNetworkSettings>) -> Vec<S
     names
 }
 
+/// What the engine writes before the id of the container whose network another runs inside.
+const INSIDE: &str = "container:";
+
+/// The id of the container whose network the mode `mode` runs a container inside, where it
+/// is one.
+pub(super) fn inside(mode: &str) -> Option<String> {
+    mode.strip_prefix(INSIDE).map(str::to_owned)
+}
+
+/// The label Compose puts on a container of a command run once, holding `True` there.
+const ONE_OFF_LABEL: &str = "com.docker.compose.oneoff";
+
 /// One container as the port describes them.
 pub(super) fn describe(summary: ContainerSummary) -> Container {
     let labels = summary.labels.unwrap_or_default();
@@ -94,7 +106,15 @@ pub(super) fn describe(summary: ContainerSummary) -> Container {
         exit: exit_code(summary.status.as_deref()),
         entry: labels.get(ENTRY_LABEL).cloned(),
         networks: joined(summary.network_settings),
+        inside: summary
+            .host_config
+            .and_then(|config| config.network_mode)
+            .as_deref()
+            .and_then(inside),
         image_id: summary.image_id.unwrap_or_default(),
+        one_off: labels
+            .get(ONE_OFF_LABEL)
+            .is_some_and(|held| held.eq_ignore_ascii_case("true")),
     }
 }
 

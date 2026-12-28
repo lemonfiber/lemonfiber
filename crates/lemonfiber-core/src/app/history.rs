@@ -186,7 +186,7 @@ fn did(kind: &Kind) -> String {
         Kind::Restarted { service } => format!("restarted {service}"),
         Kind::RoutedOut { service, .. } => format!("handed {service} its way out of the machine"),
         Kind::MovedInPlace { service, release } => {
-            format!("moved {service} onto its plugin for good, in {release}")
+            format!("moved {service} onto its plugin as {release} ships it, for good")
         }
         Kind::QualitySynced {
             curator,

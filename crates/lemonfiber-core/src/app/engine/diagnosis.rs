@@ -60,7 +60,9 @@ pub async fn diagnose(
 }
 
 /// The checks only a diagnosis runs, each running an image: whether the engine holds a
-/// fence's rules, and every run proof an installed plugin declares.
+/// fence's rules, and every run proof an installed plugin declares; beside them, whether
+/// each service behind a fence runs behind it, which an install that starts one service
+/// leaves as it found it, and what is left of services the stack no longer has.
 fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
     let running = crate::doctor::proved::Running {
         program: Arc::clone(&ctx.seams.program),
@@ -71,19 +73,34 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         random: Arc::clone(&ctx.seams.random),
         confined: Arc::clone(&ctx.seams.confined),
     };
+    let fenced = crate::app::project::guarded(ctx, &stack.manifest, &stack.installed).fenced;
     let fence = crate::doctor::fencing::FenceCheck::new(
         Arc::clone(&ctx.seams.program),
         lemonfiber_bundled::FENCE,
-        crate::app::project::guarded(ctx, &stack.manifest, &stack.installed).fenced,
+        fenced.clone(),
     );
-    std::iter::once(Box::new(fence) as Box<dyn Check>)
-        .chain(
-            stack
-                .installed
-                .iter()
-                .flat_map(|installed| crate::doctor::proved::declared(installed, &running)),
-        )
-        .collect()
+    let unfenced = crate::doctor::unfenced::UnfencedCheck::new(
+        Arc::clone(&ctx.seams.engine),
+        ctx.settings.project.clone(),
+        fenced,
+    );
+    let left_over = crate::doctor::left_over::LeftOverCheck::new(
+        ctx.clone(),
+        crate::app::project::placed_on(ctx, &stack.manifest, &stack.installed),
+    );
+    [
+        Box::new(fence) as Box<dyn Check>,
+        Box::new(unfenced),
+        Box::new(left_over),
+    ]
+    .into_iter()
+    .chain(
+        stack
+            .installed
+            .iter()
+            .flat_map(|installed| crate::doctor::proved::declared(installed, &running)),
+    )
+    .collect()
 }
 
 /// The report, or a refusal where a named check said nothing at all.

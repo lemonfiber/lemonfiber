@@ -18,6 +18,7 @@
 //! capture with the archive. Nothing here is a second implementation of any of them.
 
 pub(crate) mod moving;
+mod resting;
 mod staging;
 pub use moving::Moved;
 pub(crate) use staging::OPERATION;
@@ -35,7 +36,8 @@ use crate::agreement::over;
 use crate::app::engine::{in_flight, Unfinished};
 use crate::app::{Ctx, Waiting};
 use crate::error::codes::update::{
-    CAPTURE_LEFT_IT_DOWN, NOT_CHECKED, NO_SUCH_SERVICE, STILL_TRANSFERRING, UPDATE_MOVED,
+    BACKUP_NOT_MADE, CAPTURE_LEFT_IT_DOWN, NOT_CHECKED, NO_SUCH_SERVICE, STILL_TRANSFERRING,
+    UPDATE_MOVED,
 };
 
 /// What was asked of an update.
@@ -96,6 +98,9 @@ pub struct Report {
     /// not hold, or that no fence or no egress can be written for it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stayed_down: Vec<crate::model::Unran>,
+    /// Each service the run had to start and stopped again, since it did not run before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_stopped: Vec<String>,
     /// What the release that brought these pins changed.
     ///
     /// The stack this would move to is the one this build carries, and the release
@@ -117,14 +122,17 @@ pub struct Report {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unvetted: Option<crate::model::Unvetted>,
     /// Each part this release installs as a plugin that the stack still runs as its own
-    /// service after this run: a move in place on offer, which a confirmed update takes.
+    /// service after this run, a move in place on offer, and each plugin still installed at
+    /// another copy than this release's, an update of it on offer: a confirmed update takes
+    /// both.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub moves: Vec<crate::app::plugins::MoveOffered>,
-    /// Each move in place this run took, or tried to take and could not, with why.
+    /// Each move in place and each update of a plugin this run took, or tried to take and
+    /// could not, with why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub moved: Vec<Moved>,
-    /// Each of lemonfiber's own guards this run moved onto its plugin, or would move once
-    /// confirmed, for good and with no yes of its own; one it could not move stays on
+    /// Each of lemonfiber's own guards this run moved onto its plugin or brought to this
+    /// release's copy of it, or would once confirmed, for good and with no yes of its own; one it could not move stays on
     /// offer and says why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guards: Vec<Moved>,
@@ -150,6 +158,13 @@ fn brought() -> crate::changelog::Notes {
 }
 
 impl Report {
+    /// The one word the stack's own services come to, apart from what is installed beside
+    /// them.
+    #[must_use]
+    pub fn services(&self) -> Standing {
+        update::state(&self.changes, &self.applied)
+    }
+
     /// What a run that changed nothing answers with.
     #[must_use]
     fn proposed(changes: Vec<Change>, in_flight: Vec<String>, confirmed: bool) -> Self {
@@ -165,6 +180,7 @@ impl Report {
             halted: None,
             held: Vec::new(),
             stayed_down: Vec::new(),
+            left_stopped: Vec::new(),
             changelog: brought(),
             offer: String::new(),
             unvetted: None,
@@ -201,6 +217,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         .await
         .map_err(|_| Box::new(not_checked()))?;
     let changes = update::changes(&moving, &images, &ctx.settings.project);
+    let changes = moving::apart(ctx, changes);
     let moving_in = moving::read(ctx, &manifest, asked.service.as_deref()).await;
     let offer = offered(&changes, &moving::words(&moving_in));
     if let Some(answered) = asked.offer.as_deref().filter(|answered| *answered != offer) {
@@ -208,15 +225,29 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     }
     moving::unstray(&moving_in, &asked.approved)?;
 
+    let installed = crate::app::plugins::read_or_empty(ctx).installed().to_vec();
+    let before = if asked.confirm {
+        resting::running(ctx).await
+    } else {
+        None
+    };
     let guards = if asked.confirm {
         crate::app::plugins::guarding::taken(ctx, &manifest).await
     } else {
         crate::app::plugins::guarding::rehearsed(ctx, &manifest).await
     };
     let report = if asked.confirm {
-        Box::pin(staging::apply(ctx, &manifest, changes, asked.wait)).await?
+        let bringing = moving::updates(&moving_in, &asked.approved);
+        Box::pin(staging::apply(
+            ctx,
+            &manifest,
+            (changes, bringing),
+            asked.wait,
+        ))
+        .await?
     } else {
-        let active = waiting(ctx, &changes).await;
+        let stopping = !changes.is_empty() || moving::would_update(&moving_in);
+        let active = waiting(ctx, stopping).await;
         Report::proposed(changes, active, false)
     };
     let moved = if asked.confirm && !ctx.dry_run && left_whole(&report) {
@@ -224,17 +255,41 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     } else {
         Vec::new()
     };
+    Box::pin(crate::seed::run::republished_since(ctx, &installed)).await;
+    let left_stopped = if ctx.dry_run || report.halted.is_some() {
+        Vec::new()
+    } else {
+        resting::stopped_again(ctx, &manifest, before).await
+    };
+    let on_offer = moving::stated(
+        crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,
+        &moving_in,
+    );
     Ok(Report {
+        state: stands(report.state, &moved, !on_offer.is_empty()),
         offer,
+        left_stopped,
         unvetted: crate::overlay::unvetted(ctx),
-        moves: moving::stated(
-            crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,
-            &moving_in,
-        ),
+        moves: on_offer,
         moved,
         guards,
         ..report
     })
+}
+
+/// The one word a run comes to over the stack's own `services` and what is installed beside
+/// them: each plugin it `moved` or could not, and whether one is still `on_offer`.
+fn stands(services: Standing, moved: &[Moved], on_offer: bool) -> Standing {
+    let took = moved.iter().any(|one| one.taken);
+    let left = moved.iter().any(|one| !one.taken);
+    match services {
+        Standing::Current if took && left => Standing::Partial,
+        Standing::Current if took => Standing::Updated,
+        Standing::Current if left => Standing::Failed,
+        Standing::Current if on_offer => Standing::UpdatesAvailable,
+        Standing::Updated if left => Standing::Partial,
+        services => services,
+    }
 }
 
 /// Whether a run left the stack as it means to: nothing halted it, it could say what it
@@ -299,13 +354,13 @@ fn narrowed(manifest: &Manifest, service: Option<&str>) -> Result<Vec<Ours>, Box
     Ok(only)
 }
 
-/// What the download clients are working on, where anything would move at all.
+/// What the download clients are working on, where a run is `stopping` them.
 ///
 /// Asked only when there is a step to take. A stack already on every pin has nothing
 /// to warn anybody about, and going to two clients to establish that would be this
 /// command making work out of an answer of "nothing".
-async fn waiting(ctx: &Ctx, changes: &[Change]) -> Vec<String> {
-    if changes.is_empty() {
+async fn waiting(ctx: &Ctx, stopping: bool) -> Vec<String> {
+    if !stopping {
         return Vec::new();
     }
     named(&in_flight(ctx, &[], &[]).await)
@@ -348,25 +403,34 @@ fn no_such_service(named: &str, manifest: &Manifest) -> Problem {
     .in_state(State::Guided)
 }
 
-/// The refusal for a capture that would not write, once the stack is already down.
+/// The refusal for a backup that was not made, once everything stopped for it runs again.
 ///
-/// A capture is refused while anything might be writing, so the stack is stopped
-/// before one is attempted. That makes the capture the first thing in the run whose
-/// failure leaves the machine somewhere the operator did not put it, and the backup's
-/// own words are about the archive rather than about the stack — true, and not the
-/// part that needs acting on. So what stopped the capture is carried as the cause and
-/// the state of the stack leads.
-fn left_down(cause: Problem) -> Problem {
+/// What stopped the backup is carried as the cause: the backup's own words are about the
+/// archive, and nothing in them says that the stack was stopped for it and runs again.
+fn nothing_updated(cause: Problem) -> Problem {
+    Problem::declared(
+        BACKUP_NOT_MADE,
+        "the backup could not be made, so nothing was updated and everything runs as before",
+    )
+    .caused_by(cause)
+}
+
+/// The refusal for a backup that was not made, where each of `down`, stopped for it, could
+/// not be started again.
+fn left_down(down: &[String], cause: Problem) -> Problem {
     Problem::new(
         CAPTURE_LEFT_IT_DOWN,
-        "the stack was stopped for the backup, and the backup would not write",
+        format!(
+            "the backup could not be made, and these were stopped for it and did not start \
+             again: {}",
+            down.join(", ")
+        ),
         "Nothing was updated and nothing opened its state on a newer image, so there is \
-         nothing to undo. The stack is down, because it was stopped so the capture could \
-         run with nothing writing to a database.",
-        Remedy::new("Bring the stack back up").with_detail("lemonfiber up"),
+         nothing to undo.",
+        Remedy::new("Start them again").with_detail("lemonfiber up"),
     )
     .or_try(Remedy::new(
-        "Then fix what stopped the capture and ask for the update again",
+        "Then fix what stopped the backup and ask for the update again",
     ))
     .caused_by(cause)
 }
