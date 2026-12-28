@@ -22,6 +22,7 @@ fn offered(plugin: &str, from: Option<&str>) -> lemonfiber_core::app::plugins::M
         changes: Vec::new(),
         configured_by: None,
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
     }
 }

@@ -31,7 +31,7 @@ pub(super) mod machine;
 pub(crate) mod offered;
 pub(crate) mod recording;
 
-pub(crate) use machine::{installs, taking};
+pub(crate) use machine::{installs, reaching, taking};
 
 use super::Lines;
 
@@ -253,17 +253,18 @@ pub(crate) fn claims(read: &Claimed) -> Lines {
         );
     }
 
-    if let Some(approval) = read.granting.first().map(|one| one.approval.as_str()) {
+    if let Some(asked) = read.reaching.first() {
         lines.spaced(format!(
             "It has to reach lemonfiber from behind its fence, so installing it asks the operator \
-             to approve {approval}"
+             to approve {}",
+            asked.approval
         ));
-        for one in &read.granting {
+        for one in &asked.services {
             lines.put(format!(
                 "  {}, over {}, to {}",
-                one.asks.as_deref().unwrap_or(&read.id),
-                one.serves,
-                lemonfiber_core::plugin::purpose(&one.serves)
+                one.service,
+                one.needs,
+                lemonfiber_core::plugin::purpose(&one.needs)
             ));
         }
         lines.put(

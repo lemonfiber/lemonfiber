@@ -83,6 +83,10 @@ pub struct Install {
     /// Every service taking a privileged shape, with what it is given, each approved
     /// apart from the offer.
     pub taking: Vec<super::Taking>,
+    /// Its services that have to reach the core from behind their fence, with the one approval
+    /// that lets them, which is approved and never declined.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reaching: Vec<super::Reaching>,
     /// Every credential of another service that would cross to the plugin, each approved
     /// apart from the offer as its `approval` names it.
     pub granting: Vec<super::Granting>,

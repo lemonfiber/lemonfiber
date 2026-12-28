@@ -49,6 +49,10 @@ pub struct InstallOffered {
     /// Every service its install has take a privileged shape, with what the shape gives.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub taking: Vec<crate::plugin::Taking>,
+    /// Its services that have to reach the core from behind their fence, with the one approval
+    /// that lets them, which no start takes: it says why this one is not installed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reaching: Vec<crate::plugin::Reaching>,
     /// Every approval its install's reading lists, each given apart from the offer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub approvals: Vec<String>,
@@ -184,11 +188,14 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
     for pinned in unrun(ctx, plan).await {
         let plugin = pinned.first_party.plugin;
         let read = crate::app::plugins::read_after(ctx, plugin, &before).await;
-        let (mut taking, mut approvals, mut never) = (Vec::new(), Vec::new(), None);
+        let (mut taking, mut approvals) = (Vec::new(), Vec::new());
+        let (mut reaching, mut never) = (Vec::new(), None);
         if let Some(install) = read.as_ref().ok().and_then(|one| one.install.as_ref()) {
             before.push(install.would.clone());
             taking = crate::plugin::taking(&install.would);
             approvals = install.would.asked(&taking);
+            reaching = crate::plugin::reaching(&install.would);
+            approvals.retain(|one| reaching.iter().all(|asked| asked.approval != *one));
             never = crate::app::plugins::granting::reaching::never_by_a_start(&install.would);
         }
         installs.push(InstallOffered {
@@ -200,6 +207,7 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
                 .map(|installs| installs.agreement.clone().unwrap_or_default()),
             why: read.err().map(|problem| problem.summary).or(never),
             taking,
+            reaching,
             approvals,
         });
     }

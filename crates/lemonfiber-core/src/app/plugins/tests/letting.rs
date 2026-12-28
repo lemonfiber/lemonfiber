@@ -66,11 +66,16 @@ async fn the_reading_names_what_has_to_be_let_through_and_what_approves_it() {
         install.as_ref().is_some_and(|install| {
             !install.recorded
                 && install.would.asks_for_the_core().as_deref() == Some(APPROVAL)
-                && matches!(install.granting.as_slice(), [one]
-                    if one.owner == crate::plugin::Whose::Core
-                        && one.asks.as_deref() == Some("komga-adapter")
-                        && one.serves == "media.serve"
-                        && one.approval == APPROVAL)
+                && install.granting.is_empty()
+                && install.reaching
+                    == [crate::plugin::Reaching {
+                        plugin: "komga".to_owned(),
+                        approval: APPROVAL.to_owned(),
+                        services: vec![crate::plugin::ReachingService {
+                            service: "komga-adapter".to_owned(),
+                            needs: "media.serve".to_owned(),
+                        }],
+                    }]
         }),
         "{install:?}"
     );

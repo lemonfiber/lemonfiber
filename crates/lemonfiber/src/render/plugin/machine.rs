@@ -20,7 +20,7 @@ use lemonfiber_core::plugin::{
 use super::super::Lines;
 
 mod answering;
-pub(crate) use answering::taking;
+pub(crate) use answering::{reaching, taking};
 mod demanded;
 mod listed;
 mod reaching;

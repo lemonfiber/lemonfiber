@@ -149,6 +149,7 @@ pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
             }),
             ended: Vec::new(),
             taking: Vec::new(),
+            reaching: Vec::new(),
             granting: Vec::new(),
             sharing: Vec::new(),
             waiting: Vec::new(),

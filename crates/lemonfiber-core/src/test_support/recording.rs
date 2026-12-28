@@ -180,6 +180,7 @@ pub(crate) fn a_plugin_act(plugin: &str, landed: bool) -> crate::plugin::Install
             core: None,
             ended: Vec::new(),
             taking: Vec::new(),
+            reaching: Vec::new(),
             granting: Vec::new(),
             sharing: Vec::new(),
             waiting: Vec::new(),

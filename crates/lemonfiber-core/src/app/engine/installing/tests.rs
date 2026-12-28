@@ -112,6 +112,7 @@ fn guarding() -> Offline {
             offer: Some("gluetun-offer".to_owned()),
             why: None,
             taking: Vec::new(),
+            reaching: Vec::new(),
             approvals: vec!["egress-guard@gluetun".to_owned()],
         }],
         offer: Some("the-offer".to_owned()),

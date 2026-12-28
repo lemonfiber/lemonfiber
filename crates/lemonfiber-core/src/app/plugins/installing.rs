@@ -245,6 +245,7 @@ pub(super) async fn install(
         installed: standing.installed().to_vec(),
         install: Some(Box::new(Install {
             granting: crate::plugin::granting(&would),
+            reaching: crate::plugin::reaching(&would),
             sharing: crate::plugin::sharing(&would),
             waiting: standing::waiting(ctx, &stack_manifest, standing.installed(), &would),
             secured: secured.or_else(|| proving::rehearsed(ctx, &would, acting)),

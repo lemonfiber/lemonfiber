@@ -276,10 +276,9 @@ pub fn rotate_command(credential: &str) -> String {
 pub struct Granting {
     /// The setting the credential is held under, as the credentials read names it.
     pub credential: String,
-    /// Whose credential it is: a service's, which `of` names, the operator's own, or the
-    /// core's, where it lets the service `asks` names reach it from behind its fence.
+    /// Whose credential it is: a service's, which `of` names, or the operator's own.
     pub owner: Whose,
-    /// The service whose credential it is; absent on the operator's own and the core's.
+    /// The service whose credential it is; absent on the operator's own.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub of: Option<String>,
     /// The capability of the plugin's own it would be granted to fill, or the capability
@@ -295,13 +294,62 @@ pub struct Granting {
     pub approval: String,
 }
 
+/// The services of a plugin that have to reach the core from behind their fence, with the one
+/// approval that lets them all: it cannot be declined, and nothing is installed without it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PluginReaching")]
+pub struct Reaching {
+    /// The plugin that brings them.
+    pub plugin: String,
+    /// What approving it is written as, apart from the offer.
+    pub approval: String,
+    /// Each service it lets through.
+    pub services: Vec<ReachingService>,
+}
+
+/// One service that has to reach the core from behind its fence.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PluginReachingService")]
+pub struct ReachingService {
+    /// The service.
+    pub service: String,
+    /// The capability that needs the core.
+    pub needs: String,
+}
+
+/// The services `installed` records as let reach the core, or asking to be, under its one
+/// approval; nothing where none is.
+#[must_use]
+pub fn reaching(installed: &super::installed::Installed) -> Vec<Reaching> {
+    let services: Vec<ReachingService> = installed
+        .granted
+        .iter()
+        .filter_map(|grant| {
+            Some(ReachingService {
+                service: grant.reaching()?.to_owned(),
+                needs: grant.serves.clone(),
+            })
+        })
+        .collect();
+    installed
+        .asks_for_the_core()
+        .map(|approval| Reaching {
+            plugin: installed.plugin.clone(),
+            approval,
+            services,
+        })
+        .into_iter()
+        .collect()
+}
+
 /// Every credential that would cross to the plugin `installed` records, in the order the
-/// record keeps them.
+/// record keeps them; what lets its services reach the core is none of them.
 #[must_use]
 pub fn granting(installed: &super::installed::Installed) -> Vec<Granting> {
     installed
         .granted
         .iter()
+        .filter(|grant| grant.reaching().is_none())
         .map(|grant| {
             let (owner, of) = grant.owner.written();
             Granting {

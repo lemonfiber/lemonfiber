@@ -9,7 +9,7 @@
 //! The manifest's own rules refuse such a word before an install reads it; this is the
 //! second wall, not the first.
 
-use lemonfiber_core::plugin::{Installed, On, Recipe, Sharing, Taking};
+use lemonfiber_core::plugin::{Installed, On, Reaching, Recipe, Sharing, Taking};
 use lemonfiber_words::text::plain;
 
 use super::super::super::Lines;
@@ -156,7 +156,7 @@ fn speaking(native: Option<&str>) -> String {
 /// for or its service asks for and whose it is, before it is granted what approving and
 /// declining it are written as, and once acted on, each it was refused with its cure.
 pub(super) fn granting(would: &Installed, acted: bool) -> Lines {
-    let mut lines = reaching(would, acted);
+    let mut lines = reaching(&lemonfiber_core::plugin::reaching(would), acted);
     let plugin = would.plugin.as_str();
     let crossing_to_it = || {
         would
@@ -197,44 +197,41 @@ pub(super) fn granting(would: &Installed, acted: bool) -> Lines {
     lines
 }
 
-/// Each service of the plugin that reaches lemonfiber from behind its fence, what for, what
+/// Each service of a plugin that reaches lemonfiber from behind its fence, what for, what
 /// letting it opens and what stays closed, and before it is let what approving it is written
 /// as.
-fn reaching(would: &Installed, acted: bool) -> Lines {
+pub(crate) fn reaching(asked: &[Reaching], acted: bool) -> Lines {
     let mut lines = Lines::default();
-    let Some(approval) = would.asks_for_the_core() else {
-        return lines;
-    };
-    lines.spaced(if acted {
-        "    You let it reach lemonfiber:"
-    } else {
-        "    It has to reach lemonfiber, which only you can let it:"
-    });
-    for grant in &would.granted {
-        if let Some(service) = grant.reaching() {
+    for one in asked {
+        lines.spaced(if acted {
+            "    You let it reach lemonfiber:"
+        } else {
+            "    It has to reach lemonfiber, which only you can let it:"
+        });
+        for through in &one.services {
             lines.put(format!(
                 "      {}, to {}",
-                plain(service),
-                lemonfiber_core::plugin::purpose(&grant.serves)
+                plain(&through.service),
+                lemonfiber_core::plugin::purpose(&through.needs)
             ));
         }
+        lines.put(format!(
+            "      {}",
+            crate::render::credentials::reaching::OPENS
+        ));
+        let stops =
+            lemonfiber_core::plugin::revoke_command(&one.plugin, lemonfiber_core::plugin::CORE);
+        lines.put(if acted {
+            format!("      {} stops it", plain(&stops))
+        } else {
+            format!(
+                "      Approve it with --approve {}; without it nothing is installed. {} takes \
+                 it back later.",
+                plain(&one.approval),
+                plain(&stops)
+            )
+        });
     }
-    lines.put(format!(
-        "      {}",
-        crate::render::credentials::reaching::OPENS
-    ));
-    let stops =
-        lemonfiber_core::plugin::revoke_command(&would.plugin, lemonfiber_core::plugin::CORE);
-    lines.put(if acted {
-        format!("      {} stops it", plain(&stops))
-    } else {
-        format!(
-            "      Approve it with --approve {}; without it nothing is installed. {} takes it \
-             back later.",
-            plain(&approval),
-            plain(&stops)
-        )
-    });
     lines
 }
 

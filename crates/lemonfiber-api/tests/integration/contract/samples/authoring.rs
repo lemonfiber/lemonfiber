@@ -4,8 +4,8 @@ use lemonfiber_core::app::Outcome;
 use lemonfiber_core::filling::{Filling, Shown};
 use lemonfiber_core::plugin::{
     Asserted, Assertion, Based, Basis, CaseVerdict, Claimed, Claiming, Conformed, Contributed,
-    Evidence, Failed, Granting, Judged, Provenance, Ran, Recorded, Taken, Took, Verdict, Violation,
-    Vouch, Vouched, Whose,
+    Evidence, Failed, Judged, Provenance, Ran, Reaching, ReachingService, Recorded, Taken, Took,
+    Verdict, Violation, Vouch, Vouched,
 };
 
 /// What the four reads of a plugin's source answer with.
@@ -69,13 +69,13 @@ fn claimed() -> Claimed {
             says: "Restart subber".to_owned(),
             about: Some("subber:reachable".to_owned()),
         }],
-        granting: vec![Granting {
-            credential: "core".to_owned(),
-            owner: Whose::Core,
-            of: None,
-            serves: "metrics.render".to_owned(),
-            asks: Some("subber".to_owned()),
+        reaching: vec![Reaching {
+            plugin: "subber".to_owned(),
             approval: "core@subber".to_owned(),
+            services: vec![ReachingService {
+                service: "subber".to_owned(),
+                needs: "metrics.render".to_owned(),
+            }],
         }],
         installable: false,
     }

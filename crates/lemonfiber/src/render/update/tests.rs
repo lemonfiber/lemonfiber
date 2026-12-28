@@ -180,6 +180,7 @@ fn a_move_in_place_is_shown_on_every_pin_and_asked_without_the_command() {
         withdrawn: None,
         changes: Vec::new(),
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
     }];
 
@@ -252,6 +253,7 @@ fn a_plugin_that_is_behind_is_never_shown_as_up_to_date() {
         withdrawn: None,
         changes: Vec::new(),
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: vec!["render@seerr".to_owned()],
     }];
 
@@ -282,6 +284,7 @@ fn a_service_stopped_again_after_the_update_is_said_with_what_starts_it() {
         withdrawn: None,
         changes: Vec::new(),
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
     }];
     run.left_stopped = vec!["sonarr".to_owned(), "seerr".to_owned()];

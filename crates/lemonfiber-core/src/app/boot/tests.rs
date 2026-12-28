@@ -564,9 +564,10 @@ fn what_waits_says_what_an_up_will_answer() {
         offer: None,
         why: Some("its tree could not be written".to_owned()),
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
     }];
-    assert!(super::waits(&report).ends_with("lemonfiber up says why it could not be read"));
+    assert!(super::waits(&report).ends_with("lemonfiber up says why no start installed it"));
     report.offer = Some("the-offer".to_owned());
     assert!(super::waits(&report).ends_with("lemonfiber up offers the install"));
 }

@@ -17,6 +17,7 @@ fn a_start_with_an_offer_says_how_to_answer_it() {
     let said = unstarted_over(Offline {
         installs: vec![InstallOffered {
             taking: Vec::new(),
+            reaching: Vec::new(),
             approvals: Vec::new(),
             plugin: "jellyfin".to_owned(),
             offer: Some("a-part".to_owned()),
@@ -38,6 +39,7 @@ fn a_start_with_no_offer_says_an_install_could_not_be_read() {
     let said = unstarted_over(Offline {
         installs: vec![InstallOffered {
             taking: Vec::new(),
+            reaching: Vec::new(),
             approvals: Vec::new(),
             plugin: "jellyfin".to_owned(),
             offer: None,
@@ -65,6 +67,7 @@ fn nothing_on_offer_says_nothing() {
 fn a_move_on_offer_names_the_part_and_the_reading_that_takes_it() {
     let said = offered(&[MoveOffered {
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
         plugin: "jellyfin".to_owned(),
         service: "jellyfin".to_owned(),
@@ -87,6 +90,7 @@ fn a_move_on_offer_names_the_part_and_the_reading_that_takes_it() {
 fn a_move_whose_adapter_configures_the_part_says_it_starts_without_that() {
     let said = offered(&[MoveOffered {
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
         plugin: "unpackerr".to_owned(),
         service: "unpackerr".to_owned(),
@@ -188,6 +192,7 @@ fn an_install_on_offer_taking_a_shape_says_what_it_gives_and_answers_with_its_ap
             offer: Some("its-install".to_owned()),
             why: None,
             taking: vec![render_for_jellyfin()],
+            reaching: Vec::new(),
             approvals: vec!["render@jellyfin".to_owned()],
         }],
         Some(("up", "the-offer")),
@@ -214,6 +219,7 @@ fn a_move_taking_a_shape_says_what_it_gives() {
         withdrawn: None,
         changes: Vec::new(),
         taking: vec![render_for_jellyfin()],
+        reaching: Vec::new(),
         approvals: vec!["render@jellyfin".to_owned()],
     }])
     .text();
@@ -244,6 +250,7 @@ fn a_plugin_that_is_behind_says_what_it_runs_and_what_updating_it_changes() {
             because: "it migrates its state".to_owned(),
         }],
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
     }])
     .text();
@@ -288,4 +295,65 @@ fn a_plugin_brought_along_or_not_says_which_and_why() {
             "{said}"
         );
     }
+}
+
+/// The charts plugin asking to reach lemonfiber from behind its fence.
+fn letting_charts_through() -> lemonfiber_core::plugin::Reaching {
+    lemonfiber_core::plugin::Reaching {
+        plugin: "charts".to_owned(),
+        approval: "core@charts".to_owned(),
+        services: vec![lemonfiber_core::plugin::ReachingService {
+            service: "charts-adapter".to_owned(),
+            needs: "metrics.render".to_owned(),
+        }],
+    }
+}
+
+/// An update that has a service reach lemonfiber from behind its fence says which, what it
+/// opens and how it is approved.
+#[test]
+fn an_update_letting_a_service_reach_lemonfiber_says_which_and_how_it_is_approved() {
+    let said = offered(&[MoveOffered {
+        plugin: "charts".to_owned(),
+        service: "charts".to_owned(),
+        configured_by: None,
+        from: Some("0.19.2".to_owned()),
+        shipped_in: None,
+        withdrawn: None,
+        changes: Vec::new(),
+        taking: Vec::new(),
+        reaching: vec![letting_charts_through()],
+        approvals: vec!["core@charts".to_owned()],
+    }])
+    .text();
+    for wanted in [
+        "charts-adapter, to ",
+        "Everything else stays closed",
+        "--approve core@charts",
+        "lemonfiber credentials revoke charts core takes it back later",
+    ] {
+        assert!(said.contains(wanted), "{wanted}: {said}");
+    }
+}
+
+/// A plugin no start installs says so, rather than that its install could not be read.
+#[test]
+fn a_plugin_no_start_installs_says_why_and_names_no_approval_to_answer_with() {
+    let said = installing(
+        &[InstallOffered {
+            plugin: "charts".to_owned(),
+            offer: None,
+            why: Some("only you approve that".to_owned()),
+            taking: Vec::new(),
+            reaching: vec![letting_charts_through()],
+            approvals: Vec::new(),
+        }],
+        None,
+    )
+    .text();
+    assert!(
+        said.contains("no start installs it: only you approve that")
+            && !said.contains("could not be read"),
+        "{said}"
+    );
 }

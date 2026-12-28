@@ -219,9 +219,10 @@ pub struct Claimed {
     pub checks: Vec<Asserted>,
     /// What it adds to lemonfiber's own registers.
     pub contributions: Vec<Contributed>,
-    /// Each service of it that has to reach lemonfiber from behind its fence, with the approval
-    /// an install asks the operator for before it does.
-    pub granting: Vec<super::Granting>,
+    /// Its services that have to reach the core from behind their fence, with the approval an
+    /// install asks the operator for before they do.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reaching: Vec<super::Reaching>,
     /// Whether this plugin would be installed as it stands.
     ///
     /// Carried rather than left for a reader to work out. It is one rule over two of
@@ -340,16 +341,18 @@ pub fn claimed(path: &Path, confined: &dyn Confined) -> Result<Claimed, Unreadab
         proofs,
         checks,
         contributions: manifest.contributions.iter().map(contributed).collect(),
-        granting: reaching_the_core(&manifest),
+        reaching: reaching_the_core(&manifest)?,
     })
 }
 
 /// Each service of `manifest` that reaches the core from behind its fence, beside the stack this
 /// build pins and nothing else, with the approval that lets it.
-fn reaching_the_core(manifest: &Manifest) -> Vec<super::Granting> {
-    let Ok(stack) = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK) else {
-        return Vec::new();
-    };
+///
+/// # Errors
+///
+/// Where that stack cannot be read.
+fn reaching_the_core(manifest: &Manifest) -> Result<Vec<super::Reaching>, Ungenerated> {
+    let stack = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK)?;
     let mut would = super::Installed::of(manifest);
     would.granted = crate::project::reaching_the_core(
         &stack,
@@ -360,7 +363,7 @@ fn reaching_the_core(manifest: &Manifest) -> Vec<super::Granting> {
     .into_iter()
     .map(|(_, need)| need)
     .collect();
-    super::granting(&would)
+    Ok(super::reaching(&would))
 }
 
 /// Whether what was read would be installed.

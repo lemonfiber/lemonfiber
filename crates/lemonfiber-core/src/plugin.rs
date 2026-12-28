@@ -101,8 +101,9 @@ pub use fronting::{
     lan_ports, routes as household_routes, stack_lan, stack_routes, taken as label_taken,
 };
 pub use granted::{
-    approval as grant_approval, grant_command, granting, purpose, revoke_command, rotate_command,
-    Grant, Granting, Owner, Whose, CORE, GRANTING, REVOKING, ROTATING,
+    approval as grant_approval, grant_command, granting, purpose, reaching, revoke_command,
+    rotate_command, Grant, Granting, Owner, Reaching, ReachingService, Whose, CORE, GRANTING,
+    REVOKING, ROTATING,
 };
 pub(crate) use installed::implied;
 pub use installed::{

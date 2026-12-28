@@ -37,6 +37,9 @@ const TAKING: &str = "taking";
 /// The key an install's reading lists each credential it would grant the plugin under.
 const GRANTING: &str = "granting";
 
+/// The key an install's reading lists what would be let reach the core under.
+const REACHING: &str = "reaching";
+
 /// Where `plugin installed` lists every answer kept as given outside a contract.
 const KEPT_OUTSIDE: &str = "/data/nonconforming";
 
@@ -433,13 +436,14 @@ fn installs_in(said: &serde_json::Value) -> Vec<String> {
 }
 
 /// Every approval the installs a reading `said` offers list, and each shape an install's
-/// reading would take and each credential it would grant name, once each.
+/// reading would take, each credential it would grant and what it would let reach the core
+/// name, once each.
 fn asked_in(said: &serde_json::Value) -> Vec<String> {
     let offered = offered_in(said)
         .into_iter()
         .filter_map(|one| one.get(APPROVALS).and_then(serde_json::Value::as_array))
         .flatten();
-    let taken = [TAKING, GRANTING]
+    let taken = [TAKING, GRANTING, REACHING]
         .into_iter()
         .flat_map(|key| listed_under(said, key))
         .filter_map(|one| one.get(APPROVAL));
@@ -548,4 +552,14 @@ fn every_shape_an_install_would_take_is_approved_once() {
         {"service": "emby-transcoder", "shape": "render", "approval": "render@emby"}
     ], "would": {"services": [{"shape": "render"}]}}}});
     assert_eq!(asked_in(&reading), ["render@emby"]);
+}
+
+#[test]
+fn what_an_install_would_let_reach_the_core_is_approved_once() {
+    let reading = serde_json::json!({"kind": "install", "data": {"install": {"reaching": [
+        {"plugin": "songs", "approval": "core@songs", "services": [
+            {"service": "songs-adapter", "needs": "media.serve"}
+        ]}
+    ]}}});
+    assert_eq!(asked_in(&reading), ["core@songs"]);
 }
