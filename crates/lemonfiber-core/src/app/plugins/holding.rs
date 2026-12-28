@@ -4,7 +4,9 @@
 //! installed is read again, since the act waited for may have left the one and written the
 //! other.
 
+use std::future::Future;
 use std::path::Path;
+use std::pin::Pin;
 
 use super::{aside, fetching, installing, read, removing, updating, Consent, Errand};
 use crate::app::engine::{self, Claim};
@@ -20,6 +22,9 @@ const UPDATE: &str = "plugin update";
 
 /// What a removal is called there.
 const REMOVE: &str = "plugin remove";
+
+/// An errand under way, whichever it is.
+type Carrying<'a> = Pin<Box<dyn Future<Output = Result<Installs, Box<Problem>>> + Send + 'a>>;
 
 /// Carry an errand out over a directory this run can read: over the record `held`, and with
 /// the stack held over the record as it stands then where `consent` agrees to it.
@@ -80,17 +85,15 @@ async fn over(
     consent: &Consent,
 ) -> Result<Installs, Box<Problem>> {
     let signers = errand.signers();
-    match errand {
+    let carrying: Carrying<'_> = match errand {
         Errand::Install { .. } => {
-            Box::pin(installing::install(ctx, held, path, from, signers, consent)).await
+            Box::pin(installing::install(ctx, held, path, from, signers, consent))
         }
-        Errand::Update { plugin, .. } => {
-            Box::pin(updating::update(
-                ctx, held, plugin, path, from, signers, consent,
-            ))
-            .await
-        }
-    }
+        Errand::Update { plugin, .. } => Box::pin(updating::update(
+            ctx, held, plugin, path, from, signers, consent,
+        )),
+    };
+    carrying.await
 }
 
 /// Take `plugin` off, holding the stack as [`carried`] does. An update of it that was cut off
