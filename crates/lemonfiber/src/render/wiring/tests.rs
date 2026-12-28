@@ -308,6 +308,7 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
         agreement: OFFER.to_owned(),
         guards: Vec::new(),
         signing_in: None,
+        unsettled: Vec::new(),
     }
 }
 

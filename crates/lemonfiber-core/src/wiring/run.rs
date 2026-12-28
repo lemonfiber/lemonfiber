@@ -135,13 +135,14 @@ async fn substituting(
         &installed,
         &held.recorded(&substitution.setting),
     );
-    let reading = |applied, unran, guards| SubstitutionReport {
+    let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
         rehearsed: false,
         substitution: substitution.clone(),
         applied,
         agreement: standing.clone(),
         unvetted: unvetted.clone(),
         unran,
+        unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
         guards,
         ended: ending.clone(),
         signing_in: signing_in.clone(),

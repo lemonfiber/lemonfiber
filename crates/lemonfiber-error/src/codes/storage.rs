@@ -106,4 +106,17 @@ codes! {
             config set DATA_ROOT, which checks it before it is kept.",
         household: fault,
     }
+    /// Raised where a service runs as another user than the one owning its files, or
+    /// lemonfiber as another than the services it keeps files for.
+    FILES_OUT_OF_REACH = "STORAGE-10" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The user the services run as, the files each keeps and the user lemonfiber \
+            runs as do not agree, so one of them cannot read what it needs. A change of PUID or \
+            PGID, by hand or by a restore, leaves this behind.",
+        remedy: "Set PUID and PGID back to what they were before the change with lemonfiber \
+            config set, then start the services again.",
+        household: fault,
+    }
 }

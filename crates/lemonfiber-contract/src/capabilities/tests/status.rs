@@ -37,6 +37,22 @@ async fn script<M: Monitoring>(watcher: &M) -> Vec<String> {
         said(watcher.check_in("lemonfiber:service:sonarr").await),
         said(watcher.retire("lemonfiber:service:sonarr").await),
         said(watcher.retire("router").await),
+        said(
+            watcher
+                .provision_all(
+                    &[
+                        provision(MonitorKind::Http),
+                        provision(MonitorKind::Keyword),
+                    ],
+                    &[
+                        "lemonfiber:job:guard",
+                        "lemonfiber:service:sonarr",
+                        "router",
+                    ]
+                    .map(str::to_owned),
+                )
+                .await,
+        ),
     ]
 }
 
@@ -53,20 +69,28 @@ async fn a_watcher_answers_and_is_told_through_its_contract_as_it_is_in_process(
             "check_in",
             "check_in",
             "retire",
-            "retire"
+            "retire",
+            "provision_all"
         ]
     );
 }
 
 #[test]
-fn a_provision_waits_for_the_watcher_to_read_the_monitor() {
+fn a_provision_waits_for_the_watcher_to_read_the_monitor_and_all_of_them_for_one_read() {
     let declared = watch::capability()
         .operations
         .iter()
         .map(|operation| (operation.name, operation.bounds.deadline))
         .filter(|(_, deadline)| *deadline != crate::client::DEADLINE)
         .collect::<Vec<_>>();
-    assert_eq!(declared, [("provision", status::PROVISION_DEADLINE)]);
+    assert_eq!(
+        declared,
+        [
+            ("provision", status::PROVISION_DEADLINE),
+            ("provision_all", status::PROVISION_ALL_DEADLINE)
+        ]
+    );
+    assert!(status::PROVISION_ALL_DEADLINE > status::PROVISION_DEADLINE);
     assert_eq!(
         status::PROVISION_DEADLINE,
         std::time::Duration::from_secs(45)

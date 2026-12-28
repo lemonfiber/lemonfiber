@@ -1,4 +1,4 @@
-use super::{carried, manifest_into, manifest_without, manifest_written, pinned};
+use super::{carried, manifest_into, manifest_without, manifest_written, pinned, unmetered};
 use crate::scratch::Scratch;
 
 #[test]
@@ -116,4 +116,24 @@ fn a_pin_is_read_from_the_carried_stack_and_an_unknown_id_is_none() {
         "{read:?}"
     );
     assert!(pinned("no-such-service").is_none());
+}
+
+#[test]
+fn the_unmetered_stack_is_the_bundled_one_with_no_service_declaring_an_exporter() {
+    let metered = |stack: &str| {
+        let read: toml::Table = toml::from_str(stack).unwrap_or_default();
+        let services = read
+            .get("service")
+            .and_then(toml::Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let counted = services
+            .iter()
+            .filter(|service| service.get("metrics").is_some())
+            .count();
+        (services.len(), counted)
+    };
+    let (declared, counted) = metered(lemonfiber_bundled::STACK);
+    assert!(counted > 0, "the bundled stack declares an exporter");
+    assert_eq!(metered(&unmetered()), (declared, 0));
 }

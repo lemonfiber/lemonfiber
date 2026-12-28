@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "status.watch/v1/openapi.json",
-      "sha256": "d6e0222a5e251fb3a78b44ee810f898871e4375c2b3f00b1c87cb36fb5efbf46"
+      "sha256": "cd0f3dc2842d3915947d636ddf6f28218a16b1ea039fb83ecb04f1b2bc701550"
     },
     {
       "path": "status.watch/v1/operations/reachable.json",
@@ -26,12 +26,16 @@
       "sha256": "8b2e52032c9ade5b313a8a2019f9a0811fc88f288f64f0b8678792a833d572b3"
     },
     {
+      "path": "status.watch/v1/operations/provision_all.json",
+      "sha256": "29b11820e8f432fcb46bb534e855a08f77b84406dfadb8a39d87d49f2c452cf8"
+    },
+    {
       "path": "status.watch/v1/holds.json",
       "sha256": "c8058fdcbeaab3fb60cfddca524715f1ced7f49b604246a1765fae939fdbe788"
     },
     {
       "path": "status.watch/v1/conformance.json",
-      "sha256": "06cd622df8fe7da15e862a48b0e1917a0faa6c9303d2498f706003451b834a7e"
+      "sha256": "c3afc2ec686f1e75c4987a417fe72eb10fc57f0612748860f980dbf6306d8670"
     }
   ],
   "major": 1

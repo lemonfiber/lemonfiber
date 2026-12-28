@@ -240,7 +240,7 @@ async fn entered(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Result<
         .map_err(|why| format!("what runs could not be read: {why}"))?;
     let surveyed = crate::docker::survey_beside(
         manifest,
-        &crate::app::plugins::profiled(ctx),
+        &crate::app::plugins::read_beside(ctx, manifest),
         &manifest.profile_ids::<Vec<String>>(),
         &containers,
         &crate::app::engine::halted::load(ctx),
@@ -327,7 +327,7 @@ pub(super) fn stored(
                     ctx.settings.data_root.clone(),
                     ctx.settings.storage_state.clone(),
                     ctx.environment,
-                    ctx.settings.service_user,
+                    crate::app::project::operated(&ctx),
                     Some(committed),
                     crate::app::project::crowded(&ctx),
                 )

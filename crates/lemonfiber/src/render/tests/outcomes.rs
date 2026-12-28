@@ -44,6 +44,7 @@ fn every_state_a_removal_ends_in_renders() {
                 rehearsed: false,
                 manifest: one.manifest.clone(),
                 removal,
+                still_going: Vec::new(),
             }),
             false,
         )
@@ -83,6 +84,7 @@ fn a_removal_over_only_the_backups_says_they_are_all_there_was() {
                 not_backed_up: false,
                 backups: Some(left.clone()),
             },
+            still_going: Vec::new(),
         };
         answer(&Outcome::Uninstall(report), false).text()
     };
@@ -137,6 +139,7 @@ fn a_removal_that_keeps_none_of_what_it_lists_counts_only_what_goes() {
             ..one.manifest.clone()
         },
         removal: one.removal.clone(),
+        still_going: Vec::new(),
     };
 
     let rendered = answer(&Outcome::Uninstall(whole), false).text();
@@ -168,6 +171,7 @@ fn a_removal_that_found_nothing_says_so() {
             agreement: "deadbeef".to_owned(),
         },
         removal: Removal::Surveyed,
+        still_going: Vec::new(),
     };
 
     let rendered = answer(&Outcome::Uninstall(nothing), false).text();
@@ -461,4 +465,45 @@ fn a_gathered_dashboard_prints_each_panel_under_its_title() {
     let printed = super::super::shaped(&gathered).text();
 
     assert!(printed.contains("VPN"), "{printed}");
+}
+
+/// A job is read as one where it is named on its own, among what went and what did not.
+#[test]
+fn a_removal_says_which_of_what_went_was_a_job() {
+    use lemonfiber_core::uninstall::{Item, Left, Manifest, Removal, Sort, Uninstall};
+
+    let job = |name: &str| Item {
+        name: name.to_owned(),
+        sort: Sort::Job,
+        what: "a job this machine keeps running".to_owned(),
+        bytes: None,
+        kept: None,
+        secret: false,
+    };
+    let report = Uninstall {
+        rehearsed: false,
+        manifest: Manifest {
+            items: vec![job("boot"), job("watch")],
+            ..a_removal().manifest
+        },
+        removal: Removal::Partial {
+            gone: vec!["watch".to_owned(), "/srv/config".to_owned()],
+            credentials: Vec::new(),
+            not_backed_up: false,
+            backups: None,
+            left: vec![Left {
+                name: "boot".to_owned(),
+                why: "it is still running".to_owned(),
+                by_hand: "lemonfiber hosting remove boot".to_owned(),
+            }],
+        },
+        still_going: Vec::new(),
+    };
+    let said = answer(&Outcome::Uninstall(report), false).text();
+    assert!(said.contains("  the job watch\n  /srv/config\n"), "{said}");
+    assert!(said.contains("  the job boot\n"), "{said}");
+    assert!(
+        said.contains("to finish: lemonfiber hosting remove boot"),
+        "{said}"
+    );
 }

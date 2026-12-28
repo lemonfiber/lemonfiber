@@ -1,27 +1,48 @@
 {
-  "from": "0.18.0",
-  "kinds": {
+  "actions": {
     "added": [
-      "announce",
-      "approval",
-      "automations",
-      "cleanup",
-      "cross-seed",
-      "device-key-metadata",
-      "metrics",
-      "metrics-dashboard",
-      "playback-stats",
-      "push-key",
-      "signed-out",
+      "announce-prove",
+      "announce-reload",
+      "announce-replay",
+      "cleanup-apply",
+      "cleanup-plan",
+      "cleanup-prove",
+      "companion-certificate",
+      "credentials-grant",
+      "cross-seed-prove",
+      "cross-seed-search",
+      "device-approve",
+      "logs-export",
+      "metrics-prove",
+      "metrics-regenerate",
+      "playback-stats-backfill",
+      "playback-stats-prove",
+      "quality-sync",
+      "settings-secret",
+      "spoke",
       "subtitle-flag",
-      "subtitle-languages",
-      "subtitles",
-      "upkeep",
-      "viewing-history",
-      "wake"
+      "subtitles-fetch",
+      "subtitles-prove",
+      "watched-hide"
     ],
     "removed": [],
-    "changed": []
+    "changed": [
+      "ask",
+      "bandwidth",
+      "config-set",
+      "grant",
+      "play",
+      "plugin-install",
+      "plugin-run",
+      "plugin-update",
+      "push-woken",
+      "quality-set",
+      "switch",
+      "tune",
+      "up",
+      "update",
+      "watched"
+    ]
   },
   "definitions": {
     "added": [
@@ -126,6 +147,8 @@
       "Signer",
       "SignsInItself",
       "StalledAct",
+      "StillGoing",
+      "StoredJob",
       "StoredService",
       "SubtitleFlagReport",
       "SubtitleFlagging",
@@ -148,6 +171,7 @@
       "UninstallMarked",
       "Unready",
       "Unserved",
+      "Unsettled",
       "Unstopped",
       "UpkeepReport",
       "ViewingHistoryReport",
@@ -155,7 +179,6 @@
       "WakesState",
       "WatchedPlay"
     ],
-    "removed": [],
     "changed": [
       "Action",
       "Admitted",
@@ -164,6 +187,7 @@
       "Alert",
       "Askable",
       "BackupReport",
+      "BootVerification",
       "Capabilities",
       "CapabilityState",
       "CertificateReport",
@@ -201,6 +225,7 @@
       "PluginGranting",
       "PluginInstall",
       "PluginInstalled",
+      "PluginInstalls",
       "PluginPlaced",
       "PluginRemoval",
       "PluginSharing",
@@ -226,6 +251,7 @@
       "SettingsReport",
       "SetupGuarded",
       "SignInCode",
+      "Sort",
       "StackMoveTaken",
       "StackStanding",
       "StackUpdateReport",
@@ -237,6 +263,7 @@
       "TraceReport",
       "TunedReport",
       "UndoReversal",
+      "Uninstall",
       "UninstallManifest",
       "UninstallRemoval",
       "UpInstallOffered",
@@ -246,7 +273,37 @@
       "Wired",
       "WizardReport",
       "WizardStep"
-    ]
+    ],
+    "removed": []
+  },
+  "events": {
+    "added": [],
+    "removed": [],
+    "changed": []
+  },
+  "from": "0.18.0",
+  "kinds": {
+    "added": [
+      "announce",
+      "approval",
+      "automations",
+      "cleanup",
+      "cross-seed",
+      "device-key-metadata",
+      "metrics",
+      "metrics-dashboard",
+      "playback-stats",
+      "push-key",
+      "signed-out",
+      "subtitle-flag",
+      "subtitle-languages",
+      "subtitles",
+      "upkeep",
+      "viewing-history",
+      "wake"
+    ],
+    "removed": [],
+    "changed": []
   },
   "reads": {
     "added": [
@@ -265,51 +322,6 @@
     "removed": [],
     "changed": [
       "/api/quality"
-    ]
-  },
-  "actions": {
-    "added": [
-      "announce-prove",
-      "announce-reload",
-      "announce-replay",
-      "cleanup-apply",
-      "cleanup-plan",
-      "cleanup-prove",
-      "companion-certificate",
-      "credentials-grant",
-      "cross-seed-prove",
-      "cross-seed-search",
-      "device-approve",
-      "logs-export",
-      "metrics-prove",
-      "metrics-regenerate",
-      "playback-stats-backfill",
-      "playback-stats-prove",
-      "quality-sync",
-      "settings-secret",
-      "spoke",
-      "subtitle-flag",
-      "subtitles-fetch",
-      "subtitles-prove",
-      "watched-hide"
-    ],
-    "removed": [],
-    "changed": [
-      "ask",
-      "bandwidth",
-      "config-set",
-      "grant",
-      "play",
-      "plugin-install",
-      "plugin-run",
-      "plugin-update",
-      "push-woken",
-      "quality-set",
-      "switch",
-      "tune",
-      "up",
-      "update",
-      "watched"
     ]
   },
   "refusals": {
@@ -344,10 +356,12 @@
       "DEVICE-29",
       "INVITE-12",
       "KEPT-2",
+      "KEPT-3",
       "LIFE-17",
       "LIFE-18",
       "LIFE-19",
       "LIFE-20",
+      "LIFE-22",
       "METRICS-1",
       "METRICS-2",
       "PAIR-6",
@@ -377,17 +391,12 @@
       "XSEED-1",
       "XSEED-2"
     ],
-    "removed": [],
     "changed": [
       "ASK-11",
       "PLUGIN-47",
       "PUSH-3",
       "QUOTA-7"
-    ]
-  },
-  "events": {
-    "added": [],
-    "removed": [],
-    "changed": []
+    ],
+    "removed": []
   }
 }
