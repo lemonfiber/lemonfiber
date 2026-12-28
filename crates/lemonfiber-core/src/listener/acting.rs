@@ -56,9 +56,16 @@ impl Act {
     }
 }
 
+/// What `act`, which `ctx` carries out, comes to, the listener let go of once it has.
+pub(crate) async fn during<T>(ctx: &Ctx, act: impl Future<Output = T>) -> T {
+    let came = act.await;
+    ended(ctx).await;
+    came
+}
+
 /// Let go of what the act `ctx` carries out has the listener served with, as it ends, and say
 /// through the context's narrator where nothing answers the stack's services from then on.
-pub(crate) async fn ended(ctx: &Ctx) {
+async fn ended(ctx: &Ctx) {
     let why = match ctx.act.taken() {
         None => None,
         Some(Err(why)) => Some(why),

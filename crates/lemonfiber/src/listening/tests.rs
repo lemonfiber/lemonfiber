@@ -123,6 +123,27 @@ async fn an_address_that_is_not_this_machines_is_told_from_one_that_is_held() {
     ));
 }
 
+/// A certificate kept with the key of another serves nothing, and the port is let go of.
+#[tokio::test]
+async fn a_certificate_its_key_does_not_belong_to_serves_nothing() {
+    let (ctx, _) = machine("mismatched");
+    let (another, _) = machine("mismatching");
+    let directory = |ctx: &Ctx| ctx.settings.companion.clone().unwrap_or_default();
+    let key = "key.pem";
+    assert!(std::fs::copy(directory(&another).join(key), directory(&ctx).join(key)).is_ok());
+    let Ok(mismatched) = kept_or_made(ctx.seams.confined.as_ref(), &directory(&ctx)) else {
+        unreachable!("both halves read");
+    };
+
+    let at = free_address();
+    let refused = Sockets.opened(&ctx, at, &mismatched).await.map(drop);
+    assert!(
+        matches!(&refused, Err(Untaken::Refused { why, .. }) if !why.is_empty()),
+        "{refused:?}"
+    );
+    assert_eq!(Sockets.free(at).await, Ok(()));
+}
+
 /// Every way an operating system refuses an address, as the core tells them apart.
 #[test]
 fn each_refusal_of_an_address_is_told_apart() {

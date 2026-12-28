@@ -136,9 +136,9 @@ async fn answered(
     at: SocketAddr,
     certificate: &Kept,
 ) -> Result<Listening, Untaken> {
-    let refused = |why: String| Untaken::Refused { at, why };
-    let presenting =
-        encrypted::presenting(certificate).map_err(|problem| refused(problem.summary))?;
+    let refused = |why: std::io::Error| untaken(at, &why);
+    let presenting = encrypted::presenting(certificate)
+        .map_err(|problem| refused(std::io::Error::other(problem.summary)))?;
     let surface = lemonfiber_api::listener::routes(ctx, REQUEST_WITHIN);
     let (stop, stopped) = watch::channel(false);
     let (closing, closed) = channel();
@@ -164,10 +164,11 @@ async fn answered(
     std::thread::Builder::new()
         .name("stack-listener".to_owned())
         .spawn(answers)
-        .map_err(|why| refused(why.to_string()))?;
+        .map_err(refused)?;
     stands
         .await
-        .map_err(|_| refused("what answers there ended as it began".to_owned()))?
+        .map_err(std::io::Error::other)
+        .and_then(|begun| begun.map_err(std::io::Error::other))
         .map_err(refused)?;
     Ok(Listening {
         stop,

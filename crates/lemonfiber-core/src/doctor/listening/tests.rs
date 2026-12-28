@@ -9,7 +9,7 @@ use super::{ListeningCheck, CHECK};
 use crate::app::Ctx;
 use crate::doctor::{Category, Check as _, Verdict};
 use crate::error::codes::serve::CORE_UNREACHED;
-use crate::listener::tests::wanting;
+use crate::listener::tests::{closed_to_fences, wanting};
 use crate::listener::{served, Served};
 use crate::ports::docker::{Health, Lifecycle};
 
@@ -87,6 +87,13 @@ async fn each_service_given_the_address_is_asked_from_inside_the_network_it_runs
     assert!(
         matches!(&unreached, Verdict::Warn(problem) if problem.summary.contains("drawer (unreached why)")),
         "{unreached:?}"
+    );
+    closed_to_fences(&ctx, "no network gives itself that");
+    let closed = said(&ctx, Proving::exiting(1, "unreached why\n"), &["drawer"]).await;
+    assert!(
+        matches!(&closed, Verdict::Warn(problem)
+            if problem.summary.contains("No fence is opened to it: no network gives itself that")),
+        "{closed:?}"
     );
     let unasked = said(&ctx, Proving::unreachable(), &["drawer"]).await;
     assert!(matches!(unasked, Verdict::Unverified { .. }), "{unasked:?}");
