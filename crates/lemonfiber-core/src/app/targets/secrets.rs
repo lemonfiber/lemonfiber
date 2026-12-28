@@ -209,6 +209,14 @@ pub(crate) fn refused_now(ctx: &Ctx, replacing: &str) {
     }
 }
 
+/// The credential the one recorded for `key` replaced, where it replaced another.
+pub(crate) fn replaced_secret(ctx: &Ctx, key: &str) -> Option<String> {
+    let name = held_as(key)?;
+    let secrets = crate::settings::Stores::of(ctx).secrets;
+    let replaced = secrets.replaced(&name)?;
+    (secrets.value(&name) != Some(replaced)).then(|| replaced.to_owned())
+}
+
 /// The name the secret store at `secrets` holds the credential `key` as.
 ///
 /// # Errors

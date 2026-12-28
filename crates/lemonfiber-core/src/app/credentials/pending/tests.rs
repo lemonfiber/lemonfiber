@@ -5,12 +5,14 @@ use std::sync::Arc;
 use lemonfiber_contract::adapter::{UPSTREAM_FILE, UPSTREAM_PASSWORD};
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{is_any_pending, pending, promoted, settle, settled};
+use super::{forgotten, is_any_pending, pending, promoted, settle, settled};
 use crate::app::credentials::OPERATION;
 use crate::app::targets::{record_secret, recorded_secret, service_config_dir, MediaServer};
 use crate::app::Ctx;
 use crate::config;
 use crate::test_support::{a_contracted_media_server, contracted_context, MEDIA_ADAPTER};
+
+mod returning;
 
 /// What a settled replacement left: the password under the server's setting, what was
 /// still pending, and the credential the adapter reads its upstream's from.

@@ -65,6 +65,11 @@ impl Secrets {
         self.held.get(name).map(|kept| kept.value.as_str())
     }
 
+    /// The value the one held under `name` replaced, where it replaced one.
+    pub(crate) fn replaced(&self, name: &str) -> Option<&str> {
+        self.held.get(name)?.previous.as_deref()
+    }
+
     /// The name of every secret held.
     pub(crate) fn names(&self) -> impl Iterator<Item = &str> {
         self.held.keys().map(String::as_str)

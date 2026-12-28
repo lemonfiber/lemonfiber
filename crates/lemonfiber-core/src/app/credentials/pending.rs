@@ -13,7 +13,8 @@
 //! at the start of the next command, before anything signs in with either.
 
 use crate::app::targets::{
-    forget_secret, hosted, record_secret, recorded_secret, refused_now, refused_since, MediaServer,
+    forget_secret, hosted, record_secret, recorded_secret, refused_now, refused_since,
+    replaced_secret, MediaServer,
 };
 use crate::app::Ctx;
 use crate::config;
@@ -140,6 +141,29 @@ async fn settle(ctx: &Ctx, server: &MediaServer) {
         }
         Some(false) => refused_now(ctx, &replacing),
         None => {}
+    }
+}
+
+/// Put the administrator's password in force before this one back, where `server` takes it,
+/// asking it once.
+///
+/// # Errors
+///
+/// What it came to instead: nothing changed where the server does not take it or does not
+/// say, and which part stopped where it takes it and it could not be put back.
+pub(crate) async fn returned(ctx: &Ctx, server: &MediaServer) -> Result<(), String> {
+    let name = server.name();
+    let earlier = replaced_secret(ctx, &server.setting)
+        .ok_or_else(|| format!("no earlier password for {name} is kept, so nothing was changed"))?;
+    match taken(ctx, server, &earlier).await {
+        Some(true) => promoted(ctx, &server.setting, &earlier, super::OPERATION)
+            .and_then(|()| server.hand_upstream(&earlier)),
+        Some(false) => Err(format!(
+            "{name} does not take the earlier password either, so nothing was changed"
+        )),
+        None => Err(format!(
+            "{name} did not say whether it takes the earlier password, so nothing was changed"
+        )),
     }
 }
 

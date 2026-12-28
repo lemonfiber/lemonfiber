@@ -102,6 +102,8 @@ async fn administered(
         setting: server.setting.clone(),
         refused,
         asked,
+        earlier: crate::app::targets::replaced_secret(ctx, &server.setting)
+            .map(|_| (ctx.clone(), server)),
     })
 }
 

@@ -5,16 +5,22 @@
 //! on. Where the server took neither the password in force nor the one waiting to replace
 //! it, that is read from the record and not asked again: a server that counts wrong
 //! passwords locks the account over the asking.
+//!
+//! Where the password held replaced another, a repair asks the server about that one, once,
+//! and puts it back in force where the server takes it.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use lemonfiber_contract::capabilities::identity::source;
 
-use super::{Category, Check, Finding, Verdict};
+use super::{Category, Check, Finding, Mend, Verdict};
+use crate::app::targets::MediaServer;
+use crate::app::Ctx;
 use crate::error::codes::cred::ADMINISTRATOR_REFUSED;
-use crate::error::{Problem, Remedy};
+use crate::error::{Problem, Remedy, State};
 use crate::ports::service::Failure;
+use crate::repair::{Attempt, Repair, ASK_FOR_REPAIRS};
 
 /// The media server's administrator, as lemonfiber holds the password of it.
 pub(crate) struct Administrator {
@@ -28,6 +34,16 @@ pub(crate) struct Administrator {
     pub(crate) refused: bool,
     /// The adapter it is asked through, or nothing where it cannot be asked.
     pub(crate) asked: Option<Arc<dyn source::Fills>>,
+    /// The machine and the server the password before this one is put back on, or nothing
+    /// where none is kept.
+    pub(crate) earlier: Option<(Ctx, MediaServer)>,
+}
+
+impl Administrator {
+    /// The name its finding carries.
+    fn reported_as(&self) -> String {
+        format!("credentials.{}", self.id)
+    }
 }
 
 /// Reports whether the media server takes the administrator's password lemonfiber holds.
@@ -56,11 +72,64 @@ impl Check for AdministratorCheck {
         };
         vec![Finding::in_category(
             Category::Credentials,
-            &format!("credentials.{}", administrator.id),
+            &administrator.reported_as(),
             &format!("{} administrator's password", administrator.name),
             verdict(administrator).await,
         )
         .about(&administrator.id)]
+    }
+
+    fn mender(&self) -> Option<&dyn Mend> {
+        Some(self)
+    }
+}
+
+#[async_trait]
+impl Mend for AdministratorCheck {
+    fn repairs(&self, found: &[Finding]) -> Vec<Repair> {
+        self.administrator
+            .iter()
+            .filter(|one| one.earlier.is_some())
+            .filter(|one| {
+                found.iter().any(|finding| {
+                    finding.check == one.reported_as()
+                        && matches!(finding.verdict, Verdict::Fail(_))
+                })
+            })
+            .map(|one| Repair {
+                check: one.reported_as(),
+                does: format!(
+                    "Try the administrator's password lemonfiber held before this one at {}, \
+                     once, and hold that one again where {} takes it",
+                    one.name, one.name
+                ),
+                effects: Vec::new(),
+                reversible: false,
+            })
+            .collect()
+    }
+
+    fn writes_to(&self, _repair: &Repair) -> Vec<String> {
+        self.administrator
+            .iter()
+            .map(|one| one.setting.clone())
+            .collect()
+    }
+
+    async fn mend(&self, _repair: &Repair) -> Attempt {
+        let earlier = self
+            .administrator
+            .as_ref()
+            .and_then(|one| one.earlier.as_ref());
+        let Some((ctx, server)) = earlier else {
+            return Attempt::Stopped {
+                leaving: "no earlier password is kept, so nothing was changed".to_owned(),
+            };
+        };
+        match crate::app::credentials::pending::returned(ctx, server).await {
+            Ok(()) => Attempt::carried(),
+            Err(leaving) => Attempt::Stopped { leaving },
+        }
     }
 }
 
@@ -98,23 +167,35 @@ async fn verdict(administrator: &Administrator) -> Verdict {
 fn refused(administrator: &Administrator) -> Problem {
     let Administrator { name, setting, .. } = administrator;
     let account = crate::config::MEDIA_SERVER_ADMIN_USER;
-    Problem::new(
-        ADMINISTRATOR_REFUSED,
-        format!("{name} refuses the administrator's password lemonfiber holds"),
-        format!(
-            "lemonfiber signs in to {name} as {account}, and {name} does not take the password \
-             it holds. Until it holds one that works it cannot invite anybody, show the \
-             household or connect the request service there. {name} itself keeps running: \
-             whoever has an account signs in and watches as before."
-        ),
-        Remedy::new(format!(
-            "Set a new password for {account} in {name} itself, record it here, and let \
-             lemonfiber hand it on"
-        ))
-        .with_detail(format!(
-            "lemonfiber config set {setting} <password>, then lemonfiber seed"
-        )),
+    let by_hand = Remedy::new(format!(
+        "Set a new password for {account} in {name} itself, record it here, and let \
+         lemonfiber hand it on"
+    ))
+    .with_detail(format!(
+        "lemonfiber config set {setting} <password>, then lemonfiber seed"
+    ));
+    let raised = |first| {
+        Problem::new(
+            ADMINISTRATOR_REFUSED,
+            format!("{name} refuses the administrator's password lemonfiber holds"),
+            format!(
+                "lemonfiber signs in to {name} as {account}, and {name} does not take the \
+                 password it holds. Until it holds one that works it cannot invite anybody, \
+                 show the household or connect the request service there. {name} itself keeps \
+                 running: whoever has an account signs in and watches as before."
+            ),
+            first,
+        )
+    };
+    if administrator.earlier.is_none() {
+        return raised(by_hand);
+    }
+    raised(
+        Remedy::new("Let lemonfiber try the password it held before this one, once")
+            .with_detail(ASK_FOR_REPAIRS),
     )
+    .or_try(by_hand)
+    .in_state(State::Remediable)
 }
 
 #[cfg(test)]
