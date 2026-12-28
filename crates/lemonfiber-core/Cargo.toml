@@ -62,6 +62,7 @@ thiserror = { workspace = true }
 tokio = { workspace = true }
 chacha20poly1305 = { workspace = true }
 # The archive a service's own directories are handed over in, read and written entry by entry.
+flate2 = { workspace = true }
 tar = { workspace = true }
 
 [dev-dependencies]

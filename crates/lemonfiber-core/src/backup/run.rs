@@ -13,6 +13,7 @@
 //! block of a backup rather than a command run against a running stack.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use serde::Serialize;
 
@@ -420,6 +421,7 @@ pub(crate) mod copied;
 mod found;
 mod refusing;
 mod retaining;
+pub(crate) mod room;
 pub(crate) mod spared;
 mod started;
 mod unread;
@@ -432,7 +434,6 @@ pub use refusing::REFUSALS;
 use refusing::{nothing_to_keep, nowhere_to_keep, unproven};
 use retaining::{archive_name, prune, surplus};
 use started::started;
-pub(crate) use writing::set_aside;
 use writing::{packed, roomy};
 
 #[cfg(test)]

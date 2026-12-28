@@ -86,12 +86,25 @@ fn cut_off(machine: &Machine, plugin: &Installed) {
     };
     let packing = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
     let mut archive = tar::Builder::new(packing);
-    let mut header = tar::Header::new_gnu();
-    header.set_size(u64::try_from(BEFORE.len()).unwrap_or_default());
-    header.set_mode(0o600);
-    let within = format!("config/{id}/data.txt");
+    let owned = |mode| {
+        let mut header = tar::Header::new_gnu();
+        header.set_uid(1000);
+        header.set_gid(1000);
+        header.set_mode(mode);
+        header.set_mtime(1);
+        header
+    };
+    let mut directory = owned(0o700);
+    directory.set_entry_type(tar::EntryType::Directory);
+    directory.set_size(0);
+    let mut file = owned(0o600);
+    file.set_size(u64::try_from(BEFORE.len()).unwrap_or_default());
+    let within = format!("config/{id}");
     let packed = archive
-        .append_data(&mut header, within, BEFORE.as_bytes())
+        .append_data(&mut directory, &within, std::io::empty())
+        .and_then(|()| {
+            archive.append_data(&mut file, format!("{within}/data.txt"), BEFORE.as_bytes())
+        })
         .and_then(|()| archive.into_inner())
         .and_then(flate2::write::GzEncoder::finish);
     assert!(packed.is_ok(), "{packed:?}");

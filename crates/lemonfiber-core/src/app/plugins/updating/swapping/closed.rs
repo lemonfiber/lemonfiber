@@ -88,7 +88,8 @@ pub(in crate::app::plugins) async fn staying(
 }
 
 /// Keep out again everybody of the older data who is not in the household as `staying`
-/// says, `would` holding its accounts: started where this machine alone reaches it, with
+/// says, `noted` being whether every removal since that data was copied could be noted and
+/// `would` holding its accounts: started where this machine alone reaches it, with
 /// whatever leads the household there stopped until nobody of them is left in. Where they
 /// could not all be kept out, what stopped is in `out`, for [`opened`]; it is noted with
 /// `coming`, the version kept meanwhile, before it stops.
@@ -98,7 +99,7 @@ pub(in crate::app::plugins) async fn staying(
 /// Why somebody could not be kept out again, in the operator's words.
 pub(super) async fn withdrawn(
     ctx: &Ctx,
-    staying: &Staying,
+    (staying, noted): (&Staying, bool),
     (would, stack, held): (&Installed, &Path, &[String]),
     (manifest, coming, out): (&Manifest, &Aside, &mut KeptOut),
 ) -> Result<(), String> {
@@ -128,7 +129,14 @@ pub(super) async fn withdrawn(
         crate::settings::paused(ctx, &out.shut).await?;
     }
     let at = laid(stack, files.len());
-    let removed = removed(ctx, (would, stack, held), (&at, &files), manifest, staying).await;
+    let removed = removed(
+        ctx,
+        (would, stack, held),
+        (&at, &files),
+        manifest,
+        (staying, noted),
+    )
+    .await;
     for at in &at {
         let _ = std::fs::remove_file(at);
     }
@@ -218,7 +226,7 @@ async fn removed(
     (would, stack, held): (&Installed, &Path, &[String]),
     (at, files): (&[PathBuf], &[String]),
     manifest: &Manifest,
-    staying: &Staying,
+    (staying, noted): (&Staying, bool),
 ) -> Result<Vec<Noted>, String> {
     for (at, text) in at.iter().zip(files) {
         crate::config::store::write(at, text).map_err(|why| why.to_string())?;
@@ -231,10 +239,11 @@ async fn removed(
         .await
         .ok_or("the service that holds the accounts did not answer")?;
     let mut said = Vec::new();
-    for member in &all {
-        let Some(out) = staying.out(member) else {
-            continue;
-        };
+    let among = staying.among(&all);
+    if staying.now.is_some() && !among.is_told {
+        said.push(set_up_anew(&would.plugin, noted)?);
+    }
+    for (member, out) in among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
             Out::Gone | Out::Off => server.suspend(&member.id).await,
@@ -245,6 +254,27 @@ async fn removed(
         }
     }
     Ok(said)
+}
+
+/// What is said of `plugin`, set up anew since the older data was copied, `noted` being whether
+/// every removal since could be noted.
+///
+/// # Errors
+///
+/// Where one could not be, so somebody removed might be let in unsaid.
+fn set_up_anew(plugin: &str, noted: bool) -> Result<Noted, String> {
+    if !noted {
+        return Err(format!(
+            "{plugin} was set up anew since, so who left before that cannot be told, and a \
+             removal could not be noted"
+        ));
+    }
+    Ok(Noted {
+        target: plugin.to_owned(),
+        because: "it had been set up anew since the update and held none of the accounts that \
+                  came back, so only whoever lemonfiber removed since is kept out of it"
+            .to_owned(),
+    })
 }
 
 /// What is said of `member`, whose account in `plugin` is switched off since nothing says why

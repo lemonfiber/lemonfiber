@@ -1932,6 +1932,7 @@ dependencies = [
  "ciborium-io",
  "ciborium-ll",
  "crc32fast",
+ "flate2",
  "form_urlencoded",
  "futures-util",
  "include_dir",

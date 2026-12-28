@@ -52,8 +52,6 @@ pub(crate) struct FakeArchive {
     pub(crate) remove: Result<(), Fault>,
     pub(crate) manifest: Result<Manifest, Fault>,
     pub(crate) extract: Result<(), Fault>,
-    /// How many archives it unpacks before unpacking comes to what `extract` says.
-    pub(crate) unpacks: usize,
     pub(crate) written: Mutex<Vec<PathBuf>>,
     pub(crate) removed: Mutex<Vec<String>>,
     pub(crate) extracted: Mutex<Vec<PathBuf>>,
@@ -63,7 +61,7 @@ pub(crate) struct FakeArchive {
     pub(crate) spoiling: Option<PathBuf>,
     /// Whether what it stages cannot take its place.
     pub(crate) unplaced: bool,
-    /// Whether what it is asked to write is copied there, and put back when it is unpacked.
+    /// Whether an archive is a directory whose services' files are put back.
     pub(crate) carrying: bool,
     /// The settings it holds, or nothing in place of a file where they cannot be written.
     pub(crate) settings: Option<Option<String>>,
@@ -86,7 +84,6 @@ impl FakeArchive {
             remove: Ok(()),
             manifest: Ok(manifest_of(CURRENT, SCHEMA)),
             extract: Ok(()),
-            unpacks: 0,
             written: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
             extracted: Mutex::new(Vec::new()),
@@ -98,7 +95,7 @@ impl FakeArchive {
         }
     }
 
-    /// The same archive, copying the files it is asked to write and putting them back.
+    /// The same archive, putting back the files of the directory it is asked to unpack.
     pub(crate) fn carrying() -> Self {
         Self {
             carrying: true,
@@ -187,15 +184,6 @@ impl FakeArchive {
         }
         self.write.clone()
     }
-
-    /// [`Self::record`], with each of `items` copied to `dest` where it carries its files.
-    fn carried_out(&self, dest: &Path, items: &[Item]) -> Result<(), Fault> {
-        self.record(dest)?;
-        if self.carrying {
-            carried::out(dest, items);
-        }
-        Ok(())
-    }
 }
 
 /// The version a test restores against unless it is about a version gap.
@@ -220,8 +208,6 @@ impl Archive for FakeArchive {
                 Found::Absent
             } else if self.empty.contains(&item.source) {
                 Found::Empty
-            } else if self.carrying {
-                carried::found(item)
             } else {
                 Found::Held
             }
@@ -234,10 +220,10 @@ impl Archive for FakeArchive {
         &self,
         dest: &Path,
         _manifest: &Manifest,
-        contents: crate::archive::Contents,
+        _contents: crate::archive::Contents,
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<(), Fault> {
-        self.carried_out(dest, &contents.items)
+        self.record(dest)
     }
     async fn write_files(&self, dest: &Path, _files: &[(String, String)]) -> Result<(), Fault> {
         self.record(dest)
@@ -268,6 +254,9 @@ impl Reader for FakeArchive {
         }
         self.reached(src, areas.iter().map(|area| area.within.clone()).collect());
         let mut beside = Beside::default();
+        if self.carrying {
+            beside.served = carried::served(src);
+        }
         if self.unplaced {
             let nowhere = PathBuf::from("/lemonfiber/no/such/place");
             beside.places.push(Place::new(nowhere, false));
@@ -286,7 +275,10 @@ impl Reader for FakeArchive {
         Ok(beside)
     }
 
-    fn opening(&self, _src: &Path) -> Opening {
+    fn opening(&self, src: &Path) -> Opening {
+        if self.carrying {
+            return carried::opening(src);
+        }
         Arc::new(|| Err(std::io::Error::other("a fake archive holds no bytes")))
     }
 }

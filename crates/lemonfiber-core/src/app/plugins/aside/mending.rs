@@ -75,11 +75,16 @@ async fn all_settled(ctx: &Ctx) -> Result<Vec<Unmended>, Box<Problem>> {
     Ok(unmended)
 }
 
-/// Settle each update that was cut off, in turn, with the stack held: each that could not be.
+/// Take away what a copy that was cut off left in the engine, then settle each update that was,
+/// in turn, with the stack held: each that could not be.
 fn settling<'a>(ctx: &'a Ctx, _claim: &'a Claim) -> BoxFuture<'a, Vec<Unmended>> {
     Box::pin(async move {
         let mut unmended = Vec::new();
-        let begun = if ctx.dry_run { Vec::new() } else { begun(ctx) };
+        if ctx.dry_run {
+            return unmended;
+        }
+        let _ = ctx.seams.trees.swept(&ctx.settings.project).await;
+        let begun = begun(ctx);
         for at in begun {
             if let Err(why) = one_settled(ctx, &at).await {
                 unmended.push(Unmended {

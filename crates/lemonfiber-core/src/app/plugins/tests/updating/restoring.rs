@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use lemonfiber_fixtures::handing::Handing;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::support::Reporting;
 
@@ -36,6 +37,7 @@ fn stopped(ctx: Ctx, change: impl FnOnce(&mut FakeArchive)) -> (Ctx, PathBuf) {
         Lifecycle::Exited,
         Health::None,
     ));
+    ctx.seams.trees = Handing::willing();
     (ctx, archive)
 }
 
@@ -116,8 +118,8 @@ async fn the_next_command_leaves_what_a_whole_restore_put_back_alone() {
     }
 }
 
-/// A restore refused before it overwrote anything, or that failed half-way, leaves what the
-/// update kept where it is, and the one that failed says where that is.
+/// A restore that is refused, before it unpacks anything or because it cannot, leaves the data
+/// and what the update kept where they are.
 #[tokio::test(start_paused = true)]
 async fn a_restore_that_does_not_land_leaves_what_was_kept_where_it_is() {
     let (mut ctx, archive) = stopped(stuck("restored-refused").await, |_| ());
@@ -126,26 +128,15 @@ async fn a_restore_that_does_not_land_leaves_what_was_kept_where_it_is() {
         Lifecycle::Running,
         Health::Healthy,
     ));
-    let refused = restored(&ctx, archive).await.err();
-    assert!(refused.is_some_and(|why| !why.meaning.contains("komga.coming")));
+    assert!(restored(&ctx, archive).await.is_err());
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
 
     let (ctx, archive) = stopped(stuck("restored-half").await, |vault| {
-        vault.extract = Err(Fault {
-            committed: true,
-            ..Fault::new("the disk is full")
-        });
+        vault.extract = Err(Fault::new("the disk is full"));
     });
-    let failed = restored(&ctx, archive).await.err();
-    assert!(
-        failed
-            .as_ref()
-            .is_some_and(|why| why.meaning.contains("restore again")
-                && why
-                    .meaning
-                    .contains(&root(&ctx).join("komga.coming").display().to_string())),
-        "{failed:?}"
-    );
+    let before = held(&ctx);
+    assert!(restored(&ctx, archive).await.is_err());
+    assert_eq!(held(&ctx), before);
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
 }
 
