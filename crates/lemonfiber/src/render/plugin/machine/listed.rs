@@ -131,7 +131,7 @@ pub(super) fn provenance(one: &Installed, report: &Installs) -> Lines {
         lines.put(format!(
             "    takes      {} where you give it, with {}",
             offered.secret.id,
-            super::answering::given(one, &offered)
+            super::answering::given(&offered)
         ));
     }
     lines

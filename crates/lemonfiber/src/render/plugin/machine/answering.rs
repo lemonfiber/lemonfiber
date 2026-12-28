@@ -10,7 +10,6 @@
 //! second wall, not the first.
 
 use lemonfiber_core::plugin::{Installed, Offered, On, Recipe, Sharing, Taking, GIVING};
-use lemonfiber_manifest::container::NAMESPACED;
 use lemonfiber_words::text::plain;
 
 use super::super::super::Lines;
@@ -206,18 +205,14 @@ pub(super) fn offered(would: &Installed) -> Lines {
             plain(&offered.adapter.service),
             plain(&offered.secret.why),
         ));
-        lines.put(format!("        {}", given(would, &offered)));
+        lines.put(format!("        {}", given(&offered)));
     }
     lines
 }
 
-/// The command that gives `offered`, one of `plugin`'s.
-pub(super) fn given(plugin: &Installed, offered: &Offered<'_>) -> String {
-    format!(
-        "{GIVING} {}{NAMESPACED}{}",
-        plain(&plugin.plugin),
-        plain(&offered.secret.id)
-    )
+/// The command that gives `offered`.
+pub(super) fn given(offered: &Offered<'_>) -> String {
+    format!("{GIVING} {}", plain(&offered.name))
 }
 
 /// One credential that crosses or would: whose it is, and the capability it is for, the
