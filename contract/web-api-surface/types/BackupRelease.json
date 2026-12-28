@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "called": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "digest": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "plugin": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "version": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

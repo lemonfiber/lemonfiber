@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "crossing": {
+      "type": [
+        "anyOf(null,ref:RestoreCrossing)"
+      ],
+      "required": false
+    },
     "downgrade": {
       "type": [
         "boolean"
