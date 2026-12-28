@@ -303,7 +303,8 @@ pub trait Household: Send + Sync {
 
     /// Switch an account off, keeping it and everything hung off it. One that administers
     /// the server loses that role with it; the only one that does is refused and stays as it
-    /// is.
+    /// is. The wrong passwords counted against it are forgotten, also where it is off already,
+    /// so nothing that ends a lock switches it on again.
     ///
     /// # Errors
     ///
