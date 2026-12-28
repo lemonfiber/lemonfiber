@@ -20,7 +20,7 @@ async fn replaced_once(name: &str) -> (Ctx, String, String, Option<Instant>) {
 /// it mounts made.
 async fn started(ctx: &Ctx) {
     assert_eq!(
-        crate::settings::restarted(ctx, &["komga".to_owned()]).await,
+        crate::settings::restarting::restarted(ctx, &["komga".to_owned()]).await,
         None
     );
 }
