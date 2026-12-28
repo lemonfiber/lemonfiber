@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::hosting::Hosting as Fake;
 
-use super::{a_machine, read, recording};
+use super::{a_machine, read, recording, HOSTABLE};
 use crate::app::hosting::{hosting, waking};
 use crate::app::{Hostable, Keeping};
 use crate::model::HostingReport;
-use crate::ports::hosting::Manager;
+use crate::ports::hosting::{Held, Manager, Standing};
 
 /// The forms a manager was last handed for the guard.
 fn guarding(manager: &Fake) -> Vec<String> {
@@ -104,6 +104,74 @@ async fn the_guard_alone_says_it_is_installed_with_forms_whether_or_not_it_is_in
 
     let guarded = read(&ctx, a_guard(&["tv"])).await;
     assert_eq!(with_forms(&guarded), vec!["watch".to_owned()]);
+}
+
+#[tokio::test]
+async fn a_refused_reinstall_says_what_becomes_of_the_one_that_was_there() {
+    let guard = Hostable::Watch;
+    let boot = Hostable::Boot;
+    for (what, standing, says) in [
+        (guard, Standing::Running, "still installed, and runs"),
+        (
+            guard,
+            Standing::Stopped,
+            "While it does not, nothing here stops the stack",
+        ),
+        (
+            guard,
+            Standing::Absent,
+            "is gone too, so nothing here stops the stack",
+        ),
+        (
+            boot,
+            Standing::Stopped,
+            "for boot before is still installed.",
+        ),
+    ] {
+        let held = |standing| Fake::installed(what.name(), standing);
+        let manager = Fake::holding(Manager::Systemd, what.name(), held(Standing::Running));
+        let left = if standing == Standing::Absent {
+            Held::absent()
+        } else {
+            held(standing)
+        };
+        manager.refuse_next("Job failed", left);
+        let ctx = a_machine(Arc::clone(&manager));
+        let forms = Vec::new();
+
+        let refused = hosting(&ctx, Keeping::Install { what, forms }).await.err();
+
+        assert!(
+            refused
+                .as_ref()
+                .is_some_and(|problem| problem.meaning.contains(says)
+                    && problem.detail.as_deref() == Some("Job failed")),
+            "{says}: {refused:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn only_what_may_be_over_with_its_work_done_is_installed_as_such() {
+    let manager = Fake::with(Manager::Systemd);
+    let ctx = a_machine(Arc::clone(&manager));
+    for what in HOSTABLE {
+        let asked = match what {
+            Hostable::Watch => a_guard(&["tv"]),
+            what => Keeping::Install {
+                what,
+                forms: Vec::new(),
+            },
+        };
+        let _ = read(&ctx, asked).await;
+    }
+    let ending: Vec<String> = manager
+        .placed()
+        .into_iter()
+        .filter(|one| one.ends)
+        .map(|one| one.name)
+        .collect();
+    assert_eq!(ending, vec!["expiring".to_owned(), "boot".to_owned()]);
 }
 
 #[tokio::test]

@@ -22,6 +22,7 @@ fn a_command(output: PathBuf) -> Hosted {
         output,
         about: "guards the data location".to_owned(),
         cadence: Cadence::Kept,
+        ends: false,
     }
 }
 
@@ -239,6 +240,22 @@ async fn a_registration_that_could_not_run_schtasks_leaves_nothing_behind() {
         .await
         .is_err());
     assert!(!script(&dir).exists());
+}
+
+#[tokio::test]
+async fn a_registration_refused_over_a_task_that_was_held_puts_its_script_back() {
+    let dir = scripts("tasks-put-back");
+    let _ = std::fs::create_dir_all(&*dir);
+    assert!(std::fs::write(script(&dir), "before").is_ok());
+    let (scheduler, _) = over(&dir, vec![operator(), spoke(1, "ERROR")]);
+
+    let placed = scheduler.place(&a_command(dir.join("watch.log"))).await;
+
+    assert!(matches!(placed, Err(Failure::Refused { .. })));
+    assert_eq!(
+        std::fs::read_to_string(script(&dir)).ok().as_deref(),
+        Some("before")
+    );
 }
 
 #[tokio::test]

@@ -110,6 +110,8 @@ pub struct Hosted {
     pub about: String,
     /// How often the manager starts it.
     pub cadence: Cadence,
+    /// Whether a run of it may end by itself with its work done.
+    pub ends: bool,
 }
 
 /// What the manager says about a name it may or may not hold.

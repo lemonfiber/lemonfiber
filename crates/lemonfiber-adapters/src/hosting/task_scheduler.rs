@@ -20,7 +20,7 @@ use lemonfiber_ports::hosting::{
 use lemonfiber_ports::process::Output;
 use lemonfiber_ports::Runner;
 
-use super::{complaint, definition, put, take};
+use super::{complaint, definition, put, put_back, take};
 
 /// What this manager is called where its refusals are reported.
 const MANAGER: &str = "Task Scheduler";
@@ -225,8 +225,8 @@ impl Host for TaskScheduler {
     }
 }
 
-/// Write the script, register the task and start it, and take the script away again if
-/// the scheduler refuses it.
+/// Write the script, register the task and start it, and where the scheduler refuses it, put
+/// back the script of the task it still holds, or take the script away where it held none.
 async fn placed(scheduler: &TaskScheduler, hosted: &Hosted) -> Result<Placed, Failure> {
     let at = scheduler.at(&hosted.name);
     if !representable(hosted) {
@@ -238,11 +238,12 @@ async fn placed(scheduler: &TaskScheduler, hosted: &Hosted) -> Result<Placed, Fa
     let Some(user) = scheduler.operator().await else {
         return Err(refused("the account this runs as could not be identified"));
     };
+    let former = definition(&at);
     put(&at, &written(hosted))?;
     let task = TaskScheduler::task(&hosted.name);
     let xml = at.with_extension("xml");
     if let Err(failure) = put_wide(&xml, &defined(hosted, &user, &at)) {
-        let _ = take(&at);
+        put_back(&at, former.as_deref());
         return Err(failure);
     }
     let told = scheduler
@@ -269,11 +270,11 @@ async fn placed(scheduler: &TaskScheduler, hosted: &Hosted) -> Result<Placed, Fa
             })
         }
         Some(output) => {
-            let _ = take(&at);
+            put_back(&at, former.as_deref());
             Err(refused(&complaint(&output)))
         }
         None => {
-            let _ = take(&at);
+            put_back(&at, former.as_deref());
             Err(refused("schtasks could not be run"))
         }
     }

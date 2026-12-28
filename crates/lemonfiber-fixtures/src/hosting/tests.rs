@@ -10,6 +10,7 @@ fn a_command() -> Hosted {
         output: PathBuf::from("/records/watch.log"),
         about: "guards the data location".to_owned(),
         cadence: Cadence::Kept,
+        ends: false,
     }
 }
 

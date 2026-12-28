@@ -9,8 +9,8 @@ use async_trait::async_trait;
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::app::command::{Hostable, HOSTABLE};
 use crate::app::hosting::judging::{judged, Judged};
-use crate::app::hosting::settled;
-use crate::app::{arrangement, boot, Ctx};
+use crate::app::hosting::{meant_to_end, settled};
+use crate::app::{boot, Ctx};
 use crate::error::codes::host::{BOOT_NOT_BACK, JOB_NOT_RUNNING, JOB_NOT_WAKING};
 use crate::error::{Problem, Remedy};
 use crate::model::{BootOutcome, BootReport, HostedWakes, Hosting, WakesState};
@@ -146,11 +146,6 @@ async fn finding(ctx: &Ctx, what: Hostable, hosting: Hosting) -> Option<Finding>
         TITLE,
         verdict,
     ))
-}
-
-/// Whether `what` ended because what it runs on was withdrawn, which it ends on.
-fn meant_to_end(ctx: &Ctx, what: Hostable) -> bool {
-    matches!(what, Hostable::Expiring) && arrangement::load(ctx).after().is_none()
 }
 
 /// What a running command's wakes come to.

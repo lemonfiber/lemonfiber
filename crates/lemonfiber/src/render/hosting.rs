@@ -6,6 +6,7 @@
 //! would not confirm reads as unconfirmed and never as working, and a command
 //! nothing is keeping says outright that it stops when its window closes.
 
+use lemonfiber_core::app::Hostable;
 use lemonfiber_core::model::{
     Changed, HostedCommand, HostedWakes, Hosting, HostingReport, StackReport, StackSource,
     WakesState,
@@ -18,7 +19,7 @@ pub(super) fn hosting(report: &HostingReport) -> Lines {
     let mut lines = Lines::default();
 
     if let Some(changed) = &report.changed {
-        said(&mut lines, changed);
+        said(&mut lines, changed, &report.commands);
         lines.put(String::new());
     }
 
@@ -40,7 +41,7 @@ pub(super) fn hosting(report: &HostingReport) -> Lines {
 }
 
 /// What this run did, before anything is said about what now stands.
-fn said(lines: &mut Lines, changed: &Changed) {
+fn said(lines: &mut Lines, changed: &Changed, commands: &[HostedCommand]) {
     let name = &changed.name;
     match (changed.installed, changed.rehearsed) {
         (true, true) => lines.put(format!(
@@ -48,11 +49,7 @@ fn said(lines: &mut Lines, changed: &Changed) {
         )),
         (true, false) => {
             lines.put(format!("installed {name}"));
-            lines.put(if changed.started {
-                format!("started it — {name} is running now")
-            } else {
-                format!("it did not start — {name} is installed and not running")
-            });
+            lines.put(started(changed, commands));
         }
         (false, true) if changed.touched.is_empty() => {
             lines.put(format!(
@@ -75,6 +72,24 @@ fn said(lines: &mut Lines, changed: &Changed) {
     }
     if let Some(before) = &changed.forms_before {
         lines.put(format!("  guarded before: {}", before.join(", ")));
+    }
+}
+
+/// Whether installing `changed` started it, and how it stands now among `commands`.
+fn started(changed: &Changed, commands: &[HostedCommand]) -> String {
+    let name = &changed.name;
+    if !changed.started {
+        return format!("it did not start — {name} is installed and not running");
+    }
+    let over = commands
+        .iter()
+        .any(|one| one.name == *name && one.standing == Hosting::Stopped);
+    match Hostable::named(name) {
+        Some(what) if over && what.runs_once() => {
+            format!("started it — {name} is over once its work is done, and is not running now")
+        }
+        _ if over => format!("started it — {name} is not running now"),
+        _ => format!("started it — {name} is running now"),
     }
 }
 

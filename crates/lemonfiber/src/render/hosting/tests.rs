@@ -335,3 +335,27 @@ fn a_command_that_wakes_says_whether_on_time_when_it_last_did_and_why_not() {
     let unknown = woke(WakesState::Unknown, None, None);
     assert!(unknown.contains("is not known, and has not done it yet"));
 }
+
+#[test]
+fn one_that_was_started_and_is_over_is_not_said_to_run_nor_to_have_failed_to_start() {
+    let said = |name: &str, standing| {
+        let report = HostingReport {
+            changed: Some(Changed {
+                name: name.to_owned(),
+                installed: true,
+                touched: Vec::new(),
+                started: true,
+                rehearsed: false,
+                forms: None,
+                forms_before: None,
+            }),
+            ..a_report(Manager::Systemd, vec![a_command(name, standing)])
+        };
+        hosting(&report).text()
+    };
+    let boot = said("boot", Hosting::Stopped);
+    assert!(boot.contains("started it — boot is over once its work is done"));
+    assert!(!boot.contains("did not start"));
+    assert!(said("watch", Hosting::Stopped).contains("started it — watch is not running now"));
+    assert!(said("watch", Hosting::Hosted).contains("started it — watch is running now"));
+}

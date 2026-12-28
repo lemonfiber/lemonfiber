@@ -174,6 +174,7 @@ pub(crate) async fn runs_placed(ctx: &Ctx, installed: &[crate::plugin::Installed
                 arguments: run_arguments(&scheduled.service),
                 about: crate::scheduled::guarantees(&scheduled.service),
                 cadence: Cadence::Minutely,
+                ends: true,
             })
             .await;
     }
@@ -235,17 +236,17 @@ fn typed(what: Hostable, forms: &[String]) -> String {
     format!("lemonfiber {}", what.arguments(forms).join(" "))
 }
 
+/// Whether `what` ended because what it runs on was withdrawn, which it ends on.
+pub(crate) fn meant_to_end(ctx: &Ctx, what: Hostable) -> bool {
+    matches!(what, Hostable::Expiring) && super::arrangement::load(ctx).after().is_none()
+}
+
 /// Hand one to the machine, in place of what was installed under its name.
 ///
 /// A guard installed again with no form named goes on guarding the forms it guarded.
 async fn install(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Changed, Box<Problem>> {
-    let forms_before = ctx
-        .seams
-        .hosting
-        .standing(what.name())
-        .await
-        .ok()
-        .and_then(|held| guards(what, &held));
+    let before = ctx.seams.hosting.standing(what.name()).await.ok();
+    let forms_before = before.as_ref().and_then(|held| guards(what, held));
     let forms = match &forms_before {
         Some(before) if forms.is_empty() => before.as_slice(),
         _ => forms,
@@ -263,12 +264,16 @@ async fn install(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Changed,
             forms_before,
         });
     }
-    let placed = ctx
-        .seams
-        .hosting
-        .place(&wanted)
-        .await
-        .map_err(|failure| Box::new(failure.problem()))?;
+    let placed = match ctx.seams.hosting.place(&wanted).await {
+        Ok(placed) => placed,
+        Err(failure) if before.is_some_and(|held| held.standing != Standing::Absent) => {
+            return Err(Box::new(Problem {
+                meaning: left(ctx, what).await,
+                ..failure.problem()
+            }))
+        }
+        Err(failure) => return Err(Box::new(failure.problem())),
+    };
     answered(ctx, what, true);
     Ok(Changed {
         name: what.name().to_owned(),
@@ -279,6 +284,30 @@ async fn install(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Changed,
         forms,
         forms_before,
     })
+}
+
+/// What `what`, installed before, comes to now that installing it again was refused, as the
+/// manager says it stands.
+async fn left(ctx: &Ctx, what: Hostable) -> String {
+    let name = what.name();
+    let stands = ctx.seams.hosting.standing(name).await;
+    match stands.map(|held| held.standing) {
+        Ok(Standing::Running) => {
+            format!("What was installed for {name} before is still installed, and runs.")
+        }
+        Ok(Standing::Stopped | Standing::Unsaid) if what.runs_once() => {
+            format!("What was installed for {name} before is still installed.")
+        }
+        Ok(Standing::Stopped | Standing::Unsaid) => format!(
+            "What was installed for {name} before is still installed, and is not said to run. \
+             While it does not, nothing here {}.",
+            what.guarantees()
+        ),
+        Ok(Standing::Absent) | Err(_) => format!(
+            "What was installed for {name} before is gone too, so nothing here {} any more.",
+            what.guarantees()
+        ),
+    }
 }
 
 /// Take one back off the machine.
@@ -371,6 +400,7 @@ fn wanted(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Hosted, Box<Pro
         output: hosted.join(format!("{}.log", what.name())),
         about: what.guarantees().to_owned(),
         cadence: Cadence::Kept,
+        ends: what.runs_once() || meant_to_end(ctx, what),
     })
 }
 

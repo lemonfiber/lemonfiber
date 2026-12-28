@@ -22,6 +22,7 @@ fn a_command(output: PathBuf) -> Hosted {
         output,
         about: "closes requests nobody ruled on".to_owned(),
         cadence: Cadence::Kept,
+        ends: false,
     }
 }
 
@@ -79,16 +80,67 @@ fn asked(runner: &Sequenced) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_unit_that_did_not_stay_up_once_started_is_said_not_to_have_started() {
-    let dir = units("systemd-fell");
-    let mut answers = started();
-    answers.pop();
-    answers.push(spoke(3, "failed\n"));
-    let (systemd, _) = over(&dir, answers);
-    assert!(systemd
-        .place(&a_command(dir.join("expiring.log")))
-        .await
-        .is_ok_and(|placed| !placed.started));
+async fn a_run_over_at_once_started_where_it_may_end_and_one_that_failed_did_not() {
+    let dir = units("systemd-over");
+    for (named, ends, said, started) in [
+        ("boot ended with its work done", true, "inactive\n", true),
+        ("boot is ending", true, "deactivating\n", true),
+        ("boot failed", true, "failed\n", false),
+        ("a guard ended at once", false, "inactive\n", false),
+        ("a guard failed", false, "failed\n", false),
+        ("a guard goes on", false, "active\n", true),
+        ("systemd says nothing of it", false, "unknown\n", true),
+    ] {
+        let mut answers = vec![spoke(0, ""), spoke(0, ""), spoke(0, "")];
+        answers.push(spoke(3, said));
+        let (systemd, _) = over(&dir, answers);
+        let placed = systemd
+            .place(&Hosted {
+                ends,
+                ..a_command(dir.join("expiring.log"))
+            })
+            .await;
+        assert_eq!(placed.map(|placed| placed.started), Ok(started), "{named}");
+    }
+}
+
+#[tokio::test]
+async fn a_unit_refused_over_one_that_was_installed_puts_that_one_back_and_starts_it() {
+    let dir = units("systemd-put-back");
+    let refusal = Output {
+        status: Some(1),
+        stdout: String::new(),
+        stderr: "Job failed".to_owned(),
+    };
+    let done = || spoke(0, "");
+    let (systemd, runner) = over(
+        &dir,
+        vec![done(), done(), refusal, done(), done(), done(), done()],
+    );
+    let (unit, timer) = both(&dir);
+    let _ = std::fs::create_dir_all(&*dir);
+    assert!(std::fs::write(&unit, "[Unit]\nDescription=before\n").is_ok());
+
+    let placed = systemd.place(&a_command(dir.join("expiring.log"))).await;
+
+    assert!(matches!(placed, Err(Failure::Refused { .. })));
+    assert_eq!(
+        std::fs::read_to_string(&unit).ok().as_deref(),
+        Some("[Unit]\nDescription=before\n")
+    );
+    assert!(!timer.exists());
+    assert_eq!(
+        asked(&runner),
+        [
+            "daemon-reload",
+            "enable",
+            "restart",
+            "disable",
+            "daemon-reload",
+            "enable",
+            "restart"
+        ]
+    );
 }
 
 #[tokio::test]
