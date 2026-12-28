@@ -43,9 +43,13 @@ pub(in crate::app::plugins) async fn restored(
             .is_ok();
     crate::settings::before::discarded(ctx, was);
     let running = placed && startable && proving::up(ctx, was, stack, &held).await.is_none();
+    let is_other = running && super::swapping::another(ctx, was).await.is_some();
+    if is_other {
+        proving::removed(ctx, was, stack).await;
+    }
     Restored {
         version: was.version.clone(),
-        placed,
-        running,
+        placed: placed && !is_other,
+        running: running && !is_other,
     }
 }

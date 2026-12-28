@@ -50,6 +50,12 @@ pub(super) fn entries(text: &str) -> Vec<(String, serde_json::Value)> {
     read.collect()
 }
 
+/// The image the document `text` gives `service`, where it declares one.
+pub(crate) fn image(text: &str, service: &str) -> Option<String> {
+    let entry = services(text).get(service)?.get("image")?.clone();
+    entry.as_str().map(str::to_owned)
+}
+
 /// Every profile a service of the document `text` sits in.
 pub(crate) fn profiles(text: &str) -> std::collections::BTreeSet<String> {
     services(text)
@@ -96,12 +102,8 @@ pub(super) fn unanswered(text: &str, names: &[String]) -> String {
 /// tree beneath the project directory, by the service it is mounted into, as the engine
 /// is handed it.
 pub(crate) fn sources(text: &str) -> Vec<(String, String)> {
-    let document: serde_norway::Value = read(text);
-    document
-        .get("services")
-        .and_then(serde_norway::Value::as_mapping)
-        .into_iter()
-        .flatten()
+    services(text)
+        .iter()
         .flat_map(|(name, entry)| {
             let service = name.as_str().unwrap_or_default().to_owned();
             entry

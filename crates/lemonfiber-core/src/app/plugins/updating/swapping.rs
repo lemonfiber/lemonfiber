@@ -12,7 +12,7 @@ use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::model::Unsettled;
-use crate::plugin::{Install, Installed, Register, Update};
+use crate::plugin::{Install, Installed, Placed, Register, Update};
 
 use super::super::aside::Returning;
 use super::super::writing::carry_out;
@@ -355,6 +355,9 @@ async fn on(
     if let Some(why) = proving::up(ctx, coming.would, coming.stack, coming.waiting).await {
         return Came::Stopped(why);
     }
+    if let Some(why) = another(ctx, coming.would).await {
+        return Came::Stopped(why);
+    }
     install.secured = proving::asked(
         ctx,
         coming.manifest,
@@ -398,6 +401,32 @@ async fn on(
         }
         Err(unfollowed) => Came::Unfollowed(unfollowed),
     }
+}
+
+/// Why what is on is not `would`, where it is not: the project on the disk gives a service of
+/// it another image than the digest `would` has, or one runs another than the project gives it.
+/// Told by the image alone, since two versions may go by one number.
+pub(super) async fn another(ctx: &Ctx, would: &Installed) -> Option<String> {
+    let project = crate::app::project::held(ctx).unwrap_or_default();
+    let given = |placed: &&Placed| {
+        let pinned = format!("{}@{}", placed.image, placed.digest);
+        crate::project::document::image(&project, &placed.service)
+            .is_some_and(|image| image != pinned)
+    };
+    let services = |placed: &Placed| placed.service.clone();
+    let mut other: Vec<String> = would.services.iter().filter(given).map(services).collect();
+    if other.is_empty() {
+        let all: Vec<String> = would.services.iter().map(services).collect();
+        other = crate::app::project::on_another_image(ctx, &all).await;
+    }
+    (!other.is_empty()).then(|| {
+        format!(
+            "{} does not run on the image {} {} has",
+            other.join(", "),
+            would.plugin,
+            would.version
+        )
+    })
 }
 
 /// Keep `was`, which the update stamped `stamp` replaces with `would`, before anything of it

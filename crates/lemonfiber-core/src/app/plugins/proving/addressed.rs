@@ -1,9 +1,11 @@
 //! What an action on a plugin's containers addresses.
 
 use std::collections::BTreeSet;
+use std::path::Path;
 
 use crate::app::Ctx;
 use crate::plugin::Installed;
+use crate::stack::compose::Action;
 
 /// What an action on a plugin's containers addresses: its own services, the egress
 /// written beside each declaring one and the fence beside each running behind one, under
@@ -32,6 +34,16 @@ impl Addressed {
             profiles: std::iter::once(crate::plugin::profile_of(installed))
                 .chain(alongside.profiles)
                 .collect(),
+        }
+    }
+
+    /// What an action on `services` of the project on disk addresses, whoever's they are, under
+    /// every profile that project has.
+    fn named(ctx: &Ctx, services: &[String]) -> Self {
+        let project = crate::app::project::held(ctx).unwrap_or_default();
+        Self {
+            services: services.to_vec(),
+            profiles: crate::project::document::profiles(&project),
         }
     }
 
@@ -68,6 +80,33 @@ impl Addressed {
             .filter(|service| !left_out.contains(*service))
             .cloned()
             .collect()
+    }
+}
+
+/// Carry `act` out on `services` of the project as it lies on the disk, which is not written.
+/// While one version of a plugin takes the place of another the record names the one that
+/// goes, so a project written from it would bring that one on again.
+///
+/// # Errors
+///
+/// Why not, where the engine did not.
+pub(in crate::app::plugins) async fn as_it_lies(
+    ctx: &Ctx,
+    stack: &Path,
+    services: &[String],
+    act: fn(Vec<String>) -> Action,
+) -> Result<(), String> {
+    let action = act(services.to_vec());
+    let command = super::invocation(ctx, &Addressed::named(ctx, services), stack, &action);
+    match ctx.seams.runner.run(&command).await {
+        Ok(output) if output.succeeded() => Ok(()),
+        Ok(refused) => Err(format!(
+            "the container engine did not {} {}: {}",
+            action.name(),
+            services.join(", "),
+            refused.stderr.trim()
+        )),
+        Err(why) => Err(why.to_string()),
     }
 }
 

@@ -412,6 +412,15 @@ async fn on_again(
         super::updating::restored(ctx, (was, names.installed()), stack, aside.stamp).await;
     if restored.placed {
         dropped(ctx, &was.plugin);
+    } else {
+        back.left.push(Left {
+            target: was.plugin.clone(),
+            because: format!(
+                "version {} was not put in place, or another image ran for it than its own, so \
+                 nothing of it runs",
+                was.version
+            ),
+        });
     }
     (back, restored)
 }

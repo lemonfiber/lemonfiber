@@ -26,6 +26,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use futures_util::future::OptionFuture;
 use lemonfiber_ports::docker::{Container, Endpoint, Joining, Lifecycle, ENTRY_LABEL};
 
 use super::super::Ctx;
@@ -302,6 +303,23 @@ fn written(ctx: &Ctx) -> Option<(String, BTreeMap<String, Wanted>, Option<String
         Err((wanted, why)) => (wanted, Some(why)),
     };
     Some((text, wanted, unlabelled))
+}
+
+/// Each of `services` whose container runs another image than the project on the disk, with
+/// the operator's overlays over it, gives it, as far as the engine says.
+pub(crate) async fn on_another_image(ctx: &Ctx, services: &[String]) -> Vec<String> {
+    let wanted = written(ctx)
+        .map(|(_, wanted, _)| wanted)
+        .unwrap_or_default();
+    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
+    let mut other = Vec::new();
+    for container in listed.unwrap_or_default() {
+        let one = wanted.get(&container.service);
+        let one = one.filter(|_| !container.one_off && services.contains(&container.service));
+        let moved = OptionFuture::from(one.map(|one| moved(ctx, &container, one))).await;
+        other.extend(moved.unwrap_or(false).then_some(container.service));
+    }
+    other
 }
 
 /// Whether the image `one` names is on this machine another than the one `container` runs.

@@ -16,6 +16,7 @@ use lemonfiber_manifest::Manifest;
 use super::super::super::aside::{self, Aside, Returning};
 use super::super::super::going_back::cannot;
 use super::super::super::proving;
+use crate::app::engine::{came_up_within, Containers};
 use crate::app::putting_back::Noted;
 use crate::app::staying::{
     came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
@@ -25,6 +26,7 @@ use crate::app::Ctx;
 use crate::error::Problem;
 use crate::plugin::Installed;
 use crate::ports::service::Member;
+use crate::stack::compose::Action;
 
 /// What each file a service is started from while only this machine may reach it ends with:
 /// the project's, then each overlay's with its number before it.
@@ -142,7 +144,7 @@ pub(super) async fn withdrawn(
     out.shut = crate::settings::running(ctx, &leading).await?;
     if !out.shut.is_empty() {
         aside::shutting(ctx, coming, &out.shut).map_err(|why| why.meaning)?;
-        crate::settings::paused(ctx, &out.shut).await?;
+        proving::as_it_lies(ctx, stack, &out.shut, Action::Stop).await?;
     }
     let at = laid(stack, files.len());
     let removed = removed(
@@ -158,8 +160,13 @@ pub(super) async fn withdrawn(
         Unkept::Somebody(why) => unremoved(why),
         Unkept::Unlocked(why) => why,
     })?);
-    let _ = opened(ctx, &out.shut).await;
-    out.shut.clear();
+    if !out.shut.is_empty() {
+        let before = Containers::read(ctx).await;
+        proving::as_it_lies(ctx, stack, &out.shut, Action::Start).await?;
+        let (shut, patience) = (&out.shut, crate::patience::RESTART);
+        came_up_within(ctx, manifest, &before, shut, patience, &BTreeSet::new()).await;
+        out.shut.clear();
+    }
     Ok(())
 }
 
@@ -223,7 +230,7 @@ fn leading(manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
         .collect()
 }
 
-/// Start each of `shut` again, what it leads to being on: what does not run of them, with
+/// Start each of `shut` again, what it leads to being on and the record naming it: what does not run of them, with
 /// why.
 pub(in crate::app::plugins) async fn opened(ctx: &Ctx, shut: &[String]) -> Option<String> {
     if shut.is_empty() {
