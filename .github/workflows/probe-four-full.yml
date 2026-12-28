@@ -1,0 +1,76 @@
+name: probe-four-full
+# Clippy over every target, and every test with the coverage gate, on the branch that asks.
+on:
+  push:
+    branches: [probe/four-full]
+permissions:
+  contents: read
+concurrency:
+  group: probe-four-full
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: clippy, tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        if: always()
+        run: cargo clippy --all-targets --workspace --keep-going -- -D warnings
+      - name: Documentation
+        if: always()
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --no-deps --keep-going
+      - name: Generated
+        if: always()
+        run: |
+          set +e -uo pipefail
+          out="$RUNNER_TEMP/generated"; mkdir -p "$out"
+          {
+            cargo run --quiet --locked --example codes -p lemonfiber -- json > "$RUNNER_TEMP/codes" && cp "$RUNNER_TEMP/codes" contract/codes.json
+            cargo run --quiet --locked --example codes -p lemonfiber -- reference > "$RUNNER_TEMP/codes" && cp "$RUNNER_TEMP/codes" reference/error-codes.md
+            cargo run --quiet --locked --example reference -p lemonfiber
+            cargo run --quiet --locked --example extension_points -p lemonfiber-core > "$RUNNER_TEMP/points" && cp "$RUNNER_TEMP/points" contract/extension-points.json
+            cargo run --quiet --locked --example contract -p lemonfiber-api
+            cargo run --quiet --locked --example surface -p lemonfiber-api
+          } > "$out/full.log" 2>&1
+          git add -A contract reference
+          git diff --cached --binary -- contract reference > "$out/full.patch"
+          tail -20 "$out/full.log"; git diff --cached --stat -- contract reference | tail -40
+          true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: generated
+          path: ${{ runner.temp }}/generated
+          retention-days: 3
+      - name: Room
+        if: always()
+        run: sudo rm -rf target /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Tests
+        if: always()
+        run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: Coverage
+        if: always()
+        run: |
+          SKIPPED=$(cat .config/coverage-skipped)
+          cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info || {
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
+            python3 scripts/counted_but_not_named.py < report.json
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines | tail -60
+            exit 1
+          }
