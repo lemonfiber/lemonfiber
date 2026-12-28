@@ -24,6 +24,12 @@
       ],
       "required": false
     },
+    "reached_at": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
     "recorded_with": {
       "type": [
         "anyOf(null,ref:RecordedWith)"

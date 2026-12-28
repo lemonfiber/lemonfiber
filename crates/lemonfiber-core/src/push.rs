@@ -25,6 +25,7 @@ pub(crate) mod woken;
 
 use serde::{Deserialize, Serialize};
 
+use crate::alert::Outside;
 use crate::error::codes::push::{
     BROWSER_PUSH_OFF, NOT_A_PUSH_NAME, NO_WAKE_TO_READ, PUSH_KEYS_UNREADABLE, PUSH_NAME_TAKEN,
     PUSH_NOT_HTTPS, PUSH_NOT_REGISTERED,
@@ -154,7 +155,7 @@ pub struct Saying {
     /// What it is titled with.
     pub title: String,
     /// What it says.
-    pub says: String,
+    pub says: Outside,
 }
 
 /// What one wake said, by the id it carried, and when it was sent.
@@ -165,7 +166,7 @@ pub struct Said {
     /// What it was titled with.
     pub title: String,
     /// What it said.
-    pub says: String,
+    pub says: Outside,
     /// When it was sent, in seconds since the Unix epoch.
     pub at: u64,
 }

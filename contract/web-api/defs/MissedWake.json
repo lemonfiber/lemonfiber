@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A wake that came to nothing.",
+  "type": "object",
+  "properties": {
+    "at": {
+      "description": "When it did, in seconds since the Unix epoch.",
+      "$ref": "Instant.json"
+    },
+    "why": {
+      "description": "Why, in the stack's words.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "at",
+    "why"
+  ]
+}

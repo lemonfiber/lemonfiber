@@ -261,6 +261,7 @@ that it is a fault of the stack.
 | `GONE-1` | `NEEDS_AGREEING` | error | 1 | 500 | 0.13.0 | Raised when the tier that takes the library was confirmed without its own agreement. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `GONE-2` | `ANOTHER_READING` | error | 1 | 400 | 0.13.0 | Raised when an agreement names a reading of this machine that is not the one standing now. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `GONE-3` | `NOT_BACKED_UP` | error | 1 | 500 | 0.14.0 | Raised when the backup a destructive removal takes first could not be taken. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `GONE-4` | `NOT_MARKED` | error | 1 | 500 | 0.20.0 | Raised when the backup a removal took could not be marked as the one a new install keeps. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `HANDOFF` — pointing somebody's device at the stack
 
@@ -283,6 +284,9 @@ that it is a fault of the stack.
 | `HOST-6` | `NOTHING_NAMED_TO_GUARD` | error | 1 | 500 | 0.12.0 | Raised when the guard is to be hosted against nothing. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `HOST-7` | `NOT_SCHEDULED` | error | 1 | 404 | 0.18.0 | Raised when the service named to run on its schedule is no run-and-exit service. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `HOST-8` | `SCHEDULED_RUN_FAILED` | warning | 1 | 500 | 0.18.0 | Raised when a run-and-exit service's last run did not exit zero, or its schedule names no time. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `HOST-9` | `JOB_NOT_WAKING` | warning | 1 | 500 | 0.20.0 | Raised when a command this machine keeps running has stopped waking on time. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `HOST-10` | `JOB_NOT_RUNNING` | warning | 1 | 500 | 0.20.0 | Raised when a command installed to be kept running is not running. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `HOST-11` | `BOOT_NOT_BACK` | warning | 1 | 500 | 0.20.0 | Raised when the stack did not come back after this machine restarted. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `INVITE` — offering somebody an account
 
@@ -296,7 +300,7 @@ that it is a fault of the stack.
 | `INVITE-6` | `NO_LIBRARIES_READ` | error | 1 | 500 | 0.11.0 | Said where the media server would not say what libraries it holds. Refused rather than read as no libraries at all: a name matched against an empty list is a name that could not be found, and the operator would be told their library does not exist when what happened is that nobody could ask. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-7` | `NO_SUCH_LIBRARY` | error | 1 | 500 | 0.11.0 | Said where no library goes by a name that was given. The ones there are, named: the fix is one word, and the words are already in hand. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-8` | `WOULD_NOT_ALLOW` | error | 1 | 500 | 0.11.0 | Said where what the account may watch could not be written on it. A new account is taken back rather than left open, so the offer is refused whole; an existing one keeps what it already had. Said as which of the two is now true, because an operator told only that something failed would not know whether an open account is standing somewhere. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `INVITE-9` | `UNRECORDED` | error | 1 | 500 | 0.17.0 | Said where the offer could not be written down. An invitation runs out a set time after it is offered, and one this machine has no date for is taken back the next time anybody is invited — so an offer that could not be dated is not made. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-9` | `UNRECORDED` | error | 1 | 500 | 0.17.0 | Said where the offer could not be written down. An invitation runs out a set time after it is offered, and lemonfiber takes back only the ones it wrote down — so an offer that could not be written down is not made. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-10` | `UNGUARDED` | error | 1 | 500 | 0.17.0 | Said where the account could not be made one its person can claim: switched on, and bounded against guessing at its password. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-11` | `RUNS_THE_SERVER` | error | 1 | 500 | 0.17.0 | Said where the name given is the account that administers the media server. This is the account lemonfiber signs in as, and offering it would put a household member's limits on it. | A fault of the stack: not working right now, with whoever runs the house told. |
 
@@ -305,6 +309,7 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `KEPT-1` | `NOWHERE_KNOWN` | error | 1 | 500 | 0.10.0 | Raised when this run does not know where lemonfiber's own files go. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `KEPT-2` | `IN_USE` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while a service still runs. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEY` — keys another program reaches the stack with
 
@@ -354,6 +359,7 @@ that it is a fault of the stack.
 | `LIFE-18` | `UNCLAIMED_STOPPED` | error | 1 | 409 | 0.20.0 | Raised when the first start of a service the stack held back could not claim the part in front of it, and stopped it again. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-19` | `UNCLAIMED_RUNNING` | error | 1 | 500 | 0.20.0 | Raised when a part lemonfiber could not claim is still running because stopping it again failed too. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-20` | `RESTART_UNMET` | error | 1 | 409 | 0.20.0 | Raised when a restart reaches a service waiting for one whose container was never created. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-21` | `UNCLAIMABLE` | error | 1 | 500 | 0.20.0 | Raised when the file that says a run is working on the stack can be neither made nor taken away. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `METRICS` — the metrics the stack's exporters are scraped for, and their dashboards
 
@@ -382,6 +388,7 @@ that it is a fault of the stack.
 | `NOTIFY-8` | `NOT_OFFERED` | error | 1 | 400 | 0.18.0 | Raised when a member chooses a back-end that is not offered to members. | That way of being told isn't offered to everybody. Choose from the ones offered. |
 | `NOTIFY-9` | `NO_SUCH_WAKE` | error | 1 | 404 | 0.18.0 | Raised when a phone confirms a wake nobody sent it. | The house sent this phone nothing to confirm. Nothing needs doing. |
 | `NOTIFY-10` | `EVENTS_REFUSED` | error | 1 | 401 | 0.18.0 | Raised when an event arrives without the key the core gave its sender. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `NOTIFY-11` | `ALERTS_WAITING` | warning | 1 | 409 | 0.20.0 | Raised where alerts wait for a run that sends them. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PAIR` — pairing a phone with the stack
 
@@ -651,6 +658,7 @@ that it is a fault of the stack.
 | `SERVE-7` | `NO_JOB_NAME` | error | 1 | 500 | 0.17.0 | Raised when this machine will not supply the randomness a job is named with. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SERVE-8` | `UNANSWERED` | error | 1 | 500 | 0.18.0 | Raised when an action's work ended before it had an answer to give. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SERVE-9` | `NOT_SERVING` | error | 1 | 500 | 0.18.0 | Raised when how the web surface is served is asked of a run that is not serving it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `SERVE-10` | `CORE_UNREACHED` | warning | 1 | 409 | 0.20.0 | Raised where a service of the stack that reaches the core does not. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SETTING` — the settings a service reads
 
@@ -671,6 +679,7 @@ that it is a fault of the stack.
 | `SETTING-13` | `SECRET_HELD` | error | 5 | 409 | 0.20.0 | Raised where the secret named already holds a value. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETTING-14` | `NOT_WAITED_FOR` | error | 5 | 409 | 0.20.0 | Raised where no service waits for the secret named. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETTING-15` | `UNWRITABLE_SECRET` | error | 5 | 400 | 0.20.0 | Raised where a secret's value entered is empty or spans more than one line. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `SETTING-16` | `NO_ADDRESS` | warning | 1 | 409 | 0.20.0 | Raised where a setting naming more addresses a service answers at holds an entry that is not one. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SETUP` — the first run
 
@@ -724,7 +733,7 @@ that it is a fault of the stack.
 | `STACK-14` | `CERTIFICATE_NOT_MADE` | error | 1 | 500 | 0.18.0 | Raised where the certificate a service declares could not be made or read before it starts. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-15` | `SERVICE_UNFENCED` | error | 1 | 409 | 0.18.0 | Raised where a start names a fenced service no fence can be written for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-16` | `NETWORK_NOT_MADE` | error | 1 | 500 | 0.18.0 | Raised where a network of the project could not be listed, created or taken away before a start. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `STACK-17` | `CONTAINER_NOT_RENEWED` | error | 1 | 500 | 0.18.0 | Raised where a container a start creates again could not be taken away first. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-17` | `CONTAINER_NOT_RENEWED` | error | 1 | 500 | 0.18.0 | Raised where a container a start creates again could not be taken away first, or an image the start needs could not be fetched before that. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-18` | `SERVICE_UNEGRESSED` | error | 1 | 409 | 0.19.2 | Raised where a start names a service declaring egress no egress can be written for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-19` | `SERVICE_OWED` | error | 1 | 409 | 0.20.0 | Raised where a start or a restart names a service held back until a proof owed it holds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-20` | `SERVICE_MARKED` | error | 1 | 503 | 0.20.0 | Raised where a household member's act needs a service a mark is on, stopped again or left running because a proof owed it did not hold. | A fault of the stack: not working right now, with whoever runs the house told. |
@@ -733,6 +742,7 @@ that it is a fault of the stack.
 | `STACK-23` | `PROJECT_UNREADABLE` | error | 5 | 500 | 0.20.0 | Raised where the project lemonfiber would write for Docker is none Compose reads. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-24` | `OUTSIDE_FENCE` | error | 1 | 409 | 0.20.0 | Raised where a service the project places behind a fence runs outside it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-25` | `LEFT_OVER` | warning | 1 | 409 | 0.20.0 | Raised where the engine holds a container of the project of a service nothing declares. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-26` | `LEFT_BEHIND` | error | 1 | 409 | 0.20.0 | Raised where a service running in another's network was left in one that is gone. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 
@@ -775,8 +785,8 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `UPDATE-1` | `NOT_CHECKED` | error | 1 | 500 | 0.14.0 | Raised when what this machine has pulled could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `UPDATE-2` | `NO_SUCH_SERVICE` | error | 1 | 500 | 0.14.0 | Raised when the service an update was narrowed to is not one the stack declares. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `UPDATE-3` | `STILL_TRANSFERRING` | warning | 1 | 500 | 0.14.0 | Raised when transfers are still in flight and the run was not asked to wait. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `UPDATE-2` | `NO_SUCH_SERVICE` | error | 1 | 404 | 0.14.0 | Raised when the service an update was narrowed to is not one the stack declares. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `UPDATE-3` | `STILL_TRANSFERRING` | warning | 1 | 409 | 0.14.0 | Raised when transfers are still in flight and the run was told neither to wait nor to interrupt them. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UPDATE-4` | `CAPTURE_LEFT_IT_DOWN` | error | 1 | 500 | 0.14.0 | Raised when the stack came down for a backup that was not made, and something of it would not start again. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UPDATE-5` | `UPDATE_MOVED` | warning | 1 | 400 | 0.18.0 | Raised where an update names an offer that is not the one a fresh look at the releases builds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UPDATE-6` | `BACKUP_NOT_MADE` | error | 1 | 500 | 0.20.0 | Raised when the stack came down for a backup that was not made, and runs again. | A fault of the stack: not working right now, with whoever runs the house told. |

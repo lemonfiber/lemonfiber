@@ -25,6 +25,9 @@ pub(super) const PROOF_LABEL: &str = "app.lemonfiber.proof";
 /// The network a proof's container is held to: none.
 const NO_NETWORK: &str = "none";
 
+/// What the engine gives a name in a container's hosts file the address of its host for.
+const HOST_GATEWAY: &str = "host-gateway";
+
 /// The network of the engine's host, which the run reading its addresses joins.
 const HOST_NETWORK: &str = "host";
 
@@ -83,10 +86,14 @@ pub(super) fn body(run: &Run) -> ContainerCreateBody {
         labels: Some(HashMap::from([(PROOF_LABEL.to_owned(), "run".to_owned())])),
         host_config: Some(HostConfig {
             network_mode: Some(match &run.network {
-                Joined::Nothing => NO_NETWORK.to_owned(),
+                Joined::Nothing | Joined::HostNamed(_) => NO_NETWORK.to_owned(),
                 Joined::Host => HOST_NETWORK.to_owned(),
                 Joined::Namespace(id) => format!("{JOINING}{id}"),
             }),
+            extra_hosts: match &run.network {
+                Joined::HostNamed(name) => Some(vec![format!("{name}:{HOST_GATEWAY}")]),
+                Joined::Nothing | Joined::Host | Joined::Namespace(_) => None,
+            },
             security_opt: Some(run.security_opt.clone()),
             cap_drop: Some(run.cap_drop.clone()),
             cap_add: Some(run.cap_add.clone()),

@@ -23,6 +23,7 @@ use std::path::Path;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
+use crate::config::held::Hold;
 use crate::config::store;
 
 use super::Ctx;
@@ -112,6 +113,38 @@ pub(crate) fn keep<T: Serialize + DeserializeOwned>(
     // could ever reach.
     store::write(path, &serde_json::to_string(value).unwrap_or_default())
         .map_err(|failure| Box::new(failure.problem()))
+}
+
+/// Change the record kept beside the environment file, held from the reading to the writing,
+/// so what another act wrote to it in between is changed rather than written over.
+///
+/// A record `change` leaves as it was is not written.
+///
+/// # Errors
+///
+/// Where there is nowhere configured to keep it, or it cannot be held, read or written.
+pub(crate) fn changed<T>(
+    ctx: &Ctx,
+    name: &str,
+    change: &mut dyn FnMut(&mut T),
+) -> Result<(), Box<Problem>>
+where
+    T: Clone + Default + PartialEq + Serialize + DeserializeOwned,
+{
+    let path = super::targets::beside_env(ctx, name)
+        .ok_or_else(|| Box::new(store::Failure::Nowhere.problem()))?;
+    let _hold = Hold::taken(&path).map_err(|why| {
+        let reason = why.to_string();
+        let path = path.clone();
+        Box::new(store::Failure::NotWritten { path, reason }.problem())
+    })?;
+    let before: T = read(Some(&path))?;
+    let mut value = before.clone();
+    change(&mut value);
+    if value == before {
+        return Ok(());
+    }
+    keep(Some(&path), &value)
 }
 
 /// Why the record at `path` may not be written over, where it may not.

@@ -404,9 +404,9 @@ pub enum Request {
     },
     /// Remove everything lemonfiber keeps on this machine.
     ///
-    /// The two directories and everything under them. Your library, your downloads
-    /// and the containers are not lemonfiber's and are never touched. Because it
-    /// throws work away it lists what would go and does nothing until `--confirm`.
+    /// The two directories and everything under them, the services' own files and the
+    /// backups too. Your library, your downloads and the containers stay. It makes no backup,
+    /// is refused while a service runs, and only lists what would go until `--confirm`.
     Forget {
         /// Go ahead and remove it, having seen what would go.
         #[arg(long)]

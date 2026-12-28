@@ -38,6 +38,7 @@ use lemonfiber_manifest::{Bind, Service};
 
 use crate::plugin::{Installed, Placed};
 
+pub(crate) use address::reached_at;
 pub use address::{
     address, named_domain, proxied, publishes_a_name, through_proxy, Address, Place, ONLY_HERE,
 };

@@ -3,12 +3,14 @@
 //! One binary rather than one per file: each file is a module here, so the
 //! suite links once and the shared fakes are compiled once.
 
+mod a_hung_job_is_started_again;
 mod a_phone_handed_over;
 mod a_reset_is_an_invitation;
 mod a_restart_claims_only_what_it_first_starts;
 mod a_service_this_build_has_never_heard_of;
 mod a_start_that_fell_short;
 mod a_start_waits_on_nothing_held_back;
+mod an_account_lemonfiber_never_offered;
 mod an_expired_invitation_keeps_its_account;
 mod an_invitation_can_be_declined;
 mod an_invitation_sets_nobodys_password;

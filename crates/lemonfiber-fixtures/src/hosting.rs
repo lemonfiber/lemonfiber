@@ -25,6 +25,8 @@ pub struct Hosting {
     manager: Manager,
     held: Mutex<BTreeMap<String, Held>>,
     refuses: Option<String>,
+    /// Why the next placement is refused, and what then stands under its name.
+    replacing: Mutex<Option<(String, Held)>>,
     placed: Mutex<Vec<Hosted>>,
     withdrawn: Mutex<Vec<String>>,
     /// Permits to finish a withdrawal, one taken by each.
@@ -53,6 +55,7 @@ impl Hosting {
             manager,
             held: Mutex::new(BTreeMap::new()),
             refuses,
+            replacing: Mutex::new(None),
             placed: Mutex::new(Vec::new()),
             withdrawn: Mutex::new(Vec::new()),
             permits: Semaphore::new(permits),
@@ -74,6 +77,13 @@ impl Hosting {
     /// Makes the next withdrawal fall over in the middle rather than finish.
     pub fn fall_over(&self) {
         self.falls_over.store(true, Ordering::SeqCst);
+    }
+
+    /// Makes the next placement refused for `reason`, leaving `held` under its name.
+    pub fn refuse_next(&self, reason: &str, held: Held) {
+        if let Ok(mut replacing) = self.replacing.lock() {
+            *replacing = Some((reason.to_owned(), held));
+        }
     }
 
     /// A machine whose platform lemonfiber does not configure.
@@ -109,6 +119,7 @@ impl Hosting {
                 present: true,
             }),
             runs: Some(format!("/usr/local/bin/lemonfiber {name}")),
+            arguments: vec![name.to_owned()],
             output: Some(PathBuf::from(format!("/records/{name}.log"))),
         }
     }
@@ -196,6 +207,20 @@ fn placed(hosting: &Hosting, hosted: &Hosted) -> Result<Placed, Failure> {
     if let Some(refusal) = hosting.refusal() {
         return Err(refusal);
     }
+    let replacing = hosting
+        .replacing
+        .lock()
+        .ok()
+        .and_then(|mut next| next.take());
+    if let Some((reason, left)) = replacing {
+        if let Ok(mut held) = hosting.held.lock() {
+            held.insert(hosted.name.clone(), left);
+        }
+        return Err(Failure::Refused {
+            manager: hosting.manager.named(),
+            reason,
+        });
+    }
     crate::noted(&hosting.placed, hosted.clone());
     let definition = definition(&hosted.name);
     if let Ok(mut held) = hosting.held.lock() {
@@ -209,6 +234,7 @@ fn placed(hosting: &Hosting, hosted: &Hosted) -> Result<Placed, Failure> {
                     present: true,
                 }),
                 runs: Some(hosted.arguments.join(" ")),
+                arguments: hosted.arguments.clone(),
                 output: Some(hosted.output.clone()),
             },
         );

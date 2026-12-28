@@ -1,5 +1,11 @@
 {
   "fields": {
+    "data_location": {
+      "type": [
+        "anyOf(null,ref:DataLocation)"
+      ],
+      "required": false
+    },
     "done": {
       "type": [
         "anyOf(null,ref:RestoreReport)"

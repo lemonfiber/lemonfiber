@@ -22,6 +22,7 @@ fn a_command(output: PathBuf) -> Hosted {
         output,
         about: "guards the data location".to_owned(),
         cadence: Cadence::Kept,
+        ends: false,
     }
 }
 
@@ -50,6 +51,61 @@ fn script(dir: &Path) -> PathBuf {
 
 fn operator() -> Output {
     spoke(0, "host\\op\r\n")
+}
+
+fn ready() -> Output {
+    spoke(0, "Status:        Ready\r\n")
+}
+
+fn running() -> Output {
+    spoke(0, "Status:        Running\r\n")
+}
+
+/// Which of its operations the scheduler was asked for, in order.
+fn asked(runner: &Sequenced) -> Vec<String> {
+    runner
+        .seen()
+        .into_iter()
+        .filter_map(|argv| argv.into_iter().nth(1))
+        .collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_command_installed_over_one_that_runs_is_ended_and_then_started() {
+    let dir = scripts("tasks-again");
+    let (scheduler, runner) = over(
+        &dir,
+        vec![
+            operator(),
+            spoke(0, ""),
+            running(),
+            spoke(0, ""),
+            running(),
+            ready(),
+            spoke(0, ""),
+        ],
+    );
+    assert!(scheduler
+        .place(&a_command(dir.join("watch.log")))
+        .await
+        .is_ok_and(|placed| placed.started));
+    assert_eq!(
+        asked(&runner),
+        ["/Create", "/Query", "/End", "/Query", "/Query", "/Run"]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_run_that_will_not_end_is_not_said_to_have_been_started_again() {
+    let dir = scripts("tasks-stubborn");
+    let mut answers = vec![operator(), spoke(0, ""), running(), spoke(0, "")];
+    answers.extend((0..super::LOOKS).map(|_| running()));
+    answers.push(spoke(0, ""));
+    let (scheduler, _) = over(&dir, answers);
+    assert!(scheduler
+        .place(&a_command(dir.join("watch.log")))
+        .await
+        .is_ok_and(|placed| !placed.started));
 }
 
 #[test]
@@ -124,7 +180,7 @@ async fn this_says_which_manager_it_speaks_to() {
 #[tokio::test]
 async fn a_command_is_registered_from_its_definition_and_started() {
     let dir = scripts("tasks-kept");
-    let (scheduler, runner) = over(&dir, vec![operator(), spoke(0, ""), spoke(0, "")]);
+    let (scheduler, runner) = over(&dir, vec![operator(), spoke(0, ""), ready(), spoke(0, "")]);
     assert_eq!(
         scheduler.place(&a_command(dir.join("watch.log"))).await,
         Ok(Placed {
@@ -184,6 +240,22 @@ async fn a_registration_that_could_not_run_schtasks_leaves_nothing_behind() {
         .await
         .is_err());
     assert!(!script(&dir).exists());
+}
+
+#[tokio::test]
+async fn a_registration_refused_over_a_task_that_was_held_puts_its_script_back() {
+    let dir = scripts("tasks-put-back");
+    let _ = std::fs::create_dir_all(&*dir);
+    assert!(std::fs::write(script(&dir), "before").is_ok());
+    let (scheduler, _) = over(&dir, vec![operator(), spoke(1, "ERROR")]);
+
+    let placed = scheduler.place(&a_command(dir.join("watch.log"))).await;
+
+    assert!(matches!(placed, Err(Failure::Refused { .. })));
+    assert_eq!(
+        std::fs::read_to_string(script(&dir)).ok().as_deref(),
+        Some("before")
+    );
 }
 
 #[tokio::test]

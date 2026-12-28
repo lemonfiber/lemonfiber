@@ -79,4 +79,35 @@ codes! {
         remedy: "Read what its last run wrote, deal with it, then run it again.",
         household: fault,
     }
+    /// Raised when a command this machine keeps running has stopped waking on time.
+    JOB_NOT_WAKING = "HOST-9" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A command this machine keeps running has not completed a wake for longer than \
+            it should take, so what it does is not being done. It hangs, or each of its wakes \
+            comes to nothing.",
+        remedy: "Install it again, which stops it and starts it.",
+        household: fault,
+    }
+    /// Raised when a command installed to be kept running is not running.
+    JOB_NOT_RUNNING = "HOST-10" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A command this machine is to keep running is installed and is not running, so \
+            what it does is not being done.",
+        remedy: "Install it again, which starts it, or take it off this machine.",
+        household: fault,
+    }
+    /// Raised when the stack did not come back after this machine restarted.
+    BOOT_NOT_BACK = "HOST-11" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "This machine was asked to bring the stack back after a restart, and after its \
+            last one it did not.",
+        remedy: "Start the stack, then check again.",
+        household: fault,
+    }
 }

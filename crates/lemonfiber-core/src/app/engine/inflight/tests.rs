@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{in_flight, stopped_beside};
+use super::{in_flight, interrupting, stopped_beside};
 use crate::app::Ctx;
 use crate::config::{Protocols, Settings};
 use crate::ports::http::Http;
@@ -30,6 +30,16 @@ fn reaching(http: Arc<dyn Http>, env_file: Option<PathBuf>) -> Ctx {
             .with_patience(Duration::ZERO)
             .with_http(http),
     )
+}
+
+/// How many downloads a restart interrupts is said, and nothing where it interrupts none.
+#[test]
+fn a_restart_says_how_many_downloads_it_interrupts() {
+    let said = |downloads| interrupting("guard starts again", downloads);
+
+    assert_eq!(said(0), "guard starts again");
+    assert!(said(1).ends_with(", which interrupts 1 download"));
+    assert!(said(2).ends_with(", which interrupts 2 downloads"));
 }
 
 /// The whole reason this is safe to put on the teardown path: a form with no

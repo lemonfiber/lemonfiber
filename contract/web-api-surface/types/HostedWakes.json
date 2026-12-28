@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "every_s": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "grace_s": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "last_completed": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "missed": {
+      "type": [
+        "anyOf(null,ref:MissedWake)"
+      ],
+      "required": false
+    },
+    "started": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "state": {
+      "type": [
+        "ref:WakesState"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

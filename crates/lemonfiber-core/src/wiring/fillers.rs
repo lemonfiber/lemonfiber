@@ -62,8 +62,7 @@ pub struct Filler {
     pub name: String,
     /// Whether this build's stack ships it or a named plugin brought it.
     pub origin: Origin,
-    /// Where it answers beside the others, or nothing where it declares no port it
-    /// listens on.
+    /// Where it answers beside the others, or nothing where it declares no port.
     pub address: Option<Address>,
     /// The port this machine reaches it on, where it publishes one.
     pub published: Option<u16>,

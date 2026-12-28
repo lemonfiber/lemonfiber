@@ -12,7 +12,7 @@ Usage: lemonfiber metrics [OPTIONS] <COMMAND>
 
 Commands:
   show        Show where the metrics pipeline stands: its proof, each service scraped or unmonitored, whether it answered its last scrape, each series it declares that is missing, each dashboard with each panel that draws nothing and whether it was changed by hand, the renderer, the days kept, the bytes held and the projected growth
-  scrape      Scrape every exporter the stack declares every 30 seconds for as long as it runs, keeping what it reads; what `hosting install metrics` keeps running
+  scrape      Scrape every exporter the stack declares every 30 seconds for as long as it runs, keeping what it reads, and answer the services that reach lemonfiber; what `hosting install metrics` keeps running
   regenerate  Write every dashboard again from the stack's definition, putting back what was changed by hand, hand them to the renderer, and prove the pipeline
   prove       Prove the pipeline: every service answering, every series it declares held, every panel drawing something and the renderer holding the dashboards generated
   help        Print this message or the help of the given subcommand(s)
@@ -73,7 +73,7 @@ Options:
 ## `lemonfiber metrics scrape`
 
 ```text
-Scrape every exporter the stack declares every 30 seconds for as long as it runs, keeping what it reads; what `hosting install metrics` keeps running
+Scrape every exporter the stack declares every 30 seconds for as long as it runs, keeping what it reads, and answer the services that reach lemonfiber; what `hosting install metrics` keeps running
 
 Usage: lemonfiber metrics scrape [OPTIONS]
 

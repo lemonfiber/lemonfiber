@@ -165,6 +165,13 @@ const NAMED: &[(&str, Reach, &str)] = &[
 /// is the other half of the question: nothing carries it anywhere.
 const MINTING: &[(&str, &str)] = &[
     (
+        "crates/lemonfiber-core/src/listener/drawing.rs",
+        "the port the stack's own containers reach the core on. It is kept beside the settings \
+         and told to those containers and the fences before them; the doctor names it to the \
+         operator, so a bundle they share may hold it. It is one of 12768 that every \
+         installation draws from, and no request that leaves this machine carries it",
+    ),
+    (
         "crates/lemonfiber-core/src/app/admitting/signing_in.rs",
         "the device name one household member's sign-in, or claim, is given at the media \
          server. Drawn fresh for every sign-in, held in memory with nothing but that sign-in's session, sent \

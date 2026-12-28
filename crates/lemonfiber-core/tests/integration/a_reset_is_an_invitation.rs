@@ -70,6 +70,21 @@ fn ana_invited() -> Vec<Invited> {
     ]
 }
 
+/// Write down beside `env` when each of `offers` was made.
+fn wrote_down(env: &std::path::Path, offers: &[(&str, Instant)]) {
+    let record: serde_json::Map<String, serde_json::Value> = offers
+        .iter()
+        .map(|(id, at)| {
+            let offer = serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400)});
+            ((*id).to_owned(), offer)
+        })
+        .collect();
+    let _ = std::fs::write(
+        env.with_file_name("invitations.json"),
+        serde_json::Value::Object(record).to_string(),
+    );
+}
+
 /// A media server holding `members`, recording `since` as when each was invited, making
 /// `made` when asked to invite somebody, and answering a password taken off with `reset`.
 fn a_server_holding(members: Answer, since: &[Invited], made: &Member, reset: Answer) -> Arc<Fake> {
@@ -317,6 +332,13 @@ async fn a_reset_stands_for_its_own_window_and_not_the_account_s_age() {
     );
 
     let env = recorded_admin("swept");
+    wrote_down(
+        &env,
+        &[
+            ("9", moment(-2 * HOUR)),
+            ("7", Instant::from_seconds(1_767_517_200)),
+        ],
+    );
     let ctx = context(&env, http.clone(), false);
     let offered = dispatch(
         Command::Invite(Inviting {
@@ -380,6 +402,7 @@ async fn offering_an_account_to_somebody_reset_says_their_password_went() {
     );
 
     let env = recorded_admin("offer-after-reset");
+    wrote_down(&env, &[("9", moment(-2 * HOUR))]);
     let ctx = context(&env, http.clone(), false);
     let offered = dispatch(
         Command::Invite(Inviting {

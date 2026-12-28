@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "alone": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "archives": {
+      "type": [
+        "integer/uint"
+      ],
+      "required": true
+    },
+    "at": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "by_hand": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "bytes": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "marked": {
+      "type": [
+        "array[ref:UninstallMarked]"
+      ],
+      "required": true
+    },
+    "newest": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "newest_made": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

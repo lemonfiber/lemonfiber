@@ -151,6 +151,70 @@ fn a_secret_only_the_operator_holds_is_awaited() {
     );
 }
 
+/// A value only the operator holds, which nothing needs to start, is awaited too and is the
+/// operator's to give or not; one lemonfiber mints is neither, so an adapter is never
+/// written without it.
+#[test]
+fn a_secret_nothing_waits_for_is_awaited_and_optional_and_a_minted_one_is_neither() {
+    let secret = |minted: bool| Secret {
+        serves: None,
+        id: "tracker-keys".to_owned(),
+        of: "komga".to_owned(),
+        why: "Announce to your trackers".to_owned(),
+        minted,
+        was: None,
+        needs: lemonfiber_manifest::container::choices::Needs::new(),
+        needed_to_start: false,
+        lapses_s: None,
+        captured: false,
+    };
+    for minted in [false, true] {
+        let declared = Declaration {
+            secrets: vec![secret(minted)],
+            ..Declaration::default()
+        };
+        assert_eq!(declared.awaited().contains("tracker-keys"), !minted);
+        assert_eq!(secret(minted).optional(), !minted);
+    }
+    for (waited, awaited) in [
+        (
+            Secret {
+                captured: true,
+                ..secret(false)
+            },
+            true,
+        ),
+        (
+            Secret {
+                needed_to_start: true,
+                ..secret(false)
+            },
+            true,
+        ),
+        (
+            Secret {
+                lapses_s: Some(240),
+                ..secret(false)
+            },
+            true,
+        ),
+        (
+            Secret {
+                serves: Some("library.curate".to_owned()),
+                ..secret(false)
+            },
+            false,
+        ),
+    ] {
+        assert!(!waited.optional(), "{waited:?}");
+        let declared = Declaration {
+            secrets: vec![waited],
+            ..Declaration::default()
+        };
+        assert_eq!(declared.awaited().contains("tracker-keys"), awaited);
+    }
+}
+
 /// A record written before any of this was kept reads as a plugin that declared
 /// nothing, rather than being refused.
 #[test]

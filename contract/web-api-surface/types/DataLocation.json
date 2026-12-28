@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "there": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

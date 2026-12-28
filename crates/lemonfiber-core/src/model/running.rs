@@ -141,6 +141,10 @@ pub struct LifecycleReport {
     /// written or started; answered by [`Self::offer`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub installing: Vec<crate::app::InstallOffered>,
+    /// Each running service of another part that a start taking every install in
+    /// [`Self::installing`] stops and starts again, by its id: counted in [`Self::offer`].
+    /// Empty where nothing is offered, and on a first start, where nothing runs yet.
+    pub restarts: Vec<String>,
     /// Every network the engine holds for the project that the project no longer
     /// declares, by the engine's name: disconnected and taken away before a start, or
     /// named and left by a rehearsal. Empty for every other action.

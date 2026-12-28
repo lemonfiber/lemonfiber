@@ -138,6 +138,12 @@
       ],
       "required": false
     },
+    "restarts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "secured": {
       "type": [
         "null|string"

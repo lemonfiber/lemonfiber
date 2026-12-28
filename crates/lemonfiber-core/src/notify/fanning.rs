@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use super::backends::{self, Backend, Held, Kept, Owed};
 use super::sending::{self, Message, Sent};
-use crate::alert::{Alert, Notification};
+use crate::alert::{Alert, Named, Notification, Outside};
 use crate::app::Ctx;
 use crate::error::Severity;
 use crate::model::{BackendKind, BackendProof, ChosenBy, Delivery, DeliveryOutcome, DeliveryRetry};
@@ -22,6 +22,10 @@ const MOST_FAILURES: usize = 20;
 
 /// All a member is told: that something they asked for is ready.
 pub const READY: &str = "Something you asked for is ready";
+
+/// How many seconds after an alert was raised sending it is late: longer than a run that
+/// sends alerts leaves one unsent.
+pub(crate) const LATE: u64 = 120;
 
 /// Seconds in a minute, which the delays are given in.
 const MINUTE: u64 = 60;
@@ -55,9 +59,10 @@ impl Fanning {
             return;
         };
         let now = super::now(ctx);
+        let services = Named::every(ctx);
         let mut due = Vec::new();
         let written = backends::changed(&path, &mut |kept: &mut Kept| {
-            owe(kept, alerts, now);
+            owe(kept, alerts, &services, now);
             due = kept
                 .backends
                 .iter()
@@ -93,7 +98,7 @@ impl Fanning {
 
 /// Owe each back-end that receives the stack's alerts every alert `kept` had not told,
 /// and remember every alert carried; at the first reading, nothing is owed.
-fn owe(kept: &mut Kept, alerts: &[Alert], now: u64) {
+fn owe(kept: &mut Kept, alerts: &[Alert], services: &BTreeSet<Named>, now: u64) {
     let fresh: Vec<&Alert> = kept.told.as_ref().map_or_else(Vec::new, |told| {
         alerts
             .iter()
@@ -110,7 +115,7 @@ fn owe(kept: &mut Kept, alerts: &[Alert], now: u64) {
             if one.owed.len() < MOST_OWED {
                 one.owed.push(Owed {
                     kind: alert.notification,
-                    summary: alert.said(),
+                    summary: Outside::of(alert, services),
                     urgent: alert.severity >= Severity::Error,
                     at: now,
                     attempts: 0,
@@ -132,7 +137,7 @@ fn receives_the_stack(backend: &Backend) -> bool {
 
 /// Owe every back-end that receives the stack's alerts one message now, apart from any
 /// alert the dashboard carries: what a service told the core happened.
-pub(crate) fn owe_now(ctx: &Ctx, kind: Notification, summary: &str, urgent: bool) {
+pub(crate) fn owe_now(ctx: &Ctx, kind: Notification, summary: &Outside, urgent: bool) {
     let Some(path) = configured_at(ctx) else {
         return;
     };
@@ -145,7 +150,7 @@ pub(crate) fn owe_now(ctx: &Ctx, kind: Notification, summary: &str, urgent: bool
         {
             one.owed.push(Owed {
                 kind,
-                summary: summary.to_owned(),
+                summary: summary.clone(),
                 urgent,
                 at: now,
                 attempts: 0,
@@ -171,7 +176,7 @@ pub(crate) fn ready(ctx: &Ctx, member: &str) {
         }) {
             one.owed.push(Owed {
                 kind: Notification::Ready,
-                summary: READY.to_owned(),
+                summary: Outside::written(READY),
                 urgent: false,
                 at: now,
                 attempts: 0,
@@ -180,6 +185,23 @@ pub(crate) fn ready(ctx: &Ctx, member: &str) {
         }
         Ok(())
     });
+}
+
+/// How many messages raised at `before` or earlier, in seconds since the Unix epoch, the
+/// back-ends kept at `path` are owed and were never sent, a back-end held back left out.
+///
+/// # Errors
+///
+/// Why what is kept there cannot be read.
+pub(crate) fn untried(path: &Path, before: u64) -> Result<usize, String> {
+    let kept = backends::kept(path).map_err(|why| why.to_string())?;
+    Ok(kept
+        .backends
+        .iter()
+        .filter(|one| !matches!(one.proof, BackendProof::Held(_)))
+        .flat_map(|one| &one.owed)
+        .filter(|owed| owed.attempts == 0 && owed.at <= before)
+        .count())
 }
 
 /// Whether `backend` has a message to deliver now.
@@ -191,13 +213,22 @@ fn is_due(backend: &Backend, now: u64) -> bool {
             .is_some_and(|owed| owed.next.is_none_or(|next| next <= now))
 }
 
+/// What `owed` says as it is sent at `now`: with when it happened where that was a while ago,
+/// since most back-ends show only when a message arrived.
+fn worded(owed: &Owed, now: u64) -> Outside {
+    if now.saturating_sub(owed.at) < LATE {
+        return owed.summary.clone();
+    }
+    owed.summary.happened(owed.at)
+}
+
 /// Send `id` everything it is owed, oldest first, until one fails or nothing is due.
 async fn delivered(ctx: &Ctx, path: &Path, id: &str) {
     while let Some((backend, owed)) = next_due(path, id, super::now(ctx)) {
         let held = backends::held(ctx, &backend);
         let message = Message {
             kind: owed.kind,
-            summary: owed.summary.clone(),
+            summary: worded(&owed, super::now(ctx)),
             urgent: owed.urgent,
             at: owed.at,
         };

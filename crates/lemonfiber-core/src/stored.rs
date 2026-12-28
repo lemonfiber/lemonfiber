@@ -23,9 +23,12 @@
 mod kept;
 pub(crate) mod run;
 
+pub use run::REFUSALS;
+
 use serde::Serialize;
 
 use crate::config::paths::Paths;
+use crate::uninstall::Backups;
 
 pub use kept::{beside, every};
 
@@ -72,6 +75,17 @@ pub struct Left {
     pub why: String,
 }
 
+/// A service's own files among what is kept: what it wrote itself, which nothing can make
+/// again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "StoredService")]
+pub struct Service {
+    /// The service, by its id.
+    pub service: String,
+    /// Each directory of its own there is.
+    pub at: Vec<String>,
+}
+
 /// Whether anything was removed on this run, and what became of it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "state", rename_all = "kebab-case")]
@@ -97,6 +111,15 @@ pub struct Stored {
     pub roots: Vec<Root>,
     /// Each thing kept, configuration first and then what can be made again.
     pub kept: Vec<Kept>,
+    /// Each service whose own files lie in those directories, and so go with them.
+    pub services: Vec<Service>,
+    /// Each service still running, by its id, which a removal is refused for. Nothing where
+    /// the container engine did not say.
+    pub running: Option<Vec<String>>,
+    /// The backups, where they are all that is left of what lemonfiber keeps here.
+    pub only_backups: Option<Backups>,
+    /// That a removal makes no backup, and how to keep what it takes.
+    pub backup: String,
     /// What is on this machine that is not lemonfiber's to keep or remove.
     pub beside: Vec<Beside>,
     /// Whether this run removed any of it.
@@ -115,9 +138,31 @@ pub fn stored(paths: &Paths, removal: Removal) -> Stored {
         rehearsed: false,
         roots: kept::roots(paths),
         kept: every().map(|entry| entry.against(paths)).collect(),
+        services: Vec::new(),
+        running: None,
+        only_backups: None,
+        backup: unkept(paths),
         beside: beside(),
         removal,
     }
+}
+
+/// What is said of a backup before everything kept is removed.
+fn unkept(paths: &Paths) -> String {
+    format!(
+        "Removing this makes no backup first. To keep a copy, run lemonfiber backup and move the \
+         archive out of {}, which goes too.",
+        paths.backups().display()
+    )
+}
+
+/// What is said of the backups before a removal takes them, where they are all there is.
+fn last_of_it(left: &Backups) -> String {
+    format!(
+        "Nothing else on this machine holds what is in them. To keep one, move it out of {} \
+         first.",
+        left.at
+    )
 }
 
 #[cfg(test)]

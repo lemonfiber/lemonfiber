@@ -4,12 +4,14 @@
 
 use std::path::Path;
 
+use futures_util::future::OptionFuture;
 use lemonfiber_manifest::Manifest;
 
 use super::super::project::Asked;
 use super::super::Ctx;
 use crate::error::Problem;
-use crate::plugin::{Installed, Write};
+use crate::listener::Drawing;
+use crate::plugin::{Installed, Register, Write};
 use crate::settings::Resolved;
 use crate::stack::compose::Action;
 
@@ -46,19 +48,49 @@ pub(crate) fn writes(
         .reading(|reading| crate::plugin::writes(installed, stack, reading, starting, project)))
 }
 
+/// The project as installing each of `parts` leaves it, and each of its networks that is taken
+/// away and created again for it; nothing where the stack or the record of what is installed
+/// cannot be read.
+pub(crate) async fn ending(ctx: &Ctx, parts: &[Installed]) -> Option<(String, Vec<String>)> {
+    let manifest = super::writing::stack_manifest(ctx).ok()?;
+    let register = holding(super::read(ctx).ok()?, parts);
+    let every = register.installed();
+    let resolved = Resolved::of(ctx, Some(&manifest), every);
+    let text = generated(ctx, &manifest, every, &resolved).text;
+    let topology = super::super::project::placed_on(ctx, &manifest, every);
+    let rehearsing = ctx.clone().rehearsing();
+    let recreated = super::super::project::networks_ensured(&rehearsing, &topology)
+        .await
+        .map(|networking| networking.recreated)
+        .unwrap_or_default();
+    Some((text, recreated))
+}
+
 /// Ask the engine's host what starting `installed`'s services reads of it, and keep each
 /// answer where the project reads it: what a fence or an egress needs where the project
 /// written with it holds one, and nothing for either where the stack or the register
 /// cannot be read, which holds every such service back.
 pub(crate) async fn asked(ctx: &Ctx, installed: &Installed) -> Asked {
-    let guarded = super::writing::stack_manifest(ctx)
+    let with_it = super::writing::stack_manifest(ctx)
         .ok()
         .zip(super::read(ctx).ok())
         .map(|(manifest, register)| {
-            super::super::project::guarded(ctx, &manifest, &beside(&register, installed))
-        })
+            let beside = beside(&register, installed);
+            (manifest, beside)
+        });
+    let guarded = with_it
+        .as_ref()
+        .map(|(manifest, beside)| super::super::project::guarded(ctx, manifest, beside))
         .unwrap_or_default();
-    super::super::project::host_asked(ctx, &[], std::slice::from_ref(installed), &guarded).await
+    let asked =
+        super::super::project::host_asked(ctx, &[], std::slice::from_ref(installed), &guarded)
+            .await;
+    let listening = OptionFuture::from(with_it.as_ref().map(|(manifest, beside)| {
+        super::super::project::listener_readied(ctx, manifest, beside, Drawing::First)
+    }))
+    .await
+    .flatten();
+    Asked { listening, ..asked }
 }
 
 /// Refuse to start `installed`'s services where the project written with it holds a
@@ -136,15 +168,21 @@ pub(crate) async fn networked(
     super::super::project::networks_ensured(ctx, &topology).await
 }
 
-/// What `register` holds with `installed` in place of any version of it.
-pub(crate) fn beside(register: &crate::plugin::Register, installed: &Installed) -> Vec<Installed> {
-    register
+/// What `register` holds with `installed` in place of any version of it, in the order it is
+/// held once that is recorded: the project names the services in this order, so a container
+/// created before the record is kept is the one the record then asks for.
+pub(crate) fn beside(register: &Register, installed: &Installed) -> Vec<Installed> {
+    holding(register.clone(), std::slice::from_ref(installed))
         .installed()
-        .iter()
-        .filter(|one| one.plugin != installed.plugin)
-        .cloned()
-        .chain(std::iter::once(installed.clone()))
-        .collect()
+        .to_vec()
+}
+
+/// `register` with each of `parts` in place of any version of it.
+fn holding(mut register: Register, parts: &[Installed]) -> Register {
+    for part in parts {
+        register.replace(part.clone());
+    }
+    register
 }
 
 /// Why a plugin whose starting files were read when it was accepted could not have them

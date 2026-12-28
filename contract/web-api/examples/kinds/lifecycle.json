@@ -6,39 +6,39 @@
     "condition": null,
     "installing": [
       {
-        "offer": "c42c0c20711ae8ccb20f4ac5e731399b-b59aad79-90bd3b5a-90bd3b5a-d202ef8d",
+        "offer": "c42c0c20711ae8ccb20f4ac5e731399b-b59aad79-90bd3b5a-90bd3b5a-d202ef8d-90bd3b5a",
         "plugin": "caddy"
       },
       {
-        "offer": "b1c55967804bdf6c10aa8d98398af35f-1e8dcd5a-90bd3b5a-829050d6-d202ef8d",
+        "offer": "b1c55967804bdf6c10aa8d98398af35f-1e8dcd5a-90bd3b5a-829050d6-d202ef8d-90bd3b5a",
         "plugin": "audiobookshelf"
       },
       {
-        "offer": "f2489860b2ea9284cb1723fe310ad636-5a3fe540-90bd3b5a-499d55d2-d202ef8d",
+        "offer": "90308b4badc01ebbe30e5896e2a640bd-5a3fe540-90bd3b5a-499d55d2-d202ef8d-90bd3b5a",
         "plugin": "calibre-web-automated"
       },
       {
-        "offer": "763a9ac96cde9ddc736e2d99e812cf5f-5aa95d08-90bd3b5a-12ef0c0a-d202ef8d",
+        "offer": "763a9ac96cde9ddc736e2d99e812cf5f-5aa95d08-90bd3b5a-12ef0c0a-d202ef8d-90bd3b5a",
         "plugin": "decline"
       },
       {
-        "offer": "2ad2c22768c67d7d1eb016f36c4e522f-ca58b0a3-90bd3b5a-a50794fa-d202ef8d",
+        "offer": "2ad2c22768c67d7d1eb016f36c4e522f-ca58b0a3-90bd3b5a-a50794fa-d202ef8d-90bd3b5a",
         "plugin": "navidrome"
       },
       {
-        "offer": "cb056702cb2d48faf431bbf7e8dd690b-8ad139bd-90bd3b5a-e9b37cae-d202ef8d",
+        "offer": "c7d6f6418515d1f0378af8b245939447-8ad139bd-90bd3b5a-e9b37cae-d202ef8d-90bd3b5a",
         "plugin": "door"
       },
       {
-        "offer": "b61a3a549cef9398d918eb374822d391-b8d8d888-90bd3b5a-f5713cff-d202ef8d",
+        "offer": "b61a3a549cef9398d918eb374822d391-b8d8d888-90bd3b5a-f5713cff-d202ef8d-90bd3b5a",
         "plugin": "request-gate"
       },
       {
-        "offer": "2e8ac24ed39e8cb2f07dd0a9dfeb5445-e9102281-90bd3b5a-f76e3866-d202ef8d",
+        "offer": "2e8ac24ed39e8cb2f07dd0a9dfeb5445-e9102281-90bd3b5a-f76e3866-d202ef8d-90bd3b5a",
         "plugin": "seerr"
       }
     ],
-    "offer": "6a51e065",
+    "offer": "da64c104",
     "plan": {
       "dropped": [],
       "filtered": [],
@@ -75,6 +75,9 @@
     },
     "port_conflicts": [],
     "rehearsed": false,
+    "restarts": [
+      "jellyfin"
+    ],
     "services": [],
     "stack_edits": [],
     "status": null

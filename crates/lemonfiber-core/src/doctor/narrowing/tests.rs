@@ -212,3 +212,17 @@ fn a_named_check_keeps_what_it_reported_for_each_service() {
     assert!(narrowing.keeps(&finding("services.releases.sonarr")));
     assert!(!narrowing.keeps(&finding("services.quality-guides")));
 }
+
+/// What this machine keeps running is asked for by the name its finding carries, though
+/// that name begins with no family.
+#[test]
+fn a_bundled_name_that_begins_with_no_family_runs_the_check_that_reports_beneath_it() {
+    let hosted = named(Category::Services, "hosting");
+    let asked = Narrowing::parse("hosting.metrics");
+    assert_eq!(asked, Some(Narrowing::Check("hosting.metrics".to_owned())));
+    assert!(asked.is_some_and(|asked| asked.runs(&hosted)
+        && !asked.runs(&unnamed(Category::Services))
+        && asked.keeps(&finding("hosting.metrics"))
+        && !asked.keeps(&finding("hosting.watch"))));
+    assert_eq!(Narrowing::parse("hosting."), None);
+}

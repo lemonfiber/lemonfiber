@@ -40,6 +40,8 @@ pub(crate) struct Standing {
     pub(crate) contests: Vec<crate::wiring::Contest>,
     /// Every ask its services would make, as each would then stand.
     pub(crate) asks: Vec<crate::wiring::Wired>,
+    /// Each running service of another part it would stop and start again.
+    pub(crate) restarts: Vec<String>,
 }
 
 /// What installing `would` beside `held` would do to the wiring.
@@ -74,5 +76,6 @@ pub(crate) fn standing(
     Standing {
         contests: crate::wiring::contested_by(manifest, held.installed(), would, &chosen),
         asks: crate::wiring::asked_by(manifest, held.installed(), would, &chosen),
+        restarts: Vec::new(),
     }
 }

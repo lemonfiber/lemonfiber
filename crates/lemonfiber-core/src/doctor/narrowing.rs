@@ -9,6 +9,9 @@
 //! is what resolves a named check to the checks worth running without a table of ids
 //! kept anywhere.
 //!
+//! A few bundled ids begin with what the machine is asked to do rather than with a family,
+//! `APART`, and are resolved the way a contributed one is.
+//!
 //! A contributed one does not, and cannot. It is namespaced with the plugin that
 //! declared it — `comics:catalogue` — because what a plugin's row belongs to is the
 //! plugin rather than a family, and that is the whole of what keeps it from taking a
@@ -16,6 +19,10 @@
 //! which of them reports against it, rather than by reading the name.
 
 use super::{Category, Check, Finding};
+
+/// What the bundled ids that begin with no family begin with: a command this machine keeps
+/// running, and the start at boot.
+const APART: [&str; 2] = [super::waking::HOSTED, "boot"];
 
 /// What a run was narrowed to.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,7 +56,7 @@ impl Narrowing {
             return (!plugin.is_empty() && !rest.is_empty()).then(|| Self::Check(name.to_owned()));
         }
         let (family, rest) = name.split_once('.')?;
-        (Category::parse(family).is_some() && !rest.is_empty())
+        ((Category::parse(family).is_some() || APART.contains(&family)) && !rest.is_empty())
             .then(|| Self::Check(name.to_owned()))
     }
 

@@ -1,5 +1,11 @@
 {
   "fields": {
+    "backup": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
     "beside": {
       "type": [
         "array[ref:StoredBeside]"
@@ -11,6 +17,12 @@
         "array[ref:Kept]"
       ],
       "required": true
+    },
+    "only_backups": {
+      "type": [
+        "anyOf(null,ref:UninstallBackups)"
+      ],
+      "required": false
     },
     "rehearsed": {
       "type": [
@@ -27,6 +39,18 @@
     "roots": {
       "type": [
         "array[ref:Root]"
+      ],
+      "required": true
+    },
+    "running": {
+      "type": [
+        "array|null[string]"
+      ],
+      "required": false
+    },
+    "services": {
+      "type": [
+        "array[ref:StoredService]"
       ],
       "required": true
     }
