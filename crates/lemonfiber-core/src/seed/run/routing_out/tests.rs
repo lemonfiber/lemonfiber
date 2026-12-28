@@ -260,3 +260,25 @@ async fn nothing_is_handed_where_no_route_is_written_or_nothing_speaks_the_contr
     assert_eq!(seed_route_out(&ctx, &fillers(&ctx, &[])).await, None);
     assert!(http.requests().is_empty());
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_service_that_could_not_start_again_is_handed_no_route() {
+    let (http, runner) = (
+        answering(&RouteOut::default(), Answer::reply(204, "")),
+        ran(),
+    );
+    let mut ctx = machine("route-out-away", Arc::clone(&http), Arc::clone(&runner));
+    crate::test_support::drive_gone(&mut ctx);
+
+    let state = seeded(&ctx).await;
+
+    assert!(
+        state
+            .as_ref()
+            .is_some_and(crate::test_support::left_for_the_drive),
+        "{state:?}"
+    );
+    assert!(handed(&http).is_empty());
+    assert!(journalled(&ctx).is_empty());
+    assert_eq!(restarts(&runner), 0);
+}

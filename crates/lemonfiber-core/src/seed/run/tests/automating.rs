@@ -630,3 +630,26 @@ async fn a_curator_holding_no_minted_key_holds_a_watcher_reaching_only_curators_
     );
     assert!(sent::<serde_json::Value>(&http, USE_DESTINATIONS).is_empty());
 }
+
+#[tokio::test]
+async fn an_automation_that_could_not_start_again_is_handed_nothing() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-away");
+    for (service, plugin, at) in [
+        ("cross-seed", (SEEDING, cross_seed(None)), USE_CLIENT),
+        ("autobrr", (ANNOUNCING, announce()), USE_DESTINATIONS),
+    ] {
+        let http = Fake::by_path(vec![(at, answered(&Handed::OnRestart))]);
+        let mut ctx = contracted_ctx(&project, service, true, http.clone());
+        crate::test_support::drive_gone(&mut ctx);
+
+        let fillers = beside(&project, plugin, None);
+        let wirings = super::super::automating::seed_automations(&ctx, &fillers).await;
+
+        assert!(
+            matches!(wirings.as_slice(), [one]
+                if crate::test_support::left_for_the_drive(&one.state)),
+            "{service}: {wirings:?}"
+        );
+        assert!(!http.requests().iter().any(|one| one.url.ends_with(at)));
+    }
+}

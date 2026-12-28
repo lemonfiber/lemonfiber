@@ -192,3 +192,25 @@ pub(crate) fn a_plugin_act(plugin: &str, landed: bool) -> crate::plugin::Install
         unproxied: false,
     }
 }
+
+/// `ctx` with every service of its plugins mounting a data location that is not there.
+pub(crate) fn drive_gone(ctx: &mut crate::app::Ctx) {
+    let mut register = crate::plugin::Register::empty();
+    for mut one in crate::app::plugins::read_or_empty(ctx).installed().to_vec() {
+        for placed in &mut one.services {
+            placed.takes_data = true;
+        }
+        assert!(register.record(one).is_ok());
+    }
+    let kept = crate::app::plugins::kept_at(ctx);
+    let _ = crate::app::record::keep(kept.as_deref(), &register);
+    ctx.settings.data_root = Some(std::path::PathBuf::from("/Volumes/media"));
+    let gone = vec![crate::ports::filesystem::Presence::Gone];
+    ctx.seams.volume = std::sync::Arc::new(lemonfiber_fixtures::mounted::Drive::settling(gone));
+}
+
+/// Whether `state` is a connection left as it is because the data location is not there.
+pub(crate) fn left_for_the_drive(state: &crate::seed::State) -> bool {
+    matches!(state, crate::seed::State::Skipped { reason }
+        if reason.starts_with("nothing was changed") && reason.contains("/Volumes/media"))
+}

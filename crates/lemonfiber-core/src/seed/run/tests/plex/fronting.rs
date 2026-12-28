@@ -160,3 +160,20 @@ async fn files_reached_through_a_link_are_never_read_written_or_taken_away() {
     assert!(failed(fronting(&ctx, &at).await));
     assert!(std::fs::read_dir(&elsewhere).is_ok_and(|mut entries| entries.next().is_none()));
 }
+
+#[tokio::test]
+async fn an_authority_nothing_could_start_again_to_read_is_not_written() {
+    let http = plex(&[], None, Vec::new());
+    let (mut ctx, at, _) = plex_ctx("plex-fronting-away", Some("fronted"), Gate::default(), http);
+    crate::test_support::drive_gone(&mut ctx);
+
+    let state = fronting(&ctx, &at).await;
+
+    assert!(
+        state
+            .as_ref()
+            .is_some_and(crate::test_support::left_for_the_drive),
+        "{state:?}"
+    );
+    assert!(!authority(&at).unwrap_or_default().exists());
+}

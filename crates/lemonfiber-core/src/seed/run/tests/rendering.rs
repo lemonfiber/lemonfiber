@@ -101,3 +101,26 @@ async fn a_renderer_that_cannot_be_asked_is_held_to_nothing() {
         None
     );
 }
+
+#[tokio::test]
+async fn a_renderer_that_could_not_start_again_is_provisioned_with_nothing() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("rendering-away");
+    let http = Fake::by_path(vec![(PROVISION, answered(&Handed::OnRestart))]);
+    let mut ctx = contracted_ctx(&project, RENDERER, true, http.clone());
+    crate::test_support::drive_gone(&mut ctx);
+    let installed = [contracted("rendering", RENDERER, render::CAPABILITY)];
+    let fillers = fillers_beside(Vec::new(), &installed, &project);
+
+    let wiring = super::super::rendering::seed_renderer(&ctx, &fillers, true).await;
+
+    assert!(
+        wiring
+            .as_ref()
+            .is_some_and(|one| crate::test_support::left_for_the_drive(&one.state)),
+        "{wiring:?}"
+    );
+    assert!(!http
+        .requests()
+        .iter()
+        .any(|one| one.url.ends_with(PROVISION)));
+}
