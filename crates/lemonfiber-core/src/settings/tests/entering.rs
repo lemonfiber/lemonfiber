@@ -191,6 +191,28 @@ async fn a_rehearsal_says_what_entering_would_come_to_and_keeps_nothing() {
 }
 
 #[tokio::test]
+async fn a_secret_entered_where_what_runs_cannot_be_read_names_each_reader() {
+    let machine = tunnelled_over("unread", Reporting::absent());
+    let rehearsing = machine.ctx.clone().rehearsing();
+    let secret = Entered::new(VALUE.to_owned());
+    let rehearsed = super::super::entering::entered(&rehearsing, SECRET, &secret).await;
+    let made = entered(&machine, SECRET, VALUE).await;
+    for (report, held) in [(rehearsed, false), (made, true)] {
+        let entering = report.ok().and_then(|report| report.entered);
+        assert_eq!(entering.as_ref().map(|one| one.held), Some(held));
+        assert!(
+            entering
+                .as_ref()
+                .and_then(|one| one.unrestarted.as_deref())
+                .is_some_and(|said| said.contains("what runs could not be read")
+                    && said.contains("lemonfiber up --service console")),
+            "{entering:?}"
+        );
+    }
+    assert_eq!(kept(&machine, SECRET).as_deref(), Some(VALUE));
+}
+
+#[tokio::test]
 async fn a_name_no_installed_service_declares_is_refused() {
     let machine = tunnelled("undeclared");
     let report = entered(&machine, "tunnelled:nothing", VALUE).await;

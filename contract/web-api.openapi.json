@@ -20792,7 +20792,7 @@
             "type": "array"
           },
           "unrestarted": {
-            "description": "Why the services it restarts or starts were not, where they were not.",
+            "description": "Why the services it restarts or starts were not, or could not be on a reading that\nwrites nothing, where that is so.",
             "type": [
               "string",
               "null"
@@ -22401,7 +22401,7 @@
             "type": "array"
           },
           "unrestarted": {
-            "description": "Why the services it restarts were not restarted, where they were not.",
+            "description": "Why the services it restarts were not restarted, or could not be on a reading that\nwrites nothing, where that is so.",
             "type": [
               "string",
               "null"

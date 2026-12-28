@@ -248,14 +248,17 @@ pub(super) fn pausing(report: &lemonfiber_core::bandwidth::Pauses) -> ExitCode {
 
 /// The exit code a question about the credentials earns.
 ///
-/// Only a rotation that was asked for and did not land is a failure. A reading is a
+/// Only a rotation that was asked for and did not land, or that did not reach everything
+/// that reads it, is a failure. A reading is a
 /// question; a reveal either printed or said why it did not; a rehearsal was never
 /// asked to replace anything; and a rotation that landed but left a consumer waiting
 /// on a restart is reported in words rather than as a failure, because nothing went
 /// wrong — the operator has one more command to run and the report names it.
 pub(super) fn rotating(inventory: &lemonfiber_core::credential::Inventory) -> ExitCode {
     match &inventory.rotated {
-        Some(rotated) if rotated.failed() => ExitCode::from(FAILURE),
+        Some(rotated) if rotated.failed() || !rotated.stranded().is_empty() => {
+            ExitCode::from(FAILURE)
+        }
         // No rotation was asked for, one was only rehearsed, or one landed. None is a
         // fault, so they answer alike rather than through arms saying the same thing.
         None | Some(_) => ExitCode::SUCCESS,

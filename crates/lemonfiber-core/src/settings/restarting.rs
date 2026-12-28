@@ -46,6 +46,31 @@ pub(crate) async fn running(ctx: &Ctx, services: &[String]) -> Result<Vec<String
         .collect())
 }
 
+/// Each of `services` running now; or none, with why what runs could not be read and what
+/// starts each on a value written now.
+pub(super) async fn reading(ctx: &Ctx, services: &[String]) -> (Vec<String>, Option<String>) {
+    match running(ctx, services).await {
+        Ok(running) => (running, None),
+        Err(why) => (Vec::new(), Some(unknowing(services, &why))),
+    }
+}
+
+/// What is said of `services`, each of which reads a value written now, where `why` it is not
+/// known which of them run.
+pub(crate) fn unknowing(services: &[String], why: &str) -> String {
+    let commands: Vec<String> = services.iter().map(|service| starting(service)).collect();
+    format!(
+        "{why}, so {} may go on without the new value until started again: {}",
+        services.join(", "),
+        commands.join(", ")
+    )
+}
+
+/// The command that starts `service` on what is written for it.
+pub(crate) fn starting(service: &str) -> String {
+    format!("{} up --service {service}", crate::PRODUCT)
+}
+
 /// Why each of `services` running now could not be brought up again on the project a change
 /// wrote, or was not since what runs could not be read, where either is so.
 pub(crate) async fn restarted_where_running(ctx: &Ctx, services: &[String]) -> Option<String> {
