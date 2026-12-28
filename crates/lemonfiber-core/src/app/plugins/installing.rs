@@ -170,6 +170,7 @@ pub(super) async fn install(
         super::planned::fenced(ctx, &would, &asked)?;
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
         cleared(ctx, &would, stack)?;
+        super::writing::begun(ctx, &would, stamp)?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
         carry_out(ctx, &would.plugin, stamp, &planned)?;
         super::granting::journalled(ctx, &would.plugin, &[], &would.granted, stamp)?;
@@ -215,6 +216,7 @@ pub(super) async fn install(
                 return Err(Box::new(unrecordable(&would.plugin, *why, &back)));
             }
             recorded = true;
+            crate::settings::before::discarded(ctx, &would);
             super::granting::ended(ctx, &mut after, &lapsing, stamp).await?;
             awaits = took_up(ctx, &stack_manifest, &would, (stack, path)).await?;
             recipes_ran

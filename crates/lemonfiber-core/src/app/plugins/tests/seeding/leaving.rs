@@ -137,14 +137,280 @@ async fn a_rehearsed_undo_of_an_install_says_its_containers_come_off_and_takes_n
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_undone_install_whose_secrets_file_cannot_be_written_is_refused_naming_it() {
+async fn an_undone_install_names_each_file_it_could_not_clear_and_clears_the_rest() {
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
-    let (ctx, _, stamp) = installed("granted-undone-unwritten", runner, true).await;
+    let (ctx, key, stamp) = installed("granted-undone-unwritten", runner, true).await;
     let file = secrets_file(&ctx);
     assert!(std::fs::remove_file(&file).is_ok());
     assert!(std::fs::create_dir_all(file.join("kept")).is_ok());
 
+    let undone = undo(&ctx, stamp).await;
+
+    assert!(
+        undone.as_ref().is_ok_and(|one| one
+            .left
+            .iter()
+            .any(|left| left.target == file.display().to_string()
+                && left.because.contains("may still stand there"))),
+        "{undone:?}"
+    );
+    assert!(!read(&handed(&ctx)).contains(&key));
+}
+
+/// The project becomes a directory once the containers are off, which nothing is put back
+/// over: the grant is back by then, and nothing before it.
+#[tokio::test(start_paused = true)]
+async fn an_undo_that_stops_halfway_still_clears_what_went_back_and_says_what_came_off() {
+    let name = "granted-undone-halfway";
+    let quiet = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (mut ctx, _, stamp) = installed(name, quiet, false).await;
+    let project = stack_of(&ctx).join(crate::project::FILE);
+    ctx.seams.runner = Arc::new(Recording::answering(Ok(spoke(""))).on("rm", move || {
+        let _ = std::fs::remove_file(&project);
+        let _ = std::fs::create_dir_all(project.join("kept"));
+    }));
+
     let refused = undo(&ctx, stamp).await.err();
+
+    assert!(
+        refused
+            .as_ref()
+            .and_then(|problem| problem.detail.as_deref())
+            .is_some_and(|said| said.contains("komga: its containers come off the machine")),
+        "{refused:?}"
+    );
+    let held = read(&secrets_file(&ctx));
+    assert!(!held.is_empty() && !held.contains(CROSSED), "{held}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_undo_is_refused_before_it_touches_anything_where_the_register_cannot_be_read() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (mut ctx, key, stamp) = installed("granted-undone-unread", runner.clone(), false).await;
+    assert!(std::fs::write(record_of(&ctx), "{ not a register").is_ok());
+    let before = read(&secrets_file(&ctx));
+    let unread = "the record of what is installed could not be read";
+
+    let refused = undo(&ctx, stamp).await.err();
+
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|problem| problem.meaning.contains(unread)),
+        "{refused:?}"
+    );
+    assert!(!runner.ran("rm"));
+    assert_eq!(minted(&ctx), Some(key));
+    assert_eq!(read(&secrets_file(&ctx)), before);
+
+    ctx.dry_run = true;
+    let rehearsed = undo(&ctx, stamp).await;
+    assert!(
+        rehearsed
+            .as_ref()
+            .is_ok_and(|one| one.noted.iter().any(|note| note.because.contains(unread))),
+        "{rehearsed:?}"
+    );
+}
+
+/// What a secrets file already there holds: a line the install writes too, one it does not,
+/// and one that sets nothing.
+const THEIRS: &str = "# kept by hand\nKOMGA_KEY=\"earlier\"\nTZ=UTC\n";
+
+/// A context the granted plugin's install fails in, its engine refusing to start it and
+/// running `at_removal` as its containers come off, beside a secrets file holding [`THEIRS`];
+/// and what the install came to.
+async fn failed(
+    name: &str,
+    at_removal: impl Fn(&Ctx) -> Box<dyn Fn() + Send + Sync>,
+) -> (Ctx, Result<Installs, Box<crate::error::Problem>>) {
+    let mut ctx = seeding(name);
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    crate::test_support::recorded_as(&env, "LIBRARY_CURATE_TV_API_KEY", CROSSED);
+    assert!(crate::config::store::write(&secrets_file(&ctx), THEIRS).is_ok());
+    let hook = at_removal(&ctx);
+    ctx.seams.runner = Arc::new(Removing {
+        hook,
+        file: secrets_file(&ctx),
+    });
+    let at = shipped(name);
+    let _ = std::fs::write(at.join("plugin.toml"), granted());
+    let outcome = installing(&ctx, &at).await;
+    (ctx, outcome)
+}
+
+/// An engine that refuses to start anything, running its hook as containers come off.
+struct Removing {
+    hook: Box<dyn Fn() + Send + Sync>,
+    file: PathBuf,
+}
+
+#[async_trait::async_trait]
+impl crate::ports::Runner for Removing {
+    async fn run(
+        &self,
+        argv: &[String],
+    ) -> Result<crate::ports::process::Output, crate::ports::process::Failure> {
+        let said = |word: &str| argv.iter().any(|one| one == word);
+        if said("rm") {
+            (self.hook)();
+        }
+        if said("up") {
+            assert!(read(&self.file).contains(CROSSED), "it was not handed over");
+            return Ok(engine_refused("no room"));
+        }
+        Ok(spoke(""))
+    }
+}
+
+/// Everything beside the secrets files that an install kept.
+fn kept(ctx: &Ctx) -> Vec<String> {
+    std::fs::read_dir(secrets_file(ctx).parent().unwrap_or(Path::new("")))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|one| one.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.ends_with(".before") || name.ends_with(".installing"))
+        .collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_install_returns_the_secrets_file_that_was_there_and_keeps_no_copy() {
+    let (ctx, outcome) = failed("granted-failed", |_| Box::new(|| {})).await;
+
+    assert!(outcome.is_err(), "{outcome:?}");
+    assert_eq!(read(&secrets_file(&ctx)), THEIRS);
+    assert_eq!(kept(&ctx), Vec::<String>::new());
+    assert_eq!(minted(&ctx), None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_install_whose_file_cannot_be_returned_says_so_and_keeps_the_copy() {
+    let (ctx, outcome) = failed("granted-failed-unreturned", |ctx| {
+        let file = secrets_file(ctx);
+        Box::new(move || {
+            let _ = std::fs::remove_file(&file);
+            let _ = std::fs::create_dir_all(file.join("kept"));
+        })
+    })
+    .await;
+
+    let said = outcome.err().map(|problem| format!("{problem:?}"));
+    assert!(
+        said.as_deref()
+            .is_some_and(|said| said.contains("may still stand there")),
+        "{said:?}"
+    );
+    assert_eq!(kept(&ctx), ["komga.env.before"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_install_whose_register_went_unreadable_says_so() {
+    let (_, outcome) = failed("granted-failed-unread", |ctx| {
+        let record = record_of(ctx);
+        Box::new(move || {
+            let _ = std::fs::write(&record, "{ not a register");
+        })
+    })
+    .await;
+
+    let said = outcome.err().map(|problem| format!("{problem:?}"));
+    assert!(
+        said.as_deref()
+            .is_some_and(|said| said.contains("the record of what is installed could not be read")),
+        "{said:?}"
+    );
+}
+
+/// An install stopped before it was recorded and never put back, left as a run that ended
+/// there leaves it: the register without it, and what it kept still beside the secrets files.
+async fn interrupted(name: &str, runner: Arc<dyn crate::ports::Runner>) -> (Ctx, Option<Instant>) {
+    let (ctx, _, stamp) = installed(name, runner, false).await;
+    let register = crate::app::plugins::read(&ctx).unwrap_or_default();
+    let record = register
+        .holds("komga")
+        .and_then(|one| serde_json::to_vec(one).ok())
+        .unwrap_or_default();
+    let at = crate::settings::before::record_of(&ctx, "komga").unwrap_or_default();
+    assert!(std::fs::write(&at, record).is_ok());
+    let file = secrets_file(&ctx);
+    let copy = crate::settings::before::copy_of(&file);
+    let held = r#"{"wrote":["KOMGA_KEY","SONARR_KEY"],"held":"TZ=UTC\n"}"#;
+    assert!(std::fs::write(&copy, held).is_ok());
+    journal(
+        &ctx,
+        Change {
+            at: stamp.unwrap_or_default(),
+            operation: crate::plugin::owner("komga"),
+            target: copy.display().to_string(),
+            kind: crate::journal::Kind::Made {
+                path: copy.display().to_string(),
+            },
+        },
+    );
+    let _ = std::fs::remove_file(record_of(&ctx));
+    (ctx, stamp)
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_interrupted_install_undone_takes_its_containers_off_from_the_record_it_kept() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (ctx, stamp) = interrupted("granted-interrupted", runner.clone()).await;
+
+    let undone = undo(&ctx, stamp).await;
+
+    assert!(undone.is_ok(), "{undone:?}");
+    assert!(runner.ran("rm"), "its containers were left running");
+    assert!(!read(&secrets_file(&ctx)).contains(CROSSED));
+    assert_eq!(kept(&ctx), Vec::<String>::new());
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_interrupted_install_whose_kept_record_cannot_be_read_is_not_undone() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (ctx, stamp) = interrupted("granted-interrupted-unread", runner.clone()).await;
+    let at = crate::settings::before::record_of(&ctx, "komga").unwrap_or_default();
+    assert!(std::fs::write(&at, "{").is_ok());
+
+    let refused = undo(&ctx, stamp).await.err();
+
+    assert!(
+        refused.as_ref().is_some_and(|problem| problem
+            .meaning
+            .contains("komga.installing could not be read")),
+        "{refused:?}"
+    );
+    assert!(!runner.ran("rm"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_install_after_an_interrupted_one_returns_what_the_first_found_when_it_fails() {
+    let name = "granted-interrupted-again";
+    let (ctx, _) = interrupted(name, Arc::new(Recording::answering(Ok(spoke(""))))).await;
+    let mut ctx = ctx;
+    ctx.seams.runner = Keyed::answering(vec![("up", Ok(engine_refused("no room")))], Ok(spoke("")));
+    let at = shipped(name);
+    let _ = std::fs::write(at.join("plugin.toml"), granted());
+
+    let outcome = installing(&ctx, &at).await;
+
+    assert!(outcome.is_err(), "{outcome:?}");
+    assert_eq!(read(&secrets_file(&ctx)), "TZ=UTC\n");
+    assert_eq!(kept(&ctx), Vec::<String>::new());
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_install_over_a_secrets_file_it_cannot_read_is_refused_and_leaves_it() {
+    let name = "granted-unreadable";
+    let ctx = seeding(name);
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    crate::test_support::recorded_as(&env, "LIBRARY_CURATE_TV_API_KEY", CROSSED);
+    let file = secrets_file(&ctx);
+    assert!(crate::config::store::write_bytes(&file, &[0xff, 0xfe]).is_ok());
+    let at = shipped(name);
+    let _ = std::fs::write(at.join("plugin.toml"), granted());
+
+    let refused = installing(&ctx, &at).await.err();
 
     assert!(
         refused
@@ -152,4 +418,18 @@ async fn an_undone_install_whose_secrets_file_cannot_be_written_is_refused_namin
             .is_some_and(|problem| format!("{problem:?}").contains("komga.env")),
         "{refused:?}"
     );
+    assert_eq!(std::fs::read(&file).ok(), Some(vec![0xff, 0xfe]));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_takes_away_what_an_install_no_longer_on_the_record_kept() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (ctx, _) = interrupted("granted-swept", runner).await;
+    let stray = secrets_file(&ctx).with_file_name("gone.env.before");
+    assert!(std::fs::write(&stray, "{}").is_ok());
+
+    crate::settings::before::swept(&ctx);
+
+    assert!(!stray.exists());
+    assert_eq!(kept(&ctx).len(), 2, "what a run on the record kept stays");
 }

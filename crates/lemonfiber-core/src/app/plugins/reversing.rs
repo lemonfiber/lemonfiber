@@ -68,7 +68,7 @@ pub(super) async fn reversing(
     super::super::project::picturing::cleared(ctx, would);
     let mut back = super::super::putting_back::unwound(ctx, stamp)
         .await
-        .unwrap_or_default();
+        .unwrap_or_else(|refused| unreversed(would, *refused));
     if !off {
         back.left.push(still_running(&would.plugin));
     }
@@ -78,6 +78,25 @@ pub(super) async fn reversing(
     back.left
         .extend(super::bringing_back::brought_back(ctx, would).await);
     back
+}
+
+/// What a reversal of `would` that was `refused` came to: nothing to put back where its run
+/// wrote nothing, and otherwise what stands of it, with why.
+fn unreversed(would: &Installed, refused: crate::error::Problem) -> Reversal {
+    if refused.code == crate::error::codes::undo::NO_SUCH_RUN {
+        return Reversal::default();
+    }
+    let said: Vec<String> = [refused.meaning]
+        .into_iter()
+        .chain(refused.detail)
+        .collect();
+    Reversal {
+        left: vec![Left {
+            target: would.plugin.clone(),
+            because: format!("it could not be put back whole: {}", said.join(" ")),
+        }],
+        ..Reversal::default()
+    }
 }
 
 /// What a reversal leaves standing where `plugin`'s container would not come off.

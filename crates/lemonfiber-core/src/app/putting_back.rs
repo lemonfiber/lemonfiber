@@ -34,6 +34,7 @@ mod tests;
 mod judging;
 use judging::judged;
 mod leaving;
+use leaving::Containers;
 mod naming;
 use naming::{made, moved_at, operation_at};
 mod pausing;
@@ -177,15 +178,6 @@ pub(crate) async fn unwound(ctx: &Ctx, at: Instant) -> Result<Reversal, Box<Prob
     named(ctx, at, Containers::Off).await
 }
 
-/// Whether the containers of the plugin whose changes go back stand as a reversal begins.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Containers {
-    /// They run, where they ran.
-    Standing,
-    /// They were taken off the machine.
-    Off,
-}
-
 /// Where the journal and the project are, or the refusal of a machine with neither.
 fn laid_out(ctx: &Ctx) -> Result<(crate::config::paths::Paths, std::path::PathBuf), Box<Problem>> {
     super::targets::layout(ctx)
@@ -244,7 +236,7 @@ pub(crate) async fn everything(
         (&paths, &stack),
         changes,
         &run,
-        (at, leaving, Containers::Off),
+        (at, leaving, Containers::Removed),
     )
     .await
 }
@@ -312,17 +304,23 @@ async fn carried_out(
     // everything below it reaches a service, rewrites the environment file or records
     // what it did. What it reports is that judgement — every change of the run, split by
     // whether putting it back needs something to be answering.
-    let stopping = super::recover::read_by(ctx, run, leaving).await;
-    let going = leaving::recorded(ctx, leaving).filter(|_| containers == Containers::Standing);
+    let read = leaving::read(ctx, run, (leaving, containers)).await;
     if ctx.dry_run {
         let mut noted = noted;
-        noted.extend(going.iter().map(leaving::noted));
-        noted.extend(stopping.as_ref().err().map(|why| Noted {
+        noted.extend(read.as_ref().err().map(|unread| Noted {
             target: at.to_owned(),
-            because: format!("a real run would put nothing back, since {why}"),
+            because: format!("a real run would put nothing back, since {}", unread.why),
         }));
-        let stopping = stopping.unwrap_or_default();
-        noted.extend(stopping.iter().map(|service| Noted {
+        let reading = read.unwrap_or_default();
+        let standing = containers == Containers::Standing;
+        noted.extend(
+            reading
+                .going
+                .iter()
+                .filter(|_| standing)
+                .map(leaving::noted),
+        );
+        noted.extend(reading.stopping.iter().map(|service| Noted {
             target: service.clone(),
             because: format!("{service} stops while its settings are written back, then starts"),
         }));
@@ -331,24 +329,24 @@ async fn carried_out(
             ..would_reverse(undos)
         });
     }
-
-    let stopping = match containers {
-        Containers::Off => stopping.unwrap_or_default(),
-        Containers::Standing => stopping.map_err(|why| Box::new(unread(at, &why)))?,
-    };
-    let off = match &going {
-        Some(going) => leaving::off(ctx, going, (at, stack)).await,
-        None => true,
-    };
-    let put = match Box::pin(halted(ctx, changes, run, (at, &stopping))).await {
-        Ok(()) => put_back(ctx, (paths, stack), run, &undos, leaving).await,
-        Err(refused) => Err(refused),
-    };
-    let reversal = Box::pin(brought_back(ctx, put, &stopping, noted)).await?;
-    match &going {
-        Some(going) => leaving::without(ctx, going, off, reversal),
-        None => Ok(reversal),
+    let reading = read.map_err(|why| Box::new(unread(at, why)))?;
+    let stopping = &reading.stopping;
+    if let Err(refused) = Box::pin(halted(ctx, changes, run, (at, stopping))).await {
+        return Box::pin(brought_back(ctx, Err(refused), stopping, noted)).await;
     }
+
+    let off = leaving::off(ctx, &reading, (at, stack, containers)).await;
+    let returned = crate::settings::before::returned(ctx, &undos);
+    let undos: Vec<Undo> = undos
+        .into_iter()
+        .filter(|undo| {
+            let kept = std::path::Path::new(&undo.target);
+            returned.failed.iter().all(|(copy, _)| copy != kept)
+        })
+        .collect();
+    let put = put_back(ctx, (paths, stack), run, &undos, leaving).await;
+    let reversal = Box::pin(brought_back(ctx, put, stopping, noted)).await;
+    leaving::settled(ctx, &reading, off, &returned, reversal)
 }
 
 /// `undos` carried out, newest first, and `run` recorded as put back: what went back and

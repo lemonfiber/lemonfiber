@@ -34,6 +34,7 @@ pub(super) async fn recorded(
         },
     )?;
     account.install.recorded = true;
+    crate::settings::before::discarded(ctx, would);
     let opened = crate::seed::run::owning::read_open(would, &account.install.proofs);
     crate::seed::run::owning::carried(ctx, (was, would), &opened);
     account.install.ended = super::super::granting::unkept(was, &would.granted);

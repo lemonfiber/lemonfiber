@@ -42,16 +42,17 @@ pub(super) fn more_than_one(at: &str, operations: &[&str]) -> Problem {
     .in_state(State::Actionable)
 }
 
-/// A run whose secret a service may be running on, where what runs could not be read.
-pub(super) fn unread(at: &str, why: &str) -> Problem {
+/// A run whose secret something may be running on, where what that is could not be read.
+pub(super) fn unread(at: &str, unread: super::leaving::Unread) -> Problem {
     Problem::new(
         CANNOT_SUCCEED,
         format!("The run stamped {at} cannot be put back"),
         format!(
-            "A service running on a secret this run wrote stops while the one before it is \
-             written back, and {why}. Nothing was put back."
+            "What runs on a secret this run wrote has to stop before that secret goes back, and \
+             {}. Nothing was put back.",
+            unread.why
         ),
-        Remedy::new("Check the container engine is running, then put it back again"),
+        unread.remedy,
     )
     .in_state(State::Actionable)
 }
