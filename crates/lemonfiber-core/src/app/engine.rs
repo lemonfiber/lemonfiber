@@ -77,9 +77,9 @@ pub(crate) use invoking::{invocation, invocation_proving, started_alone};
 pub(crate) use leaving::left_out;
 pub(crate) use leaving::without_waiting;
 pub use lock::{claimed, released, Claim};
-pub use recreated::Containers;
+pub(crate) use recreated::Containers;
 pub(crate) use recreated::{came_up_within, every_filler};
-pub use streaming::{logs, pull_progress, start_progress, started, LogsReport};
+pub use streaming::{logs, pull_progress, LogsReport};
 pub(crate) use streaming::{narrated, read as read_logs};
 // Reached only by the tests that drive the decision directly rather than through a
 // whole run — which is the right level for it, since which checks name a service is a

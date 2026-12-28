@@ -1,6 +1,8 @@
 //! What an update that could not keep the version it takes off, or one cut off, is refused
 //! with, and what is said of one cut off.
 
+use std::path::Path;
+
 use crate::app::putting_back::Reversal;
 use crate::error::codes::update::{BACKUP_NOT_MADE, CAPTURE_LEFT_IT_DOWN, CUT_OFF};
 use crate::error::{Problem, Remedy};
@@ -54,6 +56,32 @@ pub(super) fn cut_off(was: &Installed, to: &Installed, why: &str) -> Problem {
             .with_detail(format!("lemonfiber plugin remove {plugin}")),
     )
     .with_detail(why.to_owned())
+}
+
+/// The update of `aside` was cut off, and the record at `record`, which says which of its
+/// versions is on, is gone or empty: what was kept stays at `kept`.
+pub(super) fn unrecorded(aside: &super::Aside, (record, kept): (&Path, &Path)) -> Problem {
+    let (plugin, was) = (&aside.was.plugin, &aside.was.version);
+    let (record, kept) = (record.display(), kept.display());
+    Problem::new(
+        CUT_OFF,
+        format!(
+            "An update of {plugin} was cut off, and the record of what is installed is gone or \
+             empty"
+        ),
+        format!(
+            "Nothing was started. That record is {record}, and without it lemonfiber cannot tell \
+             which version of {plugin} is on. {was} is kept with its data from before the update \
+             in {kept}. Stopping, a backup and uninstalling still go ahead."
+        ),
+        Remedy::new(format!(
+            "Put {record} back from a copy of it, then ask again"
+        )),
+    )
+    .or_try(Remedy::new(format!(
+        "Or, where no copy is left, move {kept} somewhere safe and install your plugins again; \
+         {plugin}'s data is in it, under state"
+    )))
 }
 
 /// The update of `was` to `to` was cut off once the record named `to`, and what is left of it

@@ -281,7 +281,8 @@ fn copied(from: &Path, into: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Write to the journal that the update of `aside` replaced one version with the other.
+/// Write to the journal that the update of `aside` replaced one version with the other, where
+/// it does not say so yet: only once the record names the version that came on.
 ///
 /// # Errors
 ///
@@ -297,8 +298,14 @@ pub(super) fn journalled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
         },
     };
     let paths = crate::app::targets::layout(ctx).ok_or_else(nowhere)?;
-    crate::app::recover::journalled(&paths.journal(), std::slice::from_ref(&change))
-        .map_err(|why| Box::new(why.problem()))
+    let journal = paths.journal();
+    if !crate::app::recover::journal_at(&journal)?
+        .changes()
+        .contains(&change)
+    {
+        crate::app::recover::journalled(&journal, std::slice::from_ref(&change))?;
+    }
+    Ok(())
 }
 
 /// The update of `aside` held: what it kept takes the place of the version kept before it,

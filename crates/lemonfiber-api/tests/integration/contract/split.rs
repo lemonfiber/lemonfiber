@@ -32,7 +32,7 @@ fn holding(kinds: &[(&str, Value)]) -> Contract {
             .collect(),
         reads: Vec::new(),
         routes: Vec::new(),
-        refusals: [("ADMIT-4", 403), ("ADMIT-10", 400), ("LIFE-13", 409)]
+        refusals: [("ADMIT-4", 403), ("ADMIT-10", 400), ("LIFE-14", 409)]
             .into_iter()
             .map(|(code, status)| {
                 (
@@ -167,7 +167,7 @@ fn the_index_carries_the_version_and_names_every_other_file() {
     }
     assert!(files
         .get("refusals/LIFE.json")
-        .is_some_and(|listed| listed.contains("LIFE-13") && !listed.contains("ADMIT")));
+        .is_some_and(|listed| listed.contains("LIFE-14") && !listed.contains("ADMIT")));
 }
 
 /// A route served at `method` and `path`, taking no body and answering with no kind.
