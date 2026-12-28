@@ -49,12 +49,10 @@ pub(crate) fn record_of(ctx: &Ctx, plugin: &str) -> Option<PathBuf> {
 ///
 /// Why one that is there could not be read.
 pub(crate) fn recorded(ctx: &Ctx, plugin: &str) -> Result<Option<Installed>, String> {
-    let Some(at) = record_of(ctx, plugin).filter(|at| at.exists()) else {
-        return Ok(None);
-    };
-    read(&at)
-        .map(Some)
-        .map_err(|why| format!("{} could not be read: {why}", at.display()))
+    record_of(ctx, plugin)
+        .filter(|at| at.exists())
+        .map(|at| read(&at).map_err(|why| format!("{} could not be read: {why}", at.display())))
+        .transpose()
 }
 
 /// What the file kept at `at` holds.
@@ -96,9 +94,7 @@ pub(crate) struct Returned {
 /// Each secrets file one of `undos` takes the copy of away, returned to what the copy keeps.
 pub(crate) fn returned(ctx: &Ctx, undos: &[Undo]) -> Returned {
     let mut returned = Returned::default();
-    let Some(files) = super::resolved::files_of(ctx) else {
-        return returned;
-    };
+    let files = super::resolved::files_of(ctx).unwrap_or_default();
     let copies: BTreeSet<PathBuf> = undos
         .iter()
         .map(|undo| PathBuf::from(&undo.target))
