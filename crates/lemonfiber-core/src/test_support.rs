@@ -58,6 +58,7 @@ pub mod usenet;
 
 pub(crate) mod collecting;
 mod crossing;
+pub(crate) mod every_alert;
 mod filled;
 pub(crate) use crossing::{a_crossing_reader, a_grant, a_trusted_crossing_reader, crossing_stack};
 pub(crate) use filled::{stack_fillers, stack_fillers_choosing};

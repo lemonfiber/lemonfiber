@@ -5,7 +5,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::{arrived, bearer, said, seen, send, tag, Message, Sent, REASON_MOST};
-use crate::alert::Notification;
+use crate::alert::{Notification, Outside};
 use crate::app::Ctx;
 use crate::config::{Reaching, Settings, REACH_NTFY_KEY};
 use crate::endpoint::AUTHORIZATION;
@@ -54,7 +54,7 @@ fn held(token: Option<&str>, reader: Option<&str>) -> Held {
 fn message(urgent: bool) -> Message {
     Message {
         kind: Notification::Problem,
-        summary: "jellyfin stopped".to_owned(),
+        summary: Outside::written("jellyfin stopped"),
         urgent,
         at: 7,
     }
@@ -372,7 +372,7 @@ async fn a_member_is_sent_the_house_and_the_operator_the_product() {
     use super::{HOUSEHOLD_TITLE, TITLE};
     let ready = Message {
         kind: Notification::Ready,
-        summary: crate::notify::fanning::READY.to_owned(),
+        summary: Outside::written(crate::notify::fanning::READY),
         urgent: false,
         at: 7,
     };
