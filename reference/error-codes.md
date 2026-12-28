@@ -440,7 +440,7 @@ that it is a fault of the stack.
 | `PLUGIN-5` | `ALREADY` | error | 1 | 400 | 0.16.0 | The plugin is installed already. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-6` | `NOWHERE` | error | 1 | 500 | 0.16.0 | There is no stack on this machine to put a plugin's container in. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-7` | `UNWRITABLE` | error | 1 | 500 | 0.16.0 | A directory or a document the install decided on would not land. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `PLUGIN-8` | `UNRECORDABLE` | error | 1 | 500 | 0.16.0 | The wiring went down and the record of what is installed did not. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-8` | `UNRECORDABLE` | error | 1 | 500 | 0.16.0 | The record of what is installed could not be written, for an install or for a removal. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-9` | `UNPROVED` | error | 1 | 500 | 0.16.0 | The plugin's own service would not start, so nothing about it could be proved. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-10` | `NOTHING_TO_REMOVE` | error | 1 | 404 | 0.16.0 | Nothing by that name is installed on this machine. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-11` | `NOTHING_TO_UPDATE` | error | 1 | 404 | 0.16.0 | Nothing by that id is installed, so there is no version to replace. | A fault of the stack: not working right now, with whoever runs the house told. |
@@ -868,4 +868,4 @@ that it is a fault of the stack.
 
 ## Retired
 
-Published once, raised by nothing, and never given to another problem: `ASKING-11`, `CONFIG-7`, `QUOTA-3`, `SETUP-6`, `STACK-3`, `WISH-14`.
+Published once, raised by nothing, and never given to another problem: `ASKING-11`, `CONFIG-7`, `LIFE-13`, `QUOTA-3`, `SETUP-6`, `STACK-3`, `WISH-14`.

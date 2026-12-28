@@ -4745,6 +4745,76 @@
           }
         ]
       },
+      "CredentialCoreKey": {
+        "description": "A key the core made for one service of a plugin, for as long as it opens anything: named by\nwhom it was made for and by what it opens, never by its value.",
+        "properties": {
+          "opens": {
+            "$ref": "#/components/schemas/CredentialCoreKeyOpens",
+            "description": "What it opens."
+          },
+          "plugin": {
+            "description": "The plugin that brings the service; absent where nothing installed here does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "renewed": {
+            "$ref": "#/components/schemas/CredentialCoreKeyRenewed",
+            "description": "What makes the service another once this one is dropped."
+          },
+          "revoke": {
+            "description": "The command that drops it, with every other such key of the plugin, or by the service's\nname where nothing installed here brings it.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service it was made for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "opens",
+          "renewed",
+          "revoke"
+        ],
+        "type": "object"
+      },
+      "CredentialCoreKeyOpens": {
+        "description": "What a key the core made opens.",
+        "oneOf": [
+          {
+            "const": "events",
+            "description": "Telling the core what happened.",
+            "type": "string"
+          },
+          {
+            "const": "metrics",
+            "description": "Reading the numbers the core keeps.",
+            "type": "string"
+          }
+        ]
+      },
+      "CredentialCoreKeyRenewed": {
+        "description": "What makes a service another key once the one it holds is dropped.",
+        "oneOf": [
+          {
+            "const": "seed",
+            "description": "The next seed.",
+            "type": "string"
+          },
+          {
+            "const": "letting-through",
+            "description": "The operator letting it reach the core through its fence.",
+            "type": "string"
+          },
+          {
+            "const": "nothing",
+            "description": "Nothing: the operator declared it unmanaged, or nothing installed here brings it.",
+            "type": "string"
+          }
+        ]
+      },
       "CredentialGiven": {
         "description": "What granting one credential waiting for a grant came to, or would come to.",
         "properties": {
@@ -5007,23 +5077,37 @@
         ]
       },
       "CredentialRevoked": {
-        "description": "What revoking one grant came to, or would come to.",
+        "description": "What revoking one grant came to, or would come to: a credential's, or everything that lets a\nplugin reach the core, its approval and the keys the core made it.",
         "properties": {
           "agreement": {
             "description": "The name this reading goes by, which the revoke takes as its yes.",
             "type": "string"
           },
           "ended": {
-            "description": "Whether the grant was ended, rather than read or rehearsed.",
+            "description": "Whether it was ended, rather than read or rehearsed.",
             "type": "boolean"
           },
           "grant": {
-            "$ref": "#/components/schemas/CredentialGranted",
-            "description": "The grant it ends."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CredentialGranted"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The grant it ends; absent where the plugin holds only keys the core made it."
           },
           "held": {
             "description": "Whether the plugin may still hold what crossed, which it may of any credential.",
             "type": "boolean"
+          },
+          "keys": {
+            "description": "Each key the core made that it drops, which opens nothing any more once it ended.",
+            "items": {
+              "$ref": "#/components/schemas/CredentialCoreKey"
+            },
+            "type": "array"
           },
           "restarts": {
             "description": "The plugin's services that read the credential, restarted once it is withdrawn.",
@@ -5048,7 +5132,6 @@
           }
         },
         "required": [
-          "grant",
           "restarts",
           "agreement",
           "ended",
@@ -9482,6 +9565,20 @@
             },
             "type": "array"
           },
+          "keys": {
+            "description": "Every key the core made for a service that still opens anything, whether or not what\nbrought the service is still installed.",
+            "items": {
+              "$ref": "#/components/schemas/CredentialCoreKey"
+            },
+            "type": "array"
+          },
+          "keys_unread": {
+            "description": "Why `keys` may leave some out: a file of them could not be read, and opens nothing until\nit can.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "protection": {
             "$ref": "#/components/schemas/Protection",
             "description": "What keeping them in files does and does not protect against."
@@ -9528,6 +9625,7 @@
           "held",
           "protection",
           "grants",
+          "keys",
           "rehearsed"
         ],
         "type": "object"
