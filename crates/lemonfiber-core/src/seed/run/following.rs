@@ -78,6 +78,26 @@ pub(crate) fn left<'a>(
     earlier
 }
 
+/// Say each of `steps`, which an act left that was refused after it changed what is installed:
+/// its refusal is its answer, and names none of them.
+pub(crate) async fn aloud(ctx: &Ctx, steps: &[Unsettled]) {
+    for one in steps {
+        let action = &one.remedy.action;
+        let command = one.remedy.detail.as_deref().unwrap_or_default();
+        ctx.narrator
+            .say(&format!(
+                "{} did not come through: {}. {action}: {command}",
+                one.step, one.why
+            ))
+            .await;
+    }
+}
+
+/// Say what each step an act refused after it `moved` plugins still owes, as [`left`] says it.
+pub(crate) async fn moved_aloud(ctx: &Ctx, moved: &[Moved]) {
+    aloud(ctx, &left(Vec::new(), moved.iter())).await;
+}
+
 /// What `step` left, resting in `state`: nothing where it came through, or where nothing that
 /// runs fills `capability` at `major`.
 async fn followed(

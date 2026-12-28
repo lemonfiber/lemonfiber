@@ -327,13 +327,17 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     };
     let report = if asked.confirm {
         let bringing = moving::updates(&moving_in, &asked.approved);
-        Box::pin(staging::apply(
+        let applied = Box::pin(staging::apply(
             ctx,
             &manifest,
             (changes, bringing),
             asked.underway,
         ))
-        .await?
+        .await;
+        if applied.is_err() {
+            crate::seed::run::moved_aloud(ctx, &guards).await;
+        }
+        applied?
     } else {
         Report::proposed(changes, waiting(ctx, stops).await, false)
     };

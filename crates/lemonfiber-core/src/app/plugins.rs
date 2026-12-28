@@ -257,7 +257,13 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
         Err(_) => Vec::new(),
     };
     let ports = Box::pin(crate::seed::run::republished_since(ctx, &before)).await;
-    let mut installs = installs?;
+    let mut installs = match installs {
+        Ok(installs) => installs,
+        Err(refused) => {
+            crate::seed::run::aloud(ctx, ports.as_slice()).await;
+            return Err(refused);
+        }
+    };
     let earlier = std::mem::take(&mut installs.unsettled);
     let mut unsettled = crate::seed::run::left(earlier, guards.iter());
     unsettled.extend(ports);
