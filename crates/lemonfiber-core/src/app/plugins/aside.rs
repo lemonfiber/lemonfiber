@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 
 use crate::app::putting_back::{Left, Reversal};
@@ -296,7 +297,17 @@ pub(super) fn dropped(ctx: &Ctx, aside: &Aside) {
 /// being what the record held before the update, which it holds again: what went back, and
 /// what of the version kept is on. What was kept goes once all of it is back, and otherwise
 /// stays for the next act to try again.
-pub(super) async fn put_back(
+pub(super) fn put_back<'a>(
+    ctx: &'a Ctx,
+    aside: &'a Aside,
+    names: &'a Register,
+    stack: &'a Path,
+) -> BoxFuture<'a, (Reversal, Restored)> {
+    Box::pin(on_again(ctx, aside, names, stack))
+}
+
+/// [`put_back`], step by step.
+async fn on_again(
     ctx: &Ctx,
     aside: &Aside,
     names: &Register,

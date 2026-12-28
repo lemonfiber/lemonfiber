@@ -23,7 +23,7 @@ pub(super) async fn settled(command: &Command, ctx: &Ctx) -> Result<(), Box<Prob
         boot::reported(ctx).await;
     }
     if is_acting(command) {
-        Box::pin(plugins::aside::mended(ctx)).await?;
+        plugins::aside::mended(ctx).await?;
     }
     crate::settings::filing::everything(ctx).await;
     // Before anything signs in with a credential lemonfiber minted: a rotation that

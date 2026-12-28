@@ -234,7 +234,7 @@ fn an_update_of_a_plugin_reads_by_its_versions() {
             previous: "1.2.0".to_owned(),
             current: "1.3.0".to_owned(),
         }),
-        "updated from 1.2.0 to 1.3.0"
+        "moved from 1.2.0 to 1.3.0"
     );
 }
 
