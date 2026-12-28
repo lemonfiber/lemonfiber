@@ -179,7 +179,7 @@ async fn seeded_with(
     let fillers = guarded_beside(services.to_vec(), &installed, project);
     let server = crate::app::targets::MediaServer::of(&fillers);
     let admin = super::super::identity::seed_media_server_admin(ctx, server.as_ref()).await;
-    super::super::seed_request_identity(
+    super::super::identity::seed_request_identity(
         ctx,
         services,
         &fillers,

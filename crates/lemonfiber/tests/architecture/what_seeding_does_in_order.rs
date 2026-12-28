@@ -25,18 +25,18 @@ use crate::source_tree::{production, workspace_root};
 /// types or the data would notice them being swapped back.
 #[test]
 fn the_request_service_is_set_up_before_anything_is_registered_into_it() {
-    let seed = fs::read_to_string(workspace_root().join("crates/lemonfiber-core/src/seed/run.rs"))
-        .unwrap_or_default();
+    let read = |file: &str| {
+        let at = workspace_root().join("crates/lemonfiber-core/src/seed");
+        fs::read_to_string(at.join(file)).unwrap_or_default()
+    };
+    let (seed, media) = (read("run.rs"), read("run/media.rs"));
     let shipped = production(&seed);
 
     // The request service is set up among the media server's steps, which run as one.
-    let helper = shipped
-        .find("async fn seed_media_server(")
-        .unwrap_or(shipped.len());
     assert!(
-        shipped
-            .get(helper..)
-            .is_some_and(|body| body.contains("seed_request_identity(")),
+        production(&media)
+            .split_once("async fn seed_media_server(")
+            .is_some_and(|(_, body)| body.contains("seed_request_identity(")),
         "the request service is set up among the media server's steps"
     );
     let (Some(identity), Some(targets)) = (

@@ -253,7 +253,7 @@ async fn the_request_service_is_set_up_through_the_gates_emby_route_in_embys_pro
     let server = crate::app::targets::MediaServer::of(&fillers);
     let admin = super::super::identity::seed_media_server_admin(&ctx, server.as_ref()).await;
 
-    let (wirings, _) = super::super::seed_request_identity(
+    let (wirings, _) = super::super::identity::seed_request_identity(
         &ctx,
         &services(),
         &fillers,
