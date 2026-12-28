@@ -28,13 +28,16 @@ pub(super) fn beside(core: &Core, plugin: &str) {
 }
 
 /// Hold every service of `core` whose copy in the bundle declares an exporter to answering
-/// every series it declares, `among` them, scraping them all until each does.
+/// every series it declares, `among` them, scraping them all until each does, and to
+/// reading none of `replaced`, which another part stands in for, as one of its targets.
 ///
 /// # Errors
 ///
-/// Each that does not, as the core reads it, or each of `among` that declares none.
-pub(super) fn held(core: &Core, among: &[&str]) -> Result<(), String> {
-    let metered = metered(core);
+/// Each that does not, as the core reads it, each of `among` that declares none, or each of
+/// `replaced` that is a target still.
+pub(super) fn held(core: &Core, among: &[&str], replaced: &[String]) -> Result<(), String> {
+    let mut metered = metered(core);
+    metered.retain(|service| !replaced.contains(service));
     let undeclared: Vec<&&str> = among
         .iter()
         .filter(|one| !metered.contains(**one))
@@ -43,6 +46,17 @@ pub(super) fn held(core: &Core, among: &[&str]) -> Result<(), String> {
         return Err(format!(
             "{undeclared:?} run with no exporter among {metered:?}"
         ));
+    }
+    let shown = core.run(&["metrics", "show"], "");
+    let targets: BTreeSet<String> = listed(&shown.said, "/data/targets")
+        .filter_map(|one| one.get("service")?.as_str().map(str::to_owned))
+        .collect();
+    let measured: Vec<&String> = replaced
+        .iter()
+        .filter(|one| targets.contains(*one))
+        .collect();
+    if !measured.is_empty() {
+        return Err(format!("{measured:?} run nowhere and are measured still"));
     }
     if metered.is_empty() {
         return Ok(());

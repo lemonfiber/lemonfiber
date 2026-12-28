@@ -168,7 +168,7 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
         super::metered::beside(&core, plugin);
     }
     let [before, after] = part.metered;
-    let metered = super::metered::held(&core, before);
+    let metered = super::metered::held(&core, before, &[]);
     assert!(metered.is_ok(), "{metered:?}");
     substituted(&core, std::slice::from_ref(substitution));
     for service in substitution.passed_over() {
@@ -181,7 +181,7 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
     held(&core, part.connection);
     let served = served(part.serves, substitution, &household, &core);
     assert!(served.is_ok(), "{substitution:?}: {served:?}");
-    let metered = super::metered::held(&core, after);
+    let metered = super::metered::held(&core, after, &substitution.passed_over());
     assert!(metered.is_ok(), "{metered:?}");
     undone(&core);
 }
