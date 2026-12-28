@@ -1,3 +1,4 @@
+use super::Told;
 use crate::app::Outcome;
 use crate::asking::{Estimate, Passed, Refused};
 use crate::error::codes::every_declared;
@@ -49,7 +50,9 @@ fn a_members_shelf_is_worded_for_the_household() {
         findings: vec![operator(SERVER_SILENT)],
         ..HeldReport::default()
     })
-    .for_household() else {
+    .for_household()
+    .outcome
+    else {
         unreachable!("a shelf stopped being a shelf");
     };
     assert_eq!(shelf.findings, vec![household(SERVER_SILENT)]);
@@ -69,7 +72,9 @@ fn every_member_read_is_worded_for_the_household() {
         findings: vec![operator(SERVER_SILENT)],
         ..PlayingReport::default()
     })
-    .for_household() else {
+    .for_household()
+    .outcome
+    else {
         unreachable!("what is playing stopped being what is playing");
     };
     assert_eq!(playing.findings, vec![household(SERVER_SILENT)]);
@@ -83,7 +88,9 @@ fn every_member_read_is_worded_for_the_household() {
         findings: vec![operator(SERVER_SILENT)],
         ..PartWayReport::default()
     })
-    .for_household() else {
+    .for_household()
+    .outcome
+    else {
         unreachable!("what was part-way through stopped being that");
     };
     assert_eq!(part_way.findings, vec![household(SERVER_SILENT)]);
@@ -117,7 +124,9 @@ fn every_member_read_is_worded_for_the_household() {
         }),
         ..TitleReport::default()
     })
-    .for_household() else {
+    .for_household()
+    .outcome
+    else {
         unreachable!("a title stopped being a title");
     };
     let title = titled
@@ -176,7 +185,9 @@ fn a_members_household_row_carries_nothing_written_for_the_operator() {
         filtering: Some("a content filter, not a lock".to_owned()),
         ..HouseholdReport::default()
     })
-    .for_household() else {
+    .for_household()
+    .outcome
+    else {
         unreachable!("a household row stopped being one");
     };
     assert_eq!(row.findings, vec![household(UNREACHABLE)]);
@@ -208,7 +219,9 @@ fn what_a_member_is_told_is_in_the_way_is_in_the_households_words() {
         findings: vec![operator(SERVER_SILENT), operator(UNREACHABLE)],
         ..HeldReport::default()
     })
-    .for_household() else {
+    .for_household()
+    .outcome
+    else {
         unreachable!("a shelf stopped being a shelf");
     };
     let told = shelf.findings.into_iter().chain(
@@ -230,12 +243,14 @@ fn why_a_member_has_nowhere_to_watch_is_in_the_households_words() {
         unlocated: Some(operator(MISNAMED)),
         ..TunedReport::default()
     })
-    .for_household();
+    .for_household()
+    .outcome;
     let played = Outcome::Play(PlayReport {
         unlocated: Some(operator(MISNAMED)),
         ..PlayReport::default()
     })
-    .for_household();
+    .for_household()
+    .outcome;
     assert_eq!(
         tuned,
         Outcome::Tuned(TunedReport {
@@ -256,7 +271,13 @@ fn why_a_member_has_nowhere_to_watch_is_in_the_households_words() {
 #[test]
 fn an_outcome_with_nothing_to_word_again_is_left_as_it_is() {
     let outcome = Outcome::Watched(crate::model::WatchedReport::default());
-    assert_eq!(outcome.clone().for_household(), outcome);
+    assert_eq!(
+        outcome.clone().for_household(),
+        Told {
+            outcome,
+            fault: None
+        }
+    );
 }
 
 /// Every code there is has words a member may be told, naming no service, size, address,

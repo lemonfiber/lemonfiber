@@ -9,6 +9,7 @@ use tokio::time::Instant;
 use super::{due, Reading, Theirs, PLAYING_EVERY, ROWS_EVERY};
 use crate::admission::{Caller, Keyed};
 use crate::events::live::Gathers;
+use crate::read::table::{HELD, PLAYING, REQUESTS};
 
 /// The member asking, by the id the media server files them under.
 const ASKING: &str = "a7f3";
@@ -159,10 +160,19 @@ fn an_unmade_reading_is_unread_by_the_code_that_stopped_it() {
 /// empty household, an empty shelf and a quiet house.
 #[tokio::test(start_paused = true)]
 async fn a_stack_that_cannot_be_read_is_said_as_each_reading_unread() {
-    let unreadable = lemonfiber_testing::a_context()
-        .over(lemonfiber_testing::nowhere())
-        .build();
-    let Some(theirs) = Theirs::for_member(Arc::new(unreadable), &a_member()) else {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("theirs-unread");
+    let env_file = Some(scratch.path().join(".env"));
+    let unreadable = Arc::new(
+        lemonfiber_testing::a_context()
+            .settings(lemonfiber_core::config::Settings {
+                env_file,
+                ..lemonfiber_core::config::Settings::default()
+            })
+            .holding(scratch)
+            .over(lemonfiber_testing::nowhere())
+            .build(),
+    );
+    let Some(theirs) = Theirs::for_member(Arc::clone(&unreadable), &a_member()) else {
         unreachable!("a member's caller has a member's stream")
     };
     let said = theirs.gather(true).await;
@@ -172,6 +182,16 @@ async fn a_stack_that_cannot_be_read_is_said_as_each_reading_unread() {
         said.iter().all(|one| one.said().contains(fault)),
         "a member was told something other than the household's words for a fault: {said:?}"
     );
+    let raised = lemonfiber_core::app::conditions::load(&unreadable);
+    for read in [REQUESTS, HELD, PLAYING] {
+        let check = lemonfiber_core::app::member_faults::check(&format!("GET {read}"));
+        assert!(
+            raised
+                .get(&check)
+                .is_some_and(|condition| condition.cleared.is_none()),
+            "{read} was told to the member alone"
+        );
+    }
 }
 
 #[test]
