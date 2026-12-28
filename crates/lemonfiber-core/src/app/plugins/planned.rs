@@ -46,6 +46,15 @@ pub(crate) fn writes(
         .reading(|reading| crate::plugin::writes(installed, stack, reading, starting, project)))
 }
 
+/// The project as installing `installed` writes it; nothing where the stack or the record of
+/// what is installed cannot be read.
+pub(crate) fn document(ctx: &Ctx, installed: &Installed) -> Option<String> {
+    let manifest = super::writing::stack_manifest(ctx).ok()?;
+    let beside = beside(&super::read(ctx).ok()?, installed);
+    let resolved = Resolved::of(ctx, Some(&manifest), &beside);
+    Some(generated(ctx, &manifest, &beside, &resolved).text)
+}
+
 /// Ask the engine's host what starting `installed`'s services reads of it, and keep each
 /// answer where the project reads it: what a fence or an egress needs where the project
 /// written with it holds one, and nothing for either where the stack or the register

@@ -11,7 +11,10 @@
 //! here than the one it runs, or it was on a network created again, so the start creates it
 //! again. Every other container is connected to each network its service joins and
 //! disconnected from each network of the project it no longer joins, and one the engine
-//! would not connect or disconnect goes as well where the start reaches it. A container on
+//! would not connect or disconnect goes as well where the start reaches it. One keeping a
+//! firewall for what runs inside its network may let in only the networks it was on when it
+//! started, so it joins another by being created again, with everything inside it: once for
+//! a start that installs several parts, after the last of them. A container on
 //! networks of its own whose service now joins none, run inside another's network or held
 //! back, is left on them until a start reaches it. A service's
 //! digest takes in that of each service it runs inside the network of, and a container
@@ -44,6 +47,9 @@ struct Wanted {
     /// Whether it is a fence handed the subnet of each network it joins, whose rules refuse
     /// a network it joins later.
     handed: bool,
+    /// Whether another runs inside its network and it holds the capability to keep a firewall
+    /// of its own there, which may let in only the networks it was on when it started.
+    walled: bool,
 }
 
 /// What a start does with the containers the project holds.
@@ -51,16 +57,20 @@ struct Wanted {
 struct Converged {
     /// Each service whose container the start creates again itself.
     gone: Vec<String>,
-    /// Each fence the start does not reach that now joins a network it was not handed, and
-    /// every service running inside it, but those not running.
+    /// Each fence the start does not reach that now joins a network it was not handed, each
+    /// service there keeping a firewall for another that joins one it is not on, and every
+    /// service running inside it, but those not running.
     unreached: Vec<String>,
+    /// Each service keeping a firewall for another that is created again to join a network.
+    rebuilt: Vec<String>,
 }
 
 /// Bring every container of the project onto its service's networks, take away first each
 /// one a start of `scope`, or of everything where `scope` is empty, creates again, by
 /// running the command `removing` builds for those services, and label what it creates; then
 /// create again each running fence outside that reach that now joins a network it was not
-/// handed, with the services running inside it.
+/// handed, and each service there keeping a firewall for another that joins a network it is
+/// not on, with the services running inside it.
 ///
 /// # Errors
 ///
@@ -72,7 +82,14 @@ pub(crate) async fn renewed(
     displaced: &[String],
     removing: impl FnOnce(Vec<String>) -> Vec<String>,
 ) -> Result<(), Box<Problem>> {
-    let Converged { gone, unreached } = converged(ctx, scope, displaced).await;
+    let Converged {
+        gone,
+        unreached,
+        rebuilt,
+    } = converged(ctx, scope, displaced).await;
+    for guard in &rebuilt {
+        ctx.narrator.say(&rebuilding(guard)).await;
+    }
     if !gone.is_empty() {
         obeyed(ctx, &removing(gone.clone()))
             .await
@@ -87,6 +104,46 @@ pub(crate) async fn renewed(
             .map_err(|why| unrenewed(&unreached, &why))?;
     }
     Ok(())
+}
+
+/// What is said of `guard`, created again to join a network.
+fn rebuilding(guard: &str) -> String {
+    format!(
+        "{guard} joins another network, which its firewall lets in only from its start on, so \
+         {guard} and what runs in its network are started again"
+    )
+}
+
+/// Each running service that keeps a firewall for another and would join a network once
+/// `document` is the project, with everything running inside its network: what an act writing
+/// that project starts again.
+pub(crate) async fn rebuilt_by(ctx: &Ctx, document: &str) -> Vec<String> {
+    let Some(directory) = super::directory(ctx) else {
+        return Vec::new();
+    };
+    let wanted = wanted(document, &overlays(ctx), &directory, &ctx.settings.project);
+    if !wanted.values().any(|one| one.walled) {
+        return Vec::new();
+    }
+    let up: Vec<Container> = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(running)
+        .collect();
+    let joining = up
+        .iter()
+        .filter(|container| {
+            wanted
+                .get(&container.service)
+                .is_some_and(|one| one.walled && missing(container, one))
+        })
+        .map(|container| container.service.clone())
+        .collect();
+    with_insiders(&wanted, &up, joining).into_iter().collect()
 }
 
 /// Run `command`, answering why not where it did not succeed.
@@ -138,8 +195,10 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
         .list(&ctx.settings.project)
         .await
         .unwrap_or_default();
+    let starting_more = ctx.installs_more();
     let mut renewed = BTreeSet::new();
     let mut unreached = BTreeSet::new();
+    let mut rebuilt = Vec::new();
     for container in &containers {
         let Some(one) = wanted.get(&container.service) else {
             continue;
@@ -148,12 +207,22 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
         if !within && one.networks.is_empty() && !container.networks.is_empty() {
             continue;
         }
-        if !within && one.handed && running(container) && unhanded(container, one, displaced) {
+        let missing = missing(container, one);
+        if one.walled && missing && starting_more {
+            continue;
+        }
+        let cut_off = one.walled && (missing || displaced.contains(&container.service));
+        let unhanded = one.handed && unhanded(container, one, displaced);
+        if cut_off && running(container) {
+            rebuilt.push(container.service.clone());
+        }
+        if !within && running(container) && (unhanded || cut_off) {
             unreached.insert(container.service.clone());
             continue;
         }
         let stale = container.entry.as_deref() != Some(one.digest.as_str())
             || displaced.contains(&container.service)
+            || cut_off
             || (within && moved(ctx, container, one).await);
         let kept = !(within && stale) && joined(ctx, container, one, &owned).await;
         if within && !kept {
@@ -172,6 +241,7 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
             .filter(|service| !gone.contains(service))
             .collect(),
         gone: gone.into_iter().collect(),
+        rebuilt,
     }
 }
 
@@ -206,11 +276,14 @@ pub(super) fn running(container: &Container) -> bool {
 /// handed something else, or one of its networks was created again under it.
 fn unhanded(container: &Container, one: &Wanted, displaced: &[String]) -> bool {
     displaced.contains(&container.service)
-        || (container.entry.as_deref() != Some(one.digest.as_str())
-            && one
-                .networks
-                .iter()
-                .any(|(network, ..)| !container.networks.contains(network)))
+        || (container.entry.as_deref() != Some(one.digest.as_str()) && missing(container, one))
+}
+
+/// Whether `one` wants a network `container` is not on.
+fn missing(container: &Container, one: &Wanted) -> bool {
+    one.networks
+        .iter()
+        .any(|(network, ..)| !container.networks.contains(network))
 }
 
 /// Each of `services` running now, and every service running inside the network of one of
@@ -479,19 +552,30 @@ fn wanted(
             (service.as_str(), one.entries.concat() + &files)
         })
         .collect();
+    let hosts: BTreeSet<&str> = written
+        .values()
+        .filter_map(|one| one.inside.as_deref())
+        .collect();
+    let holding = |one: &crate::project::document::Written, said: &str| {
+        one.entries.iter().any(|entry| entry.contains(said))
+    };
     written
         .iter()
         .map(|(service, one)| {
+            let fence =
+                holding(one, crate::fence::HOST_ADDRESSES) || holding(one, crate::fence::NETWORKS);
             let wanted = Wanted {
                 digest: sha256(&folded(service, &written, &own)),
                 networks: one.networks.clone(),
                 depends: one.depends.clone(),
                 image: one.image.clone(),
                 inside: one.inside.clone(),
-                handed: one
-                    .entries
-                    .iter()
-                    .any(|entry| entry.contains(crate::fence::NETWORKS)),
+                handed: holding(one, crate::fence::NETWORKS),
+                walled: !fence
+                    && hosts.contains(service.as_str())
+                    && crate::fence::GRANTED
+                        .iter()
+                        .any(|granted| holding(one, granted)),
             };
             (service.clone(), wanted)
         })
