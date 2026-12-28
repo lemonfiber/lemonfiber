@@ -32,8 +32,9 @@ pub enum Request {
     /// `--yes` installs nothing. Where the stack's first start would install a part this
     /// machine has never run and nobody says yes to it, the settings are saved, nothing is
     /// started and setup exits 1, naming the `lemonfiber up` that installs and starts and
-    /// the `lemonfiber seed` that connects the services after it. With `--json` it prints
-    /// the answer `lemonfiber up` gives, with its `offer` and each install's `approvals`.
+    /// the `lemonfiber seed` that connects the services after it. With `--json` it asks
+    /// nothing, at a terminal either, and then prints the answer `lemonfiber up` gives,
+    /// with its `offer` and each install's `approvals`.
     Setup {
         /// The answers, as the command line gives them.
         #[command(flatten)]

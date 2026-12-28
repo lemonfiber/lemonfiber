@@ -250,6 +250,7 @@ impl Roots {
         .into_iter()
         .filter_map(|(flag, given)| Some((flag, given.as_deref()?)))
         .map(|(flag, path)| {
+            let path: PathBuf = path.components().collect();
             let path = crate::render::typed(&path.to_string_lossy());
             format!("{flag} {path} ")
         })

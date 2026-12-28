@@ -59,7 +59,7 @@ pub(super) async fn preflight(ctx: &Ctx) -> Result<(), ExitCode> {
     };
 
     if matches!(report.overall, Overall::Broken | Overall::Unknown) {
-        render(&Outcome::Doctor(report), false);
+        render(&Outcome::Doctor(report), crate::say::for_a_parser());
         complain!("\nSetup needs these put right before it can go on.");
         return Err(ExitCode::from(PREFLIGHT));
     }
