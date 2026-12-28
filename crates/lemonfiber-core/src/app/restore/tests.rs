@@ -11,7 +11,7 @@ use crate::admission::Credential;
 use crate::app::fixtures::{keeping_apart, scratch, FakeArchive, Held, CURRENT};
 use crate::app::Ctx;
 use crate::archive::{Archiving, Fault};
-use crate::backup::{Member, Scope, SCHEMA};
+use crate::backup::{Crossing, Member, Release, Scope, SCHEMA};
 use crate::config::paths::Paths;
 use crate::config::Settings;
 use crate::device_keys::{Backing, Kept as DeviceKeys, Record as DeviceKey};
@@ -19,6 +19,7 @@ use crate::error::codes::restore::CORRUPT;
 use crate::error::codes::restore::INCOMPATIBLE;
 use crate::error::codes::restore::MOVED_ON;
 use crate::error::codes::restore::NEEDS_REPOINT;
+use crate::error::codes::restore::NEWER_DATA;
 use crate::error::codes::restore::NOT_KEPT_HERE;
 use crate::error::codes::restore::NOT_OURS;
 use crate::error::codes::restore::NOT_REPOINTED;
@@ -80,6 +81,7 @@ async fn inspecting(
         "0.3.0",
         SCHEMA,
         Path::new(current_root),
+        &[],
         reader.as_ref(),
     )
     .await
@@ -189,6 +191,7 @@ async fn a_much_older_archive_is_previewed_as_a_downgrade_and_still_restores() {
         "2.0.0",
         SCHEMA,
         Path::new("/srv/media"),
+        &[],
         reader.as_ref(),
     )
     .await
@@ -439,6 +442,7 @@ async fn as_listed(ctx: &Ctx) -> String {
 /// or not, and holding `members`.
 fn an_archive(scope: Scope, sensitive: bool, members: Vec<Member>) -> crate::backup::Manifest {
     crate::backup::Manifest {
+        releases: Vec::new(),
         schema: SCHEMA,
         product_version: CURRENT.to_owned(),
         created_at: crate::instant::Instant::from_seconds(1_785_369_600),
@@ -707,4 +711,93 @@ async fn a_restore_onto_an_empty_machine_takes_the_archives_location_and_says_wh
         assert_eq!(relocated, Ok(Some(None)));
         assert!(!Paths::at(&dir, &dir).env_file().exists());
     }
+}
+
+/// An archive of sonarr alone, whose files are of the release `called`, which lemonfiber at
+/// `version` ran.
+fn of_sonarr(called: &str, version: &str) -> FakeArchive {
+    let mut reader = FakeArchive::holding(CURRENT, SCHEMA);
+    if let Ok(manifest) = &mut reader.manifest {
+        manifest.scope = Scope::Service {
+            name: "sonarr".to_owned(),
+        };
+        manifest.releases = vec![Release {
+            service: "sonarr".to_owned(),
+            called: called.to_owned(),
+            digest: Some("sha256:another".to_owned()),
+            plugin: None,
+            version: Some(version.to_owned()),
+        }];
+    }
+    reader
+}
+
+/// A stopped run over the stack this build carries, keeping its archives through `vault`.
+fn carried(vault: &Arc<FakeArchive>) -> Ctx {
+    let mut ctx = stopped();
+    ctx.stack = crate::test_support::embedded();
+    keeping_apart(ctx, vault)
+}
+
+#[tokio::test]
+async fn files_of_a_later_release_than_the_one_that_runs_are_refused_with_nothing_unpacked() {
+    let reader = Arc::new(of_sonarr("5.0", "999.0.0"));
+
+    let ctx = carried(&reader);
+
+    let kept = Kept::At(archive());
+    let refused = run(&ctx, &kept, false, &Consent::Standing).await.err();
+
+    assert_eq!(refused.as_ref().map(|why| why.code), Some(NEWER_DATA));
+    assert!(
+        refused.is_some_and(|why| why.summary.contains("sonarr 5.0")),
+        "the refusal does not name the release"
+    );
+    assert!(reader.extractions().is_empty(), "it unpacked it anyway");
+}
+
+/// The listing names an earlier release and one nobody noted, and a yes for the one is none for
+/// the other.
+#[tokio::test]
+async fn the_listing_says_which_release_the_files_are_of_or_that_nobody_knows() {
+    let ctx = carried(&Arc::new(FakeArchive::roomy()));
+    let running = crate::backup::releases::running(&ctx);
+    let now = running
+        .iter()
+        .find(|one| one.service == "sonarr")
+        .map(|one| one.called.clone());
+    let listed = |reader: FakeArchive| {
+        let running = running.clone();
+        async move {
+            let root = Path::new("/srv/media");
+            let listed = inspect(&archive(), "0.3.0", SCHEMA, root, &running, &reader).await;
+            listed.unwrap_or_else(|refused| unreachable!("{refused:?}"))
+        }
+    };
+
+    let earlier = listed(of_sonarr("3.0", "0.0.1")).await;
+    let mut unnoted = of_sonarr("3.0", "0.0.1");
+    if let Ok(manifest) = &mut unnoted.manifest {
+        manifest.releases.clear();
+    }
+    let unnoted = listed(unnoted).await;
+
+    assert!(now.is_some());
+    assert_eq!(
+        earlier.crossing,
+        Some(Crossing {
+            was: Some("3.0".to_owned()),
+            now: now.clone(),
+            is_older: true,
+        })
+    );
+    assert_eq!(
+        unnoted.crossing,
+        Some(Crossing {
+            was: None,
+            now,
+            is_older: false,
+        })
+    );
+    assert_ne!(earlier.agreement, unnoted.agreement);
 }

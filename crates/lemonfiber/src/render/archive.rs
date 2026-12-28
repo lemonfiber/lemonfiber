@@ -18,7 +18,7 @@ use lemonfiber_core::app::restore::{Preview, Report as Restored, Restoration};
 use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::backup::run::{Named, Report as Capture};
-use lemonfiber_core::backup::Scope;
+use lemonfiber_core::backup::{Crossing, Scope};
 use lemonfiber_core::copying::Copied;
 use lemonfiber_words::bytes::humanize;
 use lemonfiber_words::text::plain;
@@ -275,6 +275,25 @@ fn another_users(done: &Restored) -> Lines {
     lines
 }
 
+/// What is said of files of another release than the one that is to read them.
+fn crossed(crossing: &Crossing) -> String {
+    match (&crossing.was, &crossing.now) {
+        (Some(was), Some(now)) if crossing.is_older => format!(
+            "Its files are of release {was}, and {now} is to read them: it may convert them when \
+             it starts, after which {was} may not read them any more."
+        ),
+        (Some(was), Some(now)) => format!(
+            "Its files are of release {was}, and {now} is to read them. Which of the two is the \
+             later is not known."
+        ),
+        _ => {
+            "Which release its files are of is not known, so neither is whether the one that runs \
+              here can read them."
+                .to_owned()
+        }
+    }
+}
+
 /// What became of lemonfiber's own commands that ran while its settings were put back.
 fn running(done: &Restored) -> Lines {
     let mut lines = Lines::default();
@@ -376,6 +395,9 @@ fn would(preview: &Preview) -> Lines {
             "It is from an older major version; restoring it is allowed but may need a further \
              reconcile.",
         );
+    }
+    if let Some(crossing) = &preview.crossing {
+        lines.put(crossed(crossing));
     }
     if let Some(relocation) = &preview.relocation {
         lines.put(format!(

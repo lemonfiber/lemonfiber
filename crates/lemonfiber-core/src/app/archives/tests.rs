@@ -94,6 +94,7 @@ async fn a_machine_that_has_kept_nothing_says_it_has_kept_nothing() {
 #[test]
 fn an_archive_a_restore_would_refuse_says_why() {
     let of = |schema: u32, version: &str, scope: Scope| Manifest {
+        releases: Vec::new(),
         schema,
         product_version: version.to_owned(),
         created_at: Instant::from_seconds(1),

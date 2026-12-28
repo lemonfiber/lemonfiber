@@ -6,14 +6,15 @@ use lemonfiber_core::app::restore::{
 };
 use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::backup::run::Report as Capture;
-use lemonfiber_core::backup::{Manifest, Member, Relocation, Scope, SCHEMA};
+use lemonfiber_core::backup::{Crossing, Manifest, Member, Relocation, Scope, SCHEMA};
 use lemonfiber_core::bundle::{Contents, Piece, Taken, Terms};
 use lemonfiber_core::instant::Instant;
 
-use super::{backup, bundle, kept, restoration};
+use super::{backup, bundle, kept, restoration, would};
 
 fn manifest() -> Manifest {
     Manifest {
+        releases: Vec::new(),
         schema: SCHEMA,
         product_version: "0.7.0".to_owned(),
         created_at: Instant::from_seconds(1_785_369_600),
@@ -179,6 +180,7 @@ fn a_restore_that_has_touched_nothing_lists_what_it_would_overwrite() {
     let said = restoration(&Restoration {
         rehearsed: false,
         would: Preview {
+            crossing: None,
             manifest: manifest(),
             downgrade: true,
             relocation: Some(moved()),
@@ -202,6 +204,7 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
     let said = restoration(&Restoration {
         rehearsed: false,
         would: Preview {
+            crossing: None,
             manifest: manifest(),
             downgrade: false,
             relocation: Some(moved()),
@@ -278,6 +281,7 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
     let said = restoration(&Restoration {
         rehearsed: false,
         would: Preview {
+            crossing: None,
             manifest: manifest(),
             downgrade: false,
             relocation: None,
@@ -336,6 +340,7 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
             let said = restoration(&Restoration {
                 rehearsed: false,
                 would: Preview {
+                    crossing: None,
                     manifest: manifest(),
                     downgrade: false,
                     relocation: None,
@@ -547,6 +552,7 @@ fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
     let said = restoration(&Restoration {
         rehearsed: false,
         would: Preview {
+            crossing: None,
             manifest: manifest(),
             downgrade: false,
             relocation: None,
@@ -611,6 +617,7 @@ fn a_restore_names_what_it_did_not_give_back_and_what_it_left_beside() {
     let said = restoration(&Restoration {
         rehearsed: false,
         would: Preview {
+            crossing: None,
             manifest: manifest(),
             downgrade: false,
             relocation: None,
@@ -659,4 +666,36 @@ fn a_dropped_key_is_never_said_to_have_a_newer_one() {
     let replaced = crate::render::credentials::reaching::settled(&settled(Became::Replaced)).text();
     let line = replaced.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(line.contains("made after the backup"), "{replaced}");
+}
+
+/// The listing of one service says which release its files are of, or that nobody knows.
+#[test]
+fn a_listing_says_which_release_the_files_are_of() {
+    let listed = |was: Option<&str>, is_older| {
+        would(&Preview {
+            manifest: manifest(),
+            downgrade: false,
+            relocation: None,
+            crossing: Some(Crossing {
+                was: was.map(str::to_owned),
+                now: Some("12.4".to_owned()),
+                is_older,
+            }),
+            agreement: "5c3a1d20".to_owned(),
+        })
+        .text()
+    };
+
+    let earlier = listed(Some("10.11.11"), true);
+    assert!(
+        earlier.contains("release 10.11.11, and 12.4 is to read them: it may convert them"),
+        "{earlier}"
+    );
+    let another = listed(Some("10.11.11"), false);
+    assert!(another.contains("the later is not known"), "{another}");
+    let unknown = listed(None, false);
+    assert!(
+        unknown.contains("is of is not known") || unknown.contains("are of is not known"),
+        "{unknown}"
+    );
 }
