@@ -181,14 +181,16 @@ impl Change {
                 true,
                 format!(
                     "{target} may migrate its state on first start, and {current} was withdrawn, \
-                     so undoing the update does not put it back"
+                     so undoing the update does not put it back: only restoring the backup made \
+                     before anything opens it does, and it is then handed no credential"
                 ),
             ),
             Earlier::Guard => (
                 true,
                 format!(
-                    "{target} may migrate its state on first start, and one of lemonfiber's own \
-                     guards is not put back on {current}"
+                    "{target} may migrate its state on first start, and undoing the update does \
+                     not put one of lemonfiber's own guards back on {current}: restoring the \
+                     backup does until the stack next starts, which updates it again"
                 ),
             ),
         };

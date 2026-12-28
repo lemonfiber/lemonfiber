@@ -70,30 +70,31 @@ fn a_step_whose_earlier_version_is_kept_says_for_how_long() {
     }
 }
 
-/// A step nothing undoes says why, and names the backup only where it leads back.
+/// A step nothing undoes says why, and what restoring the backup comes to.
 #[test]
-fn a_step_nothing_undoes_says_why() {
-    for (earlier, why, backup) in [
-        (Earlier::of(false, false, Some(0)), "as you set it", true),
+fn a_step_nothing_undoes_says_why_and_what_a_restore_comes_to() {
+    for (earlier, why, restored) in [
+        (
+            Earlier::of(false, false, Some(0)),
+            "as you set it",
+            "leads back to 4.0.15",
+        ),
         (
             Earlier::of(false, true, None),
             "4.0.15 was withdrawn",
-            false,
+            "handed no credential",
         ),
         (
             Earlier::of(true, true, Some(30)),
             "lemonfiber's own guards",
-            false,
+            "until the stack next starts",
         ),
     ] {
         let (irreversible, because) = left(earlier);
         assert!(irreversible, "{because}");
         assert!(because.contains(why), "{because}");
-        assert_eq!(
-            because.contains("restoring the backup"),
-            backup,
-            "{because}"
-        );
+        assert!(because.contains("restoring the backup"), "{because}");
+        assert!(because.contains(restored), "{because}");
     }
 }
 
