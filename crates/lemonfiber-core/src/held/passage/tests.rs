@@ -5,7 +5,7 @@ use super::{passage, PIECE};
 #[test]
 fn what_goes_in_comes_out_whole_across_threads() {
     let (mut entrance, mut exit) = passage();
-    let whole: Vec<u8> = (0..PIECE * 20 + 7).map(|at| (at % 251) as u8).collect();
+    let whole: Vec<u8> = (0..=250).cycle().take(PIECE * 20 + 7).collect();
     let passed = whole.clone();
     let writing = std::thread::spawn(move || {
         for part in passed.chunks(1000) {
@@ -18,7 +18,7 @@ fn what_goes_in_comes_out_whole_across_threads() {
     assert!(exit.read_to_end(&mut read).is_ok());
 
     assert!(writing.join().is_ok_and(|wrote| wrote.is_ok()));
-    assert!(read == whole);
+    assert_eq!(read, whole);
     assert_eq!(
         exit.read(&mut [0; 4]).ok(),
         Some(0),
