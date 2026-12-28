@@ -1,8 +1,9 @@
 #!/bin/bash
 set -euo pipefail
-W=/tmp/gap; mkdir -p $W/config/qBittorrent $W/data; cp .probe/*.py $W/; cd $W; umask 077; : > far.log
+W=/tmp/gap; mkdir -p $W/config/qBittorrent $W/data; cp .probe/*.py .probe/gate.c $W/; cd $W; umask 077; : > far.log
 sudo apt-get install -y -q wireguard-tools tcpdump >/dev/null
 out=$(ip route show default | awk '{print $5; exit}')
+chmod 755 $W
 sudo sysctl -qw net.ipv4.ip_forward=1
 for n in "vpn 203.0.113" "far 198.51.100"; do set -- $n
   sudo ip netns add "$1"; sudo ip link add "v$1" type veth peer name eth0 netns "$1"
@@ -13,8 +14,9 @@ for n in "vpn 203.0.113" "far 198.51.100"; do set -- $n
 done
 sudo iptables -t nat -A POSTROUTING -s 203.0.113.0/24 -o "$out" -j MASQUERADE
 wg genkey > s; wg genkey > c; wg pubkey < s > sp; wg pubkey < c > cp
+sudo install -D -m 600 s /etc/wireguard/gap.key
 sudo ip -n vpn link add wg0 type wireguard
-sudo ip netns exec vpn wg set wg0 listen-port 51820 private-key $W/s peer "$(cat cp)" allowed-ips 10.64.0.2/32
+sudo ip netns exec vpn wg set wg0 listen-port 51820 private-key /etc/wireguard/gap.key peer "$(cat cp)" allowed-ips 10.64.0.2/32
 sudo ip -n vpn addr add 10.64.0.1/24 dev wg0; sudo ip -n vpn link set wg0 up
 sudo ip netns exec vpn sysctl -qw net.ipv4.ip_forward=1
 sudo ip netns exec vpn iptables -t nat -A POSTROUTING -s 10.64.0.0/24 -o eth0 -j MASQUERADE
@@ -28,6 +30,8 @@ info = b"d6:lengthi16384e4:name3:gap12:piece lengthi16384e6:pieces20:" + bytes(r
 url = b"http://198.51.100.10:6969/announce"
 open("config/one.torrent", "wb").write(b"d8:announce%d:%s4:info%se" % (len(url), url, info))
 P
+gcc -O2 -static -o gate gate.c; chmod 755 gate
+echo 'iptables -I OUTPUT 1 -p udp -d 127.77.77.77 -j DROP' > post-rules.txt; chmod 644 post-rules.txt
 sudo chown -R 1000:1000 config data; sudo chmod -R a+rX config data
 sudo ip netns exec far python3 $W/listen.py $W/far.log > listen.out 2>&1 &
 sleep 2; sudo chmod a+r far.log
