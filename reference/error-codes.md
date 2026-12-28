@@ -327,6 +327,7 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `LIBRARY-1` | `UNSEASONED` | warning | 1 | 500 | 0.18.0 | Raised where the media server holds a series' episodes and answers no seasons for it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIBRARY-2` | `SHUT_OUT` | error | 1 | 500 | 0.20.0 | Raised where the household's requests do not reach the media server at the address they ask at, through the stream guard in front of it or at its own port. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `LIFE` — starting and stopping
 
