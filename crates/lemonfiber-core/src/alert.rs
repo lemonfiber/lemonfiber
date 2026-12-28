@@ -22,6 +22,7 @@ mod kind;
 mod moment;
 mod notification;
 mod outbox;
+mod outside;
 mod quiet;
 pub use quiet::Quiet;
 
@@ -32,3 +33,5 @@ pub use kind::is_ours;
 pub use moment::{Alert, Moment};
 pub use notification::{Notification, RAISED};
 pub use outbox::{Outbox, KEPT};
+pub(crate) use outside::Named;
+pub use outside::Outside;

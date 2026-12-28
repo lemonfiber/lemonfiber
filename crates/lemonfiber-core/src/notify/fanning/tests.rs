@@ -1,13 +1,14 @@
 //! Each new alert owed to every back-end that receives the stack's, delivered, tried again
 //! on its schedule, and held where its secret is refused.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::{any_configured, is_due, owe, settled, Fanning};
-use crate::alert::{Alert, Moment, Notification};
+use crate::alert::{Alert, Moment, Named, Notification, Outside};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::error::Severity;
@@ -16,13 +17,15 @@ use crate::notify::backends::{self, Backend, Kept, Owed};
 use crate::notify::configuring::{asked, Adding, Asked};
 use crate::ports::http::{Http, Method};
 
+mod leaving;
+
 const NOW: u64 = 1_793_000_000;
 
 fn alert(check: &str, severity: Severity) -> Alert {
     Alert {
         id: Some(Alert::named(check, 1)),
-        check: check.to_owned(),
-        kind: "service.down".to_owned(),
+        check: format!("service.{check}"),
+        kind: "service.stopped".to_owned(),
         notification: Notification::Problem,
         moment: Moment::Onset,
         severity,
@@ -56,10 +59,10 @@ fn backend(id: &str, chosen_by: ChosenBy) -> Backend {
     }
 }
 
-fn owed(summary: &str) -> Owed {
+fn owed(summary: &'static str) -> Owed {
     Owed {
         kind: Notification::Problem,
-        summary: summary.to_owned(),
+        summary: Outside::written(summary),
         urgent: false,
         at: NOW,
         attempts: 0,
@@ -85,7 +88,12 @@ fn nothing_is_owed_at_the_first_reading_and_each_new_alert_after_to_the_operator
         told: None,
     };
 
-    owe(&mut kept, &[alert("jellyfin", Severity::Warning)], NOW);
+    owe(
+        &mut kept,
+        &[alert("jellyfin", Severity::Warning)],
+        &BTreeSet::new(),
+        NOW,
+    );
     let first: Vec<usize> = kept.backends.iter().map(|one| one.owed.len()).collect();
     owe(
         &mut kept,
@@ -93,6 +101,7 @@ fn nothing_is_owed_at_the_first_reading_and_each_new_alert_after_to_the_operator
             alert("jellyfin", Severity::Warning),
             alert("sonarr", Severity::Error),
         ],
+        &BTreeSet::from([Named::keyed("sonarr")]),
         NOW,
     );
 
@@ -103,13 +112,13 @@ fn nothing_is_owed_at_the_first_reading_and_each_new_alert_after_to_the_operator
         .map(|one| {
             one.owed
                 .iter()
-                .map(|owed| (owed.summary.clone(), owed.urgent))
+                .map(|owed| (owed.summary.as_str().to_owned(), owed.urgent))
                 .collect()
         })
         .collect();
     assert_eq!(owing.len(), 2);
     assert!(
-        matches!(owing.first().map(Vec::as_slice), Some([(summary, true)]) if summary.contains("sonarr stopped")),
+        matches!(owing.first().map(Vec::as_slice), Some([(summary, true)]) if summary.starts_with("sonarr: A service has stopped")),
         "{owing:?}"
     );
     assert_eq!(owing.get(1).map(Vec::len), Some(0));
@@ -125,7 +134,7 @@ fn a_back_end_owes_no_more_than_its_most_and_a_held_one_is_never_due() {
         .map(|at| alert(&format!("service-{at}"), Severity::Warning))
         .collect();
 
-    owe(&mut kept, &many, NOW);
+    owe(&mut kept, &many, &BTreeSet::new(), NOW);
 
     let Some(mut home) = kept.backends.first().cloned() else {
         unreachable!("one back-end is kept")
@@ -162,7 +171,7 @@ fn a_failed_delivery_is_tried_again_on_its_schedule_and_then_stands_failed() {
     let sent = first(&home);
     settled(&mut home, &sent, &failed, false, NOW + 400);
     assert_eq!(home.owed.len(), 1);
-    assert_eq!(first(&home).summary, "second");
+    assert_eq!(first(&home).summary.as_str(), "second");
     assert_eq!(home.retry, None);
     assert_eq!(home.failures.len(), 3);
 
@@ -323,7 +332,7 @@ async fn a_member_is_told_only_that_something_is_ready_and_only_on_what_they_cho
                 one.id.clone(),
                 one.owed
                     .iter()
-                    .map(|owed| (owed.kind, owed.summary.clone()))
+                    .map(|owed| (owed.kind, owed.summary.as_str().to_owned()))
                     .collect(),
             )
         })
@@ -341,7 +350,12 @@ async fn a_member_is_told_only_that_something_is_ready_and_only_on_what_they_cho
     );
     let mut stack = kept;
     stack.told = Some(Vec::new());
-    owe(&mut stack, &[alert("jellyfin", Severity::Error)], NOW);
+    owe(
+        &mut stack,
+        &[alert("jellyfin", Severity::Error)],
+        &BTreeSet::new(),
+        NOW,
+    );
     let told: Vec<usize> = stack.backends.iter().map(|one| one.owed.len()).collect();
     assert_eq!(told, [1, 0, 1]);
 }
@@ -436,7 +450,8 @@ async fn with_no_back_end_configured_nothing_is_owed_or_written() {
     let path = backends::at(&ctx).unwrap_or_default();
 
     Fanning::default().owing(&ctx, &[alert("jellyfin", Severity::Error)]);
-    super::owe_now(&ctx, Notification::Completion, "Dune arrived", false);
+    let arrived = Outside::written("something you asked for arrived");
+    super::owe_now(&ctx, Notification::Completion, &arrived, false);
     super::ready(&ctx, "ada");
 
     assert!(!path.exists());
