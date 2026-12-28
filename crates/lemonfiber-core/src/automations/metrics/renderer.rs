@@ -2,6 +2,7 @@
 //! datasource it reads the store through, and the key it reads with, minted for it alone at
 //! each provisioning, kept only as its digest, and taken nowhere but at the query endpoint.
 
+use std::collections::BTreeMap;
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -141,13 +142,19 @@ pub(crate) fn keyed(ctx: &Ctx) -> Result<Vec<String>, crate::config::store::Fail
     let Some(path) = at(ctx) else {
         return Ok(Vec::new());
     };
-    let kept: Keyed = crate::settings::kept::read(&path)?;
-    Ok(kept.key.and(kept.of).into_iter().collect())
+    Ok(keyed_at(&path)?.into_keys().collect())
 }
 
-/// Whether the file at `path` holds a key, or cannot be read to tell.
-pub(crate) fn keyed_at(path: &std::path::Path) -> bool {
-    crate::settings::kept::read::<Keyed>(path).map_or(true, |kept| kept.key.is_some())
+/// The one service whose key the file at `path` holds, where one does, with the key's digest.
+///
+/// # Errors
+///
+/// Where it cannot be read.
+pub(crate) fn keyed_at(
+    path: &std::path::Path,
+) -> Result<BTreeMap<String, String>, crate::config::store::Failure> {
+    let kept: Keyed = crate::settings::kept::read(path)?;
+    Ok(kept.of.zip(kept.key).into_iter().collect())
 }
 
 /// Have the file at `path` hold no key, whatever it holds.

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use lemonfiber_core::app::archives::Listing;
-use lemonfiber_core::app::restore::{Preview, Report as Restored, Restoration, SetAside};
+use lemonfiber_core::app::restore::{Became, Preview, Report as Restored, Restoration, SetAside};
 use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::backup::run::Report as Capture;
 use lemonfiber_core::backup::{Manifest, Member, Relocation, Scope, SCHEMA};
@@ -212,7 +212,6 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             relocated: Some(moved()),
             keys_again: Vec::new(),
             claims_revoked: Vec::new(),
-            reseeding: false,
             set_aside: vec![SetAside {
                 plugin: "komga".to_owned(),
                 at: "/data/plugin-earlier/komga.left-1".to_owned(),
@@ -220,6 +219,8 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             raised: Vec::new(),
             earlier: Vec::new(),
             undeleted: Vec::new(),
+            core_keys: Vec::new(),
+            core_keys_unread: None,
         }),
     })
     .text();
@@ -251,11 +252,12 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             relocated: None,
             keys_again: Vec::new(),
             claims_revoked: Vec::new(),
-            reseeding: false,
             set_aside: Vec::new(),
             raised: Vec::new(),
             earlier: Vec::new(),
             undeleted: Vec::new(),
+            core_keys: Vec::new(),
+            core_keys_unread: None,
         }),
     })
     .text();
@@ -273,11 +275,12 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
         relocated: None,
         keys_again: Vec::new(),
         claims_revoked: Vec::new(),
-        reseeding: false,
         set_aside: Vec::new(),
         raised: Vec::new(),
         earlier: Vec::new(),
         undeleted: Vec::new(),
+        core_keys: Vec::new(),
+        core_keys_unread: None,
     };
     for done in [None, Some(restored)] {
         for (there, words) in [
@@ -444,6 +447,21 @@ fn an_archive_answer_is_said_through_its_own_lines_and_nothing_else_is() {
     .is_empty());
 }
 
+/// A key lemonfiber made a service, which `became` of a restore.
+fn settled(became: Became) -> lemonfiber_core::app::restore::CoreKeySettled {
+    lemonfiber_core::app::restore::CoreKeySettled {
+        key: lemonfiber_core::credential::CoreKey {
+            plugin: Some("sonarr".to_owned()),
+            service: "sonarr-adapter".to_owned(),
+            opens: lemonfiber_core::credential::Opens::Events,
+            renewed: lemonfiber_core::credential::Renewed::Seed,
+            revoke: "lemonfiber credentials revoke sonarr core".to_owned(),
+        },
+        became,
+        why: (became == Became::Untold).then(|| "it keeps it itself".to_owned()),
+    }
+}
+
 #[test]
 fn a_capture_names_each_file_it_does_not_hold_or_not_wholly() {
     use lemonfiber_core::backup::run::{AccessLists, Named};
@@ -498,17 +516,29 @@ fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
                 revoke: "lemonfiber key revoke ha".to_owned(),
             }],
             claims_revoked: vec!["mcp".to_owned()],
-            reseeding: true,
             set_aside: Vec::new(),
             raised: Vec::new(),
             earlier: Vec::new(),
             undeleted: Vec::new(),
+            core_keys: [Became::Dropped, Became::Replaced, Became::Untold]
+                .into_iter()
+                .map(settled)
+                .collect(),
+            core_keys_unread: Some("a file of keys is damaged".to_owned()),
         }),
     })
     .text();
-    assert!(
-        said.contains("until lemonfiber seed makes them new ones"),
-        "{said}"
+    for words in [
+        "The old key of sonarr-adapter opens nothing any more",
+        "sonarr-adapter came back without the key lemonfiber answers to",
+        "may have been replaced since the backup, and then opens nothing: it keeps it itself",
+        "cannot all be told: a file of keys is damaged",
+    ] {
+        assert!(said.contains(words), "{words}: {said}");
+    }
+    assert_eq!(
+        said.matches("lemonfiber seed gives it a new one").count(),
+        3
     );
     assert!(
         said.contains("ha; lemonfiber key revoke ha revokes it"),
@@ -543,7 +573,8 @@ fn a_restore_names_what_it_did_not_give_back_and_what_it_left_beside() {
             relocated: None,
             keys_again: Vec::new(),
             claims_revoked: Vec::new(),
-            reseeding: false,
+            core_keys: Vec::new(),
+            core_keys_unread: None,
             set_aside: Vec::new(),
             raised: vec![Named {
                 service: "sonarr".to_owned(),
@@ -565,4 +596,13 @@ fn a_restore_names_what_it_did_not_give_back_and_what_it_left_beside() {
     ] {
         assert!(said.contains(part), "{part}: {said}");
     }
+}
+
+#[test]
+fn a_dropped_key_is_never_said_to_have_a_newer_one() {
+    let dropped = crate::render::credentials::reaching::settled(&settled(Became::Dropped)).text();
+    assert!(!dropped.contains("made after the backup"), "{dropped}");
+    let replaced = crate::render::credentials::reaching::settled(&settled(Became::Replaced)).text();
+    let line = replaced.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(line.contains("made after the backup"), "{replaced}");
 }

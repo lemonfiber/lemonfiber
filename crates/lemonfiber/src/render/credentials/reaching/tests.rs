@@ -1,4 +1,4 @@
-use lemonfiber_core::credential::{CoreKey, CoreReached, Given, Granted, Opens, Revoked};
+use lemonfiber_core::credential::{CoreKey, CoreReached, Given, Granted, Opens, Renewed, Revoked};
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::plugin::Grant;
 use lemonfiber_core::seed::{State, Wiring};
@@ -22,12 +22,12 @@ fn grant(service: &str, approved: bool) -> Granted {
 }
 
 /// The key of `service` of the plugin `charts`, which opens `opens`.
-fn key(service: &str, opens: Opens, managed: bool) -> CoreKey {
+fn key(service: &str, opens: Opens, renewed: Renewed) -> CoreKey {
     CoreKey {
         plugin: Some("charts".to_owned()),
         service: service.to_owned(),
         opens,
-        managed,
+        renewed,
         revoke: "lemonfiber credentials revoke charts core".to_owned(),
     }
 }
@@ -37,7 +37,7 @@ fn orphan() -> CoreKey {
     CoreKey {
         plugin: None,
         revoke: "lemonfiber credentials revoke gone core".to_owned(),
-        ..key("gone", Opens::Events, false)
+        ..key("gone", Opens::Events, Renewed::Nothing)
     }
 }
 
@@ -81,7 +81,11 @@ fn given(given: bool) -> Given {
 fn revoked(ended: bool) -> Revoked {
     Revoked {
         grant: Some(grant("charts", true)),
-        keys: vec![key("charts-adapter", Opens::Metrics, true)],
+        keys: vec![key(
+            "charts-adapter",
+            Opens::Metrics,
+            Renewed::LettingThrough,
+        )],
         restarts: both(),
         ended,
         unrestarted: None,
@@ -175,7 +179,7 @@ fn a_revoke_says_that_the_keys_stop_and_whether_each_fence_closed() {
 #[test]
 fn a_service_told_what_happened_stops_being_told_and_not_drawing() {
     let mut one = revoked(false);
-    one.keys = vec![key("charts-adapter", Opens::Events, true)];
+    one.keys = vec![key("charts-adapter", Opens::Events, Renewed::Seed)];
     if let Some(grant) = &mut one.grant {
         grant.serves = "media.serve".to_owned();
     }
@@ -205,8 +209,8 @@ fn what_connecting_came_to_names_each_connection() {
 fn each_key_is_listed_by_whose_it_is_what_it_opens_and_what_drops_it() {
     let text = keyed(
         &[
-            key("charts-adapter", Opens::Metrics, true),
-            key("teller", Opens::Events, false),
+            key("charts-adapter", Opens::Metrics, Renewed::Seed),
+            key("teller", Opens::Events, Renewed::Nothing),
             orphan(),
         ],
         None,
@@ -234,7 +238,7 @@ fn each_key_is_listed_by_whose_it_is_what_it_opens_and_what_drops_it() {
 
 #[test]
 fn a_key_dropped_without_an_approval_says_what_stopped_until_when_and_how_to_keep_it_so() {
-    let managed = key("teller", Opens::Events, true);
+    let managed = key("teller", Opens::Events, Renewed::Seed);
     let read = revoking(&unfenced(managed.clone(), false), false).text();
     assert!(
         in_order(
@@ -267,7 +271,11 @@ fn a_key_dropped_without_an_approval_says_what_stopped_until_when_and_how_to_kee
 
 #[test]
 fn a_key_no_seed_replaces_says_so() {
-    let ended = revoking(&unfenced(key("teller", Opens::Events, false), true), false).text();
+    let ended = revoking(
+        &unfenced(key("teller", Opens::Events, Renewed::Nothing), true),
+        false,
+    )
+    .text();
     assert!(ended.contains("makes it no new one"), "{ended}");
     assert!(!ended.contains("lemonfiber seed"), "{ended}");
 

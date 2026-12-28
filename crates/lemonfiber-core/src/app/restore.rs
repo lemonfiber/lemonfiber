@@ -35,12 +35,14 @@ mod naming;
 mod refusals;
 mod refused;
 mod reviving;
+mod settled;
 mod whole;
 
 pub use consent::Consent;
 pub use copy::Earlier;
 pub use location::DataLocation;
 pub use reviving::Again;
+pub use settled::{Became, CoreKeySettled};
 pub(crate) use whole::mended;
 
 use landing::{put_back, Asked};
@@ -89,9 +91,6 @@ pub struct Report {
     /// Each claim the backup held uncollected, by name: the restore revoked it, since it may have
     /// been collected since, and its program needs a new one where it has no key.
     pub claims_revoked: Vec<String>,
-    /// Whether the keys the core made its services were dropped, so none tells it what happened
-    /// and its numbers are not drawn until a seed makes them others.
-    pub reseeding: bool,
     /// What each plugin update that was cut off before a restore of everything kept, moved out
     /// of the way.
     pub set_aside: Vec<SetAside>,
@@ -103,6 +102,13 @@ pub struct Report {
     pub earlier: Vec<Earlier>,
     /// What this restore replaced and could not delete, which the next one tries again.
     pub undeleted: Vec<PathBuf>,
+    /// What became of the keys the core made its services: each dropped where lemonfiber's own
+    /// configuration was put back, and each a service restored alone came back with that was
+    /// replaced since, or of which that cannot be told.
+    pub core_keys: Vec<CoreKeySettled>,
+    /// Why `core_keys` may leave some out, where it may.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core_keys_unread: Option<String>,
 }
 
 /// Which archive a restore is from.

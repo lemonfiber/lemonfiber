@@ -16,12 +16,24 @@ pub struct CoreKey {
     pub service: String,
     /// What it opens.
     pub opens: Opens,
-    /// Whether lemonfiber manages the service, so the next seed makes it a new key once this
-    /// one is dropped and it may reach the core; false where nothing installed here brings it.
-    pub managed: bool,
+    /// What makes the service another once this one is dropped.
+    pub renewed: Renewed,
     /// The command that drops it, with every other such key of the plugin, or by the service's
     /// name where nothing installed here brings it.
     pub revoke: String,
+}
+
+/// What makes a service another key once the one it holds is dropped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+#[schemars(rename = "CredentialCoreKeyRenewed")]
+pub enum Renewed {
+    /// The next seed.
+    Seed,
+    /// The operator letting it reach the core through its fence.
+    LettingThrough,
+    /// Nothing: the operator declared it unmanaged, or nothing installed here brings it.
+    Nothing,
 }
 
 /// Every key the core made that the files of keys hold.
@@ -34,7 +46,7 @@ pub struct CoreKeys {
 }
 
 /// What a key the core made opens.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 #[schemars(rename = "CredentialCoreKeyOpens")]
 pub enum Opens {
@@ -52,6 +64,24 @@ impl CoreKey {
             Opens::Events => curate::CAPABILITY,
             Opens::Metrics => render::CAPABILITY,
         })
+    }
+
+    /// What gives its service another, as a clause says it.
+    #[must_use]
+    pub fn renewal(&self) -> String {
+        match (self.renewed, &self.plugin) {
+            (Renewed::Seed, _) => format!("{} seed gives it one", crate::PRODUCT),
+            (Renewed::LettingThrough, Some(plugin)) => format!(
+                "it gets one once you let it through its fence: {}",
+                crate::plugin::grant_command(plugin, crate::plugin::CORE)
+            ),
+            (Renewed::Nothing | Renewed::LettingThrough, None) => {
+                "nothing installed here brings it, so it gets none".to_owned()
+            }
+            (Renewed::Nothing, Some(_)) => {
+                "you declared it unmanaged, so lemonfiber makes it none".to_owned()
+            }
+        }
     }
 
     /// What declares its service unmanaged, so no seed makes it another key.

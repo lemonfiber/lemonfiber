@@ -19,6 +19,7 @@ use super::copy::{copied, Copy};
 use super::refusals::{needs_repoint, not_repointed};
 use super::refused::{unread, Refused};
 use super::reviving::{self, Standing};
+use super::settled::Settled;
 use super::whole::{followed, switched, Landed, Revoked};
 use super::{forgetting, inspect, naming, Report, RESTORE};
 
@@ -151,6 +152,10 @@ pub(super) async fn restored(
         Ok(keys) => (keys, None),
         Err(refused) => (reviving::Landed::default(), Some(refused.problem)),
     };
+    let settled = match scope {
+        Scope::Service { name } => Settled::replaced(ctx, name).await,
+        Scope::WholeStack | Scope::Existing { .. } => keys.settled,
+    };
     Ok(Restored {
         report: Report {
             scope: preview.manifest.scope,
@@ -158,7 +163,8 @@ pub(super) async fn restored(
             relocated: preview.relocation,
             keys_again: keys.again,
             claims_revoked: keys.claims,
-            reseeding: keys.reseeding,
+            core_keys: settled.keys,
+            core_keys_unread: settled.unread,
             set_aside: Vec::new(),
             raised: copy.raised(),
             earlier: copy.earlier(ctx).await,

@@ -1,13 +1,15 @@
 //! The keys the core mints for a plugin's services to ask it something with, at the door each
 //! was minted for: which services hold one, and stopping them.
 
+use std::collections::BTreeSet;
+
 use lemonfiber_contract::capabilities::metrics::render;
 use lemonfiber_manifest::Manifest;
 
 use crate::app::putting_back::Noted;
 use crate::app::Ctx;
 use crate::config::store::Failure;
-use crate::credential::{CoreKey, CoreKeys, Opens};
+use crate::credential::{CoreKey, CoreKeys, Opens, Renewed};
 use crate::error::{Diagnose as _, Problem};
 use crate::plugin::{Installed, CORE};
 
@@ -15,7 +17,7 @@ use crate::plugin::{Installed, CORE};
 /// a plugin of `installed`, beside `stack`, brings its service: with why each file that could not
 /// be read could not.
 pub(crate) fn held(ctx: &Ctx, stack: &Manifest, installed: &[Installed]) -> CoreKeys {
-    let unmanaged = crate::seed::run::unmanaged(ctx, stack, installed);
+    let renewing = Renewing::of(ctx, stack, installed);
     let files = [
         (crate::notify::events::keyed(ctx), Opens::Events),
         (crate::automations::renderer_keyed(ctx), Opens::Metrics),
@@ -24,16 +26,11 @@ pub(crate) fn held(ctx: &Ctx, stack: &Manifest, installed: &[Installed]) -> Core
     let mut unread = Vec::new();
     for (services, opens) in files {
         match services {
-            Ok(services) => held.extend(services.into_iter().map(|service| {
-                let plugin = bringing(installed, &service);
-                CoreKey {
-                    managed: plugin.is_some() && !unmanaged.contains(&service),
-                    revoke: crate::plugin::revoke_command(plugin.unwrap_or(&service), CORE),
-                    plugin: plugin.map(str::to_owned),
-                    service,
-                    opens,
-                }
-            })),
+            Ok(services) => held.extend(
+                services
+                    .into_iter()
+                    .map(|service| renewing.key(installed, service, opens)),
+            ),
             Err(failure) => {
                 let problem = failure.problem();
                 unread.extend(
@@ -48,6 +45,72 @@ pub(crate) fn held(ctx: &Ctx, stack: &Manifest, installed: &[Installed]) -> Core
         held,
         unread: (!unread.is_empty()).then(|| unread.join("; ")),
     }
+}
+
+/// What makes each service here another key.
+struct Renewing {
+    /// Each the operator declared unmanaged.
+    unmanaged: BTreeSet<String>,
+    /// Each that waits to be let through its fence.
+    waiting: BTreeSet<String>,
+}
+
+impl Renewing {
+    /// Of the services of `installed` beside `stack`.
+    fn of(ctx: &Ctx, stack: &Manifest, installed: &[Installed]) -> Self {
+        Self {
+            unmanaged: crate::seed::run::unmanaged(ctx, stack, installed),
+            waiting: super::reaching::every(ctx, stack, installed)
+                .into_iter()
+                .filter(|one| !one.granted)
+                .filter_map(|one| one.grant.reaching().map(str::to_owned))
+                .collect(),
+        }
+    }
+
+    /// The key of `service`, one of `installed`'s where one brings it, which opens `opens`.
+    fn key(&self, installed: &[Installed], service: String, opens: Opens) -> CoreKey {
+        let plugin = bringing(installed, &service);
+        CoreKey {
+            renewed: self.of_service(plugin, &service),
+            revoke: crate::plugin::revoke_command(plugin.unwrap_or(&service), CORE),
+            plugin: plugin.map(str::to_owned),
+            service,
+            opens,
+        }
+    }
+
+    /// What makes `service`, which `plugin` brings, one.
+    fn of_service(&self, plugin: Option<&str>, service: &str) -> Renewed {
+        if plugin.is_none() || self.unmanaged.contains(service) {
+            Renewed::Nothing
+        } else if self.waiting.contains(service) {
+            Renewed::LettingThrough
+        } else {
+            Renewed::Seed
+        }
+    }
+}
+
+/// The key of each of `services`, by what it opens, as the settings and the record of what is
+/// installed stand now.
+///
+/// # Errors
+///
+/// Where either cannot be read.
+pub(crate) async fn standing(
+    ctx: &Ctx,
+    services: impl IntoIterator<Item = (String, Opens)> + Send,
+) -> Result<Vec<CoreKey>, Box<Problem>> {
+    let ctx = ctx.as_it_stands(false).await?;
+    let stack = crate::app::plugins::writing::stack_manifest(&ctx)?;
+    let register = crate::app::plugins::read(&ctx)?;
+    let installed = register.installed();
+    let renewing = Renewing::of(&ctx, &stack, installed);
+    Ok(services
+        .into_iter()
+        .map(|(service, opens)| renewing.key(installed, service, opens))
+        .collect())
 }
 
 /// The plugin of `installed` that brings `service`.
@@ -106,26 +169,25 @@ pub(crate) fn wanting(ctx: &Ctx, was: &Installed) -> Vec<Noted> {
     wanting
 }
 
-/// What makes `service` of `plugin`, which holds no key, one: a seed, once the operator lets it
-/// through where it waits for that, or nothing where they manage it themselves.
+/// What makes `service` of `plugin`, which holds no key, one.
 fn cured(ctx: &Ctx, plugin: &str, service: &str) -> String {
-    let cure = if crate::seed::run::unmanaged_here(ctx).contains(service) {
-        "and you declared it unmanaged, so lemonfiber makes it none".to_owned()
-    } else {
-        match super::reaching::every_here(ctx) {
-            Err(problem) => format!(
-                "and what it needs for one could not be read: {}",
-                said(*problem)
-            ),
-            Ok(reaching) => {
-                let waits = reaching
-                    .iter()
-                    .any(|one| !one.granted && one.grant.reaching() == Some(service));
-                if waits {
-                    let granting = crate::plugin::grant_command(plugin, CORE);
-                    format!("and gets one once you let it through its fence: {granting}")
-                } else {
-                    "and lemonfiber seed makes it one".to_owned()
+    let read = crate::app::plugins::writing::stack_manifest(ctx)
+        .and_then(|stack| Ok((stack, crate::app::plugins::read(ctx)?)));
+    let cure = match read {
+        Err(problem) => format!(
+            "and what it needs for one could not be read: {}",
+            said(*problem)
+        ),
+        Ok((stack, register)) => {
+            let renewing = Renewing::of(ctx, &stack, register.installed());
+            match renewing.of_service(Some(plugin), service) {
+                Renewed::Seed => "and lemonfiber seed makes it one".to_owned(),
+                Renewed::LettingThrough => format!(
+                    "and gets one once you let it through its fence: {}",
+                    crate::plugin::grant_command(plugin, CORE)
+                ),
+                Renewed::Nothing => {
+                    "and you declared it unmanaged, so lemonfiber makes it none".to_owned()
                 }
             }
         }
@@ -134,7 +196,7 @@ fn cured(ctx: &Ctx, plugin: &str, service: &str) -> String {
 }
 
 /// What `problem` says happened, with its detail.
-fn said(problem: Problem) -> String {
+pub(crate) fn said(problem: Problem) -> String {
     [Some(problem.summary), problem.detail]
         .into_iter()
         .flatten()
@@ -154,7 +216,7 @@ pub(crate) fn ended(ctx: &Ctx, services: &[&str]) -> Result<(), Failure> {
 }
 
 /// A service and what a key of it opens.
-type Keyed<'a> = (&'a str, Opens);
+pub(crate) type Keyed<'a> = (&'a str, Opens);
 
 /// Stop each of `keys`, every one of them `plugin`'s.
 ///
@@ -190,7 +252,7 @@ pub(crate) fn dropped(
 
 /// Each service of `one` the core mints a key for, with what it opens: telling the core what
 /// happened, or reading its numbers.
-fn asking(one: &Installed) -> Vec<Keyed<'_>> {
+pub(crate) fn asking(one: &Installed) -> Vec<Keyed<'_>> {
     let mut asking = Vec::new();
     for placed in &one.services {
         let service = placed.service.as_str();

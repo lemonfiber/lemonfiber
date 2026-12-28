@@ -1,8 +1,9 @@
 //! Services let reach lemonfiber from behind their fence, on a terminal: which may, which wait,
 //! and what letting them or stopping them came to.
 
+use lemonfiber_core::app::restore::{Became, CoreKeySettled};
 use lemonfiber_core::credential::{
-    CoreKey, CoreReached, Given, GrantState, Granted, Opens, Revoked,
+    CoreKey, CoreReached, Given, GrantState, Granted, Opens, Renewed, Revoked,
 };
 use lemonfiber_core::plugin::Whose;
 use lemonfiber_words::text::plain;
@@ -100,10 +101,10 @@ pub(super) fn keyed(keys: &[CoreKey], unread: Option<&str>) -> Lines {
         lines.spaced("Keys lemonfiber made for a service, which open one thing each:");
     }
     for key in keys {
-        let left = match (&key.plugin, key.managed) {
+        let left = match (&key.plugin, key.renewed) {
             (None, _) => ", though nothing installed here brings it",
-            (Some(_), true) => "",
-            (Some(_), false) => ", and you declared it unmanaged, so it gets no other",
+            (Some(_), Renewed::Nothing) => ", and you declared it unmanaged, so it gets no other",
+            (Some(_), Renewed::Seed | Renewed::LettingThrough) => "",
         };
         lines.put(format!(
             "  {}, to {}{left}; {} drops it",
@@ -172,19 +173,50 @@ pub(super) fn revoking(revoked: &Revoked, rehearsed: bool) -> Lines {
         }
     }
     for key in &revoked.keys {
-        lines.extend(dropped(key, revoked.restarts.contains(&key.service)));
+        lines.extend(dropped(key));
     }
     lines
 }
 
-/// What `key` being dropped leaves: what no longer works, until when, and how to keep it so,
-/// where its service runs behind a fence that is closed again or not.
-fn dropped(key: &CoreKey, fenced: bool) -> Lines {
+/// What `key` being dropped leaves: what no longer works, until when, and how to keep it so.
+fn dropped(key: &CoreKey) -> Lines {
     let mut lines = Lines::default();
     lines.spaced(format!(
         "The old key of {} opens nothing any more.",
         plain(&key.service)
     ));
+    lines.extend(until(key));
+    lines
+}
+
+/// What a restore did to a key lemonfiber made a service, and what the service needs now.
+pub(crate) fn settled(settled: &CoreKeySettled) -> Lines {
+    let key = &settled.key;
+    let service = plain(&key.service);
+    let mut lines = Lines::default();
+    match settled.became {
+        Became::Dropped => return dropped(key),
+        Became::Replaced => lines.spaced(format!(
+            "{service} came back without the key lemonfiber answers to, which was made after the \
+             backup, so what it holds opens nothing."
+        )),
+        Became::Untold => lines.spaced(format!(
+            "The key {service} came back with may have been replaced since the backup, and then \
+             opens nothing{}.",
+            settled
+                .why
+                .as_deref()
+                .map(|why| format!(": {}", plain(why)))
+                .unwrap_or_default()
+        )),
+    }
+    lines.extend(until(key));
+    lines
+}
+
+/// What the service of `key` cannot do until it has a new one, and what gives it one.
+fn until(key: &CoreKey) -> Lines {
+    let mut lines = Lines::default();
     let Some(plugin) = &key.plugin else {
         lines.put("  Nothing installed here brings it, so it gets no new one.");
         return lines;
@@ -193,25 +225,25 @@ fn dropped(key: &CoreKey, fenced: bool) -> Lines {
         "  Until it has a new one, lemonfiber can no longer {} through it.",
         stops(key.opens == Opens::Metrics)
     ));
-    if !key.managed {
-        lines.put("  You declared it unmanaged, so lemonfiber makes it no new one.");
-        return lines;
-    }
-    if fenced {
-        lines.put(format!(
+    match key.renewed {
+        Renewed::Nothing => {
+            lines.put("  You declared it unmanaged, so lemonfiber makes it no new one.");
+        }
+        Renewed::LettingThrough => lines.put(format!(
             "  It gets a new one once you let it through again: {}.",
             plain(&lemonfiber_core::plugin::grant_command(
                 plugin,
                 lemonfiber_core::plugin::CORE
             ))
-        ));
-        return lines;
+        )),
+        Renewed::Seed => {
+            lines.put("  lemonfiber seed gives it a new one.");
+            lines.put(format!(
+                "  To keep it without one, declare it unmanaged first: {}.",
+                plain(&key.unmanaging())
+            ));
+        }
     }
-    lines.put("  lemonfiber seed gives it a new one.");
-    lines.put(format!(
-        "  To keep it without one, declare it unmanaged first: {}.",
-        plain(&key.unmanaging())
-    ));
     lines
 }
 

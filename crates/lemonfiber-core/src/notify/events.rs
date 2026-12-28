@@ -62,11 +62,21 @@ fn at(ctx: &Ctx) -> Option<PathBuf> {
 ///
 /// Where the keys cannot be read.
 pub(crate) fn keyed(ctx: &Ctx) -> Result<Vec<String>, crate::config::store::Failure> {
-    let Some(path) = at(ctx) else {
-        return Ok(Vec::new());
-    };
-    let kept: Keyed = crate::settings::kept::read(&path)?;
-    Ok(kept.keys.into_keys().collect())
+    let keyed = at(ctx).map_or_else(|| Ok(BTreeMap::new()), |path| keyed_at(&path))?;
+    Ok(keyed.into_keys().collect())
+}
+
+/// The digest of the key `service` tells the core what happened with, where it was made one.
+///
+/// # Errors
+///
+/// Where the keys cannot be read.
+pub(crate) fn digest_of(
+    ctx: &Ctx,
+    service: &str,
+) -> Result<Option<String>, crate::config::store::Failure> {
+    let keyed = at(ctx).map_or_else(|| Ok(BTreeMap::new()), |path| keyed_at(&path))?;
+    Ok(keyed.get(service).cloned())
 }
 
 /// A fresh key for `service` to tell the core with, its digest kept in place of any it had.
@@ -103,9 +113,16 @@ pub(crate) fn forgotten(ctx: &Ctx, services: &[&str]) -> Result<(), crate::confi
     })
 }
 
-/// Whether the file of keys at `path` holds one, or cannot be read to tell.
-pub(crate) fn keyed_at(path: &std::path::Path) -> bool {
-    crate::settings::kept::read::<Keyed>(path).map_or(true, |kept| !kept.keys.is_empty())
+/// Each service whose key the file of keys at `path` holds, with the key's digest.
+///
+/// # Errors
+///
+/// Where it cannot be read.
+pub(crate) fn keyed_at(
+    path: &std::path::Path,
+) -> Result<BTreeMap<String, String>, crate::config::store::Failure> {
+    let kept: Keyed = crate::settings::kept::read(path)?;
+    Ok(kept.keys)
 }
 
 /// Have the file of keys at `path` hold none, whatever it holds.

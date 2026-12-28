@@ -35,7 +35,7 @@ pub use held::{
     catalogue, read_by_lemonfiber, Consumer, Entry, Needed, Origin, Reached, CATALOGUE,
     VPN_PRIVATE_KEY,
 };
-pub use keyed::{CoreKey, CoreKeys, Opens};
+pub use keyed::{CoreKey, CoreKeys, Opens, Renewed};
 pub use protection::Protection;
 pub use rotation::{Propagation, Reach, Rotation, Settled};
 

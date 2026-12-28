@@ -61,11 +61,12 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
                 relocated: None,
                 keys_again: Vec::new(),
                 claims_revoked: Vec::new(),
-                reseeding: false,
                 set_aside: Vec::new(),
                 raised: Vec::new(),
                 earlier: Vec::new(),
                 undeleted: Vec::new(),
+                core_keys: Vec::new(),
+                core_keys_unread: None,
             }),
         }))),
         success()
