@@ -321,7 +321,11 @@ async fn an_overlay_opens_nothing_while_somebody_removed_is_in() {
         let read: Vec<&str> = start
             .into_iter()
             .flatten()
-            .filter(|word| word.ends_with(".yml"))
+            .filter(|word| {
+                std::path::Path::new(word)
+                    .extension()
+                    .is_some_and(|end| end == "yml")
+            })
             .filter_map(|word| word.rsplit('/').next())
             .collect();
         assert_eq!(read, [CLOSED, "1.closed.yml"], "{seen:?}");

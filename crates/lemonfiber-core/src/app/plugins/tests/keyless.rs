@@ -235,7 +235,9 @@ async fn an_update_put_back_once_its_key_went_says_that_a_seed_makes_another() {
 async fn a_removal_that_stops_partway_says_which_service_is_without_its_key() {
     let (ctx, key) = installed("keyless-removed-partway").await;
 
-    let refused = held_fast(&ctx, removing(&ctx, "komga")).await.err();
+    let refused = Box::pin(held_fast(&ctx, removing(&ctx, "komga")))
+        .await
+        .err();
 
     assert_eq!(counted(reading(&ctx).await), Some(1));
     assert!(!tells(&ctx, &key).await);
@@ -252,7 +254,7 @@ async fn an_install_whose_undo_stops_partway_says_which_service_is_without_its_k
     });
     assert!(made.is_some(), "the install journalled nothing it made");
 
-    let refused = held_fast(&ctx, undo(&ctx, made)).await.err();
+    let refused = Box::pin(held_fast(&ctx, undo(&ctx, made))).await.err();
 
     assert!(!tells(&ctx, &key).await);
     let said = beneath(refused);
