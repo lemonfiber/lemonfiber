@@ -450,6 +450,8 @@ fn the_rest_of_them() -> Vec<Outcome> {
             scope: Scope::WholeStack,
             sensitive: false,
             missing: Vec::new(),
+            left_out: Vec::new(),
+            access_lists: lemonfiber_core::backup::run::AccessLists::default(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(1_024),
             rehearsed: false,

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{found, switch, Found, Place, RECORD};
+use super::{found, is_ours, switch, Found, Place, RECORD};
 
 /// The moment everything here is set aside at.
 const TIME: u64 = 7;
@@ -285,4 +285,43 @@ fn a_place_that_cannot_be_read_is_an_error() {
     assert!(missing.kept().is_err());
     let nameless = Place::new(PathBuf::from("/"), false);
     assert!(nameless.every("").is_ok());
+}
+
+#[test]
+fn only_the_names_a_switch_gives_are_ours() {
+    for ours in [
+        "sonarr.restoring",
+        "sonarr.replaced",
+        "sonarr.kept-7",
+        "sonarr.discarded-7-2",
+        ".restoring",
+        RECORD,
+    ] {
+        assert!(is_ours(ours), "{ours}");
+    }
+    for theirs in [
+        "sonarr",
+        "restoring",
+        "notes.kept-safe",
+        "sonarr.db",
+        "kept-7",
+    ] {
+        assert!(!is_ours(theirs), "{theirs}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn the_directory_a_link_leads_to_is_what_is_switched() {
+    let scratch = Scratch::new("switched-link");
+    let elsewhere = scratch.path().join("elsewhere");
+    assert!(std::fs::create_dir(&elsewhere).is_ok());
+    let link = scratch.path().join("sonarr");
+    assert!(std::os::unix::fs::symlink(&elsewhere, &link).is_ok());
+
+    let led = Place::of(&link);
+
+    assert_eq!(Some(led.at().to_path_buf()), elsewhere.canonicalize().ok());
+    assert!(!led.mounted);
+    assert_eq!(Place::of(&elsewhere).at(), elsewhere);
 }

@@ -64,7 +64,7 @@ impl Archive for Kept {
         &self,
         _dest: &Path,
         _manifest: &BackupManifest,
-        _items: &[Item],
+        _contents: lemonfiber_core::archive::Contents,
         _meter: std::sync::Arc<dyn lemonfiber_core::copying::Meter>,
     ) -> Result<(), ArchiveFault> {
         Ok(())

@@ -5,7 +5,7 @@
 use std::fs::File;
 use std::path::PathBuf;
 
-use lemonfiber_core::archive::{Archive, Reader};
+use lemonfiber_core::archive::{Archive, Contents, Reader};
 use lemonfiber_core::backup::{self, Grounds, Item, Manifest, Scope};
 use lemonfiber_fixtures::ports::STAMPED;
 
@@ -54,7 +54,7 @@ async fn what_an_item_leaves_out_is_neither_packed_nor_measured() {
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     assert!(tar
-        .write(&dest, &manifest, &items, unmetered())
+        .write(&dest, &manifest, Contents::of(&items), unmetered())
         .await
         .is_ok());
     let back = scratch("left-out-back");
@@ -90,7 +90,7 @@ async fn an_item_whose_source_is_not_there_fails_the_capture_and_leaves_no_archi
 
     let tar = Tar;
     assert!(tar
-        .write(&dest, &manifest, &items, unmetered())
+        .write(&dest, &manifest, Contents::of(&items), unmetered())
         .await
         .is_err());
     assert!(!dest.exists());
@@ -115,7 +115,7 @@ async fn a_link_in_a_captured_directory_is_left_out() {
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     assert!(Tar
-        .write(&dest, &manifest, &items, unmetered())
+        .write(&dest, &manifest, Contents::of(&items), unmetered())
         .await
         .is_ok());
 

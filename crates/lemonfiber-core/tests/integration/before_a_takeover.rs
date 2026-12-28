@@ -123,11 +123,11 @@ impl lemonfiber_core::archive::Archive for Captured {
         &self,
         _dest: &Path,
         _manifest: &lemonfiber_core::backup::Manifest,
-        items: &[lemonfiber_core::backup::Item],
+        contents: lemonfiber_core::archive::Contents,
         _meter: std::sync::Arc<dyn lemonfiber_core::copying::Meter>,
     ) -> Result<(), lemonfiber_core::archive::Fault> {
         if let Ok(mut seen) = self.0.lock() {
-            seen.extend(items.iter().map(|item| item.source.clone()));
+            seen.extend(contents.items.iter().map(|item| item.source.clone()));
         }
         Ok(())
     }

@@ -39,6 +39,10 @@ tar = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time"] }
 
+# Giving a file an access list, which a test cannot ask a program for.
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { workspace = true }
+
 [dev-dependencies]
 # The stub half of the filesystem fake is asserted rather than assumed, and those
 # assertions are async because the port is.

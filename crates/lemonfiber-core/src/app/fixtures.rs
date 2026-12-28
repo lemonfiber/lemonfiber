@@ -197,7 +197,7 @@ impl Archive for FakeArchive {
         &self,
         dest: &Path,
         _manifest: &Manifest,
-        _items: &[Item],
+        _contents: crate::archive::Contents,
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<(), Fault> {
         self.record(dest)

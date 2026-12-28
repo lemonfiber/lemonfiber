@@ -13,6 +13,7 @@ use async_trait::async_trait;
 use crate::backup::{Existing, Item, Manifest};
 use crate::config::paths::Paths;
 use crate::copying::Meter;
+use crate::held::passage::{passage, Exit};
 
 /// The room a capture would take, against what is free where it would be written.
 ///
@@ -40,7 +41,7 @@ impl Space {
 }
 
 /// What was found where an item is copied from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Found {
     /// At least one file.
     Held,
@@ -48,6 +49,34 @@ pub enum Found {
     Empty,
     /// Nothing is there.
     Absent,
+    /// It is there, and this user cannot say what it holds.
+    Unsettled {
+        /// Why not, with the path it is about.
+        why: String,
+    },
+}
+
+/// What a backup's archive holds beside its manifest.
+#[derive(Debug)]
+pub struct Contents {
+    /// Each thing read as this user.
+    pub items: Vec<Item>,
+    /// The services' own directories, as an archive the engine's copy of them is written
+    /// into, each entry under the name it is to have.
+    pub services: Exit,
+}
+
+impl Contents {
+    /// The contents of an archive that holds `items` and no service's directories.
+    #[must_use]
+    pub fn of(items: &[Item]) -> Self {
+        let (entrance, services) = passage();
+        let _ = entrance.done();
+        Self {
+            items: items.to_vec(),
+            services,
+        }
+    }
 }
 
 /// An archive operation could not be completed, in the platform's own words.
@@ -152,10 +181,10 @@ pub trait Archive: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Returns a [`Fault`] where one that is there could not be read.
+    /// Returns a [`Fault`] where they could not be looked for at all.
     async fn found(&self, items: &[Item]) -> Result<Vec<Found>, Fault>;
 
-    /// Write an archive at `dest` holding `manifest` and each item's tree.
+    /// Write an archive at `dest` holding `manifest` and `contents`.
     ///
     /// Atomic against failure: `dest` is left either the complete archive or
     /// absent, never a truncated one — written to a temporary name and renamed
@@ -166,15 +195,17 @@ pub trait Archive: Send + Sync {
     /// # Errors
     ///
     /// Returns a [`Fault`] where the archive could not be created or written, where an
-    /// item is not there, or where one already exists at `dest`.
+    /// item is not there, where the services' copy broke off, or where one already exists at
+    /// `dest`.
     ///
-    /// Each entry is told to `meter` as it is written, and each file's bytes as they are
-    /// read into the archive, so the copy's reading follows it and its limit holds it.
+    /// Each entry of an item is told to `meter` as it is written, and each file's bytes as
+    /// they are read into the archive, so the copy's reading follows it and its limit holds
+    /// it. What writes the services' copy tells its own.
     async fn write(
         &self,
         dest: &Path,
         manifest: &Manifest,
-        items: &[Item],
+        contents: Contents,
         meter: Arc<dyn Meter>,
     ) -> Result<(), Fault>;
 

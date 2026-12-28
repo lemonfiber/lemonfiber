@@ -43,6 +43,8 @@ fn a_large_capture_explains_the_wait_and_a_small_one_stays_quiet() {
             scope: Scope::WholeStack,
             sensitive: false,
             missing: Vec::new(),
+            left_out: Vec::new(),
+            access_lists: lemonfiber_core::backup::run::AccessLists::default(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(moved),
             rehearsed: false,
@@ -65,6 +67,8 @@ fn a_capture_says_where_it_went_and_how_private_it_is() {
         scope: Scope::WholeStack,
         sensitive: true,
         missing: Vec::new(),
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
         pruned: vec!["older.tar.gz".to_owned()],
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -82,6 +86,8 @@ fn a_capture_says_what_was_not_there_to_copy() {
         scope: Scope::WholeStack,
         sensitive: true,
         missing: vec!["radarr configuration".to_owned()],
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -102,6 +108,8 @@ fn a_rehearsed_capture_says_where_it_would_go_and_what_it_would_drop() {
         scope: Scope::WholeStack,
         sensitive: true,
         missing: Vec::new(),
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
         pruned: vec!["older.tar.gz".to_owned()],
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: true,
@@ -133,6 +141,8 @@ fn a_capture_before_a_takeover_names_the_setup_it_was_taken_from() {
         scope: Scope::existing("media", &["/srv/their-media".to_owned()]),
         sensitive: true,
         missing: Vec::new(),
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -150,6 +160,8 @@ fn a_capture_of_one_service_names_it_and_says_nothing_it_need_not() {
         },
         sensitive: false,
         missing: Vec::new(),
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -394,4 +406,38 @@ fn an_archive_answer_is_said_through_its_own_lines_and_nothing_else_is() {
     ))
     .text()
     .is_empty());
+}
+
+#[test]
+fn a_capture_names_each_file_it_does_not_hold_or_not_wholly() {
+    use lemonfiber_core::backup::run::{AccessLists, Named};
+    let named = |path: &str| {
+        vec![Named {
+            service: "sonarr".to_owned(),
+            paths: vec![PathBuf::from(path)],
+        }]
+    };
+    let said = backup(&Capture {
+        path: PathBuf::from("/data/lemonfiber/backups/full.tar.gz"),
+        scope: Scope::WholeStack,
+        sensitive: true,
+        missing: Vec::new(),
+        left_out: named("services/sonarr/current"),
+        access_lists: AccessLists {
+            looked: true,
+            found: named("services/sonarr/shared.db"),
+            unseen: vec!["seerr".to_owned()],
+        },
+        pruned: Vec::new(),
+        pace: lemonfiber_core::backup::Pace::of(1_024),
+        rehearsed: false,
+    })
+    .text();
+    for part in [
+        "links, sockets or the like: services/sonarr/current.",
+        "more rights than now: services/sonarr/shared.db.",
+        "look into a directory of seerr",
+    ] {
+        assert!(said.contains(part), "{part}: {said}");
+    }
 }

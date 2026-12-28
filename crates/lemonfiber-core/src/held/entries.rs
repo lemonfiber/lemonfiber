@@ -80,6 +80,14 @@ pub struct Measured {
     again: BTreeSet<PathBuf>,
 }
 
+impl Measured {
+    /// Whether a file comes with more than one name, so its content has to wait somewhere.
+    #[must_use]
+    pub fn repeats(&self) -> bool {
+        !self.again.is_empty()
+    }
+}
+
 /// Read what the engine's archive `from` of `trees` holds, copying nothing.
 ///
 /// # Errors

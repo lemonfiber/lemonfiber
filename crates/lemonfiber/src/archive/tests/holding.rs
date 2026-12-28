@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use lemonfiber_core::archive::{Archive, Found};
+use lemonfiber_core::archive::{Archive, Contents, Found};
 use lemonfiber_core::backup::{self, Grounds, Item, Manifest, Scope};
 use lemonfiber_fixtures::ports::STAMPED;
 
@@ -17,6 +17,15 @@ fn item(source: PathBuf, name: &str, left_out: &[&str]) -> Item {
         archive_path: name.to_owned(),
         label: name.to_owned(),
         left_out: left_out.iter().map(PathBuf::from).collect(),
+    }
+}
+
+/// Why the one item looked for could not be settled, where it could not.
+#[cfg(unix)]
+fn unsettled(found: Result<Vec<Found>, lemonfiber_core::archive::Fault>) -> Option<String> {
+    match found.ok()?.pop()? {
+        Found::Unsettled { why } => Some(why),
+        _ => None,
     }
 }
 
@@ -69,7 +78,7 @@ async fn an_item_is_held_where_a_file_lies_in_it_that_it_does_not_leave_out() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn an_item_that_cannot_be_looked_at_is_a_fault_naming_it() {
+async fn an_item_that_cannot_be_looked_at_is_unsettled_and_named() {
     let root = scratch("held-unread");
     write_file(&root.join("file"), "not a directory");
     let beneath = root.join("file/config");
@@ -77,7 +86,7 @@ async fn an_item_that_cannot_be_looked_at_is_a_fault_naming_it() {
     let held = Tar.found(&[item(beneath.clone(), "file", &[])]).await;
 
     let named = beneath.display().to_string();
-    assert!(held.is_err_and(|fault| fault.message.contains(&named)));
+    assert!(unsettled(held).is_some_and(|why| why.contains(&named)));
 }
 
 #[tokio::test]
@@ -92,7 +101,9 @@ async fn a_single_file_is_packed_and_weighed_as_itself() {
     let dest = root.join("backups/file.tar.gz");
 
     let weighed = Tar.space(&root, &items).await.map(|space| space.needed);
-    let written = Tar.write(&dest, &manifest, &items, unmetered()).await;
+    let written = Tar
+        .write(&dest, &manifest, Contents::of(&items), unmetered())
+        .await;
 
     assert_eq!(weighed, Ok(10));
     assert!(written.is_ok());
@@ -118,7 +129,9 @@ async fn a_source_that_is_itself_a_link_is_held_weighed_and_packed() {
 
     let held = Tar.found(&items).await;
     let weighed = Tar.space(&root, &items).await.map(|space| space.needed);
-    let written = Tar.write(&dest, &manifest, &items, unmetered()).await;
+    let written = Tar
+        .write(&dest, &manifest, Contents::of(&items), unmetered())
+        .await;
 
     assert_eq!(held, Ok(vec![Found::Held; 2]));
     assert_eq!(weighed, Ok(18));
@@ -131,7 +144,7 @@ async fn a_source_that_is_itself_a_link_is_held_weighed_and_packed() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn a_source_whose_place_cannot_be_settled_is_a_fault_rather_than_nothing_to_copy() {
+async fn a_source_whose_place_cannot_be_settled_says_so_rather_than_nothing_to_copy() {
     use std::os::unix::fs::{symlink, PermissionsExt as _};
     let root = scratch("held-unsettled");
     assert!(std::fs::create_dir_all(root.join("links")).is_ok());
@@ -143,19 +156,14 @@ async fn a_source_whose_place_cannot_be_settled_is_a_fault_rather_than_nothing_t
 
     let said = Tar.found(&[item(shut.clone(), "at", &[])]).await;
     assert!(
-        said.is_err_and(
-            |fault| fault.message.contains("owned by user") && fault.message.contains("mode 0")
-        ),
+        unsettled(said).is_some_and(|why| why.contains("owned by user") && why.contains("mode 0")),
         "whose it is goes unsaid"
     );
 
     let mut settled = Vec::new();
     for place in ["dangling", "dangling/config/sonarr", "links", "shut"] {
-        if Tar
-            .found(&[item(root.join(place), "at", &[])])
-            .await
-            .is_ok()
-        {
+        let found = Tar.found(&[item(root.join(place), "at", &[])]).await;
+        if unsettled(found).is_none() {
             settled.push(place);
         }
     }

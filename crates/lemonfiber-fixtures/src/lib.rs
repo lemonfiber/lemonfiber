@@ -58,6 +58,8 @@ pub mod household;
 pub mod http;
 pub mod identity;
 pub mod keying;
+#[cfg(target_os = "linux")]
+pub mod listed;
 pub mod located;
 pub mod machine;
 pub mod metadata;

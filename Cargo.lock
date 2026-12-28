@@ -2009,6 +2009,7 @@ dependencies = [
  "lemonfiber-ports",
  "rcgen",
  "ring",
+ "rustix",
  "serde",
  "serde_json",
  "tar",

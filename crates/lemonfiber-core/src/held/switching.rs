@@ -27,6 +27,25 @@ const KEPT: &str = "kept";
 /// The record of a switch inside a mount point.
 const RECORD: &str = ".switching";
 
+/// Whether `name` is one a switch gives beside or in a directory it puts back, and so
+/// nothing a service or an operator keeps there.
+#[must_use]
+pub fn is_ours(name: &str) -> bool {
+    name == RECORD
+        || name
+            .rsplit_once('.')
+            .is_some_and(|(_, what)| is_given(what))
+}
+
+/// Whether `what` is what a switch adds to the name of a directory, a moment included.
+fn is_given(what: &str) -> bool {
+    [RESTORING, REPLACED].contains(&what)
+        || what.split_once('-').is_some_and(|(what, time)| {
+            [DISCARDED, KEPT].contains(&what)
+                && time.starts_with(|first: char| first.is_ascii_digit())
+        })
+}
+
 /// One directory a copy goes back to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
@@ -45,6 +64,21 @@ impl Place {
     /// The directory `at`, which is a mount point where `mounted`.
     #[must_use]
     pub const fn new(at: PathBuf, mounted: bool) -> Self {
+        Self { at, mounted }
+    }
+
+    /// The directory at `path`, or the one it leads to where it is a link: that one is put
+    /// aside and never the link.
+    #[must_use]
+    pub fn of(path: &Path) -> Self {
+        let linked = std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_symlink());
+        let at = if linked {
+            path.canonicalize()
+        } else {
+            std::path::absolute(path)
+        };
+        let at = at.unwrap_or_else(|_| path.to_path_buf());
+        let mounted = lemonfiber_platform::fs::is_mount_point(&at);
         Self { at, mounted }
     }
 
@@ -107,16 +141,11 @@ impl Place {
 
     /// The entries of this mount point that are not lemonfiber's own.
     fn entries(&self) -> Result<Vec<OsString>> {
-        let ours = [RESTORING, REPLACED, DISCARDED, KEPT].map(|what| format!(".{what}"));
         Ok(names(&self.at)?
             .into_iter()
             .filter(|name| {
                 let name = name.to_string_lossy();
-                name != RECORD
-                    && !ours.iter().any(|own| {
-                        name.strip_prefix(own.as_str())
-                            .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
-                    })
+                name != RECORD && !name.strip_prefix('.').is_some_and(is_given)
             })
             .collect())
     }

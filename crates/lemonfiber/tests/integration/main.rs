@@ -4,8 +4,10 @@
 //! suite links once and the shared fakes are compiled once.
 
 mod a_backup_holds_what_the_containers_mount;
+mod a_backup_keeps_who_owns_each_file;
 mod a_rehearsal_changes_nothing;
 mod every_plugin_step_runs_unattended;
+mod laid_out;
 mod piped;
 mod prompting;
 mod publishing;

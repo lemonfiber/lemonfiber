@@ -22,9 +22,11 @@ use async_trait::async_trait;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
-use lemonfiber_core::archive::{Archive, Fault, Found, Reader, Ready, Space};
+use lemonfiber_core::archive::{Archive, Contents, Fault, Found, Reader, Ready, Space};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::copying::Meter;
+use lemonfiber_core::held::passage::Exit;
+use lemonfiber_core::held::switching::is_ours;
 use lemonfiber_core::instant::Instant;
 
 /// Where the manifest rides inside the archive.
@@ -206,13 +208,19 @@ fn held(
     builder.append_data(&mut header, name, body)
 }
 
-/// Where on this machine each path an item leaves out is, and where a restore stopped
-/// part-way would have left what it had staged there.
+/// Where on this machine each path an item leaves out is, and what a restore put aside
+/// there.
 fn skipped(item: &Item) -> Vec<PathBuf> {
+    let aside = fs::read_dir(&item.source)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| is_ours(&entry.file_name().to_string_lossy()))
+        .map(|entry| entry.path());
     item.left_out
         .iter()
         .map(|path| item.source.join(path))
-        .chain([staging_for(&item.source)])
+        .chain(aside)
         .collect()
 }
 
@@ -226,14 +234,27 @@ fn weighed(item: &Item) -> u64 {
 }
 
 /// What each of `items` holds to copy.
-fn looked(items: &[Item]) -> Result<Vec<Found>, Fault> {
+fn looked(items: &[Item]) -> Vec<Found> {
     items
         .iter()
         .map(|item| {
-            let said = |error: std::io::Error| fault(format!("{}: {error}", item.source.display()));
-            holds(&item.source, &skipped(item)).map_err(said)
+            holds(&item.source, &skipped(item)).unwrap_or_else(|error| Found::Unsettled {
+                why: format!("{}: {error}", item.source.display()),
+            })
         })
         .collect()
+}
+
+/// Every entry of the services' copy `from`, appended with the owner and mode it has there,
+/// and the copy read to its end, so one that broke off is an error.
+fn passed(builder: &mut tar::Builder<GzEncoder<File>>, mut from: Exit) -> std::io::Result<()> {
+    for entry in tar::Archive::new(&mut from).entries()? {
+        let entry = entry?;
+        let (mut header, name) = (entry.header().clone(), entry.path()?.into_owned());
+        builder.append_data(&mut header, name, entry)?;
+    }
+    std::io::copy(&mut from, &mut std::io::sink())?;
+    Ok(())
 }
 
 /// What `items` name, each appended under its own path inside the archive.
@@ -433,24 +454,24 @@ impl Archive for Tar {
 
     async fn found(&self, items: &[Item]) -> Result<Vec<Found>, Fault> {
         let items = items.to_vec();
-        away(move || looked(&items)).await
+        away(move || Ok(looked(&items))).await
     }
 
     async fn write(
         &self,
         dest: &Path,
         manifest: &Manifest,
-        items: &[Item],
+        contents: Contents,
         meter: Arc<dyn Meter>,
     ) -> Result<(), Fault> {
         let dest = dest.to_path_buf();
         let manifest = manifest.clone();
-        let items = items.to_vec();
         away(move || {
             atomically(&dest, "backup", |builder| {
                 let json = serde_json::to_vec(&manifest).map_err(std::io::Error::other)?;
                 held(builder, MANIFEST, json.as_slice())?;
-                packed(builder, &items, meter.as_ref())
+                packed(builder, &contents.items, meter.as_ref())?;
+                passed(builder, contents.services)
             })
         })
         .await

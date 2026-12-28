@@ -43,7 +43,7 @@ impl Archive for Unasked {
         &self,
         _dest: &Path,
         _manifest: &Manifest,
-        _items: &[Item],
+        _contents: lemonfiber_core::archive::Contents,
         _meter: std::sync::Arc<dyn lemonfiber_core::copying::Meter>,
     ) -> Result<(), ArchiveFault> {
         Err(ArchiveFault::new("unused"))

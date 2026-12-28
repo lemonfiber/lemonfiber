@@ -31,8 +31,8 @@ use std::sync::Arc;
 
 use flate2::write::GzEncoder;
 use flate2::Compression;
-use lemonfiber_core::archive::{Archive, Reader};
-use lemonfiber_core::backup::{self, Grounds, Item, Manifest, Scope};
+use lemonfiber_core::archive::{Archive, Contents, Reader};
+use lemonfiber_core::backup::{self, Grounds, Item, Manifest, Plan, Scope};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::copying::Meter;
 use lemonfiber_fixtures::ports::STAMPED;
@@ -47,6 +47,16 @@ fn scratch(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
 fn write_file(path: &Path, contents: &str) {
     let _ = path.parent().map(fs::create_dir_all);
     let _ = fs::write(path, contents);
+}
+
+/// Each thing `plan` copies that is there, the services' own directories read as this user.
+pub(super) fn everything(plan: &Plan) -> Vec<Item> {
+    plan.items
+        .iter()
+        .chain(plan.services.iter().flat_map(|one| &one.directories))
+        .filter(|item| item.source.exists())
+        .cloned()
+        .collect()
 }
 
 /// A meter that is told everything and keeps none of it.
@@ -77,7 +87,12 @@ async fn a_backup_written_reads_its_manifest_and_unpacks_its_contents_back() {
 
     let tar = Tar;
     assert!(tar
-        .write(&dest, &manifest, &plan.items, unmetered())
+        .write(
+            &dest,
+            &manifest,
+            Contents::of(&everything(&plan)),
+            unmetered()
+        )
         .await
         .is_ok());
     assert!(dest.exists(), "the archive was written");
@@ -152,7 +167,12 @@ async fn restoring_one_service_leaves_the_others_untouched() {
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let dest = paths.backups().join("sonarr.tar.gz");
     assert!(tar
-        .write(&dest, &manifest, &plan.items, unmetered())
+        .write(
+            &dest,
+            &manifest,
+            Contents::of(&everything(&plan)),
+            unmetered()
+        )
         .await
         .is_ok());
 
@@ -287,13 +307,23 @@ async fn a_backup_is_not_written_over_one_already_there() {
 
     let tar = Tar;
     assert!(tar
-        .write(&dest, &manifest, &plan.items, unmetered())
+        .write(
+            &dest,
+            &manifest,
+            Contents::of(&everything(&plan)),
+            unmetered()
+        )
         .await
         .is_ok());
     assert!(
-        tar.write(&dest, &manifest, &plan.items, unmetered())
-            .await
-            .is_err(),
+        tar.write(
+            &dest,
+            &manifest,
+            Contents::of(&everything(&plan)),
+            unmetered()
+        )
+        .await
+        .is_err(),
         "a second capture to the same name is refused, not silently replaced"
     );
 }
@@ -310,7 +340,7 @@ async fn backups_are_listed_and_pruned() {
             .write(
                 &paths.backups().join(name),
                 &manifest,
-                &plan.items,
+                Contents::of(&everything(&plan)),
                 unmetered()
             )
             .await
@@ -466,7 +496,7 @@ async fn a_directory_item_is_packed_whole_and_comes_back() {
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     assert!(tar
-        .write(&dest, &manifest, &items, unmetered())
+        .write(&dest, &manifest, Contents::of(&items), unmetered())
         .await
         .is_ok());
 
@@ -636,7 +666,7 @@ async fn the_space_check_reports_a_need_and_a_free_figure() {
     let paths = install(&root);
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let tar = Tar;
-    let space = tar.space(&paths.backups(), &plan.items).await;
+    let space = tar.space(&paths.backups(), &everything(&plan)).await;
     assert!(
         space.is_ok_and(|space| space.needed > 0 && space.available > 0),
         "there is something to back up and somewhere with room"
@@ -665,7 +695,14 @@ async fn an_archive_is_no_more_readable_than_the_settings_it_carries() {
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let dest = paths.backups().join("backup.tar.gz");
-    let written = Tar.write(&dest, &manifest, &plan.items, unmetered()).await;
+    let written = Tar
+        .write(
+            &dest,
+            &manifest,
+            Contents::of(&everything(&plan)),
+            unmetered(),
+        )
+        .await;
 
     let mode = |path: &Path| {
         fs::metadata(path)
@@ -726,7 +763,7 @@ async fn the_room_check_counts_the_bytes_that_are_really_there() {
     let paths = install(&root);
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
 
-    let measured = Tar.space(&paths.backups(), &plan.items).await;
+    let measured = Tar.space(&paths.backups(), &everything(&plan)).await;
     let on_disk: u64 = ["DATA_ROOT=/srv/media\n", "<Config/>", "services: {}"]
         .iter()
         .map(|written| written.len() as u64)

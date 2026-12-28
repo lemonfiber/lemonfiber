@@ -131,10 +131,10 @@ pub const REBUILT: &[(&str, &str)] = &[
     ("sonarr", "logs"),
 ];
 
-/// What a capture leaves out of the service configuration directory, or out of one
-/// service's directory within it: what [`REBUILT`] names, and what each service's
-/// manifest says it rebuilds, `declared` as the service and the path.
-fn rebuilt(service: Option<&str>, declared: &[(String, String)]) -> Vec<PathBuf> {
+/// What a capture leaves out of the configuration directory of `service`: what [`REBUILT`]
+/// names, and what the service's manifest says it rebuilds, `declared` as the service and
+/// the path.
+fn rebuilt(service: &str, declared: &[(String, String)]) -> Vec<PathBuf> {
     let mut left: Vec<PathBuf> = REBUILT
         .iter()
         .map(|(owner, path)| ((*owner).to_owned(), (*path).to_owned()))
@@ -144,10 +144,8 @@ fn rebuilt(service: Option<&str>, declared: &[(String, String)]) -> Vec<PathBuf>
                 .filter(|(_, path)| lemonfiber_manifest::container::is_source(path))
                 .cloned(),
         )
-        .filter_map(|(owner, path)| match service {
-            None => Some(Path::new(&owner).join(path)),
-            Some(named) => (named == owner).then(|| PathBuf::from(path)),
-        })
+        .filter(|(owner, _)| owner == service)
+        .map(|(_, path)| PathBuf::from(path))
         .collect();
     left.sort();
     left.dedup();
@@ -209,7 +207,7 @@ use std::path::{Component, Path, PathBuf};
 /// Bumped only when the layout inside the archive changes incompatibly. An
 /// archive stamped with any other schema is refused rather than half-read, since
 /// a backup that restores into a subtly wrong state is worse than none.
-pub const SCHEMA: u32 = 2;
+pub const SCHEMA: u32 = 3;
 
 /// The time a capture of a typical configuration is meant to finish inside.
 ///
@@ -361,7 +359,7 @@ pub use compatibility::{relocation, Compatibility, Relocation};
 pub use grounds::Grounds;
 use planned::area;
 pub(crate) use planned::part;
-pub use planned::{destinations, plan, restored_areas, Part, Plan, Ran};
+pub use planned::{destinations, plan, restored_areas, served, Part, Plan, Ran, Served};
 pub use retention::Retention;
 
 #[cfg(test)]

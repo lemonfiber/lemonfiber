@@ -14,6 +14,9 @@ const WAITING: usize = 8;
 /// How large a piece is.
 const PIECE: usize = 64 * 1024;
 
+/// What the end that is written to says once nobody reads the other.
+pub const UNREAD: &str = "nobody writes the archive of this copy any more";
+
 /// One step of a passage.
 #[derive(Debug)]
 enum Step {
@@ -70,12 +73,9 @@ impl Entrance {
 
     /// Hand `step` over, waiting while enough of them wait to be read.
     fn send(&self, step: Step) -> Result<()> {
-        self.sending.send(step).map_err(|_| {
-            Error::new(
-                ErrorKind::BrokenPipe,
-                "nobody writes the archive of this copy any more",
-            )
-        })
+        self.sending
+            .send(step)
+            .map_err(|_| Error::new(ErrorKind::BrokenPipe, UNREAD))
     }
 }
 

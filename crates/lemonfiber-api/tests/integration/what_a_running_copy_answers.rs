@@ -47,7 +47,7 @@ impl Archive for Unasked {
         &self,
         _dest: &Path,
         _manifest: &Manifest,
-        _items: &[Item],
+        _contents: lemonfiber_core::archive::Contents,
         _meter: Arc<dyn Meter>,
     ) -> Result<(), Fault> {
         Err(unasked())

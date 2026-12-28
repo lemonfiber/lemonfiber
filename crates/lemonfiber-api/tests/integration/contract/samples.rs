@@ -423,6 +423,8 @@ fn keeping() -> Vec<Outcome> {
             scope: lemonfiber_core::backup::Scope::WholeStack,
             sensitive: true,
             missing: Vec::new(),
+            left_out: Vec::new(),
+            access_lists: lemonfiber_core::backup::run::AccessLists::default(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(0),
             rehearsed: false,

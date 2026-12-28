@@ -17,7 +17,7 @@ use lemonfiber_core::app::archives::Listing;
 use lemonfiber_core::app::restore::{Preview, Restoration};
 use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::app::Outcome;
-use lemonfiber_core::backup::run::Report as Capture;
+use lemonfiber_core::backup::run::{Named, Report as Capture};
 use lemonfiber_core::backup::Scope;
 use lemonfiber_core::copying::Copied;
 use lemonfiber_words::bytes::humanize;
@@ -64,6 +64,7 @@ pub(crate) fn backup(report: &Capture) -> Lines {
             report.missing.join(", ")
         ));
     }
+    lines.extend(not_kept(report));
     if !report.pruned.is_empty() {
         lines.put(format!(
             "{} {} older backup(s): {}.",
@@ -90,6 +91,41 @@ pub(crate) fn backup(report: &Capture) -> Lines {
     }
     if report.rehearsed {
         lines.spaced("Nothing has been written. Run it without --dry-run to take the backup.");
+    }
+    lines
+}
+
+/// What of the services' files the backup does not hold, or not wholly.
+fn not_kept(report: &Capture) -> Lines {
+    let mut lines = Lines::default();
+    let named = |files: &[Named]| -> Vec<String> {
+        files
+            .iter()
+            .flat_map(|one| &one.paths)
+            .map(|path| path.display().to_string())
+            .collect()
+    };
+    let (left_out, listed) = (named(&report.left_out), named(&report.access_lists.found));
+    if !left_out.is_empty() {
+        lines.put(format!(
+            "Not in it, because a backup holds plain files alone and these are links, sockets or \
+             the like: {}.",
+            left_out.join(", ")
+        ));
+    }
+    if !listed.is_empty() {
+        lines.put(format!(
+            "These have an access list, which a backup does not keep, so once restored their \
+             group may have more rights than now: {}.",
+            listed.join(", ")
+        ));
+    }
+    if !report.access_lists.unseen.is_empty() {
+        lines.put(format!(
+            "You may not look into a directory of {}, so files there may have an access list \
+             that is not named here.",
+            report.access_lists.unseen.join(", ")
+        ));
     }
     lines
 }

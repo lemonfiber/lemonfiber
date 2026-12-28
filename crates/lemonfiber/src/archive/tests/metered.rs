@@ -2,12 +2,12 @@
 
 use std::sync::{Arc, Mutex};
 
-use lemonfiber_core::archive::{Archive, Reader};
+use lemonfiber_core::archive::{Archive, Contents, Reader};
 use lemonfiber_core::backup::{self, Grounds, Manifest, Scope};
 use lemonfiber_core::copying::Meter;
 use lemonfiber_fixtures::ports::STAMPED;
 
-use super::{install, install_empty, scratch, unmetered, write_file};
+use super::{everything, install, install_empty, scratch, unmetered, write_file};
 use crate::archive::Tar;
 
 /// What a meter was told, in the order it was told it.
@@ -81,12 +81,12 @@ async fn a_capture_tells_its_meter_each_entry_and_every_byte_the_room_check_meas
     let dest = paths.backups().join("metered.tar.gz");
     let told = Arc::new(Told::default());
 
-    let space = Tar.space(&paths.backups(), &plan.items).await;
+    let space = Tar.space(&paths.backups(), &everything(&plan)).await;
     let written = Tar
         .write(
             &dest,
             &manifest,
-            &plan.items,
+            Contents::of(&everything(&plan)),
             Arc::clone(&told) as Arc<dyn Meter>,
         )
         .await;
@@ -115,7 +115,12 @@ async fn a_restore_tells_its_meter_the_whole_first_and_then_all_of_it() {
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let dest = paths.backups().join("metered.tar.gz");
     assert!(Tar
-        .write(&dest, &manifest, &plan.items, unmetered())
+        .write(
+            &dest,
+            &manifest,
+            Contents::of(&everything(&plan)),
+            unmetered()
+        )
         .await
         .is_ok());
     let told = Arc::new(Told::default());

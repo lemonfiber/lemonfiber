@@ -247,7 +247,7 @@ impl Archive for Vaulting {
         &self,
         dest: &Path,
         _manifest: &Manifest,
-        _items: &[Item],
+        _contents: lemonfiber_core::archive::Contents,
         _meter: std::sync::Arc<dyn lemonfiber_core::copying::Meter>,
     ) -> Result<(), Fault> {
         self.refuse(dest)
