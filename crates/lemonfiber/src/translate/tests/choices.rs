@@ -398,6 +398,36 @@ fn either_of_them_can_be_installed_and_taken_back_again() {
     );
 }
 
+/// Each command this machine can keep running is installed and taken back by its own name.
+#[test]
+fn every_command_this_machine_keeps_is_taken_by_the_name_the_core_gives_it() {
+    use clap::ValueEnum as _;
+
+    for what in lemonfiber_core::app::HOSTABLE {
+        let Ok(typed) = Kept::from_str(what.name(), false) else {
+            unreachable!("the command line takes {}", what.name());
+        };
+        assert_eq!(
+            hosting(Some(HostingCommand::Install {
+                what: typed,
+                forms: Vec::new(),
+            })),
+            Command::Hosting(Keeping::Install {
+                what,
+                forms: Vec::new(),
+            })
+        );
+        assert_eq!(
+            hosting(Some(HostingCommand::Remove { what: typed })),
+            Command::Hosting(Keeping::Remove { what })
+        );
+    }
+    assert_eq!(
+        Kept::value_variants().len(),
+        lemonfiber_core::app::HOSTABLE.len()
+    );
+}
+
 #[test]
 fn a_bare_queue_reads_and_only_heal_runs_a_pass() {
     assert_eq!(queue(None), Command::Queue(Queueing::Read));

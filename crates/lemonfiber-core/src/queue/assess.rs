@@ -156,7 +156,7 @@ pub fn attributed(stuck: Vec<Stuck>) -> Vec<Stuck> {
 /// stalled ten minutes ago "stalled for three days".
 ///
 /// So a caller with a memory — the condition store, which stamps when a fault was
-/// first seen — applies [`Thresholds::for_stall`] to the age it knows. A caller
+/// first seen — applies `Thresholds::for_stall` to the age it knows. A caller
 /// without one passes the age it has and uses [`assess`].
 ///
 /// Checked worst-first because an item can be several of these at once, and the

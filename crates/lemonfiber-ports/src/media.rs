@@ -86,8 +86,8 @@ impl Kind {
     /// Both, television first.
     pub const ALL: [Self; 2] = [Self::Tv, Self::Movies];
 
-    /// The media type a service declares for this kind, and a [`Selection`] draws its
-    /// preset by, so a per-type choice reaches the right curator.
+    /// The media type a service declares for this kind, and a selection draws its preset
+    /// by, so a per-type choice reaches the right curator.
     #[must_use]
     pub const fn media_type(self) -> &'static str {
         match self {
