@@ -72,7 +72,7 @@ impl Drop for Ending<'_> {
 pub(crate) async fn during<T>(ctx: &Ctx, act: impl Future<Output = T>) -> T {
     let _ending = Ending(&ctx.act);
     let came = act.await;
-    ended(ctx).await;
+    Box::pin(ended(ctx)).await;
     came
 }
 

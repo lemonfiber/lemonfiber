@@ -359,8 +359,8 @@ pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Proble
         disturbance::said(&command, ctx).await;
     }
     let acting = ctx.acting();
-    let routed = routed(rehearsal::carried(command, ctx), &acting);
-    Box::pin(crate::listener::during(&acting, routed))
+    let routed = Box::pin(routed(rehearsal::carried(command, ctx), &acting));
+    crate::listener::during(&acting, routed)
         .await
         .map(|outcome| match (ctx.dry_run, reported) {
             (false, _) => outcome,
