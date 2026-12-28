@@ -488,9 +488,9 @@ fn every_shape_left_in_the_clear_is_found_by_the_scan() {
 /// A path is built from the same alphabet as an encoded key, and it is left as a path.
 #[test]
 fn a_path_in_a_log_line_is_left_as_a_path() {
-    let line = "radarr | imported /data/media/movies/Some Film (2024)/Some.Film.2024.1080p.WEB.mkv";
+    let line = "radarr | imported into /data/media/movies/Some-Film-2024 (1080p)";
     let said = prose(line, &marks(salt()), &Terms::default());
-    assert!(said.contains("/data/media/movies/Some"), "{said}");
+    assert_eq!(said, line);
     assert!(residual(&[("logs".to_owned(), line.to_owned())], &Terms::default()).is_none());
 }
 
