@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_contract::capabilities::{identity::source, proxy::front};
+use lemonfiber_contract::capabilities::{identity::source, proxy::front, stream::guard};
 use lemonfiber_manifest::Manifest;
 
 use super::super::super::aside::Returning;
@@ -19,9 +19,13 @@ const CLOSED: &str = "closed.yml";
 /// How often a service that has not answered yet is asked again.
 const POLL: Duration = Duration::from_millis(500);
 
+/// What a service that leads the household to another fills.
+const LEADING: [&str; 2] = [front::CAPABILITY, guard::CAPABILITY];
+
 /// Remove again each member `returning` says was removed since its data was copied, where
 /// `would` holds the household's accounts: started on this machine's own interface alone,
-/// with whatever fronts the stack stopped for the while.
+/// with whatever leads the household there stopped until nobody of them is left. Where they
+/// could not all be removed, what stopped is in `shut`, for [`opened`].
 ///
 /// # Errors
 ///
@@ -30,32 +34,66 @@ pub(super) async fn withdrawn(
     ctx: &Ctx,
     returning: &Returning<'_>,
     (would, stack, held): (&Installed, &Path, &[String]),
-    manifest: &Manifest,
+    (manifest, shut): (&Manifest, &mut Vec<String>),
 ) -> Result<(), String> {
     let gone = &returning.aside.withdrawn;
     if gone.is_empty() || !holds_accounts(would) {
         return Ok(());
     }
-    let fronts = crate::app::targets::fillers_here(ctx, manifest)
-        .filling(front::CAPABILITY)
-        .map(|(filler, _)| vec![filler.id.clone()])
-        .unwrap_or_default();
-    let fronting = crate::settings::running(ctx, &fronts).await?;
-    if !fronting.is_empty() {
-        crate::settings::paused(ctx, &fronting).await?;
+    let installed = crate::app::plugins::read_or_empty(ctx);
+    let leading = leading(manifest, installed.installed());
+    *shut = crate::settings::running(ctx, &leading).await?;
+    if !shut.is_empty() {
+        crate::settings::paused(ctx, shut).await?;
     }
     let at = stack.join(CLOSED);
     let removed = removed(ctx, (would, stack, held, &at), manifest, gone).await;
     let _ = std::fs::remove_file(&at);
-    if !fronting.is_empty() {
-        let _ = crate::settings::resumed(ctx, &fronting, &fronting).await;
-    }
     removed.map_err(|why| {
         format!(
             "people removed from the household since this data was copied are in it again, and \
              they could not be removed from it: {why}"
         )
-    })
+    })?;
+    let _ = opened(ctx, shut, true).await;
+    shut.clear();
+    Ok(())
+}
+
+/// Each service that leads the household to another: of the stack's own, and every service
+/// of a plugin one of whose services does.
+fn leading(manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
+    let leads = |provides: &[String]| provides.iter().any(|one| LEADING.contains(&one.as_str()));
+    let own = manifest.services.iter().filter(|one| leads(&one.provides));
+    let brought = installed
+        .iter()
+        .filter(|one| one.services.iter().any(|placed| leads(&placed.provides)))
+        .flat_map(|one| &one.services);
+    own.map(|one| one.id.clone())
+        .chain(brought.map(|placed| placed.service.clone()))
+        .collect()
+}
+
+/// Start each of `shut` again where the version it leads to is on, as `on` says, and leave
+/// each stopped where it is not: what does not run of them, with why.
+pub(super) async fn opened(ctx: &Ctx, shut: &[String], on: bool) -> Option<String> {
+    if shut.is_empty() {
+        return None;
+    }
+    if !on {
+        return Some(format!(
+            "What leads the household there stays stopped too: {}; {} up starts it once the \
+             version before is on again",
+            shut.join(", "),
+            crate::PRODUCT
+        ));
+    }
+    let unrisen: Vec<String> = crate::settings::resumed(ctx, shut, shut)
+        .await
+        .iter()
+        .map(|(service, why)| format!("{service}: {}", crate::settings::unrisen(service, why)))
+        .collect();
+    (!unrisen.is_empty()).then(|| unrisen.join("; "))
 }
 
 /// Whether a service of `installed` holds the household's accounts.

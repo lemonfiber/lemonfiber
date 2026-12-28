@@ -138,7 +138,8 @@ async fn moved(
         consent: swapping.consent,
         returning: swapping.returning,
     };
-    let came = match on(ctx, &coming, &mut account.install).await {
+    let mut shut = Vec::new();
+    let came = match on(ctx, &coming, &mut account.install, &mut shut).await {
         // Recorded last, and only here: until this lands every reader of the record
         // still sees the version being replaced, which is what keeps the machine on
         // one version or the other at every moment of the run.
@@ -160,6 +161,10 @@ async fn moved(
     account.install.recorded = false;
     let (back, restored) = aside::put_back(ctx, aside, held, stack).await;
     account.install.reversed = Some(back);
+    if let Some(still) = closed::opened(ctx, &shut, restored.placed).await {
+        let why = account.stopped.take().unwrap_or_default();
+        account.stopped = Some(format!("{why}. {still}"));
+    }
     account.restored = Some(restored);
     Ok(None)
 }
@@ -247,8 +252,9 @@ impl From<Box<Problem>> for Came {
 /// The same steps as an install, filling in the same account, in the same order: the
 /// writes, the start, the plugin's own proofs, then the stack's checks against the
 /// reading taken before anything moved. It carries out no reversal of its own; the
-/// caller decides what a failure puts back, because on an update that is two things.
-async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
+/// caller decides what a failure puts back, because on an update that is two things. What
+/// leads the household to its services and is stopped still is in `shut` when it ends.
+async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install, shut: &mut Vec<String>) -> Came {
     let asked = super::super::planned::asked(ctx, coming.would).await;
     if let Err(why) =
         super::super::planned::networked(ctx, coming.stack_manifest, coming.would).await
@@ -282,7 +288,7 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
     }
     if let Some(returning) = coming.returning {
         let on = (coming.would, coming.stack, coming.waiting);
-        let settled = closed::withdrawn(ctx, returning, on, coming.stack_manifest).await;
+        let settled = closed::withdrawn(ctx, returning, on, (coming.stack_manifest, shut)).await;
         if let Err(why) = settled {
             return Came::Stopped(why);
         }

@@ -15,6 +15,19 @@ pub(super) fn cannot(change: &Change, why: &str, remedy: impl Into<String>) -> B
     ))
 }
 
+/// What `account` leaves of a plugin whose version could not be put back whole.
+fn unwhole(account: &Update) -> String {
+    let back = account.install.reversed.clone().unwrap_or_default();
+    let left = back
+        .left
+        .iter()
+        .map(|one| format!("{}: {}", one.target, one.because));
+    let stopped = format!("{} stays stopped", account.interrupts.join(", "));
+    let stopped =
+        (!crate::app::plugins::reversing::stands(&back, &account.plugin)).then_some(stopped);
+    left.chain(stopped).collect::<Vec<_>>().join("; ")
+}
+
 /// The version `change` replaced was put back on and did not hold, as `account` says.
 pub(super) fn unheld(change: &Change, account: &Update) -> Problem {
     let why = account.stopped.clone().unwrap_or_else(|| {
@@ -32,8 +45,9 @@ pub(super) fn unheld(change: &Change, account: &Update) -> Problem {
             account.from
         ),
         _ => format!(
-            "{plugin} {} could not be put back whole, and the next command tries again",
-            account.from
+            "{plugin} {} could not be put back whole: {}. The next command tries again",
+            account.from,
+            unwhole(account)
         ),
     };
     Problem::new(
