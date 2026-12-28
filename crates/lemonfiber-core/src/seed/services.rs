@@ -17,9 +17,11 @@ use crate::ports::service::{
 use crate::secret;
 
 mod handing;
+mod refused;
 mod telling;
 
 pub use handing::{Carried, Handing};
+use refused::{unestablished, unsigned};
 pub use telling::wire_household_telling;
 pub(crate) use telling::{observed_telling, said, wanted_telling, TELLING};
 
@@ -464,33 +466,6 @@ pub async fn wire_request_source(
 ) -> Wiring {
     let state = configure_requests(requests, source, handing, rehearsing).await;
     Wiring::settled(IDENTITY.to_owned(), state)
-}
-
-/// What a refused sign-in through `source` leaves the identity in: waiting, where `source`
-/// carries no credential and its owner signs in themself, and unreached otherwise.
-fn unestablished(failure: &Failure, source: &IdentitySource) -> State {
-    match failure {
-        Failure::Refused { detail, .. } if source.credential.is_none() => State::Skipped {
-            reason: detail.clone(),
-        },
-        _ => unsigned(failure, source),
-    }
-}
-
-/// What `failure` leaves the identity in: failed, naming both and what to do, where the
-/// request service cannot sign a household in through `source`, and unreached otherwise.
-fn unsigned(failure: &Failure, source: &IdentitySource) -> State {
-    match failure {
-        Failure::Unsupported { service, detail } => State::Failed {
-            detail: format!(
-                "{service} cannot sign the household in through {}: {detail}. Nobody can ask \
-                 for anything until another request service or another media server is chosen, \
-                 with lemonfiber wiring fill",
-                source.protocol.0
-            ),
-        },
-        _ => unreached(failure),
-    }
 }
 
 /// Point the request service at the media server, unless it is already initialised — which is
