@@ -14,11 +14,11 @@ use crate::backup::{returning, Area, Grounds};
 use crate::copying::Meter;
 use crate::error::Problem;
 use crate::held::entries::Tree;
-use crate::held::switching::Place;
+use crate::held::switching::{found, Place};
 use crate::held::{deleted, measured, stage, Directory, Service, Staged};
 use crate::ports::docker::Owner;
 
-use super::refusals::unreturned;
+use super::refusals::{not_switched, unreturned};
 use super::refused::unread;
 
 /// What the container that empties what a restore leaves is called by, beside the services.
@@ -89,6 +89,31 @@ impl Copy {
             .map(|directory| directory.place.clone())
             .chain(self.beside.places.iter().cloned())
             .collect()
+    }
+
+    /// Where the copy of lemonfiber's configuration directory `config` is, made where it holds
+    /// none of it, with what a restore that was cut off left there put right first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusal where it could not be made.
+    pub(super) fn configuration(
+        &mut self,
+        config: &Path,
+        time: u64,
+    ) -> Result<PathBuf, Box<Problem>> {
+        let place = Place::merged(config.to_path_buf());
+        let staged = place.staged();
+        if self.beside.places.contains(&place) {
+            return Ok(staged);
+        }
+        let refused = |why: std::io::Error| Box::new(not_switched(config, &why));
+        let left = found(std::slice::from_ref(&place), time).map_err(refused)?;
+        self.beside.earlier.extend(left.kept);
+        self.beside.discarded.extend(left.discarded);
+        lemonfiber_platform::fs::private_directory(&staged, true).map_err(refused)?;
+        self.beside.places.push(place);
+        Ok(staged)
     }
 
     /// Each directory of lemonfiber's own it holds something of, with where that is staged.

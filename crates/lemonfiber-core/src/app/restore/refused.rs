@@ -21,18 +21,6 @@ impl From<Box<Problem>> for Refused {
 }
 
 impl Refused {
-    /// This refusal, saying what became of the keys, as `landed` has it, where something had been
-    /// overwritten.
-    pub(super) fn keyed(self, landed: &Result<Landed, Box<Problem>>) -> Self {
-        if !self.overwrote {
-            return self;
-        }
-        Self {
-            problem: amended(self.problem, landed),
-            ..self
-        }
-    }
-
     /// What `landed` left, or the refusal of a restore that put everything back where its keys
     /// could not be settled, or what it revoked could not be journaled.
     pub(super) fn settled(landed: Result<Landed, Box<Problem>>) -> Result<Landed, Self> {

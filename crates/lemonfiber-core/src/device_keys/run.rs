@@ -34,6 +34,7 @@ pub use importing::{import, kept as kept_metadata, metadata_at};
 pub use refused::{challenge_not_standing, no_challenge, signature_wrong};
 use refused::{not_registered, nowhere};
 pub use registering::{challenged, register, registering, Registering};
+pub(crate) use restoring::{restored, spent};
 pub use trusting::makers_changed;
 
 /// What was asked of the device keys.
@@ -304,37 +305,6 @@ pub async fn swept(ctx: &Ctx) -> Result<(), Box<Problem>> {
     changed(ctx, &path, |_, _| Ok(())).await
 }
 
-/// Revoke every active device key kept in the configuration directory `config`, as a
-/// restore into it asks, whether or not the restore went on to land. Where no record is
-/// kept there, no device key stands to revoke.
-///
-/// # Errors
-///
-/// A [`Problem`] where the record cannot be read or written, or the journal cannot be
-/// written; every device key the record holds is revoked in the second case all the same.
-pub async fn restored(ctx: &Ctx, config: &Path) -> Result<(), Box<Problem>> {
-    let path = config.join(FILE);
-    if matches!(path.try_exists(), Ok(false)) {
-        return Ok(());
-    }
-    let now = ctx.stamp();
-    let (gone, journaled) = changed(ctx, &path, |ctx, kept| {
-        let gone: Vec<Record> = kept
-            .keys
-            .iter()
-            .filter(|record| !record.is_revoked())
-            .cloned()
-            .collect();
-        let journaled = revoked(ctx, kept, &gone, now);
-        Ok((gone, journaled))
-    })
-    .await?;
-    for record in &gone {
-        heard(ctx, record, &Heard::Revoked(Revoked::Restored)).await;
-    }
-    journaled
-}
-
 /// Revoke a device key as the reversal of the run that registered it.
 ///
 /// Heard as every revoke is, and not journaled here, for the reason a key's reversal is
@@ -544,6 +514,7 @@ mod heard;
 mod importing;
 mod refused;
 mod registering;
+mod restoring;
 mod trusting;
 
 #[cfg(test)]

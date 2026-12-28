@@ -11,6 +11,7 @@ use crate::backup::{self, Grounds, Relocation, Scope};
 use crate::config::paths::Paths;
 use crate::config::{self, store};
 use crate::copying::{Meter, Starting, What};
+use crate::device_keys;
 use crate::error::codes::restore::STILL_RUNNING;
 use crate::error::{Diagnose as _, Problem};
 
@@ -18,7 +19,7 @@ use super::copy::{copied, Copy};
 use super::refusals::{needs_repoint, not_repointed};
 use super::refused::{unread, Refused};
 use super::reviving::{self, Standing};
-use super::whole::{followed, switched, Landed};
+use super::whole::{followed, switched, Landed, Revoked};
 use super::{forgetting, inspect, naming, Report, RESTORE};
 
 /// What a restore is made from, and what it is judged by.
@@ -36,8 +37,7 @@ pub(super) struct Asked<'a> {
     pub(super) repoint: bool,
 }
 
-/// The archive put back with the stack held, and every device key revoked once anything was
-/// overwritten.
+/// The archive put back with the stack held, no device key standing after it.
 ///
 /// Where it `is_whole`, holding the whole stack, an update of a plugin that was cut off is not settled
 /// first: once the archive has landed the machine is the backup's, and what that update kept
@@ -59,7 +59,7 @@ pub(super) async fn put_back(
     }
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
     let restored = restored(ctx, archives, asked).await?;
-    let owed = followed(ctx, archives, is_whole).await;
+    let owed = followed(ctx, archives, is_whole, &restored.landed.revoked.devices).await;
     let mut report = restored.report;
     report.undeleted = restored.landed.settled(ctx, restored.discarded).await;
     restored
@@ -91,8 +91,8 @@ pub(super) struct Restored {
 /// # Errors
 ///
 /// Returns the refusal. A restore that is refused before its last rename has put everything
-/// back, with the record of who holds the services written back as it was; where it could not
-/// put everything back, every device key is revoked all the same.
+/// back, with the record of who holds the services written back as it was, and has revoked
+/// nothing; where it could not put everything back, it says what lies where.
 pub(super) async fn restored(
     ctx: &Ctx,
     archives: &Archiving,
@@ -126,19 +126,22 @@ pub(super) async fn restored(
     )
     .await;
     drop(meter);
-    let copy = copy?;
+    let mut copy = copy?;
     let is_whole = *scope == Scope::WholeStack;
-    let placed = match readied(paths, &copy, standing.as_ref(), preview.relocation.as_ref())
-        .and_then(|()| forgetting::done(owed))
-    {
-        Ok(forgot) => switched(paths, &copy, forgot, is_whole),
+    let readied = readied(
+        ctx,
+        paths,
+        &mut copy,
+        standing.as_ref(),
+        preview.relocation.as_ref(),
+    );
+    let placed = match readied.and_then(|revoked| Ok((revoked, forgetting::done(owed)?))) {
+        Ok((revoked, forgot)) => switched(paths, &copy, forgot, is_whole, revoked),
         Err(refused) => Err(refused.into()),
     };
     let landed = match placed {
         Ok(landed) => landed,
-        Err(refused) if refused.overwrote => {
-            return Err(overwritten(ctx, paths, standing, refused).await)
-        }
+        Err(refused) if refused.overwrote => return Err(still_kept(ctx, refused.problem)),
         Err(refused) => {
             copy.let_go(ctx).await;
             return Err(refused.problem);
@@ -179,45 +182,43 @@ async fn keyed(
     }
 }
 
-/// What a restore `refused` with something left overwritten is answered with: every device key
-/// is revoked, since any part of the backup may stand.
-pub(super) async fn overwritten(
-    ctx: &Ctx,
-    paths: &Paths,
-    standing: Option<Standing>,
-    refused: Refused,
-) -> Box<Problem> {
-    let keys = keyed(ctx, paths, standing).await;
-    let _ = crate::device_keys::run::restored(ctx, paths.config_dir()).await;
-    still_kept(ctx, refused.keyed(&keys).problem)
-}
-
-/// Make `copy` what is to stand here: without a key that was taken away since, and with
-/// settings that name this machine's data root where `relocation` says they are to.
+/// Make `copy` what is to stand here: without a key that was taken away since, with no device
+/// key that stands, and with settings that name this machine's data root where `relocation`
+/// says they are to. Answers what stops working once it is in place.
 ///
 /// # Errors
 ///
 /// Returns the refusal where one of its files could not be read or written.
 fn readied(
+    ctx: &Ctx,
     paths: &Paths,
-    copy: &Copy,
+    copy: &mut Copy,
     standing: Option<&Standing>,
     relocation: Option<&Relocation>,
-) -> Result<(), Box<Problem>> {
+) -> Result<Revoked, Box<Problem>> {
+    let mut revoked = Revoked::default();
+    let today = paths.config_dir().join(device_keys::FILE);
+    if standing.is_some() || !matches!(today.try_exists(), Ok(false)) {
+        let now = ctx.stamp();
+        let config = copy.configuration(paths.config_dir(), now.seconds())?;
+        revoked.devices = device_keys::run::spent(&today, &config.join(device_keys::FILE), now)?;
+    }
     let ours = copy.ours();
     if let Some(standing) = standing {
         standing.staged(&ours).map_err(|fault| unread(&fault))?;
+        (revoked.again, revoked.claims) = standing.revoked();
     }
     let Some(relocation) = relocation else {
-        return Ok(());
+        return Ok(revoked);
     };
     let settings = paths.env_file();
     let staged = ours
         .iter()
         .filter_map(|(target, staged)| Some(staged.join(settings.strip_prefix(target).ok()?)))
         .find(|staged| staged.exists());
-    staged.map_or(Ok(()), |staged| {
+    if let Some(staged) = staged {
         store::set(&staged, config::DATA_ROOT_KEY, &relocation.now)
-            .map_err(|failure| Box::new(not_repointed(&failure.problem())))
-    })
+            .map_err(|failure| Box::new(not_repointed(&failure.problem())))?;
+    }
+    Ok(revoked)
 }

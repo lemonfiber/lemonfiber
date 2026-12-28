@@ -21,6 +21,7 @@ use crate::config::paths::Paths;
 use crate::error::{Diagnose as _, Problem};
 use crate::held::switching::{returned, settled, switch, Before, Place, Unswitched};
 use crate::seed::run::owning::Replaced;
+use crate::{device_keys, keys};
 use lemonfiber_platform::fs::{sync_everything, write_owner_only};
 
 use super::copy::{emptied, Copy};
@@ -49,12 +50,27 @@ struct Record {
     forgot: Option<Replaced>,
     /// Whether it puts back the whole stack.
     is_whole: bool,
+    /// What stops working once the copy is in place, which is journaled and told of after.
+    revoked: Revoked,
+}
+
+/// What the copy a restore puts in place holds as revoked and stood until then.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub(super) struct Revoked {
+    /// Each device key.
+    pub(super) devices: Vec<device_keys::Record>,
+    /// Each key the backup held as standing that was revoked before the restore.
+    pub(super) again: Vec<keys::Record>,
+    /// Each claim the backup held uncollected.
+    pub(super) claims: Vec<keys::Record>,
 }
 
 /// A restore whose every rename is made, and whose record still stands.
 pub(super) struct Landed {
     record: PathBuf,
     places: Vec<Place>,
+    /// What stopped working with it.
+    pub(super) revoked: Revoked,
 }
 
 /// Put `copy` in the place of what it replaces, or leave all of that as it was.
@@ -67,6 +83,7 @@ pub(super) fn switched(
     copy: &Copy,
     forgot: Option<Replaced>,
     is_whole: bool,
+    revoked: Revoked,
 ) -> Result<Landed, Refused> {
     let (at, places) = (paths.restoring(), copy.places());
     let mut record = Record {
@@ -74,6 +91,7 @@ pub(super) fn switched(
         before: places.iter().map(Before::of).collect(),
         forgot,
         is_whole,
+        revoked,
     };
     if let Err(why) = record.written(&at) {
         return Err(record.undone(&at, not_switched(&at, &why)));
@@ -91,7 +109,11 @@ pub(super) fn switched(
         };
         return Err(record.unplaced(&at, &refused));
     }
-    Ok(Landed { record: at, places })
+    Ok(Landed {
+        record: at,
+        places,
+        revoked: record.revoked,
+    })
 }
 
 impl Landed {
@@ -153,8 +175,8 @@ impl Record {
     }
 }
 
-/// What a restore of everything still owes once it has landed: every device key revoked, the
-/// backups it was made from counted again, and what an update that was cut off kept moved away.
+/// What a restore still owes once it has landed: each of `devices` it revoked journaled and
+/// told of, and, where it `is_whole`, the backups it was made from counted again, and what an update that was cut off kept moved away.
 ///
 /// # Errors
 ///
@@ -163,8 +185,9 @@ pub(super) async fn followed(
     ctx: &Ctx,
     archives: &Archiving,
     is_whole: bool,
+    devices: &[device_keys::Record],
 ) -> Result<Vec<SetAside>, Box<Problem>> {
-    let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
+    let revoked = device_keys::run::restored(ctx, devices).await;
     let mut set_aside = Vec::new();
     if is_whole {
         spared::settled(&archives.paths.backups());
@@ -225,11 +248,19 @@ async fn put_right(ctx: &Ctx, archives: &Archiving) -> Result<(), Box<Problem>> 
     let landed = Landed {
         record: at,
         places: record.before.into_iter().map(|one| one.place).collect(),
+        revoked: record.revoked,
     };
-    let owed = followed(ctx, archives, record.is_whole).await;
+    let Revoked {
+        devices,
+        again,
+        claims,
+    } = &landed.revoked;
+    let journal = archives.paths.journal();
+    let told = keys::run::restored(ctx, &journal, (again.as_slice(), claims.as_slice())).await;
+    let owed = followed(ctx, archives, record.is_whole, devices).await;
     landed.settled(ctx, Vec::new()).await;
     ctx.narrator.say(FINISHED).await;
-    owed.map(|_| ())
+    owed.map(|_| ()).and(told)
 }
 
 /// What is said where a command that changes nothing finds a restore that was cut off.

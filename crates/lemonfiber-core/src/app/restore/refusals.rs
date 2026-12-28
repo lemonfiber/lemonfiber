@@ -335,7 +335,13 @@ pub(crate) fn not_switched(at: &Path, why: &std::io::Error) -> Problem {
 pub(crate) fn astray(at: &Path, why: &std::io::Error, left: &[(PathBuf, PathBuf)]) -> Problem {
     let left: Vec<String> = left
         .iter()
-        .map(|(lies, belongs)| format!("{} belongs at {}", lies.display(), belongs.display()))
+        .map(|(lies, belongs)| {
+            format!(
+                "{} holds what the backup has, and what it replaced lies at {}",
+                belongs.display(),
+                lies.display()
+            )
+        })
         .collect();
     Problem::new(
         NOT_RESTORED,

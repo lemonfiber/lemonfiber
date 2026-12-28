@@ -65,7 +65,7 @@ struct Correcting {
     came: Mutex<Came>,
 }
 
-/// What correcting a configuration directory came to, over its staged copy and itself.
+/// What correcting the copy of a configuration directory came to.
 #[derive(Clone, Default)]
 struct Came {
     /// Each key that was revoked before the restore and that the backup held as standing.
@@ -123,16 +123,22 @@ impl Standing {
         self.correcting.staged(staged)
     }
 
-    /// Correct what stands in the configuration directory once something of it was replaced, and
-    /// journal and tell of what the restore revoked, in the `journal` that stands then.
+    /// Each key the correcting of the copy found standing in it though it was revoked before the
+    /// restore, and each claim it held uncollected.
+    pub(super) fn revoked(&self) -> (Vec<Record>, Vec<Record>) {
+        let came = self.correcting.came();
+        (came.again, came.claims)
+    }
+
+    /// Read what stands in the configuration directory once the copy is in place, and journal
+    /// and tell of what the restore revoked, in the `journal` that stands then.
     ///
     /// # Errors
     ///
-    /// Where a file of keys could not be read or written.
+    /// Where the file of keys could not be read.
     pub(super) async fn landed(&self, ctx: &Ctx, journal: &Path) -> Result<Landed, Box<Problem>> {
         let correcting = &self.correcting;
         let refused = |why: Unkept| Box::new(crate::keys::run::unkept(why));
-        correcting.corrected(&correcting.config).map_err(refused)?;
         let kept = Kept::at(&correcting.config.join(FILE)).map_err(refused)?;
         let mut came = correcting.came();
         came.again.retain(|record| kept.has_revoked(record));

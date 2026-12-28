@@ -29,10 +29,19 @@ pub(crate) fn read<T: DeserializeOwned + Default>(path: &Path) -> Result<T, Fail
 }
 
 pub(crate) fn emptied<T: Serialize + Default>(path: &Path) -> Result<(), Failure> {
+    written(path, &T::default())
+}
+
+/// Write `body` as the whole of the file at `path`, which nobody else writes meanwhile.
+///
+/// # Errors
+///
+/// Where it cannot be written.
+pub(crate) fn written<T: Serialize>(path: &Path, body: &T) -> Result<(), Failure> {
     let stamped = Stamped {
         schema: SCHEMA,
         written_by: RUNNING.to_owned(),
-        body: T::default(),
+        body,
     };
     store::write(
         path,

@@ -253,6 +253,7 @@ async fn the_cores_own_keys_come_back_from_neither_the_backup_nor_today() {
     assert_eq!(of_the_core(&restoring.copy), Some(0));
     assert!(!lock.exists(), "a file a hold is taken on was put back");
 
+    restoring.committed();
     let landed = restoring.landed(&standing).await;
     assert!(landed.is_ok_and(|landed| landed.reseeding && landed.again.is_empty()));
     assert_eq!(of_the_core(&restoring.config), Some(0));
@@ -311,9 +312,7 @@ async fn a_backup_whose_keys_cannot_be_read_is_a_fault_before_anything_is_replac
     assert!(std::fs::write(restoring.copy.join(FILE), "{").is_ok());
     let standing = restoring.standing().await;
 
-    assert!(restoring
-        .staged(&standing)
-        .is_err_and(|fault| !fault.committed));
+    assert!(restoring.staged(&standing).is_err());
 }
 
 #[tokio::test]
@@ -428,7 +427,7 @@ async fn a_claim_revoked_that_cannot_be_journaled_is_said_and_never_passed_over(
 #[test]
 fn a_restore_that_failed_part_way_says_what_became_of_the_keys() {
     let problem = || {
-        Box::new(crate::app::restore::refusals::not_restored(
+        Box::new(crate::app::restore::refusals::unstaged(
             &crate::archive::Fault::new("disk full"),
         ))
     };

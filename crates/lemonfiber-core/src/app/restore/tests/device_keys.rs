@@ -1,17 +1,13 @@
 //! What a restore does to the device keys registered under the password it puts back.
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::super::landing::overwritten;
-use super::super::refusals::astray;
-use super::super::refused::Refused;
 use super::super::{run, Consent};
 use super::{holding_a_device_key, kept, pixel_stands};
 use crate::app::fixtures::{FakeArchive, CURRENT};
 use crate::app::Ctx;
 use crate::backup::SCHEMA;
-use crate::error::codes::restore::NOT_RESTORED;
+use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 
 /// What `ctx`'s operator was told a restore did to the device keys.
 fn told_of_the_restore(ctx: &Ctx) -> bool {
@@ -32,34 +28,35 @@ async fn a_restore_that_lands_revokes_every_device_key_and_says_why() {
     assert!(told_of_the_restore(&ctx));
 }
 
-/// A restore that could neither be finished nor put back may have put any part of the backup
-/// in place, so no device key stands after it.
+/// The device keys are revoked in the copy alone, so one that never takes its place revokes
+/// none and tells of none.
 #[tokio::test]
-async fn a_restore_that_left_something_overwritten_revokes_every_device_key() {
-    let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
-    let (ctx, device_keys) =
-        holding_a_device_key("restore-device-keys-astray", "/srv/media", &vault);
-    let Some(archives) = ctx.archives.as_ref() else {
-        unreachable!("the run keeps its archives somewhere")
-    };
-    let left = [(
-        PathBuf::from("/s/sonarr.replaced"),
-        PathBuf::from("/s/sonarr"),
-    )];
-    let why = std::io::Error::other("read-only");
-    let refused = Refused {
-        problem: Box::new(astray(Path::new("/s/radarr"), &why, &left)),
-        overwrote: true,
-    };
+async fn a_restore_that_is_put_back_leaves_every_device_key_standing() {
+    let mut vault = FakeArchive::holding(CURRENT, SCHEMA);
+    vault.unplaced = true;
+    let vault = Arc::new(vault);
+    let (ctx, device_keys) = holding_a_device_key("restore-device-keys-back", "/srv/media", &vault);
 
-    let problem = overwritten(&ctx, &archives.paths, None, refused).await;
+    let restoration = run(&ctx, &kept(), false, &Consent::Standing).await;
 
-    assert_eq!(problem.code, NOT_RESTORED);
-    let said = problem.detail.unwrap_or_default();
-    assert!(
-        said.contains("/s/sonarr.replaced belongs at /s/sonarr"),
-        "{said}"
+    assert_eq!(
+        restoration.err().map(|problem| problem.code),
+        Some(CONFIG_NOT_WRITTEN)
     );
+    assert!(pixel_stands(&device_keys));
+    assert!(!told_of_the_restore(&ctx));
+}
+
+/// An archive of one service holds none of lemonfiber's own files, and no device key stands
+/// after it is put back all the same.
+#[tokio::test]
+async fn a_restore_of_one_service_revokes_every_device_key_too() {
+    let vault = Arc::new(FakeArchive::of_service("sonarr"));
+    let (ctx, device_keys) = holding_a_device_key("restore-device-keys-one", "/srv/media", &vault);
+
+    let restoration = run(&ctx, &kept(), false, &Consent::Standing).await;
+
+    assert!(restoration.is_ok(), "{restoration:?}");
     assert!(!pixel_stands(&device_keys));
     assert!(told_of_the_restore(&ctx));
 }

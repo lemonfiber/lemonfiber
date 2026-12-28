@@ -4,7 +4,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::handing::Handing;
 use lemonfiber_fixtures::heard::Heard;
 
-use super::{mended, Record, Stage};
+use super::{mended, Record, Revoked, Stage};
 use crate::app::command::Teardown;
 use crate::app::fixtures::{keeping_apart, FakeArchive, CURRENT};
 use crate::app::{Command, Ctx};
@@ -43,10 +43,12 @@ impl Machine {
             .trees(Handing::willing())
             .build()
             .with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
-        let ctx = keeping_apart(ctx, &vault);
+        let mut ctx = keeping_apart(ctx, &vault);
         let Some(paths) = ctx.archives.as_ref().map(|kept| kept.paths.clone()) else {
             unreachable!("the run keeps its archives somewhere")
         };
+        ctx.settings.env_file = Some(paths.env_file());
+        ctx.settings.stack_dir = Some(paths.stack());
         let config = paths.config_dir().to_path_buf();
         let service = |name: &str| Place::of(&paths.service_config().join(name));
         let (was, new) = (service("sonarr"), service("radarr"));
@@ -77,6 +79,10 @@ impl Machine {
             }))
             .ok(),
             is_whole: true,
+            revoked: Revoked {
+                devices: vec![a_device_key()],
+                ..Revoked::default()
+            },
         };
         assert!(record.written(&self.paths.restoring()).is_ok());
     }
@@ -112,6 +118,22 @@ impl Machine {
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .filter(|name| crate::held::switching::is_ours(name))
         .collect()
+    }
+}
+
+/// The device key a restore revoked in its copy.
+fn a_device_key() -> crate::device_keys::Record {
+    crate::device_keys::Record {
+        name: "pixel".to_owned(),
+        public_key: String::new(),
+        fingerprint: "ab".repeat(32),
+        backing: crate::device_keys::Backing::Tee,
+        app: String::new(),
+        registered: crate::instant::Instant::from_seconds(1),
+        under: String::new(),
+        used: None,
+        revoked: None,
+        browser: None,
     }
 }
 
@@ -168,6 +190,25 @@ async fn a_restore_cut_off_once_it_had_switched_is_finished_by_the_next_command(
     assert!(!machine.paths.restoring().exists());
     let said = machine.heard.said().join(" ");
     assert!(said.contains("its last steps are done now"), "{said}");
+}
+
+/// What the restore revoked is journaled and told of by the command that finishes it, and not
+/// where it was put back, since the key stands then.
+#[tokio::test]
+async fn the_device_keys_a_cut_off_restore_revoked_are_told_of_only_where_it_stands() {
+    for (stage, count) in [(Stage::Switching, 1), (Stage::Switched, 3)] {
+        let machine = Machine::staged();
+        machine.recorded(stage, &machine.baseline());
+        machine.cut_off_after(count);
+
+        assert!(mended(&acting(), &machine.ctx).await.is_ok(), "{stage:?}");
+
+        let told = crate::app::outbox::load(&machine.ctx)
+            .history()
+            .into_iter()
+            .any(|alert| alert.meaning.contains("backup was restored"));
+        assert_eq!(told, stage == Stage::Switched, "{stage:?}");
+    }
 }
 
 /// A command that changes nothing says so and leaves it to one that does.
