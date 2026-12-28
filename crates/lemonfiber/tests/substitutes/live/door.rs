@@ -192,25 +192,25 @@ impl Behind {
                 .find(|service| id(service) == Some(named))
                 .cloned()
         };
-        let server = speaking.as_deref().and_then(|speaking| {
+        let behind = speaking.as_deref().and_then(|speaking| {
             let speaker = served(speaking)?;
             let fronted = speaker.get("fronts").and_then(toml::Value::as_str);
             fronted.map_or(Some(speaker.clone()), served)
         });
-        let found = (bridged(), port, speaking, tree, server);
+        let found = (bridged(), port, speaking, tree, behind);
         assert!(
             matches!(&found, (Some(_), Some(_), Some(_), Some(_), Some(_))),
             "what the guard stands in front of cannot be read: {found:?}\n{}",
             wiring.printed
         );
-        let (Some(address), Some(port), Some(speaking), Some(tree), Some(server)) = found else {
+        let (Some(address), Some(port), Some(speaking), Some(tree), Some(behind)) = found else {
             return None;
         };
-        let answers = answered_anybody(&tree, &server);
-        assert!(!answers.is_empty(), "{server:?} says nothing to anybody");
+        let answers = answered_anybody(&tree, &behind);
+        assert!(!answers.is_empty(), "{behind:?} says nothing to anybody");
         Some(Self {
             speaking,
-            server,
+            server: behind,
             answers,
             at: (address, port),
         })
