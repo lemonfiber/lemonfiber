@@ -66,6 +66,13 @@ pub(crate) fn unknowing(services: &[String], why: &str) -> String {
     )
 }
 
+/// `unread`, why what runs could not be read, and `unrestarted`, why what was addressed did not
+/// come up, as one.
+pub(super) fn both(unread: Option<String>, unrestarted: Option<String>) -> Option<String> {
+    let said: Vec<String> = unread.into_iter().chain(unrestarted).collect();
+    (!said.is_empty()).then(|| said.join("; "))
+}
+
 /// The command that starts `service` on what is written for it.
 pub(crate) fn starting(service: &str) -> String {
     format!("{} up --service {service}", crate::PRODUCT)

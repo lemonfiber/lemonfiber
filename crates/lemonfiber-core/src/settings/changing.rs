@@ -208,7 +208,7 @@ async fn written(
     change.applied = true;
     let addressed = [change.restarts.clone(), change.starts.clone()].concat();
     let (unrestarted, mut first) = restarting::first_started(ctx, &addressed).await;
-    change.unrestarted = change.unrestarted.take().or(unrestarted);
+    change.unrestarted = restarting::both(change.unrestarted.take(), unrestarted);
     if let Some(seeded) = seeded {
         first.unclaimed.extend(seeded.stopped);
         first.unstopped.extend(seeded.unstopped);

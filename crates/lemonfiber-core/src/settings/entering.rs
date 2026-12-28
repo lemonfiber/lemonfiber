@@ -116,7 +116,7 @@ pub(super) async fn entered(
         kept(ctx, secret, value, &overwrites)?;
         entering.held = true;
         let (unrestarted, first) = restarting::first_started(ctx, &addressed).await;
-        entering.unrestarted = entering.unrestarted.take().or(unrestarted);
+        entering.unrestarted = restarting::both(entering.unrestarted.take(), unrestarted);
         crate::app::engine::first::refused(&first)?;
         (
             entering.claimed,

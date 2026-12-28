@@ -208,11 +208,11 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
     lines
 }
 
-/// What is said where a change restarts no service: `nothing`, or that it is not known where why
-/// they were not is `unrestarted`.
+/// What is said where no service is restarted: `nothing`, which says that none running needs it,
+/// or no more than that none is, where `unrestarted` says why not.
 fn known<'a>(unrestarted: Option<&str>, nothing: &'a str) -> &'a str {
     if unrestarted.is_some() {
-        "nothing, as it is not known what runs"
+        "nothing"
     } else {
         nothing
     }

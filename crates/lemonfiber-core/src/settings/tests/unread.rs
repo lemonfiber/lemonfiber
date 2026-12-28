@@ -89,3 +89,17 @@ async fn an_offer_answered_once_the_engine_went_silent_is_refused_saying_so() {
     );
     assert_eq!(recorded(&machine, MODE), None);
 }
+
+#[test]
+fn what_could_not_be_read_and_what_did_not_come_up_are_both_said() {
+    let both = |unread: Option<&str>, unrestarted: Option<&str>| {
+        super::super::restarting::both(unread.map(str::to_owned), unrestarted.map(str::to_owned))
+    };
+
+    assert_eq!(both(None, None), None);
+    assert_eq!(both(None, Some("no room")).as_deref(), Some("no room"));
+    assert_eq!(
+        both(Some("unread"), Some("no room")).as_deref(),
+        Some("unread; no room")
+    );
+}

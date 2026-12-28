@@ -650,7 +650,7 @@ fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
     let unread = said(&entered(false, true, Some("the engine did not answer")));
     assert_eq!(
         unread.get(1).map(String::as_str),
-        Some("  restarts     nothing, as it is not known what runs")
+        Some("  restarts     nothing")
     );
     assert_eq!(
         unread.last().map(String::as_str),
@@ -668,10 +668,7 @@ fn a_change_read_while_what_runs_is_not_known_says_so_before_it_is_made() {
         ..listing()
     })
     .text();
-    assert!(
-        said.contains("  restarts     nothing, as it is not known what runs"),
-        "{said}"
-    );
+    assert!(said.contains("  restarts     nothing\n"), "{said}");
     assert!(
         said.contains("What reads it could not be restarted: the engine did not answer"),
         "{said}"
