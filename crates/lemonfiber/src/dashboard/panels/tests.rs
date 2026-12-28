@@ -10,6 +10,7 @@ use lemonfiber_core::health::{Reach, Summary};
 use lemonfiber_core::household::State;
 use lemonfiber_core::model::{HouseholdMember, HouseholdReport, MemberRequest};
 use lemonfiber_core::queue::Stuck;
+use lemonfiber_error::Remedy;
 
 /// A panel with more room than anything here is testing the edge of.
 const WIDE: usize = 200;
@@ -558,7 +559,7 @@ fn an_alert(summary: &str, moment: lemonfiber_core::alert::Moment) -> Alert {
         severity: lemonfiber_error::Severity::Warning,
         summary: summary.to_owned(),
         meaning: "nothing that needs it is working".to_owned(),
-        remedies: vec!["start it".to_owned()],
+        remedies: vec![Remedy::new("start it")],
         affected: vec!["service.sonarr".to_owned()],
         exit: None,
     }

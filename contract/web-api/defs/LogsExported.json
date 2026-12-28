@@ -10,10 +10,15 @@
     "rehearsed": {
       "description": "Whether it only said where it would have written.",
       "type": "boolean"
+    },
+    "unreplaced": {
+      "description": "What can still be in it, as every surface says it.",
+      "type": "string"
     }
   },
   "required": [
     "path",
-    "rehearsed"
+    "rehearsed",
+    "unreplaced"
   ]
 }
