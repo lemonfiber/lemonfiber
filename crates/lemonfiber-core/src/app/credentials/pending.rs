@@ -108,6 +108,12 @@ fn is_any_pending(ctx: &Ctx) -> bool {
         .any(|name| name.ends_with(config::PENDING_SUFFIX))
 }
 
+/// Whether the service took neither the credential recorded for `setting` nor the one
+/// waiting to replace it, and neither was recorded since.
+pub(crate) fn is_refused(ctx: &Ctx, setting: &str) -> bool {
+    refused_since(ctx, &pending(setting), setting)
+}
+
 /// Settle the administrator's password of whatever media server fills the identity
 /// source, kept under that server's own setting: the one in force stays where the server
 /// takes it, and the replacement moves into place, and to the server's adapter, where
@@ -117,7 +123,7 @@ async fn settle(ctx: &Ctx, server: &MediaServer) {
     let Some(replacement) = recorded_secret(ctx, &replacing) else {
         return;
     };
-    if refused_since(ctx, &replacing, &server.setting) {
+    if is_refused(ctx, &server.setting) {
         return;
     }
     if let Some(current) = recorded_secret(ctx, &server.setting) {

@@ -141,6 +141,7 @@ async fn a_server_that_takes_neither_is_asked_again_only_once_either_is_recorded
             "{anew:?}: {:?}",
             asked.requests()
         );
+        assert!(super::is_refused(&ctx, &server.setting), "{anew:?}");
         assert_eq!(
             recorded_secret(&ctx, &server.setting).as_deref(),
             Some("in-force")

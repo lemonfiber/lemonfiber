@@ -51,7 +51,10 @@ async fn a_password_the_media_server_was_not_seen_to_take_waits_beside_the_one_i
         .with_file_name(lemonfiber_contract::adapter::UPSTREAM_FILE);
     let _ = std::fs::create_dir_all(upstream.parent().unwrap_or(&project));
     let _ = std::fs::write(&upstream, "as it was");
-    let http = creating(vec![Answer::reply(503, ""), media::taken()]);
+    let http = creating(vec![
+        media::refused(lemonfiber_contract::wire::Kind::Unavailable),
+        media::taken(),
+    ]);
     let ctx = seed_ctx(true, Some(vec![0x11; 24]), Some(env.to_path_buf())).with_http(http.clone());
     let run = || async {
         let base = crate::baseline::Baseline::new();
