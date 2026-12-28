@@ -22,6 +22,7 @@ jobs:
           tool: cargo-nextest
       - name: Generated
         run: |
+          cargo run --quiet --locked --example codes -p lemonfiber -- json > contract/codes.json.next && mv contract/codes.json.next contract/codes.json
           cargo run --quiet --locked --example codes -p lemonfiber -- reference > reference/error-codes.md.next && mv reference/error-codes.md.next reference/error-codes.md
           cargo run --quiet --locked --example contract -p lemonfiber-api
           git diff --binary -- contract reference > "$RUNNER_TEMP/generated.patch"
