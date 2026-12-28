@@ -27,6 +27,7 @@ fn listing() -> SettingsReport {
                 environment: Some("VPN_COUNTRIES".to_owned()),
                 choices: None,
                 description: None,
+                note: None,
             },
             SettingRead {
                 name: "gluetun:provider".to_owned(),
@@ -39,6 +40,7 @@ fn listing() -> SettingsReport {
                 environment: None,
                 choices: None,
                 description: None,
+                note: None,
             },
             SettingRead {
                 name: "LEMONFIBER_DEVICE_KEY_APPS".to_owned(),
@@ -49,6 +51,7 @@ fn listing() -> SettingsReport {
                 environment: None,
                 choices: None,
                 description: None,
+                note: None,
             },
             SettingRead {
                 name: "LEMONFIBER_GUIDE_HOURS".to_owned(),
@@ -59,6 +62,7 @@ fn listing() -> SettingsReport {
                 environment: None,
                 choices: None,
                 description: None,
+                note: None,
             },
         ],
         secrets: vec![SecretRead {
@@ -424,6 +428,7 @@ fn a_setting_with_choices_lists_each_and_a_reference_says_what_it_is_written_bes
             },
         ]),
         description: None,
+        note: None,
     }];
     let text = super::settings(&report).text();
     assert!(
@@ -445,6 +450,19 @@ fn a_setting_with_choices_lists_each_and_a_reference_says_what_it_is_written_bes
             "    choices   mullvad, pia (where gluetun:vpn-type is openvpn; not now), proton \
              (where gluetun:vpn-type is wireguard)"
         ),
+        "{text}"
+    );
+}
+
+#[test]
+fn what_a_value_has_its_readers_do_is_said_beside_the_setting() {
+    let mut report = listing();
+    for setting in &mut report.settings {
+        setting.note = Some("The service answers at any address.".to_owned());
+    }
+    let text = super::settings(&report).text();
+    assert!(
+        text.contains("    note      The service answers at any address.\n"),
         "{text}"
     );
 }
@@ -472,6 +490,7 @@ fn a_described_setting_says_what_it_is_for_and_each_described_choice_what_it_mea
             choice("airvpn", Some("WireGuard only.")),
         ]),
         description: Some("The VPN provider the tunnel goes through.".to_owned()),
+        note: None,
     }];
     let text = super::settings(&report).text();
     assert!(

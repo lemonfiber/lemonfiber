@@ -30,6 +30,7 @@ mod estimating;
 mod failing;
 mod fenced;
 mod fetching;
+pub(crate) use fetching::{refusal as fetching_refusal, refused as fetching_refused};
 pub(crate) mod first;
 mod gate;
 mod grounded;
@@ -66,7 +67,7 @@ pub(crate) use fenced::held_back;
 pub(crate) use holding::{belonging, declaring, held_among, held_now, returning};
 pub(crate) use inflight::drained;
 pub use inflight::InFlightReport;
-pub(crate) use inflight::{halt, teardown};
+pub(crate) use inflight::{halt, said_interrupting, teardown};
 pub use inflight::{in_flight, in_flight_report, Unfinished, Waiting};
 #[cfg(test)]
 pub(crate) use installing::left_out;
@@ -78,8 +79,8 @@ pub(crate) use invoking::{invocation, invocation_proving, started_alone};
 pub use lock::{claimed, released, Claim, LOCKFILE};
 pub use recreated::Containers;
 pub(crate) use recreated::{came_up_within, every_filler};
-pub(crate) use streaming::read as read_logs;
 pub use streaming::{logs, pull_progress, start_progress, started, LogsReport};
+pub(crate) use streaming::{narrated, read as read_logs};
 // Reached only by the tests that drive the decision directly rather than through a
 // whole run — which is the right level for it, since which checks name a service is a
 // separate question from what happens to a finding that does.
@@ -254,9 +255,9 @@ async fn readied(
         )
     };
 
-    let (plan, installing, offer) = match action {
+    let (plan, installing, offer, restarts) = match action {
         Action::Up => Box::pin(installing::offering(ctx, plan)).await,
-        _ => (plan, Vec::new(), None),
+        _ => (plan, Vec::new(), None, Vec::new()),
     };
     let (moves, waiting) = holding::moved_and_waiting(ctx, action, &manifest).await;
     let (unfenced, unegressed) = holding::held_back_by(action, &project)?;
@@ -281,6 +282,7 @@ async fn readied(
         moves,
         guards,
         installing,
+        restarts,
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
         networks_created: networking.created,
@@ -467,6 +469,9 @@ async fn worked(
         }
     }
     if let Some(before) = restarting {
+        if output.succeeded() {
+            super::project::behind::rejoined(ctx, &addressed).await;
+        }
         report.first = first::started(ctx, &before, &addressed).await;
     }
     if starts(action) || matches!(action, Action::Restart(_)) {

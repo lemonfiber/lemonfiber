@@ -340,16 +340,14 @@ async fn mended(
 
 /// Carry out a command.
 ///
-/// What it takes away is said before anything is taken, and here rather than in
-/// the arm that does it: an operation stating its own cost is an operation that
-/// can be added without one, and the length is only any use to somebody who has
-/// not yet decided.
+/// What it takes away is said before anything is taken, and here rather than in the arm that
+/// does it: an operation stating its own cost is an operation that can be added without one,
+/// and the length is only any use to somebody who has not yet decided.
 ///
 /// # Errors
 ///
-/// Returns the [`Problem`] a surface should render when the command could not
-/// be carried out, and the [`Problem`] that says so where a rehearsal was asked
-/// for and this command cannot give one.
+/// Returns the [`Problem`] a surface should render when the command could not be carried out,
+/// and the one that says so where a rehearsal was asked for and this command cannot give one.
 pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     rehearsal::permitted(&command, ctx)?;
     let ctx = &ctx.as_it_stands(!rehearsal::unsettled(&command)).await?;
@@ -361,7 +359,9 @@ pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Proble
         // about the run the operator is in the middle of asking for.
         disturbance::said(&command, ctx).await;
     }
-    Box::pin(routed(rehearsal::carried(command, ctx), &ctx.acting()))
+    let acting = ctx.acting();
+    let routed = Box::pin(routed(rehearsal::carried(command, ctx), &acting));
+    crate::listener::during(&acting, routed)
         .await
         .map(|outcome| match (ctx.dry_run, reported) {
             (false, _) => outcome,
@@ -531,8 +531,8 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Served(asked) => served::serving(ctx, asked).await.map(Outcome::Served),
         Command::InFlight { forms, services } => Ok(interrupted(ctx, &forms, &services).await),
         Command::Serving => served::settled(ctx).map(Outcome::Served),
-        Command::Seed => seed::seed(ctx, false).await.map(Outcome::Seed),
-        Command::Adopt => seed::seed(ctx, true).await.map(Outcome::Seed),
+        Command::Seed => seed::seeded(ctx, false).await.map(Outcome::Seed),
+        Command::Adopt => seed::seeded(ctx, true).await.map(Outcome::Seed),
         Command::Uninstall(how) => uninstall::uninstall(ctx, how).await.map(Outcome::Uninstall),
         Command::Reset { agreement } => reset::reset(ctx, agreement).await.map(Outcome::Reset),
         Command::Setup(action) => setup::setup(ctx, action).await.map(Outcome::Wizard),

@@ -72,7 +72,10 @@ impl Hostable {
                            could not"
             }
             Self::Playback => "records what the media server plays, for playback statistics",
-            Self::Metrics => "scrapes each exporter the stack declares, and keeps what it reads",
+            Self::Metrics => {
+                "scrapes each exporter the stack declares and keeps what it reads, and answers \
+                 the stack's services that reach lemonfiber"
+            }
         }
     }
 

@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use lemonfiber_ports::program::{Ended, Program, Ran, Run, Unran};
+use lemonfiber_ports::program::{Ended, Joined, Program, Ran, Run, Unran};
 
 /// Answers every run the same way, or by its first argument where it is told to, once each
 /// answer it was given to start with is spent, and keeps every run it was asked for.
@@ -12,6 +12,7 @@ pub struct Proving {
     answer: Result<Ran, Unran>,
     commanded: Vec<(String, Result<Ran, Unran>)>,
     first: Mutex<VecDeque<Result<Ran, Unran>>>,
+    namespaces: Vec<(String, Result<Ran, Unran>)>,
     asked: Mutex<Vec<Run>>,
 }
 
@@ -67,6 +68,24 @@ impl Proving {
         )
     }
 
+    /// Each run joined to the network namespace of a container `addresses` names by its id
+    /// writes the addresses given for it, and every other run is one no engine answers.
+    #[must_use]
+    pub fn addressed(addresses: &[(&str, &str)]) -> Arc<Self> {
+        Arc::new(Self {
+            first: Mutex::new(VecDeque::new()),
+            answer: Err(Unran::Unreachable {
+                reason: "no engine in a test".to_owned(),
+            }),
+            commanded: Vec::new(),
+            namespaces: addresses
+                .iter()
+                .map(|(container, held)| ((*container).to_owned(), Self::exited(0, held)))
+                .collect(),
+            asked: Mutex::new(Vec::new()),
+        })
+    }
+
     /// Every run answered with `answer`.
     #[must_use]
     pub fn answering(answer: Result<Ran, Unran>) -> Arc<Self> {
@@ -98,6 +117,7 @@ impl Proving {
                 .into_iter()
                 .map(|(command, answer)| (command.to_owned(), answer))
                 .collect(),
+            namespaces: Vec::new(),
             asked: Mutex::new(Vec::new()),
         })
     }
@@ -110,6 +130,12 @@ impl Proving {
         let first = self.first.lock().ok().and_then(|mut held| held.pop_front());
         if let Some(answer) = first {
             return answer;
+        }
+        let within = self.namespaces.iter().find(
+            |(container, _)| matches!(&run.network, Joined::Namespace(id) if id == container),
+        );
+        if let Some((_, answer)) = within {
+            return answer.clone();
         }
         self.commanded
             .iter()

@@ -72,7 +72,8 @@ pub(crate) async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bo
         // terminal. The web surface replaces it with one that says them on the stream
         // a browser holds open, which is the only reason this is a value rather than
         // a call from inside the wait.
-        .with_narrator(Arc::new(crate::engine::Narrating));
+        .with_narrator(Arc::new(crate::engine::Narrating))
+        .with_listening(Arc::new(crate::listening::Sockets));
 
     // Where archives are kept, and what packs them. The packing lives in this
     // crate because the crate that reasons about backups keeps no dependency on

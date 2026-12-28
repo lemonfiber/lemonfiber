@@ -42,6 +42,12 @@
       ],
       "required": true
     },
+    "restarts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "running": {
       "type": [
         "array|null[string]"

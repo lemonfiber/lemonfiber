@@ -214,7 +214,10 @@ async fn proved(ctx: &Ctx) -> Result<(), Box<Problem>> {
 /// Scrape for as long as the command runs: a wake every [`WAKE`], what each reads kept
 /// only while this scraper holds the store, which it tries to take at each wake. While
 /// another holds it, that one keeps what the wakes come to, and this one says nothing.
+/// Beside it, the address the stack's services reach the core at is kept served.
 async fn scraping_on(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
+    let _listening =
+        crate::listener::Keeping::beside(ctx.clone(), crate::listener::Holder::Metrics);
     let store = store::at(ctx);
     let mut held = None;
     let mut open = store::Open::default();

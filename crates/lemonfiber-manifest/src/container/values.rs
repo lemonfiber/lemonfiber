@@ -57,6 +57,28 @@ pub struct Setting {
     /// What the setting is for, in the operator's words, where this reference says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// Whether the variable holds the addresses its service answers at, which lemonfiber
+    /// fills in with those the household reaches it at, the operator's value beside them.
+    #[serde(
+        default,
+        deserialize_with = "marked",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub reached_at: bool,
+}
+
+/// `true`, the one value a mark is written with.
+fn marked<'de, D>(written: D) -> Result<bool, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    if bool::deserialize(written)? {
+        Ok(true)
+    } else {
+        Err(serde::de::Error::custom(
+            "reached_at takes no value but true, and is left out otherwise",
+        ))
+    }
 }
 
 /// What a recording gives a service in the operator's place: a constant reaching no third

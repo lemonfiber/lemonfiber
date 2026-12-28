@@ -42,6 +42,21 @@ pub(super) fn more_than_one(at: &str, operations: &[&str]) -> Problem {
     .in_state(State::Actionable)
 }
 
+/// A run whose secret something may be running on, where what that is could not be read.
+pub(super) fn unread(at: &str, unread: super::leaving::Unread) -> Problem {
+    Problem::new(
+        CANNOT_SUCCEED,
+        format!("The run stamped {at} cannot be put back"),
+        format!(
+            "What runs on a secret this run wrote has to stop before that secret goes back, and \
+             {}. Nothing was put back.",
+            unread.why
+        ),
+        unread.remedy,
+    )
+    .in_state(State::Actionable)
+}
+
 /// A change answered with a refusal of its own, which says why and what to do instead.
 pub(super) fn of_its_own(
     code: crate::error::Code,

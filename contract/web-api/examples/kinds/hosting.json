@@ -73,7 +73,7 @@
         "command": "lemonfiber metrics scrape",
         "definition": null,
         "forms": null,
-        "guarantees": "scrapes each exporter the stack declares, and keeps what it reads",
+        "guarantees": "scrapes each exporter the stack declares and keeps what it reads, and answers the stack's services that reach lemonfiber",
         "missing": null,
         "name": "metrics",
         "output": null,

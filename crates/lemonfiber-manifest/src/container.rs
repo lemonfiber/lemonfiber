@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+pub mod answering;
 mod apis;
 mod certified;
 mod checked;
@@ -439,6 +440,9 @@ impl Container<'_> {
                 found.push((at.clone(), format!("{name} is lemonfiber's to write")));
             }
             found.extend(self.valued(value).map(|wrong| (at.clone(), wrong)));
+        }
+        for (name, wrong) in answering::unfit(self) {
+            found.push((self.at(&format!("env.{name}")), wrong));
         }
     }
 

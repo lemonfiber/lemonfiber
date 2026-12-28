@@ -222,6 +222,51 @@ async fn updating_what_is_not_installed_is_refused_naming_the_install() {
     assert!(!record_of(&ctx).exists());
 }
 
+/// `manifest` with its service told the addresses it answers at through `reference`.
+fn told(manifest: &str, reference: &str) -> String {
+    manifest.replace(
+        "\n[[proof]]",
+        &format!("\n[service.env]\nHOSTS = {reference}\n\n[[proof]]"),
+    )
+}
+
+/// The addresses the operator named under the old version stand under the new one, beside
+/// the ones it is told of itself.
+#[tokio::test]
+async fn an_update_keeps_the_addresses_the_operator_named() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let ctx = proving("update-addressed", runner, answering(200));
+    let named = "reader.example.org";
+    let kept = ctx.settings.env_file.as_deref().map(|env| {
+        crate::settings::store::recorded(
+            &env.with_file_name(crate::config::paths::SETTINGS),
+            &[("komga:hosts", Some(named))].into(),
+        )
+        .is_ok()
+    });
+    assert_eq!(kept, Some(true));
+    let old = told(
+        PROVING,
+        r#"{ setting = "komga:hosts", default = "localhost:25600" }"#,
+    );
+    let installed = installing(&ctx, &source("update-addressed", &old)).await;
+    assert_eq!(counted(installed), Some(1));
+    assert!(document(&ctx).contains(&format!("HOSTS: {named}\n")));
+
+    let new = told(
+        &next(),
+        r#"{ setting = "komga:hosts", default = "", reached_at = true }"#,
+    );
+    let done = update(updating(&ctx, &source("update-addressed-next", &new)).await);
+
+    assert_eq!(done.map(|one| one.install.recorded), Some(true));
+    let now = document(&ctx);
+    assert!(
+        now.contains(&format!("HOSTS: localhost:25600,{named}\n")),
+        "{now}"
+    );
+}
+
 /// The rollback layer's refusal comes before anything is taken, as a removal's does:
 /// an update that heard it after stopping the container would leave the version the
 /// record names with nothing of it running.

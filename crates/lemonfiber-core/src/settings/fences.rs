@@ -101,6 +101,13 @@ pub(crate) fn opens(readers: &Readers, name: &str, value: &str) -> Result<(), Bo
         .map_err(|why| Box::new(unwritable(name, &why)))
 }
 
+/// Refuse `value` for `name` where `readers` read it as more addresses to answer at and it
+/// names one that is none.
+pub(crate) fn answers(readers: &Readers, name: &str, value: &str) -> Result<(), Box<Problem>> {
+    super::answering::refusal(readers, name, value)
+        .map_or(Ok(()), |why| Err(Box::new(unwritable(name, &why))))
+}
+
 fn unwritable(name: &str, why: &str) -> Problem {
     Problem::new(
         UNWRITABLE_VALUE,

@@ -14,7 +14,7 @@
 //! The words are here and the printing is at the edge, so what an operator is
 //! told is proven rather than demonstrated.
 
-mod answering;
+pub(crate) mod answering;
 pub(crate) mod encrypted;
 #[cfg(test)]
 pub(crate) mod fixtures;
@@ -44,6 +44,7 @@ use lemonfiber_api::router::{self, Own, Serving};
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Surfacing};
 use lemonfiber_core::companion::served::{Served, ServedReport};
 use lemonfiber_core::frontend::Source;
+use lemonfiber_core::listener::{Holder, Keeping};
 use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::ports::asking::Asking;
 use lemonfiber_core::PRODUCT;
@@ -378,6 +379,7 @@ async fn serving(
     // a browser is told the name of the work and nothing else, and everything it
     // learns after that arrives here.
     let live = Arc::new(Live::opening(Arc::clone(&own.clock)));
+    let _listening = Keeping::beside(ctx.clone(), Holder::Console);
     // A walk's steps go down the same stream, whole rather than rendered: the words
     // are the core's, and a second rendering of them here would be a second copy of
     // the walk's own prose beside the one the terminal draws.

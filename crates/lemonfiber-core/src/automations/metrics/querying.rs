@@ -87,6 +87,12 @@ pub struct Queried {
     pub octets: Octets,
 }
 
+/// Whether `presented` is the key the renderer was minted, in a time that says nothing of how
+/// much of it is right. A digest that cannot be read holds no key.
+pub(crate) fn holds(ctx: &Ctx, presented: &str) -> bool {
+    super::renderer::holds(ctx, presented)
+}
+
 /// What `asked` answers, where its key is the renderer's: a success, or a refusal as
 /// Prometheus refuses the query.
 ///

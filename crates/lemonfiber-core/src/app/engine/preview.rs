@@ -29,10 +29,11 @@ use crate::stack::closure::{Plan, Running};
 /// refuses company, or a closure the configuration empties.
 pub(crate) async fn preview(ctx: &Ctx, forms: &[String]) -> Result<Plan, Box<Problem>> {
     let (_, plan) = resolved(ctx, forms)?;
-    let (mut plan, installing, offer) = super::installing::offering(ctx, plan).await;
+    let (mut plan, installing, offer, restarts) = super::installing::offering(ctx, plan).await;
     plan.running = already_running(ctx, &plan.services).await;
     plan.installing = installing;
     plan.offer = offer;
+    plan.restarts = restarts;
     Ok(plan)
 }
 

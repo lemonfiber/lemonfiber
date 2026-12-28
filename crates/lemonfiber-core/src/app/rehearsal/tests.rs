@@ -553,7 +553,7 @@ fn answering_twice() -> Vec<Command> {
             approved: Vec::new(),
             service: None,
             confirm: true,
-            wait: Waiting::Never,
+            underway: crate::update::run::Underway::Unsaid,
             offer: None,
         }),
         Command::Restore(Restoring {

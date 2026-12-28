@@ -12,6 +12,7 @@ fn reading(setting: &str, was: Option<&str>) -> Value {
         needs: crate::container::choices::Needs::new(),
         one_of: None,
         description: None,
+        reached_at: false,
     })
 }
 

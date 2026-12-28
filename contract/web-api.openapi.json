@@ -10333,6 +10333,13 @@
               "null"
             ]
           },
+          "restarts": {
+            "description": "Each running service of another part that a start taking every install in\n[`Self::installing`] stops and starts again, by its id: counted in [`Self::offer`].\nEmpty where nothing is offered, and on a first start, where nothing runs yet.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "secured": {
             "description": "What asking the egress guard to hold its control server to the credential its\nadapter was handed came to, where it was more than held at once: the guard\nrestarted to take it up, or why it did not. Absent where it held it at once or no\nguard speaks its contract.",
             "type": [
@@ -10475,7 +10482,8 @@
           "command",
           "rehearsed",
           "services",
-          "stack_edits"
+          "stack_edits",
+          "restarts"
         ],
         "type": "object"
       },
@@ -12201,6 +12209,13 @@
               "string",
               "null"
             ]
+          },
+          "interrupts": {
+            "description": "Each service of its own that taking it stops, running or not: after an update's backup,\nonce more until the new copy runs. Empty where an update did not read it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "plugin": {
             "description": "The plugin the bundle installs.",
@@ -14522,6 +14537,13 @@
             "type": "array",
             "uniqueItems": true
           },
+          "restarts": {
+            "description": "Each running service of another part a start taking [`Self::installing`] starts again,\ncounted in [`Self::offer`]. Empty on every plan but a preview's.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "running": {
             "description": "Which of [`Self::services`] are already running, where a form's introspection\nasked the engine.\n\nStarting a form leaves what is already running as it is, so a running service\nis not one the start would bring up. Absent where nothing asked, which is every\nplan but a preview's; `null` where the engine would not say, which is never said\nas nothing running.",
             "items": {
@@ -15524,6 +15546,13 @@
             "description": "Whether it was written down. A rehearsal leaves this false.",
             "type": "boolean"
           },
+          "restarts": {
+            "description": "Each running service that is not one of the plugin's own and that the act stops and\nstarts again, by its id: part of the offer. What is downloading in one is read from\nthe downloads in flight.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "reversed": {
             "anyOf": [
               {
@@ -15591,7 +15620,8 @@
           "taking",
           "granting",
           "sharing",
-          "waiting"
+          "waiting",
+          "restarts"
         ],
         "type": "object"
       },
@@ -22278,6 +22308,10 @@
               "null"
             ]
           },
+          "reached_at": {
+            "description": "Whether the variable holds the addresses its service answers at, which lemonfiber\nfills in with those the household reaches it at, the operator's value beside them.",
+            "type": "boolean"
+          },
           "recorded_with": {
             "anyOf": [
               {
@@ -22830,6 +22864,13 @@
           "name": {
             "description": "Its name.",
             "type": "string"
+          },
+          "note": {
+            "description": "What the value recorded has its readers do, where that is worth saying: answer at any\naddress, or leave out an entry they cannot read.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "readers": {
             "description": "Each service that reads it.",
@@ -24043,6 +24084,10 @@
             },
             "type": "array"
           },
+          "backs_up": {
+            "description": "Whether the update makes a backup before anything moves, or would once confirmed:\neverything running stops for as long as that takes.",
+            "type": "boolean"
+          },
           "backup": {
             "description": "Where the backup taken before anything moved was written.",
             "type": [
@@ -24100,6 +24145,20 @@
             },
             "type": "array"
           },
+          "interrupted": {
+            "description": "Each download the run interrupted, as it was asked to, named as `in_flight` names\none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "interrupts": {
+            "description": "Each running service the update stops and starts again, counted in [`Self::offer`]: every\none while its backup is made, the updated ones among them, and where it makes none each a\nmove in place takes the place of.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "left_stopped": {
             "description": "Each service the run had to start and stopped again, since it did not run before.",
             "items": {
@@ -24122,7 +24181,7 @@
             "type": "array"
           },
           "offer": {
-            "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, named so that an update carrying it back takes those\nsteps or is refused.",
+            "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, and each service the update stops, named so that an update\ncarrying it back takes those steps and stops those services or is refused.",
             "type": "string"
           },
           "proved": {
@@ -24131,6 +24190,13 @@
               "$ref": "#/components/schemas/PluginProving"
             },
             "type": "array"
+          },
+          "proxy": {
+            "description": "The one of [`Self::interrupts`] that answers at the household's names, where one does:\nnone of them answers while it is stopped.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "pulled_into": {
             "anyOf": [
@@ -24216,6 +24282,7 @@
           "state",
           "changes",
           "in_flight",
+          "backs_up",
           "confirmed",
           "stack_edits",
           "applied",
@@ -41243,6 +41310,11 @@
                   "confirm": {
                     "default": false,
                     "description": "Whether a cost the action would incur was agreed to in advance.",
+                    "type": "boolean"
+                  },
+                  "interrupt": {
+                    "default": false,
+                    "description": "Whether anything still downloading is interrupted, which an update asks to be told.",
                     "type": "boolean"
                   },
                   "offer": {
