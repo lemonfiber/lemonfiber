@@ -322,3 +322,29 @@ fn what_the_forms_left_out_is_named_once_with_every_form_that_asked() {
         && out.profile == "torrent"
         && out.forms == ["tv", "movies"]));
 }
+
+/// A service that runs at the times its schedule names is in no survey of what is up, and
+/// the form that holds it is up without it.
+#[test]
+fn a_form_holding_a_service_that_runs_at_its_times_is_up_without_it() {
+    let timed: Vec<String> = stack()
+        .map(|manifest| manifest.services)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|service| service.schedule.is_some())
+        .map(|service| service.id)
+        .collect();
+    let held = services_of("auto", Protocols::both());
+    let staying: Vec<Service> = held
+        .iter()
+        .filter(|service| !timed.contains(&service.id))
+        .cloned()
+        .collect();
+    assert!(staying.len() < held.len(), "{timed:?} are in no such form");
+
+    assert_eq!(
+        stands("auto", Protocols::both(), &staying),
+        Some(Standing::Active)
+    );
+    assert_eq!(brought_by(Protocols::both(), &staying), ["auto"]);
+}

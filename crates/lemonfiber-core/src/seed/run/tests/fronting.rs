@@ -446,6 +446,45 @@ async fn a_service_waiting_for_its_key_is_given_no_route_and_fronted_nowhere_unt
     assert!(routed(&http), "{:?}", applied(&http));
 }
 
+/// A service another stands in for runs nowhere, so it is neither watched nor measured,
+/// while the one standing in for it is.
+#[tokio::test]
+async fn a_proxy_another_stands_in_for_is_neither_watched_nor_measured() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-replaced");
+    let parts = crate::test_support::adapted::installed_parts();
+    let ctx = proxied_beside(
+        &project,
+        Fake::silent(),
+        installed(true).into_iter().chain(parts).collect(),
+    );
+    let replaced = ctx
+        .stack
+        .manifest()
+        .map(|manifest| crate::app::targets::replaced_parts(&ctx, &manifest))
+        .unwrap_or_default();
+    assert_eq!(replaced, ["caddy", "caddy-adapter"]);
+
+    let Ok((watched, _)) = crate::seed::run::read_watched(&ctx) else {
+        unreachable!("the stack and what is installed read")
+    };
+    let ids: Vec<&str> = watched
+        .services
+        .iter()
+        .map(|service| service.id.as_str())
+        .chain(
+            watched
+                .installed
+                .iter()
+                .flat_map(|one| one.services.iter().map(|placed| placed.service.as_str())),
+        )
+        .collect();
+    assert!(ids.contains(&"proxy"), "{ids:?}");
+    assert!(
+        replaced.iter().all(|one| !ids.contains(&one.as_str())),
+        "{replaced:?} among {ids:?}"
+    );
+}
+
 /// A proxy whose published ports the project changed is created again at once, and one
 /// created from what the project says is left as it runs, as is one the operator runs.
 #[tokio::test]

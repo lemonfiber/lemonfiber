@@ -35,7 +35,7 @@ pub enum Standing {
     },
     /// Nothing it declares can run with the configuration as it stands.
     Unavailable,
-    /// Everything it holds is up.
+    /// Everything it holds is up, but what runs only at the times its schedule names.
     Active,
     /// Its services are up, under a broader form that is also up.
     ///
@@ -79,7 +79,7 @@ pub fn standings(
         .iter()
         .filter_map(|(id, plan)| {
             let services = plan.as_ref()?.services.as_slice();
-            all_up(running, services).then_some((*id, services))
+            all_up(running, &staying_up(manifest, services)).then_some((*id, services))
         })
         .collect();
 
@@ -124,6 +124,17 @@ fn stands(form: &str, plan: Option<&Plan>, up: &[(&str, &[String])]) -> Standing
         },
         None => Standing::Active,
     }
+}
+
+/// Each of those services a start brings up and leaves up: every one but those that run at
+/// the times their schedule names, which no survey of what is up lists.
+fn staying_up(manifest: &Manifest, services: &[String]) -> Vec<String> {
+    manifest
+        .services
+        .iter()
+        .filter(|service| service.schedule.is_none() && services.contains(&service.id))
+        .map(|service| service.id.clone())
+        .collect()
 }
 
 /// Whether every one of those services is up.
@@ -200,8 +211,9 @@ pub(crate) fn needed_by(
 /// working; this asks why its services are there, and a service that failed is still
 /// part of the form somebody started. So a form counts here while every service it
 /// holds has been started and none of them has been stopped, whatever state each is
-/// in. A form wholly inside a broader one that counts is left out, for the reason a
-/// superseded form is: its services are there because of the broader one.
+/// in, one that runs only at the times its schedule names aside. A form wholly inside a
+/// broader one that counts is left out, for the reason a superseded form is: its services
+/// are there because of the broader one.
 ///
 /// In the stack's order. `running` is a survey of the whole stack.
 #[must_use]
@@ -216,7 +228,7 @@ pub(crate) fn brought(
         .iter()
         .filter_map(|form| {
             let plan = resolve(manifest, std::slice::from_ref(&form.id), supported).ok()?;
-            held(running, &plan.services).then(|| (form.id.clone(), plan))
+            held(running, &staying_up(manifest, &plan.services)).then(|| (form.id.clone(), plan))
         })
         .collect();
 
