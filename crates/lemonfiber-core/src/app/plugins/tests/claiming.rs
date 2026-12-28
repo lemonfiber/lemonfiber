@@ -323,16 +323,18 @@ async fn an_install_refused_once_recorded_says_the_ports_it_could_not_renew() {
     let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
     let mut ctx = claimed_over("claim-recipe-ports", &http)
         .with_narrator(heard.clone() as Arc<dyn crate::ports::Narrator>);
+    ctx.seams.runner = Arc::new(Recording::answering(Ok(spoke(""))).but(
+        "caddy",
+        lemonfiber_fixtures::support::refused("the engine is busy"),
+    ));
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
-            .publishing(&[("komga-adapter", "127.0.0.1", 8080)])
-            .alongside(
-                Reporting::holding(&["caddy"], Lifecycle::Running, Health::Unhealthy).labelled(
-                    "caddy",
-                    Some("another entry"),
-                    &[],
-                ),
-            ),
+        Reporting::holding(
+            &["komga-adapter", "caddy"],
+            Lifecycle::Running,
+            Health::Healthy,
+        )
+        .publishing(&[("komga-adapter", "127.0.0.1", 8080)])
+        .labelled("caddy", Some("another entry"), &[]),
     );
 
     let failed = installing(
@@ -347,6 +349,7 @@ async fn an_install_refused_once_recorded_says_the_ports_it_could_not_renew() {
     let said = heard.said().join("\n");
     assert!(
         said.contains("The ports caddy publishes did not come through")
+            && said.contains("the engine is busy")
             && said.contains("lemonfiber up"),
         "{said}"
     );

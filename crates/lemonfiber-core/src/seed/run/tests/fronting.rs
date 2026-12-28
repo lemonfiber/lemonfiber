@@ -593,7 +593,8 @@ async fn a_proxy_that_runs_and_is_not_asked_is_left_and_one_that_does_not_run_is
 #[tokio::test]
 async fn an_act_whose_routes_did_not_follow_answers_with_them_and_holds() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("front-act");
-    let ctx = proxied_beside(&project, refusing(), installed(true));
+    let mut ctx = proxied_beside(&project, refusing(), installed(true));
+    ctx.settings.stack_dir = Some(project.join("data").join("stack"));
     let settled = |agreement: Option<String>| {
         Command::Settings(crate::app::Settling::Set {
             values: [("domain".to_owned(), "home.example".to_owned())].into(),
