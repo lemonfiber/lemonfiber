@@ -317,29 +317,46 @@ pub struct ReachingService {
     pub needs: String,
 }
 
-/// The services `installed` records as let reach the core, or asking to be, under its one
-/// approval; nothing where none is.
-#[must_use]
-pub fn reaching(installed: &super::installed::Installed) -> Vec<Reaching> {
-    let services: Vec<ReachingService> = installed
-        .granted
-        .iter()
-        .filter_map(|grant| {
-            Some(ReachingService {
-                service: grant.reaching()?.to_owned(),
-                needs: grant.serves.clone(),
+impl Reaching {
+    /// What stops the plugin's services reaching the core, once they do.
+    #[must_use]
+    pub fn stopped_by(&self) -> String {
+        revoke_command(&self.plugin, CORE)
+    }
+}
+
+impl ReachingService {
+    /// What it reaches the core to do.
+    #[must_use]
+    pub fn purpose(&self) -> &'static str {
+        purpose(&self.needs)
+    }
+}
+
+impl super::installed::Installed {
+    /// Its services recorded as let reach the core, or asking to be, under its one approval;
+    /// nothing where none is.
+    #[must_use]
+    pub fn reaching(&self) -> Vec<Reaching> {
+        let services: Vec<ReachingService> = self
+            .granted
+            .iter()
+            .filter_map(|grant| {
+                Some(ReachingService {
+                    service: grant.reaching()?.to_owned(),
+                    needs: grant.serves.clone(),
+                })
             })
-        })
-        .collect();
-    installed
-        .asks_for_the_core()
-        .map(|approval| Reaching {
-            plugin: installed.plugin.clone(),
-            approval,
-            services,
-        })
-        .into_iter()
-        .collect()
+            .collect();
+        self.asks_for_the_core()
+            .map(|approval| Reaching {
+                plugin: self.plugin.clone(),
+                approval,
+                services,
+            })
+            .into_iter()
+            .collect()
+    }
 }
 
 /// Every credential that would cross to the plugin `installed` records, in the order the

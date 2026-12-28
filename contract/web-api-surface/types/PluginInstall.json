@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "core": {
+      "type": [
+        "anyOf(null,ref:CoreReached)"
+      ],
+      "required": false
+    },
     "ended": {
       "type": [
         "array[ref:CredentialGrantEnded]"
@@ -53,6 +59,12 @@
         "array[ref:PluginProving]"
       ],
       "required": true
+    },
+    "reaching": {
+      "type": [
+        "array[ref:PluginReaching]"
+      ],
+      "required": false
     },
     "recipes_ran": {
       "type": [

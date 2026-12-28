@@ -485,6 +485,8 @@ that it is a fault of the stack.
 | `PLUGIN-55` | `NAMED_KEY_UNREADABLE` | error | 1 | 400 | 0.19.2 | Raised when a key named for a plugin's images is not one lemonfiber reads. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-56` | `KEY_FOR_UNDECLARED` | error | 1 | 400 | 0.19.2 | Raised when a key is named for a service the plugin does not declare. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-57` | `GRANT_WAITING` | warning | 1 | 409 | 0.20.0 | Raised where a credential of the operator's that the core hands a capability's filler waits for a grant before it is handed to a third-party plugin's service. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-58` | `CORE_UNAPPROVED` | error | 1 | 403 | 0.20.0 | Raised when an install or an update brings a service that has to reach lemonfiber from behind its fence and does not approve it, or a plugin asks for that approval itself. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-59` | `CORE_HELD_OFF` | warning | 1 | 409 | 0.20.0 | Raised where a service that reaches lemonfiber from behind its fence is not let to, or its fence is not opened to where lemonfiber answers. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PROC` — the program underneath
 

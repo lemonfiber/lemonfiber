@@ -49,6 +49,24 @@ pub enum GrantState {
 }
 
 impl Granted {
+    /// What the service it lets through reaches the core to do.
+    #[must_use]
+    pub fn purpose(&self) -> &'static str {
+        crate::plugin::purpose(&self.serves)
+    }
+
+    /// The command that gives it.
+    #[must_use]
+    pub fn given_by(&self) -> String {
+        crate::plugin::grant_command(&self.plugin, &self.credential)
+    }
+
+    /// The command that ends it.
+    #[must_use]
+    pub fn ended_by(&self) -> String {
+        crate::plugin::revoke_command(&self.plugin, &self.credential)
+    }
+
     /// `grant`, as the plugin `plugin` holds it.
     #[must_use]
     pub fn of(plugin: &str, grant: &crate::plugin::Grant) -> Self {

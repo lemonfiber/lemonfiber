@@ -2,7 +2,7 @@
 //! and what letting them or stopping them came to.
 
 use lemonfiber_core::credential::{CoreReached, Given, GrantState, Granted, Revoked};
-use lemonfiber_core::plugin::{grant_command, purpose, revoke_command, Whose, CORE};
+use lemonfiber_core::plugin::Whose;
 use lemonfiber_words::text::plain;
 
 use super::super::Lines;
@@ -19,7 +19,7 @@ pub(super) fn whom(grant: &Granted) -> String {
         "{} of the plugin {}, to {}",
         plain(grant.asks.as_deref().unwrap_or(&grant.plugin)),
         plain(&grant.plugin),
-        purpose(&grant.serves)
+        grant.purpose()
     )
 }
 
@@ -42,12 +42,12 @@ pub(super) fn listed(grants: &[Granted]) -> Lines {
                 "  {}, approved {}; {} stops it",
                 whom(grant),
                 approved(grant.at),
-                plain(&revoke_command(&grant.plugin, CORE))
+                plain(&grant.ended_by())
             ),
             GrantState::Waiting => format!(
                 "  {}, not let through; {} lets it",
                 whom(grant),
-                plain(&grant_command(&grant.plugin, CORE))
+                plain(&grant.given_by())
             ),
         });
     }
@@ -63,7 +63,7 @@ pub(super) fn giving(given: &Given, rehearsed: bool) -> Lines {
     if !given.given {
         lines.spaced(format!(
             "This lets {services} of {plugin} reach lemonfiber, to {}. {OPENS}",
-            purpose(&given.grant.serves)
+            given.grant.purpose()
         ));
         lines.put(format!(
             "  It starts {services} again, each with its fence. Nothing is let through yet."

@@ -1,7 +1,6 @@
 //! What crosses to a third-party plugin, and which plugin reaches the core from behind a
 //! fence, only because the operator grants it.
 
-use lemonfiber_manifest::container::Value;
 use lemonfiber_manifest::Manifest;
 
 use super::following::diagnosed;
@@ -479,69 +478,6 @@ fn crossing_as(ctx: &Ctx, stack: &Manifest, after: &Register, grant: &Grant) -> 
         )
 }
 
-/// Every service of a plugin of `installed` that reaches the core from behind its fence and is
-/// not let to, by its plugin; and every credential a third-party plugin of `installed` asks
-/// for, by a secret, an ask or a service filling what an operator's credential is handed for,
-/// that no grant it holds covers, each with the plugin waiting for it: declined, never asked,
-/// or of a service its asks came to reach after its install or that replaced the one its grant
-/// was given for.
-pub(crate) fn waiting(
-    ctx: &Ctx,
-    stack: &Manifest,
-    installed: &[Installed],
-) -> Vec<(String, Grant)> {
-    let trusted = crate::plugin::first_party::TRUSTED;
-    let closed = reaching::every(ctx, stack, installed)
-        .into_iter()
-        .filter(|one| !one.granted)
-        .map(|one| (one.plugin, one.grant));
-    installed
-        .iter()
-        .flat_map(|one| {
-            crossed(ctx, stack, installed, one, trusted)
-                .into_iter()
-                .filter(|grant| !one.granted.iter().any(|held| held.alike(grant)))
-                .map(|grant| (one.plugin.clone(), grant))
-        })
-        .chain(closed)
-        .collect()
-}
-
-/// Each service of `one` that `grant` starts again where it is given or ended: each whose
-/// environment reads a secret of the service whose credential it is, and the one it lets
-/// reach the core, whose fence is created again; none for the operator's own, which crosses
-/// over a contract and never in an environment.
-fn readers(one: &Installed, grant: &Grant) -> Vec<String> {
-    let of = match &grant.owner {
-        Owner::Service(of) => of,
-        Owner::Operator => return Vec::new(),
-        Owner::Core => {
-            return grant
-                .reaching()
-                .filter(|service| one.services.iter().any(|placed| placed.service == *service))
-                .map(str::to_owned)
-                .into_iter()
-                .collect()
-        }
-    };
-    let crossing: Vec<&str> = one
-        .declared
-        .secrets
-        .iter()
-        .filter(|secret| secret.of == *of)
-        .map(|secret| secret.id.as_str())
-        .collect();
-    one.services
-        .iter()
-        .filter(|placed| {
-            placed.fields.env.values().any(|value| {
-                matches!(value, Value::Secret(named) if crossing.contains(&named.secret.as_str()))
-            })
-        })
-        .map(|placed| placed.service.clone())
-        .collect()
-}
-
 /// A revoke or a grant naming a grant `plugin` neither holds nor waits for, with the
 /// grants it holds and those it waits for.
 fn no_grant(plugin: &str, credential: &str, one: Option<&Installed>, waiting: &[&str]) -> Problem {
@@ -586,8 +522,12 @@ fn crossing(would: &Installed) -> impl Iterator<Item = &crate::plugin::Secret> {
 mod lapses;
 mod operators;
 pub(crate) mod reaching;
+mod readers;
+mod waiting;
 pub(crate) use lapses::{ended, ending, ending_now, lapsing, removed_with};
 pub(crate) use operators::{filled_by, OperatorsWaiting};
+use readers::readers;
+pub(crate) use waiting::waiting;
 
 #[cfg(test)]
 mod tests;

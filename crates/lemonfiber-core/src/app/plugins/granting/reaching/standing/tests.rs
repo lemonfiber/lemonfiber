@@ -17,6 +17,7 @@ fn machine(name: &str, installed: &Installed, port: Option<u16>) -> Ctx {
         .over(crate::test_support::unguarded_stack())
         .settings(crate::config::Settings {
             env_file: Some(env.to_path_buf()),
+            companion: env.parent().map(std::path::Path::to_path_buf),
             stack_dir: Some(stack.clone()),
             ..crate::config::Settings::default()
         })

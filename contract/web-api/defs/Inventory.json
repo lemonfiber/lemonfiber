@@ -15,7 +15,7 @@
       ]
     },
     "grants": {
-      "description": "Every credential granted to a third-party plugin, then every one waiting for a\ngrant.",
+      "description": "Every credential granted to a third-party plugin and every service let reach the core\nfrom behind its fence, then every one waiting for a grant.",
       "type": "array",
       "items": {
         "$ref": "CredentialGranted.json"

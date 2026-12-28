@@ -3482,6 +3482,13 @@
             },
             "type": "array"
           },
+          "reaching": {
+            "description": "Its services that have to reach the core from behind their fence, with the approval an\ninstall asks the operator for before they do.",
+            "items": {
+              "$ref": "#/components/schemas/PluginReaching"
+            },
+            "type": "array"
+          },
           "refusals": {
             "description": "Everything the two published vocabularies refuse, in one pass.",
             "items": {
@@ -4521,6 +4528,29 @@
         },
         "type": "object"
       },
+      "CoreReached": {
+        "description": "What became of a plugin's services reaching the core once the operator let them.",
+        "properties": {
+          "closed": {
+            "description": "Why their fences stay closed, where they do.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wirings": {
+            "description": "Each connection to the core they were given, with what it came to.",
+            "items": {
+              "$ref": "#/components/schemas/Wiring"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "wirings"
+        ],
+        "type": "object"
+      },
       "Cost": {
         "description": "What changing a decision costs.",
         "oneOf": [
@@ -4702,6 +4732,17 @@
             "description": "The name this reading goes by, which the grant takes as its yes.",
             "type": "string"
           },
+          "core": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoreReached"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What became of its services reaching the core, once a grant letting them was given."
+          },
           "given": {
             "description": "Whether the grant was given, rather than read or rehearsed.",
             "type": "boolean"
@@ -4734,25 +4775,27 @@
         "type": "object"
       },
       "CredentialGrantEnded": {
-        "description": "A grant that ended, with what the plugin may still hold of it.\n\nlemonfiber writes the plugin's entries again without the credential, and cannot take\nback a copy the plugin's service already keeps in its own database or configuration;\nreplacing the credential is what does.",
+        "description": "A grant that ended, with what the plugin may still hold of it: nothing where it let a\nservice reach the core, whose keys stopped with it.\n\nlemonfiber writes the plugin's entries again without the credential, and cannot take\nback a copy the plugin's service already keeps in its own database or configuration;\nreplacing the credential is what does.",
         "properties": {
           "grant": {
             "$ref": "#/components/schemas/CredentialGranted",
             "description": "The grant it was."
           },
           "held": {
-            "description": "Whether the plugin may still hold the credential, which it always may.",
+            "description": "Whether the plugin may still hold what crossed, which it may of any credential.",
             "type": "boolean"
           },
           "rotate": {
-            "description": "The command that replaces the credential, taking back any copy the plugin kept.",
-            "type": "string"
+            "description": "The command that replaces the credential, taking back any copy the plugin kept; absent\nwhere nothing crossed.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "grant",
-          "held",
-          "rotate"
+          "held"
         ],
         "type": "object"
       },
@@ -4772,7 +4815,7 @@
         ]
       },
       "CredentialGranted": {
-        "description": "A credential granted to a third-party plugin, another service's or the operator's own,\nnamed by the setting it is held under and never by its value.",
+        "description": "A credential granted to a third-party plugin, another service's or the operator's own,\nnamed by the setting it is held under and never by its value; or a service of any plugin\nlet reach the core from behind its fence, named `core`.",
         "properties": {
           "asks": {
             "description": "The plugin's service whose ask a connection carries it for, or which fills the\ncapability an operator's credential is handed for; absent on a grant a secret asks.",
@@ -4801,7 +4844,7 @@
             "type": "string"
           },
           "of": {
-            "description": "The service whose credential it is; absent on the operator's own.",
+            "description": "The service whose credential it is; absent on the operator's own and the core's.",
             "type": [
               "string",
               "null"
@@ -4809,7 +4852,7 @@
           },
           "owner": {
             "$ref": "#/components/schemas/GrantOwner",
-            "description": "Whose credential it is: a service's, which `of` names, or the operator's own."
+            "description": "Whose credential it is: a service's, which `of` names, the operator's own, or the\ncore's, where it lets the service `asks` names reach it."
           },
           "plugin": {
             "description": "The plugin it is granted to.",
@@ -4959,7 +5002,7 @@
             "description": "The grant it ends."
           },
           "held": {
-            "description": "Whether the plugin may still hold the credential, which it always may.",
+            "description": "Whether the plugin may still hold what crossed, which it may of any credential.",
             "type": "boolean"
           },
           "restarts": {
@@ -4970,8 +5013,11 @@
             "type": "array"
           },
           "rotate": {
-            "description": "The command that replaces the credential, taking back any copy the plugin kept.",
-            "type": "string"
+            "description": "The command that replaces the credential, taking back any copy the plugin kept; absent\nwhere nothing crossed.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "unrestarted": {
             "description": "Why its services did not restart, where they did not.",
@@ -4986,8 +5032,7 @@
           "restarts",
           "agreement",
           "ended",
-          "held",
-          "rotate"
+          "held"
         ],
         "type": "object"
       },
@@ -7675,6 +7720,11 @@
             "const": "operator",
             "description": "The operator's own, with no `of`.",
             "type": "string"
+          },
+          {
+            "const": "core",
+            "description": "The core itself, with no `of`: `asks` names the service let reach it.",
+            "type": "string"
           }
         ]
       },
@@ -9295,7 +9345,7 @@
             "description": "What became of granting a credential waiting for a grant, where one was asked for."
           },
           "grants": {
-            "description": "Every credential granted to a third-party plugin, then every one waiting for a\ngrant.",
+            "description": "Every credential granted to a third-party plugin and every service let reach the core\nfrom behind its fence, then every one waiting for a grant.",
             "items": {
               "$ref": "#/components/schemas/CredentialGranted"
             },
@@ -9809,7 +9859,7 @@
         ]
       },
       "Leaving": {
-        "description": "Everything that leaves this machine: lemonfiber's own requests, those it makes on an\ninstalled plugin's behalf, and the stack's.",
+        "description": "Everything that leaves this machine: lemonfiber's own requests, those it makes on an\ninstalled plugin's behalf, and the stack's; and what reaches lemonfiber itself on it.",
         "properties": {
           "on_behalf": {
             "description": "Every request lemonfiber makes on an installed plugin's behalf.",
@@ -9825,6 +9875,13 @@
             },
             "type": "array"
           },
+          "staying": {
+            "description": "Each service the operator lets reach lemonfiber itself, which leaves this machine\nnowhere.",
+            "items": {
+              "$ref": "#/components/schemas/OutboundStaying"
+            },
+            "type": "array"
+          },
           "theirs": {
             "description": "The requests made by services this stack runs, attributed to them.",
             "items": {
@@ -9836,7 +9893,8 @@
         "required": [
           "ours",
           "on_behalf",
-          "theirs"
+          "theirs",
+          "staying"
         ],
         "type": "object"
       },
@@ -12075,6 +12133,13 @@
             "description": "The plugin the bundle installs.",
             "type": "string"
           },
+          "reaching": {
+            "description": "Its services that have to reach the core from behind their fence, with the one approval\nthat lets them and was not given for the copy installed, where an update read its\ninstall.",
+            "items": {
+              "$ref": "#/components/schemas/PluginReaching"
+            },
+            "type": "array"
+          },
           "service": {
             "description": "The stack's own service it would take the place of, under the same container name,\nconfiguration directory, data and names; for a plugin installed already, its first\nservice.",
             "type": "string"
@@ -13254,6 +13319,34 @@
             "type": "string"
           }
         ]
+      },
+      "OutboundStaying": {
+        "description": "A service of an installed plugin the operator lets reach lemonfiber itself from behind its\nfence, which refuses it everything else: reach that stays on this machine.",
+        "properties": {
+          "plugin": {
+            "description": "The plugin that brings the service, by its id.",
+            "type": "string"
+          },
+          "purpose": {
+            "description": "What it reaches lemonfiber for.",
+            "type": "string"
+          },
+          "revoke": {
+            "description": "The command that ends it.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "service",
+          "purpose",
+          "revoke"
+        ],
+        "type": "object"
       },
       "Outside": {
         "description": "Something an uninstall leaves behind, and how to remove it by hand.",
@@ -15223,7 +15316,7 @@
       },
       "PluginGrant": {
         "additionalProperties": false,
-        "description": "A credential the operator granted a third-party plugin, another service's or the\noperator's own, named by the setting it is held under and never by its value.",
+        "description": "A credential the operator granted a third-party plugin, another service's or the\noperator's own, named by the setting it is held under and never by its value; or, named\n[`CORE`], one service of any plugin let reach the core from behind its fence.",
         "properties": {
           "asks": {
             "description": "The plugin's service whose ask a connection carries the credential for, or which\nfills the capability an operator's credential is handed for; absent on a grant a\nsecret asks.",
@@ -15261,7 +15354,7 @@
           "owner": {
             "$ref": "#/components/schemas/GrantOwner",
             "default": "service",
-            "description": "Whose credential it is: a service's, which `of` names, or the operator's own; a\nservice's where it is not written."
+            "description": "Whose credential it is: a service's, which `of` names, the operator's own, or the\ncore's, which `asks` names the service let reach it of; a service's where it is not\nwritten."
           }
         },
         "required": [
@@ -15354,6 +15447,17 @@
             },
             "type": "array"
           },
+          "core": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoreReached"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What became of its services reaching the core from behind their fences, where the act\nput them on and the operator lets them."
+          },
           "ended": {
             "description": "Every grant the act ended, or would end: of an update, one for what the new version\nno longer asks or the operator declined; of either, one of any plugin whose service\nis gone or passed over once it is made. Each says the plugin may still hold the\ncredential.",
             "items": {
@@ -15379,6 +15483,13 @@
             "description": "Every proof that has to hold before the plugin is installed, and on a run\nthat asked them, what each came to.",
             "items": {
               "$ref": "#/components/schemas/PluginProving"
+            },
+            "type": "array"
+          },
+          "reaching": {
+            "description": "Its services that have to reach the core from behind their fence, with the one approval\nthat lets them, which is approved and never declined.",
+            "items": {
+              "$ref": "#/components/schemas/PluginReaching"
             },
             "type": "array"
           },
@@ -16397,6 +16508,50 @@
             "type": "object"
           }
         ]
+      },
+      "PluginReaching": {
+        "description": "The services of a plugin that have to reach the core from behind their fence, with the one\napproval that lets them all: it cannot be declined, and nothing is installed without it.",
+        "properties": {
+          "approval": {
+            "description": "What approving it is written as, apart from the offer.",
+            "type": "string"
+          },
+          "plugin": {
+            "description": "The plugin that brings them.",
+            "type": "string"
+          },
+          "services": {
+            "description": "Each service it lets through.",
+            "items": {
+              "$ref": "#/components/schemas/PluginReachingService"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "plugin",
+          "approval",
+          "services"
+        ],
+        "type": "object"
+      },
+      "PluginReachingService": {
+        "description": "One service that has to reach the core from behind its fence.",
+        "properties": {
+          "needs": {
+            "description": "The capability that needs the core.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "needs"
+        ],
+        "type": "object"
       },
       "PluginRecipe": {
         "additionalProperties": false,
@@ -27448,6 +27603,13 @@
             "description": "The plugin the bundle installs, in place of the stack's own service of its id.",
             "type": "string"
           },
+          "reaching": {
+            "description": "Its services that have to reach the core from behind their fence, with the one approval\nthat lets them, which no start takes: it says why this one is not installed.",
+            "items": {
+              "$ref": "#/components/schemas/PluginReaching"
+            },
+            "type": "array"
+          },
           "taking": {
             "description": "Every service its install has take a privileged shape, with what the shape gives.",
             "items": {
@@ -27456,7 +27618,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Why its install could not be read, where it could not.",
+            "description": "Why no start installs it: its install could not be read, or letting it reach the core\nis the operator's to approve, installing it themselves.",
             "type": [
               "string",
               "null"

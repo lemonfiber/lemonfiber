@@ -23,6 +23,7 @@ use super::Ctx;
 
 mod carried;
 mod journal;
+mod reaching;
 mod refusing;
 mod regrabbing;
 mod reseeding;
@@ -215,30 +216,7 @@ pub(crate) fn reheld(
     carried: &Carried,
     leaving: Option<&str>,
 ) -> Result<Vec<String>, Box<Problem>> {
-    let mut readers = Vec::new();
-    for undo in &carried.done {
-        let Action::Regrant {
-            plugin,
-            grant,
-            give,
-        } = &undo.action
-        else {
-            continue;
-        };
-        let Some(service) = grant.reaching() else {
-            continue;
-        };
-        if !give {
-            crate::app::plugins::granting::reaching::keys_ended(
-                ctx,
-                std::slice::from_ref(grant),
-                &[],
-            )?;
-        }
-        if leaving != Some(plugin.as_str()) {
-            readers.push(service.to_owned());
-        }
-    }
+    let mut readers = reaching::changed(ctx, carried, leaving)?;
     for holding in carried.done.iter().filter_map(|undo| match &undo.action {
         Action::Rehold { name, .. } => Some(crate::plugin::Holding::Store(name.clone())),
         Action::Regrant {

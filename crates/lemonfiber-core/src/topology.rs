@@ -10,8 +10,10 @@ use std::net::Ipv4Addr;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::proxy::front;
 
+mod letting;
 mod subnets;
 
+pub use letting::Core;
 pub use subnets::{PREFIX, RANGE};
 
 /// A block of addresses, as its first address and its prefix length.
@@ -103,23 +105,6 @@ impl Member<'_> {
         (!self.confined && !self.egressed && !self.joins.joined())
             || self.egress_for.is_some()
             || self.core.let_through()
-    }
-}
-
-/// Whether the operator lets a service reach the core from behind a fence.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Core {
-    /// Not, or it is behind none.
-    Refused,
-    /// It does.
-    LetThrough,
-}
-
-impl Core {
-    /// Whether it is let through.
-    #[must_use]
-    pub const fn let_through(self) -> bool {
-        matches!(self, Self::LetThrough)
     }
 }
 

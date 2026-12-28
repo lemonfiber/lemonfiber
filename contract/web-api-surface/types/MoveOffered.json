@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "reaching": {
+      "type": [
+        "array[ref:PluginReaching]"
+      ],
+      "required": false
+    },
     "service": {
       "type": [
         "string"

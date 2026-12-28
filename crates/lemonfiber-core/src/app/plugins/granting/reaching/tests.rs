@@ -1,4 +1,4 @@
-use super::{every, keys_ended, never_by_a_start, reached, unasked_by_its_manifest};
+use super::{every, keys_ended, let_in, never_by_a_start, reached, unasked_by_its_manifest};
 use crate::app::plugins::granting::lapses::lapsing_across;
 use crate::app::plugins::granting::{asked, decided, lapsing, renamed, unkept};
 use crate::app::plugins::offering::{answered, INSTALLING};
@@ -344,4 +344,21 @@ fn a_key_stops_only_with_the_last_grant_that_lets_its_service_through() {
     assert_eq!(kept(), 1);
     assert!(keys_ended(&ctx, &grant, &[]).is_ok());
     assert_eq!(kept(), 0);
+}
+
+/// **What an act let through is connected before the act ends**, saying why its fence stays
+/// closed where the core has listened nowhere, and nothing is where nothing was let through or
+/// none of it runs.
+#[tokio::test]
+async fn what_an_act_let_through_is_connected_and_a_fence_kept_closed_says_why() {
+    let (ctx, _) = machine();
+    let would = a_renderer_let_through();
+
+    let reached = let_in(&ctx, &would, &[]).await;
+    assert!(
+        reached.as_ref().is_some_and(|core| core.closed.is_some()),
+        "{reached:?}"
+    );
+    assert_eq!(let_in(&ctx, &a_renderer(), &[]).await, None);
+    assert_eq!(let_in(&ctx, &would, &["library".to_owned()]).await, None);
 }

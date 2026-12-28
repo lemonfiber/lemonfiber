@@ -34,6 +34,7 @@ fn holding(name: &str, installed: &Installed) -> Machine {
         ]),
     );
     machine.ctx = machine.ctx.with_program(fencing::alone());
+    machine.ctx.settings.companion = machine.env.parent().map(std::path::Path::to_path_buf);
     recorded(&machine.ctx, installed.clone());
     listened(&machine.ctx, PORT);
     if let Some(directory) = crate::app::project::directory(&machine.ctx) {

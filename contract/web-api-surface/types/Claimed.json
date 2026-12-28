@@ -54,6 +54,12 @@
       ],
       "required": true
     },
+    "reaching": {
+      "type": [
+        "array[ref:PluginReaching]"
+      ],
+      "required": false
+    },
     "refusals": {
       "type": [
         "array[ref:Violation]"

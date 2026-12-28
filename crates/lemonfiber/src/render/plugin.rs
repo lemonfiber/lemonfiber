@@ -264,7 +264,7 @@ pub(crate) fn claims(read: &Claimed) -> Lines {
                 "  {}, over {}, to {}",
                 one.service,
                 one.needs,
-                lemonfiber_core::plugin::purpose(&one.needs)
+                one.purpose()
             ));
         }
         lines.put(

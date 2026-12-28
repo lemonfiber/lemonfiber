@@ -29,6 +29,7 @@ mod cors;
 mod crossing;
 mod proxies;
 // The household's routes through the proxy.
+mod fenced;
 mod fronting;
 mod furnishing;
 // The decline service's own media-server key, minted for it alone.
@@ -87,6 +88,8 @@ use clients::{category_for, held, Held};
 pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
+pub(crate) use fenced::told_the_core;
+use fenced::unopened;
 pub(crate) use filing::completed;
 pub(crate) use fronting::{refront, republished_since, served};
 use identity::seed_request_identity;
@@ -130,41 +133,6 @@ pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, 
         .extend(crate::app::plugins::claimed::seeded(ctx).await);
     report.wirings.extend(listening::left(ctx, served).await);
     Ok(report)
-}
-
-/// Make each connection of `plugin` to the core, as a pass makes it: the renderer it brings
-/// provisioned, and each of its services that tells the core what happened asked to. Nothing
-/// where it brings neither, and a connection that failed where what is installed cannot be read.
-pub(crate) async fn told_the_core(ctx: &Ctx, plugin: &str) -> Vec<crate::seed::Wiring> {
-    let reaching = match reaching::every_here(ctx) {
-        Ok(reaching) => reaching,
-        Err(problem) => return vec![unopened(problem.summary)],
-    };
-    let Some((_, _, fillers)) = managed(ctx) else {
-        return vec![unopened(UNREAD.to_owned())];
-    };
-    let brought = |one: &crate::wiring::Filler| one.brought_by() == Some(plugin);
-    let renders = fillers
-        .filling(lemonfiber_contract::capabilities::metrics::render::CAPABILITY)
-        .is_some_and(|(filler, _)| brought(filler));
-    let mut wirings = Vec::new();
-    if renders {
-        wirings.extend(rendering::seed_renderer(ctx, &fillers, &reaching, true).await);
-    }
-    let told = |service: &str| recounting::told_at(ctx, &reaching, service);
-    wirings.extend(recounting::seed_events(ctx, &fillers, &told, &brought).await);
-    crate::app::engine::first::withheld::wirings(ctx, wirings)
-}
-
-/// What the report calls the services behind a fence reaching the core.
-const FENCED: &str = "What reaches lemonfiber from behind a fence";
-
-/// Why nothing was connected where what is installed cannot be read.
-const UNREAD: &str = "what is installed could not be read, so nothing was connected";
-
-/// The services behind a fence reaching the core, failed for `detail`.
-fn unopened(detail: String) -> crate::seed::Wiring {
-    crate::seed::Wiring::settled(FENCED.to_owned(), crate::seed::State::Failed { detail })
 }
 
 /// What every download client is handed: the folder each category completes into, what

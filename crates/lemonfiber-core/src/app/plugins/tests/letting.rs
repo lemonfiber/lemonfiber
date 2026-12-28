@@ -137,7 +137,7 @@ async fn an_install_approving_it_records_and_journals_what_it_was_given_for() {
         journalled(&ctx),
         held.into_iter().map(|one| (one, true)).collect::<Vec<_>>()
     );
-    assert!(install.is_some_and(|install| install.core.is_some()));
+    assert!(install.is_some_and(|install| !install.awaits.is_empty() && install.core.is_none()));
 }
 
 #[tokio::test]

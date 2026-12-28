@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Everything that leaves this machine: lemonfiber's own requests, those it makes on an\ninstalled plugin's behalf, and the stack's.",
+  "description": "Everything that leaves this machine: lemonfiber's own requests, those it makes on an\ninstalled plugin's behalf, and the stack's; and what reaches lemonfiber itself on it.",
   "type": "object",
   "properties": {
     "on_behalf": {
@@ -17,6 +17,13 @@
         "$ref": "Outbound.json"
       }
     },
+    "staying": {
+      "description": "Each service the operator lets reach lemonfiber itself, which leaves this machine\nnowhere.",
+      "type": "array",
+      "items": {
+        "$ref": "OutboundStaying.json"
+      }
+    },
     "theirs": {
       "description": "The requests made by services this stack runs, attributed to them.",
       "type": "array",
@@ -28,6 +35,7 @@
   "required": [
     "ours",
     "on_behalf",
-    "theirs"
+    "theirs",
+    "staying"
   ]
 }

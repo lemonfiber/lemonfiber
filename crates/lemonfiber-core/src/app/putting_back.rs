@@ -31,6 +31,7 @@ use refused::{nowhere_to_look, unread};
 #[cfg(test)]
 mod tests;
 
+mod crossing;
 mod judging;
 use judging::judged;
 mod leaving;
@@ -96,53 +97,6 @@ pub struct Reversal {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub given: Vec<crate::credential::Granted>,
 }
-
-impl Reversal {
-    /// This reversal, with every grant what it put back ended or gave again said in the
-    /// shape every other grant is said in, and what a plugin let reach the core again still
-    /// needs noted.
-    #[must_use]
-    pub(crate) fn crossing(self) -> Self {
-        let regranted = |give: bool| {
-            self.reversed
-                .iter()
-                .filter_map(move |undo| match &undo.action {
-                    crate::journal::Action::Regrant {
-                        plugin,
-                        grant,
-                        give: given,
-                    } if *given == give => Some((plugin.as_str(), grant)),
-                    _ => None,
-                })
-        };
-        let ended = regranted(false)
-            .map(|(plugin, grant)| crate::credential::Ended::of(plugin, grant))
-            .collect();
-        let given = regranted(true)
-            .map(|(plugin, grant)| crate::credential::Granted::of(plugin, grant))
-            .collect();
-        let mut reaching: Vec<&str> = regranted(true)
-            .filter(|(_, grant)| grant.reaching().is_some())
-            .map(|(plugin, _)| plugin)
-            .collect();
-        reaching.dedup();
-        let keyless = reaching.into_iter().map(|plugin| Noted {
-            target: plugin.to_owned(),
-            because: KEYLESS.to_owned(),
-        });
-        let noted = self.noted.iter().cloned().chain(keyless).collect();
-        Self {
-            ended,
-            given,
-            noted,
-            ..self
-        }
-    }
-}
-
-/// What letting a plugin reach the core again leaves to be done.
-const KEYLESS: &str = "it may reach lemonfiber again, and the keys it used stopped working when \
-                       that was ended: lemonfiber seed makes it new ones and connects it";
 
 /// One change a reversal did not put back, and why it did not.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]

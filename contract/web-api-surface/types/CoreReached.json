@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "closed": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "wirings": {
+      "type": [
+        "array[ref:Wiring]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}
