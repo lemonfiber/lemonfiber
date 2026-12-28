@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use super::{area, Item};
+use crate::app::engine::LOCKFILE;
 use crate::app::project::WRITTEN;
 use crate::app::Ctx;
 use crate::config::paths::{Paths, SCHEDULED};
@@ -31,7 +32,12 @@ impl Grounds {
     pub fn carried(paths: &Paths) -> Self {
         Self {
             configuration: paths.config_dir().to_path_buf(),
-            apart: vec![paths.stack(), paths.backups(), paths.copying()],
+            apart: vec![
+                paths.stack(),
+                paths.backups(),
+                paths.copying(),
+                paths.config_dir().join(LOCKFILE),
+            ],
             project: paths.stack(),
             own: false,
         }

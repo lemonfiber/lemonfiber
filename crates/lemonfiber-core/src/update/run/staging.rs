@@ -285,7 +285,7 @@ async fn moved(
     // The safety net, and a precondition rather than an offer: a capture that will
     // not write is a refusal here, so nothing opens its state on a newer binary
     // without something to go back to.
-    let archive = resting::captured(ctx, manifest, &before.living()).await?;
+    let archive = resting::captured(ctx, claim, manifest, &before.living()).await?;
     let (applied, halted) = staged(ctx, manifest, taking).await;
     // Everything the capture took down and this run did not move is still down, so a
     // run that got to the end puts the stack back. One that halted does not: starting

@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use lemonfiber_core::config::paths::Paths;
-use lemonfiber_core::stored::{stored, Left, Removal, Stored};
+use lemonfiber_core::stored::{stored, Left, Removal, Service, Stored};
+use lemonfiber_core::uninstall::Backups;
 
 use super::kept;
 
@@ -113,4 +114,72 @@ fn a_directory_that_would_not_go_is_named_with_the_reason() {
     assert!(said.starts_with("Nothing was removed."), "{said}");
     assert!(said.contains("removed by hand"), "{said}");
     assert!(said.contains("permission denied"), "{said}");
+}
+
+#[test]
+fn what_would_go_names_each_services_files_that_no_backup_is_made_and_what_still_runs() {
+    let with = |running: Option<Vec<String>>, removal: Removal| {
+        kept(&Stored {
+            services: vec![Service {
+                service: "sonarr".to_owned(),
+                at: vec!["/srv/stack/config/sonarr".to_owned()],
+            }],
+            running,
+            ..stored(&a_layout(), removal)
+        })
+        .text()
+    };
+
+    let silent = with(None, Removal::Unconfirmed);
+    for said in [
+        "own files would go for good",
+        "/srv/stack/config/sonarr",
+        "makes no backup first",
+        "/home/op/.local/share/lemonfiber/backups",
+        "Docker did not answer",
+    ] {
+        assert!(silent.contains(said), "{said}: {silent}");
+    }
+    let running = with(Some(vec!["sonarr".to_owned()]), Removal::Unconfirmed);
+    assert!(running.contains("Still running: sonarr."), "{running}");
+    assert!(running.contains("lemonfiber down"), "{running}");
+    let stopped = with(Some(Vec::new()), Removal::Unconfirmed);
+    assert!(!stopped.contains("Still running"), "{stopped}");
+    assert!(!stopped.contains("Docker did not answer"), "{stopped}");
+    let listed = with(None, Removal::NotAsked);
+    assert!(
+        listed.contains("Each service's own files, its settings"),
+        "{listed}"
+    );
+    assert!(!listed.contains("makes no backup"), "{listed}");
+}
+
+#[test]
+fn what_is_left_after_a_removal_is_said_to_be_only_the_backups() {
+    let left = Backups {
+        at: "/srv/backups".to_owned(),
+        archives: 2,
+        bytes: 2_000,
+        newest: None,
+        newest_made: None,
+        marked: Vec::new(),
+        alone: true,
+        by_hand: "rm -rf /srv/backups".to_owned(),
+    };
+    let with = |removal: Removal| {
+        kept(&Stored {
+            only_backups: Some(left.clone()),
+            ..stored(&a_layout(), removal)
+        })
+        .text()
+    };
+    let only = "Only your backups are left of what lemonfiber keeps on this machine, in \
+                /srv/backups: 2 archives";
+    assert!(with(Removal::NotAsked).starts_with(only));
+    assert!(with(Removal::Unconfirmed).starts_with(only));
+    let done = with(Removal::Done {
+        gone: vec!["/srv".to_owned()],
+        left: Vec::new(),
+    });
+    assert!(!done.contains(only), "{done}");
 }

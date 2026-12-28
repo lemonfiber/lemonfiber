@@ -491,6 +491,7 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 found: true,
             }],
             backup: Some("Take a backup first".to_owned()),
+            backups: None,
             confidence: Confidence::whole().short("the engine would not answer"),
             agreement: "deadbeef".to_owned(),
         },
@@ -498,6 +499,7 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
             gone: vec!["/srv/media/downloads".to_owned()],
             credentials: vec!["/home/op/.config/lemonfiber/.env".to_owned()],
             not_backed_up: false,
+            backups: None,
             left: vec![Left {
                 name: "/srv/media/media/tv".to_owned(),
                 why: "permission denied".to_owned(),
