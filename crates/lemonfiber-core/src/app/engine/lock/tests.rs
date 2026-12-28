@@ -57,7 +57,8 @@ async fn nobody_is_turned_away_while_the_operation_in_the_way_finishes_steps() {
 #[tokio::test(start_paused = true)]
 async fn an_operation_that_finishes_no_step_any_more_is_given_up_on() {
     let files = Arc::new(Remembering::default());
-    let ctx = ctx(&files);
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let ctx = ctx(&files).with_narrator(heard.clone() as Arc<dyn crate::ports::Narrator>);
     let first = claimed(&ctx, "seed").await;
     let first = first.unwrap_or_else(|why| unreachable!("nothing holds it: {why:?}"));
     let seeding = ctx.holding(&first);
@@ -68,6 +69,12 @@ async fn an_operation_that_finishes_no_step_any_more_is_given_up_on() {
             .step(tokio::time::sleep(Duration::from_secs(60)))
             .await;
     });
+
+    assert!(
+        matches!(heard.waited().as_slice(), [Some(_), None]),
+        "one turned away waits no more: {:?}",
+        heard.waited()
+    );
 
     assert_eq!(
         second.err().map(|why| why.code),

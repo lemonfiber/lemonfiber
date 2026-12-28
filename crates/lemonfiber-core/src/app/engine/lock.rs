@@ -164,7 +164,11 @@ pub async fn claimed(ctx: &Ctx, doing: &str) -> Result<Claim, Box<Problem>> {
     if ctx.force {
         taken_away(ctx, &path).await?;
     }
-    queued(ctx, &path, doing).await
+    let turn = queued(ctx, &path, doing).await;
+    if turn.is_err() {
+        ctx.narrator.waits(None).await;
+    }
+    turn
 }
 
 /// Take the stack the moment it is free, or say what still has it when the wait is
