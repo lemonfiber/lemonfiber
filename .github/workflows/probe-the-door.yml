@@ -1,0 +1,72 @@
+name: probe-the-door
+on:
+  push:
+    branches: [probe/the-door]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --check
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        with:
+          tool: cargo-nextest
+      - name: Clippy
+        if: always()
+        run: cargo clippy --all-targets --locked -p lemonfiber-core -p lemonfiber-api -p lemonfiber -- -D warnings
+      - name: Tests
+        if: always()
+        run: cargo nextest run --locked --no-fail-fast --status-level fail --final-status-level fail -p lemonfiber-core -p lemonfiber-api -p lemonfiber
+      - name: The tests fail without the cure
+        if: always()
+        run: |
+          sed -i 's/past_an_adapter: true/past_an_adapter: false/' crates/lemonfiber-core/src/topology.rs
+          git diff --stat
+          cargo nextest run --locked --no-fail-fast -p lemonfiber-core -E 'test(everything_the_guards_envelope_names) + test(the_guard_reaches_the_media_server) + test(everything_the_request_gate)' > "$RUNNER_TEMP/without.txt" 2>&1 && ran=passed || ran=failed
+          tail -60 "$RUNNER_TEMP/without.txt"
+          test "$ran" = failed
+  arm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [curator-radarr, media-serve-emby, media-serve-music]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - id: pinned
+        env:
+          ARM: ${{ matrix.arm }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, tomllib
+          with open("substitutes.toml", "rb") as file:
+              pinned = tomllib.load(file)
+          one = next(arm for arm in pinned["substitute"] + pinned.get("curator", []) if arm["arm"] == os.environ["ARM"])
+          print("repository=" + one["origin"].removeprefix("https://github.com/"))
+          print("revision=" + one["revision"])
+          PY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.pinned.outputs.repository }}
+          ref: ${{ steps.pinned.outputs.revision }}
+          path: .substitute
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: The arm
+        env:
+          SUBSTITUTE_ARM: ${{ matrix.arm }}
+          SUBSTITUTE_TREE: ${{ github.workspace }}/.substitute
+        run: cargo test -p lemonfiber --test substitutes -- --nocapture
