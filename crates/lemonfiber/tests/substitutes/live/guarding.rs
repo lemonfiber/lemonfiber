@@ -485,7 +485,13 @@ pub fn run_bundled(root: &Path, asked: &Asked) {
         return;
     };
     let told = told(&plugin, &peer);
-    let Some(core) = brought_up(root, (asked.forms, &[]), TORRENT.protocol, Some(&told)) else {
+    let Some(core) = brought_up(
+        Core::beneath(root),
+        root,
+        (asked.forms, &[], true),
+        TORRENT.protocol,
+        Some(&told),
+    ) else {
         return;
     };
     carried(root, &core, asked, &TORRENT, &[]);
