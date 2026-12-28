@@ -2,12 +2,14 @@
 
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 /// How long a watch waits for a first answer before it goes on without one.
 pub(super) const PATIENCE: Duration = Duration::from_secs(5);
 
-type Going<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+/// Behind a lock nothing waits on, so what holds a question can be shared between threads.
+type Going<'a, T> = Mutex<Pin<Box<dyn Future<Output = T> + Send + 'a>>>;
 
 /// One question at a time, kept until it is answered: nothing asks it again meanwhile.
 pub(super) struct Asking<'a, T>(Option<Going<'a, T>>);
@@ -29,7 +31,11 @@ impl<'a, T> Asking<'a, T> {
         } else {
             PATIENCE
         };
-        let going = self.0.get_or_insert_with(|| Box::pin(ask()));
+        let going = self
+            .0
+            .get_or_insert_with(|| Mutex::new(Box::pin(ask())))
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner);
         let answer = tokio::time::timeout(patience, going.as_mut()).await.ok()?;
         self.0 = None;
         Some(answer)

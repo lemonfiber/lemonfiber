@@ -230,7 +230,7 @@ fn unwritable(path: &Path, err: &std::io::Error) -> Failure {
 
 /// Every setting, with secrets withheld.
 ///
-/// [`WRITTEN_BY_KEY`] is left out rather than withheld. It is the one line in this
+/// `WRITTEN_BY_KEY` is left out rather than withheld. It is the one line in this
 /// file that is not a setting — bookkeeping the store stamps for itself — and the
 /// two ways of listing it are both wrong: shown, it reads as something an operator
 /// may set, and withheld, it reads as a credential they are not being trusted with.

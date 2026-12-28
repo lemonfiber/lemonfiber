@@ -4,9 +4,7 @@
 //! A volume is reached through a container, so one is created with the volume mounted
 //! read-only, never started, asked for an archive of the mount, and removed. The volume
 //! itself is never written and never removed. The image the container is created from is
-//! the service's own, pulled first where the engine has not got it.
-
-use std::path::Path;
+//! the service's own, fetched first where the engine does not hold it and may.
 
 use async_trait::async_trait;
 use bollard::models::{ContainerCreateBody, HostConfig, Mount, MountType};
@@ -16,7 +14,7 @@ use bollard::query_parameters::{
 use bollard::Docker;
 use tokio_stream::StreamExt as _;
 
-use lemonfiber_ports::docker::{EngineVolumes, Failure};
+use lemonfiber_ports::docker::{EngineVolumes, Failure, Uncopied, VolumeCopy};
 
 use super::Daemon;
 
@@ -32,16 +30,12 @@ impl EngineVolumes for Daemon {
         kept(self, name).await
     }
 
-    async fn copied(
-        &self,
-        name: &str,
-        image: &str,
-        into: &Path,
-        within: &Path,
-    ) -> Result<(), Failure> {
-        let archive = handed_over(self, name, image).await?;
-        crate::filesystem::unpacked(&archive, into, within).map_err(|fault| Failure::Unreachable {
-            reason: fault.message,
+    async fn copied(&self, copy: &VolumeCopy<'_>) -> Result<(), Uncopied> {
+        let archive = handed_over(self, copy).await?;
+        crate::filesystem::unpacked(&archive, copy.into, copy.within).map_err(|fault| {
+            Uncopied::Failed(Failure::Unreachable {
+                reason: fault.message,
+            })
         })
     }
 }
@@ -58,19 +52,26 @@ async fn kept(daemon: &Daemon, name: &str) -> Result<bool, Failure> {
     }
 }
 
-/// The archive of the volume `name`, read through a container of `image` that is created
-/// for it, pulling the image first where the engine has not got it, and removed after.
-async fn handed_over(daemon: &Daemon, name: &str, image: &str) -> Result<Vec<u8>, Failure> {
+/// The archive of the volume `copy` names, read through a container that is created for it,
+/// fetching its image first where the engine does not hold it and may, and removed after.
+async fn handed_over(daemon: &Daemon, copy: &VolumeCopy<'_>) -> Result<Vec<u8>, Uncopied> {
     let docker = daemon.client().await?;
-    let created = match create(docker, name, image).await {
+    let created = match create(docker, copy.name, copy.image).await {
         Err(bollard::errors::Error::DockerResponseServerError {
             status_code: NOT_THERE,
             ..
         }) => {
-            pulled(docker, image)
+            if !copy.pull {
+                return Err(Uncopied::NoImage {
+                    image: copy.image.to_owned(),
+                });
+            }
+            pulled(docker, copy.image)
                 .await
-                .map_err(|error| daemon.refused(&error))?;
-            create(docker, name, image).await
+                .map_err(|error| Uncopied::Unfetched {
+                    reason: super::wording(&error),
+                })?;
+            create(docker, copy.name, copy.image).await
         }
         other => other,
     }
@@ -78,7 +79,7 @@ async fn handed_over(daemon: &Daemon, name: &str, image: &str) -> Result<Vec<u8>
     let archive = archived(daemon, docker, &created.id).await;
     let options = RemoveContainerOptionsBuilder::default().force(true).build();
     let _ = docker.remove_container(&created.id, Some(options)).await;
-    archive
+    Ok(archive?)
 }
 
 /// Create the container that reaches the volume `name`, unstarted.

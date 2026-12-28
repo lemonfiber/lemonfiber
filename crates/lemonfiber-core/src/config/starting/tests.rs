@@ -111,3 +111,18 @@ fn this_machine_is_named_from_its_host_and_the_engine_it_reaches() {
     );
     assert_eq!(local.settle_host(), None);
 }
+
+#[test]
+fn a_run_that_keeps_no_files_stands_on_what_nobody_set() {
+    let around = Surroundings::default();
+
+    let standing = Settings::as_they_stand(&a_context().build(), &around);
+    let started = Settings::read(None, &around);
+
+    assert_eq!(
+        standing
+            .ok()
+            .map(|settings| (settings.project, settings.env_file, settings.data_root)),
+        Some((started.project, None, None))
+    );
+}

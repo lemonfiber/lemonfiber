@@ -55,13 +55,15 @@ Usage: lemonfiber hosting install [OPTIONS] <WHAT> [FORMS]...
 
 Arguments:
   <WHAT>
-          Which one: the guard on the data location, the clock on requests, the hourly upkeep, or the start that brings the stack back after a restart
+          Which one: the guard on the data location, the clock on requests, the hourly upkeep, the start that brings the stack back after a restart, the recorder of what is played, or the scraper of what the services measure
 
           Possible values:
           - watch:    The guard on the data location
           - expiring: The clock that closes requests nobody has ruled on
           - upkeep:   The hourly wake that learns the line and looks for a newer lemonfiber
           - boot:     The start that brings the stack back after this machine restarts
+          - playback: The recorder of what the media server plays
+          - metrics:  The scraper of each exporter the stack declares
 
   [FORMS]...
           The forms the guard stops if the data location is lost. The guard alone takes them, and it will not be installed without them
@@ -107,6 +109,8 @@ Arguments:
           - expiring: The clock that closes requests nobody has ruled on
           - upkeep:   The hourly wake that learns the line and looks for a newer lemonfiber
           - boot:     The start that brings the stack back after this machine restarts
+          - playback: The recorder of what the media server plays
+          - metrics:  The scraper of each exporter the stack declares
 
 Options:
       --json
