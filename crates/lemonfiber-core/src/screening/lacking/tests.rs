@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{lacking, Lacking};
+use super::{installing, lacking, Lacking};
 use crate::app::Ctx;
 use crate::pass::{File, Key, KEY_BYTES, SERVICE};
 use crate::ports::docker::{Health, Lifecycle};
@@ -105,7 +105,10 @@ fn every_way_out_names_the_command_that_takes_it() {
             Lacking::Route(Unrouted::Unread),
             "lemonfiber plugin installed",
         ),
-        (Lacking::Route(Unrouted::Proxy), "lemonfiber up proxy"),
+        (
+            Lacking::Route(Unrouted::Proxy),
+            "lemonfiber plugin install caddy",
+        ),
         (
             Lacking::Route(Unrouted::Guard),
             "lemonfiber plugin install door",
@@ -121,4 +124,11 @@ fn every_way_out_names_the_command_that_takes_it() {
         assert!(!remedy.action.is_empty(), "{lacks:?}");
         assert_eq!(remedy.detail.as_deref(), Some(command), "{lacks:?}");
     }
+}
+
+#[test]
+fn a_part_this_build_does_not_carry_is_named_without_a_command() {
+    let remedy = installing("Install it", "nothing.fills");
+    assert_eq!(remedy.action, "Install it");
+    assert_eq!(remedy.detail, None);
 }

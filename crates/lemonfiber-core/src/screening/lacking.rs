@@ -1,12 +1,16 @@
 //! What a browser lacks to play anything from this stack.
 
+use lemonfiber_bundled::PINNED;
+use lemonfiber_contract::capabilities::proxy::front;
+use lemonfiber_contract::capabilities::stream::guard;
+
 use crate::app::Ctx;
 use crate::error::codes::play::{NO_BROWSER_ROUTE, PASSLESS};
 use crate::error::{Code, Remedy};
 use crate::pass::SERVICE;
 use crate::ports::docker::Lifecycle;
 
-use super::door::{Unrouted, SERVICE as GUARD};
+use super::door::Unrouted;
 
 /// What a browser lacks to play anything from this stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,11 +57,11 @@ impl Lacking {
                     .with_detail("lemonfiber plugin installed")
             }
             Self::Route(Unrouted::Proxy) => {
-                Remedy::new("Start the household's proxy, which installs it where it never ran")
-                    .with_detail("lemonfiber up proxy")
+                installing("Install the household's proxy", front::CAPABILITY)
             }
-            Self::Route(Unrouted::Guard) => Remedy::new("Install the door plugin")
-                .with_detail(format!("lemonfiber plugin install {GUARD}")),
+            Self::Route(Unrouted::Guard) => {
+                installing("Install the door plugin", guard::CAPABILITY)
+            }
             Self::Route(Unrouted::Domain) => Remedy::new(
                 "Record a domain whose addresses point at this machine",
             )
@@ -71,6 +75,20 @@ impl Lacking {
             .with_detail("lemonfiber up"),
             Self::Answer => Remedy::new("Check that Docker runs").with_detail("lemonfiber doctor"),
         }
+    }
+}
+
+/// The way out `action` says, with the command installing the part this build carries that
+/// fills `capability`, where it carries one.
+fn installing(action: &str, capability: &str) -> Remedy {
+    let remedy = Remedy::new(action);
+    let part = PINNED.iter().find(|part| part.fills.contains(&capability));
+    match part {
+        Some(part) => remedy.with_detail(format!(
+            "lemonfiber plugin install {}",
+            part.first_party.plugin
+        )),
+        None => remedy,
     }
 }
 
