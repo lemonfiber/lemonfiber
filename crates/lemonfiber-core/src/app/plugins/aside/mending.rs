@@ -11,8 +11,8 @@ use crate::error::Problem;
 use crate::plugin::{Installed, Register};
 use crate::seed::run::owning;
 
-use super::refused::{cut_off, half_way, left, unbegun, unfinished};
-use super::{dropped, held, put_back, Aside, ABOUT, COMING};
+use super::refused::{cut_off, half_way, left, unbegun, unfinished, unrecorded};
+use super::{dropped, held, journalled, put_back, Aside, ABOUT, COMING};
 
 /// What putting an update that was cut off back is called where it holds the stack.
 const MENDING: &str = "plugin update";
@@ -153,14 +153,19 @@ fn is_same(one: &Installed, other: &Installed) -> bool {
         && one.installed_at == other.installed_at
 }
 
-/// Bring the plugin of `aside`, whose update was cut off, to the version the record names.
+/// Bring the plugin of `aside`, whose update was cut off, to the version the record names, or
+/// let go of what was kept where the record names the plugin no more.
 ///
 /// # Errors
 ///
-/// Where it could not be.
+/// Where it could not be, or where there is no record, with what was kept left where it is.
 async fn settled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
     let (was, to) = (&aside.was, &aside.to);
     let register = super::super::read(ctx)?;
+    let record = super::super::kept_at(ctx).filter(|at| at.try_exists().is_ok_and(|is| !is));
+    if let Some((record, kept)) = record.zip(super::coming(ctx, &was.plugin)) {
+        return Err(Box::new(unrecorded(aside, (&record, &kept))));
+    }
     match register.holds(&was.plugin) {
         None => {
             dropped(ctx, &was.plugin);
@@ -213,7 +218,7 @@ async fn completed(ctx: &Ctx, aside: &Aside, mut register: Register) -> Result<(
     owning::carried(ctx, (was, to), &[]);
     let run = (&manifest, aside.stamp);
     let done = finished(ctx, (was, to), (&before, &mut register), run).await;
-    done.map_err(refused)?;
+    done.and_then(|_| journalled(ctx, aside)).map_err(refused)?;
     held(ctx, aside);
     let_in(ctx, aside).await;
     Ok(())

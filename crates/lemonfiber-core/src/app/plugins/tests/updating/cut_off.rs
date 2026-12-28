@@ -175,11 +175,89 @@ async fn what_an_update_left_of_a_plugin_no_longer_installed_goes() {
     let ctx = machine("kept-gone").await;
     assert!(updated(&ctx, "kept-gone").await.is_some());
     cut_off(&ctx);
-    assert!(std::fs::remove_file(super::super::record_of(&ctx)).is_ok());
+    let record = record_of(&ctx);
+    let named = std::fs::read(&record).unwrap_or_default();
+    assert!(std::fs::remove_file(&record).is_ok());
 
+    let refused = aside::mended(&ctx).await.err();
+
+    let said = refused.map(|why| format!("{} {}", why.summary, why.meaning));
+    assert!(
+        said.as_ref().is_some_and(
+            |said| said.contains("the record of what is installed is gone")
+                && said.contains("1.2.0 is kept with its data")
+        ),
+        "{said:?}"
+    );
+    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+
+    assert!(std::fs::write(&record, named).is_ok());
+    let mut register = crate::app::plugins::read_or_empty(&ctx);
+    register.forget("komga");
+    assert!(crate::app::record::keep(Some(&record), &register).is_ok());
     assert!(aside::mended(&ctx).await.is_ok());
 
     assert_eq!(kept(&ctx), Vec::<String>::new());
+}
+
+/// How often the history says a plugin moved to 1.3.0.
+fn told(ctx: &Ctx) -> usize {
+    let history = crate::app::history::history(ctx).ok();
+    let changes = history.into_iter().flat_map(|one| one.changes);
+    changes
+        .filter(|change| change.did == "moved from 1.2.0 to 1.3.0")
+        .count()
+}
+
+/// An update whose version could not be recorded is put back, and the history never says that
+/// the plugin moved.
+#[tokio::test]
+async fn an_update_that_could_not_be_recorded_does_not_read_as_one_that_held() {
+    let ctx = machine("kept-untold").await;
+    let record = record_of(&ctx);
+    let mut staging = record.file_name().unwrap_or_default().to_os_string();
+    staging.push(".writing");
+    assert!(std::fs::create_dir_all(record.with_file_name(staging)).is_ok());
+
+    let done = updated(&ctx, "kept-untold").await;
+
+    assert!(done.is_some_and(|one| !one.install.recorded
+        && one
+            .stopped
+            .is_some_and(|why| why.contains("could not be written"))
+        && one.restored.is_some_and(|back| back.placed)),);
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    assert_eq!(told(&ctx), 0);
+}
+
+/// An update cut off between its record and its line in the history gets that line when it is
+/// finished, and once.
+#[tokio::test]
+async fn an_update_finished_after_it_was_cut_off_is_told_once() {
+    let ctx = machine("kept-told").await;
+    assert!(updated(&ctx, "kept-told").await.is_some());
+    assert_eq!(told(&ctx), 1);
+    let journal = crate::app::targets::layout(&ctx)
+        .map(|paths| paths.journal())
+        .unwrap_or_default();
+    let written = std::fs::read_to_string(&journal).unwrap_or_default();
+    let moved = |line: &&str| {
+        serde_json::from_str::<crate::journal::Change>(line)
+            .is_ok_and(|one| matches!(one.kind, crate::journal::Kind::Updated { .. }))
+    };
+    let untold: String = written
+        .lines()
+        .filter(|line| !moved(line))
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    assert!(std::fs::write(&journal, untold).is_ok());
+    assert_eq!(told(&ctx), 0);
+
+    for _ in 0..2 {
+        cut_off(&ctx);
+        assert!(aside::mended(&ctx).await.is_ok());
+        assert_eq!(told(&ctx), 1);
+    }
 }
 
 /// An update cut off before anything of it was written leaves the version as it was, and what
