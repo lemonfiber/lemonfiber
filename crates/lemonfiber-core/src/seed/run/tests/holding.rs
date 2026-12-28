@@ -3,69 +3,54 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use async_trait::async_trait;
 use lemonfiber_fixtures::remembering::Remembering;
 
 use super::*;
 use crate::app::engine::{claimed, released, LOCKFILE};
-use crate::ports::http::{Http, Request, Response, Unreachable};
+use crate::ports::http::Http;
 use crate::ports::FileSystem;
-use crate::test_support::media::{answered, identity, taken};
+use crate::test_support::media::{answered, identity, moved_in, taken};
 
 /// How long the media server takes to answer.
 const ANSWERS_IN: Duration = Duration::from_secs(1);
 
 /// A media server whose first setup is open until an administrator is made on it, and which
 /// takes no second one.
-struct FirstSetup {
-    before: Arc<Fake>,
-    after: Arc<Fake>,
-    made: AtomicBool,
-}
-
-impl FirstSetup {
-    fn open() -> Arc<Self> {
-        let made = (identity("create_admin"), taken());
-        Arc::new(Self {
-            before: Fake::by_path(vec![
-                (identity("startup_completed"), answered(&false)),
-                made,
-            ]),
-            after: Fake::by_path(vec![(identity("startup_completed"), answered(&true))]),
-            made: AtomicBool::new(false),
-        })
-    }
-
-    /// Each administrator asked for while the setup was open, as it was asked for.
-    fn made(&self) -> Vec<String> {
-        self.before
-            .requests()
-            .into_iter()
-            .filter(|asked| asked.url.ends_with(identity("create_admin")))
-            .filter_map(|asked| asked.body)
-            .collect()
-    }
-}
-
-#[async_trait]
-impl Http for FirstSetup {
-    async fn send(&self, request: &Request) -> Result<Response, Unreachable> {
-        let answering = if self.made.load(Ordering::SeqCst) {
-            &self.after
+fn first_setup() -> Arc<Fake> {
+    let before = Fake::by_path(vec![
+        (identity("startup_completed"), answered(&false)),
+        (identity("create_admin"), taken()),
+    ]);
+    let after = Fake::by_path(vec![(identity("startup_completed"), answered(&true))]);
+    let made = AtomicBool::new(false);
+    Fake::handing(move |request| {
+        let makes = request.url.ends_with(identity("create_admin"));
+        let answering = if made.fetch_or(makes, Ordering::SeqCst) {
+            Arc::clone(&after)
         } else {
-            &self.before
+            Arc::clone(&before)
         };
-        if request.url.ends_with(identity("create_admin")) {
-            self.made.store(true, Ordering::SeqCst);
-        }
-        let answer = answering.send(request).await;
-        tokio::time::sleep(ANSWERS_IN).await;
-        answer
-    }
+        Box::pin(async move {
+            let answer = answering.send(&request).await;
+            tokio::time::sleep(ANSWERS_IN).await;
+            answer
+        })
+    })
 }
 
-/// `ctx` keeping its claim in `files`.
+/// Each administrator `server` was asked to make, as it was asked for.
+fn made(server: &Fake) -> Vec<String> {
+    server
+        .requests()
+        .into_iter()
+        .filter(|asked| asked.url.ends_with(identity("create_admin")))
+        .filter_map(|asked| asked.body)
+        .collect()
+}
+
+/// `ctx` with the media server's plugin installed, keeping its claim in `files`.
 fn claiming(mut ctx: Ctx, files: &Arc<Remembering>) -> Ctx {
+    moved_in(&ctx);
     ctx.seams.filesystem = Arc::clone(files) as Arc<dyn FileSystem>;
     ctx
 }
@@ -74,8 +59,9 @@ fn claiming(mut ctx: Ctx, files: &Arc<Remembering>) -> Ctx {
 /// is recorded.
 #[tokio::test(start_paused = true)]
 async fn two_seeds_in_a_first_setup_leave_one_password_and_it_is_the_one_in_force() {
-    let server = FirstSetup::open();
+    let server = first_setup();
     let env = config_scratch("two-seeds");
+    let _ = std::fs::create_dir_all(env.parent().unwrap_or(&env));
     let files = Arc::new(Remembering::default());
     let ctx = claiming(
         seed_ctx(true, Some(vec![7; 64]), Some(env.to_path_buf()))
@@ -89,7 +75,7 @@ async fn two_seeds_in_a_first_setup_leave_one_password_and_it_is_the_one_in_forc
     );
 
     assert!(one.is_ok() && other.is_ok(), "{one:?} {other:?}");
-    let made = server.made();
+    let made = made(&server);
     let recorded = recorded_secret(&ctx, crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY);
     assert_eq!(made.len(), 1, "{made:?}");
     assert!(

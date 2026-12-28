@@ -266,7 +266,7 @@ async fn a_stack_that_came_back_names_what_did_not_follow_its_start() {
 
     assert!(
         matches!(&verdict, Verdict::Pass { note: Some(note) }
-            if note.contains("The proxy's routes") && note.contains("`lemonfiber boot`")),
+            if note.contains("The proxy's routes") && note.contains("lemonfiber boot says why")),
         "{verdict:?}"
     );
 }

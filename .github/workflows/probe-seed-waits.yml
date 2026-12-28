@@ -72,3 +72,8 @@ jobs:
       - name: Tests
         if: "!cancelled()"
         run: cargo nextest run --locked --workspace --no-fail-fast --status-level fail --final-status-level fail
+      - name: Every command on 512 KiB of stack in a release build
+        if: "!cancelled()"
+        run: |
+          git reset -q --hard
+          cargo run --release --locked --example held -p lemonfiber-api

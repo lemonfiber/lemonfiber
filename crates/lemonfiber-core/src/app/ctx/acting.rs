@@ -27,10 +27,10 @@ impl Ctx {
     }
 
     /// The same context for what is carried out while `claim` holds the stack.
-    pub(crate) fn holding(&self, claim: &Claim) -> Self {
+    pub(crate) fn holding(&self, claim: &Claim) -> Arc<Self> {
         let mut holding = self.clone();
         holding.going = claim.going().or(holding.going);
-        holding
+        Arc::new(holding)
     }
 
     /// Say that a step of what this run does is finished, to whoever waits for the stack it

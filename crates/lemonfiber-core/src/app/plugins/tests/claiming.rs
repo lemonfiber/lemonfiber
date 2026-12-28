@@ -349,7 +349,7 @@ async fn an_install_refused_once_recorded_says_the_ports_it_could_not_renew() {
     let said = heard.said().join("\n");
     assert!(
         said.contains("The ports caddy publishes did not come through")
-            && said.contains("the engine is busy")
+            && said.contains("The containers of caddy could not be taken away")
             && said.contains("lemonfiber up"),
         "{said}"
     );
