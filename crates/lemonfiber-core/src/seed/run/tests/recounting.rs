@@ -78,10 +78,12 @@ async fn with_no_address_known_no_service_is_asked_and_each_says_why() {
 async fn telling(chosen: &str) -> Vec<String> {
     let project = lemonfiber_fixtures::scratch::Scratch::new("recounting-chosen");
     let ctx = contracted_ctx(&project, SERVICE, true, Fake::by_path(Vec::new()));
-    super::super::recounting::seed_events(
+    seeded(
         &ctx,
         &super::curating::two_series_curators(chosen),
-        Err("no address here".to_owned()),
+        Err(crate::seed::State::Unmatched {
+            reason: "no address here".to_owned(),
+        }),
     )
     .await
     .into_iter()
