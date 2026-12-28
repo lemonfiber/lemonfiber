@@ -55,8 +55,8 @@ impl Household for Upstream {
     async fn standing(&self, signed: &Signed) -> Result<bool, Failure> {
         Ok(signed.id == "ana" && signed.token == "token")
     }
-    async fn reset(&self, id: &str, password: &str) -> Result<(), Failure> {
-        self.tell(format!("reset {id} {}", password.len()));
+    async fn reset(&self, id: &str, password: &str, owed: bool) -> Result<(), Failure> {
+        self.tell(format!("reset {id} {} {owed}", password.len()));
         Ok(())
     }
     async fn unhold(&self, id: &str, aside: &HoldAside) -> Result<(), Failure> {

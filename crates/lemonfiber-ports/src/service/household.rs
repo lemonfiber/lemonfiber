@@ -159,14 +159,14 @@ pub trait Household: Send + Sync {
     /// made and did not get its password, it is taken back.
     async fn invite(&self, name: &str, password: Option<&str>) -> Result<Member, Failure>;
 
-    /// Give an account `password` in place of the one it has and end every session it has.
-    /// It is proved by a sign-in that is ended again.
+    /// Give an account `password`, proved by a sign-in, and end every session it has. One
+    /// `owed` the administrator's right ends with it, and an administrator not is refused.
     ///
     /// # Errors
     ///
     /// Returns [`Failure`] when the server is unreachable or refuses, and
     /// [`Failure::Unsupported`] where an outside service holds the accounts.
-    async fn reset(&self, id: &str, password: &str) -> Result<(), Failure>;
+    async fn reset(&self, id: &str, password: &str, owed: bool) -> Result<(), Failure>;
 
     /// Put back what a hold set `aside` of an account no password opens, and change nothing
     /// else, nor anything on an account that is not held.

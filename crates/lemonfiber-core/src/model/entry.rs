@@ -31,7 +31,7 @@ pub enum SignedOutHow {
 
 /// What a reset came to at one place somebody was signed in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
-pub struct SignedOut {
+pub struct ResetSignedOut {
     /// Where.
     pub place: SignedOutOf,
     /// Whether they are signed out there.
@@ -59,7 +59,7 @@ pub struct InvitationEntry {
     /// is no link.
     pub encrypted: Option<bool>,
     /// After a reset, where the person was signed out and where not. Empty otherwise.
-    pub signed_out: Vec<SignedOut>,
+    pub signed_out: Vec<ResetSignedOut>,
 }
 
 impl std::fmt::Debug for InvitationEntry {
@@ -104,7 +104,7 @@ pub enum ChosenAt {
 
 /// When and where somebody chose their password.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
-pub struct Chosen {
+pub struct PasswordChosen {
     /// When.
     pub at: Instant,
     /// Where.
@@ -144,7 +144,7 @@ pub struct MemberEntry {
     /// The same in words every surface can show.
     pub way_said: Option<String>,
     /// When and where they chose their password, where that is recorded.
-    pub chosen: Option<Chosen>,
+    pub chosen: Option<PasswordChosen>,
     /// When somebody signed in with their one-time code, where one was used.
     pub code_used: Option<Instant>,
     /// When they were invited or reset, while that stands open.

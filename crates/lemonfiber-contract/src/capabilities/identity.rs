@@ -91,9 +91,10 @@ crate::contract! {
             /// Take an unclaimed invitation back.
             fn unclaim(str id: &str) -> () where asks = Asked { id: invited() };
             /// Give an account a password in place of its own, ending every session it has.
-            fn reset(str id: &str, str password: &str) -> () where since = 3, asks = Asked {
+            fn reset(str id: &str, str password: &str, value owed: bool) -> () where since = 3, asks = Asked {
                 id: invited(),
                 password: Placeholder::Minted.written(),
+                owed: false,
             };
             /// Put back what a hold set aside of an account no password opens, and change nothing else.
             fn unhold(str id: &str, refer aside: &HoldAside as HoldAside) -> () where since = 3, asks = Asked {

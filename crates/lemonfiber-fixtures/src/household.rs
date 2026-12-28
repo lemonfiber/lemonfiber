@@ -173,7 +173,7 @@ impl Household for Recognising {
         unasked()
     }
 
-    async fn reset(&self, _: &str, _: &str) -> Result<(), Failure> {
+    async fn reset(&self, _: &str, _: &str, _: bool) -> Result<(), Failure> {
         unasked()
     }
 

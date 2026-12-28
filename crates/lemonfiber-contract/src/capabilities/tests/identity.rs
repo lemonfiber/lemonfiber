@@ -30,7 +30,7 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
         format!("{:?}", source.standing(&signed).await),
         format!("{:?}", source.invite("Sam", None).await),
         format!("{:?}", source.invite("Sam", Some("interim")).await),
-        format!("{:?}", source.reset("b8e4", "interim").await),
+        format!("{:?}", source.reset("b8e4", "interim", true).await),
         format!("{:?}", source.unhold("b8e4", &aside).await),
         format!("{:?}", source.claim("Sam", &chosen, "phone").await),
         format!("{:?}", source.claim("Ana", &chosen, "phone").await),
