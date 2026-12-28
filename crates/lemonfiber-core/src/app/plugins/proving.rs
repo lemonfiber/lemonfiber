@@ -37,7 +37,6 @@ pub(crate) use bringing::{up, up_from};
 pub(super) use healthy::passed;
 pub(super) use inside::asked_inside;
 pub(crate) use owed::{held_back, held_but_owed, owed};
-pub(super) use readying::fetched;
 use readying::{pulled, readied};
 
 use std::path::Path;

@@ -92,6 +92,7 @@ pub(crate) use embedding::{
 };
 pub(crate) use following::diagnosed;
 // Installing from a directory: what it settles, its offer, and its writes and proofs.
+mod ahead;
 mod installing;
 mod interrupting;
 pub(crate) use interrupting::started_again;

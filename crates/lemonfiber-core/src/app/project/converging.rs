@@ -38,6 +38,7 @@ mod fetching;
 mod inside;
 pub(crate) use again::{restarted_by, Act};
 pub(super) use fetching::fetched;
+pub(crate) use fetching::fetched_ahead;
 pub(super) use inside::{placed_inside, Placing};
 pub(crate) use inside::{running_with_insiders, with_running_insiders};
 

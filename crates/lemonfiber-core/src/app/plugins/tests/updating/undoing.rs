@@ -245,7 +245,7 @@ async fn an_undo_is_refused_with_nothing_changed_where_the_earlier_version_canno
         Ok(spoke("")),
     );
     let said = why(undo(&unfetched, at).await.err());
-    assert!(said.contains("could not be fetched"), "{said}");
+    assert!(said.contains("komga still runs 1.3.0"), "{said}");
 
     let shipped = root(&ctx).join("komga/shipped/plugin.toml");
     let was = std::fs::read_to_string(&shipped).unwrap_or_default();
