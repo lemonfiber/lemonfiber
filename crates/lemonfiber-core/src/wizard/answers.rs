@@ -43,7 +43,7 @@ impl Library {
     }
 
     /// The choice a recorded `MEDIA_SERVER_MODE` stands for — the inverse of
-    /// [`Self::mode`] — or `None` for a value that is neither mode, so a later
+    /// `Self::mode` — or `None` for a value that is neither mode, so a later
     /// reader draws no conclusion from a setting it does not recognise.
     #[must_use]
     pub fn from_mode(mode: &str) -> Option<Self> {

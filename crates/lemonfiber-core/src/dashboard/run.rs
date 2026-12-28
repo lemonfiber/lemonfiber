@@ -10,11 +10,11 @@
 //! storage volume (free space, hardlink status, projected exhaustion), each curator's
 //! queue, each download client's active transfers, and the VPN tunnel's state. The
 //! panels are read at once rather than one after another, each within a bound of
-//! its own, and the slow ones at the pace [`crate::dashboard::pace`] sets. At that pace
+//! its own, and the slow ones at the pace `crate::dashboard::pace` sets. At that pace
 //! it also passes the egress guard's forwarded port on, while a surface is open.
 //!
 //! A refresh loop gathers in two waves, so a slow source holds up no panel beside it:
-//! what answers within [`FIRST_WAVE`] goes out at once, and a second snapshot fills in
+//! what answers within `FIRST_WAVE` goes out at once, and a second snapshot fills in
 //! the panels still waiting.
 
 mod panels;
@@ -106,7 +106,7 @@ pub async fn paced(ctx: &Ctx, previous: Option<&Gathered>) -> Gathered {
     waves(ctx, previous, |_| ()).await
 }
 
-/// Gather in two waves: what answers within [`FIRST_WAVE`] is handed to `first` as a
+/// Gather in two waves: what answers within `FIRST_WAVE` is handed to `first` as a
 /// snapshot of its own, and the snapshot answered fills in the rest.
 ///
 /// What a refresh loop calls, handing back what the last call returned. A panel that

@@ -471,10 +471,7 @@ pub struct Vouched {
 
 /// What a plugin's images are vouched for, asked of a registry.
 ///
-/// # Errors
-///
-/// [`Unasked`] where the source holds no manifest this build can read. Everything a
-/// registry does or does not say is an answer inside [`Vouched`], never an error:
+/// Everything a registry does or does not say is an answer inside [`Vouched`], never an error:
 /// *nothing could be established* is a verdict this read exists to give.
 pub async fn vouched(
     manifest: &lemonfiber_plugin::Manifest,

@@ -416,9 +416,8 @@ async fn a_password_change_refused_after_setup_is_said(tag: &str, changed: Answe
         "{changed:?}"
     );
     assert!(
-        changed.is_some_and(
-            |one| format!("{one:?}").contains("Run lemonfiber credentials rotate jellyfin.")
-        ),
+        changed.is_some_and(|one| format!("{one:?}")
+            .contains("Run lemonfiber credentials --rotate IDENTITY_SOURCE_ADMIN_PASSWORD.")),
         "{changed:?}"
     );
     assert!(recorded, "the administrator's password is recorded");

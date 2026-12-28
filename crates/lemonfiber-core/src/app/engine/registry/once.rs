@@ -1,12 +1,13 @@
-//! A one-off run of an image the core names itself, made again where the engine could not
-//! fetch that image, as a command is.
+//! What the core asks the engine to do with one image it names itself, a one-off run or a
+//! volume's copy, asked again where the engine could not fetch that image, as a command is.
 //!
-//! The engine names no image where it says why it could not fetch the one a run asked for, so
-//! the image the core names is read as the only one the engine named. Only a run no container
-//! was created for is made again. Once the last try for an image failed, the act it was made
-//! in makes each later run of that image once and waits for nothing.
+//! The engine names no image where it says why it could not fetch the one it was asked for,
+//! so the image the core names is read as the only one the engine named. Only what no
+//! container was created for is asked again. Once the last try for an image failed, the act
+//! it was asked in asks each later thing of that image once and waits for nothing.
 
 use std::collections::BTreeMap;
+use std::future::Future;
 use std::sync::Mutex;
 
 use super::{Tries, FETCHED};
@@ -15,12 +16,12 @@ use crate::ports::process::Output;
 use crate::ports::program::{Program, Ran, Run, Unran};
 use crate::ports::Narrator;
 
-/// What a one-off run whose image may be fetched is made again with.
+/// What the engine is asked again with where it may fetch the image it is asked to use.
 #[derive(Clone, Copy)]
 pub struct Fetching<'a> {
     /// Where each wait is said before it starts.
     pub(crate) narrator: &'a dyn Narrator,
-    /// The images the act making the run waits for no more.
+    /// The images the act asking it waits for no more.
     pub(crate) given_up: &'a GivenUp,
 }
 
@@ -38,7 +39,7 @@ struct Spent {
 }
 
 impl GivenUp {
-    /// The tries a run of `image` has: every one, or none after the first where its last try
+    /// The tries what asks for `image` has: every one, or none after the first where its last try
     /// failed already.
     fn tries(&self, image: &str) -> Tries {
         self.0
@@ -56,7 +57,7 @@ impl GivenUp {
         }
     }
 
-    /// `refused`, a refusal over a run that could not be made, with the rate limit an image
+    /// `refused`, a refusal over what the engine was not able to do, with the rate limit an image
     /// was refused for beneath it, where one was.
     pub(crate) fn beneath(&self, refused: Problem) -> Problem {
         let limited = self
@@ -83,22 +84,48 @@ pub(crate) async fn one_off(
     fetching: Option<Fetching<'_>>,
     run: &Run,
 ) -> Result<Ran, Unran> {
-    let Some(Fetching { narrator, given_up }) = fetching else {
-        return program.run(run).await;
+    let unfetched = |unran: &Unran| match unran {
+        Unran::Unfetched { reason } => Some(reason.clone()),
+        _ => None,
     };
-    let mut tries = given_up.tries(&run.image);
+    fetched(fetching, &run.image, || program.run(run), unfetched).await
+}
+
+/// What `asked` came to, asked again as `fetching` allows while the engine says it could not
+/// fetch `image`, in the words `unfetched` reads out of the refusal; asked once where
+/// `fetching` is nothing.
+///
+/// # Errors
+///
+/// What the last try came to.
+pub(crate) async fn fetched<T, E, Asked>(
+    fetching: Option<Fetching<'_>>,
+    image: &str,
+    asked: impl Fn() -> Asked,
+    unfetched: impl Fn(&E) -> Option<String>,
+) -> Result<T, E>
+where
+    Asked: Future<Output = Result<T, E>>,
+{
+    let Some(Fetching { narrator, given_up }) = fetching else {
+        return asked().await;
+    };
+    let mut tries = given_up.tries(image);
     loop {
-        let reason = match program.run(run).await {
-            Err(Unran::Unfetched { reason }) => reason,
-            other => return other,
+        let refused = match asked().await {
+            Err(refused) => refused,
+            done => return done,
         };
-        let limited = match tries.another(narrator, &said(&run.image, &reason)).await {
+        let Some(reason) = unfetched(&refused) else {
+            return Err(refused);
+        };
+        let limited = match tries.another(narrator, &said(image, &reason)).await {
             Ok(true) => continue,
             Ok(false) => None,
             Err(limited) => Some(*limited),
         };
-        given_up.keep(&run.image, tries.refused, limited);
-        return Err(Unran::Unfetched { reason });
+        given_up.keep(image, tries.refused, limited);
+        return Err(refused);
     }
 }
 

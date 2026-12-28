@@ -4,7 +4,7 @@
 //! Seerr's first-party plugin as the bundle pins it, recorded where a context keeps its
 //! plugins: the plugin's Seerr standing in for the stack's, and its adapter keyed where
 //! its configuration is written and published on a loopback port of its own, answering
-//! `request.intake` over whatever transport the test scripts. [`intake`] names the address
+//! `request.intake` over whatever transport the test scripts. [`mod@intake`] names the address
 //! and the path each operation is asked at, so a script answers the contract rather than
 //! the service behind it.
 
