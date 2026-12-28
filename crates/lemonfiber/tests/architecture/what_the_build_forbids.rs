@@ -181,32 +181,39 @@ fn no_crate_here_brings_an_adapter_the_certificate_parser() {
         );
     }
 
-    let mut read_of = 0;
-    let naming: Vec<PathBuf> = fs::read_dir(&crates)
+    let manifests: Vec<(PathBuf, toml::Table)> = fs::read_dir(&crates)
         .into_iter()
         .flatten()
         .flatten()
         .map(|one| one.path().join("Cargo.toml"))
         .chain([workspace_root().join("Cargo.toml")])
-        .filter(|at| {
-            let manifest = read(at);
-            read_of += usize::from(!manifest.is_empty());
-            let shared = manifest
-                .get("workspace")
-                .and_then(|all| all.get("dependencies"));
-            [manifest.get("dependencies"), shared]
-                .into_iter()
-                .flatten()
-                .filter_map(|dependencies| dependencies.get("lemonfiber-pinned")?.get("features"))
-                .filter_map(toml::Value::as_array)
-                .flatten()
-                .any(|feature| feature.as_str() == Some("certificate"))
-        })
+        .map(|at| (at.clone(), read(&at)))
+        .filter(|(_, manifest)| !manifest.is_empty())
         .collect();
-    assert!(read_of > 1, "no manifest of this workspace was read");
+    let names = |dependencies: Option<&toml::Value>| {
+        dependencies
+            .and_then(|held| held.get("lemonfiber-pinned")?.get("features")?.as_array())
+            .is_some_and(|named| named.iter().any(|one| one.as_str() == Some("certificate")))
+    };
+    let naming: Vec<&PathBuf> = manifests
+        .iter()
+        .filter(|(_, manifest)| {
+            names(manifest.get("dependencies"))
+                || names(
+                    manifest
+                        .get("workspace")
+                        .and_then(|all| all.get("dependencies")),
+                )
+        })
+        .map(|(at, _)| at)
+        .collect();
+    assert!(
+        manifests.len() > 1,
+        "no manifest of this workspace was read"
+    );
     assert_eq!(
         naming,
-        Vec::<PathBuf>::new(),
+        Vec::<&PathBuf>::new(),
         "names the feature, so every adapter built on it would carry the parser"
     );
 }
