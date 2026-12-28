@@ -1,5 +1,11 @@
 {
   "fields": {
+    "from": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "plugin": {
       "type": [
         "string"
