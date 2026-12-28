@@ -30,7 +30,7 @@ mod readying;
 mod restarting;
 mod waiting;
 
-pub(in crate::app::plugins) use addressed::Addressed;
+pub(in crate::app::plugins) use addressed::{addressing, Addressed};
 pub(super) use asking::answering;
 pub(super) use healthy::passed;
 pub(super) use inside::asked_inside;
@@ -160,18 +160,6 @@ pub(crate) async fn up(
         )),
         Err(why) => Some(why.to_string()),
     }
-}
-
-/// What an act on `installed` addresses, and what of it a start brings up but each of `held`
-/// and what is written beside it.
-pub(super) fn addressed(
-    ctx: &Ctx,
-    installed: &Installed,
-    held: &[String],
-) -> (Vec<String>, Vec<String>) {
-    let addressed = Addressed::of(ctx, installed);
-    let starting = addressed.but(held);
-    (addressed.services, starting)
 }
 
 /// Take the plugin's containers back off the machine.
