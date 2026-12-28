@@ -17,7 +17,7 @@ fn listed(now: &str) -> Preview {
         was: "/srv/media".to_owned(),
         now: now.to_owned(),
     };
-    super::super::listing(manifest, false, Some(relocation))
+    super::super::listing(manifest, false, Some(relocation), None)
 }
 
 /// A consent given for the listing that was read.
