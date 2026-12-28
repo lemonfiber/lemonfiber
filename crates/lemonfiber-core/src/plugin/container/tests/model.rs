@@ -684,3 +684,25 @@ fn a_crossing_secret_whose_holder_nothing_here_names_is_withheld_and_an_own_one_
     );
     assert_eq!(held("komga"), [Holding::Store("komga:key".to_owned())]);
 }
+
+#[test]
+fn the_probes_project_file() {
+    let Ok(to) = std::env::var("PROBE_TO") else {
+        return;
+    };
+    let one = Placed {
+        image: "docker.io/library/alpine".to_owned(),
+        digest: "sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc".to_owned(),
+        takes_data: false,
+        reached: None,
+        ..with(Fields {
+            tmpfs: vec!["/scratch".to_owned()],
+            user_mode: Some(UserMode::Uid),
+            args: ["sh", "-c", "id -u; stat -c '%a %u' /scratch; ls -A /scratch; touch /scratch/kept && echo wrote; exec sleep 600"]
+                .map(str::to_owned)
+                .to_vec(),
+            ..Fields::default()
+        })
+    };
+    assert!(std::fs::write(to, document(one)).is_ok());
+}

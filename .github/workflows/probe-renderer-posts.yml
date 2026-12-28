@@ -1,0 +1,78 @@
+name: probe-renderer-posts
+on:
+  push:
+    branches: [probe/renderer-posts]
+permissions:
+  contents: read
+concurrency:
+  group: probe-renderer-posts
+  cancel-in-progress: true
+jobs:
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - name: Clippy
+        run: cargo clippy --all-targets --workspace --locked --keep-going -- -D warnings
+      - name: The contract as the types write it
+        if: always()
+        run: |
+          cargo run --quiet --locked --example contract -p lemonfiber-api
+          git diff --exit-code
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 3
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: The crates touched
+        run: cargo test --locked --no-fail-fast -p lemonfiber-pinned -p lemonfiber-api -p lemonfiber-ports
+      - name: What writes a scratch path
+        if: always()
+        run: |
+          cargo test --locked -p lemonfiber-adapters --lib serving
+          cargo test --locked -p lemonfiber-core --lib container::
+          cargo test --locked -p lemonfiber-core --lib project::
+      - name: Every route has its command or its reason
+        if: always()
+        run: cargo test --locked -p lemonfiber --test architecture surface_parity
+      - name: The scratch path of the project file the core writes, before and after
+        if: always()
+        run: |
+          set -uo pipefail
+          entry=crates/lemonfiber-core/src/project/entry.rs
+          for written in after before; do
+            if [ "$written" = before ]; then git show HEAD~2:"$entry" > "$entry"; fi
+            mkdir -p "/tmp/$written"
+            PROBE_TO="/tmp/$written/compose.yaml" cargo test --locked -q -p lemonfiber-core --lib the_probes_project_file >/dev/null || exit 1
+            cd "/tmp/$written"
+            python3 - <<'P'
+          import yaml
+          text = open('compose.yaml').read(); read = yaml.safe_load(text)
+          named = {n for s in read['services'].values() for n in s.get('networks', [])}
+          open('compose.yaml', 'w').write(text + 'networks:\n' + ''.join(f'  {n}: {{}}\n' for n in sorted(named)))
+          P
+            echo "=== $written"; cat compose.yaml
+            export COMPOSE_PROFILES=plugin-komga COMPOSE_PROJECT_NAME="$written" PUID=1001 PGID=1001
+            docker compose up -d; sleep 2
+            docker compose exec -T komga sh -c 'echo more > /scratch/more && cat /scratch/more'
+            docker compose restart -t 1; sleep 2
+            docker compose exec -T komga sh -c 'echo more > /scratch/more && cat /scratch/more'
+            docker compose restart -t 1; sleep 2
+            echo "--- $written, three starts"; docker compose logs --no-log-prefix komga
+            docker compose down -t 1; cd - >/dev/null
+          done
+          docker version --format '{{.Server.Version}}'
