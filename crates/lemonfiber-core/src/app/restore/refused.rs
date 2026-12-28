@@ -25,8 +25,8 @@ impl Refused {
     /// could not be settled, or what it revoked could not be journaled.
     pub(super) fn settled(landed: Result<Landed, Box<Problem>>) -> Result<Landed, Self> {
         let why = match &landed {
-            Err(why) => why.clone(),
-            Ok(Landed {
+            Err(why)
+            | Ok(Landed {
                 unjournaled: Some(why),
                 ..
             }) => why.clone(),

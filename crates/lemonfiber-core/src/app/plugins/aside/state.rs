@@ -32,12 +32,15 @@ use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
 /// The trees a service keeps files of its own in.
 const TREES: [&str; 2] = [CONFIGURATION_TREE, MOUNT_TREE];
 
+/// What writes a file of a copy again: what it holds, made what it is to hold.
+pub(super) type Over<'a> = Box<dyn Fn(Vec<u8>) -> Result<Vec<u8>, String> + Send + Sync + 'a>;
+
 /// One file of a copy written again before the copy is put in place.
 pub(super) struct Rewriting<'a> {
     /// Where it lies in the service's configuration directory.
     pub(super) path: &'a Path,
     /// What becomes of what it holds.
-    pub(super) over: Box<dyn Fn(Vec<u8>) -> Result<Vec<u8>, String> + Send + Sync + 'a>,
+    pub(super) over: Over<'a>,
 }
 
 /// Copy what `placed` keeps beneath `stack` into an archive at `into`: each of its trees that

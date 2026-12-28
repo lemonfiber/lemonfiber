@@ -37,7 +37,7 @@ pub(crate) fn spent(today: &Path, copy: &Path, now: Instant) -> Result<Vec<Recor
     for record in &mut kept.keys {
         record.revoked.get_or_insert(now);
     }
-    crate::settings::kept::written(copy, &kept).map_err(refused)?;
+    crate::settings::kept::written(copy, &kept).map_err(|why| refused(&why))?;
     Ok(gone)
 }
 
@@ -46,11 +46,13 @@ fn read(path: &Path) -> Result<Option<Kept>, Box<Problem>> {
     if matches!(path.try_exists(), Ok(false)) {
         return Ok(None);
     }
-    crate::settings::kept::read(path).map(Some).map_err(refused)
+    crate::settings::kept::read(path)
+        .map(Some)
+        .map_err(|why| refused(&why))
 }
 
 /// The refusal over a record of device keys that could not be read or written, as `failure` says.
-fn refused(failure: Failure) -> Box<Problem> {
+fn refused(failure: &Failure) -> Box<Problem> {
     Box::new(failure.problem())
 }
 

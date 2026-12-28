@@ -243,6 +243,7 @@ async fn removed(
     if staying.now.is_some() && !among.is_told {
         said.push(set_up_anew(&would.plugin, noted)?);
     }
+    said.extend(among.last.map(|last| left_on(last, &would.plugin)));
     for (member, out) in among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
@@ -295,6 +296,19 @@ fn switched_off(member: &Member, plugin: &str) -> Noted {
             "they were not in the household any more when the update was undone, and the data \
              that came back holds their account, so it is switched off. Where that is a mistake, \
              {again}"
+        ),
+    }
+}
+
+/// What is said of `member`, whose account stays on as the last that administers `plugin`.
+fn left_on(member: &Member, plugin: &str) -> Noted {
+    Noted {
+        target: member.name.clone(),
+        because: format!(
+            "they were not in the household any more when the update was undone, or were \
+             switched off in it, and theirs is the last account that administers {plugin}, so \
+             it stays on. To keep them out, let somebody else administer {plugin}, then switch \
+             it off there"
         ),
     }
 }

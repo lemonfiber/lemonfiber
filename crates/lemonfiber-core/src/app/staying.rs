@@ -37,6 +37,8 @@ pub(crate) enum Out {
 pub(crate) struct Among<'a> {
     /// Each of them, with why.
     pub(crate) out: Vec<(&'a Member, Out)>,
+    /// Who does not either, and stays as the last who administers that service.
+    pub(crate) last: Option<&'a Member>,
     /// Whether anybody but whoever is noted as removed could be told apart.
     pub(crate) is_told: bool,
 }
@@ -64,12 +66,16 @@ impl Staying {
             now: self.now.clone().filter(known),
             removed: self.removed.clone(),
         };
+        let mut out: Vec<_> = older
+            .iter()
+            .filter_map(|member| Some((member, telling.out(member)?)))
+            .collect();
+        let last = last_administering(older, &out);
+        out.retain(|(one, _)| last.is_none_or(|last| last.id != one.id));
         Among {
+            out,
+            last,
             is_told: telling.now.is_some(),
-            out: older
-                .iter()
-                .filter_map(|member| Some((member, telling.out(member)?)))
-                .collect(),
         }
     }
 
@@ -97,6 +103,23 @@ impl Staying {
     pub(crate) const fn tells_nobody_apart(&self) -> bool {
         self.now.is_none() && self.removed.is_empty()
     }
+}
+
+/// Whoever of `out` has to stay for one of `older` to be left who administers the service:
+/// nobody where another does, and somebody lemonfiber removed only where nobody else is.
+fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option<&'a Member> {
+    let administers = |one: &Member| one.access.administrator && !one.access.disabled;
+    let leaves = |one: &Member| out.iter().any(|(gone, _)| gone.id == one.id);
+    if older.iter().any(|one| administers(one) && !leaves(one)) {
+        return None;
+    }
+    [Out::Off, Out::Gone, Out::Removed]
+        .into_iter()
+        .find_map(|why| {
+            out.iter()
+                .find(|(one, said)| *said == why && administers(one))
+        })
+        .map(|(one, _)| *one)
 }
 
 /// The service that holds the accounts, with who it holds, where it answers now.

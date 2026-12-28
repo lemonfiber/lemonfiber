@@ -13,12 +13,11 @@
 //! block of a backup rather than a command run against a running stack.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::archive::{Archive, Archiving, Found};
-use crate::backup::{self, Grounds, Item, Manifest, Pace, Plan, Retention, Scope};
+use crate::archive::{Archive, Archiving};
+use crate::backup::{self, Grounds, Manifest, Pace, Plan, Retention, Scope};
 use crate::copying::Starting;
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -293,21 +292,6 @@ pub async fn behind(
         &Starting::of(ctx),
     )
     .await
-}
-
-/// Each of `items` that holds a file to copy.
-///
-/// # Errors
-///
-/// Returns the refusal where one could not be read.
-async fn filled(archive: &dyn Archive, items: &[Item]) -> Result<Vec<Item>, Box<Problem>> {
-    let found = archive.found(items).await;
-    let found = found.map_err(|fault| Box::new(unread::shut(&fault.message)))?;
-    let held = items.iter().zip(found);
-    Ok(held
-        .filter(|(_, found)| *found == Found::Held)
-        .map(|(item, _)| item.clone())
-        .collect())
 }
 
 /// Every path beneath a service's configuration directory `known` says it rebuilds, as the

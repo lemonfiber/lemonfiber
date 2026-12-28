@@ -63,14 +63,7 @@ pub(crate) async fn remove(
         .checked_manifest(ctx.today())
         .map_err(|err| Box::new(err.problem()))?;
     let leaves = unfilled(&going, held.installed(), &stack.services);
-    let kept = crate::wiring::Fillers::of(
-        &stack,
-        held.installed(),
-        &super::super::targets::chosen_fillers(ctx),
-        None,
-    )
-    .numbered(crate::app::targets::ordinals(ctx))
-    .kept_for(&going.plugin);
+    let kept = credentials_of(ctx, &stack, held.installed(), &going.plugin);
 
     // What leaves with the plugin, asked for by the same two answers on every call
     // below: the name the reversal goes by, and which journalled changes are its own. A
@@ -213,6 +206,23 @@ async fn taken_off(ctx: &Ctx, going: &Installed) -> bool {
         .collect();
     super::super::hosting::runs_withdrawn(ctx, &scheduled).await;
     removed
+}
+
+/// Each credential kept for a service of `plugin`, by the setting it is kept under.
+fn credentials_of(
+    ctx: &Ctx,
+    stack: &lemonfiber_manifest::Manifest,
+    installed: &[Installed],
+    plugin: &str,
+) -> Vec<String> {
+    crate::wiring::Fillers::of(
+        stack,
+        installed,
+        &super::super::targets::chosen_fillers(ctx),
+        None,
+    )
+    .numbered(crate::app::targets::ordinals(ctx))
+    .kept_for(plugin)
 }
 
 /// Forget everything kept for `going`: the credentials `kept` for its services, which the
