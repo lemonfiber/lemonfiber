@@ -68,10 +68,9 @@ fn kept_out(change: &Change, account: &Update, shut: &[String]) -> Problem {
             shut.join(" and ")
         ),
         format!(
-            "Undoing the update of {} put its data of before back, in which people removed from \
-             the household since are in it again. They could not be removed from it, and {plugin} \
-             {} could not be put back whole: {}. So that none of them comes in, what leads the \
-             household there stays stopped.",
+            "Undoing the update of {} put its data of before back, with which somebody could \
+             come in who must stay out, and {plugin} {} could not be put back whole: {}. So that \
+             nobody does, what leads the household there stays stopped.",
             change.target,
             account.from,
             unwhole(account)
@@ -100,7 +99,10 @@ pub(super) fn unheld(change: &Change, account: &Update, shut: &[String]) -> Prob
         .as_ref()
         .map(|one| (one.placed, one.running))
     {
-        Some((true, true)) => format!("{plugin} {} is on again, with its data", account.from),
+        Some((true, true)) => format!(
+            "{plugin} {} is on again, with its data, so nothing was changed",
+            account.from
+        ),
         Some((true, false)) => format!(
             "{plugin} {} is in place again with its data, and its containers are not running",
             account.from

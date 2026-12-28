@@ -48,6 +48,20 @@ pub(super) struct KeptOut {
     pub(super) said: Vec<Noted>,
 }
 
+/// Why the older data may not be let in.
+enum Unkept {
+    /// Somebody of it could not be kept out.
+    Somebody(String),
+    /// Whoever administers the service with it has lost the password they had.
+    Unlocked(String),
+}
+
+impl From<String> for Unkept {
+    fn from(why: String) -> Self {
+        Self::Somebody(why)
+    }
+}
+
 /// Who may stay in the household once the data `returning` holds is back: nothing where no
 /// accounts come back with it.
 ///
@@ -142,7 +156,10 @@ pub(super) async fn withdrawn(
     for at in &at {
         let _ = std::fs::remove_file(at);
     }
-    out.said.extend(removed.map_err(unremoved)?);
+    out.said.extend(removed.map_err(|why| match why {
+        Unkept::Somebody(why) => unremoved(why),
+        Unkept::Unlocked(why) => why,
+    })?);
     let _ = opened(ctx, &out.shut).await;
     out.shut.clear();
     Ok(())
@@ -222,17 +239,17 @@ async fn removed(
     (at, files): (&[PathBuf], &[String]),
     manifest: &Manifest,
     (staying, noted): (&Staying, bool),
-) -> Result<Vec<Noted>, String> {
+) -> Result<Vec<Noted>, Unkept> {
     for (at, text) in at.iter().zip(files) {
         crate::config::store::write(at, text).map_err(|why| why.to_string())?;
     }
     let read: Vec<String> = at.iter().map(|at| at.display().to_string()).collect();
     if let Some(why) = proving::up_from(ctx, would, stack, held, Some(&read)).await {
-        return Err(why);
+        return Err(why.into());
     }
     let (server, all) = answering(ctx, manifest)
         .await
-        .ok_or("the service that holds the accounts did not answer")?;
+        .ok_or_else(|| "the service that holds the accounts did not answer".to_owned())?;
     let mut said = Vec::new();
     let among = staying.among(&all);
     if staying.now.is_some() && !among.is_told {
@@ -242,7 +259,8 @@ async fn removed(
     let bare = among.bare.iter();
     said.extend(bare.map(|one| left_bare(one, &would.plugin)));
     if !among.unlocked.is_empty() {
-        return Err(unlocked(&among.unlocked, &would.plugin));
+        let why = unlocked(&among.unlocked, &would.plugin);
+        return Err(Unkept::Unlocked(why));
     }
     for (member, out) in among.out {
         let kept_out = match out {

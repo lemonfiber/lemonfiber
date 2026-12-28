@@ -572,3 +572,29 @@ async fn a_removal_that_leaves_no_mark_names_the_directory_to_take_away() {
         "{findings:?}"
     );
 }
+
+/// The last who administers the media server, back without the password they have, turns the
+/// undo back, and why is said in words of its own.
+#[tokio::test(start_paused = true)]
+async fn the_last_administrator_back_without_a_password_lets_nobody_in() {
+    let (ctx, _) = house("closed-unlocked", true);
+    let mut ada = media::member("a7f3", "Ada", true);
+    ada.access.administrator = true;
+    let now = ada.clone();
+    ada.claimed = false;
+    let http = Fake::by_path_in_turn(media::household(&[ada.clone()], &ada, &[]));
+    let ctx = ctx.with_http(http.clone());
+    let staying = Staying {
+        now: Some(vec![now]),
+        removed: Vec::new(),
+    };
+
+    let came = keeping_out(&ctx, &staying).await;
+
+    let why = came.and_then(|(came, _)| came.err()).unwrap_or_default();
+    assert!(
+        why.starts_with("Ada administers") && why.contains("came back without a password"),
+        "{why}"
+    );
+    assert!(media::asked_about(&http.requests(), "suspend").is_empty());
+}
