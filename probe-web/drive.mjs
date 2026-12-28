@@ -184,7 +184,6 @@ async function signed(name, secret) {
   const { AccessToken, User } = await r.json(); signed.id = User.Id; return AccessToken;
 }
 const DOOR = "lemonfiber-door-1", MEDIA = "lemonfiber-jellyfin-1", ADAPTER = "lemonfiber-jellyfin-adapter-1";
-const NEWER = "ghcr.io/lemonfiber/door@sha256:df431d798f48f3f3ca69e6f3f87c1ce55f78fbb0ef8b09a8f62b7c22703f9ef1";
 const kept = (name) => (existsSync(`${OUT}/${name}`) ? readFileSync(`${OUT}/${name}`, "utf8").trim().split("\n") : []);
 const front = () => fetch(`${JELLY}/System/Info/Public`, { signal: AbortSignal.timeout(20000) }).then((r) => String(r.status), (e) => String(e.cause?.code ?? e.name));
 function timeline() {
@@ -218,20 +217,6 @@ async function evidence() {
   within(DOOR, "the door"); within(ADAPTER, "the adapter");
   await ours();
 }
-async function instead() {
-  docker("restart", DOOR); await page.waitForTimeout(20000);
-  say("the same door restarted", await front());
-  const held = JSON.parse(docker("inspect", DOOR))[0], nets = Object.entries(held.NetworkSettings.Networks);
-  docker("stop", DOOR);
-  const [[first], ...rest] = nets;
-  const ports = Object.entries(held.HostConfig.PortBindings ?? {}).flatMap(([inner, outer]) => outer.flatMap((o) => ["-p", `${o.HostIp ? `${o.HostIp}:` : ""}${o.HostPort}:${inner}`]));
-  const made = docker("create", "--name", "newer-door", "--network", first, ...ports, ...(held.Config.User ? ["--user", held.Config.User] : []), ...(held.Config.Env ?? []).flatMap((e) => ["-e", e]), ...held.Mounts.flatMap((m) => ["-v", `${m.Type === "volume" ? m.Name : m.Source}:${m.Destination}${m.RW ? "" : ":ro"}`]), NEWER, ...(held.Config.Cmd ?? []));
-  say("newer door made", made.slice(-300));
-  for (const [name] of rest) docker("network", "connect", name, "newer-door");
-  docker("start", "newer-door"); await page.waitForTimeout(20000);
-  described("newer-door"); say("the newer door", await front()); within("newer-door", "the newer door");
-  docker("rm", "-f", "newer-door"); docker("start", DOOR);
-}
 async function reached() {
   const until = Date.now() + 300000; let said = await front();
   if (said !== "200") { say("not reached yet", said); await ours(); }
@@ -240,7 +225,6 @@ async function reached() {
   if (said !== "200") {
     say("DRIVER", `the household's address did not reach the media server within five minutes: ${said}`);
     for (const one of [DOOR, MEDIA, ADAPTER]) say("log", docker("logs", "--timestamps", "--tail", "60", one));
-    await instead();
   }
   timeline();
 }
