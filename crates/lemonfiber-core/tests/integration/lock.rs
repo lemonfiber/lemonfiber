@@ -21,6 +21,7 @@ use std::time::Duration;
 
 use lemonfiber_core::app::{claimed, dispatch, released, Command, Ctx};
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::error::codes::life::UNCLAIMABLE;
 use lemonfiber_core::ports::filesystem::FileSystem;
 use lemonfiber_core::ports::machine::Running;
 use lemonfiber_core::ports::Narrator;
@@ -649,4 +650,54 @@ async fn a_run_whose_configuration_went_while_it_waited_says_so_and_does_nothing
         "{refused:?}"
     );
     assert_eq!(files.at(&lockfile()), None, "and it claims nothing");
+}
+
+/// A directory the claim cannot be written to is no other run's doing, so nobody is told
+/// to wait for one: the refusal comes at once, with the directory and what the machine said.
+#[tokio::test(start_paused = true)]
+async fn a_claim_that_cannot_be_written_is_refused_at_once_naming_the_directory() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("unwritable-claim");
+    let directory = scratch.path().join("settings");
+    assert!(std::fs::write(&directory, "a file where a directory belongs").is_ok());
+    let heard = Arc::new(Heard::default());
+    let ctx = lemonfiber_testing::a_context()
+        .settings(Settings {
+            env_file: Some(directory.join(".env")),
+            ..Settings::default()
+        })
+        .build()
+        .with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
+    let began = tokio::time::Instant::now();
+
+    let refused = claimed(&ctx, "up").await.err();
+
+    assert!(began.elapsed() < Duration::from_secs(2));
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(UNCLAIMABLE)
+    );
+    assert!(
+        refused.is_some_and(|problem| problem.summary.contains(&directory.display().to_string()))
+    );
+    assert!(heard.said().is_empty(), "a wait was announced");
+}
+
+/// The claim of a run that has gone, or one taken by force, that will not go away: said at
+/// once rather than looked at for ever.
+#[tokio::test(start_paused = true)]
+async fn a_claim_that_cannot_be_taken_away_is_refused_and_stands() {
+    for force in [false, true] {
+        let files = Arc::new(Remembering::default());
+        let left = written(somebody_else(), TWELVE_SECONDS_AGO, "up");
+        files.put(&lockfile(), &left);
+        files.fix();
+        let heard = Arc::new(Heard::default());
+        let mut ctx = ctx_asking(&files, &heard, &Living::saying(&[Some(false)]));
+        ctx.force = force;
+
+        let refused = claimed(&ctx, "down").await.err();
+
+        assert_eq!(refused.map(|problem| problem.code), Some(UNCLAIMABLE));
+        assert_eq!(files.at(&lockfile()), Some(left));
+    }
 }

@@ -263,12 +263,14 @@ async fn only_the_first_claim_of_a_path_succeeds() {
     let path_dir = scratch();
     let path = path_dir.join("lifecycle.lock");
 
-    assert!(
-        Disk.claim(&path, "first").await,
+    assert_eq!(
+        Disk.claim(&path, "first").await.ok(),
+        Some(true),
         "nothing was there, so this call created it"
     );
-    assert!(
-        !Disk.claim(&path, "second").await,
+    assert_eq!(
+        Disk.claim(&path, "second").await.ok(),
+        Some(false),
         "it was there, so this call did not"
     );
     assert_eq!(
@@ -285,8 +287,26 @@ async fn a_claim_makes_the_directory_it_needs() {
     let path_dir = scratch();
     let path = path_dir.join("nested").join("lifecycle.lock");
 
-    assert!(Disk.claim(&path, "held").await);
+    assert_eq!(Disk.claim(&path, "held").await.ok(), Some(true));
     assert_eq!(Disk.read(&path).await.as_deref(), Some("held"));
+}
+
+/// A claim that cannot be written is not one somebody else holds: a directory that cannot
+/// be made and a name no file can have each answer with what the platform said.
+#[tokio::test]
+async fn a_claim_that_cannot_be_written_is_a_fault_and_not_a_claim_held() {
+    let dir = scratch();
+    let file = dir.join("a-file");
+    assert!(std::fs::write(&file, "not a directory").is_ok());
+
+    for path in [file.join("lifecycle.lock"), dir.join("a".repeat(300))] {
+        let refused = Disk.claim(&path, "held").await.err();
+        assert!(
+            refused.is_some_and(|fault| !fault.message.is_empty()),
+            "{}",
+            path.display()
+        );
+    }
 }
 
 /// A container's own directory, holding a plain key file, and a secret beside it that

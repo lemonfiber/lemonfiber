@@ -62,6 +62,7 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use crate::app::Ctx;
+use crate::error::codes::life::UNCLAIMABLE;
 use crate::error::{Problem, Remedy};
 use crate::plural::s;
 use crate::ports::FileSystem;
@@ -161,7 +162,7 @@ pub async fn claimed(ctx: &Ctx, doing: &str) -> Result<Claim, Box<Problem>> {
         return Ok(Claim(None));
     }
     if ctx.force {
-        ctx.seams.filesystem.remove(&path).await;
+        taken_away(ctx, &path).await?;
     }
     queued(ctx, &path, doing).await
 }
@@ -178,12 +179,23 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
     let mut waited = Duration::ZERO;
     let mut looks: u32 = 0;
     let mut taken = false;
+    let mut unwritten = false;
     let configured = configured(ctx).await;
     loop {
         if configured && !self::configured(ctx).await {
             return Err(Box::new(removed_meanwhile(waited)));
         }
-        if ctx.seams.filesystem.claim(path, &written).await {
+        let claimed = match ctx.seams.filesystem.claim(path, &written).await {
+            Err(fault) if unwritten => return Err(Box::new(unclaimable(path, &fault.message))),
+            Err(_) => {
+                unwritten = true;
+                tokio::time::sleep(AGAIN).await;
+                continue;
+            }
+            Ok(claimed) => claimed,
+        };
+        unwritten = false;
+        if claimed {
             // Said only to somebody who was told to wait, and not to one already told
             // the stack was taken from a run that had gone. Whoever read the waiting
             // line is owed the moment it stopped being true, and whoever never saw one
@@ -200,7 +212,7 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
         // Checked after the attempt rather than before it, so the last look before
         // the bound is a real attempt at the claim rather than a sleep followed by a
         // refusal that never tried.
-        if looks.is_multiple_of(ASKED_EVERY) && gone(ctx, path).await {
+        if looks.is_multiple_of(ASKED_EVERY) && gone(ctx, path).await? {
             looks = 0;
             taken = true;
             continue;
@@ -215,6 +227,41 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
         tokio::time::sleep(AGAIN).await;
         waited = waited.saturating_add(AGAIN);
     }
+}
+
+/// Remove the claim at `path`, whoever wrote it.
+///
+/// # Errors
+///
+/// Returns the refusal where it still stands as it did: a run that went on would find it
+/// there at every look.
+async fn taken_away(ctx: &Ctx, path: &Path) -> Result<(), Box<Problem>> {
+    let filesystem = &ctx.seams.filesystem;
+    let stood = filesystem.read(path).await;
+    filesystem.remove(path).await;
+    if stood.is_some() && filesystem.read(path).await == stood {
+        return Err(Box::new(unclaimable(
+            path,
+            "the claim of an earlier run could not be removed",
+        )));
+    }
+    Ok(())
+}
+
+/// The refusal for a stack whose claim can be neither written nor removed, because of what
+/// the machine said and not of another run.
+fn unclaimable(path: &Path, why: &str) -> Problem {
+    let directory = path.parent().unwrap_or(path).display();
+    Problem::new(
+        UNCLAIMABLE,
+        format!("lemonfiber cannot write in {directory}"),
+        format!(
+            "It writes a file there while it works on the stack, so that no two runs do at once, \
+             and stopped without doing anything: {why}."
+        ),
+        Remedy::new("Let the account lemonfiber runs as write there, then try again"),
+    )
+    .with_detail(format!("The claim would be at {}.", path.display()))
 }
 
 /// Whether the settings this run was started with are still there to work with.
@@ -248,21 +295,21 @@ fn removed_meanwhile(waited: Duration) -> Problem {
 /// it said when that was asked — another run arriving at the same answer may already
 /// have taken the stack, and its claim is not this one's to remove. A claim this
 /// process wrote is never asked about: it is another client of this server, still going.
-async fn gone(ctx: &Ctx, path: &Path) -> bool {
+async fn gone(ctx: &Ctx, path: &Path) -> Result<bool, Box<Problem>> {
     let read = ctx.seams.filesystem.read(path).await.unwrap_or_default();
     let held = holding(&read);
     let Some(pid) = held.pid.parse::<u32>().ok() else {
-        return false;
+        return Ok(false);
     };
     if pid == std::process::id() || ctx.running.alive(pid).await != Some(false) {
-        return false;
+        return Ok(false);
     }
     if ctx.seams.filesystem.read(path).await.as_deref() != Some(read.as_str()) {
-        return false;
+        return Ok(false);
     }
-    ctx.seams.filesystem.remove(path).await;
+    taken_away(ctx, path).await?;
     ctx.narrator.say(&abandoned(&held)).await;
-    true
+    Ok(true)
 }
 
 /// What is said when the stack is taken from a run that has gone.

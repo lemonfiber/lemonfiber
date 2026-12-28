@@ -351,8 +351,12 @@ pub trait FileSystem: Storage + Send + Sync {
     /// Read rather than a presence check, because reading is what this trait can do
     /// and it answers the same question a claim asks: something is there to be read,
     /// or nothing is.
-    async fn claim(&self, path: &Path, contents: &str) -> bool {
-        claimed(self, path, contents).await
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`Fault`] where the file is not there and could not be created either.
+    async fn claim(&self, path: &Path, contents: &str) -> Result<bool, Fault> {
+        Ok(claimed(self, path, contents).await)
     }
 
     /// Read a small file lemonfiber wrote itself, or `None` where it is not there

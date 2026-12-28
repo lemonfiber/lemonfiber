@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use async_trait::async_trait;
@@ -18,6 +19,7 @@ use lemonfiber_ports::filesystem::{
 #[derive(Default)]
 pub struct Remembering {
     held: Mutex<HashMap<PathBuf, String>>,
+    fixed: AtomicBool,
 }
 
 impl Remembering {
@@ -28,6 +30,11 @@ impl Remembering {
             .lock()
             .ok()
             .and_then(|held| held.get(path).cloned())
+    }
+
+    /// Remove nothing from now on, as where a directory may be read and not written.
+    pub fn fix(&self) {
+        self.fixed.store(true, Ordering::Relaxed);
     }
 
     /// `contents` put at `path`, as a write would put it.
@@ -75,6 +82,9 @@ impl FileSystem for Remembering {
 
 /// How `Remembering` answers `remove`.
 fn remove(fake: &Remembering, path: &Path) {
+    if fake.fixed.load(Ordering::Relaxed) {
+        return;
+    }
     if let Ok(mut held) = fake.held.lock() {
         held.remove(path);
     }

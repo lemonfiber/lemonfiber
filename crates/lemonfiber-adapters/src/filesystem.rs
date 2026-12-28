@@ -101,7 +101,7 @@ impl FileSystem for Disk {
     /// the file *and* fail if it already exists, so two processes racing here get one
     /// `true` between them. Anything built from a separate look-then-write would have
     /// a window in it, and a lock with a window is not a lock.
-    async fn claim(&self, path: &Path, contents: &str) -> bool {
+    async fn claim(&self, path: &Path, contents: &str) -> Result<bool, Fault> {
         claimed(path, contents).await
     }
 
@@ -125,20 +125,25 @@ impl FileSystem for Disk {
 /// task and returns, so an unflushed claim can be read back empty by the next run.
 /// Not synced to disk: after a crash the claim stands until `--force` whatever it
 /// says, and all its contents decide is the wording of a refusal.
-async fn claimed(path: &Path, contents: &str) -> bool {
+async fn claimed(path: &Path, contents: &str) -> Result<bool, Fault> {
     use tokio::io::AsyncWriteExt as _;
-    made_room_for(path).await;
+    let refused = |error: std::io::Error| Fault::new(error.to_string());
+    if let Some(parent) = path.parent() {
+        tokio::fs::create_dir_all(parent).await.map_err(refused)?;
+    }
     let opened = tokio::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(path)
         .await;
-    let Ok(mut file) = opened else {
-        return false;
+    let mut file = match opened {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => return Ok(false),
+        Err(error) => return Err(refused(error)),
     };
     let _ = file.write_all(contents.as_bytes()).await;
     let _ = file.flush().await;
-    true
+    Ok(true)
 }
 
 /// Write the file, making its directory first where it has one.
