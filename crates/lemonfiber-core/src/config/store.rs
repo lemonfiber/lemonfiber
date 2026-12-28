@@ -100,10 +100,10 @@ fn unread(path: &Path, reason: String, whose: fn(&Metadata) -> Option<Owned>) ->
     let path = path.to_path_buf();
     let roots = left_by_root(&path, &[], whose)
         .into_iter()
-        .find(|(at, _)| *at == path);
+        .find(|one| one.at == path);
     match roots {
-        Some((_, to)) => Failure::Roots {
-            to: (to.uid, to.gid),
+        Some(left) => Failure::Roots {
+            to: (left.to.uid, left.to.gid),
             path,
             reason,
         },
@@ -111,11 +111,18 @@ fn unread(path: &Path, reason: String, whose: fn(&Metadata) -> Option<Owned>) ->
     }
 }
 
-/// What gives each of `named` back to the user and group they belong to.
-pub(crate) fn given_back((uid, gid): (u32, u32), named: &[String]) -> Remedy {
-    let named: Vec<String> = named.iter().map(|at| crate::shell::posix(at)).collect();
+/// What gives each of `alone` back to the user and group it belongs to, and each directory of
+/// `whole` with everything in it.
+pub(crate) fn given_back((uid, gid): (u32, u32), alone: &[String], whole: &[String]) -> Remedy {
+    let typed = [("-h", alone), ("-hR", whole)]
+        .into_iter()
+        .filter(|(_, named)| !named.is_empty())
+        .map(|(how, named)| {
+            let named: Vec<String> = named.iter().map(|at| crate::shell::posix(at)).collect();
+            format!("sudo chown {how} {uid}:{gid} {}", named.join(" "))
+        });
     Remedy::new(format!("Give them back to {uid}:{gid}"))
-        .with_detail(format!("sudo chown -hR {uid}:{gid} {}", named.join(" ")))
+        .with_detail(typed.collect::<Vec<_>>().join(" && "))
 }
 
 /// Change one setting, leaving the rest of the file as it was.
@@ -372,7 +379,7 @@ impl Diagnose for Failure {
                 LEFT_BY_ROOT,
                 format!("Your settings at {} belong to root, so they could not be read", path.display()),
                 "Nothing has been changed. The directory they are kept in is not root's, so they can be given back to whoever it belongs to.",
-                given_back(*to, &[path.display().to_string()]),
+                given_back(*to, &[path.display().to_string()], &[]),
             )
             .in_state(State::Guided)
             .with_detail(reason.clone()),

@@ -237,13 +237,23 @@ fn staged(at: &Path, staging: &OsStr, bytes: &[u8]) -> io::Result<()> {
 }
 
 /// Write `bytes` at `at`, anybody's to read, over what is there or in a file made as
-/// [`created`] makes one.
+/// [`created`] makes one. Where the writer is root and the directory somebody else's, it is
+/// written over only a plain file no other name leads to.
 ///
 /// # Errors
 ///
-/// Where the file cannot be made or written.
+/// Where the file cannot be made or written, or root is led elsewhere by it.
 pub fn write_shared(at: &Path, bytes: &[u8]) -> io::Result<()> {
     prepared(at, SHARED_FILE)?;
+    over(at, bytes)
+}
+
+#[cfg(unix)]
+use crate::beneath::over;
+
+/// `bytes` written over the file `at`, on a platform where no writer is root.
+#[cfg(not(unix))]
+fn over(at: &Path, bytes: &[u8]) -> io::Result<()> {
     std::fs::write(at, bytes)
 }
 
@@ -505,43 +515,8 @@ pub fn plain_files(root: &Path, left_out: fn(&OsStr) -> bool) -> io::Result<Vec<
     Ok(files)
 }
 
-/// Everything of root's in a directory of somebody else's beneath the directory `at`, or `at`
-/// itself, each with whoever that directory belongs to, as `whose` reads an owner; leaving out
-/// each of `apart`, and what is beneath anything named. No link is followed.
-#[must_use]
-pub fn left_by_root(
-    at: &Path,
-    apart: &[PathBuf],
-    whose: fn(&Metadata) -> Option<Owned>,
-) -> Vec<(PathBuf, Owned)> {
-    let owner = |at: &Path| {
-        std::fs::symlink_metadata(at)
-            .ok()
-            .and_then(|meta| whose(&meta))
-    };
-    let mut found = Vec::new();
-    let mut directories = vec![(at.to_path_buf(), at.parent().and_then(owner))];
-    while let Some((here, above)) = directories.pop() {
-        let Some(own) = owner(&here).filter(|_| !apart.contains(&here)) else {
-            continue;
-        };
-        if own.uid == 0 {
-            found.extend(
-                above
-                    .filter(|above| above.uid != 0)
-                    .map(|above| (here, above)),
-            );
-            continue;
-        }
-        if std::fs::symlink_metadata(&here).is_ok_and(|meta| meta.is_dir()) {
-            let beneath = std::fs::read_dir(&here).into_iter().flatten().flatten();
-            directories.extend(beneath.map(|entry| (entry.path(), Some(own))));
-        }
-    }
-    found.sort_by(|(one, _), (other, _)| one.cmp(other));
-    found
-}
-
+mod roots;
+pub use roots::{left_by_root, Left};
 #[cfg(windows)]
 mod windows;
 

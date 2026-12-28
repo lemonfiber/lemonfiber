@@ -21,7 +21,7 @@ use crate::fs::{PERMISSION_BITS, SHARED_DIRECTORY};
 
 mod begun;
 mod owning;
-pub use begun::{created as begun, directory, written};
+pub use begun::{created as begun, directory, over, written};
 use begun::{new, put};
 pub use owning::{handed, rooted};
 use owning::{inherited, own};

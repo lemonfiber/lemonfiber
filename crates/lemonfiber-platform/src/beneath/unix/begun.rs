@@ -5,13 +5,18 @@
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Write as _};
+use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 
 use rustix::fd::OwnedFd;
-use rustix::fs::{fsync, mkdirat, openat, renameat, unlinkat, AtFlags, Mode, OFlags, CWD};
+use rustix::fs::{fstat, fsync, mkdirat, openat, renameat, unlinkat, AtFlags, Mode, OFlags, CWD};
+use rustix::process::geteuid;
 
-use super::owning::inherited;
+use super::owning::{inherited, ROOT};
 use super::{opening, permitted, stepped};
+
+/// Why root writes over nothing but a plain file with one name in somebody else's directory.
+const LED: &str = "it is no plain file, or another name leads to it as well";
 
 /// The directory `at` is in, held open, and the name it has there.
 fn beside(at: &Path) -> io::Result<(OwnedFd, &OsStr)> {
@@ -73,6 +78,32 @@ pub(super) fn put(
 pub fn created(at: &Path, mode: u32) -> io::Result<File> {
     let (here, name) = beside(at)?;
     Ok(new(&here, name, mode)?)
+}
+
+/// `contents` written over the file `at`: where the writer is root and the directory it is in
+/// somebody else's, as [`plainly`] writes; and otherwise as any file is.
+///
+/// # Errors
+///
+/// Where the file cannot be written, or [`plainly`] refuses it.
+pub fn over(at: &Path, contents: &[u8]) -> io::Result<()> {
+    let (here, name) = beside(at)?;
+    let led = geteuid().is_root() && fstat(&here)?.st_uid != ROOT;
+    let done = led.then(|| plainly(&here, name, contents));
+    done.unwrap_or_else(|| std::fs::write(at, contents))
+}
+
+/// `contents` written over the plain file `name` in the directory `here`, which no link and no
+/// other name leads elsewhere from.
+fn plainly(here: &OwnedFd, name: &OsStr, contents: &[u8]) -> io::Result<()> {
+    let flags = OFlags::WRONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let mut file = File::from(openat(here, name, flags, Mode::empty())?);
+    let found = file.metadata()?;
+    if !found.is_file() || found.nlink() != 1 {
+        return Err(io::Error::other(LED));
+    }
+    file.set_len(0)?;
+    file.write_all(contents)
 }
 
 /// `contents` written whole as `staging` beside `at` and moved into place, with `mode`.

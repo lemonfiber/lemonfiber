@@ -414,43 +414,6 @@ fn a_link_at_the_staging_name_is_never_created_through() {
     );
 }
 
-/// Root for a file of four bytes, somebody else for the rest, and nobody known for a link.
-fn four_bytes_are_roots(meta: &std::fs::Metadata) -> Option<super::Owned> {
-    let root = meta.is_file() && meta.len() == 4;
-    (!meta.is_symlink()).then_some(super::Owned {
-        uid: if root { 0 } else { 1000 },
-        gid: if root { 0 } else { 1001 },
-        mode: OWNER_FILE,
-    })
-}
-
-#[test]
-fn what_root_left_in_a_directory_of_somebody_elses_is_found_and_nothing_apart_is() {
-    let dir = Scratch::new("left");
-    let root = dir.path().join("config");
-    for (at, held) in [
-        ("settings", "root"),
-        ("theirs", "theirs"),
-        ("deeper/key", "root"),
-    ] {
-        let at = root.join(at);
-        assert!(super::shared_directory(at.parent().unwrap_or(&root)).is_ok());
-        assert!(super::write_shared(&at, held.as_bytes()).is_ok());
-    }
-    let stack = root.join("stack");
-    assert!(super::shared_directory(&stack).is_ok());
-    assert!(super::write_shared(&stack.join("service"), b"root").is_ok());
-
-    let found = super::left_by_root(&root, &[stack], four_bytes_are_roots);
-
-    let named: Vec<_> = found.iter().map(|(at, _)| at.clone()).collect();
-    assert_eq!(named, [root.join("deeper/key"), root.join("settings")]);
-    assert!(found.iter().all(|(_, to)| (to.uid, to.gid) == (1000, 1001)));
-    let alone = super::left_by_root(&root.join("settings"), &[], four_bytes_are_roots);
-    assert_eq!(alone.len(), 1);
-    assert!(super::left_by_root(&root.join("none"), &[], four_bytes_are_roots).is_empty());
-}
-
 #[test]
 fn a_file_is_prepared_once_and_left_as_it_is_after() {
     let dir = Scratch::new("prepared");

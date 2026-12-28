@@ -13,7 +13,7 @@ use super::super::{Kept, Refusal};
 use super::walked;
 
 /// The user id of root.
-const ROOT: u32 = 0;
+pub(super) const ROOT: u32 = 0;
 
 /// `held` given to whoever the directory `here` it is in belongs to, where the writer is
 /// root and [`heir`] names one, through the handle of each.

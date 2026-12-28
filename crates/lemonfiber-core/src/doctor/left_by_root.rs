@@ -2,15 +2,16 @@
 //! belongs to somebody else, and what gives each back.
 
 use std::collections::BTreeMap;
+use std::fs::Metadata;
 use std::path::PathBuf;
 
 use async_trait::async_trait;
-use lemonfiber_platform::fs::{left_by_root, owned, Owned};
+use lemonfiber_platform::fs::{left_by_root, owned, Left, Owned};
 
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::app::Ctx;
 use crate::error::codes::config::LEFT_BY_ROOT;
-use crate::error::Problem;
+use crate::error::{Problem, Remedy};
 
 /// The name this check and anything answering it share.
 const CHECK: &str = "config.left-by-root";
@@ -25,8 +26,10 @@ const SERVICES: [&str; 2] = ["config", "mounts"];
 pub(crate) struct LeftByRootCheck {
     /// Lemonfiber's own directories.
     own: Vec<PathBuf>,
-    /// What is beneath them and the services'.
+    /// What may be beneath them and is the services' or the household's.
     apart: Vec<PathBuf>,
+    /// Who a file belongs to, as it is read.
+    whose: fn(&Metadata) -> Option<Owned>,
 }
 
 impl LeftByRootCheck {
@@ -41,38 +44,47 @@ impl LeftByRootCheck {
             apart: stack
                 .iter()
                 .flat_map(|stack| SERVICES.map(|one| stack.join(one)))
+                .chain(ctx.settings.data_root.clone())
                 .collect(),
+            whose: owned,
         }
     }
 
-    /// Everything of root's found, by whoever it goes back to.
-    fn found(&self) -> BTreeMap<PathBuf, Owned> {
+    /// Everything of root's found, by where it stands.
+    fn found(&self) -> BTreeMap<PathBuf, Left> {
         self.own
             .iter()
-            .flat_map(|own| left_by_root(own, &self.apart, owned))
+            .flat_map(|own| left_by_root(own, &self.apart, self.whose))
+            .map(|left| (left.at.clone(), left))
             .collect()
     }
 }
 
 /// What `found`, each with whoever it goes back to, comes to.
-fn verdict(found: BTreeMap<PathBuf, Owned>) -> Verdict {
+fn verdict(found: &BTreeMap<PathBuf, Left>) -> Verdict {
     if found.is_empty() {
         return Verdict::Pass { note: None };
     }
-    let mut to: BTreeMap<(u32, u32), Vec<String>> = BTreeMap::new();
-    for (at, owner) in found {
-        let named = to.entry((owner.uid, owner.gid)).or_default();
-        named.push(at.display().to_string());
+    let mut to: BTreeMap<(u32, u32), (Vec<String>, Vec<String>)> = BTreeMap::new();
+    for left in found.values() {
+        let (alone, whole) = to.entry((left.to.uid, left.to.gid)).or_default();
+        let named = if left.whole { whole } else { alone };
+        named.push(left.at.display().to_string());
     }
-    let named: Vec<&str> = to.values().flatten().map(String::as_str).collect();
+    let named: Vec<String> = found.keys().map(|at| at.display().to_string()).collect();
     let mut problem = Problem::declared(
         LEFT_BY_ROOT,
         format!("These belong to root: {}", named.join(", ")),
     );
-    for (owner, named) in &to {
-        problem = problem.or_try(crate::config::store::given_back(*owner, named));
+    for (owner, (alone, whole)) in &to {
+        problem = problem.or_try(crate::config::store::given_back(*owner, alone, whole));
     }
-    Verdict::Fail(problem)
+    Verdict::Fail(
+        problem.or_try(
+            Remedy::new("Look again after that, for what could not be read until then")
+                .with_detail("lemonfiber doctor"),
+        ),
+    )
 }
 
 #[async_trait]
@@ -86,7 +98,7 @@ impl Check for LeftByRootCheck {
             Category::Config,
             CHECK,
             TITLE,
-            verdict(self.found()),
+            verdict(&self.found()),
         )]
     }
 

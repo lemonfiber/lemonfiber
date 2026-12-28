@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use lemonfiber_platform::fs::Owned;
+use lemonfiber_platform::fs::{Left, Owned};
 
 use super::{verdict, LeftByRootCheck, CHECK};
 use crate::doctor::{Category, Check as _, Verdict};
@@ -17,36 +17,96 @@ fn somebody(uid: u32) -> Owned {
     }
 }
 
-#[test]
-fn what_is_roots_is_named_with_the_command_that_gives_each_back_to_its_own() {
-    let found = BTreeMap::from([
-        (PathBuf::from("/home/a/.env"), somebody(1000)),
-        (PathBuf::from("/home/a/it's"), somebody(1000)),
-        (PathBuf::from("/srv/stack/file"), somebody(1002)),
-    ]);
+/// `found` as the search answers it: where, whose, and whether it is given back whole.
+fn found(named: &[(&str, u32, bool)]) -> BTreeMap<PathBuf, Left> {
+    named
+        .iter()
+        .map(|(at, uid, whole)| {
+            let at = PathBuf::from(at);
+            let left = Left {
+                at: at.clone(),
+                to: somebody(*uid),
+                whole: *whole,
+            };
+            (at, left)
+        })
+        .collect()
+}
 
-    let said = verdict(found);
-
+/// Every command `said` gives.
+fn typed(said: &Verdict) -> Vec<String> {
     let Verdict::Fail(problem) = said else {
         unreachable!("a file of root's is a failure, not {said:?}");
     };
     assert_eq!(problem.code, LEFT_BY_ROOT);
-    assert!(problem
+    let remedies = problem.remedies.iter();
+    remedies.filter_map(|one| one.detail.clone()).collect()
+}
+
+#[test]
+fn what_is_roots_is_named_with_the_command_that_gives_each_back_to_its_own() {
+    let said = verdict(&found(&[
+        ("/home/a/.env", 1000, false),
+        ("/home/a/it's", 1000, false),
+        ("/home/a/one", 1000, true),
+        ("/srv/stack/file", 1002, false),
+    ]));
+
+    assert!(matches!(&said, Verdict::Fail(problem) if problem
         .summary
-        .contains("/home/a/.env, /home/a/it's, /srv/stack/file"));
-    let typed: Vec<&str> = problem
-        .remedies
-        .iter()
-        .filter_map(|one| one.detail.as_deref())
-        .collect();
-    assert_eq!(typed.len(), 2, "{typed:?}");
-    assert!(typed
-        .first()
-        .is_some_and(|one| one.starts_with("sudo chown -hR 1000:1000 '/home/a/.env' ")));
+        .contains("/home/a/.env, /home/a/it's, /home/a/one, /srv/stack/file")));
     assert_eq!(
-        typed.get(1).copied(),
-        Some("sudo chown -hR 1002:1002 '/srv/stack/file'")
+        typed(&said),
+        [
+            "sudo chown -h 1000:1000 '/home/a/.env' '/home/a/it'\\''s' \
+             && sudo chown -hR 1000:1000 '/home/a/one'",
+            "sudo chown -h 1002:1002 '/srv/stack/file'",
+            "lemonfiber doctor",
+        ]
     );
+}
+
+/// Root for a directory nobody may write in, and somebody else for the rest.
+#[cfg(unix)]
+fn closed_are_roots(meta: &std::fs::Metadata) -> Option<Owned> {
+    let root = meta.is_dir() && meta.permissions().readonly();
+    Some(somebody(if root { 0 } else { 1000 }))
+}
+
+/// A stack directory of root's is given back without what the services keep in it, which no
+/// command names or goes through.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_stack_of_roots_is_given_back_without_the_services_files() {
+    let env = crate::test_support::env_without_password("left-by-root-stack");
+    let stack = env.with_file_name("stack");
+    let service = stack.join("config").join("player");
+    assert!(std::fs::create_dir_all(&service).is_ok());
+    assert!(std::fs::write(service.join("library"), "a service's").is_ok());
+    let closed = |now: bool| {
+        std::fs::metadata(&stack).is_ok_and(|meta| {
+            let mut permissions = meta.permissions();
+            permissions.set_readonly(now);
+            std::fs::set_permissions(&stack, permissions).is_ok()
+        })
+    };
+    assert!(closed(true));
+    let mut ctx = crate::test_support::a_context().build();
+    ctx.settings.stack_dir = Some(stack.clone());
+    ctx.settings.env_file = Some(env.to_path_buf());
+    let ctx = ctx.holding(env);
+    let check = LeftByRootCheck {
+        whose: closed_are_roots,
+        ..LeftByRootCheck::of(&ctx)
+    };
+
+    let said = check.run().await.into_iter().next().map(|one| one.verdict);
+
+    assert!(closed(false));
+    let typed = said.as_ref().map(typed).unwrap_or_default();
+    let alone = format!("sudo chown -h 1000:1000 '{}'", stack.display());
+    assert_eq!(typed.first(), Some(&alone));
+    assert!(typed.iter().all(|one| !one.contains("-hR")), "{typed:?}");
 }
 
 #[tokio::test]

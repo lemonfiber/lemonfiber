@@ -3,7 +3,7 @@ use std::os::unix::process::CommandExt as _;
 use std::path::Path;
 use std::process::Command;
 
-use super::{created, directory, written};
+use super::{beside, created, directory, over, plainly, written};
 use crate::fs::{
     prepared, private_directory, shared_directory, write_owner_only, write_shared, OWNER_FILE,
 };
@@ -106,6 +106,59 @@ fn a_link_in_the_way_is_never_written_through() {
         Some(b"theirs".as_slice())
     );
     assert!(std::fs::symlink_metadata(&record).is_ok_and(|found| found.is_file()));
+}
+
+/// Written over plainly, a link, a second name and a directory are refused with what they lead
+/// to untouched, and a plain file holds what was written alone.
+#[test]
+fn a_file_written_over_plainly_leads_nowhere_else() {
+    let dir = Scratch::new("plainly");
+    let outside = dir.path().join("outside");
+    assert!(std::fs::write(&outside, "theirs").is_ok());
+    let at = |name: &str| dir.path().join(name);
+    assert!(symlink(&outside, at("link")).is_ok());
+    assert!(std::fs::hard_link(&outside, at("second")).is_ok());
+    assert!(std::fs::create_dir(at("directory")).is_ok());
+    assert!(std::fs::write(at("plain"), "longer than what follows").is_ok());
+    let over_plainly =
+        |name: &str| beside(&at(name)).and_then(|(here, name)| plainly(&here, name, b"ours"));
+
+    for led in ["link", "second", "directory", "missing"] {
+        assert!(over_plainly(led).is_err(), "{led}");
+    }
+    assert!(over_plainly("plain").is_ok());
+
+    let read = |at: &Path| std::fs::read_to_string(at).ok();
+    assert_eq!(read(&outside).as_deref(), Some("theirs"));
+    assert_eq!(read(&at("plain")).as_deref(), Some("ours"));
+}
+
+/// Run by root, a link in a directory of the operator's is refused and what it points at is
+/// left; run by anybody else, a link is followed as any program follows it.
+#[test]
+fn root_is_led_nowhere_by_a_link_in_a_directory_of_somebody_elses() {
+    let dir = Scratch::new("led");
+    let home = dir.path().join("home");
+    let outside = dir.path().join("outside");
+    assert!(std::fs::create_dir(&home).is_ok());
+    assert!(std::fs::write(&outside, "roots").is_ok());
+    let as_root = owned(&home).is_some_and(|(uid, _, _)| uid == 0);
+    if as_root {
+        let given = std::os::unix::fs::chown(&home, Some(OPERATOR.0), Some(OPERATOR.1));
+        assert!(given.is_ok());
+    }
+    let link = home.join("known.json");
+    assert!(symlink(&outside, &link).is_ok());
+
+    let wrote = write_shared(&link, b"ours");
+
+    let held = std::fs::read_to_string(&outside).ok();
+    assert_eq!(wrote.is_ok(), !as_root);
+    assert_eq!(
+        held.as_deref(),
+        Some(if as_root { "roots" } else { "ours" })
+    );
+    assert!(over(Path::new("/"), b"ours").is_err());
 }
 
 #[test]
