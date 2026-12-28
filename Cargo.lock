@@ -1960,6 +1960,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_norway",
+ "tar",
  "thiserror",
  "tokio",
  "toml",
@@ -2010,6 +2011,7 @@ dependencies = [
  "ring",
  "serde",
  "serde_json",
+ "tar",
  "tokio",
  "toml",
 ]

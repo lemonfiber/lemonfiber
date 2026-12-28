@@ -43,6 +43,9 @@ pub enum Reply {
     /// A chunked answer that never sends a chunk, held until the client hangs up: a
     /// wait on a container that does not end.
     Held,
+    /// No answer at all, the connection held until the client hangs up: an engine that
+    /// took a request and stopped.
+    Silent,
     /// A body promising twice what it sends before the connection ends: an archive cut
     /// off half way.
     Short(String),
@@ -133,6 +136,7 @@ fn rendered(reply: &Reply) -> Vec<u8> {
             out.extend_from_slice(body.as_bytes());
             out
         }
+        Reply::Silent => Vec::new(),
         Reply::Held => b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
             Transfer-Encoding: chunked\r\n\r\n"
             .to_vec(),
@@ -156,7 +160,7 @@ fn rendered(reply: &Reply) -> Vec<u8> {
 /// before the client has finished sending leaves the client writing into a
 /// closed socket, which surfaces as a transport error in a test that was
 /// about something else entirely.
-async fn request(socket: &mut UnixStream) -> Option<(String, String)> {
+async fn request(socket: &mut UnixStream) -> Option<(String, String, Vec<u8>)> {
     let mut received = Vec::new();
     let mut byte = [0_u8; 1];
     while !received.ends_with(b"\r\n\r\n") && socket.read(&mut byte).await.ok()? != 0 {
@@ -174,15 +178,34 @@ async fn request(socket: &mut UnixStream) -> Option<(String, String)> {
         .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
         .and_then(|(_, value)| value.trim().parse().ok())
         .unwrap_or_default();
-    if length > 0 {
-        let mut body = vec![0_u8; length];
-        socket.read_exact(&mut body).await.ok()?;
+    let mut body = vec![0_u8; length];
+    socket.read_exact(&mut body).await.ok()?;
+    if head
+        .to_ascii_lowercase()
+        .contains("transfer-encoding: chunked")
+    {
+        while let Some(piece) = chunk(socket).await {
+            body.extend(piece);
+        }
     }
 
     let mut said = head.lines().next()?.split_whitespace();
     let method = said.next()?.to_owned();
     let path = said.next()?.to_owned();
-    Some((method, path))
+    Some((method, path, body))
+}
+
+/// The next piece of a body sent in pieces, or nothing once it ends or breaks off.
+async fn chunk(socket: &mut UnixStream) -> Option<Vec<u8>> {
+    let mut size = Vec::new();
+    while !size.ends_with(b"\r\n") {
+        size.push(socket.read_u8().await.ok()?);
+    }
+    let size = usize::from_str_radix(String::from_utf8_lossy(&size).trim(), 16).ok()?;
+    let mut piece = vec![0_u8; size + 2];
+    socket.read_exact(&mut piece).await.ok()?;
+    piece.truncate(size);
+    (size > 0).then_some(piece)
 }
 
 /// `path` without the API version this engine claims, which the client asks every path
@@ -200,6 +223,7 @@ pub struct Engine {
     /// Where it is listening.
     pub socket: PathBuf,
     asked: UnboundedReceiver<String>,
+    sent: UnboundedReceiver<Vec<u8>>,
     stopping: Option<Sender<()>>,
     serving: Option<JoinHandle<()>>,
 }
@@ -218,6 +242,15 @@ impl Engine {
         let mut seen = Vec::new();
         while let Ok(path) = self.asked.try_recv() {
             seen.push(path);
+        }
+        seen
+    }
+
+    /// Every body this engine was sent that was not empty, in order.
+    pub fn sent(&mut self) -> Vec<Vec<u8>> {
+        let mut seen = Vec::new();
+        while let Ok(body) = self.sent.try_recv() {
+            seen.push(body);
         }
         seen
     }
@@ -264,14 +297,16 @@ pub fn engine(name: &str, routes: Vec<(&'static str, Reply)>) -> Engine {
     );
 
     let (asked, receiver) = unbounded_channel();
+    let (sending, sent) = unbounded_channel();
     let (stopping, stopped) = channel();
     let serving = UnixListener::bind(&socket)
         .ok()
-        .map(|listener| tokio::spawn(answer(listener, table, asked, stopped)));
+        .map(|listener| tokio::spawn(answer(listener, table, (asked, sending), stopped)));
 
     Engine {
         socket,
         asked: receiver,
+        sent,
         stopping: Some(stopping),
         serving,
     }
@@ -281,7 +316,7 @@ pub fn engine(name: &str, routes: Vec<(&'static str, Reply)>) -> Engine {
 async fn answer(
     listener: UnixListener,
     table: Vec<(String, Reply)>,
-    asked: UnboundedSender<String>,
+    (asked, sending): (UnboundedSender<String>, UnboundedSender<Vec<u8>>),
     mut stopped: Receiver<()>,
 ) {
     loop {
@@ -289,8 +324,12 @@ async fn answer(
             Ok((mut socket, _)) = listener.accept() => {
                 let table = table.clone();
                 let asked = asked.clone();
+                let sending = sending.clone();
                 tokio::spawn(async move {
-                    if let Some((method, path)) = request(&mut socket).await {
+                    if let Some((method, path, body)) = request(&mut socket).await {
+                        if !body.is_empty() {
+                            let _ = sending.send(body);
+                        }
                         let _ = asked.send(path.clone());
                         let line = format!("{method} {}", unversioned(&path));
 
@@ -305,7 +344,7 @@ async fn answer(
 
                         let _ = socket.write_all(&rendered(&reply)).await;
                         let _ = socket.flush().await;
-                        if matches!(reply, Reply::Quiet(_) | Reply::Held) {
+                        if matches!(reply, Reply::Quiet(_) | Reply::Held | Reply::Silent) {
                             let mut rest = [0_u8; 64];
                             while socket.read(&mut rest).await.is_ok_and(|read| read > 0) {}
                             let _ = asked.send(HUNG_UP.to_owned());

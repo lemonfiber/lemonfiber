@@ -49,6 +49,7 @@ mod serving;
 mod ssh;
 mod standing_in;
 mod translate;
+mod trees;
 mod volumes;
 
 use translate::{describe, sampled, split_timestamp};
@@ -78,6 +79,8 @@ const SERVICE_LABEL: &str = "com.docker.compose.service";
 pub struct Daemon {
     target: Target,
     client: OnceCell<Docker>,
+    /// How long an archive may stand still before the engine is given up on.
+    still: std::time::Duration,
 }
 
 impl Daemon {
@@ -85,6 +88,13 @@ impl Daemon {
     #[must_use]
     pub fn local() -> Self {
         Self::reaching(Target::local())
+    }
+
+    /// The same engine, given up on once an archive has stood still for `still`.
+    #[must_use]
+    pub const fn given_up_after(mut self, still: std::time::Duration) -> Self {
+        self.still = still;
+        self
     }
 
     /// The engine this run is pointed at.
@@ -96,6 +106,7 @@ impl Daemon {
         Self {
             target,
             client: OnceCell::new(),
+            still: trees::STILL_FOR,
         }
     }
 

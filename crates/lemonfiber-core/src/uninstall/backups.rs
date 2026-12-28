@@ -18,8 +18,8 @@ const ARCHIVE: &str = ".tar.gz";
 pub struct Marked {
     /// What it is called.
     pub name: String,
-    /// When it was made.
-    pub made: Instant,
+    /// When it was made, where the platform says.
+    pub made: Option<Instant>,
 }
 
 /// The directory the backups lie in, which a removal leaves with everything in it.
@@ -34,7 +34,7 @@ pub struct Backups {
     pub bytes: u64,
     /// The archive made last, where there is one: what a new install is given back from.
     pub newest: Option<String>,
-    /// When that one was made.
+    /// When that one was made, where the platform says.
     pub newest_made: Option<Instant>,
     /// Each archive a new install leaves when it prunes its own, by name.
     pub marked: Vec<Marked>,
@@ -74,8 +74,10 @@ impl Backups {
             held.archives = held.archives.saturating_add(1);
             let written = meta.modified().ok().map(Instant::of);
             if noted.contains(&name) {
-                let made = written.unwrap_or_default();
-                held.marked.push(Marked { name, made });
+                held.marked.push(Marked {
+                    name,
+                    made: written,
+                });
             }
             let made = (meta.modified().ok(), entry.path());
             if last.as_ref() < Some(&made) {

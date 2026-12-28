@@ -65,7 +65,7 @@ fn a_removal_over_only_the_backups_says_they_are_all_there_was() {
         newest_made: Some(lemonfiber_fixtures::ports::STAMPED),
         marked: vec![Marked {
             name: "one.tar.gz".to_owned(),
-            made: lemonfiber_fixtures::ports::STAMPED,
+            made: Some(lemonfiber_fixtures::ports::STAMPED),
         }],
         alone: true,
         by_hand: "rm -rf /srv/backups".to_owned(),
@@ -96,12 +96,20 @@ fn a_removal_over_only_the_backups_says_they_are_all_there_was() {
     assert!(nothing.contains("that one is the newest, made 2026-08-17T00:00:00 UTC"));
     assert!(nothing.contains("prunes its own: one.tar.gz, made 2026-08-17T00:00:00 UTC"));
     assert!(nothing.contains("There was nothing else of lemonfiber's to remove."));
+    let undated = Backups {
+        newest_made: None,
+        marked: vec![Marked {
+            name: "one.tar.gz".to_owned(),
+            made: None,
+        }],
+        ..left.clone()
+    };
     let partial = Uninstall {
         removal: Removal::Partial {
             gone: Vec::new(),
             credentials: Vec::new(),
             not_backed_up: false,
-            backups: Some(left.clone()),
+            backups: Some(undated),
             left: Vec::new(),
         },
         ..a_removal()
@@ -111,6 +119,9 @@ fn a_removal_over_only_the_backups_says_they_are_all_there_was() {
         partial.contains("Your backups stay in /srv/backups"),
         "{partial}"
     );
+    for said in ["is the newest\n", "prunes its own: one.tar.gz\n"] {
+        assert!(partial.contains(said), "{said}: {partial}");
+    }
     let something = rendered(vec!["/srv/media".to_owned()]);
     assert!(something.contains("Everything listed as going is gone."));
 }

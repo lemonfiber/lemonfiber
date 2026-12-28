@@ -1,0 +1,207 @@
+//! An engine that hands over a service's own directories and unpacks them again, on a real
+//! disk, remembering who owns each file: a test cannot give one away, and an engine can.
+
+use std::collections::BTreeMap;
+use std::io::{Read, Result, Write};
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use lemonfiber_platform::fs::{numbered, set_mode_at};
+use lemonfiber_ports::docker::{Failure, Giving, Owner, Taking, Trees, Unmoved, TREES};
+use tar::EntryType;
+
+/// The owner, the group and the mode of a file, by number.
+pub type Owned = (u64, u64, u32);
+
+/// Who owns what nobody gave to anybody.
+const NOBODYS: Owned = (1000, 1000, 0o644);
+
+/// The fake.
+#[derive(Debug, Default)]
+pub struct Handing {
+    owners: Mutex<BTreeMap<u64, Owned>>,
+    /// The services whose directories were reached, each with whether they were written.
+    asked: Mutex<Vec<(String, bool)>>,
+    /// How many more times it answers, where it stops at some point.
+    left: Mutex<Option<usize>>,
+    /// The user it makes the owner of all it unpacks, where it is not the one it is given.
+    mapped: Option<u64>,
+}
+
+impl Handing {
+    /// One that does what it is asked.
+    #[must_use]
+    pub fn willing() -> Arc<Self> {
+        Arc::new(Self::default())
+    }
+
+    /// One that makes `user` the owner of everything it unpacks.
+    #[must_use]
+    pub fn mapping_all_to(user: u64) -> Arc<Self> {
+        Arc::new(Self {
+            mapped: Some(user),
+            ..Self::default()
+        })
+    }
+
+    /// Answer `times` more, and refuse after that.
+    pub fn stopping_after(&self, times: usize) {
+        if let Ok(mut left) = self.left.lock() {
+            *left = Some(times);
+        }
+    }
+
+    /// Give the file or directory at `path` to `owned`.
+    pub fn give(&self, path: &Path, owned: Owned) {
+        if let (Some(file), Ok(mut owners)) = (number(path), self.owners.lock()) {
+            owners.insert(file, owned);
+        }
+    }
+
+    /// Who owns the file or directory at `path`.
+    #[must_use]
+    pub fn owner(&self, path: &Path) -> Owned {
+        number(path)
+            .zip(self.owners.lock().ok())
+            .and_then(|(file, owners)| owners.get(&file).copied())
+            .unwrap_or(NOBODYS)
+    }
+
+    /// Each service whose directories were reached, and whether they were written.
+    #[must_use]
+    pub fn asked(&self) -> Vec<(String, bool)> {
+        self.asked
+            .lock()
+            .map(|asked| asked.clone())
+            .unwrap_or_default()
+    }
+
+    /// Note that `owner` was asked for, and refuse where this has answered enough.
+    fn answers(&self, owner: &Owner, writes: bool) -> std::result::Result<(), Failure> {
+        if let Ok(mut asked) = self.asked.lock() {
+            asked.push((owner.service.clone(), writes));
+        }
+        if let Ok(mut left) = self.left.lock() {
+            match left.as_mut() {
+                Some(0) => {
+                    return Err(Failure::Unreachable {
+                        reason: "it stopped answering".to_owned(),
+                    })
+                }
+                Some(times) => *times -= 1,
+                None => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Everything at and beneath `from`, called `name` in `archive`.
+    fn packed(&self, archive: &mut tar::Builder<Vec<u8>>, name: &Path, from: &Path) -> Result<()> {
+        let meta = std::fs::symlink_metadata(from)?;
+        let (user, group, mode) = self.owner(from);
+        let mut header = tar::Header::new_gnu();
+        header.set_uid(user);
+        header.set_gid(group);
+        header.set_mode(mode);
+        header.set_mtime(1);
+        header.set_size(0);
+        if meta.is_symlink() {
+            header.set_entry_type(EntryType::Symlink);
+            return archive.append_link(&mut header, name, std::fs::read_link(from)?);
+        }
+        if meta.is_file() {
+            header.set_entry_type(EntryType::Regular);
+            header.set_size(meta.len());
+            return archive.append_data(&mut header, name, std::fs::File::open(from)?);
+        }
+        header.set_entry_type(EntryType::Directory);
+        archive.append_data(&mut header, name, std::io::empty())?;
+        let mut within = std::fs::read_dir(from)?.collect::<Result<Vec<_>>>()?;
+        within.sort_by_key(std::fs::DirEntry::file_name);
+        for entry in within {
+            self.packed(archive, &name.join(entry.file_name()), &entry.path())?;
+        }
+        Ok(())
+    }
+
+    /// Unpack `archive` over `trees`.
+    fn unpacked(&self, archive: &[u8], trees: &[PathBuf]) -> Result<()> {
+        for entry in tar::Archive::new(archive).entries()? {
+            let mut entry = entry?;
+            let name = entry.path()?.into_owned();
+            let mut parts = name.components().skip(1);
+            let tree = parts
+                .next()
+                .and_then(|place| place.as_os_str().to_str()?.parse::<usize>().ok())
+                .and_then(|place| trees.get(place));
+            let Some(tree) = tree else {
+                continue;
+            };
+            let at = parts
+                .filter(|part| matches!(part, Component::Normal(_)))
+                .fold(tree.clone(), |at, part| at.join(part));
+            let header = entry.header().clone();
+            if header.entry_type() == EntryType::Directory {
+                std::fs::create_dir_all(&at)?;
+                set_mode_at(&at, header.mode()? & 0o777)?;
+            } else {
+                std::io::copy(&mut entry, &mut std::fs::File::create(&at)?)?;
+            }
+            let user = self.mapped.unwrap_or(header.uid()?);
+            self.give(&at, (user, header.gid()?, header.mode()?));
+        }
+        Ok(())
+    }
+}
+
+/// The number the platform gives the file at `path`.
+fn number(path: &Path) -> Option<u64> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    Some(numbered(path, &meta).file)
+}
+
+/// What went wrong on this machine, as the engine's client says it.
+fn here(error: &std::io::Error) -> Unmoved {
+    Unmoved::Here {
+        reason: error.to_string(),
+    }
+}
+
+#[async_trait]
+impl Trees for Handing {
+    async fn read(
+        &self,
+        owner: &Owner,
+        trees: &[PathBuf],
+        taking: Taking,
+    ) -> std::result::Result<(), Unmoved> {
+        self.answers(owner, false)?;
+        let mut archive = tar::Builder::new(Vec::new());
+        for (place, tree) in trees.iter().enumerate() {
+            let name = Path::new(TREES).join(place.to_string());
+            self.packed(&mut archive, &name, tree)
+                .map_err(|error| here(&error))?;
+        }
+        let archive = archive.into_inner().map_err(|error| here(&error))?;
+        let mut reading: &mut dyn Read = &mut &*archive;
+        taking(&mut reading).map_err(|error| here(&error))
+    }
+
+    async fn write(
+        &self,
+        owner: &Owner,
+        trees: &[PathBuf],
+        giving: Giving,
+    ) -> std::result::Result<(), Unmoved> {
+        self.answers(owner, true)?;
+        let mut archive = Vec::new();
+        let mut writing: &mut dyn Write = &mut archive;
+        giving(&mut writing).map_err(|error| here(&error))?;
+        self.unpacked(&archive, trees).map_err(|error| here(&error))
+    }
+
+    async fn swept(&self, _project: &str) -> std::result::Result<(), Failure> {
+        Ok(())
+    }
+}
