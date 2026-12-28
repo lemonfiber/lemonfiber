@@ -24,6 +24,7 @@ use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::ports::hosting::Manager;
 use lemonfiber_core::ports::{Host, Runner};
 use lemonfiber_core::stack::Source;
+use lemonfiber_core::PRODUCT;
 
 use lemonfiber::carried::STACK;
 
