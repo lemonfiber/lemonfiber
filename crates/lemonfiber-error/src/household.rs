@@ -27,9 +27,11 @@ pub struct Words {
     pub said: &'static str,
     /// What the member can do about it.
     pub remedy: &'static str,
-    /// Whether it is a fault of the stack whose words say the operator has been told, so
-    /// telling a member them is what tells the operator.
+    /// Whether it is a fault of the stack rather than anything the member did or can change.
     pub fault: bool,
+    /// Whether the words say the operator has been told, so telling a member them is what
+    /// tells the operator.
+    pub told: bool,
 }
 
 impl Words {
@@ -41,12 +43,14 @@ impl Words {
             Some(Household::Said { said, remedy }) => Self {
                 said,
                 remedy,
-                fault: said.contains(TOLD),
+                fault: false,
+                told: said.contains(TOLD),
             },
             Some(Household::Fault) | None => Self {
                 said: FAULT,
                 remedy: FAULT_REMEDY,
                 fault: true,
+                told: true,
             },
         }
     }

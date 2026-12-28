@@ -14,7 +14,7 @@ fn a_fault_of_the_stack_says_it_is_not_working_and_the_house_has_been_told() {
     );
 }
 
-/// A code with words of its own is told in them, and is no fault where they say nobody was told.
+/// A code with words of its own is told in them, and is not a fault.
 #[test]
 fn a_code_with_words_of_its_own_is_told_in_them() {
     let declared = wish::ALREADY_HERE.declaration();
@@ -96,8 +96,8 @@ fn an_obstacle_is_worded_by_its_code_for_whoever_reads_it() {
     );
 }
 
-/// Every sentence that says the operator has been told is a fault, which is what tells them,
-/// and says it in the words that make it one.
+/// Every sentence that says the operator has been told is one that tells them, and says it in
+/// the words that make it one.
 #[test]
 fn a_sentence_that_says_the_operator_was_told_tells_them() {
     let promised: Vec<_> = every_declared()
@@ -109,7 +109,7 @@ fn a_sentence_that_says_the_operator_was_told_tells_them() {
         .iter()
         .any(|(code, words)| words.said != FAULT && *code == play::SERVER_SILENT));
     for (code, words) in promised {
-        assert!(words.fault, "{code} says it was told and tells nobody");
+        assert!(words.told, "{code} says it was told and tells nobody");
         assert!(words.said.contains(TOLD), "{code}: {}", words.said);
     }
     assert!(FAULT.contains(TOLD));
