@@ -1,0 +1,22 @@
+name: probe-lost-answer
+on:
+  push:
+    branches: [probe/lost-answer]
+permissions:
+  contents: read
+concurrency:
+  group: probe-lost-answer
+  cancel-in-progress: true
+jobs:
+  probe:
+    name: held back, and the answer lost
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --locked -p lemonfiber-core --test integration what_a_full_disk_stops -- --nocapture

@@ -285,3 +285,47 @@ async fn a_record_that_cannot_be_written_is_said_out_loud() {
         "a household held back with no record of it was passed over: {said}"
     );
 }
+
+/// Whoever was held back by a call whose answer never came is given back what was taken.
+#[tokio::test]
+async fn somebody_held_back_by_a_call_whose_answer_was_lost_is_given_it_back() {
+    let taken_unheard = table(vec![(
+        requests::intake("hold_requests"),
+        Answer::went_quiet("the connection was cut"),
+    )]);
+    let cut = context("cut-off", &taken_unheard, exhausted());
+    let said = findings(&cut).await;
+    println!(
+        "REPRODUCED said: {}",
+        said.contains("would not stop the household asking")
+    );
+    let after = std::fs::read_to_string(record_of(&cut)).ok();
+    println!("REPRODUCED record after the cut: {after:?}");
+
+    let nothing_left = table(vec![requests::answering(
+        "hold_requests",
+        &Holding { taken: 0 },
+    )]);
+    let still_full = context("still-full", &nothing_left, exhausted());
+    if let Some(record) = &after {
+        let _ = std::fs::write(record_of(&still_full), record);
+    }
+    let said = findings(&still_full).await;
+    println!(
+        "REPRODUCED asked again {:?}, said {}",
+        held_back(&nothing_left),
+        said.contains("would not stop")
+    );
+    let after = std::fs::read_to_string(record_of(&still_full)).ok();
+    println!("REPRODUCED record on the next reading: {after:?}");
+
+    let room = table(Vec::new());
+    let ctx = context("room-again", &room, roomy());
+    if let Some(record) = &after {
+        let _ = std::fs::write(record_of(&ctx), record);
+    }
+    let _ = findings(&ctx).await;
+    println!("REPRODUCED given back: {:?}", given_back(&room));
+
+    assert_eq!(given_back(&room), vec![TAKEN]);
+}
