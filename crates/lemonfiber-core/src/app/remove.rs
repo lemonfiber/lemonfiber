@@ -73,8 +73,7 @@ pub(crate) async fn remove(
     let asking = super::targets::household_requests(ctx, &manifest).await;
     let kept = crate::household::run::as_owner::kept(ctx);
     let mut cost = what_it_costs(asking.as_ref(), &member, &kept).await;
-    let told_on = crate::notify::fanning::told_on(ctx, &member.id);
-    cost.findings.extend(told_on.iter().map(|id| shared(id)));
+    cost.findings.extend(told_on(ctx, &member));
     let standing = offer(&member, &cost);
 
     let Some(answered) = agreement else {
@@ -211,15 +210,30 @@ async fn what_it_costs(
     }
 }
 
+/// Each notification service `member` is told on, with what they go on seeing there; or that
+/// it could not be read which those are.
+fn told_on(ctx: &Ctx, member: &Member) -> Vec<String> {
+    crate::notify::fanning::told_on(ctx, &member.id).map_or_else(
+        || vec![UNREAD.to_owned()],
+        |told| told.iter().map(|id| shared(id)).collect(),
+    )
+}
+
+/// What a removal says where the notification services cannot be read.
+const UNREAD: &str = "which notification services they are told on could not be read, so they \
+     are taken off none. Nothing more is sent to them there once their account is gone, but \
+     somebody who added such an address to a device of their own goes on seeing what others \
+     are sent there";
+
 /// That what is sent to the notification service `id` still reaches somebody who added its
 /// address themselves, and how the address is changed.
 fn shared(id: &str) -> String {
     format!(
         "what is sent to {id} goes to one address that everybody told there shares, so \
          somebody who added that address to a device of their own goes on seeing it. To \
-         change it, add a new one with `lemonfiber notify add`, offer it with `lemonfiber \
-         notify set --members`, and take this one away with `lemonfiber notify remove {id}`; \
-         everybody told on it then chooses again"
+         change it, add a new one (lemonfiber notify add), offer it (lemonfiber notify set \
+         --members) and take this one away (lemonfiber notify remove {id}); everybody told \
+         on it then chooses again"
     )
 }
 

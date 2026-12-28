@@ -191,15 +191,18 @@ pub(crate) fn ready(ctx: &Ctx, member: &str) {
     });
 }
 
-/// Each back-end `member`, by their account's id, receives on, by its id.
-pub(crate) fn told_on(ctx: &Ctx, member: &str) -> Vec<String> {
-    configured_at(ctx)
-        .and_then(|path| backends::kept(&path).ok())
+/// Each back-end `member`, by their account's id, receives on, by its id; nothing where what
+/// is kept of them cannot be read.
+pub(crate) fn told_on(ctx: &Ctx, member: &str) -> Option<Vec<String>> {
+    let kept = backends::at(ctx).map(|path| backends::kept(&path));
+    let told = kept
+        .transpose()
+        .ok()?
+        .unwrap_or_default()
+        .backends
         .into_iter()
-        .flat_map(|kept| kept.backends)
-        .filter(|one| one.receivers.iter().any(|receiver| receiver == member))
-        .map(|one| one.id)
-        .collect()
+        .filter(|one| one.receivers.iter().any(|receiver| receiver == member));
+    Some(told.map(|one| one.id).collect())
 }
 
 /// Take `member`, by their account's id, off every back-end they receive on, with what is
