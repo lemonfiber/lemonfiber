@@ -169,7 +169,7 @@ async fn declared(ctx: &Ctx, served: &Filler) -> Result<Declared, State> {
 
 /// The envelope the guard enforces: `declared`, where it reaches the media server and the
 /// adapter in front of it, the one proxy it believes and where it asks about a pass.
-fn enveloped(fillers: &Fillers, served: &Filler, declared: Declared) -> Guarded {
+pub(super) fn enveloped(fillers: &Fillers, served: &Filler, declared: Declared) -> Guarded {
     let upstream = fillers.fronted_by(served).unwrap_or(served);
     let address = |filler: &Filler| {
         filler

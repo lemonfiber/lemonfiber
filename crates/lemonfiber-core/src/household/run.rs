@@ -91,6 +91,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
         )));
     };
 
+    let offers = crate::app::record::beside(ctx, crate::invitation::RECORD);
     let Ok(accounts) = server.household().await else {
         return Ok(unavailable(Obstacle::new(
             SERVER_SILENT,
@@ -106,11 +107,12 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     // What is said about invitations names other people's accounts, so it is said only
     // to whoever reads the whole household.
     let mut about_invitations = Vec::new();
-    let standing::Invitations {
-        expired,
-        declined,
-        removed,
-    } = standing::invitations(ctx, server.as_ref(), &accounts, &mut about_invitations).await;
+    let seen = crate::invitation::Seen {
+        household: &accounts,
+        offers: &offers,
+    };
+    let mut invitations =
+        standing::invitations(ctx, server.as_ref(), &seen, &mut about_invitations).await;
     if member.is_none() {
         noted.append(&mut about_invitations);
     }
@@ -170,7 +172,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     // here, after the request service was asked about everybody else: a removed account
     // has nothing there to read.
     let mut accounts = accounts;
-    accounts.extend(removed);
+    accounts.append(&mut invitations.removed);
     let members_by_id: BTreeMap<String, String> = accounts
         .iter()
         .map(|account| (account.id.clone(), account.name.clone()))
@@ -191,8 +193,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
             expiring: crate::app::arrangement::load(ctx).after(),
             no_room,
             hosted: crate::app::hosting::keeping(ctx, Hostable::Expiring).await,
-            expired: &expired,
-            declined: &declined,
+            invitations: &invitations,
         },
         member,
     );
@@ -379,7 +380,7 @@ fn assemble(
         let mut member = HouseholdMember {
             access: named_access(&account.access, naming, approves_own),
             asking: held.map(|held| allowance::reported(held, &theirs.made, naming.now)),
-            standing: standing::standing(&account, naming.expired, naming.declined),
+            standing: standing::standing(&account, naming.invitations),
             last_seen: account.last_seen,
             claimed: account.claimed,
             name: account.name,

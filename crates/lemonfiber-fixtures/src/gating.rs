@@ -164,6 +164,8 @@ pub struct Decline {
     fixed: Option<String>,
     /// The invitations it was last handed.
     invitations: Mutex<Option<Invitations>>,
+    /// What another act does each time it is handed invitations.
+    meanwhile: Option<Box<dyn Fn() + Send + Sync>>,
     /// The invitations it declined.
     refusals: Vec<Declined>,
     /// The invitations it took back, or looked at and left, as their windows closed.
@@ -198,6 +200,13 @@ impl Decline {
     #[must_use]
     pub fn handed(self, invitations: Invitations) -> Self {
         write(&self.invitations, Some(invitations));
+        self
+    }
+
+    /// The same service, with `another` acting each time it is handed invitations.
+    #[must_use]
+    pub fn meanwhile(mut self, another: impl Fn() + Send + Sync + 'static) -> Self {
+        self.meanwhile = Some(Box::new(another));
         self
     }
 
@@ -248,6 +257,16 @@ impl Decline {
     }
 }
 
+/// `service` handed `invitations`, with what another act does meanwhile.
+fn handed(service: &Decline, invitations: &Invitations) -> Result<(), Failure> {
+    refusal(DECLINE, &service.refused, "apply_invitations")?;
+    write(&service.invitations, Some(invitations.clone()));
+    if let Some(another) = &service.meanwhile {
+        another();
+    }
+    Ok(())
+}
+
 #[async_trait]
 impl Declining for Decline {
     async fn hold(&self, key: &str, pins: &[String]) -> Result<(), Failure> {
@@ -265,9 +284,7 @@ impl Declining for Decline {
     }
 
     async fn apply_invitations(&self, invitations: &Invitations) -> Result<(), Failure> {
-        refusal(DECLINE, &self.refused, "apply_invitations")?;
-        write(&self.invitations, Some(invitations.clone()));
-        Ok(())
+        handed(self, invitations)
     }
 
     async fn refusals(&self) -> Result<Vec<Declined>, Failure> {
