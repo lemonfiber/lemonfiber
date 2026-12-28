@@ -18,6 +18,7 @@ use crate::stack::compose::Action;
 /// answered for another offer or did not hold.
 pub(super) async fn installed(
     ctx: &Ctx,
+    claim: &super::Claim,
     forms: &[String],
     action: &Action,
     (offer, approved): (Option<&str>, &[String]),
@@ -31,12 +32,18 @@ pub(super) async fn installed(
     };
     let mut installed = Vec::new();
     if let Some(offline) = pending {
-        let Readied { report, .. } =
-            Box::pin(readied(&ctx.clone().rehearsing(), forms, action, false)).await?;
+        let Readied { report, .. } = Box::pin(readied(
+            &ctx.clone().rehearsing(),
+            claim,
+            forms,
+            action,
+            false,
+        ))
+        .await?;
         if offer.is_some() {
             unheld::refused(ctx, forms, action, &offline.coming).await?;
         }
-        match Box::pin(installing::answer(ctx, offline, offer, approved)).await? {
+        match Box::pin(installing::answer(ctx, claim, offline, offer, approved)).await? {
             installing::Answered::Unanswered(offline) => {
                 let unstarted = installing::unstarted(action.name(), report.plan, offline);
                 return Ok(ControlFlow::Break(unstarted));

@@ -506,9 +506,12 @@ async fn a_part_read_after_another_reads_as_it_does_once_that_one_is_recorded() 
     let mut held = crate::plugin::Register::empty();
     assert!(first.is_some_and(|one| held.record(one).is_ok()));
     assert!(crate::app::record::keep(super::super::kept_at(&ctx).as_deref(), &held).is_ok());
-    let recorded = agreement(
-        super::super::from_this_build(&ctx, "door", super::super::Consent::default()).await,
-    );
+    let consent = super::super::Consent::default();
+    let claim = crate::app::engine::claimed(&ctx, "test").await;
+    let Ok(claim) = claim else {
+        unreachable!("nothing else holds the stack");
+    };
+    let recorded = agreement(super::super::from_this_build(&ctx, &claim, "door", consent).await);
 
     assert!(beside.is_some());
     assert_eq!(beside, recorded);

@@ -31,7 +31,7 @@ mod refused;
 mod state;
 
 pub(crate) use expiring::swept;
-pub(crate) use mending::{halfway, mended, unmended, Unmended};
+pub(crate) use mending::{halfway, mended, mended_under, unmended, Unmended};
 pub(super) use refused::unkept;
 
 /// What the directory an update keeps the version it takes off in ends with, after the

@@ -265,6 +265,7 @@ pub(crate) async fn pending(ctx: &Ctx, forms: &[String]) -> Option<Offline> {
 /// where an approval is missing or stray, where one refuses, and where one does not hold.
 pub(crate) async fn answer(
     ctx: &Ctx,
+    claim: &super::Claim,
     offline: Offline,
     answered: Option<&str>,
     approved: &[String],
@@ -292,7 +293,8 @@ pub(crate) async fn answer(
             approved: one.approvals.clone(),
             ..Consent::default()
         };
-        let installs = crate::app::plugins::from_this_build(ctx, &one.plugin, consent).await?;
+        let installs =
+            crate::app::plugins::from_this_build(ctx, claim, &one.plugin, consent).await?;
         match installs.install {
             Some(install) if install.recorded => {
                 services.extend(

@@ -143,7 +143,7 @@ async fn the_start_of_a_boot_puts_an_update_that_was_cut_off_back() {
 }
 
 #[tokio::test]
-async fn an_update_cut_off_once_it_was_recorded_is_finished() {
+async fn an_update_whose_proofs_held_is_finished_where_it_was_cut_off_once_recorded() {
     let ctx = machine("kept-finished").await;
     assert!(updated(&ctx, "kept-finished").await.is_some());
     cut_off(&ctx);

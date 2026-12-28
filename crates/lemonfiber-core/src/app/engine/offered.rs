@@ -96,12 +96,11 @@ pub(crate) async fn answering(
     // An update of a plugin the run waited for may have been cut off, so a start settles it
     // here, but for a start lemonfiber chose itself, which leaves that plugin out.
     let claim = lock::claimed(ctx, action.name()).await?;
-    let holding = &ctx.holding();
     let outcome = async {
         if super::keeps_running(action) && !leaving_held {
-            crate::app::plugins::aside::mended(holding).await?;
+            crate::app::plugins::aside::mended_under(ctx, &claim).await?;
         }
-        worked(holding, forms, action, offer, approved, leaving_held).await
+        worked(ctx, &claim, forms, action, offer, approved, leaving_held).await
     }
     .await;
     lock::released(claim).await;

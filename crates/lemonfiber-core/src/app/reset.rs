@@ -60,7 +60,7 @@ pub(crate) async fn reset(
         unstopped,
         confirmed: true,
         offer: standing,
-        guards: crate::app::plugins::guarding::taken(ctx, &manifest).await,
+        guards: crate::app::plugins::guarding::taken_alone(ctx, &manifest).await,
     })
 }
 
