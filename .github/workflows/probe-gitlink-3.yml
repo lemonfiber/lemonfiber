@@ -25,7 +25,8 @@ jobs:
         run: cargo clippy --quiet --workspace --all-targets -- -D warnings
       - name: Tested
         if: always()
-        run: cargo test -p lemonfiber-core --lib -- plugins:: project:: update::
+        run: |
+          cargo test -p lemonfiber-core --lib -- plugins:: project:: update::
 
   upgrade:
     name: upgrade-from-the-last-release
