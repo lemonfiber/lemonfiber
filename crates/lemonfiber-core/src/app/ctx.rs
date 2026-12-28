@@ -302,7 +302,7 @@ impl Ctx {
     /// validator too — a context told to reach services through a fake and still
     /// proving keys against the real internet would be reaching the network from a
     /// test that said it was not. A caller that wants to script the outcomes
-    /// themselves says so with [`Self::proving`], afterwards.
+    /// themselves says so with [`Self::with_validator`], afterwards.
     #[must_use]
     pub fn with_http(mut self, http: Arc<dyn Http>) -> Self {
         self.validator = live(

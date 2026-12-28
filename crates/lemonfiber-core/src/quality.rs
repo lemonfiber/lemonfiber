@@ -64,7 +64,7 @@ impl Selection {
 
     /// The audio format in force for music: the operator's choice where they made one,
     /// otherwise the default. Music is a separate axis from the resolution presets, so
-    /// it is read apart from them rather than through [`Selection::for_type`].
+    /// it is read apart from them rather than through `Selection::for_type`.
     #[must_use]
     pub fn music(&self) -> Format {
         self.music.unwrap_or_else(Format::default_format)
@@ -131,7 +131,7 @@ impl Selection {
     /// state, as opposed to one preset applying across the board. Read from the data
     /// rather than from the map being non-empty, so a redundant entry equal to the
     /// global — which a deserialized or hand-edited selection can carry, bypassing
-    /// [`Self::set_type`]'s pruning — is not mistaken for a genuine exception.
+    /// `Self::set_type`'s pruning — is not mistaken for a genuine exception.
     #[must_use]
     pub fn is_overridden(&self) -> bool {
         self.per_type.values().any(|preset| *preset != self.global)
