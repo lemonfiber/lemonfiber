@@ -194,7 +194,7 @@ pub(super) async fn seed_request_identity(
         (true, crate::seed::State::WouldWire { .. }) => {
             Some(super::linking::would_link(&requests, server))
         }
-        (true, crate::seed::State::Wired | crate::seed::State::AlreadyWired) => Some(
+        (true, state) if reaches(state) => Some(
             Box::pin(super::linking::seed_media_server_link(
                 ctx,
                 fillers,
@@ -209,12 +209,6 @@ pub(super) async fn seed_request_identity(
 
     // Once both the gate and the request service reach the chosen server, no key filed for
     // either at one the household left still opens it.
-    let reaches = |state: &crate::seed::State| {
-        matches!(
-            state,
-            crate::seed::State::Wired | crate::seed::State::AlreadyWired
-        )
-    };
     let settled = reaches(&wiring.state)
         && linked
             .as_ref()
@@ -244,6 +238,14 @@ pub(super) async fn seed_request_identity(
             .chain([told])
             .collect(),
         records,
+    )
+}
+
+/// Whether what `state` says was wired is there: by this run or before it.
+const fn reaches(state: &crate::seed::State) -> bool {
+    matches!(
+        state,
+        crate::seed::State::Wired | crate::seed::State::AlreadyWired
     )
 }
 
