@@ -3,7 +3,7 @@
 //! The key administers the whole media server, and the service holding it uses it for
 //! three things only: a refusal, an invitation taken back when its window closed, and
 //! the one proof after the key changes. It records the first two, each with when, and
-//! the media server dates the key's making and, where it records one, its last use. A key
+//! the media server dates the key's making and, where its adapter answers one, its last use. A key
 //! it gives no last use of is said to be one whose use would not show, never one that was
 //! not used. A last use later than the newest of those is a use nothing explains, which is
 //! either the service doing something it should not or the key in somebody else's hands.
@@ -34,8 +34,8 @@ const TITLE: &str = "What the decline service's key was used for";
 const MARGIN: u64 = 5 * 60;
 
 /// What is said of a key the media server gives no last use of.
-const UNRECORDED: &str = "this media server does not record when a key is used, so a stolen key \
-                          would not show here";
+const UNRECORDED: &str = "lemonfiber cannot tell on this media server when a key is used, so a \
+                          stolen key would not show here";
 
 /// When the media server says the decline service's key was made and last used.
 #[async_trait]
@@ -157,8 +157,8 @@ async fn ran(decline: Option<&Decline>) -> Verdict {
         })
 }
 
-/// Whether `next` is graver than `gravest`: a use nothing explains before one the media
-/// server does not record, and that before an explained one.
+/// Whether `next` is graver than `gravest`: a use nothing explains before one that cannot be
+/// told, and that before an explained one.
 const fn graver(gravest: &Verdict, next: &Verdict) -> bool {
     matches!(
         (gravest, next),

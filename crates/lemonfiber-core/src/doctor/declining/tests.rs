@@ -157,21 +157,21 @@ async fn a_use_inside_the_margin_after_a_record_is_explained() {
 }
 
 #[tokio::test]
-async fn a_key_whose_use_the_server_does_not_record_is_said_to_be_so_never_a_pass() {
+async fn a_key_whose_use_cannot_be_told_is_said_to_be_so_never_a_pass() {
     let decline = recorded(&[], &[3_600]);
 
     let said = verdict(decline, Some(Ok(vec![key(0, None)]))).await;
 
     assert!(
         matches!(&said, Verdict::Skipped { reason }
-            if reason.contains("does not record when a key is used")
+            if reason.contains("cannot tell on this media server when a key is used")
                 && reason.contains("a stolen key would not show here")),
         "{said:?}"
     );
 }
 
 #[tokio::test]
-async fn an_explained_key_does_not_hide_one_whose_use_is_not_recorded() {
+async fn an_explained_key_does_not_hide_one_whose_use_cannot_be_told() {
     let (explained, unrecorded) = (|| key(0, Some(3_600)), || key(0, None));
     for listed in [
         vec![explained(), unrecorded()],
