@@ -2,6 +2,7 @@
 //! with the run that holds it, each other trying again at every look.
 
 use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::time::Instant;
@@ -99,23 +100,28 @@ impl Keeping {
 }
 
 /// Keep the listener served for as long as this runs, as `by`: only while no other run holds
-/// it, and only where something here needs it. What each change comes to is said through the
-/// context's narrator.
+/// it, and only where something here needs it, by the settings as they stand at each wake. A
+/// wake that cannot read them asks nothing again and draws no port, and what is served stays
+/// served. What each change comes to is said through the context's narrator.
 async fn kept_open(ctx: Ctx, by: Holder) {
     if ctx.dry_run || !ctx.listening.serves() || record::at(&ctx).is_none() {
         return;
     }
+    let mut now = Arc::new(ctx);
     let mut standing = Standing::default();
     let mut said = Look::Unwanted;
     loop {
         let woken = standing.wakes();
         if woken {
-            reconsidered(&ctx, standing.astray).await;
+            if let Ok(read) = now.as_it_stands(false).await {
+                now = read;
+                reconsidered(&now, standing.astray).await;
+            }
         }
-        let look = looked(&ctx, by, &mut standing, woken).await;
+        let look = looked(&now, by, &mut standing, woken).await;
         if look != said && look != Look::Waiting {
-            if let Some(line) = line(&ctx, &look) {
-                ctx.narrator.say(&line).await;
+            if let Some(line) = line(&now, &look) {
+                now.narrator.say(&line).await;
             }
             said = look;
         }

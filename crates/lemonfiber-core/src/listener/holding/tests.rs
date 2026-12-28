@@ -7,8 +7,8 @@ use super::super::acting::served;
 use super::super::drawing::{prepared, Drawing};
 use super::super::record::{self, Holder};
 use super::super::tests::{desktop, given, keep, kept, machine, Ports, GATEWAY};
-use super::super::{opening, Keeping};
-use super::{looked, Look, Standing, LET_GO, LOOK};
+use super::super::{opening, Door, Keeping};
+use super::{looked, Look, Standing, LET_GO, LOOK, WAKE};
 use crate::app::Ctx;
 use crate::platform::Environment;
 
@@ -264,12 +264,10 @@ async fn a_wake_takes_back_what_nothing_needs_but_not_from_under_an_act() {
     ));
 }
 
-/// A renderer installed by a run that settled nothing has a port drawn and the listener served
-/// at the next wake, and the address the engine gives asked again where it was astray.
-#[tokio::test(start_paused = true)]
-async fn a_wake_has_it_served_where_something_installed_needs_it() {
-    let ports = Ports::default();
-    let mut ctx = machine("needing", Environment::LinuxNative, given(), &ports);
+/// A machine with a renderer installed, whose settings are read again beneath the directory
+/// its environment file is in.
+fn drawing(named: &str, ports: &Ports) -> Ctx {
+    let mut ctx = machine(named, Environment::LinuxNative, given(), ports);
     ctx.stack = crate::test_support::stack();
     let mut register = crate::plugin::Register::empty();
     let drawing = crate::test_support::contracted("drawing", "drawer", "metrics.render");
@@ -280,6 +278,20 @@ async fn a_wake_has_it_served_where_something_installed_needs_it() {
         register.to_json().unwrap_or_default(),
     )
     .is_ok());
+    let dir = path.parent().unwrap_or(&path);
+    let paths = crate::config::paths::Paths::at(dir, dir);
+    ctx.surrounded_by(crate::config::Surroundings {
+        paths: Some(paths),
+        ..crate::config::Surroundings::default()
+    })
+}
+
+/// A renderer installed by a run that settled nothing has a port drawn and the listener served
+/// at the next wake, and the address the engine gives asked again where it was astray.
+#[tokio::test(start_paused = true)]
+async fn a_wake_has_it_served_where_something_installed_needs_it() {
+    let ports = Ports::default();
+    let ctx = drawing("needing", &ports);
 
     let job = Keeping::beside(ctx.clone(), Holder::Metrics);
     tokio::time::sleep(LOOK).await;
@@ -319,4 +331,90 @@ async fn the_run_that_serves_it_closes_it_once_it_is_not_wanted_or_has_no_port()
         matches!(&look, Look::Refused(why) if why.contains("no port is drawn")),
         "{look:?}"
     );
+}
+
+/// The environment file of `ctx`.
+fn env_file(ctx: &Ctx) -> std::path::PathBuf {
+    ctx.settings.env_file.clone().unwrap_or_default()
+}
+
+/// Leave the environment file of `ctx` there, and nothing a read of it can answer.
+fn unreadable(ctx: &Ctx) {
+    let _ = std::fs::remove_file(env_file(ctx));
+    assert!(std::fs::create_dir_all(env_file(ctx)).is_ok());
+}
+
+/// Long enough for a run that keeps it served to wake again and look.
+const PAST_A_WAKE: Duration = WAKE.saturating_add(TWO_LOOKS);
+
+/// What needs it, left alone by a setting written while the run goes on, needs it no longer
+/// at the next wake.
+#[tokio::test(start_paused = true)]
+async fn a_wake_goes_by_the_settings_as_they_stand_at_it() {
+    let ports = Ports::default();
+    let ctx = drawing("afresh", &ports);
+    let _job = Keeping::beside(ctx.clone(), Holder::Metrics);
+    tokio::time::sleep(LOOK).await;
+    assert_eq!(ports.ours().len(), 1);
+
+    let line = "LEMONFIBER_UNMANAGED=drawer=I look after it\n";
+    assert!(std::fs::write(env_file(&ctx), line).is_ok());
+    tokio::time::sleep(PAST_A_WAKE).await;
+
+    assert!(ports.ours().is_empty());
+    assert!(!kept(&ctx).wanted);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_wake_that_cannot_read_the_settings_leaves_it_served() {
+    let ports = Ports::default();
+    let ctx = drawing("afresh-unread", &ports);
+    let _job = Keeping::beside(ctx.clone(), Holder::Metrics);
+    tokio::time::sleep(LOOK).await;
+    let served = ports.ours();
+    assert_eq!(served.len(), 1);
+
+    unreadable(&ctx);
+    tokio::time::sleep(PAST_A_WAKE).await;
+
+    assert_eq!(ports.ours(), served);
+    assert!(kept(&ctx).wanted);
+}
+
+/// While the settings cannot be read, a request with a key that opens the door is answered
+/// with that, and a key taken out of its file opens it no more.
+#[tokio::test]
+async fn a_key_taken_away_opens_nothing_while_the_settings_cannot_be_read() {
+    let ports = Ports::default();
+    let ctx = drawing("afresh-key", &ports);
+    let key = crate::notify::events::minted(&ctx, "sonarr").unwrap_or_default();
+    unreadable(&ctx);
+    let telling = || {
+        crate::app::Command::Surface(crate::app::Surfacing::Told(
+            crate::notify::events::Telling {
+                presented: key.clone(),
+                event: crate::notify::events::Event {
+                    event: crate::notify::events::Happened::Failed,
+                    reference: None,
+                    name: "A series".to_owned(),
+                    reason: None,
+                    cleared: false,
+                },
+                from: None,
+            },
+        ))
+    };
+
+    assert!(Door::Telling.opens(&ctx, &key));
+    let refused = crate::app::dispatch(telling(), &ctx).await.err();
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|problem| problem.code == crate::error::codes::config::CONFIG_UNREADABLE),
+        "{refused:?}"
+    );
+
+    let keys = env_file(&ctx).with_file_name(crate::config::paths::NOTIFY_EVENTS);
+    assert!(std::fs::remove_file(keys).is_ok());
+    assert!(!Door::Telling.opens(&ctx, &key));
 }
