@@ -179,15 +179,12 @@ fn wired(named: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_dashboard_line_and_icon_from_the_dashboards_own_set_are_refused_nothing() {
+fn a_dashboard_line_and_a_pictures_name_are_refused_nothing() {
     for named in [
         "dashboard_description = \"Comics\"",
         &format!("dashboard_description = {}", toml(&"é".repeat(60))),
         "dashboard_icon = \"komga.png\"",
-        "dashboard_icon = \"komga.svg\"",
-        "dashboard_icon = \"komga-dark.webp\"",
-        "dashboard_icon = \"mdi-book-open\"",
-        "dashboard_icon = \"si-jellyfin\"",
+        "dashboard_icon = \"komga-dark.png\"",
     ] {
         assert_eq!(wired(named), Vec::<String>::new(), "{named}");
     }
@@ -212,13 +209,17 @@ fn a_dashboard_line_longer_than_one_short_line_is_refused() {
 }
 
 #[test]
-fn a_dashboard_icon_outside_the_dashboards_own_set_is_refused() {
+fn a_dashboard_icon_that_is_no_pictures_name_is_refused() {
     for icon in [
         "https://example.com/komga.png",
         "//example.com/komga.png",
         "/icons/komga.png",
         "Komga.png",
         "komga.gif",
+        "komga.svg",
+        "komga.webp",
+        "mdi-book-open",
+        "si-jellyfin",
         "komga",
         ".png",
         "mdi-",

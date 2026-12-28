@@ -66,3 +66,24 @@ fn where_the_pictures_are_served_from_is_held_to_what_a_mount_may_land_on() {
         );
     }
 }
+
+#[test]
+fn the_page_a_dashboards_speaker_applies_saying_nothing_is_refused() {
+    for (added, siblings, id) in [
+        ("speaks = [\"dashboard.show@1\"]\n", vec![], "komga"),
+        (
+            "speaks = [\"dashboard.show@1\"]\nfronts = \"komga-page\"\n",
+            vec![("komga-page", "")],
+            "komga-page",
+        ),
+    ] {
+        let said = running(added, &siblings);
+        assert!(
+            matches!(
+                refused_at(&said, id, "pictures").as_slice(),
+                [one] if one.contains("is missing on the service whose page")
+            ),
+            "{added}: {said:?}"
+        );
+    }
+}

@@ -1,4 +1,4 @@
-use super::{is_icon, is_picture, no_icon, wrong};
+use super::{is_icon, is_picture, no_picture, wrong};
 
 #[test]
 fn a_picture_is_a_png_by_a_plain_name() {
@@ -10,6 +10,7 @@ fn a_picture_is_a_png_by_a_plain_name() {
         "9.png",
     ] {
         assert!(is_picture(good), "{good}");
+        assert_eq!(no_picture(good), None, "{good}");
     }
     for bad in [
         "",
@@ -33,6 +34,14 @@ fn a_picture_is_a_png_by_a_plain_name() {
         "a.png\n",
     ] {
         assert!(!is_picture(bad), "{bad:?}");
+        assert!(
+            no_picture(bad).is_some_and(|said| {
+                said.contains(&format!("{bad:?}"))
+                    && said.contains("ending .png")
+                    && said.contains("never an address")
+            }),
+            "{bad:?}"
+        );
     }
 }
 
@@ -67,7 +76,7 @@ fn a_name_that_is_no_label_or_reads_as_a_number_is_refused_saying_why() {
 }
 
 #[test]
-fn an_icon_is_from_the_dashboards_own_set_and_anything_else_is_refused_saying_what_is() {
+fn an_icon_a_record_may_hold_is_from_the_dashboards_own_set_and_never_an_address() {
     for good in [
         "sonarr.png",
         "sonarr.svg",
@@ -76,7 +85,6 @@ fn an_icon_is_from_the_dashboards_own_set_and_anything_else_is_refused_saying_wh
         "si-plex",
     ] {
         assert!(is_icon(good), "{good}");
-        assert_eq!(no_icon(good), None, "{good}");
     }
     for bad in [
         "",
@@ -93,13 +101,5 @@ fn an_icon_is_from_the_dashboards_own_set_and_anything_else_is_refused_saying_wh
         "favicon",
     ] {
         assert!(!is_icon(bad), "{bad:?}");
-        assert!(
-            no_icon(bad).is_some_and(|said| {
-                said.contains(&format!("{bad:?}"))
-                    && said.contains(".png, .svg or .webp")
-                    && said.contains("never an address")
-            }),
-            "{bad:?}"
-        );
     }
 }

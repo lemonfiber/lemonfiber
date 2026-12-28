@@ -3,7 +3,7 @@
 use super::{today, validate, Manifest, SHIPPED};
 
 #[test]
-fn a_dashboard_icon_from_outside_the_dashboards_set_is_refused_naming_the_field() {
+fn a_dashboard_icon_that_is_no_pictures_name_is_refused_naming_the_field() {
     let refused = |icon: &str| {
         let Ok(mut manifest) = Manifest::from_toml(SHIPPED) else {
             unreachable!("the shipped stack reads");
@@ -17,10 +17,16 @@ fn a_dashboard_icon_from_outside_the_dashboards_set_is_refused_naming_the_field(
             .iter()
             .any(|one| one.location == named && one.message.contains("never an address"))
     };
-    for good in ["sonarr.png", "mdi-magnet"] {
+    for good in ["sonarr.png", "generic.png"] {
         assert!(!refused(good), "{good}");
     }
-    for bad in ["https://example.com/a.png", "", "{{X}}.png"] {
+    for bad in [
+        "https://example.com/a.png",
+        "",
+        "{{X}}.png",
+        "mdi-magnet",
+        "sonarr.svg",
+    ] {
         assert!(refused(bad), "{bad:?}");
     }
 }
