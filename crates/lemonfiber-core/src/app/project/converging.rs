@@ -175,6 +175,25 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
     }
 }
 
+/// Whether `service` runs in a container lemonfiber labelled as created from another entry
+/// than the one the project as written gives it.
+pub(crate) async fn outdated(ctx: &Ctx, service: &str) -> bool {
+    let Some((_, mut wanted, _)) = written(ctx) else {
+        return false;
+    };
+    let Some(digest) = wanted.remove(service).map(|one| one.digest) else {
+        return false;
+    };
+    ctx.seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .unwrap_or_default()
+        .iter()
+        .filter(|container| container.service == service && running(container))
+        .any(|container| container.entry.as_ref().is_some_and(|held| *held != digest))
+}
+
 /// Whether `container` is up, or on its way there.
 pub(super) fn running(container: &Container) -> bool {
     matches!(

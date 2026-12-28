@@ -116,11 +116,11 @@ pub(super) async fn install(
     let stamp = ctx.stamp();
     let stack_manifest = writing::stack_manifest(ctx)?;
     let (mut would, named) = settled(&stack_manifest, held.installed(), &read, path, from, stamp);
-    let trusted = crate::plugin::first_party::EMBEDDED;
+    let trusted = crate::plugin::first_party::TRUSTED;
     let granting = super::granting::asked(ctx, &stack_manifest, held.installed(), &would, trusted);
     would.granted = super::granting::approved(&granting, Some(stamp));
     let mut after = beside(&held, &would, &named)?;
-    admitted(&would, held.installed(), &stack_manifest, trusted)?;
+    admitted(&would, held.installed(), &stack_manifest)?;
 
     // Where the writes land, asked for before the branch rather than inside it. What
     // a rehearsal has to state is where every change goes, and a path is a fact about
@@ -284,12 +284,12 @@ fn admitted(
     would: &Installed,
     others: &[Installed],
     stack: &lemonfiber_manifest::Manifest,
-    trusted: &[crate::plugin::first_party::FirstParty],
 ) -> Result<(), Box<Problem>> {
     super::colliding::apart(would, others)?;
     super::forming::declared(would, stack)?;
-    super::pinning::as_trusted(would, trusted)?;
-    super::granting::aimed(would, trusted)
+    let pinned = crate::plugin::first_party::EMBEDDED;
+    super::pinning::as_trusted(would, pinned)?;
+    super::granting::aimed(would, pinned)
 }
 
 /// What a recorded install of `would` takes up once it holds: its runs placed and owed, its

@@ -1,14 +1,18 @@
 //! The capture taken before anything moves.
 
-use super::{asking, behind, came_to, ctx, reported, Coming, Kept, Machine, CURATOR_BEHIND};
+use super::{
+    asking, behind, came_to, ctx, reported, running, Coming, Kept, Machine, CURATOR_BEHIND,
+};
 use lemonfiber_core::app::{dispatch, Waiting};
 use lemonfiber_core::config::{Reaching, REACH_REGISTRY_KEY};
 use lemonfiber_core::ports::process::Failure as RunFailure;
 use lemonfiber_core::update::{Ending, Reversal, State};
 
+/// The curator's service moves and its move onto its plugin, on offer since it runs here,
+/// is not taken: nothing answers its proofs, so the run did a part of what it was asked.
 #[tokio::test]
 async fn a_confirmed_run_captures_before_anything_opens_its_state_on_the_new_image() {
-    let machine = Machine::coming(Coming::Answering);
+    let machine = running(Machine::coming(Coming::Answering), &["sonarr"]);
     let archive = Kept::writing(true);
     let context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
 
@@ -25,7 +29,7 @@ async fn a_confirmed_run_captures_before_anything_opens_its_state_on_the_new_ima
     assert_eq!(
         read,
         Some((
-            State::Updated,
+            State::Partial,
             true,
             Some((Ending::Updated, Reversal::Restore)),
             None
@@ -33,12 +37,12 @@ async fn a_confirmed_run_captures_before_anything_opens_its_state_on_the_new_ima
     );
     assert_eq!(archive.written(), 1);
     assert_eq!(machine.started(), vec!["sonarr".to_owned()]);
-    // The capture took the whole stack down, so the run puts it back — everything it
-    // did not move is on the version it was already running.
+    // The capture took the whole stack down, so the run puts back what ran.
     assert!(
-        machine
-            .last()
-            .ends_with(&["--detach".to_owned(), "--no-recreate".to_owned()]),
+        machine.last().contains(&"--no-recreate".to_owned())
+            && machine
+                .last()
+                .ends_with(&["--".to_owned(), "sonarr".to_owned()]),
         "the stack was left down: {:?}",
         machine.last()
     );
@@ -81,12 +85,16 @@ async fn a_fetch_that_fails_still_lets_the_run_take_its_steps() {
         program: "docker".to_owned(),
         reason: "the registry did not answer".to_owned(),
     }));
+    let machine = running(machine, &["sonarr"]);
     let archive = Kept::writing(true);
     let context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
 
     let report = reported(dispatch(asking(true, Waiting::Never), &context).await);
 
-    assert!(report.is_some_and(|report| report.state == State::Updated));
+    assert_eq!(
+        report.and_then(|report| came_to(&report.applied, "sonarr")),
+        Some((Ending::Updated, Reversal::Restore))
+    );
     assert_eq!(machine.started(), vec!["sonarr".to_owned()]);
 }
 
@@ -126,13 +134,40 @@ async fn a_capture_that_will_not_write_stops_the_run_before_anything_moves() {
     );
 }
 
-/// The capture is refused while anything might be writing, so the stack is stopped
-/// before it is attempted — which means a capture that will not write leaves every
-/// service down. That is not a thing the backup's own words would ever mention, and
-/// it is the only part of this an operator has to act on straight away.
+/// A backup that is not made changes nothing: what was stopped for it is started again by
+/// name before the refusal, which says that everything runs and carries why.
 #[tokio::test]
-async fn a_capture_that_will_not_write_says_the_stack_was_left_down() {
-    let machine = Machine::coming(Coming::Answering);
+async fn a_backup_that_is_not_made_leaves_everything_running_as_before() {
+    let machine = running(Machine::coming(Coming::Answering), &["sonarr"]);
+    let archive = Kept::writing(false);
+    let context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
+
+    let refused = dispatch(asking(true, Waiting::Never), &context).await;
+
+    let problem = refused.err();
+    assert_eq!(
+        problem.as_ref().map(|one| one.code.to_string()).as_deref(),
+        Some("UPDATE-6"),
+        "{problem:?}"
+    );
+    assert!(problem
+        .as_ref()
+        .is_some_and(|one| one.summary.contains("runs as before") && one.cause.is_some()));
+    assert_eq!(machine.started(), vec!["sonarr".to_owned()]);
+    assert!(
+        machine.last().contains(&"--no-recreate".to_owned()),
+        "{:?}",
+        machine.last()
+    );
+}
+
+/// Only where that start fails too does the refusal name what is down and what starts it.
+#[tokio::test]
+async fn a_backup_that_is_not_made_names_what_would_not_start_again() {
+    let machine = Machine::coming(Coming::Answering).refusing(Err(RunFailure::NotFound {
+        program: "docker".to_owned(),
+    }));
+    let machine = running(machine, &["sonarr"]);
     let archive = Kept::writing(false);
     let context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
 
@@ -142,27 +177,16 @@ async fn a_capture_that_will_not_write_says_the_stack_was_left_down() {
     assert_eq!(
         problem.as_ref().map(|one| one.code.to_string()).as_deref(),
         Some("UPDATE-4"),
-        "the operator was told the capture failed and not that the stack is down"
+        "{problem:?}"
     );
-    let remedies: Vec<String> = problem
-        .as_ref()
-        .map(|one| {
-            one.remedies
+    assert!(problem.as_ref().is_some_and(|one| {
+        one.summary.ends_with(": sonarr")
+            && one.cause.is_some()
+            && one
+                .remedies
                 .iter()
-                .filter_map(|remedy| remedy.detail.clone())
-                .collect()
-        })
-        .unwrap_or_default();
-    assert!(
-        remedies
-            .iter()
-            .any(|detail| detail.contains("lemonfiber up")),
-        "nothing offered to bring the stack back up: {remedies:?}"
-    );
-    assert!(
-        problem.and_then(|one| one.cause).is_some(),
-        "what stopped the capture was replaced rather than carried"
-    );
+                .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber up"))
+    }));
 }
 
 /// A run where every step succeeded and the stack would not come back afterwards.
@@ -177,6 +201,7 @@ async fn a_stack_that_will_not_come_back_does_not_undo_the_update_it_reports() {
         Machine::coming(Coming::Answering).refusing_to_bring_it_back(Err(RunFailure::NotFound {
             program: "docker".to_owned(),
         }));
+    let machine = running(machine, &["sonarr"]);
     let archive = Kept::writing(true);
     let context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
 
@@ -232,4 +257,30 @@ async fn a_stack_that_will_not_come_down_is_never_captured_and_never_moved() {
         "a stack that never stopped was captured"
     );
     assert!(machine.started().is_empty(), "a service was moved anyway");
+}
+
+/// A stack that was stopped stays stopped: the service that moved runs for as long as it
+/// takes to prove it, is stopped again and named, and nothing else is ever started.
+#[tokio::test]
+async fn a_stopped_stack_is_updated_and_left_stopped() {
+    let machine = Machine::coming(Coming::Answering);
+    let archive = Kept::writing(true);
+    let context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
+
+    let report = reported(dispatch(asking(true, Waiting::Never), &context).await);
+
+    assert_eq!(
+        report.map(|report| (report.state, report.left_stopped, report.halted)),
+        Some((State::Updated, vec!["sonarr".to_owned()], None))
+    );
+    assert!(machine.started().is_empty(), "{:?}", machine.asked());
+    assert!(
+        machine
+            .asked()
+            .iter()
+            .filter(|argv| argv.iter().any(|word| word == "up"))
+            .all(|argv| argv.ends_with(&["--".to_owned(), "sonarr".to_owned()])),
+        "{:?}",
+        machine.asked()
+    );
 }

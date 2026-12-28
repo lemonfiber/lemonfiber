@@ -248,7 +248,7 @@ pub(crate) fn moved_credential(ctx: &Ctx, service: &str) -> Option<String> {
     let installed = crate::project::moving(
         register.installed(),
         service,
-        crate::plugin::first_party::EMBEDDED,
+        crate::plugin::first_party::TRUSTED,
     )?;
     let secret = installed
         .services

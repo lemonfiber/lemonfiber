@@ -9878,6 +9878,28 @@
         ],
         "type": "object"
       },
+      "LeftOver": {
+        "description": "A container the engine holds for the project of a service neither the project nor the\noperator's overlay declares.",
+        "properties": {
+          "cut_off": {
+            "description": "Whether a start takes away the network it runs on, because a network of the project\nneeds its addresses.",
+            "type": "boolean"
+          },
+          "remove": {
+            "description": "The command that removes it.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service the engine reports it under.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "remove"
+        ],
+        "type": "object"
+      },
       "Letting": {
         "description": "One completed download, what letting it go would cost, and what became of it.",
         "properties": {
@@ -10072,7 +10094,7 @@
             ]
           },
           "guards": {
-            "description": "Each of lemonfiber's own guards this act moved onto its plugin, or on a rehearsal\nwould move, for good and with no yes of its own; one it could not move stays on\noffer and says why.",
+            "description": "Each of lemonfiber's own guards this act moved onto its plugin or brought to this\nrelease's copy of it, or on a rehearsal would, for good and with no yes of its own; one it could not move stays on\noffer and says why.",
             "items": {
               "$ref": "#/components/schemas/StackMoveTaken"
             },
@@ -10092,8 +10114,15 @@
             },
             "type": "array"
           },
+          "left_over": {
+            "description": "Each container of the project whose service neither the project nor the operator's\noverlay declares, which lemonfiber leaves alone. Empty for every action but a start.",
+            "items": {
+              "$ref": "#/components/schemas/LeftOver"
+            },
+            "type": "array"
+          },
           "moves": {
-            "description": "Each part this release installs as a plugin that the stack still runs as its own\nservice: a move in place on offer, named by every start and taken by none.",
+            "description": "Each part this release installs as a plugin that the stack still runs as its own\nservice, a move in place on offer, and each plugin installed at another copy than\nthis release's, an update of it on offer: named by every start and taken by none.",
             "items": {
               "$ref": "#/components/schemas/MoveOffered"
             },
@@ -10119,6 +10148,13 @@
               "string",
               "null"
             ]
+          },
+          "outside_fence": {
+            "description": "Each running service the project places behind a fence that this act left running\noutside it, since it does not reach the service or holds it back. Empty for every\naction but a start and a restart, and on a rehearsal.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "passing": {
             "description": "Why the pass service is left out of the project a start writes, where the stream\nguard is filled and it is. Absent for every other action.",
@@ -10270,6 +10306,13 @@
               }
             ],
             "description": "The operator's overlay and every service it changes, where there is one: merged\nover the project this run starts, and held to nothing lemonfiber vets."
+          },
+          "unwatched": {
+            "description": "What it means for the household that this start takes the pass service's container\naway, or on a rehearsal would, because the project no longer runs one: in words, with\nwhy. Absent for every other action.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "waiting": {
             "description": "Each service a start holds back until the operator gives what it needs to start, and\neach held back with one, with everything it waits for and never a value: neither\nstarted nor waited on, and not among the services. Empty for every other action.",
@@ -11971,12 +12014,19 @@
         ]
       },
       "MoveOffered": {
-        "description": "A move in place the bundle offers: the plugin and the stack's own service of its id it\nwould take the place of.",
+        "description": "What an update of the stack brings to the copy this build pins: a part taking the place\nof the stack's own service of its id, or, where [`Self::from`] says so, a plugin\ninstalled at another copy.",
         "properties": {
           "approvals": {
             "description": "Every approval its install's reading lists, each given apart from the offer, where\nan update read its install.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "changes": {
+            "description": "Each service the update moves to another version of what it runs, with what taking\nthat step means, where an update read it.",
+            "items": {
+              "$ref": "#/components/schemas/UpdateChange"
             },
             "type": "array"
           },
@@ -11987,13 +12037,27 @@
               "null"
             ]
           },
+          "from": {
+            "description": "The version installed, where the plugin is installed at another copy than the one\nthis build pins and is updated rather than moved in place.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "plugin": {
             "description": "The plugin the bundle installs.",
             "type": "string"
           },
           "service": {
-            "description": "The stack's own service it would take the place of, under the same container name,\nconfiguration directory, data and names.",
+            "description": "The stack's own service it would take the place of, under the same container name,\nconfiguration directory, data and names; for a plugin installed already, its first\nservice.",
             "type": "string"
+          },
+          "shipped_in": {
+            "description": "The lemonfiber release the installed copy came with, where one pinned it.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "taking": {
             "description": "Every service its install has take a privileged shape, with what the shape gives,\nwhere an update read its install.",
@@ -12001,6 +12065,13 @@
               "$ref": "#/components/schemas/PluginTaking"
             },
             "type": "array"
+          },
+          "withdrawn": {
+            "description": "Why the installed copy is not trusted any more, where it was withdrawn: it is handed\nno credential until it is updated.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -23612,6 +23683,13 @@
       "StackMoveTaken": {
         "description": "A move in place this run took, or tried to take and could not.",
         "properties": {
+          "from": {
+            "description": "The version it was installed at, where it is updated to this build's copy rather than\nmoved in place.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "plugin": {
             "description": "The plugin the bundle installs.",
             "type": "string"
@@ -23621,7 +23699,7 @@
             "type": "string"
           },
           "taken": {
-            "description": "Whether the plugin now runs in the service's place.",
+            "description": "Whether the plugin now runs in the service's place, at this build's copy.",
             "type": "boolean"
           },
           "why": {
@@ -23826,7 +23904,7 @@
             "type": "boolean"
           },
           "guards": {
-            "description": "Each of lemonfiber's own guards this run moved onto its plugin, or would move once\nconfirmed, for good and with no yes of its own; one it could not move stays on\noffer and says why.",
+            "description": "Each of lemonfiber's own guards this run moved onto its plugin or brought to this\nrelease's copy of it, or would once confirmed, for good and with no yes of its own; one it could not move stays on\noffer and says why.",
             "items": {
               "$ref": "#/components/schemas/StackMoveTaken"
             },
@@ -23853,15 +23931,22 @@
             },
             "type": "array"
           },
+          "left_stopped": {
+            "description": "Each service the run had to start and stopped again, since it did not run before.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "moved": {
-            "description": "Each move in place this run took, or tried to take and could not, with why.",
+            "description": "Each move in place and each update of a plugin this run took, or tried to take and\ncould not, with why.",
             "items": {
               "$ref": "#/components/schemas/StackMoveTaken"
             },
             "type": "array"
           },
           "moves": {
-            "description": "Each part this release installs as a plugin that the stack still runs as its own\nservice after this run: a move in place on offer, which a confirmed update takes.",
+            "description": "Each part this release installs as a plugin that the stack still runs as its own\nservice after this run, a move in place on offer, and each plugin still installed at\nanother copy than this release's, an update of it on offer: a confirmed update takes\nboth.",
             "items": {
               "$ref": "#/components/schemas/MoveOffered"
             },
@@ -27481,12 +27566,12 @@
         "oneOf": [
           {
             "const": "current",
-            "description": "Every service is standing on the version pinned for it.",
+            "description": "Every service is standing on the version pinned for it, and no plugin has an update\nor a move on offer.",
             "type": "string"
           },
           {
             "const": "updates-available",
-            "description": "Newer versions are pinned than what is running, and nothing has been applied.",
+            "description": "Newer versions are pinned than what is running, of a service or a plugin, and\nnothing has been applied.",
             "type": "string"
           },
           {
@@ -27496,12 +27581,12 @@
           },
           {
             "const": "partial",
-            "description": "Some were updated and one was not; the run stopped there.",
+            "description": "Some were updated and one was not; a service that was not stopped the run there.",
             "type": "string"
           },
           {
             "const": "failed",
-            "description": "Nothing was updated, and the run stopped where it did.",
+            "description": "Nothing was updated of what was asked for.",
             "type": "string"
           }
         ]

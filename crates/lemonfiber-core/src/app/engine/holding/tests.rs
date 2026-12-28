@@ -99,3 +99,47 @@ fn a_start_lemonfiber_chose_passes_the_gate_once_it_leaves_out_what_is_held_and_
         Some(crate::error::codes::stack::SERVICE_WAITING)
     );
 }
+
+/// What lemonfiber writes beside a running service stays with it, though it did not run
+/// before: the egress it reaches out through, the fence it runs inside and the pass service
+/// it asks. What is beside one that did not run is not among them.
+#[test]
+fn what_is_written_beside_a_running_service_belongs_with_it() {
+    let out = |service: &str| {
+        (
+            service.to_owned(),
+            crate::ports::service::RouteOut {
+                proxy: Some(crate::egress::proxy(&crate::egress::of(service))),
+                ..crate::ports::service::RouteOut::default()
+            },
+        )
+    };
+    let on = |network: &str| {
+        crate::topology::Placed::On(std::collections::BTreeMap::from([(
+            network.to_owned(),
+            None,
+        )]))
+    };
+    let project = crate::project::Project {
+        text: "services:\n  seerr: {}\n  seerr-egress: {}\n  lookup: {}\n  lookup-egress: {}\n  \
+               door: { network_mode: \"service:door-fence\" }\n  door-fence: {}\n  pass: {}\n"
+            .to_owned(),
+        topology: crate::topology::Topology {
+            placed: std::collections::BTreeMap::from([
+                ("pass".to_owned(), on("pass__door")),
+                ("door-fence".to_owned(), on("pass__door")),
+                ("seerr".to_owned(), on("own__seerr")),
+            ]),
+            ..crate::topology::Topology::default()
+        },
+        routes_out: std::collections::BTreeMap::from([out("seerr"), out("lookup")]),
+        ..holding_back()
+    };
+    let with = |seeds: &[&str]| -> Vec<String> {
+        let seeds: Vec<String> = seeds.iter().map(|one| (*one).to_owned()).collect();
+        super::with_beside(&project, &seeds).into_iter().collect()
+    };
+
+    assert_eq!(with(&["seerr"]), ["seerr", "seerr-egress"]);
+    assert_eq!(with(&["door"]), ["door", "door-fence", "pass"]);
+}

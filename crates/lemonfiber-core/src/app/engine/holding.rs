@@ -2,6 +2,8 @@
 //! them, because a proof owed them did not hold, or until the operator gives what they
 //! need to start, and what a start lemonfiber chose itself leaves out because of it.
 
+use std::collections::BTreeSet;
+
 use super::gate::Hold;
 use super::{egressed, fenced, starts};
 use crate::app::Ctx;
@@ -120,6 +122,64 @@ pub(crate) fn held_now(
 ) -> impl Fn(&str) -> bool {
     let project = written_now(ctx, manifest);
     move |service: &str| held(&project, service)
+}
+
+/// Every service the project written now from `manifest` declares.
+pub(crate) fn declaring(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Vec<String> {
+    crate::project::document::declared(&written_now(ctx, manifest).text)
+}
+
+/// `ran`, the services running before an update, with every service that belongs with them in
+/// the project written now from `manifest`: each other service of a plugin one of them is of,
+/// each the engine starts with any of these, and what lemonfiber writes beside any of them.
+pub(crate) fn belonging(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    ran: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    let register = crate::app::plugins::read_or_empty(ctx);
+    let theirs = register
+        .installed()
+        .iter()
+        .filter(|one| {
+            one.services
+                .iter()
+                .any(|placed| ran.contains(&placed.service))
+        })
+        .flat_map(|one| &one.services)
+        .map(|placed| placed.service.clone());
+    let seeds: Vec<String> = ran.iter().cloned().chain(theirs).collect();
+    with_beside(&written_now(ctx, manifest), &seeds)
+}
+
+/// `seeds` with each service of `project` the engine starts with one of them, the egress
+/// written beside each of these, and the pass service where one of them asks it.
+fn with_beside(project: &Project, seeds: &[String]) -> BTreeSet<String> {
+    let mut kept = crate::project::document::started_with(&project.text, seeds);
+    let started: Vec<String> = kept.iter().cloned().collect();
+    kept.extend(project.egresses_of(&started));
+    if !project
+        .topology
+        .beside(crate::pass::SERVICE)
+        .is_disjoint(&kept)
+    {
+        kept.insert(crate::pass::SERVICE.to_owned());
+    }
+    kept
+}
+
+/// Each of `ran`, the services running before the stack was stopped, that a start brings back
+/// by name: one the project written now from `manifest` declares and does not hold back.
+pub(crate) fn returning(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    ran: impl IntoIterator<Item = String>,
+) -> Vec<String> {
+    let project = written_now(ctx, manifest);
+    let declared = crate::project::document::declared(&project.text);
+    ran.into_iter()
+        .filter(|service| declared.contains(service) && !held(&project, service))
+        .collect()
 }
 
 #[cfg(test)]
