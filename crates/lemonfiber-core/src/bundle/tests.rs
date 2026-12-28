@@ -40,6 +40,7 @@ fn terms(revealed: &[&str], filenames: Filenames) -> Terms {
         window: "the last 200 lines of each service".to_owned(),
         filenames,
         revealed: revealed.iter().map(|field| (*field).to_owned()).collect(),
+        ..Terms::default()
     }
 }
 
@@ -547,4 +548,11 @@ fn an_integration_key_quoted_in_a_log_line_is_replaced() {
     let said = prose(&line, &marks(salt()), &Terms::default());
     assert!(!said.contains(secret.as_str()), "{said}");
     assert!(!said.contains(&"a7".repeat(32)), "{said}");
+}
+
+#[test]
+fn the_first_page_says_what_was_not_replaced_before_it_lists_what_it_holds() {
+    let page = Contents::default().manifest();
+    let (told, listed) = (page.find(super::UNREPLACED), page.find("Holds:"));
+    assert!(told.is_some() && told < listed, "{page}");
 }

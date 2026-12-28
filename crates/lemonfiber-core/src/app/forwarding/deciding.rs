@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::condition::Fault;
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 
@@ -13,7 +13,7 @@ use super::{CHECK, FIELD, OPERATION, RESOURCE};
 const NO_PORT: &str = "none";
 
 /// The kind a port that was not passed is raised as.
-const NOT_PASSED: &str = "vpn.port-not-passed";
+pub(crate) const NOT_PASSED: &str = "vpn.port-not-passed";
 
 /// Which pass this is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -181,7 +181,8 @@ impl Pass {
                 ),
                 "peers cannot open connections to a client on another port than the one \
                  forwarded, so it seeds only to peers it reaches itself",
-                "Run lemonfiber doctor to see why the client would not take it",
+                Remedy::new("See why the client would not take it")
+                    .with_detail("lemonfiber doctor"),
             )
             .caused_by(CHECK)
         })

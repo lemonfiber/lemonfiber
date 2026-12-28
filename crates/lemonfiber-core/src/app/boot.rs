@@ -29,7 +29,7 @@ use std::time::Duration;
 use crate::alert::{Alert, Moment};
 use crate::condition::{Condition, Fault};
 use crate::doctor::{Category, Narrowing, Verdict};
-use crate::error::{Problem, Severity};
+use crate::error::{Problem, Remedy, Severity};
 use crate::model::{BootOutcome, BootTunnel, LifecycleReport};
 use crate::ports::machine::Power;
 use crate::stack::closure::Plan;
@@ -46,7 +46,7 @@ use super::Ctx;
 pub const CHECK: &str = "boot.start";
 
 /// The kind of event it is, shared by every instance of it.
-const KIND: &str = "boot.failed";
+pub(crate) const KIND: &str = "boot.failed";
 
 /// What a boot run is called in the report it produces.
 ///
@@ -399,8 +399,9 @@ fn raised(ctx: &Ctx, said: &str, means: &str) {
         Severity::Warning,
         said,
         means,
-        "Run lemonfiber up to bring it back, then lemonfiber doctor to see what stopped it",
-    );
+        Remedy::new("Bring it back").with_detail("lemonfiber up"),
+    )
+    .or_else(Remedy::new("See what stopped it").with_detail("lemonfiber doctor"));
     observed(ctx, Some(&fault));
 }
 

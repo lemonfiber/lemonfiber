@@ -279,6 +279,7 @@ fn holding(missing: Vec<String>, revealed: Vec<String>) -> Contents {
             window: "the last 200 lines of each service".to_owned(),
             filenames: lemonfiber_core::bundle::Filenames::Replaced,
             revealed,
+            ..Terms::default()
         },
     }
 }
@@ -309,6 +310,7 @@ fn a_bundle_that_does_not_exist_yet_says_what_it_would_hold() {
         "a description that does not say where the file would land is half an answer: {said}"
     );
     assert!(said.contains("Nothing has been written."), "{said}");
+    assert!(said.contains(lemonfiber_core::bundle::UNREPLACED), "{said}");
 }
 
 #[test]
@@ -344,6 +346,7 @@ fn a_bundle_that_exists_says_where_it_is_and_that_it_has_gone_nowhere() {
     );
     assert!(said.contains("diagnosis.txt"), "{said}");
     assert!(said.contains("Nothing has left this machine."), "{said}");
+    assert!(said.contains(lemonfiber_core::bundle::UNREPLACED), "{said}");
 }
 
 #[test]

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::alert::Notification;
+use crate::alert::{Notification, Outside};
 use crate::app::Ctx;
 use crate::config::paths::{NOTIFY_BACKENDS, NOTIFY_SECRETS};
 use crate::config::store::Failure;
@@ -86,7 +86,7 @@ pub(crate) struct Owed {
     /// What kind of alert it carries.
     pub kind: Notification,
     /// What it says.
-    pub summary: String,
+    pub summary: Outside,
     /// Whether it matters enough to be loud.
     pub urgent: bool,
     /// When the alert was raised, in seconds since the Unix epoch.

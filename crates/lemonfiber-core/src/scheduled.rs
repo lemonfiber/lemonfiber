@@ -168,18 +168,7 @@ pub(crate) fn timeless(scheduled: &Scheduled) -> Problem {
 
 /// The condition `problem` raises, carrying `exit`.
 pub(crate) fn fault(problem: &Problem, exit: Option<i32>) -> Fault {
-    let mut fault = Fault::new(
-        problem.code.as_str(),
-        problem.severity,
-        &problem.summary,
-        &problem.meaning,
-        problem
-            .remedies
-            .first()
-            .map_or("", |remedy| remedy.action.as_str()),
-    );
-    fault.exit = exit;
-    fault
+    Fault::of(problem).exited(exit)
 }
 
 impl crate::app::Outcome {

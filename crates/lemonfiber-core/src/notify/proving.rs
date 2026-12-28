@@ -3,7 +3,7 @@
 use super::backends::{self, Backend, Kept};
 use super::configuring::{no_such, nowhere, read_failure};
 use super::sending::{self, Message};
-use crate::alert::Notification;
+use crate::alert::{Notification, Outside};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::{BackendProof, DeliveryOutcome, NotifyReport};
@@ -49,7 +49,7 @@ async fn proved(ctx: &Ctx, backend: &Backend) -> BackendProof {
     let now = super::now(ctx);
     let message = Message {
         kind: Notification::Completion,
-        summary: TEST.to_owned(),
+        summary: Outside::written(TEST),
         urgent: false,
         at: now,
     };
