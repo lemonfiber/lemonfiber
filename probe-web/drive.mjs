@@ -50,12 +50,12 @@ await phase("wizard", async () => {
     const h = (await page.locator("h2").first().innerText({ timeout: 20000 })).trim(); say("step", h);
     await shot(page, `wizard-${h.replaceAll(/\W+/g, "-")}`);
     if (h === "Setup written") break;
-    if (h === "Download services") { await page.getByRole("switch", { name: "Usenet" }).click(); await page.getByRole("switch", { name: "Torrents" }).click(); }
-    if (h === "The tunnel") { await page.getByRole("radio", { name: "Go without" }).click(); await page.getByRole("switch", { name: "I understand" }).click(); }
+    if (h === "Download services") { await page.getByRole("button", { name: "Usenet" }).click(); await page.getByRole("button", { name: "Torrents" }).click(); }
+    if (h === "The tunnel") { await page.getByRole("radio", { name: "Go without" }).click(); await page.getByRole("button", { name: "I understand" }).click(); }
     if (h === "Data folder") await page.getByLabel("Folder path").fill(DATA);
     if (h === "Service user") { await page.getByLabel("User number").fill(String(process.getuid())); await page.getByLabel("Group number").fill(String(process.getgid())); }
     if (h === "Household") await page.getByRole("radio", { name: "Others too" }).click();
-    if (h === "Starting up") await page.getByRole("switch").click();
+    if (h === "Starting up") await page.getByRole("button", { name: "Start on boot" }).click();
     if (h === "Review") await press(page, "Write setup");
     else if (h === "Indexer" || h === "Usenet provider") await press(page, "None yet");
     else await press(page, "Continue");
@@ -86,4 +86,34 @@ async function tour(label) {
   });
 }
 await tour("before");
+const docker = (...a) => { try { return execFileSync("docker", a, { encoding: "utf8" }); } catch (e) { return String(e.stderr ?? e); } };
+await phase("start from the overview", async () => {
+  await page.goto(AT); await page.waitForTimeout(6000);
+  await press(page, "Start your whole stack");
+  await page.getByRole("button", { name: "Yes, install", exact: true }).waitFor({ timeout: 120000 }); await shot(page, "overview-offer");
+  for (const b of await page.locator(".parts button").all()) await b.click();
+  await shot(page, "overview-approved");
+  await press(page, "Yes, install");
+  const until = Date.now() + 35 * 60000; let last = "";
+  while (Date.now() < until) {
+    await page.waitForTimeout(15000);
+    const now = await page.locator(".asked").first().innerText().catch(() => "");
+    if (now !== last) { last = now; say("records", now.slice(0, 500).replaceAll("\n", " / ")); }
+    if (/Finished|Refused|stopped short|Ended early|Lost track|forgotten/i.test(now)) break;
+  }
+  await shot(page, "overview-started");
+  say("containers", docker("ps", "-a", "--format", "{{.Names}} {{.Status}}"));
+});
+await phase("connect", async () => {
+  await page.goto(AT); await page.waitForTimeout(6000); await press(page, "Wire your programs to each other");
+  const until = Date.now() + 15 * 60000;
+  while (Date.now() < until) { await page.waitForTimeout(10000); if (/Finished|Refused|stopped short|Ended early|Lost track|forgotten/i.test(await page.locator(".asked").first().innerText())) break; }
+  await shot(page, "seeded");
+});
+await tour("after");
+await phase("invite", async () => {
+  say("invite", cli("invite", "ann", "--json"));
+  say("clients", cli("clients", "--json").slice(0, 600));
+  say("doctor", (cli("doctor") || "").slice(-3000));
+});
 await browser.close();
