@@ -83,8 +83,8 @@ pub(crate) async fn answered(ctx: &Ctx, action: MetricsAction) -> Result<Outcome
 }
 
 /// The pipeline's kept proof, where the stack declares an exporter to scrape.
-pub(super) fn proof(ctx: &Ctx) -> Option<crate::model::Proof> {
-    let targets = targets::of(ctx).ok()?;
+pub(super) async fn proof(ctx: &Ctx) -> Option<crate::model::Proof> {
+    let targets = targets::of(ctx).await.ok()?;
     if targets.scraped.is_empty() {
         return None;
     }
@@ -102,8 +102,8 @@ fn dashboards_at(ctx: &Ctx) -> Option<std::path::PathBuf> {
 /// # Errors
 ///
 /// Where the stack or the record of what is installed cannot be read.
-fn generated(ctx: &Ctx) -> Result<Vec<lemonfiber_ports::service::Dashboard>, Box<Problem>> {
-    let targets = targets::of(ctx)?;
+async fn generated(ctx: &Ctx) -> Result<Vec<lemonfiber_ports::service::Dashboard>, Box<Problem>> {
+    let targets = targets::of(ctx).await?;
     let counters = store::at(ctx)
         .as_deref()
         .map(store::counters)
@@ -120,7 +120,7 @@ fn generated(ctx: &Ctx) -> Result<Vec<lemonfiber_ports::service::Dashboard>, Box
 /// Where the stack or the record of what is installed cannot be read, or a dashboard's file
 /// cannot be written.
 async fn regenerated(ctx: &Ctx) -> Result<(), Box<Problem>> {
-    let generated = generated(ctx)?;
+    let generated = generated(ctx).await?;
     written(ctx, &generated, true)?;
     let _ = crate::seed::run::rerender(ctx).await;
     Ok(())
@@ -153,7 +153,7 @@ pub(crate) async fn rendering_seeded(
     renderer: &dyn lemonfiber_ports::service::Rendering,
     whole: bool,
 ) -> Result<lemonfiber_ports::service::Handed, String> {
-    let generated = generated(ctx).map_err(|problem| problem.summary)?;
+    let generated = generated(ctx).await.map_err(|problem| problem.summary)?;
     let _ = written(ctx, &generated, false);
     renderer::provisioned(ctx, renderer, &generated, whole).await
 }
@@ -170,7 +170,7 @@ async fn proved(ctx: &Ctx) -> Result<(), Box<Problem>> {
         return Ok(());
     };
     let report = report(ctx).await?;
-    let generated = generated(ctx)?;
+    let generated = generated(ctx).await?;
     let empty = proving::empty_panels(
         &reading::Kept {
             store: Some(store.clone()),
@@ -239,7 +239,7 @@ async fn rested(last: Option<tokio::time::Instant>) {
 /// read appended to its day's file, why each that failed did kept, and every day older than
 /// the days kept deleted.
 async fn woken(ctx: &Ctx, kept: Option<&Path>, open: &mut store::Open) {
-    let targets = targets::of(ctx).unwrap_or_default();
+    let targets = targets::of(ctx).await.unwrap_or_default();
     let at = ctx.seams.clock.now();
     let now = Instant::of(at);
     let at_ms = milliseconds(at);
@@ -288,7 +288,7 @@ fn milliseconds(at: std::time::SystemTime) -> i64 {
 ///
 /// Where the stack or the record of what is installed cannot be read.
 async fn report(ctx: &Ctx) -> Result<MetricsReport, Box<Problem>> {
-    let targets = targets::of(ctx)?;
+    let targets = targets::of(ctx).await?;
     let store = store::at(ctx);
     let now = ctx.stamp();
     let today = now.day().unwrap_or(ctx.today());

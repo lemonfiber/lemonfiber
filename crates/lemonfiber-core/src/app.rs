@@ -65,6 +65,7 @@ pub(crate) mod gating;
 pub(crate) mod handoff;
 pub(crate) mod healing;
 pub(crate) mod held;
+pub(crate) mod here;
 pub(crate) mod history;
 pub(crate) mod hosting;
 mod household_commands;

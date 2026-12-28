@@ -26,6 +26,7 @@ mod provisioning;
 mod querying;
 mod rendered;
 mod storing;
+mod unstarted;
 
 /// The exporter of Sonarr's queue, answering.
 const SONARR: &str = "sonarr-exporter";
