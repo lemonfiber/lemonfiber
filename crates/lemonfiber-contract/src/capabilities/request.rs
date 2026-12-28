@@ -322,6 +322,8 @@ crate::contract! {
             fn approves_own(str id: &str, value may: bool) -> () where asks = Asked { id: member(), may: false };
             /// Approve or turn down one waiting request.
             fn decide(value request: i64, value approve: bool) -> () where asks = Asked { request: NO_REQUEST, approve: false };
+            /// What one member may ask for, as taking their asking away would take it.
+            fn may_ask(str id: &str) -> Holding where since = 4, asks = Asked { id: member() };
             /// Take one member's asking away, and say what was taken.
             fn hold_requests(str id: &str) -> Holding where asks = Asked { id: member() };
             /// Give one member back what was taken.
