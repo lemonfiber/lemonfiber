@@ -121,10 +121,10 @@ pub(crate) async fn answering(
 /// What [`super::lifecycle`] returns, but for the stack being held.
 pub(crate) async fn within(
     ctx: &Ctx,
-    _claim: &super::Claim,
+    claim: &super::Claim,
     action: &Action,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    worked(ctx, &[], action, None, &[], false).await
+    worked(ctx, claim, &[], action, None, &[], false).await
 }
 
 /// Put the offer a restart of `services` answers on its report, refusing an answered one
