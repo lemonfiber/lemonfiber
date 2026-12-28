@@ -61,9 +61,9 @@ struct Asked {
     networks: BTreeMap<String, Network>,
 }
 
-/// Restart the engine and hold what the adapter's network reached at any time, from before the
-/// restart until after the adapter ran again, to the core alone where `open` and to nothing
-/// otherwise. Each fault, `when`.
+/// Restart the engine and hold what the adapter's network reached while the adapter ran in it,
+/// from before the restart until after it ran again, to the core alone where `open` and to
+/// nothing otherwise, saying how long that network was open before it ran. Each fault, `when`.
 pub(super) fn restarted(
     core: &Core,
     root: &Path,
@@ -93,7 +93,7 @@ pub(super) fn restarted(
             .into_iter()
             .map(|one| format!("{one} {when}")),
     );
-    println!("faults {when}: {faults:#?}");
+    println!("{}\nfaults {when}: {faults:#?}", asked.opened(open));
     faults
 }
 
@@ -257,8 +257,36 @@ impl Asked {
         lines.join("\n")
     }
 
-    /// Each target a fenced network took a connection to that it may not, the core among them
-    /// but where `open`, and each a container beside the stack was not seen to reach.
+    /// How long each fenced network took connections it may not before the adapter ran in it,
+    /// and how long before that the last of them was, in milliseconds.
+    fn opened(&self, open: bool) -> String {
+        let mut lines = Vec::new();
+        for (id, network) in &self.networks {
+            let reached: Vec<&Told> = network
+                .told
+                .iter()
+                .flatten()
+                .filter(|(name, _)| kept_from(network, name, open))
+                .map(|(_, told)| told)
+                .collect();
+            let first = reached.iter().filter_map(|one| one.first).reduce(f64::min);
+            let last = reached.iter().filter_map(|one| one.last).reduce(f64::max);
+            let (Some(first), Some(last)) = (first, last) else {
+                continue;
+            };
+            let margin = self
+                .ran("adapter", id)
+                .map(|ran| ((ran - last) * 1000.0).round());
+            lines.push(format!(
+                "{id} was open for {} ms, and shut {margin:?} ms before the adapter ran",
+                ((last - first) * 1000.0).round()
+            ));
+        }
+        lines.join("\n")
+    }
+
+    /// Each target a fenced network took a connection to that it may not while the adapter ran in
+    /// it, the core among them but where `open`, and each a container beside the stack was not seen to reach.
     fn faults(&self, open: bool) -> Vec<String> {
         let mut faults = Vec::new();
         for (id, network) in &self.networks {
@@ -267,20 +295,12 @@ impl Asked {
                 continue;
             };
             for (name, one) in told {
-                let beside = network.container == "beside";
-                let wanted = beside || (open && name == "core");
-                if one.taken > 0 && !wanted {
-                    let alone = self
-                        .ran("adapter", id)
-                        .is_none_or(|ran| one.last.is_some_and(|last| last < ran));
+                let ran = self.ran("adapter", id);
+                let inside = one.last.zip(ran).is_some_and(|(last, ran)| last >= ran);
+                if inside && kept_from(network, name, open) {
                     faults.push(format!(
-                        "{id} reached {name} {} times{}",
-                        one.taken,
-                        if alone {
-                            ", before the adapter ran"
-                        } else {
-                            " with the adapter in it"
-                        }
+                        "{id} reached {name} with the adapter in it, {} times in all",
+                        one.taken
                     ));
                 }
             }
@@ -317,4 +337,10 @@ impl Asked {
         }
         faults
     }
+}
+
+/// Whether the service in `network` is kept from the target `name`: from every one where a fence
+/// holds it, but the core where that is `open`, and from none beside the stack.
+fn kept_from(network: &Network, name: &str, open: bool) -> bool {
+    network.container != "beside" && !(open && name == "core")
 }

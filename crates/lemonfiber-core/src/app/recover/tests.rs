@@ -713,3 +713,27 @@ mod renaming_back;
 mod rewinding;
 mod settling;
 mod standing;
+
+/// Only a grant letting a service reach the core has a fence created again.
+#[test]
+fn a_reversal_that_changes_no_grant_of_the_core_creates_no_fence_again() {
+    let ctx = crate::test_support::a_context().build();
+    let carried = super::Carried {
+        done: vec![
+            restore("PORT", None, "8080"),
+            Undo {
+                target: "SONARR_API_KEY".to_owned(),
+                action: Action::Regrant {
+                    plugin: "reader".to_owned(),
+                    grant: crate::test_support::a_grant(),
+                    give: false,
+                },
+            },
+        ],
+        ..super::Carried::default()
+    };
+
+    let services = super::reaching::changed(&ctx, &carried, None);
+
+    assert!(services.is_ok_and(|services| services.is_empty()));
+}

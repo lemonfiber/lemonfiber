@@ -91,3 +91,11 @@ fn a_reason_is_said_as_a_sentence() {
     assert_eq!(sentence("what runs"), "What runs");
     assert_eq!(sentence(""), "");
 }
+
+#[test]
+fn a_fence_that_was_not_opened_again_is_said_with_why() {
+    let said = super::super::still_closed("charts", Some("the engine is away".to_owned()));
+
+    assert!(said.is_some_and(|one| one.target == "charts" && one.because == "the engine is away"));
+    assert!(super::super::still_closed("charts", None).is_none());
+}

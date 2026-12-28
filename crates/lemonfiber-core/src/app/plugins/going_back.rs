@@ -130,10 +130,7 @@ async fn put_back(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> 
             let closed = reached.and_then(|core| core.closed);
             let mut undone = reported(&judged, update, false);
             undone.noted.extend(said);
-            undone.noted.extend(closed.map(|because| Noted {
-                target: would.plugin.clone(),
-                because,
-            }));
+            undone.noted.extend(still_closed(&would.plugin, closed));
             Ok(undone)
         }
         Swapped::Back(shut) => {
@@ -141,6 +138,14 @@ async fn put_back(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> 
             Err(super::granting::keys::unkeyed(ctx, &judged.now, refused))
         }
     }
+}
+
+/// What is said of `plugin`, whose fence was not opened again for the reason `closed` says.
+fn still_closed(plugin: &str, closed: Option<String>) -> Option<Noted> {
+    Some(Noted {
+        target: plugin.to_owned(),
+        because: closed?,
+    })
 }
 
 /// What putting `judged` back came to, or would come to where `rehearsed`, `update` saying

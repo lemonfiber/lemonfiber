@@ -204,3 +204,12 @@ async fn an_event_handed_on_through_dispatch_names_the_service_it_came_from() {
     assert!(refused.is_err_and(|problem| problem.code == EVENTS_REFUSED));
     assert!(!format!("{:?}", telling(&key)).contains(&key));
 }
+
+/// A machine that keeps nothing holds no key to forget.
+#[test]
+fn a_machine_that_keeps_nothing_forgets_no_key() {
+    let ctx = crate::test_support::a_context().build();
+
+    assert_eq!(super::at(&ctx), None);
+    assert!(super::forgotten(&ctx, &["sonarr-adapter"]).is_ok());
+}

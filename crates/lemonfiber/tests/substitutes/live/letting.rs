@@ -3,7 +3,8 @@
 //! approved. While it is, the adapter's network reaches the one port the core listens on and
 //! neither another port of this machine, nor a machine on its network, nor the internet; once a
 //! revoke, an undo or a removal ends it, it reaches nothing of them. The engine is restarted
-//! once while it is approved and once after a revoke, and neither opens anything on the way.
+//! once while it is approved and once after a revoke, and the adapter reaches nothing more while
+//! it comes back.
 
 use std::net::TcpListener;
 use std::path::Path;

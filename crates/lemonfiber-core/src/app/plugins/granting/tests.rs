@@ -464,3 +464,16 @@ fn the_operators_credential_restarts_no_service_reading_a_secret() {
         vec!["reader", "reader-worker"]
     );
 }
+
+/// Letting a service reach the core starts that service again, and none the plugin does not
+/// bring.
+#[test]
+fn letting_a_service_reach_the_core_restarts_it_alone() {
+    use crate::test_support::letting::{a_renderer, letting, RENDERER_ADAPTER};
+
+    assert_eq!(
+        readers(&a_renderer(), &letting(RENDERER_ADAPTER, None)),
+        [RENDERER_ADAPTER]
+    );
+    assert!(readers(&a_renderer(), &letting("elsewhere", None)).is_empty());
+}

@@ -103,9 +103,9 @@ async fn read_now(ctx: &Ctx, offered: MoveOffered) -> Read {
         reaching = install.would.let_through();
         changes = was.map_or_else(Vec::new, |was| stepped(ctx, &was, &install.would));
     }
-    let (standing, approvals): (Vec<String>, Vec<String>) = asked.into_iter().partition(|one| {
-        before.contains(one) && reaching.iter().all(|asked| asked.approval != *one)
-    });
+    let (standing, approvals): (Vec<String>, Vec<String>) = asked
+        .into_iter()
+        .partition(|one| before.contains(one) && !crate::plugin::lets_through(&reaching, one));
     let interrupts = installs
         .as_ref()
         .map_or_else(|_| Vec::new(), |installs| interrupting(&offered, installs));

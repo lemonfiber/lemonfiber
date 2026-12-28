@@ -3,8 +3,9 @@
 
 use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
 
-use super::{egressed, Stack};
+use super::{egressed, let_reach, Stack};
 use crate::doctor::{Check, Verdict};
+use crate::test_support::letting::{a_renderer, a_renderer_let_through};
 use crate::test_support::{a_context, a_placed, an_installed};
 
 /// A plugin whose one service declares egress, with one feature it opens behind a switch.
@@ -59,4 +60,27 @@ async fn an_installed_service_declaring_egress_is_named_with_what_it_reaches() {
         );
     }
     assert_eq!(stacks.len(), 1, "the embedded stack parses");
+}
+
+/// A service the operator does not let reach the core is left to the check that names it.
+#[test]
+fn a_service_not_let_reach_the_core_is_not_looked_for_at_its_address() {
+    let ctx = a_context().build();
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        unreachable!("the embedded stack parses");
+    };
+    let waiting = Stack {
+        manifest: manifest.clone(),
+        installed: vec![a_renderer()],
+    };
+    let open = Stack {
+        manifest,
+        installed: vec![a_renderer_let_through()],
+    };
+
+    assert_eq!(let_reach(&ctx, &waiting), Vec::<String>::new());
+    assert_eq!(
+        let_reach(&ctx, &open),
+        crate::listener::reaching(&open.installed)
+    );
 }

@@ -141,3 +141,25 @@ fn a_plugin_still_installed_without_its_keys_is_said_unless_its_containers_came_
     let gone = told(false, Ok(Reversal::default())).unwrap_or_default();
     assert_eq!(gone.noted, Vec::new());
 }
+
+/// An install whose plugin cannot be read is not undone: which keys it holds is not known.
+#[test]
+fn an_install_whose_plugin_cannot_be_read_is_not_undone() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("undone-unread");
+    let env = scratch.join(".env");
+    let mut ctx = crate::test_support::a_context().holding(scratch).build();
+    ctx.settings.env_file = Some(env);
+    let record = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
+    assert!(std::fs::write(record, "{").is_ok());
+    let made = Change {
+        at: Instant::from_seconds(1),
+        operation: "plugin charts".to_owned(),
+        target: "config/charts".to_owned(),
+        kind: Kind::Made {
+            path: "config/charts".to_owned(),
+        },
+    };
+
+    let standing = super::leaving::Containers::Standing;
+    assert!(super::leaving::keyless(&ctx, &[&made], ("1", standing)).is_err());
+}

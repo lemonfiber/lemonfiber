@@ -1,5 +1,6 @@
 use super::{granting, Grant, Granting};
 use crate::instant::Instant;
+use crate::plugin::Installed;
 
 #[test]
 fn each_credential_that_would_cross_is_stated_with_how_it_is_approved() {
@@ -137,4 +138,18 @@ fn what_the_bundle_holds_to_reach_the_core_is_what_this_build_does() {
         .chain([(render::CAPABILITY, render::MAJOR)])
         .collect();
     assert_eq!(lemonfiber_bundle::REACHING_THE_CORE.to_vec(), ours);
+}
+
+#[test]
+fn only_the_approval_a_plugin_asks_for_lets_it_through() {
+    let reaching = crate::test_support::letting::a_renderer().let_through();
+    let asking = Installed {
+        granted: vec![crate::test_support::letting::letting("charts", None)],
+        ..crate::test_support::letting::a_renderer()
+    }
+    .let_through();
+
+    assert!(reaching.is_empty() && !super::lets_through(&reaching, "core@charts"));
+    assert!(super::lets_through(&asking, "core@charts"));
+    assert!(!super::lets_through(&asking, "core@other"));
 }
