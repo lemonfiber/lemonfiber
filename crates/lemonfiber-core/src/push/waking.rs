@@ -10,7 +10,7 @@ use base64::Engine as _;
 
 use super::run::{said_as, waiting_at, GONE, HELD_FOR, MOST_OWED, WAITED_FOR};
 use super::{sealing, vapid, Kept, Record, Said, Saying};
-use crate::alert::Alert;
+use crate::alert::{Alert, Named, Outside};
 use crate::app::Ctx;
 use crate::model::DeliveryOutcome;
 use crate::ports::http::{Method, Request};
@@ -31,6 +31,7 @@ impl Waking {
             return;
         };
         let browsers = crate::settings::browser_push(ctx);
+        let services = Named::every(ctx);
         let mut owing = Vec::new();
         let written = crate::settings::kept::changed(&path, &mut |kept: &mut Kept| {
             let mut carried = BTreeSet::new();
@@ -39,7 +40,7 @@ impl Waking {
                 .filter_map(|alert| said_as(alert).map(|said| (said, alert)))
                 .filter(|(said, _)| carried.insert(said.clone()))
                 .filter(|(said, _)| kept.told.as_ref().is_some_and(|told| !told.contains(said)))
-                .map(|(_, alert)| saying(alert))
+                .map(|(_, alert)| saying(alert, &services))
                 .collect();
             kept.told = Some(carried.into_iter().collect());
             for one in kept.endpoints.iter_mut().filter(|one| one.owner.is_none()) {
@@ -82,10 +83,10 @@ impl Waking {
 }
 
 /// What a wake about `alert` says: what every other delivery of it says.
-fn saying(alert: &Alert) -> Saying {
+fn saying(alert: &Alert, services: &BTreeSet<Named>) -> Saying {
     Saying {
         title: crate::notify::sending::titled(alert.notification).to_owned(),
-        says: alert.said(),
+        says: Outside::of(alert, services),
     }
 }
 
@@ -155,8 +156,12 @@ fn next_owed(path: &Path, name: &str, browsers: bool) -> Option<(Record, Saying)
 fn sealed_for(record: &Record, id: &str) -> Option<Vec<u8>> {
     let public = URL_SAFE_NO_PAD.decode(&record.p256dh).ok()?;
     let secret = URL_SAFE_NO_PAD.decode(&record.auth).ok()?;
-    let wake = serde_json::json!({ "wake": true, "id": id, "name": record.name }).to_string();
-    sealing::sealed(&public, &secret, wake.as_bytes())
+    sealing::sealed(&public, &secret, carried(record, id).as_bytes())
+}
+
+/// What the message that wakes `record` carrying `id` holds, before it is encrypted.
+fn carried(record: &Record, id: &str) -> String {
+    serde_json::json!({ "wake": true, "id": id, "name": record.name }).to_string()
 }
 
 /// Send `record` one message carrying `id`, and what became of it: taken by its

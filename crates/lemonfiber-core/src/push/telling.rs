@@ -1,6 +1,7 @@
 //! Each phone as the account of where alerts go reads it, and what a member's own phone
 //! is owed.
 
+use crate::alert::Outside;
 use crate::app::Ctx;
 
 use super::{Kept, Record, Saying};
@@ -21,7 +22,7 @@ pub(crate) fn owns_one(ctx: &Ctx, member: &str) -> bool {
 pub(crate) fn ready(ctx: &Ctx, member: &str) {
     let ready = [Saying {
         title: crate::notify::sending::HOUSEHOLD_TITLE.to_owned(),
-        says: crate::notify::fanning::READY.to_owned(),
+        says: Outside::written(crate::notify::fanning::READY),
     }];
     let browsers = crate::settings::browser_push(ctx);
     if let Some(path) = super::run::waiting_at(ctx) {

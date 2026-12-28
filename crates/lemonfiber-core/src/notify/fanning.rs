@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use super::backends::{self, Backend, Held, Kept, Owed};
 use super::sending::{self, Message, Sent};
-use crate::alert::{Alert, Notification};
+use crate::alert::{Alert, Named, Notification, Outside};
 use crate::app::Ctx;
 use crate::error::Severity;
 use crate::model::{BackendKind, BackendProof, ChosenBy, Delivery, DeliveryOutcome, DeliveryRetry};
@@ -59,9 +59,10 @@ impl Fanning {
             return;
         };
         let now = super::now(ctx);
+        let services = Named::every(ctx);
         let mut due = Vec::new();
         let written = backends::changed(&path, &mut |kept: &mut Kept| {
-            owe(kept, alerts, now);
+            owe(kept, alerts, &services, now);
             due = kept
                 .backends
                 .iter()
@@ -97,7 +98,7 @@ impl Fanning {
 
 /// Owe each back-end that receives the stack's alerts every alert `kept` had not told,
 /// and remember every alert carried; at the first reading, nothing is owed.
-fn owe(kept: &mut Kept, alerts: &[Alert], now: u64) {
+fn owe(kept: &mut Kept, alerts: &[Alert], services: &BTreeSet<Named>, now: u64) {
     let fresh: Vec<&Alert> = kept.told.as_ref().map_or_else(Vec::new, |told| {
         alerts
             .iter()
@@ -114,7 +115,7 @@ fn owe(kept: &mut Kept, alerts: &[Alert], now: u64) {
             if one.owed.len() < MOST_OWED {
                 one.owed.push(Owed {
                     kind: alert.notification,
-                    summary: alert.said(),
+                    summary: Outside::of(alert, services),
                     urgent: alert.severity >= Severity::Error,
                     at: now,
                     attempts: 0,
@@ -136,7 +137,7 @@ fn receives_the_stack(backend: &Backend) -> bool {
 
 /// Owe every back-end that receives the stack's alerts one message now, apart from any
 /// alert the dashboard carries: what a service told the core happened.
-pub(crate) fn owe_now(ctx: &Ctx, kind: Notification, summary: &str, urgent: bool) {
+pub(crate) fn owe_now(ctx: &Ctx, kind: Notification, summary: &Outside, urgent: bool) {
     let Some(path) = configured_at(ctx) else {
         return;
     };
@@ -149,7 +150,7 @@ pub(crate) fn owe_now(ctx: &Ctx, kind: Notification, summary: &str, urgent: bool
         {
             one.owed.push(Owed {
                 kind,
-                summary: summary.to_owned(),
+                summary: summary.clone(),
                 urgent,
                 at: now,
                 attempts: 0,
@@ -175,7 +176,7 @@ pub(crate) fn ready(ctx: &Ctx, member: &str) {
         }) {
             one.owed.push(Owed {
                 kind: Notification::Ready,
-                summary: READY.to_owned(),
+                summary: Outside::written(READY),
                 urgent: false,
                 at: now,
                 attempts: 0,
@@ -214,15 +215,11 @@ fn is_due(backend: &Backend, now: u64) -> bool {
 
 /// What `owed` says as it is sent at `now`: with when it happened where that was a while ago,
 /// since most back-ends show only when a message arrived.
-fn worded(owed: &Owed, now: u64) -> String {
-    let happened = std::time::UNIX_EPOCH
-        .checked_add(std::time::Duration::from_secs(owed.at))
-        .filter(|_| now.saturating_sub(owed.at) >= LATE)
-        .and_then(crate::instant::written);
-    match happened {
-        Some(happened) => format!("{} (this happened at {happened})", owed.summary),
-        None => owed.summary.clone(),
+fn worded(owed: &Owed, now: u64) -> Outside {
+    if now.saturating_sub(owed.at) < LATE {
+        return owed.summary.clone();
     }
+    owed.summary.happened(owed.at)
 }
 
 /// Send `id` everything it is owed, oldest first, until one fails or nothing is due.
