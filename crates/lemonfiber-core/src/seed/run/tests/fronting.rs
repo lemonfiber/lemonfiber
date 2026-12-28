@@ -450,16 +450,18 @@ async fn a_service_waiting_for_its_key_is_given_no_route_and_fronted_nowhere_unt
 #[tokio::test]
 async fn a_proxy_another_stands_in_for_is_neither_watched_nor_measured() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("front-replaced");
-    let ctx = proxied_beside(&project, Fake::silent(), installed(true));
+    let parts = crate::test_support::adapted::installed_parts();
+    let ctx = proxied_beside(
+        &project,
+        Fake::silent(),
+        installed(true).into_iter().chain(parts).collect(),
+    );
     let replaced = ctx
         .stack
         .manifest()
-        .map(|manifest| crate::app::plugins::beside(&ctx, &manifest).replaced)
+        .map(|manifest| crate::app::targets::replaced_parts(&ctx, &manifest))
         .unwrap_or_default();
-    assert!(
-        !replaced.is_empty(),
-        "the stack's own proxy is stood in for"
-    );
+    assert_eq!(replaced, ["caddy", "caddy-adapter"]);
 
     let Ok((watched, _)) = crate::seed::run::read_watched(&ctx) else {
         unreachable!("the stack and what is installed read")
