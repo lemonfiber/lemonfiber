@@ -90,11 +90,11 @@ fn an_account_that_had_no_password_yet_comes_back_open_only_where_it_still_has_n
         somebody("shut", false),
         somebody("off", true),
     ];
-    let (open, removed) = (Some(Out::Open), Some(Out::Removed));
+    let (open, removed) = (|| Some(Out::Open), || Some(Out::Removed));
     let (off, gone) = (Some(Out::Off), Some(Out::Gone));
     for (now, told) in [
-        (Some(now), [open, None, None, off, removed, gone]),
-        (None, [open, open, None, open, removed, open]),
+        (Some(now), [open(), None, None, off, removed(), gone]),
+        (None, [open(), open(), None, open(), removed(), open()]),
     ] {
         let staying = Staying {
             now,
