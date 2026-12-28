@@ -76,13 +76,11 @@ fn kept_at(ctx: &Ctx) -> PathBuf {
         .join(format!("lemonfiber-logs-{}.txt", ctx.seconds()))
 }
 
-/// An export of `lines`, after what it says of itself and that its media server named no
-/// member.
-fn headed(lines: &str) -> String {
-    format!(
-        "{}\nnot all names of members could be read, so some may not have been replaced\n\n{lines}",
-        crate::app::exporting::UNREPLACED
-    )
+/// The lines of an export, after what it says of itself.
+fn lines(written: Option<String>) -> Option<String> {
+    let written = written?;
+    let said = written.strip_prefix(crate::app::exporting::UNREPLACED)?;
+    said.split_once("\n\n").map(|(_, lines)| lines.to_owned())
 }
 
 #[tokio::test]
@@ -100,8 +98,8 @@ async fn the_lines_a_selection_reads_are_narrowed_and_written_beneath_the_stack(
         })))
     );
     assert_eq!(
-        files.at(&path),
-        Some(headed("jellyfin | level=error disk full\n"))
+        lines(files.at(&path)).as_deref(),
+        Some("jellyfin | level=error disk full\n")
     );
 }
 
@@ -119,10 +117,8 @@ async fn a_selection_with_nothing_narrowed_keeps_every_line_it_reads() {
     assert!(dispatch(everything, &ctx).await.is_ok());
 
     assert_eq!(
-        files.at(&kept_at(&ctx)),
-        Some(headed(
-            "jellyfin | level=error disk full\njellyfin | level=info DISK fine\n"
-        ))
+        lines(files.at(&kept_at(&ctx))).as_deref(),
+        Some("jellyfin | level=error disk full\njellyfin | level=info DISK fine\n")
     );
 }
 

@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::{Chance, Renamed, STAMPED};
+use lemonfiber_fixtures::stack::LIBRARY;
 use serde_json::{json, Value};
 
 use super::{known, Known, ANSWERS_WITHIN};
@@ -17,10 +18,11 @@ use crate::household::run::as_owner;
 use crate::keys::{Minter, Purpose, Scope, Secret};
 use crate::model::{BackendKind, BackendProof, ChosenBy, CleanupRule};
 use crate::notify::backends::Backend;
+use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::media::Kind;
 use crate::ports::service::Medium;
 use crate::stored::every;
-use crate::test_support::{media, moved_household, nowhere};
+use crate::test_support::{a_context, media, moved_household, nowhere, Reporting};
 
 /// A record of the layout a household's names are read from, what writes one holding names,
 /// and each name it then holds with what it is replaced by.
@@ -439,7 +441,10 @@ async fn a_media_server_that_hangs_is_waited_for_no_longer_than_its_limit() {
     assert_eq!(began.elapsed().as_secs(), ANSWERS_WITHIN.as_secs());
     assert_eq!(
         unread(&known),
-        ["not all names of members could be read, so some may not have been replaced"]
+        [
+            "the media server did not say who its members are, so their names can still be in it. \
+             Ask again once it is running"
+        ]
     );
     assert_eq!(said(&known, "played Severance"), "played <title-1>");
 }
@@ -452,7 +457,7 @@ async fn a_bundle_is_made_where_the_media_server_does_not_answer_in_time() {
     let bundle = collect(&ctx, "0.20.0", &Wanted::default()).await;
 
     let page = bundle.as_ref().map(Contents::manifest).unwrap_or_default();
-    assert!(page.contains("not all names of members"), "{page}");
+    assert!(page.contains("did not say who its members are"), "{page}");
     assert!(page.contains("platform.txt"), "{page}");
 }
 
@@ -464,7 +469,39 @@ async fn a_stack_that_cannot_be_read_leaves_nobody_to_ask_for_its_members() {
     let known = known(&ctx).await;
 
     assert_eq!(said(&known, "Aletta"), "Aletta");
-    assert!(unread(&known).join("\n").contains("names of members"));
+    assert!(unread(&known)
+        .join("\n")
+        .contains("the stack could not be read"));
+}
+
+/// A stack still running its media server as its own service, on an engine that says it is
+/// `running` or knows of nothing.
+async fn unmoved(running: bool) -> String {
+    let engine = if running {
+        Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy)
+    } else {
+        Reporting::absent()
+    };
+    let ctx = a_context().engine(Arc::new(engine)).build();
+    unread(&known(&ctx).await).join("\n")
+}
+
+#[tokio::test]
+async fn a_media_server_not_yet_a_plugin_is_said_with_the_update_that_makes_it_one() {
+    let said = unmoved(true).await;
+    assert!(said.contains("until it runs as a plugin"), "{said}");
+    assert!(
+        said.contains("`lemonfiber update stack` moves it"),
+        "{said}"
+    );
+}
+
+#[tokio::test]
+async fn a_media_server_nothing_can_be_done_about_is_said_to_leave_its_members_in() {
+    assert_eq!(
+        unmoved(false).await,
+        "no media server could be asked who its members are, so their names can still be in it"
+    );
 }
 
 #[tokio::test]

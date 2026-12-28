@@ -1,10 +1,10 @@
 {
   "api_version": 1,
   "data": {
-    "bytes": 5644,
+    "bytes": 5711,
     "contents": {
       "missing": [
-        "not all names of members could be read, so some may not have been replaced",
+        "Jellyfin cannot be asked who its members are until it runs as a plugin, so their names can still be in it. `lemonfiber update stack` moves it",
         "no configuration has been written yet"
       ],
       "pieces": [

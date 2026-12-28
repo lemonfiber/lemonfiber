@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::time::Duration;
 
+use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 
 use crate::app::Ctx;
@@ -19,6 +20,18 @@ use crate::{collected, device_keys, household, keys, notify, push};
 /// How long the media server is given to say who its members are.
 pub(crate) const ANSWERS_WITHIN: Duration = Duration::from_secs(5);
 
+/// Why nobody was named where the stack's own description cannot be read.
+const UNREADABLE: &str = "the stack could not be read, so its media server was not asked who its \
+                          members are, and their names can still be in it";
+
+/// Why nobody was named where the media server did not answer.
+const SILENT: &str = "the media server did not say who its members are, so their names can still \
+                      be in it. Ask again once it is running";
+
+/// Why nobody was named where no media server can be asked.
+const UNASKABLE: &str = "no media server could be asked who its members are, so their names can \
+                         still be in it";
+
 /// What nobody is found by: this machine as it names itself to itself.
 const HERE: &str = "localhost";
 
@@ -28,6 +41,8 @@ pub(crate) struct Known {
     values: Vec<(Kind, String)>,
     ours: Vec<String>,
     unread: BTreeSet<Kind>,
+    /// Why the media server named no member, where it did not.
+    unasked: Option<String>,
 }
 
 impl Known {
@@ -36,14 +51,18 @@ impl Known {
         Names::of(&self.values, &self.ours)
     }
 
-    /// Each kind that could not all be read, as a first page says it.
+    /// Why no member was named, and each kind that could not all be read, as a first page
+    /// says it.
     pub(crate) fn unread(&self) -> impl Iterator<Item = String> + '_ {
-        self.unread.iter().map(|kind| {
-            format!(
-                "not all {} could be read, so some may not have been replaced",
-                kind.every()
-            )
-        })
+        self.unasked
+            .clone()
+            .into_iter()
+            .chain(self.unread.iter().map(|kind| {
+                format!(
+                    "not all {} could be read, so some may not have been replaced",
+                    kind.every()
+                )
+            }))
     }
 
     /// Take in the values of `kinds` a record holds, or that it could not be `read`.
@@ -60,7 +79,10 @@ pub(crate) async fn known(ctx: &Ctx) -> Known {
     let mut known = Known::default();
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
     known.ours = ours(ctx, manifest.as_ref());
-    known.take(&[Kind::Member], members(ctx, manifest.as_ref()).await);
+    match members(ctx, manifest.as_ref()).await {
+        Ok(members) => known.values.extend(members),
+        Err(why) => known.unasked = Some(why),
+    }
     known.take(&[Kind::Address], Some(addresses(ctx).await));
     known.take(&[Kind::Address], bound(ctx));
     for titles in [
@@ -106,19 +128,44 @@ fn ours(ctx: &Ctx, manifest: Option<&Manifest>) -> Vec<String> {
         .collect()
 }
 
-/// Everybody the media server holds an account for, invited or signed in; nothing where it
-/// cannot be asked or does not answer in time.
-async fn members(ctx: &Ctx, manifest: Option<&Manifest>) -> Option<Vec<(Kind, String)>> {
-    let manifest = manifest?;
+/// Everybody the media server holds an account for, invited or signed in, or why it named
+/// nobody and what the operator can do about it.
+async fn members(ctx: &Ctx, manifest: Option<&Manifest>) -> Result<Vec<(Kind, String)>, String> {
+    let manifest = manifest.ok_or(UNREADABLE)?;
+    let Some(server) = crate::app::targets::hosted(ctx, manifest) else {
+        return Err(unaskable(ctx, manifest).await);
+    };
     let asked = async {
-        let server = crate::app::targets::hosted(ctx, manifest)?;
         let identity = server.identifying(ctx).await?;
         let household = identity.household().await;
         household.ok()
     };
-    let members = tokio::time::timeout(ANSWERS_WITHIN, asked).await.ok()??;
+    let members = tokio::time::timeout(ANSWERS_WITHIN, asked).await;
+    let members = members.ok().flatten().ok_or(SILENT)?;
     let names = members.into_iter().map(|member| member.name);
-    Some(each(Kind::Member, names))
+    Ok(each(Kind::Member, names))
+}
+
+/// Why the media server cannot be asked who its members are, and the update that has it
+/// asked where one is on offer.
+async fn unaskable(ctx: &Ctx, manifest: &Manifest) -> String {
+    let fillers = crate::app::targets::fillers_here(ctx, manifest);
+    let server = fillers
+        .filling(source::CAPABILITY)
+        .map(|(server, _)| server);
+    let offered = crate::app::plugins::moving_in::on_offer(ctx, manifest).await;
+    server
+        .filter(|server| offered.iter().any(|one| one.service == server.id))
+        .map_or_else(
+            || UNASKABLE.to_owned(),
+            |server| {
+                format!(
+                    "{} cannot be asked who its members are until it runs as a plugin, so their \
+                     names can still be in it. `lemonfiber update stack` moves it",
+                    server.name
+                )
+            },
+        )
 }
 
 /// Where the household reaches this machine: its address and domain, where the services tell
