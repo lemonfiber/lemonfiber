@@ -1,4 +1,5 @@
 """A whole stack on 10.11.11 brought to 12.4 by the stack's own update, used by its people before and after, and the update undone."""
+import http.client as cut
 import glob, json, os, pathlib, re, ssl, subprocess, sys, threading, time, urllib.error, urllib.request
 
 ROOT = pathlib.Path("/tmp/lf")
@@ -74,11 +75,12 @@ def http(url, method="GET", body=None, token=None, cookie=None, timeout=20, head
     asked = urllib.request.Request(url, method=method, headers=sent, data=None if body is None else json.dumps(body).encode())
     kept = None
     try:
-        with urllib.request.urlopen(asked, timeout=timeout, context=ANY if url.startswith("https") else None) as got:
-            status, text, kept = got.status, got.read().decode(errors="replace"), got.headers.get("Set-Cookie")
-    except urllib.error.HTTPError as why:
-        status, text = why.code, why.read().decode(errors="replace")
-    except OSError as why:
+        try:
+            with urllib.request.urlopen(asked, timeout=timeout, context=ANY if url.startswith("https") else None) as got:
+                status, text, kept = got.status, got.read().decode(errors="replace"), got.headers.get("Set-Cookie")
+        except urllib.error.HTTPError as why:
+            status, text = why.code, why.read().decode(errors="replace")
+    except (OSError, cut.HTTPException) as why:
         status, text = 0, str(why)
     try:
         said = json.loads(text)

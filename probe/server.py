@@ -1,5 +1,5 @@
 """What every measurement shares: one throwaway media server, spoken to directly."""
-import json, subprocess, time, urllib.error, urllib.request
+import http.client, json, subprocess, time, urllib.error, urllib.request
 
 JELLYFIN_10 = "docker.io/jellyfin/jellyfin@sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db"
 JELLYFIN_12 = "docker.io/jellyfin/jellyfin:12.4"
@@ -35,11 +35,12 @@ class Server:
         data = json.dumps(body).encode() if body is not None else (b"" if method == "POST" else None)
         asked = urllib.request.Request(AT + path, method=method, headers=sent, data=data)
         try:
-            with urllib.request.urlopen(asked, timeout=timeout) as got:
-                status, text = got.status, got.read()
-        except urllib.error.HTTPError as why:
-            status, text = why.code, why.read()
-        except (OSError, ValueError) as why:
+            try:
+                with urllib.request.urlopen(asked, timeout=timeout) as got:
+                    status, text = got.status, got.read()
+            except urllib.error.HTTPError as why:
+                status, text = why.code, why.read()
+        except (OSError, ValueError, http.client.HTTPException) as why:
             return 0, str(why)
         if raw:
             return status, text
