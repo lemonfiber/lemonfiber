@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "give_back": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "keys_again": {
       "type": [
         "array[ref:RestoredKey]"
@@ -69,6 +75,12 @@
     "set_aside": {
       "type": [
         "array[ref:RestoreSetAside]"
+      ],
+      "required": true
+    },
+    "stranded": {
+      "type": [
+        "array[ref:Stranded]"
       ],
       "required": true
     },

@@ -35,6 +35,13 @@
       "description": "The lemonfiber version the archive was written by.",
       "type": "string"
     },
+    "give_back": {
+      "description": "The commands that give those files to the user each service runs as, to type in this\norder before the stack is started.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "keys_again": {
       "description": "Each key an operator made for a program that opens what it opened again, where this\nmachine kept no record to tell whether it was revoked since; empty where it did, since\nevery key revoked before the restore is revoked after it.",
       "type": "array",
@@ -85,6 +92,13 @@
         "$ref": "RestoreSetAside.json"
       }
     },
+    "stranded": {
+      "description": "Each service whose own files came back as another user's than it runs as, or as whose\ncould not be read: such a service cannot use them.",
+      "type": "array",
+      "items": {
+        "$ref": "Stranded.json"
+      }
+    },
     "undeleted": {
       "description": "What this restore replaced and could not delete, which the next one tries again.",
       "type": "array",
@@ -104,6 +118,8 @@
     "undeleted",
     "restarted",
     "outdated",
+    "stranded",
+    "give_back",
     "core_keys"
   ]
 }
