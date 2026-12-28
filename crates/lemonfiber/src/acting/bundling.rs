@@ -66,7 +66,7 @@ pub(super) fn over(errand: &'static Errand, lines: u32) -> Stage {
         chooser: Chooser::over(
             Held {
                 name: "media filenames replaced",
-                about: "by a mark that matches wherever one is named, except the part before a space in it",
+                about: "by a mark, the same one wherever the same file is named",
                 given: Given::bundled(lines, Filenames::Replaced),
             },
             vec![Held {

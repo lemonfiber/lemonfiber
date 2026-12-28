@@ -31,6 +31,7 @@ use serde::Serialize;
 ///
 /// Sixteen is far past guessing, and the salt is the whole of what makes a stand-in
 mod allowed;
+mod filenames;
 mod plugins;
 mod prose;
 pub mod run;
@@ -111,7 +112,7 @@ impl Terms {
     /// somewhere public and the operator is not there to explain it.
     fn stated(&self) -> String {
         let filenames = match self.filenames {
-            Filenames::Replaced => "replaced, except the part before a space in one",
+            Filenames::Replaced => "replaced",
             Filenames::Shown => "shown, because this bundle's operator asked",
         };
         let said = format!("\nLogs: {}.\nMedia filenames: {filenames}.\n", self.window);
@@ -180,7 +181,7 @@ const NOTE: &str = "Every setting not named safe has been replaced, and in every
 
 /// What a bundle can still say about the people of a house, told before one is made and on
 /// its own first page.
-pub const UNREPLACED: &str = "Service logs, and what the checks quote, can hold titles, names of people and devices, and addresses. None of those is replaced. Read all of it before you share it.";
+pub const UNREPLACED: &str = "In service logs, and in what the checks quote, only what looks like a password or a key is replaced. A password that nothing marks as one stays, and so do titles, names of people and devices, and addresses. Read all of it before you share it.";
 
 /// The name the bundle's own first page carries.
 pub const MANIFEST: &str = "README.txt";

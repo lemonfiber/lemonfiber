@@ -106,8 +106,7 @@ pub struct Asked {
     /// How many log lines to take from each service.
     #[arg(long, value_name = "LINES", default_value_t = LINES)]
     pub logs: u32,
-    /// Include media filenames, which are otherwise replaced, except the part before a
-    /// space in one.
+    /// Include media filenames, which are otherwise replaced.
     #[arg(long)]
     pub filenames: bool,
     /// Show one setting as it is, named exactly as the bundle names it.

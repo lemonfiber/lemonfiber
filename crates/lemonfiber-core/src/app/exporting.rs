@@ -17,7 +17,7 @@ use super::{Ctx, Exporting, Selecting};
 
 /// What an export can still say about the people of a house, on the first line of the file
 /// and wherever one is said to be written.
-pub const UNREPLACED: &str = "Service logs can hold titles, names of people and devices, and addresses, and none of those is replaced: read all of it before you share it.";
+pub const UNREPLACED: &str = "In an export only what looks like a password or a key is replaced. A password that nothing marks as one stays, and so do titles, names of people and devices, and addresses. Read all of it before you share it.";
 
 /// What the export is called where a residual is found in it.
 const EXPORT: &str = "the export";
