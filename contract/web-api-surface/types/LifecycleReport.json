@@ -78,6 +78,12 @@
       ],
       "required": false
     },
+    "narrowed": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "networks_created": {
       "type": [
         "array[string]"

@@ -477,6 +477,7 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
         left_over: Vec::new(),
         fencing: None,
         unfenced: Vec::new(),
+        narrowed: None,
         outside_fence: Vec::new(),
         unegressed: Vec::new(),
         waiting: Vec::new(),

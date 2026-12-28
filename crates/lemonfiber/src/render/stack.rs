@@ -282,7 +282,12 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
         lines.extend(show(&report.services));
     }
     lines.extend(super::first::first(&report.first));
-    let said = [&report.secured, &report.forwarding, &report.watched];
+    let said = [
+        &report.secured,
+        &report.forwarding,
+        &report.watched,
+        &report.narrowed,
+    ];
     for said in said.into_iter().flatten() {
         lines.spaced(said.clone());
     }

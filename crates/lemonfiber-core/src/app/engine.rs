@@ -291,15 +291,14 @@ async fn readied(
         passing: beside.passing,
         fencing: beside.fencing,
         unfenced,
+        narrowed: None,
         outside_fence: Vec::new(),
         unegressed,
         waiting,
         rendering: beside.rendering,
-        unrendered: if starts(action) {
-            super::project::unrendered(&project)
-        } else {
-            Vec::new()
-        },
+        unrendered: starts(action)
+            .then(|| super::project::unrendered(&project))
+            .unwrap_or_default(),
         forwarded: None,
         first: crate::model::FirstStart::default(),
     };
@@ -453,6 +452,7 @@ async fn worked(
     // What the operator has just asked for, written down before anything is waited
     // on. A start whose services never settle has still started them, and a boot
     // that forgot which form that was would bring back the wrong one.
+    report.narrowed = super::autostart::narrowed(ctx, action, forms, &report);
     super::autostart::noted(ctx, action, forms, &report);
     super::scheduled::started(ctx, action, &report);
 

@@ -10268,6 +10268,13 @@
             },
             "type": "array"
           },
+          "narrowed": {
+            "description": "What a start that names fewer forms than the one before it stops lemonfiber looking\nafter, in words, with the start that keeps it. Absent where it leaves nothing out, and\nfor every other action.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "networks_created": {
             "description": "Every network of the project the engine held none of, by the engine's name: created\nbefore a start, or named and left uncreated by a rehearsal. Empty for every other\naction.",
             "items": {
