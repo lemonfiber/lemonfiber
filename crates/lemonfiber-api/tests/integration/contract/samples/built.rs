@@ -114,6 +114,13 @@ pub(super) fn a_credential_inventory() -> Inventory {
         value: Some(format!("{}{}", "the-", "value-itself")),
         warning: lemonfiber_core::credential::REVEALED.to_owned(),
     })
+    .keyed(vec![lemonfiber_core::credential::CoreKey {
+        plugin: "sonarr".to_owned(),
+        service: "sonarr-adapter".to_owned(),
+        opens: lemonfiber_core::credential::Opens::Events,
+        managed: true,
+        revoke: "lemonfiber credentials revoke sonarr core".to_owned(),
+    }])
 }
 
 /// A copy of lemonfiber a shell installer put here, with a newer one released and

@@ -132,6 +132,19 @@ pub(crate) fn forgotten(ctx: &Ctx, services: &[&str]) -> Result<(), crate::confi
     })
 }
 
+/// The service whose key reads the store, where one was made.
+///
+/// # Errors
+///
+/// Where the key cannot be read.
+pub(crate) fn keyed(ctx: &Ctx) -> Result<Option<String>, crate::config::store::Failure> {
+    let Some(path) = at(ctx) else {
+        return Ok(None);
+    };
+    let kept: Keyed = crate::settings::kept::read(&path)?;
+    Ok(kept.key.and(kept.of))
+}
+
 /// Where the digest is kept, where anywhere is configured.
 pub(super) fn at(ctx: &Ctx) -> Option<PathBuf> {
     crate::app::targets::beside_env(ctx, METRICS_RENDERER)

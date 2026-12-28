@@ -56,6 +56,19 @@ fn at(ctx: &Ctx) -> Option<PathBuf> {
     crate::app::targets::beside_env(ctx, NOTIFY_EVENTS)
 }
 
+/// Each service the core made a key to tell it what happened with.
+///
+/// # Errors
+///
+/// Where the keys cannot be read.
+pub(crate) fn keyed(ctx: &Ctx) -> Result<Vec<String>, crate::config::store::Failure> {
+    let Some(path) = at(ctx) else {
+        return Ok(Vec::new());
+    };
+    let kept: Keyed = crate::settings::kept::read(&path)?;
+    Ok(kept.keys.into_keys().collect())
+}
+
 /// A fresh key for `service` to tell the core with, its digest kept in place of any it had.
 ///
 /// # Errors

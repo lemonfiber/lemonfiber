@@ -21,6 +21,7 @@
 
 mod granting;
 mod held;
+mod keyed;
 mod protection;
 mod rotation;
 pub(crate) mod written;
@@ -34,6 +35,7 @@ pub use held::{
     catalogue, read_by_lemonfiber, Consumer, Entry, Needed, Origin, Reached, CATALOGUE,
     VPN_PRIVATE_KEY,
 };
+pub use keyed::{CoreKey, Opens};
 pub use protection::Protection;
 pub use rotation::{Propagation, Reach, Rotation, Settled};
 
@@ -201,6 +203,8 @@ pub struct Inventory {
     /// Every credential granted to a third-party plugin and every service let reach the core
     /// from behind its fence, then every one waiting for a grant.
     pub grants: Vec<Granted>,
+    /// Every key the core made for a plugin's service that still opens anything.
+    pub keys: Vec<CoreKey>,
     /// What became of revoking a grant, where one was asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revoked: Option<Revoked>,
@@ -225,6 +229,7 @@ impl Inventory {
             rotated: None,
             revealed: None,
             grants: Vec::new(),
+            keys: Vec::new(),
             revoked: None,
             granted: None,
         }
@@ -240,6 +245,16 @@ impl Inventory {
     ) -> Self {
         self.grants = Granted::every(installed);
         self.grants.extend(waiting);
+        self
+    }
+
+    /// The same inventory, listing each of `keys`, but those a revoke it carries dropped.
+    #[must_use]
+    pub fn keyed(mut self, mut keys: Vec<CoreKey>) -> Self {
+        if let Some(revoked) = self.revoked.as_ref().filter(|revoked| revoked.ended) {
+            keys.retain(|key| !revoked.keys.contains(key));
+        }
+        self.keys = keys;
         self
     }
 

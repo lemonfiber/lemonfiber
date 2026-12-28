@@ -328,7 +328,8 @@ fn a_waiting_grant() -> lemonfiber_core::credential::Granted {
 /// Revoking that grant, ended or not, restarting `restarts`.
 fn revoked(ended: bool, restarts: &[&str]) -> lemonfiber_core::credential::Revoked {
     lemonfiber_core::credential::Revoked {
-        grant: a_grant(),
+        grant: Some(a_grant()),
+        keys: Vec::new(),
         restarts: restarts.iter().map(|one| (*one).to_owned()).collect(),
         agreement: "1a2b3c4d".to_owned(),
         ended,
@@ -622,7 +623,8 @@ fn the_operators_own_credential_is_said_as_theirs() {
     );
     let revoking = drawn(Inventory::of(Vec::new()).revoking(
         lemonfiber_core::credential::Revoked {
-            grant: the_login_waiting(),
+            grant: Some(the_login_waiting()),
+            keys: Vec::new(),
             restarts: Vec::new(),
             agreement: "1a2b3c4d".to_owned(),
             ended: false,
@@ -669,7 +671,8 @@ fn a_service_let_reach_lemonfiber_is_never_said_as_a_credential() {
         core: None,
     });
     let revoked = Inventory::of(Vec::new()).revoking(lemonfiber_core::credential::Revoked {
-        grant: granted,
+        grant: Some(granted),
+        keys: Vec::new(),
         restarts: vec!["charts-adapter".to_owned()],
         agreement: "1a2b3c4d".to_owned(),
         ended: false,

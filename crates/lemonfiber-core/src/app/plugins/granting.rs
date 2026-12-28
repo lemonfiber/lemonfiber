@@ -317,7 +317,7 @@ fn change(plugin: &str, grant: &Grant, given: bool, stamp: Instant) -> Change {
 }
 
 /// The parts revoking a grant is offered over, as a refusal names them.
-pub(super) const REVOKING: [&str; 2] = ["the grant it ends", "what it would restart"];
+pub(super) const REVOKING: [&str; 2] = ["what it ends", "what it would restart"];
 
 /// End `plugin`'s grant of `credential`, every one letting it reach the core where that is
 /// what `credential` names, or say what ending it would do where no offer
@@ -362,7 +362,8 @@ pub(crate) async fn revoke(
         ..super::Consent::default()
     };
     let mut revoked = Revoked {
-        grant: Granted::of(plugin, grant),
+        grant: Some(Granted::of(plugin, grant)),
+        keys: Vec::new(),
         restarts,
         agreement: offer.clone(),
         ended: false,

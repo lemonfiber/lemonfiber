@@ -194,7 +194,7 @@ pub(crate) fn unasked_by_its_manifest(would: &Installed) -> Result<(), Box<Probl
 ///
 /// # Errors
 ///
-/// Where a key cannot be taken away, naming that it still works.
+/// Where a key cannot be taken away, which leaves it standing.
 pub(crate) fn keys_ended(
     ctx: &Ctx,
     ended: &[Grant],
@@ -208,7 +208,7 @@ pub(crate) fn keys_ended(
     if services.is_empty() {
         return Ok(());
     }
-    super::keys::stopped(ctx, &services).map_err(|failure| Box::new(failure.problem()))
+    super::keys::ended(ctx, &services).map_err(|failure| Box::new(failure.problem()))
 }
 
 /// The grants of `one` letting its services reach the core.
@@ -229,25 +229,26 @@ fn services(grants: &[Grant]) -> Vec<String> {
         .collect()
 }
 
-/// What giving or ending `grants`, which create `services` again, is offered as.
-fn offered(grants: &[Grant], services: &[String]) -> String {
+/// What giving or ending `what`, which creates `services` again, is offered as.
+fn offered(what: &impl serde::Serialize, services: &[String]) -> String {
     crate::agreement::parted(&[
-        &[&serde_json::to_string(grants).unwrap_or_default()],
+        &[&serde_json::to_string(what).unwrap_or_default()],
         &[&services.join("\n")],
     ])
 }
 
-/// End every grant letting a service of `plugin` reach the core, or say what ending them would
-/// do where no offer is answered or this is a rehearsal, with the record as it then stands.
+/// End every grant letting a service of `plugin` reach the core and drop every key the core made
+/// for one, granted or not, or say what that would do where no offer is answered or this is a
+/// rehearsal, with the record as it then stands.
 ///
-/// The keys the core minted for those services stop working first, so nothing is told or drawn
+/// The keys stop working first, so nothing is told or drawn
 /// with them whatever becomes of the rest; then each fence is created again closed, its service
 /// with it.
 ///
 /// # Errors
 ///
-/// Where the record cannot be read, the plugin holds no such grant, the offer moved, or the
-/// journal, a key or the record cannot be written.
+/// Where the stack, the record or the keys cannot be read, the plugin holds no such grant and no
+/// key, the offer moved, or the journal, a key or the record cannot be written.
 pub(crate) async fn revoke(
     ctx: &Ctx,
     plugin: &str,
@@ -256,13 +257,17 @@ pub(crate) async fn revoke(
     let mut register = crate::app::plugins::read(ctx)?;
     let one = register.holds(plugin);
     let ending = held(one);
-    let Some(first) = ending.first() else {
+    let stack = writing::stack_manifest(ctx)?;
+    let mut keys = super::keys::held(ctx, &stack, register.installed())?;
+    keys.retain(|key| key.plugin == plugin);
+    if ending.is_empty() && keys.is_empty() {
         return Err(Box::new(no_grant(plugin, CORE, one, &[])));
-    };
+    }
     let restarts = services(&ending);
-    let offer = offered(&ending, &restarts);
+    let offer = offered(&(&ending, &keys), &restarts);
     let mut revoked = Revoked {
-        grant: Granted::of(plugin, first),
+        grant: ending.first().map(|first| Granted::of(plugin, first)),
+        keys,
         restarts,
         agreement: offer.clone(),
         ended: false,
@@ -273,11 +278,14 @@ pub(crate) async fn revoke(
     if !offering::acting(ctx, &answering(agreement), plugin, &offer, &REVOKING, &[])? {
         return Ok((revoked, register));
     }
+    super::keys::revoked(ctx, plugin, &revoked.keys)?;
     journalled(ctx, plugin, &ending, &[], ctx.stamp())?;
-    for grant in &ending {
-        register.regrant(plugin, grant, false);
+    if !ending.is_empty() {
+        for grant in &ending {
+            register.regrant(plugin, grant, false);
+        }
+        crate::app::record::keep(crate::app::plugins::kept_at(ctx).as_deref(), &register)?;
     }
-    crate::app::record::keep(crate::app::plugins::kept_at(ctx).as_deref(), &register)?;
     revoked.unrestarted = created_again(ctx, &revoked.restarts).await;
     revoked.ended = true;
     Ok((revoked, register))

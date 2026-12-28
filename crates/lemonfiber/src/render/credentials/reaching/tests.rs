@@ -1,9 +1,9 @@
-use lemonfiber_core::credential::{CoreReached, Given, Granted, Revoked};
+use lemonfiber_core::credential::{CoreKey, CoreReached, Given, Granted, Opens, Revoked};
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::plugin::Grant;
 use lemonfiber_core::seed::{State, Wiring};
 
-use super::{connected, giving, listed, revoking};
+use super::{connected, giving, keyed, listed, revoking};
 
 /// The grant letting `service` of the plugin `charts` draw the core's numbers, approved or not.
 fn grant(service: &str, approved: bool) -> Granted {
@@ -19,6 +19,39 @@ fn grant(service: &str, approved: bool) -> Granted {
     } else {
         Granted::waiting("charts", &grant)
     }
+}
+
+/// The key of `service` of the plugin `charts`, which opens `opens`.
+fn key(service: &str, opens: Opens, managed: bool) -> CoreKey {
+    CoreKey {
+        plugin: "charts".to_owned(),
+        service: service.to_owned(),
+        opens,
+        managed,
+        revoke: "lemonfiber credentials revoke charts core".to_owned(),
+    }
+}
+
+/// Dropping `key` of a service no fence stands before.
+fn unfenced(key: CoreKey, ended: bool) -> Revoked {
+    Revoked {
+        grant: None,
+        keys: vec![key],
+        restarts: Vec::new(),
+        ..revoked(ended)
+    }
+}
+
+/// Whether `said` stand in `text` in that order.
+fn in_order(text: &str, said: &[&str]) -> bool {
+    let mut rest = text;
+    said.iter().all(|one| match rest.split_once(one) {
+        Some((_, after)) => {
+            rest = after;
+            true
+        }
+        None => false,
+    })
 }
 
 fn both() -> Vec<String> {
@@ -38,7 +71,8 @@ fn given(given: bool) -> Given {
 
 fn revoked(ended: bool) -> Revoked {
     Revoked {
-        grant: grant("charts", true),
+        grant: Some(grant("charts", true)),
+        keys: vec![key("charts-adapter", Opens::Metrics, true)],
         restarts: both(),
         ended,
         unrestarted: None,
@@ -108,7 +142,7 @@ fn a_grant_given_says_what_was_let_through_and_what_keeps_it_closed() {
 fn a_revoke_says_that_the_keys_stop_and_whether_each_fence_closed() {
     let read = revoking(&revoked(false), false).text();
     assert!(
-        read.contains("the keys lemonfiber made") && read.contains("--offer an-offer"),
+        read.contains("the key lemonfiber made") && read.contains("--offer an-offer"),
         "{read}"
     );
     assert!(read.contains("draw its numbers"), "{read}");
@@ -132,9 +166,13 @@ fn a_revoke_says_that_the_keys_stop_and_whether_each_fence_closed() {
 #[test]
 fn a_service_told_what_happened_stops_being_told_and_not_drawing() {
     let mut one = revoked(false);
-    one.grant.serves = "media.serve".to_owned();
+    one.keys = vec![key("charts-adapter", Opens::Events, true)];
+    if let Some(grant) = &mut one.grant {
+        grant.serves = "media.serve".to_owned();
+    }
     let text = revoking(&one, false).text();
-    assert!(text.contains("be told what happened through it"), "{text}");
+    assert_eq!(text.matches("be told what happened through it").count(), 2);
+    assert!(!text.contains("draw its numbers"), "{text}");
 }
 
 #[test]
@@ -152,4 +190,70 @@ fn what_connecting_came_to_names_each_connection() {
     .text();
     assert!(text.contains("The metrics renderer's dashboards"), "{text}");
     assert!(!text.contains("stays closed"), "{text}");
+}
+
+#[test]
+fn each_key_is_listed_by_whose_it_is_what_it_opens_and_what_drops_it() {
+    let text = keyed(&[
+        key("charts-adapter", Opens::Metrics, true),
+        key("teller", Opens::Events, false),
+    ])
+    .text();
+
+    for said in [
+        "charts-adapter of the plugin charts, to draw the numbers lemonfiber keeps; lemonfiber \
+         credentials revoke charts core drops it",
+        "teller of the plugin charts, to tell lemonfiber what happened, and you declared it \
+         unmanaged, so it gets no other; lemonfiber credentials revoke charts core drops it",
+    ] {
+        assert!(text.contains(said), "{said}: {text}");
+    }
+    assert!(keyed(&[]).text().is_empty());
+}
+
+#[test]
+fn a_key_dropped_without_an_approval_says_what_stopped_until_when_and_how_to_keep_it_so() {
+    let managed = key("teller", Opens::Events, true);
+    let read = revoking(&unfenced(managed.clone(), false), false).text();
+    assert!(
+        in_order(
+            &read,
+            &[
+                "This drops the key lemonfiber made for teller of charts",
+                "Nothing has been changed",
+                "--offer an-offer"
+            ]
+        ),
+        "{read}"
+    );
+
+    let ended = revoking(&unfenced(managed, true), false).text();
+    assert!(
+        in_order(
+            &ended,
+            &[
+                "The old key of teller opens nothing any more",
+                "can no longer be told what happened",
+                "lemonfiber seed gives it a new one",
+                "declare it unmanaged first",
+                "lemonfiber config show LEMONFIBER_UNMANAGED"
+            ]
+        ),
+        "{ended}"
+    );
+    assert!(!ended.contains("fence"), "{ended}");
+}
+
+#[test]
+fn a_key_no_seed_replaces_says_so() {
+    let ended = revoking(&unfenced(key("teller", Opens::Events, false), true), false).text();
+    assert!(ended.contains("makes it no new one"), "{ended}");
+    assert!(!ended.contains("lemonfiber seed"), "{ended}");
+
+    let fenced = revoking(&revoked(true), false).text();
+    assert!(
+        fenced.contains("once you let it through again: lemonfiber credentials grant charts core"),
+        "{fenced}"
+    );
+    assert!(!fenced.contains("lemonfiber seed"), "{fenced}");
 }

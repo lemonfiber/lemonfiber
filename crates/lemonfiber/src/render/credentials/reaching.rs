@@ -1,12 +1,17 @@
 //! Services let reach lemonfiber from behind their fence, on a terminal: which may, which wait,
 //! and what letting them or stopping them came to.
 
-use lemonfiber_core::credential::{CoreReached, Given, GrantState, Granted, Revoked};
+use lemonfiber_core::credential::{
+    CoreKey, CoreReached, Given, GrantState, Granted, Opens, Revoked,
+};
 use lemonfiber_core::plugin::Whose;
 use lemonfiber_words::text::plain;
 
 use super::super::Lines;
 use super::approved;
+
+/// The capability of a service that draws lemonfiber's numbers.
+const RENDERING: &str = "metrics.render";
 
 /// Whether `grant` lets a service reach lemonfiber, rather than carrying a credential.
 pub(super) fn is(grant: &Granted) -> bool {
@@ -87,40 +92,115 @@ pub(super) fn giving(given: &Given, rehearsed: bool) -> Lines {
     lines
 }
 
-/// What stopping a plugin reaching lemonfiber came to, or would come to, and how the reading is
-/// answered.
-pub(super) fn revoking(revoked: &Revoked, rehearsed: bool) -> Lines {
+/// Every key of `keys`: whose it is, what it opens, and what stops it.
+pub(super) fn keyed(keys: &[CoreKey]) -> Lines {
     let mut lines = Lines::default();
-    let plugin = plain(&revoked.grant.plugin);
-    let services = revoked.restarts.join(", ");
-    if !revoked.ended {
-        lines.spaced(format!(
-            "This stops {services} of {plugin} reaching lemonfiber: the keys lemonfiber made for \
-             them stop working, and each starts again behind a closed fence. {plugin} stays \
-             installed, and lemonfiber can no longer {} through it.",
-            stops(&revoked.grant.serves)
-        ));
-        lines.extend(answered(&revoked.agreement, rehearsed));
+    if keys.is_empty() {
         return lines;
     }
-    lines.spaced(format!(
-        "{services} of {plugin} may no longer reach lemonfiber, and the keys made for them have \
-         stopped working."
-    ));
-    match &revoked.unrestarted {
-        Some(why) => lines.put(format!(
-            "  They were not all started again, so the fence of one may still be open: {}; \
-             lemonfiber up closes it.",
-            plain(why)
-        )),
-        None => lines.put("  Each fence is closed again."),
+    lines.spaced("Keys lemonfiber made for a plugin's service, which open one thing each:");
+    for key in keys {
+        let left = if key.managed {
+            ""
+        } else {
+            ", and you declared it unmanaged, so it gets no other"
+        };
+        lines.put(format!(
+            "  {} of the plugin {}, to {}{left}; {} drops it",
+            plain(&key.service),
+            plain(&key.plugin),
+            key.purpose(),
+            plain(&key.revoke)
+        ));
     }
     lines
 }
 
-/// What lemonfiber can no longer do through a service that reached it for `capability`.
-fn stops(capability: &str) -> &'static str {
-    if capability == "metrics.render" {
+/// What stopping a plugin reaching lemonfiber came to, or would come to, and how the reading is
+/// answered.
+pub(super) fn revoking(revoked: &Revoked, rehearsed: bool) -> Lines {
+    let mut lines = Lines::default();
+    let fenced = revoked.restarts.join(", ");
+    if !revoked.ended {
+        if let Some(grant) = &revoked.grant {
+            let plugin = plain(&grant.plugin);
+            lines.spaced(format!(
+                "This stops {fenced} of {plugin} reaching lemonfiber: each starts again behind a \
+                 closed fence. {plugin} stays installed, and lemonfiber can no longer {} through \
+                 it.",
+                stops(grant.serves == RENDERING)
+            ));
+        }
+        for key in &revoked.keys {
+            lines.spaced(format!(
+                "This drops the key lemonfiber made for {} of {}: it opens nothing from then on, \
+                 so lemonfiber can no longer {} through it until it has a new one.",
+                plain(&key.service),
+                plain(&key.plugin),
+                stops(key.opens == Opens::Metrics)
+            ));
+        }
+        lines.extend(answered(&revoked.agreement, rehearsed));
+        return lines;
+    }
+    if let Some(grant) = &revoked.grant {
+        lines.spaced(format!(
+            "{fenced} of {} may no longer reach lemonfiber.",
+            plain(&grant.plugin)
+        ));
+        match &revoked.unrestarted {
+            Some(why) => lines.put(format!(
+                "  They were not all started again, so the fence of one may still be open: {}; \
+                 lemonfiber up closes it.",
+                plain(why)
+            )),
+            None => lines.put("  Each fence is closed again."),
+        }
+    }
+    for key in &revoked.keys {
+        lines.extend(dropped(key, revoked.restarts.contains(&key.service)));
+    }
+    lines
+}
+
+/// What `key` being dropped leaves: what no longer works, until when, and how to keep it so,
+/// where its service runs behind a fence that is closed again or not.
+fn dropped(key: &CoreKey, fenced: bool) -> Lines {
+    let mut lines = Lines::default();
+    lines.spaced(format!(
+        "The old key of {} opens nothing any more.",
+        plain(&key.service)
+    ));
+    lines.put(format!(
+        "  Until it has a new one, lemonfiber can no longer {} through it.",
+        stops(key.opens == Opens::Metrics)
+    ));
+    if !key.managed {
+        lines.put("  You declared it unmanaged, so lemonfiber makes it no new one.");
+        return lines;
+    }
+    if fenced {
+        lines.put(format!(
+            "  It gets a new one once you let it through again: {}.",
+            plain(&lemonfiber_core::plugin::grant_command(
+                &key.plugin,
+                lemonfiber_core::plugin::CORE
+            ))
+        ));
+        return lines;
+    }
+    lines.put("  lemonfiber seed gives it a new one.");
+    lines.put(format!(
+        "  To keep it without one, declare it unmanaged first: {}.",
+        plain(&key.unmanaging())
+    ));
+    lines
+}
+
+/// What lemonfiber can no longer do through a service that drew its numbers, where `drew`, or
+/// told it what happened.
+fn stops(drew: bool) -> &'static str {
+    if drew {
         "draw its numbers"
     } else {
         "be told what happened"

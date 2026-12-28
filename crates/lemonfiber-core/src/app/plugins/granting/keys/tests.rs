@@ -72,22 +72,28 @@ fn a_service_that_stays_keeps_its_key_for_as_long_as_it_asks_for_one() {
 }
 
 #[test]
-fn a_key_that_cannot_be_taken_away_is_said_to_work_and_only_of_a_service_that_has_one() {
+fn a_key_that_cannot_be_taken_away_is_named_and_costs_no_other_plugin_its_removal() {
     let ctx = machine("keys-dropped-unread");
     let at = crate::app::targets::beside_env(&ctx, NOTIFY_EVENTS).unwrap_or_default();
     assert!(std::fs::write(&at, "{").is_ok());
+    let mut both = a_curator(&["library.curate@1"]);
+    both.services.extend(a_renderer().services);
 
-    let refused = dropped(&ctx, &a_renderer(), None).err();
+    let refused = dropped(&ctx, &both, None).err();
 
     assert!(
-        refused.is_some_and(|problem| problem.meaning.contains(RENDERER_ADAPTER)
-            && problem.meaning.contains("still opens")),
-        "the refusal names no service"
+        refused.as_ref().is_some_and(|problem| {
+            problem.meaning.contains(CURATOR)
+                && problem.meaning.contains("may still open")
+                && !problem.meaning.contains(RENDERER_ADAPTER)
+        }),
+        "{refused:?}"
     );
     assert_eq!(
         working(&ctx),
         (false, false),
         "the key that could be taken away was left"
     );
+    assert!(dropped(&ctx, &a_renderer(), None).is_ok());
     assert!(dropped(&ctx, &a_curator(&[]), None).is_ok());
 }

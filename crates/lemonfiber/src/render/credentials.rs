@@ -47,6 +47,7 @@ pub(crate) fn listing(inventory: &Inventory) -> Lines {
     }
     lines.extend(granted_elsewhere(inventory));
     lines.extend(reaching::listed(&inventory.grants));
+    lines.extend(reaching::keyed(&inventory.keys));
     lines.extend(advisories(inventory));
     lines.extend(protection(inventory));
     if let Some(rotated) = &inventory.rotated {
@@ -237,11 +238,10 @@ fn giving(given: &Given, rehearsed: bool) -> Lines {
 
 /// What ending a grant came to, or would come to, and how the reading is answered.
 fn revoking(revoked: &Revoked, rehearsed: bool) -> Lines {
-    if reaching::is(&revoked.grant) {
+    let Some(grant) = revoked.grant.as_ref().filter(|grant| !reaching::is(grant)) else {
         return reaching::revoking(revoked, rehearsed);
-    }
+    };
     let mut lines = Lines::default();
-    let grant = &revoked.grant;
     let (plugin, credential) = (plain(&grant.plugin), plain(&grant.credential));
     let restarts = if revoked.restarts.is_empty() {
         "restart nothing, since no service of it reads it".to_owned()

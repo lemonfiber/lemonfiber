@@ -67,6 +67,22 @@ fn draws(ctx: &Ctx) -> bool {
     metrics_query::holds(ctx, DRAWING)
 }
 
+/// Every file beneath `at` that holds `words`.
+fn naming(at: &Path, words: &str) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(at).into_iter().flatten().flatten();
+    entries
+        .flat_map(|entry| {
+            let path = entry.path();
+            if path.is_dir() {
+                return naming(&path, words);
+            }
+            let held = std::fs::read(&path).unwrap_or_default();
+            let holds = String::from_utf8_lossy(&held).contains(words);
+            holds.then_some(path).into_iter().collect()
+        })
+        .collect()
+}
+
 /// When the last change the journal holds that is one `of` was made.
 fn last(ctx: &Ctx, of: fn(&Change) -> bool) -> Option<Instant> {
     let paths = crate::app::targets::layout(ctx)?;
@@ -96,13 +112,16 @@ async fn a_removed_plugins_key_opens_nothing_and_installing_it_again_makes_anoth
 }
 
 #[tokio::test(start_paused = true)]
-async fn undoing_a_removal_brings_no_old_key_back() {
+async fn a_removal_leaves_the_old_key_in_no_file_its_undo_could_bring_it_back_from() {
     let (ctx, key) = installed("keyless-returned").await;
     assert!(removal(removing(&ctx, "komga").await).is_some_and(|one| one.removed));
-    let removed = last(&ctx, |_| true);
-    assert!(removed.is_some());
+    let kept = beside(&ctx, "");
+    assert_eq!(naming(&kept, &sha256(DRAWING)).len(), 1);
+    for gone in [key.clone(), sha256(&key)] {
+        assert_eq!(naming(&kept, &gone), Vec::<PathBuf>::new());
+    }
 
-    let undone = undo(&ctx, removed).await;
+    let undone = undo(&ctx, last(&ctx, |_| true)).await;
 
     assert!(!tells(&ctx, &key).await, "{undone:?}");
     assert!(draws(&ctx));
@@ -120,7 +139,7 @@ async fn a_removal_that_cannot_take_a_key_away_takes_nothing_away() {
     assert!(
         refused.as_ref().is_some_and(|problem| {
             problem.meaning.contains(TELLING)
-                && problem.meaning.contains("still opens")
+                && problem.meaning.contains("may still open")
                 && !problem.remedies.is_empty()
         }),
         "{refused:?}"

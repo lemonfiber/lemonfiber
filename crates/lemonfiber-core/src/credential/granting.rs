@@ -167,17 +167,22 @@ pub struct CoreReached {
     pub wirings: Vec<crate::seed::Wiring>,
 }
 
-/// What revoking one grant came to, or would come to.
+/// What revoking one grant came to, or would come to: a credential's, or everything that lets a
+/// plugin reach the core, its approval and the keys the core made it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "CredentialRevoked")]
 pub struct Revoked {
-    /// The grant it ends.
-    pub grant: Granted,
+    /// The grant it ends; absent where the plugin holds only keys the core made it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grant: Option<Granted>,
+    /// Each key the core made that it drops, which opens nothing any more once it ended.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keys: Vec<super::CoreKey>,
     /// The plugin's services that read the credential, restarted once it is withdrawn.
     pub restarts: Vec<String>,
     /// The name this reading goes by, which the revoke takes as its yes.
     pub agreement: String,
-    /// Whether the grant was ended, rather than read or rehearsed.
+    /// Whether it was ended, rather than read or rehearsed.
     pub ended: bool,
     /// Whether the plugin may still hold what crossed, which it may of any credential.
     pub held: bool,
