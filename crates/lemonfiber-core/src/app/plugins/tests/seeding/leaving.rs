@@ -317,6 +317,31 @@ async fn a_failed_install_whose_file_cannot_be_returned_says_so_and_keeps_the_co
     assert_eq!(kept(&ctx), ["komga.env.before"]);
 }
 
+#[cfg(unix)]
+#[tokio::test(start_paused = true)]
+async fn a_failed_install_whose_file_became_a_link_leaves_what_it_leads_to_alone() {
+    let elsewhere = lemonfiber_fixtures::scratch::Scratch::new("granted-failed-elsewhere");
+    let target = elsewhere.path().join("theirs");
+    assert!(std::fs::write(&target, THEIRS).is_ok());
+    let (ctx, outcome) = failed("granted-failed-linked", |ctx| {
+        let (file, target) = (secrets_file(ctx), target.clone());
+        Box::new(move || {
+            let _ = std::fs::remove_file(&file);
+            let _ = std::os::unix::fs::symlink(&target, &file);
+        })
+    })
+    .await;
+
+    let said = outcome.err().map(|problem| format!("{problem:?}"));
+    assert!(
+        said.as_deref()
+            .is_some_and(|said| said.contains("may still stand there")),
+        "{said:?}"
+    );
+    assert_eq!(read(&target), THEIRS);
+    assert_eq!(kept(&ctx), ["komga.env.before"]);
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_failed_install_whose_register_went_unreadable_says_so() {
     let (_, outcome) = failed("granted-failed-unread", |ctx| {
