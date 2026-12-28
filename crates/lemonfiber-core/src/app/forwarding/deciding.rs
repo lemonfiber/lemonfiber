@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::condition::Fault;
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 
@@ -181,7 +181,8 @@ impl Pass {
                 ),
                 "peers cannot open connections to a client on another port than the one \
                  forwarded, so it seeds only to peers it reaches itself",
-                "Run lemonfiber doctor to see why the client would not take it",
+                Remedy::new("See why the client would not take it")
+                    .with_detail("lemonfiber doctor"),
             )
             .caused_by(CHECK)
         })

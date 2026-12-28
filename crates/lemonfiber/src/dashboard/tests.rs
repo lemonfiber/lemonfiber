@@ -6,6 +6,7 @@ use lemonfiber_core::dashboard::{
 };
 use lemonfiber_core::health::{Reach, Summary};
 use lemonfiber_core::model::{FormReport, FormsReport};
+use lemonfiber_error::Remedy;
 use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;
 use ratatui::Terminal;
@@ -319,7 +320,7 @@ fn a_wordy_snapshot() -> Snapshot {
         severity: lemonfiber_error::Severity::Warning,
         summary: a_long(4),
         meaning: a_long(4),
-        remedies: vec!["start it".to_owned()],
+        remedies: vec![Remedy::new("start it")],
         affected: vec!["service.sonarr".to_owned()],
         exit: None,
     }];

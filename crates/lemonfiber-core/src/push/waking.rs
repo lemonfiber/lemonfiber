@@ -81,7 +81,7 @@ impl Waking {
     }
 }
 
-/// What a wake about `alert` says: what every other delivery of it says.
+/// What a wake about `alert` says: its one line, as the phone it wakes has the rest.
 fn saying(alert: &Alert) -> Saying {
     Saying {
         title: crate::notify::sending::titled(alert.notification).to_owned(),

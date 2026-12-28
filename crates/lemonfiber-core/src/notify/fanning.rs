@@ -110,7 +110,7 @@ fn owe(kept: &mut Kept, alerts: &[Alert], now: u64) {
             if one.owed.len() < MOST_OWED {
                 one.owed.push(Owed {
                     kind: alert.notification,
-                    summary: alert.said(),
+                    summary: alert.told(),
                     urgent: alert.severity >= Severity::Error,
                     at: now,
                     attempts: 0,

@@ -1,6 +1,6 @@
 use super::{Alert, Moment};
 use crate::condition::{Condition, Fault};
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 use crate::instant::Instant;
 
 /// What a check reports, with what it costs and something to do about it.
@@ -35,7 +35,7 @@ fn an_alert_carries_what_happened_what_it_means_and_what_to_do() {
         Some((
             "two downloads have not moved".to_owned(),
             "nothing is arriving for them".to_owned(),
-            vec!["look at it".to_owned()],
+            vec![Remedy::new("look at it")],
         ))
     );
 }
@@ -174,4 +174,56 @@ fn an_onset_and_its_resolution_share_a_name_and_a_recurrence_does_not() {
     assert_eq!(onset.as_deref(), Some("queue.stalled#0"));
     assert_eq!(resolved, onset);
     assert_eq!(again.as_deref(), Some("queue.stalled#1"));
+}
+
+/// An alert whose remedies are `remedies`.
+fn offering(remedies: Vec<Remedy>) -> Option<Alert> {
+    Alert::of(&raised(), None).map(|alert| Alert { remedies, ..alert })
+}
+
+#[test]
+fn a_message_tells_every_remedy_with_its_command() {
+    let told = offering(vec![
+        Remedy::new("Bring it back").with_detail("lemonfiber up"),
+        Remedy::new("Read its log"),
+    ])
+    .map(|alert| alert.told());
+    assert_eq!(
+        told.as_deref(),
+        Some(
+            "two downloads have not moved — started\n\
+             What to do: Bring it back (lemonfiber up)\n\
+             Or: Read its log"
+        )
+    );
+}
+
+#[test]
+fn a_message_with_no_room_tells_the_first_remedy_and_where_the_rest_is() {
+    let told = offering(vec![
+        Remedy::new("Bring it back").with_detail("lemonfiber up"),
+        Remedy::new("x".repeat(super::MOST_TOLD)),
+    ])
+    .map(|alert| alert.told());
+    assert_eq!(
+        told.as_deref(),
+        Some(
+            "two downloads have not moved — started\n\
+             What to do: Bring it back (lemonfiber up)\n\
+             The console holds what else to try: lemonfiber ui"
+        )
+    );
+}
+
+#[test]
+fn a_message_that_something_is_over_or_that_offers_nothing_is_its_line_alone() {
+    let mut over = raised();
+    over.clear(Instant::from_seconds(1100));
+    for alert in [Alert::of(&over, Some(0)), offering(Vec::new())] {
+        assert_eq!(
+            alert.as_ref().map(Alert::told),
+            alert.as_ref().map(Alert::said)
+        );
+        assert!(alert.is_some());
+    }
 }
