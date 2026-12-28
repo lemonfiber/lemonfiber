@@ -1,0 +1,80 @@
+name: probe-gitlink-3
+# What the contract and the golden project are generated as, on the branch that asks.
+on:
+  push:
+    branches: [probe/gitlink-metrics-3]
+permissions:
+  contents: read
+concurrency:
+  group: probe-gitlink-3
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: clippy and the plugins' tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Linted
+        run: cargo clippy --quiet --workspace --all-targets -- -D warnings
+      - name: Tested
+        if: always()
+        run: cargo test -p lemonfiber-core --lib -- plugins:: project:: update::
+
+  upgrade:
+    name: upgrade-from-the-last-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RUNS: true
+      RELEASED: v0.19.2
+      BUILT_FOR: lemonfiber-x86_64-unknown-linux-gnu
+    steps:
+      - name: Why the upgrade does not run
+        if: env.RUNS != 'true'
+        run: echo "::notice title=The upgrade is skipped::Nothing it reads changed in this pull request."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUNS == 'true'
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: The released lemonfiber, held to the sum published with it
+        if: env.RUNS == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/released"
+          cd "${RUNNER_TEMP}/released"
+          for asset in "${BUILT_FOR}.tar.xz" "${BUILT_FOR}.tar.xz.sha256"; do
+            curl --fail --silent --show-error --location --proto '=https' --retry 5 \
+              --output "${asset}" \
+              "https://github.com/lemonfiber/lemonfiber/releases/download/${RELEASED}/${asset}"
+          done
+          sha256sum --check --strict "${BUILT_FOR}.tar.xz.sha256"
+          tar --extract --xz --file "${BUILT_FOR}.tar.xz" --strip-components 1
+          ./lemonfiber --version | grep --fixed-strings "${RELEASED#v}"
+          echo "UPGRADE_RELEASE=${PWD}/lemonfiber" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        if: env.RUNS == 'true'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: env.RUNS == 'true'
+      - name: The upgrade
+        if: env.RUNS == 'true'
+        run: cargo test -p lemonfiber --test substitutes -- --nocapture
+      - name: What every container said, where the upgrade failed, anything token-like withheld
+        if: failure()
+        env:
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${name}"
+            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
+            echo "::endgroup::"
+          done
