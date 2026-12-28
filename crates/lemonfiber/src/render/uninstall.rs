@@ -8,6 +8,7 @@
 //! read before they agree is that their library survives, and putting it below the
 //! list is putting it where a long list buries it.
 
+use lemonfiber_core::instant::Instant;
 use lemonfiber_core::uninstall::{Backups, Item, Manifest, Removal, Uninstall};
 use lemonfiber_error::plural::s;
 use lemonfiber_words::bytes::humanize;
@@ -154,14 +155,15 @@ fn staying(backups: &Backups) -> Lines {
         lines.put(format!(
             "  to put this machine back on a new install: lemonfiber restore {newest}"
         ));
-        if let Some(made) = &backups.newest_made {
+        if let Some(made) = backups.newest_made.and_then(Instant::calendar) {
             lines.put(format!("  that one is the newest, made {made} UTC"));
         }
     }
     for one in &backups.marked {
         lines.put(format!(
             "  stays for sure when a new install prunes its own: {}, made {} UTC",
-            one.name, one.made
+            one.name,
+            one.made.calendar().unwrap_or_default()
         ));
     }
     lines.put(format!("  to remove them for good: {}", backups.by_hand));

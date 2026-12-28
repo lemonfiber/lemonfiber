@@ -406,6 +406,16 @@ fn left_by(report: Uninstall) -> (Vec<String>, lemonfiber_core::uninstall::Backu
     }
 }
 
+/// The file at `path` last written on the day numbered `day`.
+fn made_on(path: &Path, day: u64) {
+    let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(day * 24 * 60 * 60);
+    let dated = std::fs::File::options()
+        .write(true)
+        .open(path)
+        .and_then(|file| file.set_modified(at));
+    assert!(dated.is_ok(), "{}", path.display());
+}
+
 /// `machine`, whose engine holds no container any more.
 fn without_containers(mut machine: Machine) -> Machine {
     let engine = Reporting::holding(&[], Lifecycle::Exited, Health::None);
@@ -496,14 +506,16 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
         .map(|one| backups.join(&one.name))
         .collect();
     assert_eq!(marked, std::slice::from_ref(&before));
-    let made = left.marked.first().map(|one| one.made.clone());
-    assert!(made.as_ref().is_some_and(|made| !made.is_empty()));
+    let made = left.marked.first().map(|one| one.made);
+    assert!(made.is_some());
     assert_eq!(made, left.newest_made);
 
+    made_on(&backups.join("lemonfiber-full-1.tar.gz"), 1);
+    made_on(&before, 2);
     let mut machine = machine;
-    for day in 1..=7_u64 {
+    for day in 3..=9_u64 {
         machine = machine.anew(day);
-        let _ = machine.taken(None).await;
+        made_on(&machine.taken(None).await.path, day);
     }
 
     assert!(before.exists(), "the one from before was pruned");
@@ -520,7 +532,7 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
     machine.put_back(&one.path).await;
     assert_eq!(beneath(&backups).len(), 8, "one service is not everything");
     machine.put_back(&before).await;
-    let machine = machine.anew(8);
+    let machine = machine.anew(10);
     let _ = machine.taken(None).await;
     assert!(!before.exists(), "it is counted again once it is put back");
 }

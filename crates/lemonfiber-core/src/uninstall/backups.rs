@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::app::engine::LOCKFILE;
 use crate::backup::run::spared::{spared, NOTED};
 use crate::config::paths::Paths;
-use crate::instant;
+use crate::instant::Instant;
 
 /// What an archive's name ends in.
 const ARCHIVE: &str = ".tar.gz";
@@ -18,8 +18,8 @@ const ARCHIVE: &str = ".tar.gz";
 pub struct Marked {
     /// What it is called.
     pub name: String,
-    /// When it was made, in UTC.
-    pub made: String,
+    /// When it was made.
+    pub made: Instant,
 }
 
 /// The directory the backups lie in, which a removal leaves with everything in it.
@@ -34,8 +34,8 @@ pub struct Backups {
     pub bytes: u64,
     /// The archive made last, where there is one: what a new install is given back from.
     pub newest: Option<String>,
-    /// When that one was made, in UTC.
-    pub newest_made: Option<String>,
+    /// When that one was made.
+    pub newest_made: Option<Instant>,
     /// Each archive a new install leaves when it prunes its own, by name.
     pub marked: Vec<Marked>,
     /// Whether they were all that was left of what lemonfiber keeps on this machine when
@@ -72,9 +72,9 @@ impl Backups {
                 continue;
             }
             held.archives = held.archives.saturating_add(1);
-            let written = meta.modified().ok().and_then(instant::written);
+            let written = meta.modified().ok().map(Instant::of);
             if noted.contains(&name) {
-                let made = written.clone().unwrap_or_default();
+                let made = written.unwrap_or_default();
                 held.marked.push(Marked { name, made });
             }
             let made = (meta.modified().ok(), entry.path());

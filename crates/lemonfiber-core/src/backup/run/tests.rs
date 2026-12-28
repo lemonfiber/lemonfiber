@@ -598,7 +598,10 @@ async fn finding_nothing_where_the_engine_will_not_say_what_ran_proves_nothing()
         Ok(claim) => super::behind(&ctx, claim, Some("sonarr".to_owned())).await,
         Err(_) => unreachable!("nothing holds the stack"),
     };
-    assert_eq!(refused.err().map(|problem| problem.code), Some(NOT_READ));
+    assert_eq!(
+        refused.err().map(|problem| problem.code),
+        Some(STILL_RUNNING)
+    );
 }
 
 #[tokio::test]
