@@ -18,6 +18,10 @@
 //! an external library a coin toss. So an absent location is looked for again, on the
 //! interval the running guard uses, and only one that never turns up is reported.
 //!
+//! **There is not always the drive.** A drive may leave its mount point behind as an ordinary
+//! directory, so where the location was mounted at the last good start is kept, and one that
+//! lost that mount is treated as absent.
+//!
 //! A reading that could not be taken at all is not an absence. A permission error or
 //! an interrupted call says nothing about whether the drive is there, and treating it
 //! as a loss would stop a stack over a hiccup — the same judgement the running guard
@@ -32,6 +36,8 @@ use crate::stack::compose::Action;
 
 use super::super::Ctx;
 use crate::error::codes::life::NO_DATA_LOCATION;
+
+pub(crate) mod mounted;
 
 /// How many times a start looks again for a location that is not there yet.
 ///
@@ -87,9 +93,9 @@ async fn waited(
     let Some(root) = ctx.settings.data_root.as_deref() else {
         return Ok(());
     };
-    if present(ctx, root).await {
+    let Err(mut why) = present(ctx, root).await else {
         return Ok(());
-    }
+    };
     ctx.narrator
         .say(&format!(
             "waiting for the data location {} to appear",
@@ -98,17 +104,24 @@ async fn waited(
         .await;
     for _ in 0..looks {
         tokio::time::sleep(again).await;
-        if present(ctx, root).await {
-            return Ok(());
+        match present(ctx, root).await {
+            Ok(()) => return Ok(()),
+            Err(still) => why = still,
         }
     }
-    Err(Box::new(never_appeared(root)))
+    Err(why)
 }
 
-/// Whether the location is there now, or at least readable enough not to be an
-/// absence.
-async fn present(ctx: &Ctx, root: &Path) -> bool {
-    !matches!(ctx.seams.volume.presence(root).await, Presence::Gone)
+/// Whether the location is there now, or at least readable enough not to be an absence, and
+/// not left behind by the mount it was on.
+async fn present(ctx: &Ctx, root: &Path) -> Result<(), Box<Problem>> {
+    if matches!(ctx.seams.volume.presence(root).await, Presence::Gone) {
+        return Err(Box::new(never_appeared(root)));
+    }
+    match mounted::strayed(ctx, root).await {
+        Some(strayed) => Err(Box::new(left_behind(root, &strayed))),
+        None => Ok(()),
+    }
 }
 
 /// What to tell an operator whose data location never turned up.
@@ -129,6 +142,28 @@ fn never_appeared(root: &Path) -> Problem {
             .with_detail(
                 "If the location has moved for good, run setup and choose where it is now",
             ),
+    )
+    .in_state(State::Guided)
+}
+
+/// What to tell an operator whose data location is there and is not on the mount it was on.
+fn left_behind(root: &Path, strayed: &mounted::Strayed) -> Problem {
+    let root = root.display();
+    Problem::new(
+        NO_DATA_LOCATION,
+        format!("The data location {root} is not on the drive it was on"),
+        format!(
+            "Nothing was started. At the last good start it was on {}, and it is now on {}, \
+             which is what a drive that is not connected leaves behind. Starting over it would \
+             file a second library on that disk while the real one is offline.",
+            strayed.was.display(),
+            strayed.now.display()
+        ),
+        Remedy::new("Connect the drive or mount holding the data location, then start again"),
+    )
+    .or_try(
+        Remedy::new("Name the location again, where you moved the data there on purpose")
+            .with_detail(format!("{} config set DATA_ROOT {root}", crate::PRODUCT)),
     )
     .in_state(State::Guided)
 }

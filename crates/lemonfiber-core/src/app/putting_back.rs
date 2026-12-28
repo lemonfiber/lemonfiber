@@ -300,7 +300,15 @@ async fn carried_out(
 
     if running::starts(&undos) {
         let starting = crate::stack::compose::Action::Start(Vec::new());
-        super::engine::grounded::grounded(ctx, &starting).await?;
+        super::engine::grounded::grounded(ctx, &starting)
+            .await
+            .map_err(|refused| {
+                let meaning = format!("Nothing was put back. {}", refused.meaning);
+                Box::new(Problem {
+                    meaning,
+                    ..*refused
+                })
+            })?;
     }
     let put = match Box::pin(halted(ctx, changes, run, (at, &stopping))).await {
         Ok(()) => put_back(ctx, (paths, stack), run, &undos, leaving).await,

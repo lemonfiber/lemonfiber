@@ -185,6 +185,7 @@ pub async fn run(
     };
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
     let report = landed.map_err(|refused| refused.problem)?;
+    super::engine::grounded::mounted::forgotten(&archives.paths);
     revoked?;
     Ok(Restoration {
         rehearsed: false,

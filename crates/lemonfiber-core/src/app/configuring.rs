@@ -287,6 +287,12 @@ async fn applying(
 
     let review = weighed(ctx, &held, key, value, asked.confirmed).await;
     let consequence = stated(ctx, &review, &held, key, value);
+    let named = review.writes() || held.get(key) == Some(value);
+    if key == crate::config::DATA_ROOT_KEY && named && !ctx.dry_run {
+        super::targets::layout(ctx)
+            .iter()
+            .for_each(super::engine::grounded::mounted::forgotten);
+    }
     let mut file = held;
     if review.writes() {
         let journal = path.with_file_name(crate::config::paths::JOURNAL);

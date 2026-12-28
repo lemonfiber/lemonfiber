@@ -836,6 +836,8 @@ async fn a_restore_onto_an_empty_machine_takes_the_archives_location_and_says_wh
             lemonfiber_fixtures::mounted::Drive::settling(vec![found]),
         ));
         ctx.settings.data_root = None;
+        let mount = Paths::at(&dir, &dir).data_mount();
+        assert!(std::fs::write(&mount, "{}").is_ok());
 
         let said = run(&ctx, &kept(), repoint, &Consent::Standing)
             .await
@@ -849,5 +851,9 @@ async fn a_restore_onto_an_empty_machine_takes_the_archives_location_and_says_wh
         let relocated = said.map(|said| said.done.map(|done| done.relocated));
         assert_eq!(relocated, Ok(Some(None)));
         assert!(!Paths::at(&dir, &dir).env_file().exists());
+        assert!(
+            !mount.exists(),
+            "where the location was mounted is forgotten"
+        );
     }
 }

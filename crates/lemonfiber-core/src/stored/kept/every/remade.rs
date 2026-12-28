@@ -79,4 +79,13 @@ pub(super) const REMADE: &[Entry] = &[
         secret: false,
         at: Paths::storage_state,
     },
+    Entry {
+        accessor: "data_mount",
+        what: "where the drive your data is on was mounted",
+        why: "At a start, what tells the drive from the empty directory it leaves behind when it \
+              is not connected, so nothing is written onto the disk underneath. Losing this \
+              costs that comparison until the next start.",
+        secret: false,
+        at: Paths::data_mount,
+    },
 ];

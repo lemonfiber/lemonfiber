@@ -147,7 +147,14 @@ async fn an_undo_that_starts_a_service_waits_for_the_data_location() {
 
         let undone = super::undo(&ctx, Some(at)).await;
 
-        let refused = undone.err().map(|problem| problem.code);
+        let refused = undone.err();
+        assert!(
+            there
+                || refused
+                    .as_ref()
+                    .is_some_and(|one| one.meaning.starts_with("Nothing was put back."))
+        );
+        let refused = refused.map(|problem| problem.code);
         let absent = Some(crate::error::codes::life::NO_DATA_LOCATION);
         assert_eq!(refused == absent, !there, "{refused:?}");
         assert_eq!(runner.ran("jellyfin"), there);
