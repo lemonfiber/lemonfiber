@@ -299,8 +299,8 @@ async fn a_query_posted_as_a_form_is_answered_with_the_key_and_up_to_its_size() 
     let (untyped, _, _) = post(path(), Some(READING), "text/plain", padded(largest)).await;
     assert_eq!(untyped, StatusCode::UNSUPPORTED_MEDIA_TYPE);
 
-    let bare = answer(&router, ("GET", QUERY), (None, true), Body::empty()).await;
-    assert_eq!(bare.0, StatusCode::UNAUTHORIZED);
+    let refusal = answer(&router, ("GET", QUERY), (None, true), Body::empty()).await;
+    assert_eq!(refusal.0, StatusCode::UNAUTHORIZED);
     for (key, kind, length) in [
         (None, form, largest),
         (None, form, 1024 * 1024),
@@ -308,7 +308,7 @@ async fn a_query_posted_as_a_form_is_answered_with_the_key_and_up_to_its_size() 
         (Some(TELLING), form, largest),
         (None, "text/plain", largest),
     ] {
-        assert_eq!(post(path(), key, kind, padded(length)).await, bare);
+        assert_eq!(post(path(), key, kind, padded(length)).await, refusal);
     }
 }
 
