@@ -382,9 +382,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     );
     let telling = deferring::telling(ctx, manifest);
     let owned = deferring::owned(ctx, manifest);
-    let gate = deferring::gated(ctx, manifest);
-    let decline = deferring::declined(ctx, manifest);
-    let astray = deferring::astray(ctx, manifest);
     let plex_link = deferring::plex_link(ctx, manifest);
     let moves = crate::doctor::moving::MovesCheck::new(Arc::new(
         crate::app::plugins::moving_in::Offering::of(ctx, manifest),
@@ -431,9 +428,9 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(crate::doctor::waking::WakingCheck::new(ctx.clone())),
         Box::new(crate::doctor::waking::ReturnCheck::new(ctx.clone())),
         Box::new(owned),
-        Box::new(gate),
-        Box::new(decline),
-        Box::new(astray),
+        Box::new(deferring::gated(ctx, manifest)),
+        Box::new(deferring::declined(ctx, manifest)),
+        Box::new(deferring::astray(ctx, manifest)),
         Box::new(plex_link),
         Box::new(moves),
     ];
