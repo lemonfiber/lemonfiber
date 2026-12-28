@@ -146,9 +146,9 @@ pub(super) async fn install(
     let (lapsing, ended) =
         super::granting::ending_now(ctx, &stack_manifest, held.installed(), after.installed());
 
-    let (mut against, mut checked, mut secured) = (None, None, None);
-    let (mut put_back, mut recorded) = (None, false);
-    let (mut recipes_ran, mut awaits, mut core) = (Vec::new(), Vec::new(), None);
+    let (mut against, mut checked, mut secured, mut put_back) = (None, None, None, None);
+    let (mut recorded, mut recipes_ran, mut awaits) = (false, Vec::new(), Vec::new());
+    let mut core = None;
 
     if acting {
         // Every value a recipe asks the operator for is given, and nothing else is,
