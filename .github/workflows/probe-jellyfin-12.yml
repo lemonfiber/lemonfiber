@@ -4,22 +4,36 @@ on:
     branches: [probe/jellyfin-12]
 permissions:
   contents: read
+  actions: read
 jobs:
-  mark:
-    name: what loses its watched mark
+  power:
+    name: the power gone, or the clock run out
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [nobody, boot, held]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 probe/mark.py 60 6
-  cuts:
-    name: 12.4 started again after a cut
+      - name: The binaries of the other run, once it has built them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 110); do
+            gh run download 52381301062 -R lemonfiber/lemonfiber -n bin -D bin 2>/dev/null && break
+            sleep 60
+          done
+          chmod +x bin/*
+      - run: python3 probe/power.py ${{ matrix.case }} 300
+  slow:
+    name: a conversion on a slow disk
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 probe/cuts.py 1000 40
+      - run: python3 probe/slow.py 3000 150
