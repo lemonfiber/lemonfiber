@@ -87,14 +87,14 @@ fn answering_as(
     )
 }
 
-/// As [`answering_as`], the adapter declaring `declared` over `media.serve`.
-fn declaring_as(
-    name: &str,
-    published: &[(&str, &str, u16)],
-    (told, unkeyed): (&str, lemonfiber_fixtures::http::Answer),
+/// What the speaking adapter answers, declaring `declared`, giving `told` as its account
+/// and answering `unkeyed` to a call without the key.
+fn answered_by(
     declared: &crate::ports::service::Declared,
-) -> Ctx {
-    let http = Fake::by_path(vec![
+    told: &str,
+    unkeyed: lemonfiber_fixtures::http::Answer,
+) -> Arc<Fake> {
+    Fake::by_path(vec![
         (
             crate::test_support::media::serve("declared"),
             crate::test_support::media::answered(declared),
@@ -108,7 +108,26 @@ fn declaring_as(
             lemonfiber_fixtures::http::Answer::reply(200, told),
         ),
         (UNKEYED, unkeyed),
-    ]);
+    ])
+}
+
+/// What the speaking adapter whose recordings were taken from the image at `digest` answers.
+pub(super) fn released_at(digest: &str) -> Arc<Fake> {
+    answered_by(
+        &lemonfiber_fixtures::declaring::enforceable(),
+        &about(r#"["media.serve@1"]"#, digest),
+        lemonfiber_fixtures::http::Answer::reply(401, ""),
+    )
+}
+
+/// As [`answering_as`], the adapter declaring `declared` over `media.serve`.
+fn declaring_as(
+    name: &str,
+    published: &[(&str, &str, u16)],
+    (told, unkeyed): (&str, lemonfiber_fixtures::http::Answer),
+    declared: &crate::ports::service::Declared,
+) -> Ctx {
+    let http = answered_by(declared, told, unkeyed);
     let mut ctx = proving(name, Arc::new(Recording::answering(Ok(spoke("")))), http);
     ctx.seams.engine = Arc::new(
         Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)

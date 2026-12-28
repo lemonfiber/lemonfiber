@@ -19,7 +19,7 @@ use super::refused::stuck;
 use super::restored;
 
 mod closed;
-pub(in crate::app::plugins) use closed::holds_accounts;
+pub(in crate::app::plugins) use closed::{holds_accounts, opened};
 
 /// What a swap of one version for another is made with.
 pub(in crate::app::plugins) struct Swapping<'a> {
@@ -57,9 +57,18 @@ pub(super) async fn rehearsed(
     crate::app::putting_back::everything(&ctx.clone().rehearsing(), &at, &whose).await
 }
 
+/// How putting one version on in place of another ended.
+pub(in crate::app::plugins) enum Swapped {
+    /// The new version is on: the record as it stands after.
+    On(Register),
+    /// It did not hold, and the version it was to replace was put back: what leads the
+    /// household there and stays stopped, since that version could not be.
+    Back(Vec<String>),
+}
+
 /// Take `was` off and put `would` on in its place, as `swapping` says: the record as it
-/// stands after, or nothing where `would` did not hold and `was` was put back, as `account`
-/// says.
+/// stands after, or where `would` did not hold and `was` was put back, as `account` says,
+/// what stays stopped for it.
 ///
 /// # Errors
 ///
@@ -70,7 +79,7 @@ pub(in crate::app::plugins) fn swapped<'a>(
     swapping: &'a Swapping<'a>,
     versions: (&'a Installed, &'a mut Installed),
     account: &'a mut Update,
-) -> BoxFuture<'a, Result<Option<Register>, Box<Problem>>> {
+) -> BoxFuture<'a, Result<Swapped, Box<Problem>>> {
     Box::pin(moved(ctx, swapping, versions, account))
 }
 
@@ -80,10 +89,9 @@ async fn moved(
     swapping: &Swapping<'_>,
     (was, would): (&Installed, &mut Installed),
     account: &mut Update,
-) -> Result<Option<Register>, Box<Problem>> {
+) -> Result<Swapped, Box<Problem>> {
     let (held, stack, stamp) = (swapping.held, swapping.stack, swapping.stamp);
     let (at, whose) = (crate::plugin::owner(&was.plugin), leaving(ctx, was, stack));
-    let _alone = aside::alone(ctx, &was.plugin)?;
     if swapping.returning.is_none() {
         aside::swept(ctx);
     }
@@ -98,6 +106,8 @@ async fn moved(
     // already failing.
     let (standing, before) = verifying::looked(ctx).await?;
 
+    aside::begun(ctx, &was.plugin)?;
+
     // Said after the last thing that can still refuse and before the first thing that
     // stops, so the sentence is never about a stop that did not happen.
     ctx.narrator.say(swapping.saying).await;
@@ -105,6 +115,7 @@ async fn moved(
     // The installed version comes off. Where its containers will not, nothing else has
     // been touched yet, and that is the last point at which that can be said.
     if !proving::removed(ctx, was, stack).await {
+        aside::dropped(ctx, &was.plugin);
         return Err(Box::new(stuck(was)));
     }
     let aside = &keeping(ctx, (was, would), held, stack, stamp).await?;
@@ -116,9 +127,12 @@ async fn moved(
         Ok(went_back) => account.went_back = went_back,
         Err(why) => {
             account.stopped = Some(untaken(was, *why));
-            account.restored = Some(restored(ctx, (was, held.installed()), stack, stamp).await);
-            aside::dropped(ctx, aside);
-            return Ok(None);
+            let back = restored(ctx, (was, held.installed()), stack, stamp).await;
+            if back.placed {
+                aside::dropped(ctx, &was.plugin);
+            }
+            account.restored = Some(back);
+            return Ok(Swapped::Back(Vec::new()));
         }
     }
 
@@ -138,12 +152,13 @@ async fn moved(
         consent: swapping.consent,
         returning: swapping.returning,
     };
-    let came = match on(ctx, &coming, &mut account.install).await {
+    let mut shut = Vec::new();
+    let came = match on(ctx, &coming, &mut account.install, &mut shut).await {
         // Recorded last, and only here: until this lands every reader of the record
         // still sees the version being replaced, which is what keeps the machine on
         // one version or the other at every moment of the run.
         Came::Held => match recorded(ctx, held, was, &coming, account).await {
-            Ok(after) => return Ok(Some(after)),
+            Ok(after) => return Ok(Swapped::On(after)),
             Err(stopped) => stopped,
         },
         // A recipe that did not hold ends the update with a problem, once the new
@@ -160,8 +175,13 @@ async fn moved(
     account.install.recorded = false;
     let (back, restored) = aside::put_back(ctx, aside, held, stack).await;
     account.install.reversed = Some(back);
+    if restored.placed {
+        let unrisen = opened(ctx, &std::mem::take(&mut shut)).await;
+        let said: Vec<String> = account.stopped.take().into_iter().chain(unrisen).collect();
+        account.stopped = (!said.is_empty()).then(|| said.join(". "));
+    }
     account.restored = Some(restored);
-    Ok(None)
+    Ok(Swapped::Back(shut))
 }
 
 /// Whether putting `was`, the version an update replaces, back takes `change` away: one
@@ -247,8 +267,9 @@ impl From<Box<Problem>> for Came {
 /// The same steps as an install, filling in the same account, in the same order: the
 /// writes, the start, the plugin's own proofs, then the stack's checks against the
 /// reading taken before anything moved. It carries out no reversal of its own; the
-/// caller decides what a failure puts back, because on an update that is two things.
-async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
+/// caller decides what a failure puts back, because on an update that is two things. What
+/// leads the household to its services and is stopped still is in `shut` when it ends.
+async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install, shut: &mut Vec<String>) -> Came {
     let asked = super::super::planned::asked(ctx, coming.would).await;
     if let Err(why) =
         super::super::planned::networked(ctx, coming.stack_manifest, coming.would).await
@@ -283,7 +304,13 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
     }
     if let Some(returning) = coming.returning {
         let on = (coming.would, coming.stack, coming.waiting);
-        let settled = closed::withdrawn(ctx, returning, on, coming.stack_manifest).await;
+        let settled = closed::withdrawn(
+            ctx,
+            returning,
+            on,
+            (coming.stack_manifest, coming.aside, shut),
+        )
+        .await;
         if let Err(why) = settled {
             return Came::Stopped(why);
         }

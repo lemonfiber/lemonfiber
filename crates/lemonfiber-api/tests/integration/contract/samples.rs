@@ -158,6 +158,37 @@ fn running() -> Vec<Outcome> {
     ]
 }
 
+/// An undo of an update of a plugin, with a setting put back beside it.
+fn an_undo() -> lemonfiber_core::repair::run::Reversal {
+    lemonfiber_core::repair::run::Reversal {
+        reversed: vec![lemonfiber_core::journal::Undo {
+            target: "qbittorrent".to_owned(),
+            action: lemonfiber_core::journal::Action::Restore {
+                key: "QBITTORRENT_PORT".to_owned(),
+                value: Some("8080".to_owned()),
+                wrote: "6881".to_owned(),
+            },
+        }],
+        left: Vec::new(),
+        noted: Vec::new(),
+        update: Some(lemonfiber_core::model::UndoneUpdate {
+            plugin: "navidrome".to_owned(),
+            from: "0.20.0".to_owned(),
+            to: "0.19.2".to_owned(),
+            services: vec![lemonfiber_core::model::UndoneService {
+                service: "navidrome".to_owned(),
+                goes_back_to: Some(lemonfiber_core::instant::Instant::from_seconds(
+                    1_709_287_200,
+                )),
+                accounts: false,
+            }],
+        }),
+        rehearsed: false,
+        ended: Vec::new(),
+        given: Vec::new(),
+    }
+}
+
 /// What diagnosing and wiring the stack answers with.
 fn diagnosing() -> Vec<Outcome> {
     vec![
@@ -180,21 +211,7 @@ fn diagnosing() -> Vec<Outcome> {
             }],
             acted: true,
         }),
-        Outcome::Undo(lemonfiber_core::repair::run::Reversal {
-            reversed: vec![lemonfiber_core::journal::Undo {
-                target: "qbittorrent".to_owned(),
-                action: lemonfiber_core::journal::Action::Restore {
-                    key: "QBITTORRENT_PORT".to_owned(),
-                    value: Some("8080".to_owned()),
-                    wrote: "6881".to_owned(),
-                },
-            }],
-            left: Vec::new(),
-            noted: Vec::new(),
-            rehearsed: false,
-            ended: Vec::new(),
-            given: Vec::new(),
-        }),
+        Outcome::Undo(an_undo()),
         Outcome::Seed(lemonfiber_core::seed::Report::default()),
         Outcome::Reset(ResetReport::default()),
         Outcome::Wiring(what_is_wired()),
@@ -403,6 +420,7 @@ fn keeping() -> Vec<Outcome> {
             path: std::path::PathBuf::new(),
             scope: lemonfiber_core::backup::Scope::WholeStack,
             sensitive: true,
+            missing: Vec::new(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(0),
             rehearsed: false,

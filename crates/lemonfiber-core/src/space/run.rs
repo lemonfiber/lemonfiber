@@ -25,15 +25,9 @@ use crate::space::{
 
 use crate::app::targets::{
     committed_bytes, curator_targets, download_targets, host_fillers, project_directory,
-    torrent_client,
+    services_config_dir, torrent_client,
 };
 use crate::app::Ctx;
-
-/// The directory beneath the project root that the services' own files live in.
-///
-/// The stack's own convention, spelled here because this is the one command that
-/// asks about the whole of it rather than about one service's file inside it.
-const SERVICE_FILES: &str = "config";
 
 /// Where the disk stands, and — where an answer was given — what taking the offer came
 /// to, of the categories `only` names where it names any.
@@ -235,7 +229,7 @@ async fn watched(ctx: &Ctx, projecting: bool) -> Result<Watched, Box<Problem>> {
         .manifest()
         .map_err(|err| Box::new(err.problem()))?;
     let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
-    let services = project.as_ref().map(|at| at.join(SERVICE_FILES));
+    let services = project.as_deref().map(services_config_dir);
 
     let landing = if projecting {
         committed_bytes(ctx, &host_fillers(ctx, &stack, project.as_deref())).await

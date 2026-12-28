@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use lemonfiber_manifest::Manifest;
 
 use super::super::aside::{self, Aside, Returning};
-use super::refused::cannot;
+use super::refused::{cannot, from_source, withdrawn_since};
 use crate::app::Ctx;
 use crate::config::REACH_REGISTRY_KEY;
 use crate::error::Problem;
@@ -120,9 +120,6 @@ fn kept(
     held: &Register,
 ) -> Result<(Installed, Aside, PathBuf), Box<Problem>> {
     let plugin = change.target.as_str();
-    let from_source = format!(
-        "Install the version you want with lemonfiber plugin update {plugin} and its source"
-    );
     let Some(now) = held.holds(plugin) else {
         return Err(cannot(
             change,
@@ -137,15 +134,11 @@ fn kept(
             change,
             "The version before it is not kept, or a later update of it stands: one version is \
              kept for each plugin, the one its last update replaced",
-            from_source,
+            from_source(plugin),
         ));
     };
     let withdrawn = crate::plugin::first_party::behind(&aside.was).and_then(|one| one.withdrawn);
-    if let Some(why) = withdrawn {
-        let version = &aside.was.version;
-        let why = format!("{plugin} {version} was withdrawn: {why}");
-        return Err(cannot(change, &why, from_source));
-    }
+    withdrawn.map_or(Ok(()), |why| Err(withdrawn_since(change, &aside.was, why)))?;
     Ok((now.clone(), aside, at))
 }
 

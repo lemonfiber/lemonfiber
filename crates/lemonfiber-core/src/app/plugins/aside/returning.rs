@@ -67,7 +67,7 @@ pub(in crate::app::plugins) fn only_held_in_data(
             .iter()
             .find(|secret| crate::settings::named(&was.plugin, &secret.id) == name);
         declared.map_or(!state.is_empty(), |secret| {
-            state.contains(&secret.of) && !reads(was, secret, &returning.shipped())
+            state.contains_key(&secret.of) && !reads(was, secret, &returning.shipped())
         })
     };
     returning
@@ -109,9 +109,9 @@ pub(in crate::app::plugins) async fn given_back(
     returning: &Returning<'_>,
     stack: &Path,
 ) -> Result<(), String> {
-    for service in &returning.aside.state {
+    for (service, held) in &returning.aside.state {
         let copy = super::copy_of(returning.at, service);
-        super::state::back(ctx, stack, service, &copy)
+        super::state::back(ctx, stack, (service, held), &copy)
             .await
             .map_err(|why| format!("the data of {service} could not be put back: {why}"))?;
     }
@@ -130,7 +130,7 @@ fn reseeded(ctx: &Ctx, returning: &Returning<'_>, stack: &Path) -> Result<(), St
     let files = shipped_by(was, &returning.shipped()).unwrap_or_default();
     for file in files
         .iter()
-        .filter(|file| returning.aside.state.contains(&file.service))
+        .filter(|file| returning.aside.state.contains_key(&file.service))
     {
         let at = crate::plugin::configuration(stack, &file.service).join(&file.path);
         let refused = |why: String| format!("{} could not be written: {why}", at.display());

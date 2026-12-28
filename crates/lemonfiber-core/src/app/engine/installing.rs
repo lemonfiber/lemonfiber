@@ -276,6 +276,7 @@ pub(crate) async fn pending(ctx: &Ctx, forms: &[String]) -> Option<Offline> {
 /// where an approval is missing or stray, where one refuses, and where one does not hold.
 pub(crate) async fn answer(
     ctx: &Ctx,
+    claim: &super::Claim,
     offline: Offline,
     answered: Option<&str>,
     approved: &[String],
@@ -303,7 +304,8 @@ pub(crate) async fn answer(
             approved: one.approvals.clone(),
             ..Consent::default()
         };
-        let installs = crate::app::plugins::from_this_build(ctx, &one.plugin, consent).await?;
+        let installs =
+            crate::app::plugins::from_this_build(ctx, claim, &one.plugin, consent).await?;
         match installs.install {
             Some(install) if install.recorded => {
                 services.extend(
@@ -339,66 +341,6 @@ pub(crate) enum Answered {
     /// Each service of every plugin installed, which the start that installed them does
     /// not judge again.
     Installed(Vec<String>),
-}
-
-/// What a start at boot starts while installs wait: every service the forms hold, those an
-/// installed plugin brings into their profiles among them, but each
-/// part awaiting its install and every service placed inside one's network, which Compose
-/// would otherwise start with it. Nothing where no install waits.
-///
-/// Boot is no `up`: nobody is there to answer, and a machine left with nothing running
-/// after a restart costs the household everything, so the rest of the forms start and
-/// the waiting install is left for the operator to answer.
-///
-/// # Errors
-///
-/// Where the forms or the stack's topology cannot be resolved.
-pub(crate) async fn without_waiting(
-    ctx: &Ctx,
-    forms: &[String],
-) -> Result<Option<(Vec<String>, Offline)>, Box<Problem>> {
-    let (manifest, plan) = super::resolved(ctx, forms)?;
-    let Some(offline) = Box::pin(offered(ctx, &plan)).await else {
-        return Ok(None);
-    };
-    let topology = crate::app::project::topology(ctx, &manifest)?;
-    let left = left_out(
-        offline
-            .installs
-            .iter()
-            .map(|one| one.plugin.clone())
-            .collect(),
-        &topology.placed,
-    );
-    let installed = super::estimating::beside(ctx, &[]);
-    let started = super::estimating::Running::of(ctx, &manifest, (&installed, &[]), &plan)
-        .started_without(&left);
-    Ok(Some((started, offline)))
-}
-
-/// `waiting`, and every service `placed` puts inside the network of one of them or of a
-/// service already left out, which Compose would start along with it.
-#[must_use]
-pub(crate) fn left_out(
-    mut waiting: Vec<String>,
-    placed: &std::collections::BTreeMap<String, crate::topology::Placed>,
-) -> Vec<String> {
-    loop {
-        let inside: Vec<String> = placed
-            .iter()
-            .filter_map(|(service, placed)| match placed {
-                crate::topology::Placed::Inside(host) if waiting.contains(host) => {
-                    Some(service.clone())
-                }
-                _ => None,
-            })
-            .filter(|service| !waiting.contains(service))
-            .collect();
-        if inside.is_empty() {
-            return waiting;
-        }
-        waiting.extend(inside);
-    }
 }
 
 /// The report of a start that wrote and started nothing, because it answered none of the

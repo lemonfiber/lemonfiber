@@ -35,15 +35,17 @@ use crate::ports::docker::Image;
 #[serde(rename_all = "kebab-case")]
 #[schemars(rename = "UpdateState")]
 pub enum State {
-    /// Every service is standing on the version pinned for it.
+    /// Every service is standing on the version pinned for it, and no plugin has an update
+    /// or a move on offer.
     Current,
-    /// Newer versions are pinned than what is running, and nothing has been applied.
+    /// Newer versions are pinned than what is running, of a service or a plugin, and
+    /// nothing has been applied.
     UpdatesAvailable,
     /// Everything that had an update took it.
     Updated,
-    /// Some were updated and one was not; the run stopped there.
+    /// Some were updated and one was not; a service that was not stopped the run there.
     Partial,
-    /// Nothing was updated, and the run stopped where it did.
+    /// Nothing was updated of what was asked for.
     Failed,
 }
 
@@ -114,6 +116,32 @@ pub struct Change {
     pub refused: bool,
     /// What the step means, in the words an operator decides on.
     pub because: String,
+}
+
+impl Change {
+    /// This step where an update of a plugin takes it, which keeps the version it is
+    /// standing on, with its data, for `days`, or for as long as the history holds the update
+    /// where no days are named: undoing the update walks it back. One refused, or of an
+    /// update that keeps nothing, stays as it is.
+    #[must_use]
+    pub(crate) fn undoable_for(self, days: Option<u32>) -> Self {
+        let kept = match days {
+            _ if self.refused => return self,
+            Some(0) => return self,
+            Some(1) => "for 1 day".to_owned(),
+            Some(days) => format!("for {days} days"),
+            None => "for as long as the history holds the update".to_owned(),
+        };
+        Self {
+            irreversible: false,
+            because: format!(
+                "{} may migrate its state on first start, so {} is kept with its data {kept}, \
+                 and undoing the update puts both back",
+                self.target, self.current
+            ),
+            ..self
+        }
+    }
 }
 
 /// What one service's update came to.

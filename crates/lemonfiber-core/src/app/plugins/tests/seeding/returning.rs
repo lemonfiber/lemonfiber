@@ -1,6 +1,9 @@
 //! An update undone after the key it did not touch was replaced: the data comes back with the
 //! key of then, and is given the one held now.
 
+use lemonfiber_fixtures::pulled::Pulled;
+
+use super::super::speaking::{released_at, UPSTREAM};
 use super::replacing::{installed, rotating, settled, starting_of};
 use super::*;
 use crate::app::putting_back::undo;
@@ -25,12 +28,16 @@ fn moved_on(manifest: &str) -> String {
         .replace(PINNED, REPINNED)
 }
 
-/// The machine updated, its key replaced since, with the key of before the update and the
-/// update's stamp.
+/// The machine updated, its key replaced since, its adapter then answering as the one of
+/// before the update does, with the key of before it and its stamp.
 async fn replaced_since(name: &str) -> (Ctx, String, Option<Instant>) {
-    let (mut ctx, before) = installed(name).await;
+    let (ctx, before) = installed(name).await;
+    let mut ctx = ctx.with_http(released_at(REPINNED));
     let done = update(updating(&ctx, &following(&format!("{name}-next"))).await);
-    assert_eq!(done.map(|one| one.install.recorded), Some(true));
+    assert!(
+        done.as_ref().is_some_and(|one| one.install.recorded),
+        "{done:#?}"
+    );
     let at = journalled(&ctx)
         .iter()
         .find(|change| matches!(change.kind, Kind::Updated { .. }))
@@ -38,6 +45,9 @@ async fn replaced_since(name: &str) -> (Ctx, String, Option<Instant>) {
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
     let _ = rotating(&ctx).await;
     assert_ne!(minted(&ctx), Some(before.clone()));
+    let ctx = ctx
+        .with_http(released_at(UPSTREAM))
+        .with_images(Pulled::holding(Vec::new()));
     (ctx, before, at)
 }
 
@@ -84,9 +94,13 @@ async fn a_restored_file_the_key_cannot_be_written_into_puts_the_newer_version_b
 
     let refused = undo(&ctx, at).await.err();
 
-    assert!(refused
-        .and_then(|one| one.detail)
-        .is_some_and(|why| why.contains("application.yml could not be written")));
+    assert!(
+        refused
+            .as_ref()
+            .and_then(|one| one.detail.as_ref())
+            .is_some_and(|why| why.contains("application.yml could not be written")),
+        "{refused:?}"
+    );
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
 
     assert!(std::fs::remove_file(copy.join("application.yml")).is_ok());
@@ -99,13 +113,27 @@ async fn a_restored_file_the_key_cannot_be_written_into_puts_the_newer_version_b
 async fn a_key_the_newer_version_no_longer_has_is_held_until_the_older_one_goes() {
     let name = "returning-dropped";
     let (ctx, key) = installed(name).await;
+    let ctx = ctx.with_http(released_at(REPINNED));
     let next = source("returning-dropped-next", &moved_on(&speaking()));
     let done = update(updating(&ctx, &next).await);
     assert_eq!(done.map(|one| one.install.recorded), Some(true));
     assert_eq!(minted(&ctx), Some(key));
 
     crate::test_support::settings_recorded(&ctx, &[("LEMONFIBER_PLUGIN_UNDO_DAYS", "0")]);
+    let earlier = crate::app::targets::layout(&ctx)
+        .map(|paths| paths.earlier().join("komga"))
+        .unwrap_or_default();
+    let journal = crate::app::targets::layout(&ctx)
+        .map(|paths| paths.journal())
+        .unwrap_or_default();
+    let held = std::fs::read(&journal).unwrap_or_default();
+    assert!(std::fs::remove_file(&journal).is_ok());
+    assert!(std::fs::create_dir(&journal).is_ok());
     crate::app::plugins::aside::swept(&ctx);
+    assert!(minted(&ctx).is_some() && earlier.exists());
 
-    assert_eq!(minted(&ctx), None);
+    assert!(std::fs::remove_dir(&journal).is_ok());
+    assert!(std::fs::write(&journal, held).is_ok());
+    crate::app::plugins::aside::swept(&ctx);
+    assert!(minted(&ctx).is_none() && !earlier.exists());
 }

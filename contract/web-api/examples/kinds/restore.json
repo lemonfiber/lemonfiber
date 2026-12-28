@@ -4,7 +4,7 @@
     "done": null,
     "rehearsed": false,
     "would": {
-      "agreement": "8eb375c9",
+      "agreement": "a952bcdb",
       "downgrade": false,
       "manifest": {
         "created_at": 1893456000,
@@ -19,12 +19,12 @@
             "label": "service configuration"
           },
           {
-            "archive_path": "stack",
-            "label": "materialised stack"
+            "archive_path": "stack/mounts",
+            "label": "materialised stack (mounts)"
           }
         ],
         "product_version": "0.19.2",
-        "schema": 1,
+        "schema": 2,
         "scope": {
           "scope": "whole_stack"
         },

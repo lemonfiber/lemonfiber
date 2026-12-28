@@ -11,7 +11,7 @@ use super::{boot, credentials, plugins, Command, Ctx};
 /// # Errors
 ///
 /// Where an update that was cut off could not be put back and `command` starts or writes
-/// something of the stack.
+/// something of the stack. A backup goes ahead, saying what stands half-way in it.
 pub(super) async fn settled(command: &Command, ctx: &Ctx) -> Result<(), Box<Problem>> {
     // What a failed restart left, said before the answer to whatever was actually
     // asked for — and once, however many commands follow it. A boot that failed at
@@ -25,6 +25,9 @@ pub(super) async fn settled(command: &Command, ctx: &Ctx) -> Result<(), Box<Prob
     if is_acting(command) {
         plugins::aside::mended(ctx).await?;
     }
+    if matches!(command, Command::Backup { .. }) {
+        plugins::aside::halfway(ctx).await;
+    }
     crate::settings::filing::everything(ctx).await;
     // Before anything signs in with a credential lemonfiber minted: a rotation that
     // stopped part-way left its replacement beside it, and which of the two the
@@ -33,16 +36,20 @@ pub(super) async fn settled(command: &Command, ctx: &Ctx) -> Result<(), Box<Prob
     Ok(())
 }
 
-/// Whether `command` starts or writes something of the stack: every command but a read, and
-/// but one that only takes something away, which is how a plugin that cannot be put back is
-/// left.
+/// Whether `command` starts or writes something of the stack: every command but a read, but
+/// one that only takes something away, which is how a plugin that cannot be put back is
+/// left, but a backup, which holds what is there, and but the start of a boot, which puts an
+/// update that was cut off back itself once the engine it waits for answers.
 fn is_acting(command: &Command) -> bool {
-    let takes_away = matches!(
+    let settles_none = matches!(
         command,
         Command::Down(_)
             | Command::Halt(_)
             | Command::Uninstall(_)
+            | Command::Forget { .. }
+            | Command::Backup { .. }
+            | Command::AtBoot
             | Command::Plugins(plugins::Asked::Remove { .. })
     );
-    !takes_away && command.asked().rehearsal != Rehearsal::Reads
+    !settles_none && command.asked().rehearsal != Rehearsal::Reads
 }

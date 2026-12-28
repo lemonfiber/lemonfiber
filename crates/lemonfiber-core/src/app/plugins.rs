@@ -56,6 +56,7 @@ mod verifying;
 // not a journal entry: the containers, the register, and what the machine is left
 // without.
 pub(crate) mod conformance;
+mod holding;
 mod removing;
 mod reproving;
 // Carrying the writes out, and journalling each before it is made. Its own file
@@ -86,7 +87,9 @@ mod newest;
 pub(crate) mod claimed;
 mod following;
 pub(crate) use browsing::routed;
-pub(crate) use embedding::{from_this_build, read_after, updated_from_this_build};
+pub(crate) use embedding::{
+    from_this_build, read_after, read_from_this_build, updated_from_this_build,
+};
 pub(crate) use following::diagnosed;
 // Installing from a directory: what it settles, its offer, and its writes and proofs.
 mod installing;
@@ -264,17 +267,6 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
     })
 }
 
-/// What is installed, or what installing one came to, with no guard moved beside it and
-/// the proxy's ports left to the act it is part of: the entry point a move itself installs
-/// through.
-///
-/// # Errors
-///
-/// As [`plugins`].
-pub(crate) async fn unguarded(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
-    Box::pin(asked(ctx, action)).await
-}
-
 /// What is installed, or what installing, updating or removing one came to.
 async fn asked(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
     let held = read(ctx)?;
@@ -299,7 +291,7 @@ async fn asked(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
             .await
         }
         Asked::Remove { plugin, consent } => {
-            Box::pin(removing::remove(ctx, held, plugin, consent)).await
+            Box::pin(holding::removed(ctx, held, plugin, consent)).await
         }
         Asked::Prove { plugin, consent } => {
             Box::pin(reproving::prove(ctx, held, plugin, consent)).await
@@ -339,7 +331,7 @@ async fn sourced(
 ) -> Result<Installs, Box<Problem>> {
     match source {
         crate::plugin::Source::Path(path) => {
-            Box::pin(carried(ctx, held, path, None, errand, consent)).await
+            Box::pin(holding::carried(ctx, held, path, None, errand, consent)).await
         }
         crate::plugin::Source::Git { url, revision } => {
             let fetching = fetching::Fetching {
@@ -353,33 +345,17 @@ async fn sourced(
             let errand = errand.unsigned();
             match embedding::pinned(name) {
                 Some(pinned) => {
-                    Box::pin(embedding::embedded(ctx, held, pinned, errand, consent)).await
+                    Box::pin(embedding::embedded(
+                        ctx,
+                        held,
+                        pinned,
+                        (errand, None),
+                        consent,
+                    ))
+                    .await
                 }
                 None => Box::pin(cataloguing::resolved(ctx, held, name, errand, consent)).await,
             }
-        }
-    }
-}
-
-/// Carry an errand out over a directory this run can read.
-async fn carried(
-    ctx: &Ctx,
-    held: Register,
-    path: &Path,
-    from: Option<&fetching::Fetched<'_>>,
-    errand: Errand<'_>,
-    consent: &Consent,
-) -> Result<Installs, Box<Problem>> {
-    let signers = errand.signers();
-    match errand {
-        Errand::Install { .. } => {
-            Box::pin(installing::install(ctx, held, path, from, signers, consent)).await
-        }
-        Errand::Update { plugin, .. } => {
-            Box::pin(updating::update(
-                ctx, held, plugin, path, from, signers, consent,
-            ))
-            .await
         }
     }
 }

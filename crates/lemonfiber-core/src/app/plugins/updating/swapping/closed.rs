@@ -1,14 +1,15 @@
 //! Removing again whoever was removed since the data coming back was copied, before the
 //! household can reach the service that holds the accounts.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_contract::capabilities::{identity::source, proxy::front};
+use lemonfiber_contract::capabilities::{identity::source, proxy::front, stream::guard};
 use lemonfiber_manifest::Manifest;
 
-use super::super::super::aside::Returning;
+use super::super::super::aside::{self, Aside, Returning};
 use super::super::super::proving;
 use crate::app::Ctx;
 use crate::plugin::Installed;
@@ -19,9 +20,14 @@ const CLOSED: &str = "closed.yml";
 /// How often a service that has not answered yet is asked again.
 const POLL: Duration = Duration::from_millis(500);
 
+/// What a service that leads the household to another fills.
+const LEADING: [&str; 2] = [front::CAPABILITY, guard::CAPABILITY];
+
 /// Remove again each member `returning` says was removed since its data was copied, where
 /// `would` holds the household's accounts: started on this machine's own interface alone,
-/// with whatever fronts the stack stopped for the while.
+/// with whatever leads the household there stopped until nobody of them is left. Where they
+/// could not all be removed, what stopped is in `shut`, for [`opened`]; it is noted with
+/// `coming`, the version kept meanwhile, before it stops.
 ///
 /// # Errors
 ///
@@ -30,32 +36,61 @@ pub(super) async fn withdrawn(
     ctx: &Ctx,
     returning: &Returning<'_>,
     (would, stack, held): (&Installed, &Path, &[String]),
-    manifest: &Manifest,
+    (manifest, coming, shut): (&Manifest, &Aside, &mut Vec<String>),
 ) -> Result<(), String> {
     let gone = &returning.aside.withdrawn;
     if gone.is_empty() || !holds_accounts(would) {
         return Ok(());
     }
-    let fronts = crate::app::targets::fillers_here(ctx, manifest)
-        .filling(front::CAPABILITY)
-        .map(|(filler, _)| vec![filler.id.clone()])
-        .unwrap_or_default();
-    let fronting = crate::settings::running(ctx, &fronts).await?;
-    if !fronting.is_empty() {
-        crate::settings::paused(ctx, &fronting).await?;
+    let installed = crate::app::plugins::read_or_empty(ctx);
+    let leading = leading(manifest, installed.installed());
+    *shut = crate::settings::running(ctx, &leading).await?;
+    if !shut.is_empty() {
+        aside::shutting(ctx, coming, shut).map_err(|why| why.meaning)?;
+        crate::settings::paused(ctx, shut).await?;
     }
     let at = stack.join(CLOSED);
     let removed = removed(ctx, (would, stack, held, &at), manifest, gone).await;
     let _ = std::fs::remove_file(&at);
-    if !fronting.is_empty() {
-        let _ = crate::settings::resumed(ctx, &fronting, &fronting).await;
-    }
     removed.map_err(|why| {
         format!(
             "people removed from the household since this data was copied are in it again, and \
              they could not be removed from it: {why}"
         )
-    })
+    })?;
+    let _ = opened(ctx, shut).await;
+    shut.clear();
+    Ok(())
+}
+
+/// Each service that leads the household to another: of the stack's own, and every service
+/// of a plugin one of whose services does, each once.
+fn leading(manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
+    let leads = |provides: &[String]| provides.iter().any(|one| LEADING.contains(&one.as_str()));
+    let own = manifest.services.iter().filter(|one| leads(&one.provides));
+    let brought = installed
+        .iter()
+        .filter(|one| one.services.iter().any(|placed| leads(&placed.provides)))
+        .flat_map(|one| &one.services);
+    own.map(|one| one.id.clone())
+        .chain(brought.map(|placed| placed.service.clone()))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
+/// Start each of `shut` again, what it leads to being on: what does not run of them, with
+/// why.
+pub(in crate::app::plugins) async fn opened(ctx: &Ctx, shut: &[String]) -> Option<String> {
+    if shut.is_empty() {
+        return None;
+    }
+    let unrisen: Vec<String> = crate::settings::resumed(ctx, shut, shut)
+        .await
+        .iter()
+        .map(|(service, why)| format!("{service}: {}", crate::settings::unrisen(service, why)))
+        .collect();
+    (!unrisen.is_empty()).then(|| unrisen.join("; "))
 }
 
 /// Whether a service of `installed` holds the household's accounts.
@@ -105,17 +140,18 @@ async fn answering(
     ctx: &Ctx,
     manifest: &Manifest,
 ) -> Option<(Arc<dyn source::Fills>, Vec<crate::ports::service::Member>)> {
-    let deadline = ctx.seams.clock.now() + ctx.patience;
+    let mut waited = Duration::ZERO;
     loop {
         if let Some(server) = crate::app::targets::identity(ctx, manifest).await {
             if let Ok(household) = server.household().await {
                 return Some((server, household));
             }
         }
-        if ctx.seams.clock.now() >= deadline {
+        if waited >= ctx.patience {
             return None;
         }
         tokio::time::sleep(POLL).await;
+        waited += POLL;
     }
 }
 

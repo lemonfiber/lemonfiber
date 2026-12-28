@@ -177,17 +177,46 @@ pub(crate) fn forget_secret(ctx: &Ctx, key: &str, operation: &str) -> Result<(),
     let (secrets, journal) = held_where(ctx)?;
     let name = stored_as(&secrets, key)?;
     unfiled_where(ctx, key)?;
-    if crate::settings::Secrets::at(&secrets)?
+    forgotten(ctx, (&secrets, &journal), name, operation)
+}
+
+/// The secret the store holds as `name`, in a plugin's namespace, forgotten, journalled under
+/// `operation` by the fingerprint of the value it held.
+///
+/// # Errors
+///
+/// As [`forget_secret`].
+pub(crate) fn forget_plugins_secret(
+    ctx: &Ctx,
+    name: String,
+    operation: &str,
+) -> Result<(), store::Failure> {
+    let (secrets, journal) = held_where(ctx)?;
+    forgotten(ctx, (&secrets, &journal), name, operation)
+}
+
+/// The secret the store at `secrets` holds as `name` forgotten, journalled at `journal`.
+///
+/// # Errors
+///
+/// Where the store could not be read or written, or the journal would not take it.
+fn forgotten(
+    ctx: &Ctx,
+    (secrets, journal): (&std::path::Path, &std::path::Path),
+    name: String,
+    operation: &str,
+) -> Result<(), store::Failure> {
+    if crate::settings::Secrets::at(secrets)?
         .value(&name)
         .is_none()
     {
         return Ok(());
     }
     let previous =
-        crate::settings::keyed_at(&secrets, ctx.seams.random.as_ref())?.fingerprint(&name);
+        crate::settings::keyed_at(secrets, ctx.seams.random.as_ref())?.fingerprint(&name);
     let change = secret_changed(&name, previous, None, operation, ctx.stamp());
-    crate::app::recover::journalled(&journal, &[change])?;
-    crate::settings::dropped(&secrets, &[name])
+    crate::app::recover::journalled(journal, &[change])?;
+    crate::settings::dropped(secrets, &[name])
 }
 
 /// The name the secret store at `secrets` holds the credential `key` as.

@@ -61,12 +61,12 @@ pub fn run(root: &Path, (earlier, later): (&Path, &Path)) {
         return;
     };
     let install = ["plugin", "install", &earlier.to_string_lossy()];
-    step(&core.approved(&install), "install");
+    held_to(&core.approved(&install), "install");
     store(&core, STORED[0]);
     let before = held(&core);
 
     let update = ["plugin", "update", PLUGIN, &later.to_string_lossy()];
-    step(&core.approved(&update), "update");
+    held_to(&core.approved(&update), "update");
     store(&core, STORED[1]);
     let after = held(&core);
     assert_ne!(before.image, after.image);
@@ -75,16 +75,44 @@ pub fn run(root: &Path, (earlier, later): (&Path, &Path)) {
         "the update carried nothing forward"
     );
 
-    let rehearsed = core.run(&["--dry-run", "undo", &updated(&core)], "");
+    let rehearsed = core.run(&["--dry-run", "undo", &updated(&core, PLUGIN)], "");
     step(&rehearsed, "the rehearsed undo");
     assert_eq!(held(&core), after, "a rehearsal changed something");
 
-    step(&core.run(&["undo", &updated(&core)], ""), "undo");
+    step(&core.run(&["undo", &updated(&core, PLUGIN)], ""), "undo");
     assert_eq!(held(&core), before);
     step(&core.agreed(&["plugin", "prove", PLUGIN]), "conformance");
 
-    step(&core.run(&["undo", &updated(&core)], ""), "the undo undone");
+    step(
+        &core.run(&["undo", &updated(&core, PLUGIN)], ""),
+        "the undo undone",
+    );
     assert_eq!(held(&core), after);
+}
+
+/// Hold `ran` to having succeeded.
+///
+/// # Panics
+///
+/// Where it did not, with what each proof and check came to and what was put back.
+fn held_to(ran: &super::core::Ran, what: &str) {
+    let said: Vec<String> = [
+        "/data/update/stopped",
+        "/data/update/restored",
+        "/data/update/install/proofs",
+        "/data/update/install/verified/broke",
+        "/data/update/install/reversed/left",
+        "/data/install/proofs",
+        "/data/install/verified/broke",
+        "/data/install/reversed/left",
+    ]
+    .iter()
+    .flat_map(|at| {
+        super::upgrading::documents(ran)
+            .filter_map(move |said| Some(format!("{at}: {}", said.pointer(at)?)))
+    })
+    .collect();
+    assert!(ran.succeeded, "{what} did not hold:\n{}", said.join("\n"));
 }
 
 /// Where the service keeps its data.
@@ -149,12 +177,12 @@ fn running() -> Result<String, String> {
     docker(&["inspect", "--format", "{{.Config.Image}}", &listed])
 }
 
-/// The stamp of the newest update of the plugin, as the history shows it.
+/// The stamp of the newest update of `plugin`, as the history shows it.
 ///
 /// # Panics
 ///
 /// Where the history shows none.
-fn updated(core: &Core) -> String {
+pub fn updated(core: &Core, plugin: &str) -> String {
     let history = core.run(&["history"], "");
     let stamp = history
         .said
@@ -164,7 +192,7 @@ fn updated(core: &Core) -> String {
         .flatten()
         .find(|change| {
             let said = |key: &str| change.get(key).and_then(serde_json::Value::as_str);
-            said("target") == Some(PLUGIN)
+            said("target") == Some(plugin)
                 && said("did").is_some_and(|did| did.starts_with("moved from"))
         })
         .and_then(|change| change.get("at"))

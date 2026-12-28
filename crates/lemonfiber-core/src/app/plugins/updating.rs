@@ -25,10 +25,10 @@ use crate::plugin::{Install, Installed, Installs, Register, Restored, Update};
 use super::super::Ctx;
 use super::writing::nowhere_to_write;
 use super::{aside, proving};
-pub(super) use recording::brought_in;
+pub(super) use recording::finished;
 use refused::{another_plugin, installed_as, unheld};
 pub(super) use restoring::restored;
-pub(super) use swapping::{holds_accounts, swapped, Swapping};
+pub(super) use swapping::{holds_accounts, opened, swapped, Swapped, Swapping};
 
 mod owing;
 mod recording;
@@ -121,8 +121,8 @@ pub(crate) async fn update(
         returning: None,
     };
     match swapping::swapped(ctx, &swapping, (&was, &mut would), &mut account).await? {
-        Some(after) => claimed(ctx, &swapping, &would, account, &after, offer).await,
-        None => Ok(answering(held.installed().to_vec(), account, offer)),
+        Swapped::On(after) => claimed(ctx, &swapping, &would, account, &after, offer).await,
+        Swapped::Back(_) => Ok(answering(held.installed().to_vec(), account, offer)),
     }
 }
 

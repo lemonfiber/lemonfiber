@@ -175,6 +175,18 @@
       },
       {
         "choices": null,
+        "default": "history",
+        "description": "How many days the version of a plugin an update replaced is kept, with its data, so the update can be undone: history for as long as the change record holds the update, or 0 for not at all.",
+        "environment": null,
+        "name": "LEMONFIBER_PLUGIN_UNDO_DAYS",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
         "default": "off",
         "description": "Whether syncing a quality preset removes each custom format a curator holds that the preset does not name.",
         "environment": null,

@@ -77,6 +77,10 @@ pub struct Reversal {
     /// for their files at an address that no longer names them.
     #[serde(default)]
     pub noted: Vec<Noted>,
+    /// What putting an update of a plugin back does with its versions and its data, where
+    /// that is what was put back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<crate::model::UndoneUpdate>,
     /// Whether this run only said what it would put back.
     ///
     /// A flag rather than a second shape, because the two lists mean the same thing

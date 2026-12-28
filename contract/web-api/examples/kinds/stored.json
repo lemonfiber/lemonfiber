@@ -407,7 +407,7 @@
         "why": "The project Compose is pointed at and every service's starting files, written out of the stack description this build carries. Any run that starts something writes them again."
       },
       {
-        "at": "/srv/lemonfiber/config",
+        "at": "/srv/lemonfiber/stack/config",
         "secret": true,
         "what": "each service's own configuration",
         "why": "The directories the containers mount and write their own settings, databases and API keys into. What is in them is theirs rather than lemonfiber's, and this is the largest thing here by far."
@@ -423,6 +423,12 @@
         "secret": false,
         "what": "the reading of the backup or restore running now",
         "why": "How far the copy running on this machine has got, and the lock it holds while it runs, so any process can say so whoever started it. It names what is copied and never what the files hold, and the reading goes when the copy ends."
+      },
+      {
+        "at": "/srv/lemonfiber/plugin-earlier",
+        "secret": true,
+        "what": "the version of each plugin its last update replaced",
+        "why": "What undoing that update puts back: its record, what it shipped, and a copy of the data of each service the update moved to another image, which holds whatever that service kept, credentials included. LEMONFIBER_PLUGIN_UNDO_DAYS says how long it is kept. Removing it leaves those updates with nothing to go back to."
       },
       {
         "at": "/srv/lemonfiber/support",

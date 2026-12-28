@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use lemonfiber_fixtures::ports::STAMPED;
 
-use crate::archive::{Archive, Archiving, Fault, Reader, Space};
-use crate::backup::{self, Existing, Item, Manifest, Scope, SCHEMA};
+use crate::archive::{Archive, Archiving, Fault, Found, Reader, Space};
+use crate::backup::{self, Existing, Grounds, Item, Manifest, Scope, SCHEMA};
 use crate::config::paths::Paths;
 use crate::instant::Instant;
 use crate::test_support::a_context;
@@ -39,11 +39,19 @@ pub(crate) fn paths() -> Paths {
 /// that could answer the same question differently.
 pub(crate) struct FakeArchive {
     pub(crate) space: Result<Space, Fault>,
+    /// Each source that is not there.
+    pub(crate) absent: Vec<PathBuf>,
+    /// Each source that is there and holds no file to copy.
+    pub(crate) empty: Vec<PathBuf>,
+    /// What reading the sources fails with, where it does.
+    pub(crate) unread: Option<Fault>,
     pub(crate) write: Result<(), Fault>,
     pub(crate) existing: Result<Vec<Existing>, Fault>,
     pub(crate) remove: Result<(), Fault>,
     pub(crate) manifest: Result<Manifest, Fault>,
     pub(crate) extract: Result<(), Fault>,
+    /// How many archives it unpacks before unpacking comes to what `extract` says.
+    pub(crate) unpacks: usize,
     pub(crate) written: Mutex<Vec<PathBuf>>,
     pub(crate) removed: Mutex<Vec<String>>,
     pub(crate) extracted: Mutex<Vec<PathBuf>>,
@@ -70,11 +78,15 @@ impl FakeArchive {
                 needed: 10,
                 available: ROOMY,
             }),
+            absent: Vec::new(),
+            empty: Vec::new(),
+            unread: None,
             write: Ok(()),
             existing: Ok(Vec::new()),
             remove: Ok(()),
             manifest: Ok(manifest_of(CURRENT, SCHEMA)),
             extract: Ok(()),
+            unpacks: 0,
             written: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
             extracted: Mutex::new(Vec::new()),
@@ -108,7 +120,7 @@ impl FakeArchive {
         let scope = Scope::Service {
             name: name.to_owned(),
         };
-        let plan = backup::plan(&paths(), &scope, &[]);
+        let plan = backup::plan(&Grounds::carried(&paths()), &scope, &[]);
         Self {
             manifest: Ok(Manifest::describe(&plan, CURRENT, STAMPED, "/srv/media")),
             ..Self::roomy()
@@ -165,6 +177,15 @@ impl FakeArchive {
         }
         self.write.clone()
     }
+
+    /// [`Self::record`], with each of `items` copied to `dest` where it carries its files.
+    fn carried_out(&self, dest: &Path, items: &[Item]) -> Result<(), Fault> {
+        self.record(dest)?;
+        if self.carrying {
+            carried::out(dest, items);
+        }
+        Ok(())
+    }
 }
 
 /// The version a test restores against unless it is about a version gap.
@@ -172,7 +193,7 @@ pub(crate) const CURRENT: &str = "0.3.0";
 
 /// A whole-stack manifest taken against `/srv/media`, as an archive carries one.
 fn manifest_of(version: &str, schema: u32) -> Manifest {
-    let plan = backup::plan(&paths(), &Scope::WholeStack, &[]);
+    let plan = backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]);
     let mut manifest = Manifest::describe(&plan, version, STAMPED, "/srv/media");
     manifest.schema = schema;
     manifest
@@ -183,6 +204,22 @@ impl Archive for FakeArchive {
     async fn space(&self, _dir: &Path, _items: &[Item]) -> Result<Space, Fault> {
         self.space.clone()
     }
+    async fn found(&self, items: &[Item]) -> Result<Vec<Found>, Fault> {
+        let look = |item: &Item| {
+            if self.absent.contains(&item.source) {
+                Found::Absent
+            } else if self.empty.contains(&item.source) {
+                Found::Empty
+            } else if self.carrying {
+                carried::found(item)
+            } else {
+                Found::Held
+            }
+        };
+        self.unread
+            .clone()
+            .map_or_else(|| Ok(items.iter().map(look).collect()), Err)
+    }
     async fn write(
         &self,
         dest: &Path,
@@ -190,11 +227,7 @@ impl Archive for FakeArchive {
         items: &[Item],
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<(), Fault> {
-        self.record(dest)?;
-        if self.carrying {
-            carried::out(dest, items);
-        }
-        Ok(())
+        self.carried_out(dest, items)
     }
     async fn write_files(&self, dest: &Path, _files: &[(String, String)]) -> Result<(), Fault> {
         self.record(dest)
@@ -241,11 +274,9 @@ fn unpacked(
     targets: &[(String, PathBuf)],
     ready: crate::archive::Ready,
 ) -> Result<(), Fault> {
-    if archive
-        .extract
-        .as_ref()
-        .is_err_and(|fault| !fault.committed)
-    {
+    let sound = archive.extractions().len() < archive.unpacks;
+    let failing = archive.extract.as_ref();
+    if !sound && failing.is_err_and(|fault| !fault.committed) {
         return archive.extract.clone();
     }
     if let Some(spoiled) = &archive.spoiling {
@@ -316,7 +347,9 @@ fn extract(archive: &FakeArchive, src: &Path, targets: &[(String, PathBuf)]) -> 
         .aimed
         .lock()
         .map(|mut aimed| aimed.push(targets.iter().map(|(within, _)| within.clone()).collect()));
-    archive.extract.clone()?;
+    if archive.extractions().len() > archive.unpacks {
+        archive.extract.clone()?;
+    }
     if archive.carrying {
         carried::back(src, targets);
     }

@@ -42,6 +42,17 @@
       "items": {
         "$ref": "Undo.json"
       }
+    },
+    "update": {
+      "description": "What putting an update of a plugin back does with its versions and its data, where\nthat is what was put back.",
+      "anyOf": [
+        {
+          "$ref": "UndoneUpdate.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [

@@ -3,7 +3,7 @@
 use crate::error::codes::undo::CANNOT_SUCCEED;
 use crate::error::{Problem, Remedy};
 use crate::journal::Change;
-use crate::plugin::Update;
+use crate::plugin::{Installed, Update};
 
 /// The update `change` says cannot be undone for `why`, with nothing changed.
 pub(super) fn cannot(change: &Change, why: &str, remedy: impl Into<String>) -> Box<Problem> {
@@ -15,8 +15,67 @@ pub(super) fn cannot(change: &Change, why: &str, remedy: impl Into<String>) -> B
     ))
 }
 
+/// What brings a version of `plugin` on that is not kept.
+pub(super) fn from_source(plugin: &str) -> String {
+    format!("Install the version you want with lemonfiber plugin update {plugin} and its source")
+}
+
+/// `was`, the version `change` replaced, was withdrawn since for `why`.
+pub(super) fn withdrawn_since(change: &Change, was: &Installed, why: &str) -> Box<Problem> {
+    let why = format!("{} {} was withdrawn: {why}", was.plugin, was.version);
+    cannot(change, &why, from_source(&was.plugin))
+}
+
+/// What `account` leaves of a plugin whose version could not be put back whole.
+fn unwhole(account: &Update) -> String {
+    let back = account.install.reversed.clone().unwrap_or_default();
+    let left = back
+        .left
+        .iter()
+        .map(|one| format!("{}: {}", one.target, one.because));
+    let stopped = format!("{} stays stopped", account.interrupts.join(", "));
+    let stopped =
+        (!crate::app::plugins::reversing::stands(&back, &account.plugin)).then_some(stopped);
+    left.chain(stopped).collect::<Vec<_>>().join("; ")
+}
+
+/// The data of before `change` is back with people in it who were removed since, and neither
+/// they nor that data could be taken away again: `shut`, which leads the household there,
+/// stays stopped.
+fn kept_out(change: &Change, account: &Update, shut: &[String]) -> Problem {
+    let plugin = &account.plugin;
+    let named = shut.iter().flat_map(|one| ["--service", one.as_str()]);
+    let start: Vec<&str> = [crate::PRODUCT, "up"].into_iter().chain(named).collect();
+    Problem::new(
+        CANNOT_SUCCEED,
+        format!(
+            "The household cannot come in: {} is stopped",
+            shut.join(" and ")
+        ),
+        format!(
+            "Undoing the update of {} put its data of before back, in which people removed from \
+             the household since are in it again. They could not be removed from it, and {plugin} \
+             {} could not be put back whole: {}. So that none of them comes in, what leads the \
+             household there stays stopped.",
+            change.target,
+            account.from,
+            unwhole(account)
+        ),
+        Remedy::new(format!(
+            "Fix what stands in the way, then start it again. The command puts {plugin} {} and \
+             its data back first, in which nobody removed is, and starts nothing while it cannot",
+            account.from
+        ))
+        .with_detail(start.join(" ")),
+    )
+    .with_detail(account.stopped.clone().unwrap_or_default())
+}
+
 /// The version `change` replaced was put back on and did not hold, as `account` says.
-pub(super) fn unheld(change: &Change, account: &Update) -> Problem {
+pub(super) fn unheld(change: &Change, account: &Update, shut: &[String]) -> Problem {
+    if !shut.is_empty() {
+        return kept_out(change, account, shut);
+    }
     let why = account.stopped.clone().unwrap_or_else(|| {
         "a proof it declares, or a check of the stack, did not hold on it".to_owned()
     });
@@ -32,8 +91,9 @@ pub(super) fn unheld(change: &Change, account: &Update) -> Problem {
             account.from
         ),
         _ => format!(
-            "{plugin} {} could not be put back whole, and the next command tries again",
-            account.from
+            "{plugin} {} could not be put back whole: {}. The next command tries again",
+            account.from,
+            unwhole(account)
         ),
     };
     Problem::new(

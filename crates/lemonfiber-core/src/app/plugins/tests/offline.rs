@@ -517,9 +517,9 @@ async fn a_boot_starts_all_but_the_part_waiting() {
     let serving = watching();
     let ctx = fresh("offline-boot", &serving);
 
-    let waiting = crate::app::engine::without_waiting(&ctx, &library()).await;
+    let waiting = crate::app::engine::without_waiting(&ctx, &library(), &[]).await;
 
-    let Ok(Some((started, offline))) = waiting else {
+    let Ok(Some((started, Some(offline)))) = waiting else {
         unreachable!("a part waits for its install: {waiting:?}");
     };
     assert!(offline.installs.iter().all(|one| one.plugin == PART));
@@ -564,7 +564,7 @@ async fn a_boot_leaves_nothing_out_where_nothing_waits() {
     let ctx = fresh("offline-boot-none", &serving);
     ran(&stack_of(&ctx), PART);
 
-    let waiting = crate::app::engine::without_waiting(&ctx, &library()).await;
+    let waiting = crate::app::engine::without_waiting(&ctx, &library(), &[]).await;
 
     assert!(waiting.is_ok_and(|waiting| waiting.is_none()));
 }
@@ -737,7 +737,7 @@ async fn a_start_at_login_beside_a_waiting_install_brings_the_adapters_of_the_re
     let kept = crate::app::plugins::kept_at(&ctx);
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
 
-    let waiting = crate::app::engine::without_waiting(&ctx, &library()).await;
+    let waiting = crate::app::engine::without_waiting(&ctx, &library(), &[]).await;
 
     let started = waiting
         .ok()

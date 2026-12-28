@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 
 use super::Paths;
+use crate::project::entry::services_config_dir;
 
 impl Paths {
     /// The materialised stack: the project and every service's starting files, written
@@ -33,10 +34,11 @@ impl Paths {
         self.data.join("storage-state.json")
     }
 
-    /// The per-service configuration directories the containers mount.
+    /// The per-service configuration directories the containers of the materialised stack
+    /// mount.
     #[must_use]
     pub fn service_config(&self) -> PathBuf {
-        self.data.join("config")
+        services_config_dir(&self.stack())
     }
 
     /// Where library cleanup keeps the plans drawn, what the last apply came to and its

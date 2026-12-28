@@ -70,18 +70,8 @@ codes! {
         remedy: "Rehearse the update again, and answer the offer it gives now.",
         household: fault,
     }
-    /// Raised when a plugin is updated while another update of one runs.
-    ANOTHER_RUNS = "UPDATE-7" {
-        severity: Warning,
-        status: 409,
-        since: "0.20.0",
-        meaning: "Another update of a plugin is running on this machine. One runs at a time, \
-            since each keeps the version it replaces until it holds. Nothing was changed.",
-        remedy: "Wait for it to finish, then ask again.",
-        household: fault,
-    }
     /// Raised when an update of a plugin that was cut off could not be put back.
-    CUT_OFF = "UPDATE-8" {
+    CUT_OFF = "UPDATE-7" {
         severity: Error,
         status: 500,
         since: "0.20.0",

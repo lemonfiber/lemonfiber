@@ -186,11 +186,25 @@ pub async fn pull_progress(
 ///
 /// # Errors
 ///
-/// Returns the [`Problem`] a surface should render when the stack cannot be resolved,
-/// an install it offers is not answered, moved or does not hold, or the program cannot
-/// be spawned.
+/// Returns the [`Problem`] a surface should render when another act holds the stack, the
+/// stack cannot be resolved, an install it offers is not answered, moved or does not hold,
+/// or the program cannot be spawned.
 pub async fn start_progress(
     ctx: &Ctx,
+    forms: &[String],
+    services: &[String],
+    agreed: Option<&super::InstallsAgreed>,
+) -> Result<(Receiver<Progress>, Containers), Box<Problem>> {
+    let claim = super::claimed(ctx, aimed(services).name()).await?;
+    let opened = opened(ctx, &claim, forms, services, agreed).await;
+    super::released(claim).await;
+    opened
+}
+
+/// [`start_progress`], with the stack held until the command runs.
+async fn opened(
+    ctx: &Ctx,
+    claim: &super::Claim,
     forms: &[String],
     services: &[String],
     agreed: Option<&super::InstallsAgreed>,
@@ -199,12 +213,23 @@ pub async fn start_progress(
     let mut installed = Vec::new();
     if matches!(action, Action::Up) && !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
-            Box::pin(readied(&ctx.clone().rehearsing(), forms, &action, false)).await?;
+            Box::pin(readied(
+                &ctx.clone().rehearsing(),
+                claim,
+                forms,
+                &action,
+                false,
+            ))
+            .await?;
             let (offer, approved) = super::installing::answering(agreed);
             if offer.is_some() {
                 super::unheld::refused(ctx, forms, &action, &offline.coming).await?;
             }
-            match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
+            match Box::pin(super::installing::answer(
+                ctx, claim, offline, offer, approved,
+            ))
+            .await?
+            {
                 super::installing::Answered::Unanswered(offline) => {
                     return Err(Box::new(super::installing::unanswered(&offline)));
                 }
@@ -223,7 +248,7 @@ pub async fn start_progress(
         renewal,
         addressed,
         ..
-    } = readied(ctx, forms, &action, false).await?;
+    } = readied(ctx, claim, forms, &action, false).await?;
     // Refused where the data location is not there, after waiting for it. The
     // waited-on path asks the same thing at the same point, for the reason the
     // minting below is done on both: a start that went one way and not the other
@@ -260,10 +285,24 @@ pub async fn start_progress(
 ///
 /// # Errors
 ///
-/// Returns the [`Problem`] a surface should render when the stack cannot be resolved
-/// or the engine cannot be reached while waiting.
+/// Returns the [`Problem`] a surface should render when another act holds the stack, the
+/// stack cannot be resolved or the engine cannot be reached while waiting.
 pub async fn started(
     ctx: &Ctx,
+    forms: &[String],
+    services: &[String],
+    (status, before): (Option<i32>, &Containers),
+) -> Result<LifecycleReport, Box<Problem>> {
+    let claim = super::claimed(ctx, aimed(services).name()).await?;
+    let settled = settled(ctx, &claim, forms, services, (status, before)).await;
+    super::released(claim).await;
+    settled
+}
+
+/// [`started`], with the stack held.
+async fn settled(
+    ctx: &Ctx,
+    claim: &super::Claim,
     forms: &[String],
     services: &[String],
     (status, before): (Option<i32>, &Containers),
@@ -274,7 +313,7 @@ pub async fn started(
         mut report,
         addressed,
         ..
-    } = readied(ctx, forms, &action, false).await?;
+    } = readied(ctx, claim, forms, &action, false).await?;
     report.status = status;
     // The waited-on path writes the same record at the same point. A start that went
     // one way and not the other would leave the next boot bringing back whatever the
