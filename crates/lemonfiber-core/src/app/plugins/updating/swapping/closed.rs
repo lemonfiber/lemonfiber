@@ -18,8 +18,8 @@ use super::super::super::going_back::cannot;
 use super::super::super::proving;
 use crate::app::putting_back::Noted;
 use crate::app::staying::{
-    came_back_reset, came_open, holds_accounts, household, left_bare, left_on, switched_off, Out,
-    Staying,
+    came_back_reset, came_open, holds_accounts, household, left_bare, left_on, own_secured,
+    switched_off, unlocked, Out, Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -240,7 +240,10 @@ async fn removed(
     }
     said.extend(among.last.map(|last| left_on(last, &would.plugin, UNDONE)));
     let bare = among.bare.iter();
-    said.extend(bare.map(|one| left_bare(one, &would.plugin, UNDONE)));
+    said.extend(bare.map(|one| left_bare(one, &would.plugin)));
+    if !among.unlocked.is_empty() {
+        return Err(unlocked(&among.unlocked, &would.plugin));
+    }
     for (member, out) in among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
@@ -286,9 +289,13 @@ async fn answering(
     manifest: &Manifest,
 ) -> Option<(Arc<dyn source::Fills>, Vec<Member>)> {
     let mut waited = Duration::ZERO;
+    let mut is_secured = false;
     loop {
         if let Some(answered) = household(ctx, manifest).await {
             return Some(answered);
+        }
+        if !is_secured {
+            is_secured = own_secured(ctx, manifest).await;
         }
         if waited >= ctx.patience {
             return None;
