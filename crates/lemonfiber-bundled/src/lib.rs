@@ -34,6 +34,18 @@ pub struct FirstParty {
     pub tree: &'static str,
 }
 
+/// One copy of a first-party plugin that the bundle of an earlier release pinned, of a
+/// plugin this build pins at another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Earlier {
+    /// Its id and the digests of its manifest and its tree.
+    pub first_party: FirstParty,
+    /// The newest release whose bundle pinned it.
+    pub release: &'static str,
+    /// Why it is not trusted any more, where it was withdrawn.
+    pub withdrawn: Option<&'static str>,
+}
+
 /// One first-party plugin as the bundle pins it, with its manifest and, where the bundle
 /// installs it, its tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,4 +114,5 @@ pub enum Stage {
 }
 
 include!(concat!(env!("OUT_DIR"), "/bundle.rs"));
+include!(concat!(env!("OUT_DIR"), "/earlier.rs"));
 include!(concat!(env!("OUT_DIR"), "/pictures.rs"));

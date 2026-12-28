@@ -24,6 +24,9 @@ Before either, the release record: the binary this tag builds carries
 `reference/changelog/`, and a record without the release before this one
 cannot name what is running. 0.15.0 and 0.16.0 both went out that way.
 
+And what earlier releases pinned: a binary whose list lacks one trusts nothing a machine
+installed from it, so no credential reaches those plugins until the stack is updated.
+
 **The spec is read at `main`, deliberately unpinned.** A pinned copy would be a
 gate held to the goal set as it was, which is the failure mode of every
 stand-in: right about a moment that has passed. What a release is held to is
@@ -91,6 +94,10 @@ RECORD = "reference/changelog"
 #: carries, from the tree being tagged.
 CLAIMS = ("cargo", "run", "--locked", "--quiet", "--example", "bundled_claims",
           "-p", "lemonfiber-core")
+
+#: What holds the list of what earlier releases pinned to their tags. A binary without the
+#: release before it treats a plugin installed from that release as a stranger's.
+EARLIER = ("scripts/what_earlier_releases_pinned.py",)
 
 #: The line the judge begins a claim nothing could show with.
 UNPROVEN = "unproven:"
@@ -307,6 +314,12 @@ def written(version: str) -> Step:
     )
 
 
+def earlier(version: str) -> Step:
+    """Whether this binary trusts what every earlier release pinned, and nothing else."""
+    ok, said = ran(sys.executable, *EARLIER, "--before", version, cwd=ROOT)
+    return Step("what earlier releases pinned is what their tags give", ok, said)
+
+
 def unproven_warned(said: str) -> str:
     """The judge's words, with every unproven claim carried as a warning.
 
@@ -377,6 +390,10 @@ def check(version: str, spec: Path, work: Path) -> list[Step]:
         return steps
 
     steps.append(written(version))
+    if not steps[-1].ok:
+        return steps
+
+    steps.append(earlier(version))
     if not steps[-1].ok:
         return steps
 
