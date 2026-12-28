@@ -358,6 +358,8 @@ fn a_substitution_names_the_capability_both_services_and_everything_that_asked()
             ],
             stops: vec!["prowlarr".to_owned()],
             starts: Vec::new(),
+            stops_called: vec!["Prowlarr".to_owned()],
+            starts_called: Vec::new(),
             setting: "indexer.search=nzbhydra2".to_owned(),
             why: None,
         }))
@@ -742,6 +744,7 @@ mod moved;
 mod native;
 
 mod replacing;
+mod serving;
 
 /// What nothing asks for is filled by the one service providing it, or among several by
 /// the one the operator chose; several and no choice among them fill nothing.

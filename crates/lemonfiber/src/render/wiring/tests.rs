@@ -301,6 +301,8 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
             leaves_behind: Vec::new(),
             stops: Vec::new(),
             starts: Vec::new(),
+            stops_called: Vec::new(),
+            starts_called: Vec::new(),
             setting: "indexer.search=nzbhydra2".to_owned(),
             why: None,
         },
@@ -420,16 +422,19 @@ fn a_choice_under_an_overlay_names_it_as_unvetted() {
 fn a_reading_says_which_parts_it_stops_and_starts_and_a_change_which_did_not() {
     let with_parts = |applied: bool| {
         let mut report = substituting(applied, Vec::new());
-        report.substitution.stops = vec!["prowlarr".to_owned()];
+        report.substitution.stops = vec!["prowlarr-adapter".to_owned(), "prowlarr".to_owned()];
         report.substitution.starts = vec!["jackett".to_owned()];
+        report.substitution.stops_called = vec!["Prowlarr".to_owned()];
+        report.substitution.starts_called = vec!["Jackett".to_owned()];
         report
     };
     let read = substituted(&with_parts(false)).text();
     assert!(
-        read.contains("stops    prowlarr, its configuration and data kept"),
+        read.contains("stops    Prowlarr, its configuration and data kept"),
         "{read}"
     );
-    assert!(read.contains("starts   jackett"), "{read}");
+    assert!(read.contains("starts   Jackett"), "{read}");
+    assert!(!read.contains("prowlarr-adapter"), "{read}");
     assert!(!read.contains("did not stop or start"), "{read}");
 
     let mut made = with_parts(true);
@@ -438,8 +443,8 @@ fn a_reading_says_which_parts_it_stops_and_starts_and_a_change_which_did_not() {
         because: "the container engine refused: busy".to_owned(),
     }];
     let said = substituted(&made).text();
-    assert!(said.contains("stopped  prowlarr"), "{said}");
-    assert!(said.contains("started  jackett"), "{said}");
+    assert!(said.contains("stopped  Prowlarr"), "{said}");
+    assert!(said.contains("started  Jackett"), "{said}");
     assert!(
         said.contains("prowlarr — the container engine refused: busy"),
         "{said}"

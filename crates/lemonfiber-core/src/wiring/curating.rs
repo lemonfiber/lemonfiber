@@ -21,7 +21,11 @@ pub(super) struct Straddling {
 
 /// The media `service` files: its own, or where it is an adapter, those of the upstream it
 /// fronts; none where it is no service here.
-fn files<'a>(manifest: &'a Manifest, installed: &'a [Installed], service: &str) -> &'a [String] {
+pub(super) fn files<'a>(
+    manifest: &'a Manifest,
+    installed: &'a [Installed],
+    service: &str,
+) -> &'a [String] {
     installed
         .iter()
         .find_map(|one| {

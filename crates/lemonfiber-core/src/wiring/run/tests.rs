@@ -484,6 +484,8 @@ fn an_answer_carried_over_to_another_service_names_the_choice_itself() {
         leaves_behind: Vec::new(),
         stops: Vec::new(),
         starts: Vec::new(),
+        stops_called: Vec::new(),
+        starts_called: Vec::new(),
         setting: "indexer.search=nzbhydra2".to_owned(),
         why: None,
     };
@@ -551,12 +553,20 @@ mod regenerating;
 /// the other curator and both sets of media, and saying nothing was changed.
 #[test]
 fn a_curator_sharing_media_with_another_is_refused_naming_both_sets() {
-    let problem = super::problem(&crate::wiring::Refused::SharesMedia {
+    let (ctx, _) = ctx("shares-media");
+    let manifest = ctx
+        .stack
+        .manifest()
+        .unwrap_or_else(|why| unreachable!("the stack a test stands on reads: {why:?}"));
+    let refused = crate::wiring::Refused::SharesMedia {
         service: "series-adapter".to_owned(),
         other: "both-adapter".to_owned(),
         both: vec!["tv".to_owned()],
         only: vec!["movies".to_owned()],
-    });
+    };
+
+    let problem = super::problem(&ctx, &refused, (&manifest, &[]));
+
     assert!(crate::wiring::REFUSED.contains(&problem.code));
     assert_eq!(problem.code.as_str(), "WIRE-9");
     assert_eq!(

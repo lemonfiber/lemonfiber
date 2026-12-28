@@ -25116,8 +25116,22 @@
             },
             "type": "array"
           },
+          "starts_called": {
+            "description": "What people call the parts the change starts again, each once whatever it is made of.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "stops": {
             "description": "Each part the change takes out of its form, stopped with its configuration and\ndata kept where they are.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stops_called": {
+            "description": "What people call the parts the change stops, each once whatever it is made of.",
             "items": {
               "type": "string"
             },
@@ -25146,6 +25160,8 @@
           "leaves_behind",
           "stops",
           "starts",
+          "stops_called",
+          "starts_called",
           "setting"
         ],
         "type": "object"

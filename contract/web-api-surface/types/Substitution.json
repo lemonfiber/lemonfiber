@@ -42,7 +42,19 @@
       ],
       "required": true
     },
+    "starts_called": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "stops": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "stops_called": {
       "type": [
         "array[string]"
       ],
