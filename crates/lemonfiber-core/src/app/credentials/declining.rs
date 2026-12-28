@@ -65,7 +65,8 @@ pub(super) const NO_ADMINISTRATOR: &str =
 
 /// Why a new key was revoked before it was ever used.
 const UNWRITTEN: &str =
-    "the new key could not be handed to the decline service, so it was revoked again";
+    "the new key could not be handed to the decline service, so it was revoked and \
+     the old one put back";
 
 /// Why a new key was revoked once the media server refused it.
 pub(super) const UNTAKEN: &str =
@@ -145,7 +146,7 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
     }
     let fingerprint = TokenHash::of(key);
     if decline.hold(&minted, &pins).await.is_err() {
-        let _ = client.revoke(&minted).await;
+        put_back(decline.as_ref(), client.as_ref(), (&old, &pins), &minted).await;
         return unproven(held, UNWRITTEN);
     }
     let holds = decline

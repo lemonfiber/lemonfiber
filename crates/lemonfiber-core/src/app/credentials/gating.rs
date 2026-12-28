@@ -66,7 +66,8 @@ const LANDED: &str = "The media server took the new key, and the request gate ho
 
 /// Why a new key was revoked before it was ever used.
 const UNWRITTEN: &str =
-    "the new key could not be handed to the request gate, so it was revoked again";
+    "the new key could not be handed to the request gate, so it was revoked and the \
+     old routes handed back";
 
 /// Why a new key was revoked once the gate did not answer holding it.
 const UNHELD: &str = "the request gate did not answer holding the new key, so it was revoked \
@@ -145,7 +146,7 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
     let after = presenting(&before, &minted);
     let handed = minted.split_whitespace().count() == 1 && gate.admit(&after).await.is_ok();
     if !handed {
-        let _ = client.revoke(&minted).await;
+        put_back(gate.as_ref(), client.as_ref(), &before, &minted).await;
         return unproven(held, UNWRITTEN);
     }
     if !holds(gate.as_ref(), &minted).await {
