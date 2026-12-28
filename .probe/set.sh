@@ -13,6 +13,8 @@ for n in "vpn 203.0.113" "far 198.51.100"; do set -- $n
   sudo iptables -I FORWARD 1 -i "v$1" -j ACCEPT; sudo iptables -I FORWARD 1 -o "v$1" -j ACCEPT
 done
 sudo iptables -t nat -A POSTROUTING -s 203.0.113.0/24 -o "$out" -j MASQUERADE
+sudo iptables -t mangle -A FORWARD -s 172.31.77.0/24 -d 203.0.113.10 -m comment --comment wrapped
+sudo iptables -t mangle -A FORWARD -s 172.31.77.0/24 -m comment --comment all
 wg genkey > s; wg genkey > c; wg pubkey < s > sp; wg pubkey < c > cp
 sudo install -D -m 600 s /etc/wireguard/gap.key
 sudo ip -n vpn link add wg0 type wireguard
@@ -31,7 +33,7 @@ url = b"http://198.51.100.10:6969/announce"
 open("config/one.torrent", "wb").write(b"d8:announce%d:%s4:info%se" % (len(url), url, info))
 P
 gcc -O2 -static -o gate gate.c; chmod 755 gate
-echo 'iptables -I OUTPUT 1 -p udp -d 127.77.77.77 -j DROP' > post-rules.txt; chmod 644 post-rules.txt
+echo 'iptables -t mangle -A POSTROUTING -j TTL --ttl-set 64' > post-rules.txt; chmod 644 post-rules.txt
 sudo chown -R 1000:1000 config data; sudo chmod -R a+rX config data
 sudo ip netns exec far python3 $W/listen.py $W/far.log > listen.out 2>&1 &
 sleep 2; sudo chmod a+r far.log
