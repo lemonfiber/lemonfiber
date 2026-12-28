@@ -39,7 +39,8 @@ const POLL: std::time::Duration = std::time::Duration::from_millis(500);
 ///
 /// A service the start did not address that has no container is not waited for: nothing
 /// is going to start it. Nor is one of `held`, held back until the operator gives what it
-/// needs to start, which the start does not start.
+/// needs to start, which the start does not start, nor a part a choice of filler took out of
+/// its form, whose stopped container the engine keeps.
 async fn settle(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -60,7 +61,7 @@ async fn settle(
             .list(&ctx.settings.project)
             .await
             .map_err(|err| Box::new(err.problem()))?;
-        let services = unheld(
+        let services = started_here(
             survey_beside(
                 manifest,
                 &beside,
@@ -69,7 +70,7 @@ async fn settle(
                 &super::halted::load(ctx),
                 ctx.settings.supported(),
             ),
-            held,
+            (held, &beside.replaced),
         );
 
         let waiting: Vec<String> = unsettled(&services)
@@ -112,11 +113,16 @@ async fn settle(
     }
 }
 
-/// `services` without each of `held` the engine holds no container for: it was not started,
-/// and is named among what waits rather than as a service that fell short.
-fn unheld(services: Vec<Service>, held: &[Waiting]) -> Vec<Service> {
+/// `services` without each of `replaced`, which a choice of filler took out of its form, and
+/// without each of `held` the engine holds no container for: it was not started, and is named
+/// among what waits rather than as a service that fell short.
+fn started_here(
+    services: Vec<Service>,
+    (held, replaced): (&[Waiting], &BTreeSet<String>),
+) -> Vec<Service> {
     services
         .into_iter()
+        .filter(|service| !replaced.contains(&service.id))
         .filter(|service| {
             service.state != crate::docker::State::Absent
                 || !held.iter().any(|one| one.service == service.id)
@@ -340,16 +346,17 @@ pub(crate) async fn fell_short_into(
         return;
     };
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
-    let read = unheld(
+    let beside = crate::app::plugins::read_beside(ctx, manifest);
+    let read = started_here(
         survey_beside(
             manifest,
-            &crate::app::plugins::read_beside(ctx, manifest),
+            &beside,
             &profiles,
             &containers,
             &super::halted::load(ctx),
             ctx.settings.supported(),
         ),
-        &report.waiting,
+        (&report.waiting, &beside.replaced),
     );
     report.condition = Some(condition(&read));
     report.services = read;
