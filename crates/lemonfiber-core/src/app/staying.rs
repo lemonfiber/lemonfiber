@@ -30,8 +30,11 @@ pub(crate) enum Out {
     Removed,
     /// Not in the household, and nothing says why.
     Gone,
-    /// In it, with their account switched off.
+    /// In it, with their account switched off, or switched off in the older data where nobody
+    /// says who is in it.
     Off,
+    /// In it, with their account switched on, which the older data holds switched off.
+    Shut,
     /// In it, as far as can be told, and without a password in the older data alone: anybody
     /// who knows their name would sign in.
     Open,
@@ -110,8 +113,9 @@ impl Staying {
     }
 
     /// Why `member` of the older data does not belong in the household as that data holds them,
-    /// where they do not: never the account lemonfiber signs in with, nor one the older data
-    /// holds switched off. Where only one of the two has a password on it, they do not either.
+    /// where they do not: never the account lemonfiber signs in with. Where only one of the two
+    /// has a password on it, they do not either, nor where the older data alone holds them
+    /// switched off, which may be how it was locked.
     fn out(&self, member: &Member) -> Option<Out> {
         if is_own(member) {
             return None;
@@ -120,18 +124,18 @@ impl Staying {
             let found = all.iter().find(|one| one.id == member.id);
             found.map(|one| (one.access.disabled, one.claimed))
         });
-        let is_open = !member.claimed && !member.access.disabled;
+        let is_off = member.access.disabled;
         match now {
-            Some(Some((true, _))) if !member.access.disabled => Some(Out::Off),
-            Some(Some((_, true))) if is_open => Some(Out::Open),
-            Some(Some((false, false))) if member.claimed && !member.access.disabled => {
-                Some(Out::Reset)
-            }
+            Some(Some((true, _))) => Some(Out::Off),
+            Some(Some((false, _))) if is_off => Some(Out::Shut),
+            Some(Some((_, true))) if !member.claimed => Some(Out::Open),
+            Some(Some((_, false))) if member.claimed => Some(Out::Reset),
             Some(Some(_)) => None,
             _ if self.removed.contains(&member.id) => Some(Out::Removed),
-            Some(None) if !member.access.disabled => Some(Out::Gone),
-            None if is_open => Some(Out::Open),
-            _ => None,
+            Some(None) => Some(Out::Gone),
+            None if is_off => Some(Out::Off),
+            None if !member.claimed => Some(Out::Open),
+            None => None,
         }
     }
 }
@@ -229,6 +233,33 @@ pub(crate) fn switched_off(member: &Member, plugin: &str, came: &str) -> Noted {
              had then open it again{role}"
         ),
     }
+}
+
+/// What is said of `member`, whose account in `plugin` the older data that `came` brought back
+/// holds switched off, with the step that switches it on.
+pub(crate) fn came_shut(member: &Member, plugin: &str, came: &str) -> Noted {
+    let (name, role) = (&member.name, role_lost(member, plugin));
+    Noted {
+        target: name.clone(),
+        because: format!(
+            "when {came}, their account in {plugin} came back switched off, as it was when that \
+             data was copied, so it stays off. Run lemonfiber reissue {name} to switch it on \
+             again with everything in it, and they choose a new password. Switching it on in \
+             {plugin} itself lets the password they had then open it again{role}"
+        ),
+    }
+}
+
+/// What is said of `member`, whose account in `plugin` stays switched off as it was: nothing
+/// but where they administer it in the older data, a role that switching it off takes away.
+pub(crate) fn role_taken(member: &Member, plugin: &str) -> Option<Noted> {
+    member.access.administrator.then(|| Noted {
+        target: member.name.clone(),
+        because: format!(
+            "their account is switched off, as before, and it administered {plugin} in the data \
+             that came back. It lost that role, so switched on again it is a member's"
+        ),
+    })
 }
 
 /// What is said of `member`, whose account in `plugin` is switched off since the older data

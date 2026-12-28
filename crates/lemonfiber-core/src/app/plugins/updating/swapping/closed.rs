@@ -18,8 +18,8 @@ use super::super::super::going_back::cannot;
 use super::super::super::proving;
 use crate::app::putting_back::Noted;
 use crate::app::staying::{
-    came_back_reset, came_open, holds_accounts, household, left_bare, left_on, own_secured,
-    switched_off, unlocked, Out, Staying,
+    came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
+    own_secured, role_taken, switched_off, unlocked, Out, Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -276,14 +276,18 @@ async fn removed(
     for (member, out) in among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
-            Out::Gone | Out::Off | Out::Open | Out::Reset => server.suspend(&member.id).await,
+            Out::Gone | Out::Off | Out::Shut | Out::Open | Out::Reset => {
+                server.suspend(&member.id).await
+            }
         };
         kept_out.map_err(|why| format!("{}: {why}", member.name))?;
         match out {
             Out::Gone => said.push(switched_off(member, &would.plugin, UNDONE)),
             Out::Open => said.push(came_open(member, &would.plugin, UNDONE)),
             Out::Reset => said.push(came_back_reset(member, &would.plugin, UNDONE)),
-            Out::Removed | Out::Off => {}
+            Out::Shut => said.push(came_shut(member, &would.plugin, UNDONE)),
+            Out::Off => said.extend(role_taken(member, &would.plugin)),
+            Out::Removed => {}
         }
     }
     Ok(said)
