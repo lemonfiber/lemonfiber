@@ -202,7 +202,7 @@ const DOORS: [&str; 4] = [
 /// the metrics store.
 fn from_a_container(method: &str, path: &str) -> bool {
     match method {
-        "POST" => path == crate::notify_events::EVENTS,
+        "POST" => path == crate::notify_events::EVENTS || crate::metrics_query::takes_a_form(path),
         "GET" => crate::metrics_query::reads_the_store(path),
         _ => false,
     }
