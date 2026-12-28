@@ -41,7 +41,7 @@ pub(crate) async fn permitted(
         .list(&ctx.settings.project)
         .await
         .map_err(|err| Box::new(err.problem()))?;
-    let beside = crate::app::plugins::beside(ctx, manifest);
+    let beside = crate::app::plugins::read_beside(ctx, manifest);
     let running = survey_beside(
         manifest,
         &beside,

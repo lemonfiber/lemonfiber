@@ -121,7 +121,7 @@ async fn standing(ctx: &Ctx, manifest: &Manifest) -> Result<Vec<Service>, Box<Pr
         .map_err(|err| Box::new(err.problem()))?;
     let beside = crate::plugin::Beside {
         services: crate::plugin::every(crate::app::plugins::read_or_empty(ctx).installed()),
-        ..crate::app::plugins::beside(ctx, manifest)
+        ..crate::app::plugins::read_beside(ctx, manifest)
     };
     let profiles: Vec<String> = manifest
         .profile_ids::<Vec<String>>()

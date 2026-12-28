@@ -112,6 +112,8 @@ mod signing;
 mod pinning;
 mod planned;
 pub(crate) use planned::beside;
+mod surveyed;
+pub(crate) use surveyed::{beside_waiting, read_beside};
 mod colliding;
 mod forming;
 mod twice;
@@ -426,31 +428,6 @@ pub(crate) fn profiled(ctx: &Ctx) -> Vec<crate::plugin::Profiled> {
     read(ctx)
         .map(|register| crate::plugin::profiled(register.installed()))
         .unwrap_or_default()
-}
-
-/// What a survey of the stack `manifest` declares reads beside it, as what is installed, the
-/// operator's choices and what is recorded settle it now.
-pub(crate) fn beside(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> crate::plugin::Beside {
-    let register = read_or_empty(ctx);
-    let waiting = crate::settings::run::waiting(ctx, manifest, register.installed());
-    beside_waiting(ctx, manifest, register.installed(), &waiting)
-}
-
-/// [`beside`], where what is `installed` and what is `waiting` are read already.
-pub(crate) fn beside_waiting(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-    installed: &[crate::plugin::Installed],
-    waiting: &[crate::model::Waiting],
-) -> crate::plugin::Beside {
-    let chosen = super::targets::chosen_fillers(ctx);
-    crate::plugin::Beside {
-        services: crate::plugin::profiled(installed),
-        replaced: crate::wiring::replaced(manifest, installed, &chosen)
-            .into_iter()
-            .collect(),
-        waiting: waiting.iter().map(|one| one.service.clone()).collect(),
-    }
 }
 
 /// Where the record is kept: beside the environment file, in the configuration
