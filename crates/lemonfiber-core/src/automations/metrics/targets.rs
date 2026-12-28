@@ -1,6 +1,9 @@
 //! The scrape targets, derived from the stack's definition alone: each service settled with
 //! `metrics` is scraped where the service whose network it shares publishes its exporter's
-//! port, and each one settled without it is unmonitored.
+//! port, and each one settled without it is unmonitored, save one an adapter in front of it
+//! is scraped for.
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_manifest::container::Metrics;
 
@@ -18,6 +21,20 @@ pub(super) struct Target {
     /// The service whose entry publishes its exporter's port: its own, or that of the
     /// service whose network it runs inside.
     pub(super) published_by: String,
+    /// What its dashboard is named after: the service it fronts where it fronts one, and
+    /// itself where it fronts none or another target would be named the same.
+    pub(super) drawn_as: String,
+}
+
+/// One service as the stack's definition declares it to the scraper.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Declared<'a> {
+    /// The service, by its id.
+    pub(super) service: &'a str,
+    /// The exporter it declares, where it does.
+    pub(super) metrics: Option<&'a Metrics>,
+    /// The service it is the adapter of, where it fronts one.
+    pub(super) fronts: Option<&'a str>,
 }
 
 impl Target {
@@ -32,7 +49,7 @@ impl Target {
 pub(super) struct Targets {
     /// Each service scraped, by its id.
     pub(super) scraped: Vec<Target>,
-    /// Each service declaring no exporter, by its id.
+    /// Each service declaring no exporter and fronted by none that does, by its id.
     pub(super) unmonitored: Vec<String>,
 }
 
@@ -57,31 +74,46 @@ pub(super) fn of(ctx: &Ctx) -> Result<Targets, Box<Problem>> {
     let topology = crate::app::project::topology(ctx, &manifest)?;
     let declared = services
         .iter()
-        .map(|service| (service.id.as_str(), service.metrics.as_ref()))
+        .map(|service| Declared {
+            service: &service.id,
+            metrics: service.metrics.as_ref(),
+            fronts: None,
+        })
         .chain(installed.iter().flat_map(|plugin| {
-            plugin
-                .services
-                .iter()
-                .map(|placed| (placed.service.as_str(), placed.fields.metrics.as_ref()))
+            plugin.services.iter().map(|placed| Declared {
+                service: &placed.service,
+                metrics: placed.fields.metrics.as_ref(),
+                fronts: placed.fronts.as_deref(),
+            })
         }));
     Ok(derived(declared, &topology))
 }
 
-/// The targets of each service `declared`, with the exporter it declares where it does,
-/// placed on `topology`.
+/// The targets of each service `declared`, placed on `topology`.
 pub(super) fn derived<'a>(
-    declared: impl Iterator<Item = (&'a str, Option<&'a Metrics>)>,
+    declared: impl Iterator<Item = Declared<'a>>,
     topology: &Topology,
 ) -> Targets {
     let mut targets = Targets::default();
-    for (service, metrics) in declared {
-        match metrics {
-            Some(metrics) => targets.scraped.push(Target {
-                service: service.to_owned(),
-                metrics: metrics.clone(),
-                published_by: topology.namespace(service).unwrap_or(service).to_owned(),
-            }),
-            None => targets.unmonitored.push(service.to_owned()),
+    let mut fronted = BTreeMap::new();
+    for Declared {
+        service,
+        metrics,
+        fronts,
+    } in declared
+    {
+        let Some(metrics) = metrics else {
+            targets.unmonitored.push(service.to_owned());
+            continue;
+        };
+        targets.scraped.push(Target {
+            service: service.to_owned(),
+            metrics: metrics.clone(),
+            published_by: topology.namespace(service).unwrap_or(service).to_owned(),
+            drawn_as: service.to_owned(),
+        });
+        if let Some(fronts) = fronts {
+            fronted.insert(service.to_owned(), fronts.to_owned());
         }
     }
     targets
@@ -90,13 +122,33 @@ pub(super) fn derived<'a>(
     targets
         .scraped
         .dedup_by(|one, other| one.service == other.service);
+    let scraped: BTreeSet<String> = targets
+        .scraped
+        .iter()
+        .map(|target| target.service.clone())
+        .collect();
+    for target in &mut targets.scraped {
+        if let Some(service) = drawn_for(&target.service, &fronted, &scraped) {
+            service.clone_into(&mut target.drawn_as);
+        }
+    }
     targets.unmonitored.sort();
     targets.unmonitored.dedup();
     targets.unmonitored.retain(|service| {
-        !targets
-            .scraped
-            .iter()
-            .any(|target| &target.service == service)
+        !scraped.contains(service) && !fronted.values().any(|fronted| fronted == service)
     });
     targets
+}
+
+/// The service `adapter` is drawn for among `fronted`, the service each scraped adapter
+/// fronts by the adapter's id: the one it fronts, where that one is not `scraped` itself and
+/// no other scraped adapter fronts it.
+fn drawn_for<'a>(
+    adapter: &str,
+    fronted: &'a BTreeMap<String, String>,
+    scraped: &BTreeSet<String>,
+) -> Option<&'a str> {
+    let service = fronted.get(adapter)?;
+    let alone = fronted.values().filter(|one| *one == service).count() == 1;
+    (alone && !scraped.contains(service)).then_some(service.as_str())
 }
