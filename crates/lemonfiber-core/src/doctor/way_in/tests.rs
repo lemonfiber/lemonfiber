@@ -6,6 +6,7 @@ use super::{Shut, Standing, WayIn, WayInCheck, CHECK, WITHIN};
 use crate::docker::State;
 use crate::doctor::{Category, Check as _, Finding, Verdict};
 use crate::error::codes::library::SHUT_OUT;
+use crate::ports::http::Unreachable;
 
 fn way(guard: State, server: State) -> WayIn {
     let standing = |id: &str, name: &str, state| Standing {
@@ -80,10 +81,7 @@ async fn a_household_kept_out_is_a_failure_naming_the_media_server_and_the_way_o
 async fn a_guard_nothing_answers_at_keeps_the_household_out() {
     let up = way(State::Running, State::Healthy);
     let shut = up.shut(Fake::by_path(Vec::new()).as_ref(), WITHIN).await;
-    assert!(
-        matches!(shut, Some(Shut::Silent(_) | Shut::Unanswered)),
-        "{shut:?}"
-    );
+    assert!(matches!(shut, Some(Shut::Silent(_))), "{shut:?}");
     let said = up.problem(&Shut::Silent("refused".to_owned())).detail;
     assert_eq!(
         said.as_deref(),
@@ -171,13 +169,33 @@ async fn a_media_server_open_to_the_household_is_asked_itself() {
     assert!(matches!(waiting.verdict, Verdict::Skipped { .. }));
 }
 
-/// A guard that takes the asking and never answers keeps the household out as one that says
-/// the media server did not answer it.
+/// A guard that takes the asking and never answers keeps the household out, and is told
+/// apart from one that says the media server did not answer it, as is a connection the wait
+/// ran out on.
 #[tokio::test(start_paused = true)]
 async fn a_guard_that_never_answers_keeps_the_household_out() {
     let up = way(State::Running, State::Healthy);
-    let shut = up.shut(Fake::late().as_ref(), WITHIN).await;
-    assert_eq!(shut, Some(Shut::Unanswered));
+    let unconnected = Fake::handing(|asked| {
+        let late = Unreachable {
+            timed_out: true,
+            ..Unreachable::once(&asked.url, "operation timed out")
+        };
+        Box::pin(async move { Err(late) })
+    });
+    for hanging in [Fake::late(), unconnected] {
+        let shut = up.shut(hanging.as_ref(), WITHIN).await;
+        assert_eq!(shut, Some(Shut::Late));
+    }
+    assert_eq!(
+        up.shut(answering(504).as_ref(), WITHIN).await,
+        Some(Shut::Unanswered)
+    );
+    for shut in [Shut::Late, Shut::Unanswered] {
+        assert_eq!(
+            up.problem(&shut).detail.as_deref(),
+            Some("The library did not answer through The guard in time")
+        );
+    }
 }
 
 #[test]

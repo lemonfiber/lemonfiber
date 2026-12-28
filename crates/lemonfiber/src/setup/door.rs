@@ -16,6 +16,7 @@
 use lemonfiber_core::app::standing::{Unready, Unserved};
 use lemonfiber_core::app::surfacing::Answer;
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Surfacing};
+use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::FrontDoorReport;
 
 /// What setup says about the front door, once the stack is up.
@@ -26,14 +27,23 @@ use lemonfiber_core::model::FrontDoorReport;
 pub(super) async fn handed(ctx: &Ctx) -> Vec<String> {
     let door = Command::FrontDoor(lemonfiber_core::app::Doorway::default());
     let weighing = Command::Surface(Surfacing::Weighed);
-    match (dispatch(door, ctx).await, dispatch(weighing, ctx).await) {
-        (Ok(Outcome::FrontDoor(report)), Ok(Outcome::Surfaced(Answer::Standing(standing)))) => {
-            let mut lines = said(&report);
-            lines.extend(standing.unready.iter().map(awaited));
-            lines
-        }
-        _ => Vec::new(),
+    told(&dispatch(door, ctx).await, &dispatch(weighing, ctx).await)
+}
+
+/// The lines `door` comes to, and under them what `weighed` says is not set up yet. Without
+/// the second, the first is still told.
+fn told(
+    door: &Result<Outcome, Box<Problem>>,
+    weighed: &Result<Outcome, Box<Problem>>,
+) -> Vec<String> {
+    let Ok(Outcome::FrontDoor(report)) = door else {
+        return Vec::new();
+    };
+    let mut lines = said(report);
+    if let Ok(Outcome::Surfaced(Answer::Standing(standing))) = weighed {
+        lines.extend(standing.unready.iter().map(awaited));
     }
+    lines
 }
 
 /// One thing the household cannot do yet, and how it is set up later.

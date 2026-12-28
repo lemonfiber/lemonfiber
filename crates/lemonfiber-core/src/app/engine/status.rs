@@ -4,7 +4,7 @@ use super::super::Ctx;
 use crate::docker::{
     condition, condition_of_the_stack, survey_beside, undeclared_beside, Condition, Service, State,
 };
-use crate::doctor::way_in::{WayIn, AT_A_GLANCE};
+use crate::doctor::way_in::{Shut, WayIn, AT_A_GLANCE};
 use crate::error::{Diagnose, Problem};
 use crate::model::StatusReport;
 use crate::stack::closure::resolve;
@@ -110,12 +110,15 @@ pub(crate) fn way_in(
 }
 
 /// What the household asks for the media server at read as unhealthy among `surveyed` where
-/// they do not get in: the guard in front of it, or the media server itself.
+/// they are known not to get in: the guard in front of it, or the media server
+/// itself. One that has not answered at a glance stands as the engine says.
 async fn shut_out(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, surveyed: &mut [Service]) {
     let mut shut = None;
     if let Some(way) = way_in(ctx, manifest, surveyed) {
         let found = way.shut(ctx.seams.http.as_ref(), AT_A_GLANCE).await;
-        shut = found.map(|_| way.asked_at().to_owned());
+        shut = found
+            .filter(Shut::is_definite)
+            .map(|_| way.asked_at().to_owned());
     }
     for asked in surveyed
         .iter_mut()
