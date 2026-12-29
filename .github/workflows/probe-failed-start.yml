@@ -1,0 +1,68 @@
+name: probe-failed-start
+on:
+  push:
+    branches: [probe/failed-start]
+permissions:
+  contents: read
+concurrency:
+  group: probe-failed-start-${{ github.ref_name }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  RUST_MIN_STACK: 33554432
+jobs:
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Clippy over every target
+        run: cargo clippy --all-targets --workspace --locked --keep-going -- -D warnings
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: The tests, and what is written from the code
+        if: ${{ !cancelled() }}
+        run: |
+          set -uo pipefail
+          bad=0
+          cargo test --locked --workspace --no-fail-fast || bad=1
+          cargo run --locked --quiet --example extension_points -p lemonfiber-core > contract/extension-points.json
+          cargo run --locked --quiet --example codes -p lemonfiber -- json > contract/codes.json
+          cargo run --locked --quiet --example codes -p lemonfiber -- reference > reference/error-codes.md
+          cargo run --locked --quiet --example contract -p lemonfiber-api || bad=1
+          git diff --exit-code || bad=1
+          exit $bad
+      - name: Without the change, the command line's three tests fail
+        if: ${{ !cancelled() }}
+        run: |
+          set -uo pipefail
+          git checkout bc7d9e3cb3303127a610022ce8f6b79376ce0213 -- crates/lemonfiber/src/render/stack.rs crates/lemonfiber/src/render/booted.rs crates/lemonfiber/src/render/left_over.rs
+          cargo test --locked -p lemonfiber --no-run || exit 1
+          cargo test --locked -p lemonfiber --no-fail-fast -- that_failed_says_so_before_what_was_left_open > without.log 2>&1
+          grep -E '^test .*that_failed_says_so' without.log
+          for one in stack::tests::a_start stack::tests::a_switch booted::tests::a_boot; do
+            grep -qE "^test render::${one}_that_failed_says_so_before_what_was_left_open \.\.\. FAILED$" without.log || { echo "not seen to fail: $one"; exit 1; }
+          done
+          git checkout HEAD -- crates/lemonfiber/src/render
