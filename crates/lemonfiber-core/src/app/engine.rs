@@ -19,6 +19,7 @@ mod admitting;
 pub(crate) use admitting::admitted;
 pub(crate) use gate::{holds, Chooser};
 mod before_start;
+pub(crate) use before_start::startable;
 mod beside;
 mod composing;
 mod declared;
@@ -48,6 +49,7 @@ mod preview;
 pub(crate) use preview::preview;
 mod recreated;
 mod remote;
+pub(crate) use remote::rooted;
 mod settling;
 mod status;
 mod stopping;
@@ -107,19 +109,6 @@ pub(crate) use switch::switch;
 pub(crate) async fn verified(ctx: &Ctx) -> Result<(), Box<Problem>> {
     remote::verified(ctx).await?;
     underneath::verified(ctx).await
-}
-
-pub(crate) use remote::rooted;
-
-/// Whether containers may be started here: the machine has what the stack mounts, and its
-/// engine is one a stack is started on.
-///
-/// # Errors
-///
-/// Returns the [`Problem`] of [`verified`] or of [`rooted`], whichever refused first.
-pub(crate) async fn startable(ctx: &Ctx) -> Result<(), Box<Problem>> {
-    verified(ctx).await?;
-    rooted(ctx).await
 }
 
 /// What every action does just before it runs: a start or a restart refused where a
