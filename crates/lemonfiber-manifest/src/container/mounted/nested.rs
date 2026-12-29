@@ -8,7 +8,7 @@ impl Container<'_> {
     /// Each path something is mounted at beneath one the service can write to, where it can
     /// run inside another's network.
     pub(super) fn nested(&self, found: &mut Vec<(String, String)>) {
-        if !self.held_inside() {
+        if !self.waits_behind() {
             return;
         }
         let outer: Vec<&str> = self.written().collect();
@@ -28,7 +28,7 @@ impl Container<'_> {
 
     /// Whether it can run inside another service's network: a guard's, or that of a fence it
     /// declares or is given for being confined and published.
-    fn held_inside(&self) -> bool {
+    fn waits_behind(&self) -> bool {
         let declared = self.network.is_some_and(|network| {
             network.via.is_some() || network.fenced || network.internal || network.fronted
         });

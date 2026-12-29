@@ -67,10 +67,10 @@ fn unstarted(reference: &str) -> ContainerCreateBody {
 }
 
 /// Each of `paths` a link leads elsewhere in `container`, and where.
-async fn led(
+async fn led<'p>(
     docker: &Docker,
     container: &str,
-    paths: impl Iterator<Item = &String>,
+    paths: impl Iterator<Item = &'p String>,
 ) -> Result<Vec<Led>, bollard::errors::Error> {
     let mut led = Vec::new();
     for path in paths {
