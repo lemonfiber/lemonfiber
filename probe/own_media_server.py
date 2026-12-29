@@ -152,6 +152,10 @@ ours_id = made["Id"]
 seen("made an administrator, hidden, exempt from the lock", policy(entered, ours_id, IsAdministrator=True, IsHidden=True, LoginAttemptsBeforeLockout=-1))
 seen("the owner's session signed out", call("/Sessions/Logout", "POST", token=entered, device="lemonfiber")[0])
 seen("the owner's session after that", call("/Users/Me", token=entered, device="lemonfiber")[0])
+status, again = call("/Users/AuthenticateWithQuickConnect", "POST", {"Secret": asked["Secret"]}, device="lemonfiber-again")
+seen("the approved code used once more after signing out", (status, again.get("User", {}).get("Policy", {}).get("IsAdministrator") if isinstance(again, dict) else again))
+if status == 200:
+    call("/Sessions/Logout", "POST", token=again["AccessToken"], device="lemonfiber-again")
 seen("the owner's own browser after that", call("/Users/Me", token=owner, device="owners-browser")[0])
 status, ours, _ = signed("lemonfiber", OURS, "lemonfiber")
 seen("in as the account of its own", status)
@@ -194,7 +198,8 @@ policy(ours, second["Id"], IsAdministrator=True)
 _, seconds, _ = signed("second", "x" * 40, "second-device")
 call("/Auth/Keys?app=made-by-second", "POST", token=seconds, device="second-device")
 theirs = {k["AppName"]: k["AccessToken"] for k in call("/Auth/Keys", token=ours, device="lemonfiber")[1]["Items"]}["made-by-second"]
-seen("switched off", policy(owner, second["Id"], IsDisabled=True))
+seen("switched off while an administrator", policy(owner, second["Id"], IsDisabled=True))
+seen("made an ordinary account and switched off", policy(owner, second["Id"], IsAdministrator=False, IsDisabled=True))
 seen("its session, and a key it made, once it is switched off", (call("/Users", token=seconds, device="second-device")[0], call("/Users", token=theirs, device="k")[0]))
 seen("removed by the owner", call(f"/Users/{second['Id']}", "DELETE", token=owner)[0])
 seen("a key it made, once it is removed", call("/Users", token=theirs, device="k")[0])
@@ -218,4 +223,23 @@ seen("the people who were there still sign in", [signed(n, w, f"{n}-again")[0] f
 print("--- guessing", flush=True)
 seen("six wrong passwords for dave", [signed("dave", "wrong", "stranger")[0] for _ in range(6)])
 seen("dave's own password after that", signed("dave", WORDS["dave"], "daves-phone")[0])
+
+print("--- encrypted, with a certificate made for it", flush=True)
+import ssl
+for command in (["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/CN=media", "-keyout", "/tmp/k.pem", "-out", "/tmp/c.pem"], ["openssl", "pkcs12", "-export", "-inkey", "/tmp/k.pem", "-in", "/tmp/c.pem", "-passout", "pass:", "-out", "/tmp/internal.p12"], ["sudo", "install", "-m", "644", "/tmp/internal.p12", str(ROOT / "config/internal.p12")]):
+    subprocess.run(command, check=True, capture_output=True)
+network = call("/System/Configuration/network", token=owner)[1]
+seen("told to serve it", call("/System/Configuration/network", "POST", {**network, "EnableHttps": True, "CertificatePath": "/config/internal.p12", "CertificatePassword": ""}, owner)[0])
+docker("restart", "theirs")
+for _ in range(90):
+    if isinstance(call("/System/Info/Public")[1], dict):
+        break
+    time.sleep(1)
+inside = docker("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", "theirs")[1]
+want = hashlib.sha256(ssl.PEM_cert_to_DER_cert(open("/tmp/c.pem").read())).hexdigest()
+try:
+    got = hashlib.sha256(ssl.PEM_cert_to_DER_cert(ssl.get_server_certificate((inside, 8920)))).hexdigest()
+except OSError as why:
+    got = str(why)
+seen("it presents that certificate at 8920", got == want or got)
 print("END OF MEASUREMENT", flush=True)
