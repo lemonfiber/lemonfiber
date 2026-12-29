@@ -119,7 +119,10 @@ pub(crate) fn is_refused(ctx: &Ctx, setting: &str) -> bool {
 /// source, kept under that server's own setting: the one in force stays where the server
 /// takes it, and the replacement moves into place, and to the server's adapter, where
 /// the server takes that instead.
-async fn settle(ctx: &Ctx, server: &MediaServer) {
+pub(crate) async fn settle(ctx: &Ctx, server: &MediaServer) {
+    if ctx.dry_run {
+        return;
+    }
     let replacing = pending(&server.setting);
     let Some(replacement) = recorded_secret(ctx, &replacing) else {
         return;

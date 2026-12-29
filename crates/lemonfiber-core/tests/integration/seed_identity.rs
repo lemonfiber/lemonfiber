@@ -234,6 +234,19 @@ async fn a_wizard_still_waiting_is_given_the_password_minted_for_it_before() {
     }
 }
 
+/// A wizard still waiting on a server that takes the password in force is given that one, with
+/// none minted and nothing recorded over it.
+#[tokio::test]
+async fn a_wizard_still_waiting_is_given_the_password_in_force() {
+    for randomness in [None, Some(RANDOM.to_vec())] {
+        let media = media(Startup::Fresh, Create::Ok);
+        let requests = RequestSetup::new(Init::Fresh, Init::Done, Configure::Ok);
+        let (state, kept) = identity(media, requests, randomness, Some("taken-before")).await;
+        assert_eq!(state, State::Wired);
+        assert_eq!(kept, None);
+    }
+}
+
 /// A wizard that has run, with a password minted for it that no server was seen to take,
 /// is not one the household ran: the password stays kept and the identity waits.
 #[tokio::test]

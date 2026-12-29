@@ -9,7 +9,7 @@
 //! here changing, which is the test of whether the wiring was really converted.
 
 use super::Ctx;
-use crate::app::credentials::pending::{pending, promoted};
+use crate::app::credentials::pending::{pending, promoted, settle};
 use crate::app::credentials::Replacing;
 use crate::app::targets::{record_secret, recorded_secret, MediaServer};
 use crate::instant::Instant;
@@ -45,8 +45,9 @@ enum Signing {
 /// service asks for the server, since the server's adapter signs in with it. The admin
 /// password is the one credential minted rather than read — recorded under the server's
 /// pending setting on the run that mints it, before the setup is given it, moved to the
-/// server's own setting once the server took it, and read back on a later run. Moved
-/// here, before the second half, so the steps between the two can sign in with it.
+/// server's own setting once the server took it, and read back on a later run. One that a
+/// run cut off left pending is settled first, since the server may have finished the setup
+/// by itself. Moved here, before the second half, so the steps between the two can sign in with it.
 pub(super) async fn seed_media_server_admin(
     ctx: &Ctx,
     server: Option<&MediaServer>,
@@ -72,6 +73,7 @@ pub(super) async fn seed_media_server_admin(
             held: false,
         });
     };
+    settle(ctx, server).await;
     let recorded = server.recorded_password(ctx);
     let replacing = pending(&server.setting);
     let minted = recorded_secret(ctx, &replacing);

@@ -40,7 +40,9 @@ const UNSETTLED: &str = "The media server is set up, and was not seen to take th
 /// first-run wizard; a wizard already run by the household leaves its password
 /// unknown, so the wiring is skipped rather than reset. One recorded and then not
 /// taken is what the next run gives the wizard it finds still waiting, recorded again
-/// first, rather than one minted over it.
+/// first, rather than one minted over it. Where none waits, it is given the one in force
+/// again: a media server can take its administrator before its wizard is done, and refuse
+/// another from then on.
 ///
 /// What `keep` records is never put in place of the password in force: that is done once
 /// this answers with it, which is once the server took it.
@@ -85,6 +87,7 @@ pub async fn wire_media_server_admin(
     }
     let Some(password) = left
         .pending
+        .or(left.in_force)
         .map(str::to_owned)
         .or_else(|| secret::generate(random))
     else {
@@ -92,7 +95,9 @@ pub async fn wire_media_server_admin(
             detail: crate::secret::NO_RANDOMNESS_FOR_PASSWORD.to_owned(),
         });
     };
-    keep(&password).map_err(|why| unkept(&why))?;
+    if left.in_force != Some(password.as_str()) {
+        keep(&password).map_err(|why| unkept(&why))?;
+    }
     match server.create_admin(ADMIN, &password).await {
         Ok(()) => Ok(password),
         Err(failure) => Err(unreached(&failure)),
