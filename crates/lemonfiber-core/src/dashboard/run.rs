@@ -148,7 +148,7 @@ pub async fn waves(
     let mut household = pin!(maybe_done(when(
         due.is(Paced::Household),
         HOUSEHOLD_WITHIN,
-        waiting_on(ctx)
+        Box::pin(waiting_on(ctx))
     )));
     let mut named = pin!(maybe_done(when(
         due.is(Paced::Door),

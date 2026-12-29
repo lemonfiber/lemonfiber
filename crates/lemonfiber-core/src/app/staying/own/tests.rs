@@ -169,7 +169,7 @@ async fn an_account_no_password_is_held_for_is_given_a_new_one() {
 #[tokio::test]
 async fn what_stops_it_is_said_and_the_adapter_holds_the_password_again() {
     let done = || media::answered(&());
-    let refused = || Answer::reply(502, &format!("{{\"why\":\"{HELD} was not taken\"}}"));
+    let refused = || Answer::reply(502, format!("{{\"why\":\"{HELD} was not taken\"}}"));
     for (name, signs, replacing, said) in [
         (
             "own-neither",

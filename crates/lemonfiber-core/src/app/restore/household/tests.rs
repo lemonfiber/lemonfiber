@@ -265,7 +265,7 @@ async fn whoever_left_since_is_kept_out_before_anybody_can_sign_in() {
 }
 
 /// Whether `argv` starts something where only this machine reaches it.
-fn is_alone(argv: &Vec<String>) -> bool {
+fn is_alone(argv: &[String]) -> bool {
     argv.iter().any(|word| word.ends_with("closed.yml"))
 }
 

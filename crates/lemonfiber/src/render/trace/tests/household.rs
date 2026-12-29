@@ -221,9 +221,8 @@ fn a_household(
         available: true,
         policy,
         allows: allows.map(str::to_owned),
-        restored: None,
-        signs_in_itself: None,
-    }..HouseholdReport::default()
+        ..HouseholdReport::default()
+    }
 }
 
 /// A request nobody has ruled on carries how long it has waited and about what
@@ -549,9 +548,8 @@ fn held(
         }],
         available: true,
         filtering: Some("a content filter, not a security boundary".to_owned()),
-        restored: None,
-        signs_in_itself: None,
-    }..HouseholdReport::default()
+        ..HouseholdReport::default()
+    }
 }
 
 /// A limit reads with the certificates this household's own server names beside it.
