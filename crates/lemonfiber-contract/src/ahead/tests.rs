@@ -1,10 +1,18 @@
 use std::collections::BTreeSet;
 
-use lemonfiber_ports::service::SINCE;
+use lemonfiber_ports::service::{OPTIONAL_SINCE, SINCE};
 use serde_json::{json, Value};
 
-use super::{ahead, Ahead};
+use super::{ahead, Ahead, Field};
 use crate::schema::{referred, ALL_OF, ANY_OF, ITEMS, ONE_OF, OTHERS, PROPERTIES, REFERENCE};
+
+/// The field `found` says a request holds too early.
+fn added(found: Option<Ahead>) -> Option<Field> {
+    match found {
+        Some(Ahead::Added(field)) => Some(field),
+        Some(Ahead::Missing(_)) | None => None,
+    }
+}
 
 /// One field dated after its major was published, in a request holding nothing else.
 struct Dated {
@@ -80,11 +88,11 @@ fn every_dated_field_of_every_contract_is_ahead_below_its_minor_and_not_at_it() 
                 let named = format!("{}/{}: {}", capability.name, operation.name, one.asked);
                 let below = ahead(&one.asked, root, one.since.saturating_sub(1));
                 assert_eq!(
-                    below.map(|ahead| ahead.since),
+                    added(below).map(|field| field.since),
                     Some(u64::from(one.since)),
                     "{named}"
                 );
-                assert_eq!(ahead(&one.asked, root, one.since), None, "{named}");
+                assert_eq!(added(ahead(&one.asked, root, one.since)), None, "{named}");
                 held.insert(capability.name);
             }
         }
@@ -110,10 +118,10 @@ fn what_is_ahead_is_named_by_where_it_is_in_the_request() {
         "all": { ITEMS: { PROPERTIES: { "new": { SINCE: 4 }, "old": {} } } },
     } });
     let asked = json!({ "all": [{ "old": 1 }, { "old": 1, "new": null }], "unknown": 2 });
-    let named = Some(Ahead {
-        field: "all.new".to_owned(),
+    let named = Some(Ahead::Added(Field {
+        named: "all.new".to_owned(),
         since: 4,
-    });
+    }));
     assert_eq!(ahead(&asked, &root, 3), named);
     assert_eq!(ahead(&asked, &root, 4), None);
 }
@@ -133,7 +141,7 @@ fn what_a_map_holds_is_held_to_the_minor_too() {
     let root = json!({ OTHERS: { PROPERTIES: { "new": { SINCE: 2 } } } });
     let asked = json!({ "whichever": { "new": 1 } });
     assert_eq!(
-        ahead(&asked, &root, 1).map(|ahead| ahead.field),
+        added(ahead(&asked, &root, 1)).map(|field| field.named),
         Some("whichever.new".to_owned())
     );
     assert_eq!(ahead(&asked, &root, 2), None);
@@ -152,4 +160,33 @@ fn text_is_ahead_only_where_every_form_of_it_was_added_later() {
     assert_eq!(ahead(&json!({ "maybe": "7" }), &root, 3), None);
     assert_eq!(ahead(&json!({ "maybe": 7 }), &root, 0), None);
     assert_eq!(ahead(&json!({ "either": "7" }), &root, 0), None);
+}
+
+#[test]
+fn a_field_left_out_too_early_is_named_wherever_what_holds_it_is() {
+    let root = json!({
+        "$defs": { "Held": { PROPERTIES: { "told": { OPTIONAL_SINCE: 2 }, "other": {} } } },
+        PROPERTIES: {
+            "all": { ITEMS: { REFERENCE: "#/$defs/Held" } },
+            "maybe": { ANY_OF: [{ "type": "null" }, { REFERENCE: "#/$defs/Held" }] },
+        },
+    });
+    for (asked, named) in [
+        (
+            json!({ "all": [{ "told": 1 }, { "other": 1 }] }),
+            "all.told",
+        ),
+        (json!({ "maybe": {} }), "maybe.told"),
+    ] {
+        let missing = Some(Ahead::Missing(Field {
+            named: named.to_owned(),
+            since: 2,
+        }));
+        assert_eq!(ahead(&asked, &root, 1), missing);
+        assert_eq!(ahead(&asked, &root, 2), None);
+    }
+    assert_eq!(
+        ahead(&json!({ "all": [{ "told": 1 }], "maybe": null }), &root, 0),
+        None
+    );
 }

@@ -480,25 +480,45 @@ async fn a_field_is_sent_to_an_adapter_declaring_the_minor_it_was_added_at() {
     assert_eq!(told, 0);
 }
 
-/// How a claimed account is told may be left out from minor `2`, and a service below it is
-/// told all the same.
-#[tokio::test]
-async fn a_field_that_became_optional_later_is_sent_to_an_adapter_below_that_minor() {
-    let told = Invitations {
-        claimed: Some(Claimed::OwnWrites),
+/// What a decline service declaring `spoken` was sent of the invitations handed to it, how a
+/// claimed account is told among them where `told`, or why it was sent nothing.
+async fn invitations_sent(spoken: &str, told: bool) -> Result<String, Failure> {
+    let (fake, client, _) = adapter(Answer::reply(200, "null"));
+    let invitations = Invitations {
+        claimed: told.then_some(Claimed::OwnWrites),
         invitations: Vec::new(),
         least: None,
     };
-    for spoken in ["invite.decline@1", "invite.decline@1.2"] {
-        let (fake, client, _) = adapter(Answer::reply(200, "null"));
-        let handed = decline::Adapter(client.declaring(&[spoken.to_owned()]))
-            .apply_invitations(&told)
-            .await;
-        assert!(handed.is_ok(), "{spoken}: {handed:?}");
-        let body = fake.request().and_then(|request| request.body);
-        assert!(
-            body.is_some_and(|body| body.contains("claimed")),
-            "{spoken}"
-        );
+    decline::Adapter(client.declaring(&[spoken.to_owned()]))
+        .apply_invitations(&invitations)
+        .await?;
+    let sent = fake.request().and_then(|request| request.body);
+    Ok(sent.unwrap_or_default())
+}
+
+#[tokio::test]
+async fn a_field_that_may_be_left_out_from_a_minor_is_sent_below_it_and_not_missed_from_it() {
+    for spoken in [
+        "invite.decline@1",
+        "invite.decline@1.1",
+        "invite.decline@1.2",
+    ] {
+        let sent = invitations_sent(spoken, true).await.unwrap_or_default();
+        assert!(sent.contains("claimed"), "{spoken}: {sent}");
     }
+    let sent = invitations_sent("invite.decline@1.2", false).await;
+    assert!(sent.is_ok_and(|sent| !sent.contains("claimed") && !sent.is_empty()));
+}
+
+#[tokio::test]
+async fn a_field_an_adapter_has_to_be_told_is_never_left_out() {
+    let refused = invitations_sent("invite.decline@1.1", false).await;
+    assert!(
+        matches!(
+            &refused,
+            Err(Failure::Refused { detail, .. })
+                if detail.contains("invitations.claimed may be left out only from minor 2")
+        ),
+        "{refused:?}"
+    );
 }

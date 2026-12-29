@@ -19,6 +19,7 @@ use std::time::Duration;
 use lemonfiber_ports::http::{Fetched, Http, Method, Request, Unreachable};
 use lemonfiber_ports::service::Failure;
 
+use crate::ahead::{ahead, Ahead};
 use crate::wire::{self, Refusal};
 
 /// What an answer of [`wire::RESET`] reads as: applied, in force once the upstream
@@ -135,8 +136,8 @@ impl Contracted {
     /// Ask `operation` of `capability`'s `major` with `asked`, which `described` describes,
     /// and read the answer as `R`.
     ///
-    /// Nothing is sent where `asked` holds a field added after the minor the adapter
-    /// declares.
+    /// Nothing is sent where `asked` holds a field added after the minor the adapter declares,
+    /// or leaves out one that may be left out only after it.
     ///
     /// # Errors
     ///
@@ -178,13 +179,16 @@ impl Contracted {
     ) -> Result<(), Failure> {
         let asked = asked.map_err(|why| self.refused(&why.to_string()))?;
         let minor = crate::declared_minor(&self.speaks, capability, major).unwrap_or(0);
-        crate::ahead::ahead(&asked, described, minor).map_or(Ok(()), |ahead| {
-            Err(self.refused(&format!(
-                "it declares {capability}@{major} at minor {minor}, and {} came at minor {}, \
-                 so it was not asked",
-                ahead.field, ahead.since
-            )))
-        })
+        let (field, stands) = match ahead(&asked, described, minor) {
+            None => return Ok(()),
+            Some(Ahead::Added(field)) => (field, "came at"),
+            Some(Ahead::Missing(field)) => (field, "may be left out only from"),
+        };
+        Err(self.refused(&format!(
+            "it declares {capability}@{major} at minor {minor}, and {} {stands} minor {}, so it \
+             was not asked",
+            field.named, field.since
+        )))
     }
 
     /// What the adapter says it is: the contracts it speaks and the upstream releases it
