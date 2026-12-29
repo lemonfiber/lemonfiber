@@ -224,6 +224,13 @@ async fn afterwards(ctx: &Ctx) -> Vec<String> {
     {
         lines.push(format!("\n{cost}"));
     }
+    if let Some(unlooked) = lemonfiber_core::app::unlooked(ctx).await {
+        lines.push(format!(
+            "\nOne thing about starting with this machine: {unlooked}. To have lemonfiber do \
+             that after each restart, run: lemonfiber hosting install {}",
+            lemonfiber_core::app::Hostable::Boot.name()
+        ));
+    }
     lines.extend(door::handed(ctx).await);
     lines
 }

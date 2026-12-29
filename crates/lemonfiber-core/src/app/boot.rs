@@ -79,6 +79,24 @@ const LOOKS: u32 = 60;
 /// How long it leaves between those.
 const AGAIN: Duration = Duration::from_secs(2);
 
+/// What a yes to starting with this machine comes to while nothing of lemonfiber's runs at a
+/// restart.
+const UNLOOKED: &str = "you asked for the stack to come back with this machine. Docker starts \
+                        what was running again once it runs itself, and nothing of lemonfiber's \
+                        runs then: nothing checks that your data drive is there first, passes \
+                        the VPN's new port on, or tells you what stayed away";
+
+/// [`UNLOOKED`], where the operator asked for the stack to come back with this machine and
+/// the start at boot is not installed.
+pub async fn unlooked(ctx: &Ctx) -> Option<&'static str> {
+    if !crate::autostart::run::load(ctx).wanted().on_boot() {
+        return None;
+    }
+    let name = crate::app::command::Hostable::Boot.name();
+    let held = ctx.seams.hosting.standing(name).await.ok()?;
+    (held.standing == crate::ports::hosting::Standing::Absent).then_some(UNLOOKED)
+}
+
 mod kept;
 mod telling;
 
