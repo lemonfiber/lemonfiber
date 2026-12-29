@@ -148,3 +148,27 @@ async fn a_stack_without_a_media_server_has_nobody_to_say_it_of() {
     let said = said(&found(&a_context().build()).await);
     assert_eq!(said, [(CHECK.to_owned(), "skipped".to_owned())]);
 }
+
+/// Where a service outside the stack holds the accounts, that is said once, and nobody is called
+/// closed or open.
+#[tokio::test]
+async fn accounts_held_outside_the_stack_are_said_once_to_be_untold() {
+    let ctx = machine(
+        "outside",
+        Some(&[account("1", None), account("2", Some(false))]),
+    );
+    media::held_at(&ctx, "accounts.example");
+
+    let found = found(&ctx).await;
+
+    let [Finding {
+        check,
+        verdict: Verdict::Skipped { reason },
+        ..
+    }] = found.as_slice()
+    else {
+        unreachable!("the accounts are said once: {found:?}")
+    };
+    assert_eq!(check, CHECK);
+    assert!(reason.contains("accounts.example"), "{reason}");
+}

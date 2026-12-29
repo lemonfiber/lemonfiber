@@ -272,8 +272,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // including when the answer is that there is no room, which the report says
         // in words and which the commands that would fetch more refuse over. What is
         // a failure is a cleanup that was agreed to and could not finish.
-        Outcome::Space(report) => accounting(report),
-        Outcome::StopSeeding(offer) => letting_go(offer),
+        Outcome::Space(_) | Outcome::StopSeeding(_) => making_room(outcome),
         // A reading is a question and asking one is never a failure. A removal that
         // could not take everything left something behind, and a script that read
         // that as success would carry on believing the machine was clean.
@@ -409,6 +408,15 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         | Outcome::Surfaced(_)
         | Outcome::Admitting(_)
         | Outcome::Bundle(_) => ExitCode::SUCCESS,
+    }
+}
+
+/// What accounting for the disk, or letting what is seeded go, comes to.
+fn making_room(outcome: &Outcome) -> ExitCode {
+    match outcome {
+        Outcome::Space(report) => accounting(report),
+        Outcome::StopSeeding(offer) => letting_go(offer),
+        _ => ExitCode::SUCCESS,
     }
 }
 

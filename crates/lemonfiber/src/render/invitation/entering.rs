@@ -25,6 +25,15 @@ pub(super) fn shared(report: &Invitation) -> String {
     format!("{name} {invited} — they accept it at {host}, with the account they have there, within {hours} hours")
 }
 
+/// What is said where the media server was shared with them before, and not by lemonfiber.
+pub(super) fn shared_before(report: &Invitation) -> String {
+    let hours = report.hours;
+    format!(
+        "  The media server was shared with them already, and not by lemonfiber. That share is \
+         taken back too if they do not accept within {hours} hours."
+    )
+}
+
 /// The personal link, with what is worth knowing of it.
 pub(super) fn link(lines: &mut Lines, entry: &InvitationEntry) {
     let Some(link) = &entry.link else {

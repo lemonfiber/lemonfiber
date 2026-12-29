@@ -25,6 +25,13 @@ const UNNOTED: &str = "carries no note of its author's saying why it is the evid
 /// Why a recording that answers no case establishes nothing.
 const UNOWED: &str = "answers no case an adapter of the plugin is asked";
 
+/// The recordings of the two operations `identity.source@1` holds no more. One a pinned plugin
+/// still carries is passed over; every other recording that answers no case is refused.
+pub const LEFT: [&str; 2] = [
+    "identity.source@1/claim-answers.json",
+    "identity.source@1/unclaim-answers.json",
+];
+
 /// The case of `identity.source` that asks for an account by its password.
 const BY_PASSWORD: &str = "whoever-answers";
 
@@ -208,11 +215,12 @@ pub fn recording_of(contract: &str, case: &str) -> String {
     format!("{RECORDINGS}/{contract}/{case}{RECORDED_AS}")
 }
 
-/// Each file beneath `root`'s recordings that is the recording of no case `owed` names,
-/// unproven for it, in the order of its name.
+/// Each file beneath `root`'s recordings that is the recording of no case `owed` names and is
+/// not among [`LEFT`], unproven for it, in the order of its name.
 fn unowed(root: &Path, owed: &[Owed<'_>]) -> Vec<Judged> {
     held(root)
         .into_iter()
+        .filter(|named| !LEFT.contains(&named.as_str()))
         .map(|named| (format!("{RECORDINGS}/{named}"), named))
         .filter(|(recording, _)| owed.iter().all(|one| one.recording != *recording))
         .map(|(recording, named)| {

@@ -1,6 +1,8 @@
 //! What is said where a reset was not made.
 
+use crate::app::remove::becomes;
 use crate::error::{codes, Problem, Remedy};
+use crate::ports::service::{Member, TakenOut};
 use crate::shell::{reissue, remove};
 
 /// Said where the media server will not say who holds an account.
@@ -78,29 +80,89 @@ pub(super) fn would_not_reset(name: &str, administers: bool) -> Problem {
     )
 }
 
-/// Said where the account of `name` and its password are held at `host`.
-pub(super) fn held_outside(name: &str, host: &str) -> Problem {
+/// What is said of the keys made for somebody, `revoked` or not.
+pub(super) const fn of_keys(revoked: bool) -> &'static str {
+    if revoked {
+        "Every key made for them is revoked."
+    } else {
+        "The keys made for them could not be revoked, so a program that holds one still gets in. \
+         Do this again."
+    }
+}
+
+/// What became of the sessions a lost device's person had at lemonfiber.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Here {
+    /// Every one ended.
+    Ended,
+    /// They could not be ended.
+    Open,
+    /// Which account is theirs could not be told.
+    Untold,
+}
+
+impl Here {
+    /// Whether they were `ended`.
+    pub(super) const fn of(ended: bool) -> Self {
+        if ended {
+            Self::Ended
+        } else {
+            Self::Open
+        }
+    }
+
+    /// What the operator is told of `name`'s.
+    fn said(self, name: &str) -> String {
+        match self {
+            Self::Ended => format!("{name} is signed out of lemonfiber."),
+            Self::Open => {
+                format!("{name} could not be signed out of lemonfiber. Do this again.")
+            }
+            Self::Untold => format!(
+                "Which account is {name}'s could not be told, so {name} is not signed out of \
+                 lemonfiber. Do this again once the media server answers."
+            ),
+        }
+    }
+}
+
+/// The way on that takes `name` out of the household, with what that does to their account at
+/// `host`.
+fn taking_out(name: &str, host: &str, taken_out: TakenOut) -> Remedy {
+    let does = becomes(host, taken_out);
+    Remedy::new(format!("Or take {name} out of the household, which {does}"))
+        .with_detail(remove(name))
+}
+
+/// Said where the account of `member` and its password are held at `host`.
+pub(super) fn held_outside(member: &Member, host: &str) -> Problem {
+    let name = &member.name;
     Problem::new(
         codes::reissue::HELD_OUTSIDE,
         format!("{name}'s password is at {host}, so it cannot be reset here"),
-        "Nothing was reset. The account is their own there, and only they can change its password",
-        Remedy::new(format!("Have them change it at {host}")),
+        "Nothing was reset. The account and its password are held there, so that is where they \
+         are changed",
+        Remedy::new(format!(
+            "Have it changed at {host}, by {name} or by whoever manages that account there"
+        )),
     )
-    .or_try(
-        Remedy::new("Or see what taking them out of the household comes to")
-            .with_detail(remove(name)),
-    )
+    .or_try(taking_out(name, host, member.taken_out))
 }
 
 /// Said where a device of `name`'s is lost and their account is held at `host`, with what became
-/// of the request service where there is one.
-pub(super) fn share_stays(name: &str, host: &str, requests: Option<String>) -> Problem {
+/// of their sessions here and of the request service where there is one.
+pub(super) fn share_stays(
+    name: &str,
+    (host, taken_out): (&str, TakenOut),
+    (here, requests): (Here, Option<String>),
+) -> Problem {
     let meaning = [
         Some(format!(
             "{name}'s account is held at {host}, and nothing here signs the device out of it. \
              While the media server is shared with that account, whoever has the device can go \
-             on watching."
+             on watching, and may be able to sign in to lemonfiber again."
         )),
+        Some(here.said(name)),
         requests,
     ];
     Problem::new(
@@ -108,14 +170,11 @@ pub(super) fn share_stays(name: &str, host: &str, requests: Option<String>) -> P
         format!("a lost device of {name}'s may still be watched on"),
         spoken(meaning),
         Remedy::new(format!(
-            "Have {name} sign the device out at {host}, or change their password there and sign \
-             every device out"
+            "Have the device signed out at {host}, by {name} or by whoever manages that account \
+             there"
         )),
     )
-    .or_try(
-        Remedy::new("Or take them out of the household, and invite them again after")
-            .with_detail(remove(name)),
-    )
+    .or_try(taking_out(name, host, taken_out))
 }
 
 /// The command that finishes a reset of `name` for a lost device.

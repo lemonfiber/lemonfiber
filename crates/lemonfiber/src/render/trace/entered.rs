@@ -5,6 +5,14 @@ use lemonfiber_core::model::{LockedHow, MemberEntry, MemberLocked};
 
 /// What is said of how somebody gets in, and when each thing it speaks of was.
 pub(super) fn way_in(entry: &MemberEntry) -> Option<String> {
+    if let Some(host) = &entry.own_account {
+        let said = if entry.accepted == Some(true) {
+            format!("gets in with the account they have at {host}")
+        } else {
+            format!("has not accepted yet with the account they have at {host}")
+        };
+        return Some(behind(&said, &[("invited", entry.invited_at)]));
+    }
     let said = entry.way_said.as_deref()?;
     let moments = [
         ("invited", entry.invited_at),

@@ -379,6 +379,7 @@ fn offered_with(env: &Path, token: &str) -> Arc<Decline> {
         media::on_offer(&record),
     );
     Arc::new(paging().handed(Invitations {
+        claimed: None,
         invitations: vec![Declinable {
             token: TokenHash::of(token).as_str().to_owned(),
             account: "9".to_owned(),

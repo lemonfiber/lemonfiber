@@ -84,7 +84,7 @@ impl Reset<'_> {
         Ok(AdministratorReset {
             password: Some(OncePassword::shown(drawn.password())),
             restored: owed.is_some() && !member.access.administrator,
-            signed_out: signed_out(ctx, manifest, lost).await,
+            signed_out: signed_out(ctx, manifest, &member.id, lost).await,
             name: member.name,
             rehearsed,
         })

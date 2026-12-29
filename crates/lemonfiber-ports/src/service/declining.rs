@@ -6,6 +6,22 @@ use async_trait::async_trait;
 
 use super::Failure;
 
+/// How the running media server tells a claimed account from one nobody has set a
+/// password on.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Claimed {
+    /// It says whether an account has a password, and a password change after the issue
+    /// time is a claim as well.
+    HasPassword,
+    /// It does not say, so a password change after the issue time is the only claim.
+    OwnWrites,
+    /// Not known: nothing is removed.
+    Unknown,
+}
+
 /// One invitation the service may decline.
 #[derive(
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
@@ -38,6 +54,11 @@ pub struct Declinable {
 )]
 #[serde(deny_unknown_fields)]
 pub struct Invitations {
+    /// How the running media server tells a claimed account. A service that speaks minor `2` is
+    /// told it or not; one below is always told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<2>)]
+    pub claimed: Option<Claimed>,
     /// Every invitation, open or lapsed.
     pub invitations: Vec<Declinable>,
     /// The fewest characters a chosen password may have.

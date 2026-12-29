@@ -105,9 +105,9 @@ pub use declaring::{
     TokenField, Undeclarable, BASE, ITEM, MAY, PLAY, SPACE, SPACE_MOST, STREAM_NAME, TOKEN,
 };
 pub use declining::{
-    ActedOn, ClaimMade, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined, Declining,
-    HoldAside, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut,
-    LockedOuts, TakenBack, UnreadLock,
+    ActedOn, ClaimMade, Claimed, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined,
+    Declining, HoldAside, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold,
+    LockedOut, LockedOuts, TakenBack, UnreadLock,
 };
 pub use encrypting::Encrypting;
 pub use extracting::{Curated, Extracting, Extraction};
@@ -127,7 +127,7 @@ pub use gating::{
 pub use guarding::{Guarded, Guarding, Presented, Tried};
 pub use household::{
     Access, Allowed, Certificate, Household, Locks, Member, NamedLibrary, Opening, Playback,
-    Session, SignInCode, Signed, Unrated, Untried,
+    Session, SignInCode, Signed, TakenOut, Unrated, Untried,
 };
 pub use languages::{is_language, language_code, language_name, ISO_639_1};
 pub use metering::{Metering, Moved};

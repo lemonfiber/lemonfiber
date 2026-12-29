@@ -44,6 +44,7 @@ fn entry(seq: u64) -> GateEntry {
 /// The invitations of one unclaimed offer.
 fn invitations() -> Invitations {
     Invitations {
+        claimed: None,
         invitations: vec![Declinable {
             token: "hash".to_owned(),
             account: "9".to_owned(),

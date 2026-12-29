@@ -25,7 +25,7 @@ mod refusals;
 mod switching;
 
 pub(super) use refusals::would_not_reissue;
-use refusals::{at_the_terminal, held_outside, itself, nobody_here, unreadable};
+use refusals::{at_the_terminal, held_outside, itself, nobody_here, of_keys, unreadable};
 
 /// Give somebody a new way in to the account they have, and hand back what to send them.
 ///
@@ -93,7 +93,7 @@ async fn attempted(
         .cloned()
         .ok_or_else(|| Box::new(nobody_here(name)))?;
     if let Some(host) = crate::app::targets::accounts_at(ctx, manifest) {
-        return Err(Box::new(held_outside(&member.name, &host)));
+        return Err(Box::new(held_outside(&member, &host)));
     }
     let owed = match crate::accesses::on_record(ctx) {
         OnRecord::Unreadable(problem) => return Err(problem),
@@ -187,7 +187,7 @@ impl Renewing<'_> {
         crate::screening::grants::forgotten(ctx, &member.id);
         let joining = super::joining::carrying(ctx, member, Some(&secret)).await;
         let entry = InvitationEntry {
-            signed_out: signed_out(ctx, manifest, asked.lost).await,
+            signed_out: signed_out(ctx, manifest, &member.id, asked.lost).await,
             ..super::entered(opening, &secret)
         };
         Ok(Invitation {
@@ -198,24 +198,34 @@ impl Renewing<'_> {
     }
 }
 
-/// Where a reset that went through signed its person out, everybody of the request service too
-/// where a device is `lost`.
+/// Where a reset that went through signed `member` out, everybody of the request service too
+/// where a device is `lost`. Every key made for them is revoked here.
 async fn signed_out(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
+    member: &str,
     lost: bool,
 ) -> Vec<ResetSignedOut> {
-    let mut places = here(ctx, manifest);
+    let revoked = crate::keys::run::revoked_for(ctx, member).await.is_ok();
+    let mut places = here(ctx, manifest, revoked);
+    places.extend(of_the_request_service(ctx, manifest, lost).await);
+    places
+}
+
+/// What became of the sessions at the request service, where there is one: everybody's are ended
+/// where a device is `lost`.
+async fn of_the_request_service(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    lost: bool,
+) -> Option<ResetSignedOut> {
     let fillers = crate::app::targets::fillers_here(ctx, manifest);
-    let Some(filler) = crate::app::targets::request_service(&fillers) else {
-        return places;
-    };
-    places.push(if lost {
+    let filler = crate::app::targets::request_service(&fillers)?;
+    Some(if lost {
         losing::ended(ctx, &fillers, filler).await
     } else {
         losing::left(fillers.fronted_by(filler).unwrap_or(filler))
-    });
-    places
+    })
 }
 
 /// What [`signed_out`] would answer, before anything is done.
@@ -224,7 +234,7 @@ fn would_sign_out(
     manifest: &lemonfiber_manifest::Manifest,
     lost: bool,
 ) -> Vec<ResetSignedOut> {
-    let mut places = here(ctx, manifest);
+    let mut places = here(ctx, manifest, true);
     let fillers = crate::app::targets::fillers_here(ctx, manifest);
     if let Some(filler) = crate::app::targets::request_service(&fillers) {
         let served = fillers.fronted_by(filler).unwrap_or(filler);
@@ -238,10 +248,16 @@ fn would_sign_out(
 }
 
 /// The two places a reset always signs its person out of: the media server, and lemonfiber,
-/// which asks the media server on their own session.
-fn here(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Vec<ResetSignedOut> {
+/// which asks the media server on their own session and where every key made for them is
+/// `revoked`.
+fn here(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, revoked: bool) -> Vec<ResetSignedOut> {
     let server = crate::app::targets::server_named(ctx, manifest)
         .unwrap_or_else(|| "the media server".to_owned());
+    let sessions = if revoked {
+        "Every device of theirs is signed out of lemonfiber."
+    } else {
+        "Every session of theirs at lemonfiber is ended."
+    };
     vec![
         ResetSignedOut {
             place: SignedOutOf::MediaServer,
@@ -250,8 +266,12 @@ fn here(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Vec<ResetSignedO
         },
         ResetSignedOut {
             place: SignedOutOf::Lemonfiber,
-            how: SignedOutHow::SignedOut,
-            said: "Every device of theirs is signed out of lemonfiber.".to_owned(),
+            how: if revoked {
+                SignedOutHow::SignedOut
+            } else {
+                SignedOutHow::StillSignedIn
+            },
+            said: format!("{sessions} {}", of_keys(revoked)),
         },
     ]
 }
