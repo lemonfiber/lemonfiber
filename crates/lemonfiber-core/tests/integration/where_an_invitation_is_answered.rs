@@ -128,3 +128,69 @@ async fn an_address_that_only_sends_browsers_on_is_not_handed_out() {
     );
     assert!(media::asked(&sent, "invite").is_empty());
 }
+
+/// Where the media server never says whether it made the account, it is looked for and taken
+/// back, and where it cannot be looked for it stays on record until it can.
+#[tokio::test]
+async fn an_account_whose_making_was_never_answered_is_not_left_behind() {
+    for (tag, household, withdrawn, still_noted) in [
+        (
+            "quiet-found",
+            media::answered(&[media::member("9", "ana", false)]),
+            1,
+            false,
+        ),
+        ("quiet-unread", Answer::Silent, 0, true),
+    ] {
+        let env = recorded_admin(tag);
+        let nobody: [lemonfiber_core::ports::service::Member; 0] = [];
+        let mut routes = vec![
+            (
+                media::identity("household"),
+                vec![media::answered(&nobody), household],
+            ),
+            (media::identity("invite"), vec![Answer::Silent]),
+        ];
+        routes.extend(media::household(
+            &[],
+            &media::member("9", "ana", false),
+            &[],
+        ));
+        let http = Fake::by_path_in_turn(routes);
+        let ctx = media::inviting_in(
+            lemonfiber_testing::a_context()
+                .engine(Arc::new(media::running_to_invite()))
+                .settings(Settings {
+                    env_file: Some(env.to_path_buf()),
+                    household_host: Some("192.168.1.20".to_owned()),
+                    ..Settings::default()
+                })
+                .build()
+                .with_http(http.clone()),
+        );
+
+        let said = dispatch(
+            Command::Invite(Inviting {
+                name: "ana".to_owned(),
+                allowance: Allowance::default(),
+                confirm: true,
+                with_code: false,
+            }),
+            &ctx,
+        )
+        .await;
+        let kept =
+            std::fs::read_to_string(env.with_file_name("invitations.json")).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(env.parent().unwrap_or(Path::new("/")));
+
+        assert!(said.is_err(), "{tag}");
+        assert_eq!(
+            media::asked_about(&http.requests(), "withdraw").len(),
+            withdrawn,
+            "{tag}"
+        );
+        let noted = serde_json::from_str::<serde_json::Value>(&kept)
+            .is_ok_and(|record| record.pointer("/making/ana").is_some());
+        assert_eq!(noted, still_noted, "{kept}");
+    }
+}

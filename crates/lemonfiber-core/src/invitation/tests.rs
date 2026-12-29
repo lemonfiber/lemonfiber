@@ -269,3 +269,37 @@ fn an_offer_still_out_past_its_end_is_one_nobody_was_seen_to_take_up() {
         "an account never offered"
     );
 }
+
+/// An account that was being made when a run was cut off is an offer that is unfinished once the
+/// media server holds it, whatever case its name is in, and one it holds none for is waited for.
+#[test]
+fn an_account_being_made_when_a_run_was_cut_off_is_found_again() {
+    let began = on("2026-08-01T09:00:00Z");
+    let mut offers = Offers::default();
+    offers.making.insert("ana".to_owned(), began);
+    offers.making.insert("bo".to_owned(), began);
+
+    let found = offers.found_made(&[member("1", "Ana", false), member("2", "cy", false)]);
+
+    assert_eq!(found.keys().collect::<Vec<_>>(), ["1"]);
+    assert!(found
+        .get("1")
+        .is_some_and(|one| one.unfinished && one.offered == began && one.claim.is_none()));
+    assert_eq!(found.making.keys().collect::<Vec<_>>(), ["bo"]);
+}
+
+/// A record in another format is refused, never read as one that holds nothing.
+#[test]
+fn a_record_in_another_format_is_refused() {
+    for record in [
+        r#"{"1":{"offered":"2026-08-01T09:00:00Z","lapses":"2026-08-03T09:00:00Z"}}"#,
+        r#"{"format":1,"offers":{}}"#,
+        r#"{"format":2,"offers":{},"more":true}"#,
+    ] {
+        assert!(serde_json::from_str::<Offers>(record).is_err(), "{record}");
+    }
+    assert!(
+        serde_json::from_str::<Offers>(r#"{"format":2,"offers":{}}"#)
+            .is_ok_and(|offers| offers.is_empty())
+    );
+}

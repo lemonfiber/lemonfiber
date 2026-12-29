@@ -211,3 +211,31 @@ fn only_a_password_chosen_to_the_end_makes_somebody_a_member() {
         assert_eq!(judged(taken_up, lapsed), said, "{taken_up:?} {lapsed}");
     }
 }
+
+/// An offer that was cut off before its account held its password opens nothing, whatever is
+/// recorded of a password being chosen since.
+#[tokio::test]
+async fn an_offer_that_was_cut_off_opens_nothing() {
+    let context = offered("unfinished", 47);
+    let mut offers = on_record(&context);
+    if let Some(offer) = offers.get_mut("a7f3") {
+        offer.unfinished = true;
+    }
+    crate::app::record::keep_beside(&context, crate::invitation::RECORD, &offers);
+    let member = crate::ports::service::Member {
+        id: "a7f3".to_owned(),
+        ..crate::ports::service::Member::default()
+    };
+    let chosen = Chosen {
+        at: context.stamp(),
+        by: Way::Page,
+        finished: true,
+    };
+    assert!(crate::accesses::noted(&context, &member, &mut |access| {
+        access.chosen = Some(chosen);
+    })
+    .is_ok());
+
+    assert_eq!(stands(&context, "a7f3").await, Stands::OnlyInvited);
+    assert_eq!(on_record(&context), offers, "the offer was closed on it");
+}
