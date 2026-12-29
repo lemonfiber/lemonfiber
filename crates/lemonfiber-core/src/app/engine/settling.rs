@@ -17,6 +17,7 @@ use crate::error::Problem;
 use crate::error::{Diagnose, Remedy, State};
 use crate::model::{LifecycleReport, Waiting};
 use crate::ports::docker::{LogLine, LogQuery};
+use crate::stack::compose::Action;
 
 /// How often the engine is asked whether anything has changed.
 const POLL: std::time::Duration = std::time::Duration::from_millis(500);
