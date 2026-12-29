@@ -6,7 +6,8 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::{permit, recorded, Connected};
-use super::{Made, ENDED, MISREAD, NOT_ALL_OURS, NOT_OURS};
+use super::super::{ENDED, MISREAD};
+use super::{Made, NOT_ALL_OURS, NOT_OURS};
 use crate::app::Ctx;
 use crate::app_keys::{GATE_APP, OURS};
 use crate::config::paths::CONNECTED;
@@ -47,6 +48,8 @@ fn connection(holding: bool) -> Connected {
             .into_iter()
             .collect(),
         minting: Vec::new(),
+        people: Vec::new(),
+        inviting: Vec::new(),
     }
 }
 

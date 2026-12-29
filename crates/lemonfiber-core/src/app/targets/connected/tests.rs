@@ -5,7 +5,9 @@ use lemonfiber_contract::capabilities::server::connect;
 use lemonfiber_contract::client::Call;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{permit, Act, COMING_AND_GOING, NOT_RUN, ON_KEYS, READING, THEIR_OWN, UNREAD};
+use super::{
+    permit, Act, COMING_AND_GOING, NOT_RUN, ON_KEYS, ON_PEOPLE, READING, THEIR_OWN, UNREAD,
+};
 use crate::app::Ctx;
 use crate::config::paths::CONNECTED;
 use crate::test_support::a_context;
@@ -45,6 +47,7 @@ fn listed() -> Vec<Act> {
         .into_iter()
         .chain(THEIR_OWN)
         .chain(ON_KEYS)
+        .chain(ON_PEOPLE)
         .chain(COMING_AND_GOING)
         .collect()
 }
@@ -101,19 +104,11 @@ fn every_act_that_writes_is_withheld_by_name() {
     let (_kept, ctx) = recording("writing", Some(RECORD));
     let kept_back: Vec<Act> = declared()
         .into_iter()
-        .filter(|act| !ON_KEYS.contains(act))
+        .filter(|act| !ON_KEYS.contains(act) && !ON_PEOPLE.contains(act))
         .filter(|act| withheld(&ctx, MEDIA, *act, SIGNING_IN).is_some())
         .collect();
     let left = [
         (source::CAPABILITY, "create_admin"),
-        (source::CAPABILITY, "replace_admin_password"),
-        (source::CAPABILITY, "invite"),
-        (source::CAPABILITY, "claim"),
-        (source::CAPABILITY, "unclaim"),
-        (source::CAPABILITY, "allow"),
-        (source::CAPABILITY, "claimable"),
-        (source::CAPABILITY, "suspend"),
-        (source::CAPABILITY, "withdraw"),
         (serve::CAPABILITY, "rescan"),
         (serve::CAPABILITY, "refresh"),
         (serve::CAPABILITY, "trust_only"),

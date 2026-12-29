@@ -23,6 +23,7 @@ use crate::error::{Problem, Remedy};
 use crate::wiring::{Fillers, Operated};
 
 mod keys;
+mod people;
 
 /// An act of a contract: the capability, and the operation.
 type Act = (&'static str, &'static str);
@@ -61,11 +62,12 @@ const READING: [Act; 30] = [
     (connect::CAPABILITY, "sees"),
 ];
 
-/// The acts that make lemonfiber's own account there and take it away again.
-const COMING_AND_GOING: [Act; 3] = [
+/// The acts on lemonfiber's own account there: made, given another password and taken away.
+const COMING_AND_GOING: [Act; 4] = [
     (connect::CAPABILITY, "ask_in"),
     (connect::CAPABILITY, "let_in"),
     (connect::CAPABILITY, "leave"),
+    (source::CAPABILITY, "replace_admin_password"),
 ];
 
 /// The acts a person signed in does on their own account: signing a device in and out,
@@ -90,6 +92,17 @@ const ON_KEYS: [Act; 6] = [
     (serve::CAPABILITY, "account"),
     (serve::CAPABILITY, "mint"),
     (serve::CAPABILITY, "revoke"),
+];
+
+/// The acts on a person's account: each is held to the accounts lemonfiber made there.
+const ON_PEOPLE: [Act; 7] = [
+    (source::CAPABILITY, "invite"),
+    (source::CAPABILITY, "claim"),
+    (source::CAPABILITY, "unclaim"),
+    (source::CAPABILITY, "allow"),
+    (source::CAPABILITY, "claimable"),
+    (source::CAPABILITY, "suspend"),
+    (source::CAPABILITY, "withdraw"),
 ];
 
 /// Said of an act left to whoever runs the server.
@@ -124,6 +137,12 @@ pub(crate) struct Connected {
     /// The name of each key lemonfiber began to make there and never read back.
     #[serde(default)]
     pub(crate) minting: Vec<String>,
+    /// Each person lemonfiber made an account for there and has not removed.
+    #[serde(default)]
+    pub(crate) people: Vec<Account>,
+    /// The name of each person lemonfiber began to make an account for and never read back.
+    #[serde(default)]
+    pub(crate) inviting: Vec<String>,
 }
 
 /// The server lemonfiber is connected to, as it was proved.
@@ -137,7 +156,7 @@ pub(crate) struct Server {
     pub(crate) version: String,
 }
 
-/// The account lemonfiber made for itself there.
+/// An account lemonfiber made there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Account {
     /// Its name.
@@ -150,15 +169,18 @@ pub(crate) struct Account {
 /// lemonfiber does not run: nothing where lemonfiber runs it. `media` is whether that
 /// adapter answers for a media server at all.
 pub(crate) fn permit(ctx: &Ctx, service: &str, media: bool) -> Option<Arc<dyn Permit>> {
-    let keys = match recorded(ctx) {
+    let ledger = match recorded(ctx) {
         Ok(connected) => {
             let connected = connected.filter(|connected| connected.service == service)?;
-            Some(keys::Keys::of(ctx, connected.mark))
+            Some(Ledger {
+                ctx: ctx.clone(),
+                mark: connected.mark,
+            })
         }
         Err(_) if media => None,
         Err(_) => return None,
     };
-    Some(Arc::new(Held { keys }))
+    Some(Arc::new(Held { ledger }))
 }
 
 /// `fillers`, the service whose place the connected server takes standing for that server.
@@ -244,8 +266,46 @@ pub(crate) fn recorded(ctx: &Ctx) -> Result<Option<Connected>, Box<Problem>> {
 
 /// Holds each call to the lists.
 struct Held {
-    /// The keys lemonfiber made there; nothing where the record of them cannot be read.
-    keys: Option<keys::Keys>,
+    /// What lemonfiber made there; nothing where the record of it cannot be read.
+    ledger: Option<Ledger>,
+}
+
+/// Said where the connection ended while something there was being asked about.
+const ENDED: &str = "lemonfiber is no longer connected to this media server";
+
+/// Said where what crossed is not what the act posts or answers.
+const MISREAD: &str = "what was asked could not be read, so nothing was done with it";
+
+/// What lemonfiber made on the server it is connected to, as the record holds it.
+struct Ledger {
+    ctx: Ctx,
+    /// What the name of each key made there ends in.
+    mark: String,
+}
+
+impl Ledger {
+    /// The record as it stands.
+    fn made(&self) -> Result<Connected, String> {
+        recorded(&self.ctx)
+            .map_err(|_| UNREAD.to_owned())?
+            .ok_or_else(|| ENDED.to_owned())
+    }
+
+    /// Change the record as `change` does.
+    fn change(&self, change: &dyn Fn(&mut Connected)) -> Result<(), String> {
+        self.made()?;
+        record::changed::<Option<Connected>>(&self.ctx, paths::CONNECTED, &mut |kept| {
+            if let Some(connected) = kept {
+                change(connected);
+            }
+        })
+        .map_err(|problem| problem.summary)
+    }
+}
+
+/// `text` read as what an act posts or answers.
+fn posted<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
+    serde_json::from_str(text).map_err(|_| MISREAD.to_owned())
 }
 
 impl Permit for Held {
@@ -257,17 +317,22 @@ impl Permit for Held {
         if listed && !tried_open {
             return Ok(None);
         }
-        let keys = self.keys.as_ref().ok_or(UNREAD)?;
+        let ledger = self.ledger.as_ref().ok_or(UNREAD)?;
         if ON_KEYS.contains(&act) {
-            return keys.asking(call);
+            return ledger.asking_of_a_key(call);
+        }
+        if ON_PEOPLE.contains(&act) {
+            return ledger.asking_of_a_person(call).map(|()| None);
         }
         Err(NOT_RUN.to_owned())
     }
 
     fn answering(&self, call: Call<'_>, answer: &str) -> Result<Option<String>, String> {
-        match &self.keys {
-            Some(keys) if ON_KEYS.contains(&(call.capability, call.operation)) => {
-                keys.answering(call, answer)
+        let act = (call.capability, call.operation);
+        match &self.ledger {
+            Some(ledger) if ON_KEYS.contains(&act) => ledger.answering_of_a_key(call, answer),
+            Some(ledger) if ON_PEOPLE.contains(&act) => {
+                ledger.answering_of_a_person(call, answer).map(|()| None)
             }
             _ => Ok(None),
         }

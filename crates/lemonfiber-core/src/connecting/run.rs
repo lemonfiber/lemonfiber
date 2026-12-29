@@ -309,6 +309,8 @@ async fn begun(
         },
         keys: Vec::new(),
         minting: Vec::new(),
+        people: Vec::new(),
+        inviting: Vec::new(),
     })
 }
 
