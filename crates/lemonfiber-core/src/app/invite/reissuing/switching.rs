@@ -107,7 +107,8 @@ impl Shutting<'_> {
             return why.or_try(
                 Remedy::new(
                     "For the lost device, run this now: it signs everybody out of the request \
-                     service, and says how to end the rest",
+                     service, so the whole household signs in there again, and says how to end \
+                     the rest",
                 )
                 .with_detail(again(self.name)),
             );
