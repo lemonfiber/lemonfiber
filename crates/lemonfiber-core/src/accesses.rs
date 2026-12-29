@@ -15,6 +15,8 @@ use crate::error::Problem;
 use crate::instant::Instant;
 use crate::ports::service::{ClaimedAt, Member, PasswordsChanged};
 
+pub(crate) mod judging;
+
 /// Every account something is recorded of.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -176,6 +178,24 @@ pub fn noted(
         access.name.clone_from(&member.name);
         change(access);
     })
+}
+
+/// Put this machine's record from its configuration directory `config` in place of the one a
+/// backup staged at `staged` holds, before anything of the backup is put back. Where this
+/// machine has none, the backup's stays.
+///
+/// What was chosen, reset and tried since the backup was made is only on this machine, and the
+/// record is kept as it is, also where it does not read as one.
+///
+/// # Errors
+///
+/// Where this machine's is there and cannot be read, or the staged one cannot be replaced.
+pub fn kept_over(config: &std::path::Path, staged: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::read(config.join(RECORD)) {
+        Ok(ours) => lemonfiber_platform::fs::write_owner_only(&staged.join(RECORD), &ours),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
 }
 
 /// Whether somebody took up what an account was offered.

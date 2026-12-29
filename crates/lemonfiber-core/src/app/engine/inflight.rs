@@ -261,7 +261,8 @@ pub(crate) async fn halt(
 }
 
 /// `action` carried out on `forms`, once anything still downloading inside `services` of
-/// them has finished where that was asked for.
+/// them has finished where that was asked for, and who chose a password is asked of the service
+/// that keeps it while it still answers.
 async fn stopped(
     ctx: &Ctx,
     forms: &[String],
@@ -277,6 +278,7 @@ async fn stopped(
     if wait == Waiting::ForTheDownloads && !ctx.dry_run {
         drained(ctx, forms, services).await;
     }
+    let _ = crate::accesses::judging::claims_read(ctx).await;
     super::lifecycle(ctx, forms, action).await
 }
 

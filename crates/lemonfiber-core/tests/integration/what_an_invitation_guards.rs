@@ -87,7 +87,7 @@ struct Answers {
     taking_back: Answer,
     /// Narrowing `ed`, whose offer still stands.
     narrowing: Answer,
-    /// When the media server says each invitation was made.
+    /// Whose password the media server says was changed, and when.
     recorded: Answer,
 }
 
@@ -98,7 +98,7 @@ impl Answers {
             readying: media::taken(),
             taking_back: media::taken(),
             narrowing: media::taken(),
-            recorded: media::answered(&recorded()),
+            recorded: media::changed(&recorded()),
         }
     }
 }
@@ -109,7 +109,7 @@ fn a_server(answers: Answers) -> Arc<Fake> {
     let mut dee = media::member("4", "dee", false);
     dee.last_seen = None;
     let mut routes = vec![
-        (media::identity("when_invited"), vec![answers.recorded]),
+        (media::identity("passwords_changed"), vec![answers.recorded]),
         (media::identity("claimable"), vec![answers.readying]),
         (
             media::identity("withdraw"),
@@ -557,7 +557,8 @@ async fn each_account_says_where_it_stands() {
     );
 }
 
-/// Where the record of offers cannot be read, nothing is called run out, and it says why.
+/// Where the media server does not say whose password was changed, nothing is called run out,
+/// and it says why.
 #[tokio::test]
 async fn an_unread_record_calls_nothing_run_out() {
     let (stood, findings) = standings(
@@ -578,7 +579,7 @@ async fn an_unread_record_calls_nothing_run_out() {
     assert!(
         findings
             .iter()
-            .any(|finding| finding.contains("could not be read, so none of them")),
+            .any(|finding| finding.contains("could not be told, so it is not shown as run out")),
         "{findings:?}"
     );
 }

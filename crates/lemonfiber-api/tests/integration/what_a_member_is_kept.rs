@@ -36,7 +36,7 @@ async fn read(kept: &Kept, ctx: &Ctx, member: &str) -> String {
             ctx,
             member,
             Command::Household {
-                member: Some(lemonfiber_core::app::Whom::Named(member.to_owned())),
+                member: Some(lemonfiber_core::app::Whom::Themselves(member.to_owned())),
             },
         )
         .await;

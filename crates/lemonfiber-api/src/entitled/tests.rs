@@ -18,6 +18,10 @@ fn named(id: &str) -> Whom {
     Whom::Named(id.to_owned())
 }
 
+fn themselves(id: &str) -> Whom {
+    Whom::Themselves(id.to_owned())
+}
+
 /// Asking for the household's defaults is discarded like a name is: a member is
 /// somebody, and is answered with their own row and their own shelf.
 #[test]
@@ -31,7 +35,7 @@ fn a_member_asking_for_the_defaults_is_given_their_own() {
             }
         ),
         Permitted::This(Command::Household {
-            member: Some(named(ASKING))
+            member: Some(themselves(ASKING))
         })
     );
     assert_eq!(
@@ -73,7 +77,7 @@ fn a_members_household_read_is_narrowed_to_them() {
             Command::Household { member: None }
         ),
         Permitted::This(Command::Household {
-            member: Some(named(ASKING))
+            member: Some(themselves(ASKING))
         })
     );
 }
@@ -93,7 +97,7 @@ fn a_member_naming_somebody_else_is_still_narrowed_to_themselves() {
             }
         ),
         Permitted::This(Command::Household {
-            member: Some(named(ASKING))
+            member: Some(themselves(ASKING))
         })
     );
 }

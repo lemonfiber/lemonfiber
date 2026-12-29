@@ -203,6 +203,15 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::invitations,
     },
     Entry {
+        accessor: "accesses",
+        what: "how each account of the household is got in to",
+        why: "By account, its name, when its password was last chosen and by which way, when a \
+              one-time code opened it, when it was last reset, and what the doctor's last try \
+              without a password came to. No password and no code is in it.",
+        secret: false,
+        at: Paths::accesses,
+    },
+    Entry {
         accessor: "playback",
         what: "the household's viewing history",
         why: "What was played on the media server, a file a day: each play under the member \

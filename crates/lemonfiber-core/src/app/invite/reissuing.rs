@@ -13,7 +13,6 @@ use crate::app::Ctx;
 use crate::invitation::HOURS_TO_CLAIM;
 use crate::model::{Invitation, InvitationStanding, Linked};
 
-use super::standing::Held;
 use super::{reaching, Reaching};
 
 /// Make somebody's account claimable again, and hand back the invitation to send them.
@@ -47,8 +46,8 @@ pub(crate) async fn reissue(
     } = reaching(ctx, &name).await?;
     let server = server.as_ref();
 
-    let offers = crate::app::record::beside(ctx, crate::invitation::RECORD);
-    let Ok(household) = server.household().await else {
+    let held = super::standing::held(ctx, server).await;
+    let Some(household) = &held.household else {
         return Err(Box::new(unreadable()));
     };
     let asked = name.to_lowercase();
@@ -70,12 +69,6 @@ pub(crate) async fn reissue(
     }
     // Dated before the password comes off, so an account is never left claimable with
     // nothing to say when its window closes — which no sweep would ever take back.
-    let held = Held {
-        offers,
-        household: Some(household),
-        spent: crate::invitation::Spent::default(),
-        standing: std::collections::BTreeSet::new(),
-    };
     if !super::offering::recorded_now(ctx, &held, &member) {
         return Err(Box::new(super::offering::unrecorded(&member.name)));
     }

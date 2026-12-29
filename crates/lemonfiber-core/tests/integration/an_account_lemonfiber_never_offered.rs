@@ -111,7 +111,14 @@ async fn running(
     since: &[Invited],
     record: Option<&str>,
 ) -> Ran {
-    remembering(scratch, command, answers, media::answered(&since), record).await
+    remembering(
+        scratch,
+        command,
+        answers,
+        vec![media::changed(since)],
+        record,
+    )
+    .await
 }
 
 /// The same, with what the media server answers when asked what it remembers.
@@ -119,7 +126,7 @@ async fn remembering(
     scratch: &str,
     command: Command,
     answers: Vec<Answer>,
-    remembers: Answer,
+    remembers: Vec<Answer>,
     record: Option<&str>,
 ) -> Ran {
     let env = recorded_admin(&format!("never-offered-{scratch}"));
@@ -128,7 +135,7 @@ async fn remembering(
     }
     let mut routes = vec![
         (media::identity("household"), answers),
-        (media::identity("when_invited"), vec![remembers]),
+        (media::identity("passwords_changed"), remembers),
     ];
     routes.extend(media::household(
         &[],
@@ -226,7 +233,7 @@ async fn whoever_runs_the_house_is_told_of_each() {
         assert_eq!(ran.standing(name), Some(MemberStanding::Active), "{name}");
         assert!(
             ran.noted().iter().any(|note| {
-                note.starts_with(&format!("nobody has claimed {name}'s account"))
+                note.starts_with(&format!("{name}'s account has no password"))
                     && note.contains(&format!("reissue {name}"))
             }),
             "{name} was not named: {:?}",
@@ -251,7 +258,9 @@ async fn a_member_is_told_of_nobody_elses_account() {
 
     assert!(ran.report.is_some());
     assert!(
-        ran.noted().iter().all(|note| !note.contains("claimed")),
+        ran.noted()
+            .iter()
+            .all(|note| !note.contains("has no password")),
         "{:?}",
         ran.noted()
     );
@@ -329,14 +338,18 @@ async fn one_invited_by_name_is_offered_the_account_that_is_there() {
 /// by the time it would be taken back, so it stays and nothing is said to have failed.
 #[tokio::test]
 async fn an_invitation_claimed_in_the_meantime_is_not_taken_back() {
-    let ran = running(
+    let since = [Invited {
+        member: "7".to_owned(),
+        at: Some(JANUARY.later(12 * 3_600)),
+    }];
+    let ran = remembering(
         "claimed-meanwhile",
         everybody(),
         vec![
             media::answered(&household()),
             media::answered(&[owner(true), media::member("7", "guest", true)]),
         ],
-        &[],
+        vec![media::changed(&[]), media::changed(&since)],
         Some(&offered_in_january(&["7"])),
     )
     .await;
@@ -394,7 +407,7 @@ async fn a_silent_media_server_forgets_nobody_elses_invitation() {
             "silent",
             command,
             vec![household],
-            media::refusing(),
+            vec![media::refusing()],
             Some(&record),
         )
         .await;
@@ -415,7 +428,7 @@ async fn an_account_off_the_record_is_named_where_nothing_is_remembered() {
         "off-the-record",
         everybody(),
         vec![media::answered(&household())],
-        media::refusing(),
+        vec![media::refusing()],
         Some("{}"),
     )
     .await;
@@ -424,7 +437,7 @@ async fn an_account_off_the_record_is_named_where_nothing_is_remembered() {
     assert!(
         ran.noted()
             .iter()
-            .any(|note| note.starts_with("nobody has claimed guest's account")),
+            .any(|note| note.starts_with("guest's account has no password")),
         "{:?}",
         ran.noted()
     );
