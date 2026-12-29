@@ -8,7 +8,7 @@
 use lemonfiber_contract::capabilities::{identity::source, request::intake};
 use lemonfiber_manifest::container::Apis;
 
-use super::{filled, Instead, Reaches, Unfilled, Wired};
+use super::{filled, Fillers, Instead, Reaches, Unfilled, Wired};
 use crate::plugin::{Installed, Placed};
 
 /// The service filling `request.intake` in `wired`, with the plugin it is of; nothing where
@@ -84,6 +84,18 @@ pub(super) fn parted(
         media_types: Vec::new(),
         instead: Some(fitting(installed, (through, answers), replaced)),
     })
+}
+
+impl Fillers {
+    /// The request service's ask for the media server, where none it signs the household in
+    /// through fills it and lemonfiber wires that service.
+    pub(crate) fn unsigned(&self) -> Option<&Unfilled> {
+        self.unsigned.as_ref().filter(|one| {
+            self.asks()
+                .iter()
+                .any(|ask| ask.by == one.by && ask.capability == one.capability)
+        })
+    }
 }
 
 /// Each request service that signs a household in through `answers`, and each media server

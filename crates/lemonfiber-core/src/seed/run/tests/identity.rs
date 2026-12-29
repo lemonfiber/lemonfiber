@@ -62,7 +62,8 @@ async fn identity_at(
         .chain(
             among(requests_svc().id)
                 .then(|| REQUESTS.installed())
-                .flatten(),
+                .flatten()
+                .map(saying_who_is_due),
         )
         .chain(installed.iter().cloned())
         .collect();

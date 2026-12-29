@@ -22,6 +22,11 @@ pub struct Guarded {
     pub proxy: String,
     /// Where it asks the core whether a live-stream pass is good.
     pub pass: String,
+    /// The SHA-256, in lower-case hexadecimal, of each key lemonfiber made at the media server
+    /// for a service of its own: every request that carries one is refused.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(transform = crate::service::since::<1>)]
+    pub kept_out: Vec<String>,
 }
 
 /// The certificate a guard presents.
@@ -32,6 +37,24 @@ pub struct Guarded {
 pub struct Presented {
     /// SHA-256 over the certificate's DER encoding, in lower-case hexadecimal.
     pub fingerprint: String,
+}
+
+/// Somebody's tries to use a key the guard keeps out.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct Tried {
+    /// The SHA-256 of the key, in lower-case hexadecimal.
+    pub key: String,
+    /// The address they came from.
+    pub from: String,
+    /// When the first came, in seconds since the Unix epoch.
+    pub first: u64,
+    /// When the last came, in seconds since the Unix epoch.
+    pub last: u64,
+    /// How many came.
+    pub times: u64,
 }
 
 /// A guard, told what it enforces and asked what it holds.
@@ -57,4 +80,11 @@ pub trait Guarding: Send + Sync {
     ///
     /// Returns [`Failure`] where it is unreachable or presents none.
     async fn certificate(&self) -> Result<Presented, Failure>;
+
+    /// Every try to use a key it keeps out, the newest hundred at most.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] where it is unreachable or answers unreadably.
+    async fn tried(&self) -> Result<Vec<Tried>, Failure>;
 }

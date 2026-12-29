@@ -5,13 +5,35 @@
 //! Each sign-in hands the request service the administrator's password, so each is followed
 //! by a replacement of it, whatever it came to ([`super::owed`]). A sign-in at another media
 //! server carries a password that server took just before, which proves it takes the one that
-//! follows; where it takes none, nothing is handed over.
+//! follows; where it takes none, nothing is handed over. A request service that is set up is
+//! first asked whether its owner still has to sign in, and is handed no password where they
+//! do not.
+
+use lemonfiber_contract::capabilities::request::intake;
 
 use super::{handing, owed, tokens, Ctx};
+use crate::app::needing::Needed;
 use crate::app::targets::{MediaServer, Pairing};
-use crate::ports::service::{Credential, Endpoint, Failure, Requests};
+use crate::ports::service::{Credential, Endpoint, Failure, IdentitySource, Requests};
 use crate::seed::{State, Wiring, IDENTITY};
 use crate::wiring::{Filler, Fillers};
+
+/// Whether a request service's owner still has to sign in.
+const OWNER_DUE: Needed = Needed {
+    capability: intake::CAPABILITY,
+    major: intake::MAJOR,
+    operation: "owner_due",
+};
+
+/// What a request service that is set up still needs for its owner.
+enum Due {
+    /// The administrator's password, to sign the owner in with; or it is too old to say.
+    Password,
+    /// No password.
+    Nothing,
+    /// It did not say, for this reason.
+    Untold(Failure),
+}
 
 /// The request service signing its household in through a media server.
 pub(super) struct SigningIn<'a> {
@@ -85,14 +107,20 @@ impl SigningIn<'_> {
         let at = held
             .filter(|_| !fresh && !moved)
             .unwrap_or_else(|| self.at());
-        if !fresh && !moved && owing.is_none() {
-            return SignedIn::unowed(self.wired(password, &at).await);
+        if !fresh && !moved {
+            match self.due(&at).await {
+                Due::Password => {}
+                Due::Nothing => return resting(self.unsigned(&at).await.state, owing),
+                Due::Untold(failure) => return resting(self.untold(&failure), owing),
+            }
         }
-        if moved {
+        if !fresh {
             let taken = owed::replaced(self.ctx, self.server).await;
             if !owed::done(&taken) {
                 return resting(self.withheld(), Some(taken));
             }
+        }
+        if moved {
             if let Err(state) = self.pointed().await {
                 return resting(state, None);
             }
@@ -139,6 +167,52 @@ impl SigningIn<'_> {
             self.ctx.dry_run,
         )
         .await
+    }
+
+    /// What the request service, set up and reaching the server at `at`, still needs for its
+    /// owner. One declaring no minor that says so is taken to need the password.
+    async fn due(&self, at: &Endpoint) -> Due {
+        let speaker = self.fillers.fronting(self.asker).unwrap_or(self.asker);
+        if !OWNER_DUE.reached_at(speaker.declares(intake::CAPABILITY, intake::MAJOR)) {
+            return Due::Password;
+        }
+        match self.requests.owner_due(&self.unsigning(at)).await {
+            Ok(true) => Due::Password,
+            Ok(false) => Due::Nothing,
+            Err(failure) => Due::Untold(failure),
+        }
+    }
+
+    /// The server at `at` as the household's identity source, with no credential.
+    fn unsigning(&self, at: &Endpoint) -> IdentitySource {
+        IdentitySource {
+            at: format!("http://{}:{}{}", at.host, at.port, at.base),
+            protocol: self.pairing.protocol.clone(),
+            credential: None,
+            members_sign_in: true,
+        }
+    }
+
+    /// The request service held to the server at `at` with no password handed over.
+    async fn unsigned(&self, at: &Endpoint) -> Wiring {
+        crate::seed::wire_request_source(
+            self.requests,
+            &self.unsigning(at),
+            self.handing().as_ref(),
+            self.ctx.dry_run,
+        )
+        .await
+    }
+
+    /// The sign-in not made, since the request service did not say whether it is needed.
+    fn untold(&self, failure: &Failure) -> State {
+        State::Skipped {
+            reason: format!(
+                "{} did not say whether its owner still has to sign in, so it was handed nothing: \
+                 {failure}",
+                self.asker.name
+            ),
+        }
     }
 
     /// The credential the request service reaches the server with after a sign-in.

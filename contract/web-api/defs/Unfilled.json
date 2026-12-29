@@ -18,6 +18,16 @@
         "null"
       ]
     },
+    "instead": {
+      "description": "Where the media server that would fill it is one the request service asking does not\nsign a household in through, so that nobody can ask for anything: each other request\nservice and media server installed that would fit, each as a choice of what fills a\ncapability. Empty where none is installed, and absent where nothing fills the ask at\nall.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "Instead.json"
+      }
+    },
     "media_types": {
       "description": "The media it asked a filler of, where nothing filling it files one of them.",
       "type": "array",

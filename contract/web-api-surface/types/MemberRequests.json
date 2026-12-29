@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "member": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "requests": {
+      "type": [
+        "integer/uint"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

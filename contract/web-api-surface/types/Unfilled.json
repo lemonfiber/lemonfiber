@@ -18,6 +18,12 @@
       ],
       "required": false
     },
+    "instead": {
+      "type": [
+        "array|null[ref:Instead]"
+      ],
+      "required": false
+    },
     "media_types": {
       "type": [
         "array[string]"

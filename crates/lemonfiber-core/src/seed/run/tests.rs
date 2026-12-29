@@ -24,6 +24,7 @@ use crate::test_support::{
     seeding_with, FixedRandom, Reporting, SeedFs, DECLINE_TRUSTED, GATE_TRUSTED,
 };
 use lemonfiber_fixtures::http::{Answer, Fake};
+use requests::saying_who_is_due;
 
 /// What the report calls the stack's media server's administrator where no request service
 /// asks for the server.
@@ -677,6 +678,7 @@ fn household_changing(completed: bool, signed_in: bool, changed: Answer) -> Arc<
         (media::identity("replace_admin_password"), vec![changed]),
         (intake("establish"), vec![taken()]),
         (intake("initialized"), initialised),
+        (intake("owner_due"), vec![answered(&!signed_in)]),
         (intake("configure_identity"), vec![taken()]),
         (
             intake("telling"),

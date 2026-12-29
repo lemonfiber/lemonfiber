@@ -142,6 +142,9 @@ pub(super) async fn seed_request_identity(
     let Some(requests) = requests else {
         return (unasked(server, administered, held), records);
     };
+    if let Some(said) = unsigned(ctx, fillers, server, &requests).await {
+        return (said, records);
+    }
     let Some(pairing) = server.pairing.as_ref() else {
         return (vec![unpaired(server)], records);
     };
@@ -247,6 +250,52 @@ const fn reaches(state: &crate::seed::State) -> bool {
         state,
         crate::seed::State::Wired | crate::seed::State::AlreadyWired
     )
+}
+
+/// What the identity comes to where `requests` signs no household in through `server`: failed
+/// with what lets the household ask again, or nothing where `requests` cannot be asked, as
+/// while it is stopped; none where it does, or does not say.
+async fn unsigned(
+    ctx: &Ctx,
+    fillers: &crate::wiring::Fillers,
+    server: &MediaServer,
+    requests: &crate::wiring::Filler,
+) -> Option<Vec<crate::seed::Wiring>> {
+    let parted = fillers.unsigned()?;
+    let answering = fillers.fronting(requests).unwrap_or(requests);
+    if crate::app::targets::requests_as_owner(ctx, answering)
+        .await
+        .is_none()
+    {
+        return Some(Vec::new());
+    }
+    let through = parted
+        .native
+        .as_ref()
+        .map(crate::wiring::Apis::said)
+        .unwrap_or_default();
+    let choices: Vec<String> = parted
+        .instead
+        .iter()
+        .flatten()
+        .map(|one| format!("lemonfiber wiring fill {} {}", one.capability, one.service))
+        .collect();
+    let remedy = if choices.is_empty() {
+        "Install a request service or a media server that fits, and choose it".to_owned()
+    } else {
+        format!("Choose another: {}", choices.join(", or "))
+    };
+    Some(vec![crate::seed::Wiring::settled(
+        crate::seed::IDENTITY.to_owned(),
+        crate::seed::State::Failed {
+            detail: format!(
+                "nobody in the household can ask for anything: {} signs them in through \
+                 {through}, and the media server chosen is {}. {remedy}",
+                requests.name,
+                server.name()
+            ),
+        },
+    )])
 }
 
 /// What is said where the media server names no API the request service could sign the
