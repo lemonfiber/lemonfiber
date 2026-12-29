@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::http::Method;
 use lemonfiber_ports::service::{Applied, Failure};
 
-use super::{Bounds, Contracted, Permit, Witness, DEADLINE, LARGEST};
+use super::{Bounds, Call, Contracted, Permit, Witness, DEADLINE, LARGEST};
 
 /// Records what it was told.
 #[derive(Default)]
@@ -425,19 +425,31 @@ async fn a_refusal_of_what_was_asked_is_read_only_at_its_own_status() {
     assert_eq!(told.count(), 1);
 }
 
-/// Withholds a call that posts what it holds.
-struct Withholding(&'static str);
+/// Withholds every call but one posting the month it holds, which it posts a year on and
+/// answers doubled, or not at all where the answer is odd.
+struct Judging(&'static str);
 
-impl Permit for Withholding {
-    fn withheld(&self, capability: &str, operation: &str, asked: &str) -> Option<String> {
-        (asked == self.0).then(|| format!("{capability} {operation}"))
+impl Permit for Judging {
+    fn asking(&self, call: Call<'_>) -> Result<Option<String>, String> {
+        if call.asked == self.0 {
+            return Ok(Some("\"2027-10\"".to_owned()));
+        }
+        Err(format!("{} {}", call.capability, call.operation))
+    }
+
+    fn answering(&self, call: Call<'_>, answer: &str) -> Result<Option<String>, String> {
+        let answered: u32 = answer.parse().unwrap_or_default();
+        if answered % 2 == 1 {
+            return Err(format!("{} answered {answered}", call.operation));
+        }
+        Ok(Some((answered * 2).to_string()))
     }
 }
 
 #[tokio::test]
 async fn a_call_its_permit_withholds_is_never_sent_and_is_no_answer_outside_the_contract() {
     let (fake, client, told) = adapter(Answer::reply(200, "7"));
-    let client = client.permitted_by(Arc::new(Withholding("\"2026-10\"")));
+    let client = client.permitted_by(Arc::new(Judging("another month")));
 
     assert!(matches!(
         asked::<u32>(&client).await,
@@ -449,10 +461,27 @@ async fn a_call_its_permit_withholds_is_never_sent_and_is_no_answer_outside_the_
 }
 
 #[tokio::test]
-async fn a_call_its_permit_does_not_withhold_is_sent() {
-    let (fake, client, _) = adapter(Answer::reply(200, "7"));
-    let client = client.permitted_by(Arc::new(Withholding("something else")));
+async fn a_permitted_call_posts_and_is_answered_what_its_permit_says() {
+    let (fake, client, _) = adapter(Answer::reply(200, "8"));
+    let client = client.permitted_by(Arc::new(Judging("\"2026-10\"")));
 
-    assert_eq!(asked::<u32>(&client).await.ok(), Some(7));
-    assert_eq!(fake.requests().len(), 1);
+    assert_eq!(asked::<u32>(&client).await.ok(), Some(16));
+    let posted: Vec<Option<String>> = fake
+        .requests()
+        .into_iter()
+        .map(|request| request.body)
+        .collect();
+    assert_eq!(posted, [Some("\"2027-10\"".to_owned())]);
+}
+
+#[tokio::test]
+async fn an_answer_its_permit_refuses_is_refused_and_told_to_nobody() {
+    let (_, client, told) = adapter(Answer::reply(200, "7"));
+    let client = client.permitted_by(Arc::new(Judging("\"2026-10\"")));
+
+    assert!(matches!(
+        asked::<u32>(&client).await,
+        Err(Failure::Refused { detail, .. }) if detail == "moved answered 7"
+    ));
+    assert_eq!(told.count(), 0);
 }

@@ -11,17 +11,19 @@ use std::sync::Arc;
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::owner::claim;
-use lemonfiber_contract::client::Permit;
+use lemonfiber_contract::client::{Call, Permit};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{record, Ctx};
 use crate::config::paths;
 
+mod keys;
+
 /// An act of a contract: the capability, and the operation.
 type Act = (&'static str, &'static str);
 
 /// The acts that read, and leave the server as it was.
-const READING: [Act; 31] = [
+const READING: [Act; 27] = [
     (source::CAPABILITY, "startup_completed"),
     (source::CAPABILITY, "household"),
     (source::CAPABILITY, "standing"),
@@ -38,11 +40,7 @@ const READING: [Act; 31] = [
     (serve::CAPABILITY, "playing"),
     (serve::CAPABILITY, "has_item"),
     (serve::CAPABILITY, "series_held"),
-    (serve::CAPABILITY, "filed_as"),
-    (serve::CAPABILITY, "dated"),
     (serve::CAPABILITY, "answers_to"),
-    (serve::CAPABILITY, "astray"),
-    (serve::CAPABILITY, "account"),
     (serve::CAPABILITY, "listed_as"),
     (serve::CAPABILITY, "known_proxies"),
     (serve::CAPABILITY, "allowed_origins"),
@@ -72,6 +70,16 @@ const THEIR_OWN: [Act; 9] = [
 /// Asking it to look for new files.
 const LOOKING: Act = (serve::CAPABILITY, "rescan");
 
+/// The acts on a key: each is held to the keys lemonfiber made there.
+const ON_KEYS: [Act; 6] = [
+    (serve::CAPABILITY, "filed_as"),
+    (serve::CAPABILITY, "dated"),
+    (serve::CAPABILITY, "astray"),
+    (serve::CAPABILITY, "account"),
+    (serve::CAPABILITY, "mint"),
+    (serve::CAPABILITY, "revoke"),
+];
+
 /// Said of an act left to whoever runs the server.
 const NOT_RUN: &str = "lemonfiber does not run this media server, so it changed nothing there";
 
@@ -84,34 +92,72 @@ const UNREAD: &str = "the record of which media server lemonfiber is connected t
 pub(crate) struct Connected {
     /// The id of the stack's service whose place the server takes.
     pub(crate) service: String,
+    /// What the name of everything lemonfiber makes there ends in, this stack's alone.
+    pub(crate) mark: String,
+    /// Each key lemonfiber made there and has not revoked.
+    #[serde(default)]
+    pub(crate) keys: Vec<keys::Made>,
+    /// The name of each key lemonfiber began to make there and never read back.
+    #[serde(default)]
+    pub(crate) minting: Vec<String>,
 }
 
 /// What holds calls to the adapter answering for `service` to the acts allowed on a server
 /// lemonfiber does not run: nothing where lemonfiber runs it. `media` is whether that
 /// adapter answers for a media server at all.
 pub(crate) fn permit(ctx: &Ctx, service: &str, media: bool) -> Option<Arc<dyn Permit>> {
+    let keys = match recorded(ctx) {
+        Ok(connected) => {
+            let connected = connected.filter(|connected| connected.service == service)?;
+            Some(keys::Keys::of(ctx, connected.mark))
+        }
+        Err(Unread) if media => None,
+        Err(Unread) => return None,
+    };
+    Some(Arc::new(Held { keys }))
+}
+
+/// The record of the connection is there and cannot be read.
+struct Unread;
+
+/// The record of the connection, where there is one.
+///
+/// # Errors
+///
+/// Where it is there and cannot be read.
+fn recorded(ctx: &Ctx) -> Result<Option<Connected>, Unread> {
     let at = super::beside_env(ctx, paths::CONNECTED);
-    let why = match record::read::<Option<Connected>>(at.as_deref()) {
-        Ok(connected) => connected
-            .is_some_and(|connected| connected.service == service)
-            .then_some(NOT_RUN),
-        Err(_) => media.then_some(UNREAD),
-    }?;
-    Some(Arc::new(Listed { why }))
+    record::read(at.as_deref()).map_err(|_| Unread)
 }
 
-/// Allows the listed acts alone.
-struct Listed {
-    /// Said of an act on no list.
-    why: &'static str,
+/// Holds each call to the lists.
+struct Held {
+    /// The keys lemonfiber made there; nothing where the record of them cannot be read.
+    keys: Option<keys::Keys>,
 }
 
-impl Permit for Listed {
-    fn withheld(&self, capability: &str, operation: &str, asked: &str) -> Option<String> {
-        let act = (capability, operation);
+impl Permit for Held {
+    fn asking(&self, call: Call<'_>) -> Result<Option<String>, String> {
+        let act = (call.capability, call.operation);
         let listed = READING.contains(&act) || THEIR_OWN.contains(&act) || act == LOOKING;
-        let tried_open = act == (source::CAPABILITY, "whoever") && !names_a_password(asked);
-        (!listed || tried_open).then(|| self.why.to_owned())
+        let tried_open = act == (source::CAPABILITY, "whoever") && !names_a_password(call.asked);
+        if listed && !tried_open {
+            return Ok(None);
+        }
+        let keys = self.keys.as_ref().ok_or(UNREAD)?;
+        if ON_KEYS.contains(&act) {
+            return keys.asking(call);
+        }
+        Err(NOT_RUN.to_owned())
+    }
+
+    fn answering(&self, call: Call<'_>, answer: &str) -> Result<Option<String>, String> {
+        match &self.keys {
+            Some(keys) if ON_KEYS.contains(&(call.capability, call.operation)) => {
+                keys.answering(call, answer)
+            }
+            _ => Ok(None),
+        }
     }
 }
 
