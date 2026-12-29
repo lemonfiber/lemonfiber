@@ -35,7 +35,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          git show "HEAD~2:crates/lemonfiber-core/src/app/engine/inflight.rs" > crates/lemonfiber-core/src/app/engine/inflight.rs
+          git show "HEAD^2~1:crates/lemonfiber-core/src/app/engine/inflight.rs" > crates/lemonfiber-core/src/app/engine/inflight.rs
           if cargo test -p lemonfiber-core --lib --locked inflight > out.txt 2>&1; then cat out.txt; echo "nothing failed without the cure"; exit 1; fi
           grep -E "^test .*(FAILED|ok)$|test result|^error" out.txt
           grep -q "a_plugin_whose_forms_are_gone_still_names_what_it_is_carrying ... FAILED" out.txt
