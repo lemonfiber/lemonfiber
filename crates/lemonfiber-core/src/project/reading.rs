@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use crate::config::storage::Export;
 use crate::fence::lasting::Lifts;
+use crate::fence::Program;
 use crate::model::MovedReport;
 use crate::platform::Environment;
 use crate::ports::docker::Start;
@@ -47,9 +48,8 @@ pub struct Reading<'a> {
     /// engine last answered; none where no engine is asked, and each such service is then
     /// written with its image's own start and nothing ahead of it.
     pub starts: Option<&'a BTreeMap<String, Start>>,
-    /// Whether the volume holding the program that waits ahead of such a service was last
-    /// shown to hold it whole.
-    pub program: bool,
+    /// What the engine last showed of the program that waits ahead of such a service.
+    pub program: Program,
     /// What the engine was last shown to take of a network closed from its first moment, for
     /// each guard's image.
     pub lifts: &'a BTreeMap<String, Lifts>,
@@ -92,7 +92,7 @@ impl Reading<'_> {
             networks: &NO_NETWORKS,
             nftables: false,
             starts: None,
-            program: false,
+            program: Program::Unshown,
             lifts: &NO_LIFTS,
             coming: None,
             owner: None,

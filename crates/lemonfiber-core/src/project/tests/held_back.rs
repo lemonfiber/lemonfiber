@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use super::super::{generated, Project, Reading, UNFENCED};
 use super::{carried, entry, inside_the_guard, sequence, text};
-use crate::fence::Unfenced;
+use crate::fence::{Program, Unfenced};
 use crate::plugin::{program::pinned, Installed};
 use crate::ports::docker::Start;
 use crate::test_support::fencing::IMAGE as FENCE;
@@ -45,7 +45,7 @@ fn starting(
 fn written(
     installed: &Installed,
     starts: Option<&BTreeMap<String, Start>>,
-    program: bool,
+    program: Program,
 ) -> Project {
     generated(
         &carried(),
@@ -100,7 +100,11 @@ fn a_program_inside_another_services_network_waits_ahead_of_its_images_own_start
         (&["sync"], &["/app"], &["serve"], vec!["/app"], vec!["sync"]),
     ] {
         let client = client(args);
-        let project = written(&client, Some(&starting(&client, entrypoint, command)), true);
+        let project = written(
+            &client,
+            Some(&starting(&client, entrypoint, command)),
+            Program::Held,
+        );
         let written = entry(&project, "client");
 
         assert_eq!(why(&project), None, "{entrypoint:?}");
@@ -124,10 +128,10 @@ fn the_volume_it_waits_from_is_named_after_the_fences_digest_and_declared_only_f
         name.as_str().map(str::to_owned)
     };
     let starts = starting(&client, &["/init"], &[]);
-    let project = written(&client, Some(&starts), true);
+    let project = written(&client, Some(&starts), Program::Held);
     assert_eq!(volume(&project), crate::fence::volume("lemonfiber", FENCE));
     assert!(volume(&project).is_some_and(|name| name.starts_with("lemonfiber_fence-")));
-    assert_eq!(volume(&written(&client, None, false)), None);
+    assert_eq!(volume(&written(&client, None, Program::Unshown)), None);
 }
 
 #[test]
@@ -136,9 +140,10 @@ fn a_service_nothing_could_hold_back_is_never_started() {
     let whole = starting(&client, &["/init"], &[]);
     let nothing = starting(&client, &[], &[]);
     for (starts, program, expected) in [
-        (&BTreeMap::new(), true, Unfenced::Unstartable),
-        (&nothing, true, Unfenced::Unstartable),
-        (&whole, false, Unfenced::Unprogrammed),
+        (&BTreeMap::new(), Program::Held, Unfenced::Unstartable),
+        (&nothing, Program::Held, Unfenced::Unstartable),
+        (&whole, Program::Unshown, Unfenced::Unprogrammed),
+        (&whole, Program::Outdated, Unfenced::Outdated),
     ] {
         let project = written(&client, Some(starts), program);
         let written = entry(&project, "client");
@@ -150,7 +155,7 @@ fn a_service_nothing_could_hold_back_is_never_started() {
         assert!(expected
             .why("client")
             .contains("client runs inside another"));
-        assert!(expected.unanswered());
+        assert_eq!(expected.unanswered(), expected != Unfenced::Outdated);
     }
 }
 

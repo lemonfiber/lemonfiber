@@ -67,7 +67,7 @@ fn written(manifest: &Manifest, lifts: Lifts) -> Project {
         &Reading {
             fence: Some(FENCE),
             starts: Some(&starts),
-            program: true,
+            program: crate::fence::Program::Held,
             lifts: &lifts,
             ..Reading::bare()
         },

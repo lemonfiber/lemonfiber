@@ -11,13 +11,16 @@ use std::collections::BTreeMap;
 
 use super::super::Ctx;
 use super::fencing::{engine, kept};
-use crate::fence::asking::answered;
-use crate::fence::{PROGRAM, PROGRAM_HELD, STARTS_HELD, VOLUME, WAITING_IN};
+use crate::fence::asking::{ran, unanswered, MEMORY};
+use crate::fence::{Program, PROGRAM, PROGRAM_HELD, STARTS_HELD, VOLUME, WAITING_IN};
 use crate::ports::docker::Start;
-use crate::ports::program::{Bound, Joined, Source};
+use crate::ports::program::{Bound, Ended, Joined, Source};
 
 /// What the engine is asked when it is asked for the waiting program.
 const ASKING: &str = "whether the program that waits for a closed network is in place";
+
+/// The exit the fence image answers a command it does not know with.
+const UNKNOWN: i64 = 2;
 
 /// Put the program of the fence `image` in place and have the engine say how each of `images`
 /// starts, keeping each answer where the project reads it; say why one is not, where it is
@@ -29,13 +32,43 @@ pub(super) async fn readied(ctx: &Ctx, images: &[String], image: Option<&str>) -
     let image = image?;
     let directory = super::directory(ctx)?;
     let stands = placed(ctx, image).await;
-    let text = if stands.is_ok() { image } else { "" };
-    let unkept = kept(&directory.join(PROGRAM_HELD), text).err();
+    let shown = match &stands {
+        Ok(()) => Program::Held,
+        Err(Unplaced::Outdated) => Program::Outdated,
+        Err(Unplaced::Unshown(_)) => Program::Unshown,
+    };
+    let unkept = kept(&directory.join(PROGRAM_HELD), &shown.kept(image)).err();
     let (starts, unread) = asked(ctx, images).await;
     let written = serde_json::to_string(&starts)
         .map_err(|why| why.to_string())
         .and_then(|text| kept(&directory.join(STARTS_HELD), &text));
-    stands.err().or(unkept).or(unread).or(written.err())
+    stands
+        .err()
+        .map(Unplaced::why)
+        .or(unkept)
+        .or(unread)
+        .or(written.err())
+}
+
+/// Why the waiting program does not stand in its volume.
+enum Unplaced {
+    /// The fence image has no such program.
+    Outdated,
+    /// It was not shown to, for this reason.
+    Unshown(String),
+}
+
+impl Unplaced {
+    /// Why, in words.
+    fn why(self) -> String {
+        match self {
+            Self::Outdated => "the fence image this lemonfiber runs is too old to hold a \
+                               service back until its network is closed; lemonfiber update self \
+                               brings a newer one"
+                .to_owned(),
+            Self::Unshown(why) => why,
+        }
+    }
 }
 
 /// Have the volume of the fence `image` hold its program, filling it again once where it does
@@ -44,18 +77,26 @@ pub(super) async fn readied(ctx: &Ctx, images: &[String], image: Option<&str>) -
 /// # Errors
 ///
 /// Why it still does not.
-async fn placed(ctx: &Ctx, image: &str) -> Result<(), String> {
-    let name = crate::fence::volume(&ctx.settings.project, image)
-        .ok_or_else(|| format!("{image} is pinned by no digest a volume can be named after"))?;
-    if holds(ctx, image, &name).await.is_ok() {
-        return Ok(());
+async fn placed(ctx: &Ctx, image: &str) -> Result<(), Unplaced> {
+    let name = crate::fence::volume(&ctx.settings.project, image).ok_or_else(|| {
+        Unplaced::Unshown(format!(
+            "{image} is pinned by no digest a volume can be named after"
+        ))
+    })?;
+    match holds(ctx, image, &name).await {
+        Err(Unplaced::Unshown(_)) => {}
+        settled => return settled,
     }
     if matches!(ctx.seams.engine_volumes.kept(&name).await, Ok(true)) {
         ctx.seams
             .engine_volumes
             .removed(&name)
             .await
-            .map_err(|why| format!("{name} holds another program and could not go: {why}"))?;
+            .map_err(|why| {
+                Unplaced::Unshown(format!(
+                    "{name} holds another program and could not go: {why}"
+                ))
+            })?;
     }
     holds(ctx, image, &name).await
 }
@@ -66,7 +107,7 @@ async fn placed(ctx: &Ctx, image: &str) -> Result<(), String> {
 /// # Errors
 ///
 /// Why it does not, or was not shown to.
-async fn holds(ctx: &Ctx, image: &str, name: &str) -> Result<(), String> {
+async fn holds(ctx: &Ctx, image: &str, name: &str) -> Result<(), Unplaced> {
     let bound = Bound {
         source: Source::Volume {
             name: name.to_owned(),
@@ -76,21 +117,26 @@ async fn holds(ctx: &Ctx, image: &str, name: &str) -> Result<(), String> {
         target: WAITING_IN.to_owned(),
         read_only: true,
     };
-    let said = answered(
+    let ran = ran(
         engine(ctx),
         image,
-        PROGRAM,
+        &[PROGRAM],
         (Joined::Nothing, Some(bound)),
+        (&[], MEMORY),
         ASKING,
     )
-    .await?;
-    if crate::fence::holds(&said) {
-        return Ok(());
+    .await
+    .map_err(Unplaced::Unshown)?;
+    let said = String::from_utf8_lossy(&ran.stdout);
+    match ran.ended {
+        Ended::Exited(0) if crate::fence::holds(&said) => Ok(()),
+        Ended::Exited(UNKNOWN) => Err(Unplaced::Outdated),
+        Ended::Exited(_) => Err(Unplaced::Unshown(format!(
+            "asked {ASKING}, the engine answered {:?}",
+            said.trim()
+        ))),
+        ended @ Ended::Overran => Err(Unplaced::Unshown(unanswered(ended, ASKING))),
     }
-    Err(format!(
-        "asked {ASKING}, the engine answered {:?}",
-        said.trim()
-    ))
 }
 
 /// How each of `images` starts, as it was kept or as the engine answers now, and why one is
@@ -125,10 +171,11 @@ pub(crate) fn starts(ctx: &Ctx) -> BTreeMap<String, Start> {
         .unwrap_or_default()
 }
 
-/// Whether the volume was last shown to hold the program of the fence this build pins.
-pub(crate) fn held(ctx: &Ctx) -> bool {
+/// What the engine last showed of the program of the fence this build pins.
+pub(crate) fn shown(ctx: &Ctx) -> Program {
     super::held_as(ctx, PROGRAM_HELD)
-        .is_some_and(|held| Some(held.as_str()) == lemonfiber_bundled::FENCE)
+        .map(|held| Program::read(&held, lemonfiber_bundled::FENCE))
+        .unwrap_or_default()
 }
 
 /// Take away each volume of an earlier fence's program that no container holds any more. One

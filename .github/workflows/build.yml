@@ -65,6 +65,21 @@ jobs:
         run: python3 scripts/reads_match_the_contract.py --spec .spec-canonical
       - name: The image workflow runs each shape as lemonfiber writes it
         run: python3 scripts/shapes_match_the_posture.py --spec .spec-canonical
+      # Asked as a start asks it: an image that does not know the command would have every
+      # service inside a fence's or a VPN guard's network held back.
+      - name: The fence image the bundle pins holds the program a service waits behind
+        run: |
+          set -euo pipefail
+          image=$(python3 -c 'import tomllib
+          pin = tomllib.load(open("assets/plugins/bundle/bundle.toml", "rb"))["fence"]
+          print("{image}@{digest}".format(**pin))')
+          docker volume create fence-program >/dev/null
+          said=$(docker run --rm --network none --cap-drop ALL --read-only \
+            -v fence-program:/lemonfiber:ro "$image" program) || true
+          if [ "$said" != held ]; then
+            echo "::error file=assets/plugins::the fence image ${image} does not hold the program a service waits behind; move assets/plugins to a bundle pinning a newer one"
+            exit 1
+          fi
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         with:
           components: rustfmt, clippy

@@ -5,9 +5,9 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::volumed::Volumed;
 
-use super::{held, readied, starts, taken_down, unused};
+use super::{readied, shown, starts, taken_down, unused};
 use crate::app::Ctx;
-use crate::fence::{volume, PROGRAM_HELD};
+use crate::fence::{volume, Program, PROGRAM_HELD};
 use crate::ports::docker::{EngineVolumes, Images};
 use crate::ports::program::{Joined, Program, Source};
 use crate::test_support::Holds as _;
@@ -130,7 +130,33 @@ async fn a_volume_that_stays_wrong_or_an_engine_that_does_not_answer_keeps_no_pr
         assert!(readied(&ctx, &run(), Some(FENCE)).await.is_some());
 
         assert_eq!(kept(&project).as_deref(), Some(""));
-        assert!(!held(&ctx));
+        assert_eq!(shown(&ctx), Program::Unshown);
+    }
+}
+
+#[tokio::test]
+async fn a_fence_image_too_old_to_wait_is_said_to_be_with_the_command_and_asked_once() {
+    let program = Proving::exiting(2, "");
+    let images = Pulled::holding(Vec::new());
+    let volumes = Volumed::none();
+    let (ctx, project) = machine("program-outdated", &program, images, &volumes);
+
+    let why = readied(&ctx, &run(), Some(FENCE)).await.unwrap_or_default();
+
+    assert!(why.contains("too old") && why.contains("lemonfiber update self"));
+    assert_eq!(program.asked().len(), 1);
+    assert!(volumes.taken_away().is_empty());
+    let held = kept(&project).unwrap_or_default();
+    assert_eq!(Program::read(&held, Some(FENCE)), Program::Outdated);
+}
+
+#[test]
+fn what_was_kept_of_the_program_is_of_the_fence_it_was_kept_for() {
+    for program in [Program::Held, Program::Unshown, Program::Outdated] {
+        let held = program.kept(FENCE);
+        assert_eq!(Program::read(&held, Some(FENCE)), program);
+        assert_eq!(Program::read(&held, Some(RUN)), Program::Unshown);
+        assert_eq!(Program::read(&held, None), Program::Unshown);
     }
 }
 

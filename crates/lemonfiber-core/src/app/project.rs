@@ -236,7 +236,7 @@ pub(crate) fn nftables_held(ctx: &Ctx) -> bool {
 }
 
 pub(crate) use programmed::{
-    held as program_held, starts as starts_answered, taken_down as programs_taken_down,
+    shown as program_shown, starts as starts_answered, taken_down as programs_taken_down,
     unused as programs_unused,
 };
 

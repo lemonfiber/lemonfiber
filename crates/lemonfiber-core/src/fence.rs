@@ -15,6 +15,12 @@ use crate::topology::Topology;
 
 pub(crate) mod asking;
 pub mod lasting;
+mod waiting;
+
+pub use waiting::{
+    volume, volumes, Program, LASTING, NOT_STARTED, PORTLESS, PROGRAM, PROGRAM_HELD, RESOLVER,
+    STARTS_HELD, UNLASTING, VOLUME, WAIT, WAITING, WAITING_IN,
+};
 
 /// Every refusal a start answers with for a fenced service: one it names that no fence can
 /// be written for, and any it would install or leave out on an engine not shown to hold a
@@ -136,67 +142,6 @@ pub const RENDER_HELD: &str = "fence.render-group";
 /// The file beneath the project directory holding each network of the project as the
 /// engine last answered it, one to a line: its declared name, subnet, gateway and id.
 pub const NETWORKS_HELD: &str = "fence.networks";
-
-/// The argument the fence's program waits under for its network to be held, ahead of the
-/// port the guard answers on and the program it then becomes.
-pub const WAIT: &str = "wait";
-
-/// What the waiting program is given as the port of a guard that answers on none.
-pub const PORTLESS: &str = "-";
-
-/// What the waiting program is given after the port of a guard that ends by refusing the
-/// engine's own resolver, which it then waits for as well.
-pub const LASTING: &str = "no-resolver";
-
-/// What it is given in its place for any other.
-pub const UNLASTING: &str = "-";
-
-/// The argument the fence image answers under whether the network it runs in refuses the
-/// engine's own resolver.
-pub const RESOLVER: &str = "resolver";
-
-/// What the last line a waiting program wrote starts with while its service is not started.
-pub const NOT_STARTED: &str = "fence: not started";
-
-/// The argument the fence image answers under whether the volume mounted at [`WAITING_IN`]
-/// holds its very program.
-pub const PROGRAM: &str = "program";
-
-/// Where the volume holding the waiting program is mounted in each service it stands ahead
-/// of, and what it fills from in the fence image.
-pub const WAITING_IN: &str = lemonfiber_manifest::container::WAITING_IN;
-
-/// The waiting program there.
-pub const WAITING: &str = "/lemonfiber/fence";
-
-/// The name the project declares that volume under.
-pub const VOLUME: &str = "fence";
-
-/// The file beneath the project directory holding the fence image whose program the engine
-/// last showed the volume to hold, and nothing where it did not.
-pub const PROGRAM_HELD: &str = "fence.program";
-
-/// The file beneath the project directory holding how each image a waiting service runs
-/// starts, by the image's digest, as the engine last answered.
-pub const STARTS_HELD: &str = "fence.starts";
-
-/// How many characters of a digest a volume's name carries.
-const TOLD_APART: usize = 12;
-
-/// What the name of every volume holding a waiting program in `project` starts with.
-#[must_use]
-pub fn volumes(project: &str) -> String {
-    format!("{project}_{VOLUME}-")
-}
-
-/// The volume holding the waiting program of the fence `image` in `project`, named after its
-/// digest, or none where the image is pinned by none.
-#[must_use]
-pub fn volume(project: &str, image: &str) -> Option<String> {
-    let (_, digest) = image.rsplit_once("@sha256:")?;
-    let told: String = digest.chars().take(TOLD_APART).collect();
-    (told.len() == TOLD_APART).then(|| format!("{}{told}", volumes(project)))
-}
 
 /// The memory a fence is held to, in MiB.
 pub const MEMORY_MIB: u32 = 32;
@@ -465,6 +410,8 @@ pub enum Unfenced {
     /// The program that holds it back until its network is held is not known to stand whole
     /// in the volume it is mounted from.
     Unprogrammed,
+    /// The fence image this build pins is an older one, which has no such program.
+    Outdated,
     /// How its image starts could not be read from the engine, so nothing could be written
     /// ahead of it.
     Unstartable,
@@ -503,6 +450,11 @@ impl Unfenced {
             Self::Unprogrammed => format!(
                 "{service} runs inside another service's network, and the program that holds it \
                  back until that network is closed could not be put in place"
+            ),
+            Self::Outdated => format!(
+                "{service} runs inside another service's network, and the fence image this \
+                 lemonfiber runs is too old to hold it back until that network is closed. \
+                 lemonfiber update self brings a newer one"
             ),
             Self::Unstartable => format!(
                 "{service} runs inside another service's network, and the engine did not say how \

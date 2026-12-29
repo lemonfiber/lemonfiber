@@ -24,7 +24,7 @@ pub(crate) struct Resolved {
     networks: BTreeMap<String, crate::fence::Answered>,
     nftables: bool,
     starts: BTreeMap<String, crate::ports::docker::Start>,
-    program: bool,
+    program: crate::fence::Program,
     lifts: BTreeMap<String, crate::fence::lasting::Lifts>,
     coming: Option<crate::topology::Topology>,
     entering: Option<String>,
@@ -63,7 +63,7 @@ impl Resolved {
             networks: crate::app::project::networks_answered(ctx),
             nftables: crate::app::project::nftables_held(ctx),
             starts: crate::app::project::starts_answered(ctx),
-            program: crate::app::project::program_held(ctx),
+            program: crate::app::project::program_shown(ctx),
             lifts: crate::app::project::lifts_answered(ctx),
             coming: manifest
                 .and_then(|manifest| crate::app::project::coming(ctx, manifest, installed)),

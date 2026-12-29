@@ -8,7 +8,7 @@ use lemonfiber_manifest::container::{Constant, Posture, UserMode, Value};
 use super::entry::{literal, Awaits, Unit};
 use super::inputs::Inputs;
 use super::{Project, Reading, REPLACED, UNFENCED};
-use crate::fence::{Rules, Unfenced};
+use crate::fence::{Program, Rules, Unfenced};
 use crate::topology::{Placed, Topology};
 
 /// What the project writes for its fenced services.
@@ -244,8 +244,10 @@ fn unawaited(
     if reading.fence.is_none() {
         return Some(Unfenced::Unpinned);
     }
-    if !reading.program {
-        return Some(Unfenced::Unprogrammed);
+    match reading.program {
+        Program::Held => {}
+        Program::Unshown => return Some(Unfenced::Unprogrammed),
+        Program::Outdated => return Some(Unfenced::Outdated),
     }
     let known = images
         .get(service)

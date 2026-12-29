@@ -172,7 +172,8 @@ codes! {
             start.",
         remedy: "The message names why. Where the engine's host was not asked its addresses, \
             check the container engine is running and can fetch the fence's image and the \
-            service's own, then start again.",
+            service's own, then start again. Where the fence's image is too old, lemonfiber \
+            update self brings a newer one.",
         household: fault,
     }
     /// Raised where a network of the project could not be listed, created or taken away
