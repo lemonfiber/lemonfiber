@@ -4,7 +4,7 @@ use lemonfiber_contract::capabilities::owner::claim;
 use lemonfiber_contract::client::Call;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{permit, Act, LOOKING, NOT_RUN, ON_KEYS, READING, THEIR_OWN, UNREAD};
+use super::{permit, Act, NOT_RUN, ON_KEYS, READING, THEIR_OWN, UNREAD};
 use crate::app::Ctx;
 use crate::config::paths::CONNECTED;
 use crate::test_support::a_context;
@@ -40,7 +40,6 @@ fn listed() -> Vec<Act> {
     READING
         .into_iter()
         .chain(THEIR_OWN)
-        .chain([LOOKING])
         .chain(ON_KEYS)
         .collect()
 }
@@ -110,6 +109,7 @@ fn every_act_that_writes_is_withheld_by_name() {
         (source::CAPABILITY, "claimable"),
         (source::CAPABILITY, "suspend"),
         (source::CAPABILITY, "withdraw"),
+        (serve::CAPABILITY, "rescan"),
         (serve::CAPABILITY, "refresh"),
         (serve::CAPABILITY, "trust_only"),
         (serve::CAPABILITY, "allow_only"),

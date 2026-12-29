@@ -370,7 +370,7 @@ async fn answering_for_a_media_server(
 
 #[tokio::test]
 async fn an_act_on_a_server_lemonfiber_does_not_run_never_leaves() {
-    use crate::ports::service::{Failure, Fronted, Library};
+    use crate::ports::service::{Failure, Fronted, Furnishing, Library, Screening};
     use lemonfiber_contract::capabilities::media::serve;
 
     for (tag, written) in [
@@ -380,15 +380,20 @@ async fn an_act_on_a_server_lemonfiber_does_not_run_never_leaves() {
         let (_stack, fake, adapter) = answering_for_a_media_server(tag, &written).await;
         let server = serve::Adapter(adapter);
 
-        let restarted = server.restart().await;
-        assert!(
-            matches!(restarted, Err(Failure::LeftToOperator { .. })),
-            "{tag}: {restarted:?}"
-        );
+        for (act, answer) in [
+            ("restart", server.restart().await),
+            ("rescan", server.rescan().await),
+            ("furnish", server.furnish(&[]).await.map(|_| ())),
+        ] {
+            assert!(
+                matches!(answer, Err(Failure::LeftToOperator { .. })),
+                "{tag}: {act}: {answer:?}"
+            );
+        }
         assert!(fake.requests().is_empty(), "{tag}: nothing is sent");
 
-        assert!(server.rescan().await.is_ok(), "{tag}");
-        assert!(fake.asked_for("/media.serve/v1/rescan"), "{tag}");
+        assert!(server.sign_out("a-phone").await.is_ok(), "{tag}");
+        assert!(fake.asked_for("/media.serve/v1/sign_out"), "{tag}");
     }
 }
 
