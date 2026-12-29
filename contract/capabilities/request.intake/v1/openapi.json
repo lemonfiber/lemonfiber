@@ -117,8 +117,14 @@
     "/lemonfiber/request.intake/v1/detail": {
       "$ref": "operations/detail.json"
     },
+    "/lemonfiber/request.intake/v1/end_sessions": {
+      "$ref": "operations/end_sessions.json"
+    },
     "/lemonfiber/request.intake/v1/establish": {
       "$ref": "operations/establish.json"
+    },
+    "/lemonfiber/request.intake/v1/follow_arrivals": {
+      "$ref": "operations/follow_arrivals.json"
     },
     "/lemonfiber/request.intake/v1/fulfilment_target_filing": {
       "$ref": "operations/fulfilment_target_filing.json"
@@ -141,6 +147,9 @@
     "/lemonfiber/request.intake/v1/link_members": {
       "$ref": "operations/link_members.json"
     },
+    "/lemonfiber/request.intake/v1/may_ask": {
+      "$ref": "operations/may_ask.json"
+    },
     "/lemonfiber/request.intake/v1/media_server_link": {
       "$ref": "operations/media_server_link.json"
     },
@@ -152,6 +161,12 @@
     },
     "/lemonfiber/request.intake/v1/move_fulfilment_target": {
       "$ref": "operations/move_fulfilment_target.json"
+    },
+    "/lemonfiber/request.intake/v1/owned": {
+      "$ref": "operations/owned.json"
+    },
+    "/lemonfiber/request.intake/v1/owner_due": {
+      "$ref": "operations/owner_due.json"
     },
     "/lemonfiber/request.intake/v1/reachable": {
       "$ref": "operations/reachable.json"
