@@ -308,6 +308,11 @@ pub struct Token {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schemars(transform = fields_since)]
     pub fields: Vec<TokenField>,
+    /// The path the upstream answers `200` to a request carrying a token it accepts and `401`
+    /// to one carrying none or another; a guard asks it about a request opening a websocket.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = fields_since)]
+    pub known_at: Option<String>,
 }
 
 /// Mark the fields a token is read from as added to each contract that carries a declaration.

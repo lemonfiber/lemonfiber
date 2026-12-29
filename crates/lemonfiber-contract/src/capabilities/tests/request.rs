@@ -59,6 +59,7 @@ async fn script<R: Requests + Approving + Addressing + Noticing + Searching + Ro
     let members = ["a7f3".to_owned(), "b8e4".to_owned()];
     let notices = ["the disk is nearly full".to_owned()];
     let mut written = vec![
+        format!("{:?}", service.owner_due(&source).await),
         format!("{:?}", service.initialized().await),
         format!("{:?}", service.configure_identity(&source).await),
         format!("{:?}", service.answers().await),
