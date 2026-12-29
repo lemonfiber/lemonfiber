@@ -1,0 +1,46 @@
+name: probe-four-lib
+# Clippy and the core crate's own tests, with what they leave of two files, on the branch that asks.
+on:
+  push:
+    branches: [probe/four-lib]
+permissions:
+  contents: read
+concurrency:
+  group: probe-four-lib
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: the core crate's own tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
+      - name: Clippy
+        run: cargo clippy --all-targets -p lemonfiber-core -- -D warnings
+      - name: Tests
+        if: always()
+        run: cargo llvm-cov nextest -p lemonfiber-core --lib --no-fail-fast --profile ci --no-report
+      - name: Lines
+        if: always()
+        run: |
+          cargo llvm-cov report --json --output-path report.json
+          python3 -I - <<'P'
+          import json
+          said = {}
+          for one in json.load(open("report.json"))["data"][0]["files"]:
+              for name in ("app/engine/status.rs", "app/invite.rs"):
+                  if one["filename"].endswith("lemonfiber-core/src/" + name):
+                      said[name] = one["summary"]["lines"]
+          print(said)
+          assert len(said) == 2 and all(l["count"] == l["covered"] for l in said.values())
+          P
