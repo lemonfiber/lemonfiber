@@ -2,6 +2,7 @@
 //! own gate, request service and media server, as the record of what is installed names them.
 
 use super::*;
+use crate::app::targets::project_directory;
 use crate::model::Unsettled;
 use crate::seed::run::reinstalled;
 use crate::test_support::adapted;
@@ -33,8 +34,11 @@ fn recorded(
     lifecycle: crate::ports::docker::Lifecycle,
 ) -> (Ctx, Arc<Gate>, Arc<Fake>) {
     let http = serving(&["kept"], "fresh", true, true);
-    let (mut ctx, at, gate) = gate_ctx_beside(name, administered, &[], gate, http.clone());
-    ctx.settings.stack_dir = Some(at);
+    let (mut ctx, _, gate) = gate_ctx_beside(name, administered, &[], gate, http.clone());
+    let project = project_directory(&ctx.stack, None).unwrap_or_default();
+    let key = crate::plugin::key_file(&project, crate::app::gating::SERVICE);
+    let _ = std::fs::create_dir_all(key.parent().unwrap_or(&project));
+    assert!(std::fs::write(&key, crate::test_support::CONTRACTED_KEY).is_ok());
     let mut register = crate::plugin::Register::empty();
     for mut part in adapted::installed_parts() {
         if !RECORDED.contains(&part.plugin.as_str()) {
