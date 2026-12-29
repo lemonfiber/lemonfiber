@@ -1,0 +1,123 @@
+{
+  "post": {
+    "operationId": "claim",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "password": {
+                "description": "The port's `password`.",
+                "type": "string"
+              },
+              "secret": {
+                "description": "The port's `secret`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "secret",
+              "password"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "What came of choosing a password for an invited account.",
+              "oneOf": [
+                {
+                  "const": "claimed",
+                  "description": "The account is theirs, under the password they chose.",
+                  "type": "string"
+                },
+                {
+                  "const": "used",
+                  "description": "The invitation was used already.",
+                  "type": "string"
+                },
+                {
+                  "const": "not-open",
+                  "description": "No invitation is open under that secret.",
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "The password is too short, and nothing changed.",
+                  "properties": {
+                    "too-short": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "least": {
+                          "description": "The fewest characters it may have.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "least"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "too-short"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "const": "unchanged",
+                  "description": "The media server did not answer, and nothing changed.",
+                  "type": "string"
+                }
+              ],
+              "title": "Claiming"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 1
+  }
+}

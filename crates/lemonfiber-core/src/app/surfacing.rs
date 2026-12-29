@@ -98,6 +98,7 @@ pub(super) async fn surfaced(ctx: &Ctx, asked: Surfacing) -> Result<Outcome, Box
             dashboarding::gathered(ctx, now, Owes::Nothing).await,
         )),
         Surfacing::Standing => Answer::Standing(standing::standing(ctx)),
+        Surfacing::Weighed => Answer::Standing(standing::weighed(ctx).await),
         Surfacing::Told(telling) => {
             Answer::Heard(crate::notify::events::heard_of(ctx, telling).await?)
         }

@@ -78,16 +78,7 @@ pub(crate) fn wrong(finding: &Finding) -> Option<Fault> {
         Verdict::Warn(problem) | Verdict::Fail(problem) => problem,
         Verdict::Pass { .. } | Verdict::Skipped { .. } | Verdict::Unverified { .. } => return None,
     };
-    Some(Fault::new(
-        problem.code.as_str(),
-        problem.severity,
-        &problem.summary,
-        &problem.meaning,
-        problem
-            .remedies
-            .first()
-            .map_or("", |remedy| remedy.action.as_str()),
-    ))
+    Some(Fault::of(problem))
 }
 
 /// Every finding, the ones in trouble carrying when the stack first saw them so.

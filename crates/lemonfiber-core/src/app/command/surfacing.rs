@@ -9,6 +9,8 @@ use super::{Exporting, Fetching, Polled};
 pub enum Surfacing {
     /// What the web API composes its routes and its answers from.
     Standing,
+    /// The same, with each action this machine is not set up for, which asks the engine.
+    Weighed,
     /// A read a stream polls.
     Polled(Polled),
     /// Hand on an event a service posted, with the key it presented.

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A place a reset signs somebody out of.",
+  "oneOf": [
+    {
+      "description": "The media server.",
+      "type": "string",
+      "const": "media-server"
+    },
+    {
+      "description": "lemonfiber itself.",
+      "type": "string",
+      "const": "lemonfiber"
+    },
+    {
+      "description": "The service the household asks for titles at.",
+      "type": "string",
+      "const": "request-service"
+    }
+  ]
+}

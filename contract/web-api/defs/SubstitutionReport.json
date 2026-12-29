@@ -47,6 +47,13 @@
         "null"
       ]
     },
+    "signing_in": {
+      "description": "What the choice means for inviting and for who signs in now, where the household\nwould watch from a media server that holds none of the accounts lemonfiber makes.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "substitution": {
       "description": "The change itself, and what it would leave with nothing filling it.",
       "$ref": "Substitution.json"

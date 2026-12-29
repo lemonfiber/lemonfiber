@@ -91,6 +91,10 @@ pub struct SubstitutionReport {
     /// choice. Absent where it says, and where the choice does not bear on it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sign_in_unknown: Option<String>,
+    /// What the choice means for inviting and for who signs in now, where the household
+    /// would watch from a media server that holds none of the accounts lemonfiber makes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signing_in: Option<String>,
 }
 
 /// The requests that stay behind in the request service as the household moves to another

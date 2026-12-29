@@ -2,7 +2,8 @@
   "api_version": 1,
   "data": {
     "path": "/srv/lemonfiber/exports/lemonfiber-logs-1893456000.txt",
-    "rehearsed": false
+    "rehearsed": false,
+    "unreplaced": "In an export only what looks like a password or a key is replaced. A password that nothing marks as one stays, and so do titles, names of people and devices, and addresses. Read all of it before you share it."
   },
   "kind": "logs-exported"
 }

@@ -42,6 +42,12 @@
       ],
       "required": false
     },
+    "signing_in": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "substitution": {
       "type": [
         "ref:Substitution"
