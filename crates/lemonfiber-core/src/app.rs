@@ -522,8 +522,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::PushEndpoints(asked) => crate::push::run::asked(ctx, asked),
         Command::Notify(asked) => crate::notify::configuring::asked(ctx, asked).await,
         Command::Watch { .. } | Command::Upkeep => held_open(ctx, command).await,
-        // Said onto whatever the surface is listening with, which is how a walk is
-        // watched rather than read afterwards.
+        // Said onto whatever the surface is listening with, so a walk is watched as it goes.
         Command::Walkthrough { item } => walked(ctx, item).await,
         Command::WalkthroughOffer => worth_offering(ctx).await.map(Outcome::WalkthroughOffer),
         Command::Surface(asked) => Box::pin(surfacing::surfaced(ctx, asked)).await,

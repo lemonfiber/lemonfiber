@@ -1,54 +1,29 @@
 use std::sync::Arc;
 
-use async_trait::async_trait;
+use lemonfiber_fixtures::guarded::Kept;
 
 use super::{holder, Guard, GuardedKeysCheck, TRIED, UNREFUSED};
 use crate::app_keys::{DECLINE_APP, GATE_APP};
 use crate::doctor::{Category, Check, Verdict};
 use crate::error::Problem;
 use crate::ports::digest::sha256;
-use crate::ports::service::{Failure, Guarded, Guarding, Presented, Tried};
+use crate::ports::service::{Guarded, Tried};
 
 /// 2026-10-05T00:00:00Z, in seconds since the Unix epoch.
 const MIDNIGHT: u64 = 1_791_158_400;
 
-/// A guard refusing the keys given and answering who tried one, or answering nothing.
-struct Answering(Option<(Vec<String>, Vec<Tried>)>);
-
-impl Answering {
-    fn unreachable() -> Failure {
-        Failure::Unavailable {
-            service: "guard".to_owned(),
-        }
-    }
-}
-
-#[async_trait]
-impl Guarding for Answering {
-    async fn guard(&self, _guarded: &Guarded) -> Result<(), Failure> {
-        Err(Self::unreachable())
-    }
-
-    async fn guarding(&self) -> Result<Option<Guarded>, Failure> {
-        let (refused, _) = self.0.as_ref().ok_or_else(Self::unreachable)?;
-        Ok(Some(Guarded {
-            kept_out: refused.clone(),
+/// A guard refusing `keys`, `tries` made to use one.
+fn refusing(keys: Vec<String>, tries: Vec<Tried>) -> Kept {
+    Kept::default()
+        .enforcing(Guarded {
+            kept_out: keys,
             ..lemonfiber_fixtures::upstream::stream::guarded()
-        }))
-    }
-
-    async fn certificate(&self) -> Result<Presented, Failure> {
-        Err(Self::unreachable())
-    }
-
-    async fn tried(&self) -> Result<Vec<Tried>, Failure> {
-        let (_, tried) = self.0.as_ref().ok_or_else(Self::unreachable)?;
-        Ok(tried.clone())
-    }
+        })
+        .tried(tries)
 }
 
 /// A guard that keeps keys out, answering as `answering` does, both services holding one.
-fn guard(answering: Answering) -> Guard {
+fn guard(answering: Kept) -> Guard {
     Guard {
         plugin: Some("door".to_owned()),
         keeps: true,
@@ -126,7 +101,7 @@ async fn a_guard_that_refuses_no_key_is_said_with_how_to_update_it() {
 
 #[tokio::test]
 async fn a_guard_refusing_each_passes_saying_what_it_never_sees() {
-    let verdicts = verdicts(Some(guard(Answering(Some((both(), Vec::new())))))).await;
+    let verdicts = verdicts(Some(guard(refusing(both(), Vec::new())))).await;
     assert!(
         matches!(verdicts.as_slice(), [Verdict::Pass { note: Some(note) }]
             if note.contains("inside the stack's networks or on this machine")),
@@ -137,7 +112,7 @@ async fn a_guard_refusing_each_passes_saying_what_it_never_sees() {
 #[tokio::test]
 async fn each_try_names_the_service_the_address_and_the_command_that_replaces_the_key() {
     let tries = vec![tried("gate", 3), tried("decline", 1), tried("older", 2)];
-    let verdicts = verdicts(Some(guard(Answering(Some((both(), tries)))))).await;
+    let verdicts = verdicts(Some(guard(refusing(both(), tries)))).await;
     let warned = warned(&verdicts);
     let [gate, decline, older] = warned.as_slice() else {
         unreachable!("three warnings: {verdicts:?}");
@@ -180,7 +155,7 @@ async fn each_try_names_the_service_the_address_and_the_command_that_replaces_th
 #[tokio::test]
 async fn a_key_the_guard_answers_it_does_not_refuse_is_named_by_its_service() {
     let refused = vec![sha256("decline")];
-    let verdicts = verdicts(Some(guard(Answering(Some((refused, Vec::new())))))).await;
+    let verdicts = verdicts(Some(guard(refusing(refused, Vec::new())))).await;
     let warned = warned(&verdicts);
     let [one] = warned.as_slice() else {
         unreachable!("one warning: {verdicts:?}");
@@ -194,13 +169,15 @@ async fn a_key_the_guard_answers_it_does_not_refuse_is_named_by_its_service() {
 async fn a_guard_or_a_key_list_that_cannot_be_read_is_unverified() {
     let unasked = Guard {
         service: None,
-        ..guard(Answering(None))
+        ..guard(Kept::default())
     };
     let unlisted = Guard {
         keys: None,
-        ..guard(Answering(Some((both(), Vec::new()))))
+        ..guard(refusing(both(), Vec::new()))
     };
-    for guard in [unasked, guard(Answering(None)), unlisted] {
+    let untold = guard(refusing(both(), Vec::new()).untold());
+    let untried = guard(refusing(both(), Vec::new()).unlisted());
+    for guard in [unasked, untold, untried, unlisted] {
         let verdicts = verdicts(Some(guard)).await;
         assert!(
             matches!(verdicts.as_slice(), [Verdict::Unverified { .. }]),

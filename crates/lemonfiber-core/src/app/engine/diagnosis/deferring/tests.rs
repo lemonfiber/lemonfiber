@@ -383,3 +383,105 @@ async fn the_vpn_check_asks_no_port_where_torrents_were_chosen_without_a_vpn() {
     assert!(ports_asked("deferring-guarded", false).await > 0);
     assert_eq!(ports_asked("deferring-unguarded", true).await, 0);
 }
+
+/// What the check of the keys a stream guard keeps out finds, the guard speaking its
+/// contract at `minor`, holding its own key where `keyed`, refusing `refused`, and the media
+/// server listing `one` under each name lemonfiber files a key at.
+async fn guarded_findings(
+    name: &str,
+    minor: u32,
+    keyed: bool,
+    refused: &[&str],
+) -> Vec<crate::doctor::Finding> {
+    use crate::test_support::{media, STREAM_GUARD};
+    use lemonfiber_contract::capabilities::stream::guard;
+    let asked = |operation| {
+        let path = lemonfiber_contract::path(guard::CAPABILITY, guard::MAJOR, operation);
+        &*Box::leak(path.into_boxed_str())
+    };
+    let enforced = crate::ports::service::Guarded {
+        kept_out: refused
+            .iter()
+            .map(|key| crate::ports::digest::sha256(key))
+            .collect(),
+        ..lemonfiber_fixtures::upstream::stream::guarded()
+    };
+    let project = lemonfiber_fixtures::scratch::Scratch::new(name);
+    let mut ctx = crate::test_support::contracted_context(&project, STREAM_GUARD, false)
+        .build()
+        .with_http(lemonfiber_fixtures::http::Fake::by_path(vec![
+            (media::serve("filed_as"), media::answered(&["one"])),
+            (asked("guarding"), media::answered(&Some(enforced))),
+            (
+                asked("tried"),
+                media::answered(&Vec::<crate::ports::service::Tried>::new()),
+            ),
+        ]));
+    let env = crate::test_support::env_without_password(name);
+    ctx.settings.env_file = Some(env.to_path_buf());
+    let stack = crate::app::project::directory(&ctx).unwrap_or_default();
+    for (service, key) in [
+        (media::ADAPTER, media::KEY),
+        (STREAM_GUARD, crate::test_support::CONTRACTED_KEY),
+    ] {
+        let at = crate::plugin::key_file(&stack, service);
+        assert!(std::fs::create_dir_all(at.parent().unwrap_or(&at)).is_ok());
+        if keyed || service != STREAM_GUARD {
+            assert!(std::fs::write(&at, key).is_ok());
+        }
+    }
+    let mut register = crate::plugin::Register::empty();
+    for one in media::moved()
+        .into_iter()
+        .chain([crate::test_support::a_stream_guard(minor)])
+    {
+        assert!(register.record(one).is_ok());
+    }
+    assert!(
+        crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()
+    );
+    let manifests: Vec<_> = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .into_iter()
+        .collect();
+    let mut findings = Vec::new();
+    for manifest in &manifests {
+        findings.extend(guarded_keys(&ctx, manifest).run().await);
+    }
+    findings
+}
+
+/// An installed guard is asked over its contract what it refuses, against the keys the media
+/// server lists; one that keeps no key out is asked nothing.
+#[tokio::test]
+async fn the_guarded_keys_check_asks_the_installed_guard_and_the_media_server() {
+    use crate::doctor::Verdict;
+    let refusing = guarded_findings("deferring-guarded-keys", 1, true, &["one"]).await;
+    assert!(
+        matches!(refusing.as_slice(), [one] if matches!(one.verdict, Verdict::Pass { .. })),
+        "{refusing:?}"
+    );
+    let leaving = guarded_findings("deferring-guarded-left", 1, true, &[]).await;
+    assert!(!leaving.is_empty(), "nothing was said of a key left out");
+    for (said, plugin) in [
+        (leaving, None),
+        (
+            guarded_findings("deferring-guarded-older", 0, true, &["one"]).await,
+            Some("lemonfiber plugin update guarding"),
+        ),
+    ] {
+        assert!(
+            said.iter()
+                .all(|one| matches!(&one.verdict, Verdict::Warn(problem)
+                    if problem.code == crate::error::codes::guard::UNREFUSED
+                        && plugin.is_none_or(|word| format!("{problem:?}").contains(word)))),
+            "{said:?}"
+        );
+    }
+    let silent = guarded_findings("deferring-guarded-silent", 1, false, &["one"]).await;
+    assert!(
+        matches!(silent.as_slice(), [one] if matches!(one.verdict, Verdict::Unverified { .. })),
+        "{silent:?}"
+    );
+}
