@@ -93,6 +93,14 @@ fn a_plugin_s_service_can_be_chosen_and_a_stranger_still_cannot() {
     );
 }
 
+/// `service` as it can be chosen, by what people call it.
+fn candidate(service: &str, called: &str) -> super::super::Candidate {
+    super::super::Candidate {
+        service: service.to_owned(),
+        called: called.to_owned(),
+    }
+}
+
 /// What installing a plugin would leave contested is exactly the asks it turns into
 /// contests — not an ask that was already contested before it came, which is not its
 /// doing and is not laid at its door.
@@ -107,6 +115,8 @@ fn what_an_install_leaves_contested_is_only_what_it_turns_into_a_contest() {
             by: "asker".to_owned(),
             capability: "media.serve".to_owned(),
             claimants: vec!["server".to_owned(), "kavita (plugin kavita)".to_owned()],
+            now: Some(candidate("server", "server")),
+            candidates: vec![candidate("kavita", "Komga"), candidate("server", "server")],
         }])
     );
 
