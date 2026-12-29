@@ -92,7 +92,7 @@ fn alert(record: &Record, heard: &Heard) -> Alert {
             "The backup held it waiting to be collected, and it may have been collected since, so \
              its claim collects nothing."
                 .to_owned(),
-            "Mint a new claim for the program, where it still needs a key".to_owned(),
+            Remedy::new("Mint a new claim for the program, where it still needs a key"),
         ),
     };
     let check = format!("{CHECK}{}", record.name);
