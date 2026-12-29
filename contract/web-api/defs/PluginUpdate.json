@@ -40,6 +40,13 @@
         }
       ]
     },
+    "steps": {
+      "description": "Each service whose data the new version may migrate, with whether the update can be\nundone, until when and what that sets aside, or what leads back instead.",
+      "type": "array",
+      "items": {
+        "$ref": "UpdateChange.json"
+      }
+    },
     "stopped": {
       "description": "What stopped the new version before its proofs could be asked, where something\ndid: a write that would not land, a container that would not start, or a record\nthat could not be written. A proof or a check that did not hold is in `install`.",
       "type": [
