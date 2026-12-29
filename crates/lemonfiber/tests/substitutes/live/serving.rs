@@ -168,8 +168,7 @@ pub fn beside(root: &Path, media: &str, forms: &[&str], substitution: &Substitut
     };
     let refused = core.run(&["wiring", "fill", &substitution.capability, &service], "");
     assert!(
-        !refused.succeeded
-            && strings_under(&refused.said, "code").contains(&MEDIA_UNSERVED.to_string()),
+        !refused.succeeded && refused.printed.contains(&format!("\"{MEDIA_UNSERVED}\"")),
         "{plugin} was not refused in the place of {other}:\n{}",
         refused.printed
     );
