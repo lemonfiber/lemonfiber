@@ -69,7 +69,7 @@ impl Released {
                         operations
                             .difference(held)
                             .filter(|operation| {
-                                !LEAVING.contains(&(capability, *major, operation))
+                                !LEAVING.contains(&(capability.as_str(), *major, operation.as_str()))
                             })
                             .map(|operation| format!("{capability} v{major} drops {operation} without a new major")),
                     ),
