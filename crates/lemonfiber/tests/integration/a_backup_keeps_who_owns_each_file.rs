@@ -286,11 +286,8 @@ async fn files_that_come_back_as_somebody_elses_replace_nothing() {
     assert_eq!(machine.aside(), Vec::<String>::new());
 }
 
-/// Every command the refusal of an older format names is run as it stands, and gives the files
-/// back.
-#[cfg(unix)]
 #[tokio::test]
-async fn an_archive_of_an_older_format_is_refused_with_a_way_that_gives_its_files_back() {
+async fn an_archive_of_an_older_format_is_refused_naming_what_made_it_and_changes_nothing() {
     let machine = Machine::laid_out("back-older", false);
     let backups = machine.scratch.path().join("share/lemonfiber/backups");
     assert!(std::fs::create_dir_all(&backups).is_ok());
@@ -324,35 +321,22 @@ async fn an_archive_of_an_older_format_is_refused_with_a_way_that_gives_its_file
         .and_then(flate2::write::GzEncoder::finish);
     assert!(written.is_ok());
 
+    let before = machine.read("config/sonarr/config.xml");
+    assert!(before.is_some());
+
     let refused = machine.asked_back(&archive).await.err();
     let Some(refused) = refused else {
         unreachable!("a format this build cannot read is refused")
     };
 
     assert_eq!(refused.code.to_string(), "RESTORE-3");
-    let commands: Vec<String> = refused
-        .remedies
-        .iter()
-        .filter_map(|way| way.detail.clone())
-        .collect();
-    assert_eq!(commands.len(), 4, "{commands:?}");
-    for command in commands {
-        let ran = std::process::Command::new("sh")
-            .args(["-c", &command])
-            .status();
-        assert!(ran.is_ok_and(|ran| ran.success()), "{command}");
-    }
-    assert_eq!(
-        machine.read("config/sonarr/config.xml").as_deref(),
-        Some("older")
+    assert!(
+        refused
+            .remedies
+            .iter()
+            .any(|way| way.action.contains("lemonfiber 0.19.2")),
+        "{refused:?}"
     );
-    assert_eq!(
-        machine.read("mounts/caddy/site/Caddyfile").as_deref(),
-        Some("older")
-    );
-    let settings = machine.scratch.path().join("cfg/lemonfiber/.env");
-    assert_eq!(
-        std::fs::read_to_string(settings).ok().as_deref(),
-        Some("PUID=1\n")
-    );
+    assert_eq!(machine.read("config/sonarr/config.xml"), before);
+    assert_eq!(machine.aside(), Vec::<String>::new());
 }

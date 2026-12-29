@@ -24,9 +24,6 @@ use crate::ports::docker::{Health, Lifecycle};
 /// The service of the plugin that tells the core what happened.
 const TELLING: &str = "komga-adapter";
 
-/// How often the engine is asked for what the plugin keeps before any of it goes back.
-const TAKING: usize = 2;
-
 /// The renderer's key, minted for another plugin's service.
 const DRAWING: &str = "a-key-minted-for-the-renderer-alone";
 
@@ -275,9 +272,7 @@ async fn an_update_that_cannot_be_put_back_whole_says_which_service_is_without_i
         Lifecycle::Running,
         Health::Healthy,
     ));
-    let engine = Handing::willing();
-    engine.stopping_after(TAKING);
-    ctx.seams.trees = engine;
+    ctx.seams.trees = Handing::unpacking_nothing();
     let ctx = ctx.with_archives(archiving(&Arc::new(FakeArchive::carrying())));
     let register = record_of(&ctx);
     let locked = unrewritable(&register);
