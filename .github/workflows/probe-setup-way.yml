@@ -26,7 +26,7 @@ jobs:
       - name: Format and clippy over the command line
         run: |
           cargo fmt --all --check
-          cargo clippy --all-targets -p lemonfiber --locked --keep-going -- -D warnings
+          cargo clippy --all-targets -p lemonfiber-core -p lemonfiber --locked --keep-going -- -D warnings
       - name: The reference is as generated
         if: "!cancelled()"
         run: |
@@ -35,3 +35,6 @@ jobs:
       - name: The command line's tests
         if: "!cancelled()"
         run: cargo test -p lemonfiber --locked --no-fail-fast
+      - name: How a command is quoted
+        if: "!cancelled()"
+        run: cargo test -p lemonfiber-core --locked --lib shell

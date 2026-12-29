@@ -7,10 +7,19 @@ pub fn posix(word: &str) -> String {
     format!("'{}'", word.replace('\'', r"'\''"))
 }
 
-/// `word` quoted for `PowerShell`.
+/// `word` quoted for `PowerShell`, which reads each curly single quote as a straight one.
 #[must_use]
 pub fn powershell(word: &str) -> String {
-    format!("'{}'", word.replace('\'', "''"))
+    let quotes = ['\'', '\u{2018}', '\u{2019}', '\u{201a}', '\u{201b}'];
+    let mut held = String::from('\'');
+    for letter in word.chars() {
+        if quotes.contains(&letter) {
+            held.push(letter);
+        }
+        held.push(letter);
+    }
+    held.push('\'');
+    held
 }
 
 #[cfg(test)]

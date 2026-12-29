@@ -279,3 +279,17 @@ async fn a_run_that_goes_on_is_named_by_the_stop_that_was_to_stop_its_service() 
         assert_eq!(stops, expected, "{action:?} of {forms:?}");
     }
 }
+
+/// A run whose container has ended is named by no stop.
+#[tokio::test]
+async fn a_run_that_has_ended_is_named_by_no_stop() {
+    let scratch = Scratch::new("ended");
+    let (mut ctx, _) = holding(&scratch, "@daily", true, spoke(""));
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["configarr"], Lifecycle::Exited, Health::None).running_once(),
+    );
+
+    let going = still_going(&ctx, &[], &Action::Down, &[]).await;
+
+    assert!(going.is_empty(), "{going:?}");
+}

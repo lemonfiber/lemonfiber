@@ -298,16 +298,11 @@ fn quoting(said: &str, powershell: bool) -> String {
     if !said.chars().any(read) {
         return format!("\"{said}\"");
     }
-    let mut held = String::from('\'');
-    for letter in said.chars() {
-        match letter {
-            '\'' if !powershell => held.push_str(r"'\''"),
-            '\'' | '\u{2018}'..='\u{201b}' if powershell => held.extend([letter, letter]),
-            _ => held.push(letter),
-        }
+    if powershell {
+        lemonfiber_core::shell::powershell(said)
+    } else {
+        lemonfiber_core::shell::posix(said)
     }
-    held.push('\'');
-    held
 }
 
 /// What the change leaves with nothing filling it, said before it is agreed to.
