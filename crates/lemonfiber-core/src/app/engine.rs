@@ -132,11 +132,8 @@ pub(crate) fn before(ctx: &Ctx, action: &Action, addressed: &[String]) -> Result
 
 /// What of `project` a start leaves unrendered; nothing for any other action.
 fn unrendered(action: &Action, project: &crate::project::Project) -> Vec<String> {
-    if starts(action) {
-        super::project::unrendered(project)
-    } else {
-        Vec::new()
-    }
+    let coming = starts(action).then_some(project);
+    coming.map(super::project::unrendered).unwrap_or_default()
 }
 
 /// Whether this action brings services up, whichever way it was addressed.

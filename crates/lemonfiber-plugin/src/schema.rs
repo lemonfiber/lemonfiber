@@ -233,8 +233,7 @@ pub struct Service {
     /// How much must be free, in MiB, on each disk it keeps its files on for it to start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub needs_free_mib: Option<u32>,
-    /// The port it answers on inside the stack's network, where lemonfiber and the
-    /// services that ask reach it. Required where `speaks` is.
+    /// The port it answers on inside the stack's network. Required where `speaks` is.
     #[serde(default)]
     pub listens: Option<u16>,
     /// The port inside its container it speaks its contracts on, where that is not

@@ -36,6 +36,7 @@ mod proved;
 mod publishing;
 mod reached;
 mod spelling;
+mod upstream;
 
 pub use answering::answering;
 use asking::asks;
@@ -122,8 +123,7 @@ pub struct Placed {
     /// The service of the same plugin it stands in front of, as an adapter.
     #[serde(default)]
     pub fronts: Option<String>,
-    /// Each field of the `upstream.json` lemonfiber writes for it as an adapter, to the
-    /// id of the plugin's secret that field holds.
+    /// Each field of its `upstream.json` as an adapter, to the id of the secret it holds.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub upstream: BTreeMap<String, String>,
     /// The API it answers the stack's other services in, where it names one.
@@ -150,8 +150,7 @@ pub struct Placed {
     /// The memory it expects to need, in MiB, where its manifest declares it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_mib: Option<u32>,
-    /// How much must be free, in MiB, on each disk it keeps its files on for it to start,
-    /// where its manifest declares it.
+    /// What must be free, in MiB, on each disk it keeps its files on, where declared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub needs_free_mib: Option<u32>,
     /// The digest of the starting files kept for its run proofs, where it has any.
@@ -267,22 +266,6 @@ impl Placed {
         } else {
             &self.name
         }
-    }
-
-    /// Each field of the `upstream.json` lemonfiber writes for it, to the setting of the
-    /// secret of `plugin` that field holds.
-    #[must_use]
-    pub fn upstream_held(&self, plugin: &str) -> BTreeMap<String, String> {
-        self.upstream
-            .iter()
-            .map(|(field, secret)| (field.clone(), crate::settings::named(plugin, secret)))
-            .collect()
-    }
-
-    /// The settings of the secrets of `plugin` lemonfiber writes into its `upstream.json`.
-    #[must_use]
-    pub fn upstream_settings(&self, plugin: &str) -> Vec<String> {
-        self.upstream_held(plugin).into_values().collect()
     }
 }
 
