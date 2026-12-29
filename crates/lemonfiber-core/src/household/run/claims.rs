@@ -84,13 +84,23 @@ pub(crate) fn entry(
     offer: Option<&Offer>,
     now: Instant,
 ) -> MemberEntry {
+    let stand = judged.stands.get(&account.id).copied();
+    let out = offer.filter(|_| !matches!(stand, Some(Stand::Theirs(_))));
+    let invited_at = out.map(|offer| offer.offered);
+    let taken_out = Some(account.taken_out);
+    if let Some(host) = &judged.outside {
+        return MemberEntry {
+            own_account: Some(host.clone()),
+            accepted: Some(matches!(stand, Some(Stand::Theirs(_)))),
+            invited_at,
+            taken_out,
+            ..MemberEntry::default()
+        };
+    }
     let nothing = Access::default();
     let access = judged.held.of(&account.id).unwrap_or(&nothing);
-    let stand = judged.stands.get(&account.id).copied();
     let passwordless = judged.passwordless.contains(&account.id);
-    let stands = stand.unwrap_or(Stand::Unsure);
-    let told = match stands {
-        _ if judged.outside.is_some() => shared(stands, judged, offer, now),
+    let told = match stand.unwrap_or(Stand::Unsure) {
         _ if passwordless => open(None),
         Stand::Open => open(counting(access)),
         Stand::Out => invited(offer, now),
@@ -99,7 +109,6 @@ pub(crate) fn entry(
         Stand::Unsure | Stand::Pending | Stand::Theirs(Some(_)) => not_known(None),
         Stand::Theirs(None) => unrecorded(account, access, now),
     };
-    let out = offer.filter(|_| !matches!(stand, Some(Stand::Theirs(_))));
     MemberEntry {
         way_in: Some(told.way),
         way_said: Some(told.said),
@@ -112,13 +121,13 @@ pub(crate) fn entry(
             },
         }),
         code_used: access.code_used,
-        invited_at: out.map(|offer| offer.offered),
-        link_until: out
-            .filter(|_| judged.outside.is_none())
-            .map(|offer| offer.lapses),
+        invited_at,
+        link_until: out.map(|offer| offer.lapses),
         tried_at: told.tried_at,
         locked: None,
-        taken_out: Some(account.taken_out),
+        own_account: None,
+        accepted: None,
+        taken_out,
     }
 }
 
@@ -199,22 +208,6 @@ fn open(tried: Option<Tried>) -> Told {
         tried_at: tried.map(|tried| tried.at),
         ..Told::plain(WayIn::Open, said)
     }
-}
-
-/// What is said of an account a service outside the stack holds, which stands as `stand`.
-fn shared(stand: Stand, judged: &Judged, offer: Option<&Offer>, now: Instant) -> Told {
-    let host = judged.outside.as_deref().unwrap_or_default();
-    if matches!(stand, Stand::Theirs(_)) {
-        let said = format!("gets in with the account they have at {host}");
-        return Told::plain(WayIn::Password, said);
-    }
-    let stands = match offer {
-        Some(offer) if offer.lapses > now => "; the invitation is good still",
-        Some(_) => "; the invitation ran out",
-        None => "; lemonfiber did not invite them",
-    };
-    let said = format!("not accepted yet with their account at {host}{stands}");
-    Told::plain(WayIn::Invited, said)
 }
 
 fn invited(offer: Option<&Offer>, now: Instant) -> Told {

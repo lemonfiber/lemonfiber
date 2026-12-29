@@ -2,7 +2,6 @@ use std::collections::BTreeSet;
 
 use super::super::Fillers;
 use super::shipped;
-use crate::origin::Origin;
 use crate::test_support::guards::both_installed;
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;

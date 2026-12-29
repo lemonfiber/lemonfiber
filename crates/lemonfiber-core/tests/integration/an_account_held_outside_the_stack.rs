@@ -4,7 +4,7 @@
 use lemonfiber_core::app::{Allowance, Command, Inviting, Outcome};
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::{
-    HouseholdMember, HouseholdRemoval, Invitation, InvitationStanding, MemberStanding, WayIn,
+    HouseholdMember, HouseholdRemoval, Invitation, InvitationStanding, MemberStanding,
 };
 use lemonfiber_core::ports::docker::Lifecycle;
 use lemonfiber_core::ports::service::{Member, TakenOut};
@@ -433,16 +433,17 @@ async fn the_household_says_who_accepted() {
     let bo = listed(&home, "bo").await;
     let cy = listed(&another, "cy").await;
 
-    for (member, way, words) in [
-        (&ana, WayIn::Invited, "is good still"),
-        (&bo, WayIn::Password, "with the account they have at"),
-        (&cy, WayIn::Invited, "did not invite them"),
-    ] {
-        assert_eq!(member.entry.way_in, Some(way), "{member:?}");
-        let said = member.entry.way_said.clone().unwrap_or_default();
-        assert!(said.contains(words) && said.contains(HOST), "{said}");
+    for (member, accepted, invited) in
+        [(&ana, false, true), (&bo, true, false), (&cy, false, false)]
+    {
+        let entry = &member.entry;
+        assert_eq!(entry.own_account.as_deref(), Some(HOST), "{member:?}");
+        assert_eq!(entry.accepted, Some(accepted), "{member:?}");
+        assert_eq!(entry.invited_at.is_some(), invited, "{member:?}");
+        assert_eq!(entry.taken_out, Some(TakenOut::NotKnown));
+        assert!(entry.way_in.is_none() && entry.way_said.is_none());
+        assert!(entry.link_until.is_none() && entry.chosen.is_none());
     }
-    assert!(ana.entry.invited_at.is_some() && ana.entry.link_until.is_none());
     assert_eq!(bo.standing, MemberStanding::Active);
     assert!(home.asked("withdraw").is_empty() && another.asked("withdraw").is_empty());
     assert!(media::asked(&home.http.requests(), "passwords_changed").is_empty());

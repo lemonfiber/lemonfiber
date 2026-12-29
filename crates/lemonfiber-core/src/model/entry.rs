@@ -167,7 +167,8 @@ pub struct MemberLocked {
 /// How one member gets in, as only the operator is told it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct MemberEntry {
-    /// How they get in. Absent in a member's own reading.
+    /// How they get in. Absent in a member's own reading, and with all that goes with it where
+    /// their account is held outside the stack.
     pub way_in: Option<WayIn>,
     /// The same in words every surface can show, holding no moment: each is in its own field.
     pub way_said: Option<String>,
@@ -183,6 +184,11 @@ pub struct MemberEntry {
     pub tried_at: Option<Instant>,
     /// The lock on their account, where it is locked or was left off.
     pub locked: Option<MemberLocked>,
+    /// The host outside the stack that holds their account, where one does.
+    pub own_account: Option<String>,
+    /// Whether they accepted what was shared with that account. Absent where the stack's own
+    /// media server holds it.
+    pub accepted: Option<bool>,
     /// What taking them out of the household does to their account where it is held. Absent in
     /// a member's own reading.
     pub taken_out: Option<TakenOut>,

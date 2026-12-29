@@ -80,6 +80,16 @@ pub(super) fn would_not_reset(name: &str, administers: bool) -> Problem {
     )
 }
 
+/// What is said of the keys made for somebody, `revoked` or not.
+pub(super) const fn of_keys(revoked: bool) -> &'static str {
+    if revoked {
+        "Every key made for them is revoked."
+    } else {
+        "The keys made for them could not be revoked, so a program that holds one still gets in. \
+         Do this again."
+    }
+}
+
 /// What became of the sessions a lost device's person had at lemonfiber.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Here {
