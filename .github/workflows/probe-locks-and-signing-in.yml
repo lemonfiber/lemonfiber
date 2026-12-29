@@ -1,0 +1,35 @@
+name: probe-locks-and-signing-in
+# Writes the contract files anew, then clippy over every target and every test, on the branch that asks.
+on:
+  push:
+    branches: [probe/locks-and-signing-in]
+permissions:
+  contents: read
+concurrency:
+  group: probe-locks-and-signing-in
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: clippy and contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Check
+        if: always()
+        run: cargo check --all-targets --workspace --keep-going
+      - name: Clippy
+        if: always()
+        run: cargo clippy --all-targets --workspace --keep-going -- -D warnings
