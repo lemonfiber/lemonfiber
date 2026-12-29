@@ -138,7 +138,7 @@ fn outstanding(state: State) -> Option<(String, Remedy)> {
 
 /// Why what fills `capability` at `major` was not asked while it runs, and what to do about
 /// it; nothing where nothing fills it over the contract, or what does is not running.
-async fn unasked(ctx: &Ctx, capability: &str, major: u32) -> Option<(String, Remedy)> {
+pub(super) async fn unasked(ctx: &Ctx, capability: &str, major: u32) -> Option<(String, Remedy)> {
     let (_, _, fillers) = super::managed(ctx)?;
     let (filler, _) = fillers.filling(capability)?;
     let running = Containers::read(ctx).await.living().contains(&filler.id);
