@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::erasing::Erasing;
 use lemonfiber_fixtures::pulled::Pulled;
+use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::{spoke, Recording, Reporting, SeedFs};
 use lemonfiber_fixtures::walking::Walking;
 use lemonfiber_ports::docker::{Health, Lifecycle};
@@ -20,6 +21,7 @@ use lemonfiber_ports::occupancy::Occupant;
 
 use super::uninstall;
 use crate::app::{Ctx, Removing};
+use crate::config::paths::Paths;
 use crate::config::Settings;
 use crate::ports::filesystem::{Eraser, FsKind, StorageFacts};
 use crate::ports::Runner;
@@ -42,12 +44,21 @@ fn curator_image() -> &'static str {
     &PINNED
 }
 
+/// Where this test's machine keeps lemonfiber's files: its configuration in a directory of the
+/// test's own, since the locks a removal takes are real files.
+fn layout() -> Paths {
+    Paths::rooted(
+        Scratch::of_this_test().path(),
+        std::path::Path::new("/data"),
+    )
+}
+
 /// Settings naming a project, a layout and a data location — the three a survey
 /// reads before it asks anything.
 fn settings() -> Settings {
     Settings {
         project: "lemonfiber".to_owned(),
-        env_file: Some(PathBuf::from("/cfg/lemonfiber/.env")),
+        env_file: Some(layout().env_file()),
         stack_dir: Some(PathBuf::from("/data/lemonfiber/stack")),
         data_root: Some(PathBuf::from(ROOT)),
         ..Settings::default()
@@ -108,7 +119,15 @@ fn a_machine() -> Ctx {
 /// archive would be testing the refusal rather than the removal. The refusal has a test
 /// of its own, which is the machine without this.
 fn kept(ctx: Ctx) -> Ctx {
-    crate::app::fixtures::keeping(ctx, &Arc::new(crate::app::fixtures::FakeArchive::roomy()))
+    keeping(ctx, &Arc::new(crate::app::fixtures::FakeArchive::roomy()))
+}
+
+/// The same machine, keeping its archives through `vault`.
+fn keeping(ctx: Ctx, vault: &Arc<crate::app::fixtures::FakeArchive>) -> Ctx {
+    ctx.with_archives(crate::archive::Archiving {
+        paths: layout(),
+        vault: Arc::clone(vault) as Arc<dyn crate::archive::Vault>,
+    })
 }
 
 /// The same machine, with its services in a given state.
@@ -116,6 +135,7 @@ fn running(lifecycle: Lifecycle, health: Health) -> Ctx {
     a_context()
         .settings(settings())
         .engine(Arc::new(Reporting::holding(&["sonarr"], lifecycle, health)))
+        .holding(Scratch::of_this_test())
         .build()
         .with_filesystem(a_filesystem())
         .with_images(Pulled::holding(Vec::new()))

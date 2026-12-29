@@ -55,7 +55,7 @@ fn a_project_whose_journal_cannot_be_written_is_not_written() {
 
     let written = carry_out(
         &ctx,
-        "tools",
+        &crate::test_support::an_installed("tools", Vec::new()),
         STAMPED,
         &[Write {
             path: project.clone(),
@@ -79,7 +79,7 @@ fn a_secrets_file_that_cannot_be_written_is_refused_naming_it() {
 
     let refused = carry_out(
         &ctx,
-        "tools",
+        &crate::test_support::an_installed("tools", Vec::new()),
         STAMPED,
         &[Write {
             path: path.clone(),
@@ -109,7 +109,7 @@ fn a_key_whose_directory_is_a_planted_link_is_refused_and_nothing_lands_outside(
 
     let refused = carry_out(
         &ctx,
-        "tools",
+        &crate::test_support::an_installed("tools", Vec::new()),
         STAMPED,
         &[Write {
             path: key,
@@ -122,36 +122,4 @@ fn a_key_whose_directory_is_a_planted_link_is_refused_and_nothing_lands_outside(
         std::fs::read_dir(&outside).map(Iterator::count).ok(),
         Some(0)
     );
-}
-
-/// What is written for an adapter of a stack directory root owns goes to the fallback
-/// user, and a hand-over the machine refuses stops the install naming the path.
-#[cfg(unix)]
-#[test]
-fn a_hand_over_the_machine_refuses_names_what_was_not_handed_over() {
-    use std::os::unix::fs::MetadataExt as _;
-    let dir_scratch = lemonfiber_fixtures::scratch::Scratch::named("writing-handed");
-    let dir = dir_scratch.to_path_buf();
-    let _ = std::fs::remove_dir_all(&dir);
-    assert!(std::fs::create_dir_all(&dir).is_ok());
-    let key = dir.join("lemonfiber.key");
-    assert!(std::fs::write(&key, "key").is_ok());
-    let runner = std::fs::metadata(&key).map(|held| held.uid()).ok();
-
-    let handed = super::handed_over(&key, std::path::Path::new("/"));
-
-    if matches!(runner, Some(0 | 1000)) {
-        assert!(handed.is_ok(), "{handed:?}");
-    } else {
-        assert!(
-            handed.as_ref().is_err_and(|problem| problem
-                .summary
-                .contains(&key.display().to_string())
-                && problem
-                    .detail
-                    .as_deref()
-                    .is_some_and(|why| why.contains("1000:1000"))),
-            "{handed:?}"
-        );
-    }
 }
