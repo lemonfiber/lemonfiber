@@ -18,6 +18,9 @@ use crate::ports::service::{
     CredentialTaken, CrossSeedIndexer, CrossSeedPass, IndexerAnswered, IndexerCredential,
 };
 
+mod testing;
+mod waiting;
+
 /// The service the cross-seed tool runs as.
 const TOOL: &str = "cross-seed";
 
@@ -51,13 +54,14 @@ fn matched(decision: &Value) -> Value {
     json!([{ "item": "Sintel", "matches": [{ "tracker": "tracker", "decision": decision }] }])
 }
 
-/// A matched item searched again, its link the file `inode` against a source of `1`.
-fn proved(inode: u64) -> Value {
-    json!({
-        "item": "Sintel", "indexer": "tracker",
-        "source": { "path": "/data/torrents/Sintel.mkv", "device": 1, "inode": 1 },
-        "link": { "path": "/data/cross-seed/Sintel.mkv", "device": 1, "inode": inode },
-    })
+/// An item the client holds, matched on an indexer.
+fn found() -> Value {
+    json!({ "state": "matched", "item": "Sintel", "indexer": "tracker", "directory": TORRENTS })
+}
+
+/// What a tool tested with a file answers, `left` still in the client.
+fn file_matched(left: &Value) -> Value {
+    json!({ "matched": { "state": "matched" }, "left": left })
 }
 
 /// Where the tool answers where it links and searches.
@@ -69,12 +73,15 @@ const SEARCH: &str = "/lemonfiber/torrent.crossseed/v1/search";
 /// Where the tool answers its credentials.
 const CREDENTIALS: &str = "/lemonfiber/torrent.crossseed/v1/credentials";
 
-/// Where the tool searches a matched item again.
-const PROVED: &str = "/lemonfiber/torrent.crossseed/v1/proved";
+/// Where the tool searches for an item the client holds.
+const TEST_MATCH: &str = "/lemonfiber/torrent.crossseed/v1/test_match";
 
-/// What a tool answering every operation answers, its client's credential `client`, and a
-/// matched item searched again whose link is the file `inode`.
-fn routes(client: &Value, inode: u64) -> Vec<(&'static str, Answer)> {
+/// Where the tool is tested with a file.
+const TEST_FILE: &str = "/lemonfiber/torrent.crossseed/v1/test_file";
+
+/// What a tool answering every operation answers, its client's credential `client`, an item
+/// the client holds matched.
+fn routes(client: &Value) -> Vec<(&'static str, Answer)> {
     let added =
         json!({ "state": "added", "link": "/data/cross-seed/Sintel.mkv", "kind": "hardlink" });
     vec![
@@ -90,20 +97,30 @@ fn routes(client: &Value, inode: u64) -> Vec<(&'static str, Answer)> {
             answered(&matched(&added)),
         ),
         (CREDENTIALS, answered(&credentials(client))),
-        (PROVED, answered(&proved(inode))),
+        (TEST_MATCH, answered(&found())),
+        (TEST_FILE, answered(&file_matched(&Value::Null))),
     ]
 }
 
-/// A tool answering every operation, its client's credential `client`, and a matched item
-/// searched again whose link is the file `inode`.
-fn tool(client: &Value, inode: u64) -> Arc<Fake> {
-    Fake::by_path(routes(client, inode))
+/// A tool answering every operation, its client's credential `client`.
+fn tool(client: &Value) -> Arc<Fake> {
+    Fake::by_path(routes(client))
+}
+
+/// A tool whose client holds nothing, testing with a file answering `answer`.
+fn empty(answer: Answer) -> Arc<Fake> {
+    let mut answering = vec![
+        (TEST_MATCH, answered(&json!({ "state": "nothing-held" }))),
+        (TEST_FILE, answer),
+    ];
+    answering.extend(routes(&accepted()));
+    Fake::by_path(answering)
 }
 
 /// A tool whose credential is taken, its operation at `path` answering `answer`.
 fn tool_but(path: &'static str, answer: Answer) -> Arc<Fake> {
     let mut answering = vec![(path, answer)];
-    answering.extend(routes(&accepted(), 1));
+    answering.extend(routes(&accepted()));
     Fake::by_path(answering)
 }
 
@@ -156,7 +173,7 @@ async fn a_stack_nothing_cross_seeds_for_is_refused_as_not_run() {
 #[tokio::test]
 async fn a_tool_never_proved_reads_unproven_however_well_its_pass_went() {
     let project = Scratch::new("cross-seed-never-proved");
-    let ctx = machine(&project, tool(&accepted(), 2));
+    let ctx = machine(&project, tool(&accepted()));
 
     let report = asked(&ctx, CrossSeedAction::Show)
         .await
@@ -173,47 +190,43 @@ async fn a_tool_never_proved_reads_unproven_however_well_its_pass_went() {
         .is_some_and(|pass| pass.ended == Some(Instant::from_seconds(2_000))));
 }
 
-#[tokio::test]
-async fn a_link_that_is_its_source_proves_the_wiring_and_reads_seeding() {
-    let project = Scratch::new("cross-seed-proved");
-    let ctx = machine(&project, tool(&accepted(), 1));
-
-    let report = asked(&ctx, CrossSeedAction::Prove)
+/// The report proving `ctx`'s wiring answers.
+async fn proved(ctx: &Ctx) -> CrossSeedReport {
+    asked(ctx, CrossSeedAction::Prove)
         .await
-        .unwrap_or_else(|code| unreachable!("refused with {code}"));
+        .unwrap_or_else(|code| unreachable!("refused with {code}"))
+}
 
-    assert_eq!(report.proof.state, ProofState::Working);
-    assert_eq!(report.proof.checked, Some(ctx.seconds()));
-    assert_eq!(report.state, CrossSeedState::Seeding);
+/// Why the wiring of `ctx` is not proved.
+async fn unproved(ctx: &Ctx) -> (ProofState, String) {
+    let proof = proved(ctx).await.proof;
+    (proof.state, proof.why.unwrap_or_default())
 }
 
 #[tokio::test]
-async fn a_link_that_is_another_file_leaves_the_wiring_unproven() {
-    let project = Scratch::new("cross-seed-unlinked");
-    let ctx = machine(&project, tool(&accepted(), 2));
+async fn a_test_another_run_is_in_the_middle_of_is_left_to_it() {
+    let project = Scratch::new("cross-seed-held");
+    let ctx = machine(&project, tool(&accepted()));
+    let record =
+        crate::app::targets::beside_env(&ctx, crate::config::paths::CROSS_SEED).unwrap_or_default();
+    let held = crate::config::held::Hold::tried(&crate::config::held::beside(&record));
+    assert!(held.is_some());
 
-    let report = asked(&ctx, CrossSeedAction::Prove)
-        .await
-        .unwrap_or_else(|code| unreachable!("refused with {code}"));
-
-    assert_eq!(report.proof.state, ProofState::Unproven);
-    assert_eq!(
-        report.proof.why.as_deref(),
-        Some("the link /data/cross-seed/Sintel.mkv is not the file /data/torrents/Sintel.mkv it seeds from")
-    );
-    assert_eq!(report.state, CrossSeedState::Unproven);
+    assert_eq!(proved(&ctx).await.proof.state, ProofState::Unproven);
+    drop(held);
+    assert_eq!(proved(&ctx).await.proof.state, ProofState::Working);
 }
 
 #[tokio::test]
 async fn a_refused_client_halts_searches_until_a_proof_sees_it_taken() {
     let project = Scratch::new("cross-seed-halted");
-    let refusing = machine(&project, tool(&refused(), 1));
+    let refusing = machine(&project, tool(&refused()));
     assert_eq!(
         asked(&refusing, CrossSeedAction::Search).await,
         Err(xseed::HALTED)
     );
 
-    let taking = refusing.with_http(tool(&accepted(), 1));
+    let taking = refusing.with_http(tool(&accepted()));
     let report = asked(&taking, CrossSeedAction::Show)
         .await
         .unwrap_or_else(|code| unreachable!("refused with {code}"));
@@ -241,7 +254,7 @@ async fn a_search_is_refused_where_the_links_and_the_data_are_on_two_filesystems
         TOOL,
         "torrent.crossseed",
         &[(LIBRARY, "/data"), ("/mnt/links", LINKS)],
-        tool(&accepted(), 1),
+        tool(&accepted()),
     )
     .with_filesystem(Arc::new(Probing {
         points: vec![
@@ -269,7 +282,7 @@ async fn a_search_is_refused_where_the_links_and_the_data_are_on_two_filesystems
 #[tokio::test]
 async fn a_search_on_one_filesystem_starts_a_pass() {
     let project = Scratch::new("cross-seed-one-filesystem");
-    let ctx = machine(&project, tool(&accepted(), 1));
+    let ctx = machine(&project, tool(&accepted()));
 
     let report = asked(&ctx, CrossSeedAction::Search)
         .await
@@ -281,7 +294,7 @@ async fn a_search_on_one_filesystem_starts_a_pass() {
 #[tokio::test]
 async fn a_rehearsed_search_asks_a_pass_that_adds_nothing_even_while_halted() {
     let project = Scratch::new("cross-seed-rehearsed");
-    let mut ctx = machine(&project, tool(&refused(), 1));
+    let mut ctx = machine(&project, tool(&refused()));
     ctx.dry_run = true;
 
     let report = asked(&ctx, CrossSeedAction::Search)
@@ -295,7 +308,7 @@ async fn a_rehearsed_search_asks_a_pass_that_adds_nothing_even_while_halted() {
 #[tokio::test]
 async fn a_tool_that_cannot_be_asked_starts_no_pass_halts_additions_and_proves_unknown() {
     let project = Scratch::new("cross-seed-unasked");
-    let ctx = machine(&project, tool(&accepted(), 1));
+    let ctx = machine(&project, tool(&accepted()));
     unkeyed(&ctx, TOOL);
 
     let searched = asked(&ctx, CrossSeedAction::Search)
@@ -360,7 +373,7 @@ async fn a_search_is_refused_where_the_links_or_a_source_cannot_be_placed() {
         ),
         (
             "cross-seed-filesystem-untold",
-            tool(&accepted(), 1),
+            tool(&accepted()),
             untold,
             "could not be told",
         ),
@@ -392,7 +405,7 @@ async fn a_search_is_refused_where_the_links_or_a_source_cannot_be_placed() {
 #[tokio::test]
 async fn mounts_that_cannot_be_read_are_said_rather_than_linked_across() {
     let project = Scratch::new("cross-seed-mounts");
-    let ctx = machine(&project, tool(&accepted(), 1));
+    let ctx = machine(&project, tool(&accepted()));
     let (_, _, fillers) =
         crate::seed::run::read_managed(&ctx).unwrap_or_else(|problem| unreachable!("{problem:?}"));
     let (filler, _) = fillers
@@ -480,13 +493,6 @@ async fn every_way_the_proof_falls_short_is_kept_with_why() {
             answered(&refused_indexer),
             ProofState::Unproven,
             "the indexer tracker refuses its credential: banned",
-        ),
-        (PROVED, down(), ProofState::Unknown, ""),
-        (
-            PROVED,
-            answered(&Value::Null),
-            ProofState::Unproven,
-            "it has matched no item yet",
         ),
     ]
     .into_iter()

@@ -210,20 +210,22 @@ pub enum AnnounceDecision {
     Unparsed,
 }
 
-/// The most recent real line a filter matched.
+/// What the filter a watcher tests an announce line with is named: no filter of the
+/// operator's.
+pub const TEST_FILTER: &str = "lemonfiber test";
+
+/// A known announce line of a tracker, run through a filter of the test's own.
 #[derive(
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
 )]
 #[serde(deny_unknown_fields)]
-pub struct AnnounceLastMatched {
+pub struct AnnounceTested {
     /// The line.
     pub line: String,
-    /// The tracker it was announced on.
-    pub tracker: String,
-    /// The filter that matched it.
+    /// The test's own filter, which wants the release the line names.
     pub filter: String,
-    /// When.
-    pub at: Instant,
+    /// The decision the watcher made of it.
+    pub decision: AnnounceDecision,
 }
 
 /// An announce watcher, asked over `release.announce`.
@@ -279,12 +281,14 @@ pub trait Announcing: Send + Sync {
     /// without grabbing it.
     async fn replay(&self, replayed: &AnnounceReplay) -> Result<AnnounceDecision, Failure>;
 
-    /// The most recent real line a filter matched, or none.
+    /// A known announce line of `tracker` run through a filter of the test's own, grabbing
+    /// nothing, or none where the watcher knows no line of that tracker.
     ///
     /// # Errors
     ///
-    /// Returns [`Failure`] where it is unreachable or answers unreadably.
-    async fn last_matched(&self) -> Result<Option<AnnounceLastMatched>, Failure>;
+    /// Returns [`Failure`] where it is unreachable, refuses, or cannot decide a line
+    /// without grabbing it.
+    async fn test_line(&self, tracker: &str) -> Result<Option<AnnounceTested>, Failure>;
 
     /// Deliver to the destinations `given` names, and no other.
     ///

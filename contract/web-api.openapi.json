@@ -7530,6 +7530,21 @@
         ],
         "type": "object"
       },
+      "Forgetting": {
+        "description": "Whether the viewing history kept per member was deleted.",
+        "oneOf": [
+          {
+            "const": "unconfirmed",
+            "description": "Nothing was deleted: it was not agreed to, or this was a rehearsal.",
+            "type": "string"
+          },
+          {
+            "const": "done",
+            "description": "It was deleted, for good; each day's totals stay.",
+            "type": "string"
+          }
+        ]
+      },
       "FormReport": {
         "description": "One form the stack declares, as a listing shows it.\n\nThe manifest's own words rather than lemonfiber's: forms come from the stack, so a\nstack of somebody's own names and describes them however it likes, and a listing that\nparaphrased would be describing a different stack from the one being run.",
         "properties": {
@@ -8827,6 +8842,26 @@
           "available",
           "findings",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "HistoryForgetting": {
+        "description": "What deleting the viewing history kept per member came to, naming no member and no title.",
+        "properties": {
+          "plays": {
+            "description": "How many plays kept per member went, or would go.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/Forgetting",
+            "description": "Whether it was deleted."
+          }
+        },
+        "required": [
+          "state",
+          "plays"
         ],
         "type": "object"
       },
@@ -15377,6 +15412,17 @@
             },
             "type": "array"
           },
+          "forgetting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryForgetting"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What deleting the viewing history kept per member came to; absent where that was not\nasked."
+          },
           "hosted": {
             "description": "Whether this machine runs the recorder.",
             "type": "boolean"
@@ -15403,7 +15449,7 @@
             "description": "Whether the record is proved against the media server."
           },
           "rehearsed": {
-            "description": "Whether this was a rehearsal: a backfill asked for asks nothing.",
+            "description": "Whether this was a rehearsal: a backfill asked for asks nothing, and nothing is\ndeleted.",
             "type": "boolean"
           },
           "stale": {
@@ -40285,6 +40331,58 @@
             "application/json": {
               "schema": {
                 "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/playback-stats-forget": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "confirm": {
+                    "default": false,
+                    "description": "Whether a cost the action would incur was agreed to in advance.",
+                    "type": "boolean"
+                  }
+                },
                 "type": "object"
               }
             }

@@ -52,8 +52,17 @@ pub(super) fn bare(
         .with_http(http)
 }
 
+/// `capability`'s first major at the newest minor this build publishes, as a service declares it.
+fn newest(capability: &str) -> String {
+    let minor = lemonfiber_contract::capabilities::all()
+        .iter()
+        .find(|one| one.name == capability && one.major == 1)
+        .map_or(0, lemonfiber_contract::Capability::highest_minor);
+    format!("{capability}@1.{minor}")
+}
+
 /// The same, with `service` installed as a plugin of its own name, keyed and chosen to fill
-/// `capability`.
+/// `capability`, declaring its newest minor.
 pub(super) fn installed(
     project: &std::path::Path,
     service: &str,
@@ -61,6 +70,25 @@ pub(super) fn installed(
     mounts: &[(&str, &str)],
     http: Arc<Fake>,
 ) -> Ctx {
+    declaring(
+        project,
+        service,
+        (capability, &newest(capability)),
+        mounts,
+        http,
+    )
+}
+
+/// The same, its plugin declaring the contract of the capability it fills as the second of
+/// `fills` says.
+pub(super) fn declaring(
+    project: &std::path::Path,
+    service: &str,
+    fills: (&str, &str),
+    mounts: &[(&str, &str)],
+    http: Arc<Fake>,
+) -> Ctx {
+    let (capability, speaks) = fills;
     let ctx = bare(project, service, mounts, http);
     let stack =
         project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref()).unwrap_or_default();
@@ -74,9 +102,11 @@ pub(super) fn installed(
     );
     let kept_at = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
     let mut register = crate::plugin::Register::empty();
-    let _ = register.record(crate::test_support::contracted(
-        service, service, capability,
-    ));
+    let mut plugin = crate::test_support::contracted(service, service, capability);
+    for placed in &mut plugin.services {
+        placed.speaks = vec![speaks.to_owned()];
+    }
+    let _ = register.record(plugin);
     let _ = crate::app::record::keep(kept_at.as_deref(), &register);
     ctx
 }

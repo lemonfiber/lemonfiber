@@ -4,7 +4,6 @@
 
 use lemonfiber_contract::capabilities::release::announce;
 use lemonfiber_contract::capabilities::torrent::crossseed;
-use lemonfiber_contract::wire;
 use lemonfiber_core::ports::http::{Request, Response};
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::upstream::Upstream;
@@ -67,9 +66,9 @@ async fn answered(request: &Request) -> Response {
     let body = request.body.as_deref().unwrap_or_default().as_bytes();
     let seeding = adapted::operation(request, crossseed::CAPABILITY, crossseed::MAJOR);
     let announcing = adapted::operation(request, announce::CAPABILITY, announce::MAJOR);
-    adapted::responded(match (seeding, announcing) {
-        (Some(operation), _) => crossseed::dispatch(&upstream, operation, body).await,
-        (None, Some(operation)) => announce::dispatch(&upstream, operation, body).await,
-        (None, None) => Err(wire::Refusal::unknown_operation(&request.url)),
+    adapted::responded(if let Some(operation) = seeding {
+        crossseed::dispatch(&upstream, operation, body).await
+    } else {
+        announce::dispatch(&upstream, announcing.unwrap_or(&request.url), body).await
     })
 }
