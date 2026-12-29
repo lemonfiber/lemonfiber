@@ -16,6 +16,7 @@ use crate::instant::Instant;
 use crate::ports::service::{ClaimedAt, Member, PasswordsChanged};
 
 pub(crate) mod judging;
+pub(crate) mod trying;
 
 /// Every account something is recorded of.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,13 +86,16 @@ impl From<ClaimedAt> for Way {
 }
 
 /// One try of the doctor's to sign in to an account without a password.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Tried {
     /// When.
     pub at: Instant,
     /// What it came to.
     pub answered: Answered,
+    /// Why it told nothing, where it did not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub because: Option<String>,
     /// The last sign-in the media server named before the try, which leaves one of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signed_in_before: Option<Instant>,

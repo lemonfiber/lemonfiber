@@ -243,6 +243,7 @@ fn the_warnings_are_asked_for_as_the_diagnosis_every_surface_reads() {
         Ok(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: false,
+            by_hand: false,
             accept: None,
         }))
     );

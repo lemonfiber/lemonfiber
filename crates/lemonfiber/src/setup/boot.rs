@@ -40,6 +40,7 @@ pub(super) async fn preflight(ctx: &Ctx) -> Result<(), ExitCode> {
     let asked = Command::Doctor(Diagnosing {
         narrowing: Narrowing::Category(Category::Environment),
         disruptive: false,
+        by_hand: false,
         accept: None,
     });
     let found = found(dispatched(asked, ctx).await?);

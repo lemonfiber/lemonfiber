@@ -271,6 +271,7 @@ fn an_act_key_calls_exactly_what_a_key_may_call() {
         Command::Doctor(Diagnosing {
             narrowing: lemonfiber_core::doctor::Narrowing::Suite,
             disruptive: true,
+            by_hand: true,
             accept: Some("vpn.leak".to_owned()),
         }),
     ] {

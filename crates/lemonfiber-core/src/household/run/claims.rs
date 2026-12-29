@@ -78,7 +78,12 @@ pub(super) async fn gathered(
 }
 
 /// How `account` is got in to, at `now`.
-fn entry(account: &Member, judged: &Judged, offer: Option<&Offer>, now: Instant) -> MemberEntry {
+pub(crate) fn entry(
+    account: &Member,
+    judged: &Judged,
+    offer: Option<&Offer>,
+    now: Instant,
+) -> MemberEntry {
     let nothing = Access::default();
     let access = judged.held.of(&account.id).unwrap_or(&nothing);
     let stand = judged.stands.get(&account.id).copied();
@@ -135,7 +140,9 @@ fn unrecorded(account: &Member, access: &Access, now: Instant) -> Told {
         return not_known(counting(access));
     }
     let asked = counting(access);
-    let asks = asked.is_some_and(|tried| tried.answered == Answered::Asks);
+    let asks = asked
+        .as_ref()
+        .is_some_and(|tried| tried.answered == Answered::Asks);
     if account.tells_password || asks {
         let said = "gets in with a password of their own".to_owned();
         (WayIn::Password, said, None)
@@ -197,7 +204,10 @@ fn coded(account: &Member, access: &Access, offer: Option<&Offer>, now: Instant)
 
 fn not_known(tried: Option<Tried>) -> Told {
     let asked = tried.map_or_else(String::new, |tried| {
-        format!("; the doctor could not tell on {}", tried.at.said())
+        let why = tried
+            .because
+            .map_or_else(String::new, |why| format!(", since {why}"));
+        format!("; the doctor could not tell on {}{why}", tried.at.said())
     });
     let said = format!("whether the account has a password is not known{asked}");
     (WayIn::NotKnown, said, None)

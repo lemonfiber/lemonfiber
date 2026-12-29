@@ -263,10 +263,10 @@ fn outbound(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
 
 /// A diagnosis, and the warning it was told to consider answered.
 ///
-/// Named apart for the reason [`lifecycle`] is: the run happens first and what it found
-/// is then read against what was accepted, which is two steps rather than a
-/// pass-along.
+/// Named apart for the reason [`lifecycle`] is: the run happens first and what it found is
+/// then read against what was accepted, which is two steps rather than a pass-along.
 async fn diagnosed(ctx: &Ctx, asked: &Diagnosing) -> Result<Outcome, Box<Problem>> {
+    crate::accesses::trying::asked_for(ctx, asked).await;
     let report = engine::diagnose(ctx, &asked.narrowing, asked.disruptive).await?;
     let mut report = accepted::acknowledge(ctx, asked.accept.as_deref(), report)?;
     // Dated after an acceptance is applied, so a warning the operator has just

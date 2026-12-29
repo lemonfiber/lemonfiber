@@ -23,6 +23,7 @@ mod naming;
 mod notices;
 mod standing;
 
+pub(crate) use claims::entry as way_in;
 pub(crate) use holding::once_linked;
 
 use std::collections::BTreeMap;

@@ -182,6 +182,9 @@ fn stand(
             Stand::Theirs(access.and_then(chosen_since_reset))
         };
     };
+    if offer.unfinished {
+        return Stand::Out;
+    }
     match taken_up(account, offer.offered, held, changed) {
         TakenUp::Yes(chosen) if !chosen.finished => Stand::Unsure,
         TakenUp::Yes(_) if account.tells_password && !account.claimed => Stand::Open,
@@ -215,6 +218,7 @@ pub(crate) fn counting(access: &Access) -> Option<Tried> {
     let since = chosen.max(access.reset);
     access
         .tried
+        .clone()
         .filter(|tried| since.is_none_or(|since| tried.at > since))
 }
 
@@ -231,10 +235,10 @@ pub(crate) fn chosen_since_reset(access: &Access) -> Option<Chosen> {
 /// Where the try was cut off before its own mark was read, the server's word stands: an account
 /// is then rather taken for one somebody used, which is never removed.
 fn marked(mut account: Member, held: &OnRecord) -> Member {
-    let tried = held.of(&account.id).and_then(|access| access.tried);
-    let left = tried
-        .filter(|tried| tried.answered == Answered::Opens)
-        .and_then(|tried| Some((tried, tried.left?)));
+    let tried = held
+        .of(&account.id)
+        .and_then(|access| access.tried.as_ref());
+    let left = tried.and_then(|tried| Some((tried, tried.left?)));
     if let Some((tried, left)) = left {
         if account.last_seen.max(account.last_signed_in) <= Some(left) {
             account.last_seen = tried.active_before;

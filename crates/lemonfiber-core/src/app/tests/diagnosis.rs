@@ -74,6 +74,7 @@ async fn a_run_with_no_service_in_trouble_quotes_nothing() {
             Command::Doctor(Diagnosing {
                 narrowing: Narrowing::Category(Category::Environment),
                 disruptive: false,
+                by_hand: false,
                 accept: None,
             }),
             &watching(Reporting::holding(
@@ -296,6 +297,7 @@ async fn doctor_runs_the_checks_and_reports_them_in_the_envelope() {
     let command = Command::Doctor(Diagnosing {
         narrowing: Narrowing::Category(Category::Vpn),
         disruptive: false,
+        by_hand: false,
         accept: None,
     });
     let outcome = dispatch(command, &ctx).await;
@@ -335,6 +337,7 @@ async fn a_full_doctor_run_includes_the_quality_guide_check() {
         Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: false,
+            by_hand: false,
             accept: None,
         }),
         &ctx,
@@ -371,6 +374,7 @@ async fn naming_one_check_runs_that_check_alone() {
         Command::Doctor(Diagnosing {
             narrowing: Narrowing::Check("services.quality-guides".to_owned()),
             disruptive: false,
+            by_hand: false,
             accept: None,
         }),
         &ctx,
@@ -406,6 +410,7 @@ async fn a_check_this_stack_does_not_report_is_refused() {
         Command::Doctor(Diagnosing {
             narrowing: Narrowing::Check("services.nothing-of-the-kind".to_owned()),
             disruptive: false,
+            by_hand: false,
             accept: None,
         }),
         &ctx,
@@ -459,6 +464,7 @@ async fn doctor_reports_an_unreadable_stack_rather_than_guessing() {
         Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: false,
+            by_hand: false,
             accept: None,
         }),
         &ctx,

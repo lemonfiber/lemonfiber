@@ -38,6 +38,7 @@ fn told(stand: Stand, access: Access, tells: bool, until: Option<u64>) -> Member
         lapses: day(until),
         decline: None,
         claim: None,
+        unfinished: false,
     });
     entry(&ana, &judged, offer.as_ref(), day(5))
 }
@@ -55,6 +56,7 @@ const fn tried(answered: Answered) -> Access {
         tried: Some(Tried {
             at: day(4),
             answered,
+            because: None,
             signed_in_before: None,
             active_before: None,
             left: None,

@@ -36,6 +36,7 @@ async fn remedy(ctx: &Ctx) -> Option<String> {
     let asked = Diagnosing {
         narrowing: Narrowing::Check("hosting.watch".to_owned()),
         disruptive: false,
+        by_hand: false,
         accept: None,
     };
     let Ok(Outcome::Doctor(report)) = dispatch(Command::Doctor(asked), ctx).await else {

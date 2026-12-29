@@ -67,6 +67,7 @@ pub(super) const fn diagnosing(narrowing: Narrowing) -> Command {
     Command::Doctor(Diagnosing {
         narrowing,
         disruptive: false,
+        by_hand: false,
         accept: None,
     })
 }

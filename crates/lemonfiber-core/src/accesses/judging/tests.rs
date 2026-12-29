@@ -38,6 +38,7 @@ const fn tried(seconds: u64, answered: Answered, left: Option<u64>) -> Tried {
     Tried {
         at: at(seconds),
         answered,
+        because: None,
         signed_in_before: Some(at(10)),
         active_before: Some(at(20)),
         left: match left {
@@ -54,6 +55,7 @@ fn offered() -> Offers {
         lapses: at(200),
         decline: None,
         claim: None,
+        unfinished: false,
     };
     [("1".to_owned(), offer)].into()
 }
@@ -173,12 +175,18 @@ fn used(seen: Option<u64>, signed_in: Option<u64>, try_: Tried) -> (Option<u64>,
 /// A try that opened an account is nobody's use of it, until the server names a later moment.
 #[test]
 fn a_try_of_the_doctors_is_nobodys_use_of_an_account() {
-    let opened = tried(300, Answered::Opens, Some(302));
+    let opened = || tried(300, Answered::Opens, Some(302));
     let before = (Some(20), Some(10));
-    assert_eq!(used(Some(302), Some(301), opened), before);
-    assert_eq!(used(None, Some(302), opened), before);
-    assert_eq!(used(Some(303), Some(301), opened), (Some(303), Some(301)));
-    assert_eq!(used(Some(302), Some(303), opened), (Some(302), Some(303)));
+    assert_eq!(used(Some(302), Some(301), opened()), before);
+    assert_eq!(used(None, Some(302), opened()), before);
+    let later = tried(400, Answered::Asks, Some(302));
+    assert_eq!(
+        used(Some(302), Some(301), later),
+        before,
+        "an earlier try's"
+    );
+    assert_eq!(used(Some(303), Some(301), opened()), (Some(303), Some(301)));
+    assert_eq!(used(Some(302), Some(303), opened()), (Some(302), Some(303)));
 }
 
 /// Where the try's own mark was never read, and where it left none, the server's word stands.
@@ -187,7 +195,7 @@ fn a_mark_that_may_be_somebodys_is_left_as_the_server_names_it() {
     for try_ in [
         tried(300, Answered::Opens, None),
         tried(300, Answered::Untried, None),
-        tried(300, Answered::Asks, Some(302)),
+        tried(300, Answered::Asks, None),
     ] {
         assert_eq!(used(Some(302), Some(301), try_), (Some(302), Some(301)));
     }
@@ -240,4 +248,19 @@ fn the_newest_claim_and_the_last_use_of_a_code_are_kept() {
     assert_eq!(of("1").name, "1-name");
     assert_eq!(of("2").code_used, Some(at(90)));
     assert_eq!(of("3").chosen, Some(chosen(160, true)));
+}
+
+/// An offer cut off before its account got its password is still out, whatever the server says
+/// was changed.
+#[test]
+fn an_offer_cut_off_half_way_is_still_out() {
+    let mut offers = offered();
+    if let Some(offer) = offers.get_mut("1") {
+        offer.unfinished = true;
+    }
+    let held = holding(Access {
+        chosen: Some(chosen(150, true)),
+        ..Access::default()
+    });
+    assert_eq!(stand(&account(None), &offers, &held, None), Stand::Out);
 }
