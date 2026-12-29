@@ -21,6 +21,7 @@ mod catalogue;
 mod clearing;
 mod clients;
 mod collecting;
+mod connecting;
 mod crossseeding;
 mod curator_id;
 mod declaring;
@@ -89,6 +90,7 @@ pub use collecting::{
     AskedWith, BookAsk, BookCurating, BookUnit, Candidate, CandidateState, Candidates, CuratedUnit,
     MusicAsk, MusicCurating, MusicUnit, Profile,
 };
+pub use connecting::{Answering, Connecting, FolderSeen, Guessing, LetIn, LetInBy, OwnAccount};
 pub use crossseeding::{
     CredentialTaken, CrossSeedAsked, CrossSeedClient, CrossSeedCredentials, CrossSeedIndexer,
     CrossSeedIndexers, CrossSeedLink, CrossSeedMatch, CrossSeedPass, CrossSeedPaths,

@@ -317,7 +317,7 @@ fn speakers(facet: &str) -> BTreeSet<String> {
 }
 
 #[test]
-fn every_facet_is_spoken_by_more_than_one_plugin() {
+fn each_facet_is_spoken_by_the_plugins_named_here_and_no_other() {
     let spoken: Vec<(&str, BTreeSet<String>)> = lemonfiber_contract::capabilities::FACETS
         .iter()
         .map(|facet| (*facet, speakers(facet)))
@@ -346,6 +346,7 @@ fn every_facet_is_spoken_by_more_than_one_plugin() {
                 .map(str::to_owned)
                 .into()
             ),
+            ("server.connect", BTreeSet::new()),
         ]
     );
 }
