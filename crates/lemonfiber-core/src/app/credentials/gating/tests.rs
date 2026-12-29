@@ -566,3 +566,37 @@ async fn without_an_administrator_or_on_a_rehearsal_nothing_is_minted() {
     assert_eq!(gate.routes(), routes("old"));
     assert_eq!(rehearsed_gate.routes(), routes("old"));
 }
+
+#[tokio::test]
+async fn a_new_key_the_stream_guard_cannot_be_told_of_is_revoked_and_handed_to_nobody() {
+    let http = serving((200, "fresh"), &["old"], 204, 204);
+    let (ctx, at, gate) = scene(
+        "gate-rotate-untold",
+        (true, CURATOR_KEY),
+        gate(Some("old")),
+        http.clone(),
+    );
+    let listed = listed(&ctx, &at).await;
+    let capability = lemonfiber_contract::capabilities::stream::guard::CAPABILITY;
+    let mut guard = crate::test_support::contracted("guarding", "stream-guard", capability);
+    for placed in &mut guard.services {
+        placed.speaks = vec![lemonfiber_contract::spoken_at(capability, 1, 1)];
+    }
+    let installed: Vec<_> = crate::test_support::media::moved()
+        .into_iter()
+        .chain(TELEVISION.installed())
+        .chain(REQUESTS.installed())
+        .chain([a_contracted_gate(), guard])
+        .collect();
+    let fillers =
+        crate::test_support::stack_fillers(stack(true), &installed, Some(&at), &trusted());
+
+    let rotation = rotate(&ctx, &listed, &fillers).await;
+
+    assert!(
+        unproven(&rotation.settled).is_some_and(|said| said.contains("could not be told")),
+        "{rotation:?}"
+    );
+    assert_eq!(gate.routes(), routes("old"));
+    assert_eq!(revoked(&http), vec!["fresh".to_owned()]);
+}

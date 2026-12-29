@@ -6,9 +6,10 @@
 //! core's own copy, the one filed under the gate's name in the media server that hashes to
 //! it.
 //!
-//! **A replacement keeps a working key at every moment.** A new key is minted, handed to
-//! the gate with every route it admits, proven by the SHA-256 the gate answers and against
-//! the media server, and only then is the old one revoked. Where any step fails the new key
+//! **A replacement keeps a working key at every moment.** A new key is minted, named to the
+//! stream guard as one it refuses, handed to the gate with every route it admits, proven by
+//! the SHA-256 the gate answers and against the media server, and only then is the old one
+//! revoked. Where any step fails the new key
 //! is revoked and the old routes handed back. A revocation of the old key that the media
 //! server refuses leaves it filed under the gate's name and held by nothing, which the next
 //! seed revokes.
@@ -29,7 +30,7 @@ use crate::ports::service::{Admitted, AppKeys, Gated, Gating, Target};
 use crate::wiring::Fillers;
 
 /// What the key is recorded as.
-pub(super) const SETTING: &str = "request-gate/upstreams.json#jellyfin";
+pub(crate) const SETTING: &str = "request-gate/upstreams.json#jellyfin";
 
 /// What the inventory calls it.
 const NAME: &str = "Jellyfin request-gate key";
@@ -142,6 +143,10 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
         Ok(minted) => minted,
         Err(failure) => return unproven(held, &said(&failure)),
     };
+    if let Err(why) = crate::app::keeping_out::kept_out(ctx, fillers, &minted).await {
+        let _ = client.revoke(&minted).await;
+        return unproven(held, &why);
+    }
     let after = presenting(&before, &minted);
     let handed = minted.split_whitespace().count() == 1 && gate.admit(&after).await.is_ok();
     if !handed {

@@ -1,6 +1,8 @@
 //! Each deferred check declares the family and budget of the check it builds.
 
-use super::{astray, owned, plex_link, providing, seasons, stored, tunnel, wired, Stack};
+use super::{
+    astray, guarded_keys, owned, plex_link, providing, seasons, stored, tunnel, wired, Stack,
+};
 use crate::doctor::deferred::Deferred;
 use crate::doctor::Check;
 use crate::test_support::a_context;
@@ -41,6 +43,7 @@ async fn each_declares_the_family_and_budget_of_the_check_it_builds() {
             wired(&ctx, stack, None),
             seasons(&ctx, manifest),
             astray(&ctx, manifest),
+            guarded_keys(&ctx, manifest),
             owned(&ctx, manifest),
             plex_link(&ctx, manifest),
         ] {

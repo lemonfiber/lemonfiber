@@ -207,7 +207,15 @@ async fn with_the_media_server(
             yours: Some(listed(&admitted)),
             ours: Some(named(&with(&curators, to_media(routed, "", None)))),
         },
-        None => match minted_into(ctx, (client, gate.as_ref()), &curators, routed, &admitted).await
+        None => match minted_into(
+            ctx,
+            fillers,
+            (client, gate.as_ref()),
+            &curators,
+            routed,
+            &admitted,
+        )
+        .await
         {
             Ok(()) => minted::revoking(client, &filed).await,
             Err(state) => state,
@@ -216,16 +224,22 @@ async fn with_the_media_server(
     said_with(state, unrouted)
 }
 
-/// A key minted for the gate alone, handed to it on its route to the media server beside
-/// `curators`' routes; revoked again where the routes could not be handed over.
+/// A key minted for the gate alone, named to the stream guard as one it refuses and then
+/// handed to the gate on its route to the media server beside `curators`' routes; revoked
+/// again where either could not be done.
 async fn minted_into(
     ctx: &Ctx,
+    fillers: &crate::wiring::Fillers,
     (client, gate): (&dyn serve::Fills, &dyn Gating),
     curators: &[Gated],
     routed: &Routed<'_>,
     admitted: &[Admitted],
 ) -> Result<(), State> {
     let key = minted::mint(client, GATE_APP).await?;
+    if let Err(detail) = crate::app::keeping_out::kept_out(ctx, fillers, &key).await {
+        let _ = client.revoke(&key).await;
+        return Err(State::Failed { detail });
+    }
     let wanted = match wanted(ctx, curators, routed, (client, &key), admitted).await {
         Ok(wanted) => wanted,
         Err(state) => {

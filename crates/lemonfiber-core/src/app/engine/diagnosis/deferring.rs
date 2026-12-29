@@ -16,6 +16,7 @@ use crate::doctor::credentials::CredentialsCheck;
 use crate::doctor::declining::{Dating, Decline, DeclineKeyCheck, KeyDates};
 use crate::doctor::deferred::Deferred;
 use crate::doctor::gating::{Gate, GateRecordCheck};
+use crate::doctor::keeping_out::{holder, Guard, GuardedKeysCheck};
 use crate::doctor::owned::{OwnedCheck, Part};
 use crate::doctor::plex_link::{Linked, PlexLinkCheck};
 use crate::doctor::providers::ProvidersCheck;
@@ -112,6 +113,53 @@ pub(super) fn declined(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> D
     Deferred::new(Category::Services, CHECK_BUDGET, move || {
         let (ctx, manifest) = (ctx.clone(), manifest.clone());
         async move { Box::new(DeclineKeyCheck::new(decline(&ctx, &manifest).await)) as Box<dyn Check> }
+    })
+}
+
+/// Whether the stream guard refuses the keys the core made at the media server, and who
+/// tried one there, built when it runs, so both are asked over their contracts.
+pub(super) fn guarded_keys(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Deferred {
+    let (ctx, manifest) = (ctx.clone(), manifest.clone());
+    Deferred::new(Category::Services, CHECK_BUDGET, move || {
+        let (ctx, manifest) = (ctx.clone(), manifest.clone());
+        async move { Box::new(GuardedKeysCheck::new(guard(&ctx, &manifest).await)) as Box<dyn Check> }
+    })
+}
+
+/// The stream guard as the core asks it and the keys it is to refuse, where the stack runs
+/// one: a guard that refuses none is asked nothing.
+async fn guard(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Option<Guard> {
+    use lemonfiber_contract::capabilities::stream::guard as contract;
+
+    let fillers = crate::app::targets::fillers_here(ctx, manifest);
+    let (guarding, _) = fillers.filling(contract::CAPABILITY)?;
+    let keeps = crate::app::keeping_out::keeps(guarding);
+    let plugin = guarding.brought_by().map(str::to_owned);
+    if !keeps {
+        return Some(Guard {
+            plugin,
+            keeps,
+            service: None,
+            keys: None,
+        });
+    }
+    let asked = crate::app::targets::spoken(ctx, guarding, contract::CAPABILITY, contract::MAJOR);
+    let service = match Box::pin(asked).await {
+        crate::app::targets::Spoken::Over(adapter) => {
+            Some(Arc::new(contract::Adapter(adapter)) as Arc<dyn crate::ports::service::Guarding>)
+        }
+        crate::app::targets::Spoken::Unanswered | crate::app::targets::Spoken::Not => None,
+    };
+    let keys = crate::app::keeping_out::filed(ctx, &fillers).await;
+    Some(Guard {
+        plugin,
+        keeps,
+        service,
+        keys: keys.map(|keys| {
+            keys.into_iter()
+                .map(|(app, key)| (holder(app), key))
+                .collect()
+        }),
     })
 }
 
