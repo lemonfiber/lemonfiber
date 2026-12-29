@@ -404,15 +404,13 @@ impl Installed {
         }
     }
 
-    /// The service of this plugin a speaker of `proxy.front` answers for: the proxy it
-    /// brings, where it brings one.
+    /// The proxy this plugin brings, where it brings one.
     #[must_use]
     pub fn proxy(&self) -> Option<&Placed> {
         self.speaking_for(lemonfiber_contract::capabilities::proxy::front::CAPABILITY)
     }
 
-    /// The service of this plugin a speaker of `media.serve` answers for: the media server
-    /// it brings, where it brings one.
+    /// The media server this plugin brings, where it brings one.
     #[must_use]
     pub fn media_server(&self) -> Option<&Placed> {
         self.speaking_for(lemonfiber_contract::capabilities::media::serve::CAPABILITY)
