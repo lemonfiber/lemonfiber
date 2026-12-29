@@ -180,7 +180,7 @@ fn each_way_an_account_is_closed_is_said_with_what_can_be_done() {
             "ana-name's account",
             "until 2026-12-29",
             "signed in go on",
-            "lemonfiber reissue 'ana-name'",
+            "lemonfiber reissue ana-name ",
         ],
     );
     says(

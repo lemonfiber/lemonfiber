@@ -57,7 +57,7 @@ pub struct Invitations {
     /// How the running media server tells a claimed account. A service that speaks minor `2` is
     /// told it or not; one below is always told.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(transform = crate::service::since::<2>)]
+    #[schemars(transform = crate::service::optional_since::<2>)]
     pub claimed: Option<Claimed>,
     /// Every invitation, open or lapsed.
     pub invitations: Vec<Declinable>,

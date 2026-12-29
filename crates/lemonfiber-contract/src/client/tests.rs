@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::http::Method;
-use lemonfiber_ports::service::{ActedOn, Applied, Declining as _, Failure};
+use lemonfiber_ports::service::{ActedOn, Applied, Claimed, Declining as _, Failure, Invitations};
 use serde_json::Value;
 
 use crate::capabilities::invite::decline;
@@ -463,7 +463,7 @@ async fn a_field_added_after_the_declared_minor_is_never_sent_and_is_not_the_ada
                 Err(Failure::Refused { service, detail })
                     if service == "plex-adapter"
                         && detail.contains("invite.decline@1 at minor 0")
-                        && detail.contains("`server` came at minor 1")
+                        && detail.contains("server came at minor 1")
             ),
             "{speaks:?}: {answered:?}"
         );
@@ -478,4 +478,27 @@ async fn a_field_is_sent_to_an_adapter_declaring_the_minor_it_was_added_at() {
     assert!(answered.is_ok(), "{answered:?}");
     assert!(sent);
     assert_eq!(told, 0);
+}
+
+/// How a claimed account is told may be left out from minor `2`, and a service below it is
+/// told all the same.
+#[tokio::test]
+async fn a_field_that_became_optional_later_is_sent_to_an_adapter_below_that_minor() {
+    let told = Invitations {
+        claimed: Some(Claimed::OwnWrites),
+        invitations: Vec::new(),
+        least: None,
+    };
+    for spoken in ["invite.decline@1", "invite.decline@1.2"] {
+        let (fake, client, _) = adapter(Answer::reply(200, "null"));
+        let handed = decline::Adapter(client.declaring(&[spoken.to_owned()]))
+            .apply_invitations(&told)
+            .await;
+        assert!(handed.is_ok(), "{spoken}: {handed:?}");
+        let body = fake.request().and_then(|request| request.body);
+        assert!(
+            body.is_some_and(|body| body.contains("claimed")),
+            "{spoken}"
+        );
+    }
 }

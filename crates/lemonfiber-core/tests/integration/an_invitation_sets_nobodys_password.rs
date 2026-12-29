@@ -286,10 +286,6 @@ async fn what_is_passed_on_carries_no_password() {
             "applied",
             "caution",
             "code",
-            // Where they can decline it instead: an address whose token declines this
-            // one invitation and signs nobody in. Not a password, and asserted here so
-            // that adding one would have to pass this list.
-            "decline",
             "encrypted",
             "hours",
             "join",
@@ -299,7 +295,9 @@ async fn what_is_passed_on_carries_no_password() {
             // and asserted here so that adding one would have to pass this list.
             "linked",
             "name",
+            "own_account",
             "rehearsed",
+            "shared_before",
             "signed_out",
             "standing",
             // Accounts switched off on the way past, by name. Not a password, and
@@ -366,7 +364,6 @@ async fn what_a_reset_passes_on_is_an_invitation_with_no_password_in_it() {
             "applied",
             "caution",
             "code",
-            "decline",
             "encrypted",
             "hours",
             "join",
@@ -374,7 +371,9 @@ async fn what_a_reset_passes_on_is_an_invitation_with_no_password_in_it() {
             "link_until",
             "linked",
             "name",
+            "own_account",
             "rehearsed",
+            "shared_before",
             "signed_out",
             "standing",
             "suspended",
