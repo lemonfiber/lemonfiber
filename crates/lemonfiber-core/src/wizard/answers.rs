@@ -20,8 +20,7 @@ pub enum Library {
     /// No media server; an existing player, or downloads only.
     None,
     /// The media server in a container — the portable default that works everywhere.
-    #[serde(rename = "container", alias = "jellyfin-docker")]
-    Docker,
+    Container,
 }
 
 /// An indexer credential the operator supplied, and whether it was proven.

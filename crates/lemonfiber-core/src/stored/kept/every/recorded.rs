@@ -322,6 +322,15 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::halted,
     },
     Entry {
+        accessor: "connected",
+        what: "the media server of your own that lemonfiber is connected to",
+        why: "Where it is, the certificate you agreed to, and what lemonfiber made there: the \
+              account it signs in with and the SHA-256 of each key, never a key itself. So \
+              lemonfiber changes only what it made there, and can take it away again.",
+        secret: false,
+        at: Paths::connected,
+    },
+    Entry {
         accessor: "unconnected",
         what: "how many connections between the services the last wiring left to be made",
         why: "A start says how many are left and which command makes them, until a wiring \

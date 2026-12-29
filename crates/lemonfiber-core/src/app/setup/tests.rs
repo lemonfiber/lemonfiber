@@ -54,7 +54,7 @@ fn answered(dir: &Path) -> Wizard {
         Answer::Credentials(None),
         Answer::Provider(None),
         Answer::ServiceUser(Some((1000, 1000))),
-        Answer::Library(Library::Docker),
+        Answer::Library(Library::Container),
         Answer::Household(true),
         Answer::Notifications(Appetite::default_appetite()),
         Answer::Autostart(false),

@@ -239,6 +239,7 @@ mod links {
     }
 }
 
+mod connected;
 mod copying;
 mod mounting;
 mod profiled;

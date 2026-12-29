@@ -64,7 +64,7 @@ pub fn parse_indexer_protocol(value: &str) -> Result<IndexerProtocol, String> {
 /// The sentence naming the words it accepts, where `value` is none of them.
 pub fn parse_library(value: &str) -> Result<Library, String> {
     match value.to_lowercase().as_str() {
-        "docker" => Ok(Library::Docker),
+        "docker" => Ok(Library::Container),
         "none" => Ok(Library::None),
         other => Err(format!("--library must be docker or none, not `{other}`")),
     }
@@ -335,7 +335,7 @@ impl Prompt for Flags {
         self.flags.service_user
     }
     fn library(&self) -> Library {
-        self.flags.library.unwrap_or(Library::Docker)
+        self.flags.library.unwrap_or(Library::Container)
     }
     fn vpn(&self) -> bool {
         // A non-interactive run states it with a flag; absent, it is taken as no,

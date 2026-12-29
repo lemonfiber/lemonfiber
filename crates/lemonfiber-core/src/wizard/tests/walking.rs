@@ -126,7 +126,7 @@ fn an_answer_is_recorded_against_its_field() {
         .answer(Answer::ServiceUser(Some((1000, 1001))))
         .unwrap_or(());
     wizard
-        .answer(Answer::Library(Library::Docker))
+        .answer(Answer::Library(Library::Container))
         .unwrap_or(());
     wizard.answer(Answer::Household(true)).unwrap_or(());
     wizard
@@ -138,7 +138,7 @@ fn an_answer_is_recorded_against_its_field() {
     assert_eq!(answers.protocols, Some(Protocols::both()));
     assert_eq!(answers.data_location, Some(PathBuf::from("/srv/media")));
     assert_eq!(answers.service_user, ContainerUser::Set(1000, 1001));
-    assert_eq!(answers.library, Some(Library::Docker));
+    assert_eq!(answers.library, Some(Library::Container));
     assert_eq!(answers.household, Some(true));
     assert_eq!(answers.autostart, Some(false));
 }
@@ -262,7 +262,7 @@ fn resuming_re_homes_a_cursor_left_on_a_skipped_step() {
 fn the_serialised_step_and_answers_read_as_their_kebab_names() {
     let mut wizard = on_macos();
     wizard
-        .answer(Answer::Library(Library::Docker))
+        .answer(Answer::Library(Library::Container))
         .unwrap_or(());
     wizard.progress.at = Step::DataLocation;
     let json = serde_json::to_string(wizard.progress()).unwrap_or_default();

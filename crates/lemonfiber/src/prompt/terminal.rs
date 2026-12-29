@@ -332,7 +332,7 @@ impl Prompt for Terminal {
         say!("  2) No media server");
         match self.answers.ask("Choose [1]:").as_str() {
             "2" => Library::None,
-            _ => Library::Docker,
+            _ => Library::Container,
         }
     }
 

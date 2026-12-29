@@ -391,6 +391,12 @@
         "why": "Each container lemonfiber stopped, so one that exits with an error when told to stop reads as stopped rather than as a fault. Starting it again lets go of it."
       },
       {
+        "at": "/srv/lemonfiber/connected.json",
+        "secret": false,
+        "what": "the media server of your own that lemonfiber is connected to",
+        "why": "Where it is, the certificate you agreed to, and what lemonfiber made there: the account it signs in with and the SHA-256 of each key, never a key itself. So lemonfiber changes only what it made there, and can take it away again."
+      },
+      {
         "at": "/srv/lemonfiber/unconnected.json",
         "secret": false,
         "what": "how many connections between the services the last wiring left to be made",

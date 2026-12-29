@@ -158,10 +158,7 @@ fn a_server_no_record_names_is_lemonfibers_own() {
     for (tag, written) in [
         ("absent", None),
         ("empty", Some("null")),
-        (
-            "another",
-            Some(r#"{"service":"another-server","mark":"a1b2c3"}"#),
-        ),
+        ("another", Some(another.as_str())),
     ] {
         let (_kept, ctx) = recording(tag, written);
         assert!(permit(&ctx, SERVER, true).is_none(), "{tag}");

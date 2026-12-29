@@ -1,0 +1,12 @@
+{
+  "capability": "server.connect",
+  "major": 1,
+  "cases": [
+    {"asked":{},"case":"refuses-without-the-key","expect":{"status":[401]},"keyed":false,"live":true,"operation":"who","since":0},
+    {"asked":{},"case":"who-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"who","since":0},
+    {"asked":{},"case":"ask_in-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"ask_in","since":0},
+    {"asked":{"account":{"name":"conformance-lemonfiber","password":"{minted}"},"by":{"by":"signing-in","name":"{upstream:username}","password":"{upstream:password}"}},"case":"let_in-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"let_in","since":0},
+    {"asked":{"folder":"/data/conformance","mark":".conformance-unheld"},"case":"sees-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"sees","since":0},
+    {"asked":{"id":"{server.connect@1/let_in-answers#/id}"},"case":"leave-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"leave","since":0}
+  ]
+}

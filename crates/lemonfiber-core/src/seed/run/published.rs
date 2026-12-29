@@ -45,7 +45,7 @@ pub(super) async fn retire_keys(ctx: &Ctx, fillers: &Fillers) {
     ]
     .into_iter()
     .flatten()
-    .filter(|setting| file.written(setting).is_some())
+    .filter(|setting| file.get(setting).is_some())
     {
         let _ = crate::config::store::unset(env, &setting);
     }

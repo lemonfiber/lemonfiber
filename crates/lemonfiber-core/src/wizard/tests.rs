@@ -40,7 +40,7 @@ fn answer_all(wizard: &mut Wizard) {
         .answer(Answer::ServiceUser(Some((1000, 1001))))
         .unwrap_or(());
     wizard
-        .answer(Answer::Library(Library::Docker))
+        .answer(Answer::Library(Library::Container))
         .unwrap_or(());
     wizard.answer(Answer::Household(true)).unwrap_or(());
     wizard

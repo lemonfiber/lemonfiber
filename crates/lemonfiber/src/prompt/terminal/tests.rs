@@ -329,9 +329,9 @@ fn a_provider_takes_the_standard_port_and_tls_unless_told_otherwise() {
 
 #[test]
 fn the_library_question_takes_a_container_unless_it_is_told_none() {
-    assert!(matches!(answered(&["1"]).library(), Library::Docker));
+    assert!(matches!(answered(&["1"]).library(), Library::Container));
     assert!(matches!(answered(&["2"]).library(), Library::None));
-    assert!(matches!(answered(&[""]).library(), Library::Docker));
+    assert!(matches!(answered(&[""]).library(), Library::Container));
 }
 
 #[test]

@@ -148,8 +148,9 @@ pub use watch::{supervise, WATCH};
 
 /// Every refusal a run on the stack answers with, by its code: another run holding it, a
 /// registry refusing it or limiting its rate, a project the operator edited, a data location it
-/// cannot write from, a mount source linked or another user's, and a restart of what waits.
-pub const REFUSALS: [Code; 8] = [
+/// cannot write from, a mount source linked or another user's, a restart of what waits, and
+/// what is left to whoever runs a server lemonfiber does not run.
+pub const REFUSALS: [Code; 9] = [
     ALREADY_WORKING,
     REGISTRY_REFUSED,
     crate::error::codes::stack::PROJECT_EDITED,
@@ -158,6 +159,7 @@ pub const REFUSALS: [Code; 8] = [
     crate::error::codes::life::MOUNT_UNOWNED,
     crate::error::codes::life::PULL_THROTTLED,
     crate::error::codes::life::RESTART_UNMET,
+    crate::error::codes::seed::SERVICE_LEFT_TO_OPERATOR,
 ];
 
 /// Ask the engine to act on a set of services, which five commands do identically.

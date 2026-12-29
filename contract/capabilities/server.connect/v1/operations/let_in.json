@@ -1,0 +1,231 @@
+{
+  "post": {
+    "operationId": "let_in",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$defs": {
+              "LetInBy": {
+                "description": "How its owner lets lemonfiber in.",
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "By the code last asked for, once they approved it.",
+                    "properties": {
+                      "by": {
+                        "const": "code",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "by"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "By signing in once. Neither is kept.",
+                    "properties": {
+                      "by": {
+                        "const": "signing-in",
+                        "type": "string"
+                      },
+                      "name": {
+                        "description": "The name of their account.",
+                        "type": "string"
+                      },
+                      "password": {
+                        "description": "Its password.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "name",
+                      "password"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "OwnAccount": {
+                "additionalProperties": false,
+                "description": "The account lemonfiber is to have there.",
+                "properties": {
+                  "name": {
+                    "description": "Its name.",
+                    "type": "string"
+                  },
+                  "password": {
+                    "description": "Its password, which lemonfiber minted.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "password"
+                ],
+                "type": "object"
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "account": {
+                "$ref": "#/$defs/OwnAccount",
+                "description": "The port's `account`."
+              },
+              "by": {
+                "$ref": "#/$defs/LetInBy",
+                "description": "The port's `by`."
+              }
+            },
+            "required": [
+              "by",
+              "account"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "What being let in came to. Whatever session it opened is ended by then.",
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "description": "The account was made, with every right the server has.",
+                  "properties": {
+                    "came-to": {
+                      "const": "made",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "Its id there.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "came-to",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "Nobody approved the code yet.",
+                  "properties": {
+                    "came-to": {
+                      "const": "waiting",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "came-to"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "The code can be approved no more.",
+                  "properties": {
+                    "came-to": {
+                      "const": "lapsed",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "came-to"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "The server would not take the name and the password.",
+                  "properties": {
+                    "came-to": {
+                      "const": "not-theirs",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "came-to"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "Whoever let it in may not make accounts there.",
+                  "properties": {
+                    "came-to": {
+                      "const": "no-administrator",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "came-to"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "An account there has that name already. It was left as it is.",
+                  "properties": {
+                    "came-to": {
+                      "const": "name-taken",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "came-to"
+                  ],
+                  "type": "object"
+                }
+              ],
+              "title": "LetIn"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 0
+  }
+}
