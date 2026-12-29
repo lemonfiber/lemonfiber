@@ -9,6 +9,17 @@ use lemonfiber_ports::service::{
 
 use super::Upstream;
 
+/// What a claim comes to, by the secret it is made with and how long the password is.
+fn claimed(secret: &str, password: &str) -> Claiming {
+    match (secret, password.len()) {
+        ("used", _) => Claiming::Used,
+        ("closed", _) => Claiming::NotOpen,
+        ("unanswered", _) => Claiming::Unchanged,
+        (_, 0..8) => Claiming::TooShort { least: 8 },
+        _ => Claiming::Claimed,
+    }
+}
+
 #[async_trait]
 impl Declining for Upstream {
     async fn hold(
@@ -65,13 +76,7 @@ impl Declining for Upstream {
     }
     async fn claim(&self, secret: &str, password: &str) -> Result<Claiming, Failure> {
         self.tell(format!("claim {secret} {}", password.len()));
-        Ok(match (secret, password.len()) {
-            ("used", _) => Claiming::Used,
-            ("closed", _) => Claiming::NotOpen,
-            ("unanswered", _) => Claiming::Unchanged,
-            (_, 0..8) => Claiming::TooShort { least: 8 },
-            _ => Claiming::Claimed,
-        })
+        Ok(claimed(secret, password))
     }
     async fn claims(&self) -> Result<Claims, Failure> {
         self.tell("claims".to_owned());

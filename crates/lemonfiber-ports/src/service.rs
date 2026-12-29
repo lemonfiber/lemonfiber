@@ -129,7 +129,7 @@ pub use household::{
 };
 pub use languages::{is_language, language_code, language_name, ISO_639_1};
 pub use metering::{Metering, Moved};
-pub use minor::{since, SINCE};
+pub use minor::{since, since_in, SINCE};
 pub use monitoring::{
     Beat, Covers, Instead, Monitor, MonitorKind, MonitorState, Monitoring, Provision, Provisioned,
     Reach, TAG_PREFIX,
