@@ -255,10 +255,9 @@ pub(crate) async fn performed_from(
         Ok(copy) => copy,
         Err(why) => return Came::Unproven(why),
     };
-    if let Err(why) = laid(placed.fields.certificate.clone(), &copy, confined) {
-        return Came::Unproven(why);
-    }
-    if let Err(why) = super::adapting::lent_whole(copy.path(), copy.owner(), operator.pair()) {
+    let lent = laid(placed.fields.certificate.clone(), &copy, confined)
+        .and_then(|_| super::adapting::lent_whole(copy.path(), copy.owner(), operator.pair()));
+    if let Err(why) = lent {
         return Came::Unproven(why);
     }
     let asked = settled(placed, image, run, operator, Some(copy.path()));
