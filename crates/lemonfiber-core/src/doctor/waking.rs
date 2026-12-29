@@ -119,7 +119,14 @@ async fn unkept(ctx: &Ctx) -> Option<Finding> {
     let filled = |capability: &str| {
         fillers
             .as_ref()
-            .is_some_and(|fillers| fillers.filling(capability).is_some())
+            .and_then(|fillers| {
+                fillers
+                    .filling(capability)
+                    .map(|(filler, _)| (fillers, filler))
+            })
+            .is_some_and(|(fillers, filler)| {
+                filler.fronts.is_none() || fillers.fronted_by(filler).is_some()
+            })
     };
     let mut said = vec!["If your data drive goes, nothing stops the stack".to_owned()];
     if filled(guard::CAPABILITY) {
