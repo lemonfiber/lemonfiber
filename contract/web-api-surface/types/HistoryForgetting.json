@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "plays": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:Forgetting"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

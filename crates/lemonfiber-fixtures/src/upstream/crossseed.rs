@@ -2,10 +2,10 @@
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    CredentialTaken, CrossSeedAsked, CrossSeedClient, CrossSeedCredentials, CrossSeedIndexer,
-    CrossSeedIndexers, CrossSeedLink, CrossSeedMatch, CrossSeedPass, CrossSeedPaths,
-    CrossSeedProved, CrossSeedStarted, CrossSeeding, Failure, Handed, IndexerAnswered,
-    IndexerCredential, Inoded, MatchDecision, MatchedItem,
+    CredentialTaken, CrossSeedAsked, CrossSeedClient, CrossSeedCredentials, CrossSeedFileTested,
+    CrossSeedIndexer, CrossSeedIndexers, CrossSeedLink, CrossSeedMatch, CrossSeedPass,
+    CrossSeedPaths, CrossSeedStarted, CrossSeedTestFile, CrossSeedTested, CrossSeeding, Failure,
+    Handed, IndexerAnswered, IndexerCredential, MatchDecision, MatchedItem, TestFileMatch,
 };
 use lemonfiber_ports::Instant;
 
@@ -59,22 +59,20 @@ impl CrossSeeding for Upstream {
             }],
         })
     }
-    async fn proved(&self) -> Result<Option<CrossSeedProved>, Failure> {
-        self.tell("proved".to_owned());
-        Ok(Some(CrossSeedProved {
+    async fn test_match(&self, turn: u32) -> Result<CrossSeedTested, Failure> {
+        self.tell(format!("test_match {turn}"));
+        Ok(CrossSeedTested::Matched {
             item: "Film.2024.1080p".to_owned(),
             indexer: "IPTorrents".to_owned(),
-            source: Inoded {
-                path: "/data/torrents/films/Film.2024.1080p".to_owned(),
-                device: 1,
-                inode: 42,
-            },
-            link: Inoded {
-                path: "/data/torrents/cross-seed/Film.2024.1080p".to_owned(),
-                device: 1,
-                inode: 42,
-            },
-        }))
+            directory: "/data/torrents/films".to_owned(),
+        })
+    }
+    async fn test_file(&self, file: &CrossSeedTestFile) -> Result<CrossSeedFileTested, Failure> {
+        self.tell(format!("test_file {}", file.path));
+        Ok(CrossSeedFileTested {
+            matched: TestFileMatch::Matched,
+            left: None,
+        })
     }
     async fn use_client(&self, given: &CrossSeedClient) -> Result<Handed, Failure> {
         self.tell(format!(

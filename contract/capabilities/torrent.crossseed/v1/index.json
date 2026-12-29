@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "torrent.crossseed/v1/openapi.json",
-      "sha256": "79322462d1291c355995d5ec8dac02dd39de820c245ca28add430d6646ed9412"
+      "sha256": "55354f4da0845e9f39230de2b3a053303ed368cf54200f3fe9bb932680e3786f"
     },
     {
       "path": "torrent.crossseed/v1/operations/paths.json",
@@ -26,8 +26,12 @@
       "sha256": "3c63f092ef85144bb4138f093f3954ad91bef55e90ade57c7dfa538d560b6486"
     },
     {
-      "path": "torrent.crossseed/v1/operations/proved.json",
-      "sha256": "bf0b2d2c54c6aaf6d6f737f40ae3a21317e86738b2d844f75440196380ba8a4f"
+      "path": "torrent.crossseed/v1/operations/test_match.json",
+      "sha256": "9721252d53a3c570172e4e3724c03ca9ce2dd6d1c15e59c1861597eae1f7c72d"
+    },
+    {
+      "path": "torrent.crossseed/v1/operations/test_file.json",
+      "sha256": "05ab1291c72a380ca95c6520db65bcb53243bc72ab2b7822c624074130b0dfd4"
     },
     {
       "path": "torrent.crossseed/v1/operations/use_client.json",
@@ -43,7 +47,7 @@
     },
     {
       "path": "torrent.crossseed/v1/conformance.json",
-      "sha256": "49ebb38547fab9ab6fb9eab81d19033deefeb263723ca361f6264c0a6b23fa61"
+      "sha256": "b1425229b93f70fcc6c572527312bb3d5a63abb0c0b549289773cd39638d1603"
     }
   ],
   "major": 1

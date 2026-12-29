@@ -41,7 +41,7 @@
       "started": 1800000000
     },
     "proof": {
-      "against": "a matched item searched again",
+      "against": "an item the torrent client holds, searched for",
       "state": "unproven",
       "why": "its proof has not run"
     },

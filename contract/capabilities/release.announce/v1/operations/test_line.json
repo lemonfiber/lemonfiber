@@ -1,0 +1,183 @@
+{
+  "post": {
+    "operationId": "test_line",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "tracker": {
+                "description": "The port's `tracker`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "tracker"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "AnnounceDecision": {
+                  "description": "The decision a watcher makes of a line.",
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "description": "One filter caught it.",
+                      "properties": {
+                        "filter": {
+                          "description": "The filter.",
+                          "type": "string"
+                        },
+                        "state": {
+                          "const": "caught",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "filter"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "No filter caught it.",
+                      "properties": {
+                        "filters": {
+                          "description": "Why each did not.",
+                          "items": {
+                            "$ref": "#/$defs/AnnounceUncaught"
+                          },
+                          "type": "array"
+                        },
+                        "state": {
+                          "const": "uncaught",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "filters"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "The line could not be read.",
+                      "properties": {
+                        "state": {
+                          "const": "unparsed",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "AnnounceTested": {
+                  "additionalProperties": false,
+                  "description": "A known announce line of a tracker, run through a filter of the test's own.",
+                  "properties": {
+                    "decision": {
+                      "$ref": "#/$defs/AnnounceDecision",
+                      "description": "The decision the watcher made of it."
+                    },
+                    "filter": {
+                      "description": "The test's own filter, which wants the release the line names.",
+                      "type": "string"
+                    },
+                    "line": {
+                      "description": "The line.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "line",
+                    "filter",
+                    "decision"
+                  ],
+                  "type": "object"
+                },
+                "AnnounceUncaught": {
+                  "additionalProperties": false,
+                  "description": "Why one filter did not catch a line.",
+                  "properties": {
+                    "filter": {
+                      "description": "The filter.",
+                      "type": "string"
+                    },
+                    "why": {
+                      "description": "Why, in the watcher's words.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "filter",
+                    "why"
+                  ],
+                  "type": "object"
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AnnounceTested"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nullable_AnnounceTested"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 60,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 1
+  }
+}

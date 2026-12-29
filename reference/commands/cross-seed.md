@@ -13,7 +13,7 @@ Usage: lemonfiber cross-seed [OPTIONS] <COMMAND>
 Commands:
   show    Show where cross-seeding stands, the last pass, what it matched, whether the torrent client takes its credential, and the proof of its wiring
   search  Start a pass, answering at once; with --dry-run, a pass that adds nothing
-  prove   Prove the wiring: the tool's credentials, and a matched item searched again linked to the file it seeds from
+  prove   Prove the wiring: the tool's credentials, an item the torrent client holds searched for, and a file linked from where it is. Where the client holds nothing, with a small file of lemonfiber's own, removed again
   help    Print this message or the help of the given subcommand(s)
 
 Options:
@@ -102,7 +102,7 @@ Options:
 ## `lemonfiber cross-seed prove`
 
 ```text
-Prove the wiring: the tool's credentials, and a matched item searched again linked to the file it seeds from
+Prove the wiring: the tool's credentials, an item the torrent client holds searched for, and a file linked from where it is. Where the client holds nothing, with a small file of lemonfiber's own, removed again
 
 Usage: lemonfiber cross-seed prove [OPTIONS]
 

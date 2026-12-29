@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 use serde_json::{json, Value};
 
-use super::super::fixtures::{answered, bare, down, installed, ready, unkeyed};
+use super::super::fixtures::{answered, bare, declaring, down, installed, ready, unkeyed};
 use super::{answered as announced, kept, state, Kept, LONGEST_LINE};
 use crate::app::{AnnounceAction, Ctx, Outcome};
 use crate::error::codes::{announce, automation};
@@ -12,6 +12,7 @@ use crate::instant::Instant;
 use crate::model::{AnnounceReport, AnnounceState, FilterRead, ProofState, Reloaded, Replayed};
 use crate::ports::service::{
     AnnounceChannel, AnnounceChannelState, AnnounceDestination, AnnounceFilter, CredentialTaken,
+    TEST_FILTER,
 };
 
 /// The service the announce watcher runs as.
@@ -20,7 +21,7 @@ const WATCHER: &str = "autobrr";
 /// The filter every case names.
 const FILTER: &str = "films";
 
-/// The line a filter last matched.
+/// An announce line.
 const LINE: &str = "New Torrent: Sintel.2010.1080p.BluRay";
 
 /// A day, in seconds.
@@ -46,8 +47,16 @@ const RELOAD: &str = "/lemonfiber/release.announce/v1/reload";
 /// Where the watcher decides a line.
 const REPLAY: &str = "/lemonfiber/release.announce/v1/replay";
 
-/// Where the watcher answers the line a filter last matched.
-const LAST_MATCHED: &str = "/lemonfiber/release.announce/v1/last_matched";
+/// Where the watcher runs a known line of a tracker through the test's own filter.
+const TEST_LINE: &str = "/lemonfiber/release.announce/v1/test_line";
+
+/// Where the watcher answers its channels.
+const CHANNELS: &str = "/lemonfiber/release.announce/v1/channels";
+
+/// A known line, run through the test's own filter and decided as `decision`.
+fn tested(decision: &Value) -> Answer {
+    answered(&json!({ "line": LINE, "filter": TEST_FILTER, "decision": decision }))
+}
 
 /// What a watcher that cannot decide a line without grabbing it answers a replay.
 fn unsupported() -> Answer {
@@ -64,7 +73,7 @@ fn watching(matched: Option<i64>, replayed: Answer) -> Vec<(&'static str, Answer
     vec![
         ready(),
         (
-            "/lemonfiber/release.announce/v1/channels",
+            CHANNELS,
             answered(&json!([{
                 "network": "irc.tracker", "name": "#announce", "tracker": "tracker",
                 "state": "connected", "last_line": null,
@@ -83,8 +92,8 @@ fn watching(matched: Option<i64>, replayed: Answer) -> Vec<(&'static str, Answer
         (RELOAD, answered(&json!([filter(matched)]))),
         (REPLAY, replayed),
         (
-            LAST_MATCHED,
-            answered(&json!({ "line": LINE, "tracker": "tracker", "filter": FILTER, "at": 1_000 })),
+            TEST_LINE,
+            tested(&json!({ "state": "caught", "filter": TEST_FILTER })),
         ),
     ]
 }
@@ -95,7 +104,7 @@ fn watcher(matched: Option<i64>, replayed: Answer) -> Arc<Fake> {
     Fake::by_path(watching(matched, replayed))
 }
 
-/// A watcher whose last match its filter catches again, its operation at `path` answering
+/// A watcher whose test line the test's own filter catches, its operation at `path` answering
 /// `answer`.
 fn watcher_but(path: &'static str, answer: Answer) -> Arc<Fake> {
     let mut answering = vec![(path, answer)];
@@ -199,9 +208,10 @@ async fn a_watcher_that_cannot_replay_without_grabbing_says_so() {
 }
 
 #[tokio::test]
-async fn the_line_last_matched_caught_again_by_its_filter_proves_the_wiring() {
+async fn a_known_line_of_each_tracker_caught_by_the_tests_own_filter_proves_the_wiring() {
     let project = Scratch::new("announce-proved");
-    let ctx = machine(&project, watcher(Some(1_000), caught(FILTER)));
+    let http = watcher(None, caught(FILTER));
+    let ctx = machine(&project, http.clone());
 
     let report = asked(&ctx, AnnounceAction::Prove)
         .await
@@ -210,23 +220,109 @@ async fn the_line_last_matched_caught_again_by_its_filter_proves_the_wiring() {
     assert_eq!(report.proof.state, ProofState::Working);
     assert_eq!(report.state, AnnounceState::Ready);
     assert_eq!(report.unparsed, 3);
+    assert!(
+        !http
+            .requests()
+            .iter()
+            .any(|sent| sent.url.ends_with(REPLAY)),
+        "no line is held against the operator's filters"
+    );
 }
 
 #[tokio::test]
-async fn the_line_last_matched_caught_by_another_filter_leaves_it_unproven() {
-    let project = Scratch::new("announce-another-filter");
-    let ctx = machine(&project, watcher(Some(1_000), caught("series")));
+async fn a_test_line_that_is_not_caught_by_the_tests_own_filter_leaves_it_unproven() {
+    let uncaught = json!({
+        "state": "uncaught", "filters": [{ "filter": TEST_FILTER, "why": "wrong release" }],
+    });
+    for (name, path, answer, state, said) in [
+        (
+            "announce-another-filter",
+            TEST_LINE,
+            tested(&json!({ "state": "caught", "filter": "series" })),
+            ProofState::Unproven,
+            "caught by series, not by the test's own filter",
+        ),
+        (
+            "announce-uncaught",
+            TEST_LINE,
+            tested(&uncaught),
+            ProofState::Unproven,
+            "is not caught: wrong release",
+        ),
+        (
+            "announce-unread",
+            TEST_LINE,
+            tested(&json!({ "state": "unparsed" })),
+            ProofState::Unproven,
+            "could not be read",
+        ),
+        (
+            "announce-no-line-known",
+            TEST_LINE,
+            answered(&Value::Null),
+            ProofState::Unproven,
+            "it knows no announce line of tracker",
+        ),
+        (
+            "announce-test-grabs",
+            TEST_LINE,
+            unsupported(),
+            ProofState::Unproven,
+            "cannot decide a line without grabbing it",
+        ),
+        (
+            "announce-test-down",
+            TEST_LINE,
+            down(),
+            ProofState::Unknown,
+            "",
+        ),
+        (
+            "announce-no-tracker",
+            CHANNELS,
+            answered(&json!([])),
+            ProofState::Unproven,
+            "no tracker is set up in it yet",
+        ),
+        (
+            "announce-channels-down",
+            CHANNELS,
+            down(),
+            ProofState::Unknown,
+            "",
+        ),
+    ] {
+        let project = Scratch::new(name);
+        let ctx = machine(&project, watcher_but(path, answer));
 
-    let report = asked(&ctx, AnnounceAction::Prove)
-        .await
-        .unwrap_or_else(|code| unreachable!("refused with {code}"));
+        let report = asked(&ctx, AnnounceAction::Prove)
+            .await
+            .unwrap_or_else(|code| unreachable!("refused with {code}"));
 
-    assert_eq!(report.proof.state, ProofState::Unproven);
-    assert_eq!(
-        report.proof.why.as_deref(),
-        Some("the line films matched is caught by series when replayed")
-    );
-    assert_eq!(report.state, AnnounceState::Unproven);
+        assert_eq!(report.proof.state, state, "{name}: {:?}", report.proof.why);
+        assert_eq!(report.state, AnnounceState::Unproven, "{name}");
+        let why = report.proof.why.unwrap_or_default();
+        assert!(why.contains(said), "{name}: {why}");
+    }
+}
+
+#[tokio::test]
+async fn the_test_runs_by_itself_and_again_only_while_it_does_not_hold() {
+    let project = Scratch::new("announce-by-itself");
+    let http = watcher(None, caught(FILTER));
+    let ctx = machine(&project, http.clone());
+    let lines = || {
+        http.requests()
+            .iter()
+            .filter(|sent| sent.url.ends_with(TEST_LINE))
+            .count()
+    };
+
+    crate::automations::tested(&ctx, true).await;
+    crate::automations::tested(&ctx, true).await;
+    assert_eq!(lines(), 1);
+    crate::automations::tested(&ctx, false).await;
+    assert_eq!(lines(), 2);
 }
 
 #[tokio::test]
@@ -404,7 +500,7 @@ async fn a_rehearsed_reload_or_proof_reads_nothing_again_and_keeps_nothing() {
 
     assert_eq!(reloaded.reloaded, None);
     assert!(!http.asked_for(RELOAD));
-    assert!(!http.asked_for(LAST_MATCHED));
+    assert!(!http.asked_for(TEST_LINE));
     assert_eq!(proved.proof.checked, None);
 }
 
@@ -502,26 +598,6 @@ async fn every_way_the_proof_falls_short_is_kept_with_why() {
             ProofState::Unproven,
             "the destination qbittorrent refuses its credential: 401",
         ),
-        (
-            LAST_MATCHED,
-            answered(&Value::Null),
-            ProofState::Unproven,
-            "no filter has matched a line yet",
-        ),
-        (LAST_MATCHED, down(), ProofState::Unknown, ""),
-        (
-            REPLAY,
-            answered(&json!({ "state": "unparsed" })),
-            ProofState::Unproven,
-            "is caught by no filter when replayed",
-        ),
-        (
-            REPLAY,
-            unsupported(),
-            ProofState::Unproven,
-            "it cannot decide a line without grabbing it: a replay grabs",
-        ),
-        (REPLAY, down(), ProofState::Unknown, ""),
     ]
     .into_iter()
     .enumerate()
@@ -536,5 +612,42 @@ async fn every_way_the_proof_falls_short_is_kept_with_why() {
         assert_eq!(report.proof.state, state, "case {n}");
         let why = report.proof.why.unwrap_or_default();
         assert!(why.contains(said), "case {n}: {why}");
+    }
+}
+
+#[tokio::test]
+async fn a_watcher_whose_plugin_declares_no_test_is_asked_none_and_said_not_to_be_testable_yet() {
+    for (speaks, testable) in [
+        ("release.announce@1", false),
+        ("release.announce@1.0", false),
+        ("release.announce@1.1", true),
+    ] {
+        let project = Scratch::new("announce-untestable");
+        let http = watcher(None, caught(FILTER));
+        let fills = ("release.announce", speaks);
+        let ctx = declaring(&project, WATCHER, fills, &[], http.clone());
+
+        crate::automations::tested(&ctx, false).await;
+
+        let proof = super::proof(&ctx);
+        let asked = http
+            .requests()
+            .iter()
+            .any(|sent| sent.url.ends_with(TEST_LINE));
+        assert_eq!(asked, testable, "{speaks}");
+        if testable {
+            assert_eq!(proof.state, ProofState::Working);
+        } else {
+            assert_eq!(proof.state, ProofState::Unproven);
+            assert_eq!(
+                proof.why.as_deref(),
+                Some(
+                    "it cannot be tested: the installed autobrr does not do this yet, as it \
+                     declares no release.announce@1/test_line. Update autobrr, then try again: \
+                     lemonfiber plugin update autobrr"
+                ),
+                "{speaks}"
+            );
+        }
     }
 }

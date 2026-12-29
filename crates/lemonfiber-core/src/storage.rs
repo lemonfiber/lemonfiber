@@ -63,7 +63,13 @@ pub enum Linked {
 /// file is created new, which is refused through a link, because the directory is one
 /// containers can write to.
 pub(crate) async fn test_link(filesystem: &dyn FileSystem, dir: &Path) -> Linked {
-    let (probe, linked) = names(dir);
+    test_link_into(filesystem, dir, dir).await
+}
+
+/// The same test from `dir` into `into`: the file is made under the one and its second name
+/// under the other. Both must exist already.
+pub(crate) async fn test_link_into(filesystem: &dyn FileSystem, dir: &Path, into: &Path) -> Linked {
+    let (probe, linked) = names(dir, into);
 
     if let Err(fault) = filesystem.touch(&probe).await {
         return Linked::Unwritable {
@@ -91,16 +97,16 @@ pub(crate) async fn test_link(filesystem: &dyn FileSystem, dir: &Path) -> Linked
     result
 }
 
-/// The probe file's name under `dir` and the second name it is linked to, both this
-/// run's own: named for this process and a count of the probes it has made.
-fn names(dir: &Path) -> (PathBuf, PathBuf) {
+/// The probe file's name under `dir` and the second name under `into` it is linked to, both
+/// this run's own: named for this process and a count of the probes it has made.
+fn names(dir: &Path, into: &Path) -> (PathBuf, PathBuf) {
     static MADE: AtomicU64 = AtomicU64::new(0);
     let name = format!(
         "{PROBE}-{}-{}",
         std::process::id(),
         MADE.fetch_add(1, Ordering::Relaxed)
     );
-    (dir.join(&name), dir.join(format!("{name}.link")))
+    (dir.join(&name), into.join(format!("{name}.link")))
 }
 
 /// Whether two entries name the same underlying file.
