@@ -1,12 +1,12 @@
 use std::time::Duration;
 
 use super::refused::{
-    no_session, not_open, not_the_password, not_waiting, short_choice, signs_in_by_password,
-    too_many_codes,
+    choose_first, claimed_already, no_session, not_open, not_the_password, not_waiting,
+    short_choice, signs_in_by_password, too_many_codes, unanswered, unheard,
 };
 use super::Caller;
 use super::REFUSALS;
-use crate::error::codes::admit::{CODE_NOT_WAITING, NOT_OPEN, NOT_THE_PASSWORD};
+use crate::error::codes::admit::{CLAIMED_ALREADY, CODE_NOT_WAITING, NOT_OPEN, NOT_THE_PASSWORD};
 use crate::error::{Problem, Severity};
 
 fn every() -> Vec<Problem> {
@@ -21,6 +21,9 @@ fn every() -> Vec<Problem> {
         *too_many_codes(Duration::from_secs(8)),
         *signs_in_by_password(),
         *no_session(),
+        *claimed_already(),
+        *choose_first(),
+        *unanswered(),
     ]
     .into()
 }
@@ -40,7 +43,12 @@ fn only_the_door_answers_unauthorized() {
         .collect();
     assert_eq!(
         unauthorized,
-        vec![NOT_THE_PASSWORD, NOT_OPEN, CODE_NOT_WAITING]
+        vec![
+            NOT_THE_PASSWORD,
+            NOT_OPEN,
+            CODE_NOT_WAITING,
+            CLAIMED_ALREADY
+        ]
     );
 }
 
@@ -58,8 +66,19 @@ fn only_the_refusals_that_are_not_faults_are_warnings() {
             REFUSALS[1],
             Caller::held(Duration::ZERO).code,
             too_many_codes(Duration::ZERO).code,
+            unanswered().code,
         ]
     );
+}
+
+/// Whether nothing changed is said only where it is known.
+#[test]
+fn a_claim_nobody_answered_for_is_not_said_to_have_changed_nothing() {
+    let (unanswered, unheard) = (unanswered(), unheard());
+
+    assert_eq!(unanswered.code, unheard.code);
+    assert!(format!("{unanswered:?}").contains("Nothing was changed"));
+    assert!(!format!("{unheard:?}").contains("Nothing was changed"));
 }
 
 #[test]

@@ -29,6 +29,7 @@ fn an_hour_ago(ctx: &Ctx) -> Offer {
         lapses: ctx.hours_ago(-47),
         decline: None,
         claim: None,
+        unfinished: false,
     }
 }
 

@@ -40,6 +40,7 @@ pub mod indexer;
 pub(crate) mod left_behind;
 pub(crate) mod left_over;
 pub(crate) mod listening;
+pub(crate) mod locked_out;
 pub mod moving;
 pub mod narrowing;
 pub mod overlay;

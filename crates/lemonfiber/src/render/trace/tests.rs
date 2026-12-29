@@ -12,6 +12,7 @@ use lemonfiber_core::trace::{
 mod entered;
 mod following;
 mod household;
+mod invited;
 mod stuck;
 
 #[test]
