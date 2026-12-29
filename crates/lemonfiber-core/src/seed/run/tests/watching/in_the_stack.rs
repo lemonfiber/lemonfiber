@@ -12,7 +12,7 @@ use lemonfiber_fixtures::support::{Question, Reporting};
 const SEARCHING: &str = "sonarr";
 
 /// A service of the library's own, which the household is handed.
-const LIBRARY: &str = "jellyfin";
+const LIBRARY: &str = "navidrome";
 
 /// The tag of the monitor of the household's way in to `service`.
 fn entry(service: &str) -> String {
@@ -145,7 +145,7 @@ async fn a_service_of_its_form_with_no_container_for_a_moment_keeps_its_monitor(
     let (ctx, http) = machine(&project, &["library"]);
     let running = ctx.seams.engine.list(&ctx.settings.project).await;
     let running = running.unwrap_or_default();
-    assert!(!running.iter().any(|one| one.service == "navidrome"));
+    assert!(!running.iter().any(|one| one.service == LIBRARY));
 
     let _ = all(&ctx, &project).await;
 
@@ -216,7 +216,7 @@ async fn what_a_start_would_take_away_is_said_before_it() {
 
     assert!(
         library.as_ref().is_some_and(|said| said.contains("sonarr")
-            && !said.contains("jellyfin")
+            && !said.contains(LIBRARY)
             && said.contains("history, which cannot be brought back")),
         "{library:?}"
     );

@@ -349,6 +349,6 @@ async fn what_no_started_form_holds_is_not_said_uncovered() {
 
     let uncovered = read(&ctx).await.uncovered;
 
-    assert!(uncovered.contains(&Covers::EntryPoint("jellyfin".to_owned())));
+    assert!(uncovered.contains(&Covers::EntryPoint("navidrome".to_owned())));
     assert!(!uncovered.contains(&Covers::Service("sonarr".to_owned())));
 }

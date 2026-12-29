@@ -499,10 +499,10 @@ fn watched(core: &Core, plugin: &str) -> Result<(), String> {
 const BESIDE: &str = "search";
 
 /// The service of the stack of [`WATCHED`] that is stopped alone.
-const ALONE: &str = "jellyfin";
+const ALONE: &str = "navidrome";
 
 /// The tag of the monitor of the household's way in to [`ALONE`].
-const ALONE_TAG: &str = "lemonfiber:entry:jellyfin";
+const ALONE_TAG: &str = "lemonfiber:entry:navidrome";
 
 /// The watcher's monitors held to what is in the stack here: none for what never ran, those of
 /// a form switched to and gone again with it, each named with its history before and after,
