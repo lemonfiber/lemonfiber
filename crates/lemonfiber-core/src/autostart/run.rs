@@ -100,6 +100,17 @@ pub(crate) fn noted(ctx: &Ctx, action: &Action, forms: &[String], report: &Lifec
     save(ctx, &returning);
 }
 
+/// Write down that what a start of whole forms named came up, where somebody asked for that
+/// start rather than the machine coming back.
+pub(crate) fn stood(ctx: &Ctx, action: &Action) {
+    if ctx.dry_run || ctx.unattended || action != &Action::Up {
+        return;
+    }
+    let mut returning = load(ctx);
+    returning.stood();
+    save(ctx, &returning);
+}
+
 /// Whether this run actually did the thing it was asked to do.
 ///
 /// A rehearsal is excluded first and by itself, because it is the one case where the

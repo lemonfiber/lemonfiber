@@ -297,7 +297,7 @@ pub(crate) async fn settled_into(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     report: &mut LifecycleReport,
-    (addressed, before): (&[String], &Containers),
+    (action, addressed, before): (&Action, &[String], &Containers),
 ) -> Result<(), Box<Problem>> {
     crate::app::project::behind::rejoined(ctx, addressed).await;
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
@@ -318,6 +318,7 @@ pub(crate) async fn settled_into(
         .await
         .as_ref()
         .map(crate::seed::run::Secured::said);
+    crate::autostart::run::stood(ctx, action);
     report.watched = crate::seed::run::remonitored(ctx).await;
     let pass = super::super::forwarding::after_start(ctx, manifest).await;
     report.forwarding = pass

@@ -1,4 +1,4 @@
-use super::{load, noted, save};
+use super::{load, noted, save, stood};
 use crate::autostart::{Held, Returning};
 use crate::model::LifecycleReport;
 use crate::stack::closure::Plan;
@@ -228,4 +228,18 @@ fn a_machine_with_nothing_configured_has_nowhere_to_keep_one() {
     noted(&ctx, &Action::Up, &named(&["films"]), &ran(Some(0), false));
 
     assert_eq!(load(&ctx), Returning::default());
+}
+
+#[test]
+fn only_a_start_of_whole_forms_somebody_asked_for_stands() {
+    let ctx = ctx_at("stood");
+    noted(&ctx, &Action::Up, &named(&["films"]), &ran(Some(0), false));
+
+    stood(&ctx, &Action::Start(named(&["sonarr"])));
+    stood(&ctx.clone().by_itself(), &Action::Up);
+    stood(&ctx.clone().rehearsing(), &Action::Up);
+    assert!(!load(&ctx).stands());
+
+    stood(&ctx, &Action::Up);
+    assert!(load(&ctx).stands());
 }

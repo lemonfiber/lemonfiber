@@ -21387,7 +21387,7 @@
             "type": "object"
           },
           {
-            "description": "A download client lemonfiber created in a curator, taken back out of it because\nnothing here answers where it points any more.",
+            "description": "Something lemonfiber made in a service, taken back out of it because nothing here\nanswers for it any more: a download client in a curator, or a monitor in the outside\nwatcher, whose history went with it.",
             "properties": {
               "state": {
                 "const": "taken-back",
@@ -21400,7 +21400,7 @@
             "type": "object"
           },
           {
-            "description": "A download client a real run would take back, and this one did not.",
+            "description": "Something a real run would take back, and this one did not.",
             "properties": {
               "state": {
                 "const": "would-take-back",

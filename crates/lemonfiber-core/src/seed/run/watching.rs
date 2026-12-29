@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Watched;
+use crate::app::here::Here;
 use crate::app::watcher::covering::{wanted, Wanted};
 use crate::app::watcher::kept::{self, Kept, Made};
 use crate::app::Ctx;
@@ -27,14 +28,39 @@ pub(super) async fn seed_watcher(ctx: &Ctx, stack: &Watched, fillers: &Fillers) 
 
 /// [`seed_watcher`], or nothing where nothing fills `status.watch`.
 async fn watched(ctx: &Ctx, stack: &Watched, fillers: &Fillers) -> Option<Vec<Wiring>> {
-    let watcher = crate::app::watcher::asked(ctx, fillers).await?;
+    crate::app::watcher::filled_by(fillers)?;
+    let here = match crate::app::here::here(ctx, stack).await {
+        Ok(here) => here,
+        Err(problem) => {
+            return Some(vec![settled(State::Skipped {
+                reason: problem.summary,
+            })])
+        }
+    };
+    let stack = here.narrowing(stack.clone());
     let should = wanted(ctx, &stack.services, &stack.installed, &stack.addressed).await;
     let held = kept::held(ctx);
+    let Some(watcher) = crate::app::watcher::asked(ctx, fillers).await else {
+        return unasked(&here, &held, &should).map(|wiring| vec![wiring]);
+    };
     let monitors = match watcher.monitors().await {
         Ok(monitors) => monitors,
         Err(failure) => return Some(vec![settled(crate::seed::unreached(&failure))]),
     };
-    let gone = gone(&held, &monitors, &should);
+    let surplus = gone(&held, &monitors, &should);
+    let withheld = withheld(ctx, &here).filter(|_| !surplus.is_empty());
+    let gone = if withheld.is_some() {
+        BTreeSet::new()
+    } else {
+        surplus
+    };
+    let kept_back =
+        withheld.map(|why| Wiring::settled(SURPLUS.to_owned(), State::Skipped { reason: why }));
+    let going: Vec<String> = gone
+        .iter()
+        .filter(|tag| watched_under(&held, &monitors, tag))
+        .cloned()
+        .collect();
     if ctx.dry_run {
         let same = gone.is_empty() && should.iter().all(|one| standing(&held, &monitors, one));
         let would = settled(if same {
@@ -45,7 +71,11 @@ async fn watched(ctx: &Ctx, stack: &Watched, fillers: &Fillers) -> Option<Vec<Wi
                 ours: Some(said(should.len())),
             }
         });
-        return Some(beside_strays(would, &monitors, &held));
+        let mut wirings = vec![would];
+        wirings.extend(taken_back(&going, &State::WouldTakeBack));
+        wirings.extend(kept_back);
+        wirings.extend(strays(&monitors, &held));
+        return Some(wirings);
     }
     let came = match told(watcher.as_ref(), &should, &gone).await {
         Ok(came) => came,
@@ -54,6 +84,10 @@ async fn watched(ctx: &Ctx, stack: &Watched, fillers: &Fillers) -> Option<Vec<Wi
     let asked = came.len();
     let (record, failed, changed) = recorded(&held, &monitors, &should, came);
     kept::keep(ctx, &record);
+    let went: Vec<String> = going
+        .into_iter()
+        .filter(|tag| !failed.iter().any(|(refused, _)| refused == tag))
+        .collect();
     let came = settled(if failed.is_empty() {
         if changed {
             State::Wired
@@ -63,14 +97,83 @@ async fn watched(ctx: &Ctx, stack: &Watched, fillers: &Fillers) -> Option<Vec<Wi
     } else {
         unprovisioned(&failed, asked)
     });
-    Some(beside_strays(came, &monitors, &record))
+    let mut wirings = vec![came];
+    wirings.extend(taken_back(&went, &State::TakenBack));
+    wirings.extend(kept_back);
+    wirings.extend(strays(&monitors, &record));
+    Some(wirings)
 }
 
-/// `wiring`, and beside it every monitor of `monitors` named as lemonfiber names one that
-/// carries no tag of lemonfiber's and is none `held` holds. It may be the operator's own,
-/// so it is named and left alone.
-fn beside_strays(wiring: Wiring, monitors: &[Monitor], held: &Kept) -> Vec<Wiring> {
-    let strays = monitors
+/// What is said where the watcher cannot be asked: that the engine's silence keeps every
+/// monitor `held` records of what `should` does not name, where it does.
+fn unasked(here: &Here, held: &Kept, should: &[Wanted]) -> Option<Wiring> {
+    let why = here.unread.as_ref()?;
+    let kept_back = !gone(held, &[], should).is_empty();
+    kept_back.then(|| {
+        Wiring::settled(
+            SURPLUS.to_owned(),
+            State::Skipped {
+                reason: unlisted(why),
+            },
+        )
+    })
+}
+
+/// What the report calls the monitors of what is not in the stack here.
+const SURPLUS: &str = "The outside watcher's monitors of what is not in the stack here";
+
+/// Why no monitor is taken away now, where none may be: nobody asked for this start, the
+/// engine cannot say which containers there are, or the forms last started have not come up whole for somebody who
+/// started them.
+fn withheld(ctx: &Ctx, here: &Here) -> Option<String> {
+    if ctx.unattended {
+        return Some(BY_ITSELF.to_owned());
+    }
+    if let Some(why) = &here.unread {
+        return Some(unlisted(why));
+    }
+    (!crate::autostart::run::load(ctx).stands()).then(|| UNSETTLED.to_owned())
+}
+
+/// Why no monitor is taken away where the engine, for `why`, listed no containers.
+fn unlisted(why: &str) -> String {
+    format!("none is taken away, because Docker could not say which containers there are: {why}")
+}
+
+/// Why no monitor is taken away by a start nobody asked for.
+const BY_ITSELF: &str = "none was taken away, because this start was made as the machine came \
+                         back";
+
+/// Why no monitor is taken away while the forms last started have not come up whole.
+const UNSETTLED: &str = "none was taken away, because the forms last started have not come up \
+                         whole since somebody started them. Start or switch to the forms you \
+                         want, and those of what is left out go then, with their history";
+
+/// Whether the watcher holds a monitor of `tag`, by its own word or by the record.
+fn watched_under(held: &Kept, monitors: &[Monitor], tag: &str) -> bool {
+    monitors.iter().any(|monitor| {
+        monitor.tag.as_deref() == Some(tag)
+            || held.made.get(tag).is_some_and(|made| made.id == monitor.id)
+    })
+}
+
+/// Each monitor of `tags`, resting in `state`, its history with it.
+fn taken_back<'a>(tags: &'a [String], state: &'a State) -> impl Iterator<Item = Wiring> + 'a {
+    tags.iter()
+        .map(|tag| Wiring::settled(format!("{TAKEN}{}{HISTORY}", called(tag)), state.clone()))
+}
+
+/// What begins the name of a monitor that is taken away.
+const TAKEN: &str = "The outside watcher's monitor of ";
+
+/// What ends the name of a monitor that is taken away.
+const HISTORY: &str = ", with its history, which cannot be brought back";
+
+/// Every monitor of `monitors` named as lemonfiber names one that carries no tag of
+/// lemonfiber's and is none `held` holds. It may be the operator's own, so it is named and
+/// left alone.
+fn strays(monitors: &[Monitor], held: &Kept) -> Vec<Wiring> {
+    monitors
         .iter()
         .filter(|one| one.tag.is_none() && Covers::read(&one.name).is_some())
         .filter(|one| held.made.values().all(|made| made.id != one.id))
@@ -81,8 +184,8 @@ fn beside_strays(wiring: Wiring, monitors: &[Monitor], held: &Kept) -> Vec<Wirin
                     reason: STRAY.to_owned(),
                 },
             )
-        });
-    std::iter::once(wiring).chain(strays).collect()
+        })
+        .collect()
 }
 
 /// Why a monitor that looks like lemonfiber's is left alone, and what to do about it.
@@ -168,14 +271,21 @@ async fn one_at_a_time(
 /// in the order of their tags, and whether anything changed.
 ///
 /// A monitor that could not be provisioned or retired keeps what the record held of it,
-/// so the pairing it had is not lost to one refusal.
+/// so the pairing it had is not lost to one refusal, and so does one that was not asked.
 fn recorded(
     held: &Kept,
     monitors: &[Monitor],
     should: &[Wanted],
     came: BTreeMap<String, Came>,
 ) -> (Kept, Vec<(String, Failure)>, bool) {
-    let mut record = Kept::default();
+    let mut record = Kept {
+        made: held
+            .made
+            .iter()
+            .filter(|(tag, _)| !came.contains_key(*tag))
+            .map(|(tag, made)| (tag.clone(), made.clone()))
+            .collect(),
+    };
     let mut failed = Vec::new();
     let mut changed = false;
     for (tag, came) in came {
@@ -275,7 +385,82 @@ pub(crate) async fn remonitor(ctx: &Ctx) -> Option<State> {
 /// [`remonitor`], as a start says it: where the watcher was given monitors, or could not be,
 /// and nothing where it already held them or nothing fills `status.watch`.
 pub(crate) async fn remonitored(ctx: &Ctx) -> Option<String> {
-    remonitor(ctx).await.as_ref().and_then(sentence)
+    let (stack, fillers) = super::watched(ctx)?;
+    said_of(&seed_watcher(ctx, &stack, &fillers).await)
+}
+
+/// What a start of `forms` that stops each service of `stopping` would take from the outside
+/// watcher, as its rehearsal and its question say it: nothing where it would take nothing or
+/// nothing fills `status.watch`. A watcher that does not answer is judged by the record of
+/// the monitors it was given.
+pub(crate) async fn unwatching(ctx: &Ctx, forms: &[String], stopping: &[String]) -> Option<String> {
+    let (stack, fillers) = super::watched(ctx)?;
+    crate::app::watcher::filled_by(&fillers)?;
+    let here = crate::app::here::coming(ctx, &stack, (forms, stopping))
+        .await
+        .ok()?;
+    let stack = here.narrowing(stack);
+    let should = wanted(ctx, &stack.services, &stack.installed, &stack.addressed).await;
+    let held = kept::held(ctx);
+    let monitors = match crate::app::watcher::asked(ctx, &fillers).await {
+        Some(watcher) => watcher.monitors().await.ok(),
+        None => None,
+    };
+    let going: Vec<String> = gone(&held, monitors.as_deref().unwrap_or_default(), &should)
+        .into_iter()
+        .filter(|tag| {
+            monitors
+                .as_deref()
+                .is_none_or(|monitors| watched_under(&held, monitors, tag))
+        })
+        .collect();
+    if going.is_empty() {
+        return None;
+    }
+    if let Some(why) = here.unread.as_ref() {
+        return Some(format!("{SURPLUS}: {}", unlisted(why)));
+    }
+    said_of(&taken_back(&going, &State::WouldTakeBack).collect::<Vec<_>>())
+}
+
+/// What a pass that came to `wirings` is said as, where any of it is worth saying: how the
+/// monitors stand, each taken away or that would be, and why any was kept back.
+pub(super) fn said_of(wirings: &[Wiring]) -> Option<String> {
+    let named = |state: &State| {
+        let names: Vec<&str> = wirings
+            .iter()
+            .filter(|wiring| &wiring.state == state)
+            .filter_map(|wiring| wiring.connection.strip_prefix(TAKEN))
+            .filter_map(|name| name.strip_suffix(HISTORY))
+            .collect();
+        names.join(", ")
+    };
+    let mut said: Vec<String> = wirings
+        .iter()
+        .find(|wiring| wiring.connection == CONNECTION)
+        .and_then(|wiring| sentence(&wiring.state))
+        .into_iter()
+        .collect();
+    let went = named(&State::TakenBack);
+    if !went.is_empty() {
+        said.push(format!(
+            "Taken away from it, with their history, which cannot be brought back: {went}"
+        ));
+    }
+    let would = named(&State::WouldTakeBack);
+    if !would.is_empty() {
+        said.push(format!(
+            "The outside watcher would lose its monitors of these, with their history, which \
+             cannot be brought back: {would}"
+        ));
+    }
+    said.extend(wirings.iter().find_map(|wiring| match &wiring.state {
+        State::Skipped { reason } if wiring.connection == SURPLUS => {
+            Some(format!("{SURPLUS}: {reason}"))
+        }
+        _ => None,
+    }));
+    (!said.is_empty()).then(|| said.join(". "))
 }
 
 /// What a pass resting in `state` is said as, where it is worth saying.

@@ -83,11 +83,11 @@ async fn answered(
             }
             match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
                 super::installing::Answered::Unanswered(offline) => {
-                    return Ok(super::installing::unstarted(
-                        SWITCH,
-                        super::estimating::counting(ctx, rehearsed.plan, &offline.coming),
-                        offline,
-                    ));
+                    let plan = super::estimating::counting(ctx, rehearsed.plan, &offline.coming);
+                    return Ok(LifecycleReport {
+                        watched: rehearsed.watched,
+                        ..super::installing::unstarted(SWITCH, plan, offline)
+                    });
                 }
                 super::installing::Answered::Installed(brought) => installed = brought,
             }
@@ -251,6 +251,7 @@ async fn moving(
 
     if ctx.dry_run {
         report.first = super::first::rehearsed(ctx, &addressed).await;
+        report.watched = crate::seed::run::unwatching(ctx, forms, &leaving_behind).await;
         return Ok(report);
     }
     super::before(ctx, &Action::Up, &addressed)?;
@@ -278,7 +279,13 @@ async fn moving(
 
     // Waited for last rather than inside a branch, because what a switch started is
     // the same thing bringing a form up starts, and it is owed the same wait.
-    settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
+    settled_into(
+        ctx,
+        &manifest,
+        &mut report,
+        (&Action::Up, &addressed, &held),
+    )
+    .await?;
     Ok(report)
 }
 

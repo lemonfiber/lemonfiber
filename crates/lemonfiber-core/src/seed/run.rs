@@ -105,7 +105,7 @@ pub(crate) use subtitles::television_at;
 pub(crate) use subtitles::{
     answered as subtitled, flag_subtitle, forget_settled, rewatch, Referenced,
 };
-pub(crate) use watching::remonitored;
+pub(crate) use watching::{remonitored, unwatching};
 use withholding::{acted_on, ActedOn};
 pub(crate) use withholding::{
     filled, managed, offered, read_managed, read_watched, settled_fillers, unmanaged,

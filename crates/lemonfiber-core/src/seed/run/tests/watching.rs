@@ -9,6 +9,7 @@ use crate::ports::service::{Covers, MonitorKind, Provision};
 use lemonfiber_fixtures::hosting::Hosting;
 
 mod at_once;
+mod in_the_stack;
 
 /// The plugin a contract-speaking watcher is installed as.
 const WATCHER: &str = "watcher";
@@ -63,8 +64,11 @@ fn watching(project: &std::path::Path, http: Arc<Fake>) -> Ctx {
         "watch",
         Hosting::installed("watch", Standing::Running),
     );
-    contracted_ctx(project, WATCHER, true, http)
-        .with_hosting(manager as Arc<dyn crate::ports::Host>)
+    let mut ctx = contracted_ctx(project, WATCHER, true, http)
+        .with_hosting(manager as Arc<dyn crate::ports::Host>);
+    ctx.settings.stack_dir = Some(project.to_path_buf());
+    crate::test_support::started_whole(&ctx, &[]);
+    ctx
 }
 
 /// The carried stack watched as `fillers` settle it, nothing installed.

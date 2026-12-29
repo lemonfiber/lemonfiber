@@ -4,9 +4,10 @@
 //! the core applies read back as applied by a seed again, what the substitute serves from it
 //! asked for, and the run undone.
 
+use std::collections::BTreeMap;
 use std::process::Command;
 
-use super::core::Core;
+use super::core::{Core, Ran};
 use super::{
     bridged, container, declared, started_with, step, substituted, undone, Substitution, USENET,
 };
@@ -323,7 +324,10 @@ fn served(
             }
         }
         Serves::Held => Ok(()),
-        Serves::Watched => watched(core, &substitution.plugin),
+        Serves::Watched => {
+            watched(core, &substitution.plugin)?;
+            following(core)
+        }
     }
 }
 
@@ -481,6 +485,105 @@ fn watched(core: &Core, plugin: &str) -> Result<(), String> {
     } else {
         Err(read.printed)
     }
+}
+
+/// The form the stack of [`WATCHED`] is switched to beside its own, and back from.
+const BESIDE: &str = "search";
+
+/// The service of the stack of [`WATCHED`] that is stopped alone.
+const ALONE: &str = "jellyfin";
+
+/// The watcher's monitors held to what is in the stack here: none for what never ran, those of
+/// a form switched to and gone again with it, each named with its history before and after,
+/// and one of a service stopped alone kept and expected down.
+///
+/// # Errors
+///
+/// What was read or said, where it is anything else.
+fn following(core: &Core) -> Result<(), String> {
+    let own = WATCHED.forms;
+    let both: Vec<&str> = own.iter().copied().chain([BESIDE]).collect();
+    let switch = |forms: &[&str]| {
+        let mut args = vec!["switch"];
+        args.extend(forms);
+        core.approved_installs(&args)
+    };
+    let before = ids_watched(core)?;
+    step(&switch(&both), "a switch that adds a form");
+    let during = ids_watched(core)?;
+    let added: Vec<&String> = during
+        .keys()
+        .filter(|service| !before.contains_key(*service))
+        .collect();
+    if added.is_empty() || !before.keys().all(|service| during.contains_key(service)) {
+        return Err(format!(
+            "{BESIDE} adds no monitor to {before:?}: {during:?}"
+        ));
+    }
+    let named = |ran: &Ran| {
+        let said = ran
+            .said
+            .pointer("/data/watched")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        said.contains("history") && added.iter().all(|service| said.contains(service.as_str()))
+    };
+    let mut rehearsing = vec!["--dry-run", "switch"];
+    rehearsing.extend(own);
+    let rehearsed = core.run(&rehearsing, "");
+    step(&rehearsed, "a rehearsed switch back");
+    if !named(&rehearsed) || ids_watched(core)? != during {
+        return Err(format!(
+            "{added:?} is not named before it: {}",
+            rehearsed.printed
+        ));
+    }
+    let back = switch(own);
+    step(&back, "a switch back");
+    let after = ids_watched(core)?;
+    if !named(&back) || !after.keys().eq(before.keys()) {
+        return Err(format!("{before:?} is now {after:?}: {}", back.printed));
+    }
+    step(
+        &core.run(&["down", "--service", ALONE], ""),
+        "a service stopped alone",
+    );
+    let stopped = ids_watched(core)?;
+    step(
+        &core.run(&["up", "--service", ALONE], ""),
+        "the service again",
+    );
+    if stopped.get(ALONE).map(String::as_str) == Some("expected-down") {
+        Ok(())
+    } else {
+        Err(format!("{ALONE}, stopped alone, reads {stopped:?}"))
+    }
+}
+
+/// The state of each service and each entry point the watcher holds a monitor of, by its id,
+/// as the core reads it.
+///
+/// # Errors
+///
+/// What was read, where it lists no monitors.
+fn ids_watched(core: &Core) -> Result<BTreeMap<String, String>, String> {
+    let read = core.run(&["watcher"], "");
+    let monitors = read
+        .said
+        .pointer("/data/monitors")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| read.printed.clone())?;
+    Ok(monitors
+        .iter()
+        .filter_map(|monitor| {
+            let service = monitor
+                .pointer("/covers/service")
+                .or_else(|| monitor.pointer("/covers/entry-point"))?
+                .as_str()?;
+            let state = monitor.get("state")?.as_str()?;
+            Some((service.to_owned(), state.to_owned()))
+        })
+        .collect())
 }
 
 /// The household name the bundle's `plugin` is reached at through the proxy.

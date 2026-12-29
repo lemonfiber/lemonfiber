@@ -19,6 +19,8 @@ pub(crate) struct Here {
     /// Each service a form last started holds, or that has a container lemonfiber did not
     /// stop.
     services: BTreeSet<String>,
+    /// Each service every container of which lemonfiber stopped itself.
+    stopped: BTreeSet<String>,
     /// Why the engine could not say which containers there are, where it could not.
     pub(crate) unread: Option<String>,
 }
@@ -27,6 +29,11 @@ impl Here {
     /// Whether `service` is in the stack here.
     pub(crate) fn holds(&self, service: &str) -> bool {
         self.services.contains(service)
+    }
+
+    /// Whether lemonfiber stopped `service` itself, and nothing started it since.
+    pub(crate) fn stopped(&self, service: &str) -> bool {
+        self.stopped.contains(service)
     }
 
     /// `watched` less every service that is not in the stack here, who answers at which
@@ -47,30 +54,73 @@ impl Here {
 ///
 /// Where the stack cannot be read.
 pub(crate) async fn here(ctx: &Ctx, watched: &Watched) -> Result<Here, Box<Problem>> {
-    let mut services = held(ctx, &watched.installed).await?;
+    let returning = crate::autostart::run::load(ctx);
+    standing(ctx, watched, (returning.last_started(), &[])).await
+}
+
+/// What of `watched` a start of `forms` leaves in the stack here, once it stopped each
+/// service of `stopping`.
+///
+/// # Errors
+///
+/// Where the stack cannot be read, or the forms cannot be resolved.
+pub(crate) async fn coming(
+    ctx: &Ctx,
+    watched: &Watched,
+    (forms, stopping): (&[String], &[String]),
+) -> Result<Here, Box<Problem>> {
+    standing(ctx, watched, (Some(forms), stopping)).await
+}
+
+/// What of `watched` is in the stack where `forms` were last started and each service of
+/// `stopping` is stopped.
+async fn standing(
+    ctx: &Ctx,
+    watched: &Watched,
+    (forms, stopping): (Option<&[String]>, &[String]),
+) -> Result<Here, Box<Problem>> {
+    let mut services = held(ctx, forms, &watched.installed).await?;
+    let mut stopped = BTreeSet::new();
     let unread = match ctx.seams.engine.list(&ctx.settings.project).await {
         Ok(containers) => {
             let halted = super::engine::halted::load(ctx);
-            services.extend(
-                containers
-                    .into_iter()
-                    .filter(|container| !container.one_off && !halted.holds(container))
-                    .map(|container| container.service),
+            let (held, left): (Vec<_>, Vec<_>) = containers
+                .into_iter()
+                .filter(|container| !container.one_off)
+                .partition(|container| {
+                    halted.holds(container) || stopping.contains(&container.service)
+                });
+            let left: BTreeSet<String> = left
+                .into_iter()
+                .map(|container| container.service)
+                .collect();
+            stopped.extend(
+                held.into_iter()
+                    .map(|container| container.service)
+                    .filter(|service| !left.contains(service)),
             );
+            services.extend(left);
             None
         }
         Err(failure) => Some(failure.to_string()),
     };
-    Ok(Here { services, unread })
+    Ok(Here {
+        services,
+        stopped,
+        unread,
+    })
 }
 
-/// Each service the forms last started hold, among the stack's own and those of `installed`:
+/// Each service `forms`, the ones last started, hold, among the stack's own and those of `installed`:
 /// what starting them now would bring up here, one that waits for the operator and one that
 /// runs at the times its schedule names among it, less each part never installed or run
 /// here. None where none was ever started.
-async fn held(ctx: &Ctx, installed: &[Installed]) -> Result<BTreeSet<String>, Box<Problem>> {
-    let returning = crate::autostart::run::load(ctx);
-    let Some(forms) = returning.last_started() else {
+async fn held(
+    ctx: &Ctx,
+    forms: Option<&[String]>,
+    installed: &[Installed],
+) -> Result<BTreeSet<String>, Box<Problem>> {
+    let Some(forms) = forms else {
         return Ok(BTreeSet::new());
     };
     let (manifest, plan) = super::engine::resolved(ctx, forms)?;

@@ -411,6 +411,9 @@ async fn worked(
         if starts(action) {
             report.fencing = unheld::rehearsed(ctx, forms, action);
         }
+        if action == &Action::Up {
+            report.watched = crate::seed::run::unwatching(ctx, forms, &[]).await;
+        }
         if starts(action) || matches!(action, Action::Restart(_)) {
             report.first = first::rehearsed(ctx, &addressed).await;
         }
@@ -481,7 +484,7 @@ async fn worked(
     // that failed is not waited on, and still says where what it addressed stands.
     if starts(action) {
         if output.succeeded() {
-            settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
+            settled_into(ctx, &manifest, &mut report, (action, &addressed, &held)).await?;
         } else {
             fell_short_into(ctx, &manifest, &mut report, &addressed).await;
             report.first = first::started(ctx, &held, &addressed).await;

@@ -39,7 +39,8 @@ pub(super) async fn installed(
         }
         match Box::pin(installing::answer(ctx, offline, offer, approved)).await? {
             installing::Answered::Unanswered(offline) => {
-                let unstarted = installing::unstarted(action.name(), report.plan, offline);
+                let mut unstarted = installing::unstarted(action.name(), report.plan, offline);
+                unstarted.watched = crate::seed::run::unwatching(ctx, forms, &[]).await;
                 return Ok(ControlFlow::Break(unstarted));
             }
             installing::Answered::Installed(brought) => installed = brought,

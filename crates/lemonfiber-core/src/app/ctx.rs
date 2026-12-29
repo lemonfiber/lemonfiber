@@ -51,6 +51,8 @@ pub struct Ctx {
     pub coming: Arc<Vec<crate::plugin::Installed>>,
     /// Whether a plugin's install or update here is one part of a larger act.
     pub parted: bool,
+    /// Whether nobody asked for what this run starts, as when the machine comes back.
+    pub unattended: bool,
     /// Every port the run reaches the world through, as the surface handed them.
     ///
     /// One bundle rather than a field each: a command reaches the port it needs as
@@ -218,6 +220,7 @@ impl Ctx {
             force: false,
             coming: Arc::default(),
             parted: false,
+            unattended: false,
             validator: live(
                 &seams.http,
                 Arc::clone(&seams.nntp),
@@ -501,6 +504,13 @@ impl Ctx {
     #[must_use]
     pub fn rehearsing(mut self) -> Self {
         self.dry_run = true;
+        self
+    }
+
+    /// The same context, for a start nobody asked for.
+    #[must_use]
+    pub(crate) fn by_itself(mut self) -> Self {
+        self.unattended = true;
         self
     }
 

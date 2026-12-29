@@ -203,6 +203,15 @@ fn unfinished(report: &LifecycleReport) -> String {
     }
 }
 
+/// What a start would take from the outside watcher, said before anybody agrees to it.
+pub(crate) fn unwatching(report: &LifecycleReport) -> Lines {
+    let mut lines = Lines::default();
+    for said in &report.watched {
+        lines.spaced(said.clone());
+    }
+    lines
+}
+
 /// What a lifecycle command did, or would have done.
 pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     let mut lines = Lines::default();
