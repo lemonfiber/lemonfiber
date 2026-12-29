@@ -26,24 +26,13 @@ pub(super) async fn walk(
         Step::Scanning,
         "looking at what is on disk now",
     ));
-    // Asked for rather than waited on: a library scans on its own schedule, and a
-    // household that has just pointed it at a volume should not have to wait an hour to
-    // find out whether it worked.
     let _ = server.rescan().await;
 
-    // With nothing named, the question is whether the library holds anything at all —
-    // which an empty search term answers, since every title contains it. Every kind the
-    // server declares is asked for, and no other: a household's media is whatever they
-    // have, and a server is asked only for what it says it holds.
     let looking_for = term.unwrap_or_default();
     let kinds = filling_serve_kinds(walk.ctx, manifest);
     let found = shown(walk, server.as_ref(), &kinds, looking_for).await;
-    if !found {
-        return walk.stopped(
-            Shape::LibraryOnly,
-            term.map(str::to_owned),
-            Reason::NotVisible,
-        );
+    if let Some(stop) = found.stop() {
+        return walk.stopped_as(Shape::LibraryOnly, term.map(str::to_owned), stop);
     }
 
     let named = term.map_or_else(|| "your library".to_owned(), str::to_owned);

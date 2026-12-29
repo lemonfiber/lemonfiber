@@ -40,18 +40,12 @@ pub(super) async fn settle(
     };
 
     walk.say(Line::at(Step::Scanning));
-    // A scan that will not run is not fatal: the library may find it by itself, and the
-    // wait below is what decides whether the operator is told it is there.
     let _ = server.rescan().await;
 
     let kinds = [chosen.kind().into()];
     let visible = shown(walk, server.as_ref(), &kinds, &chosen.entry.title).await;
-    if !visible {
-        return walk.stopped(
-            Shape::Pipeline,
-            Some(chosen.named.clone()),
-            Reason::NotVisible,
-        );
+    if let Some(stop) = visible.stop() {
+        return walk.stopped_as(Shape::Pipeline, Some(chosen.named.clone()), stop);
     }
 
     walk.say(Line::saying(Step::Available, chosen.named.clone()));

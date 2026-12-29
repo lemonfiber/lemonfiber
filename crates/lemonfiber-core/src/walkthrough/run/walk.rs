@@ -66,7 +66,17 @@ impl<'a> Walk<'a> {
         item: Option<String>,
         reason: Reason,
     ) -> WalkthroughReport {
-        self.ending(shape, item, State::Failed, Some(Stopped::plain(reason)))
+        self.stopped_as(shape, item, Stopped::plain(reason))
+    }
+
+    /// A walk that stopped as `stopped` says.
+    pub(super) fn stopped_as(
+        &mut self,
+        shape: Shape,
+        item: Option<String>,
+        stopped: Stopped,
+    ) -> WalkthroughReport {
+        self.ending(shape, item, State::Failed, Some(stopped))
     }
 
     /// A walk that stopped, with what the services were saying attached.

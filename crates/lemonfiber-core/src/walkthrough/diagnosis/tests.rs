@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use super::Step;
 use super::{Reason, Stopped};
 
@@ -50,4 +52,15 @@ fn a_torrent_without_a_tunnel_stops_before_anything_is_grabbed() {
     assert_eq!(Reason::TunnelDown.step(), Step::Grabbing);
     assert!(Reason::TunnelDown.said().contains("nothing was grabbed"));
     assert!(Reason::TunnelDown.is_a_fault());
+}
+
+#[test]
+fn a_stop_after_a_wait_says_how_long_it_was_and_a_moment_is_no_wait() {
+    let waited = Stopped::after(Reason::NotVisible, Duration::from_secs(120));
+    assert!(waited.remedy.starts_with("lemonfiber waited 2m for it. "));
+    assert!(waited.remedy.ends_with(Reason::NotVisible.remedy()));
+
+    let at_once = Stopped::after(Reason::Unanswered, Duration::from_millis(900));
+    assert_eq!(at_once, Stopped::plain(Reason::Unanswered));
+    assert_ne!(Reason::Unanswered.said(), Reason::NotVisible.said());
 }

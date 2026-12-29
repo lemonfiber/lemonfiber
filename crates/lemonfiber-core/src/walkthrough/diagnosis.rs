@@ -12,6 +12,9 @@
 //! download that is slow against one that has stopped, an import that could not run
 //! against one that ran and copied.
 
+use std::time::Duration;
+
+use lemonfiber_words::wait;
 use serde::{Deserialize, Serialize};
 
 use super::Step;
@@ -44,6 +47,8 @@ pub enum Reason {
     NoMediaServer,
     /// It was imported, the media server was told, and it still cannot be found there.
     NotVisible,
+    /// It was imported, the media server was told, and it did not answer whether it is there.
+    Unanswered,
 }
 
 impl Reason {
@@ -57,7 +62,7 @@ impl Reason {
             Self::TunnelDown | Self::NotGrabbed => Step::Grabbing,
             Self::Stalled => Step::Downloading,
             Self::ImportFailed => Step::Importing,
-            Self::NoMediaServer | Self::NotVisible => Step::Scanning,
+            Self::NoMediaServer | Self::NotVisible | Self::Unanswered => Step::Scanning,
         }
     }
 
@@ -83,6 +88,7 @@ impl Reason {
                 "It is on disk, and there is no media server running to play it from"
             }
             Self::NotVisible => "It was filed, the library was told to look, and it is not there",
+            Self::Unanswered => "The media server did not answer whether it is there",
         }
     }
 
@@ -104,6 +110,7 @@ impl Reason {
             }
             Self::NoMediaServer => "Start a form that includes the media server, such as lemonfiber up tv",
             Self::NotVisible => "Give the library a moment and look again, or rescan it from its own interface",
+            Self::Unanswered => "Run lemonfiber doctor — it says whether the media server answers",
         }
     }
 
@@ -118,7 +125,7 @@ impl Reason {
 
     /// Every reason, so a caller can prove it handles all of them.
     #[must_use]
-    pub const fn all() -> [Self; 10] {
+    pub const fn all() -> [Self; 11] {
         [
             Self::NoIndexers,
             Self::IndexersFailed,
@@ -130,6 +137,7 @@ impl Reason {
             Self::ImportFailed,
             Self::NoMediaServer,
             Self::NotVisible,
+            Self::Unanswered,
         ]
     }
 }
@@ -159,6 +167,24 @@ impl Stopped {
             reason,
             logs: Vec::new(),
             remedy: reason.remedy().to_owned(),
+        }
+    }
+
+    /// A stop after waiting `waited` for a service, said before what to try where it was a
+    /// second or more.
+    #[must_use]
+    pub fn after(reason: Reason, waited: Duration) -> Self {
+        let plain = Self::plain(reason);
+        if waited.as_secs() == 0 {
+            return plain;
+        }
+        Self {
+            remedy: format!(
+                "lemonfiber waited {} for it. {}",
+                wait::spell_out(waited),
+                plain.remedy
+            ),
+            ..plain
         }
     }
 

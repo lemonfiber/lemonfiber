@@ -2,27 +2,30 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
-use lemonfiber_fixtures::ports::Ticking;
 use lemonfiber_fixtures::shelved::Shelf;
 
 use super::super::fixtures::{ctx_library_only, ctx_watching, Fake, Listening};
 use super::super::walk::Walk;
-use super::{holds, shown, AGAIN, LONGEST};
+use super::{holds, shown, Shown, AGAIN, LONGEST};
 use crate::app::Ctx;
 use crate::ports::media::TitleKind;
+use crate::ports::service::{Failure, Library};
 use crate::test_support::media;
 use crate::walkthrough::Step;
 
-/// `ctx` with this much patience, its clock moving five seconds on each reading.
+/// `ctx` with this much patience.
 fn patient(mut ctx: Ctx, patience: Duration) -> Ctx {
-    ctx.seams.clock = Arc::new(Ticking::by(AGAIN));
     ctx.patience = patience;
     ctx
 }
 
 /// Whether `shelf` shows a film to a walk over `ctx`, what the walk said, and how long it
 /// slept.
-async fn waited(ctx: &Ctx, shelf: &Shelf, kinds: &[TitleKind]) -> (bool, Vec<String>, Duration) {
+async fn waited(
+    ctx: &Ctx,
+    shelf: &dyn Library,
+    kinds: &[TitleKind],
+) -> (Shown, Vec<String>, Duration) {
     let heard = Listening::default();
     let began = tokio::time::Instant::now();
     let found = shown(&mut Walk::new(ctx, &heard), shelf, kinds, "Sintel").await;
@@ -63,7 +66,7 @@ async fn what_the_server_shows_at_once_is_not_waited_for() {
     let ctx = patient(ctx_watching(&Fake::default()), LONGEST);
     let (found, said, slept) =
         waited(&ctx, &Shelf::holding(Some(true)), &[TitleKind::Movies]).await;
-    assert!(found);
+    assert_eq!(found, Shown::There);
     assert!(said.is_empty(), "{said:?}");
     assert_eq!(slept, Duration::ZERO);
 }
@@ -71,17 +74,17 @@ async fn what_the_server_shows_at_once_is_not_waited_for() {
 #[tokio::test(start_paused = true)]
 async fn a_server_that_never_shows_it_is_waited_for_two_minutes_and_said_so_once() {
     let ctx = patient(ctx_watching(&Fake::default()), LONGEST * 2);
-    for shelf in [Shelf::holding(Some(false)), Shelf::holding(None)] {
+    for (shelf, came) in [
+        (Shelf::holding(Some(false)), Shown::Absent(LONGEST)),
+        (Shelf::holding(None), Shown::Unanswered(LONGEST)),
+    ] {
         let (found, said, slept) = waited(&ctx, &shelf, &[TitleKind::Movies]).await;
-        assert!(!found);
+        assert_eq!(found, came);
         assert_eq!(
             said,
             ["waiting up to 2m for the media server to show it; leaving now undoes nothing"]
         );
-        assert!(
-            slept >= LONGEST.saturating_sub(AGAIN) && slept <= LONGEST,
-            "{slept:?}"
-        );
+        assert_eq!(slept, LONGEST);
     }
 }
 
@@ -90,7 +93,7 @@ async fn a_run_told_to_wait_less_waits_less_here_too() {
     let ctx = patient(ctx_watching(&Fake::default()), Duration::from_secs(20));
     let (found, said, slept) =
         waited(&ctx, &Shelf::holding(Some(false)), &[TitleKind::Movies]).await;
-    assert!(!found);
+    assert_eq!(found, Shown::Absent(Duration::from_secs(20)));
     assert!(
         said.iter().any(|line| line.contains("up to 20s")),
         "{said:?}"
@@ -102,7 +105,7 @@ async fn a_run_told_to_wait_less_waits_less_here_too() {
 async fn a_server_serving_no_kind_of_title_is_not_waited_for() {
     let ctx = patient(ctx_watching(&Fake::default()), LONGEST);
     let (found, said, slept) = waited(&ctx, &Shelf::holding(Some(true)), &[]).await;
-    assert!(!found);
+    assert_eq!(found, Shown::Absent(Duration::ZERO));
     assert!(said.is_empty(), "{said:?}");
     assert_eq!(slept, Duration::ZERO);
 }
@@ -142,11 +145,11 @@ async fn a_title_the_server_shows_only_after_it_has_looked_ends_the_walk_as_ther
 async fn a_library_holding_one_kind_of_title_it_serves_is_found_holding_it_whichever_kind_it_is() {
     for kind in TitleKind::ALL {
         assert!(
-            holds(&Shelf::holding_only(kind), &TitleKind::ALL, "").await,
+            holds(&Shelf::holding_only(kind), &TitleKind::ALL, "").await == Some(true),
             "{kind:?}"
         );
         assert!(
-            holds(&Shelf::holding_only(kind), &[kind], "").await,
+            holds(&Shelf::holding_only(kind), &[kind], "").await == Some(true),
             "{kind:?}"
         );
     }
@@ -155,10 +158,48 @@ async fn a_library_holding_one_kind_of_title_it_serves_is_found_holding_it_which
 #[tokio::test]
 async fn a_server_is_not_asked_for_a_kind_it_does_not_serve() {
     let books = Shelf::holding_only(TitleKind::Books);
-    assert!(!holds(&books, &[TitleKind::Audiobooks, TitleKind::Podcasts], "").await);
+    let others = [TitleKind::Audiobooks, TitleKind::Podcasts];
+    assert_eq!(holds(&books, &others, "").await, Some(false));
 }
 
 #[tokio::test]
 async fn a_server_serving_no_kind_of_title_is_found_holding_nothing() {
-    assert!(!holds(&Shelf::holding(Some(true)), &[], "").await);
+    assert_eq!(
+        holds(&Shelf::holding(Some(true)), &[], "").await,
+        Some(false)
+    );
+}
+
+/// A media server that takes this long over every answer, and then says the title is there.
+struct Slow(Duration);
+
+#[async_trait::async_trait]
+impl Library for Slow {
+    async fn has_item(&self, _kind: TitleKind, _term: &str) -> Result<bool, Failure> {
+        tokio::time::sleep(self.0).await;
+        Ok(true)
+    }
+
+    async fn rescan(&self) -> Result<(), Failure> {
+        Ok(())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_that_takes_too_long_ends_the_wait_where_it_was_to_end() {
+    let kinds = [TitleKind::Movies];
+    let slow = Slow(LONGEST * 3);
+    for (patience, ends) in [
+        (LONGEST * 2, LONGEST),
+        (Duration::from_secs(20), Duration::from_secs(20)),
+        (Duration::ZERO, AGAIN),
+    ] {
+        let ctx = patient(ctx_watching(&Fake::default()), patience);
+        let (found, _, slept) = waited(&ctx, &slow, &kinds).await;
+        assert_eq!(found, Shown::Unanswered(ends));
+        assert_eq!(slept, ends);
+    }
+    let ctx = patient(ctx_watching(&Fake::default()), LONGEST);
+    let (found, _, _) = waited(&ctx, &Slow(AGAIN), &kinds).await;
+    assert_eq!(found, Shown::There);
 }

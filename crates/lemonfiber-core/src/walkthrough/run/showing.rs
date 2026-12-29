@@ -6,17 +6,40 @@
 use std::time::Duration;
 
 use lemonfiber_words::wait;
+use tokio::time::Instant;
 
 use super::walk::Walk;
 use crate::ports::media::TitleKind;
 use crate::ports::service::Library;
-use crate::walkthrough::{Line, Step};
+use crate::walkthrough::{Line, Reason, Step, Stopped};
 
-/// How often the media server is asked again.
+/// How often the media server is asked again, and the least its first answer is waited for.
 const AGAIN: Duration = Duration::from_secs(5);
 
 /// The longest it is waited for.
 const LONGEST: Duration = Duration::from_secs(120);
+
+/// What looking for something at the media server came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Shown {
+    /// It is there.
+    There,
+    /// The server answered that it is not there, for this long.
+    Absent(Duration),
+    /// The server did not answer whether it is there, for this long.
+    Unanswered(Duration),
+}
+
+impl Shown {
+    /// The stop it comes to, where it is one.
+    pub(super) fn stop(self) -> Option<Stopped> {
+        match self {
+            Self::There => None,
+            Self::Absent(waited) => Some(Stopped::after(Reason::NotVisible, waited)),
+            Self::Unanswered(waited) => Some(Stopped::after(Reason::Unanswered, waited)),
+        }
+    }
+}
 
 /// Whether `server` shows anything matching `term`, of any of `kinds`, by the time the
 /// operator's patience or [`LONGEST`] is over, whichever comes first, saying that it is
@@ -26,18 +49,28 @@ pub(super) async fn shown(
     server: &dyn Library,
     kinds: &[TitleKind],
     term: &str,
-) -> bool {
+) -> Shown {
     let within = walk.ctx.patience.min(LONGEST);
-    let deadline = walk.ctx.seams.clock.now() + within;
+    let began = Instant::now();
+    let deadline = began + within;
+    let mut until = began + within.max(AGAIN);
+    let mut answered = None;
     loop {
-        if holds(server, kinds, term).await {
-            return true;
+        let look = tokio::time::timeout_at(until, holds(server, kinds, term)).await;
+        answered = look.unwrap_or(answered);
+        if answered == Some(true) {
+            return Shown::There;
         }
-        if kinds.is_empty() || walk.ctx.seams.clock.now() >= deadline {
-            return false;
+        if kinds.is_empty() || Instant::now() >= deadline {
+            let waited = began.elapsed();
+            return match answered {
+                None => Shown::Unanswered(waited),
+                Some(_) => Shown::Absent(waited),
+            };
         }
         walk.say_if_new(waiting(within));
-        tokio::time::sleep(AGAIN).await;
+        until = deadline;
+        tokio::time::sleep_until(deadline.min(Instant::now() + AGAIN)).await;
     }
 }
 
@@ -52,15 +85,18 @@ fn waiting(within: Duration) -> Line {
     )
 }
 
-/// Whether `server` holds anything matching `term`, of any of `kinds`, one it cannot be
-/// asked about answered as not held.
-async fn holds(server: &dyn Library, kinds: &[TitleKind], term: &str) -> bool {
+/// Whether `server` holds anything matching `term`, of any of `kinds`: nothing where it holds
+/// none it answered about and did not answer about one.
+async fn holds(server: &dyn Library, kinds: &[TitleKind], term: &str) -> Option<bool> {
+    let mut held = Some(false);
     for kind in kinds {
-        if server.has_item(*kind, term).await.unwrap_or(false) {
-            return true;
+        match server.has_item(*kind, term).await {
+            Ok(true) => return Some(true),
+            Ok(false) => {}
+            Err(_) => held = None,
         }
     }
-    false
+    held
 }
 
 #[cfg(test)]
