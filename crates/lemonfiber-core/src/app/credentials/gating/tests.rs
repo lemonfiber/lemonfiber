@@ -577,16 +577,11 @@ async fn a_new_key_the_stream_guard_cannot_be_told_of_is_revoked_and_handed_to_n
         http.clone(),
     );
     let listed = listed(&ctx, &at).await;
-    let capability = lemonfiber_contract::capabilities::stream::guard::CAPABILITY;
-    let mut guard = crate::test_support::contracted("guarding", "stream-guard", capability);
-    for placed in &mut guard.services {
-        placed.speaks = vec![lemonfiber_contract::spoken_at(capability, 1, 1)];
-    }
     let installed: Vec<_> = crate::test_support::media::moved()
         .into_iter()
         .chain(TELEVISION.installed())
         .chain(REQUESTS.installed())
-        .chain([a_contracted_gate(), guard])
+        .chain([a_contracted_gate(), crate::test_support::a_stream_guard(1)])
         .collect();
     let fillers =
         crate::test_support::stack_fillers(stack(true), &installed, Some(&at), &trusted());

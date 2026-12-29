@@ -489,3 +489,33 @@ async fn without_an_administrator_or_on_a_rehearsal_nothing_is_minted() {
     assert_eq!(decline.key().as_deref(), Some("old"));
     assert_eq!(rehearsed_decline.key().as_deref(), Some("old"));
 }
+
+#[tokio::test]
+async fn a_new_key_the_stream_guard_cannot_be_told_of_is_revoked_and_handed_to_nobody() {
+    let http = serving((200, "fresh"), &["old"], 204, 204);
+    let (ctx, at, decline) = scene(
+        "decline-rotate-untold",
+        true,
+        decline(Some("old")),
+        http.clone(),
+    );
+    let listed = listed(&ctx, &at).await;
+    let installed: Vec<_> = crate::test_support::media::moved()
+        .into_iter()
+        .chain([
+            a_contracted_decline(),
+            crate::test_support::a_stream_guard(1),
+        ])
+        .collect();
+    let guarded =
+        crate::test_support::stack_fillers(stack(true), &installed, Some(&at), &trusted());
+
+    let rotation = rotate(&ctx, &listed, &guarded).await;
+
+    assert!(
+        unproven(&rotation.settled).is_some_and(|said| said.contains("could not be told")),
+        "{rotation:?}"
+    );
+    assert_eq!(decline.key().as_deref(), Some("old"));
+    assert_eq!(revoked(&http), vec!["fresh".to_owned()]);
+}

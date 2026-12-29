@@ -129,12 +129,18 @@ async fn seeded(
     declining: bool,
     project: &std::path::Path,
 ) -> (Option<State>, Vec<String>) {
-    let wiring = super::super::decline::seed_decline_key(
-        ctx,
-        &stack(declining),
-        &guarded(stack(declining), project),
-    )
-    .await;
+    let fillers = guarded(stack(declining), project);
+    seeded_through(ctx, http, declining, &fillers).await
+}
+
+/// The same, the stack's services filled by `fillers`.
+async fn seeded_through(
+    ctx: &Ctx,
+    http: &Fake,
+    declining: bool,
+    fillers: &crate::wiring::Fillers,
+) -> (Option<State>, Vec<String>) {
+    let wiring = super::super::decline::seed_decline_key(ctx, &stack(declining), fillers).await;
     let revoked = http
         .requests()
         .into_iter()
@@ -509,6 +515,28 @@ async fn a_key_that_cannot_be_handed_over_is_revoked_again() {
         assert_eq!(revoked.len(), 1, "{name}: {revoked:?}");
         assert_eq!(decline.key(), None, "{name}");
     }
+}
+
+/// A minted key the stream guard cannot be told of is revoked again and handed to nobody.
+#[tokio::test]
+async fn a_key_the_stream_guard_cannot_be_told_of_is_revoked_and_handed_to_nobody() {
+    let http = serving(&[], "fresh", true);
+    let (ctx, at, decline) = decline_ctx("decline-key-untold", true, None, http.clone());
+    let installed: Vec<_> = media::moved()
+        .into_iter()
+        .chain(REQUESTS.installed())
+        .chain([crate::test_support::a_stream_guard(1)])
+        .collect();
+    let fillers = super::guarded_beside(stack(true), &installed, &at);
+
+    let (state, revoked) = seeded_through(&ctx, &http, true, &fillers).await;
+
+    assert!(
+        matches!(&state, Some(State::Failed { detail }) if detail.contains("could not be told")),
+        "{state:?}"
+    );
+    assert_eq!(revoked, vec!["fresh".to_owned()]);
+    assert_eq!(decline.key(), None);
 }
 
 /// A mint answered with no key hands nothing over.

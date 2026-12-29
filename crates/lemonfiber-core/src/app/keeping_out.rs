@@ -21,6 +21,11 @@ const MINOR: u32 = 1;
 /// Why a key is handed to nobody while the guard cannot be told of it.
 const UNTOLD: &str = "the stream guard could not be told to refuse the new key";
 
+/// What the guard is told `key` by, as a service sends it: without what stands around it.
+fn named(key: &str) -> String {
+    sha256(key.trim())
+}
+
 /// Whether `guarding` speaks the minor a guard keeps keys out from.
 pub(crate) fn keeps(guarding: &Filler) -> bool {
     guarding
@@ -43,7 +48,7 @@ pub(crate) async fn kept_out(ctx: &Ctx, fillers: &Fillers, key: &str) -> Result<
         return Ok(());
     };
     match Box::pin(spoken(ctx, guarding, guard::CAPABILITY, guard::MAJOR)).await {
-        Spoken::Over(adapter) => told(&guard::Adapter(adapter), sha256(key)).await,
+        Spoken::Over(adapter) => told(&guard::Adapter(adapter), named(key)).await,
         Spoken::Unanswered | Spoken::Not => {
             Err(format!("{UNTOLD}: it does not answer over its contract"))
         }
@@ -66,7 +71,8 @@ async fn told(guard: &dyn Guarding, key: String) -> Result<(), String> {
 
 /// `envelope` as `guarding` is handed it, `guard` being it over its contract: naming every
 /// key filed at the media server under a name of the core's own, or where those cannot be
-/// read the ones it names now; and where it speaks minor `0`, no key, no token field and no path a member is told apart at.
+/// read the ones it names now; and where it speaks minor `0`, no key, no token field and no
+/// path a member is told apart at.
 pub(crate) async fn fitted(
     ctx: &Ctx,
     fillers: &Fillers,
@@ -82,10 +88,10 @@ pub(crate) async fn fitted(
     }
     envelope.kept_out = match filed(ctx, fillers).await {
         Some(keys) => {
-            let mut named: Vec<String> = keys.into_iter().map(|(_, key)| key).collect();
-            named.sort_unstable();
-            named.dedup();
-            named
+            let mut keys: Vec<String> = keys.into_iter().map(|(_, key)| key).collect();
+            keys.sort_unstable();
+            keys.dedup();
+            keys
         }
         None => guard
             .guarding()
@@ -105,7 +111,7 @@ pub(crate) async fn filed(ctx: &Ctx, fillers: &Fillers) -> Option<Vec<(&'static 
     let mut keys = Vec::new();
     for app in MINTED_FOR {
         let held = client.filed_as(app).await.ok()?;
-        keys.extend(held.iter().map(|key| (*app, sha256(key))));
+        keys.extend(held.iter().map(|key| (*app, named(key))));
     }
     Some(keys)
 }

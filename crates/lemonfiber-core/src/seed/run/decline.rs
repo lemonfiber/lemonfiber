@@ -97,7 +97,16 @@ pub(super) async fn seed_decline_key(
         },
         Some(key) => repinned(client.as_ref(), &filed, decline.as_ref(), &key, &pins).await,
         None if ctx.dry_run => return Some(would_mint(server)),
-        None => minted(client.as_ref(), &filed, decline.as_ref(), &pins).await,
+        None => {
+            minted(
+                (ctx, fillers),
+                client.as_ref(),
+                &filed,
+                decline.as_ref(),
+                &pins,
+            )
+            .await
+        }
     };
     Some(settled(server, state))
 }
@@ -142,11 +151,13 @@ async fn kept(ctx: &Ctx, client: &dyn AppKeys, filed: &[String], key: &str) -> S
     super::minted::revoking(client, others).await
 }
 
-/// Mint a key, hand it to the decline service, and only then revoke what it replaces.
+/// Mint a key, have the stream guard refuse it, hand it to the decline service, and only
+/// then revoke what it replaces.
 ///
-/// A key the service would not take is revoked again at once: one nothing holds is not
-/// left on the server for the next run to find.
+/// A key the guard could not be told of, or the service would not take, is revoked again at
+/// once: one nothing holds is not left on the server for the next run to find.
 async fn minted(
+    (ctx, fillers): (&Ctx, &crate::wiring::Fillers),
     client: &dyn AppKeys,
     filed: &[String],
     decline: &dyn Declining,
@@ -156,6 +167,10 @@ async fn minted(
         Ok(key) => key,
         Err(state) => return state,
     };
+    if let Err(detail) = crate::app::keeping_out::kept_out(ctx, fillers, &key).await {
+        let _ = client.revoke(&key).await;
+        return State::Failed { detail };
+    }
     if let Err(failure) = decline.hold(&key, pins, None).await {
         let _ = client.revoke(&key).await;
         return State::Failed {

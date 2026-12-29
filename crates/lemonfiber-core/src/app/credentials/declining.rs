@@ -5,11 +5,12 @@
 //! service answers the key's SHA-256 alone, and the key itself is the core's own copy, the
 //! one filed under the service's name in the media server that hashes to it.
 //!
-//! **A replacement keeps a working key at every moment.** A new key is minted, handed to
-//! the service, proven by the SHA-256 it answers and against the media server, and only
-//! then is the old one revoked. Where any step fails the new key is revoked and the old one
-//! handed back. A revocation of the old key that the media server refuses leaves it filed
-//! under the service's name and held by nothing, which the next seed revokes.
+//! **A replacement keeps a working key at every moment.** A new key is minted, named to the
+//! stream guard as one it refuses, handed to the service, proven by the SHA-256 it answers
+//! and against the media server, and only then is the old one revoked. Where any step fails
+//! the new key is revoked and the old one handed back. A revocation of the old key that the
+//! media server refuses leaves it filed under the service's name and held by nothing, which
+//! the next seed revokes.
 
 use std::sync::Arc;
 
@@ -142,6 +143,10 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
     if key.is_empty() || key.split_whitespace().nth(1).is_some() {
         let _ = client.revoke(&minted).await;
         return unproven(held, UNWRITTEN);
+    }
+    if let Err(why) = crate::app::keeping_out::kept_out(ctx, fillers, key).await {
+        let _ = client.revoke(&minted).await;
+        return unproven(held, &why);
     }
     let fingerprint = TokenHash::of(key);
     if decline.hold(&minted, &pins, None).await.is_err() {
