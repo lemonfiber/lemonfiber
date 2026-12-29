@@ -42,8 +42,8 @@ use axum::response::Response;
 use axum::{Extension, Json};
 use lemonfiber_core::app::restore::Consent as RestoreConsent;
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, Command, CrossSeedAction, Ctx, PlaybackStatsAction, Restoring,
-    Setting, Waiting,
+    AnnounceAction, Automating, Command, CrossSeedAction, Ctx, Linking, Owning,
+    PlaybackStatsAction, Restoring, Setting, Waiting,
 };
 use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::model::kind::{Kind, JOB};
@@ -123,7 +123,7 @@ pub const fn answering(command: &Command) -> Answering {
         | Command::Hosting(_)
         // Choosing what fills a capability writes one setting and its journal entry,
         // both lemonfiber's own files, and asks nothing of a service.
-        | Command::Wiring(_)
+        | Command::Wiring(Linking::Read | Linking::Fill(_) | Linking::Own(Owning::Read))
         // A member's grant and progress are a few questions to the media server, and
         // a job's name is redeemed by the operator alone: behind one, the member would
         // never read the token their grant answers, and the operator would.
