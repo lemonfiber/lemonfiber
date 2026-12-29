@@ -12,7 +12,7 @@ const LOST: &str = "its accounts and what was watched in it are lost.";
 
 /// What starting a service without its data leaves alone.
 const KEPT: &str = "The household's own files are not touched, and its old data stays where it \
-                    is moved to.";
+                    is moved to: lemonfiber never deletes it.";
 
 /// The refusal over `barred`, naming each of them; nothing where none is.
 pub(super) fn refused(barred: &[Barred]) -> Option<Problem> {
@@ -23,8 +23,13 @@ pub(super) fn refused(barred: &[Barred]) -> Option<Problem> {
         Found::Unsaid => DATA_UNDATED,
     };
     let said: Vec<String> = barred.iter().map(said).collect();
-    let mut keeping: Vec<String> = barred.iter().map(keeping).collect();
+    let mut keeping: Vec<String> = barred.iter().filter_map(keeping).collect();
     keeping.dedup();
+    let with_it = if keeping.is_empty() {
+        "This version cannot take that data over.".to_owned()
+    } else {
+        format!("To keep the data: {}", keeping.join(" "))
+    };
     let steps: Vec<String> = barred
         .iter()
         .flat_map(steps)
@@ -35,9 +40,8 @@ pub(super) fn refused(barred: &[Barred]) -> Option<Problem> {
             code,
             said.join("; "),
             format!(
-                "Nothing was changed, and what ran goes on running. To keep the data: {} To \
-                 start without it instead: {LOST} {KEPT}",
-                keeping.join(" ")
+                "Nothing was changed, and what ran goes on running. {with_it} To start afresh: \
+                 {LOST} {KEPT}"
             ),
             Remedy::new(
                 "To start without the data, take the plugin off, move its directory away, and \
@@ -95,17 +99,18 @@ fn said(barred: &Barred) -> String {
     }
 }
 
-/// How to go on with the data.
-fn keeping(barred: &Barred) -> String {
+/// How to go on with the data, where there is a way.
+fn keeping(barred: &Barred) -> Option<String> {
     let Barred { name, oldest, .. } = barred;
     match &barred.found {
-        Found::Wrote(_) => format!(
+        Found::Wrote(_) if barred.ours => None,
+        Found::Wrote(_) => Some(format!(
             "make a copy of it, update that {name} where it is now to {oldest} or later, and \
              run this again."
-        ),
-        Found::Contradicted { .. } | Found::Unsaid => {
-            format!("start {name} as it is now, so it can say its version, and run this again.")
-        }
+        )),
+        Found::Contradicted { .. } | Found::Unsaid => Some(format!(
+            "start {name} as it is now, so it can say its version, and run this again."
+        )),
     }
 }
 

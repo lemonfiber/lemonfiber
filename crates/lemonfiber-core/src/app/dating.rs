@@ -56,6 +56,8 @@ pub(crate) struct Barred {
     pub(crate) found: Found,
     /// The oldest version whose data it takes.
     pub(crate) oldest: String,
+    /// Whether lemonfiber ran the service that wrote the data, by its own record of it.
+    pub(crate) ours: bool,
     /// The directory the data is in.
     pub(crate) directory: PathBuf,
 }
@@ -91,12 +93,15 @@ async fn one(
     let found = finding::found(ctx, (placed, data), standing, &directory).await;
     let taken = matches!(&found, Found::Wrote(version)
         if matches!(against(version, &data.from), Standing::Same | Standing::Later));
+    let ours = standing.is_some()
+        || noting::noted(ctx).is_ok_and(|noted| noted.contains_key(&placed.service));
     (!taken).then(|| Barred {
         plugin: would.plugin.clone(),
         service: placed.service.clone(),
         name: placed.called().to_owned(),
         found,
         oldest: data.from.clone(),
+        ours,
         directory,
     })
 }

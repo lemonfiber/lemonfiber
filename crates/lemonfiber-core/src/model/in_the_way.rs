@@ -22,8 +22,10 @@ pub struct InTheWay {
     pub oldest: String,
     /// The whole path of the directory its data is in.
     pub directory: String,
-    /// How to go on with its data.
-    pub keeping: String,
+    /// How to go on with its data; nothing where lemonfiber ran the service that wrote it,
+    /// since this version cannot take that data over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keeping: Option<String>,
     /// What starting without its data loses.
     pub lost: String,
     /// What starting without its data leaves alone.

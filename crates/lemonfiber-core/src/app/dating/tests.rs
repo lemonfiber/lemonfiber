@@ -9,6 +9,7 @@ fn barred(name: &str, found: Found) -> (Barred, lemonfiber_fixtures::scratch::Sc
         name: "Komga".to_owned(),
         found,
         oldest: "12".to_owned(),
+        ours: false,
         directory: at.join("komga"),
     };
     (barred, at)
@@ -26,7 +27,12 @@ fn what_stands_in_the_way_says_how_to_go_on_with_the_data_and_without_it() {
     assert_eq!(said.found.as_deref(), Some("10.11.11"));
     assert_eq!(said.unknown, None);
     assert_eq!(said.directory, at.join("komga").display().to_string());
-    assert!(said.keeping.contains("12 or later"), "{said:?}");
+    assert!(
+        said.keeping
+            .as_ref()
+            .is_some_and(|way| way.contains("12 or later")),
+        "{said:?}"
+    );
     assert!(said.lost.contains("what was watched"), "{said:?}");
     let commands: Vec<String> = said.steps.iter().map(|one| one.command.join(" ")).collect();
     assert_eq!(
@@ -45,6 +51,27 @@ fn what_stands_in_the_way_says_how_to_go_on_with_the_data_and_without_it() {
         moves.map(|one| one.to.clone()),
         Some(at.join("komga.before-2").display().to_string())
     );
+}
+
+/// **Data lemonfiber's own service wrote has no way on, and the refusal says so**, with what
+/// starts afresh and what stays; one whose version is not known is asked for it first.
+#[test]
+fn data_of_a_service_lemonfiber_ran_is_said_not_to_be_taken_over() {
+    let (mut one, _at) = barred("dating-ours", Found::Wrote("10.11.11".to_owned()));
+    one.ours = true;
+
+    assert_eq!(in_the_way(&one).keeping, None);
+    assert_eq!(in_the_way(&one).steps.len(), 2);
+    let refusal = refusing::refused(std::slice::from_ref(&one));
+    let meaning = refusal.map(|one| one.meaning).unwrap_or_default();
+    assert!(meaning.contains("cannot take that data over"), "{meaning}");
+    assert!(meaning.contains("never deletes it"), "{meaning}");
+    assert!(!meaning.contains("12 or later"), "{meaning}");
+
+    one.found = Found::Unsaid;
+    assert!(in_the_way(&one)
+        .keeping
+        .is_some_and(|way| way.contains("start Komga as it is now")));
 }
 
 /// A refusal names every service in the way and each reason, and one over nothing is none.

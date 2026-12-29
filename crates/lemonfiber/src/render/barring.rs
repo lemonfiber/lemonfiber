@@ -37,9 +37,12 @@ fn in_the_way(one: &InTheWay) -> Lines {
         (None, Some(why)) => format!("{name}: {}.", plain(why)),
         (None, None) => name,
     });
-    lines.put(format!("  To keep its data: {}", plain(&one.keeping)));
+    lines.put(one.keeping.as_ref().map_or_else(
+        || "  This version cannot take that data over.".to_owned(),
+        |keeping| format!("  To keep its data: {}", plain(keeping)),
+    ));
     lines.put(format!(
-        "  To start without it: {} {}",
+        "  To start afresh: {} {}",
         plain(&one.lost),
         plain(&one.kept)
     ));

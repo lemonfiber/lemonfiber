@@ -13,8 +13,8 @@ fn one(name: &str, found: Option<&str>, unknown: Option<&str>) -> InTheWay {
         unknown: unknown.map(str::to_owned),
         oldest: "12".to_owned(),
         directory: "/srv/stack/config/one".to_owned(),
-        keeping: "update it where it is.".to_owned(),
-        lost: "Its accounts are lost.".to_owned(),
+        keeping: found.is_none().then(|| "start it as it is.".to_owned()),
+        lost: "its accounts are lost.".to_owned(),
         kept: "Your files are not touched.".to_owned(),
         steps: vec![Going {
             said: "Take it off".to_owned(),
@@ -49,8 +49,9 @@ fn every_service_in_the_way_is_said_with_both_ways_on() {
         "Nothing was changed",
         "Komga: its data is of version 10.11.11, and the new Komga takes data from 12 on.",
         "Kavita: Nothing says its version.",
-        "To keep its data: update it where it is.",
-        "To start without it: Its accounts are lost. Your files are not touched.",
+        "This version cannot take that data over.",
+        "To keep its data: start it as it is.",
+        "To start afresh: its accounts are lost. Your files are not touched.",
         "Take it off: `lemonfiber plugin remove`",
         "`lemonfiber update stack`",
     ] {
