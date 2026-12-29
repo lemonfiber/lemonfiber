@@ -128,6 +128,17 @@ crate::contract! {
                     unrated: None,
                 },
             };
+            /// Whether an account opens without a password, told by signing in to it once. The
+            /// session is ended at once and the count of wrong passwords stands as it stood; a
+            /// try that opens leaves the mark of a sign-in on the account.
+            fn opens_without_password(str id: &str) -> Opening where since = 2, asks = Asked { id: invited() };
+            /// Have an account the server never locks locked after a number of wrong passwords,
+            /// counted from none in the same write. One it locks already keeps its number, and
+            /// one held closed for the moment is refused.
+            fn lock_after(str id: &str, value wrong: u32) -> () where since = 4, asks = Asked {
+                id: invited(),
+                wrong: 5,
+            };
             /// Switch an account off. One that administers the service loses that role with it; the
             /// only one that does is refused and stays as it is. From minor 2 its count of wrong
             /// passwords is put at none, also where it is off already.
@@ -147,17 +158,6 @@ crate::contract! {
             /// The member an approved code proved.
             fn signed_by_code(str id: &str) -> Option<Signed> where since = 1, secret = &["/token"], asks = Asked {
                 id: earlier("sign_in_by_code", "/id"),
-            };
-            /// Whether an account opens without a password, told by signing in to it once. The
-            /// session is ended at once and the count of wrong passwords stands as it stood; a
-            /// try that opens leaves the mark of a sign-in on the account.
-            fn opens_without_password(str id: &str) -> Opening where since = 2, asks = Asked { id: invited() };
-            /// Have an account the server never locks locked after a number of wrong passwords,
-            /// counted from none in the same write. One it locks already keeps its number, and
-            /// one held closed for the moment is refused.
-            fn lock_after(str id: &str, value wrong: u32) -> () where since = 4, asks = Asked {
-                id: invited(),
-                wrong: 5,
             };
         }
     }

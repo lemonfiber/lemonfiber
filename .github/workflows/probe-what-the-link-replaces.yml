@@ -91,3 +91,34 @@ jobs:
             python3 scripts/counted_but_not_named.py < report.json
             exit 1
           }
+
+  unfixed:
+    name: the doctor test without its fix
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      FIX: 20912414ee97b65daf75c8aaae2774cf3ae4d4c7
+      FIXED: crates/lemonfiber-core/src/doctor/open_accounts.rs
+      NAMED: accounts_held_outside_the_stack_are_said_once_to_be_untold
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: It passes with the fix
+        run: cargo test -p lemonfiber-core --lib -- "$NAMED" 2>&1 | tee with.log && grep -c "1 passed; 0 failed" with.log
+      - name: The fix is put back out and it still builds
+        run: |
+          git show "$FIX" -- "$FIXED" > fix.patch
+          test -s fix.patch
+          git apply -R fix.patch
+          git diff --stat
+          cargo test -p lemonfiber-core --lib --no-run
+      - name: It fails without the fix
+        run: |
+          if cargo test -p lemonfiber-core --lib -- "$NAMED" > without.log 2>&1; then red=; else red=1; fi
+          tail -40 without.log
+          test -n "$red"
+          grep -c "0 passed; 1 failed" without.log

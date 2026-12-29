@@ -79,6 +79,7 @@ pub struct Contracted {
     base: String,
     key: String,
     service: String,
+    speaks: Vec<String>,
     witness: Arc<dyn Witness>,
 }
 
@@ -105,8 +106,17 @@ impl Contracted {
             base: base.into(),
             key: key.into(),
             service: service.into(),
+            speaks: Vec::new(),
             witness: Arc::new(Unwitnessed),
         }
+    }
+
+    /// The same adapter, its manifest declaring the contracts `speaks` names, each at the
+    /// minor written there. One said to declare none is asked as one at minor `0`.
+    #[must_use]
+    pub fn declaring(mut self, speaks: &[String]) -> Self {
+        speaks.clone_into(&mut self.speaks);
+        self
     }
 
     /// The same adapter, with what it answers outside its contract told to `witness`.
@@ -122,26 +132,32 @@ impl Contracted {
         &self.service
     }
 
-    /// Ask `operation` of `capability`'s `major`, and read the answer as `R`.
+    /// Ask `operation` of `capability`'s `major` with `asked`, which `described` describes,
+    /// and read the answer as `R`.
+    ///
+    /// Nothing is sent where `asked` holds a field added after the minor the adapter
+    /// declares.
     ///
     /// # Errors
     ///
-    /// [`Failure::Unavailable`] where the adapter refused the connection or cannot be
-    /// reached; the failure a declared refusal names; [`Failure::Unauthorised`] where the
-    /// adapter refused the key; [`Failure::Refused`] for an answer outside the contract,
-    /// one after the deadline included.
-    pub async fn call<A, R>(
+    /// [`Failure::Refused`] naming such a field; [`Failure::Unavailable`] where the adapter
+    /// refused the connection or cannot be reached; the failure a declared refusal names;
+    /// [`Failure::Unauthorised`] where the adapter refused the key; [`Failure::Refused`] for
+    /// an answer outside the contract, one after the deadline included.
+    pub(crate) async fn call<A, R>(
         &self,
         capability: &str,
         major: u32,
         operation: &str,
         bounds: Bounds,
+        described: &serde_json::Value,
         asked: &A,
     ) -> Result<R, Failure>
     where
         A: serde::Serialize + Sync,
         R: serde::de::DeserializeOwned,
     {
+        self.reaches((capability, major), described, serde_json::to_value(asked))?;
         let path = crate::path(capability, major, operation);
         let written = Some(serde_json::to_string(asked));
         let fetched = self
@@ -152,12 +168,34 @@ impl Contracted {
             .map_err(|why| self.outside(operation, &format!("the answer did not read: {why}")))
     }
 
+    /// Whether the adapter's declared minor of the contract reaches every field of what it is
+    /// to be asked, as `described` dates them.
+    fn reaches(
+        &self,
+        (capability, major): (&str, u32),
+        described: &serde_json::Value,
+        asked: serde_json::Result<serde_json::Value>,
+    ) -> Result<(), Failure> {
+        let asked = asked.map_err(|why| self.refused(&why.to_string()))?;
+        let minor = crate::declared_minor(&self.speaks, capability, major).unwrap_or(0);
+        crate::ahead::ahead(&asked, described, minor).map_or(Ok(()), |ahead| {
+            Err(self.refused(&format!(
+                "it declares {capability}@{major} at minor {minor}, and `{}` came at minor {}, \
+                 so it was not asked",
+                ahead.field, ahead.since
+            )))
+        })
+    }
+
     /// What the adapter says it is: the contracts it speaks and the upstream releases it
     /// supports.
     ///
     /// # Errors
     ///
-    /// As [`Self::call`].
+    /// [`Failure::Unavailable`] where the adapter refused the connection or cannot be
+    /// reached; the failure a declared refusal names; [`Failure::Unauthorised`] where the
+    /// adapter refused the key; [`Failure::Refused`] for an answer outside the contract,
+    /// one after the deadline included.
     pub async fn about(&self) -> Result<crate::adapter::About, Failure> {
         self.own(&crate::adapter::about_path(), ABOUT).await
     }
@@ -166,7 +204,7 @@ impl Contracted {
     ///
     /// # Errors
     ///
-    /// As [`Self::call`].
+    /// As [`Self::about`].
     pub async fn ready(&self) -> Result<bool, Failure> {
         self.own(&crate::adapter::ready_path(), READY).await
     }

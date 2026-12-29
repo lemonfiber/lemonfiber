@@ -82,3 +82,20 @@ async fn an_identity_source_answers_and_is_told_through_its_contract_as_it_is_in
         ]
     );
 }
+
+/// What is asked of the invited account is asked while it is there and switched on: an account
+/// that is off or gone has nothing to tell of how it opens or when it locks.
+#[test]
+fn the_invited_account_is_asked_about_before_it_is_switched_off_or_gone() {
+    let source = source::capability();
+    let at = |name: &str| source.operations.iter().position(|one| one.name == name);
+
+    for asked in ["opens_without_password", "lock_after"] {
+        for over in ["suspend", "withdraw"] {
+            assert!(
+                at("claimable") < at(asked) && at(asked) < at(over),
+                "{asked} is asked after {over}"
+            );
+        }
+    }
+}

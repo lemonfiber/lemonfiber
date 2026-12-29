@@ -10,6 +10,7 @@ mod shape;
 mod source_tree;
 mod spelling;
 
+mod a_filler_is_asked_at_the_minor_it_declares;
 mod a_frame_awaits_nothing;
 mod a_latch_is_settled_once;
 mod a_port_is_faked_in_one_place;
