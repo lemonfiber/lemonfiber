@@ -137,7 +137,7 @@ async fn a_start_that_failed_reads_nothing_from_an_engine_that_is_not_there() {
     let manifest = Manifest::from_toml(STACK);
 
     if let Ok(manifest) = &manifest {
-        super::fell_short_into(&gone, manifest, &mut report).await;
+        super::fell_short_into(&gone, manifest, &mut report, &[]).await;
     }
 
     assert!(manifest.is_ok());
@@ -161,6 +161,7 @@ fn an_action_is_aimed_at_what_it_names_or_else_at_its_plan() {
         running: crate::stack::closure::Running::Unasked,
         vanished: Vec::new(),
         installing: Vec::new(),
+        restarts: Vec::new(),
         offer: None,
     };
     let one = vec!["gluetun".to_owned()];
@@ -254,7 +255,9 @@ async fn a_rehearsed_start_takes_nothing_away() {
 }
 
 mod left_over;
+mod listening;
 mod sweeping;
+mod taken_out;
 mod unfenced;
 
 #[test]

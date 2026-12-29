@@ -25,6 +25,10 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         state: lemonfiber_core::update::state(&changes, &applied),
         changes,
         in_flight: Vec::new(),
+        interrupted: Vec::new(),
+        interrupts: Vec::new(),
+        proxy: None,
+        backs_up: false,
         confirmed,
         backup: confirmed.then(|| "/tmp/one.tar.gz".to_owned()),
         stack_edits: Vec::new(),
@@ -39,6 +43,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         moved: Vec::new(),
         moves: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
         pulled_into: None,
         first: lemonfiber_core::model::FirstStart::default(),
     }
@@ -49,7 +54,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
 /// rather than only to have a rendering somewhere.
 #[test]
 fn a_stack_on_every_pin_is_told_once_and_asked_nothing() {
-    let outcome = lemonfiber_core::app::Outcome::Update(report(Vec::new(), Vec::new(), false));
+    let outcome = lemonfiber_core::app::Outcome::from(report(Vec::new(), Vec::new(), false));
     let said = crate::render::shaped(&outcome).text();
     assert!(said.contains("Every service is on the version"), "{said}");
     assert!(!said.contains("--confirm"), "{said}");
@@ -158,6 +163,20 @@ fn what_is_still_coming_down_is_named_with_the_way_to_let_it_finish() {
     let said = update(&waiting).text();
     assert!(said.contains("Ubuntu.iso (94%)"), "{said}");
     assert!(said.contains("--confirm --wait"), "{said}");
+    assert!(said.contains("--confirm --interrupt"), "{said}");
+}
+
+/// A run that interrupted downloads names each, and no way to let one finish that is over.
+#[test]
+fn what_a_run_interrupted_is_named_after_it() {
+    let taken = change(Jump::Patch, false);
+    let applied = vec![Applied::ended(&taken, Ending::Updated, None)];
+    let mut run = report(vec![taken], applied, true);
+    run.interrupted = vec!["Ubuntu.iso (94%)".to_owned()];
+    let said = update(&run).text();
+    assert!(said.contains("Interrupted, and not certain"), "{said}");
+    assert!(said.contains("Ubuntu.iso (94%)"), "{said}");
+    assert!(!said.contains("--wait"), "{said}");
 }
 
 #[test]
@@ -174,6 +193,7 @@ fn a_move_in_place_is_shown_on_every_pin_and_asked_without_the_command() {
     on_offer.moves = vec![lemonfiber_core::app::plugins::MoveOffered {
         plugin: "jellyfin".to_owned(),
         service: "jellyfin".to_owned(),
+        interrupts: Vec::new(),
         configured_by: None,
         from: None,
         shipped_in: None,
@@ -246,6 +266,7 @@ fn a_plugin_that_is_behind_is_never_shown_as_up_to_date() {
     behind.moves = vec![lemonfiber_core::app::plugins::MoveOffered {
         plugin: "seerr".to_owned(),
         service: "seerr".to_owned(),
+        interrupts: Vec::new(),
         configured_by: None,
         from: Some("0.19.2".to_owned()),
         shipped_in: None,
@@ -280,6 +301,7 @@ fn a_service_stopped_again_after_the_update_is_said_with_what_starts_it() {
     run.moves = vec![lemonfiber_core::app::plugins::MoveOffered {
         plugin: "seerr".to_owned(),
         service: "seerr".to_owned(),
+        interrupts: Vec::new(),
         configured_by: None,
         from: Some("0.19.2".to_owned()),
         shipped_in: None,
@@ -297,4 +319,45 @@ fn a_service_stopped_again_after_the_update_is_said_with_what_starts_it() {
         "{told}"
     );
     assert!(told.contains("lemonfiber up"), "{told}");
+}
+
+/// What stops is named before the yes, with why, and that nothing answers at the household's
+/// names while their proxy is stopped; a run that is done does not say it again.
+#[test]
+fn what_an_update_stops_is_named_before_it_is_agreed_to() {
+    let mut read = report(vec![change(Jump::Minor, false)], Vec::new(), false);
+    assert!(!update(&read).text().contains("stops"));
+    read.interrupts = vec!["caddy".to_owned(), "sonarr".to_owned()];
+    read.backs_up = true;
+
+    let said = update(&read).text();
+    assert!(
+        said.contains("Everything running stops while the backup is made"),
+        "{said}"
+    );
+    assert!(said.contains("caddy, sonarr"), "{said}");
+    assert!(!said.contains("nothing answers"), "{said}");
+
+    read.proxy = Some("caddy".to_owned());
+    let said = asking(&read).text();
+    assert!(
+        said.contains("While caddy is stopped, nothing answers at the names your household opens."),
+        "{said}"
+    );
+
+    read.confirmed = true;
+    let said = update(&read).text();
+    assert!(!said.contains("Everything running stops"), "{said}");
+}
+
+/// Moves in place alone make no backup, and are not said to stop everything.
+#[test]
+fn an_update_that_makes_no_backup_names_only_what_it_takes_the_place_of() {
+    let mut read = report(Vec::new(), Vec::new(), false);
+    read.interrupts = vec!["sonarr".to_owned()];
+
+    let said = update(&read).text();
+
+    assert!(said.contains("Taking them stops these"), "{said}");
+    assert!(!said.contains("backup"), "{said}");
 }

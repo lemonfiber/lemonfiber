@@ -24,6 +24,7 @@ fn a_start_with_an_offer_says_how_to_answer_it() {
         }],
         offer: Some("the-offer".to_owned()),
         coming: Vec::new(),
+        restarts: Vec::new(),
     });
     assert!(
         said.contains("nothing was written or started — an install is on offer"),
@@ -45,12 +46,93 @@ fn a_start_with_no_offer_says_an_install_could_not_be_read() {
         }],
         offer: None,
         coming: Vec::new(),
+        restarts: Vec::new(),
     });
     assert!(
         said.contains("nothing was written or started — an install could not be read"),
         "{said}"
     );
     assert!(said.contains("its tree could not be written"), "{said}");
+    assert!(!said.contains("--offer"), "{said}");
+}
+
+/// A start that would start others again names them beside what it offers to install.
+#[test]
+fn a_start_with_an_offer_names_what_it_starts_again() {
+    let said = unstarted_over(Offline {
+        installs: vec![InstallOffered {
+            taking: Vec::new(),
+            approvals: Vec::new(),
+            plugin: "jellyfin".to_owned(),
+            offer: Some("a-part".to_owned()),
+            why: None,
+        }],
+        offer: Some("the-offer".to_owned()),
+        coming: Vec::new(),
+        restarts: vec!["guard".to_owned(), "client".to_owned()],
+    });
+    assert!(said.contains("also starts guard, client again"), "{said}");
+}
+
+/// What a first setup says of a start over `install` that nobody agreed to.
+fn first_over(install: InstallOffered, offer: Option<&str>) -> String {
+    let plan = crate::render::fixtures::a_plan("tv", Vec::new());
+    super::unstarted(&unstarted(
+        "up",
+        plan,
+        Offline {
+            installs: vec![install],
+            offer: offer.map(str::to_owned),
+            coming: Vec::new(),
+            restarts: Vec::new(),
+        },
+    ))
+    .map(|lines| lines.text())
+    .unwrap_or_default()
+}
+
+/// A first setup names the whole command that installs and starts, each approval as a shell
+/// takes it, on a line of its own.
+#[test]
+fn a_first_setup_names_the_whole_command_that_goes_on() {
+    let said = first_over(
+        InstallOffered {
+            taking: Vec::new(),
+            approvals: vec!["render@jellyfin".to_owned(), "two words@door".to_owned()],
+            plugin: "jellyfin".to_owned(),
+            offer: Some("a-part".to_owned()),
+            why: None,
+        },
+        Some("the-offer"),
+    );
+    assert!(
+        said.lines().any(|line| line
+            == "  lemonfiber up tv --offer the-offer --approve render@jellyfin \
+                --approve \"two words@door\""),
+        "{said}"
+    );
+    assert!(said.ends_with("  lemonfiber seed"), "{said}");
+}
+
+/// A first setup whose install could not be read says why, and names the start to run once
+/// that is put right, with no offer.
+#[test]
+fn a_first_setup_whose_install_could_not_be_read_names_the_start_alone() {
+    let said = first_over(
+        InstallOffered {
+            taking: Vec::new(),
+            approvals: Vec::new(),
+            plugin: "jellyfin".to_owned(),
+            offer: None,
+            why: Some("its tree could not be written".to_owned()),
+        },
+        None,
+    );
+    assert!(said.contains("its tree could not be written"), "{said}");
+    assert!(
+        said.lines().any(|line| line == "  lemonfiber up tv"),
+        "{said}"
+    );
     assert!(!said.contains("--offer"), "{said}");
 }
 
@@ -68,6 +150,7 @@ fn a_move_on_offer_names_the_part_and_the_reading_that_takes_it() {
         approvals: Vec::new(),
         plugin: "jellyfin".to_owned(),
         service: "jellyfin".to_owned(),
+        interrupts: Vec::new(),
         configured_by: None,
         from: None,
         shipped_in: None,
@@ -87,6 +170,7 @@ fn a_move_on_offer_names_the_part_and_the_reading_that_takes_it() {
 fn a_move_whose_adapter_configures_the_part_says_it_starts_without_that() {
     let said = offered(&[MoveOffered {
         taking: Vec::new(),
+        interrupts: Vec::new(),
         approvals: Vec::new(),
         plugin: "unpackerr".to_owned(),
         service: "unpackerr".to_owned(),
@@ -115,6 +199,7 @@ fn a_move_taken_or_not_says_which_and_why() {
             from: None,
             taken: true,
             why: None,
+            unsettled: Vec::new(),
         },
         lemonfiber_core::update::run::Moved {
             plugin: "bindery".to_owned(),
@@ -122,6 +207,7 @@ fn a_move_taken_or_not_says_which_and_why() {
             from: None,
             taken: false,
             why: Some("a value it sends needs approving".to_owned()),
+            unsettled: Vec::new(),
         },
     ])
     .text();
@@ -147,6 +233,7 @@ fn a_guard_moved_still_to_move_or_refused_says_which() {
         from: None,
         taken,
         why: why.map(str::to_owned),
+        unsettled: Vec::new(),
     };
     let said = super::guards(&[
         guard(true, None),
@@ -208,6 +295,7 @@ fn a_move_taking_a_shape_says_what_it_gives() {
     let said = offered(&[MoveOffered {
         plugin: "jellyfin".to_owned(),
         service: "jellyfin".to_owned(),
+        interrupts: Vec::new(),
         configured_by: None,
         from: None,
         shipped_in: None,
@@ -230,6 +318,7 @@ fn a_plugin_that_is_behind_says_what_it_runs_and_what_updating_it_changes() {
     let said = offered(&[MoveOffered {
         plugin: "seerr".to_owned(),
         service: "seerr".to_owned(),
+        interrupts: vec!["seerr".to_owned(), "seerr-adapter".to_owned()],
         configured_by: None,
         from: Some("0.19.2".to_owned()),
         shipped_in: Some("0.19.2".to_owned()),
@@ -254,6 +343,10 @@ fn a_plugin_that_is_behind_says_what_it_runs_and_what_updating_it_changes() {
     );
     assert!(said.contains("keeps running as it is until then"), "{said}");
     assert!(said.contains("withdrawn"), "{said}");
+    assert!(
+        said.contains("stops seerr, seerr-adapter once more, after the backup"),
+        "{said}"
+    );
     assert!(said.contains("seerr  3.2.0 to 3.3.0"), "{said}");
     assert!(said.contains("it migrates its state"), "{said}");
 }
@@ -268,6 +361,7 @@ fn a_plugin_brought_along_or_not_says_which_and_why() {
         from: Some("0.19.2".to_owned()),
         taken,
         why: why.map(str::to_owned),
+        unsettled: Vec::new(),
     };
     let every = [
         updated(true, None),

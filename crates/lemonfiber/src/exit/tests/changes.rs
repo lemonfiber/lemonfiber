@@ -200,12 +200,16 @@ fn moved(
     halted: Option<&str>,
     first: lemonfiber_core::model::FirstStart,
 ) -> String {
-    shown(settled(&Outcome::Update(
+    shown(settled(&Outcome::from(
         lemonfiber_core::update::run::Report {
             rehearsed: false,
             state,
             changes: Vec::new(),
             in_flight: Vec::new(),
+            interrupted: Vec::new(),
+            interrupts: Vec::new(),
+            proxy: None,
+            backs_up: false,
             confirmed: true,
             backup: None,
             stack_edits: Vec::new(),
@@ -220,6 +224,7 @@ fn moved(
             moved: Vec::new(),
             moves: Vec::new(),
             guards: Vec::new(),
+            unsettled: Vec::new(),
             pulled_into: None,
             first,
         },
@@ -247,6 +252,9 @@ fn a_guard_that_ended_is_a_report_rather_than_a_failure() {
         forms: vec!["library".to_owned()],
         reason: "the data location is no longer present".to_owned(),
         stopped: false,
+        services: Vec::new(),
+        unstopped: Vec::new(),
+        outside: Vec::new(),
         would: None,
     });
     assert_eq!(shown(settled(&stranded)), success());
@@ -269,10 +277,12 @@ fn a_removal(
             coming: Vec::new(),
             outside: Vec::new(),
             backup: None,
+            backups: None,
             confidence: lemonfiber_core::uninstall::Confidence::whole(),
             agreement: String::new(),
         },
         removal,
+        still_going: Vec::new(),
     }
 }
 
@@ -292,6 +302,7 @@ fn only_a_removal_that_left_something_behind_earns_a_failure() {
             gone: vec!["/srv/media".to_owned()],
             credentials: Vec::new(),
             not_backed_up: false,
+            backups: None,
         }),
         std::process::ExitCode::SUCCESS
     );
@@ -300,6 +311,7 @@ fn only_a_removal_that_left_something_behind_earns_a_failure() {
             gone: Vec::new(),
             credentials: Vec::new(),
             not_backed_up: false,
+            backups: None,
             left: vec![Left {
                 name: "/srv/media".to_owned(),
                 why: "permission denied".to_owned(),
@@ -457,6 +469,7 @@ fn installed(
             taking: Vec::new(),
             granting: Vec::new(),
             sharing: Vec::new(),
+            restarts: Vec::new(),
             waiting: Vec::new(),
             secured: None,
         })),
@@ -465,6 +478,7 @@ fn installed(
         sources: Vec::new(),
         unvetted: None,
         guards: Vec::new(),
+        unsettled: Vec::new(),
         unproxied: false,
     })
 }
@@ -519,6 +533,7 @@ fn only_a_proof_asked_again_that_did_not_hold_is_a_refusal() {
             sources: Vec::new(),
             unvetted: None,
             guards: Vec::new(),
+            unsettled: Vec::new(),
             unproxied: false,
         })
     };
@@ -560,6 +575,7 @@ fn a_removal_that_left_something_standing_exits_as_a_refusal() {
             sources: Vec::new(),
             unvetted: None,
             guards: Vec::new(),
+            unsettled: Vec::new(),
             unproxied: false,
         })
     };
@@ -631,6 +647,7 @@ fn an_update_that_did_not_hold_exits_as_a_refusal() {
                     taking: Vec::new(),
                     granting: Vec::new(),
                     sharing: Vec::new(),
+                    restarts: Vec::new(),
                     waiting: Vec::new(),
                     secured: None,
                 },
@@ -646,6 +663,7 @@ fn an_update_that_did_not_hold_exits_as_a_refusal() {
             sources: Vec::new(),
             unvetted: None,
             guards: Vec::new(),
+            unsettled: Vec::new(),
             unproxied: false,
         })
     };
@@ -685,6 +703,7 @@ fn reading_what_is_installed_always_succeeds() {
                 sources: Vec::new(),
                 unvetted: None,
                 guards: Vec::new(),
+                unsettled: Vec::new(),
                 unproxied: false,
             }
         ))),

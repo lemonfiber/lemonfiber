@@ -26,6 +26,7 @@ mod provisioning;
 mod querying;
 mod rendered;
 mod storing;
+mod waking;
 
 /// The exporter of Sonarr's queue, answering.
 const SONARR: &str = "sonarr-exporter";
@@ -91,8 +92,9 @@ fn machine(
     )
 }
 
-/// A machine holding `installed`, whose engine runs each of their services and publishes
-/// them as `forwarded`, and whose transport answers as `http` does.
+/// A machine holding `installed` beside a stack that declares no exporter, whose engine runs
+/// each of their services and publishes them as `forwarded`, and whose transport answers as
+/// `http` does.
 fn machine_of(
     name: &str,
     installed: Vec<crate::plugin::Installed>,
@@ -107,6 +109,7 @@ fn machine_of(
     let engine =
         Reporting::holding(&services, Lifecycle::Running, Health::Healthy).forwarding(forwarded);
     let mut ctx = crate::test_support::a_context()
+        .over(crate::test_support::unmetered())
         .engine(Arc::new(engine))
         .build()
         .with_http(http);
@@ -283,7 +286,8 @@ async fn a_store_that_cannot_be_written_is_scraped_but_not_kept() {
     let _ = std::fs::create_dir_all(kept.parent().unwrap_or(&kept));
     let _ = std::fs::write(&kept, "a file where the store goes");
     let mut open = store::Open::default();
-    woken(&ctx, Some(&kept), &mut open).await;
+    let why = woken(&ctx, Some(&kept), &mut open).await;
+    assert_eq!(why, Some(super::LOST));
     let report = shown(&ctx, MetricsAction::Show).await;
     assert_eq!(
         report.map(|report| report.state),

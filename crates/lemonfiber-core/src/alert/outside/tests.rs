@@ -30,6 +30,10 @@ fn every_kind_there_is_has_words_that_hold_no_name_and_fit_a_message() {
             let said = told(&naming(&kind, moment));
             assert!(!said.contains(UNWORDED), "{kind} has no words of its own");
             assert!(said.len() <= NTFY_TAKES, "{kind}: {} bytes", said.len());
+            let late = Outside::of(&naming(&kind, moment), &services(&["reader"]));
+            let late = late.happened(1_893_456_000).as_str().len();
+            assert!(late > said.len(), "{kind} sent late says when it happened");
+            assert!(late <= NTFY_TAKES, "{kind} sent late: {late} bytes");
             for name in NAMES {
                 assert!(!said.contains(name), "{kind} tells {name}: {said}");
             }

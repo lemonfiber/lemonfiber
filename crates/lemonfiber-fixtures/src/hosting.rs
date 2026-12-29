@@ -25,6 +25,8 @@ pub struct Hosting {
     manager: Manager,
     held: Mutex<BTreeMap<String, Held>>,
     refuses: Option<String>,
+    /// Why the next placement is refused, and what then stands under its name.
+    replacing: Mutex<Option<(String, Held)>>,
     placed: Mutex<Vec<Hosted>>,
     withdrawn: Mutex<Vec<String>>,
     /// Permits to finish a withdrawal, one taken by each.
@@ -33,6 +35,10 @@ pub struct Hosting {
     begun: Notify,
     /// Whether the next withdrawal falls over rather than finishing.
     falls_over: AtomicBool,
+    /// Each name it will not take back, with why.
+    stuck: Mutex<BTreeMap<String, String>>,
+    /// Why what is installed cannot be read, where it cannot.
+    unread: Mutex<Option<String>>,
 }
 
 impl Hosting {
@@ -53,11 +59,14 @@ impl Hosting {
             manager,
             held: Mutex::new(BTreeMap::new()),
             refuses,
+            replacing: Mutex::new(None),
             placed: Mutex::new(Vec::new()),
             withdrawn: Mutex::new(Vec::new()),
             permits: Semaphore::new(permits),
             begun: Notify::new(),
             falls_over: AtomicBool::new(false),
+            stuck: Mutex::new(BTreeMap::new()),
+            unread: Mutex::new(None),
         })
     }
 
@@ -74,6 +83,34 @@ impl Hosting {
     /// Makes the next withdrawal fall over in the middle rather than finish.
     pub fn fall_over(&self) {
         self.falls_over.store(true, Ordering::SeqCst);
+    }
+
+    /// Holds `held` under `name` as well.
+    pub fn hold(&self, name: &str, held: Held) {
+        if let Ok(mut map) = self.held.lock() {
+            map.insert(name.to_owned(), held);
+        }
+    }
+
+    /// Refuses to take `name` back, for `reason`.
+    pub fn keep_hold(&self, name: &str, reason: &str) {
+        if let Ok(mut stuck) = self.stuck.lock() {
+            stuck.insert(name.to_owned(), reason.to_owned());
+        }
+    }
+
+    /// Makes what is installed unreadable, for `reason`.
+    pub fn hide(&self, reason: &str) {
+        if let Ok(mut unread) = self.unread.lock() {
+            *unread = Some(reason.to_owned());
+        }
+    }
+
+    /// Makes the next placement refused for `reason`, leaving `held` under its name.
+    pub fn refuse_next(&self, reason: &str, held: Held) {
+        if let Ok(mut replacing) = self.replacing.lock() {
+            *replacing = Some((reason.to_owned(), held));
+        }
     }
 
     /// A machine whose platform lemonfiber does not configure.
@@ -109,6 +146,7 @@ impl Hosting {
                 present: true,
             }),
             runs: Some(format!("/usr/local/bin/lemonfiber {name}")),
+            arguments: vec![name.to_owned()],
             output: Some(PathBuf::from(format!("/records/{name}.log"))),
         }
     }
@@ -174,6 +212,10 @@ impl Host for Hosting {
         standing_of(self, name)
     }
 
+    async fn installed(&self) -> Result<Vec<String>, Failure> {
+        installed(self)
+    }
+
     async fn withdraw(&self, name: &str) -> Result<Vec<PathBuf>, Failure> {
         withdraw(self, name).await
     }
@@ -196,6 +238,20 @@ fn placed(hosting: &Hosting, hosted: &Hosted) -> Result<Placed, Failure> {
     if let Some(refusal) = hosting.refusal() {
         return Err(refusal);
     }
+    let replacing = hosting
+        .replacing
+        .lock()
+        .ok()
+        .and_then(|mut next| next.take());
+    if let Some((reason, left)) = replacing {
+        if let Ok(mut held) = hosting.held.lock() {
+            held.insert(hosted.name.clone(), left);
+        }
+        return Err(Failure::Refused {
+            manager: hosting.manager.named(),
+            reason,
+        });
+    }
     crate::noted(&hosting.placed, hosted.clone());
     let definition = definition(&hosted.name);
     if let Ok(mut held) = hosting.held.lock() {
@@ -209,6 +265,7 @@ fn placed(hosting: &Hosting, hosted: &Hosted) -> Result<Placed, Failure> {
                     present: true,
                 }),
                 runs: Some(hosted.arguments.join(" ")),
+                arguments: hosted.arguments.clone(),
                 output: Some(hosted.output.clone()),
             },
         );
@@ -232,10 +289,34 @@ fn standing_of(hosting: &Hosting, name: &str) -> Result<Held, Failure> {
         .unwrap_or_else(Held::absent))
 }
 
+/// The refusal of `hosting`, in the words given.
+fn refused(hosting: &Hosting, reason: String) -> Failure {
+    Failure::Refused {
+        manager: hosting.manager.named(),
+        reason,
+    }
+}
+
+/// Every name something is installed under, unless told to hide them.
+fn installed(hosting: &Hosting) -> Result<Vec<String>, Failure> {
+    let unread = hosting.unread.lock().ok().and_then(|why| why.clone());
+    if let Some(reason) = unread {
+        return Err(refused(hosting, reason));
+    }
+    let held = hosting.held.lock();
+    Ok(held
+        .map(|held| held.keys().cloned().collect())
+        .unwrap_or_default())
+}
+
 /// Forget the name, and hand back the definition it had.
 fn withdrawn(hosting: &Hosting, name: &str) -> Result<Vec<PathBuf>, Failure> {
     if let Some(refusal) = hosting.refusal() {
         return Err(refusal);
+    }
+    let stuck = hosting.stuck.lock().ok();
+    if let Some(reason) = stuck.and_then(|all| all.get(name).cloned()) {
+        return Err(refused(hosting, reason));
     }
     crate::noted(&hosting.withdrawn, name.to_owned());
     let taken = hosting

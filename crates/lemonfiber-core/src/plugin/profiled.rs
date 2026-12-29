@@ -8,6 +8,8 @@
 //! sit in a profile of the plugin's own, which joins the closure of each form its manifest
 //! names.
 
+use std::collections::BTreeSet;
+
 use lemonfiber_bundled::{Pinned, PINNED};
 use lemonfiber_manifest::Criticality;
 
@@ -27,6 +29,27 @@ pub struct Profiled {
     pub profile: String,
     /// How much its absence costs, as its plugin declares it.
     pub criticality: Criticality,
+}
+
+/// What a survey of the stack reads beside its manifest: the services plugins run in its
+/// profiles, and which services a form is up without.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Beside {
+    /// Each service of a plugin that sits in one of the stack's profiles.
+    pub services: Vec<Profiled>,
+    /// Every service the operator's choice of another filler takes out of its form, by id.
+    pub replaced: BTreeSet<String>,
+    /// Every service held back until the operator gives what it waits for, by id.
+    pub waiting: BTreeSet<String>,
+}
+
+impl Beside {
+    /// Whether a form is up whatever the service `id` does: one another stands in for, or
+    /// one that waits.
+    #[must_use]
+    pub fn aside(&self, id: &str) -> bool {
+        self.replaced.contains(id) || self.waiting.contains(id)
+    }
 }
 
 /// The bundle's pin of `installed` and the stack profile it names, where the bundle places

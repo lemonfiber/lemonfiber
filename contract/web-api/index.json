@@ -436,6 +436,8 @@
     "FORM": "refusals/FORM.json",
     "GONE": "refusals/GONE.json",
     "HOST": "refusals/HOST.json",
+    "INVITE": "refusals/INVITE.json",
+    "KEPT": "refusals/KEPT.json",
     "KEY": "refusals/KEY.json",
     "LIFE": "refusals/LIFE.json",
     "METRICS": "refusals/METRICS.json",

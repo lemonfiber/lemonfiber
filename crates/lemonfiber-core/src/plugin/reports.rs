@@ -90,6 +90,10 @@ pub struct Install {
     pub sharing: Vec<super::Sharing>,
     /// The services held back once the install is made, each with what it waits for.
     pub waiting: Vec<crate::model::Waiting>,
+    /// Each running service that is not one of the plugin's own and that the act stops and
+    /// starts again, by its id: part of the offer. What is downloading in one is read from
+    /// the downloads in flight.
+    pub restarts: Vec<String>,
     /// The forms it joins, where none of them was running once it was installed: its
     /// services were stopped then, and start with the first of these that is started.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -322,6 +326,11 @@ pub struct Installs {
     /// over the project this run would start, and held to nothing lemonfiber vets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unvetted: Option<crate::model::Unvetted>,
+    /// Each step after the act that did not come through, with why and what to do about it. The
+    /// act held and is not undone for it. Absent where every such step came through, where the
+    /// act owed none, and on a rehearsal.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsettled: Vec<crate::model::Unsettled>,
     /// Each of lemonfiber's own guards this run moved onto its plugin after its own
     /// change, or on a reading would move, for good and with no yes of its own; one it
     /// could not move stays on offer and says why.

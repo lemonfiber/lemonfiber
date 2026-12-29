@@ -198,7 +198,8 @@ pub(super) async fn compose(
     });
     let left = (chooser == super::gate::Chooser::Leaving)
         .then(|| super::holding::leaving_held(&accompanied, &project));
-    let carried = super::egressed::carried(left.as_ref().unwrap_or(&accompanied), &project);
+    let joined = super::accompanied::joined(ctx, left.unwrap_or(accompanied), &project).await;
+    let carried = super::egressed::carried(&joined, &project);
     let action = &carried;
     super::gate::gated(action, &project, chooser, &ctx.given_up, || {
         super::holding::wanting(ctx, &manifest)

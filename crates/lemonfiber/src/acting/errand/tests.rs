@@ -257,11 +257,15 @@ fn an_answer_that_is_not_a_restoration_calls_for_no_re_point() {
 
 /// An update's own account of itself, with `coming` still on the way down.
 fn an_update(coming: &[&str]) -> Outcome {
-    Outcome::Update(lemonfiber_core::update::run::Report {
+    Outcome::from(lemonfiber_core::update::run::Report {
         rehearsed: false,
         state: lemonfiber_core::update::State::UpdatesAvailable,
         changes: Vec::new(),
         in_flight: coming.iter().map(|one| (*one).to_owned()).collect(),
+        interrupted: Vec::new(),
+        interrupts: Vec::new(),
+        proxy: None,
+        backs_up: false,
         confirmed: false,
         backup: None,
         stack_edits: Vec::new(),
@@ -276,6 +280,7 @@ fn an_update(coming: &[&str]) -> Outcome {
         moved: Vec::new(),
         moves: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
         pulled_into: None,
         first: lemonfiber_core::model::FirstStart::default(),
     })
@@ -310,7 +315,8 @@ fn an_update_with_nothing_coming_down_asks_nobody_to_wait_for_it() {
 }
 
 /// And one that would interrupt a transfer offers the wait, in the sentence the
-/// yes is given to — which is the only way this screen can reach it.
+/// yes is given to — which is the only way this screen can reach it. What is shown
+/// above it names the command that interrupts the transfer instead.
 #[test]
 fn an_update_that_would_interrupt_a_transfer_carries_the_wait_it_was_agreed_to_with() {
     let errand = sending("update");
@@ -327,6 +333,11 @@ fn an_update_that_would_interrupt_a_transfer_carries_the_wait_it_was_agreed_to_w
             if given.asked().wait == Waiting::ForTheDownloads
                 && given.said().contains("finish")),
         "the wait was not carried into what the yes sends"
+    );
+    let shown = crate::render::shaped(&an_update(&["Ubuntu.iso"])).text();
+    assert!(
+        shown.contains("lemonfiber update stack --confirm --interrupt"),
+        "the screen does not name the command that interrupts the transfer"
     );
 }
 
@@ -582,6 +593,7 @@ fn a_reset_reverts_nothing_until_its_reading_is_answered() {
         confirmed: false,
         offer: "00000000-00000000".to_owned(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
     };
 
     let stage = super::weighed(

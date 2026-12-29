@@ -16,9 +16,10 @@ const PATIENCE_MS = 90_000;
 const SETTLED_MS = 4_000;
 const ASKED_EVERY_MS = 500;
 const REFUSED_FROM = 400;
+const FORBIDDEN = 403;
 /** Where each dashboard's page asks its own server whether a service is up, and what says it is. */
 const CHECKS = {
-  '/api/siteMonitor': ({ status }) => status >= 200 && status < REFUSED_FROM,
+  '/api/siteMonitor': ({ status }) => status >= 200 && status <= FORBIDDEN,
   '/status-check/': ({ successStatus }) => successStatus === true,
 };
 
@@ -199,7 +200,9 @@ try {
     await new Promise((resolve) => setTimeout(resolve, ASKED_EVERY_MS));
   }
   const checked = (up) =>
-    [...checks].filter(([, came]) => came === up).map(([address]) => decodeURIComponent(address));
+    [...checks].filter(([, came]) => came === up).map(([address]) =>
+      decodeURIComponent(address.replaceAll('+', ' ')),
+    );
   const at = (drawn) => [
     ...new Set(pictures.filter((one) => one.drawn === drawn).map((one) => one.at)),
   ];

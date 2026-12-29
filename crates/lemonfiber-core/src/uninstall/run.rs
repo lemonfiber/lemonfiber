@@ -21,13 +21,16 @@ mod gathering;
 mod lines;
 mod removing;
 
+pub(crate) use removing::backups;
+
 use crate::error::{Problem, Remedy, State};
 use crate::uninstall::{
-    against, naming, reclaimable, Manifest, Removal, Tier, Uninstall, ANOTHER_READING, BESIDE,
-    NEEDS_AGREEING,
+    against, naming, reclaimable, Backups, Manifest, Removal, Tier, Uninstall, ANOTHER_READING,
+    BESIDE, NEEDS_AGREEING,
 };
 
 use crate::app::command::Removing;
+use crate::app::hosting::jobs::Job;
 use crate::app::Ctx;
 
 /// What a removal would come to, or what it came to.
@@ -53,10 +56,13 @@ pub(crate) async fn uninstall(ctx: &Ctx, asked: Removing) -> Result<Uninstall, B
         return Ok(answered(manifest, Removal::Confirmed));
     }
 
-    let removal = removing::remove(ctx, asked.tier, &manifest, asked.waiting).await;
+    let removed = removing::remove(ctx, asked.tier, &manifest, asked.waiting).await;
     ctx.unset();
-    let removal = removal?;
-    Ok(answered(manifest, removal))
+    let (removal, still_going) = removed?;
+    Ok(Uninstall {
+        still_going,
+        ..answered(manifest, removal)
+    })
 }
 
 /// The manifest and what became of it, as one answer.
@@ -64,6 +70,7 @@ fn answered(manifest: Manifest, removal: Removal) -> Uninstall {
     Uninstall {
         manifest,
         removal,
+        still_going: Vec::new(),
         rehearsed: false,
     }
 }
@@ -107,7 +114,16 @@ async fn survey(ctx: &Ctx, tier: Tier) -> Manifest {
             .zip(gathered.found.iter())
             .map(|(entry, found)| against(entry, ctx.environment, *found))
             .collect(),
-        backup: tier.touches_configuration().then(|| BACKUP.to_owned()),
+        backup: (tier.touches_configuration()
+            && !gathered.backups.as_ref().is_some_and(|left| left.alone))
+        .then(|| BACKUP.to_owned()),
+        backups: gathered
+            .backups
+            .filter(|_| matches!(tier, Tier::Configuration | Tier::Media))
+            .map(|left| Backups {
+                alone: left.alone && !gathered.jobs.iter().any(Job::ours),
+                ..left
+            }),
         items,
         foreign,
         volume: gathered.volume,
@@ -125,8 +141,11 @@ async fn survey(ctx: &Ctx, tier: Tier) -> Manifest {
 /// before the destruction, and a capture that fails stops the removal.
 const BACKUP: &str = "A backup is taken before any of this goes — after the services stop \
      and before anything is removed — so this machine can be set up like it is now again. \
-     lemonfiber restore puts it back, which is a great deal less work than answering \
-     setup again. If that backup cannot be taken, nothing is removed.";
+     It stays here beside your earlier ones, which stay too: remove them yourself once you are \
+     sure. lemonfiber restore puts one back on a new install, which is a great deal less work \
+     than answering setup again. When a new install prunes its own backups it leaves the \
+     one made now, or the newest there is where no file was there to copy, until you remove it \
+     or restore everything from a backup; the others count among the ones it keeps. If that backup cannot be taken, nothing is removed.";
 
 /// The tier that takes the library was confirmed without an agreement.
 fn needs_agreeing(agreement: &str, bytes: u64) -> Problem {

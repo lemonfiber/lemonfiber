@@ -72,7 +72,10 @@ impl Hostable {
                            could not"
             }
             Self::Playback => "records what the media server plays, for playback statistics",
-            Self::Metrics => "scrapes each exporter the stack declares, and keeps what it reads",
+            Self::Metrics => {
+                "scrapes each exporter the stack declares and keeps what it reads, and answers \
+                 the stack's services that reach lemonfiber"
+            }
         }
     }
 
@@ -86,6 +89,12 @@ impl Hostable {
     #[must_use]
     pub(crate) const fn takes_forms(self) -> bool {
         matches!(self, Self::Watch)
+    }
+
+    /// Whether a run of it is over once its work is done, rather than going on.
+    #[must_use]
+    pub const fn runs_once(self) -> bool {
+        matches!(self, Self::Boot)
     }
 
     /// The words after the program — the command as it would have been typed.
@@ -120,6 +129,11 @@ pub enum Keeping {
     Remove {
         /// Which one.
         what: Hostable,
+    },
+    /// Take the job of a service that runs on its schedule back off the machine.
+    RemoveRun {
+        /// The service, by its id.
+        service: String,
     },
 }
 

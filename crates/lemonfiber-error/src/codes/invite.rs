@@ -113,16 +113,15 @@ codes! {
     }
     /// Said where the offer could not be written down.
     ///
-    /// An invitation runs out a set time after it is offered, and one this machine has no
-    /// date for is taken back the next time anybody is invited — so an offer that could
-    /// not be dated is not made.
+    /// An invitation runs out a set time after it is offered, and lemonfiber takes back only
+    /// the ones it wrote down — so an offer that could not be written down is not made.
     UNRECORDED = "INVITE-9" {
         severity: Error,
         status: 500,
         since: "0.17.0",
         meaning: "When they were offered an account could not be written down, so it was not \
-            offered. An invitation runs out a set time after it is offered, and one this machine \
-            has no date for is taken back the next time anybody is invited.",
+            offered. An invitation runs out a set time after it is offered, and lemonfiber takes \
+            back only the ones it wrote down.",
         remedy: "Check the configuration directory can be written, then run this again.",
         household: fault,
     }
@@ -150,6 +149,22 @@ codes! {
             one to offer. This is the account lemonfiber signs in as, and an invitation would \
             put a household member's limits on it.",
         remedy: "Invite the person under a name of their own.",
+        household: fault,
+    }
+    /// Said where the media server the household watches from holds none of the accounts
+    /// lemonfiber makes.
+    ///
+    /// An invitation there would be an account in another media server, and the address of
+    /// one the household does not reach.
+    SIGNS_IN_ITSELF = "INVITE-12" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The media server the household watches from keeps its own accounts, so \
+            nobody can be invited to it from here. Nothing was made. Accounts there already \
+            are in another media server stay as they are.",
+        remedy: "Have them make their account in that media server, or choose the media \
+            server the invited accounts are in.",
         household: fault,
     }
 }

@@ -22,10 +22,16 @@ use lemonfiber_ports::hosting::{
 use lemonfiber_ports::process::Output;
 use lemonfiber_ports::Runner;
 
-use super::{complaint, definition, put, take};
+use super::{complaint, definition, put, put_back, take};
 
 /// What this manager is called where its refusals are reported.
 const MANAGER: &str = "launchd";
+
+/// What the label of each of lemonfiber's commands begins with.
+const LABELLED: &str = "com.lemonfiber.";
+
+/// What the file its definition is written in ends in.
+const PLIST: &str = ".plist";
 
 /// What `launchctl print` says about an agent it is running.
 const RUNNING: &str = "state = running";
@@ -57,12 +63,12 @@ impl Launchd {
 
     /// The label launchd knows one of lemonfiber's commands by.
     fn label(name: &str) -> String {
-        format!("com.lemonfiber.{name}")
+        format!("{LABELLED}{name}")
     }
 
     /// Where that label's definition is written.
     fn plist(&self, name: &str) -> PathBuf {
-        self.agents.join(format!("{}.plist", Self::label(name)))
+        self.agents.join(format!("{}{PLIST}", Self::label(name)))
     }
 
     /// Run a program, or nothing where it could not be run at all.
@@ -210,17 +216,23 @@ impl Host for Launchd {
         standing_of(self, name).await
     }
 
+    async fn installed(&self) -> Result<Vec<String>, Failure> {
+        super::names(MANAGER, &self.agents, LABELLED, PLIST)
+    }
+
     async fn withdraw(&self, name: &str) -> Result<Vec<PathBuf>, Failure> {
         withdrawn(self, name).await
     }
 }
 
-/// Write the definition, load it, and take it away again if the load refuses.
+/// Write the definition and load it, and where the load refuses, put back and load what was
+/// installed under the name before, or take the definition away where nothing was.
 async fn placed(launchd: &Launchd, hosted: &Hosted) -> Result<Placed, Failure> {
     let at = launchd.plist(&hosted.name);
+    let former = definition(&at);
     put(&at, &written(&Launchd::label(&hosted.name), hosted))?;
     let Some(uid) = launchd.session().await else {
-        let _ = take(&at);
+        put_back(&at, former.as_deref());
         return Err(refused("this login session could not be identified"));
     };
     // Anything already loaded under the name goes first, so installing twice
@@ -228,23 +240,21 @@ async fn placed(launchd: &Launchd, hosted: &Hosted) -> Result<Placed, Failure> {
     launchd.unload(&hosted.name).await;
     let domain = format!("gui/{uid}");
     let path = at.to_string_lossy().into_owned();
-    match launchd
-        .spoke(&["launchctl", "bootstrap", &domain, &path])
-        .await
-    {
-        Some(output) if output.succeeded() => Ok(Placed {
-            definition: at,
-            started: true,
-        }),
-        Some(output) => {
-            let _ = take(&at);
-            Err(refused(&complaint(&output)))
+    let load = ["launchctl", "bootstrap", &domain, &path];
+    let refusal = match launchd.spoke(&load).await {
+        Some(output) if output.succeeded() => {
+            return Ok(Placed {
+                definition: at,
+                started: true,
+            })
         }
-        None => {
-            let _ = take(&at);
-            Err(refused("launchctl could not be run"))
-        }
+        Some(output) => complaint(&output),
+        None => "launchctl could not be run".to_owned(),
+    };
+    if put_back(&at, former.as_deref()) {
+        let _ = launchd.spoke(&load).await;
     }
+    Err(refused(&refusal))
 }
 
 /// What the definition on disk says, and what launchd says about it.
@@ -263,6 +273,7 @@ async fn standing_of(launchd: &Launchd, name: &str) -> Result<Held, Failure> {
             present: Path::new(at).exists(),
         }),
         runs: (!arguments.is_empty()).then(|| arguments.join(" ")),
+        arguments: arguments.into_iter().skip(1).collect(),
         output: under(&text, OUT).map(PathBuf::from),
     })
 }

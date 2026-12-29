@@ -24,13 +24,29 @@ use lemonfiber_ports::hosting::{
 use lemonfiber_ports::process::Output;
 use lemonfiber_ports::Runner;
 
-use super::{after, complaint, definition, put, take};
+use super::{after, complaint, definition, put, put_back, take};
 
 /// What this manager is called where its refusals are reported.
 const MANAGER: &str = "systemd";
 
+/// What the unit of each of lemonfiber's commands begins with.
+const UNITS: &str = "lemonfiber-";
+
+/// What a unit that runs a command ends in.
+const SERVICE: &str = ".service";
+
+/// How long a command asked to end is given before systemd ends it: a guard that hangs is
+/// off for no longer than this while it is started again.
+const ENDS_WITHIN: &str = "TimeoutStopSec=10";
+
 /// What `systemctl is-active` says about a unit it is running.
 const ACTIVE: &str = "active";
+
+/// What it says about a unit whose run ended in a failure.
+const FAILED: &str = "failed";
+
+/// What it says about a unit whose run is over, or is ending.
+const OVER: [&str; 2] = ["inactive", "deactivating"];
 
 /// The key naming what a unit runs.
 const RUNS: &str = "ExecStart=";
@@ -60,7 +76,7 @@ impl Systemd {
 
     /// The unit systemd knows one of lemonfiber's commands by.
     fn unit(name: &str) -> String {
-        format!("lemonfiber-{name}.service")
+        format!("{UNITS}{name}{SERVICE}")
     }
 
     /// The timer that starts that unit, for a command started on a clock.
@@ -104,17 +120,29 @@ impl Systemd {
     /// answers a question by its exit status, so a unit that is merely not
     /// running looks exactly like a systemd that could not be asked.
     async fn says(&self, name: &str) -> Standing {
-        let unit = self.enabled(name);
-        let Some(output) = self
-            .spoke(&["systemctl", "--user", "is-active", &unit])
-            .await
-        else {
-            return Standing::Unsaid;
-        };
-        match output.stdout.trim() {
-            ACTIVE => Standing::Running,
-            "inactive" | "failed" | "activating" | "deactivating" => Standing::Stopped,
+        match self.word(name).await.as_deref() {
+            Some(ACTIVE) => Standing::Running,
+            Some(FAILED | "activating") => Standing::Stopped,
+            Some(word) if OVER.contains(&word) => Standing::Stopped,
             _ => Standing::Unsaid,
+        }
+    }
+
+    /// The one word systemd has for a unit, or nothing where it could not be asked.
+    async fn word(&self, name: &str) -> Option<String> {
+        let unit = self.enabled(name);
+        self.spoke(&["systemctl", "--user", "is-active", &unit])
+            .await
+            .map(|output| output.stdout.trim().to_owned())
+    }
+
+    /// Whether the unit just started did, where `ends` is whether it may be over already with
+    /// its work done. One that failed did not, and one systemd says nothing of is taken to have.
+    async fn started(&self, name: &str, ends: bool) -> bool {
+        match self.word(name).await.as_deref() {
+            Some(FAILED) => false,
+            Some(word) if OVER.contains(&word) => ends,
+            _ => true,
         }
     }
 }
@@ -140,6 +168,7 @@ fn written(hosted: &Hosted) -> String {
          Type={kind}\n\
          {RUNS}{runs}\n\
          Restart=no\n\
+         {ENDS_WITHIN}\n\
          {WRITES}{APPEND}{out}\n\
          StandardError={APPEND}{out}\n\
          {install}"
@@ -235,12 +264,17 @@ impl Host for Systemd {
         standing_of(self, name).await
     }
 
+    async fn installed(&self) -> Result<Vec<String>, Failure> {
+        super::names(MANAGER, &self.units, UNITS, SERVICE)
+    }
+
     async fn withdraw(&self, name: &str) -> Result<Vec<PathBuf>, Failure> {
         withdrawn(self, name).await
     }
 }
 
-/// Write the unit, enable and start it, and take it away again if that refuses.
+/// Write the unit, enable and start it, and where that refuses, put back what was installed
+/// under the name before and start it, or take the unit away where nothing was.
 async fn placed(systemd: &Systemd, hosted: &Hosted) -> Result<Placed, Failure> {
     let at = systemd.at(&hosted.name);
     if !representable(hosted) {
@@ -249,38 +283,44 @@ async fn placed(systemd: &Systemd, hosted: &Hosted) -> Result<Placed, Failure> {
             reason: UNREPRESENTABLE.to_owned(),
         });
     }
-    put(&at, &written(hosted))?;
     let timer = systemd.timer_at(&hosted.name);
+    let (former, former_timer) = (definition(&at), definition(&timer));
+    put(&at, &written(hosted))?;
     if hosted.cadence == Cadence::Minutely {
         if let Err(failure) = put(&timer, &timed(hosted)) {
-            let _ = take(&at);
+            put_back(&at, former.as_deref());
             return Err(failure);
         }
     }
     systemd.reread().await;
     let unit = systemd.enabled(&hosted.name);
-    // Enabling and starting in one act, so a name that was already installed
-    // is replaced rather than joined by a second under a different unit.
-    let told = systemd
-        .spoke(&["systemctl", "--user", "enable", "--now", &unit])
-        .await;
-    match told {
-        Some(output) if output.succeeded() => Ok(Placed {
-            definition: at,
-            started: true,
-        }),
-        Some(output) => {
-            let _ = take(&at);
-            let _ = take(&timer);
-            systemd.reread().await;
-            Err(refused(&complaint(&output)))
+    // Restarted rather than started: starting a unit that runs leaves it running, and what
+    // is installed again is to be what was just written.
+    for act in ["enable", "restart"] {
+        let told = systemd.spoke(&["systemctl", "--user", act, &unit]).await;
+        let refusal = match told {
+            Some(output) if output.succeeded() => continue,
+            Some(output) => complaint(&output),
+            None => "systemctl could not be run".to_owned(),
+        };
+        let _ = systemd
+            .spoke(&["systemctl", "--user", "disable", "--now", &unit])
+            .await;
+        let stands = put_back(&at, former.as_deref());
+        put_back(&timer, former_timer.as_deref());
+        systemd.reread().await;
+        if stands {
+            let unit = systemd.enabled(&hosted.name);
+            for act in ["enable", "restart"] {
+                let _ = systemd.spoke(&["systemctl", "--user", act, &unit]).await;
+            }
         }
-        None => {
-            let _ = take(&at);
-            let _ = take(&timer);
-            Err(refused("systemctl could not be run"))
-        }
+        return Err(refused(&refusal));
     }
+    Ok(Placed {
+        definition: at,
+        started: systemd.started(&hosted.name, hosted.ends).await,
+    })
 }
 
 /// What the unit on disk says, and what systemd says about it.
@@ -300,6 +340,7 @@ async fn standing_of(systemd: &Systemd, name: &str) -> Result<Held, Failure> {
             present: Path::new(at).exists(),
         }),
         runs: (!arguments.is_empty()).then(|| arguments.join(" ")),
+        arguments: arguments.into_iter().skip(1).collect(),
         output: after(&text, WRITES).and_then(|value| {
             value
                 .strip_prefix(APPEND)

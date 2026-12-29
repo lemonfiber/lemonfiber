@@ -7,7 +7,9 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::time::SystemTime;
 
 use async_trait::async_trait;
 use lemonfiber_ports::filesystem::{
@@ -18,6 +20,9 @@ use lemonfiber_ports::filesystem::{
 #[derive(Default)]
 pub struct Remembering {
     held: Mutex<HashMap<PathBuf, String>>,
+    fixed: AtomicBool,
+    leaving: Mutex<Option<PathBuf>>,
+    written: Mutex<Option<SystemTime>>,
 }
 
 impl Remembering {
@@ -28,6 +33,26 @@ impl Remembering {
             .lock()
             .ok()
             .and_then(|held| held.get(path).cloned())
+    }
+
+    /// Say every file was last written at `at`.
+    pub fn dated(&self, at: SystemTime) {
+        if let Ok(mut written) = self.written.lock() {
+            *written = Some(at);
+        }
+    }
+
+    /// Remove nothing from now on, as where a directory may be read and not written.
+    pub fn fix(&self) {
+        self.fixed.store(true, Ordering::Relaxed);
+    }
+
+    /// Have the file at `path` read once more and then gone, as where another run takes it
+    /// away between two looks.
+    pub fn leave(&self, path: &Path) {
+        if let Ok(mut leaving) = self.leaving.lock() {
+            *leaving = Some(path.to_path_buf());
+        }
     }
 
     /// `contents` put at `path`, as a write would put it.
@@ -60,8 +85,12 @@ impl FileSystem for Remembering {
         remove(self, path);
     }
 
+    async fn written_at(&self, _path: &Path) -> Option<SystemTime> {
+        self.written.lock().ok().and_then(|written| *written)
+    }
+
     async fn read(&self, path: &Path) -> Option<String> {
-        self.at(path)
+        read(self, path)
     }
 
     async fn write(&self, path: &Path, contents: &str) {
@@ -73,8 +102,25 @@ impl FileSystem for Remembering {
     }
 }
 
+/// How `Remembering` answers `read`.
+fn read(fake: &Remembering, path: &Path) -> Option<String> {
+    let held = fake.at(path);
+    let left = fake
+        .leaving
+        .lock()
+        .ok()
+        .and_then(|mut leaving| leaving.take_if(|one| one.as_path() == path));
+    if left.is_some() {
+        remove(fake, path);
+    }
+    held
+}
+
 /// How `Remembering` answers `remove`.
 fn remove(fake: &Remembering, path: &Path) {
+    if fake.fixed.load(Ordering::Relaxed) {
+        return;
+    }
     if let Ok(mut held) = fake.held.lock() {
         held.remove(path);
     }

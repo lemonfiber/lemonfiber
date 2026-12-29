@@ -107,6 +107,7 @@ async fn offering_an_account_over_an_unreadable_stack_says_so() {
 #[tokio::test]
 async fn an_invitation_the_server_will_not_withdraw_is_not_reported_as_withdrawn() {
     let env = recorded_admin("withdraw-refused");
+    offered_long_ago(&env, "7");
     let mut routes = vec![
         (media::identity("withdraw"), vec![Answer::reply(500, "no")]),
         (media::identity("suspend"), vec![Answer::reply(500, "no")]),
@@ -230,6 +231,43 @@ async fn offering_an_account_without_a_media_server_says_there_is_nowhere_to_mak
         refused.is_err_and(|problem| problem.summary.contains("no media server")),
         "a stack with nothing to make an account on did not say so"
     );
+}
+
+/// A stack that contradicts itself refuses an invitation and a reset with what is wrong in
+/// it, before anything is asked of the household.
+#[tokio::test]
+async fn a_stack_that_contradicts_itself_lets_nobody_in_and_says_what_is_wrong_in_it() {
+    let invalid = Source::External(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/invalid"
+    )));
+    let http = Fake::silent();
+    let ctx = a_context().over(invalid).build().with_http(http.clone());
+
+    for command in [
+        Command::Invite(Inviting {
+            name: "ana".to_owned(),
+            allowance: Allowance::default(),
+            confirm: true,
+        }),
+        Command::Reissue {
+            name: "ana".to_owned(),
+        },
+    ] {
+        let refused = dispatch(command, &ctx).await.err();
+
+        assert_eq!(
+            refused.as_ref().map(|problem| problem.code),
+            Some(crate::error::codes::stack::STACK_INVALID)
+        );
+        assert!(
+            refused
+                .and_then(|problem| problem.detail)
+                .is_some_and(|detail| detail.contains("names profile telly")),
+            "the refusal does not say what is wrong in the stack"
+        );
+    }
+    assert!(http.requests().is_empty(), "{:?}", http.requests());
 }
 
 /// A media server that cannot be asked over its contracts has nothing to make an account

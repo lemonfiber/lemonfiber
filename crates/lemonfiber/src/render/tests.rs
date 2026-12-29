@@ -134,6 +134,7 @@ fn every_outcome() -> Vec<Outcome> {
         unvetted: None,
         waiting: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
     }));
     every
 }
@@ -322,6 +323,7 @@ fn the_first_of_them() -> Vec<Outcome> {
         Outcome::Trace(a_trace()),
         Outcome::Household(HouseholdReport {
             rehearsed: false,
+            signs_in_itself: None,
             members: Vec::new(),
             available: true,
             findings: Vec::new(),
@@ -432,14 +434,8 @@ fn the_rest_of_them() -> Vec<Outcome> {
         Outcome::Seed(seed_report(Vec::new())),
         Outcome::Hosting(lemonfiber_core::model::HostingReport::default()),
         Outcome::Reset(ResetReport {
-            rehearsed: false,
-            reverted: Vec::new(),
-            reverted_connections: Vec::new(),
-            not_put_back: Vec::new(),
-            unstopped: Vec::new(),
             offer: "00000000-00000000".to_owned(),
-            confirmed: false,
-            guards: Vec::new(),
+            ..ResetReport::default()
         }),
         Outcome::Word(a_term()),
         Outcome::Glossary(Vocabulary {
@@ -586,6 +582,7 @@ fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 found: true,
             }],
             backup: Some("Take a backup first".to_owned()),
+            backups: None,
             confidence: Confidence::whole().short("the engine would not answer"),
             agreement: "deadbeef".to_owned(),
         },
@@ -593,12 +590,14 @@ fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
             gone: vec!["/srv/media/downloads".to_owned()],
             credentials: vec!["/cfg/lemonfiber/.env".to_owned()],
             not_backed_up: false,
+            backups: None,
             left: vec![Left {
                 name: "/srv/media/media/tv".to_owned(),
                 why: "permission denied".to_owned(),
                 by_hand: "rm -rf '/srv/media/media/tv'".to_owned(),
             }],
         },
+        still_going: Vec::new(),
     }
 }
 

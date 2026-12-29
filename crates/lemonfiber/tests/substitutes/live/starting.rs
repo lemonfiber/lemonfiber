@@ -3,15 +3,17 @@
 //! Trackarr's announce URL where its forms run Trackarr given first, brought up, seeded,
 //! and each substitution put in place, seeded again and proved.
 
-use super::core::{strings_under, Core};
-use super::{bridged, data_location, ports_held, step, Substitution, APPLIED};
+use super::core::{offer_in, strings_under, Core, Ran};
+use super::door::Behind;
+use super::{bridged, data_location, ports_held, step, trees, Substitution, APPLIED};
 
 /// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
 /// it fetches over, its household tier published on the address the household reaches it
 /// at and on loopback rather than on every interface, which the runner's own listeners
 /// share, seeded, and each of
 /// `substitutions` put in place once it is first seeded, seeded again and each one's
-/// adapters proved. Nothing where the household has no address to reach it at.
+/// adapters proved, the household's address held each time to being answered by the media
+/// server behind it. Nothing where the household has no address to reach it at.
 ///
 /// # Panics
 ///
@@ -82,8 +84,8 @@ pub(super) fn started_with(
 }
 
 /// As [`started_with`], by the lemonfiber `core` runs: where it is not `ours`, this build, its
-/// household tier stays on every interface and it is given no announce URL, since a release
-/// may know neither.
+/// household tier stays on every interface, it is given no announce URL and the household's
+/// address is not asked, since a release may do none of these.
 ///
 /// # Panics
 ///
@@ -121,6 +123,9 @@ pub(super) fn started_by(
         "setup was not applied:\n{}",
         set_up.printed
     );
+    if ours {
+        waits_for_a_yes(&core, &set_up);
+    }
     let household = bridged();
     assert!(household.is_some(), "no address the household reaches");
     let household = household?;
@@ -152,8 +157,49 @@ pub(super) fn started_by(
         ports_held()
     );
     step(&core.run(&["seed"], ""), "seed");
+    if ours {
+        household_answered(&core, forms, &[]);
+    }
     substituted(&core, substitutions);
+    if ours && !substitutions.is_empty() {
+        household_answered(&core, forms, &trees(substitutions));
+    }
     Some(core)
+}
+
+/// The form setup starts.
+const SETS_UP: &str = "tv";
+
+/// Hold a setup nobody was there to agree in, on a machine that never ran a part, to the
+/// answer `up` gives of the same form: the offer that waits for a yes, and the code.
+///
+/// # Panics
+///
+/// Where setup names no offer, or another, or ends with another code.
+fn waits_for_a_yes(core: &Core, set_up: &Ran) {
+    let up = core.run(&["up", SETS_UP], "");
+    let offered = offer_in(&set_up.said);
+    assert!(
+        offered.is_some(),
+        "setup names no offer:\n{}",
+        set_up.printed
+    );
+    assert_eq!(offered, offer_in(&up.said), "{}", set_up.printed);
+    assert!(!set_up.succeeded, "{}", set_up.printed);
+    assert_eq!(set_up.code, up.code, "{}", set_up.printed);
+}
+
+/// Hold the household's address of the stack `core` runs with `forms` to being answered by the
+/// media server behind it, each substitute put in place checked out at one of `trees`. Nothing
+/// where none of `forms` runs the guard.
+///
+/// # Panics
+///
+/// Where it is not, with what was answered last.
+pub(super) fn household_answered(core: &Core, forms: &[&str], trees: &[std::path::PathBuf]) {
+    if let Some(behind) = Behind::of(core, forms, trees) {
+        behind.answers();
+    }
 }
 
 /// Each of `substitutions` put in place in the seeded stack of `core`, which is then seeded

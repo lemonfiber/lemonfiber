@@ -35,7 +35,8 @@ pub(super) async fn halted(
 }
 
 /// What `put` came to once each of `stopped` runs again, with each running service whose
-/// secrets file it wrote restarted; each that did not come up named with what starts it.
+/// secrets file it wrote restarted; each that did not come up, or is not known to run on what
+/// was written, named with what starts it.
 ///
 /// # Errors
 ///
@@ -49,7 +50,22 @@ pub(super) async fn brought_back(
     let readers = put
         .as_ref()
         .map_or(&[][..], |(_, readers)| readers.as_slice());
-    let mut services = crate::settings::running(ctx, readers).await;
+    let running = crate::settings::running(ctx, readers).await;
+    let unseen: Vec<Noted> = running
+        .as_ref()
+        .err()
+        .into_iter()
+        .flat_map(|why| {
+            readers
+                .iter()
+                .filter(|service| !stopped.contains(service))
+                .map(|service| Noted {
+                    because: format!("{service}: {}", crate::settings::unseen(service, why)),
+                    target: service.clone(),
+                })
+        })
+        .collect();
+    let mut services = running.unwrap_or_default();
     services.retain(|service| !stopped.contains(service));
     services.extend(stopped.iter().cloned());
     let down: Vec<Noted> = if services.is_empty() {
@@ -66,7 +82,7 @@ pub(super) async fn brought_back(
     };
     match put {
         Ok((reversal, _)) => Ok(Reversal {
-            noted: noted.into_iter().chain(down).collect(),
+            noted: noted.into_iter().chain(down).chain(unseen).collect(),
             ..reversal
         }),
         Err(problem) if down.is_empty() => Err(problem),

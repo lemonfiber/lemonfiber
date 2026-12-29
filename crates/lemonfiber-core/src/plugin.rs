@@ -92,7 +92,8 @@ pub use claimed::{
 };
 pub use conforming::{conformed, CaseVerdict, Conformed, Judged};
 pub(crate) use container::{
-    holding, is_a_plugins, own_secret, secrets_file, services_of, unit, user_of, variables,
+    holding, is_a_plugins, own_secret, reaches_host, secrets_file, services_of, unit, user_of,
+    variables,
 };
 pub use container::{profile, Holding, Reading, Variable};
 pub use declared::{Declaration, Secret, Stopped, Stopping};
@@ -106,14 +107,14 @@ pub use granted::{
 pub(crate) use installed::implied;
 pub use installed::{
     answering, marks, spelled_alike, stalled, undetailed, Asking, Installed, Mark, MarkedProof,
-    Placed, Reached, RequestProof, RunProof, Stands,
+    Offered, Placed, Reached, RequestProof, RunProof, Stands, GIVING,
 };
 pub use lemonfiber_manifest::container::Fields;
 pub use owning::{owned_by, owner, owns};
 pub use placing::{
     configuration, key_file, mount_sources, mount_tree, pictures, writes, Accounts, Lands, Write,
 };
-pub use profiled::{every, joining, profile_of, profiled, Profiled};
+pub use profiled::{every, joining, profile_of, profiled, Beside, Profiled};
 #[cfg(test)]
 pub(crate) use provenance::P256_SPKI_PREFIX;
 pub use provenance::{

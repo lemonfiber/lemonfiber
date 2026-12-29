@@ -4,6 +4,7 @@ use super::{command, naming, nothing, refusal};
 use lemonfiber_api::actions::{named, Arguments, Handed, Refused};
 use lemonfiber_core::app::{Command, Inviting, QualityAction, Teardown, Waiting};
 use lemonfiber_core::quality::Preset;
+use lemonfiber_core::update::run::Underway;
 
 #[test]
 fn starting_and_stopping_take_the_forms_they_are_given() {
@@ -70,6 +71,31 @@ fn a_teardown_can_be_asked_to_let_the_downloads_finish_first() {
             forms: vec!["tv".to_owned()],
             wait: Waiting::ForTheDownloads
         }))
+    );
+}
+
+/// An update told to interrupt carries it to its command, and one told to wait as well is
+/// refused, naming both.
+#[test]
+fn an_update_carries_an_interruption_and_refuses_it_alongside_a_wait() {
+    let given = |wait| Arguments {
+        confirm: true,
+        interrupt: true.into(),
+        wait,
+        ..Arguments::default()
+    };
+
+    assert!(matches!(
+        command("update", given(Waiting::Never)),
+        Some(Command::Update(asked)) if asked.underway == Underway::Interrupted
+    ));
+    assert_eq!(
+        refusal("update", given(Waiting::ForTheDownloads)),
+        Some(Refused::Together {
+            action: "update".to_owned(),
+            argument: "interrupt".to_owned(),
+            alongside: "wait".to_owned(),
+        })
     );
 }
 

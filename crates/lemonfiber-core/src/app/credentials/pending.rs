@@ -110,7 +110,7 @@ async fn settle(ctx: &Ctx, server: &MediaServer) {
         Some(true) => forgotten(ctx, &server.setting),
         Some(false) if taken(ctx, server, &replacement).await == Some(true) => {
             let _ = promoted(ctx, &server.setting, &replacement)
-                .and_then(|()| server.hand_upstream(&replacement));
+                .and_then(|()| server.hand_upstream(ctx, &replacement));
         }
         Some(false) | None => {}
     }

@@ -154,6 +154,7 @@ const NAMELESS: &[&str] = &[
     "quality_sync",
     "refusals",
     "repairs",
+    "run_locks",
     "run_verdicts",
     "scheduled",
     "secrets",
@@ -162,11 +163,14 @@ const NAMELESS: &[&str] = &[
     "settings",
     "setup_progress",
     "stack",
+    "stack_listener",
     "storage_state",
     "subtitles",
     "subtitles_fetch",
     "tuned",
+    "unconnected",
     "updates",
+    "wakes",
     "watcher",
 ];
 

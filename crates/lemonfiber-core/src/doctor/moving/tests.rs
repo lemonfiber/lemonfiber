@@ -32,6 +32,7 @@ fn jellyfin() -> MoveOffered {
         shipped_in: None,
         withdrawn: None,
         changes: Vec::new(),
+        interrupts: Vec::new(),
     }
 }
 

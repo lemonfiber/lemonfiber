@@ -22,6 +22,7 @@ pub mod frontend;
 pub mod guard;
 pub mod jobs;
 pub mod keys;
+pub mod listener;
 pub mod metrics_query;
 pub mod notify_events;
 pub mod push_endpoints;

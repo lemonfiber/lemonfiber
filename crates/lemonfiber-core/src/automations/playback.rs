@@ -10,6 +10,7 @@ use lemonfiber_contract::capabilities::media::serve;
 
 use super::kept;
 use crate::app::ctx::Wakes;
+use crate::app::hosting::waking::reason;
 use crate::app::needing::Needed;
 use crate::app::{Ctx, Hostable, Outcome};
 use crate::error::Problem;
@@ -116,13 +117,16 @@ pub(crate) async fn answered(
 /// Where the record cannot be read or written.
 async fn recorded(ctx: &Ctx) -> Result<(), Box<Problem>> {
     let mut last = None;
-    let mut wakes = Wakes::of(ctx);
+    let mut wakes = Wakes::of(ctx, crate::app::watcher::covering::PLAYBACK).await;
     loop {
         rested(last).await;
         let began = tokio::time::Instant::now();
         last = Some(began);
         if let Some(now) = wakes.next().await {
-            woken(&now, began).await?;
+            let woke = woken(&now, began).await;
+            let why = woke.as_ref().err().map(|problem| reason(problem));
+            wakes.came_to(&now, why).await;
+            woke?;
         }
     }
 }
@@ -154,7 +158,6 @@ async fn woken(ctx: &Ctx, began: tokio::time::Instant) -> Result<(), Box<Problem
         (true, None) => recording::unheard(ctx)?,
         (false, None) => {}
     }
-    crate::app::watcher::checking::checked_in(ctx, crate::app::watcher::covering::PLAYBACK).await;
     Ok(())
 }
 

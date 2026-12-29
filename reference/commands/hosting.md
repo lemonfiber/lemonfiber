@@ -66,7 +66,7 @@ Arguments:
           - metrics:  The scraper of each exporter the stack declares
 
   [FORMS]...
-          The forms the guard stops if the data location is lost. The guard alone takes them, and it will not be installed without them
+          The forms the guard stops if the data location is lost. The guard alone takes them. It is not installed a first time without them, and installed again with none named it goes on guarding the ones it has
 
 Options:
       --json
@@ -102,15 +102,7 @@ Usage: lemonfiber hosting remove [OPTIONS] <WHAT>
 
 Arguments:
   <WHAT>
-          Which one
-
-          Possible values:
-          - watch:    The guard on the data location
-          - expiring: The clock that closes requests nobody has ruled on
-          - upkeep:   The hourly wake that learns the line and looks for a newer lemonfiber
-          - boot:     The start that brings the stack back after this machine restarts
-          - playback: The recorder of what the media server plays
-          - metrics:  The scraper of each exporter the stack declares
+          Which one, by the same names, or `run-` and the service for the job of a service that runs on its schedule
 
 Options:
       --json

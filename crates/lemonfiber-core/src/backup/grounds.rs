@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use super::{area, Item};
+use crate::app::engine::LOCKFILE;
 use crate::app::project::WRITTEN;
 use crate::app::Ctx;
 use crate::config::paths::Paths;
@@ -31,7 +32,13 @@ impl Grounds {
     pub fn carried(paths: &Paths) -> Self {
         Self {
             configuration: paths.config_dir().to_path_buf(),
-            apart: vec![paths.stack(), paths.backups(), paths.copying()],
+            apart: vec![
+                paths.stack(),
+                paths.backups(),
+                paths.copying(),
+                paths.config_dir().join(LOCKFILE),
+                paths.run_locks(),
+            ],
             project: paths.stack(),
             own: false,
         }
@@ -65,7 +72,8 @@ impl Grounds {
     }
 
     /// What lies inside the configuration directory and is copied apart or not at all, as
-    /// paths relative to it: the stack, the backups themselves and the reading of a copy.
+    /// paths relative to it: the stack, the backups themselves, the reading of a copy, and
+    /// every lock.
     pub(super) fn beside_configuration(&self) -> Vec<PathBuf> {
         self.apart
             .iter()

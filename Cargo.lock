@@ -1755,6 +1755,7 @@ dependencies = [
  "lemonfiber-error",
  "lemonfiber-fixtures",
  "lemonfiber-manifest",
+ "lemonfiber-pinned",
  "lemonfiber-platform",
  "lemonfiber-ports",
  "lemonfiber-sdk",

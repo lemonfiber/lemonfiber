@@ -257,4 +257,31 @@ codes! {
         remedy: "Run lemonfiber up, which creates what is missing, then restart again.",
         household: fault,
     }
+    /// Raised when the file that says a run is working on the stack can be neither made nor
+    /// taken away.
+    UNCLAIMABLE = "LIFE-21" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "lemonfiber writes a file beside its settings while it works on the stack, so \
+            that no two runs do at once, and it could not write or remove that file. No other \
+            run is in the way, and nothing was done. The message names the directory and what \
+            the machine said about it.",
+        remedy: "Let the account lemonfiber runs as write to the directory named, then run this \
+            again.",
+        household: fault,
+    }
+    /// Raised when a service that runs on a schedule was still running once an operation that
+    /// stops the stack for its files had waited for it.
+    RUN_STILL_GOING = "LIFE-22" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A service that runs on a schedule was still running. A stop of the stack does \
+            not stop such a run, and it may be writing files the operation would copy or \
+            replace, so the operation waited for it, and then stopped nothing and changed \
+            nothing. The message names the service.",
+        remedy: "Try again once the run has ended. lemonfiber status says whether it has.",
+        household: fault,
+    }
 }

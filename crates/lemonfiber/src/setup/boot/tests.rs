@@ -1,11 +1,17 @@
-use super::{afterwards, condition, found, gating, preflight, start, wire, Wired};
+use super::{
+    afterwards, condition, found, gating, left, preflight, start, unstarted, wire, STARTER_FORM,
+};
 use crate::exit::{shown, success};
-use lemonfiber_core::app::Outcome;
+use lemonfiber_core::app::{dispatch, Command, Outcome};
 use lemonfiber_core::config::Protocols;
 use lemonfiber_core::docker::Condition;
 use lemonfiber_core::doctor::{autostart, Category, Finding, Overall, Verdict};
+use lemonfiber_core::model::Unstopped;
+use lemonfiber_core::ports::docker::{Health, Lifecycle};
+use lemonfiber_core::seed::{Assessment, Report, Severity, State, Wiring};
 use lemonfiber_core::stack::Source;
 use lemonfiber_error::Remedy;
+use lemonfiber_fixtures::support::Reporting;
 
 use crate::setup::tests::{ctx, engine_quiet, working_ctx, Scripted};
 
@@ -65,7 +71,7 @@ fn a_prerequisite_nobody_could_confirm_does_not_stop_setup() {
 #[tokio::test(start_paused = true)]
 async fn a_pull_that_failed_stops_before_starting_against_images_that_never_came() {
     // Starting against images that never arrived is worse than not starting.
-    let code = start(&ctx(), &Scripted::saying(false, &[])).await;
+    let code = start(&ctx(), &Scripted::saying(false, &[]), false).await;
     assert_ne!(shown(code), success());
 }
 
@@ -82,6 +88,15 @@ static QUIET: lemonfiber_core::stack::Carried = lemonfiber_core::stack::Carried 
 /// What [`QUIET`] writes beside its manifest.
 static QUIET_FILES: include_dir::Dir<'_> =
     include_dir::include_dir!("$CARGO_MANIFEST_DIR/tests/fixtures/quiet-stack");
+
+/// [`QUIET`] with one service, which connects to no other.
+static SERVED: lemonfiber_core::stack::Carried = lemonfiber_core::stack::Carried {
+    manifest: include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/served-stack.toml"
+    )),
+    files: &QUIET_FILES,
+};
 
 /// An answer that is not a diagnosis found nothing, which leaves the environment
 /// undetermined, and an undetermined environment stops setup.
@@ -141,7 +156,7 @@ async fn a_stack_that_came_up_reports_how_it_settled() {
     ctx.settings.protocols = Protocols::both();
     ctx.settings.stack_dir = Some(stack_dir.clone());
 
-    let code = start(&ctx, &Scripted::saying(false, &[])).await;
+    let code = start(&ctx, &Scripted::saying(false, &[]), false).await;
 
     assert_eq!(
         shown(code),
@@ -149,6 +164,128 @@ async fn a_stack_that_came_up_reports_how_it_settled() {
         "a stack that came up is not reported as a failure"
     );
     let _ = std::fs::remove_dir_all(&stack_dir);
+}
+
+/// A stack that came up with nothing left to connect ends setup as the start ended, with the
+/// first-content offer made last.
+#[tokio::test(start_paused = true)]
+async fn a_stack_that_came_up_with_nothing_to_connect_ends_setup_finished() {
+    let stack_dir = lemonfiber_fixtures::scratch::Scratch::named("boot-served");
+    let mut ctx = working_ctx();
+    ctx.seams.engine = std::sync::Arc::new(Reporting::holding(
+        &["sonarr"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+    ctx.stack = Source::Embedded(&SERVED);
+    ctx.settings.protocols = Protocols::both();
+    ctx.settings.stack_dir = Some(stack_dir.to_path_buf());
+
+    let code = start(&ctx, &Scripted::saying(false, &[]), false).await;
+
+    assert_eq!(shown(code), success());
+}
+
+/// A machine whose settings are saved beneath `kept` and that has never run a part.
+fn never_ran(kept: &std::path::Path) -> lemonfiber_core::app::Ctx {
+    let mut ctx = working_ctx();
+    ctx.seams.engine = std::sync::Arc::new(engine_quiet());
+    ctx.settings.protocols = Protocols::both();
+    ctx.settings.env_file = Some(kept.join("config").join(".env"));
+    ctx.settings.stack_dir = Some(kept.join("data").join("stack"));
+    ctx
+}
+
+/// The start setup makes, answering no install, as `up` answers it.
+async fn unanswered(ctx: &lemonfiber_core::app::Ctx) -> Option<Outcome> {
+    let up = Command::Up {
+        forms: vec![STARTER_FORM.to_owned()],
+        offer: None,
+    };
+    dispatch(up, ctx).await.ok()
+}
+
+/// Setup with nobody to say yes, one whose output is parsed and one answered no each start
+/// nothing and end as `up` does.
+#[tokio::test(start_paused = true)]
+async fn a_first_start_nobody_agrees_to_ends_as_up_does() {
+    let kept = lemonfiber_fixtures::scratch::Scratch::named("boot-unagreed");
+    let ctx = never_ran(&kept);
+    let up = unanswered(&ctx)
+        .await
+        .map(|outcome| shown(crate::exit::settled(&outcome)));
+    assert!(up.as_ref().is_some_and(|up| *up != success()), "{up:?}");
+
+    for (surface, parsed) in [
+        (Scripted::saying(false, &[]), false),
+        (Scripted::saying(false, &[]), true),
+        (Scripted::saying(true, &["yes"]), true),
+        (Scripted::saying(true, &["no"]), false),
+    ] {
+        let code = start(&ctx, &surface, parsed).await;
+        assert_eq!(Some(shown(code)), up);
+    }
+}
+
+/// What setup says then: the settings are saved, nothing runs, and the whole command that
+/// goes on, with the offer and each approval it asks for.
+#[tokio::test(start_paused = true)]
+async fn a_first_start_nobody_agrees_to_names_the_whole_command_that_goes_on() {
+    let kept = lemonfiber_fixtures::scratch::Scratch::named("boot-way-on");
+    let ctx = never_ran(&kept);
+    let outcome = unanswered(&ctx).await;
+    let Some(Outcome::Lifecycle(report)) = &outcome else {
+        assert!(outcome.is_some(), "the start answers with its report");
+        return;
+    };
+    let said = outcome
+        .as_ref()
+        .and_then(unstarted)
+        .map(|lines| lines.text())
+        .unwrap_or_default();
+
+    assert!(
+        said.contains("Your settings are saved, and nothing runs yet"),
+        "{said}"
+    );
+    let offer = report.offer.as_deref().unwrap_or("no offer");
+    let up = format!("  lemonfiber up {STARTER_FORM} --offer {offer}");
+    let command = said.lines().find(|line| line.starts_with(&up));
+    assert!(command.is_some(), "{said}");
+    for approval in report.installing.iter().flat_map(|one| &one.approvals) {
+        let approve = format!(" --approve {}", crate::render::typed(approval));
+        assert!(
+            command.is_some_and(|line| line.contains(&approve)),
+            "{said}"
+        );
+    }
+    assert!(said.ends_with("  lemonfiber seed"), "{said}");
+}
+
+/// A stack that came up says nothing of an install to agree to, nor does any other answer.
+#[test]
+fn only_a_start_nobody_agreed_to_names_the_way_on() {
+    let logs = Outcome::Logs(lemonfiber_core::app::LogsReport { lines: 0 });
+    assert_eq!(unstarted(&logs), None);
+}
+
+/// A run whose output is parsed ends as the wiring did, as any other does.
+#[tokio::test(start_paused = true)]
+async fn a_parsed_setup_whose_stack_came_up_ends_as_its_wiring_did() {
+    let stack_dir = lemonfiber_fixtures::scratch::Scratch::named("boot-parsed");
+    let mut ctx = working_ctx();
+    ctx.seams.engine = std::sync::Arc::new(Reporting::holding(
+        &["sonarr"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+    ctx.stack = Source::Embedded(&SERVED);
+    ctx.settings.protocols = Protocols::both();
+    ctx.settings.stack_dir = Some(stack_dir.to_path_buf());
+
+    let code = start(&ctx, &Scripted::saying(true, &[]), true).await;
+
+    assert_eq!(shown(code), success());
 }
 
 /// A start refused after the images came down is reported as the refusal it is.
@@ -167,36 +304,122 @@ async fn a_start_refused_after_the_pull_is_reported_rather_than_settled() {
         &[],
     ));
 
-    let code = start(&ctx, &Scripted::saying(false, &[])).await;
+    let code = start(&ctx, &Scripted::saying(false, &[]), false).await;
 
     assert_ne!(shown(code), success(), "a refused start is not a success");
     let _ = std::fs::remove_dir_all(&stack_dir);
 }
 
+/// Nothing is dispatched for a stack with nothing running: a context whose stack cannot
+/// even be read would refuse a seed, and it is never asked. The exit stays the start's.
 #[tokio::test(start_paused = true)]
 async fn a_stack_that_did_not_come_up_is_not_wired() {
-    // Nothing is dispatched for a stack with nothing running: a context whose stack
-    // cannot even be read would refuse a seed, and it is never asked.
-    assert_eq!(wire(&ctx(), None).await, Wired::NothingCameUp);
-    assert_eq!(
-        wire(&ctx(), Some(Condition::Inactive)).await,
-        Wired::NothingCameUp
-    );
+    for came in [None, Some(Condition::Inactive)] {
+        let unfinished = wire(&ctx(), came, false).await;
+        assert!(unfinished.is_some_and(|one| {
+            one.ended.is_none() && one.said.contains("nothing came up") && names_seed(&one.said)
+        }));
+    }
+}
+
+/// Whether `said` names the command that finishes the wiring.
+fn names_seed(said: &str) -> bool {
+    said.contains("`lemonfiber seed`")
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_stack_that_came_up_is_wired_as_seed_wires_it() {
+async fn a_stack_wired_in_full_leaves_nothing_to_finish() {
     let mut ctx = working_ctx();
     ctx.seams.engine = std::sync::Arc::new(engine_quiet());
     ctx.stack = Source::Embedded(&QUIET);
-    assert_eq!(wire(&ctx, Some(Condition::Active)).await, Wired::Seeded);
+    let unfinished = wire(&ctx, Some(Condition::Active), false).await;
+    assert!(unfinished.is_none(), "{unfinished:?}");
 }
 
+/// Services that do not answer are left unconnected: setup ends as the wiring did, naming the
+/// command that finishes it.
 #[tokio::test(start_paused = true)]
-async fn a_seed_that_is_refused_is_reported_and_setup_goes_on() {
-    // A stack whose manifest cannot be read refuses the seed before it connects
-    // anything.
+async fn a_stack_whose_services_do_not_answer_leaves_connections_to_finish() {
+    let kept = lemonfiber_fixtures::scratch::Scratch::named("boot-unanswered");
+    let mut ctx = working_ctx();
+    ctx.seams.engine = std::sync::Arc::new(engine_quiet());
+    ctx.settings.env_file = Some(kept.join("config").join(".env"));
+    ctx.settings.stack_dir = Some(kept.join("data").join("stack"));
+    lemonfiber_testing::adapted::parts_recorded(&ctx);
+
+    let unfinished = wire(&ctx, Some(Condition::Active), false).await;
+
+    assert!(unfinished.is_some_and(|one| {
+        one.ended.is_some_and(|ended| shown(ended) != success())
+            && one.said.contains("not connected yet")
+            && names_seed(&one.said)
+    }));
+}
+
+/// A stack whose manifest cannot be read refuses the seed before it connects anything, and
+/// setup ends as that refusal does.
+#[tokio::test(start_paused = true)]
+async fn a_seed_that_is_refused_ends_setup_unfinished() {
     let mut ctx = working_ctx();
     ctx.stack = Source::External(std::path::Path::new("/lemonfiber/no/such/stack"));
-    assert_eq!(wire(&ctx, Some(Condition::Partial)).await, Wired::Refused);
+    let unfinished = wire(&ctx, Some(Condition::Partial), true).await;
+    assert!(unfinished.is_some_and(|one| {
+        one.ended.is_some_and(|ended| shown(ended) != success()) && names_seed(&one.said)
+    }));
+}
+
+/// What a wiring that came to `states`, one connection each, leaves to be done.
+fn left_by(states: Vec<State>, unstopped: Vec<Unstopped>) -> Option<String> {
+    left(&Outcome::Seed(Report {
+        wirings: states
+            .into_iter()
+            .zip(["first", "second"])
+            .map(|(state, name)| Wiring {
+                connection: name.to_owned(),
+                state,
+                severity: Severity::Informational,
+            })
+            .collect(),
+        assessment: Assessment::Assessed,
+        rehearsed: false,
+        stopped: Vec::new(),
+        unstopped,
+    }))
+}
+
+#[test]
+fn each_connection_left_is_named_with_the_command_that_makes_it() {
+    let skipped = State::Skipped {
+        reason: "not answering".to_owned(),
+    };
+    let said = left_by(vec![State::Wired, skipped], Vec::new()).unwrap_or_default();
+    assert!(said.contains("not connected yet: second."), "{said}");
+    assert!(said.contains(". Run `lemonfiber seed`"), "{said}");
+}
+
+#[test]
+fn a_connection_only_the_operator_can_settle_is_asked_for_first() {
+    let refused = State::Refused {
+        reason: "yours".to_owned(),
+    };
+    let said = left_by(vec![refused], Vec::new()).unwrap_or_default();
+    assert!(said.contains("Settle what is refused"), "{said}");
+    assert!(names_seed(&said), "{said}");
+}
+
+#[test]
+fn a_service_left_running_unclaimed_is_named() {
+    let running = Unstopped {
+        service: "gate".to_owned(),
+        because: "the engine did not answer".to_owned(),
+    };
+    let said = left_by(vec![State::Wired], vec![running]).unwrap_or_default();
+    assert!(said.contains("still running unclaimed: gate"), "{said}");
+}
+
+#[test]
+fn a_wiring_that_left_nothing_says_nothing() {
+    assert_eq!(left_by(vec![State::Wired], Vec::new()), None);
+    let logs = Outcome::Logs(lemonfiber_core::app::LogsReport { lines: 0 });
+    assert_eq!(left(&logs), None);
 }

@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "backs_up": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
     "backup": {
       "type": [
         "null|string"
@@ -60,6 +66,18 @@
       ],
       "required": true
     },
+    "interrupted": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "interrupts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "left_stopped": {
       "type": [
         "array[string]"
@@ -87,6 +105,12 @@
     "proved": {
       "type": [
         "array[ref:PluginProving]"
+      ],
+      "required": false
+    },
+    "proxy": {
+      "type": [
+        "null|string"
       ],
       "required": false
     },
@@ -141,6 +165,12 @@
     "unclaimed": {
       "type": [
         "array[ref:Unclaimed]"
+      ],
+      "required": false
+    },
+    "unsettled": {
+      "type": [
+        "array[ref:Unsettled]"
       ],
       "required": false
     },

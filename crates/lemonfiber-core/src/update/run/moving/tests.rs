@@ -33,6 +33,7 @@ async fn a_move_whose_approval_was_not_given_is_left_on_offer_naming_it() {
             shipped_in: None,
             withdrawn: None,
             changes: Vec::new(),
+            interrupts: Vec::new(),
             taking: Vec::new(),
             approvals: vec!["render@jellyfin".to_owned()],
         },
@@ -41,6 +42,7 @@ async fn a_move_whose_approval_was_not_given_is_left_on_offer_naming_it() {
         approvals: vec!["render@jellyfin".to_owned()],
         standing: Vec::new(),
         changes: Vec::new(),
+        interrupts: Vec::new(),
     }];
 
     let moved = taken(&ctx, &read, &[]).await;
@@ -71,6 +73,7 @@ async fn an_update_to_an_earlier_version_than_a_service_has_been_through_is_not_
             shipped_in: None,
             withdrawn: None,
             changes: Vec::new(),
+            interrupts: Vec::new(),
             taking: Vec::new(),
             approvals: Vec::new(),
         },
@@ -81,6 +84,7 @@ async fn an_update_to_an_earlier_version_than_a_service_has_been_through_is_not_
         changes: crate::update::change("seerr", "3.4.0", to)
             .into_iter()
             .collect(),
+        interrupts: Vec::new(),
     };
 
     let moved = taken(&ctx, &[reading("3.3.0")], &[]).await;

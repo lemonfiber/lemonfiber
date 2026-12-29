@@ -10,6 +10,7 @@ use super::{kept, named, Secrets, Settings, Source};
 use crate::config::store::Failure;
 use crate::credential::fingerprint;
 
+mod answering;
 mod browser_push;
 mod changing;
 mod choosing;
@@ -30,6 +31,8 @@ mod recording_own;
 mod refusing_reach;
 mod scheduling;
 mod stacked;
+mod typing;
+mod unread;
 mod waiting;
 
 fn secrets_in(scratch: &Scratch) -> PathBuf {

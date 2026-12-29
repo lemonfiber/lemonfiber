@@ -7,11 +7,15 @@
 
 use std::path::{Path, PathBuf};
 
+use futures_util::future::BoxFuture;
 use lemonfiber_bundled::{Pinned, Stage, PINNED};
 
 use super::{fetching, Consent, Errand, Installs, Register};
 use crate::app::Ctx;
 use crate::error::{Diagnose as _, Problem};
+
+/// One part's act within a larger one, its type kept from the larger one's.
+type Acting<'a> = BoxFuture<'a, Result<Installs, Box<Problem>>>;
 
 /// Install the plugin `plugin` the bundle installs from the tree this build carries,
 /// answering `consent`, with no guard moved beside it: without its offer, the reading
@@ -25,15 +29,14 @@ pub(crate) async fn from_this_build(
     plugin: &str,
     consent: Consent,
 ) -> Result<Installs, Box<Problem>> {
-    Box::pin(super::unguarded(
-        ctx,
-        &super::Asked::Install {
-            source: crate::plugin::Source::Name(plugin.to_owned()),
-            signers: Vec::new(),
-            consent,
-        },
-    ))
-    .await
+    let ctx = ctx.clone().in_parts();
+    let asked = super::Asked::Install {
+        source: crate::plugin::Source::Name(plugin.to_owned()),
+        signers: Vec::new(),
+        consent,
+    };
+    let acting: Acting<'_> = Box::pin(super::unguarded(&ctx, &asked));
+    acting.await
 }
 
 /// Update the installed plugin `plugin` to the tree this build carries of it, answering
@@ -47,16 +50,15 @@ pub(crate) async fn updated_from_this_build(
     plugin: &str,
     consent: Consent,
 ) -> Result<Installs, Box<Problem>> {
-    Box::pin(super::unguarded(
-        ctx,
-        &super::Asked::Update {
-            plugin: plugin.to_owned(),
-            source: crate::plugin::Source::Name(plugin.to_owned()),
-            signers: Vec::new(),
-            consent,
-        },
-    ))
-    .await
+    let ctx = ctx.clone().in_parts();
+    let asked = super::Asked::Update {
+        plugin: plugin.to_owned(),
+        source: crate::plugin::Source::Name(plugin.to_owned()),
+        signers: Vec::new(),
+        consent,
+    };
+    let acting: Acting<'_> = Box::pin(super::unguarded(&ctx, &asked));
+    acting.await
 }
 
 /// What installing the plugin `plugin` the bundle installs from the tree this build
@@ -75,14 +77,12 @@ pub(crate) async fn read_after(
     for one in before {
         held.record(one.clone()).unwrap_or_default();
     }
-    Box::pin(super::sourced(
-        ctx,
-        held,
-        &crate::plugin::Source::Name(plugin.to_owned()),
-        Errand::Install { signers: &[] },
-        &Consent::default(),
-    ))
-    .await
+    let ctx = ctx.clone().in_parts();
+    let source = crate::plugin::Source::Name(plugin.to_owned());
+    let reading = Consent::default();
+    let errand = Errand::Install { signers: &[] };
+    let acting: Acting<'_> = Box::pin(super::sourced(&ctx, held, &source, errand, &reading));
+    acting.await
 }
 
 /// The plugin of this id the bundle installs or offers, where it pins one.

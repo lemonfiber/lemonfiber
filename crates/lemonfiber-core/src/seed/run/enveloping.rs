@@ -13,6 +13,7 @@ use lemonfiber_contract::capabilities::stream::guard;
 use super::Ctx;
 use crate::app::targets::{spoken, Spoken};
 use crate::pass::{File, PATH, PORT, SERVICE};
+use crate::ports::filesystem::Readable;
 use crate::ports::service::{Declared, Declaring, Guarded, Guarding};
 use crate::project::entry::service_config_dir;
 use crate::seed::{State, Wiring};
@@ -168,7 +169,7 @@ async fn declared(ctx: &Ctx, served: &Filler) -> Result<Declared, State> {
 
 /// The envelope the guard enforces: `declared`, where it reaches the media server and the
 /// adapter in front of it, the one proxy it believes and where it asks about a pass.
-fn enveloped(fillers: &Fillers, served: &Filler, declared: Declared) -> Guarded {
+pub(super) fn enveloped(fillers: &Fillers, served: &Filler, declared: Declared) -> Guarded {
     let upstream = fillers.fronted_by(served).unwrap_or(served);
     let address = |filler: &Filler| {
         filler
@@ -226,10 +227,14 @@ fn live(ctx: &Ctx, project: &Path, declared: &Declared) -> State {
             ours: Some(wanted),
         };
     }
-    match crate::config::store::write(&at, &wanted) {
+    let written = ctx
+        .seams
+        .confined
+        .replaced(&at, project, wanted.as_bytes(), Readable::Private);
+    match written {
         Ok(()) => State::Wired,
-        Err(failure) => State::Failed {
-            detail: failure.to_string(),
+        Err(fault) => State::Failed {
+            detail: fault.message,
         },
     }
 }

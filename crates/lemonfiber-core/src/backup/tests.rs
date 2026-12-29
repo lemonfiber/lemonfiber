@@ -124,9 +124,13 @@ fn what_a_service_rebuilds_is_left_out_of_the_capture_and_nothing_else_is() {
         "{services:?}"
     );
     assert_eq!(services.len(), super::REBUILT.len());
-    assert!(
-        left_out(area::CONFIG).is_empty(),
-        "lemonfiber's own configuration is taken whole"
+    assert_eq!(
+        left_out(area::CONFIG),
+        [
+            PathBuf::from(crate::app::engine::LOCKFILE),
+            PathBuf::from("run-locks")
+        ],
+        "lemonfiber's own configuration is taken whole but for the locks held meanwhile"
     );
     assert_eq!(
         left_out(area::STACK),

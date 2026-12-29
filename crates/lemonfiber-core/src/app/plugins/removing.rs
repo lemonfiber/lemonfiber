@@ -24,12 +24,15 @@
 //! since the install is still in force.
 
 use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 
 use crate::error::{Diagnose, Problem};
 use crate::plugin::{Installed, Register, Removal, Unfilled};
 
 use super::super::Ctx;
 use crate::error::codes::plugin::NOTHING_TO_REMOVE;
+
+mod staying;
 
 /// Take a plugin off the machine, or say what taking it off would come to.
 ///
@@ -119,7 +122,7 @@ pub(crate) async fn remove(
                 went_back,
                 ended,
             },
-            offer,
+            (offer, Vec::new()),
         ));
     }
 
@@ -144,6 +147,14 @@ pub(crate) async fn remove(
     // reports as gone with its files still on disk.
     let mut after = held;
     after.forget(&going.plugin);
+    let directory = super::super::project::directory(ctx).unwrap_or_default();
+    staying::Accounts {
+        gone: &going,
+        stack: &directory,
+        made: &going_too,
+        others: others(ctx, (&directory, &stack.services), after.installed()),
+    }
+    .settled(&mut went_back);
     let at = super::kept_at(ctx);
     super::super::record::keep(at.as_deref(), &after)
         .map_err(|why| Box::new(super::unrecordable(&going.plugin, *why, &went_back)))?;
@@ -173,7 +184,7 @@ pub(crate) async fn remove(
     super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
     forget_kept(ctx, &going, &kept, &mut went_back.left);
-    crate::seed::run::reinstalled(ctx).await;
+    let unsettled = crate::seed::run::reinstalled(ctx).await;
 
     Ok(answering(
         after.installed().to_vec(),
@@ -185,7 +196,7 @@ pub(crate) async fn remove(
             went_back,
             ended,
         },
-        offer,
+        (offer, unsettled),
     ))
 }
 
@@ -239,6 +250,49 @@ fn made_by(ctx: &Ctx, plugin: &str) -> Result<BTreeSet<String>, Box<Problem>> {
         .collect())
 }
 
+/// Every path of each part still here, with whose it is: the directories of the stack's own
+/// `services` beneath `directory`, and those of each of `installed` with every file the
+/// journal says it made and the configuration of a service it shares. A journal that cannot
+/// be read names no file, so what lies there stays unaccounted for.
+fn others(
+    ctx: &Ctx,
+    (directory, services): (&Path, &[lemonfiber_manifest::Service]),
+    installed: &[Installed],
+) -> Vec<(String, PathBuf)> {
+    let named = |name: &str, service: &str| {
+        staying::trees(directory, service).map(|path| (name.to_owned(), path))
+    };
+    let mut others: Vec<(String, PathBuf)> = services
+        .iter()
+        .flat_map(|service| named(&service.id, &service.id))
+        .collect();
+    for one in installed {
+        let shared = one.services.iter().filter_map(|placed| {
+            placed
+                .fields
+                .shares_config
+                .as_ref()
+                .and(placed.fronts.as_deref())
+        });
+        others.extend(
+            one.services
+                .iter()
+                .map(|placed| placed.service.as_str())
+                .chain(shared)
+                .flat_map(|service| named(&one.plugin, service)),
+        );
+        others.extend(
+            made_by(ctx, &one.plugin)
+                .unwrap_or_default()
+                .into_iter()
+                .map(PathBuf::from)
+                .filter(|path| !path.is_dir())
+                .map(|path| (one.plugin.clone(), path)),
+        );
+    }
+    others
+}
+
 /// Whether `change` wrote a new value of a secret into one of the files `going`.
 fn rewrote(change: &crate::journal::Change, going: &BTreeSet<String>) -> bool {
     matches!(&change.kind, crate::journal::Kind::Seeded { path, .. } if going.contains(path))
@@ -266,11 +320,12 @@ fn forget_credentials(ctx: &Ctx, plugin: &str, kept: &[String]) {
     }
 }
 
-/// The report, which is the listing as it stands plus what this run came to.
+/// The report, which is the listing as it stands plus what this run came to and each step after
+/// it that did not come through.
 fn answering(
     installed: Vec<Installed>,
     removal: Removal,
-    offer: String,
+    (offer, unsettled): (String, Vec<crate::model::Unsettled>),
 ) -> crate::plugin::Installs {
     crate::plugin::Installs {
         demand: None,
@@ -285,6 +340,7 @@ fn answering(
         substituted: Vec::new(),
         sources: Vec::new(),
         unvetted: None,
+        unsettled,
         guards: Vec::new(),
         unproxied: false,
     }

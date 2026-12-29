@@ -13,10 +13,10 @@ use crate::ports::process::{Failure, Output};
 use crate::settings::restarting::Unrestarted;
 use crate::settings::Resolved;
 
-const CROSSING: &str = "LIBRARY_CURATE_TV_API_KEY";
+pub(super) const CROSSING: &str = "LIBRARY_CURATE_TV_API_KEY";
 
 /// `installed` recorded as the one plugin installed on `machine`.
-fn registered(machine: &Machine, installed: Installed) {
+pub(super) fn registered(machine: &Machine, installed: Installed) {
     let mut register = crate::plugin::Register::empty();
     assert!(register.record(installed).is_ok());
     assert!(std::fs::write(
@@ -91,7 +91,7 @@ async fn replacing_a_crossing_credential_regenerates_and_restarts_what_reads_it(
 
 #[tokio::test]
 async fn a_reader_that_is_not_running_takes_the_replacement_when_it_next_starts() {
-    let (machine, installed) = crossed("crossed-stopped", Reporting::absent());
+    let (machine, installed) = crossed("crossed-stopped", running(&[]));
 
     let reached_now = reached(&machine, &installed, CROSSING).await;
 
@@ -99,6 +99,24 @@ async fn a_reader_that_is_not_running_takes_the_replacement_when_it_next_starts(
         == Reach::Pending {
             detail: format!("lemonfiber up --service {}", one.consumer)
         }));
+    assert!(machine.runner.seen().is_empty());
+}
+
+#[tokio::test]
+async fn a_reader_that_may_run_on_the_old_value_is_named_as_not_reached() {
+    let (machine, installed) = crossed("crossed-unread", Reporting::absent());
+
+    let reached_now = reached(&machine, &installed, CROSSING).await;
+
+    assert_eq!(reached_now.len(), 2);
+    assert!(
+        reached_now
+            .iter()
+            .all(|one| matches!(&one.reach, Reach::Failed { detail }
+            if detail.contains("it may still run on the old value")
+                && detail.contains(&format!("lemonfiber up --service {}", one.consumer)))),
+        "{reached_now:?}"
+    );
     assert!(machine.runner.seen().is_empty());
 }
 
@@ -186,7 +204,7 @@ async fn a_change_with_nowhere_to_record_it_is_refused() {
     machine.ctx.settings.env_file = None;
     machine.ctx.settings.stack_dir = None;
 
-    let refused = agreed(&machine.ctx, "domain", Some("home.example")).await;
+    let refused = agreed(&machine.ctx, "domain", Some("home.lan")).await;
 
     assert_eq!(code(&refused), Some("CONFIG-3"));
     assert!(crate::filed_stack(&machine.ctx).is_ok());
@@ -289,7 +307,7 @@ async fn a_stack_parts_crossing_key_is_listed_as_granted() {
 /// replaced.
 #[tokio::test]
 async fn a_crossing_key_set_by_hand_rewrites_every_file_that_reads_it() {
-    let machine = machine("set-by-hand", Reporting::absent());
+    let machine = machine("set-by-hand", running(&[]));
     registered(&machine, crate::test_support::a_trusted_crossing_reader());
     crate::test_support::recorded_as(&machine.env, CROSSING, "the-replaced-key");
     let file = machine.env.with_file_name("env").join("reader.env");
@@ -447,7 +465,32 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
     )
     .is_ok());
 
-    assert!(entered("entered-key").await.is_ok());
+    let rehearsing = machine.ctx.clone().rehearsing();
+    let rehearsed = crate::app::configuring::set(
+        &rehearsing,
+        crate::app::Setting::to(crate::credential::VPN_PRIVATE_KEY, "entered-key"),
+    )
+    .await;
+    assert!(
+        rehearsed
+            .as_ref()
+            .ok()
+            .and_then(|report| report.consequence.as_deref())
+            .is_some_and(|said| said.contains("what runs could not be read")
+                && said.contains("lemonfiber up --service holder")),
+        "{rehearsed:?}"
+    );
+
+    let answered = entered("entered-key").await;
+    assert!(
+        answered.as_ref().is_ok_and(|report| report
+            .consumers
+            .iter()
+            .any(|one| one.consumer == "holder"
+                && matches!(&one.reach, Reach::Failed { detail }
+                    if detail.contains("it may still run on the old value")))),
+        "{answered:?}"
+    );
     assert!(holds("entered-key"));
     let last =
         crate::app::recover::journal_at(&machine.env.with_file_name(crate::config::paths::JOURNAL))
@@ -506,7 +549,7 @@ pub(super) fn refused_as_unreached(refused: Option<Box<crate::error::Problem>>) 
 /// why, rather than reported set while a reader keeps the value it replaced.
 #[tokio::test]
 async fn a_crossing_key_set_by_hand_that_cannot_reach_its_reader_is_refused() {
-    let machine = machine("set-unwritten", Reporting::absent());
+    let machine = machine("set-unwritten", running(&[]));
     registered(&machine, crate::test_support::a_trusted_crossing_reader());
     crate::test_support::recorded_as(&machine.env, CROSSING, "recorded");
     unwritable_files(&machine);
@@ -543,4 +586,64 @@ async fn a_crossing_key_put_back_that_cannot_reach_its_reader_is_refused() {
     let reheld = crate::app::recover::reheld(&machine.ctx, &carried, None);
 
     assert!(refused_as_unreached(reheld.err()));
+}
+
+/// What entering `value` for the credential of a service held as [`CROSSING`] comes to.
+async fn entering(
+    machine: &Machine,
+    value: &str,
+) -> Result<crate::model::ConfigReport, Box<crate::error::Problem>> {
+    crate::app::configuring::set(
+        &machine.ctx,
+        crate::app::Setting::to(CROSSING, value).agreed(true),
+    )
+    .await
+}
+
+/// What the secret store of `machine` holds under [`CROSSING`].
+fn crossing_of(machine: &Machine) -> Option<String> {
+    crate::app::targets::stored_secret(&machine.ctx, CROSSING)
+}
+
+#[tokio::test]
+async fn a_service_credential_is_not_replaced_by_hand_where_what_runs_cannot_be_read() {
+    let (mut machine, _) = crossed("typed-unread", Reporting::absent());
+
+    for rehearsing in [true, false] {
+        machine.ctx.dry_run = rehearsing;
+        let answered = entering(&machine, "typed").await;
+
+        let refusal = answered
+            .ok()
+            .and_then(|report| report.review)
+            .and_then(|review| review.refusal)
+            .unwrap_or_default();
+        assert!(refusal.contains("what runs could not be read"), "{refusal}");
+        assert_eq!(crossing_of(&machine).as_deref(), Some("replacement-key"));
+    }
+}
+
+#[tokio::test]
+async fn a_service_credential_typed_by_hand_is_not_put_back_where_what_runs_cannot_be_read() {
+    let (mut machine, _) = crossed("typed-undone", running(&[]));
+    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
+    assert!(entering(&machine, "typed").await.is_ok());
+    assert_eq!(crossing_of(&machine).as_deref(), Some("typed"));
+    let last =
+        crate::app::recover::journal_at(&machine.env.with_file_name(crate::config::paths::JOURNAL))
+            .ok()
+            .and_then(|journal| journal.changes().last().map(|change| change.at));
+    machine.ctx.seams.engine = Arc::new(Reporting::absent());
+
+    let refused = crate::app::putting_back::undo(&machine.ctx, last)
+        .await
+        .err();
+
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|problem| format!("{problem:?}").contains("what runs could not be read")),
+        "{refused:?}"
+    );
+    assert_eq!(crossing_of(&machine).as_deref(), Some("typed"));
 }

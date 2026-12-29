@@ -16,6 +16,7 @@ fn offered(plugin: &str, from: Option<&str>) -> lemonfiber_core::app::plugins::M
     lemonfiber_core::app::plugins::MoveOffered {
         plugin: plugin.to_owned(),
         service: plugin.to_owned(),
+        interrupts: vec![plugin.to_owned()],
         from: from.map(str::to_owned),
         shipped_in: None,
         withdrawn: None,
@@ -51,6 +52,10 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         )],
         changes: vec![change.clone()],
         in_flight: vec!["Ubuntu.iso (94%)".to_owned()],
+        interrupted: vec!["Debian.iso (12%)".to_owned()],
+        interrupts: vec!["caddy".to_owned(), "sonarr".to_owned()],
+        proxy: Some("caddy".to_owned()),
+        backs_up: true,
         confirmed: true,
         changelog: lemonfiber_core::changelog::Notes::unread(),
         backup: Some("/home/op/.local/share/lemonfiber/backups/one.tar.gz".to_owned()),
@@ -75,6 +80,7 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
             },
         ],
         guards: Vec::new(),
+        unsettled: what_did_not_follow(),
         pulled_into: Some(lemonfiber_core::space::Room::Unverified {
             reason: "the container engine keeps its images inside a virtual machine, and it \
                      does not say how much room is left there"
@@ -265,6 +271,8 @@ pub(super) fn a_substitution() -> SubstitutionReport {
         applied: true,
         agreement: "1a2b3c4d-5e6f7a8b-9c0d1e2f".to_owned(),
         guards: Vec::new(),
+        signing_in: None,
+        unsettled: what_did_not_follow(),
     }
 }
 
@@ -290,6 +298,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
                 environment: Some("VPN_COUNTRIES".to_owned()),
                 choices: None,
                 description: Some("The countries the tunnel's server is picked from.".to_owned()),
+                note: None,
             },
             SettingRead {
                 name: "LEMONFIBER_GUIDE_HOURS".to_owned(),
@@ -303,6 +312,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
                     "How many hours ahead the live TV guide shows each channel's programmes."
                         .to_owned(),
                 ),
+                note: None,
             },
         ],
         secrets: vec![SecretRead {
@@ -342,6 +352,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
         unvetted: None,
         waiting: Vec::new(),
         guards: Vec::new(),
+        unsettled: what_did_not_follow(),
     }
 }
 
@@ -438,7 +449,8 @@ pub(super) fn a_reckoning() -> lemonfiber_core::space::Reckoning {
 
 /// A removal with every optional half of the shape filled: a line going and a
 /// line kept, something beside the library, a volume worth a note, a download
-/// still coming down, something left behind, and a reading that is short.
+/// still coming down, something left behind, a run that goes on, and a reading that is
+/// short.
 pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
     use lemonfiber_core::uninstall::{
         Coming, Confidence, Foreign, Item, Left, Manifest, Outside, Removal, Sort, Tier, Uninstall,
@@ -486,6 +498,7 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 found: true,
             }],
             backup: Some("Take a backup first".to_owned()),
+            backups: None,
             confidence: Confidence::whole().short("the engine would not answer"),
             agreement: "deadbeef".to_owned(),
         },
@@ -493,12 +506,32 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
             gone: vec!["/srv/media/downloads".to_owned()],
             credentials: vec!["/home/op/.config/lemonfiber/.env".to_owned()],
             not_backed_up: false,
+            backups: None,
             left: vec![Left {
                 name: "/srv/media/media/tv".to_owned(),
                 why: "permission denied".to_owned(),
                 by_hand: "rm -rf '/srv/media/media/tv'".to_owned(),
             }],
         },
+        still_going: vec![a_run_going()],
+    }
+}
+
+/// A step after an act that did not come through, with the command that tries it again.
+pub(super) fn what_did_not_follow() -> Vec<lemonfiber_core::model::Unsettled> {
+    vec![lemonfiber_core::model::Unsettled {
+        step: "The proxy's routes".to_owned(),
+        why: "caddy is not answering".to_owned(),
+        remedy: lemonfiber_error::Remedy::new("Try it again once it answers")
+            .with_detail("lemonfiber seed"),
+    }]
+}
+
+/// A run of a scheduled service that goes on after a stop.
+pub(super) fn a_run_going() -> lemonfiber_core::model::StillGoing {
+    lemonfiber_core::model::StillGoing {
+        service: "configarr".to_owned(),
+        stop: "docker stop 1a2b3c4d5e6f".to_owned(),
     }
 }
 
@@ -693,6 +726,7 @@ pub(super) fn plan() -> Plan {
         running: lemonfiber_core::stack::closure::Running::Unasked,
         vanished: Vec::new(),
         installing: Vec::new(),
+        restarts: Vec::new(),
         offer: None,
     }
 }

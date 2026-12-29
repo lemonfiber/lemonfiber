@@ -37,6 +37,19 @@ use crate::world::World;
 /// Why nothing was gathered where no runtime could be built to gather in.
 const NO_RUNTIME: &str = "no runtime could be built to gather the examples in";
 
+/// Why nothing was gathered where the thread to gather in did not start, or stopped short.
+const NO_THREAD: &str = "the thread the examples are gathered in stopped short";
+
+/// The stack [`gathered`] runs every command on, in bytes. An unoptimised build measuring
+/// coverage takes more than the 2 MiB a test's own thread has; no thread of the program is
+/// given this much, so what a command takes in a release build is held by
+/// [`gathered_within`] at [`HELD`].
+const GATHERING: usize = 8 * 1024 * 1024;
+
+/// The stack every command fits in a release build, in bytes. The least the program gives
+/// one is the main thread's 1 MiB on Windows; a thread serving `lemonfiber ui` has 2 MiB.
+pub const HELD: usize = 512 * 1024;
+
 /// Every example a run against the fakes answered with.
 ///
 /// # Errors
@@ -44,6 +57,25 @@ const NO_RUNTIME: &str = "no runtime could be built to gather the examples in";
 /// Each step of the run that stopped short and each command that answered with a
 /// problem or with what does not read as JSON, so that no example goes missing unseen.
 pub fn gathered() -> Result<Examples, Vec<String>> {
+    gathered_within(GATHERING)
+}
+
+/// [`gathered`], with every command run on a thread whose stack is `stack` bytes. A command
+/// that takes more overflows it, which ends the process.
+///
+/// # Errors
+///
+/// As [`gathered`].
+pub fn gathered_within(stack: usize) -> Result<Examples, Vec<String>> {
+    std::thread::Builder::new()
+        .stack_size(stack)
+        .spawn(gathering)
+        .and_then(|thread| thread.join().or(Err(std::io::ErrorKind::Other.into())))
+        .unwrap_or(Err(vec![NO_THREAD.to_owned()]))
+}
+
+/// What [`gathered_within`] runs on its thread.
+fn gathering() -> Result<Examples, Vec<String>> {
     let _alone = std::fs::create_dir_all(world::ROOT)
         .and_then(|()| File::create(Path::new(world::ROOT).with_extension("lock")))
         .and_then(|held| held.lock().map(|()| held));

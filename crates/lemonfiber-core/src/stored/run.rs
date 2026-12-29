@@ -10,12 +10,25 @@
 //! reaches here as a run that changes nothing, which is what it means everywhere
 //! else; it reports what a confirmed run would take rather than taking it.
 
-use crate::config::paths::Paths;
-use crate::error::{Problem, Remedy};
-use crate::stored::{stored, Left, Removal, Stored};
+use std::collections::BTreeMap;
+use std::path::Path;
 
-use crate::app::Ctx;
-use crate::error::codes::kept::NOWHERE_KNOWN;
+use crate::config::paths::Paths;
+use crate::error::{Code, Problem, Remedy, State};
+use crate::ports::docker::Lifecycle;
+use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
+use crate::stored::{last_of_it, stored, Job, Left, Removal, Service, Stored};
+use crate::uninstall::Backups;
+
+use crate::app::hosting::jobs;
+use crate::app::{engine, Ctx};
+use crate::error::codes::kept::{IN_USE, JOB_STAYS, NOWHERE_KNOWN};
+
+/// The refusals of a removal that a client branches on.
+pub const REFUSALS: [Code; 2] = [IN_USE, JOB_STAYS];
+
+/// What forgetting is called where it holds the stack.
+const FORGET: &str = "forget";
 
 /// What lemonfiber keeps on this machine, listed and not touched.
 ///
@@ -23,24 +36,135 @@ use crate::error::codes::kept::NOWHERE_KNOWN;
 ///
 /// Returns a [`Problem`] where this run could not resolve where its own files go,
 /// which is the one thing a listing cannot answer around.
-pub(crate) fn listing(ctx: &Ctx) -> Result<Stored, Box<Problem>> {
-    Ok(stored(layout(ctx)?, Removal::NotAsked))
+pub(crate) async fn listing(ctx: &Ctx) -> Result<Stored, Box<Problem>> {
+    Ok(standing(ctx, layout(ctx)?, Removal::NotAsked).await)
+}
+
+/// What is kept as it stands now: with each service's own files, and which services run.
+async fn standing(ctx: &Ctx, paths: &Paths, removal: Removal) -> Stored {
+    let listed = Stored {
+        services: services(paths),
+        jobs: hosted(ctx).await,
+        running: running(ctx).await,
+        ..stored(paths, removal)
+    };
+    match crate::uninstall::run::backups(ctx).filter(|left| left.alone) {
+        Some(left) => only(left, listed),
+        None => listed,
+    }
+}
+
+/// Each job this machine keeps running for lemonfiber, or nothing where they cannot be read.
+async fn hosted(ctx: &Ctx) -> Option<Vec<Job>> {
+    let standing = jobs::standing(ctx).await.ok()?;
+    let told = standing.into_iter().map(|job| Job {
+        name: job.name,
+        what: job.what,
+        kept: job.elsewhere,
+    });
+    Some(told.collect())
+}
+
+/// What is `listed`, but for every file that is not there any more: the backups are all
+/// that is `left` of those, and all there is where no job of this installation stands.
+fn only(left: Backups, listed: Stored) -> Stored {
+    let hosting = listed.jobs.iter().flatten().any(|job| job.kept.is_none());
+    Stored {
+        kept: listed
+            .kept
+            .into_iter()
+            .filter(|kept| kept.at == left.at)
+            .collect(),
+        roots: listed
+            .roots
+            .into_iter()
+            .filter(|root| Path::new(&left.at).starts_with(&root.at))
+            .collect(),
+        backup: last_of_it(&left),
+        only_backups: (!hosting).then_some(left),
+        ..listed
+    }
+}
+
+/// Each service with files of its own beneath the stack this build carries, by name.
+fn services(paths: &Paths) -> Vec<Service> {
+    let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for tree in [CONFIGURATION_TREE, MOUNT_TREE] {
+        for entry in std::fs::read_dir(paths.stack().join(tree))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            found
+                .entry(entry.file_name().to_string_lossy().into_owned())
+                .or_default()
+                .push(entry.path().display().to_string());
+        }
+    }
+    found
+        .into_iter()
+        .map(|(service, at)| Service { service, at })
+        .collect()
+}
+
+/// Each service of the project that runs, is paused or restarts, by name, or nothing where
+/// the engine does not say.
+pub(crate) async fn running(ctx: &Ctx) -> Option<Vec<String>> {
+    let held = ctx.seams.engine.list(&ctx.settings.project).await.ok()?;
+    let mut running: Vec<String> = held
+        .into_iter()
+        .filter(|container| {
+            matches!(
+                container.lifecycle,
+                Lifecycle::Running | Lifecycle::Paused | Lifecycle::Restarting
+            )
+        })
+        .map(|container| container.service)
+        .collect();
+    running.sort();
+    Some(running)
 }
 
 /// Remove everything lemonfiber keeps on this machine, or say what that would be.
 ///
 /// # Errors
 ///
-/// Returns a [`Problem`] where this run could not resolve where its own files go.
+/// Returns a [`Problem`] where this run could not resolve where its own files go, where
+/// another run holds the stack for longer than this one waits, where a service still runs,
+/// where a run of one on its schedule does not end in time, and where a job would not come
+/// off this machine, before any file goes. An engine that does not answer is no reason: this
+/// is how somebody whose engine is gone takes lemonfiber off the machine.
 pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Problem>> {
     let paths = layout(ctx)?.clone();
     if !confirm || ctx.dry_run {
-        return Ok(stored(&paths, Removal::Unconfirmed));
+        return Ok(standing(ctx, &paths, Removal::Unconfirmed).await);
     }
+    let claim = engine::claimed(ctx, FORGET).await?;
+    let rested = match crate::app::scheduled::rested(ctx, &claim, FORGET, None).await {
+        Ok(rested) => rested,
+        Err(refused) => {
+            engine::released(claim).await;
+            return Err(refused);
+        }
+    };
+    let before = standing(ctx, &paths, Removal::Unconfirmed).await;
+    if let Some(running) = before.running.as_ref().filter(|names| !names.is_empty()) {
+        engine::released(claim).await;
+        return Err(Box::new(in_use(running)));
+    }
+    if let Err(stays) = unhosted(ctx).await {
+        engine::released(claim).await;
+        return Err(stays);
+    }
+    let roots = [paths.config_dir(), paths.data_dir()].map(Path::to_path_buf);
+    drop(rested);
+    let erased = engine::erased(ctx, &claim, roots.into(), None).await;
+    engine::released(claim).await;
     let mut gone = Vec::new();
     let mut left = Vec::new();
-    for root in [paths.config_dir(), paths.data_dir()] {
-        match ctx.seams.eraser.erase(root).await {
+    for (root, outcome) in erased {
+        match outcome {
+            Ok(()) if before.roots.iter().all(|kept| Path::new(&kept.at) != root) => {}
             Ok(()) => gone.push(root.display().to_string()),
             Err(fault) => left.push(Left {
                 at: root.display().to_string(),
@@ -48,7 +172,72 @@ pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Probl
             }),
         }
     }
-    Ok(stored(&paths, Removal::Done { gone, left }))
+    Ok(Stored {
+        removal: Removal::Done { gone, left },
+        ..before
+    })
+}
+
+/// Take each job this installation put on this machine off it.
+///
+/// # Errors
+///
+/// The refusal for the first that would not come off, and where they could not be read:
+/// once everything kept is gone, nothing here could name it any more.
+async fn unhosted(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let standing = jobs::standing(ctx).await.map_err(|why| {
+        let summary = "The jobs this machine keeps running for lemonfiber could not be read";
+        Box::new(stays(summary, &[], "lemonfiber hosting").with_detail(why))
+    })?;
+    let mut off = Vec::new();
+    for job in standing.into_iter().filter(jobs::Job::ours) {
+        if let Err(why) = jobs::taken_off(ctx, &job.name).await {
+            let summary = format!("The job {} could not be taken off this machine", job.name);
+            let refusal = stays(&summary, &off, &job.by_hand()).with_detail(why);
+            return Err(Box::new(refusal));
+        }
+        off.push(job.name);
+    }
+    Ok(())
+}
+
+/// The refusal for a removal that would leave a job behind, having taken `off` those before
+/// it, with the `command` that shows what stands in the way.
+fn stays(summary: &str, off: &[String], command: &str) -> Problem {
+    let already = if off.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " Taken off already: {}. To put one back: lemonfiber hosting install <name>.",
+            off.join(", ")
+        )
+    };
+    Problem::new(
+        JOB_STAYS,
+        summary,
+        format!(
+            "It would go on starting at every login on a machine without lemonfiber's settings, \
+             and nothing left here could name it. No file was removed.{already}"
+        ),
+        Remedy::new("Have it taken off, then ask for the removal again").with_detail(command),
+    )
+    .in_state(State::Guided)
+}
+
+/// The refusal for a removal while `running` still are.
+fn in_use(running: &[String]) -> Problem {
+    Problem::new(
+        IN_USE,
+        format!("Still running: {}", running.join(", ")),
+        "Their own files are among what this removes, and removing them from under a running \
+         service can leave a part behind. Nothing was removed.",
+        Remedy::new("Stop the stack first").with_detail("lemonfiber down"),
+    )
+    .or_try(
+        Remedy::new("Have the services stopped and everything removed in one go")
+            .with_detail("lemonfiber uninstall configuration"),
+    )
+    .in_state(State::Guided)
 }
 
 /// Where this machine keeps lemonfiber's files.

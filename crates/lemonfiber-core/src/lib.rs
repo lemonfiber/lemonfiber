@@ -88,6 +88,7 @@ pub mod household;
 pub mod invitation;
 pub mod journal;
 pub mod keys;
+pub mod listener;
 pub mod locale;
 pub mod logs;
 pub mod machine;
@@ -127,7 +128,7 @@ pub mod secret;
 pub mod seed;
 pub mod self_update;
 pub(crate) mod settings;
-pub mod shell;
+pub(crate) use lemonfiber_platform::shell;
 pub mod sign_in_codes;
 pub use automations::metrics_query;
 /// Every refusal a change to a setting answers with before it is weighed.

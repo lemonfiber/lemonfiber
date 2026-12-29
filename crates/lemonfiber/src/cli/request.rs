@@ -23,11 +23,7 @@ use super::{
 #[derive(Debug, Subcommand)]
 pub enum Request {
     /// Set up the stack by answering a few questions.
-    ///
-    /// Interactive by default. Given the flags below, it runs unattended: each
-    /// answers a question the wizard would otherwise ask, and `--yes` stands in for
-    /// the confirmation. A non-interactive run missing a flag it needs is told
-    /// which, rather than left waiting on input that will not come.
+    #[command(long_about = super::setup::ABOUT)]
     Setup {
         /// The answers, as the command line gives them.
         #[command(flatten)]
@@ -404,9 +400,9 @@ pub enum Request {
     },
     /// Remove everything lemonfiber keeps on this machine.
     ///
-    /// The two directories and everything under them. Your library, your downloads
-    /// and the containers are not lemonfiber's and are never touched. Because it
-    /// throws work away it lists what would go and does nothing until `--confirm`.
+    /// The two directories and everything under them, the services' own files and the
+    /// backups too. Your library, your downloads and the containers stay. It makes no backup,
+    /// is refused while a service runs, and only lists what would go until `--confirm`.
     Forget {
         /// Go ahead and remove it, having seen what would go.
         #[arg(long)]

@@ -14,14 +14,13 @@ use axum::http::{header, HeaderMap, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::Extension;
 use lemonfiber_core::app::admitting::Arrived;
-use lemonfiber_core::app::{dispatch, Command, Outcome, Surfacing};
+use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Surfacing};
 use lemonfiber_core::metrics_query::{Asked, Asking, Parameters};
 
 use crate::notify_events::BEARER;
 use crate::read::went_wrong;
 use crate::refusal::Refusal;
-use crate::router::Serving;
-use crate::routing::{Serves, Taking};
+use crate::routing::{Commanding, Serves, Taking};
 
 /// Where a renderer's datasource is pointed.
 pub const QUERY: &str = "/api/metrics/query";
@@ -45,7 +44,7 @@ pub const SERIES: &str = "/api/metrics/query/api/v1/series";
 const FORM: &str = "application/x-www-form-urlencoded";
 
 /// The most bytes of a form that are read.
-const LARGEST: usize = 64 * 1024;
+pub(crate) const LARGEST: usize = 64 * 1024;
 
 /// The parameter each series selector a read is narrowed to is given as.
 const MATCH: &str = "match[]";
@@ -66,12 +65,6 @@ pub fn reads_the_store(path: &str) -> bool {
     NAMED.contains(&path) || named(path).is_some_and(|name| !name.is_empty() && !name.contains('/'))
 }
 
-/// Whether `path` is one of the doors a renderer reads the metrics store at by posting a form.
-#[must_use]
-pub fn takes_a_form(path: &str) -> bool {
-    NAMED.contains(&path)
-}
-
 /// The label's name in a path of [`LABEL_VALUES`], as it was sent.
 fn named(path: &str) -> Option<&str> {
     path.strip_prefix(BEFORE_NAME)
@@ -80,28 +73,28 @@ fn named(path: &str) -> Option<&str> {
 
 /// The routes, each answering with Prometheus' JSON.
 #[must_use]
-pub fn routes() -> Serves<Serving> {
+pub fn routes<S: Commanding>() -> Serves<S> {
     Serves::new()
-        .get(INSTANT, instant, &[])
-        .get(RANGE, range, &[])
-        .get(LABELS, labels, &[])
-        .get(LABEL_VALUES, label_values, &[])
-        .get(SERIES, series, &[])
-        .post(INSTANT, instant, Taking::Form, &[])
-        .post(RANGE, range, Taking::Form, &[])
-        .post(LABELS, labels, Taking::Form, &[])
-        .post(SERIES, series, Taking::Form, &[])
+        .get(INSTANT, instant::<S>, &[])
+        .get(RANGE, range::<S>, &[])
+        .get(LABELS, labels::<S>, &[])
+        .get(LABEL_VALUES, label_values::<S>, &[])
+        .get(SERIES, series::<S>, &[])
+        .post(INSTANT, instant::<S>, Taking::Form, &[])
+        .post(RANGE, range::<S>, Taking::Form, &[])
+        .post(LABELS, labels::<S>, Taking::Form, &[])
+        .post(SERIES, series::<S>, Taking::Form, &[])
 }
 
 /// An instant query.
-async fn instant(
-    State(serving): State<Serving>,
+async fn instant<S: Commanding>(
+    State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
     told: Told,
 ) -> Response {
     asked(
-        &serving,
+        serving.ctx(),
         arrived,
         &headers,
         &told,
@@ -112,14 +105,14 @@ async fn instant(
 }
 
 /// A range query.
-async fn range(
-    State(serving): State<Serving>,
+async fn range<S: Commanding>(
+    State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
     told: Told,
 ) -> Response {
     asked(
-        &serving,
+        serving.ctx(),
         arrived,
         &headers,
         &told,
@@ -130,14 +123,14 @@ async fn range(
 }
 
 /// A read of the label names held.
-async fn labels(
-    State(serving): State<Serving>,
+async fn labels<S: Commanding>(
+    State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
     told: Told,
 ) -> Response {
     asked(
-        &serving,
+        serving.ctx(),
         arrived,
         &headers,
         &told,
@@ -148,8 +141,8 @@ async fn labels(
 }
 
 /// A read of one label's values, the label named by the path as the bytes it was sent as.
-async fn label_values(
-    State(serving): State<Serving>,
+async fn label_values<S: Commanding>(
+    State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
     uri: Uri,
@@ -159,7 +152,7 @@ async fn label_values(
         .map(|name| percent_encoding::percent_decode_str(name).collect())
         .unwrap_or_default();
     asked(
-        &serving,
+        serving.ctx(),
         arrived,
         &headers,
         &told,
@@ -170,14 +163,14 @@ async fn label_values(
 }
 
 /// A read of the series held.
-async fn series(
-    State(serving): State<Serving>,
+async fn series<S: Commanding>(
+    State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
     told: Told,
 ) -> Response {
     asked(
-        &serving,
+        serving.ctx(),
         arrived,
         &headers,
         &told,
@@ -216,10 +209,10 @@ impl Told {
     }
 }
 
-impl FromRequest<Serving> for Told {
+impl<S: Send + Sync> FromRequest<S> for Told {
     type Rejection = StatusCode;
 
-    async fn from_request(request: Request, _: &Serving) -> Result<Self, Self::Rejection> {
+    async fn from_request(request: Request, _: &S) -> Result<Self, Self::Rejection> {
         let (parts, body) = request.into_parts();
         let address = parts.uri.query().unwrap_or_default().as_bytes();
         if parts.method != Method::POST {
@@ -245,7 +238,7 @@ fn posts_a_form(headers: &HeaderMap) -> bool {
 }
 
 async fn asked(
-    serving: &Serving,
+    ctx: &Ctx,
     arrived: Option<Extension<Arrived>>,
     headers: &HeaderMap,
     told: &Told,
@@ -276,12 +269,9 @@ async fn asked(
             label,
         },
     };
-    match dispatch(
-        Command::Surface(Surfacing::Query(Box::new(asked))),
-        &serving.ctx,
-    )
-    .await
-    .and_then(Outcome::queried)
+    match dispatch(Command::Surface(Surfacing::Query(Box::new(asked))), ctx)
+        .await
+        .and_then(Outcome::queried)
     {
         Ok(queried) => (
             StatusCode::from_u16(queried.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),

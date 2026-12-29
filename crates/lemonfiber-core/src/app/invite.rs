@@ -19,12 +19,12 @@
 //! window on a quiet stack, until the next offer is made.
 //!
 //! **Every offer is written down before it is handed back**, with when it runs out.
-//! The media server's own record of when an account was made is bounded and can be
-//! pushed along, and an offer nothing can date is one the sweep treats as expired —
-//! see [`crate::invitation`].
+//! What is written down is the whole of what the sweep takes back: an account with no
+//! password that it does not name was never an invitation — see [`crate::invitation`].
 
 mod allowing;
 pub(crate) mod declining;
+pub(crate) mod itself;
 pub(crate) mod joining;
 mod offering;
 mod refusals;
@@ -32,6 +32,10 @@ mod reissuing;
 pub(crate) mod standing;
 
 pub(crate) use reissuing::reissue;
+
+/// Every refusal an invitation answers with that is about what was asked, by its code: the
+/// media server chosen keeps its own accounts.
+pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::invite::SIGNS_IN_ITSELF];
 
 use lemonfiber_contract::capabilities::identity::source;
 
@@ -73,6 +77,7 @@ pub(crate) async fn offer(
     // different person: offering `ana ` beside `ana` makes a second account that
     // reads identically in every list either of them appears in.
     let name = name.trim().to_owned();
+    refused_where_it_signs_in_itself(ctx).await?;
     let Reaching {
         server,
         reachable,
@@ -136,7 +141,7 @@ pub(crate) async fn offer(
         });
     }
 
-    let taken = take_back(server, &sweeping).await;
+    let taken = take_back(ctx, server, &sweeping).await;
 
     // The account comes back from whichever this is about, so the operator is told
     // the name somebody signs in as rather than the one they typed — those differ by
@@ -155,7 +160,7 @@ pub(crate) async fn offer(
     let decline = if standing == InvitationStanding::Joined {
         None
     } else {
-        declining::issued(ctx, &manifest, &held.household, &member).await
+        declining::issued(ctx, &manifest, server, &member).await
     };
 
     let joining = joining::joining(ctx, &member, standing).await;
@@ -180,6 +185,20 @@ pub(crate) async fn offer(
         linked,
         applied,
     })
+}
+
+/// Refuse an invitation, before anything is made, where the media server chosen signs the
+/// household in itself.
+async fn refused_where_it_signs_in_itself(ctx: &Ctx) -> Result<(), Box<crate::error::Problem>> {
+    let manifest = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .map_err(|err| Box::new(crate::error::Diagnose::problem(&err)))?;
+    itself::signs_in_itself(ctx, &manifest)
+        .await
+        .map_or(Ok(()), |itself| {
+            Err(Box::new(refusals::signs_in_itself(&itself)))
+        })
 }
 
 /// What has run out, leaving out the account this offer is for.
@@ -382,6 +401,7 @@ fn to_link(held: &Held, made: &Member) -> Vec<String> {
     let mut linking: Vec<String> = held
         .household
         .iter()
+        .flatten()
         .filter(|member| {
             !held
                 .spent

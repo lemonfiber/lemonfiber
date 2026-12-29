@@ -25,6 +25,10 @@ use crate::ports::hosting::{Cadence, Held, Hosted, Manager, Standing};
 
 use super::command::{Hostable, Keeping, HOSTABLE};
 use super::Ctx;
+
+pub(crate) mod jobs;
+pub(crate) mod judging;
+pub(crate) mod waking;
 use crate::error::codes::host::{NOTHING_NAMED_TO_GUARD, NOWHERE_TO_WRITE, NO_PROGRAM};
 
 /// What a systemd user session does not do, said before it is relied on.
@@ -53,6 +57,9 @@ pub(crate) async fn hosting(ctx: &Ctx, asked: Keeping) -> Result<HostingReport, 
         Keeping::Read => None,
         Keeping::Install { what, forms } => Some(install(ctx, what, &forms).await?),
         Keeping::Remove { what } => Some(remove(ctx, what).await?),
+        Keeping::RemoveRun { service } => {
+            Some(withdrawn(ctx, &crate::scheduled::job(&service)).await?)
+        }
     };
     Ok(reading(ctx, changed).await)
 }
@@ -88,7 +95,16 @@ async fn described(ctx: &Ctx, what: Hostable) -> HostedCommand {
         Err(_) => (Hosting::Unsupported, Held::absent()),
         Ok(held) => (settled(&held), held),
     };
+    let forms = guards(what, &held);
+    let wakes = if standing.installed() {
+        judging::judged(ctx, what).await.map(|judged| judged.wakes)
+    } else {
+        None
+    };
     HostedCommand {
+        takes_forms: what.takes_forms(),
+        forms,
+        wakes,
         name: what.name().to_owned(),
         guarantees: what.guarantees().to_owned(),
         command: typed(what, &[]),
@@ -111,6 +127,9 @@ async fn runs(ctx: &Ctx, service: &str) -> HostedCommand {
         Ok(held) => (settled(&held), held),
     };
     HostedCommand {
+        takes_forms: false,
+        forms: None,
+        wakes: None,
         name,
         guarantees: crate::scheduled::guarantees(service),
         command: format!("lemonfiber {}", run_arguments(service).join(" ")),
@@ -159,6 +178,7 @@ pub(crate) async fn runs_placed(ctx: &Ctx, installed: &[crate::plugin::Installed
                 arguments: run_arguments(&scheduled.service),
                 about: crate::scheduled::guarantees(&scheduled.service),
                 cadence: Cadence::Minutely,
+                ends: true,
             })
             .await;
     }
@@ -198,8 +218,14 @@ pub(crate) async fn keeping(ctx: &Ctx, what: Hostable) -> bool {
         .is_ok_and(|held| held.standing == Standing::Running)
 }
 
+/// The forms the guard `held` holds guards, where `what` is the guard and is installed.
+fn guards(what: Hostable, held: &Held) -> Option<Vec<String>> {
+    (what.takes_forms() && held.standing != Standing::Absent)
+        .then(|| held.arguments.iter().skip(1).cloned().collect())
+}
+
 /// What the manager's answer amounts to.
-fn settled(held: &Held) -> Hosting {
+pub(crate) fn settled(held: &Held) -> Hosting {
     match held.standing {
         Standing::Absent => Hosting::NotHosted,
         _ if held.orphaned() => Hosting::Orphaned,
@@ -214,9 +240,23 @@ fn typed(what: Hostable, forms: &[String]) -> String {
     format!("lemonfiber {}", what.arguments(forms).join(" "))
 }
 
-/// Hand one to the machine.
+/// Whether `what` ended because what it runs on was withdrawn, which it ends on.
+pub(crate) fn meant_to_end(ctx: &Ctx, what: Hostable) -> bool {
+    matches!(what, Hostable::Expiring) && super::arrangement::load(ctx).after().is_none()
+}
+
+/// Hand one to the machine, in place of what was installed under its name.
+///
+/// A guard installed again with no form named goes on guarding the forms it guarded.
 async fn install(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Changed, Box<Problem>> {
+    let before = ctx.seams.hosting.standing(what.name()).await.ok();
+    let forms_before = before.as_ref().and_then(|held| guards(what, held));
+    let forms = match &forms_before {
+        Some(before) if forms.is_empty() => before.as_slice(),
+        _ => forms,
+    };
     let wanted = wanted(ctx, what, forms)?;
+    let forms = what.takes_forms().then(|| forms.to_vec());
     if ctx.dry_run {
         return Ok(Changed {
             name: what.name().to_owned(),
@@ -224,14 +264,20 @@ async fn install(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Changed,
             touched: Vec::new(),
             started: false,
             rehearsed: true,
+            forms,
+            forms_before,
         });
     }
-    let placed = ctx
-        .seams
-        .hosting
-        .place(&wanted)
-        .await
-        .map_err(|failure| Box::new(failure.problem()))?;
+    let placed = match ctx.seams.hosting.place(&wanted).await {
+        Ok(placed) => placed,
+        Err(failure) if before.is_some_and(|held| held.standing != Standing::Absent) => {
+            return Err(Box::new(Problem {
+                meaning: left(ctx, what).await,
+                ..failure.problem()
+            }))
+        }
+        Err(failure) => return Err(Box::new(failure.problem())),
+    };
     answered(ctx, what, true);
     Ok(Changed {
         name: what.name().to_owned(),
@@ -239,39 +285,69 @@ async fn install(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Changed,
         touched: vec![placed.definition],
         started: placed.started,
         rehearsed: false,
+        forms,
+        forms_before,
     })
+}
+
+/// What `what`, installed before, comes to now that installing it again was refused, as the
+/// manager says it stands.
+async fn left(ctx: &Ctx, what: Hostable) -> String {
+    let name = what.name();
+    let stands = ctx.seams.hosting.standing(name).await;
+    match stands.map(|held| held.standing) {
+        Ok(Standing::Running) => {
+            format!("What was installed for {name} before is still installed, and runs.")
+        }
+        Ok(Standing::Stopped | Standing::Unsaid) if what.runs_once() => {
+            format!("What was installed for {name} before is still installed.")
+        }
+        Ok(Standing::Stopped | Standing::Unsaid) => format!(
+            "What was installed for {name} before is still installed, and is not said to run. \
+             While it does not, nothing here {}.",
+            what.guarantees()
+        ),
+        Ok(Standing::Absent) | Err(_) => format!(
+            "What was installed for {name} before is gone too, so nothing here {} any more.",
+            what.guarantees()
+        ),
+    }
 }
 
 /// Take one back off the machine.
 async fn remove(ctx: &Ctx, what: Hostable) -> Result<Changed, Box<Problem>> {
+    let changed = withdrawn(ctx, what.name()).await?;
     if ctx.dry_run {
-        let held = ctx
-            .seams
-            .hosting
-            .standing(what.name())
-            .await
-            .unwrap_or_else(|_| Held::absent());
-        return Ok(Changed {
-            name: what.name().to_owned(),
-            installed: false,
-            touched: held.definition.into_iter().collect(),
-            started: false,
-            rehearsed: true,
-        });
+        return Ok(changed);
     }
-    let taken = ctx
-        .seams
-        .hosting
-        .withdraw(what.name())
-        .await
-        .map_err(|failure| Box::new(failure.problem()))?;
-    answered(ctx, what, false);
+    if super::targets::configured(ctx) {
+        answered(ctx, what, false);
+    }
+    if let Some(job) = judging::job(what) {
+        waking::forget(ctx, job);
+    }
+    Ok(changed)
+}
+
+/// Take what is installed under `name` off the machine; on a rehearsal, say what would go.
+async fn withdrawn(ctx: &Ctx, name: &str) -> Result<Changed, Box<Problem>> {
+    let hosting = &ctx.seams.hosting;
+    let touched = if ctx.dry_run {
+        let held = hosting.standing(name).await;
+        let definition = held.unwrap_or_else(|_| Held::absent()).definition;
+        definition.into_iter().collect()
+    } else {
+        let taken = hosting.withdraw(name).await;
+        taken.map_err(|failure| Box::new(failure.problem()))?
+    };
     Ok(Changed {
-        name: what.name().to_owned(),
+        name: name.to_owned(),
         installed: false,
-        touched: taken,
+        touched,
         started: false,
-        rehearsed: false,
+        rehearsed: ctx.dry_run,
+        forms: None,
+        forms_before: None,
     })
 }
 
@@ -308,7 +384,7 @@ fn answered(ctx: &Ctx, what: Hostable, wanted: bool) {
 fn wanted(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Hosted, Box<Problem>> {
     if what.takes_forms() {
         if forms.is_empty() {
-            return Err(Box::new(nothing_to_guard()));
+            return Err(Box::new(nothing_to_guard(ctx)?));
         }
         super::engine::resolved(ctx, forms)?;
     }
@@ -325,19 +401,33 @@ fn wanted(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Hosted, Box<Pro
         output: hosted.join(format!("{}.log", what.name())),
         about: what.guarantees().to_owned(),
         cadence: Cadence::Kept,
+        ends: what.runs_once() || meant_to_end(ctx, what),
     })
 }
 
-/// The problem for a guard to be hosted against nothing.
-fn nothing_to_guard() -> Problem {
-    Problem::new(
+/// The problem for a guard to be hosted against nothing, naming the forms there are.
+///
+/// # Errors
+///
+/// Where the stack that declares them cannot be read.
+fn nothing_to_guard(ctx: &Ctx) -> Result<Problem, Box<Problem>> {
+    let forms: Vec<String> = super::engine::forms(ctx)?
+        .forms
+        .into_iter()
+        .map(|form| form.id)
+        .collect();
+    Ok(Problem::new(
         NOTHING_NAMED_TO_GUARD,
         "The guard was not told what to guard",
         "A guard stops the forms it was started against, so one started against none would \
          watch the data location and then have nothing to stop.",
-        Remedy::new("Name the forms to guard, as you would when running the guard yourself"),
+        Remedy::new(format!(
+            "Name the forms to guard, any of: {}",
+            forms.join(", ")
+        ))
+        .with_detail("lemonfiber hosting install watch <form>"),
     )
-    .in_state(State::Guided)
+    .in_state(State::Guided))
 }
 
 /// The problem for a run that cannot say where its own program is.

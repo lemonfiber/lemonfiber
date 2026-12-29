@@ -2,17 +2,40 @@ use std::collections::BTreeSet;
 
 use crate::app::Ctx;
 use crate::model::{FirstStart, Unran};
-use crate::ports::docker::Lifecycle;
+use crate::ports::docker::{Failure, Lifecycle};
 use crate::stack::compose::Action;
 
-pub(crate) async fn running(ctx: &Ctx, services: &[String]) -> Vec<String> {
+/// What is said where the engine would not say what runs.
+pub(crate) fn unread(why: &Failure) -> String {
+    format!("what runs could not be read: {why}")
+}
+
+/// What is said of `service`, whose file a new value was written into, where `why` it is not
+/// known whether it runs on the old one.
+pub(crate) fn unseen(service: &str, why: &str) -> String {
+    format!(
+        "it may still run on the old value: {why}; {} up --service {service} starts it on the \
+         new one",
+        crate::PRODUCT
+    )
+}
+
+/// Each of `services` running now.
+///
+/// # Errors
+///
+/// Why what runs could not be read.
+pub(crate) async fn running(ctx: &Ctx, services: &[String]) -> Result<Vec<String>, String> {
     if services.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
-        return Vec::new();
-    };
-    services
+    let containers = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .map_err(|why| unread(&why))?;
+    Ok(services
         .iter()
         .filter(|service| {
             containers.iter().any(|container| {
@@ -20,7 +43,48 @@ pub(crate) async fn running(ctx: &Ctx, services: &[String]) -> Vec<String> {
             })
         })
         .cloned()
-        .collect()
+        .collect())
+}
+
+/// Each of `services` running now; or none, with why what runs could not be read and what
+/// starts each on a value written now.
+pub(super) async fn reading(ctx: &Ctx, services: &[String]) -> (Vec<String>, Option<String>) {
+    match running(ctx, services).await {
+        Ok(running) => (running, None),
+        Err(why) => (Vec::new(), Some(unknowing(services, &why))),
+    }
+}
+
+/// What is said of `services`, each of which reads a value written now, where `why` it is not
+/// known which of them run.
+pub(crate) fn unknowing(services: &[String], why: &str) -> String {
+    let commands: Vec<String> = services.iter().map(|service| starting(service)).collect();
+    format!(
+        "{why}, so {} may go on without the new value until started again: {}",
+        services.join(", "),
+        commands.join(", ")
+    )
+}
+
+/// `unread`, why what runs could not be read, and `unrestarted`, why what was addressed did not
+/// come up, as one.
+pub(super) fn both(unread: Option<String>, unrestarted: Option<String>) -> Option<String> {
+    let said: Vec<String> = unread.into_iter().chain(unrestarted).collect();
+    (!said.is_empty()).then(|| said.join("; "))
+}
+
+/// The command that starts `service` on what is written for it.
+pub(crate) fn starting(service: &str) -> String {
+    format!("{} up --service {service}", crate::PRODUCT)
+}
+
+/// Why each of `services` running now could not be brought up again on the project a change
+/// wrote, or was not since what runs could not be read, where either is so.
+pub(crate) async fn restarted_where_running(ctx: &Ctx, services: &[String]) -> Option<String> {
+    match running(ctx, services).await {
+        Ok(running) => restarted(ctx, &running).await,
+        Err(why) => Some(why),
+    }
 }
 
 pub(crate) async fn listed(ctx: &Ctx) -> Vec<String> {
@@ -183,6 +247,7 @@ async fn brought(
             let first = claimed(ctx, &before, services, claiming).await.0;
             return (Err(Unrestarted::Refused(why)), first);
         }
+        crate::app::project::behind::rejoined(ctx, services).await;
     }
     let (first, halted) = claimed(ctx, &before, services, claiming).await;
     let manifest = match ctx.stack.manifest() {

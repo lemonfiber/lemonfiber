@@ -85,6 +85,12 @@ pub(super) fn household(report: &HouseholdReport) -> Lines {
     if let Some(filtering) = &report.filtering {
         lines.put(format!("  {filtering}"));
     }
+    if let Some(itself) = &report.signs_in_itself {
+        lines.put(format!("  {}", itself.said));
+        if let Some(address) = &itself.address {
+            lines.put(format!("  {address}"));
+        }
+    }
     // What could not be read, said rather than left to look like an empty household,
     // and then what else is worth the operator's attention.
     for finding in &report.findings {
@@ -207,7 +213,7 @@ fn counted(report: &HouseholdReport) -> String {
     let waiting = report
         .members
         .iter()
-        .filter(|member| !member.claimed)
+        .filter(|member| !member.claimed && member.standing != MemberStanding::Active)
         .count();
     let invitations = if waiting > 0 {
         format!(", {waiting} invitation(s) not taken up")
@@ -299,6 +305,8 @@ fn standing(member: &HouseholdMember) -> String {
         )
     } else if member.standing == MemberStanding::Declined {
         "invited, and they declined it — remove the account or reissue it".to_owned()
+    } else if member.standing == MemberStanding::Active {
+        "nobody has claimed the account, and lemonfiber did not invite it".to_owned()
     } else if member.standing == MemberStanding::Expired {
         "invited, and it ran out before anybody set a password".to_owned()
     } else {

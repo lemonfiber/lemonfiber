@@ -236,12 +236,7 @@ fn made(
     laid: &Certificate,
     readable: Readable,
 ) -> Result<Kept, Unkept> {
-    let generated = rcgen::generate_simple_self_signed(laid.names.clone());
-    let made = generated.as_ref().map_err(unmade)?;
-    let (certificate, key) = (
-        pem(CERTIFIED, made.cert.der()),
-        pem(PRIVATE_KEY, &made.signing_key.serialize_der()),
-    );
+    let (certificate, key) = generated(laid)?;
     for (name, text) in [(&laid.key, &key), (&laid.certificate, &certificate)] {
         confined
             .replaced(&directory.join(name), directory, text.as_bytes(), readable)
@@ -250,6 +245,27 @@ fn made(
             })?;
     }
     Kept::read(&certificate, &key, laid)
+}
+
+/// A new certificate written down nowhere, for a rehearsal of what is handed one.
+///
+/// # Errors
+///
+/// [`Unkept::Unmade`] where a certificate could not be made.
+pub(crate) fn unwritten() -> Result<Kept, Unkept> {
+    let laid = own();
+    let (certificate, key) = generated(&laid)?;
+    Kept::read(&certificate, &key, &laid)
+}
+
+/// A new certificate out to the names `laid` gives, and its key, as they are written down.
+fn generated(laid: &Certificate) -> Result<(String, String), Unkept> {
+    let generated = rcgen::generate_simple_self_signed(laid.names.clone());
+    let made = generated.as_ref().map_err(unmade)?;
+    Ok((
+        pem(CERTIFIED, made.cert.der()),
+        pem(PRIVATE_KEY, &made.signing_key.serialize_der()),
+    ))
 }
 
 impl From<rcgen::Error> for Unkept {

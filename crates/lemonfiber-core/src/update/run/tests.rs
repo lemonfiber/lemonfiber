@@ -1,8 +1,9 @@
 use super::{
-    left_whole, named, narrowed, stands, still_transferring, update, Asked, Moved, Report,
+    left_whole, named, narrowed, stands, still_transferring, update, Asked, Interrupting, Moved,
+    Report, Underway,
 };
 use crate::app::engine::Unfinished;
-use crate::app::{Ctx, Waiting};
+use crate::app::Ctx;
 use crate::dashboard::Protocol;
 use crate::ports::process::{Output, Runner};
 use crate::test_support::{a_context, nowhere};
@@ -17,7 +18,7 @@ fn asking() -> Asked {
         approved: Vec::new(),
         service: None,
         confirm: false,
-        wait: Waiting::Never,
+        underway: Underway::Unsaid,
         offer: None,
     }
 }
@@ -59,6 +60,7 @@ fn a_stack_with_anything_on_offer_is_never_current() {
                 from: Some("0.19.2".to_owned()),
                 taken: *taken,
                 why: (!taken).then(|| "it did not hold".to_owned()),
+                unsettled: Vec::new(),
             })
             .collect()
     };
@@ -178,6 +180,13 @@ fn a_run_that_would_interrupt_a_transfer_says_how_to_let_it_finish() {
         remedy.as_deref(),
         Some("lemonfiber update stack --confirm --wait")
     );
+    assert!(
+        problem.remedies.iter().any(|one| {
+            one.detail.as_deref() == Some("lemonfiber update stack --confirm --interrupt")
+        }),
+        "{:?}",
+        problem.remedies
+    );
 }
 
 #[test]
@@ -187,6 +196,27 @@ fn a_proposal_carries_nothing_a_run_would_have_left_behind() {
     assert_eq!(report.backup, None);
     assert_eq!(report.halted, None);
     assert!(report.applied.is_empty());
+}
+
+/// A wait asked for stands before an interruption, and neither is nothing said.
+#[test]
+fn what_becomes_of_what_is_coming_down_is_what_was_asked() {
+    use crate::app::Waiting;
+
+    assert_eq!(
+        Underway::asked(Waiting::Never, false.into()),
+        Underway::Unsaid
+    );
+    assert_eq!(
+        Underway::asked(Waiting::Never, true.into()),
+        Underway::Interrupted
+    );
+    for interrupt in [Interrupting::Never, Interrupting::TheDownloads] {
+        assert_eq!(
+            Underway::asked(Waiting::ForTheDownloads, interrupt),
+            Underway::Finishes
+        );
+    }
 }
 
 /// A rehearsal answers an offer, and carrying it back unchanged is answered as asked.
@@ -226,33 +256,6 @@ async fn an_update_answering_an_offer_that_moved_is_refused() {
     assert_eq!(
         refused.map(|problem| problem.code),
         Some(crate::error::codes::update::UPDATE_MOVED)
-    );
-}
-
-/// One step named differently is a different offer, and the same steps are the same one.
-#[test]
-fn an_offer_names_every_step_it_was_made_over() {
-    let step = |target: &str| crate::update::Change {
-        service: "sonarr".to_owned(),
-        current: "4.0.1".to_owned(),
-        target: target.to_owned(),
-        jump: crate::migration::version::Jump::Patch,
-        irreversible: false,
-        refused: false,
-        because: String::new(),
-    };
-    let offer = super::offered(&[step("4.0.2")], &[]);
-    assert_eq!(offer, super::offered(&[step("4.0.2")], &[]));
-    assert_ne!(offer, super::offered(&[step("4.0.3")], &[]));
-    assert_ne!(offer, super::offered(&[], &[]));
-    let moving = ["jellyfin".to_owned(), "1a2b".to_owned()];
-    assert_ne!(offer, super::offered(&[step("4.0.2")], &moving));
-    assert_ne!(
-        super::offered(&[step("4.0.2")], &moving),
-        super::offered(
-            &[step("4.0.2")],
-            &["jellyfin".to_owned(), "3c4d".to_owned()]
-        )
     );
 }
 

@@ -14,7 +14,7 @@ use std::path::Path;
 
 use super::super::Ctx;
 use crate::config::store;
-use crate::fence::asking::{ran, unanswered, Engine, Unshown};
+use crate::fence::asking::{ran, unanswered, Engine, Gateway, Unshown};
 use crate::fence::{HELD, HOLDS, MEMORY_MIB, NFTABLES_HELD};
 use crate::plugin::program::MEBIBYTE;
 use crate::ports::program::{Ended, Joined};
@@ -43,6 +43,15 @@ pub(super) fn engine(ctx: &Ctx) -> Engine<'_> {
 /// Why they were not shown to hold them.
 pub(crate) async fn shown(ctx: &Ctx, image: Option<&str>) -> Result<(), Unshown> {
     crate::fence::asking::pinned(engine(ctx), image).await
+}
+
+/// Where a container reaches the engine's host, as the fence image this build pins answers.
+///
+/// # Errors
+///
+/// Why it is not known.
+pub(crate) async fn gateway(ctx: &Ctx) -> Result<Gateway, Unshown> {
+    crate::fence::asking::gateway(engine(ctx), lemonfiber_bundled::FENCE).await
 }
 
 /// Ask the engine whether its containers hold the rules a fence installs, where `guarded`

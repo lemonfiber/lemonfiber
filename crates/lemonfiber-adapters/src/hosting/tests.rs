@@ -1,4 +1,4 @@
-use super::{after, complaint, definition, put, status, take, Host, Unhosted};
+use super::{after, complaint, definition, names, put, status, take, Host, Unhosted};
 use lemonfiber_ports::hosting::{Failure, Hosted};
 use lemonfiber_ports::process::Output;
 use std::path::PathBuf;
@@ -19,6 +19,7 @@ fn a_command() -> Hosted {
         output: PathBuf::from("/records/watch.log"),
         about: "guards the data location".to_owned(),
         cadence: lemonfiber_ports::hosting::Cadence::Kept,
+        ends: false,
     }
 }
 
@@ -31,6 +32,32 @@ async fn a_platform_with_no_manager_refuses_every_operation_the_same_way() {
     assert_eq!(Unhosted.place(&a_command()).await, Err(Failure::Unhostable));
     assert_eq!(Unhosted.standing("watch").await, Err(Failure::Unhostable));
     assert_eq!(Unhosted.withdraw("watch").await, Err(Failure::Unhostable));
+    assert_eq!(Unhosted.installed().await, Ok(Vec::new()));
+}
+
+/// Only a file named the way a manager's definitions are is read as one, a directory that is
+/// not there holds none, and one that cannot be read is told apart from that.
+#[test]
+fn what_is_installed_is_read_off_the_names_of_the_definitions() {
+    let dir = super::scratch("installed");
+    let read = || names("systemd", &dir, "lemonfiber-", ".service");
+    assert_eq!(read(), Ok(Vec::new()));
+    for file in [
+        "lemonfiber-watch.service",
+        "lemonfiber-boot.service",
+        "lemonfiber-boot.timer",
+        "lemonfibers-own.service",
+        "notes.service",
+    ] {
+        assert!(put(&dir.join(file), "").is_ok());
+    }
+    assert_eq!(read(), Ok(vec!["boot".to_owned(), "watch".to_owned()]));
+
+    let file = dir.join("notes.service");
+    assert!(matches!(
+        names("systemd", &file, "", ""),
+        Err(Failure::Refused { manager: "systemd", reason }) if reason.contains("notes.service")
+    ));
 }
 
 #[test]

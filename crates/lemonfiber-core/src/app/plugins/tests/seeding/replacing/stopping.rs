@@ -187,7 +187,7 @@ async fn a_service_that_does_not_start_again_is_named_with_what_starts_it_and_th
     assert!(
         rotated.is_some_and(|rotation| rotation.consumers.iter().any(|one| {
             one.consumer == "komga"
-                && matches!(&one.reach, Reach::Pending { detail }
+                && matches!(&one.reach, Reach::Failed { detail }
                     if detail.contains("no room")
                         && detail.contains("lemonfiber up --service komga starts it"))
         })),
@@ -216,7 +216,7 @@ async fn a_service_whose_start_finds_no_engine_is_left_named_with_what_starts_it
             .as_ref()
             .is_some_and(|rotation| rotation.consumers.iter().any(|one| {
                 one.consumer == "komga"
-                    && matches!(&one.reach, Reach::Pending { detail }
+                    && matches!(&one.reach, Reach::Failed { detail }
                         if detail.contains("lemonfiber up --service komga starts it"))
             })),
         "{rotated:?}"
@@ -255,4 +255,100 @@ async fn a_rehearsed_replacement_names_the_service_it_would_stop_and_stops_nothi
     );
     assert_eq!(minted(&ctx), Some(before));
     assert_eq!(noted(&told), Vec::new());
+}
+
+#[tokio::test]
+async fn a_key_is_not_replaced_where_what_runs_cannot_be_read() {
+    let (mut ctx, before) = beside("seeded-unread", Lifecycle::Running).await;
+    ctx.seams.engine = Arc::new(Reporting::absent());
+    let told = noting(&mut ctx, None);
+
+    let rotated = rotating(&ctx).await;
+
+    assert!(
+        refusal(rotated.as_ref()).is_some_and(|said| said.contains("what runs could not be read")),
+        "{rotated:?}"
+    );
+    assert_eq!(minted(&ctx), Some(before.clone()));
+    assert_eq!(read(&starting_of(&ctx)), settled(&before));
+    assert_eq!(noted(&told), Vec::new());
+}
+
+#[tokio::test]
+async fn a_rehearsed_replacement_says_what_runs_could_not_be_read() {
+    let (mut ctx, _) = beside("seeded-unread-rehearsed", Lifecycle::Running).await;
+    ctx.seams.engine = Arc::new(Reporting::absent());
+    ctx.dry_run = true;
+
+    let rotated = rotating(&ctx).await;
+
+    assert!(
+        rotated.as_ref().is_some_and(|rotation| matches!(
+            &rotation.settled,
+            Settled::Rehearsed { detail, .. }
+                if detail.contains("would replace nothing, since what runs could not be read")
+        )),
+        "{rotated:?}"
+    );
+}
+
+/// A context the plugin whose upstream reads its key from its environment alone is installed
+/// into, running, with the key it minted.
+pub(super) async fn environment_alone(name: &str) -> (Ctx, String) {
+    let mut ctx = seeding(name);
+    let at = shipped(name);
+    let _ = std::fs::write(at.join("config/komga/application.yml"), "komga: {}\n");
+    let _ = std::fs::write(
+        at.join("plugin.toml"),
+        seeded().replacen(
+            "config_path = \"/app/data\"\n",
+            "config_path = \"/app/data\"\n\n[service.env]\nKOMGA_KEY = { secret = \"upstream-key\" }\n",
+            1,
+        ),
+    );
+    let _ = installing(&ctx, &at).await;
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["komga"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+    let before = minted(&ctx).unwrap_or_default();
+    (ctx, before)
+}
+
+/// Where the upstream's secrets file is written.
+fn secrets_file(ctx: &Ctx) -> PathBuf {
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    env.with_file_name("env").join("komga.env")
+}
+
+/// `ctx`'s engine gone once the upstream's secrets file no longer holds `value`.
+pub(super) fn leaving_once_written(ctx: &mut Ctx, value: &str) {
+    let (file, value) = (secrets_file(ctx), value.to_owned());
+    ctx.seams.engine = Arc::new(lemonfiber_fixtures::support::Switched {
+        before: Arc::clone(&ctx.seams.engine),
+        after: Arc::new(Reporting::absent()),
+        switched: Box::new(move || !read(&file).contains(&value)),
+    });
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_service_not_known_to_run_once_its_file_is_written_is_never_said_to_hold_the_new_key() {
+    let (mut ctx, before) = environment_alone("seeded-unseen").await;
+    leaving_once_written(&mut ctx, &before);
+
+    let rotated = rotating(&ctx).await;
+
+    let after = minted(&ctx).unwrap_or_default();
+    assert_ne!(after, before);
+    assert!(read(&secrets_file(&ctx)).contains(&after));
+    assert!(
+        matches!(
+            reach(rotated.as_ref(), "komga"),
+            Some(Reach::Failed { detail })
+                if detail.contains("may still run on the old value")
+                    && detail.contains("lemonfiber up --service komga starts it")
+        ),
+        "{rotated:?}"
+    );
 }

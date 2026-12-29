@@ -48,9 +48,43 @@ impl Host for Unhosted {
         Err(Failure::Unhostable)
     }
 
+    async fn installed(&self) -> Result<Vec<String>, Failure> {
+        Ok(Vec::new())
+    }
+
     async fn withdraw(&self, _name: &str) -> Result<Vec<PathBuf>, Failure> {
         Err(Failure::Unhostable)
     }
+}
+
+/// What stands between `before` and `after` in the name of each file in `directory`, which
+/// `manager` reads its definitions from, in alphabetical order.
+fn names(
+    manager: &'static str,
+    directory: &Path,
+    before: &str,
+    after: &str,
+) -> Result<Vec<String>, Failure> {
+    let entries = match std::fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => {
+            return Err(Failure::Refused {
+                manager,
+                reason: format!("{} could not be read: {error}", directory.display()),
+            })
+        }
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let file = entry.file_name().to_string_lossy().into_owned();
+            let name = file.strip_prefix(before)?.strip_suffix(after)?;
+            Some(name.to_owned())
+        })
+        .collect();
+    names.sort();
+    Ok(names)
 }
 
 /// Write a definition where the manager reads them, making the directory if it
@@ -74,6 +108,16 @@ fn definition(at: &Path) -> Option<String> {
 /// Take the definition away, reporting a refusal to remove it as the failure it is.
 fn take(at: &Path) -> Result<(), Failure> {
     std::fs::remove_file(at).map_err(|error| unwritable(at, &error))
+}
+
+/// `at` as it stood before it was written over: `former` put back, or nothing left there where
+/// there was none. Answers whether what stood there stands again.
+fn put_back(at: &Path, former: Option<&str>) -> bool {
+    let Some(former) = former else {
+        let _ = take(at);
+        return false;
+    };
+    put(at, former).is_ok()
 }
 
 /// The failure for a definition that would not go where it belongs.

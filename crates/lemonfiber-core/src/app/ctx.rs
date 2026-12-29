@@ -33,6 +33,7 @@ use crate::walkthrough::{Narrator as Stepwise, Unheard};
 mod acting;
 mod afresh;
 pub(crate) use afresh::Wakes;
+mod machine;
 mod moment;
 pub(crate) use moment::instant;
 
@@ -48,6 +49,8 @@ pub struct Ctx {
     pub force: bool,
     /// Every part this run installs, as each is recorded once it is.
     pub coming: Arc<Vec<crate::plugin::Installed>>,
+    /// Whether a plugin's install or update here is one part of a larger act.
+    pub parted: bool,
     /// Every port the run reaches the world through, as the surface handed them.
     ///
     /// One bundle rather than a field each: a command reaches the port it needs as
@@ -160,6 +163,10 @@ pub struct Ctx {
     /// How this run serves the web surface, as it settled when it began, shared by every
     /// clone.
     pub served: Arc<crate::companion::served::Settled>,
+    /// What this run serves the address the stack's services reach the core at with.
+    pub listening: Arc<dyn crate::listener::Listens>,
+    /// What the act this run carries out has that address served with, shared by every clone.
+    pub act: Arc<crate::listener::Act>,
     /// The name an accepting reply gave the work this run does, where one did.
     pub job: Option<String>,
     /// The images the act this run carries out waits for no more, shared by every clone.
@@ -210,6 +217,7 @@ impl Ctx {
             dry_run: false,
             force: false,
             coming: Arc::default(),
+            parted: false,
             validator: live(
                 &seams.http,
                 Arc::clone(&seams.nntp),
@@ -244,6 +252,8 @@ impl Ctx {
             dashboarding: Arc::default(),
             early: Arc::new(super::dashboarding::Unheard),
             served: Arc::default(),
+            listening: Arc::new(crate::listener::Nowhere),
+            act: Arc::default(),
             job: None,
             given_up: Arc::default(),
         }
@@ -432,37 +442,6 @@ impl Ctx {
     #[must_use]
     pub fn with_volume(mut self, volume: Arc<dyn Volume>) -> Self {
         self.seams.volume = volume;
-        self
-    }
-
-    /// The same context, asking the given seam when this machine last started.
-    ///
-    /// So a test can drive the one decision that turns on it — whether this run is
-    /// the first since a restart — without a machine that has actually restarted,
-    /// which no test can arrange.
-    #[must_use]
-    pub fn with_started(mut self, started: Arc<dyn Started>) -> Self {
-        self.started = started;
-        self
-    }
-
-    /// The same context, asking the given seam whether a process is still running.
-    ///
-    /// So a test can drive both answers a claim's holder can give — still there, and
-    /// gone — without starting a process or waiting for one to die.
-    #[must_use]
-    pub fn with_running(mut self, running: Arc<dyn Running>) -> Self {
-        self.running = running;
-        self
-    }
-
-    /// The same context, asking the given seam where the power comes from.
-    ///
-    /// For the reason above: the machine a test runs on is plugged into whatever it
-    /// is plugged into, and both answers have to be exercised from it.
-    #[must_use]
-    pub fn with_power(mut self, power: Arc<dyn Supply>) -> Self {
-        self.power = power;
         self
     }
 

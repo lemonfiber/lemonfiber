@@ -51,21 +51,28 @@ use super::{NOWHERE, UNWRITABLE};
 /// whatever was made before the failure, so what did land is reversible.
 pub(crate) fn carry_out(
     ctx: &Ctx,
-    plugin: &str,
+    installed: &Installed,
     stamp: Instant,
     planned: &[crate::plugin::Write],
 ) -> Result<(), Box<Problem>> {
+    let plugin = installed.plugin.as_str();
     // Where the record of these writes goes. A machine that cannot say where its own
     // files live is the machine setup has not run on, which is the very refusal every
     // other record raises — reused rather than restated, so an operator meets one
     // sentence about it rather than two.
-    let (Some(paths), Some(stack)) = (
-        crate::app::targets::layout(ctx),
-        super::super::project::directory(ctx),
-    ) else {
-        return Err(Box::new(crate::config::store::Failure::Nowhere.problem()));
-    };
+    let held = crate::app::targets::layout(ctx)
+        .zip(super::super::project::directory(ctx))
+        .ok_or(crate::config::store::Failure::Nowhere);
+    let (paths, stack) = held.as_ref().map_err(super::following::diagnosed)?;
     let journal = paths.journal();
+    let project = planned
+        .iter()
+        .find_map(|write| match &write.lands {
+            crate::plugin::Lands::Document { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .or_else(|| super::super::project::held(ctx))
+        .unwrap_or_default();
 
     for write in planned {
         match &write.lands {
@@ -74,6 +81,8 @@ pub(crate) fn carry_out(
                     return Err(Box::new(unwritable(&write.path, LINKED)));
                 }
                 made_whole(ctx, plugin, stamp, &journal, (&write.path, beneath), None)?;
+                let made = std::slice::from_ref(&write.path);
+                super::super::project::given(ctx, (stack, &project), made, Some(installed))?;
             }
             crate::plugin::Lands::Document { previous, text } => {
                 crate::app::recover::journalled(
@@ -92,17 +101,12 @@ pub(crate) fn carry_out(
                 super::super::project::overlaid(ctx)?;
             }
             crate::plugin::Lands::Key => {
-                keyed(ctx, plugin, stamp, &journal, (&write.path, &stack))?;
-                for path in [Some(write.path.as_path()), write.path.parent()]
-                    .into_iter()
-                    .flatten()
-                {
-                    handed_over(path, &stack)?;
-                }
+                keyed(ctx, plugin, stamp, &journal, (&write.path, stack))?;
             }
             crate::plugin::Lands::Secrets(variables) => {
                 let text = crate::settings::text(ctx, variables)
                     .map_err(|why| Box::new(unwritable(&write.path, &why.to_string())))?;
+                keeping::held_before(ctx, (plugin, stamp, &journal), &write.path, variables)?;
                 made_whole(
                     ctx,
                     plugin,
@@ -116,7 +120,7 @@ pub(crate) fn carry_out(
                 seeding::starting(
                     ctx,
                     (plugin, stamp, &journal),
-                    &stack,
+                    stack,
                     &write.path,
                     bytes,
                     *seeded,
@@ -126,26 +130,14 @@ pub(crate) fn carry_out(
                 seeding::upstream(
                     ctx,
                     (plugin, stamp, &journal),
-                    &stack,
+                    stack,
                     &write.path,
                     (fields, awaited),
                 )?;
-                handed_over(&write.path, &stack)?;
             }
         }
     }
     Ok(())
-}
-
-/// `path`, written for an adapter, handed to the user the adapter runs as.
-///
-/// # Errors
-///
-/// Where it could not be handed over, since an adapter that cannot read its own key
-/// cannot be asked anything.
-fn handed_over(path: &Path, stack: &Path) -> Result<(), Box<Problem>> {
-    crate::plugin::adapting::handed_over(path, stack)
-        .map_err(|why| Box::new(unwritable(path, &why)))
 }
 
 /// Why a path beneath the stack directory is not written to.
@@ -497,6 +489,8 @@ pub(super) fn unwritable(at: &Path, why: &str) -> Problem {
     .with_detail(why.to_owned())
 }
 
+mod keeping;
+pub(super) use keeping::begun;
 mod seeding;
 
 #[cfg(test)]

@@ -467,6 +467,36 @@ fn the_record_keeps_its_plugins_in_one_order_whatever_order_they_arrived_in() {
     assert_eq!(held, vec!["komga", "plex", "uptime"]);
 }
 
+/// A plugin recorded in place of its earlier version stands where that stood, once, and
+/// one recorded in place of nothing stands where the order has it.
+#[test]
+fn a_replaced_record_stands_where_the_order_has_it() {
+    let mut record = register(&["komga", "plex", "uptime"]);
+    let mut plex = record.holds("plex").cloned();
+    if let Some(newer) = &mut plex {
+        newer.version = "2.0.0".to_owned();
+    }
+    assert!(plex.is_some());
+    for one in plex.iter().chain(register(&["mylar"]).installed()) {
+        record.replace(one.clone());
+    }
+
+    let held: Vec<(&str, &str)> = record
+        .installed()
+        .iter()
+        .map(|one| (one.plugin.as_str(), one.version.as_str()))
+        .collect();
+    assert_eq!(
+        held,
+        [
+            ("komga", "1.2.0"),
+            ("mylar", "1.2.0"),
+            ("plex", "2.0.0"),
+            ("uptime", "1.2.0")
+        ]
+    );
+}
+
 #[test]
 fn what_is_recorded_for_one_plugin_is_answerable_by_name() {
     let register = register(&["komga"]);
@@ -495,6 +525,7 @@ fn the_report_says_what_is_installed_and_what_this_run_did() {
         sources: Vec::new(),
         unvetted: None,
         guards: Vec::new(),
+        unsettled: Vec::new(),
         unproxied: false,
     };
     let done = Installs {
@@ -523,6 +554,7 @@ fn the_report_says_what_is_installed_and_what_this_run_did() {
                 taking: Vec::new(),
                 granting: Vec::new(),
                 sharing: Vec::new(),
+                restarts: Vec::new(),
                 waiting: Vec::new(),
                 secured: None,
             })
@@ -532,6 +564,7 @@ fn the_report_says_what_is_installed_and_what_this_run_did() {
         sources: Vec::new(),
         unvetted: None,
         guards: Vec::new(),
+        unsettled: Vec::new(),
         unproxied: false,
     };
     assert!(read.install.is_none());

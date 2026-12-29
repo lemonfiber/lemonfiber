@@ -29,19 +29,48 @@ const NOT_ALL_OURS: &str =
     "there are files beneath it the stack did not put there, so it is never removed as \
      one tree";
 
-/// Every line this tier reaches, in the order they are worth reading.
+/// The reason a job that starts something stays where the settings stay.
+const QUIET: &str =
+    "it stays, and starts nothing until you start the stack again with lemonfiber up";
+
+/// Every line this tier reaches, in the order they are worth reading, the jobs last.
 pub(super) fn items(
     tier: Tier,
     project: &str,
     gathered: &Gathered,
     foreign: &[Foreign],
 ) -> Vec<Item> {
-    match tier {
+    let mut lines = match tier {
         Tier::Stop => stopping(gathered),
         Tier::Services => services(project, gathered),
         Tier::Configuration => configuration(gathered),
         Tier::Media => media(gathered, foreign),
-    }
+    };
+    lines.extend(jobs(tier, gathered));
+    lines
+}
+
+/// The jobs: every one where the settings they read go, and otherwise each of this
+/// installation's that starts the stack or a service of it.
+fn jobs(tier: Tier, gathered: &Gathered) -> Vec<Item> {
+    let goes = tier.touches_configuration();
+    gathered
+        .jobs
+        .iter()
+        .filter(|job| goes || (job.ours() && job.starts()))
+        .map(|job| Item {
+            name: job.name.clone(),
+            sort: Sort::Job,
+            what: format!("a job this machine keeps running: it {}", job.what),
+            bytes: None,
+            kept: if goes {
+                job.elsewhere.clone()
+            } else {
+                Some(QUIET.to_owned())
+            },
+            secret: false,
+        })
+        .collect()
 }
 
 /// A container, going or kept.
@@ -156,7 +185,16 @@ fn shared(projects: &[String], ours: &str) -> bool {
     projects.iter().any(|project| project != ours)
 }
 
-/// lemonfiber's own two directories, and each thing kept beneath them.
+/// Why the backups are on the list and not going.
+const BACKUPS_STAY: &str = "your backups, the one this removal makes among them, are what puts \
+                            this machine back, so they stay";
+
+/// Why the backups are on the list and not going, where they are all there is on it.
+const ONLY_BACKUPS: &str = "they are all that is left here, and what puts this machine back, so \
+                            they stay";
+
+/// lemonfiber's own two directories, and each thing kept beneath them, or only the backups
+/// where nothing else is left.
 ///
 /// The directories carry the size, because they are what is removed. Each thing
 /// beneath them is a line of its own with no size, so the list says what is being
@@ -179,19 +217,42 @@ fn configuration(gathered: &Gathered) -> Vec<Item> {
             .collect();
     };
 
+    if let Some(left) = gathered.backups.as_ref().filter(|left| left.alone) {
+        return crate::stored::every()
+            .filter(|entry| (entry.at)(paths) == paths.backups())
+            .map(|entry| Item {
+                name: left.at.clone(),
+                sort: Sort::Path,
+                what: entry.what.to_owned(),
+                bytes: None,
+                kept: Some(ONLY_BACKUPS.to_owned()),
+                secret: entry.secret,
+            })
+            .collect();
+    }
+
     let mut lines: Vec<Item> = [
         (
             paths.config_dir(),
             "your answers, and what lemonfiber wrote",
         ),
-        (paths.data_dir(), "what lemonfiber can make again"),
+        (
+            paths.data_dir(),
+            "the stack, each service's own files and what lemonfiber can make again: everything \
+             in it but your backups",
+        ),
     ]
     .into_iter()
     .map(|(root, what)| Item {
         name: root.display().to_string(),
         sort: Sort::Path,
         what: what.to_owned(),
-        bytes: Some(beneath(gathered, root)),
+        bytes: Some(if paths.backups().starts_with(root) {
+            beneath(gathered, root)
+                .saturating_sub(gathered.backups.as_ref().map_or(0, |held| held.bytes))
+        } else {
+            beneath(gathered, root)
+        }),
         kept: None,
         // The directory is not itself a credential. What holds one is named below,
         // each on its own line, so what a run reports as destroyed is a list of
@@ -205,7 +266,7 @@ fn configuration(gathered: &Gathered) -> Vec<Item> {
         sort: Sort::Path,
         what: entry.what.to_owned(),
         bytes: None,
-        kept: None,
+        kept: ((entry.at)(paths) == paths.backups()).then(|| BACKUPS_STAY.to_owned()),
         secret: entry.secret,
     }));
     lines

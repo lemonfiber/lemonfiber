@@ -8,7 +8,8 @@
 //! read before they agree is that their library survives, and putting it below the
 //! list is putting it where a long list buries it.
 
-use lemonfiber_core::uninstall::{Item, Manifest, Removal, Uninstall};
+use lemonfiber_core::instant::Instant;
+use lemonfiber_core::uninstall::{Backups, Item, Manifest, Removal, Sort, Uninstall};
 use lemonfiber_error::plural::s;
 use lemonfiber_words::bytes::humanize;
 
@@ -17,13 +18,22 @@ use super::Lines;
 /// What a removal would come to, or what it came to.
 pub(crate) fn removal(report: &Uninstall) -> Lines {
     let mut lines = manifest(&report.manifest);
-    lines.extend(became(&report.removal));
+    let jobs = report.manifest.items.iter();
+    let jobs: Vec<&str> = jobs
+        .filter(|item| item.sort == Sort::Job)
+        .map(|item| item.name.as_str())
+        .collect();
+    lines.extend(became(&report.removal, &jobs));
+    lines.extend(super::left_over::still_going(&report.still_going));
     lines
 }
 
 /// The list, and everything an operator reads before deciding on it.
 fn manifest(manifest: &Manifest) -> Lines {
     let mut lines = Lines::default();
+    if let Some(left) = manifest.backups.as_ref().filter(|left| left.alone) {
+        lines.put(only(left));
+    }
     lines.put(format!("Removing `{}` takes:", manifest.tier.name()));
     lines.put(format!("  {}", manifest.removes));
     lines.spaced("And leaves:");
@@ -118,6 +128,55 @@ fn waiting(manifest: &Manifest) -> Lines {
     if let Some(backup) = &manifest.backup {
         lines.spaced(backup.clone());
     }
+    if let Some(backups) = &manifest.backups {
+        lines.extend(staying(backups));
+    }
+    lines
+}
+
+/// That the backups are all that is left, where they are.
+pub(super) fn only(left: &Backups) -> String {
+    format!(
+        "Only your backups are left of what lemonfiber keeps on this machine, in {}: {} \
+         archive{}, {}.",
+        left.at,
+        left.archives,
+        s(left.archives),
+        humanize(left.bytes)
+    )
+}
+
+/// The backups that stay, what they hold, how one is put back and how they are removed.
+fn staying(backups: &Backups) -> Lines {
+    let mut lines = Lines::default();
+    lines.spaced(format!(
+        "Your backups stay in {}: {} archive{}, {}. They hold credentials, so keep them as \
+         private as those.",
+        backups.at,
+        backups.archives,
+        s(backups.archives),
+        humanize(backups.bytes)
+    ));
+    if let Some(newest) = &backups.newest {
+        lines.put(format!(
+            "  to put this machine back on a new install: lemonfiber restore {newest}"
+        ));
+        lines.put(format!(
+            "  that one is the newest, made {} UTC",
+            backups
+                .newest_made
+                .and_then(Instant::calendar)
+                .unwrap_or_default()
+        ));
+    }
+    for one in &backups.marked {
+        lines.put(format!(
+            "  stays for sure when a new install prunes its own: {}, made {} UTC",
+            one.name,
+            one.made.calendar().unwrap_or_default()
+        ));
+    }
+    lines.put(format!("  to remove them for good: {}", backups.by_hand));
     lines
 }
 
@@ -153,8 +212,8 @@ fn outside(manifest: &Manifest) -> Lines {
     lines
 }
 
-/// What became of the removal, where one was asked for.
-fn became(removal: &Removal) -> Lines {
+/// What became of the removal, where one was asked for, over a machine that keeps `jobs`.
+fn became(removal: &Removal, jobs: &[&str]) -> Lines {
     let mut lines = Lines::default();
     match removal {
         Removal::Surveyed => {
@@ -167,22 +226,34 @@ fn became(removal: &Removal) -> Lines {
             gone,
             credentials,
             not_backed_up,
+            backups,
         } => {
-            lines.extend(went(gone, credentials));
+            lines.extend(went(gone, credentials, jobs));
             lines.extend(unkept(*not_backed_up));
-            lines.spaced("Everything listed is gone.");
+            if let Some(left) = backups {
+                lines.extend(staying(left));
+            }
+            lines.spaced(if gone.is_empty() {
+                "There was nothing else of lemonfiber's to remove."
+            } else {
+                "Everything listed as going is gone."
+            });
         }
         Removal::Partial {
             gone,
             credentials,
             not_backed_up,
+            backups,
             left,
         } => {
-            lines.extend(went(gone, credentials));
+            lines.extend(went(gone, credentials, jobs));
             lines.extend(unkept(*not_backed_up));
+            if let Some(left) = backups {
+                lines.extend(staying(left));
+            }
             lines.spaced("These could not be removed:");
             for one in left {
-                lines.put(format!("  {}", one.name));
+                lines.put(format!("  {}", called(&one.name, jobs)));
                 lines.put(format!("      {}", one.why));
                 lines.put(format!("      to finish: {}", one.by_hand));
             }
@@ -200,13 +271,22 @@ fn unkept(not_backed_up: bool) -> Lines {
     lines
 }
 
+/// `name` as it is read on its own: one of `jobs` is said to be a job.
+fn called(name: &str, jobs: &[&str]) -> String {
+    if jobs.contains(&name) {
+        format!("the job {name}")
+    } else {
+        name.to_owned()
+    }
+}
+
 /// What went, and the credentials that went with it.
-fn went(gone: &[String], credentials: &[String]) -> Lines {
+fn went(gone: &[String], credentials: &[String], jobs: &[&str]) -> Lines {
     let mut lines = Lines::default();
     if !gone.is_empty() {
         lines.spaced("Removed:");
         for one in gone {
-            lines.put(format!("  {one}"));
+            lines.put(format!("  {}", called(one, jobs)));
         }
     }
     if !credentials.is_empty() {

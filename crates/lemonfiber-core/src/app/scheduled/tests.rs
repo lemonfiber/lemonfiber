@@ -273,7 +273,7 @@ async fn a_start_or_restart_carried_out_owes_the_services_it_reached_one_run() {
 async fn a_restart_of_a_run_and_exit_service_owes_it_a_run_rather_than_starting_it() {
     let scratch = Scratch::new("restarted");
     let (ctx, runner) = holding(&scratch, "@daily", true, spoke(""));
-    let said = crate::settings::restarted(&ctx, &["configarr".to_owned()]).await;
+    let said = crate::settings::restarting::restarted(&ctx, &["configarr".to_owned()]).await;
     assert!(said.is_none(), "{said:?}");
     assert!(runner.seen().is_empty(), "{:?}", runner.seen());
     assert!(kept_for(&ctx, "configarr").owed);
@@ -601,3 +601,4 @@ async fn a_rehearsed_minute_in_a_form_the_last_start_did_not_run_records_nothing
 }
 
 mod now;
+mod resting;

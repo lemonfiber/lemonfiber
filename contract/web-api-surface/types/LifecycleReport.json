@@ -138,6 +138,12 @@
       ],
       "required": false
     },
+    "restarts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "secured": {
       "type": [
         "null|string"
@@ -159,6 +165,12 @@
     "status": {
       "type": [
         "integer|null/int32"
+      ],
+      "required": false
+    },
+    "still_going": {
+      "type": [
+        "array[ref:StillGoing]"
       ],
       "required": false
     },
@@ -213,6 +225,12 @@
     "unrendered": {
       "type": [
         "array[string]"
+      ],
+      "required": false
+    },
+    "unsettled": {
+      "type": [
+        "array[ref:Unsettled]"
       ],
       "required": false
     },

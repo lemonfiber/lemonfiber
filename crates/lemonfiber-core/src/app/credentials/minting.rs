@@ -114,7 +114,12 @@ async fn replacing(ctx: &Ctx, installed: &Installed, secret: &str) -> String {
         .unwrap_or_default();
     let (owners, mut written): (Vec<String>, Vec<String>) = naming.into_iter().unzip();
     written.push(BESIDE.to_owned());
-    let stopping = crate::app::project::running_with_insiders(ctx, &owners).await;
+    let stopping = match crate::app::project::running_with_insiders(ctx, &owners).await {
+        Ok(stopping) => stopping,
+        Err(why) => {
+            return format!("a real run would replace nothing, since {why}. Nothing was replaced.")
+        }
+    };
     let stopped = if stopping.is_empty() {
         String::new()
     } else {
@@ -188,9 +193,23 @@ async fn replaced(
         .collect();
     let setting = crate::settings::named(&installed.plugin, secret);
     let (readers, unwritten) = read_anew(ctx, installed, &setting);
+    let running = crate::settings::running(ctx, &readers).await;
+    let unseen: Vec<Propagation> = running
+        .as_ref()
+        .err()
+        .filter(|_| unwritten.is_none())
+        .into_iter()
+        .flat_map(|why| {
+            readers
+                .iter()
+                .filter(|service| !stopped.contains(service))
+                .map(|service| Propagation::failed(service, &crate::settings::unseen(service, why)))
+        })
+        .collect();
     consumers.extend(
         readers
             .iter()
+            .filter(|service| unseen.iter().all(|one| one.consumer != **service))
             .map(|service| reached(service, unwritten.clone())),
     );
     consumers.extend(handed(ctx, installed, &stack, secret));
@@ -199,11 +218,12 @@ async fn replaced(
         .filter(|one| matches!(one.reach, Reach::Failed { .. }))
         .map(|one| one.consumer.clone())
         .collect();
-    let mut services = crate::settings::running(ctx, &readers).await;
+    consumers.extend(unseen);
+    let mut services = running.unwrap_or_default();
     services.retain(|service| !stopped.contains(service));
     services.extend(stopped.iter().cloned());
     for (service, why) in crate::settings::resumed(ctx, &services, &stopped).await {
-        consumers.push(Propagation::pending(
+        consumers.push(Propagation::failed(
             &service,
             &crate::settings::unrisen(&service, &why),
         ));
@@ -244,7 +264,7 @@ async fn readied(
 ) -> Result<(Vec<Rewritten>, Vec<String>), String> {
     let found = rewritten(ctx, installed, stack, kept, secret, value)?;
     let owners: Vec<String> = found.iter().map(|(service, ..)| service.clone()).collect();
-    let stopped = crate::app::project::running_with_insiders(ctx, &owners).await;
+    let stopped = crate::app::project::running_with_insiders(ctx, &owners).await?;
     if stopped.is_empty() {
         held_anew(ctx, installed, (secret, value), &found)?;
         return Ok((found, stopped));

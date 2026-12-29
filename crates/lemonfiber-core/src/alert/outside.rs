@@ -205,6 +205,20 @@ impl Outside {
         )
     }
 
+    /// These words and, on a line of its own, that what they tell of happened at `at`, in
+    /// seconds since the Unix epoch.
+    pub(crate) fn happened(&self, at: u64) -> Self {
+        let written = std::time::UNIX_EPOCH
+            .checked_add(std::time::Duration::from_secs(at))
+            .and_then(crate::instant::written);
+        Self(
+            std::iter::once(self.0.clone())
+                .chain(written.map(|at| format!("This happened at {at}")))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
+    }
+
     /// The words themselves.
     pub(crate) fn as_str(&self) -> &str {
         &self.0

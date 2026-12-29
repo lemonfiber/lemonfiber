@@ -11,7 +11,8 @@ use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::model::{
-    Owner, ReaderDefault, SettingChange, SettingDefault, SettingMove, SettingsReport, Waiting,
+    Owner, ReaderDefault, SettingChange, SettingDefault, SettingMove, SettingsReport, Unsettled,
+    Waiting,
 };
 use crate::plugin::Installed;
 
@@ -55,6 +56,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
             fences::valued(setting, value)?;
             fences::timed(&scheduled, setting, value)?;
             fences::opens(&readers, setting, value)?;
+            fences::answers(&readers, setting, value)?;
         }
     }
     let changing: BTreeMap<&str, Option<&str>> = asked
@@ -88,7 +90,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     let overwrites = writing::regenerated(ctx, &manifest, &register, &chosen, &after)?;
     let waiting = super::run::waiting_after(ctx, &manifest, installed, &changing);
     let (starts, deferred) = starting(ctx, (&manifest, installed), &regenerates, &waiting).await;
-    let restarts = restarting::running(ctx, &unstarted(&regenerates, &starts)).await;
+    let (restarts, unread) = restarting::reading(ctx, &unstarted(&regenerates, &starts)).await;
     let standing = offer(&settings, &regenerates, &restarts, &starts);
     let mut change = SettingChange {
         settings,
@@ -98,7 +100,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         deferred,
         applied: false,
         agreement: standing.clone(),
-        unrestarted: None,
+        unrestarted: unread,
         proved: Vec::new(),
         stopped: Vec::new(),
         unstopped: Vec::new(),
@@ -112,38 +114,47 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     (change.claimed, change.proved, change.unasked) =
         (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
     let Some(answered) = asked.agreement else {
-        return Ok(SettingsReport {
-            guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
-            ..super::listing::report(ctx, &manifest, installed, Some(change))
-        });
+        return Ok(only_read(ctx, &manifest, installed, change).await);
     };
     let moved = crate::agreement::differs(answered, &standing, &OFFERED);
     if !moved.is_empty() {
-        return Err(Box::new(offer_moved(&changing, &moved, &standing)));
+        return Err(Box::new(offer_moved(&changing, &moved, &change)));
     }
     if ctx.dry_run {
-        return Ok(SettingsReport {
-            guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
-            ..super::listing::report(ctx, &manifest, installed, Some(change))
-        });
+        return Ok(only_read(ctx, &manifest, installed, change).await);
     }
     let overwrites =
         writing::networked(ctx, &manifest, &register, &chosen, after, overwrites).await?;
-    written(ctx, &mut change, &changing, &overwrites).await?;
+    let unsettled = written(ctx, &mut change, &changing, &overwrites).await?;
+    let guards = crate::app::plugins::guarding::taken(ctx, &manifest).await;
     Ok(SettingsReport {
-        guards: crate::app::plugins::guarding::taken(ctx, &manifest).await,
+        unsettled: crate::seed::run::left(unsettled, guards.iter()),
+        guards,
         ..super::listing::report(ctx, &manifest, installed, Some(change))
     })
 }
 
+/// What `change` would come to, with each guard it would move, and nothing written.
+async fn only_read(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &[Installed],
+    change: SettingChange,
+) -> SettingsReport {
+    SettingsReport {
+        guards: crate::app::plugins::guarding::rehearsed(ctx, manifest).await,
+        ..super::listing::report(ctx, manifest, installed, Some(change))
+    }
+}
+
 /// Write `change`: journalled, recorded, the entries it regenerates overwritten, and what
-/// reads it restarted.
+/// reads it restarted. Answers each step after it that did not come through.
 async fn written(
     ctx: &Ctx,
     change: &mut SettingChange,
     changing: &BTreeMap<&str, Option<&str>>,
     overwrites: &[writing::Overwrite],
-) -> Result<(), Box<Problem>> {
+) -> Result<Vec<Unsettled>, Box<Problem>> {
     let (Some(env), Some(paths)) = (
         ctx.settings.env_file.as_deref(),
         crate::app::targets::layout(ctx),
@@ -183,17 +194,7 @@ async fn written(
         )
         .await?;
     }
-    if changing.contains_key(super::own::DASHBOARD_SEARCH) {
-        let _ = crate::seed::run::reshow(ctx).await;
-    }
-    if changing.contains_key(super::own::DOMAIN) {
-        let _ = crate::seed::run::refront(ctx).await;
-    }
-    if changing.contains_key(super::own::DOMAIN)
-        || changing.contains_key(crate::config::HOUSEHOLD_HOST_SETTING)
-    {
-        let _ = crate::seed::run::remonitor(ctx).await;
-    }
+    let unsettled = followed(ctx, changing).await;
     if changing
         .get(super::own::MEMBER_HISTORY)
         .is_some_and(|value| !value.is_none_or(crate::config::reads_as_on))
@@ -201,14 +202,14 @@ async fn written(
         crate::automations::turned_off(ctx)?;
     }
     let seeded = if changing.contains_key(crate::plex_link::SETTING) {
-        Box::pin(crate::seed::run::seed(ctx, false)).await.ok()
+        Box::pin(crate::seed::run::seeded(ctx, false)).await.ok()
     } else {
         None
     };
     change.applied = true;
     let addressed = [change.restarts.clone(), change.starts.clone()].concat();
-    let mut first;
-    (change.unrestarted, first) = restarting::first_started(ctx, &addressed).await;
+    let (unrestarted, mut first) = restarting::first_started(ctx, &addressed).await;
+    change.unrestarted = restarting::both(change.unrestarted.take(), unrestarted);
     if let Some(seeded) = seeded {
         first.unclaimed.extend(seeded.stopped);
         first.unstopped.extend(seeded.unstopped);
@@ -222,7 +223,25 @@ async fn written(
     ) = (first.claimed, first.proved, first.stopped, first.unstopped);
     change.unasked = first.unasked;
     change.unchecked = first.unchecked;
-    Ok(())
+    Ok(unsettled)
+}
+
+/// Bring what is made from a setting `changing` moves in step with it: the dashboard's panels
+/// with the search, the proxy's routes with the domain, and the outside watcher's monitors
+/// with the domain and the household's host. Answers each that did not come through.
+async fn followed(ctx: &Ctx, changing: &BTreeMap<&str, Option<&str>>) -> Vec<Unsettled> {
+    let mut unsettled = Vec::new();
+    if changing.contains_key(super::own::DASHBOARD_SEARCH) {
+        unsettled.extend(crate::seed::run::reshown(ctx).await);
+    }
+    let domain = changing.contains_key(super::own::DOMAIN);
+    if domain {
+        unsettled.extend(crate::seed::run::rerouted(ctx).await);
+    }
+    if domain || changing.contains_key(crate::config::HOUSEHOLD_HOST_SETTING) {
+        unsettled.extend(crate::seed::run::rewatched(ctx).await);
+    }
+    unsettled
 }
 
 fn named(ctx: &Ctx, setting: &str, readers: &Readers) -> Result<(), Box<Problem>> {
@@ -314,6 +333,9 @@ fn consequence(ctx: &Ctx, readers: &Readers, setting: &str, value: Option<&str>)
     if let Some(openings) = readers.openings.get(setting) {
         let on = value.is_some_and(crate::config::reads_as_on);
         return Some(super::opening::meaning(openings, on));
+    }
+    if readers.answering.contains(setting) {
+        return super::answering::noted(readers, setting, value);
     }
     if setting == crate::plex_link::SETTING {
         return crate::plex_link::consequence(value);
@@ -489,9 +511,13 @@ fn already(asked: &BTreeMap<&str, Option<&str>>) -> Problem {
     .in_state(State::Guided)
 }
 
-fn offer_moved(changing: &BTreeMap<&str, Option<&str>>, moved: &[&str], standing: &str) -> Problem {
+fn offer_moved(
+    changing: &BTreeMap<&str, Option<&str>>,
+    moved: &[&str],
+    standing: &SettingChange,
+) -> Problem {
     let setting = listed(changing);
-    Problem::new(
+    let refusal = Problem::new(
         SETTINGS_MOVED,
         format!("That change was agreed to against a different reading of {setting}"),
         format!(
@@ -500,9 +526,13 @@ fn offer_moved(changing: &BTreeMap<&str, Option<&str>>, moved: &[&str], standing
             moved.join(" and ")
         ),
         Remedy::new("Read the change again, and answer the name it prints")
-            .with_detail(format!("the offer standing now is {standing}")),
+            .with_detail(format!("the offer standing now is {}", standing.agreement)),
     )
-    .in_state(State::Guided)
+    .in_state(State::Guided);
+    match &standing.unrestarted {
+        Some(unread) => refusal.with_detail(unread),
+        None => refusal,
+    }
 }
 
 #[cfg(test)]

@@ -15,15 +15,23 @@
 //! that needs administrative rights to delete is a fault to understand rather than
 //! one to overrule.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use crate::app::engine::Claim;
+use crate::app::hosting::jobs::{self, Job};
 use crate::app::{Ctx, Waiting};
+use crate::autostart::run::halted;
+use crate::backup::run::spared;
 use crate::error::codes::backup::NOTHING_TO_KEEP;
-use crate::error::codes::gone::NOT_BACKED_UP;
+use crate::error::codes::gone::{NOT_BACKED_UP, NOT_MARKED};
 use crate::error::{Problem, Remedy, State};
+use crate::model::StillGoing;
 use crate::platform::Environment;
 use crate::stack::compose::Action;
-use crate::uninstall::{Left, Manifest, Removal, Sort, Tier};
+use crate::uninstall::{Backups, Left, Manifest, Removal, Sort, Tier};
+
+/// What a removal is called where it holds the stack.
+const REMOVAL: &str = "uninstall";
 
 /// What one removal accumulated as it went.
 #[derive(Default)]
@@ -31,6 +39,8 @@ struct Went {
     gone: Vec<String>,
     left: Vec<Left>,
     not_backed_up: bool,
+    backups: Option<Backups>,
+    still_going: Vec<StillGoing>,
 }
 
 impl Went {
@@ -65,41 +75,148 @@ pub(super) async fn remove(
     tier: Tier,
     manifest: &Manifest,
     waiting: Waiting,
-) -> Result<Removal, Box<Problem>> {
+) -> Result<(Removal, Vec<StillGoing>), Box<Problem>> {
     if waiting == Waiting::ForTheDownloads {
         crate::app::engine::drained(ctx, &[], &[]).await;
     }
 
+    let claim = crate::app::engine::claimed(ctx, REMOVAL).await?;
+    let removed = removed(ctx, &claim, tier, manifest).await;
+    crate::app::engine::released(claim).await;
+    removed
+}
+
+/// Stop the stack and remove what this manifest describes, with the stack held from before
+/// the stop to after the last file has gone. A tier that takes the files keeps every service
+/// run on a schedule from running until they are copied and the jobs that go are off: the locks
+/// that keep it lie among what goes after that. Any other stops what a stop reaches, and answers
+/// with each run that went on.
+async fn removed(
+    ctx: &Ctx,
+    claim: &Claim,
+    tier: Tier,
+    manifest: &Manifest,
+) -> Result<(Removal, Vec<StillGoing>), Box<Problem>> {
     let mut went = Went::default();
-    stopping(ctx, tier, &mut went).await;
+    let alone = backups(ctx).is_some_and(|left| left.alone);
+    let rested = match tier {
+        Tier::Stop | Tier::Services => None,
+        Tier::Configuration | Tier::Media => {
+            Some(crate::app::scheduled::rested(ctx, claim, REMOVAL, None).await?)
+        }
+    };
+    if tier != Tier::Configuration {
+        halted(ctx);
+    }
+    if !(alone && unheld(ctx).await) {
+        stopping(ctx, claim, tier, &mut went).await;
+    }
     match tier {
         Tier::Stop => {}
         Tier::Services => pulled(ctx, manifest, &mut went).await,
         Tier::Configuration | Tier::Media => {
-            match crate::backup::run::behind(ctx, None).await {
-                Err(problem) if problem.code != NOTHING_TO_KEEP => {
-                    return Err(Box::new(not_backed_up(&problem)));
-                }
-                captured => went.not_backed_up = captured.is_err(),
+            let copied = copied(ctx, claim, tier, alone).await;
+            went.not_backed_up = !copied.inspect_err(|_| halted(ctx))?;
+            if tier == Tier::Configuration {
+                unhosted(ctx, &mut went).await;
             }
-            paths(ctx, manifest, &mut went).await;
+            drop(rested);
+            paths(ctx, claim, manifest, alone, &mut went).await;
         }
     }
 
     let credentials = destroyed(manifest);
-    if went.left.is_empty() {
-        return Ok(Removal::Complete {
+    let removal = if went.left.is_empty() {
+        Removal::Complete {
             gone: went.gone,
             credentials,
             not_backed_up: went.not_backed_up,
-        });
+            backups: went.backups,
+        }
+    } else {
+        Removal::Partial {
+            gone: went.gone,
+            credentials,
+            not_backed_up: went.not_backed_up,
+            backups: went.backups,
+            left: went.left,
+        }
+    };
+    Ok((removal, went.still_going))
+}
+
+/// Take the backup that comes before a removal, unless the backups are all there is, and note
+/// the newest one for a new install where the settings go: whether what there was to copy is
+/// copied.
+async fn copied(ctx: &Ctx, claim: &Claim, tier: Tier, alone: bool) -> Result<bool, Box<Problem>> {
+    let copied = alone || captured(ctx, claim).await?;
+    if tier == Tier::Configuration {
+        newest_noted(ctx)?;
     }
-    Ok(Removal::Partial {
-        gone: went.gone,
-        credentials,
-        not_backed_up: went.not_backed_up,
-        left: went.left,
-    })
+    Ok(copied)
+}
+
+/// What the jobs are called where none of them could be read.
+const JOBS: &str = "the jobs this machine keeps running for lemonfiber";
+
+/// The command that says which jobs this machine keeps running.
+const LISTED: &str = "lemonfiber hosting";
+
+/// Take each job this installation put on this machine off it. Read again here and not from
+/// the manifest: one may have been installed while this run waited for the stack.
+async fn unhosted(ctx: &Ctx, went: &mut Went) {
+    let standing = match jobs::standing(ctx).await {
+        Ok(standing) => standing,
+        Err(why) => return went.step(JOBS, LISTED.to_owned(), Err(why)),
+    };
+    for job in standing.into_iter().filter(Job::ours) {
+        let outcome = jobs::taken_off(ctx, &job.name).await;
+        went.step(&job.name, job.by_hand(), outcome);
+    }
+}
+
+/// Take the backup that comes before a removal: whether there was a file of the
+/// configuration to copy.
+async fn captured(ctx: &Ctx, claim: &Claim) -> Result<bool, Box<Problem>> {
+    match crate::backup::run::behind(ctx, claim, None).await {
+        Ok(_) => Ok(true),
+        Err(problem) if problem.code == NOTHING_TO_KEEP => Ok(false),
+        Err(problem) => Err(Box::new(not_backed_up(&problem.summary))),
+    }
+}
+
+/// Note the newest backup there is as one a new install leaves when it prunes its own.
+fn newest_noted(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let newest = backups(ctx).and_then(|left| Some((left.newest_name()?, left.at)));
+    let Some((name, at)) = newest else {
+        return Ok(());
+    };
+    let at = Path::new(&at);
+    spared::note(at, &name)
+        .map_err(|error| Box::new(not_marked(&at.join(&name), &error.to_string())))
+}
+
+/// The refusal for a removal whose backup was made and could not be marked as one to keep.
+fn not_marked(backup: &Path, why: &str) -> Problem {
+    Problem::new(
+        NOT_MARKED,
+        "The backup could not be marked as the one to keep",
+        format!(
+            "Nothing has been removed. The newest backup is at {}, and stays there. A new install \
+             would prune it with its own, because it could not be marked: {why}. What was stopped \
+             for the removal stays stopped.",
+            backup.display()
+        ),
+        Remedy::new("Make that directory writable, then ask for the removal again"),
+    )
+    .or_try(Remedy::new("To keep everything instead, start the stack").with_detail("lemonfiber up"))
+    .in_state(State::Actionable)
+}
+
+/// Whether the engine says it holds no container of this project.
+async fn unheld(ctx: &Ctx) -> bool {
+    let held = ctx.seams.engine.list(&ctx.settings.project).await;
+    held.is_ok_and(|containers| containers.is_empty())
 }
 
 /// The refusal for a removal whose backup would not be taken.
@@ -107,15 +224,14 @@ pub(super) async fn remove(
 /// Carrying the reason the capture gave rather than restating it: a stack that is still
 /// running, a disk with no room and a machine with nowhere to keep an archive are three
 /// different things to go and do, and only the capture knows which of them it met.
-fn not_backed_up(cause: &Problem) -> Problem {
+fn not_backed_up(cause: &str) -> Problem {
     Problem::new(
         NOT_BACKED_UP,
         "The backup that comes before a removal could not be taken",
         format!(
             "Nothing has been removed. What this destroys cannot be made again, so it is \
-             taken behind a backup or not at all — and the backup did not happen: {}. What \
-             was stopped for it stays stopped.",
-            cause.summary
+             taken behind a backup or not at all — and the backup did not happen: {cause}. What \
+             was stopped for it stays stopped."
         ),
         Remedy::new("Deal with what stopped the backup, then ask for the removal again"),
     )
@@ -147,7 +263,7 @@ fn destroyed(manifest: &Manifest) -> Vec<String> {
 ///
 /// The tier that removes the containers stops them by removing them, which is the
 /// same Compose invocation and one step rather than two.
-async fn stopping(ctx: &Ctx, tier: Tier, went: &mut Went) {
+async fn stopping(ctx: &Ctx, claim: &Claim, tier: Tier, went: &mut Went) {
     let action = if tier == Tier::Services {
         Action::Down
     } else {
@@ -164,10 +280,17 @@ async fn stopping(ctx: &Ctx, tier: Tier, went: &mut Went) {
     // stop that failed and one that worked are the same `Ok` here — and a removal
     // that read the first as the second would carry on removing a running service's
     // files.
-    let outcome = match crate::app::engine::lifecycle(ctx, &[], &action).await {
-        Err(problem) => Err(problem.summary.clone()),
-        Ok(report) if report.status.unwrap_or_default() == 0 => Ok(()),
-        Ok(_) => Err(format!("docker compose {} did not succeed", action.name())),
+    let failed = match crate::app::engine::within(ctx, claim, &action).await {
+        Err(problem) => Some(problem.summary.clone()),
+        Ok(report) => {
+            went.still_going = report.still_going;
+            (report.status.unwrap_or_default() != 0)
+                .then(|| format!("docker compose {} did not succeed", action.name()))
+        }
+    };
+    let outcome = match failed {
+        Some(why) => Err(format!("{why}; {}", still(ctx).await)),
+        None => Ok(()),
     };
     went.step(
         name,
@@ -178,6 +301,15 @@ async fn stopping(ctx: &Ctx, tier: Tier, went: &mut Went) {
         ),
         outcome,
     );
+}
+
+/// What still runs after a stop that did not work.
+async fn still(ctx: &Ctx) -> String {
+    match crate::stored::run::running(ctx).await {
+        None => "the container engine does not say what still runs".to_owned(),
+        Some(names) if names.is_empty() => "nothing of the stack still runs".to_owned(),
+        Some(names) => format!("still running: {}", names.join(", ")),
+    }
 }
 
 /// Remove the images the manifest said would go.
@@ -234,8 +366,13 @@ fn said(output: &crate::ports::process::Output) -> String {
 /// The data location itself is on the list only where everything beneath it is the
 /// stack's, so a tree with anything of the operator's in it is removed directory by
 /// directory or not at all.
-async fn paths(ctx: &Ctx, manifest: &Manifest, went: &mut Went) {
-    let mut attempted: Vec<std::path::PathBuf> = Vec::new();
+///
+/// Where the backups are `alone`, lemonfiber's own two directories hold nothing to name as
+/// gone, and are taken without a word: this run's lock has made one of them again.
+async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, alone: bool, went: &mut Went) {
+    went.backups = backups(ctx).filter(|left| left.bytes > 0);
+    let kept = went.backups.as_ref().map(|left| PathBuf::from(&left.at));
+    let mut attempted: Vec<PathBuf> = Vec::new();
     for item in manifest
         .items
         .iter()
@@ -246,13 +383,40 @@ async fn paths(ctx: &Ctx, manifest: &Manifest, went: &mut Went) {
             continue;
         }
         attempted.push(at.to_path_buf());
-        let outcome = ctx
-            .seams
-            .eraser
-            .erase(at)
-            .await
-            .map_err(|fault| fault.message.clone());
-        went.step(&item.name, by_hand(ctx.environment, at), outcome);
+    }
+    let bare = ctx
+        .archives
+        .as_ref()
+        .filter(|_| alone)
+        .map(|archives| [archives.paths.config_dir(), archives.paths.data_dir()])
+        .map_or_else(Vec::new, |own| own.map(Path::to_path_buf).to_vec());
+    attempted.retain(|at| !bare.contains(at));
+    attempted.extend(bare.iter().cloned());
+    for (at, outcome) in crate::app::engine::erased(ctx, claim, attempted, kept.as_deref()).await {
+        if outcome.is_ok() && bare.contains(&at) {
+            continue;
+        }
+        let beside = kept.as_deref().filter(|kept| kept.starts_with(&at));
+        went.step(
+            &but_for(&at, beside),
+            by_hand(ctx.environment, &at),
+            outcome.map_err(|fault| fault.message),
+        );
+    }
+}
+
+/// The backups there are now, where this run knows where it keeps them.
+pub(crate) fn backups(ctx: &Ctx) -> Option<Backups> {
+    let paths = &ctx.archives.as_ref()?.paths;
+    let by_hand = by_hand(ctx.environment, &paths.backups());
+    Some(Backups::standing(paths, by_hand))
+}
+
+/// What a removal of `at` took, where it left `kept` in it.
+fn but_for(at: &Path, kept: Option<&Path>) -> String {
+    match kept {
+        Some(kept) => format!("{}, but for {}", at.display(), kept.display()),
+        None => at.display().to_string(),
     }
 }
 

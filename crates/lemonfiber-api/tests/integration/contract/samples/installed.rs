@@ -143,6 +143,7 @@ pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
             taking: Vec::new(),
             granting: Vec::new(),
             sharing: Vec::new(),
+            restarts: Vec::new(),
             waiting: Vec::new(),
             secured: None,
         })),
@@ -151,6 +152,7 @@ pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
         sources: Vec::new(),
         unvetted: None,
         guards: Vec::new(),
+        unsettled: super::built::what_did_not_follow(),
         unproxied: false,
     }
 }

@@ -196,7 +196,7 @@ pub enum MemberStanding {
     /// switched off, until the operator removes it or reissues it; no sweep takes it
     /// back as run out.
     Declined,
-    /// Claimed, and able to sign in.
+    /// A member, or an account nobody has claimed that is no invitation of lemonfiber's.
     #[default]
     Active,
     /// Switched off — by the operator, or by the media server after too many wrong
@@ -215,11 +215,11 @@ pub struct HouseholdMember {
     pub requests: Vec<MemberRequest>,
     /// What they may watch.
     pub access: MemberAccess,
-    /// When the media server last saw them. Absent where nobody has ever signed in,
-    /// which is exactly the unclaimed invitations.
+    /// When the media server last saw them. Absent where nobody has ever signed in.
     pub last_seen: Option<crate::instant::Instant>,
     /// Whether somebody has set a password on the account. False is an invitation
-    /// nobody has taken up rather than a member who is not here.
+    /// nobody has taken up, or an account lemonfiber did not offer, told apart by
+    /// `standing`.
     pub claimed: bool,
     /// Where the account stands: an invitation still out or run out, a member who can
     /// sign in, or one switched off.
@@ -241,6 +241,18 @@ pub struct HouseholdMember {
     /// Empty where there is nothing to tell them — a member the request service holds
     /// no account for has no standing to report and nothing waiting.
     pub to_hand_over: Vec<String>,
+}
+
+/// Where people make their account, while nobody can be invited: the media server the
+/// household watches from holds none of the accounts lemonfiber makes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct SignsInItself {
+    /// Which media server it is, that people sign in there with an account made in it, and
+    /// what becomes of the accounts there already are.
+    pub said: String,
+    /// The address a person opens, or nothing where this machine has none they could arrive
+    /// at.
+    pub address: Option<String>,
 }
 
 /// Who is in the household, what each may watch, and what each has asked for.
@@ -274,6 +286,10 @@ pub struct HouseholdReport {
     /// Absent where nothing limits the household, which is not the same as a policy
     /// that could not be read: that one leaves [`Self::policy`] absent too.
     pub allows: Option<String>,
+    /// Where people make their account, while the media server chosen signs them in itself
+    /// and nobody can be invited: on the operator's reading of the whole household alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signs_in_itself: Option<SignsInItself>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     ///
     /// Said in a field of its own so that a rehearsal is never told from the real run by

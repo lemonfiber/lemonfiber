@@ -9,15 +9,25 @@
 //! operator about to remove everything needs to have read that the library is not
 //! in the list before they agree to it, not afterwards.
 
-use lemonfiber_core::stored::{Removal, Stored};
+use lemonfiber_core::stored::{Job, Removal, Stored};
 
 use super::Lines;
 
 /// What is kept on this machine, and what became of it.
 pub(crate) fn kept(report: &Stored) -> Lines {
     let mut lines = Lines::default();
+    if let (Some(left), false) = (
+        &report.only_backups,
+        matches!(report.removal, Removal::Done { .. }),
+    ) {
+        lines.put(super::uninstall::only(left));
+    }
     match &report.removal {
-        Removal::Done { gone, left } => return removed(gone, left),
+        Removal::Done { gone, left } => {
+            let mut lines = removed(gone, left);
+            lines.extend(jobs(report));
+            return lines;
+        }
         Removal::NotAsked => lines.put("What lemonfiber keeps on this machine:"),
         Removal::Unconfirmed => {
             lines.put("Removing everything lemonfiber keeps would take all of this:");
@@ -40,9 +50,87 @@ pub(crate) fn kept(report: &Stored) -> Lines {
         lines.put(format!("    at   {}", entry.at));
         lines.put(format!("    why  {}", entry.why));
     }
+    lines.extend(theirs(report));
+    lines.extend(jobs(report));
     lines.extend(untouched(report));
     if matches!(report.removal, Removal::Unconfirmed) {
+        lines.spaced(report.backup.clone());
+        lines.extend(running(report.running.as_deref()));
         lines.spaced("Nothing was removed. Add --confirm to remove it.");
+    }
+    lines
+}
+
+/// Each service whose own files are among what is kept.
+fn theirs(report: &Stored) -> Lines {
+    let mut lines = Lines::default();
+    if report.services.is_empty() {
+        return lines;
+    }
+    lines.spaced(if matches!(report.removal, Removal::Unconfirmed) {
+        "Each service's own files would go for good, its settings, accounts and history among \
+         them:"
+    } else {
+        "Each service's own files, its settings, accounts and history among them:"
+    });
+    for one in &report.services {
+        lines.put(format!("  {}", one.service));
+        for at in &one.at {
+            lines.put(format!("    at   {at}"));
+        }
+    }
+    lines
+}
+
+/// Each job this machine keeps running for lemonfiber, and what a removal does with it.
+fn jobs(report: &Stored) -> Lines {
+    let mut lines = Lines::default();
+    let Some(jobs) = &report.jobs else {
+        lines.spaced(
+            "The jobs this machine keeps running for lemonfiber could not be read. Nothing is \
+             removed while they cannot be.",
+        );
+        return lines;
+    };
+    let (ours, others): (Vec<&Job>, Vec<&Job>) = jobs.iter().partition(|job| job.kept.is_none());
+    if !ours.is_empty() {
+        lines.spaced(match report.removal {
+            Removal::Done { .. } => "Jobs taken off this machine:",
+            Removal::Unconfirmed => "Jobs this machine keeps running, which would be taken off:",
+            Removal::NotAsked => "Jobs this machine keeps running for lemonfiber:",
+        });
+        for job in ours {
+            lines.put(format!("  {} — {}", job.name, job.what));
+        }
+    }
+    if !others.is_empty() {
+        lines.spaced("Jobs that are not this installation's, and stay:");
+        for job in others {
+            let why = job.kept.as_deref().unwrap_or_default();
+            lines.put(format!("  {} — {why}", job.name));
+        }
+    }
+    lines
+}
+
+/// Which services stand in the way of a removal, or that nothing could say.
+fn running(running: Option<&[String]>) -> Lines {
+    let mut lines = Lines::default();
+    match running {
+        None => {
+            lines.spaced(
+                "Docker did not answer, so lemonfiber cannot tell whether a service still runs. \
+                 One that does would go on writing to files that are being removed.",
+            );
+        }
+        Some([]) => {}
+        Some(names) => {
+            lines.spaced(format!(
+                "Still running: {}. Stop them first with lemonfiber down: nothing is removed \
+                 while they run.",
+                names.join(", ")
+            ));
+        }
     }
     lines
 }

@@ -2505,6 +2505,13 @@
           "tunnel": {
             "$ref": "#/components/schemas/BootTunnel",
             "description": "Whether the tunnel came back with the stack."
+          },
+          "unsettled": {
+            "description": "Each step after the start that did not come through, with why and what to do about it.\nThe start held all the same. Absent where every such step came through and where the\nstart owed none.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -2791,7 +2798,7 @@
           },
           {
             "const": "unconfigured",
-            "description": "The stack has it, and a setting this machine has switched off has to be turned\nback on first.",
+            "description": "The stack has it, and this machine is not set up for it: a setting is switched off,\nor something it needs is missing.",
             "type": "string"
           },
           {
@@ -3189,6 +3196,26 @@
       "Changed": {
         "description": "What one run of this command did to the machine.",
         "properties": {
+          "forms": {
+            "description": "The forms the guard on the data location guards from now on; none for every other\ncommand, and where it was taken back.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "forms_before": {
+            "description": "The forms it guarded before, where it was installed already.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "installed": {
             "description": "Whether it installed it, rather than took it back.",
             "type": "boolean"
@@ -8701,6 +8728,16 @@
               "null"
             ]
           },
+          "forms": {
+            "description": "The forms the installed guard on the data location guards; none for every other\ncommand, and where the guard is not installed.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "guarantees": {
             "description": "What it does for as long as it runs, in one sentence.",
             "type": "string"
@@ -8733,13 +8770,89 @@
           "standing": {
             "$ref": "#/components/schemas/Hosting",
             "description": "What stands between it and the machine."
+          },
+          "takes_forms": {
+            "description": "Whether it is installed with the forms it is to watch over, whether or not it is\ninstalled now.",
+            "type": "boolean"
+          },
+          "wakes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HostedWakes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it wakes, for an installed command that wakes on a rhythm."
           }
         },
         "required": [
           "name",
           "guarantees",
           "command",
-          "standing"
+          "standing",
+          "takes_forms"
+        ],
+        "type": "object"
+      },
+      "HostedWakes": {
+        "description": "How an installed command that wakes on a rhythm has been waking.",
+        "properties": {
+          "every_s": {
+            "description": "The seconds between its wakes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "grace_s": {
+            "description": "The seconds past them this machine is awake before it is late.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "last_completed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last completed a wake, in seconds since the Unix epoch and to within five\nminutes, where it ever has."
+          },
+          "missed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissedWake"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its last wake that came to nothing, where none completed since."
+          },
+          "started": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the run going on now began, in seconds since the Unix epoch, where it kept that."
+          },
+          "state": {
+            "$ref": "#/components/schemas/WakesState",
+            "description": "Whether it wakes on time."
+          }
+        },
+        "required": [
+          "every_s",
+          "grace_s",
+          "state"
         ],
         "type": "object"
       },
@@ -8848,7 +8961,7 @@
             "description": "What they may ask for, and what their period has left of it.\n\nAbsent where the request service holds no account for them, and where it could\nnot be asked — an unread answer is not an unlimited member, and reporting one as\nthe other would tell an operator their quota was never applied."
           },
           "claimed": {
-            "description": "Whether somebody has set a password on the account. False is an invitation\nnobody has taken up rather than a member who is not here.",
+            "description": "Whether somebody has set a password on the account. False is an invitation\nnobody has taken up, or an account lemonfiber did not offer, told apart by\n`standing`.",
             "type": "boolean"
           },
           "last_seen": {
@@ -8860,7 +8973,7 @@
                 "type": "null"
               }
             ],
-            "description": "When the media server last saw them. Absent where nobody has ever signed in,\nwhich is exactly the unclaimed invitations."
+            "description": "When the media server last saw them. Absent where nobody has ever signed in."
           },
           "name": {
             "description": "The member, by the name their account is held under.",
@@ -9009,6 +9122,17 @@
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
+          },
+          "signs_in_itself": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignsInItself"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where people make their account, while the media server chosen signs them in itself\nand nobody can be invited: on the operator's reading of the whole household alone."
           }
         },
         "required": [
@@ -10227,6 +10351,13 @@
               "null"
             ]
           },
+          "restarts": {
+            "description": "Each running service of another part that a start taking every install in\n[`Self::installing`] stops and starts again, by its id: counted in [`Self::offer`].\nEmpty where nothing is offered, and on a first start, where nothing runs yet.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "secured": {
             "description": "What asking the egress guard to hold its control server to the credential its\nadapter was handed came to, where it was more than held at once: the guard\nrestarted to take it up, or why it did not. Absent where it held it at once or no\nguard speaks its contract.",
             "type": [
@@ -10255,6 +10386,13 @@
               "integer",
               "null"
             ]
+          },
+          "still_going": {
+            "description": "Each run of a service on its schedule that went on after this stopped what it reaches:\nit ends by itself, so it is no failure of the stop, and not everything is stopped\nuntil it does. Empty for an action that stops nothing, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/StillGoing"
+            },
+            "type": "array"
           },
           "stopped": {
             "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
@@ -10323,6 +10461,13 @@
             },
             "type": "array"
           },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
           "unstopped": {
             "description": "Every service it started that a claim or a proof did not hold for and that could\nnot be stopped again, each with why.",
             "items": {
@@ -10369,7 +10514,8 @@
           "command",
           "rehearsed",
           "services",
-          "stack_edits"
+          "stack_edits",
+          "restarts"
         ],
         "type": "object"
       },
@@ -11411,7 +11557,7 @@
           },
           {
             "const": "active",
-            "description": "Claimed, and able to sign in.",
+            "description": "A member, or an account nobody has claimed that is no invitation of lemonfiber's.",
             "type": "string"
           },
           {
@@ -11947,6 +12093,24 @@
         ],
         "type": "object"
       },
+      "MissedWake": {
+        "description": "A wake that came to nothing.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it did, in seconds since the Unix epoch."
+          },
+          "why": {
+            "description": "Why, in the stack's words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "why"
+        ],
+        "type": "object"
+      },
       "MissingSubtitles": {
         "additionalProperties": false,
         "description": "One tracked item that lacks a wanted language.",
@@ -12082,6 +12246,13 @@
               "string",
               "null"
             ]
+          },
+          "interrupts": {
+            "description": "Each service of its own that taking it stops, running or not: after an update's backup,\nonce more until the new copy runs. Empty where an update did not read it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "plugin": {
             "description": "The plugin the bundle installs.",
@@ -14403,6 +14574,13 @@
             "type": "array",
             "uniqueItems": true
           },
+          "restarts": {
+            "description": "Each running service of another part a start taking [`Self::installing`] starts again,\ncounted in [`Self::offer`]. Empty on every plan but a preview's.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "running": {
             "description": "Which of [`Self::services`] are already running, where a form's introspection\nasked the engine.\n\nStarting a form leaves what is already running as it is, so a running service\nis not one the start would bring up. Absent where nothing asked, which is every\nplan but a preview's; `null` where the engine would not say, which is never said\nas nothing running.",
             "items": {
@@ -15405,6 +15583,13 @@
             "description": "Whether it was written down. A rehearsal leaves this false.",
             "type": "boolean"
           },
+          "restarts": {
+            "description": "Each running service that is not one of the plugin's own and that the act stops and\nstarts again, by its id: part of the offer. What is downloading in one is read from\nthe downloads in flight.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "reversed": {
             "anyOf": [
               {
@@ -15472,7 +15657,8 @@
           "taking",
           "granting",
           "sharing",
-          "waiting"
+          "waiting",
+          "restarts"
         ],
         "type": "object"
       },
@@ -15749,6 +15935,13 @@
             "default": false,
             "description": "Whether the stack runs no proxy, so a proxied service is reached on this machine\nalone.",
             "type": "boolean"
+          },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
           },
           "unvetted": {
             "anyOf": [
@@ -19668,6 +19861,13 @@
             },
             "type": "array"
           },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
           "unstopped": {
             "description": "Each service a stop of a part the reset could not claim back left running, with why;\nnone where every such part was stopped.",
             "items": {
@@ -20842,7 +21042,7 @@
             "type": "array"
           },
           "unrestarted": {
-            "description": "Why the services it restarts or starts were not, where they were not.",
+            "description": "Why the services it restarts or starts were not, or could not be on a reading that\nwrites nothing, where that is so.",
             "type": [
               "string",
               "null"
@@ -22159,6 +22359,10 @@
               "null"
             ]
           },
+          "reached_at": {
+            "description": "Whether the variable holds the addresses its service answers at, which lemonfiber\nfills in with those the household reaches it at, the operator's value beside them.",
+            "type": "boolean"
+          },
           "recorded_with": {
             "anyOf": [
               {
@@ -22451,7 +22655,7 @@
             "type": "array"
           },
           "unrestarted": {
-            "description": "Why the services it restarts were not restarted, where they were not.",
+            "description": "Why the services it restarts were not restarted, or could not be on a reading that\nwrites nothing, where that is so.",
             "type": [
               "string",
               "null"
@@ -22712,6 +22916,13 @@
             "description": "Its name.",
             "type": "string"
           },
+          "note": {
+            "description": "What the value recorded has its readers do, where that is worth saying: answer at any\naddress, or leave out an entry they cannot read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "readers": {
             "description": "Each service that reads it.",
             "items": {
@@ -22823,6 +23034,13 @@
             "description": "Every setting, in name order.",
             "items": {
               "$ref": "#/components/schemas/SettingRead"
+            },
+            "type": "array"
+          },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
             },
             "type": "array"
           },
@@ -23448,6 +23666,26 @@
         ],
         "description": "Who a plugin's images are named as signed by: a key or a keyless identity."
       },
+      "SignsInItself": {
+        "description": "Where people make their account, while nobody can be invited: the media server the\nhousehold watches from holds none of the accounts lemonfiber makes.",
+        "properties": {
+          "address": {
+            "description": "The address a person opens, or nothing where this machine has none they could arrive\nat.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "said": {
+            "description": "Which media server it is, that people sign in there with an account made in it, and\nwhat becomes of the accounts there already are.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "said"
+        ],
+        "type": "object"
+      },
       "Snapshot": {
         "description": "Everything the dashboard shows at one moment.\n\nEach source's panel is filled or marked unavailable on its own, so one dead\nsource degrades one region rather than the screen. The surface builds this from\nwhat it gathered; the standing is read from the same facts so it cannot\ndisagree with the panels.",
         "properties": {
@@ -23557,6 +23795,11 @@
           {
             "const": "path",
             "description": "A directory or file on this machine.",
+            "type": "string"
+          },
+          {
+            "const": "job",
+            "description": "A job this machine keeps running for lemonfiber.",
             "type": "string"
           }
         ]
@@ -23889,7 +24132,7 @@
             "type": "array"
           },
           "switched_off": {
-            "description": "Each setting a command is refused without that is off on this machine.",
+            "description": "Each setting that is off on this machine and without which a command is refused or\na household member's browser is not woken.",
             "items": {
               "type": "string"
             },
@@ -23898,6 +24141,13 @@
           "told": {
             "description": "Whether a way to be told is configured.",
             "type": "boolean"
+          },
+          "unready": {
+            "description": "Each action this machine is not set up for, and why: read where the standing is\nasked for with it, and empty otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/Unready"
+            },
+            "type": "array"
           },
           "waiting": {
             "description": "Whether a phone's push endpoint is waiting to be woken.",
@@ -23923,6 +24173,10 @@
               "$ref": "#/components/schemas/UpdateApplied"
             },
             "type": "array"
+          },
+          "backs_up": {
+            "description": "Whether the update makes a backup before anything moves, or would once confirmed:\neverything running stops for as long as that takes.",
+            "type": "boolean"
           },
           "backup": {
             "description": "Where the backup taken before anything moved was written.",
@@ -23981,6 +24235,20 @@
             },
             "type": "array"
           },
+          "interrupted": {
+            "description": "Each download the run interrupted, as it was asked to, named as `in_flight` names\none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "interrupts": {
+            "description": "Each running service the update stops and starts again, counted in [`Self::offer`]: every\none while its backup is made, the updated ones among them, and where it makes none each a\nmove in place takes the place of.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "left_stopped": {
             "description": "Each service the run had to start and stopped again, since it did not run before.",
             "items": {
@@ -24003,7 +24271,7 @@
             "type": "array"
           },
           "offer": {
-            "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, named so that an update carrying it back takes those\nsteps or is refused.",
+            "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, and each service the update stops, named so that an update\ncarrying it back takes those steps and stops those services or is refused.",
             "type": "string"
           },
           "proved": {
@@ -24012,6 +24280,13 @@
               "$ref": "#/components/schemas/PluginProving"
             },
             "type": "array"
+          },
+          "proxy": {
+            "description": "The one of [`Self::interrupts`] that answers at the household's names, where one does:\nnone of them answers while it is stopped.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "pulled_into": {
             "anyOf": [
@@ -24074,6 +24349,13 @@
             },
             "type": "array"
           },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
           "unstopped": {
             "description": "Every service it started that a claim or a proof did not hold for and that could\nnot be stopped again, each with why.",
             "items": {
@@ -24097,6 +24379,7 @@
           "state",
           "changes",
           "in_flight",
+          "backs_up",
           "confirmed",
           "stack_edits",
           "applied",
@@ -24445,6 +24728,24 @@
           }
         ]
       },
+      "StillGoing": {
+        "description": "A run of a service on its schedule that went on after a stop, which does not reach it.",
+        "properties": {
+          "service": {
+            "description": "The service it is a run of.",
+            "type": "string"
+          },
+          "stop": {
+            "description": "The command that ends it before it ends by itself.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "stop"
+        ],
+        "type": "object"
+      },
       "Stopped": {
         "description": "A walkthrough that stopped: where, why, what the services were saying, and what to do.",
         "properties": {
@@ -24576,6 +24877,10 @@
       "Stored": {
         "description": "Everything lemonfiber keeps on this machine, and what became of it.",
         "properties": {
+          "backup": {
+            "description": "That a removal makes no backup, and how to keep what it takes.",
+            "type": "string"
+          },
           "beside": {
             "description": "What is on this machine that is not lemonfiber's to keep or remove.",
             "items": {
@@ -24583,12 +24888,33 @@
             },
             "type": "array"
           },
+          "jobs": {
+            "description": "Each job this machine keeps running for lemonfiber, which a removal takes off it but\nfor another installation's. Nothing where they could not be read.",
+            "items": {
+              "$ref": "#/components/schemas/StoredJob"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "kept": {
             "description": "Each thing kept, configuration first and then what can be made again.",
             "items": {
               "$ref": "#/components/schemas/Kept"
             },
             "type": "array"
+          },
+          "only_backups": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UninstallBackups"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The backups, where they are all that is left of what lemonfiber keeps here."
           },
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
@@ -24604,11 +24930,30 @@
               "$ref": "#/components/schemas/Root"
             },
             "type": "array"
+          },
+          "running": {
+            "description": "Each service still running, by its id, which a removal is refused for. Nothing where\nthe container engine did not say.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "services": {
+            "description": "Each service whose own files lie in those directories, and so go with them.",
+            "items": {
+              "$ref": "#/components/schemas/StoredService"
+            },
+            "type": "array"
           }
         },
         "required": [
           "roots",
           "kept",
+          "services",
+          "backup",
           "beside",
           "removal",
           "rehearsed"
@@ -24630,6 +24975,31 @@
         "required": [
           "what",
           "why"
+        ],
+        "type": "object"
+      },
+      "StoredJob": {
+        "description": "A job this machine keeps running for lemonfiber.",
+        "properties": {
+          "kept": {
+            "description": "Why a removal leaves it, where it is another installation's.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name it is installed under.",
+            "type": "string"
+          },
+          "what": {
+            "description": "What it does.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "what"
         ],
         "type": "object"
       },
@@ -24710,6 +25080,27 @@
             "type": "object"
           }
         ]
+      },
+      "StoredService": {
+        "description": "A service's own files among what is kept: what it wrote itself, which nothing can make\nagain.",
+        "properties": {
+          "at": {
+            "description": "Each directory of its own there is.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The service, by its id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "at"
+        ],
+        "type": "object"
       },
       "Straining": {
         "description": "Why playback here is likely to struggle, whatever app the household installs.\n\nPresent only where the preset in force asks for transcoding this platform cannot\ndo in hardware. It belongs to the guidance rather than to any one device: the\npreset and the platform decide it between them, and every device in the table\nmeets it.",
@@ -24938,6 +25329,13 @@
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
           },
+          "signing_in": {
+            "description": "What the choice means for inviting and for who signs in now, where the household\nwould watch from a media server that holds none of the accounts lemonfiber makes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "substitution": {
             "$ref": "#/components/schemas/Substitution",
             "description": "The change itself, and what it would leave with nothing filling it."
@@ -24946,6 +25344,13 @@
             "description": "Each part the change was to stop or start and could not, and each service it\nbrought up that did not become healthy or answer, with why.",
             "items": {
               "$ref": "#/components/schemas/SubstitutionUnran"
+            },
+            "type": "array"
+          },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
             },
             "type": "array"
           },
@@ -25337,6 +25742,13 @@
             },
             "type": "array"
           },
+          "outside": {
+            "description": "Each service outside the forms that still mounts the lost data location, left running.",
+            "items": {
+              "$ref": "#/components/schemas/Unguarded"
+            },
+            "type": "array"
+          },
           "reason": {
             "description": "Why the watch ended: the data root vanished, or a different volume took\nits place — or, on a run that only said what a watch would do, that nothing\nwas watched at all.",
             "type": "string"
@@ -25345,9 +25757,23 @@
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
           },
+          "services": {
+            "description": "Each service that ran and that the watch stopped.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "stopped": {
             "description": "Whether stopping the services succeeded.",
             "type": "boolean"
+          },
+          "unstopped": {
+            "description": "Each service the watch could not stop, with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
+            },
+            "type": "array"
           },
           "would": {
             "anyOf": [
@@ -25365,6 +25791,9 @@
           "forms",
           "reason",
           "stopped",
+          "services",
+          "unstopped",
+          "outside",
           "rehearsed"
         ],
         "type": "object"
@@ -26937,6 +27366,27 @@
         ],
         "type": "object"
       },
+      "Unguarded": {
+        "description": "A service a watch does not guard that still mounts the data location that was lost, so\nwhat it writes there lands where the drive was.",
+        "properties": {
+          "command": {
+            "description": "The command that stops it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "command"
+        ],
+        "type": "object"
+      },
       "Uninstall": {
         "description": "A removal, before or after it happened.",
         "properties": {
@@ -26951,12 +27401,82 @@
           "removal": {
             "$ref": "#/components/schemas/UninstallRemoval",
             "description": "Whether anything was removed on this run."
+          },
+          "still_going": {
+            "description": "Each run of a service on its schedule that went on after the services were stopped: it\nends by itself, so it is nothing the removal could not take.",
+            "items": {
+              "$ref": "#/components/schemas/StillGoing"
+            },
+            "type": "array"
           }
         },
         "required": [
           "manifest",
           "removal",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "UninstallBackups": {
+        "description": "The directory the backups lie in, which a removal leaves with everything in it.",
+        "properties": {
+          "alone": {
+            "description": "Whether they were all that was left of what lemonfiber keeps on this machine when\nthis was read.",
+            "type": "boolean"
+          },
+          "archives": {
+            "description": "How many archives it holds.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "at": {
+            "description": "Where it is.",
+            "type": "string"
+          },
+          "by_hand": {
+            "description": "How to remove the directory for good, by hand.",
+            "type": "string"
+          },
+          "bytes": {
+            "description": "What everything in it occupies.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "marked": {
+            "description": "Each archive a new install leaves when it prunes its own, by name.",
+            "items": {
+              "$ref": "#/components/schemas/UninstallMarked"
+            },
+            "type": "array"
+          },
+          "newest": {
+            "description": "The archive made last, where there is one: what a new install is given back from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "newest_made": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When that one was made."
+          }
+        },
+        "required": [
+          "at",
+          "archives",
+          "bytes",
+          "marked",
+          "alone",
+          "by_hand"
         ],
         "type": "object"
       },
@@ -27017,6 +27537,17 @@
               "string",
               "null"
             ]
+          },
+          "backups": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UninstallBackups"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The backups that stay on this machine, where this removal would otherwise take the\ndirectory they lie in."
           },
           "bytes": {
             "description": "What the lines that are going occupy, where that is knowable.",
@@ -27090,6 +27621,24 @@
         ],
         "type": "object"
       },
+      "UninstallMarked": {
+        "description": "An archive a new install leaves when it prunes its own.",
+        "properties": {
+          "made": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it was made."
+          },
+          "name": {
+            "description": "What it is called.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "made"
+        ],
+        "type": "object"
+      },
       "UninstallRemoval": {
         "description": "Whether anything was removed on this run, and what became of it.\n\nFour states rather than the five a removal passes through. `removing` is the\ninterval between the last two and is said through the narrator as it happens — a\nvalue returned at the end cannot be the state a run is in while it runs, and a\nvariant nothing could ever answer with would be a state that is documentation\npretending to be a value.",
         "oneOf": [
@@ -27122,6 +27671,17 @@
           {
             "description": "Everything the manifest named as going is gone.",
             "properties": {
+              "backups": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/UninstallBackups"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The backups left on this machine, the one just made among them."
+              },
               "credentials": {
                 "description": "The credentials this destroyed, said rather than left to be inferred.",
                 "items": {
@@ -27156,6 +27716,17 @@
           {
             "description": "Some of it could not be removed, and each of those is named with how to\nfinish it by hand.",
             "properties": {
+              "backups": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/UninstallBackups"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The backups left on this machine, the one just made among them."
+              },
               "credentials": {
                 "description": "The credentials this destroyed.",
                 "items": {
@@ -27309,6 +27880,62 @@
         "required": [
           "service",
           "why"
+        ],
+        "type": "object"
+      },
+      "Unready": {
+        "description": "An action this machine is not set up for.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Unserved",
+            "description": "Which it is."
+          },
+          "said": {
+            "description": "Why, as the operator is told it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "said"
+        ],
+        "type": "object"
+      },
+      "Unserved": {
+        "description": "An action a surface offers only where the machine is set up for it.",
+        "oneOf": [
+          {
+            "const": "play",
+            "description": "Playing a title in a browser.",
+            "type": "string"
+          },
+          {
+            "const": "invite",
+            "description": "Inviting somebody.",
+            "type": "string"
+          }
+        ]
+      },
+      "Unsettled": {
+        "description": "A step that follows an act and did not come through, while the act itself held.",
+        "properties": {
+          "remedy": {
+            "$ref": "#/components/schemas/Remedy",
+            "description": "What to do about it."
+          },
+          "step": {
+            "description": "The step, by what it holds in step with the act.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it did not come through.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "why",
+          "remedy"
         ],
         "type": "object"
       },
@@ -28509,6 +29136,26 @@
           "sent"
         ],
         "type": "object"
+      },
+      "WakesState": {
+        "description": "Whether a hosted command wakes on time.",
+        "oneOf": [
+          {
+            "const": "on-time",
+            "description": "It completed a wake, or started, no longer ago than its rhythm and its grace.",
+            "type": "string"
+          },
+          {
+            "const": "late",
+            "description": "This machine has been awake for longer than that since either.",
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "It cannot be told.",
+            "type": "string"
+          }
+        ]
       },
       "WalkthroughReport": {
         "description": "What a first-content walkthrough did — the whole of it, narrated line by line as it\nhappened and gathered here so the ending can be rendered, serialised and exited on.",
@@ -40940,6 +41587,11 @@
                   "confirm": {
                     "default": false,
                     "description": "Whether a cost the action would incur was agreed to in advance.",
+                    "type": "boolean"
+                  },
+                  "interrupt": {
+                    "default": false,
+                    "description": "Whether anything still downloading is interrupted, which an update asks to be told.",
                     "type": "boolean"
                   },
                   "offer": {

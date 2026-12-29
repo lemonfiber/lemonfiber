@@ -41,9 +41,11 @@ use super::Ctx;
 mod absent;
 mod bringing_back;
 mod reversing;
-use reversing::{still_running, uninstalled, unupdated};
+pub(crate) use reversing::{left_behind, still_running};
+use reversing::{uninstalled, unupdated};
 mod demanding;
 mod proving;
+pub(crate) use proving::removed as containers_off;
 // Asking the stack's own checks what they make of the machine, before the writes and
 // again after them. Apart from the proving because the two answer different
 // questions: one asks the plugin whether it works, the other asks the stack whether
@@ -88,6 +90,8 @@ pub(crate) use embedding::{from_this_build, read_after, updated_from_this_build}
 pub(crate) use following::diagnosed;
 // Installing from a directory: what it settles, its offer, and its writes and proofs.
 mod installing;
+mod interrupting;
+pub(crate) use interrupting::started_again;
 pub(crate) mod kept;
 // A mark on a service left running, once a stop finds it stopped.
 pub(crate) mod marking;
@@ -108,6 +112,8 @@ mod signing;
 mod pinning;
 mod planned;
 pub(crate) use planned::beside;
+mod surveyed;
+pub(crate) use surveyed::{beside_waiting, read_beside};
 mod colliding;
 mod forming;
 mod twice;
@@ -252,9 +258,19 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
         Ok(installs) => Box::pin(guarding::carried(ctx, action, installs)).await,
         Err(_) => Vec::new(),
     };
-    Box::pin(crate::seed::run::republished_since(ctx, &before)).await;
-    let installs = installs?;
+    let ports = Box::pin(crate::seed::run::republished_since(ctx, &before)).await;
+    let mut installs = match installs {
+        Ok(installs) => installs,
+        Err(refused) => {
+            crate::seed::run::aloud(ctx, ports.as_slice()).await;
+            return Err(refused);
+        }
+    };
+    let earlier = std::mem::take(&mut installs.unsettled);
+    let mut unsettled = crate::seed::run::left(earlier, guards.iter());
+    unsettled.extend(ports);
     Ok(Installs {
+        unsettled,
         unvetted: crate::overlay::unvetted(ctx).filter(|_| starts),
         guards,
         unproxied: listing::unproxied(ctx),
@@ -380,35 +396,6 @@ async fn carried(
             .await
         }
     }
-}
-
-/// What the machine holds now, read off what the putting back actually did.
-///
-/// Written after the reversal rather than beside the failure, because a sentence
-/// written where the failure is raised is a promise about work that has not happened
-/// yet — and on the run where the reversal cannot finish it is false in exactly the
-/// place an operator would act on it.
-///
-/// One sentence for every refusal that puts the install back, so two refusals cannot
-/// describe the same machine differently.
-pub(crate) fn left_behind(back: &super::putting_back::Reversal) -> String {
-    let removed = reversing::naming(back);
-    if back.left.is_empty() {
-        return format!(
-            "The install was put back, and nothing is recorded as installed.{removed} \
-             lemonfiber history says what went back."
-        );
-    }
-    let standing = back
-        .left
-        .iter()
-        .map(|one| format!("{} — {}", one.target, one.because))
-        .collect::<Vec<_>>()
-        .join("; ");
-    format!(
-        "The install was put back as far as it could go, and nothing is recorded as installed. \
-         Still standing: {standing}.{removed}"
-    )
 }
 
 /// What the record holds, or why nothing can be said about it.

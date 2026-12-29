@@ -13,6 +13,8 @@ use super::restarting::Restarting;
 use super::Ctx;
 use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
+use crate::error::Remedy;
+use crate::model::Unsettled;
 use crate::plugin::Installed;
 use crate::ports::service::{Proxying, Route, Routing};
 use crate::seed::{State, Wiring};
@@ -87,37 +89,39 @@ pub(crate) async fn refront(ctx: &Ctx) -> Option<State> {
 }
 
 /// Bring the ports the proxy publishes up to date, once, where what is installed is no longer
-/// `before`: what an act that installs, updates or removes plugins owes when it ends.
-pub(crate) async fn republished_since(ctx: &Ctx, before: &[Installed]) {
-    if crate::app::plugins::read_or_empty(ctx).installed() != before {
-        republished(ctx).await;
+/// `before`: what an act that installs, updates or removes plugins owes when it ends. Why it did
+/// not come through, where it did not.
+pub(crate) async fn republished_since(ctx: &Ctx, before: &[Installed]) -> Option<Unsettled> {
+    if crate::app::plugins::read_or_empty(ctx).installed() == before {
+        return None;
     }
+    republished(ctx).await
+}
+
+/// The id of the proxy; nothing where the stack or the record of what is installed cannot be
+/// read, or nothing is one.
+pub(crate) fn proxying(ctx: &Ctx) -> Option<String> {
+    let (_, _, fillers) = super::managed(ctx)?;
+    fillers.proxy().map(|proxy| proxy.id.clone())
 }
 
 /// Create the proxy's container again where the ports the project publishes on it for the
 /// services only it reaches are others than it runs with, as installing, updating or
-/// removing a plugin leaves them, and wait until it answers; say why where it did not.
-pub(crate) async fn republished(ctx: &Ctx) {
-    let proxy = super::managed(ctx)
-        .and_then(|(_, _, fillers)| fillers.proxy().map(|proxy| proxy.id.clone()));
-    let Some(proxy) = proxy else {
-        return;
-    };
+/// removing a plugin leaves them, and wait until it answers: why it did not come
+/// through, where it did not.
+pub(crate) async fn republished(ctx: &Ctx) -> Option<Unsettled> {
+    let proxy = proxying(ctx)?;
     if !crate::app::project::outdated(ctx, &proxy).await {
-        return;
+        return None;
     }
     let named = [proxy];
     let brought = crate::settings::restarting::brought_up(ctx, &named, &[]);
-    if let Err(why) = Box::pin(brought).await {
-        ctx.narrator
-            .say(&format!(
-                "the ports {} publishes could not be brought up to date: {}. The next start \
-                 tries it again",
-                named.concat(),
-                why.said()
-            ))
-            .await;
-    }
+    let why = Box::pin(brought).await.err()?;
+    Some(Unsettled {
+        step: format!("The ports {} publishes", named.concat()),
+        why: why.said(),
+        remedy: Remedy::new("Start the stack, which tries it again").with_detail("lemonfiber up"),
+    })
 }
 
 /// Every route the proxy serves now: none where nothing speaks `proxy.front` or it does

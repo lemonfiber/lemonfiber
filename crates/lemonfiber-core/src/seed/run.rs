@@ -10,6 +10,7 @@ use std::path::Path;
 use crate::app::targets::project_directory;
 use crate::app::Ctx;
 use crate::error::{Diagnose, Problem};
+use crate::listener::Drawing;
 
 mod again;
 mod aggregators;
@@ -27,6 +28,8 @@ mod connecting;
 mod cors;
 mod crossing;
 mod proxies;
+// What follows an act once it held.
+mod following;
 // The household's routes through the proxy.
 mod fronting;
 mod furnishing;
@@ -52,11 +55,14 @@ pub(crate) mod request_keys;
 mod showing;
 mod subtitles;
 mod taken_back;
+pub(crate) mod unconnected;
+pub(crate) use unconnected::seeded;
 // The outside watcher's monitors, one under lemonfiber's own tag for each thing it covers.
 mod watching;
 // The request service's connection to the media server, held at the request gate's route
 // to it.
 mod linking;
+mod listening;
 // The request service linked to Plex in the mode PLEX_LINK_MODE names.
 mod handing;
 mod plex_linking;
@@ -85,7 +91,8 @@ pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
-pub(crate) use fronting::{refront, republished_since, served};
+pub(crate) use following::{aloud, left, moved_aloud, reinstalled, rerouted, reshown, rewatched};
+pub(crate) use fronting::{proxying, republished_since, served};
 use identity::seed_request_identity;
 pub(crate) use managing::{managed_telling, managed_wirings};
 pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
@@ -93,36 +100,31 @@ pub(crate) use rendering::rerender;
 pub(crate) use reset::reset_connections;
 pub(crate) use restarting::answering;
 pub(crate) use securing::{secured, secured_by, securing_installed, would_restart, Secured};
-pub(crate) use showing::reshow;
 #[cfg(test)]
 pub(crate) use subtitles::television_at;
 pub(crate) use subtitles::{
     answered as subtitled, flag_subtitle, forget_settled, rewatch, Referenced,
 };
-pub(crate) use watching::{remonitor, remonitored};
+pub(crate) use watching::remonitored;
 use withholding::{acted_on, ActedOn};
 pub(crate) use withholding::{
     filled, managed, offered, read_managed, read_watched, settled_fillers, unmanaged,
     unmanaged_here, watched, Watched,
 };
 
-/// Hold the proxy's routes and the outside watcher's monitors to what is installed now, as
-/// installing, updating or removing a plugin owes both.
-pub(crate) async fn reinstalled(ctx: &Ctx) {
-    let _ = refront(ctx).await;
-    let _ = remonitor(ctx).await;
-}
-
 /// Wire the stack, and try each connection the pass found not answering again after the
 /// rest of it, as [`again::UNANSWERED`] allows: a service still starting when it was
 /// reached answers within it. Once the passes are done, each claim recipe whose part
-/// answers `Ours` and that has not held since its plugin was installed or updated runs.
+/// answers `Ours` and that has not held since its plugin was installed or updated runs. The
+/// listener the stack's services reach the core at is served throughout.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
+    let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
     let first = Box::pin(pass(ctx, adopt)).await?;
     let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;
     report
         .wirings
         .extend(crate::app::plugins::claimed::seeded(ctx).await);
+    report.wirings.extend(listening::left(ctx, served).await);
     Ok(report)
 }
 

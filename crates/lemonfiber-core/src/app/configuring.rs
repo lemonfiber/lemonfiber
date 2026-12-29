@@ -13,6 +13,7 @@
 //! leaves the file exactly as it was and says which of them it failed.
 
 mod allowed;
+mod carrying;
 mod data_root;
 mod declared;
 pub(crate) mod providing;
@@ -113,7 +114,7 @@ async fn settings(
         Err(err) => return Err(Box::new(err.problem())),
     };
 
-    let (file, changed, consequence, review) = match change {
+    let (file, changed, consequence, review, mut consumers) = match change {
         Some(change) => {
             let asked = Asked::of(change);
             let proposal = applying(ctx, path, held, (&change.key, &change.value), asked).await?;
@@ -122,14 +123,14 @@ async fn settings(
                 proposal.review.differs(),
                 proposal.consequence,
                 Some(proposal.review),
+                proposal.consumers,
             )
         }
-        None => (held, false, None, None),
+        None => (held, false, None, None, Vec::new()),
     };
-    let consumers = match (change, &review) {
-        (Some(change), Some(review)) if review.writes() => handed_on(ctx, &change.key).await,
-        _ => Vec::new(),
-    };
+    if let (Some(change), Some(_)) = (change, review.as_ref().filter(|review| review.writes())) {
+        consumers.extend(handed_on(ctx, &change.key).await);
+    }
     // Read once for the whole listing rather than per row: it is one file, and a
     // machine that cannot produce it answers *unknown* for every setting instead of
     // failing a read that is otherwise perfectly good.
@@ -258,6 +259,8 @@ struct Proposal {
     /// second failure to report for one command, and the copy that failed would be
     /// the one no test could reach.
     file: EnvFile,
+    /// Every service that reads the credential written, and how far it reached each.
+    consumers: Vec<crate::credential::Propagation>,
 }
 
 /// The change weighed, proven where a service can prove it, and written where nothing
@@ -286,45 +289,79 @@ async fn applying(
     }
 
     let review = weighed(ctx, &held, key, value, asked.confirmed).await;
-    let consequence = stated(ctx, &review, &held, key, value);
-    let mut file = held;
-    if review.writes() {
-        let journal = path.with_file_name(crate::config::paths::JOURNAL);
-        let entering = crate::settings::legacy::Entering {
-            operation: crate::settings::OPERATION,
-            stamp: ctx.stamp(),
-            at: ctx.seconds(),
-            random: ctx.seams.random.as_ref(),
-        };
-        if let Some(entered) =
-            crate::settings::legacy::entered(path, (key, value), &entering, &|changes| {
-                super::recover::journalled(&journal, changes)
-            })
-        {
-            entered.map_err(|err| Box::new(err.problem()))?;
-            file.set(key, value);
-            reread(ctx, key)?;
-            return Ok(Proposal {
-                review,
-                consequence,
-                file,
-            });
+    let readers = carrying::Readers::of(ctx, key).await?;
+    let review = match readers.refusal() {
+        Some(why) if matches!(review.stance, Stance::Applied | Stance::Pending) => {
+            review.blocked(why)
         }
-        if let Err(err) = store::set(path, key, value) {
-            return Err(Box::new(err.problem()));
-        }
-        file.set(key, value);
-        // Recorded as what lemonfiber last wrote here, so the next change can tell an
-        // operator's edit from lemonfiber's own value rather than overwriting one
-        // without saying so.
-        super::reconfiguring::record(ctx, key, value);
-        reread(ctx, key)?;
-    }
-    Ok(Proposal {
+        _ => review,
+    };
+    let would = readers.said().filter(|_| review.stance == Stance::Pending);
+    let stranding = if review.differs() {
+        super::project::changing(ctx, key, value, review.writes()).await
+    } else {
+        None
+    };
+    let consequence = [stated(ctx, &review, &held, key, value), stranding, would]
+        .into_iter()
+        .flatten()
+        .reduce(|said, more| format!("{said}. {more}"));
+    let mut proposal = Proposal {
         review,
         consequence,
-        file,
-    })
+        file: held,
+        consumers: Vec::new(),
+    };
+    if !proposal.review.writes() {
+        return Ok(proposal);
+    }
+    if let Err(why) = Box::pin(readers.stopped(ctx, key)).await {
+        proposal.review = proposal.review.blocked(why);
+        return Ok(proposal);
+    }
+    let landed = landed(ctx, path, change);
+    proposal.consumers = Box::pin(readers.started(ctx)).await;
+    if let Err(refused) = landed {
+        return Err(Box::new(carrying::beneath(*refused, &proposal.consumers)));
+    }
+    proposal.file.set(key, value);
+    Ok(proposal)
+}
+
+/// Write `value` as `key`: a credential in the secret store, and anything else in the settings
+/// at `path`; and every secrets file that reads it again.
+///
+/// # Errors
+///
+/// Returns the [`Problem`] for a store or a settings file that could not be written.
+fn landed(
+    ctx: &Ctx,
+    path: &std::path::Path,
+    (key, value): (&str, &str),
+) -> Result<(), Box<Problem>> {
+    let journal = path.with_file_name(crate::config::paths::JOURNAL);
+    let entering = crate::settings::legacy::Entering {
+        operation: crate::settings::OPERATION,
+        stamp: ctx.stamp(),
+        at: ctx.seconds(),
+        random: ctx.seams.random.as_ref(),
+    };
+    if let Some(entered) =
+        crate::settings::legacy::entered(path, (key, value), &entering, &|changes| {
+            super::recover::journalled(&journal, changes)
+        })
+    {
+        entered.map_err(|err| Box::new(err.problem()))?;
+        return reread(ctx, key);
+    }
+    if let Err(err) = store::set(path, key, value) {
+        return Err(Box::new(err.problem()));
+    }
+    // Recorded as what lemonfiber last wrote here, so the next change can tell an
+    // operator's edit from lemonfiber's own value rather than overwriting one
+    // without saying so.
+    super::reconfiguring::record(ctx, key, value);
+    reread(ctx, key)
 }
 
 /// Every secrets file that reads `key`, written again with its new value.

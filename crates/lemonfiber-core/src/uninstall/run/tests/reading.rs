@@ -179,10 +179,11 @@ async fn removing_configuration_destroys_the_credentials_and_names_them() {
     assert_eq!(
         eraser.asked(),
         vec![
-            PathBuf::from("/cfg/lemonfiber"),
-            PathBuf::from("/data/lemonfiber")
+            PathBuf::from("/data/lemonfiber"),
+            layout().config_dir().join(crate::app::engine::LOCKFILE),
+            layout().config_dir().to_path_buf(),
         ],
-        "the two directories everything sits under, and nothing inside them twice"
+        "the two directories everything sits under, and the lock last of what is in them"
     );
 }
 
@@ -386,7 +387,9 @@ async fn a_directory_that_will_not_be_walked_is_named_and_the_reading_says_so() 
         .unwrap_or_default();
 
     assert!(
-        unread.iter().any(|why| why.contains("/cfg/lemonfiber")),
+        unread
+            .iter()
+            .any(|why| why.contains(&layout().config_dir().display().to_string())),
         "{unread:?}"
     );
     assert!(
@@ -425,7 +428,7 @@ async fn a_machine_with_no_data_location_has_nothing_of_the_operators_to_list() 
     let ctx = a_context()
         .settings(Settings {
             project: "lemonfiber".to_owned(),
-            env_file: Some(PathBuf::from("/cfg/lemonfiber/.env")),
+            env_file: Some(layout().env_file()),
             stack_dir: Some(PathBuf::from("/data/lemonfiber/stack")),
             ..Settings::default()
         })
@@ -491,7 +494,7 @@ async fn a_program_that_is_not_installed_is_reported_in_its_own_words() {
 #[tokio::test]
 async fn what_lemonfiber_keeps_is_sized_from_a_walk_of_where_it_keeps_it() {
     let ctx = a_machine().with_occupancy(Walking::holding(vec![
-        file("/cfg/lemonfiber/.env", 400),
+        file(&layout().env_file().display().to_string(), 400),
         file("/data/lemonfiber/config/sonarr/config.xml", 1_600),
     ]));
 
@@ -502,7 +505,7 @@ async fn what_lemonfiber_keeps_is_sized_from_a_walk_of_where_it_keeps_it() {
     assert_eq!(
         manifest
             .as_ref()
-            .and_then(|manifest| sized(manifest, "/cfg/lemonfiber")),
+            .and_then(|manifest| sized(manifest, &layout().config_dir().display().to_string())),
         Some(400)
     );
     assert_eq!(

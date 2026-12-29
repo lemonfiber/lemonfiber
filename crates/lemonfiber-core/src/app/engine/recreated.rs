@@ -9,19 +9,21 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::Ctx;
-use crate::model::Unran;
+use crate::model::{Unran, Unsettled};
 use crate::ports::docker::{Container, Health, Lifecycle};
 use crate::ports::service::Failure;
 use crate::wiring::Filler;
 
 /// The engine's id for every container of each service of the project, and what each was
-/// doing, as it stood before a start ran; whether the engine could not say; and each
-/// service the command running the start installed before it.
+/// doing, as it stood before a start ran; whether the engine could not say; each service the
+/// command running the start installed before it; and each step after those installs that did
+/// not come through.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Containers(
     BTreeMap<String, Vec<(String, Lifecycle)>>,
     bool,
     BTreeSet<String>,
+    Vec<Unsettled>,
 );
 
 impl Containers {
@@ -30,7 +32,7 @@ impl Containers {
     pub(crate) async fn read(ctx: &Ctx) -> Self {
         Self::listed(ctx)
             .await
-            .unwrap_or_else(|_| Self(BTreeMap::new(), true, BTreeSet::new()))
+            .unwrap_or_else(|_| Self(BTreeMap::new(), true, BTreeSet::new(), Vec::new()))
     }
 
     /// Whether the engine could not say what it held when these were read.
@@ -44,12 +46,25 @@ impl Containers {
         self
     }
 
+    /// These containers, `unsettled` named as what the installs before the start left.
+    pub(crate) fn leaving(mut self, unsettled: Vec<Unsettled>) -> Self {
+        self.3 = unsettled;
+        self
+    }
+
+    /// Each step after what the command running the start installed that did not come through.
+    pub(crate) fn unsettled(&self) -> &[Unsettled] {
+        &self.3
+    }
+
     /// Whether the command running the start installed `service` before it.
     pub(crate) fn installed(&self, service: &str) -> bool {
         self.2.contains(service)
     }
 
-    /// Each service's container as the engine holds it now, and what it is doing.
+    /// Each service's container as the engine holds it now, and what it is doing. A container
+    /// that runs one command of its service once is none of them: no stop of the service stops
+    /// it, and no start brings it back.
     ///
     /// # Errors
     ///
@@ -64,12 +79,12 @@ impl Containers {
                 format!("the container engine could not be asked what runs: {failure}")
             })?;
         let mut held: BTreeMap<String, Vec<(String, Lifecycle)>> = BTreeMap::new();
-        for container in listed {
+        for container in listed.into_iter().filter(|one| !one.one_off) {
             held.entry(container.service)
                 .or_default()
                 .push((container.id, container.lifecycle));
         }
-        Ok(Self(held, false, BTreeSet::new()))
+        Ok(Self(held, false, BTreeSet::new(), Vec::new()))
     }
 
     /// Whether a container of `service` was running when these were read.

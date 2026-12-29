@@ -141,6 +141,7 @@ fn both_moved() -> Vec<Moved> {
             from: None,
             taken: true,
             why: None,
+            unsettled: Vec::new(),
         })
         .collect()
 }
@@ -357,7 +358,7 @@ fn updating(confirm: bool) -> crate::update::run::Asked {
         approved: Vec::new(),
         service: Some(UNMOVED.to_owned()),
         confirm,
-        wait: crate::app::Waiting::Never,
+        underway: crate::update::run::Underway::Unsaid,
         offer: None,
     }
 }

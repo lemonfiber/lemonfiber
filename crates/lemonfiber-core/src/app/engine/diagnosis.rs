@@ -62,7 +62,9 @@ pub async fn diagnose(
 /// The checks only a diagnosis runs, each running an image: whether the engine holds a
 /// fence's rules, and every run proof an installed plugin declares; beside them, whether
 /// each service behind a fence runs behind it, which an install that starts one service
-/// leaves as it found it, and what is left of services the stack no longer has.
+/// leaves as it found it, whether one inside another's network still has it, what is left of
+/// services the stack no longer has, whether the services that reach the core do, and whether
+/// alerts wait to be sent.
 fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
     let running = crate::doctor::proved::Running {
         program: Arc::clone(&ctx.seams.program),
@@ -84,14 +86,29 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         ctx.settings.project.clone(),
         fenced,
     );
+    let left_behind =
+        crate::doctor::left_behind::LeftBehindCheck::new(ctx.clone(), lemonfiber_bundled::FENCE);
     let left_over = crate::doctor::left_over::LeftOverCheck::new(
         ctx.clone(),
         crate::app::project::placed_on(ctx, &stack.manifest, &stack.installed),
     );
+    let listening = crate::doctor::listening::ListeningCheck::new(
+        ctx.clone(),
+        lemonfiber_bundled::FENCE,
+        crate::listener::reaching(&stack.installed),
+    );
+    let undelivered = crate::doctor::undelivered::UndeliveredCheck::new(
+        crate::notify::backends::at(ctx),
+        ctx.seconds(),
+    );
     [
         Box::new(fence) as Box<dyn Check>,
         Box::new(unfenced),
+        Box::new(left_behind),
         Box::new(left_over),
+        Box::new(listening),
+        Box::new(undelivered),
+        Box::new(crate::doctor::stranded::StrandedCheck::new(ctx.clone())),
     ]
     .into_iter()
     .chain(
@@ -365,10 +382,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
             .unwrap_or_default(),
     );
     let telling = deferring::telling(ctx, manifest);
-    let owned = deferring::owned(ctx, manifest);
-    let gate = deferring::gated(ctx, manifest);
-    let decline = deferring::declined(ctx, manifest);
-    let astray = deferring::astray(ctx, manifest);
     let plex_link = deferring::plex_link(ctx, manifest);
     let moves = crate::doctor::moving::MovesCheck::new(Arc::new(
         crate::app::plugins::moving_in::Offering::of(ctx, manifest),
@@ -412,17 +425,24 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
             ctx.stamp(),
         )),
         Box::new(crate::app::scheduled::checked(ctx)),
-        Box::new(owned),
-        Box::new(gate),
-        Box::new(decline),
-        Box::new(astray),
+        Box::new(crate::doctor::waking::WakingCheck::new(ctx.clone())),
+        Box::new(crate::doctor::waking::ReturnCheck::new(ctx.clone())),
+        Box::new(deferring::owned(ctx, manifest)),
+        Box::new(deferring::gated(ctx, manifest)),
+        Box::new(deferring::way_in(ctx, manifest)),
+        Box::new(deferring::declined(ctx, manifest)),
+        Box::new(deferring::astray(ctx, manifest)),
         Box::new(plex_link),
+        Box::new(deferring::playing(ctx, manifest)),
         Box::new(moves),
     ];
     checks.extend(waiting_on_the_operator(ctx, manifest));
     checks.push(Box::new(permissions));
     checks.push(Box::new(overlay));
     checks.extend(reached_through_the_proxy(ctx, stack));
+    checks.push(Box::new(crate::doctor::answering::AddressesCheck::new(
+        crate::settings::answering::unread(ctx, manifest, &stack.installed),
+    )));
     checks.extend(declared_by_plugins(ctx, stack));
     checks
 }

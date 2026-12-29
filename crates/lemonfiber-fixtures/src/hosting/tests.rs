@@ -10,6 +10,7 @@ fn a_command() -> Hosted {
         output: PathBuf::from("/records/watch.log"),
         about: "guards the data location".to_owned(),
         cadence: Cadence::Kept,
+        ends: false,
     }
 }
 
@@ -37,6 +38,7 @@ async fn what_was_installed_is_what_it_afterwards_holds() {
                 present: true,
             }),
             runs: Some("watch full".to_owned()),
+            arguments: vec!["watch".to_owned(), "full".to_owned()],
             output: Some(PathBuf::from("/records/watch.log")),
         })
     );
@@ -92,4 +94,30 @@ async fn a_machine_can_be_built_already_holding_one() {
     assert!(gone.orphaned());
     assert_eq!(gone.standing, Standing::Stopped);
     assert!(gone.definition.is_some());
+}
+
+#[tokio::test]
+async fn it_says_what_it_holds_and_keeps_what_it_was_told_to_keep() {
+    let hosting = Hosting::with(Manager::Systemd);
+    hosting.hold("watch", Hosting::installed("watch", Standing::Running));
+    hosting.hold("boot", Hosting::installed("boot", Standing::Stopped));
+    let refused = |reason: &str| Failure::Refused {
+        manager: "systemd",
+        reason: reason.to_owned(),
+    };
+    assert_eq!(
+        hosting.installed().await,
+        Ok(vec!["boot".to_owned(), "watch".to_owned()])
+    );
+
+    hosting.keep_hold("watch", "it is still running");
+    assert_eq!(
+        hosting.withdraw("watch").await,
+        Err(refused("it is still running"))
+    );
+    assert!(hosting.withdraw("boot").await.is_ok());
+    assert_eq!(hosting.installed().await, Ok(vec!["watch".to_owned()]));
+
+    hosting.hide("it is locked");
+    assert_eq!(hosting.installed().await, Err(refused("it is locked")));
 }

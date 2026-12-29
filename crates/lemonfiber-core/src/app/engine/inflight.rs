@@ -103,6 +103,22 @@ pub async fn in_flight_report(ctx: &Ctx, forms: &[String], services: &[String]) 
     }
 }
 
+/// Say `again`, that `services` are started again, with how many downloads that interrupts
+/// there, and the title of none.
+pub(crate) async fn said_interrupting(ctx: &Ctx, again: &str, services: &[String]) {
+    let downloads = in_flight(ctx, &[], services).await.len();
+    ctx.narrator.say(&interrupting(again, downloads)).await;
+}
+
+/// `again`, with how many `downloads` it interrupts.
+fn interrupting(again: &str, downloads: usize) -> String {
+    match downloads {
+        0 => again.to_owned(),
+        1 => format!("{again}, which interrupts 1 download"),
+        many => format!("{again}, which interrupts {many} downloads"),
+    }
+}
+
 /// What the download clients inside these forms are still working on: every one the forms
 /// hold where `services` names none, and only those it names where it names some.
 ///

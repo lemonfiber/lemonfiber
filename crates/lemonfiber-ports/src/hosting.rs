@@ -110,6 +110,8 @@ pub struct Hosted {
     pub about: String,
     /// How often the manager starts it.
     pub cadence: Cadence,
+    /// Whether a run of it may end by itself with its work done.
+    pub ends: bool,
 }
 
 /// What the manager says about a name it may or may not hold.
@@ -151,6 +153,8 @@ pub struct Held {
     pub program: Option<Program>,
     /// The whole command line that definition runs, as one string to show.
     pub runs: Option<String>,
+    /// The words after the program on that command line, each its own.
+    pub arguments: Vec<String>,
     /// Where that definition writes the command's words.
     pub output: Option<PathBuf>,
 }
@@ -164,6 +168,7 @@ impl Held {
             definition: None,
             program: None,
             runs: None,
+            arguments: Vec::new(),
             output: None,
         }
     }
@@ -248,7 +253,7 @@ impl Diagnose for Failure {
 
 /// Installing, reading and removing a long-running command as a service.
 ///
-/// Four operations rather than a file interface, because what a caller wants is
+/// Five operations rather than a file interface, because what a caller wants is
 /// never "write this file" — it is "keep this running", "is it running", and
 /// "take it back off". A wider seam would have every implementation of it
 /// carrying methods nothing calls.
@@ -283,6 +288,14 @@ pub trait Host: Send + Sync {
     /// is installed under is [`Held::absent`] rather than an error: not being
     /// installed is an ordinary answer.
     async fn standing(&self, name: &str) -> Result<Held, Failure>;
+
+    /// The name of each definition written here the way this writes one of lemonfiber's,
+    /// in alphabetical order. A platform with no manager holds none.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Failure`] where the directory the manager reads could not be read.
+    async fn installed(&self) -> Result<Vec<String>, Failure>;
 
     /// Take back everything installed under this name.
     ///

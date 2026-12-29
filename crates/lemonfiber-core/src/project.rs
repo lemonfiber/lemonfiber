@@ -5,6 +5,8 @@
 //! A pure function of the stack's manifest, the plugin register, the operator's filler
 //! choices and what [`Reading`] answers. Nothing here touches the disk or the engine.
 
+mod answering;
+pub(crate) mod belonging;
 pub(crate) mod document;
 mod egressing;
 pub mod entry;
@@ -141,9 +143,11 @@ pub fn generated(
     };
     let address =
         |service: &str, url: &UrlOf| address(manifest, installed, &inputs, &topology, service, url);
+    let answering = answering::Answering::of(manifest, installed, reading);
     let values = Values {
         setting: reading.setting,
         address: &address,
+        reached: &|unit| answering.reached(unit),
         render_group: reading.render_group,
         nfs: reading.nfs,
         operator: reading.operator,

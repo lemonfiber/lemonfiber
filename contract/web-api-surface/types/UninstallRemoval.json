@@ -1,5 +1,11 @@
 {
   "fields": {
+    "backups": {
+      "type": [
+        "anyOf(null,ref:UninstallBackups)"
+      ],
+      "required": false
+    },
     "credentials": {
       "type": [
         "array[string]"

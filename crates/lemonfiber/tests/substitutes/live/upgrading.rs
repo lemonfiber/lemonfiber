@@ -8,7 +8,7 @@
 //! is not read as the upgrade's.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -18,9 +18,13 @@ use lemonfiber_core::ports::docker::ENTRY_LABEL;
 use lemonfiber_core::project::{FILE, LABELS};
 use serde_json::Value;
 
+mod fronted;
+
+use fronted::routes_left;
+
 use super::core::{Core, Ran};
-use super::guarding::docker;
-use super::{http, ports_held, started_by, step, waited, USENET};
+use super::guarding::{docker, TOOLS};
+use super::{household_answered, http, ports_held, started_by, step, waited, USENET};
 
 /// The variable naming the released lemonfiber the stack is set up by.
 pub const RELEASE: &str = "UPGRADE_RELEASE";
@@ -29,8 +33,12 @@ pub const RELEASE: &str = "UPGRADE_RELEASE";
 /// build is given it.
 const STUCK: &str = "UPGRADE_STUCK";
 
-/// The form the stack runs.
-const FORM: &str = "library";
+/// The forms the stack runs: every curator and download client beside the household's library,
+/// and the proxy its names lead through.
+const FORMS: [&str; 3] = ["auto", "library", "proxy"];
+
+/// The start of the stack in them.
+const UP: [&str; 4] = ["up", FORMS[0], FORMS[1], FORMS[2]];
 
 /// The service that publishes a port and keeps an address of its own, behind a fence.
 const DOOR: &str = "door";
@@ -41,6 +49,18 @@ const FENCE: &str = "-fence";
 /// What the id of what a newer copy may bring beside a service ends with after the
 /// service's: its egress, its adapter and its fence.
 const BESIDE: [&str; 3] = ["-egress", "-adapter", FENCE];
+
+/// The service a run is going of while the stack is updated.
+const ONCE: &str = "tidying";
+
+/// The container that run goes in.
+const RUN: &str = "lemonfiber-tidying-run";
+
+/// How many seconds that run goes for where nothing ends it.
+const GOES_FOR: &str = "1800";
+
+/// What the update says once it waits for that run.
+const WAITING: &str = "waiting for a run of tidying to end";
 
 /// How long every container may take to run and be healthy.
 const SETTLES_WITHIN: Duration = Duration::from_secs(10 * 60);
@@ -406,16 +426,53 @@ fn behind(ran: &Ran, pointer: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// A run of [`ONCE`] as Compose labels one, going until it is dropped.
+#[derive(Debug)]
+struct Going;
+
+impl Going {
+    /// The run, started.
+    fn started() -> Result<Self, String> {
+        docker(&[
+            "run",
+            "--detach",
+            "--rm",
+            "--name",
+            RUN,
+            "--network",
+            "none",
+            "--label",
+            "com.docker.compose.project=lemonfiber",
+            "--label",
+            &format!("com.docker.compose.service={ONCE}"),
+            "--label",
+            "com.docker.compose.oneoff=True",
+            TOOLS,
+            "sleep",
+            GOES_FOR,
+        ])
+        .map(|_| Self)
+    }
+}
+
+impl Drop for Going {
+    fn drop(&mut self) {
+        let _ = docker(&["rm", "--force", RUN]);
+    }
+}
+
 /// Bring every plugin `up` named as behind to this build's copy with an update of the
 /// stack, once it is held to naming the same ones; how long that took.
 ///
 /// # Panics
 ///
-/// Where the update names others, makes no backup, leaves one at its copy, or stops
-/// anything of a stack that ran whole.
+/// Where the update names others, makes no backup, leaves one at its copy, does not wait for
+/// a run that is going, stops anything of a stack that ran whole, or does not end as
+/// [`routes_left`] says.
 fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
     let read = core.run(&["update", "stack"], "");
     step(&read, "an update read");
+    println!("As it is shown:\n{}", core.shown(&["update", "stack"]));
     assert_eq!(&behind(&read, "/data/moves"), named, "what is behind");
     let begun = Instant::now();
     let approvals: Vec<&str> = listed(&read, "/data/moves")
@@ -428,8 +485,22 @@ fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
     for approval in &approvals {
         confirming.extend(["--approve", approval]);
     }
-    let update = core.run(&confirming, "");
-    step(&update, "an update of the stack");
+    let mut going = Some(Going::started());
+    assert!(
+        going.as_ref().is_some_and(Result::is_ok),
+        "no run to wait for: {going:?}"
+    );
+    let update = core.heard(&confirming, ("", &[]), &mut |line| {
+        if line.contains(WAITING) {
+            going = None;
+        }
+    });
+    routes_left(&update);
+    assert!(
+        going.is_none(),
+        "the update did not wait for the run:\n{}",
+        update.printed
+    );
     let taken: BTreeSet<&str> = listed(&update, "/data/moved")
         .filter(|one| one.get("taken") == Some(&Value::Bool(true)))
         .map(|one| at(one, "/plugin"))
@@ -474,10 +545,15 @@ fn kept_whole(after: &BTreeMap<String, Value>, updated: &BTreeMap<String, Value>
     );
 }
 
+/// The directory of the project beneath `root`.
+fn stack_of(root: &Path) -> PathBuf {
+    root.join("data").join("lemonfiber").join("stack")
+}
+
 /// What the project says of `service` beneath `root`: its entry, and the digest a container
 /// of it is labelled with.
 fn written(root: &Path, service: &str) -> [String; 2] {
-    let stack = root.join("data").join("lemonfiber").join("stack");
+    let stack = stack_of(root);
     [FILE, LABELS].map(|file| {
         let text = std::fs::read_to_string(stack.join(file)).unwrap_or_default();
         text.lines()
@@ -509,7 +585,7 @@ fn started_again(core: &Core, root: &Path, left_out: Option<&str>) {
         .keys()
         .map(|service| (service, written(root, service)))
         .collect();
-    step(&core.approved_installs(&["up", FORM]), "a second up");
+    step(&core.approved_installs(&UP), "a second up");
     let second = running("this build", left_out);
     let (was, is) = (since(&first), since(&second));
     let moved: Vec<String> = first
@@ -530,6 +606,21 @@ fn started_again(core: &Core, root: &Path, left_out: Option<&str>) {
         "a second up created or started a container again:\n{}",
         moved.join("\n\n")
     );
+}
+
+/// Each service of `updated` that another container runs than did in `after`.
+fn created<'a>(
+    after: &BTreeMap<String, Value>,
+    updated: &'a BTreeMap<String, Value>,
+) -> BTreeSet<&'a str> {
+    let id = |held: &BTreeMap<String, Value>, service: &str| {
+        held.get(service).map(|one| at(one, "/Id").to_owned())
+    };
+    updated
+        .keys()
+        .map(String::as_str)
+        .filter(|service| id(after, service) != id(updated, service))
+        .collect()
 }
 
 /// Which container runs each service, and since when.
@@ -555,7 +646,7 @@ fn stuck(root: &Path) {
         return;
     };
     let before = running("the release", None);
-    let up = Core::of(Path::new(&release), root).approved_installs(&["up", FORM]);
+    let up = Core::of(Path::new(&release), root).approved_installs(&UP);
     assert!(!up.succeeded, "it is not stuck:\n{}", up.printed);
     let after = running("the release between", None);
     assert_eq!(since(&before), since(&after), "the start that failed");
@@ -571,7 +662,7 @@ fn stuck(root: &Path) {
 /// At the first step that does not come to what it should, naming it and what was said.
 pub fn run(release: &Path, root: &Path) {
     let released = Core::of(release, root);
-    let Some(released) = started_by(released, root, (&[FORM], &[], false), USENET.protocol, &[])
+    let Some(released) = started_by(released, root, (&FORMS, &[], false), USENET.protocol, &[])
     else {
         return;
     };
@@ -595,7 +686,7 @@ pub fn run(release: &Path, root: &Path) {
 
     let core = Core::beneath(root);
     let watched = port.map(Watched::on);
-    let up = core.approved_installs(&["up", FORM]);
+    let up = core.approved_installs(&UP);
     let away = watched.map(Watched::away).unwrap_or_default();
     assert!(
         up.succeeded,
@@ -638,9 +729,10 @@ pub fn run(release: &Path, root: &Path) {
         took.as_secs_f64()
     );
     let updated = running("this build, updated", left_out);
+    println!("The update created {:?} again.", created(&after, &updated));
     kept_whole(&after, &updated);
     on_its_networks(&updated, left_out);
-    step(&core.run(&["seed"], ""), "seed");
+    household_answered(&core, &FORMS, &[]);
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
     let broken: Vec<_> = fails.difference(&failed).collect();

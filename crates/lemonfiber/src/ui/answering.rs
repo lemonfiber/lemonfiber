@@ -27,11 +27,12 @@ use tokio_rustls::TlsAcceptor;
 use tower::ServiceExt as _;
 
 use deadline::Deadlined;
-use room::{Room, Shares, Slot};
+pub(crate) use room::Shares;
+use room::{Room, Slot};
 
 /// The bounds one socket answers under.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Limits {
+pub(crate) struct Limits {
     /// How long a request's headers may take to arrive before the connection is closed.
     pub headers_within: Duration,
     /// How long a request's body may take to arrive once its headers have.
@@ -45,6 +46,9 @@ pub(super) struct Limits {
     /// purpose does not either; the surface going away is not something either may
     /// hold up.
     pub let_go: Duration,
+    /// How long one connection is held before it is asked to end, and how long again before
+    /// it is dropped; as long as it likes where there is none.
+    pub lives: Option<Duration>,
 }
 
 impl Limits {
@@ -61,6 +65,7 @@ impl Limits {
             kept_for_here: 8,
         },
         let_go: Duration::from_secs(5),
+        lives: None,
     };
 }
 
@@ -70,7 +75,7 @@ impl Limits {
 /// that fails to accept, which a real one does when the process is out of
 /// descriptors.
 #[async_trait::async_trait]
-pub(super) trait Accepting: Send {
+pub(crate) trait Accepting: Send {
     /// The next connection, or why none could be taken.
     async fn accept(&self) -> std::io::Result<(TcpStream, SocketAddr)>;
 }
@@ -88,7 +93,7 @@ impl Accepting for TcpListener {
 /// task and within the time its headers are given: a handshake is the other thing a
 /// device can send a byte at a time, and one doing so holds its own slot and nobody
 /// else's.
-pub(super) async fn answering(
+pub(crate) async fn answering(
     listener: Box<dyn Accepting>,
     surface: Router,
     mut stop: watch::Receiver<bool>,
@@ -193,6 +198,22 @@ async fn connection(
             answered.as_mut().graceful_shutdown();
             let _ = answered.await;
         }
+        lived = outlived(limits.lives) => {
+            answered.as_mut().graceful_shutdown();
+            let _ = tokio::time::timeout(lived, answered).await;
+        }
+    }
+}
+
+/// Wait out how long a connection `lives`, and answer that; for ever where it lives as long
+/// as it likes.
+async fn outlived(lives: Option<Duration>) -> Duration {
+    match lives {
+        Some(lives) => {
+            tokio::time::sleep(lives).await;
+            lives
+        }
+        None => std::future::pending().await,
     }
 }
 

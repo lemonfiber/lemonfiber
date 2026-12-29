@@ -32,7 +32,7 @@ fn a_machine(manager: Arc<Fake>) -> Ctx {
     machine(knowing(), manager)
 }
 
-/// The same machine, keeping its records in an emptied scratch directory.
+/// The same machine, set up, and keeping its records in an emptied scratch directory.
 ///
 /// Apart from [`a_machine`] because almost nothing here needs it: what a reading
 /// says is the manager's business and the records are not in it. The two tests
@@ -40,7 +40,8 @@ fn a_machine(manager: Arc<Fake>) -> Ctx {
 /// beside an install rather than reported by one, and a machine with nowhere to
 /// keep it would read back the default whatever had been asked for.
 fn recording(name: &str, manager: Arc<Fake>) -> Ctx {
-    let dir = lemonfiber_fixtures::scratch::Scratch::unmade(&format!("hosting-{name}"));
+    let dir = lemonfiber_fixtures::scratch::Scratch::new(&format!("hosting-{name}"));
+    assert!(std::fs::write(dir.join(".env"), "").is_ok());
     machine(
         Settings {
             env_file: Some(dir.join(".env")),
@@ -380,6 +381,7 @@ fn every_answer_a_manager_can_give_becomes_one_of_the_six_states() {
             present: true,
         }),
         runs: Some("lemonfiber watch".to_owned()),
+        arguments: vec!["watch".to_owned()],
         output: None,
     };
     assert_eq!(settled(&Held::absent()), Hosting::NotHosted);
@@ -668,4 +670,35 @@ async fn a_job_on_a_platform_with_no_manager_is_listed_as_unsupported() {
         standing(&report, "run-configarr"),
         Some(Hosting::Unsupported)
     );
+}
+
+mod again;
+
+/// The answer to the boot start is beside the settings, so taking the job off a machine
+/// whose settings are gone writes none, which would make their directory again.
+#[tokio::test]
+async fn a_job_is_taken_off_a_machine_whose_settings_are_gone_and_nothing_is_written_there() {
+    let manager = Fake::with(Manager::Systemd);
+    manager.hold("boot", Fake::installed("boot", Standing::Running));
+    manager.hold("run-tidy", Fake::installed("run-tidy", Standing::Running));
+    let mut ctx = recording("gone", Arc::clone(&manager));
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let settings = env.with_file_name("settings");
+    ctx.settings.env_file = Some(settings.join(".env"));
+
+    let boot = Keeping::Remove {
+        what: Hostable::Boot,
+    };
+    let run = Keeping::RemoveRun {
+        service: "tidy".to_owned(),
+    };
+    for asked in [boot, run] {
+        let report = read(&ctx, asked).await;
+        assert!(report
+            .changed
+            .is_some_and(|changed| !changed.installed && changed.touched.len() == 1));
+    }
+
+    assert_eq!(manager.withdrawn(), ["boot", "run-tidy"]);
+    assert!(!settings.exists());
 }

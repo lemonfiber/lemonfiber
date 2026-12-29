@@ -16,6 +16,7 @@
 //! facts is `crate::uninstall::run`, which is where the engine, the filesystem and
 //! the walk are reached.
 
+mod backups;
 mod foreign;
 mod outside;
 pub(crate) mod run;
@@ -24,6 +25,7 @@ mod tier;
 use crate::error::codes::gone::{ANOTHER_READING, NEEDS_AGREEING};
 use serde::Serialize;
 
+pub use backups::{Backups, Marked};
 pub use foreign::{beside, ours, Foreign, Walked};
 pub use outside::{against, looked_for, Beside, Outside, EVERY as BESIDE};
 pub use tier::{Tier, EVERY as TIERS};
@@ -40,6 +42,8 @@ pub enum Sort {
     Image,
     /// A directory or file on this machine.
     Path,
+    /// A job this machine keeps running for lemonfiber.
+    Job,
 }
 
 /// One thing a removal reaches, said to be going or said to be kept.
@@ -143,6 +147,9 @@ pub struct Manifest {
     pub outside: Vec<Outside>,
     /// Whether a backup was offered before configuration is destroyed, and how.
     pub backup: Option<String>,
+    /// The backups that stay on this machine, where this removal would otherwise take the
+    /// directory they lie in.
+    pub backups: Option<Backups>,
     /// How much of this was read, and what could not be.
     pub confidence: Confidence,
     /// What this reading names itself, so an answer says which reading it answered.
@@ -186,6 +193,8 @@ pub enum Removal {
         /// Whether no backup was made of the configuration this destroyed, because no file
         /// of it was there to copy.
         not_backed_up: bool,
+        /// The backups left on this machine, the one just made among them.
+        backups: Option<Backups>,
     },
     /// Some of it could not be removed, and each of those is named with how to
     /// finish it by hand.
@@ -197,6 +206,8 @@ pub enum Removal {
         /// Whether no backup was made of the configuration this destroyed, because no file
         /// of it was there to copy.
         not_backed_up: bool,
+        /// The backups left on this machine, the one just made among them.
+        backups: Option<Backups>,
         /// What is still there, and how to remove it.
         left: Vec<Left>,
     },
@@ -209,6 +220,10 @@ pub struct Uninstall {
     pub manifest: Manifest,
     /// Whether anything was removed on this run.
     pub removal: Removal,
+    /// Each run of a service on its schedule that went on after the services were stopped: it
+    /// ends by itself, so it is nothing the removal could not take.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub still_going: Vec<crate::model::StillGoing>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     ///
     /// Said in a field of its own so that a rehearsal is never told from the real run by

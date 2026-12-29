@@ -10,6 +10,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 
@@ -19,10 +20,16 @@ use lemonfiber_ports::hosting::{
 use lemonfiber_ports::process::Output;
 use lemonfiber_ports::Runner;
 
-use super::{complaint, definition, put, take};
+use super::{complaint, definition, put, put_back, take};
 
 /// What this manager is called where its refusals are reported.
 const MANAGER: &str = "Task Scheduler";
+
+/// What the task of each of lemonfiber's commands begins with.
+const TASKS: &str = "lemonfiber-";
+
+/// What the script a task runs ends in.
+const SCRIPT: &str = ".cmd";
 
 /// The program every request to the scheduler is made through.
 const SCHTASKS: &str = "schtasks";
@@ -60,6 +67,12 @@ const SINCE: &str = "2000-01-01T00:00:00";
 /// The mark a UTF-16 file opens with, saying which order its bytes are in.
 const BYTE_ORDER: u16 = 0xFEFF;
 
+/// How many times the scheduler is asked whether a run it was told to end has ended.
+const LOOKS: u32 = 50;
+
+/// How long is left between two of those.
+const BETWEEN_LOOKS: Duration = Duration::from_millis(200);
+
 /// Why a definition a script cannot carry is not written.
 const UNREPRESENTABLE: &str = "a value in it holds a double quote, a line break or another \
                                control character, which a task's script cannot carry";
@@ -79,12 +92,12 @@ impl TaskScheduler {
 
     /// The name the scheduler knows one of lemonfiber's commands by.
     fn task(name: &str) -> String {
-        format!("lemonfiber-{name}")
+        format!("{TASKS}{name}")
     }
 
     /// Where that task's script is written.
     fn at(&self, name: &str) -> PathBuf {
-        self.scripts.join(format!("{}.cmd", Self::task(name)))
+        self.scripts.join(format!("{}{SCRIPT}", Self::task(name)))
     }
 
     /// Run `schtasks` with these arguments, or nothing where it could not be run at all.
@@ -213,13 +226,17 @@ impl Host for TaskScheduler {
         standing_of(self, name).await
     }
 
+    async fn installed(&self) -> Result<Vec<String>, Failure> {
+        super::names(MANAGER, &self.scripts, TASKS, SCRIPT)
+    }
+
     async fn withdraw(&self, name: &str) -> Result<Vec<PathBuf>, Failure> {
         withdrawn(self, name).await
     }
 }
 
-/// Write the script, register the task and start it, and take the script away again if
-/// the scheduler refuses it.
+/// Write the script, register the task and start it, and where the scheduler refuses it, put
+/// back the script of the task it still holds, or take the script away where it held none.
 async fn placed(scheduler: &TaskScheduler, hosted: &Hosted) -> Result<Placed, Failure> {
     let at = scheduler.at(&hosted.name);
     if !representable(hosted) {
@@ -231,11 +248,12 @@ async fn placed(scheduler: &TaskScheduler, hosted: &Hosted) -> Result<Placed, Fa
     let Some(user) = scheduler.operator().await else {
         return Err(refused("the account this runs as could not be identified"));
     };
+    let former = definition(&at);
     put(&at, &written(hosted))?;
     let task = TaskScheduler::task(&hosted.name);
     let xml = at.with_extension("xml");
     if let Err(failure) = put_wide(&xml, &defined(hosted, &user, &at)) {
-        let _ = take(&at);
+        put_back(&at, former.as_deref());
         return Err(failure);
     }
     let told = scheduler
@@ -251,24 +269,44 @@ async fn placed(scheduler: &TaskScheduler, hosted: &Hosted) -> Result<Placed, Fa
     let _ = take(&xml);
     match told {
         Some(output) if output.succeeded() => {
-            let started = scheduler
+            let free = hosted.cadence == Cadence::Minutely || ended(scheduler, &hosted.name).await;
+            let told = scheduler
                 .spoke(&["/Run", "/TN", &task])
                 .await
                 .is_some_and(|output| output.succeeded());
             Ok(Placed {
                 definition: at,
-                started,
+                started: free && told,
             })
         }
         Some(output) => {
-            let _ = take(&at);
+            put_back(&at, former.as_deref());
             Err(refused(&complaint(&output)))
         }
         None => {
-            let _ = take(&at);
+            put_back(&at, former.as_deref());
             Err(refused("schtasks could not be run"))
         }
     }
+}
+
+/// End the run of a task installed over one still going, and wait until the scheduler says
+/// it has: a task never runs twice at once, so one told to start before that does not.
+/// Answers whether nothing of it runs any more.
+async fn ended(scheduler: &TaskScheduler, name: &str) -> bool {
+    if !matches!(scheduler.says(name, false).await, Standing::Running) {
+        return true;
+    }
+    let _ = scheduler
+        .spoke(&["/End", "/TN", &TaskScheduler::task(name)])
+        .await;
+    for _ in 0..LOOKS {
+        if !matches!(scheduler.says(name, false).await, Standing::Running) {
+            return true;
+        }
+        tokio::time::sleep(BETWEEN_LOOKS).await;
+    }
+    false
 }
 
 /// The task the scheduler registers: the script run as `user`, at each of their logons or
@@ -341,6 +379,7 @@ async fn standing_of(scheduler: &TaskScheduler, name: &str) -> Result<Held, Fail
             present: Path::new(at).exists(),
         }),
         runs: (!arguments.is_empty()).then(|| arguments.join(" ")),
+        arguments: arguments.into_iter().skip(1).collect(),
         output,
     })
 }

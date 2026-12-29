@@ -34,4 +34,16 @@ codes! {
             ask for the removal again.",
         household: fault,
     }
+    /// Raised when the backup a removal took could not be marked as the one a new install
+    /// keeps.
+    NOT_MARKED = "GONE-4" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The backup that comes before the removal was made, and could not be marked as \
+            the one a new install leaves when it prunes its own. Nothing was removed. The message \
+            names the backup and the reason.",
+        remedy: "Make the directory the backups lie in writable, then ask for the removal again.",
+        household: fault,
+    }
 }

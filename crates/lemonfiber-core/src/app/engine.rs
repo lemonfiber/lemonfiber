@@ -25,13 +25,15 @@ mod declared;
 pub(crate) use declared::{catalogue, forms, provenance, version};
 mod diagnosis;
 mod egressed;
+mod erasing;
 mod estimating;
 mod failing;
 mod fenced;
 mod fetching;
+pub(crate) use fetching::{refusal as fetching_refusal, refused as fetching_refused};
 pub(crate) mod first;
 mod gate;
-mod grounded;
+pub(crate) mod grounded;
 pub(crate) mod halted;
 mod holding;
 mod inflight;
@@ -40,7 +42,7 @@ mod invoking;
 mod lock;
 mod offered;
 mod parting;
-pub(crate) use offered::{answering, restarted, switched, up};
+pub(crate) use offered::{answering, restarted, switched, up, within};
 pub(crate) use parting::ran;
 mod preview;
 pub(crate) use preview::preview;
@@ -60,11 +62,12 @@ mod waiting;
 
 pub use diagnosis::diagnose;
 pub(crate) use diagnosis::{assembled, assembling, examined, Stack};
+pub(crate) use erasing::erased;
 pub(crate) use fenced::held_back;
 pub(crate) use holding::{belonging, declaring, held_among, held_now, returning};
 pub(crate) use inflight::drained;
 pub use inflight::InFlightReport;
-pub(crate) use inflight::{halt, teardown};
+pub(crate) use inflight::{halt, said_interrupting, teardown};
 pub use inflight::{in_flight, in_flight_report, Unfinished, Waiting};
 #[cfg(test)]
 pub(crate) use installing::left_out;
@@ -73,11 +76,11 @@ pub use installing::{
 };
 pub(crate) use installing::{plugins as plugins_of, without_waiting};
 pub(crate) use invoking::{invocation, invocation_proving, started_alone};
-pub use lock::{claimed, released, Claim};
+pub use lock::{claimed, released, Claim, LOCKFILE};
 pub use recreated::Containers;
 pub(crate) use recreated::{came_up_within, every_filler};
-pub(crate) use streaming::read as read_logs;
 pub use streaming::{logs, pull_progress, start_progress, started, LogsReport};
+pub(crate) use streaming::{narrated, read as read_logs};
 // Reached only by the tests that drive the decision directly rather than through a
 // whole run — which is the right level for it, since which checks name a service is a
 // separate question from what happens to a finding that does.
@@ -234,27 +237,12 @@ async fn readied(
         stopping::permitted(ctx, &manifest, forms).await?;
     }
 
-    // Asked only where something is about to bind. A teardown cannot want a port,
-    // and a pre-flight before one would be a question about a machine nobody is
-    // about to bind on. A rehearsal asks it too, and that is most of the point: what
-    // a start would run into is exactly what a rehearsal is for.
-    let (port_conflicts, sweep, copies) = if starts(action) {
-        (
-            super::preflight::conflicting_ports(ctx, &manifest, &addressed).await,
-            super::project::swept(ctx, &project.topology).await,
-            super::project::copies(ctx, &manifest).await,
-        )
-    } else {
-        (
-            Vec::new(),
-            super::project::Sweep::default(),
-            super::project::Copies::default(),
-        )
-    };
+    let asking = (&manifest, &project.topology);
+    let (port_conflicts, sweep, copies) = binding(ctx, action, asking, &addressed).await;
 
-    let (plan, installing, offer) = match action {
+    let (plan, installing, offer, restarts) = match action {
         Action::Up => Box::pin(installing::offering(ctx, plan)).await,
-        _ => (plan, Vec::new(), None),
+        _ => (plan, Vec::new(), None, Vec::new()),
     };
     let (moves, waiting) = holding::moved_and_waiting(ctx, action, &manifest).await;
     let (unfenced, unegressed) = holding::held_back_by(action, &project)?;
@@ -279,8 +267,11 @@ async fn readied(
         moves,
         guards,
         installing,
+        restarts,
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
+        still_going: Vec::new(),
+        unsettled: Vec::new(),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
         unwatched: sweep.unwatched(beside.passing.as_deref()),
@@ -309,6 +300,33 @@ async fn readied(
         addressed,
         action: action.clone(),
     })
+}
+
+/// What a start would run into and does before it runs: each host port it wants that something
+/// else holds, the networks it takes away, and the volumes it copies. Nothing for any other
+/// action, which binds nothing; a rehearsal is told as a real start is.
+async fn binding(
+    ctx: &Ctx,
+    action: &Action,
+    (manifest, topology): (&lemonfiber_manifest::Manifest, &crate::topology::Topology),
+    addressed: &[String],
+) -> (
+    Vec<crate::model::ConflictReport>,
+    super::project::Sweep,
+    super::project::Copies,
+) {
+    if !starts(action) {
+        return (
+            Vec::new(),
+            super::project::Sweep::default(),
+            super::project::Copies::default(),
+        );
+    }
+    (
+        super::preflight::conflicting_ports(ctx, manifest, addressed).await,
+        super::project::swept(ctx, topology).await,
+        super::project::copies(ctx, manifest).await,
+    )
 }
 
 /// What a lifecycle command settled before anything runs.
@@ -384,6 +402,7 @@ async fn worked(
     } = readied(ctx, forms, action, leaving_held).await?;
     let action = &action;
     offered::answered(action, (&mut report, &addressed), offer)?;
+    report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
 
     // A rehearsal stops here deliberately: it has already done everything except
     // the one irreversible step, so what it reports is what would run rather
@@ -416,7 +435,10 @@ async fn worked(
     // stopped once it has: a start that falls over must read as the failure it is,
     // and a stop the operator asked for must not.
     before(ctx, action, &addressed)?;
-    let held = renewal.carried_out(ctx).await?.installing(&installed);
+    let held = renewal
+        .carried_out(ctx)
+        .await?
+        .installing(&installed.services);
     let restarting = match action {
         Action::Restart(_) => Some(recreated::Containers::read(ctx).await),
         _ => None,
@@ -438,6 +460,7 @@ async fn worked(
     report.status = output.status;
     report.compose_said = failing::said(ctx, &output);
     halted::after(ctx, action, &addressed).await;
+    report.still_going = super::scheduled::still_going(ctx, forms, action, &addressed).await;
     let down = (action == &Action::Down && output.succeeded())
         .then(|| super::project::topology(ctx, &manifest).ok())
         .flatten();
@@ -460,11 +483,14 @@ async fn worked(
         if output.succeeded() {
             settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
         } else {
-            fell_short_into(ctx, &manifest, &mut report).await;
+            fell_short_into(ctx, &manifest, &mut report, &addressed).await;
             report.first = first::started(ctx, &held, &addressed).await;
         }
     }
     if let Some(before) = restarting {
+        if output.succeeded() {
+            super::project::behind::rejoined(ctx, &addressed).await;
+        }
         report.first = first::started(ctx, &before, &addressed).await;
     }
     if starts(action) || matches!(action, Action::Restart(_)) {

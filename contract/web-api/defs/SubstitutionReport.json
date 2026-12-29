@@ -29,6 +29,13 @@
       "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
       "type": "boolean"
     },
+    "signing_in": {
+      "description": "What the choice means for inviting and for who signs in now, where the household\nwould watch from a media server that holds none of the accounts lemonfiber makes.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "substitution": {
       "description": "The change itself, and what it would leave with nothing filling it.",
       "$ref": "Substitution.json"
@@ -38,6 +45,13 @@
       "type": "array",
       "items": {
         "$ref": "SubstitutionUnran.json"
+      }
+    },
+    "unsettled": {
+      "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+      "type": "array",
+      "items": {
+        "$ref": "Unsettled.json"
       }
     },
     "unvetted": {

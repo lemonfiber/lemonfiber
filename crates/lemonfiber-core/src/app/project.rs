@@ -4,15 +4,18 @@
 //! merged over it and nothing else.
 
 mod alongside;
+pub(crate) mod behind;
 mod coming;
 mod converging;
 mod copying;
 mod fencing;
+mod giving;
 mod handing;
 mod host;
 mod linking;
 mod mounting;
 mod moving;
+mod naming;
 mod networking;
 pub(crate) mod outside;
 pub(crate) mod passing;
@@ -23,6 +26,7 @@ mod rendering;
 mod retiring;
 mod secrets;
 mod sourcing;
+mod stranding;
 mod sweeping;
 
 use std::collections::BTreeSet;
@@ -47,12 +51,15 @@ use crate::wiring::Chosen;
 pub(crate) use alongside::{activating, alongside, fence_beside};
 use coming::awaited;
 pub(crate) use coming::coming;
-pub(crate) use converging::{outdated, overlays, renewed, running_with_insiders};
+pub(crate) use converging::{
+    outdated, overlays, renewed, restarted_by, running_with_insiders, with_running_insiders, Act,
+};
 pub(crate) use copying::{pending as copies, Copies};
-pub(crate) use fencing::{asked_inside, shown as fences_shown};
+pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
-pub(crate) use host::{asked as host_asked, Asked};
+pub(crate) use giving::{given, operated};
+pub(crate) use host::{asked as host_asked, listening as listener_readied, Asked};
 pub(crate) use linking::unlinked;
 pub(crate) use moving::{beneath as moved_beneath, moved};
 pub(crate) use networking::{
@@ -64,6 +71,7 @@ pub(crate) use profiled::last as last_profiles;
 pub(crate) use rendering::unrendered;
 pub(crate) use retiring::{retired, still_there};
 pub(crate) use secrets::written as secrets_written;
+pub(crate) use stranding::{changing, giving_back, locked_out, stranded, Stranded};
 pub(crate) use sweeping::{strays, swept, unwritten_taken_down, Sweep};
 
 /// The operation what the project's own upkeep changes is journalled under.
@@ -194,6 +202,12 @@ pub(crate) fn pinned(ctx: &Ctx) -> Option<String> {
 /// it, where it answered one.
 pub(crate) fn render_group(ctx: &Ctx) -> Option<u32> {
     held_as(ctx, crate::fence::RENDER_HELD).and_then(|held| crate::fence::group(&held))
+}
+
+/// What this machine calls itself, as it last answered for a service told the addresses it
+/// answers at, where it answered.
+pub(crate) fn machine_name(ctx: &Ctx) -> Option<String> {
+    held_as(ctx, naming::NAMED).filter(|name| !name.is_empty())
 }
 
 /// The addresses of the engine's host, as the engine last answered them for a fence or

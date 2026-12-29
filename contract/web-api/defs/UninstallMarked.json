@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An archive a new install leaves when it prunes its own.",
+  "type": "object",
+  "properties": {
+    "made": {
+      "description": "When it was made.",
+      "$ref": "Instant.json"
+    },
+    "name": {
+      "description": "What it is called.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "made"
+  ]
+}

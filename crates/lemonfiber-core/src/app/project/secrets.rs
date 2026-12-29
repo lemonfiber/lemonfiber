@@ -19,6 +19,7 @@ pub(crate) fn written(
     manifest: &Manifest,
     installed: &[Installed],
 ) -> Result<(), Failure> {
+    crate::settings::before::swept(ctx);
     let resolved = Resolved::of(ctx, Some(manifest), installed);
     for (_, path, variables) in
         crate::settings::files::every_file(Some(manifest), installed, &resolved)

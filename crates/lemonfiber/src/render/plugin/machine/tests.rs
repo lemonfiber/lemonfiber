@@ -95,6 +95,7 @@ fn install(would: Installed, recorded: bool) -> Install {
         taking: Vec::new(),
         granting: Vec::new(),
         sharing: Vec::new(),
+        restarts: Vec::new(),
         waiting: Vec::new(),
         secured: None,
     }
@@ -172,7 +173,37 @@ fn moving(recorded: bool, restored: Option<Restored>, stopped: Option<&str>) -> 
         sources: Vec::new(),
         unvetted: None,
         guards: Vec::new(),
+        unsettled: Vec::new(),
         unproxied: false,
+    }
+}
+
+/// What an install or an update starts again of the other parts is named before it is agreed
+/// to and once it is done, and nothing is said where it starts none.
+#[test]
+fn what_an_install_or_an_update_starts_again_is_named_before_and_after() {
+    let named = |recorded: bool, restarts: Vec<String>| {
+        let mut updating = moving(recorded, None, None);
+        if let Some(update) = updating.update.as_mut() {
+            update.install.restarts = restarts.clone();
+        }
+        let mut installing = moving(recorded, None, None);
+        installing.install = installing.update.take().map(|update| {
+            Box::new(Install {
+                restarts,
+                ..update.install
+            })
+        });
+        [installs(&updating).text(), installs(&installing).text()]
+    };
+    let both = || vec!["guard".to_owned(), "client".to_owned()];
+    for (recorded, heading) in [(false, "Would start again:"), (true, "Started again:")] {
+        for said in named(recorded, both()) {
+            assert!(said.contains(&format!("{heading} guard, client")), "{said}");
+        }
+        for said in named(recorded, Vec::new()) {
+            assert!(!said.contains(heading), "{said}");
+        }
     }
 }
 
@@ -277,6 +308,7 @@ fn a_guard_restarted_to_take_up_its_control_credential_is_said_to_have_been() {
 }
 
 mod installed;
+mod listed;
 mod proven;
 mod reached;
 mod reversed;

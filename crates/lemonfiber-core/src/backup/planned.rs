@@ -45,8 +45,6 @@ pub struct Plan {
     pub sensitive: bool,
     /// Each part of it that is judged by itself.
     pub parts: Vec<Part>,
-    /// Whether nothing could say what has run, so finding no file at all proves nothing.
-    pub unproven: bool,
 }
 
 /// Where inside the archive each captured area lands.
@@ -145,7 +143,6 @@ pub fn plan(grounds: &Grounds, scope: &Scope, declared: &[(String, String)]) -> 
         items,
         sensitive: true,
         parts,
-        unproven: false,
     }
 }
 
@@ -220,8 +217,7 @@ pub fn restored_areas(grounds: &Grounds, scope: &Scope) -> Vec<(String, PathBuf)
 
 impl Plan {
     /// This plan judged by each service of `known` it covers, without what `declared` says
-    /// it rebuilds, where `ran` says which of them have run and `asked` whether that could
-    /// be asked after at all.
+    /// it rebuilds, where `ran` says which of them have run.
     #[must_use]
     pub(crate) fn proven_by(
         self,
@@ -229,7 +225,6 @@ impl Plan {
         known: &BTreeSet<String>,
         declared: &[(String, String)],
         ran: &BTreeMap<String, Ran>,
-        asked: bool,
     ) -> Self {
         let covered =
             |name: &String| !matches!(&self.scope, Scope::Service { name: one } if one != name);
@@ -242,11 +237,7 @@ impl Plan {
                 ran: ran.get(name).cloned(),
             })
             .collect();
-        Self {
-            parts,
-            unproven: !asked,
-            ..self
-        }
+        Self { parts, ..self }
     }
 
     /// Each area this plan copies, as its path inside the archive and its label.

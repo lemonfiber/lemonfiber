@@ -4,10 +4,12 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::staged::{Coming, Machine};
+use lemonfiber_fixtures::support::Reporting;
 
 use super::*;
 use crate::app::fixtures::FakeArchive;
 use crate::plugin::Installed;
+use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::adapted::parts_recorded;
 use crate::test_support::{a_context, a_password, aged, env_at, torrent};
 
@@ -161,4 +163,172 @@ async fn a_plugin_that_is_behind_is_an_update_available_and_names_what_it_would_
         "{refused:?}"
     );
     assert!(archive.writes().is_empty());
+}
+
+/// Each of `services` running.
+fn running(services: &[&str]) -> Arc<Reporting> {
+    Arc::new(Reporting::holding(
+        services,
+        Lifecycle::Running,
+        Health::Healthy,
+    ))
+}
+
+/// A confirmed update of [`PART`] alone, answering `offer`.
+fn answering(offer: String) -> Asked {
+    Asked {
+        offer: Some(offer),
+        ..confirmed()
+    }
+}
+
+/// The reading before the yes names what the run then stops: everything that runs, the proxy
+/// among it, and each service of the plugin once more.
+#[tokio::test]
+async fn what_an_update_says_it_stops_is_what_it_stops() {
+    let stopped = ["caddy", PART, "sonarr"];
+    let machine = Machine::coming(Coming::Answering).beside(running(&stopped));
+    let archive = Arc::new(FakeArchive::roomy());
+    let ctx = behind("update-behind-stops", (&machine, &archive), |_| ());
+    let own: Vec<String> = crate::app::plugins::read_or_empty(&ctx)
+        .installed()
+        .iter()
+        .filter(|one| one.plugin == PART)
+        .flat_map(|one| &one.services)
+        .map(|placed| placed.service.clone())
+        .collect();
+
+    let read = Box::pin(update(
+        &ctx,
+        Asked {
+            confirm: false,
+            ..confirmed()
+        },
+    ))
+    .await;
+    let Ok(read) = read else {
+        unreachable!("the update is read: {read:?}")
+    };
+    assert!(!ran(&machine, "stop"));
+    let run = Box::pin(update(&ctx, answering(read.offer.clone()))).await;
+
+    assert!(read.backs_up);
+    assert_eq!(read.interrupts, stopped);
+    assert_eq!(read.proxy.as_deref(), Some("caddy"));
+    assert!(
+        read.moves
+            .iter()
+            .any(|one| one.plugin == PART && one.interrupts == own),
+        "{:?}",
+        read.moves
+    );
+    assert!(ran(&machine, "stop"));
+    assert!(
+        run.as_ref()
+            .is_ok_and(|run| run.backs_up
+                && (&run.interrupts, &run.proxy) == (&read.interrupts, &read.proxy)),
+        "{run:?}"
+    );
+}
+
+/// A yes given to stopping some services is no yes to stopping another.
+#[tokio::test]
+async fn a_yes_given_before_another_service_ran_is_refused() {
+    let machine = Machine::coming(Coming::Answering).beside(running(&[PART]));
+    let archive = Arc::new(FakeArchive::roomy());
+    let ctx = behind("update-behind-other", (&machine, &archive), |_| ());
+    let read = Box::pin(update(
+        &ctx,
+        Asked {
+            confirm: false,
+            ..confirmed()
+        },
+    ))
+    .await;
+    let offer = read.map(|report| report.offer).unwrap_or_default();
+
+    let machine = machine.beside(running(&[PART, "sonarr"]));
+    let refused = Box::pin(update(&ctx, answering(offer))).await.err();
+
+    assert!(
+        refused.as_ref().is_some_and(|problem| {
+            problem.code == crate::error::codes::update::UPDATE_MOVED
+                && problem.meaning.contains("sonarr was started")
+        }),
+        "{refused:?}"
+    );
+    assert!(!ran(&machine, "stop"));
+}
+
+/// A run of a service on its schedule that is going while the update is read is neither named
+/// nor counted, as the update does not stop it, so the yes given then stands once it ended.
+#[tokio::test]
+async fn a_run_that_is_going_leaves_the_offer_as_it_is_without_it() {
+    let machine = Machine::coming(Coming::Answering);
+    let archive = Arc::new(FakeArchive::roomy());
+    let ctx = behind("update-behind-once", (&machine, &archive), |_| ());
+    let once = Reporting::holding(&["recyclarr"], Lifecycle::Running, Health::None).running_once();
+    let kept = || Reporting::holding(&[PART], Lifecycle::Running, Health::Healthy);
+    let mut read = Vec::new();
+    for engine in [kept().alongside(once), kept()] {
+        let _ = Arc::clone(&machine).beside(Arc::new(engine));
+        let report = Box::pin(update(&ctx, asking())).await;
+        read.push(report.map(|report| (report.offer, report.interrupts)).ok());
+    }
+
+    let named: Vec<&[String]> = read
+        .iter()
+        .flatten()
+        .map(|(_, interrupts)| interrupts.as_slice())
+        .collect();
+    assert_eq!(named, [[PART.to_owned()], [PART.to_owned()]]);
+    assert_eq!(read.first(), read.last());
+}
+
+/// A run of a service on its schedule that does not end refuses the update before anything
+/// stops, since the backup copies what that run may be writing.
+#[tokio::test(start_paused = true)]
+async fn an_update_a_run_stands_in_the_way_of_stops_nothing() {
+    let once = Reporting::holding(&["recyclarr"], Lifecycle::Running, Health::None).running_once();
+    let kept = Reporting::holding(&[PART], Lifecycle::Running, Health::Healthy);
+    let machine = Machine::coming(Coming::Answering).beside(Arc::new(kept.alongside(once)));
+    let archive = Arc::new(FakeArchive::roomy());
+    let ctx = behind("update-behind-a-run", (&machine, &archive), |_| ());
+
+    let refused = Box::pin(update(&ctx, confirmed())).await.err();
+
+    assert!(
+        refused.as_ref().is_some_and(|problem| {
+            problem.code == crate::error::codes::life::RUN_STILL_GOING
+                && problem.summary.contains("recyclarr")
+        }),
+        "{refused:?}"
+    );
+    assert!(!ran(&machine, "stop"));
+}
+
+/// A service that keeps falling over and coming back is the same service on every reading, so
+/// the yes given to one reading stands for the next.
+#[tokio::test]
+async fn a_service_that_keeps_coming_back_leaves_the_offer_as_it_was() {
+    let machine = Machine::coming(Coming::Answering);
+    let archive = Arc::new(FakeArchive::roomy());
+    let ctx = behind("update-behind-flapping", (&machine, &archive), |_| ());
+    let mut offers = Vec::new();
+    for lifecycle in [Lifecycle::Running, Lifecycle::Restarting, Lifecycle::Paused] {
+        let engine = Reporting::holding(&[PART, "sonarr"], lifecycle, Health::Healthy);
+        let _ = Arc::clone(&machine).beside(Arc::new(engine));
+        let read = Box::pin(update(&ctx, asking())).await;
+        offers.push(read.map(|report| (report.offer, report.interrupts)).ok());
+    }
+
+    assert!(
+        offers.first().is_some_and(|first| {
+            first
+                .as_ref()
+                .is_some_and(|(_, interrupts)| interrupts.contains(&"sonarr".to_owned()))
+                && offers.iter().all(|one| one == first)
+        }),
+        "{offers:?}"
+    );
 }

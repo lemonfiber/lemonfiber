@@ -12,8 +12,8 @@ use crate::error::codes::setting::{
 };
 use crate::error::{Diagnose, Problem, Remedy};
 use crate::journal::{Change, Kind};
-use crate::model::{SecretEntered, SecretFrom, SettingsReport, Wanted};
-use crate::plugin::{Holding, Installed};
+use crate::model::{Reader, SecretEntered, SecretFrom, SettingsReport, Wanted};
+use crate::plugin::{Holding, Installed, GIVING};
 
 use super::changing::{released, REFUSING};
 use super::readers;
@@ -29,9 +29,9 @@ pub(super) enum Holder {
     Recipe,
 }
 
-/// Enter `value` as `secret`, where an installed service's environment names it, only the
-/// operator holds it, it holds no value and a service waits for it: kept in the secret
-/// store, journalled by the fingerprints of what it replaces and of itself, every secrets
+/// Enter `value` as `secret`, where an installed service reads it, only the operator holds
+/// it, it holds no value and a service waits for it or an adapter runs without it: kept in
+/// the secret store, journalled by the fingerprints of what it replaces and of itself, every
 /// file reading it written again, and every running service reading it restarted with
 /// every service it releases. A rehearsal says what it would come to and keeps nothing.
 ///
@@ -72,7 +72,7 @@ pub(super) async fn entered(
         return Err(Box::new(held(secret)));
     }
     let before = super::run::waiting(ctx, &manifest, installed);
-    if !waited_for(&before, secret) {
+    if !waited_for(&before, secret) && !offered(installed, secret, reading) {
         return Err(Box::new(not_waited_for(secret)));
     }
     if value.as_str().is_empty() || !crate::config::env::is_one_line(value.as_str()) {
@@ -89,7 +89,7 @@ pub(super) async fn entered(
         .map(|reader| reader.service.clone())
         .filter(|service| !starts.contains(service))
         .collect();
-    let restarts = restarting::running(ctx, &reading_services).await;
+    let (restarts, unread) = restarting::reading(ctx, &reading_services).await;
     let mut entering = SecretEntered {
         secret: secret.to_owned(),
         whose: readers::whose(secret),
@@ -97,7 +97,7 @@ pub(super) async fn entered(
         restarts,
         starts,
         deferred,
-        unrestarted: None,
+        unrestarted: unread,
         proved: Vec::new(),
         stopped: Vec::new(),
         unstopped: Vec::new(),
@@ -115,8 +115,8 @@ pub(super) async fn entered(
             writing::networked(ctx, &manifest, &register, &chosen, resolved, overwrites).await?;
         kept(ctx, secret, value, &overwrites)?;
         entering.held = true;
-        let first;
-        (entering.unrestarted, first) = restarting::first_started(ctx, &addressed).await;
+        let (unrestarted, first) = restarting::first_started(ctx, &addressed).await;
+        entering.unrestarted = restarting::both(entering.unrestarted.take(), unrestarted);
         crate::app::engine::first::refused(&first)?;
         (
             entering.claimed,
@@ -194,6 +194,15 @@ fn waited_for(waiting: &[crate::model::Waiting], secret: &str) -> bool {
             .iter()
             .any(|want| matches!(want, Wanted::Secret { secret: wanted } if wanted == secret))
     })
+}
+
+/// Whether `secret` is one an adapter of `installed` runs without until it is given, and
+/// one of `reading`, the references to it, is written under the settings as they stand.
+fn offered(installed: &[Installed], secret: &str, reading: &[Reader]) -> bool {
+    reading.iter().any(|reader| reader.met)
+        && installed
+            .iter()
+            .any(|one| one.offered().any(|offered| offered.name == secret))
 }
 
 /// What holds `secret`'s value where the operator does not: lemonfiber, minting it, or a
@@ -281,7 +290,7 @@ fn not_waited_for(secret: &str) -> Problem {
         NOT_WAITED_FOR,
         format!("No service is waiting for {secret}"),
         "Nothing was changed. A value is entered only for a secret a service waits for to \
-         start, under the settings it is asked for.",
+         start, or one its adapter runs without, under the settings it is asked for.",
         Remedy::new("List the services held back, and what each waits for")
             .with_detail("lemonfiber settings"),
     )
@@ -293,7 +302,6 @@ fn unwritable(secret: &str) -> Problem {
         UNWRITABLE_SECRET,
         format!("The value entered for {secret} is empty or spans more than one line"),
         "Nothing was changed. A secret is held as one line.",
-        Remedy::new("Enter it again, on one line")
-            .with_detail(format!("lemonfiber settings secret {secret}")),
+        Remedy::new("Enter it again, on one line").with_detail(format!("{GIVING} {secret}")),
     )
 }

@@ -84,6 +84,10 @@ pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution
             "{MEMBER} never held {written:?} in {}",
             substitution.plugin
         );
+        let trees = super::trees(std::slice::from_ref(&substitution));
+        if let Some(behind) = super::door::Behind::of(&core, forms, &trees) {
+            behind.signs_in(&core, MEMBER, Some(fixture::TITLE));
+        }
     }
 
     undone(&core);
