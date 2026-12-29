@@ -42,6 +42,13 @@
       "description": "The plugin the bundle installs.",
       "type": "string"
     },
+    "reaching": {
+      "description": "Its services that have to reach the core from behind their fence, with the one approval\nthat lets them and was not given for the copy installed, where an update read its\ninstall.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginReaching.json"
+      }
+    },
     "service": {
       "description": "The stack's own service it would take the place of, under the same container name,\nconfiguration directory, data and names; for a plugin installed already, its first\nservice.",
       "type": "string"

@@ -1,17 +1,20 @@
 use std::path::PathBuf;
 
 use lemonfiber_core::app::archives::Listing;
-use lemonfiber_core::app::restore::{Preview, Report as Restored, Restoration};
+use lemonfiber_core::app::restore::{
+    Became, Outdated, Preview, Report as Restored, Restoration, SetAside, Stranded,
+};
 use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::backup::run::Report as Capture;
-use lemonfiber_core::backup::{Manifest, Member, Relocation, Scope, SCHEMA};
+use lemonfiber_core::backup::{Crossing, Manifest, Member, Relocation, Scope, SCHEMA};
 use lemonfiber_core::bundle::{Contents, Piece, Taken, Terms};
 use lemonfiber_core::instant::Instant;
 
-use super::{backup, bundle, kept, restoration};
+use super::{backup, bundle, kept, restoration, would};
 
 fn manifest() -> Manifest {
     Manifest {
+        releases: Vec::new(),
         schema: SCHEMA,
         product_version: "0.7.0".to_owned(),
         created_at: Instant::from_seconds(1_785_369_600),
@@ -43,6 +46,8 @@ fn a_large_capture_explains_the_wait_and_a_small_one_stays_quiet() {
             scope: Scope::WholeStack,
             sensitive: false,
             missing: Vec::new(),
+            left_out: Vec::new(),
+            access_lists: lemonfiber_core::backup::run::AccessLists::default(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(moved),
             rehearsed: false,
@@ -65,6 +70,8 @@ fn a_capture_says_where_it_went_and_how_private_it_is() {
         scope: Scope::WholeStack,
         sensitive: true,
         missing: Vec::new(),
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
         pruned: vec!["older.tar.gz".to_owned()],
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -82,6 +89,8 @@ fn a_capture_says_what_was_not_there_to_copy() {
         scope: Scope::WholeStack,
         sensitive: true,
         missing: vec!["radarr configuration".to_owned()],
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -102,6 +111,8 @@ fn a_rehearsed_capture_says_where_it_would_go_and_what_it_would_drop() {
         scope: Scope::WholeStack,
         sensitive: true,
         missing: Vec::new(),
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
         pruned: vec!["older.tar.gz".to_owned()],
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: true,
@@ -133,6 +144,8 @@ fn a_capture_before_a_takeover_names_the_setup_it_was_taken_from() {
         scope: Scope::existing("media", &["/srv/their-media".to_owned()]),
         sensitive: true,
         missing: Vec::new(),
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -150,6 +163,8 @@ fn a_capture_of_one_service_names_it_and_says_nothing_it_need_not() {
         },
         sensitive: false,
         missing: Vec::new(),
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -165,6 +180,7 @@ fn a_restore_that_has_touched_nothing_lists_what_it_would_overwrite() {
     let said = restoration(&Restoration {
         rehearsed: false,
         would: Preview {
+            crossing: None,
             manifest: manifest(),
             downgrade: true,
             relocation: Some(moved()),
@@ -188,6 +204,7 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
     let said = restoration(&Restoration {
         rehearsed: false,
         would: Preview {
+            crossing: None,
             manifest: manifest(),
             downgrade: false,
             relocation: Some(moved()),
@@ -198,11 +215,63 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             scope: Scope::WholeStack,
             from_version: "0.6.0".to_owned(),
             relocated: Some(moved()),
+            keys_again: Vec::new(),
+            claims_revoked: Vec::new(),
+            set_aside: vec![SetAside {
+                plugin: "komga".to_owned(),
+                at: "/data/plugin-earlier/komga.left-1".to_owned(),
+            }],
+            raised: Vec::new(),
+            earlier: Vec::new(),
+            undeleted: Vec::new(),
+            restarted: vec!["metrics".to_owned()],
+            outdated: vec![
+                Outdated {
+                    name: "watch".to_owned(),
+                    command: "lemonfiber hosting install watch".to_owned(),
+                    why: Some("it is busy".to_owned()),
+                },
+                Outdated {
+                    name: "ui".to_owned(),
+                    command: "lemonfiber ui".to_owned(),
+                    why: None,
+                },
+            ],
+            core_keys: Vec::new(),
+            stranded: vec![Stranded {
+                service: "sonarr".to_owned(),
+                uid: 1000,
+                gid: 1000,
+                directories: vec!["/stack/config/sonarr".to_owned()],
+                unread: vec!["/stack/mounts/sonarr".to_owned()],
+                commands: Vec::new(),
+            }],
+            give_back: vec!["sudo chown -hR 1000:1000 /stack/config/sonarr".to_owned()],
+            core_keys_unread: None,
         }),
     })
     .text();
+    assert!(
+        said.contains("they cannot use them: sonarr. Before you bring the stack up, type:")
+            && said.contains("  sudo chown -hR 1000:1000 /stack/config/sonarr"),
+        "{said}"
+    );
+    assert!(
+        said.contains("is not known: /stack/mounts/sonarr"),
+        "{said}"
+    );
     assert!(said.contains("Restored the whole stack"), "{said}");
     assert!(said.contains("Re-pointed the data root"), "{said}");
+    assert!(
+        said.contains("stop it and run lemonfiber ui again")
+            && said.contains("Start it again: lemonfiber hosting install watch"),
+        "{said}"
+    );
+    assert!(
+        said.contains("An update of komga was cut off")
+            && said.contains("/data/plugin-earlier/komga.left-1: delete that directory"),
+        "{said}"
+    );
     assert!(said.contains("lemonfiber seed"), "{said}");
     assert!(!said.contains("This backup holds"), "{said}");
 }
@@ -212,6 +281,7 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
     let said = restoration(&Restoration {
         rehearsed: false,
         would: Preview {
+            crossing: None,
             manifest: manifest(),
             downgrade: false,
             relocation: None,
@@ -222,10 +292,23 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             scope: Scope::WholeStack,
             from_version: "0.7.0".to_owned(),
             relocated: None,
+            keys_again: Vec::new(),
+            claims_revoked: Vec::new(),
+            set_aside: Vec::new(),
+            raised: Vec::new(),
+            earlier: Vec::new(),
+            undeleted: Vec::new(),
+            restarted: Vec::new(),
+            outdated: Vec::new(),
+            core_keys: Vec::new(),
+            stranded: Vec::new(),
+            give_back: Vec::new(),
+            core_keys_unread: None,
         }),
     })
     .text();
     assert!(!said.contains("Re-pointed"), "{said}");
+    assert!(!said.contains("cut off"), "{said}");
 }
 
 /// The location a restore leaves the settings naming is said before it and after it, with
@@ -236,6 +319,18 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
         scope: Scope::WholeStack,
         from_version: "0.7.0".to_owned(),
         relocated: None,
+        keys_again: Vec::new(),
+        claims_revoked: Vec::new(),
+        set_aside: Vec::new(),
+        raised: Vec::new(),
+        earlier: Vec::new(),
+        undeleted: Vec::new(),
+        restarted: Vec::new(),
+        outdated: Vec::new(),
+        core_keys: Vec::new(),
+        stranded: Vec::new(),
+        give_back: Vec::new(),
+        core_keys_unread: None,
     };
     for done in [None, Some(restored)] {
         for (there, words) in [
@@ -245,6 +340,7 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
             let said = restoration(&Restoration {
                 rehearsed: false,
                 would: Preview {
+                    crossing: None,
                     manifest: manifest(),
                     downgrade: false,
                     relocation: None,
@@ -353,6 +449,10 @@ fn the_backups_kept_here_are_listed_with_how_to_put_one_back() {
             "lemonfiber-full-2.tar.gz".to_owned(),
             "lemonfiber-full-1.tar.gz".to_owned(),
         ],
+        not_restorable: vec![lemonfiber_core::app::archives::NotRestorable {
+            name: "lemonfiber-full-1.tar.gz".to_owned(),
+            why: "the archive is format 2".to_owned(),
+        }],
     })
     .text();
     assert!(said.contains("lemonfiber-full-2.tar.gz"), "{said}");
@@ -369,6 +469,7 @@ fn a_machine_that_has_kept_nothing_is_told_how_to_keep_something() {
     // heading with nothing under it, which is the shape that reads as broken.
     let said = kept(&Listing {
         archives: Vec::new(),
+        not_restorable: Vec::new(),
     })
     .text();
     assert!(said.contains("No backups have been taken"), "{said}");
@@ -384,6 +485,7 @@ fn an_archive_answer_is_said_through_its_own_lines_and_nothing_else_is() {
     use lemonfiber_core::app::Outcome;
     let listing = || Listing {
         archives: Vec::new(),
+        not_restorable: Vec::new(),
     };
     assert_eq!(
         super::shown(&Outcome::Archives(listing())).text(),
@@ -394,4 +496,206 @@ fn an_archive_answer_is_said_through_its_own_lines_and_nothing_else_is() {
     ))
     .text()
     .is_empty());
+}
+
+/// A key lemonfiber made a service, which `became` of a restore.
+fn settled(became: Became) -> lemonfiber_core::app::restore::CoreKeySettled {
+    lemonfiber_core::app::restore::CoreKeySettled {
+        key: lemonfiber_core::credential::CoreKey {
+            plugin: Some("sonarr".to_owned()),
+            service: "sonarr-adapter".to_owned(),
+            opens: lemonfiber_core::credential::Opens::Events,
+            renewed: lemonfiber_core::credential::Renewed::Seed,
+            revoke: "lemonfiber credentials revoke sonarr core".to_owned(),
+        },
+        became,
+        why: (became == Became::Untold).then(|| "it keeps it itself".to_owned()),
+    }
+}
+
+#[test]
+fn a_capture_names_each_file_it_does_not_hold_or_not_wholly() {
+    use lemonfiber_core::backup::run::{AccessLists, Named};
+    let named = |path: &str| {
+        vec![Named {
+            service: "sonarr".to_owned(),
+            paths: vec![PathBuf::from(path)],
+        }]
+    };
+    let said = backup(&Capture {
+        path: PathBuf::from("/data/lemonfiber/backups/full.tar.gz"),
+        scope: Scope::WholeStack,
+        sensitive: true,
+        missing: Vec::new(),
+        left_out: named("services/sonarr/current"),
+        access_lists: AccessLists {
+            looked: true,
+            found: named("services/sonarr/shared.db"),
+            unseen: vec!["seerr".to_owned()],
+        },
+        pruned: Vec::new(),
+        pace: lemonfiber_core::backup::Pace::of(1_024),
+        rehearsed: false,
+    })
+    .text();
+    for part in [
+        "links, sockets or the like: services/sonarr/current.",
+        "more rights than now: services/sonarr/shared.db.",
+        "look into a directory of seerr",
+    ] {
+        assert!(said.contains(part), "{part}: {said}");
+    }
+}
+
+#[test]
+fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
+    let said = restoration(&Restoration {
+        rehearsed: false,
+        would: Preview {
+            crossing: None,
+            manifest: manifest(),
+            downgrade: false,
+            relocation: None,
+            agreement: "5c3a1d20".to_owned(),
+        },
+        data_location: None,
+        done: Some(Restored {
+            scope: Scope::WholeStack,
+            from_version: "0.7.0".to_owned(),
+            relocated: None,
+            keys_again: vec![lemonfiber_core::app::restore::Again {
+                name: "ha".to_owned(),
+                revoke: "lemonfiber key revoke ha".to_owned(),
+            }],
+            claims_revoked: vec!["mcp".to_owned()],
+            set_aside: Vec::new(),
+            raised: Vec::new(),
+            earlier: Vec::new(),
+            undeleted: Vec::new(),
+            restarted: Vec::new(),
+            outdated: Vec::new(),
+            core_keys: [Became::Dropped, Became::Replaced, Became::Untold]
+                .into_iter()
+                .map(settled)
+                .collect(),
+            stranded: Vec::new(),
+            give_back: Vec::new(),
+            core_keys_unread: Some("a file of keys is damaged".to_owned()),
+        }),
+    })
+    .text();
+    for words in [
+        "The old key of sonarr-adapter opens nothing any more",
+        "sonarr-adapter came back without the key lemonfiber answers to",
+        "may have been replaced since the backup, and then opens nothing: it keeps it itself",
+        "cannot all be told: a file of keys is damaged",
+    ] {
+        assert!(said.contains(words), "{words}: {said}");
+    }
+    assert_eq!(
+        said.matches("lemonfiber seed gives it a new one").count(),
+        3
+    );
+    assert!(
+        said.contains("ha; lemonfiber key revoke ha revokes it"),
+        "{said}"
+    );
+    assert!(
+        said.contains("been collected after it: mcp. Mint a new claim"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_restore_names_what_it_did_not_give_back_and_what_it_left_beside() {
+    use lemonfiber_core::app::restore::Earlier;
+    use lemonfiber_core::backup::run::Named;
+    let earlier = |at: &str, bytes| Earlier {
+        at: PathBuf::from(at),
+        bytes,
+    };
+    let said = restoration(&Restoration {
+        rehearsed: false,
+        would: Preview {
+            crossing: None,
+            manifest: manifest(),
+            downgrade: false,
+            relocation: None,
+            agreement: "5c3a1d20".to_owned(),
+        },
+        data_location: None,
+        done: Some(Restored {
+            scope: Scope::WholeStack,
+            from_version: "0.20.0".to_owned(),
+            relocated: None,
+            keys_again: Vec::new(),
+            claims_revoked: Vec::new(),
+            restarted: Vec::new(),
+            outdated: Vec::new(),
+            core_keys: Vec::new(),
+            stranded: Vec::new(),
+            give_back: Vec::new(),
+            core_keys_unread: None,
+            set_aside: Vec::new(),
+            raised: vec![Named {
+                service: "sonarr".to_owned(),
+                paths: vec![PathBuf::from("services/sonarr/helper")],
+            }],
+            earlier: vec![
+                earlier("/s/config/sonarr.kept-7", Some(2_048)),
+                earlier("/s/config/radarr.kept-7", None),
+            ],
+            undeleted: vec![PathBuf::from("/s/config/sonarr.discarded-9")],
+        }),
+    })
+    .text();
+    for part in [
+        "no backup gives back: services/sonarr/helper.",
+        "is kept in /s/config/sonarr.kept-7. It takes",
+        "is kept in /s/config/radarr.kept-7. Delete it",
+        "tries again: /s/config/sonarr.discarded-9.",
+    ] {
+        assert!(said.contains(part), "{part}: {said}");
+    }
+}
+
+#[test]
+fn a_dropped_key_is_never_said_to_have_a_newer_one() {
+    let dropped = crate::render::credentials::reaching::settled(&settled(Became::Dropped)).text();
+    assert!(!dropped.contains("made after the backup"), "{dropped}");
+    let replaced = crate::render::credentials::reaching::settled(&settled(Became::Replaced)).text();
+    let line = replaced.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(line.contains("made after the backup"), "{replaced}");
+}
+
+/// The listing of one service says which release its files are of, or that nobody knows.
+#[test]
+fn a_listing_says_which_release_the_files_are_of() {
+    let listed = |was: Option<&str>, is_older| {
+        would(&Preview {
+            manifest: manifest(),
+            downgrade: false,
+            relocation: None,
+            crossing: Some(Crossing {
+                was: was.map(str::to_owned),
+                now: Some("12.4".to_owned()),
+                is_older,
+            }),
+            agreement: "5c3a1d20".to_owned(),
+        })
+        .text()
+    };
+
+    let earlier = listed(Some("10.11.11"), true);
+    assert!(
+        earlier.contains("release 10.11.11, and 12.4 is to read them: it may convert them"),
+        "{earlier}"
+    );
+    let another = listed(Some("10.11.11"), false);
+    assert!(another.contains("the later is not known"), "{another}");
+    let unknown = listed(None, false);
+    assert!(
+        unknown.contains("is of is not known") || unknown.contains("are of is not known"),
+        "{unknown}"
+    );
 }

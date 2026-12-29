@@ -207,6 +207,30 @@ fn no_static_compose_file_is_handed_to_compose() {
     assert!(!said.contains("compose/"), "{said}");
 }
 
+/// A start read from other files reads those alone, the labels left out with the rest.
+#[test]
+fn a_command_reads_the_files_it_is_given_alone() {
+    let settings = Settings {
+        overlays: vec![PathBuf::from("/home/op/.config/lemonfiber/overlay.yml")],
+        ..Settings::default()
+    };
+    let own = line(&["library"], &Action::Up, &settings).unwrap_or_default();
+    let words = own.split(' ').map(str::to_owned).collect();
+    let files = ["/one.yml", "/two.yml"].map(str::to_owned);
+
+    let read = super::read_from(words, &files).join(" ");
+
+    assert!(
+        read.contains(concat!(
+            "--project-directory /opt/lemonfiber/stack ",
+            "--file /one.yml --file /two.yml --profile"
+        )),
+        "{read}"
+    );
+    assert_eq!(read.matches("--file ").count(), 2, "{read}");
+    assert!(read.ends_with("up --detach --no-recreate"), "{read}");
+}
+
 /// What an action is called is what a report says it did, and every one of them
 /// has to have an answer — a word missing here is a run an operator cannot name.
 #[test]

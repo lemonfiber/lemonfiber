@@ -7,6 +7,17 @@
       "description": "What this listing is, so consent given for it can name which listing it read.\n\nCarried on every listing rather than only on the ones that would re-point\nsomething: a surface that has to look for it is a surface that can fail to\nfind it, and a restore that would overwrite the same configuration in place\nis still one somebody may agree to.",
       "type": "string"
     },
+    "crossing": {
+      "description": "That the files of the one service it puts back are of another release than the one that\nis to read them, or that this is not known.",
+      "anyOf": [
+        {
+          "$ref": "RestoreCrossing.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "downgrade": {
       "description": "Whether the archive is old enough that a compatibility warning applies.",
       "type": "boolean"

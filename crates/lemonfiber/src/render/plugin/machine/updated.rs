@@ -6,7 +6,9 @@
 //! — is drawn by the same pieces that draw a removal and an install, so the three verbs
 //! cannot describe the same work in different words.
 
+use lemonfiber_core::model::nobody_watches;
 use lemonfiber_core::plugin::{Placeholding, Reshipping, Restored, Update};
+use lemonfiber_core::update::Change;
 
 use super::super::super::Lines;
 
@@ -21,6 +23,15 @@ pub(super) fn updated(one: &Update) -> Lines {
         if acted { "Stopped:" } else { "Would stop:" },
         one.interrupts.join(", ")
     ));
+    let watched = one.install.would.media_server();
+    if let Some(server) =
+        watched.filter(|server| !acted && one.interrupts.contains(&server.service))
+    {
+        lines.put(format!("    {}", nobody_watches(&server.service)));
+    }
+    if !acted {
+        lines.extend(returning(&one.steps));
+    }
     // Each half is named by its version and then drawn by the piece that draws it for
     // a removal and an install, which carries its own heading in the right tense.
     lines.spaced(format!("    The version it replaces, {}:", one.from));
@@ -68,6 +79,24 @@ pub(super) fn updated(one: &Update) -> Lines {
         one.install.recorded,
         "    ",
     ));
+    if let Some(core) = &one.install.core {
+        lines.extend(crate::render::credentials::reaching::connected(
+            core, "    ",
+        ));
+    }
+    lines
+}
+
+/// What leads back from the update, for each service whose data the new version may migrate.
+fn returning(steps: &[Change]) -> Lines {
+    let mut lines = Lines::default();
+    if steps.is_empty() {
+        return lines;
+    }
+    lines.spaced("    Going back afterwards:");
+    for step in steps {
+        lines.put(format!("      {}: {}", step.service, step.because));
+    }
     lines
 }
 

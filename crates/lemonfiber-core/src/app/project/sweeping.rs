@@ -77,7 +77,12 @@ async fn theirs(ctx: &Ctx) -> (Vec<String>, Vec<String>) {
 /// beside a service declaring egress it places and of a fence it places nowhere; and what
 /// is left of a pass service and of any other service neither declares. A network one of
 /// these runs on is left to it. An engine that will not say holds none this could name.
+///
+/// The container a copy of a service's files that was cut off left goes at once.
 pub(crate) async fn swept(ctx: &Ctx, topology: &Topology) -> Sweep {
+    if !ctx.dry_run {
+        let _ = ctx.seams.trees.swept(&ctx.settings.project).await;
+    }
     let (services, networks) = theirs(ctx).await;
     let held = ctx
         .seams

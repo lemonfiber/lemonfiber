@@ -406,21 +406,6 @@ async fn undoing_a_registration_revokes_it_and_says_which() {
 }
 
 #[tokio::test]
-async fn a_restore_revokes_every_device_key_and_says_why() {
-    let (ctx, _) = a_machine("restored");
-    registered(&ctx, "pixel").await;
-    assert!(super::restored(&ctx, &config(&ctx)).await.is_ok());
-    assert!(kept(&ctx).active("pixel").is_none());
-    assert!(journaled(&ctx).contains(&Kind::DeviceKeyRevoked {
-        name: "pixel".to_owned()
-    }));
-    assert!(crate::app::outbox::load(&ctx)
-        .history()
-        .into_iter()
-        .any(|alert| alert.meaning.contains("backup was restored")));
-}
-
-#[tokio::test]
 async fn a_revoked_device_keys_alert_names_the_keys_it_proved_which_stay() {
     let (ctx, _) = a_machine("proved");
     registered(&ctx, "pixel").await;
@@ -776,3 +761,5 @@ fn what_is_asked_of_the_device_keys_is_debugged_without_a_session() {
 }
 
 mod browsing;
+
+mod restoring;

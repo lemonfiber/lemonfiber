@@ -517,6 +517,20 @@ fn a_device_key_is_named_as_a_key_is() {
 }
 
 #[test]
+fn an_update_of_a_plugin_is_named_as_a_move() {
+    let updated = Change {
+        at: Instant::EPOCH,
+        operation: crate::plugin::owner("komga"),
+        target: "komga".to_owned(),
+        kind: Kind::Updated {
+            previous: "1.2.0".to_owned(),
+            current: "1.3.0".to_owned(),
+        },
+    };
+    assert_eq!(described(&updated), "the move to 1.3.0");
+}
+
+#[test]
 fn a_replaced_pinned_certificate_is_named_as_what_it_replaced() {
     let replaced = Change {
         at: Instant::EPOCH,
@@ -579,5 +593,22 @@ fn a_file_cleaned_out_is_named_by_where_it_was() {
     assert_eq!(
         described(&cleaned),
         "the deletion of /data/film.mkv by library cleanup"
+    );
+}
+
+#[test]
+fn a_service_let_reach_the_core_is_said_by_the_service_and_its_plugin() {
+    assert_eq!(
+        described(&Change {
+            at: Instant::EPOCH,
+            operation: "charts".to_owned(),
+            target: "charts".to_owned(),
+            kind: Kind::Granted {
+                plugin: "charts".to_owned(),
+                grant: crate::plugin::Grant::of_the_core("charts-adapter", "metrics.render"),
+                given: true,
+            },
+        }),
+        "whether charts-adapter of charts may reach lemonfiber"
     );
 }

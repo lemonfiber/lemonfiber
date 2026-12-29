@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use lemonfiber_fixtures::ports::STAMPED;
 
 use super::{
-    area, plan, relocation, restored_areas, Compatibility, Existing, Grounds, Item, Manifest,
-    Member, Pace, Plan, Retention, Scope, SCHEMA,
+    area, plan, rebuilt, relocation, restored_areas, Area, Compatibility, Existing, Grounds, Item,
+    Manifest, Member, Pace, Plan, Retention, Scope, Served, SCHEMA,
 };
 use crate::config::paths::Paths;
 use crate::instant::Instant;
@@ -15,6 +15,14 @@ fn paths() -> Paths {
         Path::new("/home/op/.config"),
         Path::new("/home/op/.local/share"),
     )
+}
+
+/// Each of `areas` by what it is called in an archive, with where it lands.
+fn placed(areas: Vec<Area>) -> Vec<(String, PathBuf)> {
+    areas
+        .into_iter()
+        .map(|area| (area.within, area.target))
+        .collect()
 }
 
 fn whole_stack_plan() -> Plan {
@@ -29,7 +37,10 @@ fn a_whole_stack_capture_takes_config_services_and_the_stack() {
         .iter()
         .map(|item| item.archive_path.as_str())
         .collect();
-    assert_eq!(archived, vec![area::CONFIG, area::SERVICES, area::STACK]);
+    assert_eq!(
+        archived,
+        [area::CONFIG, area::SERVICES, area::MOUNTS, area::STACK]
+    );
     assert!(plan.sensitive, "a whole-stack capture holds credentials");
 }
 
@@ -61,6 +72,7 @@ fn a_whole_stack_capture_reads_from_the_install_layout() {
         vec![
             paths.config_dir().to_path_buf(),
             paths.service_config(),
+            paths.stack().join("mounts"),
             paths.stack(),
         ]
     );
@@ -95,13 +107,25 @@ fn a_single_service_capture_takes_only_that_service() {
         },
         &[],
     );
+    assert!(plan.items.is_empty());
     assert_eq!(
-        plan.items,
-        vec![Item {
-            source: paths.service_config().join("sonarr"),
-            archive_path: format!("{}/sonarr", area::SERVICES),
-            label: "sonarr configuration".to_owned(),
-            left_out: vec![PathBuf::from("MediaCover"), PathBuf::from("logs")],
+        plan.services,
+        [Served {
+            name: "sonarr".to_owned(),
+            directories: vec![
+                Item {
+                    source: paths.service_config().join("sonarr"),
+                    archive_path: format!("{}/sonarr", area::SERVICES),
+                    label: "sonarr configuration".to_owned(),
+                    left_out: vec![PathBuf::from("MediaCover"), PathBuf::from("logs")],
+                },
+                Item {
+                    source: paths.stack().join("mounts/sonarr"),
+                    archive_path: format!("{}/sonarr", area::MOUNTS),
+                    label: "sonarr mounted files".to_owned(),
+                    left_out: Vec::new(),
+                },
+            ],
         }]
     );
     assert!(plan.sensitive, "a service's config holds its API key");
@@ -118,12 +142,10 @@ fn what_a_service_rebuilds_is_left_out_of_the_capture_and_nothing_else_is() {
             .map(|item| item.left_out.clone())
             .unwrap_or_default()
     };
-    let services = left_out(area::SERVICES);
-    assert!(
-        services.contains(&PathBuf::from("jellyfin/cache")),
-        "{services:?}"
+    assert_eq!(
+        rebuilt("jellyfin", &[]),
+        [PathBuf::from("cache"), PathBuf::from("log")]
     );
-    assert_eq!(services.len(), super::REBUILT.len());
     assert_eq!(
         left_out(area::CONFIG),
         [
@@ -134,17 +156,10 @@ fn what_a_service_rebuilds_is_left_out_of_the_capture_and_nothing_else_is() {
     );
     assert_eq!(
         left_out(area::STACK),
-        [PathBuf::from("config")],
-        "the stack is taken without what the services area takes"
+        [PathBuf::from("config"), PathBuf::from("mounts")],
+        "the stack is taken without the services' own directories"
     );
-    let unnamed = plan(
-        &Grounds::carried(&paths()),
-        &Scope::Service {
-            name: "seerr".to_owned(),
-        },
-        &[],
-    );
-    assert!(unnamed.items.iter().all(|item| item.left_out.is_empty()));
+    assert_eq!(rebuilt("seerr", &[]), Vec::<PathBuf>::new());
 }
 
 #[test]
@@ -154,36 +169,25 @@ fn what_a_manifest_says_its_service_rebuilds_is_left_out_beside_the_table() {
         ("sonarr".to_owned(), "logs".to_owned()),
         ("komga".to_owned(), "../elsewhere".to_owned()),
     ];
-    let whole = plan(&Grounds::carried(&paths()), &Scope::WholeStack, &declared);
-    let services = whole
-        .items
-        .iter()
-        .find(|item| item.archive_path == area::SERVICES)
-        .map(|item| item.left_out.clone())
-        .unwrap_or_default();
-    assert!(services.contains(&PathBuf::from("komga/cache/thumbnails")));
-    assert_eq!(services.len(), super::REBUILT.len() + 1, "{services:?}");
-    let one = plan(
-        &Grounds::carried(&paths()),
-        &Scope::Service {
-            name: "komga".to_owned(),
-        },
-        &declared,
+    assert_eq!(
+        rebuilt("komga", &declared),
+        [PathBuf::from("cache/thumbnails")]
     );
-    assert!(one
-        .items
-        .iter()
-        .all(|item| item.left_out == vec![PathBuf::from("cache/thumbnails")]));
+    assert_eq!(
+        rebuilt("sonarr", &declared),
+        [PathBuf::from("MediaCover"), PathBuf::from("logs")]
+    );
 }
 
 #[test]
 fn restore_writes_each_area_back_to_where_the_capture_read_it_and_the_configuration_last() {
     let paths = paths();
-    let places: Vec<(String, PathBuf)> = super::destinations(&Grounds::carried(&paths));
+    let places: Vec<(String, PathBuf)> = placed(super::destinations(&Grounds::carried(&paths)));
     assert_eq!(
         places,
         vec![
             (area::SERVICES.to_owned(), paths.service_config()),
+            (area::MOUNTS.to_owned(), paths.stack().join("mounts")),
             (area::STACK.to_owned(), paths.stack()),
             (area::CONFIG.to_owned(), paths.config_dir().to_path_buf()),
         ]
@@ -215,6 +219,7 @@ fn a_manifest_describes_the_plan_it_was_built_from() {
         vec![
             "lemonfiber configuration",
             "service configuration",
+            "service mounted files",
             "materialised stack"
         ]
     );
@@ -469,12 +474,15 @@ fn a_restore_of_one_service_writes_that_service_alone_of_the_stack_every_area_an
     let areas = |scope: &Scope| -> Vec<String> {
         restored_areas(&Grounds::carried(&paths()), scope)
             .into_iter()
-            .map(|(within, _)| within)
+            .map(|area| area.within)
             .collect()
     };
 
-    assert_eq!(areas(&one), ["services/sonarr"]);
-    assert_eq!(areas(&Scope::WholeStack), ["services", "stack", "config"]);
+    assert_eq!(areas(&one), ["services/sonarr", "mounts/sonarr"]);
+    assert_eq!(
+        areas(&Scope::WholeStack),
+        ["services", "mounts", "stack", "config"]
+    );
     let existing = Scope::Existing {
         project: "media".to_owned(),
         trees: Vec::new(),
@@ -597,7 +605,7 @@ fn two_trees_with_the_same_last_name_do_not_land_on_one_archive_path() {
 fn the_existing_area_is_not_somewhere_a_restore_can_write() {
     let targets = super::destinations(&Grounds::carried(&paths()));
     assert!(
-        !targets.iter().any(|(area, _)| area == area::EXISTING),
+        !targets.iter().any(|one| one.within == area::EXISTING),
         "{targets:?}"
     );
 }

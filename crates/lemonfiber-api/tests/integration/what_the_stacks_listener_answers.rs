@@ -41,6 +41,7 @@ fn a_listener(named: &str, within: Duration) -> axum::Router {
             "schema": 1,
             "written_by": "0.1.0",
             "key": sha256(READING),
+            "of": "grafana",
         });
         let _ = fs::write(dir.join("notify-events.json"), told.to_string());
         let _ = fs::write(dir.join("metrics-renderer.json"), read.to_string());

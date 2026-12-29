@@ -18,6 +18,7 @@ use crate::ports::filesystem::StorageFacts;
 
 use crate::migration::mode::Mode;
 
+use crate::app::dating::taking_over;
 use crate::app::{Ctx, MigrateAction, Outcome};
 
 /// Answer what is already here.
@@ -131,8 +132,11 @@ pub(crate) async fn looked(ctx: &Ctx) -> Looked {
         .map(|(path, _)| path.display().to_string())
         .collect();
 
+    let mut survey = surveyed(&ctx.settings.project, &seen, &images, &ours, &mounted);
+    taking_over::held(ctx, (&seen, &images), &taking_over::asking(), &mut survey).await;
+
     Looked {
-        survey: surveyed(&ctx.settings.project, &seen, &images, &ours, &mounted),
+        survey,
         mounts: paths,
         running: seen,
     }

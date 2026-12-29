@@ -1,7 +1,7 @@
 //! What the project's values are read from beyond the manifest and the register.
 
 use std::collections::BTreeMap;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddrV4};
 use std::path::PathBuf;
 
 use crate::config::storage::Export;
@@ -36,6 +36,9 @@ pub struct Reading<'a> {
     pub egress: Option<&'a str>,
     /// The addresses of the engine's host, as the engine last answered them.
     pub host: &'a [IpAddr],
+    /// The one address and port a container reaches the core's listener at, where a run has
+    /// served it there: what a fence the operator opened to the core lets through.
+    pub core: Option<SocketAddrV4>,
     /// Each network of the project, by declared name, as the engine last answered it.
     pub networks: &'a BTreeMap<String, crate::fence::Answered>,
     /// Whether the engine's containers held the rules a fence installs, as the engine
@@ -74,6 +77,7 @@ impl Reading<'_> {
             fence: None,
             egress: None,
             host: &[],
+            core: None,
             networks: &NO_NETWORKS,
             nftables: false,
             coming: None,

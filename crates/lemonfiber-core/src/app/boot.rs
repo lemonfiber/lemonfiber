@@ -27,7 +27,6 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use crate::condition::Fault;
-use crate::doctor::{Category, Narrowing, Verdict};
 use crate::error::{Problem, Severity};
 use crate::model::{BootOutcome, BootTunnel, LifecycleReport};
 use crate::ports::machine::Power;
@@ -79,8 +78,10 @@ const LOOKS: u32 = 60;
 /// How long it leaves between those.
 const AGAIN: Duration = Duration::from_secs(2);
 
+mod halfway;
 mod kept;
 mod telling;
+mod tunnel;
 
 pub(crate) use kept::booted;
 pub(crate) use telling::reported;
@@ -137,7 +138,13 @@ async fn waited(
         return Ok(nothing_started(ENGINE_NEVER_CAME));
     }
 
-    let outcome = tried(ctx, &forms, tries, between).await;
+    let outcome: Result<_, Box<Problem>> = async {
+        let left = halfway::left(ctx, tries, between).await?;
+        let services = halfway::services(&left);
+        let started = tried(ctx, (&forms, &services), tries, between).await?;
+        Ok((started, halfway::said(&left)))
+    }
+    .await;
     kept::acted(ctx).await;
     match outcome {
         Err(problem) => {
@@ -146,7 +153,7 @@ async fn waited(
             kept::verified(ctx, BootOutcome::Failed, None, BootTunnel::NotChecked, said).await;
             Err(problem)
         }
-        Ok(outcome) if !came_up(&outcome) && !outcome.installing.is_empty() => {
+        Ok((outcome, None)) if !came_up(&outcome) && !outcome.installing.is_empty() => {
             let said = waits(&outcome);
             raised(ctx, &said, NOTHING_CAME_BACK);
             let waiting = BootOutcome::WaitingForInstall;
@@ -154,14 +161,15 @@ async fn waited(
             kept::verified(ctx, waiting, Some(&outcome), tunnel, Some(&said)).await;
             Ok(outcome)
         }
-        Ok(outcome) if !came_up(&outcome) => {
-            raised(ctx, COMPOSE_REFUSED, NOTHING_CAME_BACK);
+        Ok((outcome, left)) if !came_up(&outcome) => {
+            let said = left.unwrap_or_else(|| COMPOSE_REFUSED.to_owned());
+            raised(ctx, &said, NOTHING_CAME_BACK);
             let (failed, tunnel) = (BootOutcome::Failed, BootTunnel::NotChecked);
-            kept::verified(ctx, failed, Some(&outcome), tunnel, Some(COMPOSE_REFUSED)).await;
+            kept::verified(ctx, failed, Some(&outcome), tunnel, Some(&said)).await;
             Ok(outcome)
         }
-        Ok(outcome) => {
-            confirmed(ctx, &outcome).await;
+        Ok((outcome, left)) => {
+            confirmed(ctx, &outcome, left).await;
             Ok(kept_apart(outcome))
         }
     }
@@ -255,28 +263,23 @@ async fn reachable(ctx: &Ctx, looks: u32, again: Duration) -> bool {
 /// The ordinary start, run again rather than a start with a retry built into it: what
 /// fails at a login fails for reasons that clear on their own — an address that has
 /// not arrived, a mount still coming up — and what does not clear on its own fails
-/// the same way five times and is reported.
+/// the same way five times and is reported. Each service `halfway` in an update that was cut
+/// off is left out.
 async fn tried(
     ctx: &Ctx,
-    forms: &[String],
+    (forms, halfway): (&[String], &[String]),
     tries: u32,
     between: Duration,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    let waiting = super::engine::without_waiting(ctx, forms).await?;
-    if let Some((started, offline)) = &waiting {
-        if started.is_empty() {
-            let mut report = nothing_started(&format!(
-                "{} waits for its install from this build",
-                super::engine::plugins_of(offline)
-            ));
-            report.installing.clone_from(&offline.installs);
-            report.offer.clone_from(&offline.offer);
-            return Ok(report);
-        }
+    let rest = super::engine::without_waiting(ctx, forms, halfway).await?;
+    let (started, offline) = rest.unzip();
+    let offline = offline.flatten();
+    if started.as_ref().is_some_and(Vec::is_empty) {
+        let mut report = nothing_started(&all_waits(offline.as_ref(), halfway));
+        offering(&mut report, offline);
+        return Ok(report);
     }
-    let action = waiting
-        .as_ref()
-        .map_or(Action::Up, |(started, _)| Action::Start(started.clone()));
+    let action = started.map_or(Action::Up, Action::Start);
     let mut outcome = super::engine::booted(ctx, forms, &action).await;
     for attempt in 1..tries {
         if outcome.as_ref().is_ok_and(came_up) {
@@ -298,12 +301,32 @@ async fn tried(
             });
     }
     outcome.map(|mut report| {
-        if let Some((_, offline)) = waiting {
-            report.installing = offline.installs;
-            report.offer = offline.offer;
-        }
+        offering(&mut report, offline);
         report
     })
+}
+
+/// Why a start whose forms hold nothing but what waits started nothing: each part of
+/// `offline` waiting for its install, and each service `halfway` in an update.
+fn all_waits(offline: Option<&super::engine::Offline>, halfway: &[String]) -> String {
+    let installs = offline.map(|offline| {
+        let plugins = super::engine::plugins_of(offline);
+        format!("{plugins} waits for its install from this build")
+    });
+    let updates = (!halfway.is_empty()).then(|| {
+        let services = halfway.join(", ");
+        format!("an update that was cut off holds back {services}")
+    });
+    let said: Vec<String> = updates.into_iter().chain(installs).collect();
+    said.join("; ")
+}
+
+/// Put the installs that wait on `report`, where any does.
+fn offering(report: &mut LifecycleReport, offline: Option<super::engine::Offline>) {
+    if let Some(offline) = offline {
+        report.installing = offline.installs;
+        report.offer = offline.offer;
+    }
 }
 
 /// Whether an attempt brought the stack up.
@@ -320,20 +343,25 @@ fn came_up(report: &LifecycleReport) -> bool {
 /// now. Everything it asks is a check that already existed and that nothing asked
 /// after a restart.
 ///
-/// A part left waiting for its install is said where nothing more pressing is.
-async fn confirmed(ctx: &Ctx, report: &LifecycleReport) {
-    let (outcome, tunnel, said) = match tunnel(ctx).await {
-        BootTunnel::NotEstablished { said } => {
+/// What an update cut off `left` out of the start is said where nothing more pressing is, and
+/// a part left waiting for its install after it.
+async fn confirmed(ctx: &Ctx, report: &LifecycleReport, left: Option<String>) {
+    let (outcome, tunnel, said) = match (tunnel::found(ctx).await, left) {
+        (BootTunnel::NotEstablished { said }, _) => {
             raised(ctx, &said, TUNNEL_UNPROVEN);
             let tunnel = BootTunnel::NotEstablished { said: said.clone() };
             (BootOutcome::Failed, tunnel, Some(said))
         }
-        tunnel if !report.installing.is_empty() => {
+        (tunnel, Some(said)) => {
+            raised(ctx, &said, halfway::COSTS);
+            (BootOutcome::Failed, tunnel, Some(said))
+        }
+        (tunnel, None) if !report.installing.is_empty() => {
             let said = waits(report);
             raised(ctx, &said, WAITING_COSTS);
             (BootOutcome::WaitingForInstall, tunnel, Some(said))
         }
-        tunnel => {
+        (tunnel, None) => {
             observed(ctx, None);
             (BootOutcome::Passed, tunnel, None)
         }
@@ -355,7 +383,7 @@ fn waits(report: &LifecycleReport) -> String {
         if report.offer.is_some() {
             "offers the install"
         } else {
-            "says why it could not be read"
+            "says why no start installed it"
         }
     )
 }
@@ -364,46 +392,6 @@ fn waits(report: &LifecycleReport) -> String {
 const WAITING_COSTS: &str =
     "the rest of the stack is back, and what the waiting part fills stays unfilled until the \
      install is agreed to";
-
-/// What the trust checks found of the tunnel after the stack came back.
-///
-/// Narrowed to the tunnel, because that is the part of a restart that does not look
-/// after itself: containers come back under their own restart policies, and a tunnel
-/// comes back with a new address and, commonly, a different forwarded port. An
-/// unreadable stack leaves this unchecked rather than wrong — a diagnosis that could
-/// not run has established nothing, and reporting that as a failed boot would be the
-/// comfortable falsehood — and held needs a check of it that passed.
-async fn tunnel(ctx: &Ctx) -> BootTunnel {
-    super::engine::diagnose(ctx, &Narrowing::Category(Category::Vpn), false)
-        .await
-        .map_or(BootTunnel::NotChecked, |report| found(&report.findings))
-}
-
-/// What `findings` of the tunnel come to: not established where one failed or warned,
-/// held where one passed, and otherwise not checked.
-fn found(findings: &[crate::doctor::Finding]) -> BootTunnel {
-    let named: Vec<&str> = findings
-        .iter()
-        .filter(|finding| matches!(finding.verdict, Verdict::Fail(_) | Verdict::Warn(_)))
-        .map(|finding| finding.check.as_str())
-        .collect();
-    if !named.is_empty() {
-        return BootTunnel::NotEstablished {
-            said: format!(
-                "the stack came back and its tunnel did not: {}",
-                named.join(", ")
-            ),
-        };
-    }
-    if findings
-        .iter()
-        .any(|finding| matches!(finding.verdict, Verdict::Pass { .. }))
-    {
-        BootTunnel::Held
-    } else {
-        BootTunnel::NotChecked
-    }
-}
 
 /// Record that this boot did not come back, with the reason and what it costs.
 ///

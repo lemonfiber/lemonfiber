@@ -2,9 +2,9 @@
   "fields": {
     "made": {
       "type": [
-        "ref:Instant"
+        "anyOf(null,ref:Instant)"
       ],
-      "required": true
+      "required": false
     },
     "name": {
       "type": [

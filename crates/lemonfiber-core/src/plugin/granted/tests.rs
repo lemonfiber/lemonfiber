@@ -89,3 +89,52 @@ fn a_grant_is_written_with_its_owner_and_of_only_where_a_service_owns_it() {
         assert!(serde_json::from_value::<Grant>(disagreeing).is_err());
     }
 }
+
+/// **A grant letting a service reach the core names that service, and is written and read as
+/// the core's.** One naming no service, one naming whose it is and one of another credential
+/// are each refused, and never read as somebody else's.
+#[test]
+fn a_grant_of_the_core_names_the_one_service_it_lets_through() {
+    let grant = Grant::of_the_core("charts-adapter", "metrics.render");
+    let written = serde_json::to_value(&grant).unwrap_or_default();
+
+    assert_eq!(
+        written,
+        serde_json::json!({
+            "credential": "core",
+            "owner": "core",
+            "for": "metrics.render",
+            "asks": "charts-adapter"
+        })
+    );
+    assert_eq!(
+        serde_json::from_value::<Grant>(written).ok(),
+        Some(grant.clone())
+    );
+    assert_eq!(grant.reaching(), Some("charts-adapter"));
+    assert_eq!(grant.approval("charts"), "core@charts");
+    for refused in [
+        serde_json::json!({ "credential": "core", "owner": "core", "for": "metrics.render" }),
+        serde_json::json!({ "credential": "core", "owner": "core", "of": "charts", "for": "metrics.render", "asks": "charts" }),
+        serde_json::json!({ "credential": "USENET_PASS", "owner": "core", "for": "metrics.render", "asks": "charts" }),
+    ] {
+        assert!(serde_json::from_value::<Grant>(refused).is_err());
+    }
+    let named_core = Grant {
+        owner: super::Owner::Operator,
+        ..grant
+    };
+    assert_eq!(named_core.reaching(), None);
+}
+
+/// The bundle refuses the services this build asks the operator to let through: the two lists
+/// of what reaches the core are one.
+#[test]
+fn what_the_bundle_holds_to_reach_the_core_is_what_this_build_does() {
+    use lemonfiber_contract::capabilities::metrics::render;
+    let ours: Vec<(&str, u32)> = crate::notify::events::TOLD_OVER
+        .into_iter()
+        .chain([(render::CAPABILITY, render::MAJOR)])
+        .collect();
+    assert_eq!(lemonfiber_bundle::REACHING_THE_CORE.to_vec(), ours);
+}

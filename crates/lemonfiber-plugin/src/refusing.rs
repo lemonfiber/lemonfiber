@@ -34,6 +34,7 @@ mod bundled;
 pub mod carried;
 mod choosing;
 mod colliding;
+mod dating;
 mod discovering;
 mod earlier;
 mod egress;
@@ -211,6 +212,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         }
         pinned(service, found);
         building::built(service, found);
+        dating::dated(service, found);
         filing(service, found);
         estimated(service, found);
         contained(manifest, service, found);
@@ -232,6 +234,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         joining::joined(manifest, service, found);
         beside::beside(manifest, service, found);
         accounts::kept(manifest, service, found);
+        accounts::elsewhere(service, found);
         picturing::shown(manifest, service, found);
         replacing::replaced(manifest, service, found);
         minting::handed(manifest, service, found);

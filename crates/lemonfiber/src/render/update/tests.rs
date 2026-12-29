@@ -27,7 +27,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         in_flight: Vec::new(),
         interrupted: Vec::new(),
         interrupts: Vec::new(),
-        proxy: None,
+        missed: lemonfiber_core::update::run::Missed::default(),
         backs_up: false,
         confirmed,
         backup: confirmed.then(|| "/tmp/one.tar.gz".to_owned()),
@@ -44,6 +44,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         moves: Vec::new(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        barring: lemonfiber_core::update::run::Barring::default(),
         pulled_into: None,
         first: lemonfiber_core::model::FirstStart::default(),
     }
@@ -200,6 +201,7 @@ fn a_move_in_place_is_shown_on_every_pin_and_asked_without_the_command() {
         withdrawn: None,
         changes: Vec::new(),
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
     }];
 
@@ -273,6 +275,7 @@ fn a_plugin_that_is_behind_is_never_shown_as_up_to_date() {
         withdrawn: None,
         changes: Vec::new(),
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: vec!["render@seerr".to_owned()],
     }];
 
@@ -308,6 +311,7 @@ fn a_service_stopped_again_after_the_update_is_said_with_what_starts_it() {
         withdrawn: None,
         changes: Vec::new(),
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
     }];
     run.left_stopped = vec!["sonarr".to_owned(), "seerr".to_owned()];
@@ -338,10 +342,19 @@ fn what_an_update_stops_is_named_before_it_is_agreed_to() {
     assert!(said.contains("caddy, sonarr"), "{said}");
     assert!(!said.contains("nothing answers"), "{said}");
 
-    read.proxy = Some("caddy".to_owned());
+    assert!(!said.contains("Nobody can watch"), "{said}");
+
+    read.missed = lemonfiber_core::update::run::Missed {
+        proxy: Some("caddy".to_owned()),
+        watching: Some("jellyfin".to_owned()),
+    };
     let said = asking(&read).text();
     assert!(
         said.contains("While caddy is stopped, nothing answers at the names your household opens."),
+        "{said}"
+    );
+    assert!(
+        said.contains("Nobody can watch while jellyfin is stopped: a minute or two"),
         "{said}"
     );
 

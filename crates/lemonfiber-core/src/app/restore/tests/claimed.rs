@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::super::{run, Consent, Kept};
-use crate::app::fixtures::{ctx_at, keeping, FakeArchive, CURRENT};
+use crate::app::fixtures::{ctx_at, keeping_apart, FakeArchive, CURRENT};
 use crate::app::Ctx;
 use crate::archive::Fault;
 use crate::backup::SCHEMA;
@@ -37,7 +37,7 @@ fn recorded(name: &str, vault: &Arc<FakeArchive>) -> Ctx {
         baseline.record(service, UNDER, "100", ctx.stamp());
     }
     crate::seed::run::save_baseline(&ctx, &baseline);
-    keeping(ctx, vault)
+    keeping_apart(ctx, vault)
 }
 
 /// What the baseline at `ctx` records of who holds each of the two services.
@@ -70,7 +70,10 @@ async fn a_restore_of_one_service_forgets_that_lemonfiber_holds_it_before_unpack
     assert_eq!(held(&ctx), [None, Some("ours".to_owned())]);
     let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
     assert_eq!(baseline.expected(SERVICE, UNDER), None);
-    assert_eq!(vault.aims(), [[format!("services/{SERVICE}")]]);
+    assert_eq!(
+        vault.aims(),
+        [[format!("services/{SERVICE}"), format!("mounts/{SERVICE}")]]
+    );
 }
 
 #[tokio::test]
@@ -86,9 +89,9 @@ async fn a_restore_of_the_whole_stack_forgets_who_holds_every_part_before_unpack
         whole.aims(),
         [[
             "services",
+            "mounts",
             "stack/compose.generated.yml",
             "stack/.env",
-            "stack/mounts",
             "config",
         ]]
     );
@@ -201,16 +204,15 @@ fn kept_bytes(ctx: &Ctx) -> Option<Vec<u8>> {
 }
 
 #[tokio::test]
-async fn a_commit_that_fails_before_it_moves_anything_puts_the_record_back_as_it_was() {
-    let failing = || Err(Fault::new("data/config: permission denied").while_writing());
+async fn a_copy_that_cannot_take_its_place_puts_the_record_back_as_it_was() {
     let vault = Arc::new(FakeArchive {
-        commit: failing(),
+        unplaced: true,
         ..FakeArchive::of_service(SERVICE)
     });
     let ctx = recorded("restore-claimed-uncommitted", &vault);
     let before = kept_bytes(&ctx);
     let keyed = Arc::new(FakeArchive {
-        commit: failing(),
+        unplaced: true,
         ..FakeArchive::holding(CURRENT, SCHEMA)
     });
     let (keys, device_keys) =
@@ -225,27 +227,6 @@ async fn a_commit_that_fails_before_it_moves_anything_puts_the_record_back_as_it
     let keyed_code = keyed_restoration.err().map(|problem| problem.code);
     assert_eq!(keyed_code, Some(CONFIG_NOT_WRITTEN));
     assert!(super::pixel_stands(&device_keys));
-}
-
-#[tokio::test]
-async fn a_commit_that_fails_before_it_moves_anything_where_the_record_cannot_be_put_back_says_so()
-{
-    let unblocked = Arc::new(FakeArchive::of_service(SERVICE));
-    let ctx = recorded("restore-claimed-unputback", &unblocked);
-    let Some(baseline) = crate::app::targets::beside_env(&ctx, crate::config::paths::BASELINE)
-    else {
-        unreachable!("the context keeps its environment file somewhere")
-    };
-    let vault = Arc::new(FakeArchive {
-        commit: Err(Fault::new("data/config: permission denied").while_writing()),
-        blocking: Some(baseline),
-        ..FakeArchive::of_service(SERVICE)
-    });
-    let ctx = keeping(ctx, &vault);
-
-    let restoration = restored(&ctx).await;
-
-    assert_eq!(restoration, Err(CLAIM_UNFORGOTTEN));
 }
 
 #[tokio::test]
@@ -287,7 +268,7 @@ async fn an_archive_refused_before_anything_is_moved_keeps_every_record_and_devi
 }
 
 #[tokio::test]
-async fn a_restore_whose_record_became_unreadable_once_staged_is_refused_and_unpacks_nothing() {
+async fn a_restore_whose_record_became_unreadable_once_staged_is_refused() {
     let unspoiled = Arc::new(FakeArchive::of_service(SERVICE));
     let ctx = recorded("restore-claimed-spoiled", &unspoiled);
     let Some(baseline) = crate::app::targets::beside_env(&ctx, crate::config::paths::BASELINE)
@@ -298,12 +279,11 @@ async fn a_restore_whose_record_became_unreadable_once_staged_is_refused_and_unp
         spoiling: Some(baseline),
         ..FakeArchive::of_service(SERVICE)
     });
-    let ctx = keeping(ctx, &vault);
+    let ctx = keeping_apart(ctx, &vault);
 
     let restoration = restored(&ctx).await;
 
     assert_eq!(restoration, Err(CLAIM_UNFORGOTTEN));
-    assert!(vault.extractions().is_empty());
 }
 
 #[tokio::test]
@@ -365,7 +345,7 @@ mod unwritable {
     use crate::test_support::Unwritable;
 
     #[tokio::test]
-    async fn a_restore_that_cannot_forget_who_holds_the_service_is_refused_and_unpacks_nothing() {
+    async fn a_restore_that_cannot_forget_who_holds_the_service_is_refused() {
         let vault = Arc::new(FakeArchive::of_service(SERVICE));
         let locks = Arc::new(lemonfiber_fixtures::remembering::Remembering::default());
         let ctx = recorded("restore-claimed-unwritable", &vault)
@@ -378,6 +358,5 @@ mod unwritable {
 
         drop(unwritable);
         assert_eq!(restoration, Err(CLAIM_UNFORGOTTEN));
-        assert!(vault.extractions().is_empty(), "nothing was unpacked");
     }
 }

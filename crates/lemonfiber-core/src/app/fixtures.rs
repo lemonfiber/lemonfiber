@@ -10,11 +10,15 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use lemonfiber_fixtures::ports::STAMPED;
 
-use crate::archive::{Archive, Archiving, Fault, Found, Reader, Space};
-use crate::backup::{self, Existing, Grounds, Item, Manifest, Scope, SCHEMA};
+use crate::archive::{Archive, Archiving, Beside, Fault, Found, Reader, Space};
+use crate::backup::{self, Area, Existing, Grounds, Item, Manifest, Scope, SCHEMA};
 use crate::config::paths::Paths;
+use crate::held::switching::Place;
+use crate::held::Opening;
 use crate::instant::Instant;
 use crate::test_support::a_context;
+
+mod carried;
 
 /// More room than any writer asks to keep free, so a test that is not about room does not
 /// have to know what the writer it drives keeps in reserve.
@@ -55,15 +59,60 @@ pub(crate) struct FakeArchive {
     /// A file made unreadable as a baseline once the archive is staged, before what runs
     /// then.
     pub(crate) spoiling: Option<PathBuf>,
-    /// What a commit fails with once the archive is staged and what runs before it has
-    /// run, before anything is moved.
-    pub(crate) commit: Result<(), Fault>,
-    /// A file made a directory once what runs before the commit has run, so nothing can
-    /// be written there.
-    pub(crate) blocking: Option<PathBuf>,
+    /// Whether what it stages cannot take its place.
+    pub(crate) unplaced: bool,
+    /// Whether an archive is a directory whose services' files are put back.
+    pub(crate) carrying: bool,
+    /// The settings it holds, where it holds any.
+    pub(crate) settings: Option<Held>,
+    /// The file of keys it holds, where it holds one.
+    pub(crate) keys: Option<String>,
+}
+
+/// The settings an archive holds.
+pub(crate) enum Held {
+    /// A file of this text.
+    Text(String),
+    /// Something in place of the file, so they cannot be written.
+    Unwritable,
 }
 
 impl FakeArchive {
+    /// What an unpacking of `src` into `areas` leaves beside them.
+    fn set_beside(&self, src: &Path, areas: &[Area]) -> Result<Beside, Fault> {
+        self.extract.clone()?;
+        if let Some(spoiled) = &self.spoiling {
+            let _ = std::fs::write(spoiled, "not a baseline");
+        }
+        self.reached(src, areas.iter().map(|area| area.within.clone()).collect());
+        let mut beside = Beside::default();
+        if self.carrying {
+            beside.served = carried::served(src);
+        }
+        if self.unplaced {
+            let nowhere = PathBuf::from("/lemonfiber/no/such/place");
+            beside.places.push(Place::new(nowhere, false));
+        }
+        let ours = areas.iter().find(|area| area.within == "config");
+        if let (Some(settings), Some(area)) = (&self.settings, ours) {
+            let place = Place::merged(area.target.clone());
+            let at = place.staged().join(".env");
+            let _ = std::fs::create_dir_all(place.staged());
+            let _ = match settings {
+                Held::Text(text) => std::fs::write(at, text),
+                Held::Unwritable => std::fs::create_dir(at),
+            };
+            beside.places.push(place);
+        }
+        if let (Some(keys), Some(area)) = (&self.keys, ours) {
+            let place = Place::merged(area.target.clone());
+            let _ = std::fs::create_dir_all(place.staged());
+            let _ = std::fs::write(place.staged().join(crate::keys::FILE), keys);
+            beside.places.push(place);
+        }
+        Ok(beside)
+    }
+
     /// An archive with ample room where every operation succeeds and no older backups
     /// exist to prune, holding a whole-stack manifest this build can restore.
     pub(crate) fn roomy() -> Self {
@@ -85,8 +134,18 @@ impl FakeArchive {
             extracted: Mutex::new(Vec::new()),
             aimed: Mutex::new(Vec::new()),
             spoiling: None,
-            commit: Ok(()),
-            blocking: None,
+            unplaced: false,
+            settings: None,
+            keys: None,
+            carrying: false,
+        }
+    }
+
+    /// The same archive, putting back the files of the directory it is asked to unpack.
+    pub(crate) fn carrying() -> Self {
+        Self {
+            carrying: true,
+            ..Self::roomy()
         }
     }
 
@@ -153,6 +212,16 @@ impl FakeArchive {
         self.removed.lock().map(|r| r.clone()).unwrap_or_default()
     }
 
+    /// Note that `src` was unpacked into areas whose entries lie under `within`.
+    fn reached(&self, src: &Path, within: Vec<String>) {
+        if let Ok(mut extracted) = self.extracted.lock() {
+            extracted.push(src.to_path_buf());
+        }
+        if let Ok(mut aimed) = self.aimed.lock() {
+            aimed.push(within);
+        }
+    }
+
     /// Both writers record the same way and answer the same script: what a test asks of
     /// this fake is where it was told to write, never which of the two ports asked.
     fn record(&self, dest: &Path) -> Result<(), Fault> {
@@ -197,7 +266,7 @@ impl Archive for FakeArchive {
         &self,
         dest: &Path,
         _manifest: &Manifest,
-        _items: &[Item],
+        _contents: crate::archive::Contents,
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<(), Fault> {
         self.record(dest)
@@ -218,52 +287,35 @@ impl Reader for FakeArchive {
     async fn read_manifest(&self, _src: &Path) -> Result<Manifest, Fault> {
         self.manifest.clone()
     }
-    async fn extract(
+    async fn staged(
         &self,
         src: &Path,
-        targets: &[(String, PathBuf)],
+        areas: &[Area],
+        _time: u64,
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
-    ) -> Result<(), Fault> {
-        unpacked(self, src, targets, Box::new(|| Ok(())))
+    ) -> Result<Beside, Fault> {
+        self.set_beside(src, areas)
     }
 
-    async fn extract_when(
-        &self,
-        src: &Path,
-        targets: &[(String, PathBuf)],
-        _meter: std::sync::Arc<dyn crate::copying::Meter>,
-        ready: crate::archive::Ready,
-    ) -> Result<(), Fault> {
-        unpacked(self, src, targets, ready)
+    fn opening(&self, src: &Path) -> Opening {
+        carried::opening(src)
     }
 }
 
-/// What `archive` comes to unpacking `src` into `targets`, running `ready` once it has
-/// staged: a fault it raises before anything is moved comes before `ready`, and one it
-/// raises committing, after.
-fn unpacked(
-    archive: &FakeArchive,
-    src: &Path,
-    targets: &[(String, PathBuf)],
-    ready: crate::archive::Ready,
-) -> Result<(), Fault> {
-    if archive
-        .extract
-        .as_ref()
-        .is_err_and(|fault| !fault.committed)
-    {
-        return archive.extract.clone();
-    }
-    if let Some(spoiled) = &archive.spoiling {
-        let _ = std::fs::write(spoiled, "not a baseline");
-    }
-    ready()?;
-    if let Some(blocked) = &archive.blocking {
-        let _ = std::fs::remove_file(blocked);
-        let _ = std::fs::create_dir_all(blocked);
-    }
-    archive.commit.clone()?;
-    extract(archive, src, targets)
+/// A context that keeps its archives in a layout of its own on a real disk, through `vault`:
+/// what a restore needs, which writes the record of how far it came there.
+pub(crate) fn keeping_apart(ctx: crate::app::Ctx, vault: &Arc<FakeArchive>) -> crate::app::Ctx {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let next = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let layout = lemonfiber_fixtures::scratch::Scratch::new(&format!("archives-apart-{next}"));
+    let paths = Paths::rooted(&layout.path().join("cfg"), &layout.path().join("data"));
+    crate::test_support::Holds::holding(
+        ctx.with_archives(Archiving {
+            paths,
+            vault: Arc::clone(vault) as Arc<dyn crate::archive::Vault>,
+        }),
+        layout,
+    )
 }
 
 /// A context that keeps its archives in the shared layout, through `vault`.
@@ -311,18 +363,6 @@ fn remove(archive: &FakeArchive, _dir: &Path, name: &str) -> Result<(), Fault> {
         removed.push(name.to_owned());
     }
     archive.remove.clone()
-}
-
-fn extract(archive: &FakeArchive, src: &Path, targets: &[(String, PathBuf)]) -> Result<(), Fault> {
-    let _ = archive
-        .extracted
-        .lock()
-        .map(|mut extracted| extracted.push(src.to_path_buf()));
-    let _ = archive
-        .aimed
-        .lock()
-        .map(|mut aimed| aimed.push(targets.iter().map(|(within, _)| within.clone()).collect()));
-    archive.extract.clone()
 }
 
 /// The archives this fixture keeps: its paths, held by `vault`.

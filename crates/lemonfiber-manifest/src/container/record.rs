@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Certificate, Metrics, Mount, Network, Posture, Publish, Rehearsal, UserMode, Value};
+use super::{
+    Certificate, Data, Metrics, Mount, Network, Posture, Publish, Rehearsal, UserMode, Value,
+};
 
 /// The container fields an install record keeps for a service, beyond those every
 /// record already holds.
@@ -41,6 +43,10 @@ pub struct Fields {
     /// holds it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accounts_in: Vec<String>,
+    /// The host outside the stack that holds the accounts it answers for, where its plugin's
+    /// own data does not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accounts_at: Option<String>,
     /// Where inside its container the pictures its page shows are mounted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pictures: Option<String>,
@@ -87,6 +93,9 @@ pub struct Fields {
     /// The exporter it is scraped through, where it declares one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metrics: Option<Metrics>,
+    /// What it asks of data that is already there, where it declares it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<Data>,
 }
 
 impl Fields {

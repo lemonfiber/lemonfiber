@@ -441,6 +441,7 @@ fn the_format_has_no_field_for_code_for_reach_or_for_content_nobody_can_read() {
 #[test]
 fn a_plugins_service_declares_exactly_the_fields_the_contract_permits() {
     const PERMITTED: &[&str] = &[
+        "accounts_at",
         "accounts_in",
         "args",
         "asks_for",
@@ -452,6 +453,7 @@ fn a_plugins_service_declares_exactly_the_fields_the_contract_permits() {
         "container_hostname",
         "contract",
         "criticality",
+        "data",
         "data_ro",
         "digest",
         "discovery",

@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "reaching": {
+      "type": [
+        "array[ref:PluginReaching]"
+      ],
+      "required": false
+    },
     "taking": {
       "type": [
         "array[ref:PluginTaking]"

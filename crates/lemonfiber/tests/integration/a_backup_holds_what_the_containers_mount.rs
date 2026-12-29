@@ -4,137 +4,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use lemonfiber::archive::Tar;
-use lemonfiber::carried::STACK;
-use lemonfiber_core::app::restore::{self, Consent, Kept};
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Removing};
-use lemonfiber_core::archive::Archiving;
-use lemonfiber_core::backup::run::{backup, Report};
+use lemonfiber_core::app::{dispatch, Command, Outcome, Removing};
+use lemonfiber_core::backup::run::backup;
 use lemonfiber_core::config::paths::Paths;
-use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
-use lemonfiber_core::stack::Source;
 use lemonfiber_core::stored;
 use lemonfiber_core::uninstall::{Removal, Tier, Uninstall};
-use lemonfiber_fixtures::ports::Stopped;
-use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Reporting;
 
-/// A machine whose stack is stopped, and the directory its project runs from.
-pub(super) struct Machine {
-    pub(super) ctx: Ctx,
-    project: PathBuf,
-    pub(super) scratch: Scratch,
-}
-
-/// Write `text` at `path`, making each directory above it.
-pub(super) fn write(path: &Path, text: &str) {
-    let _ = path.parent().map(std::fs::create_dir_all);
-    assert!(std::fs::write(path, text).is_ok(), "{}", path.display());
-}
-
-impl Machine {
-    /// Over the stack this build carries, or over one of the operator's own where `own`.
-    pub(super) fn laid_out(name: &str, own: bool) -> Self {
-        Self::over(Scratch::named(name), own, 0)
-    }
-
-    /// Set up again where this one was, `seconds` later.
-    fn anew(self, seconds: u64) -> Self {
-        Self::over(self.scratch, false, seconds)
-    }
-
-    /// Laid out beneath `scratch`, `seconds` into the day.
-    fn over(scratch: Scratch, own: bool, seconds: u64) -> Self {
-        let paths = Paths::rooted(&scratch.path().join("cfg"), &scratch.path().join("share"));
-        let materialised = scratch.path().join("share/lemonfiber/stack");
-        let (source, project) = if own {
-            let directory = scratch.path().join("their-stack");
-            lemonfiber_fixtures::stack::manifest_into(&directory);
-            write(&directory.join("theirs.txt"), "as they keep it");
-            let kept = Box::leak(directory.clone().into_boxed_path());
-            (Source::External(kept), directory)
-        } else {
-            (Source::Embedded(&STACK), materialised.clone())
-        };
-        write(&scratch.path().join("cfg/lemonfiber/.env"), "PUID=1000\n");
-        write(&project.join("compose.generated.yml"), "services: {}\n");
-        write(&project.join("mounts/caddy/site/Caddyfile"), "respond ok");
-        for service in ["sonarr", "radarr"] {
-            let config = project.join("config").join(service);
-            write(&config.join("config.xml"), service);
-            write(&config.join("MediaCover/1/poster.jpg"), "a picture");
-        }
-        let ctx = lemonfiber_testing::a_context()
-            .engine(Arc::new(Reporting::holding(
-                &["sonarr"],
-                Lifecycle::Exited,
-                Health::None,
-            )))
-            .over(source)
-            .clock(Stopped::into_today(seconds))
-            .settings(Settings {
-                env_file: Some(paths.env_file()),
-                stack_dir: Some(materialised),
-                ..Settings::default()
-            })
-            .build()
-            .with_archives(Archiving {
-                paths,
-                vault: Arc::new(Tar),
-            });
-        Self {
-            ctx,
-            project,
-            scratch,
-        }
-    }
-
-    /// What the file at `path` beneath the project holds, where it is there.
-    fn read(&self, path: &str) -> Option<String> {
-        std::fs::read_to_string(self.project.join(path)).ok()
-    }
-
-    /// The archive a backup of `service` wrote, or of everything where none is named.
-    async fn taken(&self, service: Option<&str>) -> Report {
-        match backup(&self.ctx, service.map(str::to_owned)).await {
-            Ok(report) => report,
-            Err(problem) => unreachable!("the backup was refused: {problem:?}"),
-        }
-    }
-
-    /// Put `archive` back, agreed to.
-    async fn put_back(&self, archive: &Path) {
-        let restored = restore::run(
-            &self.ctx,
-            &Kept::At(archive.to_path_buf()),
-            false,
-            &Consent::Standing,
-        )
-        .await;
-        assert!(
-            restored.is_ok_and(|said| said.done.is_some()),
-            "nothing was put back"
-        );
-    }
-}
-
-/// The name of every file inside the archive at `path`.
-fn files(path: &Path) -> Vec<String> {
-    let Ok(file) = std::fs::File::open(path) else {
-        unreachable!("the backup wrote an archive")
-    };
-    let mut names: Vec<String> = tar::Archive::new(flate2::read::GzDecoder::new(file))
-        .entries()
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|entry| entry.header().entry_type().is_file())
-        .filter_map(|entry| entry.path().ok().map(|path| path.display().to_string()))
-        .collect();
-    names.sort();
-    names
-}
+use crate::laid_out::{files, write, Machine};
 
 #[tokio::test]
 async fn a_backup_of_one_service_holds_its_files_and_a_restore_puts_them_where_it_is_mounted() {
@@ -182,10 +60,10 @@ async fn a_backup_of_everything_holds_each_file_once_without_what_is_rebuilt_and
             [
                 "config/.env",
                 "manifest.json",
+                "mounts/caddy/site/Caddyfile",
                 "services/radarr/config.xml",
                 "services/sonarr/config.xml",
                 "stack/compose.generated.yml",
-                "stack/mounts/caddy/site/Caddyfile",
             ],
             "{name}"
         );
@@ -200,8 +78,10 @@ async fn a_backup_of_everything_holds_each_file_once_without_what_is_rebuilt_and
         for path in kept.iter().chain(&["theirs.txt"]) {
             write(&machine.project.join(path), "changed since");
         }
-        machine.put_back(&report.path).await;
+        let done = machine.put_back(&report.path).await;
 
+        let goes_on: Vec<&str> = done.outdated.iter().map(|one| one.name.as_str()).collect();
+        assert_eq!(goes_on, ["ui"], "{name}");
         assert_eq!(kept.map(|path| machine.read(path)), before, "{name}");
         assert_eq!(
             machine.read("theirs.txt").as_deref(),
@@ -214,6 +94,57 @@ async fn a_backup_of_everything_holds_each_file_once_without_what_is_rebuilt_and
                 .ok(),
             Some(2 + usize::from(own)),
             "{name}"
+        );
+    }
+}
+
+/// On a machine that has neither lemonfiber's configuration nor the project yet, a backup of
+/// everything goes back whole.
+#[tokio::test]
+async fn a_backup_of_everything_goes_back_where_nothing_was_set_up() {
+    let machine = Machine::laid_out("onto-nothing", false);
+    let report = machine.taken(None).await;
+    let configuration = machine.scratch.path().join("cfg/lemonfiber");
+    let every = || (beneath(&machine.project), beneath(&configuration));
+    let kept = ["config/sonarr/config.xml", "config/radarr/config.xml"];
+    let before = kept.map(|path| machine.read(path));
+    for gone in [&machine.project, &configuration] {
+        assert!(std::fs::remove_dir_all(gone).is_ok(), "{}", gone.display());
+    }
+    assert_eq!(every(), (Vec::new(), Vec::new()));
+
+    let _ = machine.put_back(&report.path).await;
+
+    assert_eq!(kept.map(|path| machine.read(path)), before);
+    assert!(before.iter().all(Option::is_some), "{before:?}");
+    assert_eq!(
+        std::fs::read_to_string(configuration.join(".env")).ok(),
+        Some("PUID=1000\n".to_owned())
+    );
+    assert_eq!(machine.aside(), Vec::<String>::new());
+}
+
+/// A service's directory or a file of the stack that leads nowhere is not left out in silence.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_link_that_leads_nowhere_refuses_the_backup_naming_it() {
+    for (name, path) in [
+        ("lost-service", "config/sonarr"),
+        ("lost-file", "compose.generated.yml"),
+    ] {
+        let machine = Machine::laid_out(name, false);
+        let at = machine.project.join(path);
+        let gone = std::fs::remove_dir_all(&at).or_else(|_| std::fs::remove_file(&at));
+        assert!(gone.is_ok(), "{path}");
+        assert!(std::os::unix::fs::symlink("/lemonfiber/nowhere", &at).is_ok());
+
+        let refused = backup(&machine.ctx, None).await.err();
+
+        assert!(
+            refused
+                .as_ref()
+                .is_some_and(|problem| format!("{problem:?}").contains(path)),
+            "{refused:?}"
         );
     }
 }
@@ -507,7 +438,7 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
         .map(|one| backups.join(&one.name))
         .collect();
     assert_eq!(marked, std::slice::from_ref(&before));
-    let made = left.marked.first().map(|one| one.made);
+    let made = left.marked.first().and_then(|one| one.made);
     assert!(made.is_some());
     assert_eq!(made, left.newest_made);
 
@@ -536,4 +467,30 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
     let machine = machine.anew(10);
     let _ = machine.taken(None).await;
     assert!(!before.exists(), "it is counted again once it is put back");
+}
+
+/// A restore of everything leaves the locks the runs are kept apart by alone, so one that is held
+/// meanwhile still keeps a run out, and puts back what the runs left beside them.
+#[tokio::test]
+async fn a_restore_of_everything_leaves_a_lock_that_is_held_in_force() {
+    let machine = Machine::laid_out("lock-held", false);
+    let root = machine.scratch.path();
+    let paths = Paths::rooted(&root.join("cfg"), &root.join("share"));
+    let left = paths.scheduled().join("recyclarr.json");
+    write(&left, "as it was backed up");
+    let report = machine.taken(None).await;
+    write(&left, "since");
+    let lock = paths.run_locks().join("of-nobody.lock");
+    write(&lock, "");
+    let held = std::fs::File::options().write(true).open(&lock);
+    assert!(held.as_ref().is_ok_and(|held| held.try_lock().is_ok()));
+
+    machine.put_back(&report.path).await;
+
+    assert_eq!(
+        std::fs::read_to_string(&left).ok().as_deref(),
+        Some("as it was backed up")
+    );
+    let asked = std::fs::File::options().write(true).open(&lock);
+    assert!(asked.is_ok_and(|asked| asked.try_lock().is_err()));
 }

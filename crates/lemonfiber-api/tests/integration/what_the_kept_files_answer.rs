@@ -23,7 +23,7 @@
 //! parse asked about the refusals most of all, and the status tells a name that is
 //! not here from a machine that could not answer.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -79,7 +79,7 @@ impl Archive for Kept {
         &self,
         _dest: &Path,
         _manifest: &Manifest,
-        _items: &[Item],
+        _contents: lemonfiber_core::archive::Contents,
         _meter: std::sync::Arc<dyn lemonfiber_core::copying::Meter>,
     ) -> Result<(), Fault> {
         Err(unasked())
@@ -100,13 +100,18 @@ impl Reader for Kept {
     async fn read_manifest(&self, _src: &Path) -> Result<Manifest, Fault> {
         Err(unasked())
     }
-    async fn extract(
+    async fn staged(
         &self,
-        _src: &Path,
-        _targets: &[(String, PathBuf)],
+        _src: &std::path::Path,
+        _areas: &[lemonfiber_core::backup::Area],
+        _time: u64,
         _meter: std::sync::Arc<dyn lemonfiber_core::copying::Meter>,
-    ) -> Result<(), Fault> {
+    ) -> Result<lemonfiber_core::archive::Beside, lemonfiber_core::archive::Fault> {
         Err(unasked())
+    }
+
+    fn opening(&self, _src: &std::path::Path) -> lemonfiber_core::held::Opening {
+        std::sync::Arc::new(|| Err(std::io::Error::other("nothing reads this archive")))
     }
 }
 

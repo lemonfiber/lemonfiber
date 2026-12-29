@@ -297,7 +297,11 @@ impl Register {
             }
             one.granted.push(grant.clone());
             one.granted.sort_by(|one, other| {
-                (&one.credential, &one.owner).cmp(&(&other.credential, &other.owner))
+                (&one.credential, &one.owner, &one.asks).cmp(&(
+                    &other.credential,
+                    &other.owner,
+                    &other.asks,
+                ))
             });
             one.declined.retain(|declined| !declined.alike(grant));
         } else {

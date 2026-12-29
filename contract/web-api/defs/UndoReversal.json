@@ -42,6 +42,24 @@
       "items": {
         "$ref": "Undo.json"
       }
+    },
+    "unsettled": {
+      "description": "Each step that follows putting these changes back and did not come through.",
+      "type": "array",
+      "items": {
+        "$ref": "Unsettled.json"
+      }
+    },
+    "update": {
+      "description": "What putting an update of a plugin back does with its versions and its data, where\nthat is what was put back.",
+      "anyOf": [
+        {
+          "$ref": "UndoneUpdate.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [

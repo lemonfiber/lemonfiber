@@ -10,6 +10,7 @@ mod installed;
 mod keys;
 mod notifying;
 mod offered;
+mod undone;
 mod watched;
 mod watching;
 
@@ -34,6 +35,7 @@ use installed::what_is_installed;
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
+use undone::an_undo;
 use watched::{a_subtitle_finder, a_watcher};
 use watching::{a_play, a_tune, the_channels, the_guide};
 
@@ -185,21 +187,7 @@ fn diagnosing() -> Vec<Outcome> {
             }],
             acted: true,
         }),
-        Outcome::Undo(lemonfiber_core::repair::run::Reversal {
-            reversed: vec![lemonfiber_core::journal::Undo {
-                target: "qbittorrent".to_owned(),
-                action: lemonfiber_core::journal::Action::Restore {
-                    key: "QBITTORRENT_PORT".to_owned(),
-                    value: Some("8080".to_owned()),
-                    wrote: "6881".to_owned(),
-                },
-            }],
-            left: Vec::new(),
-            noted: Vec::new(),
-            rehearsed: false,
-            ended: Vec::new(),
-            given: Vec::new(),
-        }),
+        Outcome::Undo(an_undo()),
         Outcome::Seed(lemonfiber_core::seed::Report::default()),
         Outcome::Reset(ResetReport::default()),
         Outcome::Wiring(what_is_wired()),
@@ -399,6 +387,11 @@ fn a_restoration() -> lemonfiber_core::app::restore::Restoration {
     lemonfiber_core::app::restore::Restoration {
         rehearsed: false,
         would: lemonfiber_core::app::restore::Preview {
+            crossing: Some(lemonfiber_core::backup::Crossing {
+                was: Some("10.11.11".to_owned()),
+                now: Some("12.4".to_owned()),
+                is_older: true,
+            }),
             manifest: manifest(),
             downgrade: false,
             relocation: None,
@@ -427,6 +420,8 @@ fn keeping() -> Vec<Outcome> {
             scope: lemonfiber_core::backup::Scope::WholeStack,
             sensitive: true,
             missing: Vec::new(),
+            left_out: Vec::new(),
+            access_lists: lemonfiber_core::backup::run::AccessLists::default(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(0),
             rehearsed: false,
@@ -441,6 +436,7 @@ fn keeping() -> Vec<Outcome> {
         Outcome::Restore(a_restoration()),
         Outcome::Archives(lemonfiber_core::app::archives::Listing {
             archives: vec!["lemonfiber-full-1.tar.gz".to_owned()],
+            not_restorable: Vec::new(),
         }),
         Outcome::Stored(lemonfiber_core::stored::stored(
             &lemonfiber_core::config::paths::Paths::rooted(

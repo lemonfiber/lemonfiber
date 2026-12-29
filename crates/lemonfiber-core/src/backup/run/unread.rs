@@ -1,10 +1,10 @@
 //! The refusals for a capture that could not find and read what it has to hold, each with
 //! its own way out.
 
-use crate::archive::Fault;
 use crate::backup::{Part, Ran};
 use crate::error::codes::backup::NOT_READ;
 use crate::error::{Problem, Remedy, State};
+use crate::ports::docker::Unmoved;
 
 /// What each of them says of the capture.
 const NOTHING_WRITTEN: &str = "A backup without these files would look like one that holds \
@@ -67,8 +67,8 @@ pub(super) fn gone(first: &Part, ran: &Ran, gone: &[(&Part, &Ran)]) -> Problem {
     .with_detail(named.join("; "))
 }
 
-/// The refusal for something that is there and could not be read, as `fault` says.
-pub(super) fn shut(fault: &Fault) -> Problem {
+/// The refusal for something that is there and could not be read, as `why` says.
+pub(super) fn shut(why: &str) -> Problem {
     refused(
         "Files a backup has to hold could not be read",
         "What is named below is there and could not be read, or is a link that leads to \
@@ -82,7 +82,19 @@ pub(super) fn shut(fault: &Fault) -> Problem {
              themselves in its place",
         )],
     )
-    .with_detail(fault.message.clone())
+    .with_detail(why.to_owned())
+}
+
+/// The refusal for files of `service` the engine did not hand over, as `why` says.
+pub(super) fn unhanded(service: &str, why: &Unmoved) -> Problem {
+    refused(
+        "Files a backup has to hold could not be read",
+        "A service's files are read through Docker, whoever owns them, and it did not hand \
+         them over.",
+        Remedy::new("Check that Docker answers, then try again").with_detail("docker info"),
+        Vec::new(),
+    )
+    .with_detail(format!("{service}: {why}"))
 }
 
 /// A refusal saying `summary` and `why`, with `first` and each of `ways` out in order.

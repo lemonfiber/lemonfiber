@@ -1,11 +1,9 @@
 //! What a capture leaves out of the archive: what an item names, and a link planted in a
 //! captured directory. And what it is refused for: a source that is not there.
 
-#[cfg(unix)]
-use std::fs::File;
 use std::path::PathBuf;
 
-use lemonfiber_core::archive::{Archive, Reader};
+use lemonfiber_core::archive::{Archive, Contents};
 use lemonfiber_core::backup::{self, Grounds, Item, Manifest, Scope};
 use lemonfiber_fixtures::ports::STAMPED;
 
@@ -54,24 +52,20 @@ async fn what_an_item_leaves_out_is_neither_packed_nor_measured() {
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     assert!(tar
-        .write(&dest, &manifest, &items, unmetered())
+        .write(&dest, &manifest, Contents::of(&items), unmetered())
         .await
         .is_ok());
-    let back = scratch("left-out-back");
-    let restored = install(&back);
-    assert!(tar
-        .extract(
-            &dest,
-            &backup::destinations(&Grounds::carried(&restored)),
-            unmetered()
-        )
-        .await
-        .is_ok());
-    assert!(restored
-        .service_config()
-        .join("jellyfin/data/library.db")
-        .exists());
-    assert!(!restored.service_config().join("jellyfin/cache").exists());
+    let packed = super::holding::entries(&dest);
+    assert!(
+        packed.contains(&"services/jellyfin/data/library.db".to_owned()),
+        "{packed:?}"
+    );
+    assert!(
+        !packed
+            .iter()
+            .any(|name| name.starts_with("services/jellyfin/cache")),
+        "{packed:?}"
+    );
 }
 
 #[tokio::test]
@@ -90,7 +84,7 @@ async fn an_item_whose_source_is_not_there_fails_the_capture_and_leaves_no_archi
 
     let tar = Tar;
     assert!(tar
-        .write(&dest, &manifest, &items, unmetered())
+        .write(&dest, &manifest, Contents::of(&items), unmetered())
         .await
         .is_err());
     assert!(!dest.exists());
@@ -115,27 +109,11 @@ async fn a_link_in_a_captured_directory_is_left_out() {
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     assert!(Tar
-        .write(&dest, &manifest, &items, unmetered())
+        .write(&dest, &manifest, Contents::of(&items), unmetered())
         .await
         .is_ok());
 
-    let names: Vec<String> = File::open(&dest)
-        .ok()
-        .map(|file| {
-            let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(file));
-            archive
-                .entries()
-                .map(|entries| {
-                    entries
-                        .filter_map(Result::ok)
-                        .filter_map(|entry| {
-                            entry.path().ok().map(|path| path.display().to_string())
-                        })
-                        .collect()
-                })
-                .unwrap_or_default()
-        })
-        .unwrap_or_default();
+    let names = super::holding::entries(&dest);
     assert!(
         names.iter().any(|name| name.ends_with("sonarr/config.xml")),
         "{names:?}"

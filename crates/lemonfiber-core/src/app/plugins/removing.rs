@@ -26,11 +26,12 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use crate::error::{Diagnose, Problem};
+use crate::app::putting_back::Reversal;
+use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::plugin::{Installed, Register, Removal, Unfilled};
 
 use super::super::Ctx;
-use crate::error::codes::plugin::NOTHING_TO_REMOVE;
+use crate::error::codes::plugin::{NOTHING_TO_REMOVE, UNRECORDABLE};
 
 mod staying;
 
@@ -63,14 +64,7 @@ pub(crate) async fn remove(
         .checked_manifest(ctx.today())
         .map_err(|err| Box::new(err.problem()))?;
     let leaves = unfilled(&going, held.installed(), &stack.services);
-    let kept = crate::wiring::Fillers::of(
-        &stack,
-        held.installed(),
-        &super::super::targets::chosen_fillers(ctx),
-        None,
-    )
-    .numbered(crate::app::targets::ordinals(ctx))
-    .kept_for(&going.plugin);
+    let kept = kept_for(ctx, (&stack, held.installed()), &going.plugin);
 
     // What leaves with the plugin, asked for by the same two answers on every call
     // below: the name the reversal goes by, and which journalled changes are its own. A
@@ -127,6 +121,7 @@ pub(crate) async fn remove(
     }
 
     super::super::project::unedited(ctx)?;
+    super::granting::keys::taken(ctx, &going)?;
     ctx.narrator
         .say(&interrupting(&going.plugin, &interrupts))
         .await;
@@ -136,7 +131,9 @@ pub(crate) async fn remove(
 
     // Carried out through the one call the rehearsal asked, so what goes back is the
     // same machinery reporting rather than a second description of it.
-    let mut went_back = super::super::putting_back::everything(ctx, &at, &whose).await?;
+    let mut went_back = super::super::putting_back::everything(ctx, &at, &whose)
+        .await
+        .map_err(|why| super::granting::keys::unkeyed(ctx, &going, why))?;
     if stayed {
         went_back.left.push(super::still_running(&going.plugin));
     }
@@ -157,7 +154,7 @@ pub(crate) async fn remove(
     .settled(&mut went_back);
     let at = super::kept_at(ctx);
     super::super::record::keep(at.as_deref(), &after)
-        .map_err(|why| Box::new(super::unrecordable(&going.plugin, *why, &went_back)))?;
+        .map_err(|why| Box::new(still_recorded(&going.plugin, *why, &went_back)))?;
     let _ = super::conformance::cleared(ctx, &going.plugin);
     crate::seed::run::owning::forgotten(ctx, &going);
 
@@ -200,6 +197,48 @@ pub(crate) async fn remove(
     ))
 }
 
+/// The credentials kept for the services of `plugin`, one of `installed` beside `stack`.
+fn kept_for(
+    ctx: &Ctx,
+    (stack, installed): (&lemonfiber_manifest::Manifest, &[Installed]),
+    plugin: &str,
+) -> Vec<String> {
+    crate::wiring::Fillers::of(
+        stack,
+        installed,
+        &super::super::targets::chosen_fillers(ctx),
+        None,
+    )
+    .numbered(crate::app::targets::ordinals(ctx))
+    .kept_for(plugin)
+}
+
+/// `plugin` came off, `back` being what went back, and the record of what is installed, which
+/// still names it, could not be written.
+fn still_recorded(plugin: &str, why: Problem, back: &Reversal) -> Problem {
+    let standing: Vec<String> = back
+        .left
+        .iter()
+        .map(|one| format!("{} — {}", one.target, one.because))
+        .collect();
+    let standing = if standing.is_empty() {
+        String::new()
+    } else {
+        format!(" Still standing: {}.", standing.join("; "))
+    };
+    Problem::new(
+        UNRECORDABLE,
+        format!("{plugin} came off, and the record of what is installed still names it"),
+        format!(
+            "What it placed went back, and its services hold no key lemonfiber answers to.{standing}"
+        ),
+        Remedy::new("Check the permissions on the configuration directory, then remove it again")
+            .with_detail(format!("lemonfiber plugin remove {plugin}")),
+    )
+    .in_state(State::Guided)
+    .caused_by(why)
+}
+
 /// Take `going`'s containers, its pictures and the runs of its scheduled services off the
 /// machine: whether none of its containers is left.
 async fn taken_off(ctx: &Ctx, going: &Installed) -> bool {
@@ -216,7 +255,8 @@ async fn taken_off(ctx: &Ctx, going: &Installed) -> bool {
 
 /// Forget everything kept for `going`: the credentials `kept` for its services, which the
 /// next service to take one of their ids would otherwise be handed, its settings and
-/// secrets, taken out of `left` too, and its files as shipped.
+/// secrets, taken out of `left` too, its files as shipped, and the version its last update
+/// replaced.
 fn forget_kept(
     ctx: &Ctx,
     going: &Installed,
@@ -227,6 +267,7 @@ fn forget_kept(
     crate::settings::forgotten(ctx, going);
     forget_left(ctx, &going.plugin, left);
     super::kept::forgotten(ctx, &going.plugin);
+    super::aside::forgotten(ctx, &going.plugin);
 }
 
 /// Every path the journal says `plugin` made, each of which its removal takes away.

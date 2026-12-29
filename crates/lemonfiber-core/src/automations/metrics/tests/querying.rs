@@ -53,6 +53,7 @@ fn machine(name: &str, minted: bool) -> (Scratch, Ctx) {
             &project.join("metrics-renderer.json"),
             &mut |kept: &mut Keyed| {
                 kept.key = Some(sha256(KEY));
+                kept.of = Some("grafana".to_owned());
                 Ok(())
             },
         );

@@ -17,6 +17,8 @@
 use crate::model::MigrationReport;
 use crate::ports::docker::{Container, Image};
 
+pub use lemonfiber_manifest::version;
+
 pub mod carrying;
 pub mod image;
 pub mod importing;
@@ -24,7 +26,6 @@ pub mod linking;
 pub mod mode;
 pub(crate) mod run;
 pub mod standing;
-pub mod version;
 
 /// One service lemonfiber runs, as its own manifest declares it.
 ///

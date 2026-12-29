@@ -12,7 +12,8 @@
       "done": null,
       "rehearsed": false,
       "would": {
-        "agreement": "a952bcdb",
+        "agreement": "f2e11a10",
+        "crossing": null,
         "downgrade": false,
         "manifest": {
           "created_at": 1893456000,
@@ -21,18 +22,54 @@
             {
               "archive_path": "config",
               "label": "lemonfiber configuration"
-            },
-            {
-              "archive_path": "services",
-              "label": "service configuration"
-            },
-            {
-              "archive_path": "stack/mounts",
-              "label": "materialised stack (mounts)"
             }
           ],
           "product_version": "0.19.2",
-          "schema": 2,
+          "releases": [
+            {
+              "called": "2.38.0",
+              "digest": "sha256:60064c23f32fd9099fd39e82c5132c51701d1221135bbca04cd099b589e1edc3",
+              "plugin": null,
+              "service": "audiobookshelf",
+              "version": null
+            },
+            {
+              "called": "10.11.11",
+              "digest": "sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db",
+              "plugin": null,
+              "service": "jellyfin",
+              "version": null
+            },
+            {
+              "called": "2.7.0.5723-ls168",
+              "digest": "sha256:6660787a99b2e58203539583663c973b48979fc00ff2cb78dc0ea17429e1f6ef",
+              "plugin": null,
+              "service": "prowlarr",
+              "version": null
+            },
+            {
+              "called": "5.3.1_v2.1.3-ls491",
+              "digest": "sha256:bed7ec2b4268d7a904c864440a78c18ecc53e6b7e054413e9d1c99afb8c7f163",
+              "plugin": null,
+              "service": "qbittorrent",
+              "version": null
+            },
+            {
+              "called": "7.0.3.10918-ls331",
+              "digest": "sha256:07d984c203ea7f124d7382cf8155b3a84737f2d7877447259c9d20b69702d994",
+              "plugin": null,
+              "service": "radarr",
+              "version": null
+            },
+            {
+              "called": "4.0.20.3014-ls329",
+              "digest": "sha256:44b06045a98bc1f237b9ffefc4b28dab64cb29305e4a2a94875ae93b5224e4cc",
+              "plugin": null,
+              "service": "sonarr",
+              "version": null
+            }
+          ],
+          "schema": 3,
           "scope": {
             "scope": "whole_stack"
           },

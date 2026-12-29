@@ -217,7 +217,10 @@ pub(super) async fn compose(
     let command = build(&acting, &ctx.settings, &stack, action, ctx.environment);
     let addressed = touched(action, &acting, &project);
     if matches!(action, Action::Restart(_)) {
-        crate::space::starting::to_start_again(ctx, &addressed, None).await?;
+        crate::space::starting::to_start_again(ctx, &addressed, &[]).await?;
+    }
+    if super::starts(action) {
+        crate::app::dating::noting::starting(ctx, &installed, &addressed)?;
     }
     Ok(Composed {
         manifest,

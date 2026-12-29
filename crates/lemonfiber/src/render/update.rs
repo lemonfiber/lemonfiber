@@ -11,6 +11,7 @@
 //! supports rather than one it argues with.
 
 use lemonfiber_core::migration::version::Jump;
+use lemonfiber_core::model::nobody_watches;
 use lemonfiber_core::space::Room;
 use lemonfiber_core::update::run::Report;
 use lemonfiber_core::update::{Applied, Change, Ending, Reversal, State};
@@ -39,6 +40,9 @@ fn read(report: &Report, telling: bool) -> Lines {
 
 /// What an update would change, or what one did, without what did not follow it.
 fn said(report: &Report, telling: bool) -> Lines {
+    if !report.barring.in_the_way.is_empty() {
+        return super::barring::barring(&report.barring);
+    }
     let mut lines = Lines::default();
     let services = report.services();
     let current = services == State::Current;
@@ -129,9 +133,7 @@ pub(super) fn step(change: &Change) -> Lines {
         lines.put(format!("    Refused: {}", change.because));
         return lines;
     }
-    if change.irreversible {
-        lines.put(format!("    {}", change.because));
-    }
+    lines.put(format!("    {}", change.because));
     lines
 }
 
@@ -158,11 +160,14 @@ fn stopping(report: &Report) -> Lines {
         "Taking them stops these, and starts them again:"
     });
     lines.put(format!("  {}", plain(&report.interrupts.join(", "))));
-    if let Some(proxy) = &report.proxy {
+    if let Some(proxy) = &report.missed.proxy {
         lines.put(format!(
             "While {} is stopped, nothing answers at the names your household opens.",
             plain(proxy)
         ));
+    }
+    if let Some(server) = &report.missed.watching {
+        lines.put(nobody_watches(&plain(server)));
     }
     lines
 }

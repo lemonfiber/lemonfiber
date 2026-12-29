@@ -18,6 +18,7 @@ pub mod schedule;
 mod schema;
 mod spelling;
 mod validate;
+pub mod version;
 
 pub use assembly::{assemble, read};
 pub use date::Date;

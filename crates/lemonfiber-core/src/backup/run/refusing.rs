@@ -1,11 +1,17 @@
 //! What a capture is refused with where it has nowhere to go, nothing to hold or no room.
 
+use std::path::PathBuf;
+
+use crate::app::{project, quiesced, Ctx};
 use crate::archive::{Fault, Space};
 use crate::backup::Scope;
 use crate::error::codes::backup::{
-    NOTHING_TO_KEEP, NOT_MEASURED, NOT_WRITTEN, NOWHERE_TO_KEEP, NO_ROOM,
+    NOTHING_TO_KEEP, NOT_MEASURED, NOT_WRITTEN, NOWHERE_TO_KEEP, NO_ROOM, STILL_RUNNING,
 };
 use crate::error::{Code, Problem, Remedy, State};
+use crate::project::entry::{services_config_dir, services_mount_dir};
+
+use super::BACKUP;
 
 /// The refusals of a capture that a client branches on.
 pub const REFUSALS: [Code; 1] = [NOTHING_TO_KEEP];
@@ -24,6 +30,20 @@ pub(super) fn nowhere_to_keep() -> Problem {
         Remedy::new("Set a home directory for this user and run it again"),
     )
     .in_state(State::Guided)
+}
+
+/// The refusal where the engine does not answer, saying where the services' own directories
+/// are, so they can be copied by hand.
+pub(super) fn unproven(ctx: &Ctx) -> Problem {
+    let refused = quiesced::unproven(STILL_RUNNING, BACKUP);
+    let named = |refused: Problem, project: PathBuf| {
+        refused.with_detail(format!(
+            "The services' own files are in {} and {}",
+            services_config_dir(&project).display(),
+            services_mount_dir(&project).display()
+        ))
+    };
+    project::directory(ctx).into_iter().fold(refused, named)
 }
 
 /// The refusal for a capture that found no file to copy.

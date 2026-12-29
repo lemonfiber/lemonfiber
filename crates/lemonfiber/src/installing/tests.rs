@@ -148,6 +148,7 @@ fn an_install_that_could_not_be_read_says_why() {
     let said = crate::render::moving::installing(
         &[InstallOffered {
             taking: Vec::new(),
+            reaching: Vec::new(),
             approvals: Vec::new(),
             plugin: "jellyfin".to_owned(),
             offer: None,
@@ -178,6 +179,7 @@ fn each_approval_on_offer_is_asked_and_a_no_to_one_approves_none() {
         offer: Some("its-install".to_owned()),
         why: None,
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: vec!["render@jellyfin".to_owned()],
     }];
     let put = RefCell::new(Vec::new());

@@ -239,6 +239,11 @@
     "status": 400,
     "description": "Raised when a key is named for a service the plugin does not declare."
   },
+  "PLUGIN-58": {
+    "name": "CORE_UNAPPROVED",
+    "status": 403,
+    "description": "Raised when an install or an update brings a service that has to reach lemonfiber from behind its fence and does not approve it, or a plugin asks for that approval itself."
+  },
   "PLUGIN-6": {
     "name": "NOWHERE",
     "status": 500,
@@ -252,7 +257,7 @@
   "PLUGIN-8": {
     "name": "UNRECORDABLE",
     "status": 500,
-    "description": "The wiring went down and the record of what is installed did not."
+    "description": "The record of what is installed could not be written, for an install or for a removal."
   },
   "PLUGIN-9": {
     "name": "UNPROVED",

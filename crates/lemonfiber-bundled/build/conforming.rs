@@ -83,6 +83,7 @@ fn speakers(copy: &Path) -> Result<Vec<Speaker>, String> {
                 files: upstream
                     .map(|one| words(one, "media_types"))
                     .unwrap_or_default(),
+                accounts_elsewhere: text_of(service, "accounts_at").is_some(),
             }
         })
         .collect())

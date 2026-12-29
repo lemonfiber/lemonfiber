@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What became of a plugin's services reaching the core once the operator let them.",
+  "type": "object",
+  "properties": {
+    "closed": {
+      "description": "Why their fences stay closed, where they do.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "wirings": {
+      "description": "Each connection to the core they were given, with what it came to.",
+      "type": "array",
+      "items": {
+        "$ref": "Wiring.json"
+      }
+    }
+  },
+  "required": [
+    "wirings"
+  ]
+}

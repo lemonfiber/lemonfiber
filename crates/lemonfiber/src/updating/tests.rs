@@ -47,6 +47,7 @@ fn moving(plugin: &str, approvals: &[&str]) -> MoveOffered {
         withdrawn: None,
         changes: Vec::new(),
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: approvals.iter().map(|one| (*one).to_owned()).collect(),
     }
 }
@@ -60,7 +61,7 @@ fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
         in_flight: Vec::new(),
         interrupted: Vec::new(),
         interrupts: Vec::new(),
-        proxy: None,
+        missed: lemonfiber_core::update::run::Missed::default(),
         backs_up: false,
         confirmed: false,
         backup: None,
@@ -77,6 +78,7 @@ fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
         moves,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        barring: lemonfiber_core::update::run::Barring::default(),
         pulled_into: None,
         first: lemonfiber_core::model::FirstStart::default(),
     }

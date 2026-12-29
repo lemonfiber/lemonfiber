@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Some of one service's files, by the path each has or would have had in the backup.",
+  "type": "object",
+  "properties": {
+    "paths": {
+      "description": "Each of them.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "service": {
+      "description": "The service they are of.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "paths"
+  ]
+}

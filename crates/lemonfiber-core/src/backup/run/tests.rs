@@ -1,9 +1,12 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use lemonfiber_fixtures::handing::Handing;
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{backup, capture, existing as capture_existing, Report, Taking, STILL_RUNNING};
+use super::{
+    backup, capture, existing as capture_existing, Hands, Report, Stamp, Taking, STILL_RUNNING,
+};
 use crate::app::fixtures::{archiving, keeping, paths, unkept, FakeArchive};
 use crate::app::Ctx;
 use crate::archive::{Fault, Space};
@@ -16,15 +19,32 @@ use crate::ports::docker::{Health, Lifecycle};
 
 mod held;
 
+/// `plan` captured into `archive` as `taking` says.
+async fn captured(
+    archive: &Arc<FakeArchive>,
+    plan: crate::backup::Plan,
+    taking: Taking,
+) -> Result<Report, Box<crate::error::Problem>> {
+    let engine = Handing::willing();
+    let hands = Hands {
+        engine: engine.as_ref(),
+        project: "lemonfiber",
+    };
+    let stamp = Stamp {
+        product_version: "0.3.0",
+        at: Instant::from_seconds(1_785_369_600),
+        data_root: "/srv/media",
+        releases: &[],
+    };
+    let archives = archiving(archive);
+    capture(&archives, &hands, plan, stamp, taking, &unkept()).await
+}
+
 async fn capturing(archive: &Arc<FakeArchive>) -> Result<Report, Box<crate::error::Problem>> {
-    capture(
-        &archiving(archive),
+    captured(
+        archive,
         crate::backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]),
-        "0.3.0",
-        Instant::from_seconds(1_785_369_600),
-        "/srv/media",
         Taking::of(Retention::keeping(2), false),
-        &unkept(),
     )
     .await
 }
@@ -34,14 +54,10 @@ async fn rehearsing(
     archive: &Arc<FakeArchive>,
     retention: Retention,
 ) -> Result<Report, Box<crate::error::Problem>> {
-    capture(
-        &archiving(archive),
+    captured(
+        archive,
         crate::backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]),
-        "0.3.0",
-        Instant::from_seconds(1_785_369_600),
-        "/srv/media",
         Taking::of(retention, true),
-        &unkept(),
     )
     .await
 }
@@ -123,8 +139,8 @@ async fn a_capture_writes_the_archive_under_the_backups_directory_and_reports_it
 #[tokio::test]
 async fn a_single_service_capture_is_named_for_its_service() {
     let archive = Arc::new(FakeArchive::roomy());
-    let report = capture(
-        &archiving(&archive),
+    let report = captured(
+        &archive,
         crate::backup::plan(
             &Grounds::carried(&paths()),
             &Scope::Service {
@@ -132,11 +148,7 @@ async fn a_single_service_capture_is_named_for_its_service() {
             },
             &[],
         ),
-        "0.3.0",
-        Instant::from_seconds(1_785_369_600),
-        "/srv/media",
         Taking::of(Retention::keeping(2), false),
-        &unkept(),
     )
     .await
     .map_err(|problem| *problem);
@@ -223,14 +235,10 @@ async fn retention_keeps_each_scope_on_its_own_count() {
         ]),
         ..FakeArchive::roomy()
     });
-    let report = capture(
-        &archiving(&archive),
+    let report = captured(
+        &archive,
         crate::backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]),
-        "0.3.0",
-        Instant::from_seconds(1_785_369_600),
-        "/srv/media",
         Taking::of(Retention::keeping(1), false),
-        &unkept(),
     )
     .await
     .map_err(|problem| *problem);
@@ -259,14 +267,10 @@ async fn the_archive_just_written_is_never_pruned() {
     });
     // Keeping one of two would prune the eldest — which the skewed stamp makes
     // the fresh archive — so the guard, not the count, is what saves it.
-    let report = capture(
-        &archiving(&archive),
+    let report = captured(
+        &archive,
         crate::backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]),
-        "0.3.0",
-        Instant::from_seconds(1_785_369_600),
-        "/srv/media",
         Taking::of(Retention::keeping(1), false),
-        &unkept(),
     )
     .await
     .map_err(|problem| *problem);
@@ -341,14 +345,10 @@ async fn an_old_backup_that_will_not_delete_is_left_and_the_capture_still_succee
     });
     // Keeping one of two prunes the eldest, but the delete failed, so the report
     // names nothing pruned even though the removal was attempted.
-    let report = capture(
-        &archiving(&archive),
+    let report = captured(
+        &archive,
         crate::backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]),
-        "0.3.0",
-        Instant::from_seconds(1_785_369_600),
-        "/srv/media",
         Taking::of(Retention::keeping(1), false),
-        &unkept(),
     )
     .await
     .map_err(|problem| *problem);
@@ -427,11 +427,17 @@ fn services(ctx: &Ctx) -> PathBuf {
         .unwrap_or_default()
 }
 
+/// The mount tree of `service` in the test context's stack.
+fn mounted(ctx: &Ctx, service: &str) -> PathBuf {
+    services(ctx).with_file_name("mounts").join(service)
+}
+
 #[tokio::test]
 async fn a_capture_of_one_service_with_no_file_is_refused_and_writes_nothing() {
     let ctx = stopped();
     let empty = Arc::new(FakeArchive {
         empty: vec![services(&ctx).join("sonarr")],
+        absent: vec![mounted(&ctx, "sonarr")],
         ..FakeArchive::roomy()
     });
     for name in ["sonarr", "../sonarr", "Sonarr", ""] {
@@ -573,7 +579,7 @@ fn each_reason_files_are_not_there_gives_a_way_out_of_its_own() {
 async fn a_service_that_never_ran_and_has_no_directory_leaves_nothing_to_copy() {
     let ctx = stopped();
     let vault = Arc::new(FakeArchive {
-        absent: vec![services(&ctx).join("lidarr")],
+        absent: vec![services(&ctx).join("lidarr"), mounted(&ctx, "lidarr")],
         ..FakeArchive::roomy()
     });
     let refused = backup(&keeping(ctx, &vault), Some("lidarr".to_owned())).await;

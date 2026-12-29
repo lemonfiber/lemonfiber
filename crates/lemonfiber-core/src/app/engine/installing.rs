@@ -16,8 +16,7 @@ use crate::app::plugins::Consent;
 use crate::app::Ctx;
 use crate::doctor::Verdict;
 use crate::error::codes::life::{
-    OFFLINE_INSTALL_MOVED, OFFLINE_INSTALL_UNANSWERED, OFFLINE_INSTALL_UNHELD,
-    OFFLINE_INSTALL_UNREAD,
+    OFFLINE_INSTALL_MOVED, OFFLINE_INSTALL_UNHELD, OFFLINE_INSTALL_UNREAD,
 };
 use crate::error::{Problem, Remedy, State};
 use crate::model::LifecycleReport;
@@ -26,11 +25,7 @@ use crate::stack::closure::Plan;
 
 /// Every refusal a start answering what it offers to install may meet, beside the offer
 /// that moved.
-pub const REFUSALS: [crate::error::Code; 3] = [
-    OFFLINE_INSTALL_UNANSWERED,
-    OFFLINE_INSTALL_UNHELD,
-    OFFLINE_INSTALL_UNREAD,
-];
+pub const REFUSALS: [crate::error::Code; 2] = [OFFLINE_INSTALL_UNHELD, OFFLINE_INSTALL_UNREAD];
 
 /// An install of a part the bundle installs that a start offers, by the plugin and the
 /// offer its install reads as.
@@ -42,12 +37,17 @@ pub struct InstallOffered {
     /// The name its install's offer goes by, where it could be read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offer: Option<String>,
-    /// Why its install could not be read, where it could not.
+    /// Why no start installs it: its install could not be read, or letting it reach the core
+    /// is the operator's to approve, installing it themselves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
     /// Every service its install has take a privileged shape, with what the shape gives.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub taking: Vec<crate::plugin::Taking>,
+    /// Its services that have to reach the core from behind their fence, with the one approval
+    /// that lets them, which no start takes: it says why this one is not installed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reaching: Vec<crate::plugin::Reaching>,
     /// Every approval its install's reading lists, each given apart from the offer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub approvals: Vec<String>,
@@ -187,19 +187,25 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
         let plugin = pinned.first_party.plugin;
         let read = crate::app::plugins::read_after(ctx, plugin, &before).await;
         let (mut taking, mut approvals) = (Vec::new(), Vec::new());
+        let (mut reaching, mut never) = (Vec::new(), None);
         if let Some(install) = read.as_ref().ok().and_then(|one| one.install.as_ref()) {
             before.push(install.would.clone());
             taking = crate::plugin::taking(&install.would);
             approvals = install.would.asked(&taking);
+            reaching = install.would.let_through();
+            approvals.retain(|one| reaching.iter().all(|asked| asked.approval != *one));
+            never = crate::app::plugins::granting::reaching::never_by_a_start(&install.would);
         }
         installs.push(InstallOffered {
             plugin: plugin.to_owned(),
             offer: read
                 .as_ref()
                 .ok()
+                .filter(|_| never.is_none())
                 .map(|installs| installs.agreement.clone().unwrap_or_default()),
-            why: read.err().map(|problem| problem.summary),
+            why: read.err().map(|problem| problem.summary).or(never),
             taking,
+            reaching,
             approvals,
         });
     }
@@ -277,6 +283,7 @@ pub(crate) async fn pending(ctx: &Ctx, forms: &[String]) -> Option<Offline> {
 /// where an approval is missing or stray, where one refuses, and where one does not hold.
 pub(crate) async fn answer(
     ctx: &Ctx,
+    claim: &super::Claim,
     offline: Offline,
     answered: Option<&str>,
     approved: &[String],
@@ -304,7 +311,8 @@ pub(crate) async fn answer(
             approved: one.approvals.clone(),
             ..Consent::default()
         };
-        let installs = crate::app::plugins::from_this_build(ctx, &one.plugin, consent).await?;
+        let installs =
+            crate::app::plugins::from_this_build(ctx, claim, &one.plugin, consent).await?;
         match installs.install {
             Some(install) if install.recorded => {
                 brought.unsettled = installs.unsettled;
@@ -399,24 +407,6 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
     }
 }
 
-/// A start that would install a part and was given no yes to it.
-#[must_use]
-pub(crate) fn unanswered(offline: &Offline) -> Problem {
-    if offline.offer.is_none() {
-        return unread(offline);
-    }
-    Problem::new(
-        OFFLINE_INSTALL_UNANSWERED,
-        format!(
-            "Starting this installs {} from this build, and nobody agreed to it",
-            plugins(offline)
-        ),
-        "Nothing of the form was written or started.",
-        Remedy::new("Rehearse the start, and answer the install it offers"),
-    )
-    .in_state(State::Guided)
-}
-
 /// A start answering an offer that is not the one standing now.
 fn moved(answered: &str, standing: &str, offline: &Offline) -> Problem {
     Problem::new(
@@ -507,11 +497,6 @@ pub(crate) fn plugins(offline: &Offline) -> String {
         .collect::<Vec<_>>()
         .join(", ")
 }
-
-mod waiting;
-#[cfg(test)]
-pub(crate) use waiting::left_out;
-pub(crate) use waiting::without_waiting;
 
 #[cfg(test)]
 mod tests;

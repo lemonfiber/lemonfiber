@@ -3,6 +3,7 @@
 
 use super::super::{settled, shown, FAILURE};
 use super::{lifecycle, success};
+use lemonfiber_core::app::putting_back::Reversal;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{ResetReport, SettingsReport, Unsettled};
 use lemonfiber_core::plugin::Installs;
@@ -19,7 +20,13 @@ fn steps(left: bool) -> Vec<Unsettled> {
 
 #[test]
 fn every_act_a_step_did_not_follow_is_a_failure_and_the_same_act_without_one_is_not() {
-    let acts: [fn(Vec<Unsettled>) -> Outcome; 4] = [
+    let acts: [fn(Vec<Unsettled>) -> Outcome; 5] = [
+        |unsettled| {
+            Outcome::Undo(Reversal {
+                unsettled,
+                ..Reversal::default()
+            })
+        },
         |unsettled| {
             Outcome::Plugins(Installs {
                 unsettled,

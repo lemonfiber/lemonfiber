@@ -3,9 +3,65 @@
   "description": "What a restore did.",
   "type": "object",
   "properties": {
+    "claims_revoked": {
+      "description": "Each claim the backup held uncollected, by name: the restore revoked it, since it may have\nbeen collected since, and its program needs a new one where it has no key.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "core_keys": {
+      "description": "What became of the keys the core made its services: each dropped where lemonfiber's own\nconfiguration was put back, and each a service restored alone came back with that was\nreplaced since, or of which that cannot be told.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoredCoreKey.json"
+      }
+    },
+    "core_keys_unread": {
+      "description": "Why `core_keys` may leave some out, where it may.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "earlier": {
+      "description": "What a restore that was cut off earlier had replaced where nobody can say whether it was\ndone. Nobody deletes it but the operator.",
+      "type": "array",
+      "items": {
+        "$ref": "KeptAside.json"
+      }
+    },
     "from_version": {
       "description": "The lemonfiber version the archive was written by.",
       "type": "string"
+    },
+    "give_back": {
+      "description": "The commands that give those files to the user each service runs as, to type in this\norder before the stack is started.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "keys_again": {
+      "description": "Each key an operator made for a program that opens what it opened again, where this\nmachine kept no record to tell whether it was revoked since; empty where it did, since\nevery key revoked before the restore is revoked after it.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoredKey.json"
+      }
+    },
+    "outdated": {
+      "description": "Each command that goes on with the settings and the certificate it started with, once\nlemonfiber's own were put back: the web console, where one runs, and each hosted command\nthat could not be started again.",
+      "type": "array",
+      "items": {
+        "$ref": "OutdatedCommand.json"
+      }
+    },
+    "raised": {
+      "description": "Each file of a service that ran with the rights of its owner or group, and does not any\nmore: no restore gives those back.",
+      "type": "array",
+      "items": {
+        "$ref": "ServiceFiles.json"
+      }
     },
     "relocated": {
       "description": "The data root that was re-pointed, where the restore accepted one.",
@@ -18,13 +74,52 @@
         }
       ]
     },
+    "restarted": {
+      "description": "Each command this machine keeps running that was started again once lemonfiber's own\nsettings were put back, by name.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "scope": {
       "description": "What was restored.",
       "$ref": "Scope.json"
+    },
+    "set_aside": {
+      "description": "What each plugin update that was cut off before a restore of everything kept, moved out\nof the way.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreSetAside.json"
+      }
+    },
+    "stranded": {
+      "description": "Each service whose own files came back as another user's than it runs as, or as whose\ncould not be read: such a service cannot use them.",
+      "type": "array",
+      "items": {
+        "$ref": "Stranded.json"
+      }
+    },
+    "undeleted": {
+      "description": "What this restore replaced and could not delete, which the next one tries again.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "required": [
     "scope",
-    "from_version"
+    "from_version",
+    "keys_again",
+    "claims_revoked",
+    "set_aside",
+    "raised",
+    "earlier",
+    "undeleted",
+    "restarted",
+    "outdated",
+    "stranded",
+    "give_back",
+    "core_keys"
   ]
 }

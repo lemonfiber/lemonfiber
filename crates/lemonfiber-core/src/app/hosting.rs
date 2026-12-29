@@ -28,6 +28,7 @@ use super::Ctx;
 
 pub(crate) mod jobs;
 pub(crate) mod judging;
+pub mod renewing;
 pub(crate) mod waking;
 use crate::error::codes::host::{NOTHING_NAMED_TO_GUARD, NOWHERE_TO_WRITE, NO_PROGRAM};
 

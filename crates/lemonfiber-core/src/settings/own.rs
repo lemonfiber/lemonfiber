@@ -61,6 +61,16 @@ pub(crate) const BACKUP_LIMITS: std::ops::RangeInclusive<u32> = 1..=100_000;
 /// What `LEMONFIBER_BACKUP_LIMIT` holds where it holds no limit.
 pub(crate) const UNLIMITED: &str = "off";
 
+/// How long the version of a plugin an update replaced is kept, in days, or `history`.
+pub(crate) const PLUGIN_UNDO: &str = "LEMONFIBER_PLUGIN_UNDO_DAYS";
+
+/// The days that version may be kept: none, so no update can be undone, to ten years.
+pub(crate) const PLUGIN_UNDO_KEPT: std::ops::RangeInclusive<u32> = 0..=3650;
+
+/// What `LEMONFIBER_PLUGIN_UNDO_DAYS` holds where that version is kept for as long as the
+/// change record holds its update.
+pub(crate) const PLUGIN_UNDO_HISTORY: &str = "history";
+
 /// How many minutes a running backup or restore may write nothing before it reads stalled.
 pub(crate) const COPY_STALLED: (&str, &str, std::ops::RangeInclusive<u32>, u32) = (
     "LEMONFIBER_COPY_STALLED_MINUTES",
@@ -271,6 +281,9 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     if name == BACKUP_LIMIT {
         return backup_limit(value).err();
     }
+    if name == PLUGIN_UNDO {
+        return plugin_undo(value).err();
+    }
     if name == SUBTITLE_LANGUAGES {
         return subtitle_languages(value).err();
     }
@@ -423,6 +436,28 @@ pub(crate) fn backup_limit(value: &str) -> Result<Option<u32>, String> {
                  second from {} to {} or {UNLIMITED}, and {value} is neither",
                 BACKUP_LIMITS.start(),
                 BACKUP_LIMITS.end()
+            )
+        })
+}
+
+/// The days `value` keeps the version of a plugin an update replaced, none for `history`, or
+/// why it is neither.
+pub(crate) fn plugin_undo(value: &str) -> Result<Option<u32>, String> {
+    if value == PLUGIN_UNDO_HISTORY {
+        return Ok(None);
+    }
+    value
+        .parse::<u32>()
+        .ok()
+        .filter(|held| PLUGIN_UNDO_KEPT.contains(held))
+        .map(Some)
+        .ok_or_else(|| {
+            format!(
+                "{PLUGIN_UNDO} is how long the version of a plugin an update replaced is kept, a \
+                 whole number of days from {} to {} or {PLUGIN_UNDO_HISTORY}, and {value} is \
+                 neither",
+                PLUGIN_UNDO_KEPT.start(),
+                PLUGIN_UNDO_KEPT.end()
             )
         })
 }

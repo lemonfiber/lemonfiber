@@ -1,6 +1,7 @@
 //! Where what lives beneath the data directory is kept: the materialised stack, a hosted
 //! command's words, the storage check's baseline, each service's configuration, library
-//! cleanup's plans, the backups and the copy running now.
+//! cleanup's plans, the backups, the copy running now and the version of each plugin its last
+//! update replaced.
 
 use std::path::PathBuf;
 
@@ -58,5 +59,19 @@ impl Paths {
     #[must_use]
     pub fn copying(&self) -> PathBuf {
         self.data.join("copying")
+    }
+
+    /// The record of a restore from its first rename to its last step, which the next command
+    /// settles it by where it was cut off. Outside every tree a restore replaces.
+    #[must_use]
+    pub fn restoring(&self) -> PathBuf {
+        self.data.join("restoring.json")
+    }
+
+    /// Where the version of a plugin its last update replaced is kept, with its data, one
+    /// directory for each plugin. Outside every tree a capture takes and a restore replaces.
+    #[must_use]
+    pub fn earlier(&self) -> PathBuf {
+        self.data.join("plugin-earlier")
     }
 }

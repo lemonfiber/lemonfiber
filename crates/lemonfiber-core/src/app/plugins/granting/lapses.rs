@@ -12,7 +12,8 @@ use super::super::super::Ctx;
 /// Every grant a plugin of `installed` holds that the wiring `installed` and `chosen`
 /// leave ending: the service whose credential it carries is gone, passed over for what
 /// the plugin asks, or holds that credential under another setting; or, on the operator's
-/// own, no service of the plugin fills the capability it is handed for.
+/// own, no service of the plugin fills the capability it is handed for; or, on one letting a
+/// service reach the core, that service is behind no fence or reaches the core for it no more.
 pub(crate) fn lapsing(
     ctx: &Ctx,
     stack: &Manifest,
@@ -21,10 +22,19 @@ pub(crate) fn lapsing(
 ) -> Vec<(String, Grant)> {
     let fillers = crate::wiring::Fillers::of(stack, installed, chosen, None)
         .numbered(crate::app::targets::ordinals(ctx));
+    let let_through = installed
+        .iter()
+        .flat_map(|one| &one.granted)
+        .any(|grant| grant.owner == Owner::Core);
+    let reaching = if let_through {
+        crate::app::project::reaching_the_core(ctx, stack, installed, chosen)
+    } else {
+        Vec::new()
+    };
     installed
         .iter()
         .flat_map(|one| {
-            let fillers = &fillers;
+            let (fillers, reaching) = (&fillers, &reaching);
             one.granted
                 .iter()
                 .filter(move |grant| match &grant.owner {
@@ -34,6 +44,9 @@ pub(crate) fn lapsing(
                     Owner::Operator => crate::wiring::Entrusted::named(&grant.credential)
                         .and_then(|entrusted| super::filled_by(fillers, entrusted, &one.plugin))
                         .is_none(),
+                    Owner::Core => !reaching
+                        .iter()
+                        .any(|(plugin, need)| *plugin == one.plugin && need.alike(grant)),
                 })
                 .map(|grant| (one.plugin.clone(), grant.clone()))
         })
@@ -135,7 +148,7 @@ pub(crate) async fn ended(
     for (plugin, grant) in ending {
         super::journalled(ctx, plugin, std::slice::from_ref(grant), &[], stamp)?;
         if let Some(one) = after.holds(plugin) {
-            restarts.extend(super::readers(one, &grant.owner));
+            restarts.extend(super::readers(one, grant));
         }
         after.regrant(plugin, grant, false);
     }

@@ -52,7 +52,8 @@ pub(crate) use alongside::{activating, alongside, fence_beside};
 use coming::awaited;
 pub(crate) use coming::coming;
 pub(crate) use converging::{
-    outdated, overlays, renewed, restarted_by, running_with_insiders, with_running_insiders, Act,
+    fetched_ahead, images_of, outdated, overlays, renewed, restarted_by, running_with_insiders,
+    with_running_insiders, Act,
 };
 pub(crate) use copying::{pending as copies, Copies};
 pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
@@ -71,7 +72,8 @@ pub(crate) use profiled::last as last_profiles;
 pub(crate) use rendering::unrendered;
 pub(crate) use retiring::{retired, still_there};
 pub(crate) use secrets::written as secrets_written;
-pub(crate) use stranding::{changing, giving_back, locked_out, stranded, Stranded};
+pub use stranding::Stranded;
+pub(crate) use stranding::{changing, given_back, giving_back, locked_out, stranded};
 pub(crate) use sweeping::{strays, swept, unwritten_taken_down, Sweep};
 
 /// The operation what the project's own upkeep changes is journalled under.
@@ -188,6 +190,18 @@ pub(crate) fn placed_on(
         pinned(ctx).is_some(),
         &|name| resolved.setting(name),
     )
+}
+
+/// The grant each service of `installed` needs to reach the core from behind its fence, by its
+/// plugin, as the project written from `manifest` and `installed` under `chosen` places it.
+pub(crate) fn reaching_the_core(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    installed: &[Installed],
+    chosen: &Chosen,
+) -> Vec<(String, crate::plugin::Grant)> {
+    let resolved = Resolved::of(ctx, Some(manifest), installed);
+    crate::project::reaching_the_core(manifest, installed, chosen, &|name| resolved.setting(name))
 }
 
 /// The image the pass service runs, where one is pinned for this release by a build made

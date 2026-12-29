@@ -12,6 +12,8 @@
 //! counted as shown.
 
 mod asserting;
+mod installs;
+mod reaching;
 
 use std::path::{Path, PathBuf};
 
@@ -23,6 +25,8 @@ use crate::plugin::{capabilities, Ungenerated};
 use crate::ports::filesystem::Confined;
 pub(in crate::plugin) use asserting::{pinned_to, Asks, ASKS_NO_ONE_THING};
 pub use asserting::{Asserted, Assertion};
+use installs::installs;
+use reaching::reaching_the_core;
 
 use lemonfiber_bundle::MANIFEST;
 
@@ -219,6 +223,10 @@ pub struct Claimed {
     pub checks: Vec<Asserted>,
     /// What it adds to lemonfiber's own registers.
     pub contributions: Vec<Contributed>,
+    /// Its services that have to reach the core from behind their fence, with the approval an
+    /// install asks the operator for before they do.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reaching: Vec<super::Reaching>,
     /// Whether this plugin would be installed as it stands.
     ///
     /// Carried rather than left for a reader to work out. It is one rule over two of
@@ -337,33 +345,8 @@ pub fn claimed(path: &Path, confined: &dyn Confined) -> Result<Claimed, Unreadab
         proofs,
         checks,
         contributions: manifest.contributions.iter().map(contributed).collect(),
+        reaching: reaching_the_core(&manifest)?,
     })
-}
-
-/// Whether what was read would be installed.
-///
-/// A refusal is the manifest contradicting what this build publishes, a refuted claim is
-/// a service that does not do what it says, and a proof its own recording refuses is the
-/// plugin failing its own condition for being installed at all — all three stop an
-/// install. An unproven one does not, in any of the three: nothing has been established
-/// about the service, so the capability goes unfilled and the plugin is installed
-/// without filling it, which is a different fact from the service being broken.
-///
-/// A contributed check is not here. It reports on a running stack rather than gating
-/// one, so a check its recording refuses is a check finding the thing it exists to
-/// find.
-fn installs(
-    refusals: &[lemonfiber_plugin::Violation],
-    capabilities: &[Claiming],
-    proofs: &[Asserted],
-) -> bool {
-    refusals.is_empty()
-        && !capabilities
-            .iter()
-            .any(|claiming| claiming.shown == Shown::Refuted)
-        && !proofs
-            .iter()
-            .any(|proof| matches!(proof.verdict, Verdict::Failed { .. }))
 }
 
 /// The plugin's own directory, where `path` is it or the manifest inside it.

@@ -131,10 +131,10 @@ pub const REBUILT: &[(&str, &str)] = &[
     ("sonarr", "logs"),
 ];
 
-/// What a capture leaves out of the service configuration directory, or out of one
-/// service's directory within it: what [`REBUILT`] names, and what each service's
-/// manifest says it rebuilds, `declared` as the service and the path.
-fn rebuilt(service: Option<&str>, declared: &[(String, String)]) -> Vec<PathBuf> {
+/// What a capture leaves out of the configuration directory of `service`: what [`REBUILT`]
+/// names, and what the service's manifest says it rebuilds, `declared` as the service and
+/// the path.
+pub(crate) fn rebuilt(service: &str, declared: &[(String, String)]) -> Vec<PathBuf> {
     let mut left: Vec<PathBuf> = REBUILT
         .iter()
         .map(|(owner, path)| ((*owner).to_owned(), (*path).to_owned()))
@@ -144,10 +144,8 @@ fn rebuilt(service: Option<&str>, declared: &[(String, String)]) -> Vec<PathBuf>
                 .filter(|(_, path)| lemonfiber_manifest::container::is_source(path))
                 .cloned(),
         )
-        .filter_map(|(owner, path)| match service {
-            None => Some(Path::new(&owner).join(path)),
-            Some(named) => (named == owner).then(|| PathBuf::from(path)),
-        })
+        .filter(|(owner, _)| owner == service)
+        .map(|(_, path)| PathBuf::from(path))
         .collect();
     left.sort();
     left.dedup();
@@ -178,6 +176,9 @@ pub struct Manifest {
     pub sensitive: bool,
     /// What is inside, for a listing shown before anything is overwritten.
     pub members: Vec<Member>,
+    /// The release of each service whose files it holds; one that is not here is not known.
+    #[serde(default)]
+    pub releases: Vec<Release>,
 }
 
 /// One entry in an archive's contents listing.
@@ -209,7 +210,7 @@ use std::path::{Component, Path, PathBuf};
 /// Bumped only when the layout inside the archive changes incompatibly. An
 /// archive stamped with any other schema is refused rather than half-read, since
 /// a backup that restores into a subtly wrong state is worse than none.
-pub const SCHEMA: u32 = 2;
+pub const SCHEMA: u32 = 3;
 
 /// The time a capture of a typical configuration is meant to finish inside.
 ///
@@ -310,6 +311,7 @@ impl Manifest {
             scope: plan.scope.clone(),
             sensitive: plan.sensitive,
             members,
+            releases: Vec::new(),
         }
     }
 
@@ -332,7 +334,7 @@ impl Manifest {
             .map(|member| member.archive_path.clone())
             .collect();
         if let Scope::Service { name } = &self.scope {
-            if !lemonfiber_manifest::container::is_label(name) {
+            if !Area::names_a_service(name) {
                 escaping.push(name.clone());
             }
         }
@@ -354,6 +356,7 @@ fn contained(path: &str) -> bool {
 mod compatibility;
 mod grounds;
 mod planned;
+pub(crate) mod releases;
 mod retention;
 pub mod run;
 
@@ -361,7 +364,9 @@ pub use compatibility::{relocation, Compatibility, Relocation};
 pub use grounds::Grounds;
 use planned::area;
 pub(crate) use planned::part;
-pub use planned::{destinations, plan, restored_areas, Part, Plan, Ran};
+pub(crate) use planned::returning;
+pub use planned::{destinations, plan, restored_areas, Area, Part, Plan, Ran, Served};
+pub use releases::{Crossing, Release};
 pub use retention::Retention;
 
 #[cfg(test)]

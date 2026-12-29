@@ -1,9 +1,11 @@
 use lemonfiber_core::app::putting_back::Reversal;
 use lemonfiber_core::journal::{Action, Undo};
+use lemonfiber_core::migration::version::Jump;
 use lemonfiber_core::plugin::{
     Changing, Evidence, Form, Install, Installed, Installs, Overriding, Placed, Placeholding,
     Proving, Puts, Reached, Removal, Reshipping, Restored, Unfilled, Update, Verdict, Verification,
 };
+use lemonfiber_core::update::Change;
 
 use super::{installs, stood};
 use lemonfiber_core::doctor::{Category, Finding, Verdict as Checked};
@@ -92,8 +94,10 @@ fn install(would: Installed, recorded: bool) -> Install {
         contests: Vec::new(),
         recipes_ran: Vec::new(),
         awaits: Vec::new(),
+        core: None,
         ended: Vec::new(),
         taking: Vec::new(),
+        reaching: Vec::new(),
         granting: Vec::new(),
         sharing: Vec::new(),
         restarts: Vec::new(),
@@ -166,6 +170,7 @@ fn moving(recorded: bool, restored: Option<Restored>, stopped: Option<&str>) -> 
                 reversed: restored.as_ref().map(|_| Reversal::default()),
                 ..install(next, recorded)
             },
+            steps: Vec::new(),
             reshipped: Vec::new(),
             stopped: stopped.map(str::to_owned),
             restored,
@@ -265,6 +270,7 @@ fn the_forms_a_plugin_waits_for_are_said() {
     installed.update = None;
     installed.install = Some(Box::new(Install {
         awaits: awaits.clone(),
+        core: None,
         ..install(recorded("komga", None), true)
     }));
     let mut updated = moving(true, None, None);
@@ -359,4 +365,77 @@ fn a_starting_files_placeholders_are_drawn_and_an_updates_changed_ones_set_side_
     assert!(!installs(&moving(false, None, None))
         .text()
         .contains("naming secrets differently"));
+}
+
+/// Before an update of what the household watches on is agreed to, it says that nobody can
+/// watch meanwhile; an update of anything else, or one that is done, does not.
+#[test]
+fn an_update_that_stops_watching_says_so_before_it_is_agreed_to() {
+    const SAID: &str = "Nobody can watch while komga is stopped";
+    let watched = |recorded| {
+        let mut report = moving(recorded, None, None);
+        if let Some(update) = report.update.as_mut() {
+            for placed in &mut update.install.would.services {
+                placed.provides = vec!["media.serve".to_owned()];
+            }
+        }
+        installs(&report).text()
+    };
+
+    assert!(watched(false).contains(SAID));
+    assert!(!watched(true).contains(SAID));
+    assert!(!installs(&moving(false, None, None)).text().contains(SAID));
+}
+
+/// What became of a plugin's services reaching lemonfiber is said of an install and of an update.
+#[test]
+fn what_became_of_reaching_lemonfiber_is_said_last() {
+    let core = Some(lemonfiber_core::credential::CoreReached {
+        closed: Some("no port is drawn".to_owned()),
+        wirings: Vec::new(),
+    });
+    let mut report = moving(true, None, None);
+    if let Some(update) = report.update.as_mut() {
+        update.install.core.clone_from(&core);
+    }
+    let updated = installs(&report).text();
+    report.update = None;
+    report.install = Some(Box::new(Install {
+        core,
+        ..install(self::recorded("komga", None), true)
+    }));
+    let installed = installs(&report).text();
+
+    for said in [updated, installed] {
+        assert!(
+            said.contains("stays closed to lemonfiber for now: no port is drawn"),
+            "{said}"
+        );
+    }
+}
+
+/// The reading of an update says what leads back from it, and its account once it is made no
+/// longer does.
+#[test]
+fn the_reading_of_an_update_says_what_leads_back_from_it() {
+    let kept = "1.11.0 is kept with its data for 30 days at most";
+    let said = |recorded: bool| {
+        let mut report = moving(recorded, None, None);
+        if let Some(update) = report.update.as_mut() {
+            update.steps = vec![Change {
+                service: "komga".to_owned(),
+                current: "1.11.0".to_owned(),
+                target: "1.12.0".to_owned(),
+                jump: Jump::Minor,
+                irreversible: false,
+                refused: false,
+                because: kept.to_owned(),
+            }];
+        }
+        installs(&report).text()
+    };
+
+    let line = format!("Going back afterwards:\n      komga: {kept}");
+    assert!(said(false).contains(&line), "{}", said(false));
+    assert!(!said(true).contains(kept), "{}", said(true));
 }

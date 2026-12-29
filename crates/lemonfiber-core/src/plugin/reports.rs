@@ -83,6 +83,10 @@ pub struct Install {
     /// Every service taking a privileged shape, with what it is given, each approved
     /// apart from the offer.
     pub taking: Vec<super::Taking>,
+    /// Its services that have to reach the core from behind their fence, with the one approval
+    /// that lets them, which is approved and never declined.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reaching: Vec<super::Reaching>,
     /// Every credential of another service that would cross to the plugin, each approved
     /// apart from the offer as its `approval` names it.
     pub granting: Vec<super::Granting>,
@@ -104,6 +108,10 @@ pub struct Install {
     /// credential.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ended: Vec<crate::credential::Ended>,
+    /// What became of its services reaching the core from behind their fences, where the act
+    /// put them on and the operator lets them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core: Option<crate::credential::CoreReached>,
     /// What asking the egress guard among its services to hold its control server to the
     /// credential its adapter was handed came to, where it was more than held at once:
     /// the guard restarted to take it up, or why it did not. Absent where none of its
@@ -213,6 +221,10 @@ pub struct Update {
     /// proved and what the stack's checks made of it — the same one an install gives,
     /// because it is the same work. `recorded` is whether the update holds.
     pub install: Install,
+    /// Each service whose data the new version may migrate, with whether the update can be
+    /// undone, until when and what that sets aside, or what leads back instead.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<crate::update::Change>,
     /// Each starting file whose placeholders the new version changes, as the installed
     /// version shipped it and as the new one ships it. The file on the machine is left as
     /// it is, so this is what it was seeded from set against what the new version would

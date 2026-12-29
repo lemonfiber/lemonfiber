@@ -1,0 +1,191 @@
+//! The version an update took off, as undoing that update reads it.
+
+use std::path::{Path, PathBuf};
+
+use lemonfiber_manifest::container::Value;
+
+use crate::app::dating::noting;
+use crate::app::{record, Ctx};
+use crate::error::Problem;
+use crate::instant::Instant;
+use crate::plugin::seeding::{self, shipped_by, Shipped};
+use crate::plugin::{Installed, Secret};
+
+use super::state::Rewriting;
+use super::{Aside, ABOUT, COMING, LEFT, SHIPPED};
+
+/// A version kept, and where it is.
+pub(in crate::app::plugins) struct Returning<'a> {
+    /// What was kept of it.
+    pub(in crate::app::plugins) aside: &'a Aside,
+    /// Where.
+    pub(in crate::app::plugins) at: &'a Path,
+}
+
+impl Returning<'_> {
+    /// Where everything it shipped is.
+    pub(in crate::app::plugins) fn shipped(&self) -> PathBuf {
+        self.at.join(SHIPPED)
+    }
+}
+
+/// The directory of each version kept.
+pub(super) fn every(ctx: &Ctx) -> Vec<PathBuf> {
+    super::root(ctx)
+        .and_then(|root| std::fs::read_dir(root).ok())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|one| {
+            let name = one.file_name().to_string_lossy().into_owned();
+            !name.ends_with(COMING) && !name.contains(LEFT)
+        })
+        .map(|one| one.path())
+        .collect()
+}
+
+/// Whether what describes the version kept of `plugin`, where one is, can be read.
+///
+/// # Errors
+///
+/// Why it cannot be.
+pub(in crate::app::plugins) fn readable(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
+    let about = super::root(ctx).map(|root| root.join(plugin).join(ABOUT));
+    record::read::<Option<Aside>>(about.as_deref()).map(|_| ())
+}
+
+/// The version of `plugin` the update stamped `at` took off, with where it is: nothing where
+/// none is kept for that update, or it is kept no longer.
+pub(in crate::app::plugins) fn earlier(
+    ctx: &Ctx,
+    plugin: &str,
+    at: Instant,
+) -> Option<(Aside, PathBuf)> {
+    let kept = super::root(ctx)?.join(plugin);
+    let aside: Aside = record::kept::<Option<Aside>>(Some(&kept.join(ABOUT)))?;
+    (aside.stamp == at && !super::expiring::is_over(ctx, &aside)).then_some((aside, kept))
+}
+
+/// The name of each credential replaced since `returning` was kept, and the secret of the
+/// version kept that it is of, where one is.
+fn replaced<'a>(ctx: &Ctx, returning: &Returning<'a>) -> Vec<(&'a String, Option<&'a Secret>)> {
+    let aside: &'a Aside = returning.aside;
+    let secrets = crate::settings::Stores::of(ctx).secrets;
+    let of = |name: &str| {
+        let mut declared = aside.was.declared.secrets.iter();
+        declared.find(|secret| crate::settings::named(&aside.was.plugin, &secret.id) == name)
+    };
+    aside
+        .credentials
+        .iter()
+        .filter(|(name, kept)| secrets.fingerprint(name).as_ref() != Some(kept))
+        .map(|(name, _)| (name, of(name)))
+        .collect()
+}
+
+/// Each value a recipe captured anew since `returning` was kept, by name, with the service
+/// that gave it and goes back to the one it had.
+pub(in crate::app::plugins) fn captured_since(
+    ctx: &Ctx,
+    returning: &Returning<'_>,
+) -> Vec<(String, String)> {
+    replaced(ctx, returning)
+        .into_iter()
+        .filter_map(|(name, secret)| Some((name.clone(), secret?)))
+        .filter(|(_, secret)| secret.captured && returning.aside.state.contains_key(&secret.of))
+        .map(|(name, secret)| (name, secret.of.clone()))
+        .collect()
+}
+
+/// The first credential replaced since `returning` was kept that only the data coming back
+/// holds: of a service whose data goes back, which reads it from neither its environment
+/// nor a starting file. A value a recipe captured is the service's own to give, and a code
+/// is spent once it claimed the service, so neither is one.
+pub(in crate::app::plugins) fn only_held_in_data(
+    ctx: &Ctx,
+    returning: &Returning<'_>,
+) -> Option<String> {
+    let (was, state) = (&returning.aside.was, &returning.aside.state);
+    let held_in_data = |declared: Option<&Secret>| {
+        declared.map_or(!state.is_empty(), |secret| {
+            !secret.captured
+                && secret.lapses_s.is_none()
+                && state.contains_key(&secret.of)
+                && !reads(was, secret, &returning.shipped())
+        })
+    };
+    replaced(ctx, returning)
+        .into_iter()
+        .find(|(_, declared)| held_in_data(*declared))
+        .map(|(name, _)| name.clone())
+}
+
+/// Whether the service `secret` is of reads it from its environment or from a starting file
+/// as `was` shipped it at `shipped`.
+pub(super) fn reads(was: &Installed, secret: &Secret, shipped: &Path) -> bool {
+    let from_its_environment = was
+        .services
+        .iter()
+        .filter(|placed| placed.service == secret.of)
+        .flat_map(|placed| placed.fields.env.values())
+        .any(|value| matches!(value, Value::Secret(named) if named.secret == secret.id));
+    from_its_environment
+        || shipped_by(was, shipped)
+            .unwrap_or_default()
+            .iter()
+            .filter(|file| file.service == secret.of)
+            .flat_map(|file| crate::plugin::placeholding(&file.bytes))
+            .any(|placeholder| placeholder.secret == secret.id)
+}
+
+/// Put the data `returning` holds back beneath `stack` in place of what is there, each
+/// secret replaced since written over the older value in a starting file that names it.
+///
+/// # Errors
+///
+/// Why not, in the operator's words.
+pub(in crate::app::plugins) async fn given_back(
+    ctx: &Ctx,
+    returning: &Returning<'_>,
+    stack: &Path,
+) -> Result<(), String> {
+    let files = shipped_by(&returning.aside.was, &returning.shipped()).unwrap_or_default();
+    for (service, held) in &returning.aside.state {
+        let copy = super::copy_of(returning.at, service);
+        let rewriting: Vec<Rewriting<'_>> = files
+            .iter()
+            .filter(|file| file.service == *service)
+            .map(|file| reseeding(ctx, returning, file))
+            .collect();
+        super::state::back(ctx, stack, (service, held), (&copy, &rewriting))
+            .await
+            .map_err(|why| format!("the data of {service} could not be put back: {why}"))?;
+        noting::returned(ctx, service, returning.aside.started.get(service))
+            .map_err(|why| why.summary.clone())?;
+    }
+    Ok(())
+}
+
+/// The starting file `file` as the data `returning` holds brings it back, with each secret
+/// replaced since written over the older value, on the line the file as shipped puts it on.
+fn reseeding<'a>(ctx: &'a Ctx, returning: &'a Returning<'_>, file: &'a Shipped) -> Rewriting<'a> {
+    let over = move |mut current: Vec<u8>| {
+        let secrets = crate::settings::Stores::of(ctx).secrets;
+        for placeholder in crate::plugin::placeholding(&file.bytes) {
+            let name = crate::settings::named(&returning.aside.was.plugin, &placeholder.secret);
+            let unchanged =
+                secrets.fingerprint(&name).as_ref() == returning.aside.credentials.get(&name);
+            let (false, Some(value)) = (unchanged, secrets.value(&name)) else {
+                continue;
+            };
+            let (named, random) = (&placeholder.secret, ctx.seams.random.as_ref());
+            let written = seeding::replaced(&file.bytes, &current, named, value, random)?;
+            current = written.unwrap_or(current);
+        }
+        Ok(current)
+    };
+    Rewriting {
+        path: Path::new(&file.path),
+        over: Box::new(over),
+    }
+}

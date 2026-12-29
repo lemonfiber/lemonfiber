@@ -1,6 +1,7 @@
 //! Where a service that speaks a contract answers, and for which service.
 
 use lemonfiber_conformance::Speaker;
+use lemonfiber_contract::capabilities::owner::claim;
 
 use super::{Manifest, Service};
 
@@ -21,6 +22,7 @@ impl Manifest {
                     files: upstream
                         .map(|one| one.media_types.clone())
                         .unwrap_or_default(),
+                    accounts_elsewhere: service.accounts_at.is_some(),
                 }
             })
             .collect()
@@ -38,6 +40,13 @@ impl Manifest {
 }
 
 impl Service {
+    /// Whether it speaks `owner.claim@1`, over which the service it fronts, or itself where
+    /// it fronts none, is claimed.
+    #[must_use]
+    pub fn speaks_claim(&self) -> bool {
+        lemonfiber_contract::speaks(&self.speaks, claim::CAPABILITY, claim::MAJOR)
+    }
+
     /// The port inside its container it speaks its contracts on: [`Self::contract`], or
     /// [`Self::listens`] where it declares none; nothing where it speaks no contract.
     #[must_use]

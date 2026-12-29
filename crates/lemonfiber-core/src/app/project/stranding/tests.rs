@@ -6,7 +6,7 @@ use lemonfiber_fixtures::probing::Probing;
 use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_manifest::container::UserMode;
 
-use super::{changing, commands, locked_out, stranded, Stranded};
+use super::{changing, commands, given_back, locked_out, stranded, Stranded};
 use crate::app::Ctx;
 use crate::config::{PGID_KEY, PUID_KEY};
 use crate::doctor::stranded::StrandedCheck;
@@ -321,6 +321,43 @@ async fn only_the_services_asked_for_are_judged_by_the_ids_in_force() {
             && one.commands.last().map(String::as_str) == Some("lemonfiber up --service shelf")
             && one.commands.len() == 3
     }));
+}
+
+/// After a restore, with the stack stopped, what came back as another user's is named with the
+/// one command that gives it back; nothing is stopped or started.
+#[tokio::test]
+async fn what_came_back_as_another_users_is_named_with_the_command_that_gives_it_back() {
+    let (ctx, project) = machine_running(
+        "stranding-restored",
+        Environment::LinuxNative,
+        Some(1002),
+        &[],
+    );
+
+    let (theirs, typed) = given_back(&ctx, &["shelf".to_owned()]).await;
+
+    assert_eq!(
+        theirs
+            .iter()
+            .map(|one| one.service.as_str())
+            .collect::<Vec<_>>(),
+        ["shelf"]
+    );
+    assert_eq!(
+        typed,
+        [format!(
+            "sudo chown -hR 1000:1000 {} {}",
+            crate::shell::posix(&shown(&project, "config/shelf")),
+            crate::shell::posix(&shown(&project, "mounts/shelf/cache"))
+        )]
+    );
+
+    let (ctx, _) = machine_running("stranding-own", Environment::LinuxNative, Some(1000), &[]);
+    let (theirs, typed) = given_back(&ctx, &[]).await;
+    assert!(
+        theirs.is_empty() && typed.is_empty(),
+        "{theirs:?} {typed:?}"
+    );
 }
 
 /// Where nothing says who the services run as, no service is named.

@@ -31,6 +31,7 @@ mod proxies;
 // What follows an act once it held.
 mod following;
 // The household's routes through the proxy.
+mod fenced;
 mod fronting;
 mod furnishing;
 // The decline service's own media-server key, minted for it alone.
@@ -68,6 +69,7 @@ mod handing;
 mod plex_linking;
 // The request gate's tokens, one per route, held raw by the request service alone.
 pub(crate) mod tokens;
+use crate::app::plugins::granting::reaching;
 use fulfilment::{fulfilling, seed_fulfilment_targets};
 pub(crate) mod identity;
 mod reset;
@@ -90,9 +92,11 @@ use clients::{category_for, held, Held};
 pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
+pub(crate) use fenced::told_the_core;
+use fenced::unopened;
 pub(crate) use filing::completed;
 pub(crate) use following::{aloud, left, moved_aloud, reinstalled, rerouted, reshown, rewatched};
-pub(crate) use fronting::{proxying, republished_since, served};
+pub(crate) use fronting::{proxying, republished_since, served, watched_on};
 use identity::seed_request_identity;
 pub(crate) use managing::{managed_telling, managed_wirings};
 pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
@@ -293,9 +297,12 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     );
     wirings.extend(showing::seed_page(ctx, &manifest.services, &installed, &fillers).await);
     wirings.extend(watching::seed_watcher(ctx, &watched, &fillers).await);
-    wirings.extend(rendering::seed_renderer(ctx, &fillers, false).await);
-    let told_at = crate::notify::events::address(ctx);
-    wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);
+    let reaching = reaching::every_here(ctx)?;
+    let older = reaching::standing::brought_up_to_date(ctx, &reaching).await;
+    wirings.extend(older.map(unopened));
+    wirings.extend(rendering::seed_renderer(ctx, &fillers, &reaching, false).await);
+    let told = |service: &str| recounting::told_at(ctx, &reaching, service);
+    wirings.extend(recounting::seed_events(ctx, &fillers, &told, &|_| true).await);
 
     // Persist what this pass recorded as the baseline a later run compares against —
     // unless the record was lost and this is not an adopt pass, in which case the

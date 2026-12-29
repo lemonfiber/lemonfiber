@@ -5,13 +5,18 @@
 use std::path::Path;
 
 use crate::error::{Problem, Remedy};
-use crate::journal::Change;
+use crate::journal::{Change, Kind};
 use crate::plugin::Installed;
 use crate::settings::before::Returned;
 
+use super::naming::made;
 use super::{Left, Noted, Reversal};
+use crate::app::plugins::granting::keys;
 use crate::app::plugins::{containers_off, still_running};
 use crate::app::Ctx;
+
+/// What to do where the record of what is installed cannot be read.
+const RESTORED: &str = "Restore that file from a backup, then put it back again";
 
 /// What becomes of the plugin a reversal leaves without its secrets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,7 +75,7 @@ pub(super) async fn read(
             })?,
             going: going.map_err(|why| Unread {
                 why,
-                remedy: Remedy::new("Restore that file from a backup, then put it back again"),
+                remedy: Remedy::new(RESTORED),
             })?,
             unread: None,
         });
@@ -101,6 +106,58 @@ fn recorded(ctx: &Ctx, plugin: &str) -> Result<Option<Installed>, String> {
             })
         }),
     }
+}
+
+/// Stop every key the core made for a service of the plugin whose files `run`, put back as `at`,
+/// put on this machine, where its containers stand: whoever took them off stopped them already.
+/// Answers the plugin whose keys it stopped.
+///
+/// # Errors
+///
+/// Where the plugin's services cannot be read, or a key of one could not be taken away.
+pub(super) fn keyless(
+    ctx: &Ctx,
+    run: &[&Change],
+    (at, containers): (&str, Containers),
+) -> Result<Option<Installed>, Box<Problem>> {
+    let brought = run
+        .iter()
+        .filter(|_| containers == Containers::Standing)
+        .filter(|change| made(change) || matches!(change.kind, Kind::Made { .. }))
+        .find_map(|change| crate::plugin::owned_by(&change.operation));
+    let Some(plugin) = brought else {
+        return Ok(None);
+    };
+    let going = recorded(ctx, plugin).map_err(|why| {
+        let remedy = Remedy::new(RESTORED);
+        Box::new(super::unread(at, Unread { why, remedy }))
+    })?;
+    if let Some(going) = &going {
+        keys::taken(ctx, going)?;
+    }
+    Ok(going)
+}
+
+/// What `reversal` came to once the keys of `keyless` were stopped: each service of it still
+/// installed that is without one said, beneath the refusal where the reversal did not get
+/// through, and otherwise where its containers did not come `off`.
+///
+/// # Errors
+///
+/// What `reversal` was refused with.
+pub(super) fn unkeyed(
+    ctx: &Ctx,
+    (keyless, off): (Option<&Installed>, bool),
+    reversal: Result<Reversal, Box<Problem>>,
+) -> Result<Reversal, Box<Problem>> {
+    let Some(going) = keyless else {
+        return reversal;
+    };
+    let mut reversal = reversal.map_err(|why| keys::unkeyed(ctx, going, why))?;
+    if !off {
+        reversal.noted.extend(keys::standing(ctx, going));
+    }
+    Ok(reversal)
 }
 
 /// What is said of `going`, whose containers come off.

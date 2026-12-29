@@ -4,6 +4,7 @@
 //! lemonfiber ran something, but whether the fault is gone.
 
 use lemonfiber_core::journal::Action;
+use lemonfiber_core::model::UndoneUpdate;
 use lemonfiber_core::repair::run::{Report, Reversal};
 use lemonfiber_core::repair::{Outcome, ASK_FOR_REPAIRS};
 
@@ -94,12 +95,21 @@ pub(crate) fn reversed(report: &Reversal) -> Lines {
     // What going back means beyond going back. Neither list above can carry it: it did
     // not fail, so it is not what was left, and saying only that it went back would send
     // somebody looking for their files at an address that no longer names them.
-    if !report.noted.is_empty() {
+    let update = report.update.iter().flat_map(UndoneUpdate::said);
+    let unwatched = report
+        .update
+        .iter()
+        .filter(|_| report.rehearsed)
+        .filter_map(UndoneUpdate::stops_watching);
+    let noted = report.noted.iter().map(|note| note.because.clone());
+    let worth_knowing: Vec<String> = update.chain(unwatched).chain(noted).collect();
+    if !worth_knowing.is_empty() {
         lines.put("Worth knowing:");
-        for note in &report.noted {
-            lines.put(format!("  {}", note.because));
+        for one in worth_knowing {
+            lines.put(format!("  {one}"));
         }
     }
+    lines.extend(super::left_over::unsettled(&report.unsettled));
     if report.rehearsed {
         lines.spaced("Nothing has been put back. Run it without --dry-run to do it.");
     }

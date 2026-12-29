@@ -75,6 +75,7 @@ fn the_stacks_own_requests_are_headed_as_the_stacks() {
             recorded: true,
             origin: Origin::Bundled,
         }],
+        staying: Vec::new(),
     })
     .text();
     assert!(said.contains("theirs and not lemonfiber's"), "{said}");
@@ -98,6 +99,7 @@ fn a_plugins_request_is_marked_with_the_plugin_that_brought_it() {
                 named: "comics".to_owned(),
             },
         }],
+        staying: Vec::new(),
     })
     .text();
     assert!(said.contains("komga (plugin comics) — "), "{said}");
@@ -116,6 +118,7 @@ fn what_lemonfiber_sends_for_a_plugin_names_the_plugin_apart_from_the_stacks_req
             cost: "New series arrive undescribed. Not asked: Describe series (tell).".to_owned(),
         }],
         theirs: Vec::new(),
+        staying: Vec::new(),
     })
     .text();
     assert!(
@@ -149,6 +152,7 @@ fn a_service_that_reaches_nothing_says_nothing_leaves_rather_than_nowhere() {
             recorded: true,
             origin: Origin::Bundled,
         }],
+        staying: Vec::new(),
     })
     .text();
     assert!(
@@ -182,6 +186,7 @@ fn a_service_lemonfiber_has_no_record_for_says_so_rather_than_promising_anything
             recorded: false,
             origin: Origin::Bundled,
         }],
+        staying: Vec::new(),
     })
     .text();
     assert!(said.contains("somebodys-own-service"), "{said}");
@@ -198,8 +203,31 @@ fn a_stack_with_no_services_says_nothing_about_them_at_all() {
         ours: Vec::new(),
         on_behalf: Vec::new(),
         theirs: Vec::new(),
+        staying: Vec::new(),
     })
     .text();
     assert!(!said.contains("theirs"), "{said}");
     assert!(!said.contains("on behalf"), "{said}");
+}
+
+#[test]
+fn what_reaches_lemonfiber_itself_is_headed_as_staying_here_with_what_ends_it() {
+    let said = leaving(&Leaving {
+        ours: Vec::new(),
+        on_behalf: Vec::new(),
+        theirs: Vec::new(),
+        staying: vec![lemonfiber_core::outbound::Staying {
+            plugin: "charts".to_owned(),
+            service: "charts-adapter".to_owned(),
+            purpose: "To draw the numbers it keeps.".to_owned(),
+            revoke: "lemonfiber credentials revoke charts core".to_owned(),
+        }],
+    })
+    .text();
+    assert!(said.contains("never leaves this machine"), "{said}");
+    assert!(
+        said.contains("charts-adapter (plugin charts)")
+            && said.contains("off by  lemonfiber credentials revoke charts core"),
+        "{said}"
+    );
 }

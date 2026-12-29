@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An archive a restore refuses.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "The name it was written under.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why it is refused.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "why"
+  ]
+}

@@ -92,8 +92,8 @@ pub use claimed::{
 };
 pub use conforming::{conformed, CaseVerdict, Conformed, Judged};
 pub(crate) use container::{
-    holding, is_a_plugins, own_secret, reaches_host, secrets_file, services_of, unit, user_of,
-    variables,
+    holding, is_a_plugins, own_secret, reaches_host, reaches_the_core, secrets_file, services_of,
+    unit, user_of, variables,
 };
 pub use container::{profile, Holding, Reading, Variable};
 pub use declared::{Declaration, Secret, Stopped, Stopping};
@@ -101,8 +101,8 @@ pub use fronting::{
     lan_ports, routes as household_routes, stack_lan, stack_routes, taken as label_taken,
 };
 pub use granted::{
-    approval as grant_approval, grant_command, granting, rotate_command, Grant, Granting, Owner,
-    Whose, GRANTING, ROTATING,
+    approval as grant_approval, grant_command, granting, purpose, revoke_command, rotate_command,
+    Grant, Granting, Owner, Reaching, ReachingService, Whose, CORE, GRANTING, REVOKING, ROTATING,
 };
 pub(crate) use installed::implied;
 pub use installed::{

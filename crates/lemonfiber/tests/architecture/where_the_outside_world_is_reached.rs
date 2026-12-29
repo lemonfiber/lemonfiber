@@ -120,6 +120,7 @@ fn talking_to_the_outside_world_only_happens_in_adapters() {
                 "lemonfiber-adapters/src/docker/serving/checking.rs",
                 "lemonfiber-adapters/src/docker/ssh.rs",
                 "lemonfiber-adapters/src/docker/standing_in.rs",
+                "lemonfiber-adapters/src/docker/trees.rs",
             ],
         ),
         ("reqwest", &["lemonfiber-adapters/src/http.rs"]),

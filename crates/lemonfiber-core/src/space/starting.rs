@@ -10,7 +10,7 @@ use crate::app::Ctx;
 use crate::bytes::humanize;
 use crate::error::codes::space::NO_ROOM_TO_START;
 use crate::error::Problem;
-use crate::plugin::{configuration, mount_tree, Placed};
+use crate::plugin::{configuration, mount_tree, Installed, Placed};
 
 /// The bytes in one MiB.
 const MIB: u64 = 1024 * 1024;
@@ -61,9 +61,40 @@ impl Short {
 pub(crate) async fn to_start_again(
     ctx: &Ctx,
     services: &[String],
-    writes: Option<&Writes>,
+    writes: &[Writes],
 ) -> Result<(), Box<Problem>> {
-    let short = measured(ctx, services, writes).await;
+    room(ctx, needing(ctx, services), writes).await
+}
+
+/// [`to_start_again`], for the services of `would`, the version of a plugin that is to come on.
+///
+/// # Errors
+///
+/// The same refusal.
+pub(crate) async fn to_come_on(
+    ctx: &Ctx,
+    would: &Installed,
+    writes: &[Writes],
+) -> Result<(), Box<Problem>> {
+    room(
+        ctx,
+        would.services.iter().filter_map(needs).collect(),
+        writes,
+    )
+    .await
+}
+
+/// Nothing where each of `needing` has the bytes it needs once the act has written `writes`.
+///
+/// # Errors
+///
+/// The refusal, naming each that does not.
+async fn room(
+    ctx: &Ctx,
+    needing: Vec<(String, u64)>,
+    writes: &[Writes],
+) -> Result<(), Box<Problem>> {
+    let short = measured(ctx, needing, writes).await;
     if short.is_empty() {
         return Ok(());
     }
@@ -79,7 +110,7 @@ pub(crate) async fn to_start_again(
 
 /// What to say as each of `services` is stopped that has too little room to start again.
 pub(crate) async fn once_stopped(ctx: &Ctx, services: &[String]) -> Option<String> {
-    let short = measured(ctx, services, None).await;
+    let short = measured(ctx, needing(ctx, services), &[]).await;
     (!short.is_empty()).then(|| {
         let said: Vec<String> = short.iter().map(Short::said).collect();
         format!(
@@ -89,20 +120,23 @@ pub(crate) async fn once_stopped(ctx: &Ctx, services: &[String]) -> Option<Strin
     })
 }
 
-/// Each disk one of `services` keeps its files on with less free than it needs, where the act
-/// writes `writes` first, saying each that cannot be read.
-async fn measured(ctx: &Ctx, services: &[String], writes: Option<&Writes>) -> Vec<Short> {
+/// Each disk one of `needing` keeps its files on with less free than the bytes it needs, where
+/// the act writes `writes` first, saying each that cannot be read.
+async fn measured(ctx: &Ctx, needing: Vec<(String, u64)>, writes: &[Writes]) -> Vec<Short> {
     let Some(stack) =
         crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref())
     else {
         return Vec::new();
     };
-    let taken = match writes {
-        Some(writes) => Some((point_of(ctx, &writes.at).await, writes.bytes)),
-        None => None,
-    };
+    let mut taken: BTreeMap<PathBuf, u64> = BTreeMap::new();
+    if !needing.is_empty() {
+        for one in writes {
+            let on = taken.entry(point_of(ctx, &one.at).await).or_default();
+            *on = on.saturating_add(one.bytes);
+        }
+    }
     let mut short = Vec::new();
-    for (service, needs) in needing(ctx, services) {
+    for (service, needs) in needing {
         let mut disks = BTreeMap::new();
         for at in [
             configuration(&stack, &service),
@@ -122,10 +156,7 @@ async fn measured(ctx: &Ctx, services: &[String], writes: Option<&Writes>) -> Ve
                 ctx.narrator.say(&unread).await;
                 continue;
             }
-            let first = taken
-                .as_ref()
-                .filter(|(point, _)| *point == facts.point)
-                .map_or(0, |(_, bytes)| *bytes);
+            let first = taken.get(&facts.point).copied().unwrap_or_default();
             let needs = needs.saturating_add(first);
             if facts.available < needs {
                 short.push(Short {
@@ -148,18 +179,20 @@ async fn point_of(ctx: &Ctx, at: &Path) -> PathBuf {
 /// Each of `services` that says how much room it needs to start, with the bytes.
 fn needing(ctx: &Ctx, services: &[String]) -> Vec<(String, u64)> {
     let register = crate::app::plugins::read(ctx);
-    let declared = |placed: &Placed| {
-        placed
-            .needs_free_mib
-            .filter(|_| services.contains(&placed.service))
-            .map(|mib| (placed.service.clone(), u64::from(mib) * MIB))
-    };
     register
         .iter()
         .flat_map(crate::plugin::Register::installed)
         .flat_map(|plugin| &plugin.services)
-        .filter_map(declared)
+        .filter(|placed| services.contains(&placed.service))
+        .filter_map(needs)
         .collect()
+}
+
+/// `placed` with the bytes it needs free to start, where it says how much.
+fn needs(placed: &Placed) -> Option<(String, u64)> {
+    placed
+        .needs_free_mib
+        .map(|mib| (placed.service.clone(), u64::from(mib) * MIB))
 }
 
 #[cfg(test)]

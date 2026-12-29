@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What became of a key the core made a service.",
+  "oneOf": [
+    {
+      "description": "It was dropped, with the restore of lemonfiber's own configuration or between the backup and\nthe restore of its service alone, and opens nothing.",
+      "type": "string",
+      "const": "dropped"
+    },
+    {
+      "description": "lemonfiber answers to another made since the backup, which its service came back without.",
+      "type": "string",
+      "const": "replaced"
+    },
+    {
+      "description": "Its service may have come back with one that was replaced since, which cannot be told.",
+      "type": "string",
+      "const": "untold"
+    }
+  ]
+}

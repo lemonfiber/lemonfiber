@@ -749,6 +749,7 @@ mod fronting;
 mod inside;
 mod inward;
 mod joined;
+mod let_through;
 mod narrowed;
 mod opened_to_none;
 mod owing;

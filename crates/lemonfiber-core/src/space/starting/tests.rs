@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::{once_stopped, to_start_again, Writes, MIB};
+use super::{once_stopped, to_come_on, to_start_again, Writes, MIB};
 use crate::app::Ctx;
 use crate::error::codes::space::NO_ROOM_TO_START;
 use crate::ports::filesystem::{FsKind, StorageFacts};
@@ -40,11 +40,11 @@ fn asked() -> Vec<String> {
 #[tokio::test]
 async fn a_service_that_would_not_start_again_is_not_stopped() {
     let enough = machine("room-enough", Some(2048), (2048 * MIB, 4096 * MIB));
-    assert!(to_start_again(&enough, &asked(), None).await.is_ok());
+    assert!(to_start_again(&enough, &asked(), &[]).await.is_ok());
     assert_eq!(once_stopped(&enough, &asked()).await, None);
 
     let short = machine("room-short", Some(2048), (2048 * MIB - 1, 4096 * MIB));
-    let refused = to_start_again(&short, &asked(), None).await.err();
+    let refused = to_start_again(&short, &asked(), &[]).await.err();
     assert!(
         refused
             .as_ref()
@@ -67,12 +67,14 @@ async fn what_an_act_writes_on_the_same_disk_counts_as_used() {
         bytes,
     };
 
-    assert!(to_start_again(&ctx, &asked(), Some(&writes(52 * MIB)))
+    assert!(to_start_again(&ctx, &asked(), &[writes(52 * MIB)])
         .await
         .is_ok());
-    assert!(to_start_again(&ctx, &asked(), Some(&writes(53 * MIB)))
-        .await
-        .is_err());
+    assert!(
+        to_start_again(&ctx, &asked(), &[writes(52 * MIB), writes(MIB)])
+            .await
+            .is_err()
+    );
 }
 
 /// A service that says nothing of room, one that is not asked about, and a disk that cannot
@@ -80,13 +82,29 @@ async fn what_an_act_writes_on_the_same_disk_counts_as_used() {
 #[tokio::test]
 async fn nothing_is_refused_without_a_need_and_a_reading() {
     let silent = machine("room-silent", None, (0, 4096 * MIB));
-    assert!(to_start_again(&silent, &asked(), None).await.is_ok());
+    assert!(to_start_again(&silent, &asked(), &[]).await.is_ok());
 
     let short = machine("room-other", Some(2048), (0, 4096 * MIB));
-    assert!(to_start_again(&short, &["another".to_owned()], None)
+    assert!(to_start_again(&short, &["another".to_owned()], &[])
         .await
         .is_ok());
 
     let unread = machine("room-unread", Some(2048), (0, 0));
-    assert!(to_start_again(&unread, &asked(), None).await.is_ok());
+    assert!(to_start_again(&unread, &asked(), &[]).await.is_ok());
+}
+
+/// **What a version coming on needs is what that version says**, whatever the installed one
+/// says of it.
+#[tokio::test]
+async fn a_version_that_comes_on_is_judged_by_what_it_needs_itself() {
+    let ctx = machine("room-coming", None, (2047 * MIB, 4096 * MIB));
+    let coming = |needs| {
+        let mut placed = a_placed(CONTRACTED_REQUESTS, &[], Some(8080));
+        placed.needs_free_mib = needs;
+        an_installed("intake", vec![placed])
+    };
+
+    assert!(to_come_on(&ctx, &coming(Some(2047)), &[]).await.is_ok());
+    assert!(to_come_on(&ctx, &coming(Some(2048)), &[]).await.is_err());
+    assert!(to_come_on(&ctx, &coming(None), &[]).await.is_ok());
 }

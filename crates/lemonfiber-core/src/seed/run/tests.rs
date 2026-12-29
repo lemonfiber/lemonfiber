@@ -743,6 +743,7 @@ mod decline;
 mod emby;
 mod enveloping;
 mod extraction;
+mod fenced;
 mod fronting;
 mod furnishing;
 mod gate;

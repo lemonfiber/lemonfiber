@@ -53,7 +53,7 @@ pub(crate) async fn reset(
     }
     let (reverted, (reverted_connections, not_put_back, unstopped), manifest) =
         reading(ctx, true).await?;
-    let guards = crate::app::plugins::guarding::taken(ctx, &manifest).await;
+    let guards = crate::app::plugins::guarding::taken_alone(ctx, &manifest).await;
     Ok(ResetReport {
         rehearsed: false,
         reverted,

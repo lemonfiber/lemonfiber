@@ -125,7 +125,7 @@ pub(crate) async fn first_started(ctx: &Ctx, services: &[String]) -> (Option<Str
 /// Why not, where one of them has too little room to start again or the engine would not stop
 /// them.
 pub(crate) async fn paused(ctx: &Ctx, services: &[String]) -> Result<(), String> {
-    crate::space::starting::to_start_again(ctx, services, None)
+    crate::space::starting::to_start_again(ctx, services, &[])
         .await
         .map_err(|problem| problem.summary)?;
     let action = Action::Stop(services.to_vec());

@@ -11,6 +11,11 @@
       "description": "The operator's own, with no `of`.",
       "type": "string",
       "const": "operator"
+    },
+    {
+      "description": "The core itself, with no `of`: `asks` names the service let reach it.",
+      "type": "string",
+      "const": "core"
     }
   ]
 }

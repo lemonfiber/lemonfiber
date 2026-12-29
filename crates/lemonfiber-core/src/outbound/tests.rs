@@ -191,3 +191,31 @@ fn the_git_sources_of_installed_plugins_are_where_fetching_one_goes() {
         ])
     );
 }
+
+/// What the operator lets reach lemonfiber from behind its fence is listed as staying on this
+/// machine, with what ends it, and nothing is where nothing is let through.
+#[test]
+fn what_is_let_reach_lemonfiber_is_listed_as_staying_here_with_what_ends_it() {
+    use crate::test_support::letting::{
+        a_renderer, a_renderer_let_through, RENDERER, RENDERER_ADAPTER,
+    };
+    let staying = |installed: crate::plugin::Installed| {
+        leaving(
+            &Settings::default(),
+            &[],
+            &[installed],
+            &Noted::default(),
+            &|_| None,
+        )
+        .staying
+    };
+
+    let let_through = staying(a_renderer_let_through());
+
+    let services: Vec<&str> = let_through.iter().map(|one| one.service.as_str()).collect();
+    assert_eq!(services, [RENDERER, RENDERER_ADAPTER]);
+    assert!(let_through.iter().all(|one| one.plugin == RENDERER
+        && one.purpose.contains("stays on this machine")
+        && one.revoke == "lemonfiber credentials revoke charts core"));
+    assert!(staying(a_renderer()).is_empty());
+}

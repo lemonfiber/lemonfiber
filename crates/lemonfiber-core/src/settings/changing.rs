@@ -126,7 +126,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     let overwrites =
         writing::networked(ctx, &manifest, &register, &chosen, after, overwrites).await?;
     let unsettled = written(ctx, &mut change, &changing, &overwrites).await?;
-    let guards = crate::app::plugins::guarding::taken(ctx, &manifest).await;
+    let guards = crate::app::plugins::guarding::taken_alone(ctx, &manifest).await;
     Ok(SettingsReport {
         unsettled: crate::seed::run::left(unsettled, guards.iter()),
         guards,

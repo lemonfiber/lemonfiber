@@ -7,11 +7,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::Ipv4Addr;
 
-use lemonfiber_contract::capabilities::media::serve;
-use lemonfiber_contract::capabilities::proxy::front;
-
+mod fixing;
+mod letting;
 mod subnets;
 
+use fixing::fixing;
+pub use letting::Core;
 pub use subnets::{PREFIX, RANGE};
 
 /// A block of addresses, as its first address and its prefix length.
@@ -88,16 +89,21 @@ pub struct Member<'a> {
     /// Whether it reaches outside the machine only through the egress written beside it,
     /// which leaves it no route off the host whatever its posture.
     pub egressed: bool,
+    /// Whether it is a fence the operator lets a service behind it reach the core through,
+    /// which gives it a route off the host whatever its posture.
+    pub core: Core,
     /// Where it stands on its plugin's one network of joined siblings.
     pub joins: Joins<'a>,
 }
 
 impl Member<'_> {
     /// Whether the network carrying its ports translates its addresses off the host: an
-    /// egress's does, and an unconfined service's unless it declares egress or is a joined
-    /// sibling.
+    /// egress's does, a fence's opened to the core does, and an unconfined service's unless it
+    /// declares egress or is a joined sibling.
     const fn translated(&self) -> bool {
-        (!self.confined && !self.egressed && !self.joins.joined()) || self.egress_for.is_some()
+        (!self.confined && !self.egressed && !self.joins.joined())
+            || self.egress_for.is_some()
+            || self.core.let_through()
     }
 }
 
@@ -463,43 +469,6 @@ fn fronted_beside(
     settled
         .contains(&(host(ask.asker), ask.capability, upstream.clone()))
         .then_some(upstream)
-}
-
-/// The fixed subnet and addresses one ask's network carries.
-#[derive(Debug, Clone, Copy)]
-struct Fixing {
-    /// The subnet.
-    subnet: Subnet,
-    /// The asker's address.
-    asker: Ipv4Addr,
-    /// The reached service's address, where it holds one.
-    reached: Option<Ipv4Addr>,
-    /// Whether the asker reaches the upstream of an adapter the ask reaches as well, which
-    /// joins the same network.
-    past_an_adapter: bool,
-}
-
-/// What an ask's network fixes: the door's asks of the proxy and of the media server,
-/// and nothing else.
-fn fixing(guard: Option<&str>, asker: &str, capability: &str) -> Option<Fixing> {
-    if guard != Some(asker) {
-        return None;
-    }
-    match capability {
-        front::CAPABILITY => Some(Fixing {
-            subnet: PROXY_SUBNET,
-            asker: DOOR_ON_PROXY,
-            reached: Some(PROXY_ON_PROXY),
-            past_an_adapter: false,
-        }),
-        serve::CAPABILITY => Some(Fixing {
-            subnet: MEDIA_SUBNET,
-            asker: DOOR_ON_MEDIA,
-            reached: None,
-            past_an_adapter: true,
-        }),
-        _ => None,
-    }
 }
 
 /// A network with no route off the host.

@@ -50,6 +50,7 @@ fn a_machine_drawing(named: &str, random: Chance, addressed: Option<&str>) -> ax
             "schema": 1,
             "written_by": "0.1.0",
             "key": sha256(KEY),
+            "of": "grafana",
         });
         let _ = fs::write(dir.join("metrics-renderer.json"), kept.to_string());
     }

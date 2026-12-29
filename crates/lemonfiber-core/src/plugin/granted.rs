@@ -1,9 +1,10 @@
-//! What crosses to a third-party plugin because the operator granted it.
+//! What crosses to a plugin, or lets it reach the core, because the operator granted it.
 
 use serde::{Deserialize, Serialize};
 
 /// A credential the operator granted a third-party plugin, another service's or the
-/// operator's own, named by the setting it is held under and never by its value.
+/// operator's own, named by the setting it is held under and never by its value; or, named
+/// [`CORE`], one service of any plugin let reach the core from behind its fence.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(try_from = "Written", into = "Written")]
 #[schemars(with = "Written", rename = "PluginGrant")]
@@ -31,7 +32,13 @@ pub enum Owner {
     Service(String),
     /// The operator's own, which the core hands a capability's filler over its contract.
     Operator,
+    /// The core itself, which the plugin's service reaches from behind its fence.
+    Core,
 }
+
+/// What a grant letting a service reach the core from behind its fence is named, in place
+/// of a setting: approved as `core@<plugin>` for every service of the plugin at once.
+pub const CORE: &str = "core";
 
 impl Owner {
     /// Whose it is as it is written, and the service it names, where a service's.
@@ -40,6 +47,7 @@ impl Owner {
         match self {
             Self::Service(of) => (Whose::Service, Some(of.clone())),
             Self::Operator => (Whose::Operator, None),
+            Self::Core => (Whose::Core, None),
         }
     }
 
@@ -48,7 +56,7 @@ impl Owner {
     pub fn service(&self) -> Option<&str> {
         match self {
             Self::Service(of) => Some(of),
-            Self::Operator => None,
+            Self::Operator | Self::Core => None,
         }
     }
 }
@@ -65,6 +73,8 @@ pub enum Whose {
     Service,
     /// The operator's own, with no `of`.
     Operator,
+    /// The core itself, with no `of`: `asks` names the service let reach it.
+    Core,
 }
 
 /// A grant as the record, the journal and every reading write it.
@@ -74,8 +84,9 @@ pub enum Whose {
 struct Written {
     /// The setting the credential is held under, as the credentials read names it.
     credential: String,
-    /// Whose credential it is: a service's, which `of` names, or the operator's own; a
-    /// service's where it is not written.
+    /// Whose credential it is: a service's, which `of` names, the operator's own, or the
+    /// core's, which `asks` names the service let reach it of; a service's where it is not
+    /// written.
     #[serde(default)]
     owner: Whose,
     /// The service whose credential it is; absent on the operator's own.
@@ -107,6 +118,16 @@ impl TryFrom<Written> for Grant {
         let owner = match (written.owner, written.of) {
             (Whose::Service, Some(of)) => Owner::Service(of),
             (Whose::Operator, None) => Owner::Operator,
+            (Whose::Core, None) if written.asks.is_some() && written.credential == CORE => {
+                Owner::Core
+            }
+            (Whose::Core, _) => {
+                return Err(format!(
+                    "the grant of {} is the core's and does not name the one service it lets \
+                     reach it",
+                    written.credential
+                ))
+            }
             (Whose::Service, None) => {
                 return Err(format!(
                     "the grant of {} is a service's and names no service",
@@ -170,10 +191,31 @@ impl Grant {
                 .ends_with(crate::config::ADMIN_PASSWORD_SUFFIX)
     }
 
-    /// Whether it is a grant of the same credential of the same owner as `other`.
+    /// Whether it is a grant of the same credential of the same owner as `other`; of the
+    /// core's, one letting the same service reach it for the same capability.
     #[must_use]
     pub fn alike(&self, other: &Self) -> bool {
         self.covers(&other.credential, &other.owner)
+            && (self.owner != Owner::Core
+                || (&self.asks, &self.serves) == (&other.asks, &other.serves))
+    }
+
+    /// A grant letting `service` reach the core from behind its fence, for `capability`.
+    #[must_use]
+    pub fn of_the_core(service: &str, capability: &str) -> Self {
+        Self {
+            credential: CORE.to_owned(),
+            owner: Owner::Core,
+            serves: capability.to_owned(),
+            asks: Some(service.to_owned()),
+            at: None,
+        }
+    }
+
+    /// The service it lets reach the core, where it is a grant of that.
+    #[must_use]
+    pub fn reaching(&self) -> Option<&str> {
+        self.asks.as_deref().filter(|_| self.owner == Owner::Core)
     }
 
     /// The service whose credential it is, where a service's.
@@ -193,6 +235,9 @@ pub fn approval(credential: &str, plugin: &str) -> String {
 /// the setting it names.
 pub const GRANTING: &str = "lemonfiber credentials grant";
 
+/// The command that ends a plugin's grant, before the plugin and what it names.
+pub const REVOKING: &str = "lemonfiber credentials revoke";
+
 /// The command that replaces a credential, before the setting it names: what takes back a
 /// copy a plugin kept once its grant ended.
 pub const ROTATING: &str = "lemonfiber credentials --rotate";
@@ -201,6 +246,22 @@ pub const ROTATING: &str = "lemonfiber credentials --rotate";
 #[must_use]
 pub fn grant_command(plugin: &str, credential: &str) -> String {
     format!("{GRANTING} {plugin} {credential}")
+}
+
+/// The command that ends `plugin`'s grant of `credential`.
+#[must_use]
+pub fn revoke_command(plugin: &str, credential: &str) -> String {
+    format!("{REVOKING} {plugin} {credential}")
+}
+
+/// What a service reaching the core for `capability` does, as a sentence says it after *to*.
+#[must_use]
+pub fn purpose(capability: &str) -> &'static str {
+    if capability == lemonfiber_contract::capabilities::metrics::render::CAPABILITY {
+        "draw the numbers lemonfiber keeps"
+    } else {
+        "tell lemonfiber what happened"
+    }
 }
 
 /// The command that replaces the credential held as `credential`.
@@ -233,13 +294,79 @@ pub struct Granting {
     pub approval: String,
 }
 
+/// The services of a plugin that have to reach the core from behind their fence, with the one
+/// approval that lets them all: it cannot be declined, and nothing is installed without it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PluginReaching")]
+pub struct Reaching {
+    /// The plugin that brings them.
+    pub plugin: String,
+    /// What approving it is written as, apart from the offer.
+    pub approval: String,
+    /// Each service it lets through.
+    pub services: Vec<ReachingService>,
+}
+
+/// One service that has to reach the core from behind its fence.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PluginReachingService")]
+pub struct ReachingService {
+    /// The service.
+    pub service: String,
+    /// The capability that needs the core.
+    pub needs: String,
+}
+
+impl Reaching {
+    /// What stops the plugin's services reaching the core, once they do.
+    #[must_use]
+    pub fn stopped_by(&self) -> String {
+        revoke_command(&self.plugin, CORE)
+    }
+}
+
+impl ReachingService {
+    /// What it reaches the core to do.
+    #[must_use]
+    pub fn purpose(&self) -> &'static str {
+        purpose(&self.needs)
+    }
+}
+
+impl super::installed::Installed {
+    /// Its services recorded as let reach the core, or asking to be, under its one approval;
+    /// nothing where none is.
+    #[must_use]
+    pub fn let_through(&self) -> Vec<Reaching> {
+        let services: Vec<ReachingService> = self
+            .granted
+            .iter()
+            .filter_map(|grant| {
+                Some(ReachingService {
+                    service: grant.reaching()?.to_owned(),
+                    needs: grant.serves.clone(),
+                })
+            })
+            .collect();
+        self.asks_for_the_core()
+            .map(|approval| Reaching {
+                plugin: self.plugin.clone(),
+                approval,
+                services,
+            })
+            .into_iter()
+            .collect()
+    }
+}
+
 /// Every credential that would cross to the plugin `installed` records, in the order the
-/// record keeps them.
+/// record keeps them; what lets its services reach the core is none of them.
 #[must_use]
 pub fn granting(installed: &super::installed::Installed) -> Vec<Granting> {
     installed
         .granted
         .iter()
+        .filter(|grant| grant.reaching().is_none())
         .map(|grant| {
             let (owner, of) = grant.owner.written();
             Granting {

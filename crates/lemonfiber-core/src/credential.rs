@@ -21,19 +21,21 @@
 
 mod granting;
 mod held;
+mod keyed;
 mod protection;
 mod rotation;
 pub(crate) mod written;
 
 pub use lemonfiber_ports::fingerprint::fingerprint;
 
-pub use granting::{Ended, Given, GrantState, Granted, Revoked};
+pub use granting::{CoreReached, Ended, Given, GrantState, Granted, Revoked};
 pub(crate) use held::MEDIA_SERVER_ADMIN_PASSWORD_NAME;
 pub(crate) use held::{account, names_an_account};
 pub use held::{
     catalogue, read_by_lemonfiber, Consumer, Entry, Needed, Origin, Reached, CATALOGUE,
     VPN_PRIVATE_KEY,
 };
+pub use keyed::{CoreKey, CoreKeys, Opens, Renewed};
 pub use protection::Protection;
 pub use rotation::{Propagation, Reach, Rotation, Settled};
 
@@ -198,9 +200,16 @@ pub struct Inventory {
     /// One value, where one was asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revealed: Option<Revealed>,
-    /// Every credential granted to a third-party plugin, then every one waiting for a
-    /// grant.
+    /// Every credential granted to a third-party plugin and every service let reach the core
+    /// from behind its fence, then every one waiting for a grant.
     pub grants: Vec<Granted>,
+    /// Every key the core made for a service that still opens anything, whether or not what
+    /// brought the service is still installed.
+    pub keys: Vec<CoreKey>,
+    /// Why `keys` may leave some out: a file of them could not be read, and opens nothing until
+    /// it can.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keys_unread: Option<String>,
     /// What became of revoking a grant, where one was asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revoked: Option<Revoked>,
@@ -225,6 +234,8 @@ impl Inventory {
             rotated: None,
             revealed: None,
             grants: Vec::new(),
+            keys: Vec::new(),
+            keys_unread: None,
             revoked: None,
             granted: None,
         }
@@ -240,6 +251,14 @@ impl Inventory {
     ) -> Self {
         self.grants = Granted::every(installed);
         self.grants.extend(waiting);
+        self
+    }
+
+    /// The same inventory, listing `keys`.
+    #[must_use]
+    pub fn keyed(mut self, keys: CoreKeys) -> Self {
+        self.keys = keys.held;
+        self.keys_unread = keys.unread;
         self
     }
 

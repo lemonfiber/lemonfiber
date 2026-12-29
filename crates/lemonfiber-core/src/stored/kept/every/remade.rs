@@ -42,6 +42,26 @@ pub(super) const REMADE: &[Entry] = &[
         at: Paths::copying,
     },
     Entry {
+        accessor: "restoring",
+        what: "the record of the restore running now",
+        why: "How far putting a backup back has got, so the next command finishes it or takes it \
+              back where it was cut off. It names each directory it replaces and each key that \
+              stops working with it, by its digest and never its secret, and goes when the \
+              restore ends. Removing it before then leaves a restore that was cut off half done.",
+        secret: true,
+        at: Paths::restoring,
+    },
+    Entry {
+        accessor: "earlier",
+        what: "the version of each plugin its last update replaced",
+        why: "What undoing that update puts back: its record, what it shipped, and a copy of the \
+              data of each service the update moved to another image, which holds whatever that \
+              service kept, credentials included. LEMONFIBER_PLUGIN_UNDO_DAYS says how long it \
+              is kept. Removing it leaves those updates with nothing to go back to.",
+        secret: true,
+        at: Paths::earlier,
+    },
+    Entry {
         accessor: "bundles",
         what: "the support bundles kept for a browser",
         why: "A bundle asked for from the web surface is written here so it can be handed back \

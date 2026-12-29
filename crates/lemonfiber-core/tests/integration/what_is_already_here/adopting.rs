@@ -14,7 +14,7 @@ async fn a_database_a_later_version_wrote_is_refused_rather_than_opened() {
     let found = adopting(&theirs("9.9.9", None), true).await;
     let refused = found.as_ref().and_then(|read| read.refusal.clone());
     assert!(
-        refused.is_some_and(|said| said.contains("later version")),
+        refused.is_some_and(|said| said.contains("has been through 9.9.9")),
         "{found:?}"
     );
     assert_eq!(

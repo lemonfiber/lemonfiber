@@ -369,9 +369,11 @@ fn putting_back(reversed: Vec<Undo>, left: Vec<Left>) -> Reversal {
         reversed,
         left,
         noted: Vec::new(),
+        update: None,
         rehearsed: false,
         ended: Vec::new(),
         given: Vec::new(),
+        unsettled: Vec::new(),
     }
 }
 
@@ -407,6 +409,87 @@ fn what_going_back_also_means_is_said_beside_it() {
     assert!(
         said.contains("move the library yourself if it should follow"),
         "and what to do about it: {said}"
+    );
+}
+
+/// An update of a plugin put back says of each service whether its data goes back, and to
+/// which moment.
+#[test]
+fn an_update_put_back_says_what_becomes_of_the_data_of_each_service() {
+    let at = lemonfiber_core::instant::Instant::from_seconds(1_709_287_200);
+    let service = |service: &str, goes_back_to, accounts| lemonfiber_core::model::UndoneService {
+        service: service.to_owned(),
+        goes_back_to,
+        accounts,
+    };
+    let said = reversed(&Reversal {
+        update: Some(lemonfiber_core::model::UndoneUpdate {
+            plugin: "jellyfin".to_owned(),
+            from: "1.3.0".to_owned(),
+            to: "1.2.0".to_owned(),
+            services: vec![
+                service("jellyfin", Some(at), true),
+                service("komga", Some(at), false),
+                service("jellyfin-adapter", None, false),
+            ],
+            watching: Some("jellyfin".to_owned()),
+        }),
+        ..putting_back(
+            vec![Undo {
+                target: "jellyfin".to_owned(),
+                action: Action::Repin {
+                    previous: "1.2.0".to_owned(),
+                    current: "1.3.0".to_owned(),
+                },
+            }],
+            Vec::new(),
+        )
+    })
+    .text();
+
+    let moment = at.said();
+    for line in [
+        format!("jellyfin: its data goes back to {moment}, just before the update"),
+        "accounts, passwords and limits changed in it since go back too".to_owned(),
+        format!("komga: its data goes back to {moment}"),
+        "jellyfin-adapter: its data stays as it is".to_owned(),
+    ] {
+        assert!(said.contains(&line), "{said}");
+    }
+    assert_eq!(said.matches("accounts").count(), 1, "{said}");
+    assert!(!said.contains("Nobody can watch"), "{said}");
+}
+
+/// Undoing an update of what the household watches on says before it is done that nobody can
+/// watch meanwhile.
+#[test]
+fn an_undo_that_stops_watching_says_so_before_it_is_done() {
+    let update = lemonfiber_core::model::UndoneUpdate {
+        plugin: "jellyfin".to_owned(),
+        from: "1.3.0".to_owned(),
+        to: "1.2.0".to_owned(),
+        services: Vec::new(),
+        watching: Some("jellyfin".to_owned()),
+    };
+    let said = reversed(&Reversal {
+        update: Some(update),
+        rehearsed: true,
+        ..putting_back(
+            vec![Undo {
+                target: "jellyfin".to_owned(),
+                action: Action::Repin {
+                    previous: "1.2.0".to_owned(),
+                    current: "1.3.0".to_owned(),
+                },
+            }],
+            Vec::new(),
+        )
+    })
+    .text();
+
+    assert!(
+        said.contains("Nobody can watch while jellyfin is stopped"),
+        "{said}"
     );
 }
 
@@ -480,9 +563,11 @@ fn a_rehearsed_reversal_says_what_would_go_back_rather_than_what_did() {
             because: "it goes back through the service that made it".to_owned(),
         }],
         noted: Vec::new(),
+        update: None,
         rehearsed: true,
         ended: Vec::new(),
         given: Vec::new(),
+        unsettled: Vec::new(),
     })
     .text();
 

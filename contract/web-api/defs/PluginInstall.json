@@ -42,6 +42,17 @@
         "$ref": "WiringContest.json"
       }
     },
+    "core": {
+      "description": "What became of its services reaching the core from behind their fences, where the act\nput them on and the operator lets them.",
+      "anyOf": [
+        {
+          "$ref": "CoreReached.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "ended": {
       "description": "Every grant the act ended, or would end: of an update, one for what the new version\nno longer asks or the operator declined; of either, one of any plugin whose service\nis gone or passed over once it is made. Each says the plugin may still hold the\ncredential.",
       "type": "array",
@@ -68,6 +79,13 @@
       "type": "array",
       "items": {
         "$ref": "PluginProving.json"
+      }
+    },
+    "reaching": {
+      "description": "Its services that have to reach the core from behind their fence, with the one approval\nthat lets them, which is approved and never declined.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginReaching.json"
       }
     },
     "recipes_ran": {

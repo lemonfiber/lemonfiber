@@ -1,6 +1,7 @@
 //! Where what a copy covers lies on this machine: lemonfiber's own configuration, and the
 //! project directory the containers mount theirs from.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use super::{area, Item};
@@ -9,7 +10,8 @@ use crate::app::project::WRITTEN;
 use crate::app::Ctx;
 use crate::config::paths::Paths;
 use crate::project::entry::{
-    service_config_dir, services_config_dir, CONFIGURATION_TREE, MOUNT_TREE,
+    service_config_dir, service_mount_dir, services_config_dir, services_mount_dir,
+    CONFIGURATION_TREE, MOUNT_TREE,
 };
 use crate::stack::Source;
 
@@ -36,6 +38,7 @@ impl Grounds {
                 paths.stack(),
                 paths.backups(),
                 paths.copying(),
+                paths.restoring(),
                 paths.config_dir().join(LOCKFILE),
                 paths.run_locks(),
             ],
@@ -72,15 +75,27 @@ impl Grounds {
     }
 
     /// What lies inside the configuration directory and is copied apart or not at all, as
-    /// paths relative to it: the stack, the backups themselves, the reading of a copy, and
-    /// every lock.
+    /// paths relative to it: the stack, the backups themselves, the reading of a copy and every
+    /// file a hold is taken on.
     pub(super) fn beside_configuration(&self) -> Vec<PathBuf> {
         self.apart
             .iter()
-            .chain([&self.project])
+            .chain([&self.project, &self.services(), &self.mounts()])
             .filter_map(|path| path.strip_prefix(&self.configuration).ok())
             .filter(|path| !path.as_os_str().is_empty())
             .map(Path::to_path_buf)
+            .chain(self.held())
+            .collect()
+    }
+
+    /// Each file of the configuration directory a hold is taken on, by name.
+    fn held(&self) -> Vec<PathBuf> {
+        std::fs::read_dir(&self.configuration)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|entry| crate::config::held::holds(&entry.path()))
+            .map(|entry| PathBuf::from(entry.file_name()))
             .collect()
     }
 
@@ -96,21 +111,45 @@ impl Grounds {
         service_config_dir(&self.project, name)
     }
 
-    /// Each service whose configuration directory is a link, by name.
-    pub(super) fn linked(&self) -> Vec<String> {
-        let mut linked: Vec<String> = std::fs::read_dir(self.services())
+    /// The directory holding every service's own mount tree.
+    #[must_use]
+    pub fn mounts(&self) -> PathBuf {
+        services_mount_dir(&self.project)
+    }
+
+    /// The mount tree of the one service `name`.
+    #[must_use]
+    pub fn mounted(&self, name: &str) -> PathBuf {
+        service_mount_dir(&self.project, name)
+    }
+
+    /// The name of every directory in the one at `within` that could be a service's, a link
+    /// that leads to no file included. Any other is nothing the engine is asked for.
+    pub(super) fn directories(within: &Path) -> BTreeSet<String> {
+        std::fs::read_dir(within)
             .into_iter()
             .flatten()
             .flatten()
-            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_symlink()))
+            .filter(|entry| {
+                entry.file_type().is_ok_and(|kind| {
+                    kind.is_dir() || (kind.is_symlink() && !entry.path().is_file())
+                })
+            })
             .filter_map(|entry| entry.file_name().into_string().ok())
-            .collect();
-        linked.sort();
-        linked
+            .filter(|name| super::Area::names_a_service(name))
+            .collect()
+    }
+
+    /// Every service with a directory of its own here, by name.
+    pub(super) fn standing(&self) -> BTreeSet<String> {
+        [self.services(), self.mounts()]
+            .iter()
+            .flat_map(|within| Self::directories(within))
+            .collect()
     }
 
     /// What a copy of the whole stack takes of the project directory beside the services'
-    /// configuration: all of it where this build carries the stack, and only what
+    /// own directories: all of it where this build carries the stack, and only what
     /// lemonfiber writes there where the operator keeps it.
     pub(super) fn stack(&self) -> Vec<Item> {
         if !self.own {
@@ -118,12 +157,11 @@ impl Grounds {
                 source: self.project.clone(),
                 archive_path: area::STACK.to_owned(),
                 label: STACK.to_owned(),
-                left_out: vec![PathBuf::from(CONFIGURATION_TREE)],
+                left_out: [CONFIGURATION_TREE, MOUNT_TREE].map(PathBuf::from).to_vec(),
             }];
         }
         WRITTEN
             .into_iter()
-            .chain([MOUNT_TREE])
             .map(|part| Item {
                 source: self.project.join(part),
                 archive_path: format!("{}/{part}", area::STACK),

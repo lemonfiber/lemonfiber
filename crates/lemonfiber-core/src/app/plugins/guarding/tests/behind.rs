@@ -9,7 +9,7 @@ use crate::test_support::aged;
 async fn both_behind(name: &str) -> Ctx {
     let ctx = unmoved(name);
     assert_eq!(
-        super::super::taken(&ctx, &manifest(&ctx)).await,
+        super::super::taken_alone(&ctx, &manifest(&ctx)).await,
         both_moved()
     );
     for guard in [DECLINE, GATE] {
@@ -37,8 +37,8 @@ async fn a_guard_that_is_behind_is_updated_for_good_by_the_next_act() {
 
     let read = super::super::rehearsed(&ctx, &stack).await;
     assert!(at_this_copy(&ctx).is_empty());
-    let first = super::super::taken(&ctx, &stack).await;
-    let second = super::super::taken(&ctx, &stack).await;
+    let first = super::super::taken_alone(&ctx, &stack).await;
+    let second = super::super::taken_alone(&ctx, &stack).await;
 
     let said = |moved: &[Moved]| -> Vec<(String, bool, bool)> {
         moved
@@ -81,7 +81,7 @@ async fn a_guard_whose_new_copy_does_not_hold_keeps_the_one_it_runs() {
         .await
         .with_http(answering(false));
 
-    let moved = super::super::taken(&ctx, &manifest(&ctx)).await;
+    let moved = super::super::taken_alone(&ctx, &manifest(&ctx)).await;
 
     assert_eq!(moved.len(), 2);
     assert!(
@@ -154,7 +154,7 @@ async fn an_act_updating_several_plugins_creates_the_proxy_again_once() {
         .installed()
         .to_vec();
 
-    let moved = super::super::taken(&ctx, &manifest(&ctx)).await;
+    let moved = super::super::taken_alone(&ctx, &manifest(&ctx)).await;
     let by_the_updates = created();
     crate::seed::run::republished_since(&ctx, &before).await;
 
@@ -165,4 +165,25 @@ async fn an_act_updating_several_plugins_creates_the_proxy_again_once() {
         .to_vec();
     crate::seed::run::republished_since(&ctx, &now).await;
     assert_eq!(created(), 1, "nothing changed since");
+}
+
+/// Neither is moved while an update that was cut off cannot be settled, and each says so.
+#[tokio::test]
+async fn no_guard_is_moved_over_an_update_that_cannot_be_settled() {
+    let ctx = both_behind("guards-behind-cut-off").await;
+    let at = crate::app::targets::layout(&ctx)
+        .map(|paths| paths.earlier().join("komga.coming"))
+        .unwrap_or_default();
+    assert!(std::fs::create_dir_all(&at).is_ok());
+    assert!(std::fs::write(at.join("about.json"), "not a record").is_ok());
+
+    let moved = super::super::taken_alone(&ctx, &manifest(&ctx)).await;
+
+    assert_eq!(moved.len(), 2);
+    assert!(
+        moved.iter().all(|one| !one.taken && one.why.is_some()),
+        "{moved:?}"
+    );
+    assert!(at_this_copy(&ctx).is_empty());
+    assert!(at.join("about.json").exists());
 }

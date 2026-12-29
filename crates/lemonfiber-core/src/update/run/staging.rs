@@ -93,7 +93,11 @@ pub(super) async fn apply(
     // has to wait behind this one is told that word and an update is not any of the
     // Compose verbs it issues along the way.
     let claim = engine::claimed(ctx, OPERATION).await?;
-    let run = moved(ctx, &claim, manifest, &taking).await;
+    let run = async {
+        crate::app::plugins::aside::mended_under(ctx, &claim).await?;
+        moved(ctx, &claim, manifest, &taking).await
+    }
+    .await;
     engine::released(claim).await;
     let Ran {
         backup,
@@ -124,7 +128,7 @@ pub(super) async fn apply(
         in_flight: active,
         interrupted,
         interrupts,
-        proxy: None,
+        missed: super::Missed::default(),
         backs_up: true,
         confirmed: true,
         backup: Some(backup),
@@ -141,6 +145,7 @@ pub(super) async fn apply(
         moved: Vec::new(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        barring: crate::update::run::Barring::default(),
         pulled_into: Some(pulled_into),
         first,
     })
@@ -283,8 +288,11 @@ async fn moved(
     let before = engine::Containers::read(ctx).await;
     let interrupts = stopping::every(&before);
     let living: Vec<String> = before.living().into_iter().collect();
-    let writes = crate::backup::run::weighed(ctx).await;
-    crate::space::starting::to_start_again(ctx, &living, writes.as_ref()).await?;
+    let writes: Vec<_> = crate::backup::run::weighing(ctx)
+        .await
+        .into_iter()
+        .collect();
+    crate::space::starting::to_start_again(ctx, &living, &writes).await?;
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;
     // The safety net, and a precondition rather than an offer: a capture that will
     // not write is a refusal here, so nothing opens its state on a newer binary

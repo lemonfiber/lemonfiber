@@ -213,8 +213,8 @@ pub(super) static AFTER: &[Question] = &[
     },
     Question {
         name: "what the stack would move to",
-        about: "which services have a newer version pinned, how large each step is, and which \
-                of them cannot be walked back",
+        about: "which services have a newer version pinned, how large each step is, and what \
+                leads back from each",
         read: UPDATE,
         needs: Needed::Fixed(Narrows::Object, "stack"),
     },

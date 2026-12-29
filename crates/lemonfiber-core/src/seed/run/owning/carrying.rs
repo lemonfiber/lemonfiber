@@ -99,7 +99,7 @@ struct Read<'a> {
 /// is named, the `upstream.json` it is written (compared on its claimers), its health
 /// check, posture, memory, network, egress, certificate, host name, schedule, metrics,
 /// the paths it rebuilds, where it says its accounts are kept, where its page's pictures
-/// are served from and its privileged shape. A shared configuration directory and a
+/// are served from, what it asks of data already there and its privileged shape. A shared configuration directory and a
 /// rehearsal sibling are an adapter's, and are compared on the part's claimers.
 fn read(placed: &Placed) -> Read<'_> {
     let Placed {
@@ -145,6 +145,7 @@ fn read(placed: &Placed) -> Read<'_> {
         joins,
         with,
         accounts_in: _,
+        accounts_at: _,
         pictures: _,
         rebuilt: _,
         tmpfs,
@@ -160,6 +161,7 @@ fn read(placed: &Placed) -> Read<'_> {
         checked: _,
         schedule: _,
         metrics: _,
+        data: _,
     } = fields;
     Read {
         held: Held {

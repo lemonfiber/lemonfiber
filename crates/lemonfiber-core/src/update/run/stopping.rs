@@ -2,9 +2,24 @@
 //! everything that runs, for as long as its backup is made, or each service a move in place
 //! takes the place of where it makes none.
 
+use serde::Serialize;
+
 use super::moving::{Moved, Read};
 use crate::app::engine::Containers;
 use crate::app::Ctx;
+
+/// What the household misses while an update has its services stopped.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Missed {
+    /// The one of `interrupts` that answers at the household's names, where one does: none of
+    /// them answers while it is stopped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<String>,
+    /// The one of `interrupts` the household watches on, where one does: nobody watches while
+    /// it is stopped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watching: Option<String>,
+}
 
 /// Each service `held` has a container for that the engine may still answer from: what the
 /// stop before the backup stops, and what is started again after it.
@@ -39,9 +54,13 @@ pub(super) fn ran(backed_up: Vec<String>, told: &[String], moved: &[Moved]) -> V
         .collect()
 }
 
-/// The service that answers at the household's names, where `interrupts` holds it.
-pub(super) fn proxy(ctx: &Ctx, interrupts: &[String]) -> Option<String> {
-    crate::seed::run::proxying(ctx).filter(|proxy| interrupts.contains(proxy))
+/// What the household misses while `interrupts` are stopped.
+pub(super) fn missed(ctx: &Ctx, interrupts: &[String]) -> Missed {
+    let stopped = |service: &String| interrupts.contains(service);
+    Missed {
+        proxy: crate::seed::run::proxying(ctx).filter(stopped),
+        watching: crate::seed::run::watched_on(ctx).filter(stopped),
+    }
 }
 
 #[cfg(test)]

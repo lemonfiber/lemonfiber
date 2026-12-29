@@ -28,6 +28,7 @@ fn machine(named: &str) -> (Ctx, Kept) {
         "schema": 1,
         "written_by": "0.1.0",
         "key": sha256(KEY),
+        "of": "grafana",
     });
     let _ = std::fs::write(dir.join("metrics-renderer.json"), kept.to_string());
     let ctx = lemonfiber_testing::context::a_context()
@@ -147,6 +148,30 @@ async fn a_certificate_its_key_does_not_belong_to_serves_nothing() {
         "{refused:?}"
     );
     assert_eq!(Sockets.free(at).await, Ok(()));
+}
+
+/// A key dropped while the listener runs, as a restore drops it by putting another file in the
+/// place of the one it was kept in, opens nothing at the next query.
+#[tokio::test]
+async fn a_key_dropped_while_it_answers_is_refused_at_the_next_query() {
+    let (ctx, certificate) = machine("dropped");
+    let at = free_address();
+    let pin = certificate.fingerprint.clone();
+    let Ok(_answering) = Sockets.opened(&ctx, at, &certificate).await else {
+        unreachable!("a free loopback port could not be taken");
+    };
+    let before = fetched(at, &pin, QUERY, Some(KEY)).await;
+    assert!(matches!(before, Some((200, _))), "{before:?}");
+
+    let config = ctx.settings.companion.clone().unwrap_or_default();
+    let copy = config.join("restored.json");
+    assert!(std::fs::write(&copy, r#"{"schema":1,"written_by":"0.1.0"}"#).is_ok());
+    assert!(std::fs::rename(&copy, config.join("metrics-renderer.json")).is_ok());
+
+    assert_eq!(
+        fetched(at, &pin, QUERY, Some(KEY)).await,
+        Some((401, String::new()))
+    );
 }
 
 /// Every way an operating system refuses an address, as the core tells them apart.

@@ -13,6 +13,11 @@ use crate::rules::{is_id, manifested};
 use crate::tree::{self, CONFIG, RECORDINGS};
 use crate::{Bundle, Pin, Stage, MANIFEST};
 
+mod behind;
+
+pub use behind::REACHING_THE_CORE;
+use behind::{fence, reaching, Fence};
+
 /// How many starting files one service may ship.
 const MOST_FILES: usize = 64;
 
@@ -23,7 +28,8 @@ const MOST_BYTES: usize = 1024 * 1024;
 #[derive(Debug, Default)]
 pub(crate) struct Declared {
     pub(crate) id: String,
-    fenced: bool,
+    fence: Fence,
+    fronts: Option<String>,
     renders: bool,
     egress: bool,
     provides: Vec<String>,
@@ -72,7 +78,7 @@ pub(crate) fn broken(bundle: &Bundle, copies: &BTreeMap<String, Copy>, broken: &
     if bundle.fence.is_none() {
         for (id, part) in parts.iter().chain(&offered) {
             for service in &part.services {
-                let needs = if service.fenced {
+                let needs = if service.fence == Fence::Declared {
                     "is fenced"
                 } else if service.renders {
                     "takes render, whose group the fence reads"
@@ -238,10 +244,24 @@ fn staged(pin: &Pin, part: &Part, bundle: &Bundle, broken: &mut Vec<String>) {
 }
 
 /// Every rule a part breaks against its pin's stage: an assembled part's one service, an
-/// installed part's service taking the place it is pinned for, and an offered plugin
-/// taking no part's place.
+/// installed part's service taking the place it is pinned for, an offered plugin taking no
+/// part's place, and no part the stack installs itself reaching the core from behind a fence,
+/// which only an operator installing it can allow.
 fn held_to_stage(pin: &Pin, part: &Part, broken: &mut Vec<String>) {
     let id = &pin.id;
+    if pin.stage != Some(Stage::Offered) {
+        for service in part.services.iter().filter(|one| one.fence != Fence::None) {
+            if let Some(capability) = reaching(part, service) {
+                broken.push(format!(
+                    "plugin {id}'s service {} reaches the core for {capability} from behind its \
+                     fence, which refuses this machine unless the operator approves \
+                     core@{id}, and nobody is asked where the stack installs it itself: offer it \
+                     instead",
+                    service.id
+                ));
+            }
+        }
+    }
     match pin.stage {
         Some(Stage::Assembled) => {
             if part.services.len() != 1 || part.services.iter().any(|one| !one.speaks.is_empty()) {
@@ -450,11 +470,8 @@ pub(crate) fn declared(manifest: &str) -> Part {
         .iter()
         .map(|one| Declared {
             id: text(one, "id").unwrap_or_default(),
-            fenced: one
-                .get("network")
-                .and_then(|network| network.get("fenced"))
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
+            fence: fence(one),
+            fronts: text(one, "fronts"),
             renders: text(one, "shape").as_deref() == Some(Shape::Render.name()),
             egress: one.get("egress").is_some(),
             provides: words(one.get("provides")),

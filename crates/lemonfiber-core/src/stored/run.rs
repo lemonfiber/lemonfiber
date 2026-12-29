@@ -15,6 +15,7 @@ use std::path::Path;
 
 use crate::config::paths::Paths;
 use crate::error::{Code, Problem, Remedy, State};
+use crate::held::switching::Place;
 use crate::ports::docker::Lifecycle;
 use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
 use crate::stored::{last_of_it, stored, Job, Left, Removal, Service, Stored};
@@ -95,8 +96,13 @@ fn services(paths: &Paths) -> Vec<Service> {
             .flatten()
             .flatten()
         {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let service = match name.rsplit_once('.') {
+                Some((service, _)) if Place::is_ours(&name) => service.to_owned(),
+                _ => name,
+            };
             found
-                .entry(entry.file_name().to_string_lossy().into_owned())
+                .entry(service)
                 .or_default()
                 .push(entry.path().display().to_string());
         }

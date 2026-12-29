@@ -1,52 +1,24 @@
 //! What a restore forgets of who holds the parts it puts back, once its archive is staged
 //! and before anything is overwritten.
 
-use std::sync::{Arc, OnceLock};
+use serde::{Deserialize, Serialize};
 
-use crate::archive::{Fault, Ready};
-use crate::backup::Scope;
+use crate::app::dating::{bringing_back, noting};
+use crate::backup::{Manifest, Scope};
 use crate::error::{Diagnose as _, Problem};
-use crate::seed::run::owning::{resting, unrestoring, Replaced, Unforgotten};
+use crate::seed::run::owning::{resting, unrestoring, Forgetting, Replaced, Unforgotten};
 
 use super::super::Ctx;
 use super::refusals::{unforgotten, unread, unrestored};
 
-/// What the forgetting a restore ran came to: why it failed, where it did, and what it
-/// wrote over, where it wrote.
-pub(super) struct Forgot {
-    refusal: Arc<OnceLock<Problem>>,
-    replaced: Arc<OnceLock<Replaced>>,
-}
-
-impl Forgot {
-    /// The refusal for a forgetting that failed, where it did.
-    pub(super) fn refusal(&self) -> Option<Problem> {
-        self.refusal.get().cloned()
-    }
-
-    /// Put the record back as it was before the forgetting, where it wrote over it.
-    ///
-    /// # Errors
-    ///
-    /// Returns the refusal for a record that could not be written back.
-    pub(super) fn undone(&self) -> Result<(), Box<Problem>> {
-        self.replaced.get().map_or(Ok(()), |replaced| {
-            replaced
-                .undone()
-                .map_err(|failure| Box::new(unrestored(&failure.problem())))
-        })
-    }
-}
-
-/// The forgetting a restore of `scope` at `ctx` runs once every entry is staged and before
-/// any is committed, and where it says why that failed. Of one service it forgets that
-/// service and each service whose own `joins` or `with` reach it; of the whole stack or an
-/// existing setup, every service.
+/// The forgetting a restore of `scope` at `ctx` owes. Of one service it forgets that service
+/// and each service whose own `joins` or `with` reach it; of the whole stack or an existing
+/// setup, every service.
 ///
 /// # Errors
 ///
 /// Returns the refusal for a baseline that is there but could not be read.
-pub(super) fn forgetting(ctx: &Ctx, scope: &Scope) -> Result<(Ready, Forgot), Box<Problem>> {
+pub(super) fn owed(ctx: &Ctx, scope: &Scope) -> Result<Option<Forgetting>, Box<Problem>> {
     let services = match scope {
         Scope::Service { name } => {
             let register = super::super::plugins::read(ctx).ok();
@@ -55,33 +27,76 @@ pub(super) fn forgetting(ctx: &Ctx, scope: &Scope) -> Result<(Ready, Forgot), Bo
         }
         Scope::WholeStack | Scope::Existing { .. } => None,
     };
-    let left = unrestoring(ctx, services).map_err(|_| Box::new(unread()))?;
-    let forgot = Forgot {
-        refusal: Arc::new(OnceLock::new()),
-        replaced: Arc::new(OnceLock::new()),
+    unrestoring(ctx, services).map_err(|_| Box::new(unread()))
+}
+
+/// What a restore wrote over beside what it puts in place, as it was before.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub(super) struct Wrote {
+    /// The record of who holds each part, where it wrote over that.
+    pub(super) forgot: Option<Replaced>,
+    /// What was written down of the release its one service was started at, where it wrote over
+    /// that.
+    pub(super) dated: Option<noting::Replaced>,
+}
+
+impl Wrote {
+    /// Put both back, each tried whatever came of the other.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusal where one could not be put back.
+    pub(super) fn undone(&self) -> Result<(), Box<Problem>> {
+        let dated = self.dated.as_ref().map_or(Ok(()), noting::Replaced::undone);
+        let forgot = self.forgot.as_ref().map_or(Ok(()), |forgot| {
+            forgot
+                .undone()
+                .map_err(|failure| Box::new(unrestored(&failure.problem())))
+        });
+        forgot.and(dated)
+    }
+}
+
+/// Write what the archive that says of itself `manifest` brings with it: which release wrote the
+/// data of the one service it holds, and what `owed` says is forgotten.
+///
+/// # Errors
+///
+/// Returns the refusal where one of the two could not be written, the other put back.
+pub(super) fn written(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    owed: Option<Forgetting>,
+) -> Result<Wrote, Box<Problem>> {
+    let mut wrote = Wrote {
+        forgot: None,
+        dated: bringing_back::noting_it(ctx, manifest)?,
     };
-    let (refusal, replaced) = (Arc::clone(&forgot.refusal), Arc::clone(&forgot.replaced));
-    let ready: Ready = Box::new(move || {
-        let Some(left) = left else {
-            return Ok(());
-        };
-        match left.done() {
-            Ok(wrote) => {
-                if let Some(wrote) = wrote {
-                    let _ = replaced.set(wrote);
-                }
-                Ok(())
-            }
-            Err(why) => {
-                let _ = refusal.set(match why {
-                    Unforgotten::Unread => unread(),
-                    Unforgotten::Unwritten(failure) => unforgotten(&failure.problem()),
-                });
-                Err(Fault::new(
-                    "the record of who holds the services restored was not forgotten",
-                ))
-            }
+    match done(owed) {
+        Ok(forgot) => {
+            wrote.forgot = forgot;
+            Ok(wrote)
         }
-    });
-    Ok((ready, forgot))
+        Err(why) => {
+            wrote.undone()?;
+            Err(why)
+        }
+    }
+}
+
+/// Forget what `owed` says, and answer what was written over, where anything was.
+///
+/// # Errors
+///
+/// Returns the refusal for a baseline that could not be read or written.
+fn done(owed: Option<Forgetting>) -> Result<Option<Replaced>, Box<Problem>> {
+    let Some(owed) = owed else {
+        return Ok(None);
+    };
+    owed.done().map_err(|why| {
+        Box::new(match why {
+            Unforgotten::Unread => unread(),
+            Unforgotten::Unwritten(failure) => unforgotten(&failure.problem()),
+        })
+    })
 }

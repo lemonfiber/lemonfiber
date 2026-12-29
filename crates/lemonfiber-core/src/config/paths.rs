@@ -34,6 +34,9 @@ pub const GATE_READ: &str = "gate-read.json";
 /// this layout, so the two spellings have to be one.
 pub const PLUGINS: &str = "plugins.json";
 
+/// The file name of the version each service was last started at on its data.
+pub const DATA_VERSIONS: &str = "data-versions.json";
+
 /// The file name of the record of every answer an installed plugin's adapter gave
 /// outside its contract, named once for the reason the install record's is.
 pub(crate) const NONCONFORMING: &str = "nonconforming.json";

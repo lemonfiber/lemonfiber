@@ -395,6 +395,18 @@
       },
       {
         "category": "services",
+        "check": "services.reaching-lemonfiber",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Services that reach lemonfiber from behind their fence",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.waiting",
         "onset": 1893456000,
         "origin": {
@@ -575,6 +587,18 @@
           "origin": "bundled"
         },
         "title": "Containers of services the stack no longer has",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "storage",
+        "check": "storage.set-aside",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "What a restore moved out of the way",
         "verdict": {
           "note": null,
           "outcome": "pass"

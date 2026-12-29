@@ -14,13 +14,14 @@
 use std::path::Path;
 
 use lemonfiber_core::app::archives::Listing;
-use lemonfiber_core::app::restore::{Preview, Restoration};
+use lemonfiber_core::app::restore::{Preview, Report as Restored, Restoration};
 use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::app::Outcome;
-use lemonfiber_core::backup::run::Report as Capture;
-use lemonfiber_core::backup::Scope;
+use lemonfiber_core::backup::run::{Named, Report as Capture};
+use lemonfiber_core::backup::{Crossing, Scope};
 use lemonfiber_core::copying::Copied;
 use lemonfiber_words::bytes::humanize;
+use lemonfiber_words::text::plain;
 
 use super::Lines;
 
@@ -64,6 +65,7 @@ pub(crate) fn backup(report: &Capture) -> Lines {
             report.missing.join(", ")
         ));
     }
+    lines.extend(not_kept(report));
     if !report.pruned.is_empty() {
         lines.put(format!(
             "{} {} older backup(s): {}.",
@@ -94,6 +96,41 @@ pub(crate) fn backup(report: &Capture) -> Lines {
     lines
 }
 
+/// What of the services' files the backup does not hold, or not wholly.
+fn not_kept(report: &Capture) -> Lines {
+    let mut lines = Lines::default();
+    let named = |files: &[Named]| -> Vec<String> {
+        files
+            .iter()
+            .flat_map(|one| &one.paths)
+            .map(|path| path.display().to_string())
+            .collect()
+    };
+    let (left_out, listed) = (named(&report.left_out), named(&report.access_lists.found));
+    if !left_out.is_empty() {
+        lines.put(format!(
+            "Not in it, because a backup holds plain files alone and these are links, sockets or \
+             the like: {}.",
+            left_out.join(", ")
+        ));
+    }
+    if !listed.is_empty() {
+        lines.put(format!(
+            "These have an access list, which a backup does not keep, so once restored their \
+             group may have more rights than now: {}.",
+            listed.join(", ")
+        ));
+    }
+    if !report.access_lists.unseen.is_empty() {
+        lines.put(format!(
+            "You may not look into a directory of {}, so files there may have an access list \
+             that is not named here.",
+            report.access_lists.unseen.join(", ")
+        ));
+    }
+    lines
+}
+
 /// Which backups this machine has kept, and how to put one back.
 ///
 /// The names and nothing else, because a name is what a restore is asked for and
@@ -109,8 +146,57 @@ pub(crate) fn kept(listing: &Listing) -> Lines {
     lines.put("Backups kept on this machine, newest first:");
     for name in &listing.archives {
         lines.put(format!("  {name}"));
+        let refused = listing.not_restorable.iter().find(|one| one.name == *name);
+        if let Some(refused) = refused {
+            lines.put(format!(
+                "    not one this lemonfiber can put back: {}",
+                refused.why
+            ));
+        }
     }
     lines.spaced("Put one back with:  lemonfiber restore <archive>");
+    lines
+}
+
+/// What a restore did not put back as it was, and what it leaves beside what it put back.
+fn beside(done: &Restored) -> Lines {
+    let mut lines = Lines::default();
+    let raised: Vec<String> = done
+        .raised
+        .iter()
+        .flat_map(|one| &one.paths)
+        .map(|path| path.display().to_string())
+        .collect();
+    if !raised.is_empty() {
+        lines.put(format!(
+            "These ran with the rights of the user or group that owns them, which no backup \
+             gives back: {}.",
+            raised.join(", ")
+        ));
+    }
+    for one in &done.earlier {
+        let size = one
+            .bytes
+            .map(|bytes| format!(" It takes {}.", humanize(bytes)))
+            .unwrap_or_default();
+        lines.put(format!(
+            "An earlier restore was cut off, and what it had replaced is kept in {}.{size} \
+             Delete it once you are sure you do not need it.",
+            one.at.display()
+        ));
+    }
+    if !done.undeleted.is_empty() {
+        let left: Vec<String> = done
+            .undeleted
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect();
+        lines.put(format!(
+            "Replaced and no longer needed, and could not be deleted, which the next restore \
+             tries again: {}.",
+            left.join(", ")
+        ));
+    }
     lines
 }
 
@@ -135,11 +221,144 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
                     relocation.was, relocation.now
                 ));
             }
+            lines.extend(keyed(done));
+            lines.extend(beside(done));
+            for one in &done.set_aside {
+                lines.put(format!(
+                    "An update of {} was cut off before this restore, so nothing of it is put \
+                     back. What it kept is in {}: delete that directory once you are sure you \
+                     do not need it.",
+                    one.plugin, one.at
+                ));
+            }
             lines.extend(located(report));
+            lines.extend(another_users(done));
+            lines.extend(running(done));
             lines.extend(next_steps());
             lines
         }
     }
+}
+
+/// Which services cannot use what came back, since it is another user's, and what to type.
+fn another_users(done: &Restored) -> Lines {
+    let mut lines = Lines::default();
+    let theirs: Vec<&str> = done
+        .stranded
+        .iter()
+        .filter(|one| !one.directories.is_empty())
+        .map(|one| one.service.as_str())
+        .collect();
+    if !theirs.is_empty() {
+        lines.put(format!(
+            "The files of these services came back as another user's than they run as, so they \
+             cannot use them: {}. Before you bring the stack up, type:",
+            theirs.join(", ")
+        ));
+        for typed in &done.give_back {
+            lines.put(format!("  {typed}"));
+        }
+    }
+    let unread: Vec<&str> = done
+        .stranded
+        .iter()
+        .flat_map(|one| &one.unread)
+        .map(String::as_str)
+        .collect();
+    if !unread.is_empty() {
+        lines.put(format!(
+            "Who owns these could not be read, so whether their services can use them is not \
+             known: {}. Once the stack is up, lemonfiber doctor --only storage looks again.",
+            unread.join(", ")
+        ));
+    }
+    lines
+}
+
+/// What is said of files of another release than the one that is to read them.
+fn crossed(crossing: &Crossing) -> String {
+    match (&crossing.was, &crossing.now) {
+        (Some(was), Some(now)) if crossing.is_older => format!(
+            "Its files are of release {was}, and {now} is to read them: it may convert them when \
+             it starts, after which {was} may not read them any more."
+        ),
+        (Some(was), Some(now)) => format!(
+            "Its files are of release {was}, and {now} is to read them. Which of the two is the \
+             later is not known."
+        ),
+        _ => {
+            "Which release its files are of is not known, so neither is whether the one that runs \
+              here can read them."
+                .to_owned()
+        }
+    }
+}
+
+/// What became of lemonfiber's own commands that ran while its settings were put back.
+fn running(done: &Restored) -> Lines {
+    let mut lines = Lines::default();
+    if !done.restarted.is_empty() {
+        lines.put(format!(
+            "Started again, so they go by what was put back: {}.",
+            done.restarted.join(", ")
+        ));
+    }
+    for one in &done.outdated {
+        if one.name == "ui" {
+            lines.put(format!(
+                "A web console that is running goes on with the settings and the certificate it \
+                 started with: stop it and run {} again.",
+                one.command
+            ));
+            continue;
+        }
+        let why = one
+            .why
+            .as_ref()
+            .map(|why| format!(" ({})", plain(why)))
+            .unwrap_or_default();
+        lines.put(format!(
+            "{} runs on with the settings it started with{why}. Start it again: {}",
+            one.name, one.command
+        ));
+    }
+    lines
+}
+
+/// What a restore did with the keys the backup held.
+fn keyed(done: &Restored) -> Lines {
+    let mut lines = Lines::default();
+    for settled in &done.core_keys {
+        lines.extend(super::credentials::reaching::settled(settled));
+    }
+    if let Some(why) = &done.core_keys_unread {
+        lines.put(format!(
+            "Which services were left without a key lemonfiber answers to cannot all be told: {}",
+            plain(why)
+        ));
+    }
+    if !done.claims_revoked.is_empty() {
+        lines.put(format!(
+            "The backup held claims nobody had collected, which were revoked since they may have \
+             been collected after it: {}. Mint a new claim for each program that still needs a \
+             key.",
+            plain(&done.claims_revoked.join(", "))
+        ));
+    }
+    if !done.keys_again.is_empty() {
+        lines.put(
+            "These keys work again. This machine kept no record of them, so whether you revoked \
+             one since the backup cannot be told:",
+        );
+        for key in &done.keys_again {
+            lines.put(format!(
+                "  {}; {} revokes it",
+                plain(&key.name),
+                plain(&key.revoke)
+            ));
+        }
+    }
+    lines
 }
 
 /// The data location the restored settings name, with what to do where it is not there.
@@ -176,6 +395,9 @@ fn would(preview: &Preview) -> Lines {
             "It is from an older major version; restoring it is allowed but may need a further \
              reconcile.",
         );
+    }
+    if let Some(crossing) = &preview.crossing {
+        lines.put(crossed(crossing));
     }
     if let Some(relocation) = &preview.relocation {
         lines.put(format!(

@@ -15,6 +15,7 @@ mod admitting;
 mod alerts;
 mod archive;
 mod bandwidth;
+mod barring;
 mod booted;
 mod catalogue;
 mod changelog;

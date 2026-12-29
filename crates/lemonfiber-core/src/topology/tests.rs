@@ -5,8 +5,8 @@ use lemonfiber_contract::capabilities::media::serve::CAPABILITY as MEDIA_SERVE;
 use lemonfiber_contract::capabilities::proxy::front::CAPABILITY as PROXY_FRONT;
 
 use super::{
-    derived, Block, Joins, Member, Named, Placed, Settled, Topology, DOOR_ON_MEDIA, DOOR_ON_PROXY,
-    MEDIA_SUBNET, PASS_ON_PASS, PROXY_ON_PROXY, PROXY_SUBNET,
+    derived, Block, Core, Joins, Member, Named, Placed, Settled, Topology, DOOR_ON_MEDIA,
+    DOOR_ON_PROXY, MEDIA_SUBNET, PASS_ON_PASS, PROXY_ON_PROXY, PROXY_SUBNET,
 };
 
 const fn member(id: &str) -> Member<'_> {
@@ -19,6 +19,7 @@ const fn member(id: &str) -> Member<'_> {
         fronts: None,
         egress_for: None,
         egressed: false,
+        core: Core::Refused,
         joins: Joins::Apart,
     }
 }

@@ -10,9 +10,12 @@
 //! and another on loopback still meet at one port on this machine. A mapping published
 //! over UDP is left out, because a plugin's port is TCP and the two do not meet.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use serde_norway::Value;
+
+use super::document::{keys, yaml};
 
 /// One service a Compose file declares, and the file that declares it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -198,6 +201,53 @@ pub fn networks(text: &str) -> Vec<String> {
                 })
         })
         .unwrap_or_default()
+}
+
+/// The overlay `text` without what it says of where each of `names` is reached: the ports it
+/// publishes for one, the networks it joins one to and the network it runs one inside.
+///
+/// # Errors
+///
+/// Why it cannot be told to leave them alone: it cannot be read, it takes in a file that is
+/// not read here, or it changes one of the networks `own` or joins another service to one.
+pub(crate) fn closed(
+    text: &str,
+    names: &[String],
+    own: &BTreeSet<String>,
+) -> Result<String, String> {
+    let unread = |why: serde_norway::Error| format!("it cannot be read: {why}");
+    let mut document: Value = serde_norway::from_str(text).map_err(unread)?;
+    document.apply_merge().map_err(unread)?;
+    if document.get("include").is_some() {
+        return Err("it includes another file".to_owned());
+    }
+    if let Some(network) = networks(text).iter().find(|one| own.contains(*one)) {
+        return Err(format!("it changes the network {network}"));
+    }
+    let services = document
+        .get_mut("services")
+        .and_then(Value::as_mapping_mut)
+        .into_iter()
+        .flatten()
+        .filter_map(|(name, body)| Some((name.as_str()?.to_owned(), body)));
+    for (service, body) in services {
+        if !names.contains(&service) {
+            let joined = body.get("networks").map(keys).unwrap_or_default();
+            if let Some(network) = joined.iter().find(|one| own.contains(*one)) {
+                return Err(format!("it joins {service} to the network {network}"));
+            }
+            continue;
+        }
+        if body.get("extends").is_some() {
+            return Err(format!("{service} extends a service of another file in it"));
+        }
+        if let Some(body) = body.as_mapping_mut() {
+            for reached in ["ports", "networks", "network_mode"] {
+                body.shift_remove(reached);
+            }
+        }
+    }
+    Ok(yaml(&document))
 }
 
 /// The services one file declares, each with its body, or none where it is not a

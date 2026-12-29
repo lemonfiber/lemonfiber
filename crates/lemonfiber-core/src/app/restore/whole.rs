@@ -1,0 +1,288 @@
+//! One restore, all of it or none: the record written before its first rename and taken away
+//! after its last step, and what the next command makes of one that was cut off.
+//!
+//! | Cut off | What the next command finds | What it does |
+//! |---------|-----------------------------|--------------|
+//! | while the copy is made | no record | nothing: a restore clears the copy |
+//! | from the record to the last rename | the record, switching | puts everything back |
+//! | after the last rename | the record, switched | does what is left to do |
+//! | after the last step | no record | nothing |
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::app::hosting::renewing;
+use crate::app::plugins::aside::{overtaken, SetAside};
+use crate::app::rehearsal::Rehearsal;
+use crate::app::{engine, scheduled, Command, Ctx};
+use crate::archive::Archiving;
+use crate::backup::run::spared;
+use crate::config::paths::Paths;
+use crate::error::{Diagnose as _, Problem};
+use crate::held::switching::{returned, settled, switch, Before, Place, Unswitched};
+use crate::{device_keys, keys};
+use lemonfiber_platform::fs::{sync_everything, write_owner_only};
+
+use super::copy::emptied;
+use super::forgetting::Wrote;
+use super::refusals::{astray, not_switched, unmended};
+use super::refused::Refused;
+use super::RESTORE;
+
+/// How far a restore had come when its record was last written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Stage {
+    /// Renames were being made.
+    Switching,
+    /// Every one was made.
+    Switched,
+}
+
+/// The record of a restore under way.
+#[derive(Debug, Serialize, Deserialize)]
+struct Record {
+    stage: Stage,
+    /// Each place it switches, as it was before.
+    before: Vec<Before>,
+    /// What it wrote over beside them, as it was before.
+    wrote: Wrote,
+    /// Whether it puts back the whole stack.
+    is_whole: bool,
+    /// What stops working once the copy is in place, which is journaled and told of after.
+    revoked: Revoked,
+}
+
+/// What the copy a restore puts in place holds as revoked and stood until then.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub(super) struct Revoked {
+    /// Each device key.
+    pub(super) devices: Vec<device_keys::Record>,
+    /// Each key the backup held as standing that was revoked before the restore.
+    pub(super) again: Vec<keys::Record>,
+    /// Each claim the backup held uncollected.
+    pub(super) claims: Vec<keys::Record>,
+}
+
+/// A restore whose every rename is made, and whose record still stands.
+pub(super) struct Landed {
+    record: PathBuf,
+    places: Vec<Place>,
+    /// What stopped working with it.
+    pub(super) revoked: Revoked,
+}
+
+/// Put the copy staged at each of `places` in its place, or leave all of them as they were.
+///
+/// # Errors
+///
+/// Returns the refusal, and whether anything is left where it does not belong.
+pub(super) fn switched(
+    paths: &Paths,
+    places: Vec<Place>,
+    wrote: Wrote,
+    is_whole: bool,
+    revoked: Revoked,
+) -> Result<Landed, Refused> {
+    let at = paths.restoring();
+    let mut record = Record {
+        stage: Stage::Switching,
+        before: places.iter().map(Before::of).collect(),
+        wrote,
+        is_whole,
+        revoked,
+    };
+    if let Err(why) = record.written(&at) {
+        return Err(record.undone(&at, not_switched(&at, &why)));
+    }
+    sync_everything();
+    let switched = switch(places.clone()).map_err(|refused| record.unplaced(&at, &refused))?;
+    sync_everything();
+    record.stage = Stage::Switched;
+    if let Err(why) = record.written(&at) {
+        let astray = switched.back();
+        let refused = Unswitched {
+            at: at.clone(),
+            why,
+            astray,
+        };
+        return Err(record.unplaced(&at, &refused));
+    }
+    Ok(Landed {
+        record: at,
+        places,
+        revoked: record.revoked,
+    })
+}
+
+impl Landed {
+    /// Let go of what was replaced and delete it with `discarded`, and answer what still stands.
+    /// The restore is over: its record goes.
+    pub(super) async fn settled(self, ctx: &Ctx, mut discarded: Vec<PathBuf>) -> Vec<PathBuf> {
+        let mut standing = Vec::new();
+        match settled(&self.places, ctx.stamp().seconds()) {
+            Ok(let_go) => discarded.extend(let_go),
+            Err(_) => standing.extend(self.places.iter().map(Place::replaced)),
+        }
+        standing.retain(|path| path.exists());
+        standing.extend(emptied(ctx, discarded).await);
+        let _ = std::fs::remove_file(&self.record);
+        standing
+    }
+}
+
+impl Record {
+    /// Write this record at `at`, whole and flushed.
+    fn written(&self, at: &Path) -> std::io::Result<()> {
+        at.parent()
+            .map_or(Ok(()), |above| {
+                lemonfiber_platform::fs::private_directory(above, true)
+            })
+            .and_then(|()| write_owner_only(at, &serde_json::to_vec(self)?))
+    }
+
+    /// The refusal of a restore whose copy did not all take its place, as `refused` says. Where
+    /// something lies where it does not belong this record stays, for the next command to put
+    /// it back by.
+    fn unplaced(&self, at: &Path, refused: &Unswitched) -> Refused {
+        if refused.astray.is_empty() {
+            return self.undone(at, not_switched(&refused.at, &refused.why));
+        }
+        Refused {
+            problem: Box::new(astray(&refused.at, &refused.why, &refused.astray)),
+            overwrote: true,
+        }
+    }
+
+    /// The refusal `problem` of a restore that replaced nothing: what it wrote over is written
+    /// again as it was, and this record goes.
+    fn undone(&self, at: &Path, problem: Problem) -> Refused {
+        let _ = std::fs::remove_file(at);
+        match self.wrote.undone() {
+            Err(why) => why.into(),
+            Ok(()) => Box::new(problem).into(),
+        }
+    }
+
+    /// The record at `at`, where a restore was cut off.
+    fn read(at: &Path) -> std::io::Result<Option<Self>> {
+        match std::fs::read(at) {
+            Ok(text) => Ok(Some(serde_json::from_slice(&text)?)),
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(why) => Err(why),
+        }
+    }
+}
+
+/// What a restore still owes once it has landed: each of `devices` it revoked journaled and
+/// told of, and, where it `is_whole`, the backups it was made from counted again, and what an update that was cut off kept moved away.
+///
+/// # Errors
+///
+/// Returns the refusal where one of them failed, each having been tried.
+pub(super) async fn followed(
+    ctx: &Ctx,
+    archives: &Archiving,
+    is_whole: bool,
+    devices: &[device_keys::Record],
+) -> Result<Vec<SetAside>, Box<Problem>> {
+    let revoked = device_keys::run::restored(ctx, devices).await;
+    let mut set_aside = Vec::new();
+    if is_whole {
+        spared::settled(&archives.paths.backups());
+        set_aside = overtaken(ctx)?;
+    }
+    revoked?;
+    Ok(set_aside)
+}
+
+/// Settle a restore that was cut off before `command` is carried out, or say that one was where
+/// `command` changes nothing. A command that only stops services goes ahead either way.
+///
+/// # Errors
+///
+/// Returns the refusal where it could not be settled.
+pub(crate) async fn mended(command: &Command, ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let Some(archives) = ctx.archives.as_ref() else {
+        return Ok(());
+    };
+    if !archives.paths.restoring().exists() {
+        return Ok(());
+    }
+    if ctx.dry_run || command.asked().rehearsal == Rehearsal::Reads {
+        ctx.narrator.say(STANDING).await;
+        return Ok(());
+    }
+    let claim = engine::claimed(ctx, RESTORE).await?;
+    let mended = match scheduled::rested(ctx, &claim, RESTORE, None).await {
+        Ok(_rested) => put_right(ctx, archives).await,
+        Err(why) => Err(why),
+    };
+    engine::released(claim).await;
+    match mended {
+        Err(why) if matches!(command, Command::Down(_) | Command::Halt(_)) => {
+            ctx.narrator.say(&why.summary).await;
+            Ok(())
+        }
+        mended => mended,
+    }
+}
+
+/// Settle the restore the record of `archives` tells of, with the stack held.
+async fn put_right(ctx: &Ctx, archives: &Archiving) -> Result<(), Box<Problem>> {
+    let at = archives.paths.restoring();
+    let refused = |why: &std::io::Error| Box::new(unmended(&at, why));
+    let Some(record) = Record::read(&at).map_err(|why| refused(&why))? else {
+        return Ok(());
+    };
+    let time = ctx.stamp().seconds();
+    if record.stage == Stage::Switching {
+        let discarded = returned(&record.before, time).map_err(|why| refused(&why))?;
+        let undone = record.wrote.undone();
+        let _ = std::fs::remove_file(&at);
+        emptied(ctx, discarded).await;
+        ctx.narrator.say(RETURNED).await;
+        return undone;
+    }
+    let landed = Landed {
+        record: at,
+        places: record.before.into_iter().map(|one| one.place).collect(),
+        revoked: record.revoked,
+    };
+    let Revoked {
+        devices,
+        again,
+        claims,
+    } = &landed.revoked;
+    let journal = archives.paths.journal();
+    let told = keys::run::restored(ctx, &journal, (again.as_slice(), claims.as_slice())).await;
+    let owed = followed(ctx, archives, record.is_whole, devices).await;
+    landed.settled(ctx, Vec::new()).await;
+    ctx.narrator.say(FINISHED).await;
+    if record.is_whole {
+        for one in renewing::standing_on(ctx).await {
+            let said = format!(
+                "{} still runs as it did before it: {}",
+                one.name, one.command
+            );
+            ctx.narrator.say(&said).await;
+        }
+    }
+    owed.map(|_| ()).and(told)
+}
+
+/// What is said where a command that changes nothing finds a restore that was cut off.
+const STANDING: &str = "A restore was cut off, so what stands here may be half of it. The next \
+                        command that changes something settles it first.";
+
+/// What is said where everything was put back.
+const RETURNED: &str = "A restore was cut off before all of it was in place, so everything is as \
+                        it was before it. Restore again to have the backup back.";
+
+/// What is said where only the last steps were left.
+const FINISHED: &str = "A restore was cut off once all of it was in place, and its last steps \
+                        are done now.";
+
+#[cfg(test)]
+mod tests;

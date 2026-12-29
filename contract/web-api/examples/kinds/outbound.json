@@ -160,6 +160,7 @@
         "switch": "LEMONFIBER_REACH_CATALOGUE"
       }
     ],
+    "staying": [],
     "theirs": [
       {
         "destination": "audiobook metadata providers",

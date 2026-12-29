@@ -21,6 +21,13 @@
       "description": "The plugin the bundle installs, in place of the stack's own service of its id.",
       "type": "string"
     },
+    "reaching": {
+      "description": "Its services that have to reach the core from behind their fence, with the one approval\nthat lets them, which no start takes: it says why this one is not installed.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginReaching.json"
+      }
+    },
     "taking": {
       "description": "Every service its install has take a privileged shape, with what the shape gives.",
       "type": "array",
@@ -29,7 +36,7 @@
       }
     },
     "why": {
-      "description": "Why its install could not be read, where it could not.",
+      "description": "Why no start installs it: its install could not be read, or letting it reach the core\nis the operator's to approve, installing it themselves.",
       "type": [
         "string",
         "null"

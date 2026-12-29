@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "is_older": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "now": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "was": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

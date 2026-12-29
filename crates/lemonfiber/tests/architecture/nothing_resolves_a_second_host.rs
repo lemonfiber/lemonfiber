@@ -84,9 +84,9 @@ fn the_surface_builds_every_engine_seam_from_the_one_answer() {
     );
     assert_eq!(
         adapters.matches("Daemon::reaching(target.clone())").count(),
-        7,
+        8,
         "the engine, the image, network and volume seams, the location seam, the program \
-         a proof runs and the serving a lent adapter runs under are each built from the target \
-         `live_reaching` is handed"
+         a proof runs, the serving a lent adapter runs under and the copying of a service's own \
+         directories are each built from the target `live_reaching` is handed"
     );
 }

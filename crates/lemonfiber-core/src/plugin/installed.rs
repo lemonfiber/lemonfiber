@@ -185,6 +185,7 @@ impl Placed {
                 joins: service.joins.clone(),
                 with: service.with.clone(),
                 accounts_in: service.accounts_in.clone(),
+                accounts_at: service.accounts_at.clone(),
                 pictures: service.pictures.clone(),
                 checked: service
                     .health
@@ -203,6 +204,7 @@ impl Placed {
                 args: service.args.clone().unwrap_or_default(),
                 schedule: service.schedule.clone(),
                 metrics: service.metrics.clone(),
+                data: service.data.clone(),
             },
             service: service.id.clone(),
             image: service.image.clone(),
@@ -407,16 +409,22 @@ impl Installed {
         }
     }
 
-    /// The service of this plugin a speaker of `proxy.front` answers for: the proxy it
-    /// brings, where it brings one.
+    /// The proxy this plugin brings, where it brings one.
     #[must_use]
     pub fn proxy(&self) -> Option<&Placed> {
-        let speaker = self.services.iter().find(|one| {
-            one.provides.iter().any(|provided| {
-                provided == lemonfiber_contract::capabilities::proxy::front::CAPABILITY
-            })
-        })?;
-        self.upstream_of(speaker)
+        self.speaking_for(lemonfiber_contract::capabilities::proxy::front::CAPABILITY)
+    }
+
+    /// The media server this plugin brings, where it brings one.
+    #[must_use]
+    pub fn media_server(&self) -> Option<&Placed> {
+        self.speaking_for(lemonfiber_contract::capabilities::media::serve::CAPABILITY)
+    }
+
+    /// The service of this plugin that a speaker of `capability` answers for.
+    fn speaking_for(&self, capability: &str) -> Option<&Placed> {
+        let provides = |one: &&Placed| one.provides.iter().any(|provided| provided == capability);
+        self.upstream_of(self.services.iter().find(provides)?)
     }
 
     /// What installing this manifest would settle.
