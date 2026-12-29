@@ -78,6 +78,7 @@ async fn a_network_is_stood_on_only_by_a_container_that_runs() {
         id: "old-0".to_owned(),
         shape: Shape::default(),
         gateway: None,
+        six: false,
     };
     let mut held = containers(&["readarr"]).await;
     let mut stands = |lifecycle| {

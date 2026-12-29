@@ -71,6 +71,7 @@ async fn readied(ctx: &Ctx, image: Option<&str>) -> Option<String> {
 fn holding_back(fenced: &[&str], egressed: &[&str]) -> Guarded {
     Guarded {
         inside: Vec::new(),
+        lasting: Vec::new(),
         fenced: fenced.iter().map(|id| (*id).to_owned()).collect(),
         egressed: egressed.iter().map(|id| (*id).to_owned()).collect(),
     }

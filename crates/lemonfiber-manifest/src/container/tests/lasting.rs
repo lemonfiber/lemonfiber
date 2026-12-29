@@ -1,5 +1,10 @@
+use std::collections::BTreeMap;
+
 use super::{plain, wrong, NONE};
-use crate::container::{Container, Mount, Shape};
+use crate::container::{Container, Mount, Shape, Value};
+
+/// An environment holding nothing.
+static EMPTY: BTreeMap<String, Value> = BTreeMap::new();
 
 /// A guard whose image reads its last rules at `path`.
 fn reading(path: &str) -> Container<'_> {
@@ -7,7 +12,7 @@ fn reading(path: &str) -> Container<'_> {
         takes_data: false,
         shape: Some(Shape::EgressGuard),
         last_rules: Some(path),
-        ..plain(&NONE)
+        ..plain(&EMPTY)
     }
 }
 

@@ -137,7 +137,8 @@ async fn a_start_that_failed_reads_nothing_from_an_engine_that_is_not_there() {
     let manifest = Manifest::from_toml(STACK);
 
     if let Ok(manifest) = &manifest {
-        super::fell_short_into(&gone, manifest, &mut report).await;
+        let read = super::fell_short_into(&gone, manifest, &mut report, &[]).await;
+        assert!(read.is_ok());
     }
 
     assert!(manifest.is_ok());

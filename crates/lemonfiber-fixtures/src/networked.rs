@@ -215,6 +215,7 @@ fn made(fake: &Networked, wanted: &Wanted<'_>) -> Result<(), Failure> {
         id: format!("{}-{}", wanted.name, made.len()),
         shape: wanted.shape.clone(),
         gateway: wanted.shape.subnet.as_deref().and_then(gateway),
+        six: false,
     });
     Ok(())
 }

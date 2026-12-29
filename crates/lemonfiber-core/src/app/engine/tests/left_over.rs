@@ -171,6 +171,7 @@ async fn a_network_the_project_needs_is_taken_and_what_ran_on_it_is_said_to_be_c
             ..Shape::default()
         },
         gateway: None,
+        six: false,
     }]);
     let (_dir, ctx, runner) = machine("left-over-needed", &networks, EARLIER);
 

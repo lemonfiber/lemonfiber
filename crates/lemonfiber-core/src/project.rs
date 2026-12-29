@@ -215,12 +215,13 @@ pub fn generated(
         networks: document::networks(&topology, reading.name),
         volumes: volumes(&units, taken, reading),
     };
+    let guards = guards::guards(&units, &topology, reading);
     Project {
         text: document::yaml(&document),
         routes_out: egressing.routes(&topology, &placed, &fronting::resolving(fronting)),
         topology,
         fences: fencing.written(),
-        guards: guards::guards(&units, &topology, reading),
+        guards,
         unfenced: fencing.unfenced(&replaced),
         unegressed: egressing.unegressed(),
         unrendered,
