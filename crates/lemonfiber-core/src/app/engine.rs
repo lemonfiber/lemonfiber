@@ -275,6 +275,7 @@ async fn readied(
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
         still_going: Vec::new(),
+        unsettled: Vec::new(),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
         unwatched: sweep.unwatched(beside.passing.as_deref()),
@@ -407,6 +408,7 @@ async fn worked(
     } = readied(ctx, claim, forms, action, leaving_held).await?;
     let action = &action;
     offered::answered(action, (&mut report, &addressed), offer)?;
+    report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
 
     // A rehearsal stops here deliberately: it has already done everything except
     // the one irreversible step, so what it reports is what would run rather
@@ -424,7 +426,7 @@ async fn worked(
     // Nothing is spawned over a data location that is not there. Compose would make
     // the directory rather than refuse, on whatever sits under the mount point, and
     // the stack would then look entirely healthy while filing a second library onto
-    // the system disk. The streamed start asks the same thing at the same point.
+    // the system disk.
     grounded::grounded(ctx, action).await?;
     sweep.taken_away(ctx).await;
     copies.made(ctx).await?;
@@ -439,7 +441,10 @@ async fn worked(
     // stopped once it has: a start that falls over must read as the failure it is,
     // and a stop the operator asked for must not.
     before(ctx, action, &addressed)?;
-    let held = renewal.carried_out(ctx).await?.installing(&installed);
+    let held = renewal
+        .carried_out(ctx)
+        .await?
+        .installing(&installed.services);
     let restarting = match action {
         Action::Restart(_) => Some(recreated::Containers::read(ctx).await),
         _ => None,
@@ -484,7 +489,7 @@ async fn worked(
         if output.succeeded() {
             settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
         } else {
-            fell_short_into(ctx, &manifest, &mut report).await;
+            fell_short_into(ctx, &manifest, &mut report, &addressed).await;
             report.first = first::started(ctx, &held, &addressed).await;
         }
     }

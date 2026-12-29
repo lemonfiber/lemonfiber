@@ -43,6 +43,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         moved: Vec::new(),
         moves: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
         pulled_into: None,
         first: lemonfiber_core::model::FirstStart::default(),
     }
@@ -53,7 +54,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
 /// rather than only to have a rendering somewhere.
 #[test]
 fn a_stack_on_every_pin_is_told_once_and_asked_nothing() {
-    let outcome = lemonfiber_core::app::Outcome::Update(report(Vec::new(), Vec::new(), false));
+    let outcome = lemonfiber_core::app::Outcome::from(report(Vec::new(), Vec::new(), false));
     let said = crate::render::shaped(&outcome).text();
     assert!(said.contains("Every service is on the version"), "{said}");
     assert!(!said.contains("--confirm"), "{said}");

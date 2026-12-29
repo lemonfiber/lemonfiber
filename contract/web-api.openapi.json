@@ -2009,6 +2009,14 @@
             "description": "The lemonfiber version that wrote it, checked against the one restoring.",
             "type": "string"
           },
+          "releases": {
+            "default": [],
+            "description": "The release of each service whose files it holds; one that is not here is not known.",
+            "items": {
+              "$ref": "#/components/schemas/BackupRelease"
+            },
+            "type": "array"
+          },
           "schema": {
             "description": "The archive format, checked before anything inside is trusted.",
             "format": "uint32",
@@ -2032,6 +2040,45 @@
           "scope",
           "sensitive",
           "members"
+        ],
+        "type": "object"
+      },
+      "BackupRelease": {
+        "description": "The release of one service.",
+        "properties": {
+          "called": {
+            "description": "What its image calls the release.",
+            "type": "string"
+          },
+          "digest": {
+            "description": "The digest that fixes what runs, where one does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plugin": {
+            "description": "The plugin that brought it, or nothing where the stack did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version of what brought it, or nothing where the operator's own stack did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "service",
+          "called"
         ],
         "type": "object"
       },
@@ -2547,6 +2594,13 @@
           "tunnel": {
             "$ref": "#/components/schemas/BootTunnel",
             "description": "Whether the tunnel came back with the stack."
+          },
+          "unsettled": {
+            "description": "Each step after the start that did not come through, with why and what to do about it.\nThe start held all the same. Absent where every such step came through and where the\nstart owed none.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -10674,6 +10728,13 @@
             },
             "type": "array"
           },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
           "unstopped": {
             "description": "Every service it started that a claim or a proof did not hold for and that could\nnot be stopped again, each with why.",
             "items": {
@@ -16241,6 +16302,13 @@
             "description": "Whether the stack runs no proxy, so a proxied service is reached on this machine\nalone.",
             "type": "boolean"
           },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
           "unvetted": {
             "anyOf": [
               {
@@ -18026,6 +18094,17 @@
           "agreement": {
             "description": "What this listing is, so consent given for it can name which listing it read.\n\nCarried on every listing rather than only on the ones that would re-point\nsomething: a surface that has to look for it is a surface that can fail to\nfind it, and a restore that would overwrite the same configuration in place\nis still one somebody may agree to.",
             "type": "string"
+          },
+          "crossing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestoreCrossing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That the files of the one service it puts back are of another release than the one that\nis to read them, or that this is not known."
           },
           "downgrade": {
             "description": "Whether the archive is old enough that a compatibility warning applies.",
@@ -20203,6 +20282,13 @@
             },
             "type": "array"
           },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
           "unstopped": {
             "description": "Each service a stop of a part the reset could not claim back left running, with why;\nnone where every such part was stopped.",
             "items": {
@@ -20363,6 +20449,33 @@
         "required": [
           "would",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "RestoreCrossing": {
+        "description": "That a service's files are of another release than the one that is to read them.",
+        "properties": {
+          "is_older": {
+            "description": "Whether the files are of the earlier of the two. Where not, which is the earlier cannot\nbe told.",
+            "type": "boolean"
+          },
+          "now": {
+            "description": "The release that is to read them, where it is known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "was": {
+            "description": "The release the files are of, as its image calls it, where the archive says.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "is_older"
         ],
         "type": "object"
       },
@@ -21553,7 +21666,7 @@
             "type": "array"
           },
           "unrestarted": {
-            "description": "Why the services it restarts or starts were not, where they were not.",
+            "description": "Why the services it restarts or starts were not, or could not be on a reading that\nwrites nothing, where that is so.",
             "type": [
               "string",
               "null"
@@ -23194,7 +23307,7 @@
             "type": "array"
           },
           "unrestarted": {
-            "description": "Why the services it restarts were not restarted, where they were not.",
+            "description": "Why the services it restarts were not restarted, or could not be on a reading that\nwrites nothing, where that is so.",
             "type": [
               "string",
               "null"
@@ -23573,6 +23686,13 @@
             "description": "Every setting, in name order.",
             "items": {
               "$ref": "#/components/schemas/SettingRead"
+            },
+            "type": "array"
+          },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
             },
             "type": "array"
           },
@@ -24854,6 +24974,13 @@
             },
             "type": "array"
           },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
           "unstopped": {
             "description": "Every service it started that a claim or a proof did not hold for and that could\nnot be stopped again, each with why.",
             "items": {
@@ -25886,6 +26013,13 @@
             "description": "Each part the change was to stop or start and could not, and each service it\nbrought up that did not become healthy or answer, with why.",
             "items": {
               "$ref": "#/components/schemas/SubstitutionUnran"
+            },
+            "type": "array"
+          },
+          "unsettled": {
+            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
             },
             "type": "array"
           },
@@ -27776,6 +27910,13 @@
             },
             "type": "array"
           },
+          "unsettled": {
+            "description": "Each step that follows putting these changes back and did not come through.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
           "update": {
             "anyOf": [
               {
@@ -28442,6 +28583,29 @@
         "required": [
           "service",
           "why"
+        ],
+        "type": "object"
+      },
+      "Unsettled": {
+        "description": "A step that follows an act and did not come through, while the act itself held.",
+        "properties": {
+          "remedy": {
+            "$ref": "#/components/schemas/Remedy",
+            "description": "What to do about it."
+          },
+          "step": {
+            "description": "The step, by what it holds in step with the act.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it did not come through.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "why",
+          "remedy"
         ],
         "type": "object"
       },

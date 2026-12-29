@@ -8,10 +8,11 @@ use lemonfiber_fixtures::remembering::Remembering;
 use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 
 use super::super::{
-    answering, document, next, on, record_of, source, stack_of, updating, REPINNED,
+    answering, document, next, on, project_of, record_of, source, stack_of, updating, REPINNED,
 };
 use super::keeping::{
-    cut_off, files_in, handed, held, kept, machine, root, updated, EARLIER, KEEPING, NEWER,
+    cut_off, database, files_in, handed, held, kept, machine, root, updated, EARLIER, KEEPING,
+    NEWER,
 };
 use crate::app::plugins::aside::{self, Aside};
 use crate::app::{dispatch, engine, Command, Ctx};
@@ -82,6 +83,63 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
     assert_eq!(held(&there).as_deref(), Some(EARLIER));
     assert!(!document(&there).contains(REPINNED));
     assert_eq!(kept(&there), Vec::<String>::new());
+}
+
+/// Whether the newer image was named and what the plugin held, at each start.
+type Starts = Arc<std::sync::Mutex<Vec<(bool, Option<String>)>>>;
+
+/// What the plugin holds each time a container of it starts from here on, and on which image.
+fn starting(ctx: &mut Ctx) -> Starts {
+    let seen = Starts::default();
+    let (project, data) = (project_of(ctx), database(ctx));
+    let told = Arc::clone(&seen);
+    ctx.seams.runner = Arc::new(Recording::answering(Ok(spoke(""))).on("up", move || {
+        let is_newer = std::fs::read_to_string(&project).is_ok_and(|text| text.contains(REPINNED));
+        if let Ok(mut told) = told.lock() {
+            told.push((is_newer, std::fs::read_to_string(&data).ok()));
+        }
+    }));
+    seen
+}
+
+/// The earlier version never starts on data the newer one wrote, wherever the way back was cut
+/// off: with the project put back and the data not, with both put back and nothing started, and
+/// where the copy is gone it does not start at all.
+#[tokio::test]
+async fn an_earlier_version_starts_on_the_data_kept_for_it_or_not_at_all() {
+    for (name, data) in [("kept-between", NEWER), ("kept-unstarted", EARLIER)] {
+        let mut ctx = handed(stuck(name).await, None);
+        assert!(!document(&ctx).contains(REPINNED));
+        assert!(std::fs::write(database(&ctx), data).is_ok());
+        let seen = starting(&mut ctx);
+
+        assert!(aside::mended(&ctx).await.is_ok());
+
+        let seen = seen.lock().map(|seen| seen.clone()).unwrap_or_default();
+        assert!(!seen.is_empty(), "{name}");
+        assert!(
+            seen.iter()
+                .all(|(newer, data)| !newer && data.as_deref() == Some(EARLIER)),
+            "{name}: {seen:?}"
+        );
+    }
+
+    let mut ctx = stuck("kept-copyless").await;
+    let seen = starting(&mut ctx);
+
+    assert!(aside::mended(&ctx).await.is_err());
+    assert!(dispatch(
+        Command::Up {
+            forms: Vec::new(),
+            offer: None
+        },
+        &ctx
+    )
+    .await
+    .is_err());
+
+    assert_eq!(seen.lock().map(|seen| seen.len()).ok(), Some(0));
+    assert_eq!(kept(&ctx), vec!["komga.coming"]);
 }
 
 /// A machine that restarted in the middle of an update has it put back by the start of its

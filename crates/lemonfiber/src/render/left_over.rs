@@ -1,8 +1,9 @@
 //! What a start says of the services its project does not run: the pass service it left out,
 //! and every container left of a service the stack no longer has; and what a stop says of
-//! each run it does not reach.
+//! each run it does not reach; and what an act says of each step after it that did not come
+//! through.
 
-use lemonfiber_core::model::{LifecycleReport, StillGoing};
+use lemonfiber_core::model::{LifecycleReport, StillGoing, Unsettled};
 use lemonfiber_words::text::plain;
 
 use super::Lines;
@@ -45,6 +46,23 @@ pub(super) fn still_going(runs: &[StillGoing]) -> Lines {
             plain(&run.service),
             plain(&run.stop)
         ));
+    }
+    lines
+}
+
+/// Each step after an act that did not come through, with why and what to do about it.
+pub(super) fn unsettled(steps: &[Unsettled]) -> Lines {
+    let mut lines = Lines::default();
+    if steps.is_empty() {
+        return lines;
+    }
+    lines.spaced("That is done, and this did not follow it:");
+    for one in steps {
+        lines.put(format!("  {}: {}", plain(&one.step), plain(&one.why)));
+        lines.put(match &one.remedy.detail {
+            Some(command) => format!("    {}: `{}`", plain(&one.remedy.action), plain(command)),
+            None => format!("    {}", plain(&one.remedy.action)),
+        });
     }
     lines
 }

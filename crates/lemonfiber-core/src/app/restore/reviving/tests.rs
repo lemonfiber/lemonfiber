@@ -545,7 +545,7 @@ async fn a_copy_is_corrected_only_where_it_holds_the_configuration() {
     assert!(standing
         .staged(&[(restoring.config.clone(), elsewhere)])
         .is_ok());
-    assert_eq!(of_the_core(&restoring.copy), Some(1));
+    assert_eq!(of_the_core(&restoring.copy), Some(2));
 
     let held = restoring.copy.join("keys.json.lock/in-the-way");
     assert!(std::fs::create_dir_all(held).is_ok());

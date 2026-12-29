@@ -114,6 +114,7 @@ fn running() -> Vec<Outcome> {
             rendering: None,
             unrendered: Vec::new(),
             guards: Vec::new(),
+            unsettled: built::what_did_not_follow(),
             forwarded: None,
             first: lemonfiber_core::model::FirstStart::default(),
         }),
@@ -156,7 +157,7 @@ fn running() -> Vec<Outcome> {
         // Every optional half filled, so the shape is compared whole: a version to
         // move to, one asked for, a command, a probe that answered, and the
         // sentence a downgrade is owed.
-        Outcome::Update(an_update()),
+        Outcome::from(an_update()),
         Outcome::SelfUpdate(where_this_copy_stands()),
         Outcome::Uninstall(a_removal()),
     ]
@@ -727,6 +728,7 @@ fn a_boot() -> lemonfiber_core::model::BootReport {
             now: Some(51_999),
             pushed: false,
         }),
+        unsettled: built::what_did_not_follow(),
         said: Some("the stack came back and its tunnel did not: vpn.tunnel".to_owned()),
     };
     BootReport {

@@ -81,6 +81,7 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
             },
         ],
         guards: Vec::new(),
+        unsettled: what_did_not_follow(),
         pulled_into: Some(lemonfiber_core::space::Room::Unverified {
             reason: "the container engine keeps its images inside a virtual machine, and it \
                      does not say how much room is left there"
@@ -281,6 +282,7 @@ pub(super) fn a_substitution() -> SubstitutionReport {
         applied: true,
         agreement: "1a2b3c4d-5e6f7a8b-9c0d1e2f".to_owned(),
         guards: Vec::new(),
+        unsettled: what_did_not_follow(),
     }
 }
 
@@ -360,6 +362,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
         unvetted: None,
         waiting: Vec::new(),
         guards: Vec::new(),
+        unsettled: what_did_not_follow(),
     }
 }
 
@@ -547,6 +550,16 @@ pub(super) fn an_unseen() -> lemonfiber_core::uninstall::Unseen {
         clean_up: "docker rm -f a-container".to_owned(),
         in_place: vec!["/home/op/.local/share/lemonfiber/stack/config/sonarr".to_owned()],
     }
+}
+
+/// A step after an act that did not come through, with the command that tries it again.
+pub(super) fn what_did_not_follow() -> Vec<lemonfiber_core::model::Unsettled> {
+    vec![lemonfiber_core::model::Unsettled {
+        step: "The proxy's routes".to_owned(),
+        why: "caddy is not answering".to_owned(),
+        remedy: lemonfiber_error::Remedy::new("Try it again once it answers")
+            .with_detail("lemonfiber seed"),
+    }]
 }
 
 /// A run of a scheduled service that goes on after a stop.

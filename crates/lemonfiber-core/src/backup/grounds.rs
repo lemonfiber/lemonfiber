@@ -74,11 +74,6 @@ impl Grounds {
         &self.configuration
     }
 
-    /// The directory the stack runs from.
-    pub(crate) fn project(&self) -> &Path {
-        &self.project
-    }
-
     /// What lies inside the configuration directory and is copied apart or not at all, as
     /// paths relative to it: the stack, the backups themselves, the reading of a copy and every
     /// file a hold is taken on.

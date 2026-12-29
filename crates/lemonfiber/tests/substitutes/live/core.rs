@@ -277,6 +277,36 @@ impl Core {
         ]
     }
 
+    /// What `args` prints to somebody reading it, or why it could not be run.
+    #[must_use]
+    pub fn shown(&self, args: &[&str]) -> String {
+        Command::new(&self.program)
+            .args(self.dirs())
+            .args(args)
+            .stdin(Stdio::null())
+            .output()
+            .map_or_else(
+                |why| format!("{args:?}: {why}"),
+                |output| String::from_utf8_lossy(&output.stdout).into_owned(),
+            )
+    }
+
+    /// It running `args` for as long as what is answered is held.
+    ///
+    /// # Errors
+    ///
+    /// Why it could not be started.
+    pub fn kept_running(&self, args: &[&str]) -> Result<Running, String> {
+        Command::new(&self.program)
+            .args(self.dirs())
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .spawn()
+            .map(|child| Running(Some(child)))
+            .map_err(|why| format!("{args:?}: {why}"))
+    }
+
     /// Where it keeps everything, laid out as it lays it out.
     #[must_use]
     pub fn paths(&self) -> lemonfiber_core::config::paths::Paths {

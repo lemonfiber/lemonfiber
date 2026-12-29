@@ -129,3 +129,25 @@ async fn a_run_asked_for_now_of_a_service_whose_setting_names_no_time_runs_and_k
     assert!(ran_once(&runner));
     assert!(raised(&ctx).is_some());
 }
+
+/// A lock that cannot be opened refuses the run, and nothing runs.
+#[tokio::test]
+async fn a_run_whose_lock_cannot_be_opened_is_refused_and_runs_nothing() {
+    let scratch = Scratch::new("now-unlockable");
+    let (ctx, runner) = holding(&scratch, "0 0 1 1 *", true, spoke(""));
+    let records = directory(&ctx);
+    let locks = kept::locks(&records);
+    assert!(locks
+        .parent()
+        .is_some_and(|parent| std::fs::create_dir_all(parent).is_ok()));
+    assert!(std::fs::write(&locks, "in the way").is_ok());
+
+    let refused = run(&ctx, "configarr", true).await.err();
+
+    let unwritten = crate::error::Diagnose::problem(&crate::config::store::Failure::NotWritten {
+        path: records,
+        reason: String::new(),
+    });
+    assert_eq!(refused.map(|why| why.code), Some(unwritten.code));
+    assert!(!ran_once(&runner));
+}

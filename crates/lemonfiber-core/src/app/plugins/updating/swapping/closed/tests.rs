@@ -11,6 +11,7 @@ use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};
+use crate::ports::process::Failure;
 use crate::test_support::{a_context, a_placed, an_installed, env_at, media};
 
 /// What stands between the household and the media server.
@@ -323,6 +324,62 @@ async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
     }
 }
 
+/// Somebody who may be in the household now and whom the older data holds switched off is
+/// kept off and named.
+#[tokio::test(start_paused = true)]
+async fn whoever_the_older_data_holds_switched_off_is_kept_off_and_said() {
+    let (ctx, _) = house("closed-shut", true);
+    let ada = media::member("a7f3", "Ada", true);
+    let bea = media::member("b8e4", "Bea", true);
+    let mut off = ada.clone();
+    off.access.disabled = true;
+    let http = Fake::by_path_in_turn(media::household(&[off, bea.clone()], &bea, &[]));
+    let ctx = ctx.with_http(http.clone());
+    let staying = Staying {
+        now: Some(vec![ada, bea]),
+        removed: Vec::new(),
+    };
+
+    let came = keeping_out(&ctx, &staying).await;
+
+    let named: Vec<&str> = came
+        .iter()
+        .flat_map(|(_, out)| &out.said)
+        .map(|one| one.target.as_str())
+        .collect();
+    assert_eq!(named, ["Ada"], "{came:?}");
+    assert_eq!(media::asked_about(&http.requests(), "suspend"), ["a7f3"]);
+}
+
+/// Where what leads the household there cannot be stopped, the undo ends in the engine's
+/// words, and nothing is started from the older data.
+#[tokio::test(start_paused = true)]
+async fn a_door_that_cannot_be_stopped_ends_the_undo() {
+    let gone = Failure::NotFound {
+        program: "docker".to_owned(),
+    };
+    for (name, answer, words) in [
+        (
+            "closed-stuck",
+            Ok(refused("the engine is busy")),
+            "door: the engine is busy",
+        ),
+        ("closed-gone", Err(gone), "docker was not found"),
+    ] {
+        let mut ctx = with_a_door(house(name, true).0);
+        let runner = Keyed::answering(vec![("stop", answer)], Ok(spoke("")));
+        ctx.seams.runner = runner.clone();
+
+        let came = removing(&ctx, &["b8e4"]).await.and_then(Result::err);
+
+        assert!(
+            came.as_ref().is_some_and(|why| why.contains(words)),
+            "{came:?}"
+        );
+        assert!(!runner.ran("up"));
+    }
+}
+
 /// A password taken off somebody since opens nothing, and the one who administers the media
 /// server without a password, as before, is named.
 #[tokio::test(start_paused = true)]
@@ -493,9 +550,9 @@ async fn an_overlay_opens_nothing_while_somebody_removed_is_in() {
             })
             .filter_map(|word| word.rsplit('/').next())
             .collect();
-        assert_eq!(read, [CLOSED, "1.closed.yml"], "{seen:?}");
+        assert_eq!(read, [CLOSED, "1.lemonfiber-closed.yml"], "{seen:?}");
         let stack = crate::app::project::directory(&ctx).unwrap_or_default();
-        assert!(!stack.join(CLOSED).exists() && !stack.join("1.closed.yml").exists());
+        assert!(!stack.join(CLOSED).exists() && !stack.join("1.lemonfiber-closed.yml").exists());
         assert!(overlay.exists());
     }
 }

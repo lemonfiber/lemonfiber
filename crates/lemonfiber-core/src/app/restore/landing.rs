@@ -43,14 +43,14 @@ pub(super) struct Asked<'a> {
 
 /// The archive put back with the stack held, no device key standing after it.
 ///
-/// Where it `is_whole`, holding the whole stack, an update of a plugin that was cut off is not settled
-/// first: once the archive has landed the machine is the backup's, and what that update kept
+/// Where it `is_whole`, holding the whole stack, an update of a plugin that was cut off is not
+/// settled first: once the archive has landed the machine is the backup's, and what that update kept
 /// is moved out of the way. Any other archive waits for that update to be settled.
 ///
 /// # Errors
 ///
-/// Returns the refusal where the stack is not confirmed stopped, for any reason [`restored`]
-/// gives, and where something a landed restore owes could not be done.
+/// Returns the refusal where a scheduled run does not end, where the stack is not confirmed
+/// stopped, for any reason [`restored`] gives, and where something a landed restore owes could not be done.
 pub(super) async fn put_back(
     ctx: &Ctx,
     claim: &engine::Claim,

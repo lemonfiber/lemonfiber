@@ -175,17 +175,16 @@ pub fn copied<W: Write>(
         if expected.next() != Some(&found) {
             return Err(moved(&found.name));
         }
-        match waiting.get(first) {
-            Some(mut kept) => {
-                kept.rewind()?;
-                let mut kept = Metered { inner: kept, meter };
-                written(into, &found, &header, &mut kept, meter)?;
-            }
-            None => {
-                let inner = entry;
-                let mut read = Metered { inner, meter };
-                written(into, &found, &header, &mut read, meter)?;
-            }
+        if let Some(mut kept) = waiting.get(first) {
+            kept.rewind()?;
+            let mut kept = Metered { inner: kept, meter };
+            written(into, &found, &header, &mut kept, meter)?;
+        } else {
+            let mut read = Metered {
+                inner: entry,
+                meter,
+            };
+            written(into, &found, &header, &mut read, meter)?;
         }
     }
     match expected.next() {
@@ -326,10 +325,11 @@ impl Met {
 fn plain(path: &Path) -> Result<PathBuf> {
     let mut plain = PathBuf::new();
     for part in path.components() {
-        match part {
-            Component::Normal(name) => plain.push(name),
-            Component::CurDir | Component::RootDir => {}
-            Component::ParentDir | Component::Prefix(_) => return Err(outside(path)),
+        if matches!(part, Component::ParentDir | Component::Prefix(_)) {
+            return Err(outside(path));
+        }
+        if let Component::Normal(name) = part {
+            plain.push(name);
         }
     }
     if plain.starts_with(TREES) {

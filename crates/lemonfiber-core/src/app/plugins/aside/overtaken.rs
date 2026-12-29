@@ -28,6 +28,7 @@ pub struct SetAside {
 /// Where one could not be moved, naming it.
 pub(crate) fn overtaken(ctx: &Ctx) -> Result<Vec<SetAside>, Box<Problem>> {
     let mut moved = Vec::new();
+    super::unlaid(ctx);
     for from in begun(ctx) {
         let plugin = plugin_of(&from);
         let into = from.with_file_name(format!("{plugin}{LEFT}{}", ctx.stamp().seconds()));

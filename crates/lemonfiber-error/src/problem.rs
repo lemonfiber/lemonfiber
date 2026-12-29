@@ -111,7 +111,7 @@ impl State {
 }
 
 /// One thing the operator can do about a problem.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Remedy {
     /// The action, phrased as something to do rather than something to know.
     pub action: String,

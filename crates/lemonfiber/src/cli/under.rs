@@ -362,6 +362,10 @@ pub enum ConfigAction {
     /// the data location, the download protocols, the user the services run as —
     /// is staged rather than applied until `--confirm`. A replacement credential is
     /// proven against its live service before the one it replaces is discarded.
+    ///
+    /// Each running service that reads a credential stops while it is written and starts
+    /// again on it. Where one was not reached, it is named with what starts it and the
+    /// command exits as a failure, though the credential is written.
     Set {
         /// The setting to change.
         key: String,
@@ -481,14 +485,13 @@ fn kept_names() -> String {
 pub enum UpdateCommand {
     /// Move the stack onto the image versions this build of lemonfiber pins.
     ///
-    /// It first says which services would move, from which version to which, how large
-    /// each step is, which of them migrate state, and what leads back from each: undoing
-    /// it, for as long as a plugin's earlier version is kept, or restoring the backup. At
-    /// a terminal it then asks whether to take the steps, and asks each approval a move in
-    /// place lists on its own, apart from that yes; anywhere else a bare run changes
-    /// nothing, and `--confirm` takes the steps. Either way a backup is taken first, and
-    /// the services move one at a time with each proven to be answering before the next
-    /// is touched.
+    /// It first says which services would move, from which version to which, how large each
+    /// step is, which of them migrate state, and what leads back from each: undoing it, while
+    /// a plugin's earlier version is kept, or restoring the backup. At a terminal it then
+    /// asks whether to take the steps, and asks each approval a move in place lists on its
+    /// own, apart from that yes; anywhere else a bare run changes nothing, and `--confirm`
+    /// takes the steps. Either way a backup is taken first, and the services move one at a
+    /// time with each proven to be answering before the next is touched.
     Stack {
         /// Move one service instead of every one that has an update.
         #[arg(long, value_name = "SERVICE")]

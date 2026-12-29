@@ -411,8 +411,10 @@ fn the_key_to_subscribe_with_or_what_a_wake_said_succeeds_once_it_arrives() {
 
 mod changes;
 mod questions;
+mod restoring;
 mod rewiring;
 mod unclaimed;
+mod unsettled;
 
 #[test]
 fn the_device_keys_listed_and_metadata_imported_each_arrived() {
