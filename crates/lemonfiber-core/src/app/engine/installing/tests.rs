@@ -200,6 +200,7 @@ async fn created(
         assert!(std::fs::write(directory.join(name), text).is_ok());
     };
     write(crate::fence::NFTABLES_HELD, crate::fence::HOLDS);
+    crate::test_support::fencing::programmed(&ctx, &directory, &manifest, parts);
     let expecting = ctx.clone().expecting(parts.to_vec());
     let steps = (1..=parts.len())
         .map(|installed| (installed, if knowing { &expecting } else { &ctx }))

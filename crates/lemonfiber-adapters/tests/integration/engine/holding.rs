@@ -7,7 +7,8 @@ use super::fake;
 use lemonfiber_adapters::Daemon;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::docker::{
-    Endpoint, EngineVolumes as _, Failure, Images as _, Joining, Networks, Uncopied, VolumeCopy,
+    Endpoint, EngineVolumes as _, Failure, Images as _, Joining, Networks, Start, Uncopied,
+    VolumeCopy,
 };
 
 /// Two networks the project made, and one Compose did not name.
@@ -611,4 +612,120 @@ async fn an_archive_cut_off_half_way_is_refused_and_its_container_removed() {
         "removed: {asked:?}"
     );
     engine.stop().await;
+}
+
+/// An image the engine holds, as it inspects it.
+const STARTING: &str = r#"{"Id":"sha256:client","Config":{"Entrypoint":["/init"],"Cmd":["run"]}}"#;
+
+/// What the engine says of an image it does not hold.
+const UNHELD: &str = r#"{"message":"No such image: client:1"}"#;
+
+#[tokio::test]
+async fn how_an_image_starts_is_told_and_one_it_holds_none_of_is_fetched_only_where_it_may() {
+    let holding = fake::engine(
+        "image-started",
+        vec![(
+            "images/client:1/json",
+            fake::Reply::Body(200, STARTING.to_owned()),
+        )],
+    );
+    let lacking = |name: &str, fetching: fake::Reply| {
+        fake::engine(
+            name,
+            vec![
+                (
+                    "images/client:1/json",
+                    fake::Reply::Body(404, UNHELD.to_owned()),
+                ),
+                ("images/create", fetching),
+            ],
+        )
+    };
+    let mut fetched = lacking(
+        "image-fetched",
+        fake::Reply::Body(200, r#"{"status":"pulled"}"#.to_owned()),
+    );
+    let unfetched = lacking(
+        "image-unfetched",
+        fake::Reply::Body(500, r#"{"message":"registry down"}"#.to_owned()),
+    );
+
+    let told = Daemon::at(&holding.socket).started("client:1", false).await;
+    let unpulled = Daemon::at(&fetched.socket).started("client:1", false).await;
+    let before = fetched.asked_for();
+    let still = Daemon::at(&fetched.socket).started("client:1", true).await;
+    let after = fetched.asked_for();
+    let refused = Daemon::at(&unfetched.socket)
+        .started("client:1", true)
+        .await;
+
+    assert_eq!(
+        told.ok().flatten(),
+        Some(Start {
+            entrypoint: vec!["/init".to_owned()],
+            command: vec!["run".to_owned()],
+        })
+    );
+    let fetches = |asked: &[String]| asked.iter().any(|path| path.contains("images/create"));
+    assert_eq!(unpulled.ok(), Some(None));
+    assert!(!fetches(&before), "{before:?}");
+    assert_eq!(still.ok(), Some(None));
+    assert!(fetches(&after), "{after:?}");
+    assert!(refused.is_err(), "{refused:?}");
+    holding.stop().await;
+    fetched.stop().await;
+    unfetched.stop().await;
+}
+
+#[tokio::test]
+async fn volumes_are_listed_by_what_their_names_start_with_and_taken_away_by_name() {
+    let volume =
+        |name: &str| format!(r#"{{"Name":"{name}","Driver":"local","Mountpoint":"/v/{name}"}}"#);
+    let listed = format!(
+        r#"{{"Volumes":[{},{},{}]}}"#,
+        volume("lemonfiber_fence-b"),
+        volume("lemonfiber_data"),
+        volume("lemonfiber_fence-a")
+    );
+    let mut engine = fake::engine(
+        "volumes-listed",
+        vec![
+            (
+                "volumes/lemonfiber_fence-a",
+                fake::Reply::Body(204, String::new()),
+            ),
+            ("volumes", fake::Reply::Body(200, listed)),
+        ],
+    );
+    let refusing = fake::engine(
+        "volumes-refused",
+        vec![(
+            "volumes",
+            fake::Reply::Body(500, r#"{"message":"volume is in use"}"#.to_owned()),
+        )],
+    );
+
+    let found = Daemon::at(&engine.socket)
+        .starting("lemonfiber_fence-")
+        .await;
+    let gone = EngineVolumes::removed(&Daemon::at(&engine.socket), "lemonfiber_fence-a").await;
+    let unlisted = Daemon::at(&refusing.socket).starting("lemonfiber_").await;
+    let kept = EngineVolumes::removed(&Daemon::at(&refusing.socket), "lemonfiber_fence-a").await;
+
+    assert_eq!(
+        found.ok(),
+        Some(vec![
+            "lemonfiber_fence-a".to_owned(),
+            "lemonfiber_fence-b".to_owned()
+        ])
+    );
+    assert!(gone.is_ok(), "{gone:?}");
+    assert!(engine
+        .asked_for()
+        .iter()
+        .any(|path| path.ends_with("volumes/lemonfiber_fence-a")),);
+    assert!(unlisted.is_err(), "{unlisted:?}");
+    assert!(kept.is_err(), "{kept:?}");
+    engine.stop().await;
+    refusing.stop().await;
 }

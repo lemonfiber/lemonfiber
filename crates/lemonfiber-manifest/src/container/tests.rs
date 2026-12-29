@@ -685,8 +685,8 @@ fn an_adapter_shares_its_upstreams_configuration_only_where_it_fronts_one() {
     );
     sharing.fronts = Some("jellyfin-upstream");
     assert_eq!(wrong(&sharing), Vec::<String>::new());
-    let plain_absolute = "is not one plain absolute path: not the root, with no \"..\", in \
-                          letters, digits and \"._/-\" alone";
+    let plain_absolute = "is not one plain absolute path: not the root, with no empty, \".\" or \
+                          \"..\" step, in letters, digits and \"._/-\" alone";
     for (to, said) in [
         (
             "/config",

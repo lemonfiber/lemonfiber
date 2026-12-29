@@ -17,8 +17,14 @@ pub const LIFTS_HELD: &str = "fence.lifts";
 /// The directory beneath the project directory holding each set of last rules, by its digest.
 pub const DIRECTORY: &str = "last-rules";
 
-/// The line refusing the engine's own resolver, which is always the last.
-const REFUSING: &str = "iptables -I OUTPUT 1 -d 127.0.0.11 -j DROP\n";
+/// The rule refusing the engine's own resolver, which is always the last.
+const REFUSING: [&str; 7] = ["-I", "OUTPUT", "1", "-d", "127.0.0.11", "-j", "DROP"];
+
+/// The rule a tool that keeps rules at all is told apart by.
+const KEEPING: [&str; 6] = ["-A", "OUTPUT", "-o", "lo", "-j", "ACCEPT"];
+
+/// The hops a packet is given back, as many as a kernel gives one unasked.
+const HOPS: &str = "64";
 
 /// How many characters of the digest of a set of last rules name its file.
 const TOLD_APART: usize = 12;
@@ -66,11 +72,22 @@ impl Family {
     }
 
     /// The rule giving every packet its hops back.
-    const fn opening(self) -> &'static str {
-        match self {
-            Self::Four => "-t mangle -A POSTROUTING -j TTL --ttl-set 64",
-            Self::Six => "-t mangle -A POSTROUTING -j HL --hl-set 64",
-        }
+    fn opening(self) -> String {
+        let (target, setting) = match self {
+            Self::Four => ("TTL", "--ttl-set"),
+            Self::Six => ("HL", "--hl-set"),
+        };
+        [
+            "-t",
+            "mangle",
+            "-A",
+            "POSTROUTING",
+            "-j",
+            target,
+            setting,
+            HOPS,
+        ]
+        .join(" ")
     }
 
     /// The file its first setting is read back from.
@@ -90,8 +107,9 @@ impl Family {
         format!(
             "[ \"$(cat {read_back})\" = 1 ] || exit 1\n\
              for tool in {tool} {tool}-nft {tool}-legacy; do\n\
-             if \"$tool\" -A OUTPUT -o lo -j ACCEPT; then\n\
+             if \"$tool\" {}; then\n\
              \"$tool\" {opening} && echo {}\nexit\nfi\ndone\nexit 1\n",
+            KEEPING.join(" "),
             super::HOLDS
         )
     }
@@ -129,7 +147,11 @@ impl Lifts {
     pub fn rules(self) -> String {
         self.families()
             .map(|family| format!("{} {}\n", family.tool(), family.opening()))
-            .chain(std::iter::once(REFUSING.to_owned()))
+            .chain(std::iter::once(format!(
+                "{} {}\n",
+                Family::Four.tool(),
+                REFUSING.join(" ")
+            )))
             .collect()
     }
 

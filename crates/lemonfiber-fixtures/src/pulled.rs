@@ -74,6 +74,18 @@ impl Pulled {
         })
     }
 
+    /// An engine holding any image, each naming nothing to run.
+    #[must_use]
+    pub fn nameless() -> Arc<Self> {
+        Arc::new(Self {
+            held: Vec::new(),
+            unreachable: None,
+            identified: Vec::new(),
+            root: None,
+            starts: Some(Start::default()),
+        })
+    }
+
     /// An engine that will not answer, in its own words.
     #[must_use]
     pub fn unreachable(reason: &str) -> Arc<Self> {

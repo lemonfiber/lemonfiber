@@ -117,9 +117,13 @@ async fn half_a_program_is_taken_away_by_its_name_and_filled_again() {
 
 #[tokio::test]
 async fn a_volume_that_stays_wrong_or_an_engine_that_does_not_answer_keeps_no_program() {
-    for (index, program) in [Proving::exiting(1, "half\n"), Proving::unreachable()]
-        .into_iter()
-        .enumerate()
+    for (index, program) in [
+        Proving::exiting(1, "half\n"),
+        Proving::overrunning("held\n"),
+        Proving::unreachable(),
+    ]
+    .into_iter()
+    .enumerate()
     {
         let images = Pulled::holding(Vec::new());
         let named = format!("program-wrong-{index}");
@@ -132,6 +136,29 @@ async fn a_volume_that_stays_wrong_or_an_engine_that_does_not_answer_keeps_no_pr
         assert_eq!(kept(&project).as_deref(), Some(""));
         assert_eq!(shown(&ctx), Program::Unshown);
     }
+}
+
+#[tokio::test]
+async fn a_program_no_volume_can_hold_is_said_with_why() {
+    let untold = "ghcr.io/lemonfiber/fence:0.20.0";
+    let program = Proving::exiting(1, "half\n");
+    let images = Pulled::holding(Vec::new());
+    let (ctx, _) = machine("program-untold", &program, images, &Volumed::none());
+
+    let why = readied(&ctx, &run(), Some(untold)).await;
+
+    assert!(why.is_some_and(|why| why.contains("pinned by no digest")));
+    assert!(program.asked().is_empty());
+
+    let name = volume("lemonfiber", FENCE).unwrap_or_default();
+    let images = Pulled::holding(Vec::new());
+    let held = Volumed::refusing(&[name.as_str()]);
+    let (mut ctx, _) = machine("program-in-use", &program, images, &held);
+    ctx.settings.project = "lemonfiber".to_owned();
+
+    let why = readied(&ctx, &run(), Some(FENCE)).await.unwrap_or_default();
+
+    assert!(why.contains("could not go") && why.contains("is in use"));
 }
 
 #[tokio::test]
@@ -163,9 +190,13 @@ fn what_was_kept_of_the_program_is_of_the_fence_it_was_kept_for() {
 #[tokio::test]
 async fn an_image_whose_start_is_not_told_is_named_and_not_kept() {
     let program = Proving::exiting(0, "held\n");
-    for (index, images) in [Pulled::startless(), Pulled::unreachable("no engine")]
-        .into_iter()
-        .enumerate()
+    for (index, images) in [
+        Pulled::startless(),
+        Pulled::nameless(),
+        Pulled::unreachable("no engine"),
+    ]
+    .into_iter()
+    .enumerate()
     {
         let named = format!("start-untold-{index}");
         let (ctx, _) = machine(&named, &program, images, &Volumed::none());

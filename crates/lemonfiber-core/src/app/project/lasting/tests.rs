@@ -5,7 +5,6 @@ use std::time::Duration;
 use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::support::Reporting;
-use lemonfiber_manifest::container::Network;
 use lemonfiber_manifest::Manifest;
 
 use super::{alone, answered, here, laid, readied, stood};
@@ -14,7 +13,7 @@ use crate::error::codes::stack::GUARD_UNCLOSED;
 use crate::fence::lasting::{source, Lifts, LIFTS_HELD};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::program::{Ended, Joined, Program, Ran, Unran};
-use crate::test_support::Holds as _;
+use crate::test_support::egress::{lasting as reading, sheltering};
 
 /// The image of a guard.
 const GUARD: &str =
@@ -33,44 +32,10 @@ const BOTH: Lifts = Lifts {
 /// engine running images as `program` does and holding `engine`; answers its stack too, the
 /// guard reading its last rules, and where the project is.
 fn machine(name: &str, program: &Arc<Proving>, engine: Reporting) -> (Ctx, Manifest, PathBuf) {
-    let env = crate::test_support::env_without_password(name);
-    let mut ctx = crate::test_support::a_context()
-        .over(crate::test_support::embedded())
-        .engine(Arc::new(engine))
-        .networks(Networked::none())
-        .build()
-        .with_program(Arc::clone(program) as Arc<dyn Program>);
-    ctx.settings.stack_dir = Some(env.with_file_name("data").join("stack"));
-    ctx.settings.env_file = Some(env.to_path_buf());
-    ctx = ctx.holding(env);
-    let mut client = crate::test_support::a_placed("client", &[], None);
-    client.fields.network = Some(Network {
-        via: Some(lemonfiber_manifest::container::EGRESS_GUARD.to_owned()),
-        ..Network::default()
-    });
-    let mut register = crate::plugin::Register::empty();
-    assert!(register
-        .record(crate::test_support::an_installed("client", vec![client]))
-        .is_ok());
-    assert!(
-        crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()
-    );
+    let ctx = sheltering(name, engine).with_program(Arc::clone(program) as Arc<dyn Program>);
     let project = super::super::directory(&ctx).unwrap_or_default();
     let manifest = reading(&ctx, Some(RULES));
     (ctx, manifest, project)
-}
-
-/// The stack of `ctx`, its guard reading its last rules at `path`.
-fn reading(ctx: &Ctx, path: Option<&str>) -> Manifest {
-    let Ok(mut manifest) = ctx.stack.checked_manifest(ctx.today()) else {
-        unreachable!("the embedded stack reads");
-    };
-    for service in &mut manifest.services {
-        if service.guards_egress() {
-            service.last_rules = path.map(str::to_owned);
-        }
-    }
-    manifest
 }
 
 /// An engine running the guard alone.

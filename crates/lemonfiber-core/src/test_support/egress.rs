@@ -109,3 +109,44 @@ pub(crate) fn asked(http: &Fake) -> usize {
         .filter(|request| request.url.ends_with(secure()))
         .count()
 }
+
+/// A machine named `name` with the stack this build carries and a plugin's service `client`
+/// inside its guard's network, its engine holding `engine`.
+pub(crate) fn sheltering(name: &str, engine: lemonfiber_fixtures::support::Reporting) -> Ctx {
+    use crate::test_support::Holds as _;
+    let env = crate::test_support::env_without_password(name);
+    let mut ctx = crate::test_support::a_context()
+        .over(crate::test_support::embedded())
+        .engine(Arc::new(engine))
+        .networks(lemonfiber_fixtures::networked::Networked::none())
+        .build();
+    ctx.settings.stack_dir = Some(env.with_file_name("data").join("stack"));
+    ctx.settings.env_file = Some(env.to_path_buf());
+    ctx = ctx.holding(env);
+    let mut client = crate::test_support::a_placed("client", &[], None);
+    client.fields.network = Some(lemonfiber_manifest::container::Network {
+        via: Some(lemonfiber_manifest::container::EGRESS_GUARD.to_owned()),
+        ..lemonfiber_manifest::container::Network::default()
+    });
+    let mut register = Register::empty();
+    assert!(register
+        .record(crate::test_support::an_installed("client", vec![client]))
+        .is_ok());
+    assert!(
+        crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()
+    );
+    ctx
+}
+
+/// The stack of `ctx`, its guard reading its last rules at `path`.
+pub(crate) fn lasting(ctx: &Ctx, path: Option<&str>) -> lemonfiber_manifest::Manifest {
+    let Ok(mut manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        unreachable!("the embedded stack reads");
+    };
+    for service in &mut manifest.services {
+        if service.guards_egress() {
+            service.last_rules = path.map(str::to_owned);
+        }
+    }
+    manifest
+}

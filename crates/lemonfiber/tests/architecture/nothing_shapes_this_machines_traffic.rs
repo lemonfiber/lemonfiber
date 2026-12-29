@@ -30,6 +30,8 @@ use crate::source_tree::{production, sources};
 /// be walked around by building the same call out of pieces — and each is spelled
 /// where a shell would have to spell it, with the separators a path or an argument
 /// puts around it.
+///
+/// One file may name one of them: [`IN_A_GUARDS_OWN_NETWORK`].
 #[test]
 fn nothing_shipped_reaches_for_a_traffic_shaper() {
     /// What a host's traffic is shaped with, on the platforms this ships to.
@@ -41,6 +43,11 @@ fn nothing_shipped_reaches_for_a_traffic_shaper() {
         "dnctl",
         "iptables",
     ];
+    /// The firewall commands a VPN guard runs inside its own container, whose network is
+    /// apart from the machine's. They close that network until the tunnel carries it and
+    /// limit nobody's speed. The file only writes them down: the guard's image runs them.
+    const IN_A_GUARDS_OWN_NETWORK: (&str, &str) =
+        ("crates/lemonfiber-core/src/fence/lasting.rs", "iptables");
 
     let mut reaching: Vec<String> = Vec::new();
     for (path, text) in sources() {
@@ -49,6 +56,10 @@ fn nothing_shipped_reaches_for_a_traffic_shaper() {
         }
         let shipped = production(&text);
         for shaper in SHAPERS {
+            let ours = (path.to_string_lossy().replace('\\', "/"), shaper);
+            if (ours.0.as_str(), ours.1) == IN_A_GUARDS_OWN_NETWORK {
+                continue;
+            }
             if shipped.contains(shaper) {
                 reaching.push(format!("{} names {shaper}", path.display()));
             }

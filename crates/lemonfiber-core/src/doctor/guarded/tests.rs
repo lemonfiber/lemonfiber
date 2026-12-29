@@ -1,7 +1,3 @@
-use std::sync::Arc;
-
-use lemonfiber_fixtures::networked::Networked;
-use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Reporting;
 
 use super::{Asked, GuardedCheck};
@@ -24,14 +20,10 @@ const APART: &str = "services:\n  guard:\n    image: guard:1\n";
 
 /// What `asked` finds over `engine` in `project`.
 async fn found(name: &str, project: &str, engine: Reporting, asked: Asked) -> Option<Verdict> {
-    let dir = Scratch::new(&format!("guarded-{name}"));
-    let _ = std::fs::write(dir.join(crate::project::FILE), project);
-    let ctx = crate::test_support::a_context()
-        .over(crate::test_support::embedded())
-        .engine(Arc::new(engine))
-        .networks(Networked::none())
-        .stack_in(dir)
-        .build();
+    let ctx = crate::test_support::egress::sheltering(&format!("guarded-{name}"), engine);
+    let directory = crate::app::project::directory(&ctx)?;
+    std::fs::create_dir_all(&directory).ok()?;
+    std::fs::write(directory.join(crate::project::FILE), project).ok()?;
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
     let check = GuardedCheck::new(ctx, manifest, asked);
     assert_eq!(check.category(), Category::Services);

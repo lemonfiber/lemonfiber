@@ -160,6 +160,24 @@ fn a_service_nothing_could_hold_back_is_never_started() {
 }
 
 #[test]
+fn a_service_is_never_started_where_no_fence_image_is_pinned_to_wait_with() {
+    let client = client(&[]);
+    let project = generated(
+        &carried(),
+        std::slice::from_ref(&client),
+        &Chosen::read(None),
+        &Reading {
+            starts: Some(&starting(&client, &["/init"], &[])),
+            program: Program::Held,
+            ..Reading::bare()
+        },
+    );
+
+    assert_eq!(why(&project), Some(Unfenced::Unpinned));
+    assert_eq!(text(&entry(&project, "client"), "network_mode"), "none");
+}
+
+#[test]
 fn a_volume_is_named_only_after_a_digest() {
     assert_eq!(crate::fence::volume("stack", "fence:latest"), None);
     assert_eq!(crate::fence::volume("stack", "fence@sha256:abc"), None);

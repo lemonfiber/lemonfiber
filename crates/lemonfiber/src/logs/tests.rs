@@ -574,6 +574,7 @@ fn every_state_the_core_reports_reads_as_news() {
     for (state, expected) in [
         (State::Failed, "failed"),
         (State::CrashLooping, "keeps restarting"),
+        (State::AwaitingGuard, "waits for its guard"),
         (State::Unhealthy, "is unhealthy"),
         (State::Absent, "is gone"),
         (State::Stopped, "has stopped"),

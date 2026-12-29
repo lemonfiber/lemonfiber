@@ -438,7 +438,7 @@ pub(super) async fn observe(
         ctx.settings.supported(),
     );
     Ok((
-        crate::app::project::awaiting::marked(ctx, surveyed).await,
+        Box::pin(crate::app::project::awaiting::marked(ctx, surveyed)).await,
         crate::docker::undeclared_beside(manifest, &beside.services, &containers, &halted),
     ))
 }

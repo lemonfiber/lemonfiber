@@ -55,6 +55,7 @@ async fn machine(name: &str) -> Machine {
     ] {
         assert!(std::fs::write(directory.join(file), text).is_ok());
     }
+    crate::test_support::fencing::programmed(&ctx, &directory, &manifest, &installed);
     let project = crate::app::project::current(&ctx, &manifest, &installed);
     let written = crate::project::document::written(&project.text, &[], "lemonfiber");
     let unfenced = placed_behind(&ctx, &manifest, &project);

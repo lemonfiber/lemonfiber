@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::{plain, wrong, NONE};
-use crate::container::{Container, Mount, Shape, Value};
+use crate::container::{Container, Mount, Rehearsal, Shape, Value};
 
 /// An environment holding nothing.
 static EMPTY: BTreeMap<String, Value> = BTreeMap::new();
@@ -69,6 +69,27 @@ fn it_is_one_plain_absolute_path_nothing_is_mounted_over_or_beneath() {
             "{path}: {said:?}"
         );
     }
+}
+
+#[test]
+fn it_is_apart_from_where_a_rehearsals_configuration_lands() {
+    let rehearsal = Rehearsal {
+        service: "jellyfin-rehearsal".to_owned(),
+        at: "/rehearsal".to_owned(),
+    };
+    let said = wrong(&Container {
+        rehearsal: Some(&rehearsal),
+        ..reading("/rehearsal/rules")
+    });
+
+    assert!(
+        said.contains(
+            &"service jellyfin.last_rules: /rehearsal/rules shares a path with /rehearsal, which \
+              lemonfiber mounts there"
+                .to_owned()
+        ),
+        "{said:?}"
+    );
 }
 
 #[test]

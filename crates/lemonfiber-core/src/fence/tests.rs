@@ -19,15 +19,19 @@ fn a_fence_is_named_for_its_service_and_handed_every_host_address_comma_separate
 fn each_reason_a_service_is_left_unfenced_names_it() {
     for (unfenced, said) in [
         (Unfenced::Taken, "named flaresolverr-fence"),
-        (Unfenced::Unpinned, "pins no image"),
+        (Unfenced::Unpinned, "this build's bundle pins none"),
         (
             Unfenced::Unheld,
             "containers were not shown to hold the nftables rules",
         ),
         (Unfenced::Unaddressed, "host are not known"),
+        (Unfenced::Unprogrammed, "could not be put in place"),
+        (Unfenced::Outdated, "is too old to hold it back"),
+        (Unfenced::Unstartable, "did not say how its image starts"),
+        (Unfenced::Unread, "could not be read from the engine"),
     ] {
         let why = unfenced.why("flaresolverr");
-        assert!(why.starts_with("flaresolverr is fenced"), "{why}");
+        assert!(why.starts_with("flaresolverr "), "{why}");
         assert!(why.contains(said), "{why}");
     }
 }

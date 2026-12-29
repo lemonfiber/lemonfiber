@@ -148,6 +148,7 @@ pub(super) fn ctx(name: &str) -> Ctx {
     let stack = env_file.with_file_name("data").join("stack");
     a_context()
         .over(unguarded_stack())
+        .images(lemonfiber_fixtures::pulled::Pulled::holding(Vec::new()))
         .settings(crate::config::Settings {
             env_file: Some(env_file.to_path_buf()),
             stack_dir: Some(stack),
@@ -172,6 +173,7 @@ pub(super) fn proving(
     a_context()
         .runner(runner)
         .over(unguarded_stack())
+        .images(lemonfiber_fixtures::pulled::Pulled::holding(Vec::new()))
         .settings(crate::config::Settings {
             env_file: Some(env_file.to_path_buf()),
             stack_dir: Some(stack),

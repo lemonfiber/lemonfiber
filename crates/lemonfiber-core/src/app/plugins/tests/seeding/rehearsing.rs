@@ -1,8 +1,6 @@
 //! A plugin whose adapter configures a rehearsal of its upstream, that rehearsal's starting
 //! file naming the key the adapter presents to both.
 
-use lemonfiber_fixtures::proving::Proving;
-
 use super::*;
 use crate::credential::Settled;
 
@@ -56,13 +54,7 @@ fn shipping(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
 /// A machine whose engine holds a fence, with the plugin installed on it, and the key it
 /// minted.
 async fn installed(name: &str) -> (Ctx, String) {
-    let ctx = seeding(name).with_program(Proving::commanded(
-        vec![(
-            crate::app::project::FENCE_PROBED,
-            Proving::exited(0, crate::fence::HOLDS),
-        )],
-        Proving::exited(0, "203.0.113.7\n"),
-    ));
+    let ctx = seeding(name).with_program(crate::test_support::fencing::alone());
     let outcome = installing(&ctx, &shipping(name)).await;
     assert!(outcome.is_ok(), "{outcome:?}");
     let key = minted(&ctx).unwrap_or_default();

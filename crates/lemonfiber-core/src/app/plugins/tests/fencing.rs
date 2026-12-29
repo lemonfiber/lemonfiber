@@ -42,13 +42,7 @@ fn machine(name: &str, program: &Arc<Proving>) -> Ctx {
 #[tokio::test]
 async fn an_install_asks_the_engines_host_its_addresses_and_writes_the_fence_beside_it() {
     let name = "fenced-installed";
-    let program = Proving::commanded(
-        vec![(
-            crate::app::project::FENCE_PROBED,
-            Proving::exited(0, crate::fence::HOLDS),
-        )],
-        Proving::exited(0, "203.0.113.7\n"),
-    );
+    let program = crate::test_support::fencing::alone();
     let ctx = machine(name, &program);
 
     let outcome = installing(&ctx, &source(name, &fenced())).await;
@@ -75,13 +69,7 @@ async fn an_install_asks_the_engines_host_its_addresses_and_writes_the_fence_bes
 #[tokio::test]
 async fn an_install_holding_its_service_inside_the_stack_hands_the_fence_the_networks_it_brings() {
     let name = "held-inside-installed";
-    let program = Proving::commanded(
-        vec![(
-            crate::app::project::FENCE_PROBED,
-            Proving::exited(0, crate::fence::HOLDS),
-        )],
-        Proving::exited(0, "203.0.113.7\n"),
-    );
+    let program = crate::test_support::fencing::alone();
     let ctx = machine(name, &program);
     let held = stack_of(&ctx).join(crate::fence::NETWORKS_HELD);
     assert!(!held.exists());

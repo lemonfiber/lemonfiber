@@ -1,7 +1,15 @@
+use lemonfiber_fixtures::proving::Proving;
+use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_manifest::{Criticality, Manifest};
 
-use super::{guards_of, never_settled};
+use super::{guards_of, never_settled, settled_into};
+use crate::app::engine::installing::{unstarted, Offline};
+use crate::app::engine::recreated::Containers;
 use crate::docker::{Service, State};
+use crate::error::codes::stack::GUARD_UNCLOSED;
+use crate::ports::docker::{Health, Lifecycle};
+use crate::stack::closure::resolve;
+use crate::test_support::egress;
 
 /// The service `id` in `state`, needing `needs`.
 fn service(id: &str, state: State, needs: &[&str]) -> Service {
@@ -57,4 +65,32 @@ async fn a_start_that_waited_for_a_guard_in_vain_fails_on_the_guard() {
 
     let problem = never_settled(&ctx, &manifest, &waiting, (&[], &[])).await;
     assert_eq!(problem.summary, "client did not finish starting");
+}
+
+#[tokio::test]
+async fn a_start_whose_guard_did_not_run_its_last_rules_fails_on_that() {
+    let engine = Reporting::holding(&["gluetun"], Lifecycle::Running, Health::Healthy);
+    let ctx = egress::sheltering("settling-unclosed", engine)
+        .with_program(Proving::exiting(1, "open: it was let go\n"))
+        .with_patience(std::time::Duration::ZERO);
+    let manifest = egress::lasting(&ctx, Some("/iptables/post-rules.txt"));
+    let forms = ["library".to_owned()];
+    let Ok(plan) = resolve(&manifest, &forms, ctx.settings.supported()) else {
+        unreachable!("the form resolves");
+    };
+    let nothing = Offline {
+        installs: Vec::new(),
+        offer: None,
+        coming: Vec::new(),
+        restarts: Vec::new(),
+    };
+    let mut report = unstarted("up", plan, nothing);
+    let reached = (&named(&["client"])[..], &Containers::default());
+
+    let settled = settled_into(&ctx, &manifest, &mut report, reached).await;
+
+    assert_eq!(
+        settled.err().map(|problem| problem.code),
+        Some(GUARD_UNCLOSED)
+    );
 }

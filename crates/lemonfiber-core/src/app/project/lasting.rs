@@ -160,9 +160,7 @@ pub(crate) async fn stood(
     addressed: &[String],
     patience: Duration,
 ) -> Result<(), Box<Problem>> {
-    let Some(image) = lemonfiber_bundled::FENCE else {
-        return Ok(());
-    };
+    let image = lemonfiber_bundled::FENCE.unwrap_or_default();
     let guards: Vec<Guard> = here(ctx, manifest)
         .into_iter()
         .filter(|guard| guard.last_rules.is_some())

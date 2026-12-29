@@ -124,15 +124,7 @@ impl EngineVolumes for Volumed {
     }
 
     async fn removed(&self, name: &str) -> Result<(), Failure> {
-        if self.refusing {
-            return Err(failed(format!("{name} is in use")));
-        }
-        self.keeps(name)?;
-        let _ = self
-            .removed
-            .lock()
-            .map(|mut removed| removed.push(name.to_owned()));
-        Ok(())
+        self.taking_away(name)
     }
 
     async fn copied(&self, copy: &VolumeCopy<'_>) -> Result<(), Uncopied> {
@@ -150,6 +142,19 @@ impl Volumed {
             });
         }
         Ok(self.held.iter().any(|(held, _)| held == name))
+    }
+
+    /// Take the volume `name` away, unless this engine refuses or cannot be reached.
+    fn taking_away(&self, name: &str) -> Result<(), Failure> {
+        if self.refusing {
+            return Err(failed(format!("{name} is in use")));
+        }
+        self.keeps(name)?;
+        let _ = self
+            .removed
+            .lock()
+            .map(|mut removed| removed.push(name.to_owned()));
+        Ok(())
     }
 
     /// Refuse `copy` where its image is still not fetched, spending one try to fetch it.

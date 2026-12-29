@@ -82,6 +82,7 @@ fn every_fault_carries_something_to_do_about_it() {
         service("a", State::Failed, Criticality::Core),
         service("b", State::CrashLooping, Criticality::Important),
         service("c", State::Unhealthy, Criticality::Optional),
+        service("d", State::AwaitingGuard, Criticality::Core),
     ];
     for egress in [Egress::Leaking, Egress::Unreadable] {
         for (check, fault) in observed(&services, egress) {
@@ -96,6 +97,7 @@ fn how_a_service_failed_changes_what_to_try_first() {
     // Restarting something that is already restarting itself achieves nothing.
     let cases = [
         (State::CrashLooping, "restarting itself"),
+        (State::AwaitingGuard, "whose network sonarr runs in"),
         (State::Unhealthy, "give"),
         (State::Failed, "start"),
     ];
@@ -178,6 +180,10 @@ fn only_the_states_that_want_attention_are_faults() {
 fn each_bad_state_says_what_actually_happened() {
     let cases = [
         (State::CrashLooping, "sonarr keeps restarting"),
+        (
+            State::AwaitingGuard,
+            "sonarr waits for its guard to close the network, and is not started yet",
+        ),
         (
             State::Unhealthy,
             "sonarr is running but its own check is failing",

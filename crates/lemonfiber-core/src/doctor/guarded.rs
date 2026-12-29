@@ -58,6 +58,14 @@ impl GuardedCheck {
         }
     }
 
+    /// What it finds.
+    async fn found(&self) -> Verdict {
+        match self.asked {
+            Asked::Awaited => self.awaited().await,
+            Asked::Closed => self.closed().await,
+        }
+    }
+
     /// Whether each service inside another's network is up.
     async fn awaited(&self) -> Verdict {
         let placed = awaiting::inside(&self.ctx);
@@ -143,10 +151,7 @@ impl Check for GuardedCheck {
 
     async fn run(&self) -> Vec<Finding> {
         let (check, title) = self.asked.named();
-        let verdict = match self.asked {
-            Asked::Awaited => self.awaited().await,
-            Asked::Closed => self.closed().await,
-        };
+        let verdict = self.found().await;
         vec![Finding::in_category(
             Category::Services,
             check,
