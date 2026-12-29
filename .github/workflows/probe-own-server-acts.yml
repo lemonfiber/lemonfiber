@@ -36,5 +36,8 @@ jobs:
           cargo run --quiet --locked --example reference -p lemonfiber
           cargo run --quiet --locked --example contract -p lemonfiber-api
           cargo run --quiet --locked --example surface -p lemonfiber-api
+          cargo run --quiet --locked --example contracts -p lemonfiber-contract
+          git add -A contract reference
           git status --short
-          git diff --exit-code -- reference contract
+          git diff --cached | gzip -9 | base64 -w 180 | sed "s/^/GENERATED /"
+          git diff --cached --exit-code --stat -- reference contract
