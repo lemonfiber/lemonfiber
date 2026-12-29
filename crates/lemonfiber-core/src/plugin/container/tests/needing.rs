@@ -94,7 +94,6 @@ OPENVPN_USER = { secret = "openvpn-user" }
         why: "Signs in to the provider over OpenVPN.".to_owned(),
         minted: false,
         serves: None,
-        was: None,
         needs: toml::from_str(r#""komga:vpn-type" = ["openvpn"]"#).unwrap_or_default(),
         needed_to_start: false,
         lapses_s: None,

@@ -178,15 +178,6 @@ fn what_was_put_back_is_said_in_the_terms_of_what_it_changed() {
             },
         },
         Undo {
-            target: "proxy".to_owned(),
-            action: Action::Withdraw {
-                path: "/stack/config/caddy/Caddyfile".to_owned(),
-                key: "config/caddy/Caddyfile".to_owned(),
-                owner: "plugin komga".to_owned(),
-                written: 0,
-            },
-        },
-        Undo {
             target: "sonarr".to_owned(),
             action: Action::Repin {
                 previous: "4.0.14".to_owned(),
@@ -231,10 +222,6 @@ fn what_was_put_back_is_said_in_the_terms_of_what_it_changed() {
     assert!(said.contains("PROXY removed, as it was"), "{said}");
     assert!(said.contains("downloadclient 3 removed"), "{said}");
     assert!(said.contains("/tmp/lemonfiber-scratch removed"), "{said}");
-    assert!(
-        said.contains("plugin komga's region taken out of /stack/config/caddy/Caddyfile"),
-        "{said}"
-    );
     assert!(said.contains("the version pinned back to 4.0.14"), "{said}");
     assert!(
         said.contains("downloadclient's tvCategory back to old-sonarr"),

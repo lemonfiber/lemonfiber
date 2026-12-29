@@ -35,7 +35,6 @@ pub mod carried;
 mod choosing;
 mod colliding;
 mod discovering;
-mod earlier;
 mod egress;
 mod evidence;
 mod failing;
@@ -112,7 +111,6 @@ pub fn refusals(manifest: &Manifest, occupied: &[&str]) -> Vec<Violation> {
     recipes::declared(manifest, &mut found);
     stopping::said(manifest, &mut found);
     readable::readable(manifest, &mut found);
-    earlier::named(manifest, &mut found);
     choosing::chosen(manifest, &mut found);
     found
 }

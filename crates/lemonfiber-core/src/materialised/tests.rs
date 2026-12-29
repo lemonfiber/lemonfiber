@@ -162,12 +162,11 @@ fn a_diff_of_added_and_removed_lines_leaves_the_matching_ends_out() {
 }
 
 /// How a file stood, for the comparisons below.
-const fn stood(from: u32, regions: bool) -> Seen {
+const fn stood(from: u32) -> Seen {
     Seen {
         length: 120,
         written: 1_700_000_000_000_000_000,
         from,
-        regions,
     }
 }
 
@@ -175,16 +174,16 @@ const fn stood(from: u32, regions: bool) -> Seen {
 fn only_a_recorded_file_standing_exactly_as_it_was_seen_is_current_unread() {
     let mut record = Materialised::new();
     record.record("compose.yaml", 7);
-    record.saw("compose.yaml", Some(stood(3, false)));
-    assert!(record.unchanged("compose.yaml", Some(stood(3, false))));
+    record.saw("compose.yaml", Some(stood(3)));
+    assert!(record.unchanged("compose.yaml", Some(stood(3))));
 
     let written_since = Seen {
         written: 1_700_000_000_000_000_001,
-        ..stood(3, false)
+        ..stood(3)
     };
     assert!(!record.unchanged("compose.yaml", Some(written_since)));
     assert!(
-        !record.unchanged("compose.yaml", Some(stood(4, false))),
+        !record.unchanged("compose.yaml", Some(stood(4))),
         "made from newer shipped content"
     );
     assert!(
@@ -192,19 +191,14 @@ fn only_a_recorded_file_standing_exactly_as_it_was_seen_is_current_unread() {
         "not there to look at"
     );
 
-    record.saw("stack.toml", Some(stood(3, false)));
+    record.saw("stack.toml", Some(stood(3)));
     assert!(
-        !record.unchanged("stack.toml", Some(stood(3, false))),
+        !record.unchanged("stack.toml", Some(stood(3))),
         "seen but never recorded"
     );
 
     record.record("media.yml", 9);
-    record.saw("media.yml", Some(stood(3, true)));
-    assert!(
-        !record.unchanged("media.yml", Some(stood(3, true))),
-        "a region is always read"
-    );
 
     record.saw("compose.yaml", None);
-    assert!(!record.unchanged("compose.yaml", Some(stood(3, false))));
+    assert!(!record.unchanged("compose.yaml", Some(stood(3))));
 }

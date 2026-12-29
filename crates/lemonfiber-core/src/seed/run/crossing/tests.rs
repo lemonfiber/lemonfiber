@@ -58,7 +58,6 @@ fn reading(mut installed: Installed, id: &str, of: &str) -> Installed {
         of: of.to_owned(),
         why: "Read what it reaches".to_owned(),
         minted: false,
-        was: None,
         serves: None,
         needs: lemonfiber_manifest::container::choices::Needs::new(),
         needed_to_start: false,
@@ -174,7 +173,6 @@ fn a_stack_service_reading_a_key_is_said_and_one_of_nothing_here_is_not() {
         carried_from: None,
         lapses_s: None,
         recorded_with: None,
-        was: None,
         needs: lemonfiber_manifest::container::choices::Needs::new(),
     };
     let manifest =

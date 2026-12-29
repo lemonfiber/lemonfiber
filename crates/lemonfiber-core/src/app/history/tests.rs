@@ -1,20 +1,6 @@
 use super::{did, history};
 use crate::instant::Instant;
 
-/// A region reads as what it was: something written into a file that was there.
-#[test]
-fn a_region_reads_as_whose_it_is_and_which_file_it_went_into() {
-    assert_eq!(
-        did(&crate::journal::Kind::Region {
-            path: "/stack/config/caddy/Caddyfile".to_owned(),
-            key: "config/caddy/Caddyfile".to_owned(),
-            owner: "plugin komga".to_owned(),
-            written: 0,
-        }),
-        "wrote plugin komga's region into /stack/config/caddy/Caddyfile"
-    );
-}
-
 /// A file written over reads as what it was: written over, naming the file.
 #[test]
 fn a_file_written_over_reads_as_which_file_it_was() {

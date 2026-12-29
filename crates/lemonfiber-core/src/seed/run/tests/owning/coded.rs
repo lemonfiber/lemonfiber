@@ -35,7 +35,6 @@ fn coded() -> crate::plugin::Installed {
         why: "The code the account shows".to_owned(),
         minted: false,
         serves: None,
-        was: None,
         needs: lemonfiber_manifest::container::choices::Needs::new(),
         needed_to_start: false,
         lapses_s: Some(LAPSES_S),

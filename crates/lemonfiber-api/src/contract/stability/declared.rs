@@ -24,6 +24,14 @@ pub struct Declared {
     pub because: &'static str,
 }
 
+/// Why nothing names the variable a value was once kept under.
+const UNKEPT: &str = "a manifest names no variable an earlier release kept a value under, so none \
+                      is read and no two can name the same one";
+
+/// Why no undo takes a block of text out of a file.
+const UNMARKED: &str = "lemonfiber writes no block of its own into a file somebody else owns, so \
+                        no undo takes one out";
+
 /// Every break accepted without moving the wire version.
 pub const DECLARED: &[Declared] = &[
     Declared {
@@ -199,6 +207,42 @@ pub const DECLARED: &[Declared] = &[
         moved: Moved::Gone,
         because: "a setting has had one name since it was written, so no undo gives it another \
                   back",
+    },
+    Declared {
+        under: 1,
+        what: "ServiceSetting.was",
+        moved: Moved::Gone,
+        because: UNKEPT,
+    },
+    Declared {
+        under: 1,
+        what: "PluginSecret.was",
+        moved: Moved::Gone,
+        because: UNKEPT,
+    },
+    Declared {
+        under: 1,
+        what: "PLUGIN-48",
+        moved: Moved::Gone,
+        because: UNKEPT,
+    },
+    Declared {
+        under: 1,
+        what: r#"Action = "withdraw""#,
+        moved: Moved::Gone,
+        because: UNMARKED,
+    },
+    Declared {
+        under: 1,
+        what: "Action.owner",
+        moved: Moved::Gone,
+        because: UNMARKED,
+    },
+    Declared {
+        under: 1,
+        what: "SETUP-12",
+        moved: Moved::Gone,
+        because: UNMARKED,
     },
 ];
 

@@ -355,7 +355,6 @@ fn what_an_adapter_runs_without_is_named_with_why_and_the_command_that_gives_it(
         of: "komga".to_owned(),
         why: "Announce to your trackers".to_owned(),
         minted: false,
-        was: None,
         needs: lemonfiber_manifest::container::choices::Needs::new(),
         needed_to_start: false,
         lapses_s: None,

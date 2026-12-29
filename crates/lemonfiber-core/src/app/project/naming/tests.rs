@@ -28,7 +28,6 @@ fn viewer(told: bool) -> Vec<Installed> {
             setting: "viewer:hosts".to_owned(),
             default: Constant::Text(String::new()),
             recorded_with: None,
-            was: None,
             needs: lemonfiber_manifest::container::choices::Needs::new(),
             one_of: None,
             description: None,

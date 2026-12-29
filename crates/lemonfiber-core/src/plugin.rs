@@ -30,16 +30,13 @@ pub(crate) mod conforming;
 // out of a manifest.
 mod container;
 mod declared;
-pub mod earlier;
 pub mod first_party;
 mod fronting;
 mod granted;
 mod installed;
 pub(crate) mod lending;
 mod listed;
-// Whose a journalled change is. Apart from the fronting whose region markers carry the
-// same name: those say where a plugin's wiring sits, and this says what leaves the
-// machine with the plugin.
+// Whose a journalled change is: what leaves the machine with the plugin.
 mod owning;
 pub(crate) mod picture;
 mod profiled;

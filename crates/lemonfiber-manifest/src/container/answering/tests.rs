@@ -10,7 +10,6 @@ fn marked(default: &str) -> Setting {
         setting: "jellyfin:allowed-hosts".to_owned(),
         default: Constant::Text(default.to_owned()),
         recorded_with: None,
-        was: None,
         needs: crate::container::choices::Needs::new(),
         one_of: None,
         description: None,

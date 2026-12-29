@@ -44,62 +44,6 @@ fn every_file_is_written_and_recorded_then_left_on_a_second_run() {
     assert!(again.is_empty(), "an unchanged file is left, not reported");
 }
 
-/// A region written into a stack file since is lemonfiber's own, so the next pass
-/// neither reports it as the operator's edit nor writes the shipped copy over it.
-#[test]
-fn a_region_written_since_is_kept_by_the_next_pass_and_not_reported() {
-    let (into, record) = scratch("region-kept");
-    let source = Source::Embedded(&crate::test_support::STACKLET);
-    let _ = materialise(&DISK, source, Some(&into), Some(&record), &[]);
-    let file = into.join("compose.yaml");
-    let with = crate::region::put(&read(&file), "plugin komga", "# komga\n");
-    let _ = std::fs::write(&file, &with);
-    let mut kept: crate::materialised::Materialised = super::super::record::kept(Some(&record));
-    kept.record(
-        "compose.yaml",
-        crate::materialised::checksum(with.as_bytes()),
-    );
-    let _ = super::super::record::keep(Some(&record), &kept);
-    let with_region = read(&file);
-
-    let edits =
-        materialise(&DISK, source, Some(&into), Some(&record), &[]).map(|(_, edits)| edits.len());
-
-    assert_eq!(
-        edits.ok(),
-        Some(0),
-        "nothing is reported as the operator's edit"
-    );
-    assert_eq!(read(&file), with_region);
-}
-
-/// A reset puts back what the operator changed and keeps what lemonfiber wrote,
-/// which includes a plugin's region.
-#[test]
-fn a_reset_puts_back_the_operators_edit_and_keeps_the_region() {
-    let (into, record) = scratch("region-reset");
-    let source = Source::Embedded(&crate::test_support::STACKLET);
-    let _ = materialise(&DISK, source, Some(&into), Some(&record), &[]);
-    let file = into.join("compose.yaml");
-    let shipped = read(&file);
-    let with = crate::region::put(&read(&file), "plugin komga", "# komga\n");
-    let _ = std::fs::write(&file, &with);
-    let mut kept: crate::materialised::Materialised = super::super::record::kept(Some(&record));
-    kept.record(
-        "compose.yaml",
-        crate::materialised::checksum(with.as_bytes()),
-    );
-    let _ = super::super::record::keep(Some(&record), &kept);
-    let _ = std::fs::write(&file, read(&file).replace("sonarr", "my-own-sonarr"));
-
-    let _ = reset_stack(&DISK, source, Some(&into), Some(&record), &[]);
-
-    assert_eq!(
-        read(&file),
-        crate::region::put(&shipped, "plugin komga", "# komga\n")
-    );
-}
-
 #[test]
 fn an_edited_file_is_preserved_and_reported_with_a_diff() {
     let (into, record) = scratch("preserve-edit");

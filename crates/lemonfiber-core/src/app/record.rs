@@ -29,6 +29,11 @@ use crate::config::store;
 use super::Ctx;
 use crate::error::{Diagnose, Problem};
 
+/// Where the record of what lemonfiber materialised is kept, beside the settings file.
+pub(crate) fn materialised_beside(env_file: &Path) -> std::path::PathBuf {
+    env_file.with_file_name(crate::config::paths::MATERIALISED)
+}
+
 /// What the record holds, or the default where there is none to read.
 ///
 /// Nothing configured means nowhere to keep it, which is not a fault: a machine

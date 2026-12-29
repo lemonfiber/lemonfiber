@@ -157,7 +157,6 @@ fn restoring(action: &Action) -> String {
             resource, field, ..
         } => format!("{resource}'s {field} cleared, as it was"),
         Action::Delete { path } => format!("{path} removed"),
-        Action::Withdraw { owner, path, .. } => format!("{owner}'s region taken out of {path}"),
         Action::Rewind { path, .. } => format!("{path} written back as it was"),
         Action::Reseed { path, secret, .. } => {
             format!("the old value of {secret} written back into {path}")

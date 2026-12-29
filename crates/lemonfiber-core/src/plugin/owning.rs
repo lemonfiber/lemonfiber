@@ -2,14 +2,12 @@
 //!
 //! Removing or updating a plugin puts back every change that is the plugin's, so the
 //! question decides what leaves the machine with it. It is answered from what the
-//! entry itself carries — the operation it was journalled under, and for a record
-//! written under the plugin's bare id, the kind of write — and from nothing a plugin's
-//! author chose beyond its id.
+//! entry itself carries, the operation it was journalled under, and from nothing a
+//! plugin's author chose beyond its id.
 
-use crate::journal::{Change, Kind};
+use crate::journal::Change;
 
-/// Whose a plugin's changes are: the owner its regions' markers name, and the
-/// operation every change it makes is journalled under.
+/// Whose a plugin's changes are: the operation every change it makes is journalled under.
 ///
 /// Not the bare id. An id is a stranger's choice from the same letters lemonfiber's own
 /// operations are named in, and removing a plugin puts back every change journalled
@@ -31,28 +29,10 @@ pub fn owned_by(operation: &str) -> Option<&str> {
     operation.strip_prefix(OWNER)
 }
 
-/// Whether `change` is one of the plugin's own.
-///
-/// Every change journalled under [`owner`] is. A journal on disk can also hold a
-/// plugin's writes under its bare id, and such an entry is the plugin's only where all
-/// three hold: the id is none of [`crate::journal::OPERATIONS`], the entry is a path
-/// made or a region written — the only two writes an install journals — and a region's
-/// markers name the plugin as their owner. Each narrows what an operation of
-/// lemonfiber's own could share with a plugin's id, so a plugin called after one takes
-/// none of its changes, and the two kinds still leave no plugin write unclaimed.
+/// Whether `change` is one of the plugin's own: one journalled under [`owner`].
 #[must_use]
 pub fn owns(plugin: &str, change: &Change) -> bool {
-    if change.operation == owner(plugin) {
-        return true;
-    }
-    if change.operation != plugin || crate::journal::OPERATIONS.contains(&plugin) {
-        return false;
-    }
-    match &change.kind {
-        Kind::Made { .. } => true,
-        Kind::Region { owner: marked, .. } => *marked == owner(plugin),
-        _ => false,
-    }
+    change.operation == owner(plugin)
 }
 
 #[cfg(test)]

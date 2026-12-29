@@ -46,7 +46,6 @@ pub(crate) mod arrangement;
 pub mod authoring;
 pub(crate) mod beside;
 pub(crate) mod boot;
-pub(crate) mod bounded;
 pub(crate) mod command;
 pub mod conditions;
 pub(crate) mod configuring;

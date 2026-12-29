@@ -456,20 +456,6 @@ codes! {
             its manifest again, then run the recipe.",
         household: fault,
     }
-    /// Raised when a plugin's setting or secret names, as the variable an earlier release
-    /// kept its value under, one another installed plugin's setting or secret names.
-    EARLIER_TAKEN = "PLUGIN-48" {
-        severity: Error,
-        status: 400,
-        since: "0.18.0",
-        meaning: "A setting or a secret of the plugin names in was the variable an earlier \
-            release kept its value under, and another installed plugin's setting or secret names \
-            the same one, so the stack's value would be filed under both. Nothing was written; \
-            the message names both.",
-        remedy: "Remove the other plugin first, or install a version of this one whose was \
-            names the variable its own setting was kept under.",
-        household: fault,
-    }
     /// Raised when a recipe runs on claim in a plugin none of whose services speaks
     /// `owner.claim@1`; the manifest's every other fault is listed beside it.
     UNCLAIMED_RECIPE = "PLUGIN-53" {

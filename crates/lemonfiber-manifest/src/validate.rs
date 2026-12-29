@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::container::{choices, earlier, no_picture, within};
+use crate::container::{choices, no_picture, within};
 use crate::{Date, Manifest, Protocol, Service};
 
 mod proxied;
@@ -246,17 +246,6 @@ fn check_services(
             message,
         }));
     }
-    let earlier = earlier::distinct(
-        manifest
-            .services
-            .iter()
-            .flat_map(|service| earlier::of([&service.env], &service.id, &service.secret)),
-    );
-    found.extend(
-        earlier::broken(&earlier)
-            .into_iter()
-            .map(|(location, message)| Violation { location, message }),
-    );
     let secrets: Vec<Vec<&crate::container::Secret>> = manifest
         .services
         .iter()

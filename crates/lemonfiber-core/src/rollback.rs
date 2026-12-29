@@ -264,12 +264,6 @@ fn by_kind(change: &Change, reads: &dyn Fn(&str) -> Option<String>) -> Standing 
             &migrated(&change.target, previous, current),
             Some(&capture(backup.as_deref())),
         ),
-        Kind::Region {
-            path,
-            owner,
-            written,
-            ..
-        } => bounded(path, owner, *written, reads),
         Kind::Certified { service, .. } => withdrawn_for_good(service),
         Kind::Repinned { .. } => repinned_for_good(),
         Kind::MovedInPlace { service, release } => moved_for_good(service, release),
@@ -353,45 +347,6 @@ fn resettled(
                 Some("put the later change back first"),
             )
         })
-}
-
-/// What taking a region back out comes to, given what its file holds now.
-///
-/// A region is lemonfiber's only while it is exactly what was written, inside the
-/// markers it was written with. Edited since, it holds somebody's work; with its
-/// markers edited, which lines are lemonfiber's can no longer be told from which are
-/// not. Either way taking it out would take something that is not lemonfiber's, so
-/// the reversal is refused — the same answer drift in a setting gets. A file that is
-/// not there any more has no region left in it to take, and nothing is owed.
-fn bounded(
-    path: &str,
-    owner: &str,
-    written: u32,
-    reads: &dyn Fn(&str) -> Option<String>,
-) -> Standing {
-    let Some(text) = reads(path) else {
-        return Standing::whole();
-    };
-    match crate::region::within(&text, owner) {
-        None => Standing::refused(
-            &format!(
-                "{owner}'s region in {path} is no longer marked out the way it was written — \
-                 its markers were edited or taken out — so which lines are lemonfiber's can \
-                 no longer be told from which are not"
-            ),
-            Some("take the region out by hand, or put its markers back as they were"),
-        ),
-        Some(body) if crate::materialised::checksum(body.as_bytes()) != written => {
-            Standing::refused(
-                &format!(
-                    "{owner}'s region in {path} has been edited since it was written, and \
-                     taking it out would discard that edit"
-                ),
-                Some("take it out by hand if the edit is not wanted"),
-            )
-        }
-        Some(_) => Standing::whole(),
-    }
 }
 
 /// What writing a file back comes to, given what it holds now.

@@ -256,7 +256,7 @@ fn record_path(ctx: &Ctx) -> Option<PathBuf> {
     ctx.settings
         .env_file
         .as_deref()
-        .map(super::bounded::record_beside)
+        .map(super::record::materialised_beside)
 }
 
 /// Refuse where `DATA_ROOT` names a data root no project may be written from.

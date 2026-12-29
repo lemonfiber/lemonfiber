@@ -211,7 +211,6 @@ fn tracklog_waiting_for_a_value() -> Vec<Installed> {
                     setting: "tracklog:announce".to_owned(),
                     default: Constant::Text(String::new()),
                     recorded_with: Some(RecordedWith::Minted),
-                    was: None,
                     needs: lemonfiber_manifest::container::choices::Needs::new(),
                     one_of: None,
                     description: None,

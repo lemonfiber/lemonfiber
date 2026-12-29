@@ -110,17 +110,6 @@ codes! {
         remedy: "Look at what is inside, then remove them by hand if nothing there is wanted.",
         household: fault,
     }
-    /// Raised when a region a reversal would take out of a stack file cannot be.
-    NOT_WITHDRAWN = "SETUP-12" {
-        severity: Error,
-        status: 500,
-        since: "0.16.0",
-        meaning: "A region lemonfiber wrote into one of the stack's files could not be taken \
-            out. Everything before it was put back; the region is still in the file, between the \
-            markers that name whose it is.",
-        remedy: "Delete the region by hand, markers included, or run the reversal again.",
-        household: fault,
-    }
     /// Raised when a file a reversal would write back to what it held cannot be.
     NOT_REWOUND = "SETUP-13" {
         severity: Error,

@@ -6,9 +6,7 @@ use lemonfiber_fixtures::ports::STAMPED;
 
 use super::undo;
 use crate::config::store;
-use crate::error::codes::setup::{
-    NEEDS_SERVICE, NOT_OPENED, NOT_PUT_BACK, NOT_WITHDRAWN, STILL_HOLDING,
-};
+use crate::error::codes::setup::{NEEDS_SERVICE, NOT_OPENED, NOT_PUT_BACK, STILL_HOLDING};
 use crate::journal::{Action, Change, Journal, Kind, Undo};
 
 /// A scratch directory unique to this process and case, cleared first.
@@ -323,66 +321,6 @@ fn a_version_move_is_left_standing_and_reported() {
     assert_eq!(
         carried.map(|carried| (carried.done.len(), carried.beyond_reach)),
         Some((0, vec!["version 4.0.15".to_owned()]))
-    );
-}
-
-/// The undo of a region an install wrote: taken out where it is still what was
-/// written, left and named where somebody has edited it, and a failure — not a
-/// quiet success — where its file cannot be written.
-#[test]
-fn a_region_is_taken_out_left_where_edited_and_refused_where_unwritable() {
-    let dir = scratch("withdraw");
-    let file = dir.join("Caddyfile");
-    let env = dir.join(".env");
-    let withdraw = |at: &Path, body: &str| Undo {
-        target: at.display().to_string(),
-        action: Action::Withdraw {
-            path: at.display().to_string(),
-            key: "config/caddy/Caddyfile".to_owned(),
-            owner: "plugin komga".to_owned(),
-            written: crate::materialised::checksum(body.as_bytes()),
-        },
-    };
-    assert!(std::fs::create_dir_all(&dir).is_ok());
-    assert!(std::fs::write(
-        &file,
-        crate::region::put("watch\n", "plugin komga", "komga\n")
-    )
-    .is_ok());
-
-    let edited = super::carrying_out(
-        &lemonfiber_adapters::Disk,
-        &[withdraw(&file, "something else\n")],
-        &env,
-        Vec::new(),
-    );
-    assert_eq!(
-        edited.ok().map(|carried| carried.theirs),
-        Some(vec![file.display().to_string()]),
-        "a region that is not what was written is named and left"
-    );
-
-    let taken = super::carrying_out(
-        &lemonfiber_adapters::Disk,
-        &[withdraw(&file, "komga\n")],
-        &env,
-        Vec::new(),
-    );
-    assert_eq!(taken.ok().map(|carried| carried.done.len()), Some(1));
-    assert_eq!(
-        std::fs::read_to_string(&file).ok().as_deref(),
-        Some("watch\n")
-    );
-
-    let unreadable = super::carrying_out(
-        &lemonfiber_adapters::Disk,
-        &[withdraw(&dir, "komga\n")],
-        &env,
-        Vec::new(),
-    );
-    assert!(
-        matches!(unreadable, Err(problem) if problem.code == NOT_WITHDRAWN),
-        "a file that cannot be read back is a region that could not be taken out"
     );
 }
 

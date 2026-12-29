@@ -39,7 +39,7 @@ pub(super) fn judged(
     // times as there are entries otherwise.
     let holds = crate::settings::holding(ctx);
 
-    // What a file holds, for a region: whether it is still the one that was written.
+    // What a file holds: whether it is still what was written.
     let reads = |path: &str| -> Option<String> { std::fs::read_to_string(path).ok() };
 
     // Judged whole before anything is touched. The refusal carries the reason the

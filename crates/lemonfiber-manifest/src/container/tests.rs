@@ -18,7 +18,6 @@ static DECLARED: std::sync::LazyLock<[Secret; 1]> = std::sync::LazyLock::new(|| 
         carried_from: None,
         lapses_s: None,
         recorded_with: None,
-        was: None,
         needs: crate::container::choices::Needs::new(),
     }]
 });
@@ -166,7 +165,6 @@ fn a_setting_is_published_or_the_services_own() {
             setting: name.to_owned(),
             default: Constant::Text(String::new()),
             recorded_with: None,
-            was: None,
             needs: crate::container::choices::Needs::new(),
             one_of: None,
             description: None,
@@ -192,7 +190,6 @@ fn a_setting_named_as_a_declared_secret_is_refused() {
             setting: "jellyfin:admin-key".to_owned(),
             default: Constant::Text(String::new()),
             recorded_with: None,
-            was: None,
             needs: crate::container::choices::Needs::new(),
             one_of: None,
             description: None,
@@ -403,7 +400,6 @@ fn a_value_holding_a_control_character_is_refused_and_a_dollar_is_not() {
                 setting: "domain".to_owned(),
                 default: Constant::Text("x\ry".to_owned()),
                 recorded_with: None,
-                was: None,
                 needs: crate::container::choices::Needs::new(),
                 one_of: None,
                 description: None,
@@ -416,7 +412,6 @@ fn a_value_holding_a_control_character_is_refused_and_a_dollar_is_not() {
                 setting: "gluetun:countries".to_owned(),
                 default: Constant::Text("a\tb".to_owned()),
                 recorded_with: None,
-                was: None,
                 needs: crate::container::choices::Needs::new(),
                 one_of: None,
                 description: None,
@@ -566,7 +561,6 @@ fn a_minted_secret_is_written_back_as_the_manifest_said_it() {
             carried_from: None,
             lapses_s: None,
             recorded_with: None,
-            was: None,
             needs: crate::container::choices::Needs::new(),
         };
         let text = toml::to_string(&declared).unwrap_or_default();
@@ -599,7 +593,6 @@ fn a_stand_in_reads_minted_as_one_made_for_the_run_and_anything_else_as_a_consta
             setting: "gluetun:endpoint".to_owned(),
             default: Constant::Text(String::new()),
             recorded_with,
-            was: None,
             needs: crate::container::choices::Needs::new(),
             one_of: None,
             description: None,
@@ -648,7 +641,6 @@ fn a_stand_in_holding_a_control_character_is_refused_and_one_made_for_the_run_is
             setting: "domain".to_owned(),
             default: Constant::Text(String::new()),
             recorded_with: Some(recorded_with),
-            was: None,
             needs: crate::container::choices::Needs::new(),
             one_of: None,
             description: None,

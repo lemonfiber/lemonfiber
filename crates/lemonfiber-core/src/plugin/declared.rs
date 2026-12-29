@@ -37,10 +37,6 @@ pub struct Secret {
     /// The capability of the plugin's own that a credential crossing to it is needed to fill.
     #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
     pub serves: Option<String>,
-    /// The variable an earlier release kept its value under in the stack's environment
-    /// file.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub was: Option<String>,
     /// The values of the plugin's settings under which it is asked for and written.
     #[serde(default, skip_serializing_if = "Needs::is_empty")]
     pub needs: Needs,
@@ -212,7 +208,6 @@ impl Declaration {
                     why: secret.why.clone(),
                     minted: secret.minted.is(),
                     serves: secret.serves.clone(),
-                    was: secret.was.clone(),
                     needs: secret.needs.clone(),
                     needed_to_start: secret.needed_to_start(),
                     lapses_s: secret.lapses_s,

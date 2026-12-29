@@ -44,10 +44,6 @@ pub struct Setting {
     /// operator holds the value and the service needs one to start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recorded_with: Option<RecordedWith>,
-    /// The variable an earlier release kept its value under in the stack's environment
-    /// file.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub was: Option<String>,
     /// The values its service accepts, where it says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub one_of: Option<Vec<Choice>>,
@@ -168,10 +164,6 @@ pub struct Secret {
     /// operator holds the value and the service needs one to start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recorded_with: Option<RecordedWith>,
-    /// The variable an earlier release kept its value under in the stack's environment
-    /// file.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub was: Option<String>,
     /// How many seconds the value holds once an outside account issues it, for a code a
     /// part is claimed with: lemonfiber asks the operator for it only to claim the part, and
     /// keeps it no longer than the claim or this.

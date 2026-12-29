@@ -39,7 +39,7 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
     // change would read the same file as many times as there are entries.
     let holds = crate::settings::holding(ctx);
 
-    // And what a file holds, for a region: whether it is still the one written.
+    // And what a file holds: whether it is still what was written.
     let reads = |path: &str| -> Option<String> { std::fs::read_to_string(path).ok() };
 
     let withdrawn = crate::collected::run::withdrawn(ctx);
@@ -138,7 +138,6 @@ fn did(kind: &Kind) -> String {
         Kind::Made { path } => format!("made {path}"),
         Kind::Moved { from, to } => format!("moved {from} to {to}"),
         Kind::Copied { volume, to } => format!("copied the volume {volume} to {to}"),
-        Kind::Region { owner, path, .. } => format!("wrote {owner}'s region into {path}"),
         Kind::Rewritten { path, .. } => format!("wrote over {path}"),
         Kind::Seeded {
             path,

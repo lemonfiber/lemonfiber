@@ -11,7 +11,6 @@ mod certified;
 mod checked;
 pub mod choices;
 mod described;
-pub mod earlier;
 pub mod egressed;
 mod metered;
 mod mounted;

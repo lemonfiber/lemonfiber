@@ -44,9 +44,6 @@ pub struct Seen {
     pub written: u128,
     /// The checksum of the shipped content it was made from.
     pub from: u32,
-    /// Whether it holds a region of lemonfiber's own writing, whose content is decided
-    /// by what is on disk — so it is always read.
-    pub regions: bool,
 }
 
 impl Seen {
@@ -56,13 +53,12 @@ impl Seen {
     /// Looked at without following a link at its name, so a link a container put there
     /// is seen as itself and never as the file lemonfiber wrote.
     #[must_use]
-    pub fn of(path: &std::path::Path, from: u32, regions: bool) -> Option<Self> {
+    pub fn of(path: &std::path::Path, from: u32) -> Option<Self> {
         let meta = std::fs::symlink_metadata(path).ok()?;
         Some(Self {
             length: meta.len(),
             written: lemonfiber_platform::fs::changed(&meta)?,
             from,
-            regions,
         })
     }
 }
@@ -112,7 +108,7 @@ impl Materialised {
     #[must_use]
     pub fn unchanged(&self, path: &str, now: Option<Seen>) -> bool {
         match (self.seen.get(path), now) {
-            (Some(was), Some(now)) => !was.regions && *was == now && self.files.contains_key(path),
+            (Some(was), Some(now)) => *was == now && self.files.contains_key(path),
             _ => false,
         }
     }

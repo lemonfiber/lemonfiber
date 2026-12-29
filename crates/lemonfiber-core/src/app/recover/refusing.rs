@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use crate::config::store;
 use crate::error::codes::setup::{
     NEEDS_SERVICE, NOT_MOVED_BACK, NOT_OPENED, NOT_PUT_BACK, NOT_REMOVED, NOT_REWOUND,
-    NOT_WITHDRAWN, REPLACE_AT_THE_TERMINAL, STILL_HOLDING,
+    REPLACE_AT_THE_TERMINAL, STILL_HOLDING,
 };
 use crate::error::{Diagnose as _, Problem, Remedy};
 
@@ -13,13 +13,6 @@ use crate::error::{Diagnose as _, Problem, Remedy};
 pub(super) enum Fault {
     /// The environment file could not be rewritten.
     Store(store::Failure),
-    /// A region lemonfiber wrote into one of the stack's files could not be taken out.
-    NotWithdrawn {
-        /// The file the region is in.
-        path: PathBuf,
-        /// The operating system's own words.
-        reason: String,
-    },
     /// A file lemonfiber wrote over could not be written back to what it held.
     NotRewound {
         /// The file left as lemonfiber wrote it.
@@ -70,14 +63,6 @@ impl Fault {
                 "A file lemonfiber wrote over could not be written back to what it held",
                 "Everything before it was put back; this file still holds what lemonfiber wrote.",
                 Remedy::new("Run it again once the file can be written"),
-            )
-            .with_detail(format!("{}: {reason}", path.display())),
-            Self::NotWithdrawn { path, reason } => Problem::new(
-                NOT_WITHDRAWN,
-                "A region lemonfiber wrote into one of the stack's files could not be taken out",
-                "Everything before it was put back; this region is still in the file, between \
-                 the markers that name whose it is.",
-                Remedy::new("Delete the region by hand, markers included, or run it again"),
             )
             .with_detail(format!("{}: {reason}", path.display())),
         }

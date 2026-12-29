@@ -99,26 +99,6 @@ pub enum Kind {
         /// The path that was created.
         path: String,
     },
-    /// A region was written into a file lemonfiber does not own the whole of — a
-    /// bounded stretch of it, marked out as lemonfiber's (see [`crate::region`]).
-    /// Undoing takes out exactly the region and nothing around it.
-    ///
-    /// Apart from [`Self::Made`], which is a path lemonfiber created and can remove
-    /// whole. A region sits in a file that was there before and stays after, among
-    /// lines that are somebody else's, so what a reversal may take is bounded by the
-    /// markers and by what was written between them — kept here as a checksum, so a
-    /// region somebody has edited since is told apart from the one that was written.
-    Region {
-        /// The file the region is in.
-        path: String,
-        /// The same file beneath the stack directory, as the record of what lemonfiber
-        /// materialised names it, so taking the region out keeps that record true.
-        key: String,
-        /// Whose region it is, as its markers name it.
-        owner: String,
-        /// The checksum of what was written between the markers.
-        written: u32,
-    },
     /// A file lemonfiber owns the whole of was written over: the project, or the record of
     /// what is installed. Undoing writes back what it held before.
     ///

@@ -69,17 +69,6 @@ impl Action {
         }
     }
 
-    /// Take `owner`'s region out of `path`, recorded under `key`, where it still holds what
-    /// was written, its checksum `written`.
-    fn withdraw(path: &str, key: &str, owner: &str, written: u32) -> Self {
-        Self::Withdraw {
-            path: path.to_owned(),
-            key: key.to_owned(),
-            owner: owner.to_owned(),
-            written,
-        }
-    }
-
     /// Write `previous` back into `path`, where it still holds what was written, its
     /// checksum `written`.
     fn rewind(path: &str, previous: &str, written: u32) -> Self {
@@ -204,12 +193,6 @@ impl Change {
                 current,
             } => Action::restore(key, previous.as_deref(), current),
             Kind::Made { path } => Action::Delete { path: path.clone() },
-            Kind::Region {
-                path,
-                key,
-                owner,
-                written,
-            } => Action::withdraw(path, key, owner, *written),
             Kind::Rewritten {
                 path,
                 previous,

@@ -17,7 +17,6 @@ fn secret(id: &str, recorded_with: Option<RecordedWith>) -> Secret {
         carried_from: None,
         lapses_s: None,
         recorded_with,
-        was: None,
         needs: lemonfiber_manifest::container::choices::Needs::new(),
     }
 }
@@ -27,7 +26,6 @@ fn setting(name: &str, recorded_with: Option<RecordedWith>) -> Value {
         setting: name.to_owned(),
         default: Constant::Text(String::new()),
         recorded_with,
-        was: None,
         needs: lemonfiber_manifest::container::choices::Needs::new(),
         one_of: None,
         description: None,

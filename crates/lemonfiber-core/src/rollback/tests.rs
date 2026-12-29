@@ -386,69 +386,6 @@ fn what_a_service_created_is_refused_because_nothing_removes_it() {
     );
 }
 
-/// The region a plugin's install wrote into the proxy, holding `body`.
-fn region(body: &str) -> Change {
-    Change {
-        at: Instant::from_seconds(1),
-        operation: "komga".to_owned(),
-        target: "/stack/config/caddy/Caddyfile".to_owned(),
-        kind: Kind::Region {
-            path: "/stack/config/caddy/Caddyfile".to_owned(),
-            key: "config/caddy/Caddyfile".to_owned(),
-            owner: "plugin komga".to_owned(),
-            written: crate::materialised::checksum(body.as_bytes()),
-        },
-    }
-}
-
-/// The proxy's file as it holds `body` in the plugin's region.
-fn holding_region(body: &'static str) -> impl Fn(&str) -> Option<String> {
-    move |_| Some(crate::region::put("watch {\n}\n", "plugin komga", body))
-}
-
-#[test]
-fn a_region_still_as_it_was_written_goes_back_whole() {
-    let read = standing(
-        &region("komga\n"),
-        &[],
-        &holding(&[]),
-        &holding_region("komga\n"),
-    );
-
-    assert_eq!(read.reversal, Reversal::Whole);
-}
-
-#[test]
-fn a_region_whose_file_is_gone_has_nothing_left_to_take() {
-    let read = standing(&region("komga\n"), &[], &holding(&[]), &unread);
-
-    assert_eq!(read.reversal, Reversal::Whole);
-}
-
-#[test]
-fn a_region_edited_since_it_was_written_is_refused_as_drift() {
-    let read = standing(
-        &region("komga\n"),
-        &[],
-        &holding(&[]),
-        &holding_region("komga, edited\n"),
-    );
-
-    assert_eq!(read.reversal, Reversal::None);
-    let said = read.refusal.map(|why| why.because).unwrap_or_default();
-    assert!(said.contains("edited since it was written"), "{said}");
-}
-
-#[test]
-fn a_region_whose_markers_were_edited_is_refused_rather_than_guessed_at() {
-    let edited = |_: &str| Some("watch {\n}\n# >>> somebody's own\nkomga\n".to_owned());
-    let read = standing(&region("komga\n"), &[], &holding(&[]), &edited);
-
-    assert_eq!(read.reversal, Reversal::None);
-    let said = read.refusal.map(|why| why.because).unwrap_or_default();
-    assert!(said.contains("no longer marked out"), "{said}");
-}
-
 /// A device let in holds its own session at the media server, so letting it in is never
 /// put back, and the refusal names the way to take its member's access away.
 #[test]

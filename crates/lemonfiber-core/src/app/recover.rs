@@ -27,7 +27,6 @@ mod refusing;
 mod regrabbing;
 mod reseeding;
 mod settling;
-mod withdrawing;
 
 use refusing::Fault;
 
@@ -274,12 +273,6 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
         Action::Delete { path } => remove(Path::new(path)),
         Action::MoveBack { from, to } => moved_back(confined, Path::new(from), Path::new(to)),
         Action::KeepCopy { .. } | Action::Reseed { .. } => Ok(Step::Done),
-        Action::Withdraw {
-            path,
-            key,
-            owner,
-            written,
-        } => withdrawing::withdrawn(confined, env_file, path, key, owner, *written),
         Action::Rewind {
             path,
             previous,
@@ -385,7 +378,7 @@ fn rewind(path: &Path, previous: &str, written: u32, env_file: &Path) -> Result<
     if holds == previous {
         return Ok(Step::Done);
     }
-    if super::bounded::written(&holds) != written {
+    if crate::materialised::checksum(holds.as_bytes()) != written {
         return Ok(Step::TheirsNow(path.display().to_string()));
     }
     store::write(path, previous).map_err(|failure| Fault::NotRewound {
@@ -393,9 +386,12 @@ fn rewind(path: &Path, previous: &str, written: u32, env_file: &Path) -> Result<
         reason: failure.to_string(),
     })?;
     if path.file_name() == Some(std::ffi::OsStr::new(crate::project::FILE)) {
-        let record = super::bounded::record_beside(env_file);
+        let record = super::record::materialised_beside(env_file);
         let mut kept: crate::materialised::Materialised = super::record::kept(Some(&record));
-        kept.record(crate::project::FILE, super::bounded::written(previous));
+        kept.record(
+            crate::project::FILE,
+            crate::materialised::checksum(previous.as_bytes()),
+        );
         let _ = super::record::keep(Some(&record), &kept);
     }
     Ok(Step::Done)

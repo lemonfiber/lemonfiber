@@ -594,7 +594,6 @@ fn a_setting_is_written_as_the_operator_recorded_it_and_as_its_default_otherwise
             setting: name.to_owned(),
             default: Constant::Text("slow".to_owned()),
             recorded_with: None,
-            was: None,
             needs: lemonfiber_manifest::container::choices::Needs::new(),
             one_of: None,
             description: None,

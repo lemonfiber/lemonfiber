@@ -436,15 +436,6 @@ fn every_shape_a_reversal_puts_back_says_what_it_did() {
         "removed /x/komga.yml"
     );
     assert_eq!(
-        undone(Action::Withdraw {
-            path: "/x/Caddyfile".to_owned(),
-            key: "config/caddy/Caddyfile".to_owned(),
-            owner: "plugin komga".to_owned(),
-            written: 0,
-        }),
-        "took plugin komga's region out of /x/Caddyfile"
-    );
-    assert_eq!(
         undone(Action::Remove {
             resource: "downloadclient".to_owned(),
             id: "3".to_owned()

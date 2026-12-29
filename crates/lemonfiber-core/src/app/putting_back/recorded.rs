@@ -155,7 +155,6 @@ fn reversed(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
         | Kind::Created { .. }
         | Kind::Made { .. }
         | Kind::Copied { .. }
-        | Kind::Region { .. }
         | Kind::Rewritten { .. }
         | Kind::Pinned { .. }
         | Kind::KeyRevoked { .. }

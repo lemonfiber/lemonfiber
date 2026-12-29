@@ -45,22 +45,6 @@ pub enum Action {
         /// The path to remove.
         path: String,
     },
-    /// Take a region lemonfiber wrote back out of the file it was written into.
-    ///
-    /// Only where the region is still what was written. One that was edited since, or
-    /// whose markers were, is somebody else's work now, and is left exactly as it is.
-    Withdraw {
-        /// The file the region is in.
-        path: String,
-        /// The same file beneath the stack directory, as the record of what lemonfiber
-        /// materialised names it.
-        key: String,
-        /// Whose region it is, as its markers name it.
-        owner: String,
-        /// The checksum of what was written between the markers, which has to still be
-        /// what is there for taking it out to be taking out lemonfiber's own work.
-        written: u32,
-    },
     /// Write a file back to what it held before lemonfiber wrote over it.
     ///
     /// Only where it still holds what was written. One written since is somebody

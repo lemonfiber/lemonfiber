@@ -8,7 +8,6 @@
 //! the operator has changed exactly as it is, reporting it with a diff rather than
 //! overwriting it. An external stack is theirs entirely and is left untouched.
 
-use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use crate::app::targets::held_beneath;
@@ -169,32 +168,28 @@ fn write_stack(
         if crate::unmanaged::covers(unmanaged, &key) {
             continue;
         }
-        let content = Cow::Borrowed(content);
         let target = into.join(&relative);
         // A file that stands exactly as lemonfiber last left it, made from the same
         // shipped content, is current without being read or checksummed again — which
         // is most of them on most runs.
-        let from = checksum(&content);
-        if record.unchanged(&key, Seen::of(&target, from, false)) {
+        let shipped = checksum(content);
+        if record.unchanged(&key, Seen::of(&target, shipped)) {
             continue;
         }
         let within = held_beneath(into, &relative);
         let on_disk = on_disk(confined, &target, &within);
-        let content = carrying_regions(content, on_disk.as_deref());
-        let desired = checksum(&content);
         let actual = on_disk.as_deref().map(checksum);
-        let regions = crate::region::holds(&content);
-        match decide(record.checksum(&key), actual, desired) {
+        match decide(record.checksum(&key), actual, shipped) {
             Decision::Write if writing => {
-                write(confined, (&target, &within), &content)?;
-                record.record(&key, desired);
-                record.saw(&key, Seen::of(&target, from, regions));
+                write(confined, (&target, &within), content)?;
+                record.record(&key, shipped);
+                record.saw(&key, Seen::of(&target, shipped));
             }
             // Already what lemonfiber would write: recorded so the next run reads it as
             // lemonfiber's own rather than the operator's.
             Decision::Fresh if writing => {
-                record.record(&key, desired);
-                record.saw(&key, Seen::of(&target, from, regions));
+                record.record(&key, shipped);
+                record.saw(&key, Seen::of(&target, shipped));
             }
             // A preview touches nothing and records nothing.
             Decision::Write | Decision::Fresh => {}
@@ -205,15 +200,15 @@ fn write_stack(
             Decision::Preserve => {
                 let yours = on_disk.unwrap_or_default();
                 if pass == Pass::Reset {
-                    write(confined, (&target, &within), &content)?;
-                    record.record(&key, desired);
-                    record.saw(&key, Seen::of(&target, from, regions));
+                    write(confined, (&target, &within), content)?;
+                    record.record(&key, shipped);
+                    record.saw(&key, Seen::of(&target, shipped));
                 }
                 edits.push(StackEdit {
                     path: key.into_owned(),
                     diff: diff(
                         &String::from_utf8_lossy(&yours),
-                        &String::from_utf8_lossy(&content),
+                        &String::from_utf8_lossy(content),
                     ),
                 });
             }
@@ -223,28 +218,6 @@ fn write_stack(
         save(record_path, &record);
     }
     Ok((into.to_path_buf(), edits))
-}
-
-/// What lemonfiber intends for a stack file, with every region written into it since
-/// carried over from the copy on disk.
-///
-/// A region is lemonfiber's own writing — a plugin's route through the proxy, its entry
-/// on the dashboard — so what lemonfiber intends for the file is the shipped content
-/// and the regions both. Intending the shipped content alone would read the file as
-/// out of date and write the shipped copy over the regions, taking a plugin off the
-/// proxy while it is still installed. The same on every pass: a reset puts back what
-/// the operator changed and keeps what lemonfiber wrote, and a preview says so.
-fn carrying_regions<'a>(content: Cow<'a, [u8]>, on_disk: Option<&[u8]>) -> Cow<'a, [u8]> {
-    let carried = match (
-        on_disk.map(String::from_utf8_lossy),
-        std::str::from_utf8(&content),
-    ) {
-        (Some(disk), Ok(desired)) => {
-            Some(crate::region::carried(&disk, desired)).filter(|carried| carried != desired)
-        }
-        _ => None,
-    };
-    carried.map_or(content, |carried| Cow::Owned(carried.into_bytes()))
 }
 
 /// What a stack file holds on disk, read never through a link: nothing where it is not

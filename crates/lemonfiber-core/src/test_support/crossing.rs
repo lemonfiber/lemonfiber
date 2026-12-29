@@ -27,7 +27,6 @@ pub(crate) fn a_crossing_reader() -> crate::plugin::Installed {
         of: "sonarr".to_owned(),
         why: "Asks the series service".to_owned(),
         minted: false,
-        was: None,
         needs: lemonfiber_manifest::container::choices::Needs::new(),
         needed_to_start: false,
         lapses_s: None,
