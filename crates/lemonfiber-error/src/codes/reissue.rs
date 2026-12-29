@@ -103,9 +103,9 @@ codes! {
         status: 500,
         since: "0.20.0",
         meaning: "A service outside the stack holds the account the lost device is signed in to, \
-            and nothing here signs it out there or of lemonfiber. While the media server is shared with that \
+            and nothing here signs it out there. While the media server is shared with that \
             account, whoever has the device can go on watching. What is said beside it names \
-            what became of the request service.",
+            what became of their sessions at lemonfiber and at the request service.",
         remedy: "Have the device signed out at that service, or take them out of the household \
             with lemonfiber remove and their name.",
         household: fault,

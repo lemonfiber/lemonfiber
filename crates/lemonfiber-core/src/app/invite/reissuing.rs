@@ -93,7 +93,7 @@ async fn attempted(
         .cloned()
         .ok_or_else(|| Box::new(nobody_here(name)))?;
     if let Some(host) = crate::app::targets::accounts_at(ctx, manifest) {
-        return Err(Box::new(held_outside(&member.name, &host)));
+        return Err(Box::new(held_outside(&member, &host)));
     }
     let owed = match crate::accesses::on_record(ctx) {
         OnRecord::Unreadable(problem) => return Err(problem),

@@ -14,7 +14,7 @@ use lemonfiber_core::plugin::Installed;
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::{
     Access, Certificate, Claims, Declined, Invited, Lapsed, LockedOuts, Locks, Member,
-    NamedLibrary, PasswordChanged, PasswordsChanged,
+    NamedLibrary, PasswordChanged, PasswordsChanged, TakenOut,
 };
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::support::Reporting;
@@ -121,6 +121,7 @@ pub fn member(id: &str, name: &str, claimed: bool) -> Member {
         tells_password: true,
         last_signed_in: None,
         locks: Some(Locks::After { wrong: 5 }),
+        taken_out: TakenOut::NotKnown,
         access: Access {
             every_library: true,
             ..Access::default()

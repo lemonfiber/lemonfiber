@@ -1,14 +1,16 @@
 //! A household of ana's in which a device of hers is lost, for the tests that reset her.
 
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
+use lemonfiber_core::app::admitting::{Answer as Answered, Asked, Calling, Carried, Opened};
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Reissuing};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::Invitation;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::process::Output;
-use lemonfiber_core::ports::service::Member;
+use lemonfiber_core::ports::service::{Member, Signed};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::proving::Proving;
@@ -119,6 +121,47 @@ impl Home {
         dispatch(command, &self.ctx).await
     }
 
+    /// A session `member` opened here, `later` seconds from now.
+    pub async fn session(&self, member: &str, later: u64) -> String {
+        let who = Opened::Member(Signed {
+            id: member.to_owned(),
+            token: format!("session-of-{member}"),
+        });
+        let now = SystemTime::now() + Duration::from_secs(later);
+        let sessions = &self.ctx.admitting.sessions;
+        let opened = sessions
+            .opened(self.ctx.seams.random.as_ref(), now, who)
+            .await;
+        opened.map(|one| one.token).unwrap_or_default()
+    }
+
+    /// Whether the session `token` still admits its member here.
+    pub async fn admits(&self, token: &str) -> bool {
+        let carried = Carried {
+            offered: Some(token.to_owned()),
+            arrived: None,
+            woken: false,
+        };
+        let answered = self.run(Command::Admission(Asked::Caller(carried))).await;
+        matches!(
+            answered,
+            Ok(Outcome::Admitting(Answered::Caller(Calling::Known { .. })))
+        )
+    }
+
+    /// Ana's lost device ended by another process on this machine, which holds none of the
+    /// sessions opened here.
+    pub async fn lost_elsewhere(&self) -> Result<Outcome, Box<Problem>> {
+        let mut ctx = self.ctx.clone();
+        ctx.admitting = Arc::default();
+        let lost = Reissuing {
+            lost: true,
+            confirm: true,
+            ..Reissuing::at_the_terminal("ana".to_owned())
+        };
+        dispatch(Command::Reissue(lost), &ctx).await
+    }
+
     /// The accounts `operation` was asked about so far.
     pub fn asked(&self, operation: &str) -> Vec<String> {
         media::asked_about(&self.http.requests(), operation)
@@ -156,6 +199,11 @@ impl Home {
 
     /// Put an offer out for ana's account, made an hour ago.
     pub fn offering(&self) {
+        self.offered_hours_ago(1);
+    }
+
+    /// The same, made `ago` hours ago and good for two days.
+    pub fn offered_hours_ago(&self, ago: i64) {
         let at = |hours: i64| {
             jiff::Timestamp::now()
                 .checked_add(jiff::SignedDuration::from_hours(hours))
@@ -163,8 +211,8 @@ impl Home {
                 .unwrap_or_default()
         };
         let offers = serde_json::json!({"9": {
-            "offered": at(-1),
-            "lapses": at(47),
+            "offered": at(-ago),
+            "lapses": at(48 - ago),
             "claim": TokenHash::of("before").as_str(),
             "sealed": "sealed",
         }});

@@ -585,9 +585,23 @@ fn somebody_shared_with_is_told_where_they_accept() {
         };
 
         let said = invitation(&report).text();
+        let before = Invitation {
+            entry: InvitationEntry {
+                shared_before: true,
+                ..report.entry.clone()
+            },
+            ..report
+        };
 
         assert!(said.contains(words), "{said}");
         assert!(said.contains("accept it at accounts.example"), "{said}");
+        assert!(!said.contains("shared with them already"), "{said}");
+        let said_before = invitation(&before).text();
+        assert!(
+            said_before.contains("shared with them already, and not by lemonfiber")
+                && said_before.contains("taken back too"),
+            "{said_before}"
+        );
         assert!(
             said.contains("the account they have at accounts.example"),
             "{said}"

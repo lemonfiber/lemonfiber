@@ -67,6 +67,7 @@ const fn tried(answered: Answered) -> Access {
             left: None,
         }),
         owed: None,
+        ended: None,
     }
 }
 

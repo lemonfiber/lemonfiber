@@ -118,6 +118,7 @@ pub(crate) fn entry(
             .map(|offer| offer.lapses),
         tried_at: told.tried_at,
         locked: None,
+        taken_out: Some(account.taken_out),
     }
 }
 
