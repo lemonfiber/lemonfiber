@@ -38,6 +38,9 @@ fn the_automations_beside_the_stack_are_the_operators_alone() {
         Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Backfill)),
         Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Prove)),
         Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Record)),
+        Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Forget {
+            confirm: true,
+        })),
         Command::Automations(Automating::Cleanup(CleanupAction::Plan)),
         Command::Automations(Automating::Cleanup(CleanupAction::Apply {
             id: "a".repeat(64),

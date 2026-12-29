@@ -9,7 +9,7 @@ use std::time::Duration;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_manifest::Date;
 
-use super::record::{self, Day, Play, Recorder};
+use super::record::{self, Day, Play, Recorded, Recorder};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::{Instant, DAY};
@@ -25,6 +25,10 @@ pub(super) const PAGE_PAUSE: Duration = Duration::from_secs(5);
 /// How many plays one page of a backfill asks for.
 pub(super) const PAGE: u32 = 200;
 
+/// What the part of a play heard while members' history is off is filed under, before its
+/// session id, where the play itself is kept under a member.
+const UNNAMED: &str = "unnamed:";
+
 /// How many seconds of a pause count as watched.
 const PAUSE_COUNTED: u64 = 600;
 
@@ -33,8 +37,8 @@ const PAUSE_COUNTED: u64 = 600;
 const LONGEST_GAP: u64 = 60;
 
 /// One wake: each session playing now heard and folded into the day it started on, the
-/// play recorded last proved against what the server said of it, members' plays let go of
-/// while their history is off, and every day older than the days kept forgotten.
+/// play recorded last proved against what the server said of it and named to nobody while
+/// members' history is off, and every day older than the days kept forgotten.
 ///
 /// # Errors
 ///
@@ -42,9 +46,11 @@ const LONGEST_GAP: u64 = 60;
 pub(super) async fn woke(ctx: &Ctx, server: &dyn serve::Fills) -> Result<(), Box<Problem>> {
     let now = ctx.stamp();
     let named = crate::settings::member_history(ctx);
+    let answered = server.sessions().await;
+    let _held = record::held(ctx)?;
     let mut recorder = record::recorder(ctx)?;
     recorder.listening_since.get_or_insert(now);
-    match server.sessions().await {
+    match answered {
         Err(_) => recorder.unanswered = true,
         Ok(sessions) => {
             recorder.unanswered = false;
@@ -54,10 +60,10 @@ pub(super) async fn woke(ctx: &Ctx, server: &dyn serve::Fills) -> Result<(), Box
             }
         }
     }
-    record::keep_recorder(ctx, &recorder)?;
     if !named {
-        unnamed(ctx)?;
+        recorder.recorded = recorder.recorded.map(Recorded::unnamed);
     }
+    record::keep_recorder(ctx, &recorder)?;
     forget_older(ctx);
     Ok(())
 }
@@ -68,6 +74,7 @@ pub(super) async fn woke(ctx: &Ctx, server: &dyn serve::Fills) -> Result<(), Box
 ///
 /// Where the record cannot be read or written.
 pub(super) fn unheard(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let _held = record::held(ctx)?;
     let mut recorder = record::recorder(ctx)?;
     recorder.listening_since.get_or_insert(ctx.stamp());
     recorder.unanswered = true;
@@ -100,12 +107,9 @@ fn heard(
         } else {
             later
         };
-        folded(day, session, now, named);
-        let started = day
-            .plays
-            .get(&session.session)
-            .map_or(now, |play| play.started);
-        recorder.recorded = Some(record::recorded_of(session, started));
+        let filed = folded(day, session, now, named);
+        let started = day.plays.get(&filed).map_or(now, |play| play.started);
+        recorder.recorded = Some(record::recorded_of(session, filed, started));
     }
     for (on, day) in &days {
         if !day.plays.is_empty() {
@@ -117,17 +121,35 @@ fn heard(
 
 /// Fold one session heard at `now` into `day`: a new play counted once, and an old one counted
 /// the seconds since it was last heard, no more than [`LONGEST_GAP`] and none past the first
-/// [`PAUSE_COUNTED`] of a pause.
-pub(super) fn folded(day: &mut Day, session: &Streaming, now: Instant, named: bool) {
-    let new = !day.plays.contains_key(&session.session);
-    let play = day
-        .plays
-        .entry(session.session.clone())
-        .or_insert_with(|| Play {
+/// [`PAUSE_COUNTED`] of a pause. Answers what it is filed under.
+///
+/// A play kept under a member is left as it is while members' history is off: what is heard of
+/// it then is filed beside it, naming nobody, and is the same one play in the totals.
+pub(super) fn folded(day: &mut Day, session: &Streaming, now: Instant, named: bool) -> String {
+    let apart = format!("{UNNAMED}{}", session.session);
+    let heard_apart = day.plays.get(&apart).map(|play| play.heard);
+    let kept = day.plays.get(&session.session);
+    let new = kept.is_none();
+    let filed = if !named && kept.is_some_and(Play::is_members) {
+        apart
+    } else {
+        session.session.clone()
+    };
+    let begun = kept.map_or_else(
+        || Play {
             started: now,
             heard: now,
             ..Play::default()
-        });
+        },
+        |kept| Play {
+            started: kept.started,
+            heard: kept.heard,
+            paused_since: kept.paused_since,
+            ..Play::default()
+        },
+    );
+    let play = day.plays.entry(filed.clone()).or_insert(begun);
+    play.heard = play.heard.max(heard_apart.unwrap_or(play.heard));
     let counted = if new {
         0
     } else {
@@ -144,6 +166,7 @@ pub(super) fn folded(day: &mut Day, session: &Streaming, now: Instant, named: bo
     }
     day.totals.plays += u64::from(new);
     day.totals.seconds += counted;
+    filed
 }
 
 /// The seconds `play` is counted for since it was last heard, heard now `paused` or not.
@@ -181,6 +204,8 @@ pub(super) async fn paged(ctx: &Ctx, server: &dyn serve::Fills) -> Result<bool, 
     let Ok(answered) = server.played(since, PAGE).await else {
         return Ok(false);
     };
+    let _held = record::held(ctx)?;
+    recorder.recorded = record::recorder(ctx)?.recorded;
     let Some(plays) = answered else {
         recorder.reporting = PlaybackReporting::NotKept;
         recorder.done = true;
@@ -252,26 +277,6 @@ pub(super) fn reported(day: &mut Day, played: &Played, named: bool) {
     day.plays.insert(key, play);
     day.totals.plays += 1;
     day.totals.seconds += seconds;
-}
-
-/// Let go of every play kept under a member, keeping each day's totals.
-///
-/// # Errors
-///
-/// Where a day cannot be read or written.
-pub(super) fn unnamed(ctx: &Ctx) -> Result<(), Box<Problem>> {
-    for on in record::days(ctx) {
-        let day = record::day(ctx, on)?;
-        if day.plays.values().any(Play::is_members) {
-            let plays = day
-                .plays
-                .into_iter()
-                .map(|(key, play)| (key, play.unnamed()))
-                .collect();
-            record::keep_day(ctx, on, &Day { plays, ..day })?;
-        }
-    }
-    Ok(())
 }
 
 /// Forget every day older than the days kept.
