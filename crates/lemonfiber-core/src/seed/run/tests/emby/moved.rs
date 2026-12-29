@@ -67,7 +67,11 @@ fn coming_from(from: Endpoint, signed_in: Answer, changed: Vec<Answer>) -> Arc<F
 
 /// Both halves of the identity step in `ctx`, on the stack at `at`.
 async fn seeded(ctx: &Ctx, at: &std::path::Path) -> Vec<Wiring> {
-    let fillers = fillers(at);
+    seeded_beside(ctx, fillers(at)).await
+}
+
+/// As [`seeded`], over `fillers`.
+async fn seeded_beside(ctx: &Ctx, fillers: crate::wiring::Fillers) -> Vec<Wiring> {
     let server = crate::app::targets::MediaServer::of(&fillers);
     let admin = super::super::super::identity::seed_media_server_admin(ctx, server.as_ref()).await;
     super::super::super::seed_request_identity(
@@ -314,5 +318,55 @@ async fn a_rehearsed_move_says_both_ends_and_hands_over_nothing() {
         }),
         "{wirings:?}"
     );
+    assert!(handed(&http).is_empty());
+}
+
+/// The request service's plugin, saying it signs a household in through `through`.
+fn signing_in_through(through: &[&str]) -> Option<crate::plugin::Installed> {
+    let mut installed = REQUESTS.installed()?;
+    for placed in &mut installed.services {
+        if placed.fronts.is_some() {
+            placed.signs_in_through = Some(through.iter().map(|one| (*one).to_owned()).collect());
+        }
+    }
+    Some(installed)
+}
+
+/// **Nothing is moved to a media server nobody could sign in through.** The seed fails it
+/// naming both and hands the request service nothing.
+#[tokio::test]
+async fn a_request_service_that_signs_nobody_in_through_the_chosen_server_fails_and_is_left() {
+    for (name, through, fails) in [
+        ("another", ["jellyfin"].as_slice(), true),
+        ("both", ["jellyfin", "emby"].as_slice(), false),
+    ] {
+        let http = coming(requests::taken(), vec![media::taken()]);
+        let (at, env) = project(&format!("emby-unsigned-{name}"));
+        let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+
+        let wirings = seeded_beside(&ctx, beside_requests(&at, signing_in_through(through))).await;
+
+        let failed = matches!(identity(&wirings), Some(State::Failed { detail })
+            if detail.contains("nobody in the household can ask for anything")
+                && detail.contains("Seerr") && detail.contains("Emby"));
+        assert_eq!(failed, fails, "{name}: {wirings:?}");
+        assert_eq!(handed(&http).is_empty(), fails, "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_request_service_that_cannot_be_asked_is_not_said_to_sign_nobody_in() {
+    let http = coming(requests::taken(), vec![media::taken()]);
+    let (at, env) = project("emby-unsigned-stopped");
+    let (mut ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+    ctx.seams.engine = Arc::new(media::running());
+
+    let wirings = seeded_beside(
+        &ctx,
+        beside_requests(&at, signing_in_through(&["jellyfin"])),
+    )
+    .await;
+
+    assert_eq!(identity(&wirings), None, "{wirings:?}");
     assert!(handed(&http).is_empty());
 }
