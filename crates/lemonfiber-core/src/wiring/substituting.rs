@@ -116,14 +116,8 @@ pub struct Substitution {
 /// What people call `service`: the upstream it fronts, where it is an adapter, and otherwise
 /// itself; its id where nothing here is called that.
 pub(super) fn name(manifest: &Manifest, installed: &[Installed], service: &str) -> String {
-    let brought = installed.iter().find_map(|one| {
-        let placed = one
-            .services
-            .iter()
-            .find(|placed| placed.service == service)?;
-        Some(one.upstream_of(placed).unwrap_or(placed).called())
-    });
-    brought
+    serving::behind(installed, service)
+        .map(crate::plugin::Placed::called)
         .or_else(|| {
             manifest
                 .services

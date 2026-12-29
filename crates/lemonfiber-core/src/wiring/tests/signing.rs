@@ -218,3 +218,42 @@ fn signing_in_nothing_asks_for_does_not_go_along() {
         Some((Vec::new(), None, "media.serve=emby-adapter".to_owned()))
     );
 }
+
+#[test]
+fn two_servers_called_the_same_are_told_apart_by_their_services() {
+    let mut installed = servers(&["jellyfin", "emby"], &["jellyfin", "emby"]);
+    for placed in installed.iter_mut().flat_map(|one| &mut one.services) {
+        placed.name = "The server".to_owned();
+    }
+    let manifest = stack(&[SERVE, SOURCE], true);
+    let start = Chosen::default();
+
+    let made = made(manifest.as_ref(), &installed, &start, (SOURCE, "emby"));
+
+    assert_eq!(
+        made.and_then(|one| one.apart),
+        Some(Apart {
+            watched: "The server (jellyfin-adapter)".to_owned(),
+            signed_in: "The server (emby-adapter)".to_owned(),
+        })
+    );
+}
+
+#[test]
+fn a_server_with_an_adapter_for_each_is_one_server() {
+    let mut installed = servers(&["jellyfin", "emby"], &["jellyfin"]);
+    for one in installed.iter_mut().filter(|one| one.plugin == "emby") {
+        let mut second = crate::test_support::a_placed("emby-people", &[SOURCE], Some(8081));
+        second.fronts = Some("emby".to_owned());
+        one.services.push(second);
+    }
+    let manifest = stack(&[SERVE, SOURCE], true);
+    let start = Chosen::read(Some("identity.source=emby-people"));
+
+    let made = made(manifest.as_ref(), &installed, &start, (SERVE, "emby"));
+
+    assert_eq!(
+        made.map(|one| (one.along, one.apart)),
+        Some((Vec::new(), None))
+    );
+}

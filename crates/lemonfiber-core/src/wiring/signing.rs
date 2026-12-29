@@ -8,6 +8,7 @@ use lemonfiber_contract::capabilities::{identity::source, media::serve};
 use lemonfiber_manifest::Manifest;
 use serde::Serialize;
 
+use super::serving::behind;
 use super::settling::claimants;
 use super::substituting::{asks_for, name};
 use super::{filled, Chosen, Wired};
@@ -26,7 +27,8 @@ pub struct Along {
 }
 
 /// The two media servers of a household that watches through one and signs in through the
-/// other, by what people call them.
+/// other, by what people call them, each with its service beside it where both are called
+/// the same.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Apart {
     /// The one it watches through.
@@ -101,7 +103,20 @@ pub(super) fn apart(
         return None;
     }
     let held = filled(after, installed);
-    let called = |one: &str| only(&held, one).map(|service| name(manifest, installed, service));
-    let (watched, signed_in) = (called(serve::CAPABILITY)?, called(source::CAPABILITY)?);
-    (watched != signed_in).then_some(Apart { watched, signed_in })
+    let (watching, signing) = (
+        only(&held, serve::CAPABILITY)?,
+        only(&held, source::CAPABILITY)?,
+    );
+    let server = |one| behind(installed, one).map_or(one, |placed| placed.service.as_str());
+    if server(watching) == server(signing) {
+        return None;
+    }
+    let [watched, signed_in] = [watching, signing].map(|one| name(manifest, installed, one));
+    if watched == signed_in {
+        return Some(Apart {
+            watched: format!("{watched} ({watching})"),
+            signed_in: format!("{signed_in} ({signing})"),
+        });
+    }
+    Some(Apart { watched, signed_in })
 }
