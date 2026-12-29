@@ -17,7 +17,7 @@ use crate::instant::Instant;
 mod allowing;
 mod signing;
 
-pub use allowing::{Access, Allowed, Unrated};
+pub use allowing::{Access, Allowed, TakenOut, Unrated};
 pub use signing::{Opening, SignInCode, Signed, Untried};
 
 /// Making and withdrawing the accounts a household signs in with.
@@ -471,6 +471,10 @@ pub struct Member {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(transform = crate::service::since::<4>)]
     pub locks: Option<Locks>,
+    /// What taking them out of the household does to their account where it is held.
+    #[serde(default, skip_serializing_if = "TakenOut::is_not_known")]
+    #[schemars(transform = crate::service::since::<4>)]
+    pub taken_out: TakenOut,
     /// What they may watch.
     pub access: Access,
     /// When the server last saw them.

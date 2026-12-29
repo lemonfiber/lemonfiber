@@ -9,6 +9,15 @@ use lemonfiber_core::keys::{Claimed, Listed, Listing, Minted, State};
 
 use super::{qr, Lines};
 
+/// What an operator is shown of a key just made, or of the claim one is collected with.
+pub(super) fn made(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Minted(report) => minted(report),
+        Outcome::KeyClaim(report) => claimed(report),
+        _ => Lines::default(),
+    }
+}
+
 /// A key minted, with its secret, the address and the pin a client elsewhere needs.
 pub(super) fn minted(report: &Minted) -> Lines {
     let mut lines = Lines::default();

@@ -63,6 +63,9 @@ fn invitation(report: &Invitation) -> Lines {
             report.name, report.hours
         ),
     });
+    if report.entry.shared_before {
+        lines.put(entering::shared_before(report));
+    }
     entering::link(&mut lines, &report.entry);
     let given_a_link =
         report.standing != InvitationStanding::Joined && report.entry.own_account.is_none();

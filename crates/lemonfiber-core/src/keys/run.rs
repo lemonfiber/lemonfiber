@@ -253,6 +253,41 @@ pub async fn revoke(ctx: &Ctx, name: &str, by: &Minter) -> Result<Listing, Box<P
     Ok(listed(ctx, &seen_by(kept, by), Some(found.name)).await)
 }
 
+/// Revoke every key scoped to `member`, whoever minted it, as everything they hold ends.
+///
+/// # Errors
+///
+/// A [`Problem`] where the keys or the journal cannot be read or written. Some of them may be
+/// revoked then.
+pub(crate) async fn revoked_for(ctx: &Ctx, member: &str) -> Result<(), Box<Problem>> {
+    let Some(path) = at(ctx) else {
+        return Ok(());
+    };
+    let mut opened = Opened::at(ctx, &path).await?;
+    let theirs = Minter::Member {
+        id: member.to_owned(),
+    };
+    let names: Vec<String> = seen_by(opened.kept.clone(), &theirs)
+        .keys
+        .into_iter()
+        .filter(|record| !record.is_revoked())
+        .map(|record| record.name)
+        .collect();
+    let mut found = Vec::new();
+    let mut failed = None;
+    for name in names {
+        match revoking(ctx, &path, &mut opened.kept, &name, &theirs) {
+            Ok(record) => found.push(record),
+            Err(problem) => failed = Some(problem),
+        }
+    }
+    opened.let_go(ctx).await;
+    for record in &found {
+        heard(ctx, record, Heard::Revoked).await;
+    }
+    failed.map_or(Ok(()), Err)
+}
+
 /// The active key holding `name` that `by` may revoke, revoked and journaled unless this
 /// is a rehearsal.
 ///

@@ -34,6 +34,7 @@ impl Household for Upstream {
             tells_password: true,
             last_signed_in: None,
             locks: Some(Locks::After { wrong: 5 }),
+            taken_out: lemonfiber_ports::service::TakenOut::Kept,
             access: Access {
                 every_library: false,
                 libraries: vec!["films".to_owned()],

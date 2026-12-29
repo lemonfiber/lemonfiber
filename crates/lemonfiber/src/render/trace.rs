@@ -307,7 +307,13 @@ fn standing(member: &HouseholdMember) -> String {
             "nobody has claimed the account, and lemonfiber did not invite it".to_owned()
         })
     } else if member.standing == MemberStanding::Expired {
-        "invited, and it ran out before anybody set a password".to_owned()
+        way_in
+            .as_ref()
+            .filter(|_| member.entry.own_account.is_some())
+            .map_or_else(
+                || "invited, and it ran out before anybody set a password".to_owned(),
+                |said| format!("{said}, and the invitation ran out"),
+            )
     } else {
         way_in
             .clone()

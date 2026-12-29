@@ -29,6 +29,7 @@ fn member(id: &str) -> Member {
         tells_password: false,
         last_signed_in: None,
         locks: None,
+        taken_out: crate::ports::service::TakenOut::NotKnown,
         access: Allowed::default(),
         last_seen: None,
     }

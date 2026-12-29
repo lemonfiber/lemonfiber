@@ -1,16 +1,23 @@
 //! A household of ana's in which a device of hers is lost, for the tests that reset her.
 
 use std::sync::Arc;
+use std::time::Duration;
 
+use lemonfiber_core::app::admitting::{
+    Answer as Answered, Arrived, Asked, Calling, Carried, Opened,
+};
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Reissuing};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::Problem;
+use lemonfiber_core::keys::run::Asked as Minting;
+use lemonfiber_core::keys::Minter;
 use lemonfiber_core::model::Invitation;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::process::Output;
-use lemonfiber_core::ports::service::Member;
+use lemonfiber_core::ports::service::{Member, Signed};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::ports::{stamp, HOUR};
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::support::{Recording, Reporting};
 use lemonfiber_sidecar::TokenHash;
@@ -119,6 +126,71 @@ impl Home {
         dispatch(command, &self.ctx).await
     }
 
+    /// A session `member` opened here, `later` seconds from now.
+    pub async fn session(&self, member: &str, later: u64) -> String {
+        let who = Opened::Member(Signed {
+            id: member.to_owned(),
+            token: format!("session-of-{member}"),
+        });
+        let now = self.ctx.seams.clock.now() + Duration::from_secs(later);
+        let sessions = &self.ctx.admitting.sessions;
+        let opened = sessions
+            .opened(self.ctx.seams.random.as_ref(), now, who)
+            .await;
+        opened.map(|one| one.token).unwrap_or_default()
+    }
+
+    /// The secret of a key made for `member`, called `name`.
+    pub async fn key(&self, name: &str, member: &str) -> String {
+        let minting = Minting::Mint {
+            name: name.to_owned(),
+            scope: format!("member:{member}"),
+            purpose: "other".to_owned(),
+            by: Minter::Operator,
+            claim: false,
+            proving: None,
+        };
+        let minted = self.run(Command::Keys(minting)).await;
+        let said = minted.map(|outcome| outcome.envelope().to_json());
+        let Ok(said) = said else {
+            unreachable!("a key is made for {member}: {said:?}")
+        };
+        let secret = said
+            .split('"')
+            .find(|word| lemonfiber_core::keys::shaped(word));
+        secret.unwrap_or_default().to_owned()
+    }
+
+    /// Whether the session or key `token` still admits its member here.
+    pub async fn admits(&self, token: &str) -> bool {
+        let carried = Carried {
+            offered: Some(token.to_owned()),
+            arrived: Some(Arrived {
+                from: std::net::Ipv4Addr::LOCALHOST.into(),
+                encrypted: true,
+            }),
+            woken: false,
+        };
+        let answered = self.run(Command::Admission(Asked::Caller(carried))).await;
+        matches!(
+            answered,
+            Ok(Outcome::Admitting(Answered::Caller(Calling::Known { .. })))
+        )
+    }
+
+    /// Ana's lost device ended by another process on this machine, which holds none of the
+    /// sessions opened here.
+    pub async fn lost_elsewhere(&self) -> Result<Outcome, Box<Problem>> {
+        let mut ctx = self.ctx.clone();
+        ctx.admitting = Arc::default();
+        let lost = Reissuing {
+            lost: true,
+            confirm: true,
+            ..Reissuing::at_the_terminal("ana".to_owned())
+        };
+        dispatch(Command::Reissue(lost), &ctx).await
+    }
+
     /// The accounts `operation` was asked about so far.
     pub fn asked(&self, operation: &str) -> Vec<String> {
         media::asked_about(&self.http.requests(), operation)
@@ -140,6 +212,12 @@ impl Home {
             .collect()
     }
 
+    /// Leave the keys a file that cannot be read as any.
+    pub fn keys_unreadable(&self) {
+        let written = std::fs::write(self.env.with_file_name("keys.json"), "not keys");
+        assert!(written.is_ok(), "{written:?}");
+    }
+
     /// Put `held` in the record of accounts.
     pub fn recorded(&self, held: &str) {
         let written = std::fs::write(self.env.with_file_name("accesses.json"), held);
@@ -156,15 +234,15 @@ impl Home {
 
     /// Put an offer out for ana's account, made an hour ago.
     pub fn offering(&self) {
-        let at = |hours: i64| {
-            jiff::Timestamp::now()
-                .checked_add(jiff::SignedDuration::from_hours(hours))
-                .map(|moment| moment.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
-                .unwrap_or_default()
-        };
+        self.offered_hours_ago(1);
+    }
+
+    /// The same, made `ago` hours ago and good for two days.
+    pub fn offered_hours_ago(&self, ago: i64) {
+        let at = |hours: i64| format!("{}Z", stamp(hours * HOUR));
         let offers = serde_json::json!({"9": {
-            "offered": at(-1),
-            "lapses": at(47),
+            "offered": at(-ago),
+            "lapses": at(48 - ago),
             "claim": TokenHash::of("before").as_str(),
             "sealed": "sealed",
         }});

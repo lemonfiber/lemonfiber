@@ -406,6 +406,8 @@ fn a_member_removed() -> Outcome {
         revoked: lemonfiber_core::model::Revoked::Nothing,
         watch_history: "Their watch history goes with the account, and cannot be got back."
             .to_owned(),
+        own_account: None,
+        taken_out: lemonfiber_core::ports::service::TakenOut::NotKnown,
         findings: Vec::new(),
     })
 }

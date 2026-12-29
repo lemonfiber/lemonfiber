@@ -101,3 +101,34 @@ pub struct Access {
     /// Whether the account is switched off — held, but unable to sign in.
     pub disabled: bool,
 }
+
+/// What taking somebody out of the household does to their account where it is held.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    schemars::JsonSchema,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum TakenOut {
+    /// The account is deleted.
+    Deleted,
+    /// Only its access ends, and the account stays its person's.
+    Kept,
+    /// It cannot be told.
+    #[default]
+    NotKnown,
+}
+
+impl TakenOut {
+    /// Whether it cannot be told, which is what an answer without it means.
+    #[must_use]
+    pub const fn is_not_known(&self) -> bool {
+        matches!(self, Self::NotKnown)
+    }
+}
