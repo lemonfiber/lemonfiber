@@ -300,10 +300,45 @@ async fn a_run_cut_off_before_the_server_was_given_it_is_done_again() {
     assert_eq!(machine.handed().as_deref(), Some(HELD));
 }
 
-/// **Cut off while the server was given it, or after**, whichever the server takes: what
+/// Whether the next look at a run cut off once the server was given the password in force,
+/// its adapter then holding `holds`, finishes it without setting the password again.
+async fn finished_by_the_next(name: &str, holds: &str) -> bool {
+    let machine = Machine::answering(
+        name,
+        Answers {
+            signs_in: vec![signed(), refuses(), signed()],
+            ..Answers::default()
+        },
+    );
+    refused_now(&machine.ctx, &machine.server.setting);
+    assert_eq!(machine.server.hand_upstream(&machine.ctx, holds), Ok(()));
+
+    let came = returned(&machine.ctx, &machine.server).await;
+
+    assert_eq!(came, Ok(()), "{name}");
+    assert_eq!(machine.kept().as_deref(), Some(EARLIER), "{name}");
+    assert_eq!(machine.handed().as_deref(), Some(HELD), "{name}");
+    machine.put_in_force().is_empty() && !last_refused(&machine.ctx, &machine.server.setting)
+}
+
+/// **Cut off once the server was given the one in force**, its adapter still holding the
+/// earlier one: the next hands the adapter the one in force and finishes it.
+#[tokio::test]
+async fn a_run_cut_off_before_the_adapter_was_handed_it_hands_it_over() {
+    assert!(finished_by_the_next("returned-cut-unhanded", EARLIER).await);
+}
+
+/// **Cut off once the adapter was handed the one in force**, before anything was proven: the
+/// next proves it.
+#[tokio::test]
+async fn a_run_cut_off_once_the_adapter_was_handed_it_is_proven_by_the_next() {
+    assert!(finished_by_the_next("returned-cut-handed", HELD).await);
+}
+
+/// **A server that fails as it is given the one in force**, whichever it then takes: what
 /// stopped is said, nothing recorded changes, and the next one finishes it.
 #[tokio::test]
-async fn a_run_cut_off_once_the_server_was_given_it_is_finished_by_the_next() {
+async fn a_server_that_fails_as_it_is_given_it_is_finished_by_the_next() {
     for (name, next, sets) in [
         ("returned-cut-taken", vec![signed(), refuses(), signed()], 0),
         (
