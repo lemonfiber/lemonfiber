@@ -241,20 +241,19 @@ struct Roots {
 }
 
 impl Roots {
-    /// These directories as the flags that name them, each path as a shell hands it back in
-    /// one piece, with a space after each; nothing where none was given.
-    fn flags(&self) -> String {
+    /// These directories as the words that name them, a flag before each; none where none was
+    /// given.
+    fn flags(&self) -> Vec<String> {
         let named = [
             ("--config-dir", &self.config),
             ("--data-dir", &self.data),
             ("--stack-dir", &self.stack),
         ];
-        let mut flags = String::new();
+        let mut flags = Vec::new();
         for (flag, given) in named {
             if let Some(given) = given {
                 let path: PathBuf = given.components().collect();
-                let path = crate::render::typed(&path.to_string_lossy());
-                flags.extend([flag, " ", &path, " "]);
+                flags.extend([flag.to_owned(), path.to_string_lossy().into_owned()]);
             }
         }
         flags
@@ -284,11 +283,15 @@ pub(crate) fn settle_roots(cli: &mut Cli) {
     });
 }
 
-/// `command` of lemonfiber, whole: named with the directories this run was given, so that it
-/// reads the same files.
-pub(crate) fn whole(command: &str) -> String {
+/// The command of lemonfiber that `words` name, whole and as it is typed at this machine's
+/// shell: with the directories this run was given, so that it reads the same files.
+pub(crate) fn whole(words: &[&str]) -> String {
     let flags = ROOTS.get().map(Roots::flags).unwrap_or_default();
-    format!("{PRODUCT} {flags}{command}")
+    let whole: Vec<&str> = std::iter::once(PRODUCT)
+        .chain(flags.iter().map(String::as_str))
+        .chain(words.iter().copied())
+        .collect();
+    lemonfiber_platform::shell::here(&whole)
 }
 
 pub(crate) fn here() -> Option<Paths> {

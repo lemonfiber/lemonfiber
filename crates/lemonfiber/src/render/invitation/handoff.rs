@@ -14,6 +14,7 @@
 use lemonfiber_core::config::HOUSEHOLD_HOST_SETTING;
 use lemonfiber_core::model::{Handoff, HandoffRemedy, HandoffState};
 use lemonfiber_core::PRODUCT;
+use lemonfiber_platform::shell::here;
 
 use super::super::{qr, Lines};
 
@@ -43,16 +44,17 @@ pub(crate) fn handoff(report: &Handoff) -> Lines {
 
 /// The command that takes the next step, said as this surface takes it.
 fn remedied(remedy: HandoffRemedy, report: &Handoff) -> String {
-    let name = &report.name;
+    let name = report.name.as_str();
+    let again = here(&[PRODUCT, "household", "handoff", name]);
     match (remedy, report.state) {
         (HandoffRemedy::Invite, _) => {
-            format!("Invite them with `{PRODUCT} invite {name}`.")
+            format!("Invite them with `{}`.", here(&[PRODUCT, "invite", name]))
         }
         (HandoffRemedy::AskAgain, HandoffState::Failed) => {
-            format!("Run `{PRODUCT} household handoff {name}` again once the server answers.")
+            format!("Run `{again}` again once the server answers.")
         }
         (HandoffRemedy::AskAgain, _) => format!(
-            "Run `{PRODUCT} household handoff {name}` again once they have: it asks the media \
+            "Run `{again}` again once they have: it asks the media \
              server which of their devices are signed in."
         ),
         (HandoffRemedy::StartServer, _) => {

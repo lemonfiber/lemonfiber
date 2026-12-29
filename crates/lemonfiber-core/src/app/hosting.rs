@@ -245,7 +245,7 @@ fn whole(arguments: Vec<String>) -> String {
     let words: Vec<String> = std::iter::once("lemonfiber".to_owned())
         .chain(arguments)
         .collect();
-    crate::shell::line(&words, crate::platform::HOST_OS)
+    crate::shell::here(&words)
 }
 
 /// Whether `what` ended because what it runs on was withdrawn, which it ends on.

@@ -52,6 +52,13 @@
         "type": "string"
       }
     },
+    "stop_command_line": {
+      "description": "`stop_command` as one line somebody types at this machine's shell.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "stopped": {
       "description": "Stopped, because the new closure does not hold them. Where the stop failed, only those\nthat are down.",
       "type": "array",

@@ -1,7 +1,7 @@
 //! A word put into a command the operator is handed to copy, quoted so the shell reads it
 //! as the one word it is.
 
-use crate::host::HostOs;
+use crate::host::{HostOs, HOST_OS};
 
 /// `word` quoted for a POSIX shell.
 #[must_use]
@@ -38,6 +38,12 @@ pub fn line<Word: AsRef<str>>(words: &[Word], host: HostOs) -> String {
         return format!("& {line}");
     }
     line
+}
+
+/// [`line`] for the shell of this machine.
+#[must_use]
+pub fn here<Word: AsRef<str>>(words: &[Word]) -> String {
+    line(words, HOST_OS)
 }
 
 /// `word` as somebody types it at the shell of `host`: as it is where that shell hands it

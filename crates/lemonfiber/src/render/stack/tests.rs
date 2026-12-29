@@ -49,7 +49,7 @@ fn a_reset_names_every_change_it_would_revert() {
 #[test]
 fn a_lifecycle_report_names_the_command_the_drops_and_the_edits_it_kept() {
     let report = LifecycleReport {
-        command: vec!["docker".to_owned(), "compose".to_owned()],
+        command_line: "docker compose".to_owned(),
         rehearsed: true,
         services: vec![service("sonarr", State::Healthy, None)],
         condition: Some(Condition::Active),
@@ -333,16 +333,12 @@ fn a_switch_that_moved_nothing_in_a_direction_leaves_that_direction_unsaid() {
 fn a_rehearsed_switch_prints_both_invocations_in_the_order_they_would_run() {
     let report = LifecycleReport {
         rehearsed: true,
-        command: vec!["docker".to_owned(), "compose".to_owned(), "up".to_owned()],
+        command_line: "docker compose up".to_owned(),
         switched: Some(Switched {
             stopped: vec!["qbittorrent".to_owned()],
             started: Vec::new(),
             kept: Vec::new(),
-            stop_command: Some(vec![
-                "docker".to_owned(),
-                "compose".to_owned(),
-                "stop".to_owned(),
-            ]),
+            stop_command_line: Some("docker compose stop".to_owned()),
             ..Switched::default()
         }),
         ..a_lifecycle("switch", a_plan("media", Vec::new()))
@@ -770,7 +766,7 @@ fn a_switch_that_failed_names_its_half_and_what_runs_now() {
     }
 }
 
-/// A command is shown as it is typed: an argument holding a space is one argument of it.
+/// A command is shown as its report writes it, an argument holding a space whole.
 #[test]
 fn a_command_shown_keeps_an_argument_holding_a_space_whole() {
     let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
@@ -778,6 +774,7 @@ fn a_command_shown_keeps_an_argument_holding_a_space_whole() {
     report.command = ["docker", "compose", "-f", "/srv/my media/compose.yml", "up"]
         .map(str::to_owned)
         .to_vec();
+    report.command_line = lemonfiber_platform::shell::here(&report.command);
 
     let text = lifecycle(&report).text();
 

@@ -45,6 +45,8 @@ pub struct StackReport {
     /// The `docker compose` words that bring the stack up with no lemonfiber running, as
     /// lemonfiber's own start would run them.
     pub plain_up: Vec<String>,
+    /// `plain_up` as one line somebody types at this machine's shell.
+    pub plain_up_line: String,
     /// How any action is run without a question being put.
     pub non_interactive: NonInteractive,
     /// Every part the words alone do not bring up as lemonfiber does. Empty where there

@@ -30,6 +30,7 @@ fn report() -> LifecycleReport {
             offer: None,
         },
         command: Vec::new(),
+        command_line: String::new(),
         rehearsed: true,
         status: None,
         compose_said: None,

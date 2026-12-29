@@ -253,7 +253,10 @@ async fn a_first_start_nobody_agrees_to_names_the_whole_command_that_goes_on() {
     let command = said.lines().find(|line| line.starts_with(&up));
     assert!(command.is_some(), "{said}");
     for approval in report.installing.iter().flat_map(|one| &one.approvals) {
-        let approve = format!(" --approve {}", crate::render::typed(approval));
+        let approve = format!(
+            " --approve {}",
+            lemonfiber_platform::shell::here(&[approval])
+        );
         assert!(
             command.is_some_and(|line| line.contains(&approve)),
             "{said}"

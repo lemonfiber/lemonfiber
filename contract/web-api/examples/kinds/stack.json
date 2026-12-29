@@ -114,6 +114,7 @@
       "--detach",
       "--no-recreate"
     ],
+    "plain_up_line": "docker compose --project-name lemonfiber --project-directory /srv/lemonfiber/stack --file /srv/lemonfiber/stack/compose.generated.yml --file /srv/lemonfiber/stack/compose.labels.yml --profile books --profile dash --profile media --profile movies --profile music --profile notify --profile proxy --profile search --profile subs --profile tuning --profile tv --profile watch up --detach --no-recreate",
     "project": "/srv/lemonfiber/stack",
     "source": {
       "own": "/srv/lemonfiber/stack"

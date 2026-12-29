@@ -269,7 +269,7 @@ fn a_change_moving_several_settings_names_each_and_answers_them_together() {
          \n\
          Nothing has been changed. To make the change, answer this offer by name:\n\
          \x20 lemonfiber settings set \"gluetun:provider=private internet access\" \
-         \"gluetun:vpn-type=openvpn\" --offer 1a2b3c4d-5e6f7a8b"
+         gluetun:vpn-type=openvpn --offer 1a2b3c4d-5e6f7a8b"
     );
 }
 

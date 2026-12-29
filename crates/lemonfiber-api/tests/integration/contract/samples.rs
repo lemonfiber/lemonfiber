@@ -76,6 +76,7 @@ fn running() -> Vec<Outcome> {
             action: "up".to_owned(),
             plan: plan(),
             command: vec!["docker".to_owned()],
+            command_line: "docker".to_owned(),
             rehearsed: false,
             status: Some(0),
             compose_said: None,

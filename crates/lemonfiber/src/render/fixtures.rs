@@ -274,6 +274,7 @@ pub(crate) fn a_lifecycle(action: &str, plan: Plan) -> LifecycleReport {
         action: action.to_owned(),
         plan,
         command: Vec::new(),
+        command_line: String::new(),
         rehearsed: false,
         status: Some(0),
         compose_said: None,

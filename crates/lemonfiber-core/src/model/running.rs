@@ -58,6 +58,10 @@ pub struct LifecycleReport {
     /// The exact command, so what happened is never a matter of trust. A switch whose stop
     /// failed never ran it, which `switched.failed` says.
     pub command: Vec<String>,
+    /// `command` as one line somebody types at this machine's shell. Absent where nothing
+    /// would run.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub command_line: String,
     /// Whether this was a rehearsal.
     pub rehearsed: bool,
     /// The exit status, absent for a rehearsal or a signalled process.
@@ -277,6 +281,9 @@ pub struct Switched {
     /// to stop.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stop_command: Option<Vec<String>>,
+    /// `stop_command` as one line somebody types at this machine's shell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_command_line: Option<String>,
     /// Which half of the switch failed. Absent where both held, and on a rehearsal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failed: Option<SwitchHalf>,

@@ -330,7 +330,7 @@ async fn pulled(ctx: &Ctx, manifest: &Manifest, went: &mut Went) {
             item.name.clone(),
         ];
         let outcome = ran(ctx, &argv).await;
-        let by_hand = crate::shell::line(&argv, crate::platform::HOST_OS);
+        let by_hand = crate::shell::here(&argv);
         went.step(&item.name, by_hand, outcome);
     }
 }

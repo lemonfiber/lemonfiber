@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "command_line": {
+      "type": [
+        "string"
+      ],
+      "required": false
+    },
     "compose_said": {
       "type": [
         "null|string"

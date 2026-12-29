@@ -344,6 +344,7 @@ async fn would_watch(
         would: Some(Vigil {
             root: root.display().to_string(),
             every: interval.as_secs(),
+            command_line: crate::shell::here(&command),
             command,
         }),
     })

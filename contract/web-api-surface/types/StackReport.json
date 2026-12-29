@@ -24,6 +24,12 @@
       ],
       "required": true
     },
+    "plain_up_line": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
     "project": {
       "type": [
         "string"

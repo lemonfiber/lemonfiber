@@ -2,6 +2,8 @@ use lemonfiber_core::model::{
     Choosable, Owner, Reader, ReaderDefault, SecretEntered, SecretFrom, SecretRead, SettingChange,
     SettingDefault, SettingMove, SettingRead, SettingsReport,
 };
+use lemonfiber_core::PRODUCT;
+use lemonfiber_platform::shell::here;
 
 use super::Lines;
 
@@ -394,20 +396,15 @@ fn answering(change: &SettingChange, rehearsed: bool) -> Lines {
         .settings
         .iter()
         .map(|one| match &one.value {
-            Some(value) => super::wiring::quoted(&format!("{}={value}", one.setting)),
+            Some(value) => format!("{}={value}", one.setting),
             None => one.setting.clone(),
         })
         .collect();
     let cleared = change.settings.iter().all(|one| one.value.is_none());
-    let verb = format!(
-        "{} {}",
-        if cleared { "clear" } else { "set" },
-        named.join(" ")
-    );
-    lines.put(format!(
-        "  lemonfiber settings {verb} --offer {}",
-        change.agreement
-    ));
+    let mut words = vec![PRODUCT, "settings", if cleared { "clear" } else { "set" }];
+    words.extend(named.iter().map(String::as_str));
+    words.extend(["--offer", &change.agreement]);
+    lines.put(format!("  {}", here(&words)));
     lines
 }
 

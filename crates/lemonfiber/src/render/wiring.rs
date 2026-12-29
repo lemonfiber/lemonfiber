@@ -15,9 +15,10 @@
 //! list, and a reader who had to spot it is the reason nobody would.
 
 use lemonfiber_core::model::{SubstitutionReport, WiringReport};
-use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::wiring::{Reaches, Settled, Unfilled, Whose, Wired};
+use lemonfiber_core::PRODUCT;
 use lemonfiber_error::plural::s;
+use lemonfiber_platform::shell::here;
 
 use super::Lines;
 
@@ -236,15 +237,12 @@ fn answering(report: &SubstitutionReport) -> Lines {
     } else {
         "Nothing has been changed. To make the change, answer this offer by name:"
     });
-    let reason = made
-        .why
-        .as_deref()
-        .map(|why| format!(" --reason {}", quoted(why)))
-        .unwrap_or_default();
-    lines.put(format!(
-        "  lemonfiber wiring fill {} {}{reason} --offer {}",
-        made.capability, made.now, report.agreement
-    ));
+    let mut words = vec![PRODUCT, "wiring", "fill", &made.capability, &made.now];
+    if let Some(why) = &made.why {
+        words.extend(["--reason", why]);
+    }
+    words.extend(["--offer", &report.agreement]);
+    lines.put(format!("  {}", here(&words)));
     lines
 }
 
@@ -270,21 +268,6 @@ fn parts(report: &SubstitutionReport) -> Lines {
         }
     }
     lines
-}
-
-/// `said` as an operator types it at this machine's shell.
-pub(crate) fn typed(said: &str) -> String {
-    lemonfiber_platform::shell::typed(said, HOST_OS)
-}
-
-/// The command `words` as an operator types it at this machine's shell.
-pub(crate) fn command<Word: AsRef<str>>(words: &[Word]) -> String {
-    lemonfiber_platform::shell::line(words, HOST_OS)
-}
-
-/// Words an operator typed, quoted so this machine's shell hands them back as one argument.
-pub(super) fn quoted(said: &str) -> String {
-    lemonfiber_platform::shell::quoted(said, HOST_OS)
 }
 
 /// What the change leaves with nothing filling it, said before it is agreed to.

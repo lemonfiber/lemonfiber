@@ -33,8 +33,7 @@ pub(in crate::render) fn watch(report: &SupervisionReport) -> Lines {
     for one in &report.outside {
         lines.put(format!(
             "{} is not guarded and still writes where the drive was; {} stops it",
-            one.service,
-            crate::render::wiring::command(&one.command)
+            one.service, one.command_line
         ));
     }
     lines
@@ -46,10 +45,7 @@ pub(in crate::render) fn watch(report: &SupervisionReport) -> Lines {
 fn kept(would: &Vigil, forms: &[String]) -> Lines {
     let mut lines = Lines::default();
     lines.put("would run, the moment the data location went:");
-    lines.put(format!(
-        "  {}",
-        crate::render::wiring::command(&would.command)
-    ));
+    lines.put(format!("  {}", would.command_line));
     lines.spaced(format!(
         "watching {} every {}s, and stopping {}",
         would.root,

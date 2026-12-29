@@ -25,6 +25,10 @@
         "type": "string"
       }
     },
+    "plain_up_line": {
+      "description": "`plain_up` as one line somebody types at this machine's shell.",
+      "type": "string"
+    },
     "project": {
       "description": "The directory the Compose project is written to.",
       "type": "string"
@@ -39,6 +43,7 @@
     "project",
     "env",
     "plain_up",
+    "plain_up_line",
     "non_interactive",
     "exceptions"
   ]

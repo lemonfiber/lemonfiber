@@ -10,6 +10,10 @@
         "type": "string"
       }
     },
+    "command_line": {
+      "description": "`command` as one line somebody types at this machine's shell.",
+      "type": "string"
+    },
     "every": {
       "description": "How often it would look, in seconds.",
       "type": "integer",
@@ -24,6 +28,7 @@
   "required": [
     "root",
     "every",
-    "command"
+    "command",
+    "command_line"
   ]
 }

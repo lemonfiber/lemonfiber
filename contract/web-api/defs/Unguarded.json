@@ -10,6 +10,10 @@
         "type": "string"
       }
     },
+    "command_line": {
+      "description": "`command` as one line somebody types at this machine's shell.",
+      "type": "string"
+    },
     "service": {
       "description": "The service.",
       "type": "string"
@@ -17,6 +21,7 @@
   },
   "required": [
     "service",
-    "command"
+    "command",
+    "command_line"
   ]
 }

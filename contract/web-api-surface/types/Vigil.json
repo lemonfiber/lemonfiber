@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "command_line": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
     "every": {
       "type": [
         "integer/uint64"

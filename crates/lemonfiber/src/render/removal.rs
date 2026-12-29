@@ -9,6 +9,8 @@
 //! happen, it is the same reading the confirmed run acts on.
 
 use lemonfiber_core::model::{HouseholdRemoval, Revoked};
+use lemonfiber_core::PRODUCT;
+use lemonfiber_platform::shell::here;
 
 use super::Lines;
 
@@ -46,8 +48,8 @@ pub(super) fn removal(report: &HouseholdRemoval) -> Lines {
                 .to_owned()
         }
         Revoked::Nothing => format!(
-            "Nothing has been removed. Run `lemonfiber remove {} --offer {}` to go ahead.",
-            report.name, report.offer
+            "Nothing has been removed. Run `{}` to go ahead.",
+            here(&[PRODUCT, "remove", &report.name, "--offer", &report.offer])
         ),
     });
 

@@ -240,11 +240,11 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
         if let Some(stopping) = report
             .switched
             .as_ref()
-            .and_then(|switched| switched.stop_command.as_ref())
+            .and_then(|switched| switched.stop_command_line.as_ref())
         {
-            lines.put(format!("  {}", super::wiring::command(stopping)));
+            lines.put(format!("  {stopping}"));
         }
-        lines.put(format!("  {}", super::wiring::command(&report.command)));
+        lines.put(format!("  {}", report.command_line));
     }
     let profiles: Vec<&str> = report.plan.profiles.iter().map(String::as_str).collect();
     lines.put(format!("{}: {}", report.action, profiles.join(", ")));

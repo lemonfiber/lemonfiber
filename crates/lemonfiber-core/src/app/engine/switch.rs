@@ -215,6 +215,7 @@ async fn moving(
         action: SWITCH.to_owned(),
         plan,
         command: command.clone(),
+        command_line: crate::shell::here(&command),
         rehearsed: ctx.dry_run,
         status: None,
         compose_said: None,
@@ -318,13 +319,15 @@ fn stopping_off(
         let behind = leaving(running, &switched.stopped);
         let mut stopping = switched.stopped.clone();
         stopping.extend(beside(&behind, project));
-        switched.stop_command = Some(build(
+        let command = build(
             &behind,
             &ctx.settings,
             stack,
             &Action::Stop(stopping),
             ctx.environment,
-        ));
+        );
+        switched.stop_command_line = Some(crate::shell::here(&command));
+        switched.stop_command = Some(command);
     }
     switched
 }

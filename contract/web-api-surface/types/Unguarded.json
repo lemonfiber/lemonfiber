@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "command_line": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
     "service": {
       "type": [
         "string"

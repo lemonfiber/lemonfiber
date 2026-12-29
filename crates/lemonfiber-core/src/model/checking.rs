@@ -59,6 +59,8 @@ pub struct Unguarded {
     pub service: String,
     /// The command that stops it.
     pub command: Vec<String>,
+    /// `command` as one line somebody types at this machine's shell.
+    pub command_line: String,
 }
 
 /// The watch a run would keep, and what it would do at the end of it.
@@ -74,6 +76,8 @@ pub struct Vigil {
     /// described beside it: an argv reported from a second reckoning is one nobody
     /// runs, and the one nobody runs is the one that stops being right.
     pub command: Vec<String>,
+    /// `command` as one line somebody types at this machine's shell.
+    pub command_line: String,
 }
 
 /// How long one way of acting on the stack takes something away for.

@@ -252,6 +252,7 @@ async fn readied(
         action: action.name().to_owned(),
         plan,
         command: command.clone(),
+        command_line: crate::shell::here(&command),
         rehearsed: ctx.dry_run,
         status: None,
         compose_said: None,

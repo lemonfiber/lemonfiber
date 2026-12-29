@@ -147,7 +147,6 @@ pub(crate) fn unstarted(report: &LifecycleReport) -> Option<Lines> {
     unanswered(report)?;
     let mut up = std::iter::once(report.action.as_str())
         .chain(report.plan.forms.iter().map(String::as_str))
-        .map(super::typed)
         .collect::<Vec<_>>();
     let mut lines = Lines::default();
     let go_on = if let Some(offer) = &report.offer {
@@ -155,9 +154,9 @@ pub(crate) fn unstarted(report: &LifecycleReport) -> Option<Lines> {
             "Your settings are saved, and nothing runs yet: an install is on offer, and nobody \
              said yes to it.",
         );
-        up.extend(["--offer".to_owned(), super::typed(offer)]);
+        up.extend(["--offer", offer]);
         let approvals = report.installing.iter().flat_map(|one| &one.approvals);
-        up.extend(approvals.flat_map(|approval| ["--approve".to_owned(), super::typed(approval)]));
+        up.extend(approvals.flat_map(|approval| ["--approve", approval.as_str()]));
         "To install and start, run:"
     } else {
         lines
@@ -167,9 +166,9 @@ pub(crate) fn unstarted(report: &LifecycleReport) -> Option<Lines> {
     lines.extend(restarting(&report.restarts));
     lines.extend(installing(&report.installing, None));
     lines.spaced(go_on);
-    lines.put(format!("  {}", crate::context::whole(&up.join(" "))));
+    lines.put(format!("  {}", crate::context::whole(&up)));
     lines.put("And once it runs, to connect the services to each other:");
-    lines.put(format!("  {}", crate::context::whole("seed")));
+    lines.put(format!("  {}", crate::context::whole(&["seed"])));
     Some(lines)
 }
 

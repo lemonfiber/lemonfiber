@@ -747,6 +747,7 @@ pub(super) fn a_stack() -> lemonfiber_core::model::StackReport {
         ]
         .map(str::to_owned)
         .to_vec(),
+        plain_up_line: "docker compose --project-name lemonfiber up --detach".to_owned(),
         non_interactive: lemonfiber_core::model::NonInteractive {
             form: "lemonfiber <command>".to_owned(),
         },

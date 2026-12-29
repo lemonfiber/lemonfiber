@@ -10208,6 +10208,10 @@
             },
             "type": "array"
           },
+          "command_line": {
+            "description": "`command` as one line somebody types at this machine's shell. Absent where nothing\nwould run.",
+            "type": "string"
+          },
           "compose_said": {
             "description": "The last lines Compose wrote where the command it ran did not succeed, each value the\nsecret store holds withheld. Absent where it succeeded, said nothing or did not run.",
             "type": [
@@ -24050,6 +24054,10 @@
             },
             "type": "array"
           },
+          "plain_up_line": {
+            "description": "`plain_up` as one line somebody types at this machine's shell.",
+            "type": "string"
+          },
           "project": {
             "description": "The directory the Compose project is written to.",
             "type": "string"
@@ -24064,6 +24072,7 @@
           "project",
           "env",
           "plain_up",
+          "plain_up_line",
           "non_interactive",
           "exceptions"
         ],
@@ -25890,6 +25899,13 @@
               "null"
             ]
           },
+          "stop_command_line": {
+            "description": "`stop_command` as one line somebody types at this machine's shell.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "stopped": {
             "description": "Stopped, because the new closure does not hold them. Where the stop failed, only those\nthat are down.",
             "items": {
@@ -27423,6 +27439,10 @@
             },
             "type": "array"
           },
+          "command_line": {
+            "description": "`command` as one line somebody types at this machine's shell.",
+            "type": "string"
+          },
           "service": {
             "description": "The service.",
             "type": "string"
@@ -27430,7 +27450,8 @@
         },
         "required": [
           "service",
-          "command"
+          "command",
+          "command_line"
         ],
         "type": "object"
       },
@@ -28860,6 +28881,10 @@
             },
             "type": "array"
           },
+          "command_line": {
+            "description": "`command` as one line somebody types at this machine's shell.",
+            "type": "string"
+          },
           "every": {
             "description": "How often it would look, in seconds.",
             "format": "uint64",
@@ -28874,7 +28899,8 @@
         "required": [
           "root",
           "every",
-          "command"
+          "command",
+          "command_line"
         ],
         "type": "object"
       },

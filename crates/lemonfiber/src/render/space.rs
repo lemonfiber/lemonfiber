@@ -13,6 +13,8 @@
 use lemonfiber_core::space::{
     Candidate, Consumption, Freshness, Letting, Reckoning, Reclaimed, Standing, Volume,
 };
+use lemonfiber_core::PRODUCT;
+use lemonfiber_platform::shell::here;
 use lemonfiber_words::bytes::humanize;
 
 use super::Lines;
@@ -179,10 +181,14 @@ pub(crate) fn letting(offer: &Letting) -> Lines {
         )),
         None => {
             lines.spaced("Nothing has been removed. To go ahead, answer this offer by name:");
-            lines.put(format!(
-                "  lemonfiber stop-seeding \"{}\" --offer {}",
-                offer.download.name, offer.agreement
-            ));
+            let words = [
+                PRODUCT,
+                "stop-seeding",
+                &offer.download.name,
+                "--offer",
+                &offer.agreement,
+            ];
+            lines.put(format!("  {}", here(&words)));
         }
     }
     lines

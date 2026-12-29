@@ -388,6 +388,7 @@ fn a_stack() -> Outcome {
         project: "/srv/stack".to_owned(),
         env: "/srv/.env".to_owned(),
         plain_up: vec!["docker".to_owned(), "compose".to_owned()],
+        plain_up_line: "docker compose".to_owned(),
         non_interactive: lemonfiber_core::model::NonInteractive {
             form: "lemonfiber <command>".to_owned(),
         },

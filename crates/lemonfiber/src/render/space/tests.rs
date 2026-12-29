@@ -417,6 +417,22 @@ fn an_offer_puts_what_it_costs_above_the_only_way_to_agree_to_it() {
     );
 }
 
+/// A torrent is named by whoever made it, so its name in the command to copy is one word the
+/// shell reads nothing in.
+#[cfg(unix)]
+#[test]
+fn a_download_named_as_a_command_is_one_word_of_the_command_to_answer_with() {
+    let mut offer = an_offer();
+    offer.download.name = "A film $(id)".to_owned();
+
+    let printed = offered(&offer);
+
+    assert!(
+        printed.contains("lemonfiber stop-seeding 'A film $(id)' --offer "),
+        "{printed}"
+    );
+}
+
 /// A rehearsal says what would go and is not read as a download that went.
 #[test]
 fn a_rehearsal_and_a_removal_do_not_read_alike() {
