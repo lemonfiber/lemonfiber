@@ -2,7 +2,7 @@ use super::{declared, served_at, Standing};
 use crate::admission::Caller;
 use crate::read::published::{Ruled, BESIDE};
 use lemonfiber_core::app::needing::{Needed, NEEDED};
-use lemonfiber_core::app::standing::StackStanding;
+use lemonfiber_core::app::standing::{StackStanding, Unready, Unserved};
 use lemonfiber_core::config::{Settings, REACH_REGISTRY_KEY};
 use lemonfiber_core::keys::Scope;
 
@@ -51,6 +51,7 @@ fn every_path() -> Vec<String> {
                 .map(|read| (*read).to_owned()),
         )
         .chain(REVOCATIONS.iter().map(|path| (*path).to_owned()))
+        .chain([crate::push_endpoints::PUSH_KEY.to_owned()])
         .collect();
     paths.sort();
     paths
@@ -184,6 +185,57 @@ fn a_request_whose_setting_is_off_is_unconfigured_and_nothing_else_is() {
     assert_eq!(unconfigured, ["/api/actions/pull"]);
 }
 
+/// What the machine is not set up for is the stack's to offer once it is, whoever asks, and
+/// takes nothing else with it: a paired client is granted a session as before.
+#[test]
+fn an_action_the_machine_is_not_set_up_for_is_unconfigured_and_nothing_else_is() {
+    let mut standing = reaching(None);
+    standing.unready = [Unserved::Play, Unserved::Invite]
+        .map(|action| Unready {
+            action,
+            said: "it lacks something".to_owned(),
+        })
+        .into();
+    let unconfigured = |caller: &Caller| -> Vec<String> {
+        declared(&standing, caller)
+            .capabilities
+            .into_iter()
+            .filter(|(_, standing)| *standing == Standing::Unconfigured)
+            .map(|(path, _)| path)
+            .collect()
+    };
+    assert_eq!(
+        unconfigured(&Caller::Machine),
+        ["/api/actions/invite", "/api/actions/play"]
+    );
+    let member = Caller::Member("someone".to_owned());
+    assert_eq!(unconfigured(&member), ["/api/actions/play"]);
+    assert_eq!(
+        declared(&standing, &member)
+            .capabilities
+            .get("/api/actions/grant"),
+        Some(&Standing::Available)
+    );
+}
+
+/// A member's browser is offered to be woken only while this stack wakes browsers, and the
+/// operator may read the key whether or not it does.
+#[test]
+fn a_members_browser_is_offered_to_be_woken_only_while_browsers_are_woken() {
+    let at = |woken: bool, caller: &Caller| {
+        let off = (!woken).then_some(lemonfiber_core::app::standing::BROWSER_PUSH);
+        declared(&reaching(off), caller)
+            .capabilities
+            .get(crate::push_endpoints::PUSH_KEY)
+            .copied()
+    };
+    let member = Caller::Member("someone".to_owned());
+    assert_eq!(at(true, &member), Some(Standing::Available));
+    assert_eq!(at(false, &member), Some(Standing::Unconfigured));
+    assert_eq!(at(false, &Caller::Operator), Some(Standing::Available));
+    assert_eq!(at(true, &key(Scope::Read)), Some(Standing::Unpermitted));
+}
+
 /// A household member is offered what the core gives a member and nothing else, and
 /// what is forbidden is said to be theirs not to ask rather than missing.
 #[test]
@@ -223,6 +275,7 @@ fn a_member_is_offered_what_the_core_gives_a_member() {
             "/api/keys/{name}",
             "/api/notify/mine",
             "/api/playing",
+            "/api/push-endpoints/key",
             "/api/push-endpoints/{name}",
             "/api/requests",
             "/api/requests/{reference}/poster",

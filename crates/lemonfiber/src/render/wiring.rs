@@ -211,6 +211,9 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     }
     lines.extend(cost(&made.leaves_unfilled, report.applied));
     lines.extend(behind(made, report.applied));
+    if let Some(signing_in) = &report.signing_in {
+        lines.spaced(signing_in.as_str());
+    }
     lines.extend(parts(report));
     lines.extend(super::overlay::unvetted(report.unvetted.as_ref()));
     lines.extend(super::moving::guards(&report.guards));

@@ -8,7 +8,7 @@ use crate::model::kind;
 /// What a surface asks for itself, run as it always is but for the log viewer's export.
 pub(super) const fn surfaced(asked: &Surfacing) -> Asked {
     match asked {
-        Surfacing::Standing => reads("standing"),
+        Surfacing::Standing | Surfacing::Weighed => reads("standing"),
         Surfacing::Polled(polled) => polls(polled),
         Surfacing::Told(_) => reads("notify heard"),
         Surfacing::Query(_) => reads("metrics query"),
