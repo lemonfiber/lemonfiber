@@ -64,19 +64,19 @@ impl Shutting<'_> {
         if self.rehearsed {
             return would(self.name, why);
         }
-        let keys = keys_of(ctx, &whose).await;
-        let shut = match whose {
+        let shut = match &whose {
             Whose::Theirs { account, runs_it } => {
-                let shut = self.switched(ctx, &manifest, &account, runs_it).await;
+                let shut = self.switched(ctx, &manifest, account, *runs_it).await;
                 crate::screening::leaving(ctx, &manifest, &account.id).await;
                 if shut.is_ok() {
                     crate::screening::grants::forgotten(ctx, &account.id);
-                    offering::as_it_was(ctx, &account, None);
+                    offering::as_it_was(ctx, account, None);
                 }
                 shut
             }
             Whose::Nobodys | Whose::Untold => Err(Unswitched::Untold),
         };
+        let keys = keys_of(ctx, &whose).await;
         let requests = everybody_out(ctx, &manifest, keys).await;
         match shut {
             Ok(()) => switched_off(self.name, why, requests),
@@ -96,12 +96,7 @@ impl Shutting<'_> {
         why: Problem,
     ) -> Problem {
         let whose = self.whose(ctx).await;
-        let keys = if self.rehearsed {
-            None
-        } else {
-            keys_of(ctx, &whose).await
-        };
-        let account = match whose {
+        let account = match &whose {
             Whose::Nobodys => return why,
             Whose::Theirs { account, .. } => Some(account),
             Whose::Untold => None,
@@ -109,19 +104,21 @@ impl Shutting<'_> {
         if self.rehearsed {
             return why.or_try(
                 Remedy::new(format!(
-                    "For the lost device, run this now: it signs {} out of lemonfiber and \
-                     everybody out of the request service, so the whole household signs in there \
-                     again, and says how to end the rest",
+                    "For the lost device, run this now: it signs {} out of lemonfiber, \
+                     revokes every key made for them and signs everybody out of the request \
+                     service, so the whole household signs in there again, and says how to end \
+                     the rest",
                     self.name
                 ))
                 .with_detail(again(self.name)),
             );
         }
-        let here = match &account {
+        let here = match account {
             Some(account) => Here::of(out_of_lemonfiber(ctx, manifest, account).await),
             None => Here::Untold,
         };
         let taken_out = account.map_or(TakenOut::NotKnown, |account| account.taken_out);
+        let keys = keys_of(ctx, &whose).await;
         let requests = everybody_out(ctx, manifest, keys).await;
         share_stays(self.name, (host, taken_out), (here, requests))
     }
@@ -199,7 +196,7 @@ async fn out_of_lemonfiber(ctx: &Ctx, manifest: &Manifest, account: &Member) -> 
 }
 
 /// Revoke every key made for whoever `whose` names, and what is said of that. Nothing where it
-/// names nobody.
+/// names nobody. After their sessions ended, since an open one can make another key.
 async fn keys_of(ctx: &Ctx, whose: &Whose) -> Option<&'static str> {
     let Whose::Theirs { account, .. } = whose else {
         return None;

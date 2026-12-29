@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: probe-link-in-use
+  group: ${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
