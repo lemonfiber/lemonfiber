@@ -225,11 +225,20 @@ async fn a_rehearsal_reads_each_move_and_takes_none() {
     assert!(moves_journalled(&ctx).is_empty());
 }
 
-/// A guard whose capability the operator gave another filler stays where it is, and the
-/// other guard moves.
-#[tokio::test]
-async fn a_guard_whose_capability_went_to_another_filler_is_left_where_it_is() {
-    let ctx = unmoved("guards-given-away");
+/// The stack `ctx` runs with another gate in it.
+fn with_another_gate(ctx: &Ctx) -> lemonfiber_manifest::Manifest {
+    let mut stack = manifest(ctx);
+    let another = stack.services.first().cloned().map(|mut service| {
+        service.id = "another-gate".to_owned();
+        service.provides = vec![gate::CAPABILITY.to_owned()];
+        service
+    });
+    stack.services.extend(another);
+    stack
+}
+
+/// Record that the operator gave the gate's capability to another gate on `ctx`.
+fn gate_given_away(ctx: &Ctx) {
     let env = ctx.settings.env_file.clone().unwrap_or_default();
     let chose = crate::config::store::set(
         &env,
@@ -237,13 +246,22 @@ async fn a_guard_whose_capability_went_to_another_filler_is_left_where_it_is() {
         &format!("{}=another-gate", gate::CAPABILITY),
     );
     assert!(chose.is_ok(), "{chose:?}");
+}
 
-    let offered: Vec<String> = super::on_offer(&ctx, &manifest(&ctx))
+/// A guard whose capability the operator gave another filler stays where it is, and the
+/// other guard moves.
+#[tokio::test]
+async fn a_guard_whose_capability_went_to_another_filler_is_left_where_it_is() {
+    let ctx = unmoved("guards-given-away");
+    gate_given_away(&ctx);
+    let stack = with_another_gate(&ctx);
+
+    let offered: Vec<String> = super::on_offer(&ctx, &stack)
         .await
         .into_iter()
         .map(|one| one.plugin)
         .collect();
-    let moved = super::taken(&ctx, &manifest(&ctx)).await;
+    let moved = super::taken(&ctx, &stack).await;
 
     assert_eq!(offered, vec![DECLINE.to_owned()]);
     assert_eq!(
@@ -254,6 +272,17 @@ async fn a_guard_whose_capability_went_to_another_filler_is_left_where_it_is() {
             .collect::<Vec<_>>()
     );
     assert_eq!(installed(&ctx), vec![DECLINE.to_owned()]);
+}
+
+/// A choice of a gate that is no longer here is none, so both guards move.
+#[tokio::test]
+async fn a_guard_whose_capability_went_to_a_filler_that_is_gone_moves() {
+    let ctx = unmoved("guards-given-to-none");
+    gate_given_away(&ctx);
+
+    let moved = super::taken(&ctx, &manifest(&ctx)).await;
+
+    assert_eq!(moved, both_moved());
 }
 
 /// A move the install refuses, here for an overlay already declaring the guard's

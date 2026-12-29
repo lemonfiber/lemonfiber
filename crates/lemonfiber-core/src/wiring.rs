@@ -31,6 +31,7 @@ use crate::error::Code;
 use crate::instant::Instant;
 
 mod carrying;
+mod choosing;
 mod chosen;
 mod curating;
 mod entrusting;
@@ -45,6 +46,7 @@ mod signing;
 mod substituting;
 
 pub use carrying::LeftBehind;
+pub(crate) use choosing::{choice, given_from};
 pub use chosen::{Chosen, REASON_MOST};
 pub use entrusting::{Entrusted, Withheld, ENTRUSTED, INDEXER_KEY, USENET_LOGIN};
 pub use fillers::{crosses, granted, Address, Ask, Filler, Fillers, Holder};

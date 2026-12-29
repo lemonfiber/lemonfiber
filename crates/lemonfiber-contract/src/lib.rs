@@ -14,6 +14,7 @@
 //! bound or an answer past the deadline is refused and never read ([`client`]).
 
 pub mod adapter;
+pub mod asked;
 pub mod capabilities;
 pub mod client;
 pub mod conformance;
