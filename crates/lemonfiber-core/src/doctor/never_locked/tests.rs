@@ -9,6 +9,7 @@ use crate::app::Ctx;
 use crate::config::paths::{ACCESSES, INVITATIONS};
 use crate::doctor::{Check, Finding, Mend as _, Verdict};
 use crate::instant::Instant;
+use crate::invitation::SECONDS_TO_PUT_BACK;
 use crate::ports::service::{LockedOuts, Locks, Member};
 use crate::repair::Attempt;
 use crate::test_support::guards::{with_decline, Decline};
@@ -146,11 +147,16 @@ async fn a_server_that_does_not_answer_leaves_it_not_known() {
     assert_eq!(nobody.reports().and_then(|one| one.service), None);
 }
 
-/// Carry out the one repair offered where the server first says never and then `after`, and
-/// takes the number as `taking`.
-async fn mended(tag: &str, after: Answer, taking: Answer) -> (Attempt, Arc<Fake>) {
-    let before = media::answered(&[account("1", Some(Locks::Never))]);
-    let (ctx, http) = machine(tag, vec![before, after], taking);
+/// Account 1 answered as one locked as `locks` says.
+fn locked_as(locks: Locks) -> Answer {
+    media::answered(&[account("1", Some(locks))])
+}
+
+/// Carry out the one repair offered where the server first says never and then each of `after`,
+/// and takes the number as `taking`.
+async fn mended(tag: &str, after: Vec<Answer>, taking: Answer) -> (Attempt, Arc<Fake>) {
+    let answers = std::iter::once(locked_as(Locks::Never)).chain(after);
+    let (ctx, http) = machine(tag, answers.collect(), taking);
     let check = check(&ctx);
     let found = check.run().await;
     let repairs = check.repairs(&found);
@@ -164,25 +170,55 @@ async fn mended(tag: &str, after: Answer, taking: Answer) -> (Attempt, Arc<Fake>
 /// The number is set to five, and it is carried out only where the server says it locks now.
 #[tokio::test]
 async fn an_account_is_locked_after_five_and_read_back() {
-    let locked = || media::answered(&[account("1", Some(Locks::After { wrong: 5 }))]);
-    let (attempt, http) = mended("mended", locked(), media::taken()).await;
+    let never = || locked_as(Locks::Never);
+    let locked = || locked_as(Locks::After { wrong: 5 });
+    let (attempt, http) = mended("mended", vec![never(), locked()], media::taken()).await;
     assert_eq!(attempt, Attempt::carried());
     assert_eq!(
         media::asked(&http.requests(), "lock_after"),
         [serde_json::json!({"id": "1", "wrong": 5})]
     );
 
-    let still = media::answered(&[account("1", Some(Locks::Never))]);
     for (tag, after, taking) in [
-        ("refused", locked(), media::refusing()),
-        ("unmoved", still, media::taken()),
-        ("unread", media::refusing(), media::taken()),
+        ("refused", vec![never(), locked()], media::refusing()),
+        ("unmoved", vec![never()], media::taken()),
+        ("unread", vec![never(), media::refusing()], media::taken()),
     ] {
         let (attempt, _) = mended(tag, after, taking).await;
         assert!(
             matches!(&attempt, Attempt::Stopped { leaving } if leaving.contains("somebody-1")),
             "{tag}: {attempt:?}"
         );
+    }
+}
+
+/// A number the decline service never put back is reported once its time is over. One that was
+/// written between the look and the repair stays, and an account the server says nothing of any
+/// more is left.
+#[tokio::test]
+async fn a_number_never_put_back_is_reported_and_one_written_meanwhile_stays() {
+    let nobody: [Member; 0] = [];
+    for (tag, now, carried) in [
+        ("written", locked_as(Locks::After { wrong: 9 }), true),
+        ("left", media::answered(&nobody), false),
+        ("mute", media::refusing(), false),
+    ] {
+        let answers = vec![locked_as(Locks::Never), now];
+        let (ctx, http) = machine(&format!("meanwhile-{tag}"), answers, media::taken());
+        let over = ctx.stamp().earlier(SECONDS_TO_PUT_BACK);
+        let offer = serde_json::json!({"offered": ctx.hours_ago(48), "lapses": over});
+        offers(&ctx, &media::on_offer(&serde_json::json!({"1": offer})));
+
+        let check = check(&ctx);
+        let found = check.run().await;
+        let repairs = check.repairs(&found);
+        let [repair] = repairs.as_slice() else {
+            unreachable!("{tag}: one account is never locked")
+        };
+        let attempt = check.mend(repair).await;
+
+        assert_eq!(attempt == Attempt::carried(), carried, "{tag}: {attempt:?}");
+        assert!(media::asked(&http.requests(), "lock_after").is_empty());
     }
 }
 
@@ -251,7 +287,7 @@ fn open_for(ctx: &Ctx, ids: &[&str], hours: i64) -> String {
     let offer =
         || serde_json::json!({"offered": ctx.hours_ago(1), "lapses": ctx.hours_ago(-hours)});
     let each = ids.iter().map(|id| ((*id).to_owned(), offer()));
-    serde_json::Value::Object(each.collect()).to_string()
+    media::on_offer(&serde_json::Value::Object(each.collect()))
 }
 
 /// An account has no number on purpose while its invitation is open, so it is not named. An
@@ -345,12 +381,15 @@ async fn named(ctx: &Ctx) -> (Vec<String>, usize) {
 #[tokio::test]
 async fn an_account_whose_invitation_was_just_over_is_left_to_the_decline_service() {
     let accounts = [account("1", Some(Locks::Never))];
-    for (tag, seconds, repairs) in [("just-over", 119, 0), ("long-over", 121, 1)] {
+    for (tag, seconds, repairs) in [
+        ("just-over", SECONDS_TO_PUT_BACK - 1, 0),
+        ("long-over", SECONDS_TO_PUT_BACK, 1),
+    ] {
         let over = |ctx: &Ctx| ctx.stamp().earlier(seconds);
 
         let (ctx, _) = machine(tag, vec![media::answered(&accounts)], media::taken());
         let offer = serde_json::json!({"offered": ctx.hours_ago(48), "lapses": over(&ctx)});
-        offers(&ctx, &serde_json::json!({"1": offer}).to_string());
+        offers(&ctx, &media::on_offer(&serde_json::json!({"1": offer})));
         assert_eq!(named(&ctx).await.1, repairs, "{tag}, closed");
         let words = said(&check(&ctx).run().await);
         let left_out = matches!(words.as_slice(), [(_, "pass", words)]

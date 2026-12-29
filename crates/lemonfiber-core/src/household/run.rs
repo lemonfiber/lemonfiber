@@ -77,6 +77,29 @@ pub(crate) async fn household(
     }
 }
 
+/// How each of `accounts` is got in to and which of them are locked, on `offers`.
+///
+/// What is said about that names other people's accounts, so it is `noted` only for whoever
+/// reads the `whole` household.
+async fn got_in_to(
+    ctx: &Ctx,
+    server: &dyn crate::ports::service::Household,
+    judging: (
+        Vec<crate::ports::service::Member>,
+        Result<crate::invitation::Offers, Box<Problem>>,
+    ),
+    whole: bool,
+    noted: &mut Vec<String>,
+) -> claims::Gathered {
+    let mut said = Vec::new();
+    let mut gathered = claims::gathered(ctx, server, judging, &mut said).await;
+    locks::gathered(ctx, &gathered.accounts, &mut gathered.entries, &mut said).await;
+    if whole {
+        noted.append(&mut said);
+    }
+    gathered
+}
+
 /// The household as the media server holds it, narrowed to one member where one is
 /// named.
 async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, Box<Problem>> {
@@ -115,24 +138,12 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     let mut noted = Vec::new();
     let (libraries, certificates) = named_by_the_server(server.as_ref(), &mut findings).await;
 
-    // What is said about invitations names other people's accounts, so it is said only
-    // to whoever reads the whole household.
-    let mut about_invitations = Vec::new();
+    let whole = member.is_none();
     let claims::Gathered {
         accounts,
         mut invitations,
-        mut entries,
-    } = claims::gathered(
-        ctx,
-        server.as_ref(),
-        (accounts, offers),
-        &mut about_invitations,
-    )
-    .await;
-    locks::gathered(ctx, &accounts, &mut entries, &mut about_invitations).await;
-    if member.is_none() {
-        noted.append(&mut about_invitations);
-    }
+        entries,
+    } = got_in_to(ctx, server.as_ref(), (accounts, offers), whole, &mut noted).await;
 
     // A request service that will not answer costs the requests, not the household.
     // Who is here is the media server's fact, and reporting nobody because a second

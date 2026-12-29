@@ -45,7 +45,7 @@ pub use self::{
     alerts::AlertAction, allowance::Allowance, bandwidth::BandwidthAsked, credentials::Asking,
     diagnosing::Diagnosing, doorway::Doorway, downloading::Downloading, exporting::Exporting,
     exporting::Selecting, fetching::Fetching, gathering::Gathering, halting::Halting,
-    inviting::Inviting, letting_go::LettingGo, migrate::MigrateAction, quality::QualityAction,
+    letting_go::LettingGo, migrate::MigrateAction, quality::QualityAction,
     quality::SubtitlesAction, queueing::Queueing, reading_logs::ReadingLogs,
     reclaiming::Reclaiming, restarting::Restarting, restoring::Restoring, setting::Setting,
     settling::Entered, settling::Settling, teardown::Teardown, tracing::Tracing,
@@ -54,6 +54,7 @@ pub use self::{
 pub use filling::{Filling, Linking};
 pub use hosting::{Hostable, Keeping, HOSTABLE};
 pub use household::{Answer, Arranged, Chosen, Decision, Shelf, Whom};
+pub use inviting::{AskedWhere, Inviting, Reissuing};
 pub use polling::Polled;
 pub use surfacing::Surfacing;
 pub use viewing::{Live, PlayFrom, Shown, Viewing};
@@ -318,19 +319,16 @@ pub enum Command {
     /// machine — the client landscape belongs to the platforms rather than to this
     /// stack — and nothing is asked of the engine to build it.
     Clients,
-    /// Offer somebody in the house an account they can claim: one on the media server
-    /// with no password, which whoever sets the first password claims. Takes back any
-    /// nobody claimed in time on the way past, since nothing runs between commands to.
+    /// Offer somebody in the house an account on the media server, holding a password nobody
+    /// is told until they choose their own. Takes back any nobody took up in time on the way
+    /// past, since nothing runs between commands to.
     Invite(Inviting),
-    /// Put somebody's account back to having no password, so they can claim it again.
+    /// Give somebody a new way in to the account they have, ending every other.
     ///
-    /// The operator never chooses or reads a password: the account returns to the
-    /// unclaimed state an invitation leaves it in, and whoever holds it sets the next
-    /// first password themselves. What is handed back is the invitation to send them.
-    Reissue {
-        /// Whose account to make claimable again.
-        name: String,
-    },
+    /// The operator never chooses or reads a password: what is handed back is the
+    /// invitation to send them, with a link where they choose their own. Another
+    /// administrator's is the exception, shown once at the command line.
+    Reissue(Reissuing),
     /// Hand somebody's device the way onto the stack, and say whether it arrived. Makes
     /// no account: a name with none behind it is answered as not provisioned.
     Handoff {

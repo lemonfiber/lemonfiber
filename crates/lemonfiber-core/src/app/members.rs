@@ -45,11 +45,18 @@ pub enum Stands {
     NotKnown,
 }
 
+/// Whether `name` is the account lemonfiber itself signs in to the media server as.
+#[must_use]
+pub(crate) fn is_lemonfibers_own(name: &str) -> bool {
+    name.eq_ignore_ascii_case(crate::config::MEDIA_SERVER_ADMIN_USER)
+}
+
 /// How whoever holds account `id` stands with the household now.
 ///
 /// Somebody who was invited is in it once a password of their own was chosen on the account.
 /// That is read from what the decline service recorded of this very invitation, and otherwise
-/// from what is on record and what the media server says of its passwords. A member seen in
+/// from what is on record and what the media server says of its passwords. Where a service
+/// outside the stack holds the accounts, it is what that service says. A member seen in
 /// is judged against their invitation no more, so it is closed here.
 pub async fn stands(ctx: &Ctx, id: &str) -> Stands {
     let Ok(offers) = on_record(ctx) else {
@@ -58,12 +65,15 @@ pub async fn stands(ctx: &Ctx, id: &str) -> Stands {
     let Some(offer) = offers.get(id) else {
         return Stands::In;
     };
+    if offer.unfinished && super::targets::accounts_outside(ctx).is_none() {
+        return Stands::OnlyInvited;
+    }
     let stands = if chose_with(ctx, offer).await {
         Stands::In
     } else {
         taken_up_by_now(ctx, id, offer).await
     };
-    if stands == Stands::In {
+    if stands == Stands::In && !ctx.dry_run {
         let _ = record::changed(ctx, RECORD, &mut |held: &mut Offers| {
             held.retain(|one, held| one != id || held != offer);
         });
@@ -97,11 +107,19 @@ async fn taken_up_by_now(ctx: &Ctx, id: &str, offer: &Offer) -> Stands {
     let Some(member) = accounts.iter().find(|account| account.id == id) else {
         return Stands::NotKnown;
     };
+    let lapsed = offer.lapses <= ctx.stamp();
+    if super::targets::accounts_outside(ctx).is_some() {
+        return match (member.claimed, lapsed) {
+            (true, _) => Stands::In,
+            (false, true) => Stands::RanOut,
+            (false, false) => Stands::OnlyInvited,
+        };
+    }
     let changed = server.passwords_changed(offer.offered).await.ok();
     let held = accesses::on_record(ctx);
     judged(
         taken_up(member, offer.offered, &held, changed.as_ref()),
-        offer.lapses <= ctx.stamp(),
+        lapsed,
     )
 }
 

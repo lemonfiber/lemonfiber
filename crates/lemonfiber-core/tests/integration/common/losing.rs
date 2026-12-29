@@ -1,0 +1,177 @@
+//! A household of ana's in which a device of hers is lost, for the tests that reset her.
+
+use std::sync::Arc;
+
+use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Reissuing};
+use lemonfiber_core::config::Settings;
+use lemonfiber_core::error::Problem;
+use lemonfiber_core::model::Invitation;
+use lemonfiber_core::ports::docker::{Health, Lifecycle};
+use lemonfiber_core::ports::process::Output;
+use lemonfiber_core::ports::service::Member;
+use lemonfiber_core::stack::Source;
+use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::proving::Proving;
+use lemonfiber_fixtures::support::{Recording, Reporting};
+use lemonfiber_sidecar::TokenHash;
+use lemonfiber_testing::requests::{self, REQUESTS};
+use lemonfiber_testing::{media, Holds as _};
+
+use super::household::recorded_admin;
+
+/// The request service itself, which its adapter fronts.
+const SERVICE: &str = "seerr";
+
+/// A household of ana alone, with everything it asks and runs written down.
+pub struct Home {
+    /// Where its settings are kept.
+    pub env: lemonfiber_fixtures::scratch::Scratch,
+    /// What it runs in.
+    ctx: Ctx,
+    /// Everything it asks.
+    pub http: Arc<Fake>,
+    /// Every command it has the engine run.
+    pub runner: Arc<Recording>,
+}
+
+impl Home {
+    /// The household under `tag`, whose request service stands as `lifecycle`, answering `first`
+    /// before what every other operation answers.
+    pub fn new(tag: &str, lifecycle: Lifecycle, first: Vec<(&'static str, Vec<Answer>)>) -> Self {
+        Self::of(tag, lifecycle, first, &[media::member("9", "ana", true)])
+    }
+
+    /// The same with `members` in place of ana alone.
+    pub fn of(
+        tag: &str,
+        lifecycle: Lifecycle,
+        first: Vec<(&'static str, Vec<Answer>)>,
+        members: &[Member],
+    ) -> Self {
+        let env = recorded_admin(tag);
+        let stack = super::household::stack_beside(&env);
+        let mut routes = first;
+        routes.extend(media::household(
+            members,
+            &media::member("9", "ana", true),
+            &[],
+        ));
+        let http = Fake::by_path_in_turn(routes);
+        let runner = Arc::new(Recording::answering(Ok(Output {
+            status: Some(0),
+            stdout: String::new(),
+            stderr: String::new(),
+        })));
+        let service = Reporting::holding(&[SERVICE], lifecycle, Health::Healthy);
+        let engine = media::running_to_invite()
+            .alongside(REQUESTS.running())
+            .alongside(service);
+        let ctx = REQUESTS.keyed_in(
+            media::inviting_in(
+                lemonfiber_testing::a_context()
+                    .engine(Arc::new(engine))
+                    .runner(runner.clone())
+                    .over(Source::External(stack.leaked()))
+                    .settings(Settings {
+                        env_file: Some(env.to_path_buf()),
+                        household_host: Some("192.168.1.20".to_owned()),
+                        ..Settings::default()
+                    })
+                    .build()
+                    .with_http(http.clone())
+                    .with_program(Proving::fencing()),
+            )
+            .holding(stack),
+        );
+        Self {
+            env,
+            ctx,
+            http,
+            runner,
+        }
+    }
+
+    /// Reset ana, with a device of hers `lost` and agreed to where `confirm`.
+    pub async fn reset(&self, lost: bool, confirm: bool) -> Result<Invitation, Box<Problem>> {
+        dispatch(
+            Command::Reissue(Reissuing {
+                lost,
+                confirm,
+                ..Reissuing::at_the_terminal("ana".to_owned())
+            }),
+            &self.ctx,
+        )
+        .await
+        .map(|outcome| match outcome {
+            Outcome::Invitation(invitation) => invitation,
+            other => unreachable!("a member's reset answers with an invitation, not {other:?}"),
+        })
+    }
+
+    /// The same house, its accounts held at `host`, a service outside the stack.
+    pub fn held_at(self, host: &str) -> Self {
+        media::held_at(&self.ctx, host);
+        self
+    }
+
+    /// What `command` comes to here.
+    pub async fn run(&self, command: Command) -> Result<Outcome, Box<Problem>> {
+        dispatch(command, &self.ctx).await
+    }
+
+    /// The accounts `operation` was asked about so far.
+    pub fn asked(&self, operation: &str) -> Vec<String> {
+        media::asked_about(&self.http.requests(), operation)
+    }
+
+    /// Whether the request service was asked to end every session.
+    pub fn ended(&self) -> bool {
+        self.http
+            .requests()
+            .iter()
+            .any(|asked| asked.url.contains(requests::intake("end_sessions")))
+    }
+
+    /// The devices the media server was asked to sign out.
+    pub fn signed_out(&self) -> Vec<String> {
+        media::served(&self.http.requests(), "sign_out")
+            .iter()
+            .filter_map(|asked| asked["device"].as_str().map(str::to_owned))
+            .collect()
+    }
+
+    /// Put `held` in the record of accounts.
+    pub fn recorded(&self, held: &str) {
+        let written = std::fs::write(self.env.with_file_name("accesses.json"), held);
+        assert!(written.is_ok(), "{written:?}");
+    }
+
+    /// Whether the record of offers names ana's account.
+    pub fn offered(&self) -> bool {
+        std::fs::read_to_string(self.env.with_file_name("invitations.json"))
+            .ok()
+            .and_then(|held| serde_json::from_str::<serde_json::Value>(&held).ok())
+            .is_some_and(|held| held.pointer("/offers/9").is_some())
+    }
+
+    /// Put an offer out for ana's account, made an hour ago.
+    pub fn offering(&self) {
+        let at = |hours: i64| {
+            jiff::Timestamp::now()
+                .checked_add(jiff::SignedDuration::from_hours(hours))
+                .map(|moment| moment.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
+                .unwrap_or_default()
+        };
+        let offers = serde_json::json!({"9": {
+            "offered": at(-1),
+            "lapses": at(47),
+            "claim": TokenHash::of("before").as_str(),
+            "sealed": "sealed",
+        }});
+        let written = std::fs::write(
+            self.env.with_file_name("invitations.json"),
+            media::on_offer(&offers),
+        );
+        assert!(written.is_ok(), "{written:?}");
+    }
+}

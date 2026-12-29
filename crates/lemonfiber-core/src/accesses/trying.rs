@@ -65,9 +65,10 @@ async fn tried(ctx: &Ctx) {
 }
 
 /// The accounts of `judged` to try at `now`: each the server says nothing of, that can be signed
-/// in to, that no invitation is open for and that was not tried within the hour.
+/// in to, that no invitation is open for and that was not tried within the hour. None where a
+/// service outside the stack holds the accounts.
 fn due(judged: &Judged, now: Instant) -> Vec<&Member> {
-    if matches!(judged.held, OnRecord::Unreadable(_)) {
+    if judged.outside.is_some() || matches!(judged.held, OnRecord::Unreadable(_)) {
         return Vec::new();
     }
     judged

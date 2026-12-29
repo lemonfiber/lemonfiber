@@ -6,27 +6,12 @@
 //! again, and which accounts have run past their window decides what the run sweeps away
 //! on its way through.
 
-use std::collections::BTreeSet;
-
 use crate::accesses::judging::judged;
 use crate::app::Ctx;
-use crate::invitation::{offered, run_out, Offered, Offers, Spent, HOURS_TO_CLAIM};
-use crate::model::InvitationStanding;
+use crate::invitation::{
+    offered, on_record, on_record_beside, run_out, Offered, Offers, Spent, HOURS_TO_CLAIM,
+};
 use crate::ports::service::Member;
-
-/// What was found where the invitation was going.
-pub(crate) fn standing_of(already: Option<&Member>) -> InvitationStanding {
-    match already {
-        Some(member) if member.claimed => InvitationStanding::Joined,
-        // Unclaimed, but somebody has been in it: their password was taken off rather
-        // than an offer they never took up. Told apart because the message differs —
-        // nobody is being invited, and what they need to hear is that a password they
-        // had has stopped working.
-        Some(member) if member.last_seen.is_some() => InvitationStanding::Reset,
-        Some(_) => InvitationStanding::Waiting,
-        None => InvitationStanding::Made,
-    }
-}
 
 /// The account this invitation is for, where the household already holds one.
 ///
@@ -50,22 +35,12 @@ pub(crate) fn already_here<'a>(held: &'a Held, name: &str) -> Option<&'a Member>
         .find(|member| member.name.to_lowercase() == asked)
 }
 
-/// Whether offering this account again starts its window afresh.
-///
-/// It does unless an offer of this program's still stands on it: where the window has run
-/// out, where the account is one this program never offered, and where it is switched off.
-pub(crate) fn renews(held: &Held, member: &Member) -> bool {
-    !member.claimed && !held.standing.contains(&member.id)
-}
-
 /// What the media server holds right now, as this command needs to see it.
 pub(crate) struct Held {
     /// Every account it has, claimed or not; nothing where it would not say.
     pub(crate) household: Option<Vec<Member>>,
     /// The invitations among them that have run out.
     pub(crate) spent: Spent,
-    /// The accounts an offer of this program's still stands on.
-    pub(crate) standing: BTreeSet<String>,
     /// What this program had recorded offering before the household was read.
     pub(crate) offers: Offers,
 }
@@ -82,41 +57,38 @@ pub(crate) struct Held {
 /// the second — the whole of what `--dry-run` promises is that the second does not
 /// happen, and a sweep that removed accounts on the way to saying what it would do
 /// would be the flag doing the damage it exists to prevent.
-pub(crate) async fn held(ctx: &Ctx, server: &dyn crate::ports::service::Household) -> Held {
-    let offers = crate::invitation::on_record(ctx).unwrap_or_default();
+///
+/// # Errors
+///
+/// Where the record of offers cannot be read: whose account was offered is then not known.
+pub(crate) async fn held(
+    ctx: &Ctx,
+    server: &dyn crate::ports::service::Household,
+) -> Result<Held, Box<crate::error::Problem>> {
+    let offers = on_record(ctx)?;
     let Ok(household) = server.household().await else {
-        return Held {
+        return Ok(Held {
             household: None,
             spent: Spent::default(),
-            standing: BTreeSet::new(),
             offers,
-        };
+        });
     };
+    let offers = on_record_beside(ctx, &household)?;
     let judged = judged(ctx, server, household, &offers).await;
     let waiting = offered(&judged, &offers);
     // A declined invitation is kept until the operator acts on it, so the sweep goes
     // around it, as it does around the one being offered.
     let declined = super::declining::declined(ctx, &offers).await;
     let cutoff = ctx.hours_ago(HOURS_TO_CLAIM);
-    let standing = offers
-        .iter()
-        .filter(|(_, offer)| offer.offered >= cutoff)
-        .filter(|(id, _)| {
-            let on = judged.accounts.iter().find(|member| &member.id == *id);
-            on.is_some_and(|member| !member.claimed && !member.access.disabled)
-        })
-        .map(|(id, _)| id.clone())
-        .collect();
     let undeclined: Vec<_> = waiting
         .into_iter()
         .filter(|one| !declined.contains(&one.member.id))
         .collect();
-    Held {
+    Ok(Held {
         household: Some(judged.accounts),
         spent: run_out(&undeclined, cutoff),
-        standing,
         offers,
-    }
+    })
 }
 
 /// What the sweep did, account by account.

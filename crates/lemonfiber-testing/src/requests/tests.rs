@@ -1,3 +1,4 @@
+use lemonfiber_contract::capabilities::request::intake as contract;
 use lemonfiber_core::ports::http::{Method, Request};
 
 use super::{answering, intake, told, REQUESTS};
@@ -14,10 +15,11 @@ fn the_moved_plugin_is_seerrs_with_an_adapter_taking_requests_in_front_of_it() {
         installed.is_some_and(|one| one.services.iter().any(|placed| {
             placed.service == REQUESTS.adapter
                 && placed.fronts.as_deref() == Some(REQUESTS.plugin)
-                && placed
-                    .speaks
-                    .iter()
-                    .any(|spoken| spoken == "request.intake@1")
+                && lemonfiber_contract::speaks(
+                    &placed.speaks,
+                    contract::CAPABILITY,
+                    contract::MAJOR,
+                )
         }))
     );
 }

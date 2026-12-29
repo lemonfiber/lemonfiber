@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use crate::test_support::Holds as _;
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 use lemonfiber_sidecar::TokenHash;
 
@@ -88,8 +87,9 @@ fn offered(tag: &str, lapses_in: i64) -> Ctx {
         crate::invitation::Offer {
             offered: context.hours_ago(48 - lapses_in),
             lapses: context.hours_ago(-lapses_in),
-            decline: None,
             claim: None,
+            sealed: None,
+            code: false,
             unfinished: false,
         },
     )]
@@ -221,5 +221,62 @@ fn only_the_name_lemonfiber_signs_in_under_is_its_own() {
         ("admin2", false),
     ] {
         assert_eq!(is_lemonfibers_own(name), own, "{name}");
+    }
+}
+
+/// An offer that was cut off before its account held its password opens nothing, whatever is
+/// recorded of a password being chosen since.
+#[tokio::test]
+async fn an_offer_that_was_cut_off_opens_nothing() {
+    let context = offered("unfinished", 47);
+    let mut offers = on_record(&context);
+    if let Some(offer) = offers.get_mut("a7f3") {
+        offer.unfinished = true;
+    }
+    crate::app::record::keep_beside(&context, crate::invitation::RECORD, &offers);
+    let member = crate::ports::service::Member {
+        id: "a7f3".to_owned(),
+        ..crate::ports::service::Member::default()
+    };
+    let chosen = Chosen {
+        at: context.stamp(),
+        by: Way::Page,
+        finished: true,
+    };
+    assert!(crate::accesses::noted(&context, &member, &mut |access| {
+        access.chosen = Some(chosen);
+    })
+    .is_ok());
+
+    assert_eq!(stands(&context, "a7f3").await, Stands::OnlyInvited);
+    assert_eq!(on_record(&context), offers, "the offer was closed on it");
+}
+
+/// Where a service outside the stack holds the accounts, whether somebody took their invitation
+/// up is what it says of them, and nothing is asked of passwords.
+#[tokio::test]
+async fn an_account_held_elsewhere_stands_as_its_service_says() {
+    for (tag, accepted, unfinished, lapses, stood) in [
+        ("outside-in", true, false, 47, Stands::In),
+        ("outside-in-cut-off", true, true, 47, Stands::In),
+        ("outside-waiting", false, false, 47, Stands::OnlyInvited),
+        ("outside-ran-out", false, false, -1, Stands::RanOut),
+    ] {
+        let (mut context, _) = ctx_with(tag, true);
+        media::held_at(&context, "accounts.example");
+        let transport = Transport::by_path(vec![(
+            media::identity("household"),
+            media::answered(&[media::member("a7f3", "ana", accepted)]),
+        )]);
+        context = context.with_http(transport.clone());
+        let offers = serde_json::json!({"a7f3": {
+            "offered": context.hours_ago(49), "lapses": context.hours_ago(-lapses),
+            "unfinished": unfinished,
+        }});
+        let at = crate::app::targets::beside_env(&context, crate::invitation::RECORD);
+        assert!(at.is_some_and(|at| std::fs::write(at, media::on_offer(&offers)).is_ok()));
+
+        assert_eq!(stands(&context, "a7f3").await, stood, "{tag}");
+        assert!(!transport.asked_for(media::identity("passwords_changed")));
     }
 }

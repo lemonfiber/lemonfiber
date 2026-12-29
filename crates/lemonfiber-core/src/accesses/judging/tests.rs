@@ -53,11 +53,12 @@ fn offered() -> Offers {
     let offer = Offer {
         offered: at(100),
         lapses: at(200),
-        decline: None,
         claim: None,
+        sealed: None,
+        code: false,
         unfinished: false,
     };
-    [("1".to_owned(), offer)].into()
+    [("1".to_owned(), offer)].into_iter().collect()
 }
 
 const NOTHING_SINCE: PasswordsChanged = PasswordsChanged {
@@ -114,7 +115,7 @@ fn an_offer_somebody_took_up_is_theirs_unless_the_password_came_off_again() {
 /// open and nobody gave it a password since.
 #[test]
 fn an_account_nobody_was_offered_is_open_only_on_word_that_it_is() {
-    let nobody = Offers::new();
+    let nobody = Offers::default();
     let missing = OnRecord::Missing;
     let theirs = Stand::Theirs(None);
     assert_eq!(stand(&account(Some(true)), &nobody, &missing, None), theirs);
@@ -152,7 +153,7 @@ fn a_password_from_before_a_reset_is_nobodys() {
         reset: Some(at(60)),
         ..Access::default()
     });
-    let stood = stand(&account(None), &Offers::new(), &held, None);
+    let stood = stand(&account(None), &Offers::default(), &held, None);
     assert_eq!(stood, Stand::Theirs(None));
 }
 
@@ -179,6 +180,8 @@ fn a_try_of_the_doctors_is_nobodys_use_of_an_account() {
     let before = (Some(20), Some(10));
     assert_eq!(used(Some(302), Some(301), opened()), before);
     assert_eq!(used(None, Some(302), opened()), before);
+    assert_eq!(used(Some(302), None, opened()), before);
+    assert_eq!(used(Some(303), None, opened()), (Some(303), None));
     let later = tried(400, Answered::Asks, Some(302));
     assert_eq!(
         used(Some(302), Some(301), later),

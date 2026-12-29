@@ -68,11 +68,31 @@ fn checking(
     LockedOutCheck::new(Some(Locked {
         id: "decline".to_owned(),
         service: Arc::clone(service) as Arc<dyn Service>,
+        made: true,
         server: Some("jellyfin".to_owned()),
         household,
         resets: BTreeMap::new(),
         now: Instant::from_seconds(AT + after),
     }))
+}
+
+/// A service the engine holds no container of was never started here, so nothing is offered to
+/// start it again.
+#[tokio::test]
+async fn a_service_with_no_container_is_skipped_and_not_started() {
+    let service = stood(LockedOuts::default(), false, Some(true));
+    let mut check = checking(&service, None, 0);
+    if let Some(asked) = check.asked.as_mut() {
+        asked.made = false;
+    }
+
+    let found = check.run().await;
+
+    assert!(matches!(
+        found.as_slice(),
+        [one] if matches!(one.verdict, Verdict::Skipped { .. })
+    ));
+    assert!(check.repairs(&found).is_empty());
 }
 
 fn lock(account: &str, at: u64, standing: LockStanding) -> LockedOut {

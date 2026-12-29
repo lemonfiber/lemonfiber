@@ -83,6 +83,18 @@ fn a_held_account_is_left_closed_only_well_past_its_time() {
     assert_eq!(stands(&held, 1, Some(&[]), None), None);
 }
 
+/// A held account is on, so one that is off was switched off meanwhile and opens at no time.
+#[test]
+fn a_held_account_that_is_off_is_not_said_to_open_by_itself() {
+    let held = lock("ana", AT, LockStanding::Held);
+
+    assert_eq!(
+        stands(&held, 1, Some(&[account("ana", true)]), None),
+        Some(Stands::SwitchedOff)
+    );
+    assert_eq!(stands(&held, 1, None, None), Some(Stands::Held));
+}
+
 #[test]
 fn an_account_switched_off_is_said_only_while_it_is_off() {
     for (standing, said) in [
@@ -145,7 +157,7 @@ fn one_account_is_one_account_with_dashes_and_in_capitals() {
 
 /// What `lock` standing as `stands` is said as, holding each of `words`.
 fn says(lock: &LockedOut, stands: Stands, words: &[&str]) {
-    let said = Closed { lock, stands }.said();
+    let said = Closed { lock, stands }.dated();
     for word in words {
         assert!(said.contains(word), "{word}: {said}");
     }
@@ -192,10 +204,7 @@ fn each_way_an_account_is_closed_is_said_with_what_can_be_done() {
     says(
         &plain,
         Stands::SwitchedOff,
-        &[
-            "somebody switched it off",
-            "switched on at the media server",
-        ],
+        &["somebody switched it off", "stays off. lemonfiber reissue"],
     );
     says(
         &plain,
@@ -206,6 +215,28 @@ fn each_way_an_account_is_closed_is_said_with_what_can_be_done() {
             "lemonfiber reissue",
         ],
     );
+}
+
+/// The words beside the fields hold no moment, whichever way the account is closed.
+#[test]
+fn no_moment_is_in_the_words_a_surface_shows_beside_the_fields() {
+    let mut refused = lock("ana", AT, LockStanding::Held);
+    refused.refused_since = Some(AT + 60);
+    for stands in [
+        Stands::Held,
+        Stands::LeftClosed,
+        Stands::SwitchedOff,
+        Stands::NotTold(LockUntold::Late),
+        Stands::NotTold(LockUntold::Unrecorded),
+    ] {
+        let one = Closed {
+            lock: &refused,
+            stands,
+        };
+        let said = one.said();
+        assert!(!said.contains("UTC") && !said.contains("2026"), "{said}");
+        assert!(!said.contains("  ") && !said.contains(" ."), "{said}");
+    }
 }
 
 #[test]

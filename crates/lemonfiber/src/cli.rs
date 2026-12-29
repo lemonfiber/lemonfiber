@@ -11,6 +11,7 @@ mod companion;
 mod credentials;
 mod device_keys;
 mod downloads;
+mod entering;
 mod keys;
 mod live;
 mod logs;
@@ -38,7 +39,7 @@ mod wiring;
 
 pub use under::{
     AlertCommand, Collected, ConfigAction, HostingCommand, HouseholdCommand, Kept, MigrateCommand,
-    QualityCommand, QueueCommand, SubtitlesCommand, UpdateCommand, Wished, Within,
+    QualityCommand, QueueCommand, SubtitlesCommand, Taken, UpdateCommand, Wished, Within,
 };
 
 // Re-exported rather than reached for through the module they now live in: where a
@@ -50,6 +51,7 @@ pub use companion::{CompanionCommand, RawCompanion};
 pub use credentials::{Granting, RawCredentials};
 pub use device_keys::{DeviceKeyCommand, RawDeviceKey};
 pub use downloads::{DownloadsCommand, RawDownloads};
+pub use entering::{RawCode, RawInvite, RawReissue};
 pub use keys::{KeyCommand, RawKey};
 pub use live::{RawPlay, RawTune, Watching};
 pub use logs::RawLogs;

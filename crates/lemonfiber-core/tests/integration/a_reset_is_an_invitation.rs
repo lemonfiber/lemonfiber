@@ -23,7 +23,9 @@
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
+use lemonfiber_core::app::{
+    dispatch, Allowance, AskedWhere, Command, Ctx, Inviting, Outcome, Reissuing,
+};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{Invitation, InvitationStanding, Linked};
@@ -81,7 +83,7 @@ fn wrote_down(env: &std::path::Path, offers: &[(&str, Instant)]) {
         .collect();
     let _ = std::fs::write(
         env.with_file_name("invitations.json"),
-        serde_json::Value::Object(record).to_string(),
+        media::on_offer(&serde_json::Value::Object(record)),
     );
 }
 
@@ -91,7 +93,7 @@ fn a_server_holding(members: Answer, since: &[Invited], made: &Member, reset: An
     let mut routes = vec![
         ("/auth/jellyfin", vec![Answer::reply(200, "{}")]),
         (media::identity("household"), vec![members]),
-        (media::identity("unclaim"), vec![reset]),
+        (media::identity("reset"), vec![reset]),
     ];
     routes.extend(media::household(&[], made, since));
     Fake::by_path_in_turn(routes)
@@ -110,9 +112,9 @@ fn answering() -> Arc<Fake> {
 /// A context over the shipped stack, with the media server moved into its plugin and up,
 /// and a password recorded.
 fn context(env: &std::path::Path, http: Arc<Fake>, rehearsing: bool) -> Ctx {
-    let ctx = media::keyed_in(
+    let ctx = media::inviting_in(
         lemonfiber_testing::a_context()
-            .engine(Arc::new(media::running()))
+            .engine(Arc::new(media::running_to_invite()))
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
                 household_host: Some("192.168.1.20".to_owned()),
@@ -141,7 +143,7 @@ struct Ran {
 impl Ran {
     /// Whether a reset was actually asked for.
     fn reset_somebody(&self) -> bool {
-        !media::asked(&self.sent, "unclaim").is_empty()
+        !media::asked(&self.sent, "reset").is_empty()
     }
 }
 
@@ -151,9 +153,7 @@ async fn reissuing(scratch: &str, name: &str, http: Arc<Fake>, rehearsing: bool)
     let ctx = context(&env, http.clone(), rehearsing);
 
     let said = dispatch(
-        Command::Reissue {
-            name: name.to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal(name.to_owned())),
         &ctx,
     )
     .await;
@@ -247,13 +247,108 @@ async fn a_rehearsal_resets_nothing() {
 /// for a reason that read as unrelated.
 #[tokio::test]
 async fn the_account_it_signs_in_as_is_refused() {
-    let ran = reissuing("owner", "owner", answering(), false).await;
+    let ran = reissuing("owner", "Admin", answering(), false).await;
 
     assert_eq!(ran.refusal, Some("REISSUE-3".to_owned()));
     assert!(
         !ran.reset_somebody(),
         "the administrator's password was reset anyway"
     );
+}
+
+/// Another administrator is given a random password, shown in the answer and nowhere else,
+/// and the right a server takes away meanwhile is written down until it is given back.
+#[tokio::test]
+async fn another_administrator_is_shown_a_new_password_once() {
+    let env = recorded_admin("another-administrator");
+    let http = answering();
+    let ctx = context(&env, http.clone(), false);
+
+    let said = dispatch(
+        Command::Reissue(Reissuing::at_the_terminal("owner".to_owned())),
+        &ctx,
+    )
+    .await;
+    let kept = std::fs::read_dir(env.parent().unwrap_or(std::path::Path::new("/")))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|one| std::fs::read_to_string(one.path()).ok())
+        .collect::<String>();
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+
+    let Ok(Outcome::AdministratorReset(report)) = said else {
+        unreachable!("another administrator's reset answers with their password")
+    };
+    let password = report
+        .password
+        .as_ref()
+        .map(|one| one.as_str().to_owned())
+        .unwrap_or_default();
+    assert_eq!((password.len(), report.restored), (64, false));
+    assert_eq!(
+        media::asked(&http.requests(), "reset"),
+        [serde_json::json!({ "id": "1", "password": password, "owed": true })]
+    );
+    assert!(!kept.contains(&password), "the password was written down");
+    assert!(!kept.contains("owed"), "the right is still owed: {kept}");
+}
+
+/// Asked for anywhere but at the command line, another administrator's reset is refused
+/// before anything changes.
+#[tokio::test]
+async fn another_administrator_is_reset_at_the_command_line_alone() {
+    let env = recorded_admin("administrator-elsewhere");
+    let http = answering();
+    let ctx = context(&env, http.clone(), false);
+
+    let said = dispatch(
+        Command::Reissue(Reissuing {
+            asked: AskedWhere::Surface,
+            ..Reissuing::at_the_terminal("owner".to_owned())
+        }),
+        &ctx,
+    )
+    .await;
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+
+    let refused = said.err();
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code.as_str()),
+        Some("REISSUE-5")
+    );
+    assert!(refused.is_some_and(|problem| problem
+        .remedies
+        .iter()
+        .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber reissue owner"))));
+    assert!(media::asked(&http.requests(), "reset").is_empty());
+}
+
+/// A reset that was cut off left the right owing. The same command finishes it, whatever the
+/// server says the account is, and says that they are an administrator again.
+#[tokio::test]
+async fn a_right_left_owing_is_given_back_by_the_same_command() {
+    let env = recorded_admin("administrator-owed");
+    let _ = std::fs::write(
+        env.with_file_name("accesses.json"),
+        r#"{"accounts":{"9":{"name":"Ana","owed":1767225600}}}"#,
+    );
+    let http = answering();
+    let ctx = context(&env, http.clone(), false);
+
+    let said = dispatch(
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
+        &ctx,
+    )
+    .await;
+    let kept = std::fs::read_to_string(env.with_file_name("accesses.json")).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+
+    assert!(
+        matches!(said, Ok(Outcome::AdministratorReset(ref report)) if report.restored),
+        "{said:?}"
+    );
+    assert!(!kept.contains("owed"), "{kept}");
 }
 
 /// Nobody by that name is said as such, and nothing is sent.
@@ -345,6 +440,7 @@ async fn a_reset_stands_for_its_own_window_and_not_the_account_s_age() {
             name: "cy".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -356,7 +452,7 @@ async fn a_reset_stands_for_its_own_window_and_not_the_account_s_age() {
         _ => Vec::new(),
     };
     let sent = http.requests();
-    let touched: Vec<String> = ["withdraw", "suspend", "unclaim", "claimable", "allow"]
+    let touched: Vec<String> = ["withdraw", "suspend", "reset", "claimable", "allow"]
         .iter()
         .flat_map(|operation| media::asked_about(&sent, operation))
         .filter(|id| id == "9")
@@ -409,6 +505,7 @@ async fn offering_an_account_to_somebody_reset_says_their_password_went() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -428,4 +525,51 @@ async fn offering_an_account_to_somebody_reset_says_their_password_went() {
         media::asked(&http.requests(), "withdraw").is_empty(),
         "the offer withdrew the account it was describing"
     );
+}
+
+/// A media server that goes quiet during a reset leaves the account on record as offered and
+/// unfinished, and the same command finishes it with another password and another link.
+#[tokio::test]
+async fn a_reset_that_was_cut_off_is_finished_by_the_same_command() {
+    let env = recorded_admin("reset-cut-off");
+    let mut routes = vec![(
+        media::identity("reset"),
+        vec![Answer::Silent, media::taken()],
+    )];
+    routes.extend(media::household(&household(), &owner(), &[]));
+    let http = Fake::by_path_in_turn(routes);
+    let ctx = context(&env, http.clone(), false);
+    let kept = || {
+        let record = std::fs::read_to_string(env.with_file_name("invitations.json"));
+        record
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .and_then(|record| record.pointer("/offers/9").cloned())
+            .unwrap_or_default()
+    };
+    let resetting = || {
+        dispatch(
+            Command::Reissue(Reissuing::at_the_terminal("Ana".to_owned())),
+            &ctx,
+        )
+    };
+
+    let cut = resetting().await;
+    let left = kept();
+    let finished = resetting().await;
+    let after = kept();
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+
+    assert_eq!(
+        cut.err().map(|problem| problem.code.as_str().to_owned()),
+        Some("REISSUE-4".to_owned())
+    );
+    assert_eq!(left.get("unfinished"), Some(&serde_json::Value::Bool(true)));
+    assert!(left.get("claim").is_none() && left.get("sealed").is_none());
+    assert!(finished.is_ok(), "{finished:?}");
+    assert!(after.get("unfinished").is_none());
+    assert!(after.get("claim").is_some() && after.get("sealed").is_some());
+    let passwords = media::asked(&http.requests(), "reset");
+    assert_eq!(passwords.len(), 2);
+    assert_ne!(passwords.first(), passwords.last());
 }

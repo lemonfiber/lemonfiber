@@ -39,6 +39,7 @@ fn moved(taken: bool) -> Moved {
         from: None,
         taken,
         why: None,
+        unsettled: Vec::new(),
     }
 }
 

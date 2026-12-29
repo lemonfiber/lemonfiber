@@ -41,6 +41,7 @@ pub(super) fn bundled(service: &Service, services: &[Service], project: Option<&
         rehearsal: None,
         upstream: BTreeMap::new(),
         accounts: None,
+        accounts_at: None,
         native: None,
         replaces: None,
         via: service
@@ -112,6 +113,7 @@ pub(super) fn brought(
             .map(|rehearsal| rehearsal.service.clone()),
         upstream: placed.upstream_held(plugin),
         accounts: project.and_then(|project| Accounts::of(one, placed, project)),
+        accounts_at: placed.fields.accounts_at.clone(),
         native: placed.native.clone(),
         replaces: placed
             .replaces

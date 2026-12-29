@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Inviting, Outcome, Whom};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Inviting, Outcome, Reissuing, Whom};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{HouseholdReport, Invitation, InvitationStanding, MemberStanding};
@@ -62,7 +62,7 @@ fn offered_in_january(ids: &[&str]) -> String {
             ((*id).to_owned(), offer)
         })
         .collect();
-    serde_json::Value::Object(offers).to_string()
+    media::on_offer(&serde_json::Value::Object(offers))
 }
 
 /// What one run answered, and everything it sent.
@@ -143,9 +143,9 @@ async fn remembering(
         &[],
     ));
     let http = Fake::by_path_in_turn(routes);
-    let ctx = media::keyed_in(
+    let ctx = media::inviting_in(
         lemonfiber_testing::a_context()
-            .engine(Arc::new(media::running()))
+            .engine(Arc::new(media::running_to_invite()))
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
                 household_host: Some("192.168.1.20".to_owned()),
@@ -182,6 +182,7 @@ fn inviting(name: &str) -> Command {
         name: name.to_owned(),
         allowance: Allowance::default(),
         confirm: true,
+        with_code: false,
     })
 }
 
@@ -192,7 +193,13 @@ fn inviting(name: &str) -> Command {
 #[tokio::test]
 async fn nothing_takes_back_an_account_lemonfiber_never_offered() {
     let elsewhere = offered_in_january(&["12"]);
-    for record in [None, Some("{}"), Some("not a record"), Some(&*elsewhere)] {
+    let nobody = offered_in_january(&[]);
+    for record in [
+        None,
+        Some(&*nobody),
+        Some("not a record"),
+        Some(&*elsewhere),
+    ] {
         for command in [
             everybody(),
             Command::Household {
@@ -395,18 +402,20 @@ async fn a_silent_media_server_forgets_nobody_elses_invitation() {
     let record = offered_in_january(&["7"]);
     let mut den = household();
     den.push(media::member("12", "fay", true));
-    let reissuing = Command::Reissue {
-        name: "fay".to_owned(),
-    };
+    let reissuing = Command::Reissue(Reissuing::at_the_terminal("fay".to_owned()));
     for (command, household, recorded) in [
-        (inviting("dee"), media::answered(&den), r#""4""#),
-        (inviting("dee"), media::refusing(), r#""4""#),
-        (reissuing, media::answered(&den), r#""12""#),
+        (inviting("dee"), vec![media::answered(&den)], r#""4""#),
+        (
+            inviting("dee"),
+            vec![media::refusing(), media::answered(&den)],
+            r#""4""#,
+        ),
+        (reissuing, vec![media::answered(&den)], r#""12""#),
     ] {
         let ran = remembering(
             "silent",
             command,
-            vec![household],
+            household,
             vec![media::refusing()],
             Some(&record),
         )
@@ -429,7 +438,7 @@ async fn an_account_off_the_record_is_named_where_nothing_is_remembered() {
         everybody(),
         vec![media::answered(&household())],
         vec![media::refusing()],
-        Some("{}"),
+        Some(&offered_in_january(&[])),
     )
     .await;
 

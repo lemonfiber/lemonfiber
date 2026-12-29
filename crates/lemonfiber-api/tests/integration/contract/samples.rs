@@ -26,13 +26,13 @@ use lemonfiber_core::scheduled::kept::ScheduledRun;
 use lemonfiber_words::glossary::Vocabulary;
 
 use built::{
-    a_credential_inventory, a_front_door, a_reckoning, a_removal, a_repair, a_settings_report,
-    a_setup_part_way, a_shared_line, a_stack, a_substitution, a_walk, a_word, an_update, manifest,
-    plan, what_is_wired, what_leaves, where_this_copy_stands,
+    a_credential_inventory, a_front_door, a_reckoning, a_removal, a_repair, a_run_going,
+    a_settings_report, a_setup_part_way, a_shared_line, a_stack, a_substitution, a_walk, a_word,
+    an_update, manifest, plan, what_is_wired, what_leaves, where_this_copy_stands,
 };
 use configured::the_configuration;
 use installed::what_is_installed;
-use invited::an_invitation;
+use invited::{an_administrator_reset, an_invitation};
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
@@ -105,6 +105,7 @@ fn running() -> Vec<Outcome> {
             passing: None,
             unwatched: None,
             left_over: Vec::new(),
+            still_going: vec![a_run_going()],
             fencing: None,
             unfenced: Vec::new(),
             outside_fence: Vec::new(),
@@ -113,6 +114,7 @@ fn running() -> Vec<Outcome> {
             rendering: None,
             unrendered: Vec::new(),
             guards: Vec::new(),
+            unsettled: built::what_did_not_follow(),
             forwarded: None,
             first: lemonfiber_core::model::FirstStart::default(),
         }),
@@ -155,7 +157,7 @@ fn running() -> Vec<Outcome> {
         // Every optional half filled, so the shape is compared whole: a version to
         // move to, one asked for, a command, a probe that answered, and the
         // sentence a downgrade is owed.
-        Outcome::Update(an_update()),
+        Outcome::from(an_update()),
         Outcome::SelfUpdate(where_this_copy_stands()),
         Outcome::Uninstall(a_removal()),
     ]
@@ -286,6 +288,7 @@ fn serving() -> Vec<Outcome> {
         Outcome::Copying(a_copy()),
         Outcome::Queue(healing::a_queue()),
         Outcome::Invitation(an_invitation()),
+        Outcome::AdministratorReset(an_administrator_reset()),
         Outcome::Handoff(lemonfiber_core::model::Handoff {
             name: "ana".to_owned(),
             state: lemonfiber_core::model::HandoffState::Connected,
@@ -732,6 +735,7 @@ fn a_boot() -> lemonfiber_core::model::BootReport {
             now: Some(51_999),
             pushed: false,
         }),
+        unsettled: built::what_did_not_follow(),
         said: Some("the stack came back and its tunnel did not: vpn.tunnel".to_owned()),
     };
     BootReport {

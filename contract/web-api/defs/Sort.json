@@ -21,6 +21,11 @@
       "description": "A directory or file on this machine.",
       "type": "string",
       "const": "path"
+    },
+    {
+      "description": "A job this machine keeps running for lemonfiber.",
+      "type": "string",
+      "const": "job"
     }
   ]
 }

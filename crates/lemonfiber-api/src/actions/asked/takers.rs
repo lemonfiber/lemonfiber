@@ -150,6 +150,7 @@ pub const TAKES_AGREEMENT: &[&str] = &[
     "uninstall",
     "quality-set",
     "quality-upgrade",
+    "reissue",
     "repair",
     "restore",
     "support",
@@ -458,6 +459,14 @@ pub const TAKES_CAPABILITY: &[&str] = &["wiring-fill"];
 /// account made open and narrowed afterwards is open for as long as it takes anybody to
 /// remember.
 pub const TAKES_ALLOWANCE: &[&str] = &["invite"];
+
+/// The actions whose command may give a one-time code beside the personal link: the two that
+/// give somebody a new way in.
+pub const TAKES_WITH_CODE: &[&str] = &["invite", "reissue"];
+
+/// The action whose command may be told that a device is lost, which signs everybody out of
+/// the request service too.
+pub const TAKES_LOST: &[&str] = &["reissue"];
 
 /// The action whose command carries the one thing it was told to add.
 ///

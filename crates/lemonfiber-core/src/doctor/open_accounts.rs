@@ -95,10 +95,13 @@ fn named(ctx: &Ctx, judged: &Judged, offers: &Offers) -> Vec<(String, Verdict)> 
     let mut unsure = Vec::new();
     for account in judged.accounts.iter().filter(|one| !one.access.disabled) {
         let entry = way_in(account, judged, offers.get(&account.id), now);
-        let said = entry.way_said.unwrap_or_default();
+        let tried = entry
+            .tried_at
+            .map_or_else(String::new, |at| format!(", tried at {}", at.said()));
+        let said = format!("{}{tried}", entry.way_said.unwrap_or_default());
         match entry.way_in {
             Some(WayIn::Open) => {
-                let check = format!("{CHECK}.{}", account.id);
+                let check = format!("services.open-accounts.{}", account.id);
                 found.push((check, Verdict::Warn(open(account, &said))));
             }
             Some(WayIn::NotKnown) => unsure.push(format!("{}: {said}", account.name)),
@@ -124,7 +127,7 @@ fn open(account: &Member, said: &str) -> Problem {
         Remedy::new(format!("Set a password for {name} at the media server"))
     } else {
         Remedy::new("Give its person a way to choose a password, which closes it at once")
-            .with_detail(format!("lemonfiber reissue {name}"))
+            .with_detail(crate::shell::reissue(name))
     };
     let means = if account.access.administrator {
         "It administers the media server, so whoever signs in with it can change everything there."

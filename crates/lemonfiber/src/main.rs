@@ -13,7 +13,9 @@ use lemonfiber::cli::{
     Request,
 };
 use lemonfiber_core::app::restore::{Consent, Kept};
-use lemonfiber_core::app::{dispatch, Command, Ctx, InstallsAgreed, Restoring, SetupAction};
+use lemonfiber_core::app::{
+    dispatch, Command, Ctx, InstallsAgreed, Outcome, Restoring, SetupAction,
+};
 
 mod acting;
 mod authoring;
@@ -49,7 +51,7 @@ use render::walkthrough::{Narrating as WalkNarrating, Quiet};
 use setup::{greeting, setting_up};
 use translate::{
     bundling, configuration, diagnosing, hosting, household, invitation, letting, quality,
-    removing, restarting, traced, wiring,
+    reissued, removing, restarting, traced, wiring,
 };
 
 /// Logs as a screen, or logs as a stream.
@@ -342,8 +344,8 @@ async fn main() -> ExitCode {
         Request::Credentials(asked) => translate::credentials(asked),
         Request::Stored => Command::Stored,
         Request::Clients => Command::Clients,
-        Request::Invite { name, allowance } => invitation(name, allowance),
-        Request::Reissue { name } => Command::Reissue { name },
+        Request::Invite(asked) => invitation(asked),
+        Request::Reissue(asked) => reissued(asked),
         Request::Remove { name, offer } => taking_out(name, offer),
         Request::Forget { confirm } => Command::Forget { confirm },
         Request::Uninstall(asked) => removing(asked),
@@ -513,6 +515,11 @@ async fn answered(command: Command, ctx: &Ctx, json: bool) -> ExitCode {
                 engine::name_interrupted(ctx, &outcome).await;
             }
             render(&outcome, json);
+            if let Outcome::Credentials(inventory) = &outcome {
+                if let Some(why) = exit::unshown(inventory) {
+                    say::complained(&why);
+                }
+            }
             settled(&outcome)
         }
         Err(problem) => complain(&problem),

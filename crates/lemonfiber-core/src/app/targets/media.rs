@@ -18,6 +18,7 @@ use lemonfiber_contract::capabilities::request::{gate, intake};
 use lemonfiber_manifest::Manifest;
 
 use crate::app::Ctx;
+use crate::ports::filesystem::Readable;
 use crate::ports::service::Protocol;
 use crate::wiring::{Address, Filler, Fillers};
 
@@ -239,7 +240,7 @@ impl MediaServer {
     pub(crate) fn record_password(&self, ctx: &Ctx, password: &str) -> Result<(), String> {
         record_secret(ctx, &self.setting, password, crate::seed::OPERATION)
             .map_err(|failure| failure.to_string())?;
-        self.hand_upstream(password)
+        self.hand_upstream(ctx, password)
     }
 
     /// The administrator's credential written where the server's adapter reads its
@@ -248,7 +249,7 @@ impl MediaServer {
     /// # Errors
     ///
     /// Why the adapter's configuration would not take it, in words.
-    pub(crate) fn hand_upstream(&self, password: &str) -> Result<(), String> {
+    pub(crate) fn hand_upstream(&self, ctx: &Ctx, password: &str) -> Result<(), String> {
         let configuration = self.filler.confined_to.as_deref().ok_or_else(|| {
             format!(
                 "{} has no configuration on this machine to hold its upstream's credential",
@@ -259,8 +260,15 @@ impl MediaServer {
             UPSTREAM_USERNAME: crate::config::MEDIA_SERVER_ADMIN_USER,
             UPSTREAM_PASSWORD: password,
         });
-        crate::config::store::write(&configuration.join(UPSTREAM_FILE), &credential.to_string())
-            .map_err(|failure| failure.to_string())
+        ctx.seams
+            .confined
+            .replaced(
+                &configuration.join(UPSTREAM_FILE),
+                configuration,
+                credential.to_string().as_bytes(),
+                Readable::Private,
+            )
+            .map_err(|fault| fault.message)
     }
 
     /// The server over `identity.source`, as its first run is driven and its household is
@@ -321,6 +329,23 @@ fn upstream_pairing(fillers: &Fillers, filler: &Filler) -> Option<Pairing> {
 #[must_use]
 pub(crate) fn hosted(ctx: &Ctx, manifest: &Manifest) -> Option<MediaServer> {
     MediaServer::of(&fillers_here(ctx, manifest))
+}
+
+/// The host outside the stack that holds the household's accounts, where the media server's
+/// plugin names one: nobody's password is set or read here then, and an invitation is a share
+/// with the account somebody has there.
+#[must_use]
+pub(crate) fn accounts_at(ctx: &Ctx, manifest: &Manifest) -> Option<String> {
+    let fillers = fillers_here(ctx, manifest);
+    let (filler, _) = fillers.filling(IDENTITY)?;
+    filler.accounts_at.clone()
+}
+
+/// [`accounts_at`] of the stack written to disk.
+#[must_use]
+pub(crate) fn accounts_outside(ctx: &Ctx) -> Option<String> {
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
+    accounts_at(ctx, &manifest)
 }
 
 /// The stack's services and every installed plugin's, with the stack written where the

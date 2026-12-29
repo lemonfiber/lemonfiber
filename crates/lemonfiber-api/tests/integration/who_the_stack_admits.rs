@@ -139,7 +139,9 @@ fn offered_until(ctx: &Ctx, lapses: &str) {
     let Some(env) = ctx.settings.env_file.as_deref() else {
         unreachable!("a stack built here has an env file")
     };
-    let record = format!(r#"{{"a7f3":{{"offered":"2019-12-30T00:00:00Z","lapses":"{lapses}"}}}}"#);
+    let record = format!(
+        r#"{{"format":2,"offers":{{"a7f3":{{"offered":"2019-12-30T00:00:00Z","lapses":"{lapses}"}}}}}}"#
+    );
     let Ok(()) = fs::write(env.with_file_name("invitations.json"), record) else {
         unreachable!("a scratch directory can be written")
     };

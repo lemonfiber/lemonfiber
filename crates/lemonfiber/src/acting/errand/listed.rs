@@ -42,7 +42,7 @@ static AFTER: &[Errand] = &[
     },
     Errand {
         name: "an invitation",
-        about: "make somebody in the house an account they claim by setting a password",
+        about: "make somebody in the house an account, with a link where they choose a password",
         action: "invite",
         asks: "Invite",
         needs: Needs::Invitation("Who it is for, as they will sign in"),
@@ -52,15 +52,14 @@ static AFTER: &[Errand] = &[
         going: Going::Agreed,
     },
     Errand {
-        name: "a password somebody can set again",
-        about: "put their account back to having none, so they choose the next one",
+        name: "a new password for somebody",
+        about: "end the one they have, and give you a link where they choose the next one",
         action: "reissue",
-        asks: "Let a new password be set for",
+        asks: "Have a new password chosen by",
         needs: Needs::Named("Whose account, as they appear in the household"),
         accepts: None,
-        // Once rather than agreed: nothing is destroyed and nothing is listed first.
-        // What ends is a password nobody here knows, and the account is claimable the
-        // moment this returns.
+        // Once rather than agreed: only a reset for a lost device is agreed to, and this
+        // screen asks for none.
         going: Going::Once,
     },
     Errand {

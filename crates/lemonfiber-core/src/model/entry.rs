@@ -40,6 +40,24 @@ pub struct ResetSignedOut {
     pub said: String,
 }
 
+impl ResetSignedOut {
+    /// The command that ends what a device of `name`'s that is lost is still signed in to,
+    /// where this place names one: to say what that comes to, or where `rehearsed` said it, to
+    /// go ahead.
+    #[must_use]
+    pub fn for_a_lost_device(&self, name: &str, rehearsed: bool) -> Option<String> {
+        if self.place != SignedOutOf::RequestService {
+            return None;
+        }
+        match self.how {
+            SignedOutHow::StillSignedIn | SignedOutHow::NotKnown => {
+                Some(crate::shell::reissue_lost(name, false))
+            }
+            SignedOutHow::SignedOut => rehearsed.then(|| crate::shell::reissue_lost(name, true)),
+        }
+    }
+}
+
 /// What an invitation hands out for its person to get in with, beside the address they sign
 /// in at afterwards.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -60,6 +78,10 @@ pub struct InvitationEntry {
     pub encrypted: Option<bool>,
     /// After a reset, where the person was signed out and where not. Empty otherwise.
     pub signed_out: Vec<ResetSignedOut>,
+    /// The host outside the stack that holds the household's accounts, where one does: they
+    /// accept with the account they have there and choose no password here, so there is no link
+    /// and no code. Absent where the stack's own media server holds them.
+    pub own_account: Option<String>,
 }
 
 impl std::fmt::Debug for InvitationEntry {
@@ -70,6 +92,7 @@ impl std::fmt::Debug for InvitationEntry {
             .field("with_code", &self.with_code)
             .field("encrypted", &self.encrypted)
             .field("signed_out", &self.signed_out)
+            .field("own_account", &self.own_account)
             .finish_non_exhaustive()
     }
 }
@@ -132,7 +155,7 @@ pub struct MemberLocked {
     pub until: Instant,
     /// How the lock stands.
     pub standing: LockedHow,
-    /// The same in words every surface can show.
+    /// The same in words every surface can show, holding no moment.
     pub said: String,
 }
 
@@ -141,7 +164,7 @@ pub struct MemberLocked {
 pub struct MemberEntry {
     /// How they get in. Absent in a member's own reading.
     pub way_in: Option<WayIn>,
-    /// The same in words every surface can show.
+    /// The same in words every surface can show, holding no moment: each is in its own field.
     pub way_said: Option<String>,
     /// When and where they chose their password, where that is recorded.
     pub chosen: Option<PasswordChosen>,
@@ -151,6 +174,8 @@ pub struct MemberEntry {
     pub invited_at: Option<Instant>,
     /// Until when their link is good, or was.
     pub link_until: Option<Instant>,
+    /// When the doctor last tried the account, where what is said rests on that try.
+    pub tried_at: Option<Instant>,
     /// The lock on their account, where it is locked or was left off.
     pub locked: Option<MemberLocked>,
 }

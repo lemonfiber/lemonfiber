@@ -36,7 +36,7 @@ use lemonfiber::cli::{
     AlertCommand, Asked, CompanionCommand, ConfigAction, DeviceKeyCommand, DownloadsCommand,
     HostingCommand, Kept, KeyCommand, MigrateCommand, PushEndpointCommand, QualityCommand,
     QueueCommand, RawBandwidth, RawCompanion, RawDeviceKey, RawDownloads, RawKey, RawPushEndpoint,
-    RawRemoval, RawRemoving, RawRestart, SubtitlesCommand, UpdateCommand, WiringCommand,
+    RawRemoval, RawRemoving, RawRestart, SubtitlesCommand, Taken, UpdateCommand, WiringCommand,
 };
 use lemonfiber_core::app::authoring::Document;
 use lemonfiber_core::app::Restarting;
@@ -53,7 +53,7 @@ pub(crate) use beside::beside;
 pub(crate) use credentials::credentials;
 pub(crate) use extending::plugin;
 pub(crate) use notifying::notifying;
-pub(crate) use people::{held, household, invitation, watching};
+pub(crate) use people::{held, household, invitation, reissued, watching};
 pub(crate) use settling::settings;
 
 /// What a support bundle was asked to hold, and where it goes.
@@ -110,7 +110,10 @@ pub(crate) fn hosting(action: Option<HostingCommand>) -> Command {
             what: kept(what),
             forms,
         },
-        Some(HostingCommand::Remove { what }) => Keeping::Remove { what: kept(what) },
+        Some(HostingCommand::Remove { what }) => match what {
+            Taken::Kept(what) => Keeping::Remove { what: kept(what) },
+            Taken::Run(service) => Keeping::RemoveRun { service },
+        },
     })
 }
 

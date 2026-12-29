@@ -9,6 +9,7 @@ use crate::instant::Instant;
 use crate::ports::service::{
     Declining, Failure, LockStanding, LockUntold, LockedOut, LockedOuts, Member,
 };
+use crate::shell::reissue;
 
 /// How long after a lock's end the service may take to let the account in again, in seconds.
 const SETTLING: u64 = 60;
@@ -89,6 +90,7 @@ impl Against<'_> {
         let off = self.may_be(lock, |account| account.access.disabled);
         match lock.standing {
             LockStanding::Lifted => None,
+            LockStanding::Held if off && self.accounts.is_some() => Some(Stands::SwitchedOff),
             LockStanding::Held if self.now.seconds() <= lock.until.saturating_add(SETTLING) => {
                 there.then_some(Stands::Held)
             }
@@ -149,65 +151,88 @@ fn newest(locks: &[LockedOut]) -> Vec<&LockedOut> {
 }
 
 impl Closed<'_> {
-    /// How it stands, in words for the operator.
+    /// How it stands, in words for the operator that hold no moment.
     pub(crate) fn said(&self) -> String {
+        self.worded(&Moments::default())
+    }
+
+    /// The same with each moment in it, for a surface that has no field to show one from.
+    pub(crate) fn dated(&self) -> String {
+        let when = |word: &str, at: u64| format!(" {word} {}", Instant::from_seconds(at).said());
+        self.worded(&Moments {
+            at: when("at", self.lock.at),
+            until: Some(when("until", self.lock.until)),
+            due: when("at", self.lock.until),
+            about: when("since about", self.lock.at),
+            refused: self.lock.refused_since.map(|at| when("since", at)),
+        })
+    }
+
+    /// How it stands, with `when` put in where each moment belongs.
+    fn worded(&self, when: &Moments) -> String {
         let name = named(self.lock);
-        let at = Instant::from_seconds(self.lock.at).said();
-        let until = Instant::from_seconds(self.lock.until).said();
         let command = reissue(name);
         match self.stands {
             Stands::Held => format!(
-                "{name}'s account was locked at {at} after wrong passwords, and nobody can sign \
-                 in with it until {until}. Devices that were signed in go on. {command} gives a \
-                 new way in at once"
+                "{name}'s account was locked{} after wrong passwords, and nobody can sign in \
+                 with it{}. Devices that were signed in go on. {command} gives a new way in at \
+                 once",
+                when.at,
+                when.until
+                    .as_deref()
+                    .unwrap_or(" until it is let in again by itself")
             ),
-            Stands::LeftClosed => format!(
-                "{name}'s account was locked at {at} after wrong passwords and should have been \
-                 let in again at {until}, but is still closed{}. {command} gives a new way in",
-                refused(self.lock)
-            ),
+            Stands::LeftClosed => {
+                let refused = self.lock.refused_since.map_or_else(String::new, |_| {
+                    format!(
+                        ", as the media server has refused to let it be opened{}",
+                        when.refused.as_deref().unwrap_or_default()
+                    )
+                });
+                format!(
+                    "{name}'s account was locked{} after wrong passwords and should have been let \
+                     in again{}, but is still closed{refused}. {command} gives a new way in",
+                    when.at, when.due
+                )
+            }
             Stands::SwitchedOff => format!(
-                "{name}'s account was locked at {at} after wrong passwords, and somebody \
-                 switched it off meanwhile, so it stays off until it is switched on at the media \
-                 server"
+                "{name}'s account was locked{} after wrong passwords, and somebody switched it \
+                 off meanwhile, so it stays off. {command} gives a new way in",
+                when.at
             ),
             Stands::NotTold(LockUntold::Unrecorded) => format!(
                 "no password opens {name}'s account, and nothing records why. {command} gives a \
                  new way in"
             ),
             Stands::NotTold(why) => format!(
-                "{name}'s account is off since about {at}. lemonfiber could not tell whether the \
-                 media server or somebody switched it off, because {}, so it stays off. \
-                 Switching it on at the media server lets the person in",
+                "{name}'s account is off{}. lemonfiber could not tell whether the media server or \
+                 somebody switched it off, because {}, so it stays off. Switching it on at the \
+                 media server lets the person in",
+                when.about,
                 untold(why)
             ),
         }
     }
 }
 
-/// Since when the media server refuses to let the account `lock` is on be opened, as the end
-/// of a sentence, where it does.
-fn refused(lock: &LockedOut) -> String {
-    lock.refused_since.map_or_else(String::new, |since| {
-        format!(
-            ", as the media server has refused to let it be opened since {}",
-            Instant::from_seconds(since).said()
-        )
-    })
+/// The moments a lock is said with, each as it stands in its sentence and empty where none is.
+#[derive(Default)]
+struct Moments {
+    /// When it was locked.
+    at: String,
+    /// Until when it holds.
+    until: Option<String>,
+    /// When it was to be let in again.
+    due: String,
+    /// Since about when it is off.
+    about: String,
+    /// Since when the media server refuses to let it be opened.
+    refused: Option<String>,
 }
 
 /// Whom the account `lock` is on is named as: by its id where the media server gave no name.
 pub(crate) fn named(lock: &LockedOut) -> &str {
     lock.name.as_deref().unwrap_or(&lock.account)
-}
-
-/// The command that gives `name` a new way in, to be copied into a shell.
-pub(crate) fn reissue(name: &str) -> String {
-    let plain = !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_alphanumeric());
-    if plain {
-        return format!("lemonfiber reissue {name}");
-    }
-    format!("lemonfiber reissue {}", crate::shell::posix(name))
 }
 
 /// Why it could not be told who closed an account, as the end of a sentence.

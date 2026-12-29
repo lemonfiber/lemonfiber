@@ -1,49 +1,64 @@
-//! Offering somebody an account, taking back the ones nobody took up, and putting one
-//! back to being claimable.
+//! Offering somebody an account, taking back the ones nobody took up, and giving somebody a
+//! new way in to theirs.
 //!
 //! All three are the same errand seen from different sides, which is why they are one
-//! file: an invitation is an account with **no password on it**, so making one, sweeping
-//! one away and returning one to that state are three ways of moving the same line. Both
-//! commands here end in an [`Invitation`] for the operator to pass on, and both read
-//! where to send it through [`reaching`] — an address derived twice is an address the two
-//! can disagree about.
+//! file: an invitation is an account that holds **a password nobody was told**, and a personal
+//! link where its person chooses their own. Both commands here end in an [`Invitation`] for
+//! the operator to pass on, and both read where to send it through [`reaching`] — an address
+//! derived twice is an address the two can disagree about.
 //!
-//! What the operator sends is an address the stack already serves. There is no page
-//! of lemonfiber's for anybody to open: it runs nothing between commands, so a link
-//! only it could answer would stop working the moment the operator closed the
-//! terminal — which is exactly when somebody reads the message they were sent.
+//! The link opens a page a service of the stack serves, whether or not a lemonfiber process
+//! runs: something only a command could answer would stop working the moment the operator
+//! closed the terminal, which is exactly when somebody reads the message they were sent. **No
+//! page, no invitation**: that service is also what takes the app's claim and ends a one-time
+//! code, so without it whoever was invited could not get in.
 //!
-//! **Expiry happens here rather than on a clock**, for the same reason. Nothing runs
-//! in the background to sweep at the moment an invitation runs out, so the sweep is
-//! done when the operator next offers one. An invitation therefore stands past its
-//! window on a quiet stack, until the next offer is made.
-//!
-//! **Every offer is written down before it is handed back**, with when it runs out.
-//! What is written down is the whole of what the sweep takes back: an account with no
-//! password that it does not name was never an invitation — see [`crate::invitation`].
+//! **Every offer is written down before its account is touched**, with when it runs out. What
+//! is written down is the whole of what a sweep takes back: an account it does not name was
+//! never an invitation — see [`crate::invitation`].
 
 mod allowing;
 pub(crate) mod declining;
+mod handing;
 pub(crate) mod joining;
+mod linking;
+mod making;
 mod offering;
 mod refusals;
 mod reissuing;
+mod renewing;
+mod sharing;
 pub(crate) mod standing;
 
 pub(crate) use reissuing::reissue;
 
 use lemonfiber_contract::capabilities::identity::source;
 
+use crate::app::members::{stands, Stands};
 use crate::app::{Allowance, Ctx};
 use crate::invitation::{Spent, HOURS_TO_CLAIM};
-use crate::model::{Applied, Invitation, InvitationStanding, Linked};
+use crate::model::{Applied, Invitation, InvitationEntry, InvitationStanding, Linked};
 use crate::ports::service::{Allowed, Member};
 
 use allowing::{allowing, would_not_allow};
+use declining::Page;
+use handing::Drawn;
+use joining::Secret;
+use linking::{to_link, told, would_hold, Told};
 use refusals::{
-    no_credential, no_media_server, nobody_named, nowhere_to_send, runs_the_server, would_not_renew,
+    no_code_outside, no_credential, no_media_server, nobody_named, not_told, nowhere_to_send,
+    runs_the_server, silent,
 };
-use standing::{already_here, held, renews, standing_of, take_back, Held};
+use standing::{already_here, held, take_back};
+
+/// How somebody is being invited, beside who they are and what they may watch.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Asked {
+    /// Whether it was agreed to: a rehearsal of it otherwise.
+    pub(crate) confirm: bool,
+    /// Whether the operator asked for a one-time code beside the link.
+    pub(crate) with_code: bool,
+}
 
 /// Offer somebody an account, and withdraw any nobody claimed in time.
 ///
@@ -66,7 +81,7 @@ pub(crate) async fn offer(
     ctx: &Ctx,
     name: String,
     allowance: Allowance,
-    confirm: bool,
+    asked: Asked,
 ) -> Result<Invitation, Box<crate::error::Problem>> {
     // Trimmed, because the media server keeps the spaces and treats the result as a
     // different person: offering `ana ` beside `ana` makes a second account that
@@ -79,7 +94,7 @@ pub(crate) async fn offer(
     } = reaching(ctx, &name).await?;
     let server = server.as_ref();
 
-    let held = held(ctx, server).await;
+    let held = held(ctx, server).await?;
     let already = already_here(&held, &name).cloned();
     // Refused before anything else, a rehearsal included. This is the account the program
     // signs in as, and an offer would write a household member's limits on it.
@@ -89,12 +104,12 @@ pub(crate) async fn offer(
     {
         return Err(Box::new(runs_the_server(&member.name)));
     }
-    let renewing = already.as_ref().is_some_and(|member| renews(&held, member));
+    let going = going(ctx, &manifest, already, asked.with_code).await?;
     // The one being offered again is not among the ones taken back. This is the account
     // the offer is *for* — so the sweep goes around it, and everybody else's expired
     // invitation is taken as before.
-    let sweeping = around(&held.spent, already.as_ref());
-    let standing = standing_after(already.as_ref(), renewing);
+    let sweeping = around(&held.spent, going.member());
+    let standing = going.standing();
     // Resolved before the account is made, and in a rehearsal too. A library named
     // wrong is a refusal the operator is owed instead of an account, not after one —
     // and a rehearsal that skipped the check would say an invitation would be made
@@ -107,12 +122,10 @@ pub(crate) async fn offer(
     // would happen, because every part of the answer is known before anything is
     // written: who it is for, the address, what has run out, and what is already
     // there under that name.
-    if ctx.dry_run || !confirm {
+    if ctx.dry_run || !asked.confirm {
         return Ok(Invitation {
-            name: already.map_or(name, |member| member.name),
+            name: going.member().map_or(name, |member| member.name.clone()),
             address: reachable.url,
-            // A rehearsal mints no token, so there is no address yet that would decline.
-            decline: None,
             join: None,
             unjoinable: None,
             caution: reachable.caution,
@@ -122,7 +135,12 @@ pub(crate) async fn offer(
             rehearsed: true,
             standing,
             linked: Linked::NotTried,
-            entry: crate::model::InvitationEntry::default(),
+            // A rehearsal mints no secret, so there is nothing yet that would open it.
+            entry: InvitationEntry {
+                with_code: asked.with_code,
+                own_account: going.outside().map(str::to_owned),
+                ..InvitationEntry::default()
+            },
             // Said in full on a rehearsal, because every part of it is known without
             // writing anything: the certificates are a read, and what would be written
             // has already been decided.
@@ -141,25 +159,37 @@ pub(crate) async fn offer(
     // The account comes back from whichever this is about, so the operator is told
     // the name somebody signs in as rather than the one they typed — those differ by
     // case whenever an account was already here.
-    let member = match already {
-        Some(member) => {
-            again(ctx, server, &held, &member, renewing, allowed.as_ref()).await?;
-            member
+    let (member, secret, entry) = match going {
+        Going::Joined(member) => {
+            narrowed(server, &member, allowed.as_ref()).await?;
+            (member, None, InvitationEntry::default())
         }
-        None => made(ctx, server, &held, &name, allowed.as_ref()).await?,
+        Going::Shared { host, already, .. } => {
+            let whom = (name.as_str(), already);
+            let member = sharing::shared(ctx, server, &held, whom, allowed.as_ref()).await?;
+            (member, None, sharing::entry(host))
+        }
+        Going::Offered { page, already, .. } => {
+            let drawn = handing::drawn(ctx, asked.with_code)?;
+            let opening = (&page, &drawn);
+            let allowed = allowed.as_ref();
+            let (member, secret) = match already {
+                Some(member) => {
+                    let secret =
+                        renewing::renewed(ctx, server, &held, &member, allowed, opening).await?;
+                    (member, secret)
+                }
+                None => making::made(ctx, server, &held, &name, allowed, opening).await?,
+            };
+            let entry = entered(opening, &secret);
+            (member, Some(secret), entry)
+        }
     };
+    let joining = joining::carrying(ctx, &member, secret.as_ref()).await;
 
     // The account being narrowed is named only where something was written on it: an
     // offer that says nothing about access must not quietly take a permission off
     // somebody's account one service along.
-    let decline = if standing == InvitationStanding::Joined {
-        None
-    } else {
-        declining::issued(ctx, &manifest, server, &member).await
-    };
-
-    let joining = joining::joining(ctx, &member, standing).await;
-
     let narrowed = allowed.as_ref().map(|_| member.id.as_str());
     let Told { linked, requesting } =
         told(ctx, &manifest, &to_link(&held, &member), narrowed).await;
@@ -168,7 +198,6 @@ pub(crate) async fn offer(
     Ok(Invitation {
         name: member.name,
         address: reachable.url,
-        decline,
         join: joining.join,
         unjoinable: joining.unjoinable,
         caution: reachable.caution,
@@ -179,8 +208,172 @@ pub(crate) async fn offer(
         standing,
         linked,
         applied,
-        entry: crate::model::InvitationEntry::default(),
+        entry,
     })
+}
+
+/// What an invitation hands out of what was `drawn` for it, with the `secret` its link opens by.
+fn entered((page, drawn): (&Page, &Drawn), secret: &Secret) -> InvitationEntry {
+    let code = drawn.code();
+    InvitationEntry {
+        link: Some(page.link(&secret.value)),
+        link_until: Some(secret.until),
+        with_code: code.is_some(),
+        code,
+        encrypted: Some(page.encrypted),
+        signed_out: Vec::new(),
+        own_account: None,
+    }
+}
+
+/// Where an offer is going.
+enum Going {
+    /// To somebody already in the household, who is only told the house's address.
+    Joined(Member),
+    /// To somebody who is offered an account.
+    Offered {
+        /// The page they answer it on.
+        page: Page,
+        /// The account they have, where they have one.
+        already: Option<Member>,
+        /// What was found there.
+        standing: InvitationStanding,
+    },
+    /// To somebody the media server is shared with, whose account a service outside the stack
+    /// holds.
+    Shared {
+        /// The host of that service.
+        host: String,
+        /// The share there is already, where one is.
+        already: Option<Member>,
+        /// What was found there.
+        standing: InvitationStanding,
+    },
+}
+
+impl Going {
+    /// The account that is there, where one is.
+    const fn member(&self) -> Option<&Member> {
+        match self {
+            Self::Joined(member) => Some(member),
+            Self::Offered { already, .. } | Self::Shared { already, .. } => already.as_ref(),
+        }
+    }
+
+    /// What was found where the offer is going.
+    const fn standing(&self) -> InvitationStanding {
+        match self {
+            Self::Joined(_) => InvitationStanding::Joined,
+            Self::Offered { standing, .. } | Self::Shared { standing, .. } => *standing,
+        }
+    }
+
+    /// The host outside the stack that holds the account of whoever is shared with.
+    fn outside(&self) -> Option<&str> {
+        match self {
+            Self::Shared { host, .. } => Some(host),
+            Self::Joined(_) | Self::Offered { .. } => None,
+        }
+    }
+}
+
+/// The minor of `identity.source` an account can be offered with a password from.
+const PASSWORDS_FROM: u32 = 3;
+
+/// The page an invitation is answered on, where the media server's adapter can give an account
+/// the password it starts with. Asked before anything is made or reset.
+async fn served(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+) -> Result<Page, Box<crate::error::Problem>> {
+    speaks_passwords(ctx, manifest)?;
+    declining::page(ctx, manifest).await
+}
+
+/// Whether the media server's adapter can give an account a password.
+///
+/// # Errors
+///
+/// Where it speaks a contract from before that, naming the service.
+fn speaks_passwords(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+) -> Result<(), Box<crate::error::Problem>> {
+    let fillers = super::targets::fillers_here(ctx, manifest);
+    let speaks = super::targets::declared(&fillers, source::CAPABILITY, source::MAJOR);
+    if speaks.is_some_and(|minor| minor < PASSWORDS_FROM) {
+        let name = fillers.filling(source::CAPABILITY).map_or_else(
+            || "the media server".to_owned(),
+            |(filler, _)| filler.name.clone(),
+        );
+        return Err(Box::new(declining::before_links(&name)));
+    }
+    Ok(())
+}
+
+/// Where an offer on the account that is `already` there is going, with the page it is answered
+/// on. Read before anything is made or reset.
+///
+/// An account no offer is recorded of is somebody's own, save one that opens to anybody without
+/// a password: offering it closes it. Whether somebody took up an
+/// invitation is told by what is on record of it and never by the account alone.
+///
+/// # Errors
+///
+/// Where that cannot be told, because offering the account again would put somebody out of it,
+/// where no page answers an invitation, and where a code `with_code` is asked for an account
+/// a service outside the stack holds.
+async fn going(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    already: Option<Member>,
+    with_code: bool,
+) -> Result<Going, Box<crate::error::Problem>> {
+    if let Some(host) = super::targets::accounts_at(ctx, manifest) {
+        if with_code {
+            return Err(Box::new(no_code_outside(&host)));
+        }
+        return Ok(sharing_with(ctx, host, already).await);
+    }
+    let standing = match &already {
+        None => InvitationStanding::Made,
+        Some(member) => {
+            let again = if member.last_seen.is_some() {
+                InvitationStanding::Reset
+            } else {
+                InvitationStanding::Made
+            };
+            match stands(ctx, &member.id).await {
+                Stands::In if !member.claimed => again,
+                Stands::In => return Ok(Going::Joined(member.clone())),
+                Stands::OnlyInvited if member.last_seen.is_some() => again,
+                Stands::OnlyInvited => InvitationStanding::Waiting,
+                Stands::RanOut => again,
+                Stands::NotKnown => return Err(Box::new(not_told(&member.name))),
+            }
+        }
+    };
+    Ok(Going::Offered {
+        page: served(ctx, manifest).await?,
+        already,
+        standing,
+    })
+}
+
+/// Where an offer is going whose person has their account at `host`, `already` shared with or not.
+async fn sharing_with(ctx: &Ctx, host: String, already: Option<Member>) -> Going {
+    let standing = match already {
+        Some(member) if member.claimed => return Going::Joined(member),
+        Some(ref member) if stands(ctx, &member.id).await == Stands::OnlyInvited => {
+            InvitationStanding::Waiting
+        }
+        _ => InvitationStanding::Made,
+    };
+    Going::Shared {
+        host,
+        already,
+        standing,
+    }
 }
 
 /// What has run out, leaving out the account this offer is for.
@@ -199,43 +392,13 @@ fn names(spent: &[crate::invitation::Offered]) -> Vec<String> {
     spent.iter().map(|gone| gone.member.name.clone()).collect()
 }
 
-/// What was found where the invitation was going, once this offer has been made.
-///
-/// An invitation that ran out does not still stand, so offering it again is not
-/// `Waiting`: one is being made now, on an account they already had — `Made` for an
-/// account nobody has been in, and `Reset` for one somebody has, because what they need
-/// to hear is that a password they had has stopped working.
-fn standing_after(already: Option<&Member>, renewing: bool) -> InvitationStanding {
-    match already {
-        Some(member) if renewing && member.last_seen.is_some() => InvitationStanding::Reset,
-        Some(_) if renewing => InvitationStanding::Made,
-        _ => standing_of(already),
-    }
-}
-
-/// Offer an account that is already here: dated again where its window had closed, and
-/// narrowed where anything was chosen.
-///
-/// Nothing is taken back on the way out of this. The account was here before the offer
-/// and is still theirs; what a failure leaves is the account as it stood.
-async fn again(
-    ctx: &Ctx,
+/// Hold somebody already in the household to what was chosen, where anything was: an offer that
+/// named nothing leaves what they are allowed exactly as their household set it.
+async fn narrowed(
     server: &dyn source::Fills,
-    held: &Held,
     member: &Member,
-    renewing: bool,
     allowed: Option<&Allowed>,
 ) -> Result<(), Box<crate::error::Problem>> {
-    // Dated first, then switched on: the other way round, a record that would not write
-    // leaves an account open with nothing to date it by.
-    if renewing {
-        if !offering::recorded_now(ctx, held, member) {
-            return Err(Box::new(would_not_renew(&member.name)));
-        }
-        return offering::guarded(server, member, allowed, false).await;
-    }
-    // Written only where something was chosen: an offer that named neither must leave
-    // what an account already here is allowed exactly as its household set it.
     let Some(allowed) = allowed else {
         return Ok(());
     };
@@ -243,100 +406,6 @@ async fn again(
         .allow(&member.id, allowed)
         .await
         .map_err(|_| Box::new(would_not_allow(&member.name, false)))
-}
-
-/// Make the account, date it, and ready it — or none of it.
-///
-/// **An account that fails either is taken back.** Both are part of what the offer
-/// promises: a window, and an account narrowed as the operator chose and bounded against
-/// a stranger guessing at it. The media server makes an account open to every library and
-/// bounded by nothing, so one left behind by a failure half way is the least guarded
-/// account the household holds.
-async fn made(
-    ctx: &Ctx,
-    server: &dyn source::Fills,
-    held: &Held,
-    name: &str,
-    allowed: Option<&Allowed>,
-) -> Result<Member, Box<crate::error::Problem>> {
-    let member = server
-        .invite(name, None)
-        .await
-        .map_err(|failure| Box::new(crate::error::Diagnose::problem(&failure)))?;
-    let finished = if offering::recorded_now(ctx, held, &member) {
-        offering::guarded(server, &member, allowed, true).await
-    } else {
-        Err(Box::new(offering::unrecorded(&member.name)))
-    };
-    let Err(refusal) = finished else {
-        return Ok(member);
-    };
-    Err(Box::new(undone(server, &member, *refusal).await))
-}
-
-/// Take back an account a refused offer made, saying so on the refusal.
-///
-/// Where the media server will not take it back either, the refusal says which account
-/// was left and what it is, because that is now the operator's to remove.
-async fn undone(
-    server: &dyn source::Fills,
-    member: &Member,
-    refusal: crate::error::Problem,
-) -> crate::error::Problem {
-    if server.withdraw(&member.id).await.is_ok() {
-        return refusal;
-    }
-    refusal.or_try(crate::error::Remedy::new(format!(
-        "The account {} was made and could not be taken back: it has no password and \
-         nothing held back. Remove it in the media server's own settings",
-        member.name
-    )))
-}
-
-/// Hold what this person may ask for to the same decision as what they may watch.
-///
-/// **This is the hole the setting exists to close.** A limit on the media server decides
-/// what an account is offered; it says nothing at all about what that account may ask
-/// the request service to fetch, and a child who cannot watch something but can pull it
-/// into the library has been given half a limit. The request service has no notion of a
-/// content rating, so what it can be told instead is the difference that matters: what
-/// this person asks for waits for somebody to see it.
-///
-/// Reached with the service already signed in, because telling it about the household
-/// and holding one of them are one errand: see [`told`].
-async fn holding(access: &crate::app::targets::HouseholdAccess, member: &str) -> Linked {
-    match access.requests.requesting(member).await {
-        // Nothing to hold rather than a failure to hold something: a member this
-        // service has never heard of has no second permission to disagree with the
-        // first, and the next run makes the account and holds it then.
-        Ok(None) => Linked::NotTried,
-        Ok(Some(requesting)) if !requesting.approves_own => Linked::Made,
-        Ok(Some(requesting)) => match access.requests.approval_first(&requesting.id).await {
-            Ok(()) => Linked::Made,
-            Err(_) => Linked::NotYet,
-        },
-        Err(_) => Linked::NotYet,
-    }
-}
-
-/// Whether the request service would hold the one being narrowed, said by a rehearsal
-/// before anything is written.
-///
-/// `Made` where a request service is wired and can be asked, as the run would ask it;
-/// `NotTried` where there is none, or nobody is being narrowed. Nothing is sent to the
-/// service: reaching it is a read of the stack and its key.
-async fn would_hold(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-    allowed: Option<&crate::ports::service::Allowed>,
-) -> Linked {
-    if allowed.is_none() {
-        return Linked::NotTried;
-    }
-    match crate::app::targets::household_requests(ctx, manifest).await {
-        Some(_) => Linked::Made,
-        None => Linked::NotTried,
-    }
 }
 
 /// What was written on the account, said back in the household's own words.
@@ -370,89 +439,6 @@ async fn applied(
     })
 }
 
-/// Everybody the media server holds now, as the identifiers the request service reads.
-///
-/// **Everybody, not only the person just invited.** The request service skips anybody
-/// it already holds, so sending the whole household is what completes a link an earlier
-/// run could not make — and it completes it without anything having been written down
-/// in between, which is the only kind of "later" that survives this program being
-/// closed, reinstalled, or run from somewhere else.
-///
-/// The invitations just removed are left out: they no longer have an account.
-fn to_link(held: &Held, made: &Member) -> Vec<String> {
-    let mut linking: Vec<String> = held
-        .household
-        .iter()
-        .flatten()
-        .filter(|member| {
-            !held
-                .spent
-                .withdrawn
-                .iter()
-                .any(|gone| gone.member.id == member.id)
-        })
-        .map(|member| member.id.clone())
-        .collect();
-    // The account just made was not in the household when it was read.
-    if !linking.contains(&made.id) {
-        linking.push(made.id.clone());
-    }
-    linking
-}
-
-/// What the request service was told, in the two things there are to tell it.
-struct Told {
-    /// Whether it holds an account for everybody the media server does.
-    linked: Linked,
-    /// Whether what the one being narrowed asks for was held to the same decision.
-    requesting: Linked,
-}
-
-/// Tell the request service about them, and hold the narrowed one to what they may
-/// watch — where there is a service and it can be reached.
-///
-/// **One errand rather than two**, because it is one sign-in and one set of reasons it
-/// could not be made: a second reach would be a second chance to disagree about whether
-/// the service answered at all.
-///
-/// **Best-effort by design.** The account on the media server is what an invitation
-/// *is*, and it stands whether or not a second service is up — so a request service
-/// that will not answer is reported rather than allowed to refuse the invitation. What
-/// the person cannot do yet is worth a line; it is not worth the account.
-async fn told(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-    members: &[String],
-    narrowed: Option<&str>,
-) -> Told {
-    let Some(access) = crate::app::targets::household_requests(ctx, manifest).await else {
-        return Told {
-            linked: Linked::NotTried,
-            requesting: Linked::NotTried,
-        };
-    };
-    if access.requests.answers().await.is_err() {
-        return Told {
-            linked: Linked::NotYet,
-            requesting: Linked::NotYet,
-        };
-    }
-    let linked = if access.requests.link_members(members).await.is_err() {
-        Linked::NotYet
-    } else {
-        Linked::Made
-    };
-    // After the link, because there has to be an account over there to hold.
-    let requesting = match narrowed {
-        None => Linked::NotTried,
-        Some(member) => holding(&access, member).await,
-    };
-    if linked == Linked::Made {
-        crate::household::run::once_linked(ctx, access.requests.as_ref(), members).await;
-    }
-    Told { linked, requesting }
-}
-
 /// What both halves of this errand need before either can act: a way to reach the media
 /// server, and the address a person reaches it at.
 struct Reaching {
@@ -470,6 +456,33 @@ struct Reaching {
 /// Shared because both send the same message in the end, and an address derived twice is
 /// an address that can differ between the two.
 async fn reaching(ctx: &Ctx, name: &str) -> Result<Reaching, Box<crate::error::Problem>> {
+    let Hosted {
+        server,
+        port,
+        manifest,
+    } = hosting(ctx, name).await?;
+    let Some(reachable) = household_address(ctx, port).await else {
+        return Err(Box::new(nowhere_to_send()));
+    };
+    Ok(Reaching {
+        server,
+        reachable,
+        manifest,
+    })
+}
+
+/// The media server that holds the accounts, before anybody asks where a person opens it.
+struct Hosted {
+    /// The server, signed in to as the administrator.
+    server: std::sync::Arc<dyn source::Fills>,
+    /// The port a person opens it at.
+    port: u16,
+    /// The stack.
+    manifest: Box<lemonfiber_manifest::Manifest>,
+}
+
+/// The media server and the stack it is in, for an errand about somebody called `name`.
+async fn hosting(ctx: &Ctx, name: &str) -> Result<Hosted, Box<crate::error::Problem>> {
     if name.is_empty() {
         return Err(Box::new(nobody_named()));
     }
@@ -484,19 +497,20 @@ async fn reaching(ctx: &Ctx, name: &str) -> Result<Reaching, Box<crate::error::P
             return Err(Box::new(no_media_server()));
         };
         let Some(server) = media.identifying(ctx).await else {
-            return Err(Box::new(no_credential()));
+            return Err(Box::new(if media.recorded_password(ctx).is_none() {
+                no_credential()
+            } else {
+                silent(media.name(), media.id())
+            }));
         };
         (
             server,
             crate::screening::door::household_port(&manifest, media.port),
         )
     };
-    let Some(reachable) = household_address(ctx, port).await else {
-        return Err(Box::new(nowhere_to_send()));
-    };
-    Ok(Reaching {
+    Ok(Hosted {
         server,
-        reachable,
+        port,
         manifest: Box::new(manifest),
     })
 }

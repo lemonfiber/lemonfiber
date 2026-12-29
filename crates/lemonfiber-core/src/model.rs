@@ -11,6 +11,7 @@
 /// as features are added. Removing or retyping a field increments it.
 pub const API_VERSION: u32 = 1;
 
+mod administrator_reset;
 mod alerts;
 mod announce;
 mod asking;
@@ -52,12 +53,14 @@ mod stores;
 mod subtitles;
 mod trace;
 mod underneath;
+mod unsettled;
 mod upgrade;
 mod walkthrough;
 mod watcher;
 mod wiring;
 mod wishing;
 
+pub use administrator_reset::*;
 pub use alerts::*;
 pub use announce::*;
 pub use asking::*;
@@ -98,6 +101,7 @@ pub use stores::*;
 pub use subtitles::*;
 pub use trace::*;
 pub use underneath::*;
+pub use unsettled::*;
 pub use upgrade::*;
 pub use walkthrough::*;
 pub use watcher::*;

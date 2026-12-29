@@ -1,7 +1,9 @@
 use super::{all, every, Accepts, Errand, Given, Going, Needs, Outcome, Stage, KEY, LINES};
 use crate::acting::offer::OFFERED as KEYED;
 use lemonfiber::reaching::{ACTS, ALSO};
-use lemonfiber_api::actions::{KEY_CALLABLE, OFFERED as WEB, TAKES_AGREEMENT, TAKES_CONSENT};
+use lemonfiber_api::actions::{
+    KEY_CALLABLE, OFFERED as WEB, TAKES_AGREEMENT, TAKES_CONSENT, TAKES_LOST,
+};
 use lemonfiber_core::app::restore::{Consent, Kept};
 use lemonfiber_core::app::{Command, Gathering, LettingGo, Restoring, Waiting};
 use lemonfiber_core::bundle::Filenames;
@@ -184,6 +186,8 @@ fn every_action_this_screen_offers_is_published_for_the_parity_table() {
 /// An offer a key's action may go without is not one of them. Pausing every download
 /// is undone by resuming, and its offer is there for a caller that asked somebody
 /// first; one pressed on this screen is the operator asking now.
+///
+/// Nor is one that only a reset for a lost device takes: this screen asks for none.
 #[test]
 fn an_errand_whose_action_takes_an_answer_says_what_it_would_do_first() {
     let optional = |action: &str| {
@@ -192,7 +196,8 @@ fn an_errand_whose_action_takes_an_answer_says_what_it_would_do_first() {
         })
     };
     for errand in every() {
-        let takes = TAKES_AGREEMENT.contains(&errand.action)
+        let lost_alone = TAKES_LOST.contains(&errand.action);
+        let takes = (TAKES_AGREEMENT.contains(&errand.action) && !lost_alone)
             || (TAKES_CONSENT.contains(&errand.action) && !optional(errand.action));
         let says = errand.would(&typed("a-backup.tar.gz")).is_some();
         assert_eq!(says, takes, "{}", errand.name);
@@ -257,7 +262,7 @@ fn an_answer_that_is_not_a_restoration_calls_for_no_re_point() {
 
 /// An update's own account of itself, with `coming` still on the way down.
 fn an_update(coming: &[&str]) -> Outcome {
-    Outcome::Update(lemonfiber_core::update::run::Report {
+    Outcome::from(lemonfiber_core::update::run::Report {
         rehearsed: false,
         state: lemonfiber_core::update::State::UpdatesAvailable,
         changes: Vec::new(),
@@ -280,6 +285,7 @@ fn an_update(coming: &[&str]) -> Outcome {
         moved: Vec::new(),
         moves: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
         pulled_into: None,
         first: lemonfiber_core::model::FirstStart::default(),
     })
@@ -592,6 +598,7 @@ fn a_reset_reverts_nothing_until_its_reading_is_answered() {
         confirmed: false,
         offer: "00000000-00000000".to_owned(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
     };
 
     let stage = super::weighed(

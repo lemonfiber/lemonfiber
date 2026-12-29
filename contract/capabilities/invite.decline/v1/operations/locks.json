@@ -1,0 +1,283 @@
+{
+  "post": {
+    "operationId": "locks",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "HoldAside": {
+                  "additionalProperties": false,
+                  "description": "What a hold set aside of an account, to be put back when it is over.",
+                  "properties": {
+                    "allowed": {
+                      "description": "How many wrong passwords it allowed, as the media server writes it.",
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "provider": {
+                      "description": "What signed the account in, by the media server's own name for it.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "allowed"
+                  ],
+                  "type": "object"
+                },
+                "LockStanding": {
+                  "description": "How the lock on an account stands.",
+                  "oneOf": [
+                    {
+                      "const": "held",
+                      "description": "No password opens the account until the lock is over.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "lifted",
+                      "description": "The account is let in again.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "left-off",
+                      "description": "Somebody switched the account off meanwhile, so it stays off.",
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "The account stays off, because who switched it off could not be told.",
+                      "properties": {
+                        "not-told": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "why": {
+                              "$ref": "#/$defs/LockUntold",
+                              "description": "Why."
+                            }
+                          },
+                          "required": [
+                            "why"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "not-told"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "LockUntold": {
+                  "description": "Why it could not be told whether the media server or somebody switched an account off.",
+                  "oneOf": [
+                    {
+                      "const": "late",
+                      "description": "The lock was seen too long after it fell.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "ahead",
+                      "description": "The media server dates it after now.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "uncounted",
+                      "description": "The wrong passwords counted do not explain it.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "unread",
+                      "description": "Whether its invitation was declined or taken back could not be read.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "refused",
+                      "description": "The media server would not let the account be read or written.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "unrecorded",
+                      "description": "No password opens the account, and nothing records why.",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "LockedOut": {
+                  "additionalProperties": false,
+                  "description": "One account the media server locked for wrong passwords.",
+                  "properties": {
+                    "account": {
+                      "description": "The media server's id for the account.",
+                      "type": "string"
+                    },
+                    "administrator": {
+                      "description": "Whether it administers the media server.",
+                      "type": "boolean"
+                    },
+                    "aside": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/HoldAside"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What the hold set aside, while it stands."
+                    },
+                    "at": {
+                      "description": "When the media server locked it, in seconds since the Unix epoch.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "The account's name, where the server gave one.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "refused_since": {
+                      "description": "Since when the media server has refused to let the account be read or written, in\nseconds since the Unix epoch, where it does: until it no longer does, a hold on it is\nnot lifted.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "standing": {
+                      "$ref": "#/$defs/LockStanding",
+                      "description": "How it stands."
+                    },
+                    "until": {
+                      "description": "Until when no password opens it, in seconds since the Unix epoch.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "account",
+                    "administrator",
+                    "at",
+                    "until",
+                    "standing"
+                  ],
+                  "type": "object"
+                },
+                "UnreadLock": {
+                  "additionalProperties": false,
+                  "description": "An entry of a lock in the media server's log that could not be read whole, so whose account\nit is about is not known.",
+                  "properties": {
+                    "met": {
+                      "description": "When it was met, in seconds since the Unix epoch.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "number": {
+                      "description": "The media server's number for it, where that could be read.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "met"
+                  ],
+                  "type": "object"
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "additionalProperties": false,
+              "description": "Every account the media server locked for wrong passwords.",
+              "properties": {
+                "locks": {
+                  "description": "Every lock of the last thirty days, oldest first.",
+                  "items": {
+                    "$ref": "#/$defs/LockedOut"
+                  },
+                  "type": "array"
+                },
+                "unlooked_since": {
+                  "description": "Since when the service could not look for locks, in seconds since the Unix epoch,\nwhere it cannot now.",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "unread": {
+                  "description": "Every entry of a lock of the last thirty days that could not be read whole.",
+                  "items": {
+                    "$ref": "#/$defs/UnreadLock"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "locks",
+                "unread"
+              ],
+              "title": "LockedOuts",
+              "type": "object"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 1
+  }
+}

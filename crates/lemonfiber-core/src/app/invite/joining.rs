@@ -5,14 +5,11 @@
 //! is the one its personal link carries too. The secret goes out once, in the links, and this
 //! program keeps only its hash on the offer.
 
-use lemonfiber_sidecar::TokenHash;
-
 use crate::app::Ctx;
 use crate::companion::Material;
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::invitation::{Offers, HOURS_TO_CLAIM, RECORD};
-use crate::model::InvitationStanding;
+use crate::invitation::HOURS_TO_CLAIM;
 use crate::ports::service::Member;
 
 /// Where the companion opens an invitation.
@@ -35,32 +32,14 @@ pub(super) struct Secret {
     pub(super) until: Instant,
 }
 
-/// The join link for `member`, offered with `standing`, its secret minted here, or why there is
-/// none.
-pub(super) async fn joining(ctx: &Ctx, member: &Member, standing: InvitationStanding) -> Joining {
-    let secret = minted(ctx, &member.id, standing);
-    carrying(ctx, member, standing, secret.as_ref()).await
-}
-
-/// The join link for `member`, offered with `standing`, or why there is none.
+/// The join link for `member`, or why there is none.
 ///
-/// It carries `secret` for every standing but `joined`, which has nothing to claim and is
-/// handed a link that only adds the house.
-pub(super) async fn carrying(
-    ctx: &Ctx,
-    member: &Member,
-    standing: InvitationStanding,
-    secret: Option<&Secret>,
-) -> Joining {
-    let (expires, claim) = match (standing, secret) {
-        (InvitationStanding::Joined, _) => (ctx.hours_ago(-HOURS_TO_CLAIM), None),
-        (_, Some(secret)) => (secret.until, Some(secret.value.as_str())),
-        (_, None) => {
-            return Joining {
-                join: None,
-                unjoinable: Some(UNREADIED.to_owned()),
-            }
-        }
+/// It carries the `secret` of their invitation. Somebody already in the household has none to
+/// claim with, and is handed a link that only adds the house.
+pub(super) async fn carrying(ctx: &Ctx, member: &Member, secret: Option<&Secret>) -> Joining {
+    let (expires, claim) = match secret {
+        None => (ctx.hours_ago(-HOURS_TO_CLAIM), None),
+        Some(secret) => (secret.until, Some(secret.value.as_str())),
     };
     match crate::companion::paired(ctx).await {
         Ok(pairing) => Joining {
@@ -69,29 +48,6 @@ pub(super) async fn carrying(
         },
         Err(problem) => unjoinable(&problem),
     }
-}
-
-/// Mint the secret of the offer recorded on `member` and record its hash there; nothing where
-/// any step could not be taken, or where `standing` leaves nothing to claim.
-pub(super) fn minted(ctx: &Ctx, member: &str, standing: InvitationStanding) -> Option<Secret> {
-    if standing == InvitationStanding::Joined {
-        return None;
-    }
-    let value = super::declining::minted(ctx)?;
-    let mut until = None;
-    crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
-        until = with_claim(offers, member, &value);
-    })
-    .ok()?;
-    until.map(|until| Secret { value, until })
-}
-
-/// Put `token`'s hash on `member`'s offer, which must already be recorded, and say when that
-/// offer lapses.
-fn with_claim(offers: &mut Offers, member: &str, token: &str) -> Option<Instant> {
-    let offer = offers.get_mut(member)?;
-    offer.claim = Some(TokenHash::of(token));
-    Some(offer.lapses)
 }
 
 /// The link itself: [`JOIN`] and its parameters, in a fixed order, each percent-encoded.
@@ -119,10 +75,6 @@ fn unjoinable(problem: &Problem) -> Joining {
         )),
     }
 }
-
-/// Said where the invitation's secret could not be minted or recorded.
-const UNREADIED: &str = "The app cannot be handed this invitation, because its secret could \
-                         not be written down. Invite them again.";
 
 #[cfg(test)]
 mod tests;

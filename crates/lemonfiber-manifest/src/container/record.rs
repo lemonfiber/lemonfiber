@@ -41,6 +41,10 @@ pub struct Fields {
     /// holds it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accounts_in: Vec<String>,
+    /// The host outside the stack that holds the accounts it answers for, where its plugin's
+    /// own data does not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accounts_at: Option<String>,
     /// Where inside its container the pictures its page shows are mounted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pictures: Option<String>,

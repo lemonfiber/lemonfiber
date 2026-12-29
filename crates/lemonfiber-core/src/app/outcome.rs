@@ -139,6 +139,12 @@ impl From<LifecycleReport> for Outcome {
     }
 }
 
+impl From<update::Report> for Outcome {
+    fn from(report: update::Report) -> Self {
+        Self::Update(Box::new(report))
+    }
+}
+
 outcomes! {
     /// The answer to [`Command::Version`](super::Command::Version).
     Version(VersionReport) => VERSION,
@@ -256,6 +262,8 @@ outcomes! {
     Clients(crate::clients::Guidance) => CLIENTS,
     /// An account offered to somebody in the house.
     Invitation(crate::model::Invitation) => INVITATION [rehearsed],
+    /// Another administrator of the media server given a new password, shown this once.
+    AdministratorReset(crate::model::AdministratorReset) => ADMINISTRATOR_RESET [rehearsed],
     /// Where handing somebody's device the way onto the stack stands.
     Handoff(crate::model::Handoff) => HANDOFF [rehearsed],
     /// What a phone is handed to pair with this stack.
@@ -345,7 +353,7 @@ outcomes! {
     /// Where setup stands, and what it is still asking for.
     Wizard(WizardReport) => WIZARD [rehearsed],
     /// What moving the stack onto this build's pins would change, or came to.
-    Update(update::Report) => UPDATE [rehearsed],
+    Update(Box<update::Report>) => UPDATE [rehearsed],
     /// Where a backup archive was written, and what it covers.
     Backup(backup::Report) => BACKUP [rehearsed],
     /// What a support bundle would hold, or where one went.

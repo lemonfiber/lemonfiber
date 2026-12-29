@@ -1,9 +1,9 @@
 //! Requests the household makes and the allowances it is given, as commands.
 
 use super::*;
-use lemonfiber::cli::RawWhom;
-use lemonfiber_core::app::Inviting;
+use lemonfiber::cli::{RawCode, RawInvite, RawReissue, RawWhom};
 use lemonfiber_core::app::Whom;
+use lemonfiber_core::app::{AskedWhere, Inviting, Reissuing};
 
 /// The two flags that narrow a household word, as the command line took them.
 fn whom(member: Option<String>, defaults: bool) -> RawWhom {
@@ -259,14 +259,15 @@ fn arranging_an_expiry_and_running_on_it_are_different_requests() {
 #[test]
 fn an_invitation_carries_what_was_chosen_as_one_allowance() {
     assert_eq!(
-        invitation(
-            "ada".to_owned(),
-            RawAllowance {
+        invitation(RawInvite {
+            name: "ada".to_owned(),
+            allowance: RawAllowance {
                 libraries: vec!["Films".to_owned()],
                 age_limit: Some(12),
                 unrated: Some(RawUnrated::Block),
-            }
-        ),
+            },
+            code: RawCode { code: true },
+        }),
         Command::Invite(Inviting {
             name: "ada".to_owned(),
             allowance: Allowance {
@@ -275,6 +276,7 @@ fn an_invitation_carries_what_was_chosen_as_one_allowance() {
                 unrated: Some(Unrated::HeldBack),
             },
             confirm: true,
+            with_code: true,
         })
     );
 }
@@ -719,4 +721,32 @@ fn each_word_about_watching_reaches_the_core_as_the_one_request_it_names() {
         Some(USAGE)
     );
     assert_eq!(play(None, None).err(), Some(USAGE));
+}
+
+/// Whose reset it is, a code, a lost device and the yes to it each reach the core as they were
+/// typed, asked at the command line.
+#[test]
+fn a_reset_carries_each_word_it_was_given() {
+    for (code, lost, confirm) in [
+        (false, false, false),
+        (true, false, false),
+        (false, true, false),
+        (false, true, true),
+    ] {
+        assert_eq!(
+            reissued(RawReissue {
+                name: "ada".to_owned(),
+                code: RawCode { code },
+                lost,
+                confirm,
+            }),
+            Command::Reissue(Reissuing {
+                name: "ada".to_owned(),
+                with_code: code,
+                lost,
+                confirm,
+                asked: AskedWhere::Terminal,
+            })
+        );
+    }
 }

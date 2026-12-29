@@ -4,11 +4,12 @@ use super::{reported_as, Wrong, CHECK};
 use crate::doctor::Verdict;
 use crate::error::codes::lockout::{GUESSED_AT, LEFT_CLOSED, LOCKED, STAYS_CLOSED, UNLOOKED};
 use crate::error::{Problem, Remedy};
-use crate::household::locked::{named, reissue, same_account, Closed, Stands};
+use crate::household::locked::{named, same_account, Closed, Stands};
 use crate::instant::Instant;
 use crate::patience::RESTART;
 use crate::ports::service::{LockStanding, LockUntold, LockedOut, LockedOuts, ASK_FOR_REPAIRS};
 use crate::repair::Repair;
+use crate::shell::reissue;
 
 /// How many locks within a day are more than somebody mistyping.
 const GUESSES: usize = 3;
@@ -30,13 +31,13 @@ pub(super) fn verdict(one: &Closed<'_>) -> Verdict {
     match one.stands {
         Stands::Held => Verdict::Warn(Problem::new(
             LOCKED,
-            one.said(),
+            one.dated(),
             "It is let in again by itself. Whoever offered the wrong passwords was not let in",
             again(),
         )),
         Stands::LeftClosed => Verdict::Fail(Problem::new(
             LEFT_CLOSED,
-            one.said(),
+            one.dated(),
             "Its person cannot sign in, not even with the right password",
             if one.lock.aside.is_some() {
                 Remedy::new("Have lemonfiber open it").with_detail(ASK_FOR_REPAIRS)
@@ -45,11 +46,11 @@ pub(super) fn verdict(one: &Closed<'_>) -> Verdict {
             },
         )),
         Stands::SwitchedOff => Verdict::Pass {
-            note: Some(one.said()),
+            note: Some(one.dated()),
         },
         Stands::NotTold(why) => Verdict::Warn(Problem::new(
             STAYS_CLOSED,
-            one.said(),
+            one.dated(),
             "Somebody may have closed it on purpose, so lemonfiber does not open it",
             if why == LockUntold::Unrecorded {
                 again()

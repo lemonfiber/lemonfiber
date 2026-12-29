@@ -24,13 +24,24 @@ use super::downloads::{download_targets, DownloadTarget};
 use super::filled::{spoken, Spoken};
 use super::media::fillers_here;
 
-/// The server the decline service acts on: the stack's own service its link by name
-/// reaches, or the first-party service standing in for it, rather than whatever serves
-/// identity, asked through the adapter of its own plugin that fronts it where one does,
-/// and where that is one lemonfiber speaks to as a media server.
+/// The server the decline service acts on: the one that holds the household's accounts, so
+/// whoever is invited chooses a password where they sign in, whichever server that is now.
 pub(crate) fn declined_server(fillers: &Fillers) -> Option<super::MediaServer> {
-    let named = fillers.named_by(crate::app::invite::declining::SERVICE)?;
-    super::MediaServer::at(fillers, fillers.fronting(named).unwrap_or(named))
+    super::MediaServer::of(fillers)
+}
+
+/// Every other media server here that lemonfiber speaks to: what the decline service acted on
+/// before the household moved, where that is still installed.
+pub(crate) fn declined_before(
+    fillers: &Fillers,
+    now: &super::MediaServer,
+) -> Vec<super::MediaServer> {
+    use lemonfiber_contract::capabilities::identity::source;
+    fillers
+        .services()
+        .filter(|one| one.id != now.filler.id && one.contracted(source::CAPABILITY, source::MAJOR))
+        .filter_map(|one| super::MediaServer::at(fillers, one))
+        .collect()
 }
 
 /// One curator a read can be made against: the kind it files, the curator over its

@@ -677,3 +677,35 @@ async fn a_replacement_reaches_the_decline_service_before_the_old_pin_is_withdra
         State::WouldWire { ours: Some(ours), .. } if ours.contains("the decline service is handed")
     )));
 }
+
+/// The service is told which server it acts on, in which API and at which port, and is told
+/// again where that is another one than it holds.
+#[tokio::test]
+async fn the_service_is_told_which_server_it_acts_on() {
+    let mut declared = lemonfiber_fixtures::declaring::enforceable();
+    declared.ports.internal_tls = Some(8920);
+    let http = Fake::by_path(vec![
+        (media::serve("filed_as"), media::answered(&["kept"])),
+        (media::serve("declared"), media::answered(&declared)),
+    ]);
+    let (ctx, at, decline) = decline_ctx("decline-key-told", true, Some("kept"), http.clone());
+
+    let (state, _) = seeded(&ctx, &http, true, &at).await;
+    let (again, _) = seeded(&ctx, &http, true, &at).await;
+
+    assert_eq!(
+        (state, again),
+        (Some(State::Wired), Some(State::AlreadyWired))
+    );
+    let told = crate::ports::service::Declining::held(decline.as_ref())
+        .await
+        .ok()
+        .flatten()
+        .and_then(|held| held.server);
+    assert!(
+        told.as_ref().is_some_and(
+            |server| server.native == "jellyfin" && server.address == "https://jellyfin:8920"
+        ),
+        "{told:?}"
+    );
+}

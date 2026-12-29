@@ -12,9 +12,9 @@ use clap::Subcommand;
 
 use super::{
     AlertCommand, Asked, Beside, ConfigAction, HostingCommand, HouseholdCommand, MigrateCommand,
-    PluginCommand, QualityCommand, QueueCommand, RawAllowance, RawBandwidth, RawCompanion,
-    RawCredentials, RawDeviceKey, RawDoctor, RawDown, RawDownloads, RawKey, RawLogs, RawNotify,
-    RawPass, RawPushEndpoint, RawRemoving, RawRestart, RawSetup, RawShelf, RawSpace,
+    PluginCommand, QualityCommand, QueueCommand, RawBandwidth, RawCompanion, RawCredentials,
+    RawDeviceKey, RawDoctor, RawDown, RawDownloads, RawInvite, RawKey, RawLogs, RawNotify, RawPass,
+    RawPushEndpoint, RawReissue, RawRemoving, RawRestart, RawSetup, RawShelf, RawSpace,
     RawStopSeeding, RawSwitch, RawTrace, RawUi, RawUp, RawWhom, SubtitlesCommand, UpdateCommand,
     Watching,
 };
@@ -368,26 +368,17 @@ pub enum Request {
     Clients,
     /// Offer somebody in the house an account they can claim.
     ///
-    /// Makes them an account on the media server with no password on it, and prints
-    /// the one address to send them. Whoever sets the first password claims it; an
+    /// Makes them an account on the media server with a password nobody is told, and
+    /// prints the link to send them. It opens a page where they choose their own; an
     /// invitation nobody takes up is withdrawn.
-    Invite {
-        /// What they will sign in as.
-        name: String,
-        /// What the account is to let them watch.
-        #[command(flatten)]
-        allowance: RawAllowance,
-    },
-    /// Let somebody set a new password, without you choosing or seeing it.
+    Invite(RawInvite),
+    /// Let somebody choose a new password, without you choosing or seeing it.
     ///
-    /// Their account goes back to having no password on it — the state a fresh
-    /// invitation leaves it in — so they claim it again by setting the first one
-    /// themselves. Their old password stops working immediately. What this prints is
-    /// the invitation to send them: the same address, the same code.
-    Reissue {
-        /// Whose account to make claimable again.
-        name: String,
-    },
+    /// Their old password stops working and every device of theirs is signed out of the
+    /// media server and of lemonfiber at once. What this prints is a new link to send
+    /// them, where they choose the next one. Another administrator of the media server
+    /// gets no link: a new password of theirs is shown here, this once.
+    Reissue(RawReissue),
     /// Take somebody out of the household, in both places they have an account.
     ///
     /// Revokes access to the media server and to the request service. Their watch

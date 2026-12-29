@@ -31,14 +31,119 @@ use crate::ports::service::Member;
 /// How long an invitation stands before it is withdrawn.
 pub(crate) const HOURS_TO_CLAIM: i64 = 48;
 
+/// [`HOURS_TO_CLAIM`] in seconds.
+pub(crate) const SECONDS_TO_CLAIM: u64 = HOURS_TO_CLAIM.unsigned_abs() * 60 * 60;
+
 /// How long after an offer is written down its account may still be changing, in seconds: a
 /// reset is written down first and takes the password off after.
 const SECONDS_TO_SETTLE: u64 = 5 * 60;
 
+/// How long after an invitation is over the decline service may take to put back how many wrong
+/// passwords its account allows, in seconds.
+pub(crate) const SECONDS_TO_PUT_BACK: u64 = 2 * 60;
+
 pub(crate) use crate::config::paths::INVITATIONS as RECORD;
 
+/// The shape of [`Offers`] this build reads and writes. A record in another shape is refused
+/// rather than read as far as it happens to agree.
+const FORMAT: u32 = 2;
+
 /// What this program offered, by the account it offered it on.
-pub(crate) type Offers = BTreeMap<String, Offer>;
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "Filed")]
+pub(crate) struct Offers {
+    /// The shape the record is written in; [`FORMAT`] for this build.
+    format: u32,
+    /// Every offer, by the media server's id for its account.
+    #[serde(rename = "offers")]
+    out: BTreeMap<String, Offer>,
+    /// The accounts being made, by the name asked for in lower case, each with when that
+    /// began: one still here was cut off, and whether the media server made it is not known.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) making: BTreeMap<String, Instant>,
+}
+
+/// [`Offers`] as a file holds them, before their shape is known to be this build's.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Filed {
+    format: u32,
+    offers: BTreeMap<String, Offer>,
+    #[serde(default)]
+    making: BTreeMap<String, Instant>,
+}
+
+impl TryFrom<Filed> for Offers {
+    type Error = String;
+
+    fn try_from(filed: Filed) -> Result<Self, String> {
+        let Filed {
+            format,
+            offers,
+            making,
+        } = filed;
+        if format != FORMAT {
+            return Err(format!(
+                "it is written in format {format}, and this build reads format {FORMAT}"
+            ));
+        }
+        Ok(Self {
+            format,
+            out: offers,
+            making,
+        })
+    }
+}
+
+impl Default for Offers {
+    fn default() -> Self {
+        Self::from_iter([])
+    }
+}
+
+impl FromIterator<(String, Offer)> for Offers {
+    fn from_iter<I: IntoIterator<Item = (String, Offer)>>(offers: I) -> Self {
+        Self {
+            format: FORMAT,
+            out: offers.into_iter().collect(),
+            making: BTreeMap::new(),
+        }
+    }
+}
+
+impl std::ops::Deref for Offers {
+    type Target = BTreeMap<String, Offer>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.out
+    }
+}
+
+impl std::ops::DerefMut for Offers {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.out
+    }
+}
+
+impl Offers {
+    /// These, with each account of `household` that was being made when a run was cut off as
+    /// an offer that is unfinished: the media server made it, and nobody was handed anything
+    /// that opens it. One it holds no account for by that name is left, because the media
+    /// server may be about to make it.
+    #[must_use]
+    pub(crate) fn found_made(mut self, household: &[Member]) -> Self {
+        let named = |member: &Member| member.name.to_lowercase();
+        for member in household {
+            let Some(began) = self.making.remove(&named(member)) else {
+                continue;
+            };
+            self.out
+                .entry(member.id.clone())
+                .or_insert_with(|| Offer::begun(began));
+        }
+        self
+    }
+}
 
 /// Every offer on record, none where there is no record.
 ///
@@ -50,6 +155,29 @@ pub(crate) fn on_record(ctx: &crate::app::Ctx) -> Result<Offers, Box<crate::erro
     crate::app::record::read(crate::app::targets::beside_env(ctx, RECORD).as_deref())
 }
 
+/// Every offer on record beside `household`, with each account that was being made when a run
+/// was cut off written down as an offer that is unfinished. A rehearsal writes nothing.
+///
+/// # Errors
+///
+/// Where the record cannot be read, or what was found cannot be written down.
+pub(crate) fn on_record_beside(
+    ctx: &crate::app::Ctx,
+    household: &[Member],
+) -> Result<Offers, Box<crate::error::Problem>> {
+    let offers = on_record(ctx)?;
+    if offers.making.is_empty() {
+        return Ok(offers);
+    }
+    let found = offers.clone().found_made(household);
+    if found != offers && !ctx.dry_run {
+        crate::app::record::changed(ctx, RECORD, &mut |held: &mut Offers| {
+            *held = std::mem::take(held).found_made(household);
+        })?;
+    }
+    Ok(found)
+}
+
 /// One offer, as this program recorded making it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Offer {
@@ -59,20 +187,36 @@ pub(crate) struct Offer {
     /// When it runs out.
     #[serde(deserialize_with = "crate::instant::kept")]
     pub(crate) lapses: Instant,
-    /// The hash of the token its decline address carries, where the stack runs the
-    /// decline service. The token itself went out on the invitation and is kept
-    /// nowhere, so a copy of this record declines nobody.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) decline: Option<lemonfiber_sidecar::TokenHash>,
-    /// The hash of the claim token its join link carries. The token went out on the
-    /// invitation and is kept nowhere, so a copy of this record claims nothing.
+    /// The hash of the secret its links carry. The secret went out on the invitation and is
+    /// kept nowhere, so a copy of this record opens nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) claim: Option<lemonfiber_sidecar::TokenHash>,
+    /// The password the account holds until somebody chooses one, sealed under that secret.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) sealed: Option<String>,
+    /// Whether that password is a one-time code.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) code: bool,
     /// Whether its account may not hold the password it is offered with yet: written down
     /// first and not dated again since. Nobody has taken up an offer that is unfinished,
     /// whatever the media server records of a password moving.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) unfinished: bool,
+}
+
+impl Offer {
+    /// An offer begun at `at`, whose account may not hold the password it is offered with yet.
+    #[must_use]
+    pub(crate) fn begun(at: Instant) -> Self {
+        Self {
+            offered: at,
+            lapses: at.later(SECONDS_TO_CLAIM),
+            claim: None,
+            sealed: None,
+            code: false,
+            unfinished: true,
+        }
+    }
 }
 
 /// An account nobody has taken up or that anybody can get in to, with when this program offered
@@ -104,7 +248,7 @@ pub(crate) fn offered(judged: &Judged, offers: &Offers) -> Vec<Offered> {
             let at = match judged.stands.get(&member.id)? {
                 Stand::Out => offers.get(&member.id).map(|offer| offer.offered),
                 Stand::Open => None,
-                Stand::Code | Stand::Unsure | Stand::Theirs(_) => return None,
+                Stand::Code | Stand::Unsure | Stand::Pending | Stand::Theirs(_) => return None,
             };
             let kept = judged.held.of(&member.id);
             let recorded =

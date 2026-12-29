@@ -18,7 +18,7 @@ use crate::error::{Problem, Remedy};
 use crate::household::locked::Asked;
 use crate::household::run::locks_here;
 use crate::instant::Instant;
-use crate::invitation::{self, Offers};
+use crate::invitation::{self, Offers, SECONDS_TO_PUT_BACK};
 use crate::origin::Origin;
 use crate::ports::service::{Locks, Member, ASK_FOR_REPAIRS};
 use crate::repair::{Attempt, Repair};
@@ -31,10 +31,6 @@ const TITLE: &str = "Accounts the media server never locks";
 
 /// How many wrong passwords an account is locked after, where lemonfiber sets the number.
 const WRONG: u32 = 5;
-
-/// How long after an invitation is over the decline service may take to put the number of its
-/// account back, in seconds. It looks every ten.
-const PUT_BACK_WITHIN: u64 = 2 * 60;
 
 /// What the run found that can be put right.
 struct Found {
@@ -195,13 +191,16 @@ impl Inviting {
             .map(|chosen| chosen.at)
             .or_else(|| offer.map(|offer| offer.lapses));
         !account.access.administrator
-            && over.is_some_and(|over| over.later(PUT_BACK_WITHIN) > self.now)
+            && over.is_some_and(|over| over.later(SECONDS_TO_PUT_BACK) > self.now)
     }
 }
 
 /// The accounts somebody can guess at: every one that is switched on, but lemonfiber's own and
-/// each that is never locked on purpose for its invitation, which are named beside them. The verdict that stands for all of them where that cannot be
-/// told.
+/// each that is never locked on purpose for its invitation, which are named beside them.
+///
+/// # Errors
+///
+/// The verdict that stands for all of them, where that cannot be told.
 async fn accounts(ctx: &Ctx) -> Result<(Vec<Member>, Vec<String>), Verdict> {
     let Some(server) = members::household(ctx).await else {
         return Err(Verdict::Skipped {
@@ -362,8 +361,9 @@ fn stopped(leaving: impl Into<String>) -> Attempt {
     }
 }
 
-/// Have the media server lock `account`, and read back that it does. The invitations are read
-/// again first, because one may have been made since the run looked.
+/// Have the media server lock `account`, and read back that it does. The invitations and the
+/// account are read again first: an invitation may have been made since the run looked, and a
+/// number somebody set since then stays.
 async fn locking(ctx: &Ctx, account: &Member) -> Attempt {
     let name = &account.name;
     let inviting = Inviting::read(ctx).await;
@@ -378,17 +378,28 @@ async fn locking(ctx: &Ctx, account: &Member) -> Attempt {
             "the media server could not be asked, so {name}'s account is never locked still"
         ));
     };
+    let locks = |accounts: Vec<Member>| {
+        let held = accounts.into_iter().find(|one| one.id == account.id)?;
+        held.locks
+    };
+    match server.household().await.ok().and_then(locks) {
+        Some(Locks::Never) => {}
+        Some(Locks::After { .. }) => return Attempt::carried(),
+        _ => {
+            return stopped(format!(
+                "the media server does not say now that {name}'s account is never locked, so \
+                 nothing changed. Run the doctor again"
+            ))
+        }
+    }
     if let Err(failure) = server.lock_after(&account.id, WRONG).await {
         return stopped(format!(
             "the media server did not take it, so {name}'s account may never be locked still: \
              {failure}"
         ));
     }
-    let locks = server.household().await.ok().and_then(|accounts| {
-        let now = accounts.into_iter().find(|one| one.id == account.id)?;
-        now.locks
-    });
-    if matches!(locks, Some(Locks::After { .. })) {
+    let now = server.household().await.ok().and_then(locks);
+    if matches!(now, Some(Locks::After { .. })) {
         return Attempt::carried();
     }
     stopped(format!(
