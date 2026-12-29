@@ -1,6 +1,5 @@
 //! A media server the operator runs themselves, on a terminal.
 
-use lemonfiber_core::connecting::guessing_said;
 use lemonfiber_core::model::{
     ConnectedServer, ConnectionLeaving, ConnectionMaking, ConnectionReport, ConnectionStanding,
 };
@@ -41,8 +40,8 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
              from your yes until your server lets lemonfiber in."
         ));
     }
-    if let Some(guessing) = report.guessing {
-        lines.put(guessing_said(guessing));
+    if let Some(said) = &report.guessing_said {
+        lines.put(said.clone());
     }
     lines.extend(next(report));
     lines

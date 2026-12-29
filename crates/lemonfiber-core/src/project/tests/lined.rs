@@ -112,7 +112,7 @@ fn a_line_to_this_machine_is_handed_where_it_may_go() {
         (TLS_PORT, "8920"),
         (CERTIFICATE, "/config/lemonfiber/internal.p12"),
         (CERTIFICATE_SHA256, ""),
-        (GUARD, ""),
+        (GUARD, "10.80.96.18"),
     ] {
         assert_eq!(environment(&line, name), value, "{name}");
     }

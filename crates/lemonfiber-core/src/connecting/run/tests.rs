@@ -17,8 +17,9 @@ use crate::error::Code;
 use crate::model::{ConnectionMaking, ConnectionReport, ConnectionStanding};
 use crate::ports::http::Request;
 use crate::ports::service::{Answering, ApprovalCode, Guessing, LetIn};
-use crate::test_support::adapted::{answered, path_of};
+use crate::test_support::adapted::{answered, path_of, unavailable};
 use crate::test_support::media;
+use crate::test_support::requests::{intake, REQUESTS};
 
 pub(super) const HERE: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20));
 pub(super) const LAN: &str = "http://192.168.1.20:8096";
@@ -61,6 +62,7 @@ pub(super) fn serving(who: Answer, let_in: &[LetIn]) -> Arc<Fake> {
             vec![answered(&lemonfiber_fixtures::upstream::media::declared())],
         ),
         (at("guessing"), vec![answered(&Guessing::LocksNone)]),
+        (intake("initialized"), vec![answered(&false)]),
         (at("who"), vec![ours(), ours(), who]),
         (
             at("ask_in"),
@@ -81,7 +83,7 @@ pub(super) fn machine(name: &str, http: &Arc<Fake>, runner: &Arc<Recording>) -> 
     let mut ctx = crate::test_support::a_context()
         .holding(scratch)
         .over(crate::test_support::embedded())
-        .engine(Arc::new(media::running()))
+        .engine(Arc::new(media::running().alongside(REQUESTS.running())))
         .runner(Arc::clone(runner) as Arc<dyn crate::ports::process::Runner>)
         .build()
         .with_http(Arc::clone(http) as Arc<dyn crate::ports::http::Http>);
@@ -116,6 +118,7 @@ pub(super) fn machine(name: &str, http: &Arc<Fake>, runner: &Arc<Recording>) -> 
         }
     }
     media::MOVED.moved_in_as(&ctx, moved);
+    REQUESTS.moved_in(&ctx);
     ctx
 }
 
@@ -185,6 +188,10 @@ async fn before_the_yes_everything_made_is_named_and_nothing_is_changed() {
     let mark = marked(&name).unwrap_or_default();
     assert_eq!(report.standing, ConnectionStanding::Offered);
     assert_eq!(report.guessing, Some(Guessing::LocksNone));
+    assert_eq!(
+        report.guessing_said.as_deref(),
+        Some(guessing_said(Guessing::LocksNone))
+    );
     assert!(report.replaces.is_some_and(|ours| !ours.is_empty()));
     assert!(report.server.is_some_and(|one| one.on_this_machine));
     assert_eq!(
@@ -214,7 +221,7 @@ async fn an_answer_to_another_offer_changes_nothing() {
     for name in ["a1b2c3-0123456789abcdef0123456789abcdef", "yes"] {
         assert_eq!(
             told(&ctx, &connecting(Some(name))).await.err(),
-            Some(codes::OFFER_MOVED)
+            Some(codes::CONNECTION_OFFER_MOVED)
         );
     }
     assert!(!kept(&ctx) && runner.seen().is_empty());
@@ -335,7 +342,7 @@ async fn a_seed_before_it_was_let_in_signs_in_nowhere() {
 async fn a_server_that_is_another_or_was_never_set_up_is_left_and_nothing_is_kept() {
     for (tag, answer, code) in [
         ("another", who("another", true), codes::NOT_ONE_SERVER),
-        ("unset", who(ID, false), codes::NOT_SET_UP),
+        ("unset", who(ID, false), codes::OWN_SERVER_NOT_SET_UP),
         ("silent", Answer::unreached("refused"), codes::FILLER_SILENT),
     ] {
         let http = serving(answer, &[]);
@@ -470,7 +477,7 @@ async fn one_nobody_let_in_is_given_up_and_the_stacks_own_is_started_again() {
     );
     assert_eq!(
         told(&ctx, &giving_up(Some("another"))).await.err(),
-        Some(codes::OFFER_MOVED)
+        Some(codes::CONNECTION_OFFER_MOVED)
     );
     assert!(kept(&ctx) && runner.seen().len() == before);
 
@@ -649,8 +656,6 @@ async fn the_server_lemonfiber_runs_is_never_connected_as_somebodys_own() {
 
 /// A stack whose request service answers `initialized` as `answer`, and runs where `runs`.
 fn requesting(name: &str, answer: Answer, runs: bool) -> Ctx {
-    use crate::test_support::requests::{intake, REQUESTS};
-
     let http = Fake::by_path(vec![
         ("/about", Answer::reply(200, about())),
         (
@@ -662,9 +667,8 @@ fn requesting(name: &str, answer: Answer, runs: bool) -> Ctx {
         (intake("initialized"), answer),
     ]);
     let mut ctx = machine(name, &http, &crate::test_support::egress::ran());
-    REQUESTS.moved_in(&ctx);
-    if runs {
-        ctx.seams.engine = Arc::new(media::running().alongside(REQUESTS.running()));
+    if !runs {
+        ctx.seams.engine = Arc::new(media::running());
     }
     ctx
 }
@@ -674,12 +678,7 @@ async fn a_request_service_set_up_with_another_server_or_not_saying_so_is_refuse
     for (tag, answer, runs, code) in [
         ("fresh", answered(&false), true, None),
         ("used", answered(&true), true, Some(codes::REQUESTS_IN_USE)),
-        (
-            "failing",
-            Answer::reply(500, ""),
-            true,
-            Some(codes::REQUESTS_IN_USE),
-        ),
+        ("failing", unavailable(), true, Some(codes::REQUESTS_IN_USE)),
         (
             "stopped",
             answered(&false),

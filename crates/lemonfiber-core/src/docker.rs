@@ -13,6 +13,10 @@
 //! the application inside it is answering, and an operator told "started" who
 //! then gets connection refused has been lied to.
 
+mod own;
+
+pub use own::OwnServer;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_manifest::Manifest;
@@ -130,17 +134,6 @@ pub struct Service {
     /// The server the operator runs themselves that it stands for, where it does: its own
     /// state is then that of the line lemonfiber runs in that server's place.
     pub own: Option<OwnServer>,
-}
-
-/// A media server the operator runs themselves.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
-pub struct OwnServer {
-    /// The name its owner gave it.
-    pub name: String,
-    /// The address the household opens it at.
-    pub address: String,
-    /// Whether it answers.
-    pub answers: bool,
 }
 
 /// What a whole set of services amounts to.

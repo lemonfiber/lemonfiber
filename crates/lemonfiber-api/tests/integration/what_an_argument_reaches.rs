@@ -15,14 +15,14 @@
 //! holding still.
 
 use crate::acting;
-use carriers::{command, naming, refusal, swept, SWEEPS};
+use carriers::{command, naming, refusal, sweeps, swept};
 use lemonfiber_api::actions::{Arguments, Handed, Refused, OFFERED, TAKES_PASSWORD};
 use lemonfiber_core::app::{Command, Teardown, Waiting};
 
 #[test]
 fn an_argument_is_taken_exactly_where_the_command_it_reaches_carries_it() {
     let mut wrong: Vec<String> = Vec::new();
-    for (argument, give, carries) in SWEEPS {
+    for (argument, give, carries) in sweeps() {
         wrong.extend(swept(argument, give, carries));
     }
     assert!(wrong.is_empty(), "{wrong:?}");
@@ -105,7 +105,7 @@ fn every_argument_the_carrier_holds_is_swept() {
         "the carrier could not be read, so this asserts nothing: {held:?}"
     );
 
-    let swept: Vec<&str> = SWEEPS.iter().map(|(argument, _, _)| *argument).collect();
+    let swept: Vec<&str> = sweeps().map(|(argument, _, _)| argument).collect();
 
     for field in &held {
         assert!(

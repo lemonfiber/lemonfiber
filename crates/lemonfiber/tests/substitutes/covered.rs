@@ -20,7 +20,7 @@ enum Exempt {
 }
 
 /// Each capability proved by no substitute, why, and the requirement that exempts it.
-const EXEMPT: [(&str, Exempt, &str); 9] = [
+const EXEMPT: [(&str, Exempt, &str); 10] = [
     ("archive.extract", Exempt::NoSecondFiller, "F14-R31"),
     ("torrent.crossseed", Exempt::NoSecondFiller, "F14-R31"),
     ("invite.decline", Exempt::NoSecondFiller, "F14-R31"),
@@ -34,6 +34,7 @@ const EXEMPT: [(&str, Exempt, &str); 9] = [
     ("metrics.render", Exempt::NoFiller, "F14-R31"),
     ("owner.claim", Exempt::Facet, "ARCH-R331"),
     ("indexer.pull", Exempt::Facet, "ARCH-R331"),
+    ("server.connect", Exempt::Facet, "ARCH-R331"),
 ];
 
 /// An exemption, written with why and under which requirement.

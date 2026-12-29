@@ -648,13 +648,12 @@ fn give_reason(given: &mut Arguments) {
 /// to have arrived on the command the action reached.
 type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 
-/// Every argument the carrier holds: how to give it, and what it looks like to have
-/// arrived.
+/// Every argument the carrier holds: how to give it, and how it looks once arrived.
 ///
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 83] = [
+const SWEEPS: [Sweep; 77] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -698,24 +697,6 @@ pub(super) const SWEEPS: [Sweep; 83] = [
     ("request", give_request, carries_request),
     ("reason", give_reason, carries_reason),
     ("capability", give_capability, carries_capability),
-    ("names", owning::give_names, owning::carries_names),
-    ("forget", owning::give_forget, owning::carries_forget),
-    ("address", owning::give_address, owning::carries_address),
-    (
-        "household_address",
-        owning::give_household_address,
-        owning::carries_household_address,
-    ),
-    (
-        "certificate",
-        owning::give_certificate,
-        owning::carries_certificate,
-    ),
-    (
-        "server_password",
-        owning::give_server_password,
-        owning::carries_server_password,
-    ),
     ("plugin", give_plugin, carries_plugin),
     ("credential", give_credential, carries_credential),
     ("recipe", give_recipe, carries_recipe),
@@ -767,6 +748,11 @@ pub(super) const SWEEPS: [Sweep; 83] = [
         viewing::carries_backends,
     ),
 ];
+
+/// Every sweep, those of a media server the operator runs among them.
+pub(super) fn sweeps() -> impl Iterator<Item = Sweep> {
+    SWEEPS.into_iter().chain(owning::SWEEPS)
+}
 
 /// Every offered action given one argument on top of what it takes, gathering what
 /// is wrong.

@@ -237,7 +237,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::PluginProvenance(_) | Outcome::PluginRecording(_) => plugin_proved(outcome),
         Outcome::Wiring(report) => wired(report),
         Outcome::Settings(report) => applied(report),
-        Outcome::Substitution(report) => held(report.unran.is_empty() && report.unsettled.is_empty()),
+        Outcome::Substitution(_) | Outcome::Connection(_) => rewired(outcome),
         Outcome::Config(report) => configured(report),
         Outcome::Import(report) => carrying(report),
         Outcome::Seed(report) => seed_exit(report),
@@ -374,7 +374,6 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // An invitation was made or it was not; a refusal already comes back as a
         // problem, so there is nothing for a code to tell apart here.
         | Outcome::Invitation(_)
-        | Outcome::Connection(_)
         // Material was made, or a certificate was replaced or what replacing it costs
         // was said; anything that stopped either comes back as a problem.
         | Outcome::Pairing(_)
@@ -428,6 +427,16 @@ fn metered(state: MetricsState) -> ExitCode {
         state,
         MetricsState::Healthy | MetricsState::Unconfigured
     ))
+}
+
+/// Success where everything a change of what fills a capability asks for was done: each part
+/// ran and settled, and each service beside a media server of the operator's own reaches it.
+fn rewired(outcome: &Outcome) -> ExitCode {
+    held(match outcome {
+        Outcome::Substitution(report) => report.unran.is_empty() && report.unsettled.is_empty(),
+        Outcome::Connection(report) => report.unwired == 0,
+        _ => true,
+    })
 }
 
 /// Success where what an author's checks hold to held, and a failure where it did not.

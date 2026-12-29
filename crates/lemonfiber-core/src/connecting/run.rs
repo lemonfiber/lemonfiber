@@ -84,6 +84,7 @@ const fn none() -> ConnectionReport {
         makes: Vec::new(),
         replaces: None,
         guessing: None,
+        guessing_said: None,
         code: None,
         code_ends: None,
         agreement: None,
@@ -223,6 +224,7 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
         standing: ConnectionStanding::Offered,
         replaces: Some(candidate.server.name().to_owned()),
         guessing: Some(guessing),
+        guessing_said: Some(guessing_said(guessing).to_owned()),
         agreement: Some(offer.clone()),
         ..standing(&record)
     };
@@ -239,6 +241,7 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
     match stood(ctx, &candidate, &record).await {
         Ok(code) => Ok(ConnectionReport {
             guessing: Some(guessing),
+            guessing_said: Some(guessing_said(guessing).to_owned()),
             ..standing(&Connected { code, ..record })
         }),
         Err(why) => {
@@ -493,7 +496,7 @@ async fn left(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Problem>> {
 
 /// What is said of a release that does `guessing` with somebody who keeps trying passwords.
 #[must_use]
-pub const fn guessing_said(guessing: Guessing) -> &'static str {
+const fn guessing_said(guessing: Guessing) -> &'static str {
     match guessing {
         Guessing::LocksNone => {
             "This version doesn't stop somebody who keeps guessing passwords. Use long passwords \

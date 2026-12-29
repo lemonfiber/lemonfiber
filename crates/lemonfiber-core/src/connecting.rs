@@ -15,10 +15,11 @@ pub(crate) mod stating;
 use crate::error::codes::{connect, seed};
 use crate::error::Code;
 
-pub use run::guessing_said;
+/// An address as an operator gives one, for an example of it.
+pub const EXAMPLE_ADDRESS: &str = "http://192.168.1.20:8096";
 
 /// Every refusal of connecting such a server, and of an act left to whoever runs it.
-pub const REFUSALS: [Code; 25] = [
+pub const REFUSALS: [Code; 24] = [
     seed::SERVICE_LEFT_TO_OPERATOR,
     connect::NOT_AN_ADDRESS,
     connect::THIS_COMPUTER_ALONE,
@@ -30,15 +31,14 @@ pub const REFUSALS: [Code; 25] = [
     connect::RELEASE_UNPROVEN,
     connect::UNENCRYPTED,
     connect::NOT_A_DIGEST,
-    connect::NOT_OFFERED,
+    connect::OWN_SERVER_NOT_OFFERED,
     connect::FILLER_SILENT,
     connect::ALREADY_CONNECTED,
     connect::NOT_CONNECTED,
     connect::NOT_STANDING,
     connect::NAMES_TAKEN,
     connect::NO_RANDOMNESS,
-    connect::OFFER_MOVED,
-    connect::NOT_SET_UP,
+    connect::OWN_SERVER_NOT_SET_UP,
     connect::NOT_ANSWERING_TO_LEAVE,
     connect::NOT_MADE_FOR,
     connect::OUR_OWN,

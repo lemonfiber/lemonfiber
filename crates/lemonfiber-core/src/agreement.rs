@@ -54,7 +54,7 @@ pub const MOVED: [Code; 17] = [
     stack::RESET_MOVED,
     cred::REPLACEMENT_MOVED,
     pair::CERTIFICATE_MOVED,
-    connect::OFFER_MOVED,
+    connect::CONNECTION_OFFER_MOVED,
 ];
 
 /// A checksum over every word an operator read before agreeing.

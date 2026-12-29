@@ -117,6 +117,8 @@ pub struct ConnectionReport {
     /// What the release it runs is known to do with somebody who keeps guessing passwords,
     /// where the server was just proved.
     pub guessing: Option<Guessing>,
+    /// The same in words, for whoever is to agree.
+    pub guessing_said: Option<String>,
     /// The code its owner approves there, where the server offers one.
     pub code: Option<String>,
     /// When that code can be approved no more.

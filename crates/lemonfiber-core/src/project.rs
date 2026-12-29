@@ -23,11 +23,13 @@ mod profiled;
 mod proxying;
 mod reading;
 mod restarted;
+mod written;
 
 pub use hosted::closed;
 pub use lining::UNLINED;
 pub use reading::Reading;
 pub(crate) use restarted::unmet;
+pub(crate) use written::is_written;
 
 use std::collections::BTreeMap;
 
@@ -421,16 +423,6 @@ fn pass_unit<'a>(
         schedule: None,
         carried: None,
     })
-}
-
-/// Whether a journalled change is a write of the project.
-pub(crate) fn is_written(change: &crate::journal::Change) -> bool {
-    match &change.kind {
-        crate::journal::Kind::Rewritten { path, .. } | crate::journal::Kind::Made { path } => {
-            std::path::Path::new(path).file_name() == Some(std::ffi::OsStr::new(FILE))
-        }
-        _ => false,
-    }
 }
 
 /// `unit`, published where standing beside moved it rather than where it would be.
