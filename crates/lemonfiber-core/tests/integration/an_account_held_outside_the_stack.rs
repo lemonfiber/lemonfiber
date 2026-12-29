@@ -387,6 +387,7 @@ async fn a_lost_device_ends_what_can_be_ended_and_the_share_is_said_to_stay() {
         named.contains("lemonfiber reissue ana --lost --confirm"),
         "{named}"
     );
+    assert!(named.contains("revokes every key made for them"), "{named}");
     assert!(!home.ended());
 
     let (code, meaning, named) = refused(home.reset(true, true).await.map(Outcome::Invitation));
