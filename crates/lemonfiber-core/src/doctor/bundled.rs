@@ -75,6 +75,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "storage.mode",
     "storage.permissions",
     "storage.quality-headroom",
+    "storage.service-files",
     "storage.services-space",
     "storage.single-mount",
     "storage.space",

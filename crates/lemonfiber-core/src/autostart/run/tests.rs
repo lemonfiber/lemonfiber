@@ -69,6 +69,7 @@ fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
         passing: None,
         unwatched: None,
         left_over: Vec::new(),
+        still_going: Vec::new(),
         fencing: None,
         unfenced: Vec::new(),
         outside_fence: Vec::new(),
@@ -77,6 +78,7 @@ fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
         rendering: None,
         unrendered: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
         forwarded: None,
         first: crate::model::FirstStart::default(),
     }

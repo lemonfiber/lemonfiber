@@ -42,18 +42,12 @@ pub fn pinned(id: &str) -> Option<lemonfiber_manifest::Service> {
 #[must_use]
 pub fn carried() -> Table {
     let mut stack: Table = toml::from_str(lemonfiber_bundled::STACK).unwrap_or_default();
-    stack
-        .get_mut("service")
-        .and_then(Value::as_array_mut)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_table_mut)
-        .for_each(|service| {
-            service.remove("secret");
-            if let Some(env) = service.get_mut("env").and_then(Value::as_table_mut) {
-                env.retain(|_, value| value.get("secret").is_none());
-            }
-        });
+    each_service(&mut stack, |service| {
+        service.remove("secret");
+        if let Some(env) = service.get_mut("env").and_then(Value::as_table_mut) {
+            env.retain(|_, value| value.get("secret").is_none());
+        }
+    });
     stack
 }
 
@@ -104,15 +98,9 @@ pub fn manifest_without(into: &Path, service: &str) {
 /// no service declaring egress.
 pub fn manifest_unegressed_without(into: &Path, services: &[&str]) {
     let mut stack = carried();
-    stack
-        .get_mut("service")
-        .and_then(Value::as_array_mut)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_table_mut)
-        .for_each(|service| {
-            service.remove("egress");
-        });
+    each_service(&mut stack, |service| {
+        service.remove("egress");
+    });
     written_apart(into, &leaving_out(stack, services));
 }
 
@@ -137,6 +125,28 @@ pub fn assembled_without(services: &[&str]) -> String {
         toml::from_str(lemonfiber_bundled::STACK).unwrap_or_default(),
         services,
     )
+}
+
+/// The stack this build assembles, its manifest as compiled in, with no service declaring
+/// an exporter.
+#[must_use]
+pub fn unmetered() -> String {
+    let mut stack: Table = toml::from_str(lemonfiber_bundled::STACK).unwrap_or_default();
+    each_service(&mut stack, |service| {
+        service.remove("metrics");
+    });
+    toml::to_string(&stack).unwrap_or_default()
+}
+
+/// Hand each service of `stack` to `changed`.
+fn each_service(stack: &mut Table, changed: impl FnMut(&mut Table)) {
+    stack
+        .get_mut("service")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_table_mut)
+        .for_each(changed);
 }
 
 /// `stack` without each of `services` and every link naming one.

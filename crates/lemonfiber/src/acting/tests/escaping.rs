@@ -231,6 +231,7 @@ fn weighed() -> Acting {
         confirmed: false,
         offer: "00000000-00000000".to_owned(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
     })));
     acting
 }

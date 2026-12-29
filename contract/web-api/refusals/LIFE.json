@@ -54,6 +54,11 @@
     "status": 409,
     "description": "Raised when a restart reaches a service waiting for one whose container was never created."
   },
+  "LIFE-22": {
+    "name": "RUN_STILL_GOING",
+    "status": 409,
+    "description": "Raised when a service that runs on a schedule was still running once an operation that stops the stack for its files had waited for it."
+  },
   "LIFE-3": {
     "name": "ALREADY_WORKING",
     "status": 409,

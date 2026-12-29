@@ -253,6 +253,24 @@ async fn a_stack_that_did_not_come_back_is_warned_about_until_it_runs() {
     }
 }
 
+/// A stack that came back passes, and what did not follow its start is named beside it.
+#[tokio::test]
+async fn a_stack_that_came_back_names_what_did_not_follow_its_start() {
+    let step = "\"unsettled\":[{\"step\":\"The proxy's routes\",\"why\":\"it did not answer\",\
+                \"remedy\":{\"action\":\"Try it again\",\"detail\":\"lemonfiber seed\"}}],\"said\"";
+    let kept = came_to("passed", "").replace("\"said\"", step);
+    let boot = ("boot", Fake::installed("boot", Standing::Stopped));
+    let ctx = machine("boot-unsettled", boot, &[(BOOT, kept)], &["jellyfin"]);
+
+    let verdict = one(&ctx).await.verdict;
+
+    assert!(
+        matches!(&verdict, Verdict::Pass { note: Some(note) }
+            if note.contains("The proxy's routes") && note.contains("lemonfiber boot says why")),
+        "{verdict:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_boot_still_going_or_not_to_be_told_is_not_a_failed_one() {
     let going = machine(
