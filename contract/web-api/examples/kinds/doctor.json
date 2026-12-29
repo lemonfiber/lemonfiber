@@ -354,6 +354,31 @@
       },
       {
         "category": "services",
+        "check": "services.guarded-keys",
+        "onset": 1893456000,
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "lemonfiber's own media server keys at the stream guard",
+        "verdict": {
+          "cause": null,
+          "code": "GUARD-1",
+          "detail": null,
+          "meaning": "Somebody holding a copy of one could use it through the guard, and nothing would say so. Each administers the whole media server",
+          "outcome": "warn",
+          "remedies": [
+            {
+              "action": "Update the stream guard's plugin to one that refuses them",
+              "detail": null
+            }
+          ],
+          "severity": "warning",
+          "state": "actionable",
+          "summary": "the stream guard does not refuse lemonfiber's own media server keys"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.astray",
         "origin": {
           "origin": "bundled"
