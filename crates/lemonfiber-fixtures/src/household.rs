@@ -236,6 +236,10 @@ impl Household for Recognising {
         unasked()
     }
 
+    async fn lock_after(&self, _: &str, _: u32) -> Result<(), Failure> {
+        unasked()
+    }
+
     async fn opens_without_password(&self, _: &str) -> Result<Opening, Failure> {
         unasked()
     }
@@ -273,6 +277,7 @@ fn household(fake: &Recognising) -> Result<Vec<Member>, Failure> {
             claimed: true,
             tells_password: true,
             last_signed_in: None,
+            locks: None,
             access: Access::default(),
             last_seen: None,
         })
