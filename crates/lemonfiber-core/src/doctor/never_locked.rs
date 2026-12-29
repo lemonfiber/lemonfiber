@@ -238,7 +238,7 @@ fn never(mut accounts: Vec<Member>) -> Vec<Member> {
 
 /// The name the finding on `account` carries.
 fn reported_as(account: &Member) -> String {
-    format!("{CHECK}.{}", account.id)
+    format!("services.never-locked.{}", account.id)
 }
 
 /// What is known of `accounts`, each verdict by the name it is reported under, where those named
