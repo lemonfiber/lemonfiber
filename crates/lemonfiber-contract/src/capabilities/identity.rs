@@ -91,7 +91,9 @@ crate::contract! {
             };
             /// Take an unclaimed invitation back.
             fn unclaim(str id: &str) -> () where asks = Asked { id: invited() };
-            /// Give an account a password in place of its own, ending every session it has.
+            /// Give an account a password in place of its own, ending every session it has. Where
+            /// `owed`, it administers the server when this is done, whether or not it does now;
+            /// otherwise one that administers the server is refused and nothing of it changes.
             fn reset(str id: &str, str password: &str, value owed: bool) -> () where since = 3, asks = Asked {
                 id: invited(),
                 password: Placeholder::Minted.written(),

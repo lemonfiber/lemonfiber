@@ -64,7 +64,7 @@ pub(crate) async fn answered(
     };
     crate::render::update::asking(&report).print();
     let agreed = agreed(asked, &report, ask);
-    settled_by(agreed, report)
+    settled_by(agreed, *report)
 }
 
 /// The update `agreed` takes, or the code to exit with where it takes nothing, once a
@@ -80,9 +80,9 @@ fn settled_by(agreed: Agreed, report: Report) -> Result<Command, ExitCode> {
             let mut said = Lines::default();
             said.spaced(TURNED_DOWN);
             said.print();
-            Err(settled(&Outcome::Update(report)))
+            Err(settled(&Outcome::from(report)))
         }
-        Agreed::Nothing => Err(settled(&Outcome::Update(report))),
+        Agreed::Nothing => Err(settled(&Outcome::from(report))),
     }
 }
 

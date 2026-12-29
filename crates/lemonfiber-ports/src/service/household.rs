@@ -154,8 +154,12 @@ pub trait Household: Send + Sync {
     /// made and did not get its password, it is taken back.
     async fn invite(&self, name: &str, password: Option<&str>) -> Result<Member, Failure>;
 
-    /// Give an account `password`, proved by a sign-in, and end every session it has. One
-    /// `owed` the administrator's right ends with it, and an administrator not is refused.
+    /// Give an account `password`, proved by a sign-in, and end every session it has.
+    ///
+    /// `owed` says that the account is to administer the server when this is done, whether or
+    /// not it does now: a server that takes that right away to set the password gives it back,
+    /// and one that never had it is given it. Without `owed`, an account that administers the
+    /// server is refused and nothing of it is changed.
     ///
     /// # Errors
     ///

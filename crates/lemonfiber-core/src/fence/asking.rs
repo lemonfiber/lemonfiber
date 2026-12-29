@@ -39,6 +39,20 @@ pub(crate) const GATEWAY: &str = "gateway";
 /// What the engine is asked when it is asked where a container reaches its host.
 const REACHING: &str = "where a container reaches it";
 
+/// What the engine says of a container on its host's network where it maps the users of its
+/// containers to others.
+const MAPPING: &str = "user namespaces are enabled";
+
+/// Why the addresses of the engine's host are not known where it maps those users.
+pub(crate) const MAPPED: &str = "Docker maps the users of its containers to others on this \
+     machine (userns-remap), and lemonfiber cannot read the host's addresses there";
+
+/// What to do where the engine maps those users.
+pub(crate) const UNMAPPED: &str = "Where Docker maps the users of its containers to others, take \
+     userns-remap out of its settings, usually /etc/docker/daemon.json, restart Docker and start \
+     again. Docker keeps the containers and images it holds now apart from those it holds then, \
+     so any others on this machine have to be made again";
+
 /// The exit the fence image answers `fence nftables` and `fence gateway` with where the
 /// container it ran in could not hold the rules, or was given no one address, having
 /// written why.
@@ -100,7 +114,15 @@ impl Unshown {
 ///
 /// Why the engine's host answered nothing that can be read.
 pub(crate) async fn asked(engine: Engine<'_>, image: &str) -> Result<Vec<IpAddr>, String> {
-    let said = answered(engine, image, ASKED, (Joined::Host, None), "its addresses").await?;
+    let said = answered(engine, image, ASKED, (Joined::Host, None), "its addresses")
+        .await
+        .map_err(|why| {
+            if why.contains(MAPPING) {
+                format!("{MAPPED}: {why}")
+            } else {
+                why
+            }
+        })?;
     let held = super::kept(&said);
     if held.is_empty() {
         return Err("the engine's host answered no address that can be read".to_owned());

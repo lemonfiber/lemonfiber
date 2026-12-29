@@ -5,7 +5,7 @@
 //! told of each check-in of a job lemonfiber runs on a beat.
 
 use lemonfiber_ports::service::{
-    Covers, Monitor, MonitorKind, Monitoring, Provision, Provisioned, Reach,
+    Covers, Monitor, MonitorKind, Monitoring, Provision, Provisioned, Reach, ToldMonitor,
 };
 
 use super::NAMED;
@@ -20,6 +20,23 @@ const RETRIES: u32 = 1;
 /// How long a watcher asked to make or update a monitor may take to answer: one that
 /// reads its monitors from a file it polls answers once it has read the monitor.
 pub const PROVISION_DEADLINE: std::time::Duration = std::time::Duration::from_secs(45);
+
+/// How long a watcher told every monitor at once may take to answer: one that reads its
+/// monitors from a file it polls writes them all and waits for that file to be read once.
+pub const PROVISION_ALL_DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// The heartbeat the conformance cases provision, check in to and retire.
+fn heartbeat() -> Provision {
+    Provision {
+        tag: tag(),
+        kind: MonitorKind::Heartbeat,
+        target: NAMED.to_owned(),
+        every_s: EVERY,
+        grace_s: Some(EVERY),
+        retries: RETRIES,
+        accepted: None,
+    }
+}
 
 /// The tag of the heartbeat the conformance cases provision, check in to and retire.
 fn tag() -> String {
@@ -38,21 +55,16 @@ crate::contract! {
             /// Every monitor it holds.
             fn monitors() -> Vec<Monitor> where asks = Asked {};
             /// Make or update the one monitor holding a tag.
-            fn provision(refer provision: &Provision as Provision) -> Provisioned where deadline = PROVISION_DEADLINE, asks = Asked {
-                provision: Provision {
-                    tag: tag(),
-                    kind: MonitorKind::Heartbeat,
-                    target: NAMED.to_owned(),
-                    every_s: EVERY,
-                    grace_s: Some(EVERY),
-                    retries: RETRIES,
-                    accepted: None,
-                },
-            };
+            fn provision(refer provision: &Provision as Provision) -> Provisioned where deadline = PROVISION_DEADLINE, asks = Asked { provision: heartbeat() };
             /// Record a check-in of the heartbeat holding a tag.
             fn check_in(str tag: &str) -> () where asks = Asked { tag: tag() };
             /// Remove the monitor holding a tag, and nothing where none does.
             fn retire(str tag: &str) -> () where asks = Asked { tag: tag() };
+            /// Hold a monitor for each provision and none for each tag to retire, all at once.
+            fn provision_all(slice provisions: &[Provision] as Provision, slice retire: &[String] as String) -> Vec<ToldMonitor> where since = 2, deadline = PROVISION_ALL_DEADLINE, asks = Asked {
+                provisions: vec![heartbeat()],
+                retire: vec![Covers::Job(format!("{NAMED}-gone")).tag()],
+            };
         }
     }
 }
