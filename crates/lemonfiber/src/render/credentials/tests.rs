@@ -114,7 +114,7 @@ fn a_landed_rotation_names_every_consumer_and_how_far_it_reached_each() {
     );
     assert!(
         text.contains(
-            "Still holding the old value, and it no longer works: Sonarr's \
+            "Not on the new value, and the old one no longer works: Sonarr's \
                        download client."
         ),
         "{text}"
@@ -259,6 +259,17 @@ fn an_unconfirmed_reveal_prints_the_warning_and_no_value() {
         !text.contains(&secret),
         "a value was printed under a warning nobody confirmed"
     );
+}
+
+#[test]
+fn why_there_is_no_value_to_show_is_left_to_the_error_stream() {
+    let text = drawn(Inventory::of(Vec::new()).showing(Revealed {
+        name: "the wifi password".to_owned(),
+        value: None,
+        warning: "Nothing here is called the wifi password.".to_owned(),
+    }));
+
+    assert!(!text.contains("the wifi password"), "{text}");
 }
 
 #[test]

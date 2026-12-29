@@ -27,6 +27,12 @@ use super::{complaint, definition, put, put_back, take};
 /// What this manager is called where its refusals are reported.
 const MANAGER: &str = "launchd";
 
+/// What the label of each of lemonfiber's commands begins with.
+const LABELLED: &str = "com.lemonfiber.";
+
+/// What the file its definition is written in ends in.
+const PLIST: &str = ".plist";
+
 /// What `launchctl print` says about an agent it is running.
 const RUNNING: &str = "state = running";
 
@@ -57,12 +63,12 @@ impl Launchd {
 
     /// The label launchd knows one of lemonfiber's commands by.
     fn label(name: &str) -> String {
-        format!("com.lemonfiber.{name}")
+        format!("{LABELLED}{name}")
     }
 
     /// Where that label's definition is written.
     fn plist(&self, name: &str) -> PathBuf {
-        self.agents.join(format!("{}.plist", Self::label(name)))
+        self.agents.join(format!("{}{PLIST}", Self::label(name)))
     }
 
     /// Run a program, or nothing where it could not be run at all.
@@ -208,6 +214,10 @@ impl Host for Launchd {
 
     async fn standing(&self, name: &str) -> Result<Held, Failure> {
         standing_of(self, name).await
+    }
+
+    async fn installed(&self) -> Result<Vec<String>, Failure> {
+        super::names(MANAGER, &self.agents, LABELLED, PLIST)
     }
 
     async fn withdraw(&self, name: &str) -> Result<Vec<PathBuf>, Failure> {

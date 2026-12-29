@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use rustix::fd::{AsFd, OwnedFd};
+use rustix::fd::{AsFd, BorrowedFd, OwnedFd};
 use rustix::fs::{fchown, fstat, openat, statat, AtFlags, FileType, Gid, Mode, OFlags, Stat, Uid};
 use rustix::io::Errno;
 use rustix::process::geteuid;
@@ -18,8 +18,12 @@ pub(super) const ROOT: u32 = 0;
 /// `held` given to whoever the directory `here` it is in belongs to, where the writer is
 /// root and [`heir`] names one, through the handle of each.
 pub(super) fn inherited(held: impl AsFd, here: impl AsFd) -> rustix::io::Result<()> {
-    let root = geteuid().is_root();
-    let to = root.then(|| goes_to(&held, here)).transpose()?.flatten();
+    let to = goes_to(&held, here)?;
+    passed_on(held.as_fd(), geteuid().is_root().then_some(to).flatten())
+}
+
+/// `held` given to `to`, and left as it is where that is nobody.
+fn passed_on(held: BorrowedFd<'_>, to: Option<(u32, u32)>) -> rustix::io::Result<()> {
     to.map_or(Ok(()), |to| given(held, to))
 }
 
@@ -64,9 +68,15 @@ pub fn rooted(path: &Path, within: &Path) -> bool {
 /// [`Refusal::Escaped`] where the writer is root and a link stands at its name; the
 /// platform's words where a step or the change is refused otherwise.
 pub fn handed(path: &Path, within: &Path, uid: u32, gid: u32) -> Result<(), Refusal> {
-    let root = geteuid().is_root();
-    let held = root.then(|| handing(path, within)).transpose()?.flatten();
-    held.map_or(Ok(()), |held| hand(path, &held, (uid, gid)))
+    handed_by(geteuid().is_root(), path, within, (uid, gid))
+}
+
+/// [`handed`], by root where `root` says so and by nobody who may otherwise.
+fn handed_by(root: bool, path: &Path, within: &Path, to: (u32, u32)) -> Result<(), Refusal> {
+    if !root {
+        return Ok(());
+    }
+    handing(path, within)?.map_or(Ok(()), |held| hand(path, &held, to))
 }
 
 /// `held`, which `path` names, given to `to`.
@@ -86,14 +96,10 @@ fn handing(path: &Path, within: &Path) -> Result<Option<OwnedFd>, Refusal> {
     let Some(here) = walked(parent, within, Kept::SHARED, false)? else {
         return Ok(None);
     };
-    let refused = |error: Errno| match error {
-        Errno::LOOP => Refusal::Escaped,
-        error => Refusal::Said(format!("{} was not opened: {error}", path.display())),
-    };
     let found = match statat(&here, name, AtFlags::SYMLINK_NOFOLLOW) {
         Ok(found) => found,
         Err(Errno::NOENT) => return Ok(None),
-        Err(error) => return Err(refused(error)),
+        Err(error) => return Err(unopened(path, error)),
     };
     if FileType::from_raw_mode(found.st_mode) == FileType::Symlink {
         return Err(Refusal::Escaped);
@@ -102,9 +108,20 @@ fn handing(path: &Path, within: &Path) -> Result<Option<OwnedFd>, Refusal> {
         return Ok(None);
     }
     let opening = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let held = openat(&here, name, opening, Mode::empty()).map_err(refused)?;
-    let still = fstat(&held).map_err(refused)?;
-    Ok(handable(&still).then_some(held))
+    let held = openat(&here, name, opening, Mode::empty());
+    match held.and_then(|held| fstat(&held).map(|still| (held, still))) {
+        Ok((held, still)) => Ok(handable(&still).then_some(held)),
+        Err(error) => Err(unopened(path, error)),
+    }
+}
+
+/// Why `path` was not opened: what a link at its name was refused with is an escape, and
+/// anything else is said in the platform's words.
+fn unopened(path: &Path, error: Errno) -> Refusal {
+    match error {
+        Errno::LOOP => Refusal::Escaped,
+        error => Refusal::Said(format!("{} was not opened: {error}", path.display())),
+    }
 }
 
 /// Whether a directory of `held`'s is the writer's own: `writer`'s, or, where that is root,

@@ -313,6 +313,7 @@ that it is a fault of the stack.
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `KEPT-1` | `NOWHERE_KNOWN` | error | 1 | 500 | 0.10.0 | Raised when this run does not know where lemonfiber's own files go. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `KEPT-2` | `IN_USE` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while a service still runs. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `KEPT-3` | `JOB_STAYS` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while a job would not come off this machine. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEY` — keys another program reaches the stack with
 
@@ -363,6 +364,7 @@ that it is a fault of the stack.
 | `LIFE-19` | `UNCLAIMED_RUNNING` | error | 1 | 500 | 0.20.0 | Raised when a part lemonfiber could not claim is still running because stopping it again failed too. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-20` | `RESTART_UNMET` | error | 1 | 409 | 0.20.0 | Raised when a restart reaches a service waiting for one whose container was never created. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-21` | `UNCLAIMABLE` | error | 1 | 500 | 0.20.0 | Raised when the file that says a run is working on the stack can be neither made nor taken away. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-22` | `RUN_STILL_GOING` | warning | 1 | 409 | 0.20.0 | Raised when a service that runs on a schedule was still running once an operation that stops the stack for its files had waited for it. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `METRICS` — the metrics the stack's exporters are scraped for, and their dashboards
 

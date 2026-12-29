@@ -103,8 +103,8 @@ fn theirs_to_hold(ctx: &Ctx) -> Vec<(PathBuf, String)> {
 /// Whether `path` is another user's than `uid`, as `true`, or its owner cannot be read, as
 /// `false`; nothing where it is `uid`'s or is not there.
 async fn theirs(ctx: &Ctx, path: &Path, uid: u32) -> Option<bool> {
-    if std::fs::symlink_metadata(path).is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound)
-    {
+    let found = tokio::fs::symlink_metadata(path).await;
+    if found.is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound) {
         return None;
     }
     let owner = ctx.seams.filesystem.ownership(path).await;

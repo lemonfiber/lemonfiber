@@ -6,7 +6,7 @@
     "condition": null,
     "installing": [
       {
-        "offer": "c42c0c20711ae8ccb20f4ac5e731399b-b59aad79-90bd3b5a-90bd3b5a-d202ef8d-90bd3b5a",
+        "offer": "fb4337ba32ae3c1da7f6c3614100c96a-b59aad79-90bd3b5a-90bd3b5a-d202ef8d-90bd3b5a",
         "plugin": "caddy"
       },
       {
@@ -38,7 +38,7 @@
         "plugin": "seerr"
       }
     ],
-    "offer": "da64c104",
+    "offer": "bf9dd807",
     "plan": {
       "dropped": [],
       "filtered": [],
