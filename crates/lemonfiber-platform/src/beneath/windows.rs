@@ -20,7 +20,11 @@ use crate::fs::PERMISSION_BITS;
 /// Where `path` does not lie beneath `within`, or a step is a link or a file.
 pub fn make(path: &Path, within: &Path) -> Result<(), Refusal> {
     let mut here = within.to_path_buf();
-    for name in steps(path, within)? {
+    let names = steps(path, within)?;
+    if !within.is_dir() {
+        return Err(unmade(within, "it is not a directory that is there"));
+    }
+    for name in names {
         here.push(name);
         match std::fs::symlink_metadata(&here) {
             Ok(found) if found.is_dir() => {}
@@ -32,7 +36,7 @@ pub fn make(path: &Path, within: &Path) -> Result<(), Refusal> {
                 )))
             }
             Err(_) => {
-                std::fs::create_dir(&here).map_err(|error| Refusal::Said(error.to_string()))?;
+                std::fs::create_dir(&here).map_err(|error| unmade(&here, &error.to_string()))?;
             }
         }
     }
@@ -131,12 +135,15 @@ pub fn moved(from: &Path, to: &Path, within: &Path) -> Result<(), Refusal> {
     std::fs::rename(from, to).map_err(|error| unmoved(from, to, &error.to_string()))
 }
 
-/// The directory `path`, made where it is not there, as [`make`] makes it.
+/// The directory `path`, made where it is not there, as [`make`] makes it, with `within`
+/// itself made first.
 ///
 /// # Errors
 ///
 /// Where a step is refused as [`make`] refuses one.
-pub fn made(path: &Path, within: &Path, _kept: Kept) -> Result<(), Refusal> {
+pub fn made(path: &Path, within: &Path, kept: Kept) -> Result<(), Refusal> {
+    crate::fs::directory(within, true, kept.directory)
+        .map_err(|error| unmade(within, &error.to_string()))?;
     make(path, within)
 }
 
@@ -173,6 +180,9 @@ pub fn replaced(path: &Path, within: &Path, contents: &[u8], kept: Kept) -> Resu
 /// Where a link is on the way, or it cannot be read or is larger than `limit`.
 pub fn bytes(path: &Path, within: &Path, limit: u64) -> Result<Option<Vec<u8>>, Refusal> {
     match lies(path, within) {
+        Lies::Absent if within.is_file() => {
+            return Err(unread(path, "what it is looked for in is a file"))
+        }
         Lies::Absent => return Ok(None),
         Lies::Escaped => return Err(unread(path, "a link stands on the way")),
         Lies::Plain => {}
@@ -255,4 +265,9 @@ pub fn rooted(_path: &Path, _within: &Path) -> bool {
 /// None.
 pub fn handed(_path: &Path, _within: &Path, _uid: u32, _gid: u32) -> Result<(), Refusal> {
     Ok(())
+}
+
+/// The refusal of making the directory `path`.
+fn unmade(path: &Path, why: &str) -> Refusal {
+    Refusal::Said(format!("{} was not made: {why}", path.display()))
 }
