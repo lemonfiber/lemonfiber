@@ -121,11 +121,18 @@ async fn forms_that_did_not_come_up_whole_take_nothing_away() {
     let mut returning = crate::autostart::run::load(&ctx);
     returning.started(&["library".to_owned()]);
     crate::autostart::run::save(&ctx, &returning);
+    let unnamed = all(&ctx, &project).await;
+    assert!(kept_back(&unnamed).is_some_and(|why| !why.contains("did not come up")));
+    crate::autostart::run::fell_short(&ctx, &["seerr".to_owned()]);
 
     let wirings = all(&ctx, &project).await;
 
     assert!(retired(&http).is_empty());
-    assert!(kept_back(&wirings).is_some_and(|why| why.contains("have not come up whole")));
+    assert!(
+        kept_back(&wirings).is_some_and(|why| why.contains("have not come up whole")
+            && why.contains("seerr did not come up")
+            && why.contains("next start or switch"))
+    );
     assert_eq!(
         kept::held(&ctx).made.get(&tag(SEARCHING)),
         Some(&kept_as(&tag(SEARCHING)))

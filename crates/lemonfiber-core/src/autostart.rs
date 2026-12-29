@@ -156,6 +156,9 @@ pub struct Returning {
     /// than falling short or coming back by itself after a restart.
     #[serde(default)]
     stands: bool,
+    /// Each service the last start waited for that did not come up.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    short: Vec<String>,
     /// Whether the last thing that happened to the stack was a stop the operator
     /// asked for.
     ///
@@ -231,6 +234,7 @@ impl Returning {
     pub fn started(&mut self, forms: &[String]) {
         if self.last_run.as_deref() != Some(forms) {
             self.stands = false;
+            self.short.clear();
         }
         self.last_run = Some(forms.to_vec());
         self.halted = false;
@@ -239,6 +243,18 @@ impl Returning {
     /// Record that what the last start named came up whole.
     pub fn stood(&mut self) {
         self.stands = true;
+        self.short.clear();
+    }
+
+    /// Record that the last start waited for each of `services`, which did not come up.
+    pub fn fell_short(&mut self, services: &[String]) {
+        self.short = services.to_vec();
+    }
+
+    /// Each service the last start waited for that did not come up.
+    #[must_use]
+    pub fn short(&self) -> &[String] {
+        &self.short
     }
 
     /// Whether the forms last started came up whole when somebody started them, as where

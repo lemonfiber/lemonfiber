@@ -132,7 +132,8 @@ fn withheld(ctx: &Ctx, here: &Here) -> Option<String> {
     if let Some(why) = &here.unread {
         return Some(unlisted(why));
     }
-    (!crate::autostart::run::load(ctx).stands()).then(|| UNSETTLED.to_owned())
+    let returning = crate::autostart::run::load(ctx);
+    (!returning.stands()).then(|| unsettled(returning.short()))
 }
 
 /// Why no monitor is taken away where the engine, for `why`, listed no containers.
@@ -144,10 +145,20 @@ fn unlisted(why: &str) -> String {
 const BY_ITSELF: &str = "none was taken away, because this start was made as the machine came \
                          back";
 
-/// Why no monitor is taken away while the forms last started have not come up whole.
-const UNSETTLED: &str = "none was taken away, because the forms last started have not come up \
-                         whole since somebody started them. Start or switch to the forms you \
-                         want, and those of what is left out go then, with their history";
+/// Why no monitor is taken away while the forms last started have not come up whole, naming
+/// each service of `short` that did not come up.
+fn unsettled(short: &[String]) -> String {
+    let holding = if short.is_empty() {
+        String::new()
+    } else {
+        format!(": {} did not come up", short.join(", "))
+    };
+    format!(
+        "none was taken away, because the forms last started have not come up whole since \
+         somebody started them{holding}. The next start or switch that comes up whole takes \
+         them away, with their history"
+    )
+}
 
 /// Whether the watcher holds a monitor of `tag`, by its own word or by the record.
 fn watched_under(held: &Kept, monitors: &[Monitor], tag: &str) -> bool {

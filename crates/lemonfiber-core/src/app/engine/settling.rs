@@ -92,6 +92,7 @@ async fn settle(
         // still reports what it saw rather than reporting nothing at all.
         let now = ctx.seams.clock.now();
         if now >= deadline {
+            crate::autostart::run::fell_short(ctx, &waiting);
             let gone: Vec<String> = services
                 .iter()
                 .filter(|service| {

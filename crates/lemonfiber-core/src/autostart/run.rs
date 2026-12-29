@@ -111,6 +111,13 @@ pub(crate) fn stood(ctx: &Ctx, action: &Action) {
     save(ctx, &returning);
 }
 
+/// Write down that a start waited for each of `services`, which did not come up.
+pub(crate) fn fell_short(ctx: &Ctx, services: &[String]) {
+    let mut returning = load(ctx);
+    returning.fell_short(services);
+    save(ctx, &returning);
+}
+
 /// Whether this run actually did the thing it was asked to do.
 ///
 /// A rehearsal is excluded first and by itself, because it is the one case where the
