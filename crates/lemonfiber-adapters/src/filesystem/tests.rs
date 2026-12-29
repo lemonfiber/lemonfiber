@@ -1,4 +1,4 @@
-use lemonfiber_ports::filesystem::Storage;
+use lemonfiber_ports::filesystem::{Ownership, Storage};
 use std::path::Path;
 
 use super::{gone, Beneath, Disk, Eraser, FileSystem, Volume};

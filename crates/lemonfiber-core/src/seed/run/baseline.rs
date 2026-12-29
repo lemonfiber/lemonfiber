@@ -178,7 +178,7 @@ pub(crate) fn media_folders(data_root: &std::path::Path) -> Vec<std::path::PathB
     lemonfiber_manifest::container::MEDIA
         .iter()
         .filter_map(|media_type| {
-            let at = RootFolder {
+            let at = crate::ports::service::RootFolder {
                 path: media_folder(media_type)?,
                 media_type: (*media_type).to_owned(),
             };
