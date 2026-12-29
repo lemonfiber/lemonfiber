@@ -480,6 +480,8 @@ fn an_answer_carried_over_to_another_service_names_the_choice_itself() {
         was: Some("prowlarr".to_owned()),
         now: "nzbhydra2".to_owned(),
         asked_by: vec!["bindery".to_owned()],
+        along: Vec::new(),
+        apart: None,
         leaves_unfilled: Vec::new(),
         leaves_behind: Vec::new(),
         stops: Vec::new(),
@@ -548,6 +550,7 @@ fn the_listing_carries_an_installed_plugins_ask_after_the_stacks_with_its_origin
 
 mod parting;
 mod regenerating;
+mod signing;
 mod unserved;
 
 /// A curator another files some of its media beside is refused under its own code, naming

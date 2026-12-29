@@ -298,6 +298,8 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
             was: Some("prowlarr".to_owned()),
             now: "nzbhydra2".to_owned(),
             asked_by: vec!["bindery".to_owned()],
+            along: Vec::new(),
+            apart: None,
             leaves_unfilled: leaves,
             leaves_behind: Vec::new(),
             stops: Vec::new(),
@@ -507,4 +509,40 @@ fn a_substitution_of_what_nothing_filled_names_no_service_it_was() {
         "{said}"
     );
     assert!(!said.contains("was "), "{said}");
+}
+
+#[test]
+fn signing_in_that_goes_along_and_two_servers_left_apart_are_said() {
+    let said = |applied: bool| {
+        let mut report = substituting(applied, Vec::new());
+        report.substitution.along = vec![lemonfiber_core::wiring::Along {
+            capability: "identity.source".to_owned(),
+            was: Some("jellyfin-adapter".to_owned()),
+            called: "Emby".to_owned(),
+        }];
+        report.substitution.apart = Some(lemonfiber_core::wiring::Apart {
+            watched: "Emby".to_owned(),
+            signed_in: "Plex".to_owned(),
+        });
+        substituted(&report).text()
+    };
+
+    let read = said(false);
+    assert!(
+        read.contains("signing in moves to Emby as well (identity.source)"),
+        "{read}"
+    );
+    assert!(
+        read.contains("The household would watch through Emby and sign in through Plex."),
+        "{read}"
+    );
+    let made = said(true);
+    assert!(
+        made.contains("signing in moved to Emby as well (identity.source)"),
+        "{made}"
+    );
+    assert!(
+        made.contains("The household watches through Emby and signs in through Plex."),
+        "{made}"
+    );
 }
