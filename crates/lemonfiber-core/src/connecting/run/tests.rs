@@ -127,6 +127,20 @@ fn connecting(agreement: Option<&str>) -> Owning {
     })
 }
 
+/// Leaving the server under the offer called `agreement`.
+fn giving_up(agreement: Option<&str>) -> Owning {
+    Owning::Disconnect(Leaving {
+        agreement: agreement.map(str::to_owned),
+        ..Leaving::default()
+    })
+}
+
+/// Leave a server that never let lemonfiber in, agreeing to the offer.
+async fn given_up(ctx: &Ctx) -> Result<ConnectionReport, Code> {
+    let name = told(ctx, &giving_up(None)).await?.agreement;
+    told(ctx, &giving_up(name.as_deref())).await
+}
+
 /// What `asked` answers, or the code it is refused with.
 pub(super) async fn told(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport, Code> {
     owning(ctx, asked).await.map_err(|why| why.code)
@@ -170,6 +184,7 @@ async fn before_the_yes_everything_made_is_named_and_nothing_is_changed() {
     let mark = marked(&name).unwrap_or_default();
     assert_eq!(report.standing, ConnectionStanding::Offered);
     assert_eq!(report.guessing, Some(Guessing::LocksNone));
+    assert!(report.replaces.is_some_and(|ours| !ours.is_empty()));
     assert!(report.server.is_some_and(|one| one.on_this_machine));
     assert_eq!(
         report.makes,
@@ -289,9 +304,7 @@ async fn no_credential_of_lemonfibers_own_server_reaches_the_other_one() {
     ctx.seams.runner = Arc::new(looking);
 
     assert!(agreed(&ctx).await.is_ok());
-    assert!(told(&ctx, &Owning::Disconnect(Leaving::default()))
-        .await
-        .is_ok());
+    assert!(given_up(&ctx).await.is_ok());
 
     let seen = held.lock().map(|seen| seen.clone()).unwrap_or_default();
     assert_eq!(seen.first(), Some(&json!({ "server": ID })));
@@ -449,7 +462,18 @@ async fn one_nobody_let_in_is_given_up_and_the_stacks_own_is_started_again() {
     assert!(agreed(&ctx).await.is_ok());
     let before = runner.seen().len();
 
-    let report = told(&ctx, &Owning::Disconnect(Leaving::default())).await;
+    let offered = told(&ctx, &Owning::Disconnect(Leaving::default())).await;
+    assert_eq!(
+        offered.map(|one| one.standing),
+        Ok(ConnectionStanding::Leaving)
+    );
+    assert_eq!(
+        told(&ctx, &giving_up(Some("another"))).await.err(),
+        Some(codes::OFFER_MOVED)
+    );
+    assert!(kept(&ctx) && runner.seen().len() == before);
+
+    let report = given_up(&ctx).await;
 
     assert_eq!(report.map(|one| one.standing), Ok(ConnectionStanding::None));
     assert!(!kept(&ctx));

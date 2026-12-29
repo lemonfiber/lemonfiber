@@ -275,6 +275,11 @@ async fn a_certificate_nobody_agreed_to_is_refused_with_its_digest_and_nothing_i
         matches!(&refused, Some((connect::CERTIFICATE_UNKNOWN, said)) if said.contains(SHA256)),
         "{refused:?}"
     );
+    let detail = proved(&ctx, &own(), &given("https://192.168.1.20:8920"))
+        .await
+        .err()
+        .and_then(|why| why.detail);
+    assert_eq!(detail.as_deref(), Some(SHA256));
     assert!(http.requests().is_empty());
 }
 

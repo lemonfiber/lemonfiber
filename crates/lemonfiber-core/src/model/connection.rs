@@ -87,8 +87,8 @@ pub struct ConnectionLeft {
 /// What leaving the server takes out of it, or took.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ConnectionLeaving {
-    /// The account lemonfiber has there, which goes last.
-    pub account: String,
+    /// The account lemonfiber has there, which goes last; none where it was never let in.
+    pub account: Option<String>,
     /// The name of each key lemonfiber made there.
     pub keys: Vec<String>,
     /// Each person lemonfiber made an account for there.
@@ -110,6 +110,10 @@ pub struct ConnectionReport {
     pub server: Option<ConnectedServer>,
     /// Everything lemonfiber makes there.
     pub makes: Vec<ConnectionMaking>,
+    /// The media server lemonfiber runs that stops being used, where one is offered in its
+    /// place: nobody watches through the stack from the yes until the offered one lets
+    /// lemonfiber in.
+    pub replaces: Option<String>,
     /// What the release it runs is known to do with somebody who keeps guessing passwords,
     /// where the server was just proved.
     pub guessing: Option<Guessing>,

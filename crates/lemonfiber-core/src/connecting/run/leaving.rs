@@ -31,10 +31,7 @@ pub(super) async fn disconnected(
     };
     let candidate = Candidate::here(ctx)?;
     let Some(account) = connected.account.clone() else {
-        if !ctx.dry_run {
-            left(ctx, &candidate).await?;
-        }
-        return Ok(none());
+        return given_up(ctx, &candidate, &connected, asked).await;
     };
     let going = going(&connected, asked)?;
     let adapter = there(ctx, &candidate, &connected).await;
@@ -45,7 +42,7 @@ pub(super) async fn disconnected(
         )));
     }
     let leaving = ConnectionLeaving {
-        account: account.name.clone(),
+        account: Some(account.name.clone()),
         keys: connected.keys.iter().map(|key| key.app.clone()).collect(),
         people: connected
             .people
@@ -80,6 +77,42 @@ pub(super) async fn disconnected(
         }
     };
     finished(ctx, &candidate, (leaving, there_still), asked.forget).await
+}
+
+/// Leave a server that never let lemonfiber in, where nothing was made, once the operator
+/// agreed that the stack goes back to the one lemonfiber runs.
+async fn given_up(
+    ctx: &Ctx,
+    candidate: &Candidate,
+    connected: &Connected,
+    asked: &Leaving,
+) -> Result<ConnectionReport, Box<Problem>> {
+    let leaving = ConnectionLeaving {
+        account: None,
+        keys: Vec::new(),
+        people: Vec::new(),
+        forgets: false,
+        left: Vec::new(),
+    };
+    let offer = offer(connected, &leaving, false);
+    let answered = asked.agreement.as_deref();
+    if answered.is_some_and(|name| name != offer) {
+        return Err(Box::new(refusing::offer_moved(&offer)));
+    }
+    if ctx.dry_run || answered.is_none() {
+        return Ok(ConnectionReport {
+            standing: ConnectionStanding::Leaving,
+            makes: Vec::new(),
+            agreement: Some(offer),
+            leaving: Some(leaving),
+            ..standing(connected)
+        });
+    }
+    ended(ctx, candidate).await?;
+    Ok(ConnectionReport {
+        leaving: Some(leaving),
+        ..none()
+    })
 }
 
 /// Finish leaving the server where a run before this one began to and was cut off.
@@ -140,7 +173,7 @@ async fn there(
 fn offer(connected: &Connected, leaving: &ConnectionLeaving, forget: bool) -> String {
     let mut words = vec![
         connected.server.id.as_str(),
-        leaving.account.as_str(),
+        leaving.account.as_deref().unwrap_or_default(),
         if leaving.forgets { "silent" } else { "answers" },
         if forget { "forget" } else { "keep" },
     ];

@@ -28,6 +28,7 @@ fn report(standing: ConnectionStanding) -> ConnectionReport {
             ConnectionMaking::People,
             ConnectionMaking::Library,
         ],
+        replaces: None,
         guessing: None,
         code: None,
         code_ends: None,
@@ -134,7 +135,7 @@ fn leaving() -> ConnectionLeaving {
         stays,
     };
     ConnectionLeaving {
-        account: "lemonfiber-a1b2c3".to_owned(),
+        account: Some("lemonfiber-a1b2c3".to_owned()),
         keys: vec!["gate-a1b2c3".to_owned()],
         people: vec![person("ana", true), person("bo", false)],
         forgets: false,
@@ -193,4 +194,35 @@ fn what_is_there_still_is_named_with_why() {
         ..report(ConnectionStanding::Leaving)
     });
     assert!(offered.contains("all of this stays there"), "{offered}");
+}
+
+#[test]
+fn the_offer_names_the_server_that_stops_being_used() {
+    let said = said(&ConnectionReport {
+        replaces: Some("Jukebox".to_owned()),
+        ..report(ConnectionStanding::Offered)
+    });
+
+    assert!(
+        said.contains("Jukebox, which lemonfiber runs, stops being used"),
+        "{said}"
+    );
+    assert!(said.contains("Nobody can watch"), "{said}");
+}
+
+#[test]
+fn leaving_one_that_never_let_lemonfiber_in_says_nothing_was_made() {
+    let said = said(&ConnectionReport {
+        agreement: Some("00ff".to_owned()),
+        leaving: Some(ConnectionLeaving {
+            account: None,
+            keys: Vec::new(),
+            people: Vec::new(),
+            ..leaving()
+        }),
+        ..report(ConnectionStanding::Leaving)
+    });
+
+    assert!(said.contains("Nothing was made there"), "{said}");
+    assert!(!said.contains("own log"), "{said}");
 }

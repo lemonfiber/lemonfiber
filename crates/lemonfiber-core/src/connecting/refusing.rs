@@ -297,7 +297,8 @@ pub(crate) fn refused(why: &Unproven, given: &Given, own: &Own) -> Problem {
                  naming it only if they are the same",
             )
             .with_detail(format!("--certificate {sha256}")),
-        ),
+        )
+        .with_detail(sha256.clone()),
         Unproven::Another(from) => Problem::new(
             connect::NOT_ONE_SERVER,
             format!(

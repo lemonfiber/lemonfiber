@@ -17,7 +17,11 @@ pub(super) async fn moved(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionRep
         return Err(Box::new(refusing::none_connected()));
     };
     let candidate = Candidate::here(ctx)?;
-    let given = given(asked)?;
+    let household = asked.household.clone();
+    let given = given(&Connecting {
+        household: household.or_else(|| connected.household.clone()),
+        ..asked.clone()
+    })?;
     let proved = proved(ctx, &candidate.own, &given).await?;
     if proved.stated.id != connected.server.id {
         return Err(Box::new(refusing::not_the_connected(
@@ -30,6 +34,7 @@ pub(super) async fn moved(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionRep
         household: given
             .household
             .as_ref()
+            .filter(|one| **one != given.address)
             .map(|address| address.as_str().to_owned()),
         server: Server {
             id: proved.stated.id,

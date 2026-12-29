@@ -126,3 +126,35 @@ async fn nothing_is_moved_where_nothing_is_connected() {
         Some(codes::NOT_CONNECTED)
     );
 }
+
+/// Naming a new address alone leaves the household's as it was, and naming it for both
+/// leaves none of its own.
+#[tokio::test(start_paused = true)]
+async fn the_households_address_stays_unless_another_is_given() {
+    let (ctx, _) = connected("moving-household").await;
+    let household = "http://192.168.1.20:9000";
+    let changed = crate::app::record::changed::<Option<crate::app::targets::connected::Connected>>(
+        &ctx,
+        crate::config::paths::CONNECTED,
+        &mut |kept| {
+            if let Some(kept) = kept {
+                kept.household = Some(household.to_owned());
+            }
+        },
+    );
+    assert!(changed.is_ok());
+
+    for (given, stays) in [(None, Some(household)), (Some(MOVED), None)] {
+        let asked = Owning::Move(Connecting {
+            address: MOVED.to_owned(),
+            household: given.map(str::to_owned),
+            certificate: None,
+            agreement: None,
+        });
+        let offered = told(&ctx, &asked).await;
+        assert_eq!(
+            offered.map(|one| one.server.and_then(|server| server.household)),
+            Ok(stays.map(str::to_owned))
+        );
+    }
+}

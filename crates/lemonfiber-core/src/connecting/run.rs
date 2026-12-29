@@ -82,6 +82,7 @@ const fn none() -> ConnectionReport {
         standing: ConnectionStanding::None,
         server: None,
         makes: Vec::new(),
+        replaces: None,
         guessing: None,
         code: None,
         code_ends: None,
@@ -220,6 +221,7 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
     let offer = offer(&record, guessing);
     let offered = ConnectionReport {
         standing: ConnectionStanding::Offered,
+        replaces: Some(candidate.server.name().to_owned()),
         guessing: Some(guessing),
         agreement: Some(offer.clone()),
         ..standing(&record)
