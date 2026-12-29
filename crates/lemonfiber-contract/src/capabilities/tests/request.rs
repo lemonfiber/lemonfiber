@@ -186,9 +186,9 @@ async fn a_request_service_answers_and_is_told_through_its_contract_as_it_is_in_
         script,
         intake::Adapter,
         [
-            "identity", "link", "approval", "remove", "tell", "add", "move", "test", "relink",
-            "asking", "quota", "quota", "approves", "decide", "release", "notices", "ask", "ask",
-            "route", "route", "ended", "arrivals"
+            "owner", "identity", "link", "approval", "remove", "tell", "add", "move", "test",
+            "relink", "asking", "quota", "quota", "approves", "decide", "release", "notices",
+            "ask", "ask", "route", "route", "ended", "arrivals"
         ]
     );
 }

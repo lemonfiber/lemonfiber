@@ -30,3 +30,16 @@ jobs:
       - name: Seed tests
         if: "!cancelled()"
         run: cargo test -p lemonfiber-core --lib --no-fail-fast -- seed
+      - name: Generated
+        if: "!cancelled()"
+        run: |
+          cargo run --quiet --example contract -p lemonfiber-api
+          git add -A -N contract
+          git diff --stat
+          git diff > /tmp/generated.patch
+      - name: Keep it
+        if: "!cancelled()"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated
+          path: /tmp/generated.patch
