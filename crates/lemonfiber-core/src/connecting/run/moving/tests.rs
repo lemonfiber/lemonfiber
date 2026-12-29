@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::proving::Proving;
 use serde_json::json;
 
-use super::super::tests::{about, agreed, machine, serving, told, who, HERE, ID, LAN};
+use super::super::tests::{about, agreed, at, machine, serving, told, who, HERE, ID, LAN};
 use crate::app::targets::connected::recorded;
 use crate::app::{Connecting, Ctx, Owning};
 use crate::error::codes::connect as codes;

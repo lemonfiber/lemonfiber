@@ -77,14 +77,16 @@ pub(super) fn serving(who: Answer, let_in: &[LetIn]) -> Arc<Fake> {
 /// over `http` and running programs as `runner` does.
 pub(super) fn machine(name: &str, http: &Arc<Fake>, runner: &Arc<Recording>) -> Ctx {
     let scratch = lemonfiber_fixtures::scratch::Scratch::new(&format!("connecting-{name}"));
+    let (stack, env) = (scratch.join("stack"), scratch.join(".env"));
     let mut ctx = crate::test_support::a_context()
+        .holding(scratch)
         .over(crate::test_support::embedded())
         .engine(Arc::new(media::running()))
         .runner(Arc::clone(runner) as Arc<dyn crate::ports::process::Runner>)
         .build()
         .with_http(Arc::clone(http) as Arc<dyn crate::ports::http::Http>);
-    ctx.settings.stack_dir = Some(scratch.join("stack"));
-    ctx.settings.env_file = Some(scratch.join(".env"));
+    ctx.settings.stack_dir = Some(stack);
+    ctx.settings.env_file = Some(env);
     ctx.seams.interfaces = Interfaced::holding(&[HERE]);
     ctx.seams.program = Proving::exiting(
         0,
@@ -94,7 +96,6 @@ pub(super) fn machine(name: &str, http: &Arc<Fake>, runner: &Arc<Recording>) -> 
         })
         .to_string(),
     );
-    let ctx = ctx.holding(scratch);
     let mut moved = media::moved().unwrap_or_else(|| unreachable!("the bundle pins it"));
     for placed in &mut moved.services {
         if placed.service == media::ADAPTER {
