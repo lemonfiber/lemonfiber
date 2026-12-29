@@ -30,7 +30,16 @@ pub(super) async fn seed_page(
     installed: &[Installed],
     fillers: &Fillers,
 ) -> Vec<Wiring> {
-    let given = picturing::given(ctx, installed, None, &|_| true);
+    let placed: Vec<String> = installed
+        .iter()
+        .flat_map(|one| &one.services)
+        .map(|placed| placed.service.clone())
+        .collect();
+    let mounting = crate::app::engine::grounded::mounting(ctx, &placed);
+    let away = super::restarting::away(ctx, &mounting).await.is_some();
+    let given = picturing::given(ctx, installed, None, &|service| {
+        !(away && mounting.iter().any(|one| one == service))
+    });
     let panels = seed_dashboard(ctx, services, installed, fillers).await;
     let mut wirings: Vec<Wiring> = panels.into_iter().collect();
     match given {

@@ -111,6 +111,7 @@ pub(super) async fn entered(
         (entering.claimed, entering.proved, entering.unasked) =
             (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
     } else {
+        crate::app::engine::grounded::over(ctx, &addressed).await?;
         let overwrites =
             writing::networked(ctx, &manifest, &register, &chosen, resolved, overwrites).await?;
         kept(ctx, secret, value, &overwrites)?;

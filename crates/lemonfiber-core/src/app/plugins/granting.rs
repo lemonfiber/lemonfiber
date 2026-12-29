@@ -338,7 +338,7 @@ pub(crate) async fn revoke(
     after.regrant(plugin, &grant, false);
     super::super::record::keep(super::kept_at(ctx).as_deref(), &after)?;
     crate::settings::files::reread_now(ctx, &crate::plugin::Holding::Withheld)?;
-    revoked.unrestarted = crate::settings::restarted_where_running(ctx, &revoked.restarts).await;
+    revoked.unrestarted = crate::settings::restarted_or_left_stopped(ctx, &revoked.restarts).await;
     revoked.ended = true;
     Ok((revoked, after))
 }
@@ -400,6 +400,9 @@ pub(crate) async fn grant(
     if !super::offering::acting(ctx, &consent, plugin, &offer, &GIVING, &[])? {
         return Ok((given, held));
     }
+    let running = crate::settings::running(ctx, &given.restarts).await;
+    let starting = running.as_ref().unwrap_or(&given.restarts);
+    super::super::engine::grounded::over(ctx, starting).await?;
     let stamp = ctx.stamp();
     let grant = Grant {
         at: Some(stamp),
@@ -458,7 +461,7 @@ pub(crate) fn waiting(
 
 /// Each service of `one` whose environment reads a secret of the service `owner` names:
 /// none for the operator's own, which crosses over a contract and never in an environment.
-fn readers(one: &Installed, owner: &Owner) -> Vec<String> {
+pub(crate) fn readers(one: &Installed, owner: &Owner) -> Vec<String> {
     let Owner::Service(of) = owner else {
         return Vec::new();
     };

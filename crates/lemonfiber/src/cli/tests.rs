@@ -316,3 +316,19 @@ fn a_value_given_for_a_recipe_never_reaches_what_is_debugged() {
     assert!(said.contains("rescan"));
     assert!(!said.contains("input-secret"));
 }
+
+/// What this machine is asked to keep running is waited for as it starts, and what ends by
+/// itself is not.
+#[test]
+fn what_this_machine_keeps_running_is_known_to_go_on() {
+    for hosted in lemonfiber_core::app::HOSTABLE {
+        let typed = hosted.arguments(&["library".to_owned()]);
+        let typed = std::iter::once("lemonfiber".to_owned()).chain(typed);
+        let asked = Cli::try_parse_from(typed).ok().and_then(|cli| cli.command);
+        let goes_on = asked.map(|asked| asked.goes_on());
+        assert_eq!(goes_on, Some(!hosted.runs_once()), "{}", hosted.name());
+    }
+    let doctor = Cli::try_parse_from(["lemonfiber", "doctor"]).ok();
+    let doctor = doctor.and_then(|cli| cli.command);
+    assert!(doctor.is_some_and(|asked| !asked.goes_on()));
+}

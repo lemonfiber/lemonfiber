@@ -33,6 +33,13 @@ impl Paths {
         self.data.join("storage-state.json")
     }
 
+    /// Where the data location was mounted at the last good start, to tell the drive from a
+    /// mount point it left behind. Losing it costs that comparison until the next one.
+    #[must_use]
+    pub fn data_mount(&self) -> PathBuf {
+        self.data.join("data-mount.json")
+    }
+
     /// The per-service configuration directories the containers of the materialised stack
     /// mount.
     #[must_use]

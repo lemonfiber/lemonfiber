@@ -603,3 +603,41 @@ async fn only_the_sync_the_cores_ask_settles_on_holds_the_curators() {
     );
     assert_eq!(applied_bodies(&http).len(), 2);
 }
+
+#[tokio::test]
+async fn a_sync_that_could_not_start_again_is_told_to_write_nothing() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("quality-away");
+    let http = syncing(NOTHING_APPLIED);
+    let mut ctx = reading_curators(&project, http.clone());
+    crate::test_support::drive_gone(&mut ctx);
+    let fillers = a_sync(&project, &first_party("syncer"), true);
+
+    let wirings = super::super::quality::seed_quality(&ctx, &fillers).await;
+    let reprofiled = super::super::quality::reprofile(&ctx, &fillers, "radarr").await;
+
+    let left = crate::test_support::left_for_the_drive;
+    assert_eq!(wirings.len(), 2, "{wirings:?}");
+    assert!(wirings.iter().all(|one| left(&one.state)), "{wirings:?}");
+    assert!(
+        matches!(reprofiled.as_slice(), [(_, state)] if left(state)),
+        "{reprofiled:?}"
+    );
+    assert!(applied_bodies(&http).is_empty());
+}
+
+#[tokio::test]
+async fn a_hand_edit_is_not_put_back_over_through_a_sync_that_could_not_start_again() {
+    let selection = crate::quality::Selection::everywhere(crate::quality::Preset::default_preset());
+    let http = reapplying(format!(r#"{{"replaced":{AN_EDIT},"applied":null}}"#).leak());
+    let mut ctx = curating_machine("quality-reapply-away", &http);
+    let fillers = managed_fillers(&ctx);
+    crate::test_support::drive_gone(&mut ctx);
+
+    let refused = super::super::quality::reapplied(&ctx, &fillers, &selection).await;
+
+    assert!(
+        matches!(&refused, Some(Err(why)) if why.contains("/Volumes/media")),
+        "{refused:?}"
+    );
+    assert_eq!(asked_at(&http, "/reapply"), 0);
+}

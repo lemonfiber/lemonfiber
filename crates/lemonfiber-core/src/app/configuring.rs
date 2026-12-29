@@ -313,6 +313,9 @@ async fn applying(
         consumers: Vec::new(),
     };
     if !proposal.review.writes() {
+        if !ctx.dry_run && proposal.file.get(key) == Some(value) {
+            relocated(ctx, key);
+        }
         return Ok(proposal);
     }
     if let Err(why) = Box::pin(readers.stopped(ctx, key)).await {
@@ -320,12 +323,25 @@ async fn applying(
         return Ok(proposal);
     }
     let landed = landed(ctx, path, change);
+    if landed.is_ok() {
+        relocated(ctx, key);
+    }
     proposal.consumers = Box::pin(readers.started(ctx)).await;
     if let Err(refused) = landed {
         return Err(Box::new(carrying::beneath(*refused, &proposal.consumers)));
     }
     proposal.file.set(key, value);
     Ok(proposal)
+}
+
+/// Forget where the data location was mounted, where `key` is the one that names it: it has been
+/// named again.
+fn relocated(ctx: &Ctx, key: &str) {
+    if key == crate::config::DATA_ROOT_KEY {
+        super::targets::layout(ctx)
+            .iter()
+            .for_each(super::engine::grounded::mounted::forgotten);
+    }
 }
 
 /// Write `value` as `key`: a credential in the secret store, and anything else in the settings

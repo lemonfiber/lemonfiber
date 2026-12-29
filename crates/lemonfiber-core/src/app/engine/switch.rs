@@ -254,6 +254,7 @@ async fn moving(
         report.watched = crate::seed::run::unwatching(ctx, forms, &leaving_behind).await;
         return Ok(report);
     }
+    super::grounded::once(ctx).await?;
     super::before(ctx, &Action::Up, &addressed)?;
 
     if let Some(stopping) = stopping {

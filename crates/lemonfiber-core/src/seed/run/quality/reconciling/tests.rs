@@ -758,3 +758,23 @@ async fn a_release_that_cannot_be_explained_says_why() {
         .as_deref()
         .is_some_and(|said| said.contains("no curator files movies")));
 }
+
+#[tokio::test]
+async fn an_apply_through_a_sync_that_could_not_start_again_writes_nothing_and_says_why() {
+    let http = answering(50, Vec::new());
+    let mut ctx = machine("reconciling-away", Arc::clone(&http), false);
+    crate::test_support::drive_gone(&mut ctx);
+
+    let synced = reconcile(&ctx).await;
+
+    assert!(!synced.is_empty());
+    assert!(
+        synced
+            .iter()
+            .all(|one| one.state == SyncState::Unconfigured && one.applied.is_none()),
+        "{synced:?}"
+    );
+    assert!(format!("{synced:?}").contains("/Volumes/media"));
+    assert_eq!(asked(&http, "/apply"), 0);
+    assert!(journalled(&ctx, crate::quality::OPERATION).is_empty());
+}

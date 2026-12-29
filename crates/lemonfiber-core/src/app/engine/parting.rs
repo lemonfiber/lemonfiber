@@ -50,6 +50,11 @@ pub(crate) async fn ran(
         restarts: Vec::new(),
         offer: None,
     };
+    if running {
+        super::grounded::over(ctx, &named)
+            .await
+            .map_err(|refused| refused.summary)?;
+    }
     super::before(ctx, &action, &named).map_err(|refused| refused.summary.clone())?;
     let command = build(&plan, &ctx.settings, stack, &action, ctx.environment);
     let before = super::Containers::read(ctx).await;

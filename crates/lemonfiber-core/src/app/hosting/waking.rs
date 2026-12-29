@@ -8,11 +8,12 @@
 //! The reason is only ever one of this build's own sentences, held to that by its type, so
 //! no secret, address or name a failure carried reaches the file.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use crate::app::targets::configured;
 use crate::app::watcher::checking::checked_in;
 use crate::app::watcher::covering::Job;
 use crate::app::Ctx;
@@ -20,8 +21,15 @@ use crate::config::paths::WAKES as RECORDS;
 use crate::error::{codes, Problem};
 use crate::instant::Instant;
 
+use writing::Writing;
+
+mod writing;
+
 /// How long a record saying nothing new is left before it is written again.
 pub(super) const EVERY: Duration = Duration::from_secs(300);
+
+/// How long a job waits for its record to be written before it goes on.
+const PATIENCE: Duration = Duration::from_secs(5);
 
 /// What is kept where a problem's own code says nothing.
 const UNSAID: &str = "It could not go on.";
@@ -77,8 +85,14 @@ pub(super) fn read(ctx: &Ctx, job: Job) -> Result<Kept, Box<Problem>> {
 /// Forget what `job` kept, for one taken back off this machine.
 pub(super) fn forget(ctx: &Ctx, job: Job) {
     if let Some(at) = place(ctx, job) {
-        let _ = std::fs::remove_file(at);
+        taken_away(&at);
     }
+}
+
+/// Remove the record at `at`, and the directory the records are in once it is empty.
+fn taken_away(at: &Path) {
+    let _ = std::fs::remove_file(at);
+    let _ = at.parent().map(std::fs::remove_dir);
 }
 
 /// Why a wake `problem` stopped came to nothing, as it may be kept: what its code means,
@@ -99,6 +113,8 @@ pub(crate) struct Waking<'a> {
     written: tokio::time::Instant,
     /// Whether this run has completed a wake.
     completed: bool,
+    /// The writing of it.
+    writing: Writing,
 }
 
 impl<'a> Waking<'a> {
@@ -121,8 +137,9 @@ impl<'a> Waking<'a> {
             kept,
             written: tokio::time::Instant::now(),
             completed: false,
+            writing: Writing::default(),
         };
-        run.write();
+        run.write().await;
         run
     }
 
@@ -134,20 +151,20 @@ impl<'a> Waking<'a> {
             self.kept.completed = Some(now(self.ctx).await);
             self.kept.missed = None;
             self.completed = true;
-            self.write();
+            self.write().await;
         }
         checked_in(woke, self.job).await;
     }
 
     /// One wake came to nothing, and why. It checks in nowhere.
-    pub(crate) fn missed(&mut self, why: &'static str) {
+    pub(crate) async fn missed(&mut self, why: &'static str) {
         let said = self.kept.missed.as_ref().is_some_and(|one| one.why == why);
         if !said || self.due() {
             self.kept.missed = Some(Missed {
                 at: self.ctx.stamp(),
                 why: why.to_owned(),
             });
-            self.write();
+            self.write().await;
         }
     }
 
@@ -156,18 +173,27 @@ impl<'a> Waking<'a> {
         self.written.elapsed() >= EVERY
     }
 
-    /// Write what is kept, best effort; nothing on a rehearsal, and nothing while the
-    /// directory the settings are in is gone, which writing would put back empty.
-    fn write(&mut self) {
-        self.written = tokio::time::Instant::now();
-        if self.ctx.dry_run {
+    /// Write what is kept, best effort; nothing on a rehearsal. Where the settings are gone
+    /// nothing is kept and what was is taken away, so a removal is left with nothing of it,
+    /// also one going on while this writes. A drive that does not answer holds the job up for
+    /// no longer than [`PATIENCE`], and is not asked again until it does.
+    async fn write(&mut self) {
+        let place = place(self.ctx, self.job).filter(|_| !self.ctx.dry_run);
+        let Some(at) = place else {
             return;
-        }
-        let at = place(self.ctx, self.job)
-            .filter(|at| at.ancestors().nth(2).is_some_and(std::path::Path::is_dir));
-        if let Some(at) = at {
-            let text = serde_json::to_string(&self.kept).unwrap_or_default();
-            let _ = crate::config::store::write(&at, &text);
+        };
+        let ctx = self.ctx.clone();
+        let text = serde_json::to_string(&self.kept).unwrap_or_default();
+        let begun = self.writing.begun(PATIENCE, move || {
+            if configured(&ctx) {
+                let _ = crate::config::store::write(&at, &text);
+            }
+            if !configured(&ctx) {
+                taken_away(&at);
+            }
+        });
+        if begun.await {
+            self.written = tokio::time::Instant::now();
         }
     }
 }

@@ -120,6 +120,30 @@ async fn a_location_left_since_the_last_wake_is_no_loss() {
     assert!(guarding.guards(Some(Path::new("/moved"))));
 }
 
+/// Which drive is silent is told apart: the one the settings name, or one from before a move.
+#[tokio::test(start_paused = true)]
+async fn a_silent_drive_is_the_one_the_settings_name_or_one_from_before() {
+    let ctx = watching(Ok(spoke("")), Some("/moved"));
+    let minute = Duration::from_secs(60);
+    let looks = |wait: Duration| Drive::settling(vec![Presence::On(9)]).slowing(wait);
+    for (before, now, named) in [(minute, Duration::ZERO, false), (minute, minute, true)] {
+        let drives = looks(before).beside(Path::new("/moved"), looks(now));
+        let mut guarding = Guarding {
+            drives: &drives,
+            guarded: vec![
+                Guarded::new("/moved".into(), 9),
+                Guarded::new("/data".into(), 9),
+            ],
+            coming: Asking::new(),
+        };
+        assert!(matches!(guarding.look(&ctx).await, Look::Holding));
+        assert!(
+            matches!(guarding.look(&ctx).await, Look::Silent { named: here } if here == named),
+            "{named}"
+        );
+    }
+}
+
 /// A drive that does not answer is neither lost nor asked again, and what it answers in the
 /// end is acted on.
 #[tokio::test(start_paused = true)]

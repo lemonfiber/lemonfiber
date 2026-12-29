@@ -182,6 +182,9 @@ async fn replacing(
         fillers,
         installed,
     } = reaching;
+    if let Some(refused) = unstartable(ctx, found, fillers).await? {
+        return Ok(Inventory::of(held).after(refused));
+    }
     let mut rotated = if found.setting == certifying::SETTING {
         let stack = crate::seed::run::replacing::Stack { services, fillers };
         certifying::rotate(ctx, found, stack, agreement).await?
@@ -197,6 +200,35 @@ async fn replacing(
     // inventory taken before it would report the state the rotation just left behind.
     let after = reading::taken(ctx, services, fillers, installed).await;
     Ok(Inventory::of(after).after(rotated))
+}
+
+/// The refusal of replacing `found` where a service that has to start again to take the
+/// replacement up mounts a data location that is not there; nothing where none does.
+///
+/// # Errors
+///
+/// Where the record of what is installed cannot be read.
+async fn unstartable(
+    ctx: &Ctx,
+    found: &Held,
+    fillers: &crate::wiring::Fillers,
+) -> Result<Option<Rotation>, Box<Problem>> {
+    let readers = if found.setting == certifying::SETTING {
+        super::targets::MediaServer::of(fillers)
+            .map(|server| server.id().to_owned())
+            .into_iter()
+            .collect()
+    } else {
+        let crossing = crate::plugin::Holding::Crossing(found.setting.clone());
+        crate::settings::run::readers_of(ctx, &crossing)?
+    };
+    let running = crate::settings::running(ctx, &readers).await;
+    let starting = running.as_ref().unwrap_or(&readers);
+    let refused = super::engine::grounded::would(ctx, starting).await.err();
+    Ok(refused.map(|refused| {
+        let detail = format!("{}. Nothing was replaced.", refused.summary);
+        Rotation::stopped(&found.name, Settled::Refused { detail })
+    }))
 }
 
 /// The stack a replacement reaches into: its services, who fills each of its asks,

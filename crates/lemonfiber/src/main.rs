@@ -7,10 +7,8 @@
 
 use std::process::ExitCode;
 
-use clap::Parser;
 use lemonfiber::cli::{
-    Cli, Mending, RawDoctor, RawLogs, RawPass, RawSetup, RawSpace, RawStopSeeding, RawUi, RawUp,
-    Request,
+    Mending, RawDoctor, RawLogs, RawPass, RawSetup, RawSpace, RawStopSeeding, RawUi, RawUp, Request,
 };
 use lemonfiber_core::app::restore::{Consent, Kept};
 use lemonfiber_core::app::{
@@ -21,6 +19,7 @@ mod acting;
 mod authoring;
 mod context;
 mod dashboard;
+mod ending;
 mod engine;
 mod exit;
 mod installing;
@@ -41,7 +40,7 @@ mod ui;
 mod updating;
 
 use crate::say::{complain, say};
-use context::{context, here};
+use context::here;
 use engine::{halting, pull, starting, stream, switching};
 use exit::{complain, no_config_home, settled, USAGE};
 use keyboard::{Console, Keyboard};
@@ -123,21 +122,6 @@ async fn restoring(ctx: &Ctx, archive: Kept, repoint: bool, json: bool) -> ExitC
         }
         Err(problem) => complain(&problem),
     }
-}
-
-/// What the environment says about this terminal's character set.
-///
-/// Read here rather than deeper in, because this is the edge: what a locale means
-/// is decided in [`crate::say`] where a test can reach it, and only this knows
-/// where the locale came from. The same division the log viewer makes over
-/// `NO_COLOR`.
-///
-/// Read in the order POSIX reads it: a specific override, then the character
-/// category, then the general setting.
-fn locale() -> Option<String> {
-    ["LC_ALL", "LC_CTYPE", "LANG"]
-        .into_iter()
-        .find_map(|name| std::env::var(name).ok().filter(|said| !said.is_empty()))
 }
 
 /// A repairing run, each repair it offers put to whoever is at this keyboard. With
@@ -227,24 +211,25 @@ const fn spaced(agreement: Option<String>, only: Vec<String>) -> Command {
     Command::Space(lemonfiber_core::app::Reclaiming { agreement, only })
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
-    // Settled before anything is printed, because it decides how everything is.
-    say::settle(locale().as_deref());
-    let mut cli = Cli::parse();
-    // And who it is for, which decides the same for every failure without any of
-    // the twenty-six places that report one having to be told.
-    say::settle_audience(cli.json);
-    // And where this run keeps lemonfiber's own files, before anything has asked.
-    // Both paths below build a context, and a context reads the settings out of one
-    // of these directories, so this has to be settled in front of both of them.
-    context::settle_roots(&mut cli);
+fn main() -> ExitCode {
+    match tokio::runtime::Runtime::new() {
+        Ok(runtime) => ending::ended(runtime, Box::pin(run()), ending::LET_GO),
+        Err(why) => {
+            complain!("error: lemonfiber could not start: {why}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Everything one run does, from what was typed to the code it ends with.
+async fn run() -> ExitCode {
+    let mut cli = context::asked();
+
+    let mut ctx = taken!(context::begun(&mut cli).await);
 
     let Some(request) = cli.command else {
-        return greeted(context(cli.stack_dir.take(), cli.dry_run, cli.force).await).await;
+        return greeted(ctx).await;
     };
-
-    let mut ctx = context(cli.stack_dir.take(), cli.dry_run, cli.force).await;
 
     let command = match request {
         // Streaming is not a value that arrives once, so it does not become a
@@ -472,7 +457,7 @@ async fn serving(ctx: Ctx, asked: RawUi) -> ExitCode {
 /// Say what a word means, or list what there is to ask about, and record what this
 /// operator has been told.
 ///
-/// Kept apart from the fall-through in [`main`] by the record it writes: an
+/// Kept apart from the fall-through in [`run`] by the record it writes: an
 /// explanation a person read is recorded, and one a script fetched is not. A word
 /// with no entry is refused by the core through the same error model as everything
 /// else, so it carries a code and a way forward rather than being this one

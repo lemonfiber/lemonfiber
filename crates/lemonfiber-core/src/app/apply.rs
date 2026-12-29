@@ -255,6 +255,7 @@ fn write(wizard: &mut Wizard, applying: &Applying, taken: &Guarded) -> Result<()
     // operator's hand-edit from the value setup itself put there, and would
     // overwrite one without saying so.
     remembered(paths, &plan, stamp);
+    super::engine::grounded::mounted::forgotten(paths);
 
     // The notification appetite is its own file rather than an environment
     // setting, because it grows: the preset chosen here is one answer, and the

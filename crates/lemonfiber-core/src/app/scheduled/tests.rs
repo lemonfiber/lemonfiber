@@ -602,3 +602,27 @@ async fn a_rehearsed_minute_in_a_form_the_last_start_did_not_run_records_nothing
 
 mod now;
 mod resting;
+
+/// A run over a data location that never turns up starts nothing and says which it is.
+#[tokio::test(start_paused = true)]
+async fn a_run_over_a_drive_that_is_gone_starts_nothing_and_says_so() {
+    let scratch = Scratch::new("driveless");
+    let (mut ctx, runner) = holding(&scratch, "* * * * *", true, spoke(""));
+    crate::test_support::drive_gone(&mut ctx);
+    owe(&ctx, &installed(&[("configarr", Some("@daily"))]), None);
+
+    let report = run(&ctx, "configarr", false)
+        .await
+        .unwrap_or_else(|why| unreachable!("looked at: {why:?}"));
+
+    let ran = report.ran.unwrap_or_else(|| unreachable!("ran"));
+    assert_eq!(ran.exit, None);
+    assert!(
+        ran.log
+            .iter()
+            .any(|line| line.contains("/Volumes/media is not there")),
+        "{:?}",
+        ran.log
+    );
+    assert!(!ran_once(&runner), "{:?}", runner.seen());
+}

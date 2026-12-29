@@ -94,3 +94,30 @@ async fn a_seed_whose_claim_is_taken_on_restart_starts_the_part_again_through_th
     );
     assert_eq!(asked_at(&http, CLAIM), 1);
 }
+
+#[tokio::test]
+async fn a_part_that_could_not_start_again_is_not_claimed() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-away");
+    let http = Fake::by_path(vec![
+        (OWNER, holding("open")),
+        (CLAIM, Answer::reply(205, "")),
+    ]);
+    let mut ctx = contracted_ctx(&project, SERVICE, true, http.clone());
+    crate::test_support::drive_gone(&mut ctx);
+
+    let wirings = super::super::super::owning::owned(
+        &ctx,
+        &beside(&project, &first_party(PLUGIN)),
+        &[claimer()],
+        &mut Baseline::new(),
+    )
+    .await
+    .0;
+
+    assert!(
+        wirings.first().is_some_and(|one| matches!(&one.state,
+            crate::seed::State::Failed { detail } if detail.contains("/Volumes/media"))),
+        "{wirings:?}"
+    );
+    assert_eq!(asked_at(&http, CLAIM), 0);
+}

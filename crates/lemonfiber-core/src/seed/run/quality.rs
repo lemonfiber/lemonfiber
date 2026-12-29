@@ -103,6 +103,9 @@ async fn put_back(
 ) -> Result<Option<StackEdit>, String> {
     let adapter = sync::Adapter(syncer.adapter().clone());
     let mut held = masked::held(ctx)?;
+    if let Some(reason) = syncer.away(ctx).await {
+        return Err(reason);
+    }
     let (mut replaced, mut restart) = (None, false);
     for (curator, which, at) in curators {
         let api_key = super::keys::minted_key(ctx, curator)
@@ -202,13 +205,16 @@ pub(crate) async fn reprofile(
         };
         let state = match crate::quality::run::load_selection(ctx) {
             Ok(selection) => {
-                let applied = sync::Adapter(syncer.adapter().clone())
-                    .apply(&profiled(*which, at, api_key, &selection))
-                    .await;
-                if applied.is_ok() {
-                    proving::written(ctx, &curator.id).await;
-                }
-                syncer.taken_up(ctx, applied).await
+                let applying = async {
+                    let applied = sync::Adapter(syncer.adapter().clone())
+                        .apply(&profiled(*which, at, api_key, &selection))
+                        .await;
+                    if applied.is_ok() {
+                        proving::written(ctx, &curator.id).await;
+                    }
+                    applied
+                };
+                syncer.applied(ctx, applying).await
             }
             Err(problem) => State::Failed {
                 detail: problem.summary,
@@ -286,6 +292,9 @@ async fn hold(
             applied.map(|preset| preset.label().to_owned()),
             profiled.preset.label(),
         );
+    }
+    if let Some(reason) = restarting.away(ctx).await {
+        return State::Skipped { reason };
     }
     let handing = match applied {
         Some(_) => reconciling::Handing::Change,

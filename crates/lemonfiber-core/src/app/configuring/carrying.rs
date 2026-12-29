@@ -15,6 +15,9 @@ pub(super) struct Readers {
     running: Result<Vec<String>, String>,
     /// Whether it is one a service is reached with, entered over one that is held.
     replaces: bool,
+    /// Why one of those running could not start again, where the data location it mounts is not
+    /// there.
+    away: Option<String>,
 }
 
 impl Readers {
@@ -36,16 +39,25 @@ impl Readers {
         } else {
             crate::app::project::running_with_insiders(ctx, &services).await
         };
+        let standing = running.as_deref().unwrap_or_default();
+        let away = crate::app::engine::grounded::would(ctx, standing).await;
         Ok(Self {
             services,
+            away: away.err().map(|refused| refused.summary),
             running,
             replaces,
         })
     }
 
-    /// Why it may not be entered: it is one a service is reached with, and what still runs on
-    /// the one held could not be read.
+    /// Why it may not be entered: what reads it could not start again, or it is one a service is
+    /// reached with, and what still runs on the one held could not be read.
     pub(super) fn refusal(&self) -> Option<String> {
+        if let Some(away) = &self.away {
+            return Some(format!(
+                "{away}, so what reads it could not start again; connect the drive or name the \
+                 location again, then enter it again"
+            ));
+        }
         let unread = self.running.as_ref().err().filter(|_| self.replaces)?;
         Some(format!(
             "{unread}, so what still runs on the value in force cannot be told; start the \

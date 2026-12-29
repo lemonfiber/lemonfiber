@@ -18,6 +18,10 @@
 //! an external library a coin toss. So an absent location is looked for again, on the
 //! interval the running guard uses, and only one that never turns up is reported.
 //!
+//! **There is not always the drive.** A drive may leave its mount point behind as an ordinary
+//! directory, so where the location was mounted at the last good start is kept, and one that
+//! lost that mount is treated as absent.
+//!
 //! A reading that could not be taken at all is not an absence. A permission error or
 //! an interrupted call says nothing about whether the drive is there, and treating it
 //! as a loss would stop a stack over a hiccup — the same judgement the running guard
@@ -27,11 +31,14 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::error::{Problem, Remedy, State};
+use crate::plugin::Installed;
 use crate::ports::filesystem::Presence;
 use crate::stack::compose::Action;
 
 use super::super::Ctx;
 use crate::error::codes::life::NO_DATA_LOCATION;
+
+pub(crate) mod mounted;
 
 /// How many times a start looks again for a location that is not there yet.
 ///
@@ -52,10 +59,9 @@ const AGAIN: Duration = Duration::from_secs(2);
 
 /// Refuse to start over a data location that is not present, waiting first.
 ///
-/// Only a start is held to it. Stopping, restarting and fetching either take nothing
-/// away from the disk or need no disk at all, and a teardown blocked because a drive
-/// had been unplugged would refuse to tidy up after exactly the accident it is being
-/// run about.
+/// Only a start is held to it here, and a restart by [`over`]. Stopping and fetching need no
+/// disk, and a teardown blocked because a drive had been unplugged would refuse to tidy up
+/// after exactly the accident it is being run about.
 ///
 /// A machine with no data location configured is held to nothing either: there is
 /// nothing to prove present, and where one should be is setup's question.
@@ -87,9 +93,9 @@ async fn waited(
     let Some(root) = ctx.settings.data_root.as_deref() else {
         return Ok(());
     };
-    if present(ctx, root).await {
+    let Err(mut why) = present(ctx, root).await else {
         return Ok(());
-    }
+    };
     ctx.narrator
         .say(&format!(
             "waiting for the data location {} to appear",
@@ -98,17 +104,128 @@ async fn waited(
         .await;
     for _ in 0..looks {
         tokio::time::sleep(again).await;
-        if present(ctx, root).await {
-            return Ok(());
+        match present(ctx, root).await {
+            Ok(()) => return Ok(()),
+            Err(still) => why = still,
         }
     }
-    Err(Box::new(never_appeared(root)))
+    Err(why)
 }
 
-/// Whether the location is there now, or at least readable enough not to be an
-/// absence.
-async fn present(ctx: &Ctx, root: &Path) -> bool {
-    !matches!(ctx.seams.volume.presence(root).await, Presence::Gone)
+/// Refuse at once to start anything over a data location that is not there: for somebody
+/// waiting for the answer, where a start that nobody waits for looks again for a while.
+///
+/// # Errors
+///
+/// As [`grounded`].
+pub(crate) async fn once(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    if ctx.dry_run {
+        Ok(())
+    } else {
+        now(ctx).await
+    }
+}
+
+/// Whether the data location is there now, on a rehearsal as on any run.
+async fn now(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    match ctx.settings.data_root.as_deref() {
+        Some(root) => present(ctx, root).await,
+        None => Ok(()),
+    }
+}
+
+/// What [`over`] would answer a real run, for a rehearsal to say.
+///
+/// # Errors
+///
+/// As [`grounded`].
+pub(crate) async fn would(ctx: &Ctx, services: &[String]) -> Result<(), Box<Problem>> {
+    if mounted_by(ctx, services) {
+        now(ctx).await
+    } else {
+        Ok(())
+    }
+}
+
+/// [`once`], where one of `services` mounts the data location; nothing is asked where none
+/// does.
+///
+/// # Errors
+///
+/// As [`grounded`].
+pub(crate) async fn over(ctx: &Ctx, services: &[String]) -> Result<(), Box<Problem>> {
+    if mounted_by(ctx, services) {
+        once(ctx).await
+    } else {
+        Ok(())
+    }
+}
+
+/// [`over`], looking again for as long as [`grounded`] does: for a run nobody waits for.
+///
+/// # Errors
+///
+/// As [`grounded`].
+pub(crate) async fn over_in_time(ctx: &Ctx, services: &[String]) -> Result<(), Box<Problem>> {
+    if mounted_by(ctx, services) {
+        waited(ctx, &Action::Up, LOOKS, AGAIN).await
+    } else {
+        Ok(())
+    }
+}
+
+/// [`over`], for each service `starting` answers true for of a plugin about to be installed
+/// or updated, which nothing has recorded yet.
+///
+/// # Errors
+///
+/// As [`grounded`].
+pub(crate) async fn over_a_plugin(
+    ctx: &Ctx,
+    installed: &Installed,
+    starting: impl Fn(&String) -> bool,
+) -> Result<(), Box<Problem>> {
+    if (installed.services.iter()).any(|placed| placed.takes_data && starting(&placed.service)) {
+        once(ctx).await
+    } else {
+        Ok(())
+    }
+}
+
+/// Whether one of `services` mounts the data location.
+fn mounted_by(ctx: &Ctx, services: &[String]) -> bool {
+    !mounting(ctx, services).is_empty()
+}
+
+/// Each of `services` that mounts the data location, as an installed plugin or the stack
+/// declares it. One neither declares is taken to.
+pub(crate) fn mounting(ctx: &Ctx, services: &[String]) -> Vec<String> {
+    let register = crate::app::plugins::read_or_empty(ctx);
+    let manifest = ctx.stack.manifest().ok();
+    let mounts = |id: &&String| {
+        let brought = (register.installed().iter())
+            .flat_map(|one| &one.services)
+            .find(|placed| placed.service == **id)
+            .map(|placed| placed.takes_data);
+        let shipped = (manifest.iter())
+            .flat_map(|manifest| &manifest.services)
+            .find(|service| service.id == **id)
+            .map(|service| service.takes_data);
+        brought.or(shipped).unwrap_or(true)
+    };
+    services.iter().filter(mounts).cloned().collect()
+}
+
+/// Whether the location is there now, or at least readable enough not to be an absence, and
+/// not left behind by the mount it was on.
+async fn present(ctx: &Ctx, root: &Path) -> Result<(), Box<Problem>> {
+    if matches!(ctx.seams.volume.presence(root).await, Presence::Gone) {
+        return Err(Box::new(never_appeared(root)));
+    }
+    match mounted::strayed(ctx, root).await {
+        Some(strayed) => Err(Box::new(left_behind(root, &strayed))),
+        None => Ok(()),
+    }
 }
 
 /// What to tell an operator whose data location never turned up.
@@ -129,6 +246,28 @@ fn never_appeared(root: &Path) -> Problem {
             .with_detail(
                 "If the location has moved for good, run setup and choose where it is now",
             ),
+    )
+    .in_state(State::Guided)
+}
+
+/// What to tell an operator whose data location is there and is not on the mount it was on.
+fn left_behind(root: &Path, strayed: &mounted::Strayed) -> Problem {
+    let root = root.display();
+    Problem::new(
+        NO_DATA_LOCATION,
+        format!("The data location {root} is not on the drive it was on"),
+        format!(
+            "Nothing was started. At the last good start it was on {}, and it is now on {}, \
+             which is what a drive that is not connected leaves behind. Starting over it would \
+             file a second library on that disk while the real one is offline.",
+            strayed.was.display(),
+            strayed.now.display()
+        ),
+        Remedy::new("Connect the drive or mount holding the data location, then start again"),
+    )
+    .or_try(
+        Remedy::new("Name the location again, where you moved the data there on purpose")
+            .with_detail(format!("{} config set DATA_ROOT {root}", crate::PRODUCT)),
     )
     .in_state(State::Guided)
 }

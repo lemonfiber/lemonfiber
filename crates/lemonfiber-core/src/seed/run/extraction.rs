@@ -114,5 +114,5 @@ async fn watched(ctx: &Ctx, extractor: &Restarting, curated: &[Curated]) -> Stat
         return extractor.would(None, &ours);
     }
     let watching = extract::Adapter(extractor.adapter().clone());
-    extractor.taken_up(ctx, watching.watch(curated).await).await
+    extractor.applied(ctx, watching.watch(curated)).await
 }

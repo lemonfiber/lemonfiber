@@ -30,6 +30,10 @@ impl crate::seed::run::owning::Restarts for Restarted<'_> {
             service: upstream.clone(),
             detail,
         };
+        let starting = |id: &String| *id == upstream;
+        crate::app::engine::grounded::over_a_plugin(self.ctx, self.installed, starting)
+            .await
+            .map_err(|refusal| refused(refusal.summary))?;
         let restart = crate::stack::compose::Action::Restart(vec![upstream.clone()]);
         let proving = crate::app::engine::Chooser::Proving;
         crate::app::engine::admitted(self.ctx, &restart, Some(self.installed), proving)

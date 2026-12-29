@@ -662,6 +662,41 @@ async fn an_upstream_the_engine_will_not_start_again_fails_a_claim_taken_on_rest
     }
 }
 
+/// An upstream that mounts the data location is not started again while that is not there.
+#[tokio::test]
+async fn an_upstream_over_a_drive_that_is_gone_is_not_started_again() {
+    use crate::seed::run::owning::Restarts as _;
+    let mut placed = crate::test_support::a_placed("komga", &[], Some(25600));
+    placed.takes_data = true;
+    let installed = crate::test_support::an_installed("comics", vec![placed.clone()]);
+    let adapter = lemonfiber_contract::Contracted::new(
+        Fake::silent(),
+        "http://127.0.0.1:8080".to_owned(),
+        "komga".to_owned(),
+        "the-key".to_owned(),
+    );
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let mut ctx = a_context().runner(runner.clone()).build();
+    crate::test_support::drive_gone(&mut ctx);
+    let stack = std::path::PathBuf::from("/srv/stack");
+    let restarted = super::super::proving::Restarted {
+        ctx: &ctx,
+        stack: &stack,
+        installed: &installed,
+        placed: &placed,
+        adapter: &adapter,
+    };
+
+    let failed = restarted.restarted().await;
+
+    assert!(
+        matches!(&failed, Err(crate::ports::service::Failure::Refused { service, detail })
+            if service == "komga" && detail.contains("/Volumes/media is not there")),
+        "{failed:?}"
+    );
+    assert!(runner.seen().is_empty());
+}
+
 /// A service is installed and started under whichever posture its manifest declares,
 /// confined or standard: the posture is written, and never a reason to refuse.
 #[tokio::test]

@@ -137,8 +137,15 @@ fn applying_writes_the_settings_makes_the_data_directory_and_finishes_applied() 
     let paths = layout(&dir);
     let root = dir.join("data-root");
     let mut wizard = reviewed(&root);
+    let mount = paths.data_mount();
+    let kept = mount.parent().map(std::fs::create_dir_all);
+    assert!(kept.is_some_and(|made| made.is_ok()) && std::fs::write(&mount, "{}").is_ok());
 
     assert!(apply(&mut wizard, &applying(&paths, external(), STAMPED)).is_ok());
+    assert!(
+        !mount.exists(),
+        "where the location was mounted is forgotten"
+    );
 
     // The settings the plan named are on disk, the data directory was created,
     // and the wizard finished applied.

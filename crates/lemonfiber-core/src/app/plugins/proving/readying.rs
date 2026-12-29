@@ -39,6 +39,7 @@ pub(super) async fn readied(
     (start, services): (&Action, &[String]),
     displaced: &[String],
 ) -> Result<(), Box<Problem>> {
+    crate::app::engine::grounded::over_a_plugin(ctx, installed, |id| services.contains(id)).await?;
     let proving = crate::app::engine::Chooser::Proving;
     crate::app::engine::admitted(ctx, start, Some(installed), proving)?;
     crate::app::engine::before(ctx, start, services)?;

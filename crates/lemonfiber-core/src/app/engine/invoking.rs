@@ -20,6 +20,7 @@ pub(crate) async fn started_alone(
     ctx: &Ctx,
     services: &[String],
 ) -> Result<(bool, Vec<crate::model::Unchecked>), Box<Problem>> {
+    super::grounded::over(ctx, services).await?;
     let action = Action::Start(services.to_vec());
     let Composed {
         command, renewal, ..

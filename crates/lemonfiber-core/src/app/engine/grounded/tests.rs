@@ -2,12 +2,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{grounded, waited, NO_DATA_LOCATION};
+use super::{grounded, once, over as over_the, over_a_plugin, waited, NO_DATA_LOCATION};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::ports::filesystem::Presence;
 use crate::stack::compose::Action;
-use crate::test_support::a_context;
+use crate::test_support::{a_context, a_placed, an_installed};
 use lemonfiber_fixtures::mounted::Drive;
 
 /// A context whose data location answers with the given readings in turn.
@@ -110,4 +110,65 @@ async fn a_machine_with_no_data_location_has_nothing_to_prove() {
         .build()
         .with_volume(Arc::new(Drive::settling(vec![Presence::Gone])));
     assert!(over(&ctx, &Action::Up).await.is_ok());
+}
+
+/// The ids of the shipped stack's services that mount the data location, or that do not.
+fn shipped(mounting: bool) -> Vec<String> {
+    lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK)
+        .map(|manifest| manifest.services)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|service| service.takes_data == mounting)
+        .map(|service| service.id)
+        .collect()
+}
+
+#[tokio::test]
+async fn only_a_service_that_mounts_the_location_is_held_to_it_and_at_once() {
+    let ctx = ctx_reading(vec![Presence::Gone]);
+    let (mounting, other) = (shipped(true), shipped(false));
+    assert!(!mounting.is_empty() && !other.is_empty());
+
+    for service in mounting {
+        let refused = over_the(&ctx, std::slice::from_ref(&service)).await.err();
+        assert_eq!(
+            refused.map(|problem| problem.code),
+            Some(NO_DATA_LOCATION),
+            "{service}"
+        );
+    }
+    assert!(over_the(&ctx, &other).await.is_ok());
+    assert!(over_the(&ctx, &[]).await.is_ok());
+    assert!(
+        over_the(&ctx, &["nobodys".to_owned()]).await.is_err(),
+        "one nothing declares may mount it"
+    );
+}
+
+#[tokio::test]
+async fn a_plugin_nothing_has_recorded_is_judged_by_what_of_it_starts() {
+    let ctx = ctx_reading(vec![Presence::Gone]);
+    let mut reader = a_placed("reader", &[], None);
+    reader.takes_data = true;
+    let installed = an_installed("shelf", vec![reader, a_placed("shelf-adapter", &[], None)]);
+
+    let every = over_a_plugin(&ctx, &installed, |_| true).await;
+    let held = over_a_plugin(&ctx, &installed, |id| id != "reader").await;
+
+    assert_eq!(
+        every.err().map(|problem| problem.code),
+        Some(NO_DATA_LOCATION)
+    );
+    assert!(held.is_ok());
+}
+
+#[tokio::test]
+async fn a_rehearsal_and_a_machine_with_no_location_are_asked_nothing() {
+    let mut rehearsing = ctx_reading(vec![Presence::Gone]);
+    rehearsing.dry_run = true;
+    assert!(once(&rehearsing).await.is_ok());
+    let nowhere = a_context().settings(Settings::default()).build();
+    assert!(once(&nowhere).await.is_ok());
+    assert!(once(&ctx_reading(vec![Presence::Gone])).await.is_err());
+    assert!(once(&ctx_reading(vec![Presence::On(7)])).await.is_ok());
 }

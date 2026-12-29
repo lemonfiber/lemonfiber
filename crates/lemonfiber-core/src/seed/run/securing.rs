@@ -96,8 +96,8 @@ async fn through(
         match spoken(ctx, guarding, egress::CAPABILITY, egress::MAJOR).await {
             Spoken::Over(adapter) => {
                 let restarting = Restarting::of(fillers, guarding, adapter.clone());
-                let asked = egress::Adapter(adapter).secure().await;
-                let came = secured_as(restarting.taken_up(ctx, asked).await);
+                let guard = egress::Adapter(adapter);
+                let came = secured_as(restarting.applied(ctx, guard.secure()).await);
                 return came.or_else(|| uncontrolled(fillers, guarding));
             }
             Spoken::Not => return None,

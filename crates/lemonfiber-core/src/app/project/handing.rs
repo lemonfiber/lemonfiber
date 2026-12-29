@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 
 use super::super::Ctx;
+use crate::app::engine::grounded;
 use crate::error::codes::stack::CONTAINER_NOT_RENEWED;
 use crate::error::{Problem, Remedy};
 use crate::stack::closure::Plan;
@@ -15,8 +16,10 @@ use crate::stack::compose::{build, Action};
 ///
 /// # Errors
 ///
-/// Where they could not be taken away, or not be started again.
+/// Where one of them mounts the data location and that is not there, before any is taken away,
+/// and where they could not be taken away, or not be started again.
 pub(super) async fn recreated(ctx: &Ctx, services: &[String]) -> Result<(), Box<Problem>> {
+    grounded::over(ctx, services).await?;
     for action in [
         Action::Remove(services.to_vec()),
         Action::Start(services.to_vec()),

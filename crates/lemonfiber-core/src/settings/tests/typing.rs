@@ -178,6 +178,30 @@ async fn a_credential_is_not_written_where_what_reads_it_will_not_stop() {
     assert!(read(&file(&machine)).contains(HELD));
 }
 
+#[tokio::test]
+async fn a_credential_is_not_written_where_what_reads_it_could_not_start_again() {
+    for rehearsed in [true, false] {
+        let mut machine = reading("driveless", false);
+        crate::test_support::drive_gone(&mut machine.ctx);
+        machine.ctx.dry_run = rehearsed;
+
+        let report = typed(&mut machine, Recording::answering(Ok(answer("")))).await;
+
+        let refusal = report
+            .ok()
+            .and_then(|report| report.review)
+            .and_then(|review| review.refusal)
+            .unwrap_or_default();
+        assert!(
+            refusal.contains("/Volumes/media is not there"),
+            "rehearsed {rehearsed}: {refusal}"
+        );
+        assert_eq!(stored(&machine).as_deref(), Some(HELD));
+        assert!(read(&file(&machine)).contains(HELD));
+        assert!(machine.runner.seen().is_empty());
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_file_that_cannot_be_written_is_refused_with_what_stayed_down() {
     let mut machine = reading("unwritten", false);

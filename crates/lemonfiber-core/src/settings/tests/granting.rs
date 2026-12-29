@@ -9,10 +9,10 @@ use crate::settings::Resolved;
 use crate::test_support::a_grant as the_grant;
 use lemonfiber_fixtures::support::Reporting;
 
-const CROSSING: &str = "LIBRARY_CURATE_TV_API_KEY";
+pub(super) const CROSSING: &str = "LIBRARY_CURATE_TV_API_KEY";
 
 /// The reader, its crossing secret naming what it is for, and holding `granted`.
-fn reader(granted: Vec<Grant>) -> Installed {
+pub(super) fn reader(granted: Vec<Grant>) -> Installed {
     let mut reader = crate::test_support::a_crossing_reader();
     for secret in &mut reader.declared.secrets {
         secret.serves = Some("media.serve".to_owned());
@@ -29,7 +29,7 @@ fn granting(name: &str, installed: Installed) -> Machine {
 
 /// A machine holding the curator's key, with `installed` the one plugin recorded on it and
 /// the engine reporting `engine`.
-fn granting_on(name: &str, installed: Installed, engine: Reporting) -> Machine {
+pub(super) fn granting_on(name: &str, installed: Installed, engine: Reporting) -> Machine {
     let machine = machine(name, engine);
     crate::test_support::recorded_as(&machine.env, CROSSING, "series-key");
     let mut register = Register::empty();
@@ -43,7 +43,7 @@ fn granting_on(name: &str, installed: Installed, engine: Reporting) -> Machine {
 }
 
 /// What the record on `machine` holds for the reader now.
-fn recorded(machine: &Machine) -> Vec<Grant> {
+pub(super) fn recorded(machine: &Machine) -> Vec<Grant> {
     crate::app::plugins::read(&machine.ctx)
         .ok()
         .and_then(|register| register.holds("reader").map(|one| one.granted.clone()))
@@ -567,7 +567,7 @@ async fn a_revoke_asked_of_the_credentials_for_a_grant_not_held_is_refused_and_e
 }
 
 /// The stamp of the newest change the journal on `machine` holds.
-fn newest(machine: &Machine) -> Instant {
+pub(super) fn newest(machine: &Machine) -> Instant {
     crate::app::targets::layout(&machine.ctx)
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
         .and_then(|journal| journal.changes().last().map(|change| change.at))
@@ -575,7 +575,7 @@ fn newest(machine: &Machine) -> Instant {
 }
 
 /// The reader's secrets file on `machine`, holding the curator's key as it was handed over.
-fn handed(machine: &Machine) -> std::path::PathBuf {
+pub(super) fn handed(machine: &Machine) -> std::path::PathBuf {
     let file = machine.env.with_file_name("env").join("reader.env");
     assert!(store::write(&file, "SONARR_KEY=series-key\n").is_ok());
     file

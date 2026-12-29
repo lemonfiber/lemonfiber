@@ -236,6 +236,26 @@ async fn a_service_whose_image_cannot_be_fetched_is_not_taken_away() {
     );
 }
 
+/// A service left behind that mounts the data location is not created again while that is not
+/// there: it is said, and nothing is taken away.
+#[tokio::test]
+async fn a_service_over_a_drive_that_is_gone_is_left_where_it_is_and_said() {
+    let runner = obeying();
+    let addresses = [("id-guard", HELD), ("id-client", GONE), ("id-helper", HELD)];
+    let (mut ctx, narrator) = machine("driveless", up(), &addresses, &runner);
+    crate::test_support::drive_gone(&mut ctx);
+
+    rejoined(&ctx, &["guard".to_owned()]).await;
+
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+    let said = narrator.said();
+    assert!(
+        said.iter()
+            .any(|line| line.contains("client is left as it is")),
+        "{said:?}"
+    );
+}
+
 /// A service left behind a guard that is still coming up is started again once the guard is
 /// ready, and not before.
 #[tokio::test(start_paused = true)]

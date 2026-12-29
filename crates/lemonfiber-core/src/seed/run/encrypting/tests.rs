@@ -363,3 +363,21 @@ async fn a_server_over_a_linked_directory_is_not_started_again() {
     ));
     assert!(!runner.ran("restart"));
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_server_that_could_not_start_again_is_not_told_to_serve_another_certificate() {
+    let http = serving(media::taken());
+    let (mut ctx, _) = machine("encrypting-away", Arc::clone(&http), ran(0));
+    crate::test_support::drive_gone(&mut ctx);
+    let server = server(&ctx);
+
+    let wiring = seed_internal_tls(&ctx, server.as_ref()).await;
+
+    assert!(
+        wiring
+            .as_ref()
+            .is_some_and(|one| crate::test_support::left_for_the_drive(&one.state)),
+        "{wiring:?}"
+    );
+    assert!(handed(&http).is_empty());
+}

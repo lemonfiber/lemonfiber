@@ -123,6 +123,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     if ctx.dry_run {
         return Ok(only_read(ctx, &manifest, installed, change).await);
     }
+    crate::app::engine::grounded::over(ctx, &addressed).await?;
     let overwrites =
         writing::networked(ctx, &manifest, &register, &chosen, after, overwrites).await?;
     let unsettled = written(ctx, &mut change, &changing, &overwrites).await?;

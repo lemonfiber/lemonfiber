@@ -278,6 +278,7 @@ async fn moved(
     manifest: &Manifest,
     taking: &[Step],
 ) -> Result<Ran, Box<Problem>> {
+    engine::grounded::once(ctx).await?;
     fetched(ctx, taking).await;
     let _rested = crate::app::scheduled::rested(ctx, claim, OPERATION, None).await?;
     let before = engine::Containers::read(ctx).await;
@@ -361,6 +362,9 @@ pub(super) async fn whole(
     ctx: &Ctx,
     action: &Action,
 ) -> Result<Vec<crate::model::StackEdit>, Box<Problem>> {
+    if let Action::Start(named) = action {
+        engine::grounded::over(ctx, named).await?;
+    }
     let invocation = engine::invocation(ctx, &[], action).await?;
     engine::before(ctx, action, &invocation.addressed)?;
     invocation.renewal.carried_out(ctx).await?;

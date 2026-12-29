@@ -145,3 +145,31 @@ async fn a_refused_backup_names_what_does_not_run_again() {
     );
     assert!(!heard.said().is_empty(), "the refused start is said");
 }
+
+/// What the update stopped is not started again over a drive that went meanwhile.
+#[tokio::test]
+async fn a_container_the_stack_does_not_hold_stays_stopped_while_the_drive_is_gone() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let mut ctx = machine(&runner);
+    let heard = Arc::new(Heard::default());
+    ctx.narrator = Arc::clone(&heard) as Arc<dyn Narrator>;
+    let Ok(manifest) = crate::test_support::stack().manifest() else {
+        unreachable!("the carried stack has a manifest");
+    };
+    let held = parked(&ctx, &manifest).await;
+    crate::test_support::drive_gone(&mut ctx);
+
+    unparked(&ctx, &held).await;
+
+    assert!(
+        !asked(&runner).iter().flatten().any(|word| word == "start"),
+        "{:?}",
+        asked(&runner)
+    );
+    let said = heard.said();
+    assert!(
+        said.iter()
+            .any(|line| line.contains("could not be started again: ")),
+        "{said:?}"
+    );
+}

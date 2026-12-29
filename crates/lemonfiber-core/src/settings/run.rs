@@ -189,30 +189,14 @@ pub(crate) async fn reached(
 }
 
 /// Every service whose secrets file reads `holding`.
-///
-/// # Errors
-///
-/// Where the record of what is installed cannot be read.
-pub(crate) fn readers_of(ctx: &Ctx, holding: &Holding) -> Result<Vec<String>, Box<Problem>> {
-    let register = crate::app::plugins::read(ctx)?;
-    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
-    let resolved = Resolved::of(ctx, manifest.as_ref(), register.installed());
-    Ok(holding_it(
-        manifest.as_ref(),
-        register.installed(),
-        &resolved,
-        holding,
-    ))
-}
-
-/// Every service of `manifest`'s and `installed`'s whose secrets file reads `holding`.
-fn holding_it(
-    manifest: Option<&lemonfiber_manifest::Manifest>,
+pub(crate) fn read_by(
+    ctx: &Ctx,
+    holding: &Holding,
     installed: &[Installed],
     resolved: &Resolved,
-    holding: &Holding,
 ) -> Vec<String> {
-    super::files::every_file(manifest, installed, resolved)
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    super::files::every_file(manifest.as_ref(), installed, resolved)
         .into_iter()
         .filter(|(_, _, variables)| {
             variables
@@ -223,6 +207,18 @@ fn holding_it(
         .collect()
 }
 
+/// Every service of the stack and of what is installed whose secrets file reads `holding`.
+///
+/// # Errors
+///
+/// Where the record of what is installed cannot be read.
+pub(crate) fn readers_of(ctx: &Ctx, holding: &Holding) -> Result<Vec<String>, Box<Problem>> {
+    let register = crate::app::plugins::read(ctx)?;
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    let resolved = Resolved::of(ctx, manifest.as_ref(), register.installed());
+    Ok(read_by(ctx, holding, register.installed(), &resolved))
+}
+
 /// Every service whose secrets file reads `holding`, each such file written again with
 /// what is held now, and why they could not be written where they could not.
 pub(crate) fn reread_by(
@@ -231,11 +227,11 @@ pub(crate) fn reread_by(
     installed: &[Installed],
     resolved: &Resolved,
 ) -> (Vec<String>, Option<String>) {
-    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
-    let services = holding_it(manifest.as_ref(), installed, resolved, holding);
+    let services = read_by(ctx, holding, installed, resolved);
     if services.is_empty() {
         return (services, None);
     }
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
     let unwritten = super::files::reread(ctx, manifest.as_ref(), installed, resolved, holding)
         .err()
         .map(|why| why.to_string());

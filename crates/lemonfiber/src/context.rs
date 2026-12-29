@@ -11,26 +11,76 @@
 //! all. The platform is asked only for whichever half was not named.
 
 use std::path::PathBuf;
+use std::process::ExitCode;
 use std::sync::Arc;
 
+use clap::Parser as _;
 use lemonfiber_adapters::{Launchd, Systemd, TaskScheduler, Unhosted};
 use lemonfiber_core::acknowledged::Acknowledged;
-use lemonfiber_core::app::Ctx;
+use lemonfiber_core::app::{answering, Ctx, STARTS_WITHIN};
 use lemonfiber_core::archive::Archiving;
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::{Settings, Surroundings};
 use lemonfiber_core::contained::MOUNT_TABLE;
 use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::ports::hosting::Manager;
-use lemonfiber_core::ports::{Host, Runner};
+use lemonfiber_core::ports::{Host, Narrator, Runner};
 use lemonfiber_core::stack::Source;
 use lemonfiber_core::PRODUCT;
+use tokio::runtime::Handle;
 
 use lemonfiber::carried::STACK;
-use lemonfiber::cli::Cli;
+use lemonfiber::cli::{Cli, Request};
+
+use crate::engine::Narrating;
+use crate::exit::complain;
+use crate::say::complain;
+
+/// The context what was typed is carried out in, as [`beginning`] reaches it.
+///
+/// # Errors
+///
+/// As [`beginning`]'s.
+pub(crate) async fn begun(cli: &mut Cli) -> Result<Ctx, ExitCode> {
+    let goes_on = !cli.dry_run && cli.command.as_ref().is_some_and(Request::goes_on);
+    beginning(cli.stack_dir.take(), (cli.dry_run, cli.force), goes_on).await
+}
+
+/// The context a run over `stack_dir` is carried out in, once the settings answer. One that
+/// `goes_on` for as long as it is left waits for them; any other gives up and says that they do
+/// not.
+///
+/// # Errors
+///
+/// The code the run ends with, where they do not answer and it is not to wait.
+pub(crate) async fn beginning(
+    stack_dir: Option<PathBuf>,
+    (dry_run, force): (bool, bool),
+    goes_on: bool,
+) -> Result<Ctx, ExitCode> {
+    let at = Handle::current();
+    let reading = move || at.block_on(context(stack_dir, dry_run, force));
+    let env = here().map(|paths| paths.env_file());
+    let narrator: &dyn Narrator = if goes_on { &Narrating } else { &Beside };
+    let within = (!goes_on).then_some(STARTS_WITHIN);
+    answering(env.as_deref(), narrator, within, reading)
+        .await
+        .map_err(|problem| complain(&problem))
+}
+
+/// Says a wait beside the answer rather than in it: on standard error, so whatever reads the
+/// answer reads nothing else.
+struct Beside;
+
+#[async_trait::async_trait]
+impl Narrator for Beside {
+    async fn say(&self, said: &str) {
+        complain!("{said}");
+    }
+}
 
 /// Everything a command needs that the command itself does not carry.
-pub(crate) async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bool) -> Ctx {
+async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bool) -> Ctx {
     // The path outlives the process, and `Source` is Copy so it can be handed
     // around freely; leaking one allocation at startup buys both.
     let stack = match stack_dir {
@@ -276,7 +326,7 @@ static ROOTS: std::sync::OnceLock<Roots> = std::sync::OnceLock::new();
 /// A second call is ignored rather than obeyed, which is what the answer being a
 /// property of the run means: the flags are read once, before anything has asked
 /// where anything is.
-pub(crate) fn settle_roots(cli: &mut Cli) {
+fn settle_roots(cli: &mut Cli) {
     let _ = ROOTS.set(Roots {
         config: cli.config_dir.take(),
         data: cli.data_dir.take(),
@@ -289,6 +339,37 @@ pub(crate) fn settle_roots(cli: &mut Cli) {
 pub(crate) fn whole(command: &str) -> String {
     let flags = ROOTS.get().map(Roots::flags).unwrap_or_default();
     format!("{PRODUCT} {flags}{command}")
+}
+
+/// What the environment says about this terminal's character set.
+///
+/// Read here rather than deeper in, because this is the edge: what a locale means
+/// is decided in [`crate::say`] where a test can reach it, and only this knows
+/// where the locale came from. The same division the log viewer makes over
+/// `NO_COLOR`.
+///
+/// Read in the order POSIX reads it: a specific override, then the character
+/// category, then the general setting.
+fn locale() -> Option<String> {
+    ["LC_ALL", "LC_CTYPE", "LANG"]
+        .into_iter()
+        .find_map(|name| std::env::var(name).ok().filter(|said| !said.is_empty()))
+}
+
+/// What was typed, with what the rest of the run reads settled by it: how things are said, to
+/// whom, and where lemonfiber's own files are.
+pub(crate) fn asked() -> Cli {
+    // Settled before anything is printed, because it decides how everything is.
+    crate::say::settle(locale().as_deref());
+    let mut cli = Cli::parse();
+    // And who it is for, which decides the same for every failure without any of
+    // the twenty-six places that report one having to be told.
+    crate::say::settle_audience(cli.json);
+    // And where this run keeps lemonfiber's own files, before anything has asked.
+    // Everything after this builds a context, and a context reads the settings out of
+    // one of these directories.
+    settle_roots(&mut cli);
+    cli
 }
 
 pub(crate) fn here() -> Option<Paths> {

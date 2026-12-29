@@ -11,6 +11,12 @@ use crate::seed::{State, Wiring};
 /// Starting again the upstream a claimed part's adapter fronts.
 #[async_trait]
 pub(crate) trait Restarts: Sync {
+    /// Why the upstream may not start again now, so nothing it takes up only then is asked of
+    /// its part; nothing where it may.
+    async fn away(&self) -> Option<Failure> {
+        None
+    }
+
     /// The upstream started again and its adapter waited on until it says it answers.
     ///
     /// # Errors
@@ -72,6 +78,10 @@ pub(crate) struct Shut {
 
 #[async_trait]
 impl Restarts for Restarted<'_> {
+    async fn away(&self) -> Option<Failure> {
+        away(self).await
+    }
+
     async fn restarted(&self) -> Result<(), Failure> {
         restarted(self).await
     }
@@ -79,6 +89,15 @@ impl Restarts for Restarted<'_> {
     async fn stopped_again(&self, why: &str) -> Option<Failure> {
         stopped_again(self, why).await
     }
+}
+
+/// Why `restarted`'s upstream may not start again now, naming it; nothing where it may.
+async fn away(restarted: &Restarted<'_>) -> Option<Failure> {
+    let detail = restarted.restarting.away(restarted.ctx).await?;
+    Some(Failure::Refused {
+        service: restarted.restarting.upstream().to_owned(),
+        detail,
+    })
 }
 
 /// `restarted`'s upstream started again, passed as a first start's restart where it does

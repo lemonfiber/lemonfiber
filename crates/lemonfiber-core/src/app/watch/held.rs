@@ -8,17 +8,16 @@ use std::time::Duration;
 use futures_util::future::join_all;
 use tokio::runtime::Handle;
 
-use crate::config::store::Failure;
-use crate::error::{Diagnose as _, Problem};
+use crate::error::Problem;
 use crate::model::{Unguarded, Unstopped};
 use crate::ports::docker::{Container, Lifecycle};
 use crate::stack::compose::Action;
 
-use super::super::ctx::Wakes;
+use super::super::ctx::{unanswered, Wakes};
 use super::super::engine::{invocation, lifecycle};
 use super::super::watcher::covering::GUARD;
 use super::super::Ctx;
-use super::asking::Asking;
+use super::asking::{Asking, PATIENCE};
 use super::recording;
 
 /// How long the project is given to stop as one.
@@ -58,14 +57,25 @@ pub(super) struct Held<'a> {
 
 impl<'a> Held<'a> {
     /// The settings `run` holds, for a watch over the forms `told`, or over the ones last
-    /// started where none are.
+    /// started where none are. What they come to is not known yet where the settings do not
+    /// answer in time.
     pub(super) async fn of(run: &'a Ctx, told: &'a [String]) -> Self {
+        let wakes = Wakes::of(run, GUARD).await;
+        let held = Arc::new(run.clone());
+        let (ctx, named) = (Arc::clone(&held), told.to_vec());
+        let at = Handle::current();
+        let reaching = tokio::task::spawn_blocking(move || at.block_on(over(ctx, &named)));
+        let last = tokio::time::timeout(PATIENCE, reaching).await;
         Self {
             run,
             told,
-            wakes: Wakes::of(run, GUARD).await,
+            wakes,
             reading: Asking::new(),
-            last: over(Arc::new(run.clone()), told).await,
+            last: last.ok().and_then(Result::ok).unwrap_or_else(|| Reading {
+                forms: told.to_vec(),
+                services: None,
+                ctx: held,
+            }),
         }
     }
 
@@ -91,7 +101,8 @@ impl<'a> Held<'a> {
             }
         });
         let read = answer.await.flatten();
-        let read = read.unwrap_or_else(|| Err(Box::new(unanswered(run).problem())));
+        let env = run.settings.env_file.as_deref();
+        let read = read.unwrap_or_else(|| Err(unanswered(env)));
         match self.wakes.taken(read).await {
             Some(now) => {
                 self.last = now;
@@ -265,11 +276,4 @@ fn lies_on(container: &Container, root: &Path) -> bool {
         source.starts_with(root)
             || here.is_ok_and(|rest| Path::new("/").join(rest).starts_with(root))
     })
-}
-
-fn unanswered(run: &Ctx) -> Failure {
-    Failure::Unreadable {
-        path: run.settings.env_file.clone().unwrap_or_default(),
-        reason: "nothing answered in time".to_owned(),
-    }
 }

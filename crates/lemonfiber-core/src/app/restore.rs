@@ -211,6 +211,7 @@ async fn put_back(
     };
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
     let report = landed.map_err(|refused| refused.problem)?;
+    engine::grounded::mounted::forgotten(&archives.paths);
     if report.scope == Scope::WholeStack {
         spared::settled(&archives.paths.backups());
     }

@@ -2,6 +2,8 @@
 //! with it, each journalled as a restart of that service, its adapter asked nothing else
 //! until it says the upstream answers.
 
+use std::future::Future;
+
 use lemonfiber_contract::Contracted;
 
 use super::Ctx;
@@ -31,6 +33,29 @@ impl Restarting {
             upstream: fillers.fronted_by(asker).unwrap_or(asker).id.clone(),
             rehearsal: asker.rehearsal.clone(),
         }
+    }
+
+    /// What `applying` comes to once it is taken up, as [`Self::taken_up`] says it, `applying`
+    /// run only where the upstream may start again.
+    pub(super) async fn applied(
+        &self,
+        ctx: &Ctx,
+        applying: impl Future<Output = Result<Applied, Failure>> + Send,
+    ) -> State {
+        match self.away(ctx).await {
+            Some(reason) => State::Skipped { reason },
+            None => self.taken_up(ctx, applying.await).await,
+        }
+    }
+
+    /// Why nothing the upstream or its rehearsal sibling takes up only once it starts again is
+    /// to be written now, the data location one of them mounts not being there; nothing where
+    /// they may start.
+    pub(super) async fn away(&self, ctx: &Ctx) -> Option<String> {
+        let starting: Vec<String> = std::iter::once(self.upstream.clone())
+            .chain(self.rehearsal.clone())
+            .collect();
+        away(ctx, &starting).await
     }
 
     /// The adapter, to ask it what it fronts.
@@ -132,6 +157,14 @@ impl Restarting {
     }
 }
 
+/// [`Restarting::away`], of `services`.
+pub(super) async fn away(ctx: &Ctx, services: &[String]) -> Option<String> {
+    crate::app::engine::grounded::over(ctx, services)
+        .await
+        .err()
+        .map(|refused| format!("nothing was changed: {}", refused.summary))
+}
+
 /// What a rehearsal of writing `ours` over `yours` says, where `upstream` takes it up only
 /// once it starts again where its adapter answers so.
 pub(super) fn would(yours: Option<String>, ours: &str, upstream: &str) -> State {
@@ -181,6 +214,9 @@ async fn restart_as(ctx: &Ctx, id: &str, chooser: Chooser) -> Result<(), String>
         })
         .zip(crate::app::project::directory(ctx))
         .ok_or_else(|| format!("{id} is not a service of the stack written to disk"))?;
+    crate::app::engine::grounded::over(ctx, &[id.to_owned()])
+        .await
+        .map_err(|refused| refused.summary)?;
     crate::app::project::unlinked(ctx, &[id.to_owned()]).map_err(|refused| refused.summary)?;
     crate::app::engine::admitted(ctx, &Action::Restart(vec![id.to_owned()]), None, chooser)
         .map_err(|refused| refused.summary)?;

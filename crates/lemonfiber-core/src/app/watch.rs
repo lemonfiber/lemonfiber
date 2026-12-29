@@ -20,7 +20,9 @@ use crate::model::{SupervisionReport, Vigil};
 use crate::ports::filesystem::{Presence, Volume};
 use crate::stack::compose::Action;
 
+use super::ctx::Wakes;
 use super::engine::invocation;
+use super::watcher::covering::GUARD;
 use super::Ctx;
 use crate::error::codes::watch::{ALREADY_GONE, NOTHING_TO_WATCH};
 
@@ -28,7 +30,7 @@ mod asking;
 mod held;
 mod recording;
 
-use asking::Asking;
+use asking::{Asking, PATIENCE};
 use held::{guarding, used, Held};
 
 /// How often a watch re-checks that the data root is still there.
@@ -85,6 +87,13 @@ fn assess(baseline: u64, current: Presence) -> Availability {
 /// Why a wake came to nothing where nothing said whether a data location is there.
 const UNASKED: &str = "This machine did not say whether the data location is still there.";
 
+/// Why a wake came to nothing where the drive the settings name does not answer. Which drive
+/// that is, is said only where it is read, from the settings.
+pub(crate) const SILENT: &str = "The drive your data is on does not answer.";
+
+/// Why one did where a drive guarded beside it, from before the data moved, does not.
+const SILENT_BEFORE: &str = "The drive your data was on before it moved does not answer.";
+
 /// A data location a watch guards, and the volume it is held to.
 struct Guarded<'a> {
     root: PathBuf,
@@ -126,8 +135,10 @@ enum Look {
     Holding,
     /// This machine would not say of one of them whether it is there.
     Unsaid,
-    /// One of them did not answer in time.
-    Silent,
+    /// One of them did not answer in time: the one the settings name, where `named`.
+    Silent {
+        named: bool,
+    },
     Lost(PathBuf, Loss),
 }
 
@@ -147,7 +158,13 @@ impl Guarding<'_> {
                 .await;
             let unsaid = matches!(presence, Some(Presence::Unknown));
             match presence.map(|presence| assess(one.volume, presence)) {
-                None => look = Look::Silent,
+                None => {
+                    let here = named.is_none_or(|named| named == one.root);
+                    let before = matches!(look, Look::Silent { named: true });
+                    look = Look::Silent {
+                        named: here || before,
+                    };
+                }
                 Some(Availability::Holding) => {
                     if unsaid && matches!(look, Look::Holding) {
                         look = Look::Unsaid;
@@ -204,7 +221,8 @@ impl Guarding<'_> {
 /// forwarded port on and checking in to its heartbeat each minute while they hold.
 ///
 /// What it does beside the poll reads the settings again. Where they cannot be read, or a
-/// location does not answer, the guarding goes on and nothing else is done.
+/// location does not answer, the guarding goes on and nothing else is done but keeping why the
+/// wake came to nothing.
 async fn watch_until_lost(
     held: &mut Held<'_>,
     mut guarding: Guarding<'_>,
@@ -215,7 +233,11 @@ async fn watch_until_lost(
         tokio::time::sleep(interval).await;
         let unasked = match guarding.look(held.ctx()).await {
             Look::Lost(root, loss) => return (root, loss),
-            Look::Silent => continue,
+            Look::Silent { named } => {
+                let why = if named { SILENT } else { SILENT_BEFORE };
+                held.came_to(Some(why)).await;
+                continue;
+            }
             Look::Holding => None,
             Look::Unsaid => Some(UNASKED),
         };
@@ -268,7 +290,7 @@ pub async fn supervise(
     let Some(root) = ctx.settings.data_root.as_deref() else {
         return Err(Box::new(nothing_to_watch()));
     };
-    let baseline = match volume.presence(root).await {
+    let baseline = match first_look(ctx, volume, root).await {
         Presence::On(volume) => volume,
         // Missing, or unreadable at the outset: either way there is no baseline
         // to watch against, so the watch does not begin. Once it is running, an
@@ -311,6 +333,19 @@ pub async fn supervise(
         outside: halt.outside,
         would: None,
     })
+}
+
+/// What the first look at the data location finds. One that does not answer in time is kept as
+/// a wake that came to nothing, since nothing is guarded until it does.
+async fn first_look(ctx: &Ctx, volume: &dyn Volume, root: &Path) -> Presence {
+    let mut looking = volume.presence(root);
+    if let Ok(found) = tokio::time::timeout(PATIENCE, &mut looking).await {
+        return found;
+    }
+    if !ctx.dry_run {
+        Wakes::of(ctx, GUARD).await.came_to(ctx, Some(SILENT)).await;
+    }
+    looking.await
 }
 
 /// The watch this run would have kept, reported in place of keeping it.

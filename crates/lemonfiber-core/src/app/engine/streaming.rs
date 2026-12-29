@@ -291,6 +291,7 @@ pub async fn started(
     super::super::autostart::noted(ctx, &action, forms, &report);
     super::super::scheduled::started(ctx, &action, &report);
     if status == Some(0) {
+        super::grounded::mounted::kept(ctx).await;
         settled_into(ctx, &manifest, &mut report, (&action, &addressed, before)).await?;
     } else {
         fell_short_into(ctx, &manifest, &mut report, &addressed).await;

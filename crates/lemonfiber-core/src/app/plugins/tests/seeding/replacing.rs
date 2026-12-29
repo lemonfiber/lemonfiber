@@ -697,5 +697,6 @@ async fn a_settings_file_whose_kept_starting_files_cannot_be_read_is_named_putti
     assert_eq!(read(&starting_of(&ctx)), settled(&after));
 }
 
+mod away;
 mod stopping;
 mod undoing;
