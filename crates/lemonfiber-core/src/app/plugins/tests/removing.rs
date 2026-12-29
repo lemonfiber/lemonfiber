@@ -575,7 +575,12 @@ async fn what_a_plugin_contributed_goes_with_it_when_the_plugin_does() {
         ]),
     );
     let project = super::super::writing::stack_manifest(&ctx)
-        .map(|manifest| crate::app::project::current(&ctx, &manifest, &[]).text)
+        .map(|manifest| {
+            let directory = super::stack_of(&ctx);
+            assert!(std::fs::create_dir_all(&directory).is_ok());
+            crate::test_support::fencing::programmed(&ctx, &directory, &manifest, &[]);
+            crate::app::project::current(&ctx, &manifest, &[]).text
+        })
         .unwrap_or_default();
     assert!(crate::app::project::kept(&ctx, &project).is_ok());
 

@@ -34,7 +34,10 @@ const BOTH: Lifts = Lifts {
 fn machine(name: &str, program: &Arc<Proving>, engine: Reporting) -> (Ctx, Manifest, PathBuf) {
     let ctx = sheltering(name, engine).with_program(Arc::clone(program) as Arc<dyn Program>);
     let project = super::super::directory(&ctx).unwrap_or_default();
-    let manifest = reading(&ctx, Some(RULES));
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        unreachable!("the embedded stack reads");
+    };
+    let manifest = reading(manifest, Some(RULES));
     (ctx, manifest, project)
 }
 

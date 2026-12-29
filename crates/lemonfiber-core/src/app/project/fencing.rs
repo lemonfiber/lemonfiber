@@ -10,7 +10,10 @@
 //! Both are asked again every time, so an engine that changed since the last start, or an
 //! address the host took since, is what the next fence and egress are written for.
 
+use std::collections::BTreeMap;
 use std::path::Path;
+
+use serde::Serialize;
 
 use super::super::Ctx;
 use crate::config::store;
@@ -129,6 +132,18 @@ pub(crate) async fn asked_inside(
 /// Write `text` to `path` owner-only, or say why it was not written.
 pub(super) fn kept(path: &Path, text: &str) -> Result<(), String> {
     store::write(path, text).map_err(|failure| failure.to_string())
+}
+
+/// Keep what the engine answered for each image, `told`, at `path`, for the project to read.
+///
+/// # Errors
+///
+/// Why it could not be.
+pub(super) fn kept_each<Told: Serialize>(
+    path: &Path,
+    told: &BTreeMap<String, Told>,
+) -> Result<(), String> {
+    kept(path, &serde_json::to_string(told).unwrap_or_default())
 }
 
 #[cfg(test)]

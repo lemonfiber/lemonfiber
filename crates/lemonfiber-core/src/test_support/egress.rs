@@ -138,11 +138,11 @@ pub(crate) fn sheltering(name: &str, engine: lemonfiber_fixtures::support::Repor
     ctx
 }
 
-/// The stack of `ctx`, its guard reading its last rules at `path`.
-pub(crate) fn lasting(ctx: &Ctx, path: Option<&str>) -> lemonfiber_manifest::Manifest {
-    let Ok(mut manifest) = ctx.stack.checked_manifest(ctx.today()) else {
-        unreachable!("the embedded stack reads");
-    };
+/// The stack `manifest`, its guard reading its last rules at `path`.
+pub(crate) fn lasting(
+    mut manifest: lemonfiber_manifest::Manifest,
+    path: Option<&str>,
+) -> lemonfiber_manifest::Manifest {
     for service in &mut manifest.services {
         if service.guards_egress() {
             service.last_rules = path.map(str::to_owned);

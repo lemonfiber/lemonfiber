@@ -73,7 +73,10 @@ async fn a_start_whose_guard_did_not_run_its_last_rules_fails_on_that() {
     let ctx = egress::sheltering("settling-unclosed", engine)
         .with_program(Proving::exiting(1, "open: it was let go\n"))
         .with_patience(std::time::Duration::ZERO);
-    let manifest = egress::lasting(&ctx, Some("/iptables/post-rules.txt"));
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        unreachable!("the embedded stack reads");
+    };
+    let manifest = egress::lasting(manifest, Some("/iptables/post-rules.txt"));
     let forms = ["library".to_owned()];
     let Ok(plan) = resolve(&manifest, &forms, ctx.settings.supported()) else {
         unreachable!("the form resolves");

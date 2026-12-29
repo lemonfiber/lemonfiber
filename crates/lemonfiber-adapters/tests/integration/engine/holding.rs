@@ -676,8 +676,11 @@ async fn how_an_image_starts_is_told_and_one_it_holds_none_of_is_fetched_only_wh
 
 #[tokio::test]
 async fn volumes_are_listed_by_what_their_names_start_with_and_taken_away_by_name() {
-    let volume =
-        |name: &str| format!(r#"{{"Name":"{name}","Driver":"local","Mountpoint":"/v/{name}"}}"#);
+    let volume = |name: &str| {
+        format!(
+            r#"{{"Name":"{name}","Driver":"local","Mountpoint":"/v/{name}","Labels":{{}},"Options":{{}}}}"#
+        )
+    };
     let listed = format!(
         r#"{{"Volumes":[{},{},{}]}}"#,
         volume("lemonfiber_fence-b"),

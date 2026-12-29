@@ -16,7 +16,7 @@ use lemonfiber_ports::docker::Container;
 
 use super::super::Ctx;
 use super::converging::running;
-use super::fencing::{engine, kept};
+use super::fencing::{engine, kept_each};
 use crate::app::engine::registry::one_off;
 use crate::error::codes::stack::GUARD_UNCLOSED;
 use crate::error::{Diagnose, Problem};
@@ -60,10 +60,7 @@ pub(super) async fn readied(ctx: &Ctx, guards: &[String]) -> Option<String> {
         };
         shown.insert(image.clone(), lifts);
     }
-    serde_json::to_string(&shown)
-        .map_err(|why| why.to_string())
-        .and_then(|text| kept(&directory.join(LIFTS_HELD), &text))
-        .err()
+    kept_each(&directory.join(LIFTS_HELD), &shown).err()
 }
 
 /// Whether a container of the guard's `image` starts closed over `family` and takes the rule

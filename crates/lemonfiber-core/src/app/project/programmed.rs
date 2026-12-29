@@ -9,13 +9,11 @@
 //! answers the same for good.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use serde::de::DeserializeOwned;
-use serde::Serialize;
 
 use super::super::Ctx;
-use super::fencing::{engine, kept};
+use super::fencing::{engine, kept, kept_each};
 use crate::fence::asking::{ran, unanswered, MEMORY};
 use crate::fence::{
     Looked, Program, LYING_HELD, PROGRAM, PROGRAM_HELD, STARTS_HELD, VOLUME, WAITING_IN,
@@ -50,8 +48,8 @@ pub(super) async fn readied(ctx: &Ctx, images: &Mounting, image: Option<&str>) -
     };
     let unkept = kept(&directory.join(PROGRAM_HELD), &shown.kept(image)).err();
     let told = asked(ctx, images).await;
-    let unwritten = written(&directory, STARTS_HELD, &told.starts)
-        .and(written(&directory, LYING_HELD, &told.lying))
+    let unwritten = kept_each(&directory.join(STARTS_HELD), &told.starts)
+        .and(kept_each(&directory.join(LYING_HELD), &told.lying))
         .err();
     stands
         .err()
@@ -59,17 +57,6 @@ pub(super) async fn readied(ctx: &Ctx, images: &Mounting, image: Option<&str>) -
         .or(unkept)
         .or(told.unread)
         .or(unwritten)
-}
-
-/// Keep `told` in the file `named` of `directory`.
-///
-/// # Errors
-///
-/// Why it could not be.
-fn written<Told: Serialize>(directory: &Path, named: &str, told: &Told) -> Result<(), String> {
-    serde_json::to_string(told)
-        .map_err(|why| why.to_string())
-        .and_then(|text| kept(&directory.join(named), &text))
 }
 
 /// Why the waiting program does not stand in its volume.

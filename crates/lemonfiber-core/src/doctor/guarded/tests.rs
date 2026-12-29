@@ -1,8 +1,11 @@
+use std::collections::BTreeMap;
+
 use lemonfiber_fixtures::support::Reporting;
 
 use super::{Asked, GuardedCheck};
 use crate::doctor::{Category, Check, Verdict};
 use crate::error::codes::stack::{GUARD_ALONE, GUARD_AWAITED};
+use crate::fence::lasting::{Lifts, LIFTS_HELD};
 use crate::ports::docker::{Health, Lifecycle};
 
 /// A project with `client` inside the network of `guard`.
@@ -102,4 +105,48 @@ async fn a_guard_that_is_not_closed_from_its_first_moment_is_a_warning() {
     };
     assert_eq!(problem.code, GUARD_ALONE);
     assert!(problem.summary.contains("gluetun"), "{problem:?}");
+}
+
+/// What the check of the guards finds on a machine whose guard reads its last rules from a
+/// file and is closed over both families, with what runs inside it where `sheltered` and nothing
+/// otherwise.
+async fn closed(name: &str, sheltered: bool) -> Option<Verdict> {
+    let ctx = crate::test_support::egress::sheltering(name, client(Lifecycle::Running));
+    let mut manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
+    if !sheltered {
+        let kept = crate::app::plugins::kept_at(&ctx);
+        crate::app::record::keep(kept.as_deref(), &crate::plugin::Register::empty()).ok()?;
+        for service in &mut manifest.services {
+            service.network = None;
+        }
+    }
+    let rules = Some("/iptables/post-rules.txt");
+    let manifest = crate::test_support::egress::lasting(manifest, rules);
+    let lifts = Lifts {
+        four: true,
+        six: true,
+    };
+    let shown: BTreeMap<String, Lifts> = manifest
+        .services
+        .iter()
+        .filter(|service| service.guards_egress())
+        .map(|service| (service.reference(), lifts))
+        .collect();
+    let directory = crate::app::project::directory(&ctx)?;
+    std::fs::create_dir_all(&directory).ok()?;
+    std::fs::write(
+        directory.join(LIFTS_HELD),
+        serde_json::to_string(&shown).ok()?,
+    )
+    .ok()?;
+    let check = GuardedCheck::new(ctx, manifest, Asked::Closed);
+    Some(check.run().await.pop()?.verdict)
+}
+
+#[tokio::test]
+async fn a_guard_closed_from_its_first_moment_passes_and_one_with_nothing_inside_is_skipped() {
+    let passed = closed("guarded-closed", true).await;
+    assert!(matches!(passed, Some(Verdict::Pass { .. })), "{passed:?}");
+    let empty = closed("guarded-empty", false).await;
+    assert!(matches!(empty, Some(Verdict::Skipped { .. })), "{empty:?}");
 }

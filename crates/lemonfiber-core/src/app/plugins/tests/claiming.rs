@@ -336,6 +336,7 @@ async fn an_install_refused_once_recorded_says_the_ports_it_could_not_renew() {
         .publishing(&[("komga-adapter", "127.0.0.1", 8080)])
         .labelled("caddy", Some("another entry"), &[]),
     );
+    let ctx = ctx.with_images(lemonfiber_fixtures::pulled::Pulled::unreachable("busy"));
 
     let failed = installing(
         &ctx,
