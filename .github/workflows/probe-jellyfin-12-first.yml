@@ -1,0 +1,21 @@
+name: probe-jellyfin-12-first
+# A first run cut off and asked again, and a library's options, on both versions of Jellyfin.
+on:
+  push:
+    branches: [probe/jellyfin-12-first]
+permissions:
+  contents: read
+jobs:
+  first:
+    name: a first run asked again
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ["10.11.11", "12.4"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 probe/firstrun.py ${{ matrix.tag }}
