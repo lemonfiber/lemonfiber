@@ -131,6 +131,7 @@ async fn routed_out<R: Requests + RoutingOut>(service: &R) -> Vec<String> {
         format!("{:?}", service.route_out().await),
         format!("{:?}", service.set_route_out(&route).await),
         format!("{:?}", service.set_route_out(&unproxied).await),
+        format!("{:?}", service.owned().await),
         format!("{:?}", service.end_sessions().await),
     ]
 }
