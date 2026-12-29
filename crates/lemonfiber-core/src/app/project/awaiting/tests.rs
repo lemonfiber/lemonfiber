@@ -77,17 +77,17 @@ async fn a_service_whose_last_word_is_that_it_waits_is_said_to_wait() {
     ] {
         let ctx = machine(name, lines);
         for state in [State::Running, State::CrashLooping, State::Starting] {
-            let read = marked(
-                &ctx,
-                vec![service("client", state), service("apart", state)],
-            )
-            .await;
+            let client = Service {
+                depends_on: vec!["another".to_owned()],
+                ..service("client", state)
+            };
+            let read = marked(&ctx, vec![client, service("apart", state)]).await;
             let states: Vec<State> = read.iter().map(|one| one.state).collect();
             let expected = if waits { State::AwaitingGuard } else { state };
             assert_eq!(states, [expected, state], "{name}");
             let needs = read.first().map(|one| one.depends_on.clone());
-            let guard = waits.then(|| "guard".to_owned());
-            assert_eq!(needs, Some(guard.into_iter().collect()), "{name}");
+            let needed = if waits { "guard" } else { "another" };
+            assert_eq!(needs, Some(vec![needed.to_owned()]), "{name}");
         }
     }
 }
