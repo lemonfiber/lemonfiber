@@ -41,3 +41,45 @@ jobs:
           git status --short
           git diff --cached | gzip -9 | base64 -w 180 | sed "s/^/GENERATED /"
           git diff --cached --exit-code --stat -- reference contract
+      - name: Two tests fail without what they hold
+        if: "!cancelled()"
+        run: |
+          cat > "$RUNNER_TEMP/without.py" <<'P'
+          import sys
+          path, old, new = sys.argv[1:]
+          text = open(path).read()
+          assert text.count(old) == 1, (path, old, text.count(old))
+          open(path, "w").write(text.replace(old, new))
+          P
+          core=crates/lemonfiber-core/src
+          fails() {
+            local name=$1 said ended=0
+            said=$(cargo test --locked -p lemonfiber-core --lib -- "$name" 2>&1) || ended=$?
+            printf '%s\n' "$said" | tail -40
+            [ "$ended" -ne 0 ]
+            case "$said" in *"$name ... FAILED"*) ;; *) echo "::error::$name did not fail"; return 1 ;; esac
+            case "$said" in *"could not compile"*) echo "::error::it did not compile"; return 1 ;; esac
+          }
+          for name in no_credential_of_lemonfibers_own_server_reaches_the_other_one a_seed_before_it_was_let_in_signs_in_nowhere; do
+            said=$(cargo test --locked -p lemonfiber-core --lib -- "$name" 2>&1)
+            case "$said" in *"$name ... ok"*) echo "HELD $name" ;; *) echo "::error::$name is not green to begin with"; exit 1 ;; esac
+          done
+          cp $core/connecting/run.rs "$RUNNER_TEMP/run.rs"
+          python3 "$RUNNER_TEMP/without.py" $core/connecting/run.rs '.withhold_upstream(ctx)' '.withhold_nothing(ctx)'
+          cat >> $core/connecting/run.rs <<'R'
+
+          impl MediaServer {
+              fn withhold_nothing(&self, _ctx: &Ctx) -> Result<(), String> {
+                  Ok(())
+              }
+          }
+          R
+          fails no_credential_of_lemonfibers_own_server_reaches_the_other_one
+          echo "FAILS WITHOUT ITS CURE: the credential is withheld"
+          cp "$RUNNER_TEMP/run.rs" $core/connecting/run.rs
+          cp $core/app/targets/media.rs "$RUNNER_TEMP/media.rs"
+          python3 "$RUNNER_TEMP/without.py" $core/app/targets/media.rs 'Some(operated) => operated.account.as_deref(),' 'Some(operated) => operated.account.as_deref().or(Some(crate::config::MEDIA_SERVER_ADMIN_USER)),'
+          fails a_seed_before_it_was_let_in_signs_in_nowhere
+          echo "FAILS WITHOUT ITS CURE: nothing signs in before it is let in"
+          cp "$RUNNER_TEMP/media.rs" $core/app/targets/media.rs
+          git diff --exit-code -- $core
