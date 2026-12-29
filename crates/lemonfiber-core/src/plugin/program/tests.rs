@@ -304,7 +304,10 @@ async fn a_run_that_said_what_it_declares_passes_and_its_copy_is_gone() {
     .await;
     assert_eq!(verdict(&came, &expecting()), Verdict::Passed);
     let mounted = program.asked().first().and_then(|one| one.bound.clone());
-    assert!(mounted.is_some_and(|mounted| !mounted.source.exists()));
+    assert!(matches!(
+        mounted.map(|mounted| mounted.source),
+        Some(lemonfiber_ports::program::Source::Directory(copy)) if !copy.exists()
+    ));
 }
 
 #[tokio::test]

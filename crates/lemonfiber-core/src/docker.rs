@@ -131,9 +131,8 @@ pub struct Service {
     /// How much its absence costs, so a summary can weigh it.
     pub criticality: Criticality,
     /// The services it needs before it can work: the one whose network it runs inside, and
-    /// while it waits for its guard that guard alone.
-    /// Carried so a failure can be attributed to the thing underneath it rather
-    /// than counted as one more independent thing wrong.
+    /// while it waits for its guard that guard alone. Carried so a failure can be attributed
+    /// to the thing underneath it rather than counted as one more thing wrong.
     pub depends_on: Vec<String>,
     /// How it exited, where it has exited.
     pub exit: Option<i32>,

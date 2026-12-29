@@ -10,24 +10,25 @@ mod installed;
 mod keys;
 mod notifying;
 mod offered;
+mod started;
 mod watched;
 mod watching;
 
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{
     AdoptReport, AlertReport, BesideReport, CatalogueReport, CataloguedService, DoctorReport,
-    FormsReport, HistoryReport, HostingReport, HouseholdReport, ImportReport, LifecycleReport,
-    MigrationReport, MusicReport, ProvenanceReport, QualityReport, RemovedService, ReplaceReport,
-    ResetReport, RunHealth, RunReport, ScheduledService, ServiceProvenance, StatusReport,
-    StuckReport, SupervisionReport, TraceReport, UpgradeReport, VersionReport,
+    FormsReport, HistoryReport, HostingReport, HouseholdReport, ImportReport, MigrationReport,
+    MusicReport, ProvenanceReport, QualityReport, RemovedService, ReplaceReport, ResetReport,
+    RunHealth, RunReport, ScheduledService, ServiceProvenance, StatusReport, StuckReport,
+    SupervisionReport, TraceReport, UpgradeReport, VersionReport,
 };
 use lemonfiber_core::scheduled::kept::ScheduledRun;
 use lemonfiber_words::glossary::Vocabulary;
 
 use built::{
-    a_credential_inventory, a_front_door, a_reckoning, a_removal, a_repair, a_run_going,
-    a_settings_report, a_setup_part_way, a_shared_line, a_stack, a_substitution, a_walk, a_word,
-    an_update, manifest, plan, what_is_wired, what_leaves, where_this_copy_stands,
+    a_credential_inventory, a_front_door, a_reckoning, a_removal, a_repair, a_settings_report,
+    a_setup_part_way, a_shared_line, a_stack, a_substitution, a_walk, a_word, an_update, manifest,
+    plan, what_is_wired, what_leaves, where_this_copy_stands,
 };
 use configured::the_configuration;
 use installed::what_is_installed;
@@ -72,51 +73,7 @@ fn running() -> Vec<Outcome> {
             running: lemonfiber_core::stack::closure::Running::Read(vec!["sonarr".to_owned()]),
             ..plan()
         }),
-        Outcome::from(LifecycleReport {
-            action: "up".to_owned(),
-            plan: plan(),
-            command: vec!["docker".to_owned()],
-            rehearsed: false,
-            status: Some(0),
-            compose_said: None,
-            services: Vec::new(),
-            condition: Some(lemonfiber_core::docker::Condition::Active),
-            stack_edits: Vec::new(),
-            port_conflicts: vec![lemonfiber_core::model::ConflictReport {
-                port: 8989,
-                wanted_by: "sonarr".to_owned(),
-                held_by: "somebody-elses/sonarr".to_owned(),
-            }],
-            forwarding: None,
-            secured: None,
-            watched: None,
-            switched: None,
-            held: None,
-            offer: None,
-            unvetted: None,
-            moves: Vec::new(),
-            installing: Vec::new(),
-            restarts: Vec::new(),
-            swept: Vec::new(),
-            networks_created: Vec::new(),
-            networks_recreated: Vec::new(),
-            passing: None,
-            unwatched: None,
-            left_over: Vec::new(),
-            still_going: vec![a_run_going()],
-            fencing: None,
-            unfenced: Vec::new(),
-            outside_fence: Vec::new(),
-            guarded_alone: Vec::new(),
-            unegressed: Vec::new(),
-            waiting: Vec::new(),
-            rendering: None,
-            unrendered: Vec::new(),
-            guards: Vec::new(),
-            unsettled: built::what_did_not_follow(),
-            forwarded: None,
-            first: lemonfiber_core::model::FirstStart::default(),
-        }),
+        Outcome::from(started::a_start()),
         Outcome::Config(the_configuration()),
         Outcome::Status(StatusReport {
             forms: Vec::new(),

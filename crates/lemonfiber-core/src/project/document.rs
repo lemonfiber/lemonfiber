@@ -6,9 +6,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use super::entry::{literal, Entry, CONFIGURATION_TREE, INSIDE, LIBRARY_VOLUME, MOUNT_TREE};
-use crate::config::storage::Export;
+use super::entry::{literal, Entry, CONFIGURATION_TREE, INSIDE, MOUNT_TREE};
 use crate::topology::{Network, Topology};
+
+mod volumes;
+
+pub(crate) use volumes::{library, waiting, Volume};
 
 /// `document` as the YAML Compose reads, or nothing where it cannot be written.
 pub(crate) fn yaml(document: &impl Serialize) -> String {
@@ -181,11 +184,6 @@ pub(crate) fn started_with(text: &str, addressed: &[String]) -> BTreeSet<String>
     started
 }
 
-/// The options every NFS library volume is mounted with, after the server's address:
-/// version 4, read and write, and blocking until a dropped server returns rather than
-/// handing a service a short read it would record as a corrupt import.
-const NFS_OPTIONS: &str = "nfsvers=4,rw,hard,timeo=600,retrans=2";
-
 /// The document: its name, services, then networks, then the library's volume.
 #[derive(Serialize)]
 pub(super) struct Document {
@@ -200,74 +198,6 @@ pub(super) struct Document {
     /// the one holding the program services inside another's network wait behind.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) volumes: BTreeMap<&'static str, Volume>,
-}
-
-/// A named volume the document declares.
-#[derive(Debug, Serialize)]
-#[serde(untagged)]
-pub(crate) enum Volume {
-    /// One a driver mounts from elsewhere.
-    Driven {
-        /// The driver that mounts it.
-        driver: &'static str,
-        /// What the driver is told.
-        driver_opts: Mounted,
-    },
-    /// One the engine keeps under this name.
-    Kept {
-        /// Its name.
-        name: String,
-    },
-}
-
-/// The volume holding the program the services inside another's network wait behind, kept
-/// under `name`, where `awaited` says one of them is written with it.
-pub(super) fn waiting(
-    name: Option<String>,
-    awaited: bool,
-) -> impl Iterator<Item = (&'static str, Volume)> {
-    name.filter(|_| awaited)
-        .map(|name| {
-            (
-                crate::fence::VOLUME,
-                Volume::Kept {
-                    name: literal(&name),
-                },
-            )
-        })
-        .into_iter()
-}
-
-/// What the local driver is told to mount.
-#[derive(Debug, Serialize)]
-pub(crate) struct Mounted {
-    /// The filesystem.
-    #[serde(rename = "type")]
-    kind: &'static str,
-    /// The mount options, the server's address first.
-    o: String,
-    /// The export, as the mount names it.
-    device: String,
-}
-
-/// The library's volume, where `nfs` keeps it and `taken` says something mounts it.
-pub(crate) fn library(nfs: Option<&Export>, taken: bool) -> BTreeMap<&'static str, Volume> {
-    nfs.filter(|_| taken)
-        .map(|export| {
-            (
-                LIBRARY_VOLUME,
-                Volume::Driven {
-                    driver: "local",
-                    driver_opts: Mounted {
-                        kind: "nfs",
-                        o: format!("addr={},{NFS_OPTIONS}", literal(&export.server)),
-                        device: format!(":{}", literal(&export.path)),
-                    },
-                },
-            )
-        })
-        .into_iter()
-        .collect()
 }
 
 /// Services in the order they were written: the stack's in its manifest's order, then

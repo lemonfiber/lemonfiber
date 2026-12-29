@@ -355,6 +355,7 @@ async fn a_network_the_project_no_longer_declares_gives_up_its_subnet_before_any
         id: format!("{}-0", named("gone__left")),
         shape: first.shape,
         gateway: None,
+        six: false,
     };
     let networks = Networked::with(vec![gone]);
     let (_dir, ctx) = machine("undeclared", &networks);
@@ -394,6 +395,7 @@ async fn a_network_another_program_holds_on_the_subnet_one_is_given_refuses_the_
         id: "elsewhere-0".to_owned(),
         shape: first.shape,
         gateway: None,
+        six: false,
     };
     let networks = Networked::with(vec![elsewhere]);
     let (_dir, ctx) = machine("elsewhere", &networks);

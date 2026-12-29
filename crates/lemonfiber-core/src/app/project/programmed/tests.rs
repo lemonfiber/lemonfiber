@@ -9,7 +9,7 @@ use super::{readied, shown, starts, taken_down, unused};
 use crate::app::Ctx;
 use crate::fence::{volume, Program, PROGRAM_HELD};
 use crate::ports::docker::{EngineVolumes, Images};
-use crate::ports::program::{Joined, Program, Source};
+use crate::ports::program::{Joined, Source};
 use crate::test_support::Holds as _;
 
 const FENCE: &str =
@@ -33,7 +33,7 @@ fn machine(
         .images(images)
         .engine_volumes(Arc::clone(volumes) as Arc<dyn EngineVolumes>)
         .build()
-        .with_program(Arc::clone(program) as Arc<dyn Program>);
+        .with_program(Arc::clone(program) as Arc<dyn crate::ports::program::Program>);
     ctx.settings.stack_dir = Some(env.with_file_name("data").join("stack"));
     ctx.settings.env_file = Some(env.to_path_buf());
     ctx = ctx.holding(env);

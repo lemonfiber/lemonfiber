@@ -7,8 +7,7 @@
 //! Every table refuses a field it does not know. Unknown names are tolerated when
 //! reading an *answer* and refused when reading an *instruction*, and a manifest is
 //! an instruction: a declaration skipped because nothing recognised it leaves a
-//! plugin whose stated behaviour is narrower than its actual one, which is undetected
-//! reach rather than a missing feature.
+//! plugin that reaches further than it states.
 
 mod asking;
 mod built;
