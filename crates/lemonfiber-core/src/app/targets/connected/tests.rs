@@ -1,15 +1,21 @@
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::owner::claim;
-use lemonfiber_contract::client::Permit;
+use lemonfiber_contract::client::Call;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{permit, Act, Listed, LOOKING, NOT_RUN, READING, THEIR_OWN, UNREAD};
+use super::{permit, Act, LOOKING, NOT_RUN, ON_KEYS, READING, THEIR_OWN, UNREAD};
 use crate::app::Ctx;
 use crate::config::paths::CONNECTED;
 use crate::test_support::a_context;
 
 const SERVER: &str = "media-upstream";
+
+/// The record of a connection in the place of [`SERVER`].
+const RECORD: &str = r#"{"service":"media-upstream","mark":"a1b2c3"}"#;
+
+/// What a sign-in carrying a password posts.
+const SIGNING_IN: &str = r#"{"name":"alice","password":"hers","device":"a-phone"}"#;
 
 /// Every act a contract a media server's adapter speaks declares.
 fn declared() -> Vec<Act> {
@@ -34,12 +40,8 @@ fn listed() -> Vec<Act> {
         .into_iter()
         .chain(THEIR_OWN)
         .chain([LOOKING])
+        .chain(ON_KEYS)
         .collect()
-}
-
-fn judged((capability, operation): Act) -> Option<String> {
-    let asked = r#"{"name":"alice","password":"hers","device":"a-phone"}"#;
-    Listed { why: NOT_RUN }.withheld(capability, operation, asked)
 }
 
 /// A machine whose record of the connection holds `written`, where it holds any.
@@ -53,26 +55,49 @@ fn recording(tag: &str, written: Option<&str>) -> (Scratch, Ctx) {
     (kept, ctx)
 }
 
-fn why(ctx: &Ctx, service: &str, media: bool) -> Option<String> {
-    permit(ctx, service, media)?.withheld(serve::CAPABILITY, "restart", "{}")
+/// Why `act`, posting `asked`, is not sent to the adapter answering for `service` on the
+/// machine `ctx`; nothing where it is.
+fn withheld(
+    ctx: &Ctx,
+    (service, media): (&str, bool),
+    (capability, operation): Act,
+    asked: &str,
+) -> Option<String> {
+    permit(ctx, service, media)?
+        .asking(Call {
+            capability,
+            operation,
+            asked,
+        })
+        .err()
 }
+
+const MEDIA: (&str, bool) = (SERVER, true);
+const RESTART: Act = (serve::CAPABILITY, "restart");
 
 #[test]
 fn an_act_no_list_names_is_withheld_whatever_contract_it_is_of() {
+    let (_kept, ctx) = recording("unlisted", Some(RECORD));
     for act in [
         (serve::CAPABILITY, "an_act_nobody_listed"),
         ("a.contract.nobody.listed", "household"),
         (source::CAPABILITY, "rescan"),
     ] {
-        assert_eq!(judged(act).as_deref(), Some(NOT_RUN), "{act:?}");
+        assert_eq!(
+            withheld(&ctx, MEDIA, act, SIGNING_IN).as_deref(),
+            Some(NOT_RUN),
+            "{act:?}"
+        );
     }
 }
 
 #[test]
 fn every_act_that_writes_is_withheld_by_name() {
-    let withheld: Vec<Act> = declared()
+    let (_kept, ctx) = recording("writing", Some(RECORD));
+    let kept_back: Vec<Act> = declared()
         .into_iter()
-        .filter(|act| judged(*act).is_some())
+        .filter(|act| !ON_KEYS.contains(act))
+        .filter(|act| withheld(&ctx, MEDIA, *act, SIGNING_IN).is_some())
         .collect();
     let left = [
         (source::CAPABILITY, "create_admin"),
@@ -85,8 +110,6 @@ fn every_act_that_writes_is_withheld_by_name() {
         (source::CAPABILITY, "suspend"),
         (source::CAPABILITY, "withdraw"),
         (serve::CAPABILITY, "refresh"),
-        (serve::CAPABILITY, "mint"),
-        (serve::CAPABILITY, "revoke"),
         (serve::CAPABILITY, "trust_only"),
         (serve::CAPABILITY, "allow_only"),
         (serve::CAPABILITY, "restart"),
@@ -98,7 +121,7 @@ fn every_act_that_writes_is_withheld_by_name() {
         (claim::CAPABILITY, "opt_out"),
     ];
 
-    assert_eq!(withheld, left);
+    assert_eq!(kept_back, left);
 }
 
 #[test]
@@ -116,13 +139,10 @@ fn every_listed_act_is_one_a_contract_declares_and_is_listed_once() {
 
 #[test]
 fn no_account_is_tried_without_a_password() {
-    let list = Listed { why: NOT_RUN };
-    let tried = |asked: &str| list.withheld(source::CAPABILITY, "whoever", asked);
+    let (_kept, ctx) = recording("open", Some(RECORD));
+    let tried = |asked: &str| withheld(&ctx, MEDIA, (source::CAPABILITY, "whoever"), asked);
 
-    assert_eq!(
-        tried(r#"{"name":"alice","password":"hers","device":"a-phone"}"#),
-        None
-    );
+    assert_eq!(tried(SIGNING_IN), None);
     for open in [
         r#"{"name":"alice","password":"","device":"a-phone"}"#,
         "not what a sign-in posts",
@@ -136,24 +156,30 @@ fn a_server_no_record_names_is_lemonfibers_own() {
     for (tag, written) in [
         ("absent", None),
         ("empty", Some("null")),
-        ("another", Some(r#"{"service":"another-server"}"#)),
+        (
+            "another",
+            Some(r#"{"service":"another-server","mark":"a1b2c3"}"#),
+        ),
     ] {
         let (_kept, ctx) = recording(tag, written);
-        assert_eq!(why(&ctx, SERVER, true), None, "{tag}");
+        assert!(permit(&ctx, SERVER, true).is_none(), "{tag}");
     }
 }
 
 #[test]
-fn the_server_the_record_names_is_held_to_the_lists() {
-    let (_kept, ctx) = recording("named", Some(r#"{"service":"media-upstream"}"#));
-
-    assert_eq!(why(&ctx, SERVER, true).as_deref(), Some(NOT_RUN));
-}
-
-#[test]
 fn a_record_that_cannot_be_read_holds_every_media_server_and_nothing_else() {
-    let (_kept, ctx) = recording("damaged", Some("not a record"));
+    for (tag, written) in [
+        ("damaged", "not a record"),
+        ("unmarked", r#"{"service":"media-upstream"}"#),
+    ] {
+        let (_kept, ctx) = recording(tag, Some(written));
+        let tried = |act| withheld(&ctx, MEDIA, act, SIGNING_IN);
 
-    assert_eq!(why(&ctx, SERVER, true).as_deref(), Some(UNREAD));
-    assert_eq!(why(&ctx, "a-curator", false), None);
+        assert_eq!(tried(RESTART).as_deref(), Some(UNREAD), "{tag}");
+        for act in ON_KEYS {
+            assert_eq!(tried(act).as_deref(), Some(UNREAD), "{tag}: {act:?}");
+        }
+        assert_eq!(tried((source::CAPABILITY, "household")), None, "{tag}");
+        assert!(permit(&ctx, "a-curator", false).is_none(), "{tag}");
+    }
 }

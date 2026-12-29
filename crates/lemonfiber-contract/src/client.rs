@@ -65,11 +65,33 @@ pub trait Witness: Send + Sync {
     fn nonconforming(&self, operation: &str, why: &str);
 }
 
-/// Who says, before a call leaves, whether it may be made at all.
+/// One call of a contract, as a [`Permit`] judges it.
+#[derive(Debug, Clone, Copy)]
+pub struct Call<'c> {
+    /// The capability asked.
+    pub capability: &'c str,
+    /// The operation asked of it.
+    pub operation: &'c str,
+    /// The JSON it posts.
+    pub asked: &'c str,
+}
+
+/// Who judges each call to an adapter before it leaves, and its answer before the caller
+/// reads it.
 pub trait Permit: Send + Sync {
-    /// Why `operation` of `capability`, posting the JSON `asked`, may not be asked of this
-    /// adapter; nothing where it may.
-    fn withheld(&self, capability: &str, operation: &str, asked: &str) -> Option<String>;
+    /// What `call` posts in place of what it asked, or nothing where it goes as it is.
+    ///
+    /// # Errors
+    ///
+    /// Why it may not be asked, in which case nothing is sent.
+    fn asking(&self, call: Call<'_>) -> Result<Option<String>, String>;
+
+    /// What the caller reads in place of the JSON `answer`, or nothing where it reads that.
+    ///
+    /// # Errors
+    ///
+    /// Why the answer may not be read, though the call was made.
+    fn answering(&self, call: Call<'_>, answer: &str) -> Result<Option<String>, String>;
 }
 
 /// Told nothing: for a client nothing keeps standing for.
@@ -160,32 +182,43 @@ impl Contracted {
         R: serde::de::DeserializeOwned,
     {
         let path = crate::path(capability, major, operation);
-        let written = serde_json::to_string(asked);
-        self.permitted(
+        let written = serde_json::to_string(asked).map_err(|why| self.refused(&why.to_string()))?;
+        let call = Call {
             capability,
             operation,
-            written.as_deref().unwrap_or_default(),
-        )?;
+            asked: &written,
+        };
+        let posted = self.permitted(call)?.unwrap_or_else(|| written.clone());
         let fetched = self
-            .exchange(Method::Post, &path, operation, Some(written), bounds, true)
+            .exchange(Method::Post, &path, operation, Some(posted), bounds, true)
             .await?;
         let answer = self.answer(operation, &fetched)?;
-        serde_json::from_str(answer)
+        let read = self.read_as(call, answer)?;
+        serde_json::from_str(read.as_deref().unwrap_or(answer))
             .map_err(|why| self.outside(operation, &format!("the answer did not read: {why}")))
     }
 
-    /// Whether `operation` of `capability`, posting `asked`, may be sent.
-    fn permitted(&self, capability: &str, operation: &str, asked: &str) -> Result<(), Failure> {
-        let withheld = self
-            .permit
-            .as_ref()
-            .and_then(|permit| permit.withheld(capability, operation, asked));
-        withheld.map_or(Ok(()), |detail| {
-            Err(Failure::LeftToOperator {
+    /// What `call` posts in place of what it asked, where its permit lets it be sent.
+    fn permitted(&self, call: Call<'_>) -> Result<Option<String>, Failure> {
+        let Some(permit) = &self.permit else {
+            return Ok(None);
+        };
+        permit
+            .asking(call)
+            .map_err(|detail| Failure::LeftToOperator {
                 service: self.service.clone(),
                 detail,
             })
-        })
+    }
+
+    /// What the caller of `call` reads in place of `answer`, where its permit says.
+    fn read_as(&self, call: Call<'_>, answer: &str) -> Result<Option<String>, Failure> {
+        let Some(permit) = &self.permit else {
+            return Ok(None);
+        };
+        permit
+            .answering(call, answer)
+            .map_err(|why| self.refused(&why))
     }
 
     /// What the adapter says it is: the contracts it speaks and the upstream releases it
@@ -214,7 +247,7 @@ impl Contracted {
     /// [`Failure::Unavailable`] where the adapter refused the connection or cannot be
     /// reached; [`Failure::Refused`] where it took the call and did not answer in time.
     pub async fn unkeyed(&self, operation: &crate::Operation) -> Result<u16, Failure> {
-        let asked = Some(Ok(UNKEYED_ASKED.to_owned()));
+        let asked = Some(UNKEYED_ASKED.to_owned());
         self.exchange(
             Method::Post,
             &operation.path(),
@@ -251,13 +284,10 @@ impl Contracted {
         method: Method,
         path: &str,
         operation: &str,
-        written: Option<serde_json::Result<String>>,
+        body: Option<String>,
         bounds: Bounds,
         keyed: bool,
     ) -> Result<Fetched, Failure> {
-        let body = written
-            .transpose()
-            .map_err(|why| self.refused(&why.to_string()))?;
         let key = keyed.then(|| ("Authorization".to_owned(), format!("Bearer {}", self.key)));
         let request = Request {
             method,

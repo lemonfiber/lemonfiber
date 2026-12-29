@@ -367,7 +367,7 @@ async fn an_act_on_a_server_lemonfiber_does_not_run_never_leaves() {
     use lemonfiber_contract::capabilities::media::serve;
 
     for (tag, written) in [
-        ("connected", r#"{"service":"the-server"}"#),
+        ("connected", r#"{"service":"the-server","mark":"a1b2c3"}"#),
         ("unread", "not a record"),
     ] {
         let (_stack, fake, adapter) = answering_for_a_media_server(tag, written).await;
@@ -391,7 +391,8 @@ async fn a_server_lemonfiber_runs_is_asked_everything() {
     use lemonfiber_contract::capabilities::media::serve;
 
     let (_stack, fake, adapter) =
-        answering_for_a_media_server("own", r#"{"service":"another-server"}"#).await;
+        answering_for_a_media_server("own", r#"{"service":"another-server","mark":"a1b2c3"}"#)
+            .await;
 
     assert!(serve::Adapter(adapter).restart().await.is_ok());
     assert!(fake.asked_for("/media.serve/v1/restart"));
