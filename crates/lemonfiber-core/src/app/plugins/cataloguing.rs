@@ -108,11 +108,7 @@ pub(super) async fn current(ctx: &Ctx, acting: bool) -> Result<catalogue::Index,
     let index = asset(ctx, catalogue::INDEX)
         .await
         .map_err(|why| Box::new(unreachable(&why)))?
-        .ok_or_else(|| {
-            Box::new(unreachable(
-                "the catalogue has published no release, so there is no index to read",
-            ))
-        })?;
+        .ok_or_else(|| Box::new(unpublished()))?;
     let signature = asset(ctx, catalogue::SIGNATURE)
         .await
         .map_err(|why| Box::new(unreachable(&why)))?
@@ -206,6 +202,19 @@ fn unreachable(why: &str) -> Problem {
     )
     .in_state(State::Guided)
     .with_detail(why.to_owned())
+}
+
+/// Said where the catalogue was reached and serves no index.
+fn unpublished() -> Problem {
+    Problem::new(
+        CATALOGUE_UNREACHABLE,
+        "The catalogue has published nothing to install from",
+        "Nothing was installed. What is installed already is unaffected, and installing from a \
+         git source or a directory you name does not ask the catalogue.",
+        Remedy::new("Install it from its git source, or from a directory you name"),
+    )
+    .in_state(State::Guided)
+    .with_detail(format!("there is no file at {}", catalogue::INDEX))
 }
 
 /// Said where the index is not tied to what the catalogue signed.

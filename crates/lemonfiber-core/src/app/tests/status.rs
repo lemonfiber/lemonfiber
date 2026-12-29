@@ -222,3 +222,50 @@ async fn a_container_nothing_declares_is_named_a_stranger() {
         report.undeclared
     );
 }
+
+/// A form is up without what waits for the operator, and each service that waits is named
+/// with what it waits for.
+#[tokio::test]
+async fn a_form_is_up_beside_what_waits_and_what_waits_is_still_named() {
+    let settings = Settings {
+        protocols: crate::config::Protocols::both(),
+        ..Settings::default()
+    };
+    let ctx = a_context().settings(settings).build();
+    let Ok(manifest) = ctx.stack.manifest() else {
+        unreachable!("the stack reads");
+    };
+    let waiting: Vec<String> = crate::settings::run::waiting(&ctx, &manifest, &[])
+        .into_iter()
+        .map(|one| one.service)
+        .collect();
+    let held = crate::stack::closure::resolve(
+        &manifest,
+        &["full".to_owned()],
+        crate::config::Protocols::both(),
+    )
+    .map(|plan| plan.services)
+    .unwrap_or_default();
+    assert!(held.iter().any(|id| waiting.contains(id)), "{waiting:?}");
+    let running: Vec<&str> = held
+        .iter()
+        .filter(|id| !waiting.contains(*id))
+        .map(String::as_str)
+        .collect();
+    let mut ctx = ctx;
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &running,
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+
+    let answered = dispatch(Command::Status { forms: Vec::new() }, &ctx).await;
+    let Ok(Outcome::Status(report)) = answered else {
+        unreachable!("a status answers with a status");
+    };
+    assert_eq!(report.active_forms, vec!["full".to_owned()]);
+    assert_eq!(report.condition, crate::docker::Condition::Active);
+    let named: Vec<&String> = report.waiting.iter().map(|one| &one.service).collect();
+    assert_eq!(named, waiting.iter().collect::<Vec<_>>());
+    assert!(report.waiting.iter().all(|one| !one.wants.is_empty()));
+}

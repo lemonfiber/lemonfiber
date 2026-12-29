@@ -101,29 +101,25 @@ const fn laid_out(character: char) -> bool {
     matches!(character, '\t' | '\n' | '\r')
 }
 
-/// The same document with anything a terminal would obey written as an escape.
+/// The same document in ASCII alone, with every other character written as an escape.
 ///
 /// The parser's door, where making text plain is the wrong answer: a script asked
 /// for something it could parse, and taking a character out of a release name
-/// changes the value it is handed. An escape changes nothing — a character and the
-/// `\uXXXX` standing for it are the same string to every reader of JSON — and a
-/// terminal the document is printed to reads six ASCII characters instead of an
-/// instruction.
+/// changes the value it is handed. An escape changes nothing: a character and the
+/// `\uXXXX` standing for it are the same string to every reader of JSON.
 ///
-/// It was skipped here on the grounds that serialising had already made the text
-/// safe, and that is true of exactly the range below a space. Above it, `serde_json`
-/// carries the character raw: the C1 controls some emulators still act on, the two
-/// line separators, the bidirectional overrides that draw a name backwards, and the
-/// zero-widths that draw nothing at all. So `--json` was the one way out that a
-/// release title could still reach a terminal through intact.
+/// Every character past ASCII, rather than only those a terminal obeys, because a
+/// pipe does not say what encoding its bytes are in. PowerShell on Windows reads
+/// them in the console's own code page, where the UTF-8 of `André` is a different
+/// name and still a document that parses. ASCII reads the same in every one of them.
 ///
-/// The set is `obeyed`'s, so the two doors cannot come to disagree about what a
-/// terminal obeys — a character added there is answered on both.
+/// Within ASCII the set is `obeyed`'s, less the three a document is laid out with, so
+/// nothing a terminal obeys goes out raw through either door.
 #[must_use]
 pub fn escaped(document: &str) -> String {
     let mut written = String::with_capacity(document.len());
     for character in document.chars() {
-        if obeyed(character) && !laid_out(character) {
+        if !character.is_ascii() || (obeyed(character) && !laid_out(character)) {
             // A character past the first plane is written as the two halves UTF-16
             // spells it with, which is the only way JSON escapes one: four digits
             // of the whole code point would be a different, nearer character.
