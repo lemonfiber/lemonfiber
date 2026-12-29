@@ -16,6 +16,8 @@
 //! itself, so its route carries the port it declares as the one the proxy answers it on
 //! by no name, and the proxy publishes that port on the household network in its place.
 
+use std::collections::BTreeSet;
+
 use lemonfiber_manifest::container::{exposes, inside, Reach};
 use lemonfiber_manifest::{Bind, Service};
 
@@ -52,17 +54,23 @@ pub fn stack_lan(service: &Service) -> Option<u16> {
 
 /// Every port the stack's proxy publishes on the household network in place of a service
 /// of the stack's own `services` none of `installed` moved in place of, or of `installed`,
-/// in the order they are declared.
+/// in the order they are declared; none for one of `unopened`.
 #[must_use]
-pub fn lan_ports(services: &[Service], installed: &[Installed]) -> Vec<u16> {
+pub fn lan_ports(
+    services: &[Service],
+    installed: &[Installed],
+    unopened: &BTreeSet<String>,
+) -> Vec<u16> {
     services
         .iter()
         .filter(|service| !crate::project::moved_in_place(installed, &service.id))
+        .filter(|service| !unopened.contains(&service.id))
         .filter_map(stack_lan)
         .chain(
             installed
                 .iter()
                 .flat_map(|plugin| &plugin.services)
+                .filter(|placed| !unopened.contains(&placed.service))
                 .filter_map(super::Placed::lan),
         )
         .collect()

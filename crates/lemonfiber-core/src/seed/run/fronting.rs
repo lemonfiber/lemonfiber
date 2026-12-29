@@ -25,7 +25,7 @@ pub(super) const CONNECTION: &str = "The proxy's routes";
 
 /// Hold the filler of `proxy.front` to a route for every household service of the stack's
 /// `services` and the `installed` plugins, where it speaks the contract, save each one
-/// kept off the household while `baseline` records no claim of it.
+/// closed to the household while `baseline` does not record lemonfiber holding it.
 pub(super) async fn seed_routes(
     ctx: &Ctx,
     services: &[Service],
@@ -35,11 +35,11 @@ pub(super) async fn seed_routes(
 ) -> Option<Wiring> {
     let (proxy, itself) = asked(ctx, fillers).await?;
     let domain = crate::settings::household_domain(ctx);
-    let kept_off = super::owning::kept_off(fillers, installed, baseline);
+    let unopened = super::owning::unopened(fillers, (services, installed), baseline);
     let routes = crate::plugin::stack_routes(services, installed, &domain)
         .into_iter()
         .chain(crate::plugin::household_routes(installed, &domain))
-        .filter(|route| route.host != itself && !kept_off.contains(&route.host))
+        .filter(|route| route.host != itself && !unopened.contains(&route.host))
         .collect();
     Some(settled(routed(ctx, &proxy, routes).await))
 }

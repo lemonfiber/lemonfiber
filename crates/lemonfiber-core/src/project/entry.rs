@@ -31,7 +31,7 @@ pub use mounting::Library;
 pub(crate) use mounting::{configuration, mounts, tmpfs};
 pub(crate) use publishing::ports;
 pub use publishing::Tier;
-pub(super) use publishing::{stack_published, stack_publishes};
+pub(super) use publishing::{stack_published, stack_publishes, unopened};
 pub(crate) use running_as::{operated_ids, OperatedIds};
 use sharing::host_named;
 use valued::valued;

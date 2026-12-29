@@ -153,9 +153,14 @@ pub fn generated(
         operator: reading.operator,
         owner: reading.owner,
     };
-    let proxying = proxying::Proxying::of((manifest, installed, chosen), reading.setting);
+    let proxying = proxying::Proxying::of(
+        (manifest, installed, chosen),
+        reading.setting,
+        reading.unopened,
+    );
     let mut units: Vec<Unit<'_>> = every_unit(manifest, installed, &inputs, &topology, reading)
         .into_iter()
+        .map(|unit| entry::unopened(unit, reading.unopened))
         .map(|unit| match &proxying {
             Some(proxying) => proxying.published(unit),
             None => unit,

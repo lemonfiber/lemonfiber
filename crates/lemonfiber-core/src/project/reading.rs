@@ -1,6 +1,6 @@
 //! What the project's values are read from beyond the manifest and the register.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::net::IpAddr;
 use std::path::PathBuf;
 
@@ -20,6 +20,9 @@ pub struct Reading<'a> {
     pub nfs: Option<&'a Export>,
     /// Where standing beside an existing setup moved each service's published port.
     pub moved: &'a [MovedReport],
+    /// Each service closed to the household until lemonfiber holds it, which publishes
+    /// nothing on its network.
+    pub unopened: &'a BTreeSet<String>,
     /// The project's name, which Compose labels everything it makes for it with.
     pub name: &'a str,
     /// The operator's value for a variable of their environment file, where one is
@@ -53,6 +56,9 @@ pub struct Reading<'a> {
     pub environment: Environment,
 }
 
+/// No service closed to the household.
+static NOTHING_CLOSED: BTreeSet<String> = BTreeSet::new();
+
 /// No network answered by the engine.
 static NO_NETWORKS: BTreeMap<String, crate::fence::Answered> = BTreeMap::new();
 
@@ -67,6 +73,7 @@ impl Reading<'_> {
             render_group: None,
             nfs: None,
             moved: &[],
+            unopened: &NOTHING_CLOSED,
             name: crate::PRODUCT,
             operator: &|_| None,
             pass: None,

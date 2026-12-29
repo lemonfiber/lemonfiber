@@ -1,6 +1,8 @@
 //! Where a service's ports are published: on its tier's interface, and on loopback beside
 //! the one address the household tier is narrowed to.
 
+use std::collections::BTreeSet;
+
 use super::{operated, Unit, Values, HOUSEHOLD, LOOPBACK};
 use crate::config::LAN_BIND_KEY;
 
@@ -75,6 +77,14 @@ pub(crate) fn ports(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
                 .map(|listens| format!("{LOOPBACK}::{listens}")),
         )
         .collect()
+}
+
+/// `unit` publishing nothing on the household's network where it is one of `closed`.
+pub(in crate::project) fn unopened<'a>(mut unit: Unit<'a>, closed: &BTreeSet<String>) -> Unit<'a> {
+    if closed.contains(unit.id) {
+        unit.published.retain(|(tier, ..)| *tier != Tier::Household);
+    }
+    unit
 }
 
 /// Whether `household` narrows the household tier to one address this machine does not

@@ -3,6 +3,8 @@
 //! network resolves is recorded, since without one nothing is promised to reach a name it
 //! answers.
 
+use std::collections::BTreeSet;
+
 use lemonfiber_manifest::Manifest;
 
 use super::entry::{Tier, Unit};
@@ -23,10 +25,11 @@ pub(super) struct Proxying {
 impl Proxying {
     /// What the project publishes for the proxy among `manifest`'s services and
     /// `installed`'s, wired as `chosen` settles them, with the domain `setting` records:
-    /// nothing where nothing fills `proxy.front`.
+    /// nothing where nothing fills `proxy.front`, and no port in place of one of `unopened`.
     pub(super) fn of(
         (manifest, installed, chosen): (&Manifest, &[Installed], &Chosen),
         setting: &dyn Fn(&str) -> Option<String>,
+        unopened: &BTreeSet<String>,
     ) -> Option<Self> {
         let proxy = crate::wiring::Fillers::of(manifest, installed, chosen, None)
             .proxy()?
@@ -35,7 +38,7 @@ impl Proxying {
         let domain = setting(lemonfiber_manifest::container::DOMAIN);
         Some(Self {
             proxy,
-            lan: crate::plugin::lan_ports(&manifest.services, installed),
+            lan: crate::plugin::lan_ports(&manifest.services, installed, unopened),
             named: crate::door::named_domain(domain.as_deref()).is_some(),
         })
     }

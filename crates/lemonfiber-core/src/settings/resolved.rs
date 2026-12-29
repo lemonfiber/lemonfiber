@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use lemonfiber_manifest::Manifest;
@@ -18,6 +18,7 @@ pub(crate) struct Resolved {
     render_group: Option<u32>,
     owner: Option<(u32, u32)>,
     moved: Vec<crate::model::MovedReport>,
+    unopened: BTreeSet<String>,
     name: String,
     pass: Option<String>,
     host: Vec<std::net::IpAddr>,
@@ -46,7 +47,25 @@ impl Resolved {
         trusted: &[crate::plugin::first_party::FirstParty],
     ) -> Self {
         let recorded = Recorded::of(ctx);
+        let fillers = manifest.map(|manifest| {
+            Fillers::trusting(
+                manifest,
+                installed,
+                &crate::app::targets::chosen_fillers(ctx),
+                None,
+                trusted,
+            )
+            .numbered(crate::app::targets::ordinals(ctx))
+        });
+        let unopened = manifest
+            .zip(fillers.as_ref())
+            .map(|(manifest, fillers)| {
+                let services = (manifest.services.as_slice(), installed);
+                crate::seed::run::owning::unopened_here(ctx, fillers, services)
+            })
+            .unwrap_or_default();
         Self {
+            unopened,
             render_group: crate::app::project::render_group(ctx),
             owner: crate::app::project::directory(ctx)
                 .as_deref()
@@ -66,16 +85,7 @@ impl Resolved {
             environment: ctx.environment,
             files: files_of(ctx),
             nfs: ctx.settings.nfs.clone(),
-            fillers: manifest.map(|manifest| {
-                Fillers::trusting(
-                    manifest,
-                    installed,
-                    &crate::app::targets::chosen_fillers(ctx),
-                    None,
-                    trusted,
-                )
-                .numbered(crate::app::targets::ordinals(ctx))
-            }),
+            fillers,
         }
     }
 
@@ -196,6 +206,7 @@ impl Resolved {
             render_group: self.render_group,
             nfs: self.nfs.as_ref(),
             moved: &self.moved,
+            unopened: &self.unopened,
             name: &self.name,
             operator: &operator,
             pass: self.pass.as_deref(),
