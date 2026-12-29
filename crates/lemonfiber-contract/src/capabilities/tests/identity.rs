@@ -12,7 +12,6 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
         age_limit: Some(12),
         unrated: Some(Unrated::HeldBack),
     };
-    let chosen: String = ('c'..='n').collect();
     let signed = Signed {
         id: "ana".to_owned(),
         token: "token".to_owned(),
@@ -32,9 +31,6 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
         format!("{:?}", source.invite("Sam", Some("interim")).await),
         format!("{:?}", source.reset("b8e4", "interim", true).await),
         format!("{:?}", source.unhold("b8e4", &aside).await),
-        format!("{:?}", source.claim("Sam", &chosen, "phone").await),
-        format!("{:?}", source.claim("Ana", &chosen, "phone").await),
-        format!("{:?}", source.unclaim("b8e4").await),
         format!("{:?}", source.withdraw("b8e4").await),
         format!(
             "{:?}",
@@ -78,9 +74,6 @@ async fn an_identity_source_answers_and_is_told_through_its_contract_as_it_is_in
             "invite",
             "reset",
             "unhold",
-            "claim",
-            "claim",
-            "unclaim",
             "withdraw",
             "allow",
             "claimable",

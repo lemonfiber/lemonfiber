@@ -160,7 +160,6 @@ fn media_server() -> Vec<Route> {
         at(media::identity("country"), answered(&Some("GB"))),
         at(media::identity("claimable"), taken()),
         at(media::identity("allow"), taken()),
-        at(media::identity("unclaim"), taken()),
         at(media::identity("withdraw"), taken()),
         at(media::identity("suspend"), taken()),
         at(media::serve("title"), answered(&Some(held()))),

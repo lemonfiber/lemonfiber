@@ -74,14 +74,6 @@ impl Household for Upstream {
             ..Member::default()
         })
     }
-    async fn claim(&self, name: &str, password: &str, device: &str) -> Result<bool, Failure> {
-        self.tell(format!("claim {name} {} {device}", password.len()));
-        Ok(name == "Sam")
-    }
-    async fn unclaim(&self, id: &str) -> Result<(), Failure> {
-        self.tell(format!("unclaim {id}"));
-        Ok(())
-    }
     async fn withdraw(&self, id: &str) -> Result<(), Failure> {
         self.tell(format!("withdraw {id}"));
         Ok(())

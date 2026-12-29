@@ -181,14 +181,6 @@ impl Household for Recognising {
         unasked()
     }
 
-    async fn claim(&self, _: &str, _: &str, _: &str) -> Result<bool, Failure> {
-        unasked()
-    }
-
-    async fn unclaim(&self, _: &str) -> Result<(), Failure> {
-        unasked()
-    }
-
     async fn withdraw(&self, _: &str) -> Result<(), Failure> {
         unasked()
     }

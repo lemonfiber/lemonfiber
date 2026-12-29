@@ -105,9 +105,9 @@ pub use declaring::{
     TokenField, Undeclarable, BASE, ITEM, MAY, PLAY, SPACE, SPACE_MOST, STREAM_NAME, TOKEN,
 };
 pub use declining::{
-    ActedOn, ClaimMade, Claimed, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined,
-    Declining, HoldAside, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold,
-    LockedOut, LockedOuts, TakenBack, UnreadLock,
+    ActedOn, ClaimMade, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined, Declining,
+    HoldAside, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut,
+    LockedOuts, TakenBack, UnreadLock,
 };
 pub use encrypting::Encrypting;
 pub use extracting::{Curated, Extracting, Extraction};

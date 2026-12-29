@@ -43,7 +43,6 @@ pub(crate) fn service(
 /// tell, and never read from the account: a media server may call every one claimed.
 pub(super) fn invitations(offers: &Offers, household: &[Member]) -> Invitations {
     Invitations {
-        claimed: Claimed::OwnWrites,
         invitations: offers
             .iter()
             .filter_map(|(id, offer)| {
@@ -54,7 +53,7 @@ pub(super) fn invitations(offers: &Offers, household: &[Member]) -> Invitations 
                     name: member.name.clone(),
                     issued: offer.offered.seconds(),
                     lapses: offer.lapses.seconds(),
-                    sealed: Some(offer.sealed.clone()?),
+                    sealed: offer.sealed.clone()?,
                     code: offer.code,
                 })
             })

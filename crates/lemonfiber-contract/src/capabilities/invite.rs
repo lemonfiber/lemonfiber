@@ -8,8 +8,8 @@
 //! invitation, which one-time code was used and which accounts the media server locked.
 
 use lemonfiber_ports::service::{
-    ActedOn, Claimed, Claiming, Claims, Declinable, Declined, Declining, Invitations, KeyHeld,
-    Lapsed, LockedOuts,
+    ActedOn, Claiming, Claims, Declinable, Declined, Declining, Invitations, KeyHeld, Lapsed,
+    LockedOuts,
 };
 
 use super::{CERTIFICATE_PIN, NAMED, NOWHERE, TOKEN_HASH};
@@ -22,6 +22,9 @@ const ISSUED: u64 = 1_767_225_600;
 /// When the conformance cases' invitation lapses: the start of 2100, in seconds since
 /// the Unix epoch.
 const LAPSES: u64 = 4_102_444_800;
+
+/// The password the conformance cases' invitation holds, sealed: a shape nothing opens.
+const SEALED: &str = "c2VhbGVkIGZvciBub2JvZHk=";
 
 crate::contract! {
     /// `invite.decline`: the decline service.
@@ -43,17 +46,16 @@ crate::contract! {
             };
             /// The key it holds and the certificates it accepts, each by its SHA-256 in lower-case hexadecimal: never the key itself.
             fn held() -> Option<KeyHeld> where asks = Asked {};
-            /// Act on these invitations alone, telling a claimed account as the media server does.
+            /// Act on these invitations alone.
             fn apply_invitations(refer invitations: &Invitations as Invitations) -> () where asks = Asked {
                 invitations: Invitations {
-                    claimed: Claimed::Unknown,
                     invitations: vec![Declinable {
                         token: TOKEN_HASH.to_owned(),
                         account: NOWHERE.to_owned(),
                         name: NAMED.to_owned(),
                         issued: ISSUED,
                         lapses: LAPSES,
-                        sealed: None,
+                        sealed: SEALED.to_owned(),
                         code: false,
                     }],
                     least: None,

@@ -13,7 +13,7 @@ use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::MemberStanding;
 use lemonfiber_core::ports::http::Request;
-use lemonfiber_core::ports::service::{Claimed, Dated, Declinable, Declined, Invitations, Member};
+use lemonfiber_core::ports::service::{Dated, Declinable, Declined, Invitations, Member};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_sidecar::TokenHash;
@@ -379,14 +379,13 @@ fn offered_with(env: &Path, token: &str) -> Arc<Decline> {
         media::on_offer(&record),
     );
     Arc::new(paging().handed(Invitations {
-        claimed: Claimed::HasPassword,
         invitations: vec![Declinable {
             token: TokenHash::of(token).as_str().to_owned(),
             account: "9".to_owned(),
             name: "ana".to_owned(),
             issued: 1,
             lapses: u64::MAX,
-            sealed: None,
+            sealed: "c2VhbGVk".to_owned(),
             code: false,
         }],
         least: None,

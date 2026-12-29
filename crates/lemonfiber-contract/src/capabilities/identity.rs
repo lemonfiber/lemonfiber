@@ -83,14 +83,6 @@ crate::contract! {
                 #[schemars(transform = lemonfiber_ports::service::since::<3>)]
                 opt_str password: Option<&str>,
             ) -> Member where asks = Asked { name: INVITED.to_owned(), password: None };
-            /// Set the first password on an unclaimed account, signed in as it.
-            fn claim(str name: &str, str password: &str, str device: &str) -> bool where asks = Asked {
-                name: INVITED.to_owned(),
-                password: Placeholder::Minted.written(),
-                device: device("claim"),
-            };
-            /// Take an unclaimed invitation back.
-            fn unclaim(str id: &str) -> () where asks = Asked { id: invited() };
             /// Give an account a password in place of its own, ending every session it has. Where
             /// `owed`, it administers the server when this is done, whether or not it does now;
             /// otherwise one that administers the server is refused and nothing of it changes.

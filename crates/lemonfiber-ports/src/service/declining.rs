@@ -6,22 +6,6 @@ use async_trait::async_trait;
 
 use super::Failure;
 
-/// How the running media server tells a claimed account from one nobody has set a
-/// password on.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
-#[serde(rename_all = "kebab-case")]
-pub enum Claimed {
-    /// It says whether an account has a password, and a password change after the issue
-    /// time is a claim as well.
-    HasPassword,
-    /// It does not say, so a password change after the issue time is the only claim.
-    OwnWrites,
-    /// Not known: nothing is removed.
-    Unknown,
-}
-
 /// One invitation the service may decline.
 #[derive(
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
@@ -39,11 +23,8 @@ pub struct Declinable {
     /// When it lapses, in seconds since the Unix epoch.
     pub lapses: u64,
     /// The password the account holds until somebody chooses one, sealed under the
-    /// invitation's secret as [`crate::sealing::seal`] writes it; none where the core made it
-    /// none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(transform = crate::service::since::<1>)]
-    pub sealed: Option<String>,
+    /// invitation's secret as [`crate::sealing::seal`] writes it.
+    pub sealed: String,
     /// Whether that password is a one-time code, which stops opening the account at the first
     /// sign-in with it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -51,14 +32,12 @@ pub struct Declinable {
     pub code: bool,
 }
 
-/// Every invitation the service may act on, and how it tells a claimed account.
+/// Every invitation the service may act on.
 #[derive(
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
 )]
 #[serde(deny_unknown_fields)]
 pub struct Invitations {
-    /// How the running media server tells a claimed account.
-    pub claimed: Claimed,
     /// Every invitation, open or lapsed.
     pub invitations: Vec<Declinable>,
     /// The fewest characters a chosen password may have.

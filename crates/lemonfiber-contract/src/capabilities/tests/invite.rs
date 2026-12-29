@@ -1,14 +1,13 @@
 //! `invite.decline` across its contract: one script run against a decline service in
 //! process and through the contract, which must answer alike and be told alike.
 
-use lemonfiber_ports::service::{ActedOn, Claimed, Declinable, Declining, Invitations};
+use lemonfiber_ports::service::{ActedOn, Declinable, Declining, Invitations};
 
 use super::{crosses_alike, decline};
 
 /// Every operation of the capability, each answer written down.
 async fn script<D: Declining>(decline: &D) -> Vec<String> {
     let invitations = Invitations {
-        claimed: Claimed::HasPassword,
         invitations: vec![
             Declinable {
                 token: "ab".repeat(32),
@@ -16,7 +15,7 @@ async fn script<D: Declining>(decline: &D) -> Vec<String> {
                 name: "Ana".to_owned(),
                 issued: 1_799_000_000,
                 lapses: 1_800_000_000,
-                sealed: Some("c2VhbGVk".to_owned()),
+                sealed: "c2VhbGVk".to_owned(),
                 code: true,
             },
             Declinable {
@@ -25,7 +24,7 @@ async fn script<D: Declining>(decline: &D) -> Vec<String> {
                 name: "Bo".to_owned(),
                 issued: 1_799_086_400,
                 lapses: 1_800_086_400,
-                sealed: None,
+                sealed: "b3RoZXI=".to_owned(),
                 code: false,
             },
         ],
