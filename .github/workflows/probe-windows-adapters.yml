@@ -1,0 +1,52 @@
+name: probe-windows-adapters
+on:
+  push:
+    branches: [probe/windows-adapters]
+permissions:
+  contents: read
+concurrency:
+  group: probe-windows-adapters
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-nextest
+      - name: Clippy, as CI runs it
+        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --locked -- -D warnings
+      - name: Tests, without the adapters
+        if: "!cancelled()"
+        run: cargo test -p lemonfiber-platform -p lemonfiber-ports --locked
+      - name: Tests, as CI runs them with the adapters
+        if: "!cancelled()"
+        run: cargo test -p lemonfiber-platform -p lemonfiber-ports -p lemonfiber-adapters --locked
+      - name: The old process tests, the whole library, six times
+        if: "!cancelled()"
+        run: |
+          git show 1ec58846537207922cd94ee14e79bd4c036ce5d1:crates/lemonfiber-adapters/src/process/tests.rs > crates/lemonfiber-adapters/src/process/tests.rs
+          for _ in 1 2 3 4 5 6; do cargo test -p lemonfiber-adapters --lib --locked 2>&1 | grep -E "^test process.*FAILED|left:|right:|test result" || true; done
+      - name: The old process tests by themselves, six times
+        if: "!cancelled()"
+        run: |
+          for _ in 1 2 3 4 5 6; do cargo test -p lemonfiber-adapters --lib --locked process:: 2>&1 | grep -E "^test .*FAILED|left:|right:|test result" || true; done
+      - name: The same without the stream whose reader goes away, six times
+        if: "!cancelled()"
+        run: |
+          for _ in 1 2 3 4 5 6; do cargo test -p lemonfiber-adapters --lib --locked process:: -- --skip a_stream_whose_reader_goes_away 2>&1 | grep -E "^test .*FAILED|left:|right:|test result" || true; done
