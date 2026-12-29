@@ -119,7 +119,9 @@ impl From<&Failure> for Refusal {
             ),
             Failure::Refused { detail, .. } => Self::new(Kind::Refused, detail.clone()),
             Failure::Unsupported { detail, .. } => Self::new(Kind::Unsupported, detail.clone()),
-            Failure::Disallowed { detail, .. } => Self::new(Kind::Disallowed, detail.clone()),
+            Failure::Disallowed { detail, .. } | Failure::LeftToOperator { detail, .. } => {
+                Self::new(Kind::Disallowed, detail.clone())
+            }
         }
     }
 }

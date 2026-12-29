@@ -194,6 +194,9 @@ fn state(held: Option<&[String]>, state: State) -> State {
         State::Unmatched { reason } => State::Unmatched {
             reason: said(&reason),
         },
+        State::LeftToOperator { reason } => State::LeftToOperator {
+            reason: said(&reason),
+        },
         State::Observed { reason } => State::Observed {
             reason: said(&reason),
         },

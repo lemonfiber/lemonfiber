@@ -1,0 +1,126 @@
+//! The media server lemonfiber is connected to and does not run.
+//!
+//! Whether lemonfiber runs the media server is answered here and nowhere else, from the
+//! record of the connection beside the environment file. Every call to an adapter that
+//! answers for such a server is held to the acts listed here, before it leaves: one on no
+//! list is not sent. A record that is there and cannot be read says no server is
+//! lemonfiber's own, so every media server is held to the lists until it reads again.
+
+use std::sync::Arc;
+
+use lemonfiber_contract::capabilities::identity::source;
+use lemonfiber_contract::capabilities::media::serve;
+use lemonfiber_contract::capabilities::owner::claim;
+use lemonfiber_contract::client::Permit;
+use serde::{Deserialize, Serialize};
+
+use crate::app::{record, Ctx};
+use crate::config::paths;
+
+/// An act of a contract: the capability, and the operation.
+type Act = (&'static str, &'static str);
+
+/// The acts that read, and leave the server as it was.
+const READING: [Act; 31] = [
+    (source::CAPABILITY, "startup_completed"),
+    (source::CAPABILITY, "household"),
+    (source::CAPABILITY, "standing"),
+    (source::CAPABILITY, "when_invited"),
+    (source::CAPABILITY, "libraries"),
+    (source::CAPABILITY, "ratings"),
+    (source::CAPABILITY, "country"),
+    (source::CAPABILITY, "sessions"),
+    (source::CAPABILITY, "signs_devices_in"),
+    (serve::CAPABILITY, "title"),
+    (serve::CAPABILITY, "part_way"),
+    (serve::CAPABILITY, "picture"),
+    (serve::CAPABILITY, "holdings"),
+    (serve::CAPABILITY, "playing"),
+    (serve::CAPABILITY, "has_item"),
+    (serve::CAPABILITY, "series_held"),
+    (serve::CAPABILITY, "filed_as"),
+    (serve::CAPABILITY, "dated"),
+    (serve::CAPABILITY, "answers_to"),
+    (serve::CAPABILITY, "astray"),
+    (serve::CAPABILITY, "account"),
+    (serve::CAPABILITY, "listed_as"),
+    (serve::CAPABILITY, "known_proxies"),
+    (serve::CAPABILITY, "allowed_origins"),
+    (serve::CAPABILITY, "declared"),
+    (serve::CAPABILITY, "sessions"),
+    (serve::CAPABILITY, "played"),
+    (serve::CAPABILITY, "channels"),
+    (serve::CAPABILITY, "guide"),
+    (claim::CAPABILITY, "owner"),
+    (claim::CAPABILITY, "claimed_by"),
+];
+
+/// The acts a person signed in does on their own account: signing a device in and out,
+/// and watching.
+const THEIR_OWN: [Act; 9] = [
+    (source::CAPABILITY, "whoever"),
+    (source::CAPABILITY, "sign_in_by_code"),
+    (source::CAPABILITY, "signed_by_code"),
+    (serve::CAPABILITY, "signed_in"),
+    (serve::CAPABILITY, "sign_out"),
+    (serve::CAPABILITY, "approve_code"),
+    (serve::CAPABILITY, "progressed"),
+    (serve::CAPABILITY, "tune"),
+    (serve::CAPABILITY, "untune"),
+];
+
+/// Asking it to look for new files.
+const LOOKING: Act = (serve::CAPABILITY, "rescan");
+
+/// Said of an act left to whoever runs the server.
+const NOT_RUN: &str = "lemonfiber does not run this media server, so it changed nothing there";
+
+/// Said where the record of the connection cannot be read.
+const UNREAD: &str = "the record of which media server lemonfiber is connected to could not be \
+                      read, so nothing was changed on it";
+
+/// The record of the connection to a media server lemonfiber does not run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Connected {
+    /// The id of the stack's service whose place the server takes.
+    pub(crate) service: String,
+}
+
+/// What holds calls to the adapter answering for `service` to the acts allowed on a server
+/// lemonfiber does not run: nothing where lemonfiber runs it. `media` is whether that
+/// adapter answers for a media server at all.
+pub(crate) fn permit(ctx: &Ctx, service: &str, media: bool) -> Option<Arc<dyn Permit>> {
+    let at = super::beside_env(ctx, paths::CONNECTED);
+    let why = match record::read::<Option<Connected>>(at.as_deref()) {
+        Ok(connected) => connected
+            .is_some_and(|connected| connected.service == service)
+            .then_some(NOT_RUN),
+        Err(_) => media.then_some(UNREAD),
+    }?;
+    Some(Arc::new(Listed { why }))
+}
+
+/// Allows the listed acts alone.
+struct Listed {
+    /// Said of an act on no list.
+    why: &'static str,
+}
+
+impl Permit for Listed {
+    fn withheld(&self, capability: &str, operation: &str, asked: &str) -> Option<String> {
+        let act = (capability, operation);
+        let listed = READING.contains(&act) || THEIR_OWN.contains(&act) || act == LOOKING;
+        let tried_open = act == (source::CAPABILITY, "whoever") && !names_a_password(asked);
+        (!listed || tried_open).then(|| self.why.to_owned())
+    }
+}
+
+/// Whether a sign-in posting `asked` carries a password, an account being never tried
+/// without one.
+fn names_a_password(asked: &str) -> bool {
+    serde_json::from_str::<source::whoever::Asked>(asked)
+        .is_ok_and(|asked| !asked.password.is_empty())
+}
+
+#[cfg(test)]
+mod tests;

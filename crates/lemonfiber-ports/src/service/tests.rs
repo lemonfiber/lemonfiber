@@ -67,6 +67,19 @@ fn a_refusal_of_what_was_asked_is_its_own_error_and_keeps_the_services_words() {
 }
 
 #[test]
+fn what_is_left_to_the_operator_is_a_warning_that_says_nothing_was_sent() {
+    let problem = Failure::LeftToOperator {
+        service: "jellyfin".to_owned(),
+        detail: "its settings are yours".to_owned(),
+    }
+    .problem();
+    assert_eq!(problem.code.as_str(), "SEED-6");
+    assert_eq!(problem.severity, Severity::Warning);
+    assert!(problem.meaning.contains("Nothing was sent"));
+    assert_eq!(problem.detail.as_deref(), Some("its settings are yours"));
+}
+
+#[test]
 fn every_failure_names_the_service_it_is_about() {
     let failures = [
         Failure::Unavailable {

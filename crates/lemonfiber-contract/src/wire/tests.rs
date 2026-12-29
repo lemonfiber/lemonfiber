@@ -34,6 +34,16 @@ fn a_failure_crosses_and_is_read_back_as_itself() {
     }
 }
 
+/// A call lemonfiber would not send, answered by nobody, crosses as one never done.
+#[test]
+fn what_is_left_to_the_operator_crosses_as_disallowed() {
+    let refusal = Refusal::from(&Failure::LeftToOperator {
+        service: "upstream".to_owned(),
+        detail: "theirs".to_owned(),
+    });
+    assert_eq!(refusal.kind, Kind::Disallowed);
+}
+
 /// A call nobody declared and a body that does not read are refused, and read as refused.
 #[test]
 fn what_only_a_contract_can_refuse_is_read_as_refused() {

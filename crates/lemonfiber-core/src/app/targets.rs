@@ -16,6 +16,7 @@ mod downloads;
 mod filled;
 mod layout;
 pub(crate) use layout::services_config_dir;
+pub(crate) mod connected;
 mod curators;
 mod media;
 mod opening;

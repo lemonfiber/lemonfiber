@@ -646,6 +646,7 @@ that it is a fault of the stack.
 | `SEED-3` | `SERVICE_REFUSED` | error | 1 | 500 | 0.1.0 | Raised when a service answers with something unusable. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SEED-4` | `SERVICE_UNSUPPORTED` | error | 1 | 500 | 0.4.0 | Raised when a service answers that it does not offer what was asked. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SEED-5` | `SERVICE_DISALLOWED` | error | 1 | 500 | 0.18.0 | Raised when a service refuses what was asked because it never does what was asked. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `SEED-6` | `SERVICE_LEFT_TO_OPERATOR` | warning | 1 | 409 | 0.20.0 | Raised when lemonfiber leaves something to whoever runs the server. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SERVE` — the web surface
 

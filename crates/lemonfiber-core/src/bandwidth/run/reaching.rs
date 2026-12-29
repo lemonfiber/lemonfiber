@@ -171,7 +171,8 @@ pub(super) fn said(failure: &Failure) -> String {
     match failure {
         Failure::Refused { detail, .. }
         | Failure::Unsupported { detail, .. }
-        | Failure::Disallowed { detail, .. } => detail.clone(),
+        | Failure::Disallowed { detail, .. }
+        | Failure::LeftToOperator { detail, .. } => detail.clone(),
         Failure::Unavailable { .. } | Failure::Unauthorised { .. } => failure.to_string(),
     }
 }

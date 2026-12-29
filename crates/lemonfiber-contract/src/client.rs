@@ -65,6 +65,13 @@ pub trait Witness: Send + Sync {
     fn nonconforming(&self, operation: &str, why: &str);
 }
 
+/// Who says, before a call leaves, whether it may be made at all.
+pub trait Permit: Send + Sync {
+    /// Why `operation` of `capability`, posting the JSON `asked`, may not be asked of this
+    /// adapter; nothing where it may.
+    fn withheld(&self, capability: &str, operation: &str, asked: &str) -> Option<String>;
+}
+
 /// Told nothing: for a client nothing keeps standing for.
 struct Unwitnessed;
 
@@ -80,6 +87,7 @@ pub struct Contracted {
     key: String,
     service: String,
     witness: Arc<dyn Witness>,
+    permit: Option<Arc<dyn Permit>>,
 }
 
 impl std::fmt::Debug for Contracted {
@@ -106,6 +114,7 @@ impl Contracted {
             key: key.into(),
             service: service.into(),
             witness: Arc::new(Unwitnessed),
+            permit: None,
         }
     }
 
@@ -113,6 +122,13 @@ impl Contracted {
     #[must_use]
     pub fn witnessed_by(mut self, witness: Arc<dyn Witness>) -> Self {
         self.witness = witness;
+        self
+    }
+
+    /// The same adapter, asked only what `permit` does not withhold.
+    #[must_use]
+    pub fn permitted_by(mut self, permit: Arc<dyn Permit>) -> Self {
+        self.permit = Some(permit);
         self
     }
 
@@ -129,7 +145,8 @@ impl Contracted {
     /// [`Failure::Unavailable`] where the adapter refused the connection or cannot be
     /// reached; the failure a declared refusal names; [`Failure::Unauthorised`] where the
     /// adapter refused the key; [`Failure::Refused`] for an answer outside the contract,
-    /// one after the deadline included.
+    /// one after the deadline included; [`Failure::LeftToOperator`] for a call its permit
+    /// withholds, which is never sent.
     pub async fn call<A, R>(
         &self,
         capability: &str,
@@ -143,13 +160,32 @@ impl Contracted {
         R: serde::de::DeserializeOwned,
     {
         let path = crate::path(capability, major, operation);
-        let written = Some(serde_json::to_string(asked));
+        let written = serde_json::to_string(asked);
+        self.permitted(
+            capability,
+            operation,
+            written.as_deref().unwrap_or_default(),
+        )?;
         let fetched = self
-            .exchange(Method::Post, &path, operation, written, bounds, true)
+            .exchange(Method::Post, &path, operation, Some(written), bounds, true)
             .await?;
         let answer = self.answer(operation, &fetched)?;
         serde_json::from_str(answer)
             .map_err(|why| self.outside(operation, &format!("the answer did not read: {why}")))
+    }
+
+    /// Whether `operation` of `capability`, posting `asked`, may be sent.
+    fn permitted(&self, capability: &str, operation: &str, asked: &str) -> Result<(), Failure> {
+        let withheld = self
+            .permit
+            .as_ref()
+            .and_then(|permit| permit.withheld(capability, operation, asked));
+        withheld.map_or(Ok(()), |detail| {
+            Err(Failure::LeftToOperator {
+                service: self.service.clone(),
+                detail,
+            })
+        })
     }
 
     /// What the adapter says it is: the contracts it speaks and the upstream releases it

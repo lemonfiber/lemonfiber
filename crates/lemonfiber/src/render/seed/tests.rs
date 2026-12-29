@@ -80,6 +80,12 @@ fn every_seed_state_says_what_became_of_the_connection() {
                 reason: "it names no adapter".to_owned(),
             },
         ),
+        wiring(
+            "r",
+            SeedState::LeftToOperator {
+                reason: "lemonfiber does not run it".to_owned(),
+            },
+        ),
     ]);
     let text = seeding(&report).text();
     for phrase in [
@@ -102,6 +108,8 @@ fn every_seed_state_says_what_became_of_the_connection() {
         "would be adopted",
         "reached by nothing here",
         "it names no adapter",
+        "left to you",
+        "lemonfiber does not run it",
     ] {
         assert!(text.contains(phrase), "missing {phrase}");
     }
