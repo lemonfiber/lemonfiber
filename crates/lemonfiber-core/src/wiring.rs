@@ -41,6 +41,7 @@ mod replacing;
 pub(crate) mod run;
 mod serving;
 mod settling;
+mod signing;
 mod substituting;
 
 pub use carrying::LeftBehind;
@@ -51,6 +52,7 @@ pub use installing::{asked_by, contested_by};
 pub use replacing::replaced;
 pub(crate) use settling::asked_by_the_core;
 pub use settling::{filled, settle, settle_trusting, unfilled};
+pub use signing::{Along, Apart};
 pub use substituting::{substitute, Refused, Substitution};
 
 /// Every code the wiring, or the record of what is installed, is refused with where

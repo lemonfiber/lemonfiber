@@ -252,6 +252,8 @@ pub(super) fn a_substitution() -> SubstitutionReport {
             was: Some("prowlarr".to_owned()),
             now: "nzbhydra2".to_owned(),
             asked_by: vec!["bindery".to_owned()],
+            along: Vec::new(),
+            apart: None,
             leaves_unfilled: vec![Unfilled {
                 native: None,
                 files: None,
