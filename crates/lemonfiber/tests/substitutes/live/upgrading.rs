@@ -18,6 +18,7 @@ use lemonfiber_core::ports::docker::ENTRY_LABEL;
 use lemonfiber_core::project::{FILE, LABELS};
 use serde_json::Value;
 
+mod backing;
 mod fronted;
 
 use fronted::routes_left;
@@ -680,6 +681,10 @@ pub fn run(release: &Path, root: &Path) {
     stuck(root);
 
     let core = Core::beneath(root);
+    if std::env::var_os("BACKUP_FIRST").is_some() {
+        backing::held(&core, root);
+        return;
+    }
     let watched = port.map(Watched::on);
     let up = core.approved_installs(&UP);
     let away = watched.map(Watched::away).unwrap_or_default();
