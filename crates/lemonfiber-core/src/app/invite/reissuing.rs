@@ -13,7 +13,6 @@ use crate::app::Ctx;
 use crate::invitation::HOURS_TO_CLAIM;
 use crate::model::{Invitation, InvitationStanding, Linked};
 
-use super::standing::Held;
 use super::{reaching, Reaching};
 
 /// Make somebody's account claimable again, and hand back the invitation to send them.
@@ -31,8 +30,8 @@ use super::{reaching, Reaching};
 ///
 /// # Errors
 ///
-/// Returns a [`Problem`](crate::error::Problem) where the stack has no media server,
-/// where it will not answer, where nobody is named, where nobody by that name is here,
+/// Returns a [`Problem`](crate::error::Problem) where the record of offers cannot be read,
+/// where the stack has no media server, where it will not answer, where nobody is named, where nobody by that name is here,
 /// where the account named administers the server, or where the reset could not be
 /// dated or the account switched back on.
 pub(crate) async fn reissue(
@@ -47,8 +46,9 @@ pub(crate) async fn reissue(
     } = reaching(ctx, &name).await?;
     let server = server.as_ref();
 
-    let offers = crate::app::record::beside(ctx, crate::invitation::RECORD);
-    let Ok(household) = server.household().await else {
+    crate::invitation::on_record(ctx)?;
+    let held = super::standing::held(ctx, server).await;
+    let Some(household) = &held.household else {
         return Err(Box::new(unreadable()));
     };
     let asked = name.to_lowercase();
@@ -70,12 +70,6 @@ pub(crate) async fn reissue(
     }
     // Dated before the password comes off, so an account is never left claimable with
     // nothing to say when its window closes — which no sweep would ever take back.
-    let held = Held {
-        offers,
-        household: Some(household),
-        spent: crate::invitation::Spent::default(),
-        standing: std::collections::BTreeSet::new(),
-    };
     if !super::offering::recorded_now(ctx, &held, &member) {
         return Err(Box::new(super::offering::unrecorded(&member.name)));
     }

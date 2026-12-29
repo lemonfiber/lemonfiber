@@ -44,6 +44,7 @@ pub use lemonfiber_ports as ports;
 pub use lemonfiber_ports::instant;
 pub use lemonfiber_ports::service::stage as trace;
 
+pub mod accesses;
 pub mod acknowledged;
 pub mod admission;
 pub mod age_limit;

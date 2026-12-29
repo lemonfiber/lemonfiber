@@ -108,6 +108,8 @@ pub const HEALING: &str = "queue-healing.json";
 pub(crate) const UPDATES: &str = "updates.json";
 /// When each invitation was offered.
 pub(crate) const INVITATIONS: &str = "invitations.json";
+/// How each account of the household is got in to.
+pub(crate) const ACCESSES: &str = "accesses.json";
 /// What the household agreed about the requests nobody rules on.
 pub(crate) const EXPIRING: &str = "expiring.json";
 /// What the operator has been told, and what is still owed them.

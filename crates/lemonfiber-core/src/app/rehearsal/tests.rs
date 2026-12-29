@@ -69,6 +69,7 @@ fn examining(disruptive: bool) -> Command {
     Command::Doctor(Diagnosing {
         narrowing: crate::doctor::Narrowing::Suite,
         disruptive,
+        by_hand: disruptive,
         accept: None,
     })
 }
@@ -583,6 +584,7 @@ fn examining_accepting() -> Command {
     Command::Doctor(Diagnosing {
         narrowing: crate::doctor::Narrowing::Suite,
         disruptive: false,
+        by_hand: false,
         accept: Some("storage.one-filesystem".to_owned()),
     })
 }

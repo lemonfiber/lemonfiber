@@ -9,6 +9,7 @@ use lemonfiber_core::trace::{
     Confidence, Coverage, Outcome as TraceOutcome, Part, Stage, HISTORY_HORIZON,
 };
 
+mod entered;
 mod following;
 mod household;
 mod invited;

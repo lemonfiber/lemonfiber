@@ -2,10 +2,13 @@ use std::sync::Arc;
 
 use crate::test_support::Holds as _;
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
+use lemonfiber_sidecar::TokenHash;
 
-use super::{claim_spent, household, offers_claim, vouched_for};
+use super::{household, judged, stands, Stands};
+use crate::accesses::{Chosen, TakenUp, Way};
 use crate::app::Ctx;
-use crate::ports::service::Signed;
+use crate::ports::service::{ClaimMade, ClaimedAt, Claiming, Claims, Signed};
+use crate::test_support::guards::{with_decline, Decline};
 use crate::test_support::{a_context, a_password, json, media, nowhere};
 
 /// A context over the repository's stack, with an env file of the test's own, its media
@@ -87,6 +90,7 @@ fn offered(tag: &str, lapses_in: i64) -> Ctx {
             lapses: context.hours_ago(-lapses_in),
             decline: None,
             claim: None,
+            unfinished: false,
         },
     )]
     .into_iter()
@@ -100,111 +104,109 @@ fn on_record(context: &Ctx) -> crate::invitation::Offers {
     crate::app::record::beside(context, crate::invitation::RECORD)
 }
 
-/// An invitation that ran out before anybody was seen to take it up is refused, with
-/// nothing having swept the household since.
-#[test]
-fn an_invitation_that_ran_out_unseen_is_not_vouched_for() {
-    let context = offered("lapsed", -1);
-
-    assert!(!vouched_for(&context, "a7f3"));
-    assert!(
-        on_record(&context).contains_key("a7f3"),
-        "the refusal let go of what it rests on"
-    );
-}
-
-/// A member signing in while their offer still stands has taken it up, and is never
-/// judged against it again.
-#[test]
-fn signing_in_while_the_offer_stands_closes_it() {
-    let context = offered("in-time", 1);
-
-    assert!(vouched_for(&context, "a7f3"));
-    assert!(on_record(&context).is_empty(), "the offer was not closed");
-}
-
-#[test]
-fn an_account_never_offered_is_vouched_for() {
+#[tokio::test]
+async fn an_account_never_offered_is_in_the_household() {
     let context = offered("never-offered", 1);
 
-    assert!(vouched_for(&context, "b9c1"));
+    assert_eq!(stands(&context, "b9c1").await, Stands::In);
     assert!(on_record(&context).contains_key("a7f3"));
 }
 
-/// A context whose record holds an offer on `a7f3` lapsing `lapses_in` hours from now,
-/// claimed by `a-claim` and declined by `a-refusal`, over a stack of its own whose decline
-/// service answers it declined that offer where `refused`.
-fn claimable(tag: &str, lapses_in: i64, refused: bool) -> Ctx {
-    use crate::test_support::guards::{Decline, Serving, DECLINE};
-    use lemonfiber_sidecar::TokenHash;
-
+/// A context whose record holds an offer on `a7f3` lapsing `lapses_in` hours from now, its
+/// secret `a-secret`, over a stack of its own whose decline service is `decline`.
+fn invited(tag: &str, lapses_in: i64, decline: Decline) -> Ctx {
     let context = offered(tag, lapses_in);
     let mut offers = on_record(&context);
     if let Some(offer) = offers.get_mut("a7f3") {
-        offer.claim = Some(TokenHash::of("a-claim"));
-        offer.decline = Some(TokenHash::of("a-refusal"));
+        offer.claim = Some(TokenHash::of("a-secret"));
     }
     crate::app::record::keep_beside(&context, crate::invitation::RECORD, &offers);
-    let project = lemonfiber_fixtures::scratch::Scratch::named(&format!("members-{tag}-stack"));
-    lemonfiber_fixtures::stack::manifest_into(&project);
-    let refusals = if refused {
-        vec![crate::ports::service::Declined {
-            token: TokenHash::of("a-refusal").as_str().to_owned(),
-            account: "a7f3".to_owned(),
-            at: 1,
-        }]
-    } else {
-        Vec::new()
+    with_decline(context, &Arc::new(decline))
+}
+
+/// A decline service with one claim made with `secret` on record.
+fn claimed_with(secret: &str, finished: bool) -> Decline {
+    let made = ClaimMade {
+        token: TokenHash::of(secret).as_str().to_owned(),
+        account: "a7f3".to_owned(),
+        name: "ana".to_owned(),
+        at: 1,
+        by: ClaimedAt::Page,
+        finished,
     };
-    let decline = Arc::new(Decline::default().declining(refusals));
-    DECLINE
-        .reaching(Ctx {
-            stack: crate::stack::Source::External(project.leaked()),
-            ..context
+    let claims = Claims {
+        claims: vec![made],
+        codes: Vec::new(),
+    };
+    Decline::default().claiming(Claiming::Used, claims)
+}
+
+/// Somebody who chose a password on the page is in from that moment, though nothing has read
+/// the household since, and is judged against their invitation no more. One whose window has
+/// closed since is in as well: they chose it while it stood.
+#[tokio::test]
+async fn somebody_who_chose_a_password_with_the_invitation_is_in() {
+    for lapses_in in [1, -1] {
+        let context = invited("chose", lapses_in, claimed_with("a-secret", true));
+
+        assert_eq!(stands(&context, "a7f3").await, Stands::In);
+        assert!(on_record(&context).is_empty(), "the offer was not closed");
+    }
+}
+
+/// A claim of an older invitation, one only begun, and a service that does not answer say
+/// nothing of this one, so nobody is in on them and the offer stands.
+#[tokio::test]
+async fn nobody_is_in_on_a_claim_that_is_not_known_to_be_this_ones() {
+    for decline in [
+        claimed_with("an-older-secret", true),
+        claimed_with("a-secret", false),
+        claimed_with("a-secret", true).refusing(&["claims"]),
+    ] {
+        let context = invited("not-chosen", 1, decline);
+
+        assert_ne!(stands(&context, "a7f3").await, Stands::In);
+        assert!(on_record(&context).contains_key("a7f3"));
+    }
+}
+
+#[tokio::test]
+async fn an_offer_with_no_secret_and_no_household_to_ask_is_not_known() {
+    let context = offered("unasked", 1);
+
+    assert_eq!(stands(&context, "a7f3").await, Stands::NotKnown);
+}
+
+#[tokio::test]
+async fn a_record_of_offers_that_cannot_be_read_lets_nobody_in() {
+    let context = offered("unreadable", 1);
+    if let Some(env) = context.settings.env_file.as_deref() {
+        let _ = std::fs::write(env.with_file_name(crate::invitation::RECORD), "[7]");
+    }
+
+    assert_eq!(stands(&context, "b9c1").await, Stands::NotKnown);
+}
+
+/// What is known of an account whose invitation stands or ran out, against how its holder
+/// stands. A password that was only begun to be chosen lets nobody in.
+#[test]
+fn only_a_password_chosen_to_the_end_makes_somebody_a_member() {
+    let chosen = |finished| {
+        TakenUp::Yes(Chosen {
+            at: crate::instant::Instant::from_seconds(1),
+            by: Way::MediaServer,
+            finished,
         })
-        .with_http(
-            Serving::beside(Transport::silent())
-                .decline(&decline)
-                .transport(),
-        )
-        .holding(project)
-}
-
-/// The token its offer carries claims an account's standing invitation, and nothing
-/// else claims it.
-#[tokio::test]
-async fn only_the_token_an_offer_carries_claims_it() {
-    let context = claimable("claim-open", 1, false);
-
-    assert!(offers_claim(&context, "a7f3", "a-claim").await);
-    assert!(!offers_claim(&context, "a7f3", "a-guess").await);
-    assert!(!offers_claim(&context, "b9c1", "a-claim").await);
-}
-
-#[tokio::test]
-async fn a_lapsed_invitation_claims_nothing() {
-    let context = claimable("claim-lapsed", -1, false);
-
-    assert!(!offers_claim(&context, "a7f3", "a-claim").await);
-}
-
-#[tokio::test]
-async fn a_declined_invitation_claims_nothing() {
-    let context = claimable("claim-declined", 1, true);
-
-    assert!(!offers_claim(&context, "a7f3", "a-claim").await);
-}
-
-/// A claim spent is taken off the offer, which stays, so its token claims nothing again.
-#[tokio::test]
-async fn a_spent_claim_claims_nothing_again() {
-    let context = claimable("claim-spent", 1, false);
-
-    claim_spent(&context, "a7f3");
-    claim_spent(&context, "b9c1");
-
-    assert!(!offers_claim(&context, "a7f3", "a-claim").await);
-    assert!(on_record(&context)
-        .get("a7f3")
-        .is_some_and(|offer| offer.claim.is_none() && offer.decline.is_some()));
+    };
+    for (taken_up, lapsed, said) in [
+        (chosen(true), false, Stands::In),
+        (chosen(true), true, Stands::In),
+        (chosen(false), false, Stands::NotKnown),
+        (TakenUp::No, false, Stands::OnlyInvited),
+        (TakenUp::No, true, Stands::RanOut),
+        (TakenUp::NotKnown, false, Stands::NotKnown),
+        (TakenUp::NotKnown, true, Stands::NotKnown),
+    ] {
+        assert_eq!(judged(taken_up, lapsed), said, "{taken_up:?} {lapsed}");
+    }
 }

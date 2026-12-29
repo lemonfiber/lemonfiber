@@ -246,6 +246,7 @@ fn accepting_a_warning_names_the_check_it_is_answering() {
         Some(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: false,
+            by_hand: false,
             accept: Some("vpn.unprotected".to_owned()),
         }))
     );
@@ -266,6 +267,7 @@ fn accepting_a_warning_a_disturbing_check_raised_says_to_run_those_too() {
         Some(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: true,
+            by_hand: true,
             accept: Some("vpn.killswitch".to_owned()),
         }))
     );

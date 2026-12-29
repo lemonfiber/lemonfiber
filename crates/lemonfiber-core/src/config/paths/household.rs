@@ -1,11 +1,11 @@
 //! Where the household's own records are kept: why a request was turned down, the asks
 //! for music and books the core keeps, the requests filed as the request service's owner,
-//! when a code was first handed over, when an invitation was offered, and what the
+//! when a code was first handed over, when an invitation was offered, how each account is got in to, and what the
 //! household agreed about the requests nobody rules on.
 
 use std::path::PathBuf;
 
-use super::{Paths, ASKED_AS_OWNER, ASKS, EXPIRING, HANDOFFS, INVITATIONS, REFUSALS};
+use super::{Paths, ACCESSES, ASKED_AS_OWNER, ASKS, EXPIRING, HANDOFFS, INVITATIONS, REFUSALS};
 
 impl Paths {
     /// Why a request was turned down, by the reference the request is named by. Kept
@@ -46,6 +46,13 @@ impl Paths {
     #[must_use]
     pub fn invitations(&self) -> PathBuf {
         self.config.join(INVITATIONS)
+    }
+
+    /// How each account of the household is got in to: when its password was chosen or reset,
+    /// and what the doctor's last try without one came to.
+    #[must_use]
+    pub fn accesses(&self) -> PathBuf {
+        self.config.join(ACCESSES)
     }
 
     /// What the household agreed about the requests nobody rules on.

@@ -25,6 +25,7 @@ fn offer(decline: Option<&str>) -> Offer {
         lapses: crate::instant::Instant::from_seconds(1_791_194_400),
         decline: decline.map(TokenHash::of),
         claim: None,
+        unfinished: false,
     }
 }
 

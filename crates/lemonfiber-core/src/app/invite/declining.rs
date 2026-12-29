@@ -112,7 +112,7 @@ pub(crate) async fn declined(ctx: &Ctx, offers: &Offers) -> BTreeSet<String> {
 }
 
 /// The decline service of the stack written to disk, as the core asks it.
-async fn here(ctx: &Ctx) -> Option<Arc<dyn Declining>> {
+pub(crate) async fn here(ctx: &Ctx) -> Option<Arc<dyn Declining>> {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
     asked(ctx, &crate::app::targets::fillers_here(ctx, &manifest)).await
 }

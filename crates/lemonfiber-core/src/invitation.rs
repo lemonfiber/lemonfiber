@@ -1,18 +1,18 @@
 //! What an invitation is, and when it has run out.
 //!
-//! An invitation is an account with no password on it: made by the operator, claimed by
-//! whoever sets the first password, and taken back if nobody does. The account itself is
+//! An invitation is an account made by the operator that nobody has chosen a password for yet:
+//! claimed by whoever chooses one, and taken back if nobody does. The account itself is
 //! the media server's; **that it was offered, and when**, is written down here.
 //!
 //! **Only an account this program wrote down offering is an invitation.** The household is
-//! the media server's, and an account with no password on it may be one somebody made there
+//! the media server's, and an account that opens without a password may be one somebody made there
 //! by hand, or a member's who took their password off. Those are theirs: they are never
 //! dated here, never run out and are never taken back, and the operator is told about them.
 //! A record that cannot be read names nobody, and so takes nothing back.
 //!
-//! **What the media server remembers can only keep an account.** Its record says when a
-//! password moved on an account. One that moved after the offer was made means somebody has
-//! had the account since, so it is no longer the one that was offered.
+//! **Whether somebody took an offer up is judged, never read off the account.** An invited
+//! account holds a password nobody was told, so having one says nothing. What says it is the
+//! record of claims and what the media server remembers of passwords changed since.
 //!
 //! **What running out costs depends on whose account it is.** An offer nobody ever took
 //! up is an account with nothing on it, and it is removed. An account somebody has been
@@ -24,17 +24,12 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::accesses::judging::{Judged, Stand};
 use crate::instant::Instant;
-use crate::ports::service::{Invited, Member};
+use crate::ports::service::Member;
 
 /// How long an invitation stands before it is withdrawn.
 pub(crate) const HOURS_TO_CLAIM: i64 = 48;
-
-/// How far back the server's record is read for passwords moved since an offer.
-///
-/// Longer than [`HOURS_TO_CLAIM`], because the offers judged against it are the ones
-/// already past their window.
-pub(crate) const HOURS_OF_RECORD: i64 = 24 * 30;
 
 /// How long after an offer is written down its account may still be changing, in seconds: a
 /// reset is written down first and takes the password off after.
@@ -44,6 +39,16 @@ pub(crate) use crate::config::paths::INVITATIONS as RECORD;
 
 /// What this program offered, by the account it offered it on.
 pub(crate) type Offers = BTreeMap<String, Offer>;
+
+/// Every offer on record, none where there is no record.
+///
+/// # Errors
+///
+/// Where the record is there and cannot be read: what it holds is then not known, and nobody
+/// is taken back or called open on it.
+pub(crate) fn on_record(ctx: &crate::app::Ctx) -> Result<Offers, Box<crate::error::Problem>> {
+    crate::app::record::read(crate::app::targets::beside_env(ctx, RECORD).as_deref())
+}
 
 /// One offer, as this program recorded making it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,51 +68,54 @@ pub(crate) struct Offer {
     /// invitation and is kept nowhere, so a copy of this record claims nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) claim: Option<lemonfiber_sidecar::TokenHash>,
+    /// Whether its account may not hold the password it is offered with yet: written down
+    /// first and not dated again since. Nobody has taken up an offer that is unfinished,
+    /// whatever the media server records of a password moving.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) unfinished: bool,
 }
 
-/// An account with no password on it, with when this program offered it where it did.
+/// An account nobody has taken up or that anybody can get in to, with when this program offered
+/// it where it did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Offered {
     /// The account it is about.
     pub member: Member,
-    /// When this program offered it, absent where it did not, or where a password has moved
-    /// on the account since.
+    /// When this program offered it, absent where no invitation of its own is out for it.
     pub at: Option<Instant>,
+    /// Whether anything says that somebody has ever been in it.
+    pub been_in: bool,
 }
 
-/// The accounts of a household anybody could sign in to with no password, each with the
-/// offer it stands under where it stands under one.
+/// The accounts of `judged` nobody took up, each with the offer it stands under, and those
+/// that open to anybody without being an invitation.
 ///
 /// An account that is switched off is not among them, because nobody can sign in to it, nor
-/// the administrator, which is never offered to anybody.
+/// the administrator, which is never offered to anybody. Neither is one somebody got in to with
+/// a one-time code, nor one of which it could not be told whether somebody took it up: both are
+/// left as they are.
 #[must_use]
-pub(crate) fn offered(
-    household: Vec<Member>,
-    invited: &[Invited],
-    offers: &Offers,
-) -> Vec<Offered> {
-    household
-        .into_iter()
-        .filter(|member| !member.claimed && !member.access.disabled && !member.access.administrator)
-        .map(|member| {
-            let at = offers
-                .get(&member.id)
-                .map(|offer| offer.offered)
-                .filter(|at| !moved_since(invited, &member.id, *at));
-            Offered { member, at }
+pub(crate) fn offered(judged: &Judged, offers: &Offers) -> Vec<Offered> {
+    judged
+        .accounts
+        .iter()
+        .filter(|member| !member.access.disabled && !member.access.administrator)
+        .filter_map(|member| {
+            let at = match judged.stands.get(&member.id)? {
+                Stand::Out => offers.get(&member.id).map(|offer| offer.offered),
+                Stand::Open => None,
+                Stand::Code | Stand::Unsure | Stand::Theirs(_) => return None,
+            };
+            let kept = judged.held.of(&member.id);
+            let recorded =
+                kept.is_some_and(|kept| kept.chosen.is_some() || kept.code_used.is_some());
+            Some(Offered {
+                member: member.clone(),
+                at,
+                been_in: recorded || member.last_seen.is_some() || member.last_signed_in.is_some(),
+            })
         })
         .collect()
-}
-
-/// Whether the media server records a password moving on account `id` after it was offered
-/// at `at`.
-fn moved_since(invited: &[Invited], id: &str, at: Instant) -> bool {
-    let settled = at.later(SECONDS_TO_SETTLE);
-    invited
-        .iter()
-        .filter(|record| record.member == id)
-        .filter_map(|record| record.at)
-        .any(|moved| moved > settled)
 }
 
 /// The invitations that have run out, and what becomes of each.
@@ -134,7 +142,7 @@ pub(crate) fn run_out(offered: &[Offered], cutoff: Instant) -> Spent {
         if invitation.at.is_none_or(|at| at >= cutoff) {
             continue;
         }
-        if invitation.member.last_seen.is_some() {
+        if invitation.been_in {
             spent.suspended.push(invitation.clone());
         } else {
             spent.withdrawn.push(invitation.clone());

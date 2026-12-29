@@ -13,6 +13,9 @@ pub struct Diagnosing {
     pub narrowing: Narrowing,
     /// Whether the operator opted into the checks that disturb the system.
     pub disruptive: bool,
+    /// Whether somebody started this run, rather than a page being read or lemonfiber itself:
+    /// only then is an account tried without a password.
+    pub by_hand: bool,
     /// A check whose warning the operator is answering: they have weighed the
     /// cost and chosen it, so it stops leading from now on.
     pub accept: Option<String>,

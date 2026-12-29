@@ -9,6 +9,8 @@ use std::fs;
 
 use crate::door;
 use door::*;
+use lemonfiber_core::instant::Instant;
+use lemonfiber_core::ports::service::{PasswordChanged, PasswordsChanged};
 
 /// A media server that recognises the member, and says their account stands.
 fn recognising() -> Arc<Fake> {
@@ -143,13 +145,38 @@ fn offered_until(ctx: &Ctx, lapses: &str) {
     };
 }
 
-/// An invitation claimed after it ran out is refused at the door, with nothing having
-/// swept the household or taken it back at the media server: the media server signs
-/// whoever claimed it in, and the door still refuses them, the way it refuses a wrong
-/// password.
+/// A media server that recognises the member, and whose own record says their password was
+/// changed at `changed`, nothing where it never was.
+fn recording(changed: Option<u64>) -> Arc<Fake> {
+    let changed = PasswordsChanged {
+        reaches_back: true,
+        changed: changed
+            .map(|at| PasswordChanged {
+                member: "a7f3".to_owned(),
+                at: Some(Instant::from_seconds(at)),
+            })
+            .into_iter()
+            .collect(),
+    };
+    Fake::by_path(vec![
+        (
+            media::identity("passwords_changed"),
+            media::answered(&changed),
+        ),
+        (media::identity("whoever"), recognised()),
+        (media::identity("standing"), standing()),
+        (
+            media::identity("household"),
+            media::answered(&vec![media::member("a7f3", "Ana", true)]),
+        ),
+    ])
+}
+
+/// An invitation nobody took up before it ran out is refused at the door the way a wrong
+/// password is, with nothing having swept the household or taken it back at the media server.
 #[tokio::test]
-async fn an_invitation_claimed_after_it_ran_out_is_refused_with_no_sweep() {
-    let transport = recognising();
+async fn an_invitation_that_ran_out_is_refused_as_a_wrong_password_with_no_sweep() {
+    let transport = recording(None);
     let ctx = a_stack("stack-lapsed", transport.clone());
     seeded(&ctx);
     offered_until(&ctx, "2020-01-01T00:00:00Z");
@@ -158,7 +185,7 @@ async fn an_invitation_claimed_after_it_ran_out_is_refused_with_no_sweep() {
     let answer = knocked(router, &hers()).await;
 
     assert_eq!(answer.status, StatusCode::UNAUTHORIZED, "{}", answer.body);
-    assert!(session(&answer.body).is_empty());
+    assert_eq!(said(&answer.body, "/data/code"), "ADMIT-8");
     let sent = transport.requests();
     assert!(
         ["withdraw", "suspend"]
@@ -168,24 +195,64 @@ async fn an_invitation_claimed_after_it_ran_out_is_refused_with_no_sweep() {
     );
 }
 
-/// A member who signs in while their invitation stands has taken it up, and the offer is
-/// closed so they are never judged against it again.
+/// The password an invited account holds before its person chose one is a one-time code: it
+/// opens no session, the invitation goes on standing, and the way in is named.
 #[tokio::test]
-async fn signing_in_while_an_invitation_stands_admits_and_closes_it() {
-    let ctx = a_stack("stack-in-time", recognising());
+async fn a_one_time_code_opens_no_session_and_leaves_the_invitation_standing() {
+    let ctx = a_stack("stack-code", recording(None));
     seeded(&ctx);
     offered_until(&ctx, "2999-01-01T00:00:00Z");
     let (router, _) = door_over(&ctx);
 
     let answer = knocked(router, &hers()).await;
+
+    assert_eq!(answer.status, StatusCode::FORBIDDEN, "{}", answer.body);
+    assert_eq!(said(&answer.body, "/data/code"), "ADMIT-22");
+    assert!(session(&answer.body).is_empty());
+    assert!(offers(&ctx).contains("a7f3"), "the offer was closed");
+}
+
+/// Inviting somebody sets the password their account holds, and the media server records that
+/// as a change like any other, no later than the offer: nobody is let in on it, and whoever
+/// changed the password a second after it is.
+#[tokio::test]
+async fn the_password_an_invitation_itself_set_is_nobodys_own() {
+    let offered = 1_577_664_000;
+    for (named, changed, code) in [
+        ("stack-own-write", offered, "ADMIT-22"),
+        ("stack-theirs", offered + 1, ""),
+    ] {
+        let ctx = a_stack(named, recording(Some(changed)));
+        seeded(&ctx);
+        offered_until(&ctx, "2999-01-01T00:00:00Z");
+        let (router, _) = door_over(&ctx);
+
+        let answer = knocked(router, &hers()).await;
+
+        assert_eq!(said(&answer.body, "/data/code"), code, "{}", answer.body);
+        assert_eq!(session(&answer.body).is_empty(), !code.is_empty());
+    }
+}
+
+/// Somebody who chose a password at the media server itself is a member, and the offer is
+/// closed so they are never judged against it again.
+#[tokio::test]
+async fn somebody_whose_password_was_changed_since_is_admitted_and_closes_the_offer() {
+    let ctx = a_stack("stack-in-time", recording(Some(1_600_000_000)));
+    seeded(&ctx);
+    offered_until(&ctx, "2999-01-01T00:00:00Z");
+    let (router, _) = door_over(&ctx);
+
+    let answer = knocked(router, &hers()).await;
+
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+    assert!(!offers(&ctx).contains("a7f3"), "the offer was not closed");
+}
+
+/// The record of offers as it is written.
+fn offers(ctx: &Ctx) -> String {
     let Some(env) = ctx.settings.env_file.as_deref() else {
         unreachable!("a stack built here has an env file")
     };
-    let record = fs::read_to_string(env.with_file_name("invitations.json")).unwrap_or_default();
-
-    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
-    assert!(
-        !record.contains("a7f3"),
-        "the offer was not closed: {record}"
-    );
+    fs::read_to_string(env.with_file_name("invitations.json")).unwrap_or_default()
 }

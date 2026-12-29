@@ -390,6 +390,7 @@ pub(crate) fn diagnosing(
         Command::Doctor(Diagnosing {
             narrowing,
             disruptive,
+            by_hand: true,
             accept,
         })
     })

@@ -12,7 +12,9 @@ use lemonfiber_contract::capabilities::{identity::source, media::serve};
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::plugin::Installed;
 use lemonfiber_core::ports::http::Request;
-use lemonfiber_core::ports::service::{Access, Certificate, Invited, Locks, Member, NamedLibrary};
+use lemonfiber_core::ports::service::{
+    Access, Certificate, Invited, Locks, Member, NamedLibrary, PasswordChanged, PasswordsChanged,
+};
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::support::Reporting;
 
@@ -103,9 +105,23 @@ pub fn member(id: &str, name: &str, claimed: bool) -> Member {
     }
 }
 
+/// The media server naming the password of each account of `since` as changed when `since` says,
+/// its record reaching back however far it is asked.
+#[must_use]
+pub fn changed(since: &[Invited]) -> Answer {
+    let changed = since.iter().map(|one| PasswordChanged {
+        member: one.member.clone(),
+        at: one.at,
+    });
+    answered(&PasswordsChanged {
+        reaches_back: true,
+        changed: changed.collect(),
+    })
+}
+
 /// Every identity operation an offer, a reset, a removal or a sweep makes, answered by a
 /// server holding `members` that makes `invited` when asked to invite somebody, records
-/// `since` as when each invitation was made, names no library, certificate or country,
+/// `since` as when each invitation was made and its password set, names no library, certificate or country,
 /// and takes every write.
 #[must_use]
 pub fn household(
@@ -116,6 +132,7 @@ pub fn household(
     vec![
         (identity("household"), vec![answered(&members)]),
         (identity("when_invited"), vec![answered(&since)]),
+        (identity("passwords_changed"), vec![changed(since)]),
         (identity("invite"), vec![answered(invited)]),
         (
             identity("libraries"),

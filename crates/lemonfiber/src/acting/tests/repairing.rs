@@ -128,6 +128,7 @@ fn a_warning_is_answered_off_the_run_that_raised_it() {
         Wanted::Carry(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: false,
+            by_hand: false,
             accept: None,
         }))
     );
@@ -148,6 +149,7 @@ fn a_warning_is_answered_off_the_run_that_raised_it() {
         Wanted::Carry(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: false,
+            by_hand: false,
             accept: Some("vpn.unprotected".to_owned()),
         }))
     );
