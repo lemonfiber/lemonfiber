@@ -73,6 +73,8 @@ impl Drop for Running {
 pub struct Ran {
     /// Whether it exited zero.
     pub succeeded: bool,
+    /// The code it exited with, where it ran and ended by itself.
+    pub code: Option<i32>,
     /// What it printed, read as JSON where it is: one document, or every document where
     /// it printed several.
     pub said: serde_json::Value,
@@ -140,6 +142,7 @@ impl Core {
         let Ok(mut child) = child else {
             return Ran {
                 succeeded: false,
+                code: None,
                 said: serde_json::Value::Null,
                 printed: shown(format!("{args:?}: {child:?}"), withheld),
             };
@@ -173,6 +176,7 @@ impl Core {
         let Ok(status) = child.wait() else {
             return Ran {
                 succeeded: false,
+                code: None,
                 said: serde_json::Value::Null,
                 printed: shown(format!("{args:?}: no output"), withheld),
             };
@@ -186,6 +190,7 @@ impl Core {
             .collect();
         let ran = Ran {
             succeeded: status.success(),
+            code: status.code(),
             printed: shown(
                 format!("$ lemonfiber {}\n{stdout}\n{stderr}", args.join(" ")),
                 &every,
@@ -343,6 +348,7 @@ impl Core {
         }
         Ran {
             succeeded: false,
+            code: ran.code,
             printed: format!(
                 "an offer answered named {} to install, and after it this is not installed: {}\n{}\n{}",
                 named.join(", "),
