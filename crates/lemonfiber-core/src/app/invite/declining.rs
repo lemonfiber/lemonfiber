@@ -16,7 +16,8 @@ use crate::error::{codes, Problem, Remedy};
 use crate::invitation::{on_record, Offers};
 use crate::ports::http::{Method, Request};
 use crate::ports::service::{
-    Claimed, Declinable, Declined, Declining, Household, Invitations, Lapsed, Member, TakenBack,
+    Claimed, Declinable, Declined, Declining, Household, Invitations, Lapsed, LockedOut, Member,
+    TakenBack,
 };
 use crate::wiring::Fillers;
 
@@ -167,6 +168,13 @@ impl Page {
     pub(super) fn link(&self, secret: &str) -> String {
         self.address.replace(TOKEN, secret)
     }
+
+    /// The accounts the service behind it says the media server locked, none where it does not
+    /// say.
+    pub(super) async fn locks(&self) -> Vec<LockedOut> {
+        let locks = self.declining.locks().await;
+        locks.map(|held| held.locks).unwrap_or_default()
+    }
 }
 
 /// Where a page's path holds an invitation's secret.
@@ -174,14 +182,15 @@ const TOKEN: &str = "{token}";
 
 /// Where an invitation is answered, read before anything is made or reset.
 ///
-/// Under the household's own name where that name answers over HTTPS with a certificate this
-/// machine trusts as any browser does, and otherwise at the address this machine hands the
-/// household for the service's port.
+/// Under the household's own name where that name answers over HTTPS with a certificate every
+/// phone trusts, and otherwise at the address this machine hands the household for the
+/// service's port.
 ///
 /// # Errors
 ///
 /// Where nothing serves such a page, where what does cannot be asked or speaks a contract from
-/// before it, and where it has no address the household could arrive at.
+/// before it, where it has no address the household could arrive at, and where that address
+/// only sends a browser on to another.
 pub(super) async fn page(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -209,15 +218,23 @@ pub(super) async fn page(
     let reachable = super::household_address(ctx, port)
         .await
         .ok_or_else(|| Box::new(super::refusals::nowhere_to_send()))?;
+    let base = reachable.url.trim_end_matches('/');
+    if asked_for_health(ctx, base).await.is_some_and(sends_on) {
+        return Err(Box::new(sent_on(base)));
+    }
     Ok(Page {
         declining,
-        address: format!("{}{path}", reachable.url.trim_end_matches('/')),
+        address: format!("{base}{path}"),
         encrypted: false,
     })
 }
 
 /// The address of `service` under the household's own domain, where it answers there over HTTPS
-/// with a certificate this machine trusts as any browser does.
+/// with a certificate every phone trusts.
+///
+/// The transport asked judges a certificate by the public roots built into lemonfiber and the
+/// name asked for, never by what this machine was told to trust: a root the operator added here
+/// is on none of the household's phones, which would show a warning instead of the page.
 async fn under_the_households_name(ctx: &Ctx, service: &str) -> Option<String> {
     let register = crate::app::plugins::read(ctx).ok()?;
     let label = register
@@ -230,16 +247,44 @@ async fn under_the_households_name(ctx: &Ctx, service: &str) -> Option<String> {
         .hostname()?;
     let domain = crate::settings::household_domain(ctx);
     let named = crate::door::proxied(label, Some(&domain))?.url;
+    let status = asked_for_health(ctx, &named).await?;
+    (200..300).contains(&status).then_some(named)
+}
+
+/// What the service at `base` answers its health check with, where it answers at all.
+async fn asked_for_health(ctx: &Ctx, base: &str) -> Option<u16> {
     let request = Request {
         method: Method::Get,
-        url: format!("{named}/health"),
+        url: format!("{base}/health"),
         headers: Vec::new(),
         body: None,
         pinned: None,
         deadline: Some(ANSWERS_WITHIN),
     };
     let answered = ctx.seams.http.send(&request).await.ok()?;
-    answered.is_success().then_some(named)
+    Some(answered.status)
+}
+
+/// Whether `status` sends a browser on to another address.
+fn sends_on(status: u16) -> bool {
+    (300..400).contains(&status)
+}
+
+/// Said where the page's unencrypted address only sends a browser on to one no phone trusts.
+fn sent_on(address: &str) -> Problem {
+    Problem::new(
+        codes::invite::SENT_ON,
+        format!(
+            "the page somebody chooses their password on would open for nobody: {address} only \
+             sends a browser on to another address, whose certificate phones do not trust"
+        ),
+        "Nothing was made or reset. A phone that trusts no certificate there shows a warning \
+         that covers the page",
+        Remedy::new(
+            "Give the proxy a certificate from a public authority for the household's domain, or \
+             let it serve this address without sending browsers on. Then run this again",
+        ),
+    )
 }
 
 /// Said where nothing serves the page an invitation is answered on.

@@ -10,7 +10,8 @@ use std::collections::BTreeSet;
 
 use crate::app::Ctx;
 use crate::invitation::{
-    offered, run_out, Offered, Offers, Spent, HOURS_OF_RECORD, HOURS_TO_CLAIM, RECORD,
+    offered, on_record, on_record_beside, run_out, Offered, Offers, Spent, HOURS_OF_RECORD,
+    HOURS_TO_CLAIM,
 };
 use crate::model::InvitationStanding;
 use crate::ports::service::Member;
@@ -83,16 +84,24 @@ pub(crate) struct Held {
 /// the second — the whole of what `--dry-run` promises is that the second does not
 /// happen, and a sweep that removed accounts on the way to saying what it would do
 /// would be the flag doing the damage it exists to prevent.
-pub(crate) async fn held(ctx: &Ctx, server: &dyn crate::ports::service::Household) -> Held {
-    let offers: Offers = crate::app::record::beside(ctx, RECORD);
+///
+/// # Errors
+///
+/// Where the record of offers cannot be read: whose account was offered is then not known.
+pub(crate) async fn held(
+    ctx: &Ctx,
+    server: &dyn crate::ports::service::Household,
+) -> Result<Held, Box<crate::error::Problem>> {
+    let offers = on_record(ctx)?;
     let Ok(household) = server.household().await else {
-        return Held {
+        return Ok(Held {
             household: None,
             spent: Spent::default(),
             standing: BTreeSet::new(),
             offers,
-        };
+        });
     };
+    let offers = on_record_beside(ctx, &household)?;
     let records = server.when_invited(ctx.hours_ago(HOURS_OF_RECORD)).await;
     let waiting = offered(
         household.clone(),
@@ -112,12 +121,12 @@ pub(crate) async fn held(ctx: &Ctx, server: &dyn crate::ports::service::Househol
         .into_iter()
         .filter(|one| records.is_ok() && !declined.contains(&one.member.id))
         .collect();
-    Held {
+    Ok(Held {
         household: Some(household),
         spent: run_out(&undeclined, cutoff),
         standing,
         offers,
-    }
+    })
 }
 
 /// What the sweep did, account by account.
@@ -154,7 +163,10 @@ pub(crate) async fn take_back(
         taken.refused = spent.every().map(|gone| gone.member.name.clone()).collect();
         return taken;
     };
-    let offers: Offers = crate::app::record::beside(ctx, RECORD);
+    let Ok(offers) = on_record(ctx) else {
+        taken.refused = spent.every().map(|gone| gone.member.name.clone()).collect();
+        return taken;
+    };
     let due: Vec<_> = offered(household, &records, &offers)
         .into_iter()
         .filter(|one| spent.every().any(|gone| gone.member.id == one.member.id))

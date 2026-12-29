@@ -183,6 +183,19 @@ codes! {
         remedy: "Update the plugin with lemonfiber plugin update, naming it, then run this again.",
         household: fault,
     }
+    /// Said where the page's unencrypted address only sends a browser on to one no phone trusts.
+    SENT_ON = "INVITE-16" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The unencrypted address of the page somebody chooses their password on only \
+            sends a browser on to another, whose certificate phones do not trust, so the link \
+            would open for nobody. Nothing was made or reset.",
+        remedy: "Give the proxy a certificate from a public authority for the household's \
+            domain, or let it serve that address without sending browsers on. Then run this \
+            again.",
+        household: fault,
+    }
     /// Said where the service that answers invitations did not take this one.
     NOT_HANDED_OVER = "INVITE-15" {
         severity: Error,

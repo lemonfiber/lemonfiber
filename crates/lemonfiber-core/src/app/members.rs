@@ -52,12 +52,15 @@ pub async fn stands(ctx: &Ctx, id: &str) -> Stands {
     let Some(offer) = offers.get(id) else {
         return Stands::In;
     };
+    if offer.unfinished {
+        return Stands::OnlyInvited;
+    }
     let stands = if chose_with(ctx, offer).await {
         Stands::In
     } else {
         taken_up_by_now(ctx, id, offer).await
     };
-    if stands == Stands::In {
+    if stands == Stands::In && !ctx.dry_run {
         let _ = record::changed(ctx, RECORD, &mut |held: &mut Offers| {
             held.retain(|one, held| one != id || held != offer);
         });

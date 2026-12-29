@@ -155,6 +155,29 @@ pub(crate) fn on_record(ctx: &crate::app::Ctx) -> Result<Offers, Box<crate::erro
     crate::app::record::read(crate::app::targets::beside_env(ctx, RECORD).as_deref())
 }
 
+/// Every offer on record beside `household`, with each account that was being made when a run
+/// was cut off written down as an offer that is unfinished. A rehearsal writes nothing.
+///
+/// # Errors
+///
+/// Where the record cannot be read, or what was found cannot be written down.
+pub(crate) fn on_record_beside(
+    ctx: &crate::app::Ctx,
+    household: &[Member],
+) -> Result<Offers, Box<crate::error::Problem>> {
+    let offers = on_record(ctx)?;
+    if offers.making.is_empty() {
+        return Ok(offers);
+    }
+    let found = offers.clone().found_made(household);
+    if found != offers && !ctx.dry_run {
+        crate::app::record::changed(ctx, RECORD, &mut |held: &mut Offers| {
+            *held = std::mem::take(held).found_made(household);
+        })?;
+    }
+    Ok(found)
+}
+
 /// One offer, as this program recorded making it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Offer {
