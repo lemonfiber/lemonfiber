@@ -15,7 +15,7 @@ use crate::model::Unsettled;
 use crate::plugin::{Install, Installed, Register, Update};
 
 use super::super::aside::Returning;
-use super::super::writing::carry_out;
+use super::super::writing::{carry_out, unwritable};
 use super::super::{aside, proving, verifying};
 use super::owing;
 use super::recording::recorded;
@@ -333,7 +333,8 @@ async fn on(
                     )
                 })
                 .and_then(|()| carry_out(ctx, coming.would, coming.stamp, &planned))
-        });
+        })
+        .and_then(|()| handed(ctx, (coming.stack_manifest, coming.would, coming.stack)));
     asked.let_go(ctx);
     if let Err(why) = put {
         return Came::from(why);
@@ -405,6 +406,20 @@ async fn on(
         }
         Err(unfollowed) => Came::Unfollowed(unfollowed),
     }
+}
+
+/// Hand each adapter of `would` its media server's administrator's credential, as the store
+/// holds it.
+///
+/// # Errors
+///
+/// Where one beneath `stack` would not take it.
+fn handed(
+    ctx: &Ctx,
+    (manifest, would, stack): (&lemonfiber_manifest::Manifest, &Installed, &Path),
+) -> Result<(), Box<Problem>> {
+    let handed = crate::app::targets::handed_again(ctx, manifest, would);
+    handed.map_err(|why| Box::new(unwritable(stack, &why)))
 }
 
 /// Keep `was`, which the update stamped `stamp` replaces with `would`, before anything of it

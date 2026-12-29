@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use lemonfiber_contract::adapter::UPSTREAM_FILE;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
 
 use super::super::super::super::aside::{Aside, Returning};
 use super::{files, opened, staying, withdrawn, KeptOut, CLOSED};
 use crate::app::staying::Staying;
+use crate::app::targets::handed_again;
 use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::plugin::Installed;
@@ -742,4 +744,32 @@ async fn the_last_administrator_back_without_a_password_lets_nobody_in() {
         "{why}"
     );
     assert!(media::asked_about(&http.requests(), "suspend").is_empty());
+}
+
+/// The adapter of the media server is given the administrator's credential again wherever a
+/// version is put on or back on, since no copy of its directory holds one; where it cannot be,
+/// that is said.
+#[tokio::test(start_paused = true)]
+async fn a_version_put_on_is_given_the_administrators_credential_again() {
+    let (mut ctx, _) = house("closed-handed", true);
+    ctx.settings.data_root = Some("/srv/media".into());
+    let stack = crate::app::project::directory(&ctx).unwrap_or_default();
+    let at = crate::plugin::configuration(&stack, media::ADAPTER).join(UPSTREAM_FILE);
+    let was = installed(&ctx).unwrap_or_else(|| unreachable!("the media server is installed"));
+    let manifest = ctx.stack.manifest();
+    let manifest = manifest.unwrap_or_else(|why| unreachable!("{why}"));
+    let handed = || std::fs::read_to_string(&at).is_ok_and(|text| text.contains("a-password"));
+    assert!(!handed());
+
+    assert_eq!(handed_again(&ctx, &manifest, &was), Ok(()));
+    assert!(handed());
+
+    assert!(std::fs::remove_file(&at).is_ok());
+    let stamp = Instant::from_seconds(1);
+    let _ = crate::app::plugins::updating::restored(&ctx, (&was, &[]), &stack, stamp).await;
+    assert!(handed());
+
+    assert!(std::fs::remove_file(&at).is_ok());
+    assert!(std::fs::create_dir_all(at.join("in-the-way")).is_ok());
+    assert!(handed_again(&ctx, &manifest, &was).is_err());
 }
