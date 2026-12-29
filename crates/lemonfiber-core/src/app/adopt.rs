@@ -15,7 +15,8 @@
 //! Two things stop it, and they are the reason it exists as an act rather than a
 //! setting. A database that has been through a **later** version than lemonfiber pins
 //! cannot be opened by the older one, so adopting is refused outright — the attempt is
-//! what damages it. A database an **earlier** version wrote will be upgraded on first
+//! what damages it. Data older than a service of ours takes, or of a version nothing says,
+//! is not taken over either. A database an **earlier** version wrote will be upgraded on first
 //! start, which nothing walks back, so adopting names the services it would happen to
 //! and the paths their data sits in, and will not proceed until the operator confirms.
 
@@ -44,19 +45,17 @@ pub async fn adopt(
         return Ok(nothing(survey));
     };
 
-    let refused: Vec<&CarryingReport> = survey
+    let refused: Vec<String> = survey
         .carrying
         .iter()
         .filter(|service| service.refused)
+        .map(|service| format!("{} is not taken over: {}", service.service, service.because))
         .collect();
-    if let Some(first) = refused.first() {
+    if !refused.is_empty() {
         return Ok(AdoptReport {
-            project: Some(project.clone()),
+            project: Some(project),
             stance: Stance::Blocked,
-            refusal: Some(format!(
-                "{} would have to open a database a later version wrote: {}",
-                first.service, first.because
-            )),
+            refusal: Some(refused.join(". ")),
             ..AdoptReport::default()
         });
     }

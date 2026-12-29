@@ -57,7 +57,7 @@ pub(super) async fn found(
 }
 
 /// Whether `text` is a version, which `latest` is not.
-fn is_one(text: &str) -> bool {
+pub(super) fn is_one(text: &str) -> bool {
     against(text, UNRELEASED) != Standing::Untellable
 }
 
@@ -97,7 +97,7 @@ fn same(source: &Path, directory: &Path) -> bool {
 }
 
 /// The version the one of `containers` that runs says it is, where it is asked and says one.
-async fn answered(
+pub(super) async fn answered(
     ctx: &Ctx,
     containers: &[Container],
     placed: &Placed,

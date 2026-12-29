@@ -129,6 +129,15 @@ pub(crate) fn as_this_build_pins(plugin: &str) -> Option<crate::plugin::Installe
     Some(crate::plugin::Installed::of(&manifest))
 }
 
+/// Every plugin the bundle installs or offers, as this build pins it and an install would
+/// record it.
+pub(crate) fn every_one_this_build_pins() -> Vec<crate::plugin::Installed> {
+    PINNED
+        .iter()
+        .filter_map(|one| as_this_build_pins(one.first_party.plugin))
+        .collect()
+}
+
 /// The plugin of this id the bundle installs or offers, where it pins one.
 pub(super) fn pinned(id: &str) -> Option<&'static Pinned> {
     installed_among(PINNED, id)
