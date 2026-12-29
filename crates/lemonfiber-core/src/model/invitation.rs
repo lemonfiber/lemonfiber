@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use crate::ports::service::TakenOut;
+
 /// What was found where the invitation was going.
 ///
 /// Offering somebody an account twice is a thing operators do — they forget, or the
@@ -258,6 +260,11 @@ pub struct HouseholdRemoval {
     pub revoked: Revoked,
     /// What removing them does to their watch history, in the stack's words.
     pub watch_history: String,
+    /// The host outside the stack that holds their account, where one does. What removing them
+    /// does to it is said among the findings.
+    pub own_account: Option<String>,
+    /// What removing them does to their account where it is held.
+    pub taken_out: TakenOut,
     /// What could not be done, and anything else worth the operator's attention.
     pub findings: Vec<String>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.

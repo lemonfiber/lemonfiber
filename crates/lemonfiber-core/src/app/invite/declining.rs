@@ -16,7 +16,7 @@ use crate::error::{codes, Problem, Remedy};
 use crate::invitation::{on_record, Offers};
 use crate::ports::http::{Method, Request};
 use crate::ports::service::{
-    Declinable, Declined, Declining, Household, Invitations, Lapsed, Member, TakenBack,
+    Claimed, Declinable, Declined, Declining, Household, Invitations, Lapsed, Member, TakenBack,
 };
 use crate::wiring::Fillers;
 
@@ -43,6 +43,7 @@ pub(crate) fn service(
 /// tell, and never read from the account: a media server may call every one claimed.
 pub(super) fn invitations(offers: &Offers, household: &[Member]) -> Invitations {
     Invitations {
+        claimed: Some(Claimed::OwnWrites),
         invitations: offers
             .iter()
             .filter_map(|(id, offer)| {

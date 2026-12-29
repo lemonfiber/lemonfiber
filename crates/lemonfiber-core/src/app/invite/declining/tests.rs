@@ -76,6 +76,32 @@ fn the_invitations_hold_each_finished_offer_of_the_household() {
     }));
 }
 
+/// The minor of the service from which how a claimed account is told may be left out.
+const UNTOLD_FROM: u32 = 2;
+
+/// The pinned service still has to be told how the media server tells a claimed account, so it
+/// is: once the pinned one takes a hand-over without, the field has to go.
+#[test]
+fn the_pinned_service_is_told_how_a_claimed_account_is_told() {
+    use lemonfiber_contract::capabilities::invite::decline;
+
+    let pinned = lemonfiber_bundled::PINNED
+        .iter()
+        .find(|one| one.first_party.plugin == super::SERVICE);
+    let speaks = pinned.and_then(|one| {
+        one.copy
+            .split('"')
+            .filter_map(lemonfiber_contract::declared)
+            .find(|one| one.capability == decline::CAPABILITY && one.major == decline::MAJOR)
+    });
+
+    assert!(
+        speaks.is_some_and(|one| one.minor < UNTOLD_FROM),
+        "the pinned decline takes invitations without `claimed`: stop handing it over"
+    );
+    assert!(invitations(&Offers::default(), &[]).claimed.is_some());
+}
+
 #[test]
 fn an_account_is_declined_where_its_offers_token_was_refused() {
     use crate::ports::service::Declined;

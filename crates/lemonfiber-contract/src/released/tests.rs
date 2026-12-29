@@ -106,3 +106,41 @@ fn every_major_a_capability_declares_is_listed_with_its_operations() {
         );
     }
 }
+
+/// The two operations leave the major they were in, and nothing else does with them: neither
+/// another operation of that contract, nor one of the same name in another contract or major.
+#[test]
+fn only_the_two_operations_named_leave_without_a_new_major() {
+    let both: &[&str] = &["allow", "claim", "reset", "unclaim"];
+    let before = holding("identity.source", &[(1, both)]);
+    let after = holding("identity.source", &[(1, &["allow"])]);
+    assert_eq!(
+        before.dropped_by(&after),
+        ["identity.source v1 drops reset without a new major"]
+    );
+
+    for (capability, major) in [("identity.source", 2), ("subtitles.fetch", 1)] {
+        let before = holding(capability, &[(major, both)]);
+        let after = holding(capability, &[(major, &["allow", "reset"])]);
+        assert_eq!(before.dropped_by(&after).len(), 2, "{capability} v{major}");
+    }
+}
+
+/// The last release still published each operation that is let go: once the committed index has
+/// one no more, it has to leave the list.
+#[test]
+fn the_last_release_still_published_each_operation_that_is_let_go() {
+    let committed = committed();
+    for (capability, major, operation) in super::LEAVING {
+        let published = committed
+            .capabilities
+            .get(capability)
+            .and_then(|majors| majors.get(&major))
+            .is_some_and(|operations| operations.contains(operation));
+
+        assert!(
+            published,
+            "{RELEASED} has no {operation} in {capability} v{major}: take it out of LEAVING"
+        );
+    }
+}

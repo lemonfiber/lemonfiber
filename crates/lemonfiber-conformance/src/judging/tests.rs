@@ -373,6 +373,36 @@ async fn a_recording_whose_author_left_its_note_empty_is_unproven() {
     }
 }
 
+/// The recordings of the two operations that left their contract are passed over, and nothing
+/// beside them is, however near its name.
+#[tokio::test]
+async fn only_the_recordings_of_the_two_operations_that_left_are_passed_over() {
+    let root = source("left", &conforming());
+    let recordings = root.join(super::RECORDINGS);
+    let near = [
+        "identity.source@1/claim-refuses.json",
+        "identity.source@1/older/claim-answers.json",
+        "identity.source@1/reclaim-answers.json",
+        "identity.source@2/claim-answers.json",
+        "subtitles.fetch@1/claim-answers.json",
+    ];
+    for at in super::LEFT.iter().chain(&near) {
+        let at = recordings.join(at);
+        let made = at.parent().map(std::fs::create_dir_all);
+        assert!(made.is_some_and(|made| made.is_ok()));
+        assert!(std::fs::write(&at, "{}").is_ok());
+    }
+
+    let judged = read(&root, &fetch_adding(&[])).await;
+
+    let refused: Vec<&str> = judged
+        .iter()
+        .filter(|one| matches!(&one.verdict, Verdict::Unproven { why } if why == super::UNOWED))
+        .filter_map(|one| one.recording.strip_prefix("conformance/"))
+        .collect();
+    assert_eq!(refused, near);
+}
+
 #[tokio::test]
 async fn a_file_beneath_the_recordings_that_answers_no_case_is_unproven_naming_it() {
     let root = source("unowed", &conforming());

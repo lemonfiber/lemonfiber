@@ -17,7 +17,7 @@
 use crate::app::Ctx;
 use crate::error::codes::remove::REMOVAL_MOVED;
 use crate::model::{HouseholdRemoval, Revoked};
-use crate::ports::service::Member;
+use crate::ports::service::{Member, TakenOut};
 
 /// The parts a removal's offer is named over, in the order it is built.
 const OFFERED: [&str; 3] = [
@@ -72,7 +72,8 @@ pub(crate) async fn remove(
 
     let asking = super::targets::household_requests(ctx, &manifest).await;
     let kept = crate::household::run::as_owner::kept(ctx);
-    let mut cost = what_it_costs(asking.as_ref(), &member, &kept).await;
+    let outside = super::targets::accounts_at(ctx, &manifest);
+    let mut cost = what_it_costs(asking.as_ref(), &member, &kept, outside).await;
     let standing = offer(&member, &cost);
 
     let Some(answered) = agreement else {
@@ -105,7 +106,33 @@ fn offer(member: &Member, cost: &Cost) -> String {
         Held::NoService => "no request service",
         Held::Unreadable => "unread",
     };
-    crate::agreement::parted(&[&[&member.id, &member.name], &[&requests], &[held]])
+    let account = [
+        member.id.as_str(),
+        &member.name,
+        taken_out_word(member.taken_out),
+    ];
+    crate::agreement::parted(&[&account, &[&requests], &[held]])
+}
+
+/// What taking somebody out does to their account at `host`, said after "which" or "This".
+pub(crate) fn becomes(host: &str, taken_out: TakenOut) -> String {
+    let again = "inviting them again may not bring the same account back";
+    match taken_out {
+        TakenOut::Deleted => format!("deletes their account at {host}, and {again}"),
+        TakenOut::Kept => {
+            format!("ends their access here and leaves their account at {host}")
+        }
+        TakenOut::NotKnown => format!("may delete their account at {host}, and {again}"),
+    }
+}
+
+/// `taken_out` as an offer holds it.
+const fn taken_out_word(taken_out: TakenOut) -> &'static str {
+    match taken_out {
+        TakenOut::Deleted => "deleted",
+        TakenOut::Kept => "kept",
+        TakenOut::NotKnown => "not known",
+    }
 }
 
 /// A removal answering a reading of its cost that has since moved.
@@ -139,6 +166,10 @@ struct Cost {
     requests: usize,
     /// What could not be read, and anything else worth the operator's attention.
     findings: Vec<String>,
+    /// The host outside the stack that holds their account, where one does.
+    outside: Option<String>,
+    /// What this does to their account where it is held.
+    taken_out: TakenOut,
 }
 
 impl Cost {
@@ -157,7 +188,12 @@ impl Cost {
             offer,
             requests: self.requests,
             asks_through_the_request_service: matches!(self.held, Held::Account(_)),
-            watch_history: watch_history(revoked).to_owned(),
+            watch_history: self.outside.as_ref().map_or_else(
+                || watch_history(revoked).to_owned(),
+                |host| format!("What becomes of their watch history at {host} is not known."),
+            ),
+            own_account: self.outside,
+            taken_out: self.taken_out,
             revoked,
             findings: self.findings,
         }
@@ -183,8 +219,12 @@ async fn what_it_costs(
     asking: Option<&super::targets::HouseholdAccess>,
     member: &Member,
     kept: &crate::household::run::as_owner::Kept,
+    outside: Option<String>,
 ) -> Cost {
-    let mut findings = Vec::new();
+    let mut findings: Vec<String> = outside
+        .iter()
+        .map(|host| format!("This {}.", becomes(host, member.taken_out)))
+        .collect();
     let held = match asking {
         Some(access) => their_account(access, member).await,
         None => Held::NoService,
@@ -204,6 +244,8 @@ async fn what_it_costs(
         held,
         requests,
         findings,
+        outside,
+        taken_out: member.taken_out,
     }
 }
 

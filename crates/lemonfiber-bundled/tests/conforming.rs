@@ -49,6 +49,26 @@ fn every_plugin_the_bundle_pins_answers_every_case_of_the_contracts_it_speaks() 
     );
 }
 
+/// The recordings the judge passes over are ones a pinned plugin still carries: once none does,
+/// the list of them has to go.
+#[test]
+fn a_pinned_plugin_still_carries_each_recording_that_is_passed_over() {
+    for left in lemonfiber_conformance::LEFT {
+        let carried = lemonfiber_bundled::PINNED.iter().any(|one| {
+            Path::new(COPIES)
+                .join(one.first_party.plugin)
+                .join("conformance")
+                .join(left)
+                .is_file()
+        });
+
+        assert!(
+            carried,
+            "no pinned plugin carries {left}: take it out of lemonfiber_conformance::LEFT"
+        );
+    }
+}
+
 #[test]
 fn a_case_no_recording_answers_or_one_that_fails_is_named_and_a_missing_copy_too() {
     let at = copies("unpassed");

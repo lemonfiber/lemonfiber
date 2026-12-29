@@ -5,7 +5,9 @@
 //! certificates the media server's internal TLS port may present, answers each by its
 //! fingerprint alone, and is handed every invitation it may act on. From minor `1` it is told
 //! which media server it acts on, takes a chosen password, and answers who claimed an
-//! invitation, which one-time code was used and which accounts the media server locked.
+//! invitation, which one-time code was used and which accounts the media server locked. From
+//! minor `2` it acts on invitations handed over without how the media server tells a claimed
+//! account.
 
 use lemonfiber_ports::service::{
     ActedOn, Claiming, Claims, Declinable, Declined, Declining, Invitations, KeyHeld, Lapsed,
@@ -49,6 +51,7 @@ crate::contract! {
             /// Act on these invitations alone.
             fn apply_invitations(refer invitations: &Invitations as Invitations) -> () where asks = Asked {
                 invitations: Invitations {
+                    claimed: None,
                     invitations: vec![Declinable {
                         token: TOKEN_HASH.to_owned(),
                         account: NOWHERE.to_owned(),
