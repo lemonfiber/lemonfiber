@@ -15,6 +15,8 @@
 //!
 //! See `.docs/architecture/ports-and-adapters.md`.
 
+use std::net::IpAddr;
+
 use async_trait::async_trait;
 
 /// Asks this machine about itself.
@@ -33,4 +35,14 @@ pub trait Site: Send + Sync {
     ///
     /// Empty where nothing holds them, and empty where the machine would not say.
     async fn answering_on(&self, ports: &[u16]) -> Vec<u16>;
+}
+
+/// Asks this machine which addresses its own network interfaces hold.
+///
+/// Apart from [`Site`], which is answered by running programs: this is a reading of the
+/// interfaces themselves.
+#[async_trait]
+pub trait Interfaces: Send + Sync {
+    /// Every address an interface of this machine holds now; none where it would not say.
+    async fn held(&self) -> Vec<IpAddr>;
 }

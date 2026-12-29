@@ -19,6 +19,7 @@ use crate::docker::{Engine, EngineVolumes, Images, Locations, Networks};
 use crate::filesystem::{Confined, Eraser, Volume};
 use crate::hosting::Host;
 use crate::http::{Http, Sessions};
+use crate::network::Interfaces;
 use crate::nntp::Nntp;
 use crate::occupancy::Occupancy;
 use crate::process::Runner;
@@ -77,6 +78,8 @@ pub struct Seams {
     pub nntp: Arc<dyn Nntp>,
     /// How a name is asked which addresses it stands for.
     pub resolver: Arc<dyn Resolver>,
+    /// How this machine is asked which addresses are its own.
+    pub interfaces: Arc<dyn Interfaces>,
     /// How an image's own program is run once, in a container of its own.
     pub program: Arc<dyn Program>,
     /// How an image is served as its service runs, in a container of its own.

@@ -43,6 +43,7 @@ pub(super) fn bundled(service: &Service, services: &[Service], project: Option<&
         accounts: None,
         native: None,
         replaces: None,
+        own: service.own.clone(),
         via: service
             .network
             .as_ref()
@@ -117,6 +118,7 @@ pub(super) fn brought(
             .replaces
             .clone()
             .filter(|service| crate::plugin::first_party::stands_for(trusted, one, service)),
+        own: placed.fields.own.clone(),
         via: placed
             .fields
             .network

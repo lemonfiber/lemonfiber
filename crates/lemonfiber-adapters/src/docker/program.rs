@@ -31,6 +31,10 @@ const HOST_GATEWAY: &str = "host-gateway";
 /// The network of the engine's host, which the run reading its addresses joins.
 const HOST_NETWORK: &str = "host";
 
+/// The engine's own network with a way off its host, which the run asking a server outside
+/// the stack joins.
+const OUTWARD_NETWORK: &str = "bridge";
+
 /// What a network mode joining another container's namespace names before its id.
 const JOINING: &str = "container:";
 
@@ -87,11 +91,14 @@ pub(super) fn body(run: &Run) -> ContainerCreateBody {
         host_config: Some(HostConfig {
             network_mode: Some(match &run.network {
                 Joined::Nothing | Joined::HostNamed(_) => NO_NETWORK.to_owned(),
+                Joined::Outward(_) => OUTWARD_NETWORK.to_owned(),
                 Joined::Host => HOST_NETWORK.to_owned(),
                 Joined::Namespace(id) => format!("{JOINING}{id}"),
             }),
             extra_hosts: match &run.network {
-                Joined::HostNamed(name) => Some(vec![format!("{name}:{HOST_GATEWAY}")]),
+                Joined::HostNamed(name) | Joined::Outward(name) => {
+                    Some(vec![format!("{name}:{HOST_GATEWAY}")])
+                }
                 Joined::Nothing | Joined::Host | Joined::Namespace(_) => None,
             },
             security_opt: Some(run.security_opt.clone()),

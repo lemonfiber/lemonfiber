@@ -16,6 +16,7 @@ pub mod egressed;
 mod metered;
 mod mounted;
 mod named;
+mod operated;
 mod paths;
 mod ports;
 mod record;
@@ -34,6 +35,7 @@ pub use checked::{Checked, Checking, INTERVAL_S, RETRIES, RUN_S, START_S};
 pub use described::{draws_nothing, undescribed, LONGEST_DESCRIPTION};
 pub use metered::{is_series_name, Metrics};
 pub use named::{is_icon, is_label, is_picture, no_picture};
+pub use operated::{Own, Taken, ToldAt};
 use paths::target;
 pub use paths::{holds_pictures, is_plain, is_source, is_target, lies_inside, shares_a_source};
 pub use paths::{PICTURES, PICTURES_OWED};
@@ -305,6 +307,8 @@ pub struct Container<'a> {
     pub schedule: Option<&'a crate::schedule::Schedule>,
     /// The exporter it is scraped through, where it declares one.
     pub metrics: Option<&'a Metrics>,
+    /// What it takes of the operator's own in its place, where it declares it.
+    pub own: Option<&'a Own>,
     /// Each kernel capability an earlier format granted it.
     pub grants: &'a [String],
     /// Each service an earlier format started before it.
@@ -338,8 +342,7 @@ impl Container<'_> {
         self.retired(&mut found);
         self.started(&mut found);
         self.checked(&mut found);
-        self.timed(&mut found);
-        self.metered(&mut found);
+        self.tabled(&mut found);
         if let Some(wrong) = self.hostname.and_then(named::wrong) {
             found.push((self.at(named::FIELD), wrong));
         }
@@ -390,23 +393,22 @@ impl Container<'_> {
         }
     }
 
-    /// Each rule its schedule breaks, where it is a run-and-exit service.
-    fn timed(&self, found: &mut Vec<(String, String)>) {
-        let Some(schedule) = self.schedule else {
-            return;
-        };
-        for (part, what) in timed::untimed(self, schedule) {
-            found.push((self.at(&format!("{}{part}", timed::FIELD)), what));
-        }
-    }
-
-    /// Each way the exporter it declares names nothing to scrape.
-    fn metered(&self, found: &mut Vec<(String, String)>) {
-        let Some(metrics) = self.metrics else {
-            return;
-        };
-        for (part, what) in metered::unmetered(metrics) {
-            found.push((self.at(&format!("{}{part}", metered::FIELD)), what));
+    /// Each rule broken by a table it declares: when it runs, the exporter it is scraped
+    /// through, and what it takes of the operator's own.
+    fn tabled(&self, found: &mut Vec<(String, String)>) {
+        let timed = self
+            .schedule
+            .map(|schedule| (timed::FIELD, timed::untimed(self, schedule)));
+        let metered = self
+            .metrics
+            .map(|metrics| (metered::FIELD, metered::unmetered(metrics)));
+        let operated = self
+            .own
+            .map(|own| (operated::FIELD, operated::unconnectable(own)));
+        for (field, broken) in [timed, metered, operated].into_iter().flatten() {
+            for (part, what) in broken {
+                found.push((self.at(&format!("{field}{part}")), what));
+            }
         }
     }
 

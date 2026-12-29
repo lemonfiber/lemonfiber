@@ -64,6 +64,15 @@ impl<H: Http> Http for Retrying<H> {
     async fn fetch(&self, request: &Request, most: usize) -> Result<Fetched, Unreachable> {
         self.inner.fetch(request, most).await
     }
+
+    async fn fetch_apart(
+        &self,
+        request: &Request,
+        held: Option<&str>,
+        most: usize,
+    ) -> Result<Fetched, Unreachable> {
+        self.inner.fetch_apart(request, held, most).await
+    }
 }
 
 /// Ask again while it is safe to, there are attempts left, and the deadline has time left.

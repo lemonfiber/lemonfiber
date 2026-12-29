@@ -268,6 +268,7 @@ impl Context {
                 .unwrap_or_else(|| lemonfiber_fixtures::http::Fake::silent()),
             resolver: lemonfiber_fixtures::ports::Resolving::anywhere(),
             registry: lemonfiber_fixtures::registered::Registered::unpublished(),
+            interfaces: lemonfiber_fixtures::networked::Interfaced::holding(&[]),
             program: lemonfiber_fixtures::proving::Proving::fencing(),
             serving: lemonfiber_fixtures::serving::Serves::unreachable(),
             ..live

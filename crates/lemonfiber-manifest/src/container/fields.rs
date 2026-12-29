@@ -90,6 +90,10 @@ macro_rules! container_fields {
             /// the stack, and each series it is expected to emit.
             #[serde(default)]
             pub metrics: ::std::option::Option<$crate::container::Metrics>,
+            /// That the operator may run it instead of lemonfiber: the oldest release and
+            /// every major it is connected at, and where such a server says who it is.
+            #[serde(default)]
+            pub own: ::std::option::Option<$crate::container::Own>,
             /// Each kernel capability an earlier format granted it, read only to be refused
             /// naming the shape that grants it.
             #[serde(default, alias = "capabilities")]
