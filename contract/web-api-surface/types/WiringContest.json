@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "candidates": {
+      "type": [
+        "array[ref:WiringCandidate]"
+      ],
+      "required": true
+    },
     "capability": {
       "type": [
         "string"
@@ -17,6 +23,12 @@
         "array[string]"
       ],
       "required": true
+    },
+    "now": {
+      "type": [
+        "anyOf(null,ref:WiringCandidate)"
+      ],
+      "required": false
     }
   },
   "variants": []

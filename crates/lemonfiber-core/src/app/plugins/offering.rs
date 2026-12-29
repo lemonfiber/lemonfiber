@@ -129,7 +129,7 @@ impl std::fmt::Debug for Inputs {
 /// contested, and each another service goes on filling, whether or not that one runs now.
 fn who_fills(standing: &Standing) -> String {
     let kept: Vec<[&str; 3]> = standing
-        .standing_by
+        .idle
         .iter()
         .map(|one| {
             [

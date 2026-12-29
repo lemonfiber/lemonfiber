@@ -372,7 +372,7 @@ fn an_offer_moves_with_who_fills_a_capability_and_not_with_whether_that_one_runs
         called: service.to_owned(),
     };
     let behind = |filler: &str, running: Option<bool>| Standing {
-        standing_by: vec![crate::wiring::StandingBy {
+        idle: vec![crate::wiring::StandingBy {
             capability: "proxy.front".to_owned(),
             candidate: named("komga"),
             filler: named(filler),

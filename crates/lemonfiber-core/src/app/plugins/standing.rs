@@ -39,18 +39,13 @@ pub(crate) struct Standing {
     /// Every ask that installing it would leave contested and that is not contested now.
     pub(crate) contests: Vec<crate::wiring::Contest>,
     /// Every capability its services provide that another service goes on filling.
-    pub(crate) standing_by: Vec<crate::wiring::StandingBy>,
+    pub(crate) idle: Vec<crate::wiring::StandingBy>,
     /// Every ask its services would make, as each would then stand.
     pub(crate) asks: Vec<crate::wiring::Wired>,
     /// Each running service of another part it would stop and start again.
     pub(crate) restarts: Vec<String>,
 }
 
-/// What installing `would` beside `held` would do to the wiring.
-///
-/// Read against the stack as it stands and the plugins already installed, so the answer
-/// is about this machine: an ask a plugin installed earlier has already contested is
-/// not this install's doing, and is not laid at its door.
 /// The services held back once `would` is installed beside `others`, each with what it
 /// waits for.
 pub(crate) fn waiting(
@@ -68,6 +63,11 @@ pub(crate) fn waiting(
     crate::settings::run::waiting(ctx, manifest, &installed)
 }
 
+/// What installing `would` beside `held` would do to the wiring.
+///
+/// Read against the stack as it stands and the plugins already installed, so the answer
+/// is about this machine: an ask a plugin installed earlier has already contested is
+/// not this install's doing, and is not laid at its door.
 pub(crate) fn standing(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -77,7 +77,7 @@ pub(crate) fn standing(
     let chosen = super::super::targets::chosen_fillers(ctx);
     Standing {
         contests: crate::wiring::contested_by(manifest, held.installed(), would, &chosen),
-        standing_by: crate::wiring::standing_by(manifest, held.installed(), would, &chosen),
+        idle: crate::wiring::standing_by(manifest, held.installed(), would, &chosen),
         asks: crate::wiring::asked_by(manifest, held.installed(), would, &chosen),
         restarts: Vec::new(),
     }
