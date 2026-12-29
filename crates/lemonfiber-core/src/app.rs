@@ -350,13 +350,13 @@ async fn mended(
 /// and the one that says so where a rehearsal was asked for and this command cannot give one.
 pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     rehearsal::permitted(&command, ctx)?;
+    targets::connected::permitted(&command, ctx)?;
     let ctx = &ctx.as_it_stands(!rehearsal::unsettled(&command)).await?;
     let reported = command.asked().rehearsal == rehearsal::Rehearsal::Reports;
     if !rehearsal::unsettled(&command) {
         stack_first(&command, ctx).await;
         // Last, so that the sentence nearest the acting is the one about what acting
-        // costs: what a failed restart left is news from a run nobody saw; this is
-        // about the run the operator is in the middle of asking for.
+        // costs, and not the news of a restart that failed when nobody was looking.
         disturbance::said(&command, ctx).await;
     }
     let acting = ctx.acting();

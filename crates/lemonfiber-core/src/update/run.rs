@@ -298,7 +298,9 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         .await
         .map_err(|_| Box::new(not_checked()))?;
     let changes = update::changes(&moving, &images, &ctx.settings.project);
-    let changes = moving::apart(ctx, changes);
+    let mut changes = moving::apart(ctx, changes);
+    changes
+        .retain(|change| !crate::app::targets::connected::stands_for_theirs(ctx, &change.service));
     let moving_in = moving::read(ctx, &manifest, asked.service.as_deref()).await;
     let stops = staging::stops(ctx, &manifest, &changes, moving::would_update(&moving_in));
     let interrupts = stopping::now(ctx, stops, &moving_in).await;

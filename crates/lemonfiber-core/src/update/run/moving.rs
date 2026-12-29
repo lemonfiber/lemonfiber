@@ -98,6 +98,9 @@ async fn read_now(ctx: &Ctx, offered: MoveOffered) -> Read {
         taking = crate::plugin::taking(&install.would);
         asked = install.would.asked(&taking);
         changes = was.map_or_else(Vec::new, |was| stepped(&was, &install.would));
+        changes.retain(|change| {
+            !crate::app::targets::connected::stands_for_theirs(ctx, &change.service)
+        });
     }
     let (standing, approvals): (Vec<String>, Vec<String>) =
         asked.into_iter().partition(|one| before.contains(one));

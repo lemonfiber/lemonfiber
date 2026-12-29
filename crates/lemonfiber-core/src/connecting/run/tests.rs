@@ -539,3 +539,56 @@ async fn the_status_says_of_the_one_service_that_it_is_the_operators_own() {
         }])
     );
 }
+
+/// Naming the operator's server to be started, stopped, restarted or updated is left to
+/// them, and nothing is run for it.
+#[tokio::test(start_paused = true)]
+async fn the_operators_server_is_never_started_stopped_restarted_or_updated() {
+    use crate::app::{dispatch, Command, Halting, Restarting, Waiting};
+
+    let http = serving(who(ID, true), &[]);
+    let runner = crate::test_support::egress::ran();
+    let ctx = machine("theirs", &http, &runner);
+    assert!(agreed(&ctx).await.is_ok());
+    let services = recorded(&ctx)
+        .ok()
+        .flatten()
+        .map(|one| one.service)
+        .into_iter()
+        .collect::<Vec<String>>();
+    let before = runner.seen().len();
+
+    for command in [
+        Command::Start {
+            forms: Vec::new(),
+            services: services.clone(),
+        },
+        Command::Halt(Halting {
+            forms: Vec::new(),
+            services: services.clone(),
+            wait: Waiting::Never,
+        }),
+        Command::Restart(Restarting {
+            forms: Vec::new(),
+            services: services.clone(),
+            offer: None,
+        }),
+        Command::Update(crate::update::run::Asked {
+            approved: Vec::new(),
+            service: services.first().cloned(),
+            confirm: true,
+            underway: crate::update::run::Underway::Unsaid,
+            offer: None,
+        }),
+    ] {
+        assert_eq!(
+            dispatch(command.clone(), &ctx)
+                .await
+                .err()
+                .map(|why| why.code),
+            Some(crate::error::codes::seed::SERVICE_LEFT_TO_OPERATOR),
+            "{command:?}"
+        );
+    }
+    assert_eq!(runner.seen().len(), before);
+}

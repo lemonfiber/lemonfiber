@@ -15,9 +15,11 @@ use lemonfiber_contract::capabilities::server::connect;
 use lemonfiber_contract::client::{Call, Permit};
 use serde::{Deserialize, Serialize};
 
+use crate::app::Command;
 use crate::app::{record, Ctx};
 use crate::config::paths;
-use crate::error::Problem;
+use crate::error::codes::seed::SERVICE_LEFT_TO_OPERATOR;
+use crate::error::{Problem, Remedy};
 use crate::wiring::{Fillers, Operated};
 
 mod keys;
@@ -171,6 +173,36 @@ pub(crate) fn standing_in(ctx: &Ctx, fillers: Fillers) -> Fillers {
         ),
         Ok(None) | Err(_) => fillers,
     }
+}
+
+/// Whether the service `id` stands for a server the operator runs themselves.
+pub(crate) fn stands_for_theirs(ctx: &Ctx, id: &str) -> bool {
+    matches!(recorded(ctx), Ok(Some(connected)) if connected.service == id)
+}
+
+/// Whether `command` may be carried out where the operator runs the media server: not where
+/// it names that server to be started, stopped, restarted or updated.
+///
+/// # Errors
+///
+/// The refusal, which leaves it to whoever runs the server.
+pub(crate) fn permitted(command: &Command, ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let named: &[String] = match command {
+        Command::Start { services, .. } => services,
+        Command::Halt(halting) => &halting.services,
+        Command::Restart(restart) => &restart.services,
+        Command::Update(asked) => asked.service.as_slice(),
+        _ => return Ok(()),
+    };
+    if named.iter().any(|id| stands_for_theirs(ctx, id)) {
+        return Err(Box::new(Problem::new(
+            SERVICE_LEFT_TO_OPERATOR,
+            "that is your own media server, which lemonfiber never starts, stops or updates",
+            "Nothing was changed.",
+            Remedy::new("Do that where the server itself runs"),
+        )));
+    }
+    Ok(())
 }
 
 /// Say of the service among `services` whose place the connected server takes that it stands
