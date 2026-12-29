@@ -31,7 +31,8 @@ pub struct StandingBy {
     pub candidate: Candidate,
     /// The service that goes on filling it.
     pub filler: Candidate,
-    /// Whether the one that fills it runs now; absent where the engine could not say.
+    /// Whether the one that fills it runs now; absent where the engine could not say, and where
+    /// it runs only at the times it names.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub running: Option<bool>,
 }

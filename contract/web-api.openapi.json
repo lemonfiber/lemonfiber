@@ -1513,7 +1513,7 @@
         ]
       },
       "Apart": {
-        "description": "The two media servers of a household that watches through one and signs in through the\nother, by what people call them.",
+        "description": "The two media servers of a household that watches through one and signs in through the\nother, by what people call them, each with its service beside it where both are called\nthe same.",
         "properties": {
           "signed_in": {
             "description": "The one it signs in through.",
@@ -24583,7 +24583,7 @@
             "description": "The service that goes on filling it."
           },
           "running": {
-            "description": "Whether the one that fills it runs now; absent where the engine could not say.",
+            "description": "Whether the one that fills it runs now; absent where the engine could not say, and where\nit runs only at the times it names.",
             "type": [
               "boolean",
               "null"

@@ -52,6 +52,7 @@ pub use entrusting::{Entrusted, Withheld, ENTRUSTED, INDEXER_KEY, USENET_LOGIN};
 pub use fillers::{crosses, granted, Address, Ask, Filler, Fillers, Holder};
 pub use installing::{asked_by, contested_by, standing_by, Candidate, StandingBy};
 pub use replacing::replaced;
+pub(crate) use serving::behind;
 pub(crate) use settling::asked_by_the_core;
 pub use settling::{filled, settle, settle_trusting, unfilled};
 pub use signing::{Along, Apart};

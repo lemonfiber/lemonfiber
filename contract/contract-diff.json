@@ -25,12 +25,14 @@
   },
   "definitions": {
     "added": [
+      "Along",
       "AnnounceChannel",
       "AnnounceChannelState",
       "AnnounceDestination",
       "AnnounceReport",
       "AnnounceState",
       "AnnounceUncaught",
+      "Apart",
       "ApprovalReport",
       "Automation",
       "AutomationKind",
@@ -126,6 +128,7 @@
       "SignedOut",
       "Signer",
       "StalledAct",
+      "StandingBy",
       "StillGoing",
       "StoredJob",
       "StoredService",
@@ -153,7 +156,8 @@
       "ViewingHistoryReport",
       "WakeReport",
       "WakesState",
-      "WatchedPlay"
+      "WatchedPlay",
+      "WiringCandidate"
     ],
     "removed": [],
     "changed": [
@@ -244,6 +248,7 @@
       "Vpn",
       "Wanted",
       "Wired",
+      "WiringContest",
       "WizardReport",
       "WizardStep"
     ]
