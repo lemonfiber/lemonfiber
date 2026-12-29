@@ -30,8 +30,14 @@ const ASKING: &[&str] = &["unix", "windows", "target_os", "target_family"];
 const A_TEST_MAY_ASK: &[(&str, &str)] = &[
     (
         "unix",
-        "a link, a named pipe, a file mode, an owner or a Unix socket, which a test plants \
-         to prove it is refused or reads to prove what was made",
+        "a link, a named pipe, a file mode, an owner, a Unix socket or a script run as a \
+         program, which a test plants to prove it is refused or reads to prove what was \
+         made, and a refusal Windows answers as nothing being there",
+    ),
+    (
+        "windows",
+        "a junction or a link as Windows makes it, planted to prove nothing is reached \
+         through it, and the pipe an engine is reached over",
     ),
     (
         "target_os = \"linux\"",
