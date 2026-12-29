@@ -291,8 +291,6 @@ pub(super) fn substituting(applied: bool, leaves: Vec<Unfilled>) -> Substitution
     SubstitutionReport {
         requests_left: None,
         sign_in_unknown: None,
-        requests_left: None,
-        sign_in_unknown: None,
         rehearsed: false,
         ended: Vec::new(),
         unvetted: None,
