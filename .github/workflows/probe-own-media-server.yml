@@ -1,5 +1,5 @@
 name: probe-own-media-server
-# What connecting to a media server lemonfiber does not run needs of it, and what is left there afterwards.
+# How far a media server's own API goes in having it answer encrypted, and what its other devices notice.
 on:
   push:
     branches: [probe/own-media-server]
@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   own:
-    name: own media server ${{ matrix.tag }}
+    name: encrypted over its own API ${{ matrix.tag }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -18,4 +18,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 probe/own_media_server.py ${{ matrix.tag }}
+      - run: python3 probe/encrypted_by_api.py ${{ matrix.tag }}
