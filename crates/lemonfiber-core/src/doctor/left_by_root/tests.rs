@@ -58,9 +58,9 @@ fn what_is_roots_is_named_with_the_command_that_gives_each_back_to_its_own() {
     assert_eq!(
         typed(&said),
         [
-            "sudo chown -h 1000:1000 '/home/a/.env' '/home/a/it'\\''s' \
-             && sudo chown -hR 1000:1000 '/home/a/one'",
-            "sudo chown -h 1002:1002 '/srv/stack/file'",
+            "sudo chown -h 1000:1000 /home/a/.env \"/home/a/it's\" \
+             && sudo chown -hR 1000:1000 /home/a/one",
+            "sudo chown -h 1002:1002 /srv/stack/file",
             "lemonfiber doctor",
         ]
     );
@@ -105,7 +105,7 @@ async fn a_stack_of_roots_is_given_back_without_the_services_files() {
 
     assert!(closed(false));
     let typed = said.as_ref().map(typed).unwrap_or_default();
-    let alone = format!("sudo chown -h 1000:1000 '{}'", stack.display());
+    let alone = format!("sudo chown -h 1000:1000 {}", stack.display());
     assert_eq!(typed.first(), Some(&alone));
     assert!(typed.iter().all(|one| !one.contains("-hR")), "{typed:?}");
 }

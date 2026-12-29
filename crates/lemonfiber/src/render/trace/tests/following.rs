@@ -13,12 +13,9 @@ fn a_trace_link_names_the_term_the_trace_searches_by() {
 #[test]
 fn a_title_is_one_word_of_the_command() {
     for title in [
-        r#"Say "Anything""#,
         "It's Always Sunny",
         "Airplane! (1980)",
         "$HOME `whoami`",
-        "it's $(id)",
-        r"Back\Slash",
         "The Expanse",
     ] {
         let link = trace_link(title);

@@ -118,8 +118,12 @@ pub(crate) fn given_back((uid, gid): (u32, u32), alone: &[String], whole: &[Stri
         .into_iter()
         .filter(|(_, named)| !named.is_empty())
         .map(|(how, named)| {
-            let named: Vec<String> = named.iter().map(|at| crate::shell::posix(at)).collect();
-            format!("sudo chown {how} {uid}:{gid} {}", named.join(" "))
+            let owner = format!("{uid}:{gid}");
+            let words: Vec<&str> = ["sudo", "chown", how, &owner]
+                .into_iter()
+                .chain(named.iter().map(String::as_str))
+                .collect();
+            crate::shell::here(&words)
         });
     Remedy::new(format!("Give them back to {uid}:{gid}"))
         .with_detail(typed.collect::<Vec<_>>().join(" && "))

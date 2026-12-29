@@ -447,12 +447,12 @@ async fn starting_files_that_cannot_be_read_leave_it_unverified_and_unrun() {
 #[test]
 fn a_plugins_id_is_one_word_of_the_command_that_proves_it() {
     assert_eq!(
-        super::reproving("it's $(id)").detail,
+        super::reproving("a $(id) b").detail,
         Some(crate::shell::here(&[
             "lemonfiber",
             "plugin",
             "prove",
-            "it's $(id)"
+            "a $(id) b"
         ]))
     );
 }

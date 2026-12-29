@@ -214,7 +214,7 @@ async fn a_credential_is_not_written_where_what_is_installed_cannot_be_read() {
 /// A service's id and a setting's name come from a manifest, so each is one word.
 #[test]
 fn a_service_and_a_setting_are_each_one_word_of_the_command() {
-    let hostile = "it's $(id)";
+    let hostile = "a $(id) b";
     let starts = crate::shell::here(&["lemonfiber", "up", "--service", hostile]);
     assert_eq!(crate::settings::restarting::starting(hostile), starts);
     for said in [

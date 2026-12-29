@@ -23,6 +23,8 @@ pub struct Remote {
     manifest: String,
     /// The Compose verb refused once something it started has been removed, where one is.
     refusing: Option<&'static str>,
+    /// What Compose says to a start that names no service, where it refuses one.
+    unformed: Option<&'static str>,
     /// How long every call takes, where it takes any time at all.
     delay: Option<Duration>,
     /// The directory a start writes a file into once it is there, as a started container
@@ -67,6 +69,13 @@ impl Remote {
     #[must_use]
     pub fn refusing_after_removal(mut self, verb: Option<&'static str>) -> Self {
         self.refusing = verb;
+        self
+    }
+
+    /// The same source, with Compose refusing every start that names no service, saying `why`.
+    #[must_use]
+    pub const fn refusing_the_forms(mut self, why: &'static str) -> Self {
+        self.unformed = Some(why);
         self
     }
 
@@ -137,6 +146,7 @@ impl Remote {
             fetch: None,
             manifest: manifest.to_owned(),
             refusing: None,
+            unformed: None,
             delay: None,
             filling: None,
             missing: None,
@@ -219,6 +229,10 @@ async fn run(fake: &Remote, argv: &[String]) -> Result<Output, Failure> {
     fake.dawdled().await;
     if refuses {
         return Ok(refused("the daemon said no"));
+    }
+    let whole = argv.iter().any(|word| word == "up") && !argv.iter().any(|word| word == "--");
+    if let Some(why) = fake.unformed.filter(|_| whole) {
+        return Ok(refused(why));
     }
     filled(fake, argv);
     if argv.first().map(String::as_str) != Some("git") {

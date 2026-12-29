@@ -70,7 +70,7 @@ impl Open {
     fn tighten(&self) -> String {
         format!(
             "chmod go-rwx {}",
-            crate::shell::posix(&self.at.display().to_string())
+            crate::shell::word(&self.at.display().to_string())
         )
     }
 }

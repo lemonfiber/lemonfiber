@@ -23,7 +23,7 @@ use crate::source_tree::{sources, workspace_root};
 pub(crate) const NAMED: &str = "lemonfiber ";
 
 /// How a message writes the same in a literal that names the product by its constant.
-pub(crate) const PRODUCT: &str = "{PRODUCT} ";
+const PRODUCT: &str = "{PRODUCT} ";
 
 /// What introduces a command in a sentence.
 const INTRODUCED: [&str; 3] = ["run ", "Run ", "with "];

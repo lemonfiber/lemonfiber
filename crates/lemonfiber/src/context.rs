@@ -52,6 +52,7 @@ pub(crate) async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bo
     // because this is where the one answer for the run already lives: everything
     // below reads it off the settings rather than asking the environment again.
     crate::render::host::settle(&settings);
+    lemonfiber_platform::shell::settle(settings.container.is_some());
 
     // Docker Engine and Docker Desktop are told apart by where the engine was found,
     // which the settings already carry.

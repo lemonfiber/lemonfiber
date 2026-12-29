@@ -4,6 +4,12 @@ use crate::error::{Problem, Remedy};
 use super::readers::Readers;
 use super::{legacy, own};
 
+/// The command that writes what Compose reads.
+const SETS_CONFIG: &str = "lemonfiber config set";
+
+/// The command that writes a setting.
+const SETS_SETTINGS: &str = "lemonfiber settings set";
+
 pub(crate) fn secret(name: &str) -> Problem {
     Problem::new(
         A_SECRET,
@@ -41,7 +47,11 @@ pub(crate) fn settings_takes(name: &str, read: bool) -> Result<(), Box<Problem>>
         return Err(Box::new(secret(name)));
     }
     if own::is_configs(name) {
-        return Err(Box::new(taken(name, "lemonfiber config set", " ")));
+        return Err(Box::new(taken(
+            name,
+            SETS_CONFIG,
+            format!("lemonfiber config set {} <value>", crate::shell::word(name)),
+        )));
     }
     if let Some(held) = super::published_from(name) {
         return Err(Box::new(published(name, held)));
@@ -54,9 +64,14 @@ pub(crate) fn settings_takes(name: &str, read: bool) -> Result<(), Box<Problem>>
 
 pub(crate) fn config_takes(key: &str, writing: bool) -> Result<(), Box<Problem>> {
     match setting_of(key) {
-        Some(name) if writing || own::is_core(key) => {
-            Err(Box::new(taken(name, "lemonfiber settings set", "=")))
-        }
+        Some(name) if writing || own::is_core(key) => Err(Box::new(taken(
+            name,
+            SETS_SETTINGS,
+            format!(
+                "lemonfiber settings set {}=<value>",
+                crate::shell::word(name)
+            ),
+        ))),
         _ => Ok(()),
     }
 }
@@ -165,16 +180,13 @@ fn published(name: &str, held: &str) -> Problem {
     )
 }
 
-/// `name` is written with `command`, which takes its value after `between`.
-fn taken(name: &str, command: &str, between: &str) -> Problem {
+/// `name` is written with `command`, as `typed` has it whole.
+fn taken(name: &str, command: &str, typed: String) -> Problem {
     Problem::new(
         TAKEN_ELSEWHERE,
         format!("{name} is written with {command}"),
         "Nothing was changed. One name has one writer, and this one is the other command's.",
-        Remedy::new(format!("Run {command}")).with_detail(format!(
-            "{command} {}{between}<value>",
-            crate::shell::word(name)
-        )),
+        Remedy::new(format!("Run {command}")).with_detail(typed),
     )
 }
 

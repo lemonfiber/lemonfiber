@@ -14,7 +14,8 @@ use lemonfiber_core::migration::version::Jump;
 use lemonfiber_core::space::Room;
 use lemonfiber_core::update::run::Report;
 use lemonfiber_core::update::{Applied, Change, Ending, Reversal, State};
-use lemonfiber_platform::shell::word;
+use lemonfiber_core::PRODUCT;
+use lemonfiber_platform::shell::here;
 use lemonfiber_words::text::plain;
 
 use super::Lines;
@@ -77,19 +78,12 @@ fn said(report: &Report, telling: bool) -> Lines {
         // know which services moved, and this would be between them and it.
         lines.extend(super::changelog::brought(&report.changelog));
         if telling {
-            let approving: String = report
-                .moves
-                .iter()
-                .flat_map(|one| &one.approvals)
-                .flat_map(|approval| [" --approve ".to_owned(), word(&plain(approval))])
+            let approvals = report.moves.iter().flat_map(|one| &one.approvals);
+            let whole: Vec<&str> = [PRODUCT, "update", "stack", "--confirm"]
+                .into_iter()
+                .chain(approvals.flat_map(|approval| ["--approve", approval.as_str()]))
                 .collect();
-            lines.spaced(
-                [
-                    "Take them with:  lemonfiber update stack --confirm",
-                    approving.as_str(),
-                ]
-                .concat(),
-            );
+            lines.spaced(format!("Take them with:  {}", here(&whole)));
         }
     }
     lines

@@ -284,8 +284,12 @@ async fn stopping(ctx: &Ctx, claim: &Claim, tier: Tier, went: &mut Went) {
         Err(problem) => Some(problem.summary.clone()),
         Ok(report) => {
             went.still_going = report.still_going;
-            (report.status.unwrap_or_default() != 0)
-                .then(|| format!("docker compose {} did not succeed", action.name()))
+            (report.status.unwrap_or_default() != 0).then(|| {
+                format!(
+                    "docker compose {} did not succeed",
+                    crate::shell::word(action.name())
+                )
+            })
         }
     };
     let outcome = match failed {
@@ -297,7 +301,7 @@ async fn stopping(ctx: &Ctx, claim: &Claim, tier: Tier, went: &mut Went) {
         format!(
             "docker compose --project-name {} {}",
             crate::shell::word(&ctx.settings.project),
-            action.name()
+            crate::shell::word(action.name())
         ),
         outcome,
     );
@@ -431,7 +435,7 @@ fn by_hand(environment: Environment, at: &Path) -> String {
     match environment {
         Environment::Windows => format!(
             "Remove-Item -Recurse -Force {} — as the account that owns it",
-            crate::shell::powershell(&at.display().to_string())
+            crate::shell::word(&at.display().to_string())
         ),
         Environment::MacOs
         | Environment::LinuxNative
@@ -439,7 +443,7 @@ fn by_hand(environment: Environment, at: &Path) -> String {
         | Environment::Unsupported => {
             format!(
                 "rm -rf {} — as the account that owns it",
-                crate::shell::posix(&at.display().to_string())
+                crate::shell::word(&at.display().to_string())
             )
         }
     }

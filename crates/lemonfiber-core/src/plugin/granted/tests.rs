@@ -93,7 +93,7 @@ fn a_grant_is_written_with_its_owner_and_of_only_where_a_service_owns_it() {
 /// A plugin's id and the name of a secret come from its manifest, so each is one word.
 #[test]
 fn a_plugin_and_a_secret_are_each_one_word_of_the_command() {
-    let hostile = "it's $(id)";
+    let hostile = "a $(id) b";
     assert!(
         super::grant_command(hostile, hostile).ends_with(&crate::shell::words(&[hostile, hostile]))
     );

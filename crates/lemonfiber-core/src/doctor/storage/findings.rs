@@ -176,7 +176,7 @@ pub(super) fn service_verdict(root: &Path, owner: Ownership, uid: u32, gid: u32)
                 )
                 .with_detail(format!(
                     "sudo chown -R {uid}:{gid} {}",
-                    crate::shell::posix(&root.display().to_string())
+                    crate::shell::word(&root.display().to_string())
                 )),
             )
             .in_state(State::Guided),

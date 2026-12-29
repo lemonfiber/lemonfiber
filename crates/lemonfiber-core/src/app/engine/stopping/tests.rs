@@ -35,7 +35,7 @@ fn one_form_and_several_take_the_verb_they_are_owed() {
 #[test]
 fn every_form_named_is_one_word_of_the_command() {
     let problem = refusal(
-        &["tv".to_owned(), "it's $(id)".to_owned()],
+        &["tv".to_owned(), "a $(id) b".to_owned()],
         &["movies".to_owned(), "books".to_owned()],
     );
     assert_eq!(
@@ -47,7 +47,7 @@ fn every_form_named_is_one_word_of_the_command() {
             "lemonfiber",
             "down",
             "tv",
-            "it's $(id)",
+            "a $(id) b",
             "movies",
             "books"
         ]))

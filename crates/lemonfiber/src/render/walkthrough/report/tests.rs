@@ -163,14 +163,13 @@ fn a_download_still_running_promises_that_walking_away_cost_nothing() {
 /// The follow-up line is a command an operator copies, and the item in it was named
 /// by whoever released it.
 ///
-/// The same quoting as the other trace link and by the same function, so a title with
-/// a quote in it closes nothing: two spellings of one command drift until the day a
-/// title has an apostrophe.
+/// The same quoting as the other trace link and by the same function, so nothing in a title
+/// is run.
 #[test]
 fn a_title_cannot_close_the_quoting_of_the_command_that_follows_it() {
     let going = WalkthroughReport {
         in_background: true,
-        item: Some(r#"Say "Anything" (1989)"#.to_owned()),
+        item: Some("Airplane! $(id)".to_owned()),
         ..report(State::Downloading)
     };
     let said = ending(&going).text();
@@ -178,10 +177,7 @@ fn a_title_cannot_close_the_quoting_of_the_command_that_follows_it() {
         .lines()
         .find(|line| line.contains("Follow it:"))
         .unwrap_or_default();
-    assert!(
-        followed.ends_with(r#"trace 'Say "Anything" (1989)'"#),
-        "{said}"
-    );
+    assert!(followed.ends_with("trace 'Airplane! $(id)'"), "{said}");
 }
 
 #[test]

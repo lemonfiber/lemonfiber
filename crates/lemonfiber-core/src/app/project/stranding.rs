@@ -148,20 +148,25 @@ fn commands(stranded: &[Stranded], running: &[String], then: &[String]) -> Vec<S
     let Some(first) = given.clone().next() else {
         return Vec::new();
     };
-    let mut chown = format!("sudo chown -hR {}:{}", first.uid, first.gid);
-    let mut services = String::new();
+    let owner = format!("{}:{}", first.uid, first.gid);
+    let mut chown = vec!["sudo", "chown", "-hR", &owner];
+    let mut services = Vec::new();
     for one in given {
-        for path in &one.directories {
-            chown.push(' ');
-            chown.push_str(&crate::shell::posix(path));
-        }
+        chown.extend(one.directories.iter().map(String::as_str));
         if running.contains(&one.service) {
-            services.push_str(" --service ");
-            services.push_str(&crate::shell::word(&one.service));
+            services.extend(["--service", &one.service]);
         }
     }
-    let around =
-        |verb: &str| (!services.is_empty()).then(|| format!("lemonfiber {verb}{services}"));
+    let chown = crate::shell::here(&chown);
+    let around = |verb: &str| {
+        (!services.is_empty()).then(|| {
+            let whole: Vec<&str> = [crate::PRODUCT, verb]
+                .into_iter()
+                .chain(services.iter().copied())
+                .collect();
+            crate::shell::here(&whole)
+        })
+    };
     around("down")
         .into_iter()
         .chain([chown])

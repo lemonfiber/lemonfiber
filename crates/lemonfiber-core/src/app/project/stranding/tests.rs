@@ -124,7 +124,7 @@ async fn a_change_of_user_names_what_it_strands_and_the_commands_in_an_order_tha
         .unwrap_or_default();
 
     let typed = format!(
-        "lemonfiber down --service shelf; sudo chown -hR 1005:1000 '{}' '{}'; \
+        "lemonfiber down --service shelf; sudo chown -hR 1005:1000 {} {}; \
          lemonfiber config set PUID 1005 --confirm; lemonfiber up --service shelf",
         shown(&project, "config/shelf"),
         shown(&project, "mounts/shelf/cache"),
@@ -153,7 +153,7 @@ async fn a_service_that_does_not_run_is_given_its_files_and_neither_stopped_nor_
         .unwrap_or_default();
 
     let typed = format!(
-        "makes the change too: sudo chown -hR 1005:1000 '{}' '{}'; \
+        "makes the change too: sudo chown -hR 1005:1000 {} {}; \
          lemonfiber config set PUID 1005 --confirm. They",
         shown(&project, "config/shelf"),
         shown(&project, "mounts/shelf/cache"),

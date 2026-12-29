@@ -617,7 +617,7 @@ fn settings_of_roots_in_somebody_elses_directory_are_named_with_what_gives_them_
         .collect();
     assert_eq!(
         typed,
-        [format!("sudo chown -h 1000:1001 '{}'", path.display())]
+        [format!("sudo chown -h 1000:1001 {}", path.display())]
     );
     assert!(matches!(theirs, Failure::Unreadable { .. }), "{theirs:?}");
     assert!(matches!(beneath, Failure::Unreadable { .. }), "{beneath:?}");

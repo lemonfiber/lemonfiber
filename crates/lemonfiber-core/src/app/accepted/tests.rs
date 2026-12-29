@@ -267,7 +267,7 @@ fn a_refusal_with_nothing_answerable_says_so_rather_than_offering_an_empty_list(
 fn each_warning_that_could_be_answered_has_a_command_of_its_own() {
     let ctx = ctx_at("several");
     let mut report = reporting(warning("vpn.unprotected"));
-    report.findings.push(warning("it's $(id)"));
+    report.findings.push(warning("a $(id) b"));
     let refused = super::acknowledge(&ctx, Some("vpn.elsewhere"), report);
     let detail = refused.err().and_then(|problem| {
         problem
@@ -279,7 +279,7 @@ fn each_warning_that_could_be_answered_has_a_command_of_its_own() {
         detail,
         Some(format!(
             "lemonfiber doctor --accept vpn.unprotected\n{}",
-            crate::shell::here(&["lemonfiber", "doctor", "--accept", "it's $(id)"])
+            crate::shell::here(&["lemonfiber", "doctor", "--accept", "a $(id) b"])
         ))
     );
 }

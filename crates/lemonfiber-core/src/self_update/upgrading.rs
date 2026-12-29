@@ -13,6 +13,7 @@
 //! read, nothing is printed rather than something that will not work.
 
 use crate::migration::version::{among_versions, Standing};
+use crate::PRODUCT;
 
 use super::installed::Installed;
 
@@ -32,21 +33,20 @@ const RELEASES: &str = "https://github.com/lemonfiber/lemonfiber";
 /// carries lemonfiber at all. [`why_not`] says which of those it was.
 #[must_use]
 pub fn command(installed: Installed, version: Option<&str>) -> Option<String> {
-    let product = crate::PRODUCT;
     match (installed, version) {
-        (Installed::Homebrew, None) => Some(format!("brew upgrade {product}")),
-        (Installed::Scoop, None) => Some(format!("scoop update {product}")),
+        (Installed::Homebrew, None) => Some(format!("brew upgrade {PRODUCT}")),
+        (Installed::Scoop, None) => Some(format!("scoop update {PRODUCT}")),
         (Installed::Scoop, Some(version)) => Some(format!(
             "scoop install {}",
-            crate::shell::word(&format!("{product}@{version}"))
+            crate::shell::word(&format!("{PRODUCT}@{version}"))
         )),
-        (Installed::Winget, None) => Some(format!("winget upgrade {product}")),
+        (Installed::Winget, None) => Some(format!("winget upgrade {PRODUCT}")),
         (Installed::Winget, Some(version)) => Some(format!(
-            "winget install --version {} {product}",
+            "winget install --version {} {PRODUCT}",
             crate::shell::word(version)
         )),
         (Installed::Cargo, Some(version)) => Some(format!(
-            "cargo install --git {RELEASES} --tag {} --force {product}",
+            "cargo install --git {RELEASES} --tag {} --force {PRODUCT}",
             crate::shell::word(&format!("v{version}"))
         )),
         (Installed::Image, Some(version)) => Some(format!(
@@ -57,7 +57,7 @@ pub fn command(installed: Installed, version: Option<&str>) -> Option<String> {
             Some(format!(
                 "curl -LsSf {} | sh",
                 crate::shell::word(&format!(
-                    "{RELEASES}/releases/download/v{version}/{product}-installer.sh"
+                    "{RELEASES}/releases/download/v{version}/{PRODUCT}-installer.sh"
                 ))
             ))
         }

@@ -14,8 +14,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
-use lemonfiber_platform::host::HostOs;
-use lemonfiber_platform::shell::line;
+use lemonfiber_platform::shell::{line, WINDOWS};
 use lemonfiber_ports::hosting::{
     Cadence, Failure, Held, Host, Hosted, Manager, Placed, Program, Standing,
 };
@@ -380,7 +379,7 @@ async fn standing_of(scheduler: &TaskScheduler, name: &str) -> Result<Held, Fail
             at: PathBuf::from(at),
             present: Path::new(at).exists(),
         }),
-        runs: (!arguments.is_empty()).then(|| line(&arguments, HostOs::Windows)),
+        runs: (!arguments.is_empty()).then(|| line(&arguments, WINDOWS)),
         arguments: arguments.into_iter().skip(1).collect(),
         output,
     })

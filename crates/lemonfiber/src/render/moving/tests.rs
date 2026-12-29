@@ -285,7 +285,7 @@ fn an_install_on_offer_taking_a_shape_says_what_it_gives_and_answers_with_its_ap
         "{said}"
     );
     assert!(
-        said.contains("with `--offer the-offer` --approve render@jellyfin to install"),
+        said.contains("with `--offer the-offer --approve render@jellyfin` to install"),
         "{said}"
     );
 }

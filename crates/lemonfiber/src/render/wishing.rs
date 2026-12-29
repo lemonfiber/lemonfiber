@@ -4,6 +4,8 @@ use lemonfiber_core::model::{
     AskableKindsReport, AskableReport, AskedReport, Stands, TitleKind, TitleUnit,
 };
 
+use lemonfiber_platform::shell::word;
+
 use super::Lines;
 
 /// One page of what a search found, a title a line, and where the next page begins.
@@ -45,7 +47,7 @@ pub(super) fn askable(report: &AskableReport) -> Lines {
         lines.put(format!("Their allowance: {sentence}."));
     }
     if let Some(next) = &report.next {
-        lines.spaced(format!("More: --after {next}"));
+        lines.spaced(format!("More: --after {}", word(next)));
     }
     lines
 }
