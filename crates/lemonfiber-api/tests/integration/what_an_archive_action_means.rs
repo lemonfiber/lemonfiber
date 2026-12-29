@@ -141,6 +141,7 @@ fn a_restore_names_one_of_this_machines_backups_rather_than_a_path() {
             archive: Kept::Named(KEPT.to_owned()),
             repoint: true,
             consent: Consent::Standing,
+            without_backup: None,
         }))
     );
 }

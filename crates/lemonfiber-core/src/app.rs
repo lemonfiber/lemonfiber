@@ -153,7 +153,7 @@ pub use watch::{supervise, WATCH};
 /// cannot write from, a mount source linked or another user's, a restart of what waits, an
 /// update of a plugin cut off that could not be put back, and a backup of a service at a later
 /// release than the one that runs.
-pub const REFUSALS: [Code; 10] = [
+pub const REFUSALS: [Code; 11] = [
     ALREADY_WORKING,
     REGISTRY_REFUSED,
     crate::error::codes::stack::PROJECT_EDITED,
@@ -164,6 +164,7 @@ pub const REFUSALS: [Code; 10] = [
     crate::error::codes::life::RESTART_UNMET,
     crate::error::codes::update::CUT_OFF,
     crate::error::codes::restore::NEWER_DATA,
+    crate::error::codes::restore::NOT_BACKED_UP,
 ];
 
 /// Ask the engine to act on a set of services, which five commands do identically.
@@ -327,10 +328,16 @@ async fn restored(ctx: &Ctx, restoring: Restoring) -> Result<Outcome, Box<Proble
         archive,
         repoint,
         consent,
+        without_backup,
     } = restoring;
-    restore::run(ctx, &archive, repoint, &consent)
-        .await
-        .map(Outcome::Restore)
+    restore::run(
+        ctx,
+        &archive,
+        repoint,
+        (&consent, without_backup.as_deref()),
+    )
+    .await
+    .map(Outcome::Restore)
 }
 
 /// Putting right what the diagnosis found, at the operator's word.

@@ -194,11 +194,13 @@ fn restoring(
     name: String,
     repoint: bool,
     consent: lemonfiber_core::app::restore::Consent,
+    without_backup: Option<String>,
 ) -> Command {
     Command::Restore(Restoring {
         archive: Kept::Named(name),
         repoint,
         consent,
+        without_backup: filled(without_backup),
     })
 }
 
@@ -253,6 +255,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         archive,
         at,
         repoint,
+        without_backup,
         only,
         check,
         disruptive,
@@ -333,7 +336,8 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         // operator, so a path it accepted would be a path it could read; a name is
         // resolved beneath the backups directory by the core and nowhere else.
         "restore" => match archive {
-            Some(name) => listing(confirm, offer).map(|consent| restoring(name, repoint, consent)),
+            Some(name) => listing(confirm, offer)
+                .map(|consent| restoring(name, repoint, consent, without_backup)),
             None => Err(missing(action, "archive")),
         },
         "watch" => Ok(Command::Watch { forms }),

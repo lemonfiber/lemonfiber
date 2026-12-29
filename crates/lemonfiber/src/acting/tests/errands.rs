@@ -98,6 +98,7 @@ fn a_restore_is_named_read_and_only_then_agreed_to() {
             archive: Kept::Named("lemonfiber-full-1.tar.gz".to_owned()),
             repoint: false,
             consent: restore::Consent::List,
+            without_backup: None,
         }))
     );
 }
@@ -300,6 +301,7 @@ fn a_restore_onto_a_different_data_root_is_accepted_under_the_listing() {
             archive: Kept::Named("kept.tar.gz".to_owned()),
             repoint: true,
             consent: restore::Consent::Standing,
+            without_backup: None,
         }))
     );
 }
@@ -319,6 +321,7 @@ fn a_restore_that_moves_nothing_asks_for_no_re_point() {
             archive: Kept::Named("kept.tar.gz".to_owned()),
             repoint: false,
             consent: restore::Consent::Standing,
+            without_backup: None,
         }))
     );
 }
@@ -339,6 +342,8 @@ fn a_restoration(relocation: Option<Relocation>) -> Restoration {
         rehearsed: false,
         would: Preview {
             crossing: None,
+            keeps_first: None,
+            unbacked: None,
             manifest: Manifest {
                 releases: Vec::new(),
                 schema: SCHEMA,

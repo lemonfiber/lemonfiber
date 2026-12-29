@@ -553,6 +553,7 @@ fn a_restore_carries_the_name_it_was_given_and_never_a_path() {
             archive: Kept::Named("../../etc/shadow".to_owned()),
             repoint: false,
             consent: Consent::Standing,
+            without_backup: None,
         })))
     );
     let listing = restoring.and_then(|errand| errand.would(&typed("lemonfiber-full-1.tar.gz")));

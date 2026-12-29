@@ -23,7 +23,7 @@ mod held;
 async fn captured(
     archive: &Arc<FakeArchive>,
     plan: crate::backup::Plan,
-    taking: Taking,
+    taking: Taking<'_>,
 ) -> Result<Report, Box<crate::error::Problem>> {
     let engine = Handing::willing();
     let hands = Hands {

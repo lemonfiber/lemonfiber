@@ -501,6 +501,7 @@ fn asking_where_something_is_is_never_a_failure_whatever_the_answer() {
             undeclared: Vec::new(),
             services: Vec::new(),
             scheduled: Vec::new(),
+            since_restore: None,
             disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
             waiting: Vec::new(),
             marked: Vec::new(),

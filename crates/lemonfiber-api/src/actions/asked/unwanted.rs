@@ -220,6 +220,11 @@ pub(crate) const TAKEN: &[Taken] = &[
         given: |arguments| arguments.repoint,
     },
     Taken {
+        name: "without_backup",
+        takers: TAKES_ARCHIVE,
+        given: |arguments| arguments.without_backup.is_some(),
+    },
+    Taken {
         name: "write",
         takers: TAKES_BUNDLING,
         given: |arguments| arguments.write,

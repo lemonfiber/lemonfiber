@@ -16,4 +16,7 @@ pub struct Restoring {
     /// listing. Without a yes the archive is verified and its contents listed,
     /// and nothing is touched.
     pub consent: restore::Consent,
+    /// The reading of what is lost for good that is agreed to, where no backup can first be made
+    /// of what the restore replaces. An answer of its own that no other stands for.
+    pub without_backup: Option<String>,
 }

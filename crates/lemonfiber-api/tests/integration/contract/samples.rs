@@ -92,6 +92,7 @@ fn running() -> Vec<Outcome> {
             forwarding: None,
             secured: None,
             watched: None,
+            since_restore: None,
             switched: None,
             held: None,
             offer: None,
@@ -126,6 +127,7 @@ fn running() -> Vec<Outcome> {
             condition: lemonfiber_core::docker::Condition::Inactive,
             undeclared: Vec::new(),
             services: Vec::new(),
+            since_restore: None,
             disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
             waiting: Vec::new(),
             marked: Vec::new(),
@@ -385,6 +387,8 @@ fn a_restoration() -> lemonfiber_core::app::restore::Restoration {
     lemonfiber_core::app::restore::Restoration {
         rehearsed: false,
         would: lemonfiber_core::app::restore::Preview {
+            keeps_first: None,
+            unbacked: None,
             crossing: Some(lemonfiber_core::backup::Crossing {
                 was: Some("10.11.11".to_owned()),
                 now: Some("12.4".to_owned()),

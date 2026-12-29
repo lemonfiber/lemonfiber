@@ -52,7 +52,7 @@ async fn restored(ctx: &Ctx) -> Result<bool, crate::error::Code> {
         ctx,
         &Kept::Named("lemonfiber-one.tar.gz".to_owned()),
         false,
-        &Consent::Standing,
+        (&Consent::Standing, None),
     )
     .await
     .map(|said| said.done.is_some())
@@ -106,7 +106,7 @@ async fn a_restore_only_listed_leaves_who_holds_each_part_and_unpacks_nothing() 
         &unagreed,
         &Kept::Named("lemonfiber-one.tar.gz".to_owned()),
         false,
-        &Consent::List,
+        (&Consent::List, None),
     )
     .await;
 
@@ -219,7 +219,7 @@ async fn a_copy_that_cannot_take_its_place_puts_the_record_back_as_it_was() {
         super::holding_a_device_key("restore-claimed-uncommitted-keys", "/srv/media", &keyed);
 
     let restoration = restored(&ctx).await;
-    let keyed_restoration = run(&keys, &super::kept(), false, &Consent::Standing).await;
+    let keyed_restoration = run(&keys, &super::kept(), false, (&Consent::Standing, None)).await;
 
     assert_eq!(restoration, Err(CONFIG_NOT_WRITTEN));
     assert!(before.is_some());
@@ -255,7 +255,7 @@ async fn an_archive_refused_before_anything_is_moved_keeps_every_record_and_devi
         );
 
         let restoration = restored(&ctx).await;
-        let keyed_restoration = run(&keys, &super::kept(), false, &Consent::Standing).await;
+        let keyed_restoration = run(&keys, &super::kept(), false, (&Consent::Standing, None)).await;
 
         assert_eq!(restoration, Err(code), "{which}");
         let both = [Some("ours".to_owned()), Some("ours".to_owned())];
@@ -327,7 +327,7 @@ async fn a_restore_refused_before_it_overwrote_anything_revokes_no_device_key() 
     };
     assert!(std::fs::write(&path, "not a baseline").is_ok());
 
-    let restoration = run(&ctx, &super::kept(), false, &Consent::Standing).await;
+    let restoration = run(&ctx, &super::kept(), false, (&Consent::Standing, None)).await;
 
     let refusal = restoration.err().map(|problem| problem.code);
     assert_eq!(refusal, Some(CLAIM_UNFORGOTTEN));

@@ -26,7 +26,7 @@ async fn a_restore_that_lands_revokes_every_device_key_and_says_why() {
     let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
     let (ctx, device_keys) = holding_a_device_key("restore-device-keys", "/srv/media", &vault);
     assert!(pixel_stands(&device_keys));
-    let restoration = run(&ctx, &kept(), false, &Consent::Standing).await;
+    let restoration = run(&ctx, &kept(), false, (&Consent::Standing, None)).await;
     assert!(restoration.is_ok_and(|said| said.done.is_some()));
     assert!(!pixel_stands(&device_keys));
     assert!(told_of_the_restore(&ctx));
@@ -41,7 +41,7 @@ async fn a_restore_that_is_put_back_leaves_every_device_key_standing() {
     let vault = Arc::new(vault);
     let (ctx, device_keys) = holding_a_device_key("restore-device-keys-back", "/srv/media", &vault);
 
-    let restoration = run(&ctx, &kept(), false, &Consent::Standing).await;
+    let restoration = run(&ctx, &kept(), false, (&Consent::Standing, None)).await;
 
     assert_eq!(
         restoration.err().map(|problem| problem.code),
@@ -58,7 +58,7 @@ async fn a_restore_of_one_service_revokes_every_device_key_too() {
     let vault = Arc::new(FakeArchive::of_service("sonarr"));
     let (ctx, device_keys) = holding_a_device_key("restore-device-keys-one", "/srv/media", &vault);
 
-    let restoration = run(&ctx, &kept(), false, &Consent::Standing).await;
+    let restoration = run(&ctx, &kept(), false, (&Consent::Standing, None)).await;
 
     assert!(restoration.is_ok(), "{restoration:?}");
     assert!(!pixel_stands(&device_keys));
@@ -72,7 +72,7 @@ async fn a_restore_whose_device_keys_could_not_be_revoked_does_not_answer_as_lan
         holding_a_device_key("restore-device-keys-unwritable", "/srv/media", &vault);
     assert!(std::fs::remove_file(&device_keys).is_ok());
     assert!(std::fs::create_dir_all(&device_keys).is_ok());
-    let restoration = run(&ctx, &kept(), false, &Consent::Standing).await;
+    let restoration = run(&ctx, &kept(), false, (&Consent::Standing, None)).await;
     assert!(restoration.is_err());
 }
 
@@ -84,7 +84,7 @@ async fn a_restore_whose_journal_cannot_be_written_still_revokes_every_device_ke
     let journal = device_keys.with_file_name(crate::config::paths::JOURNAL);
     let _ = std::fs::remove_file(&journal);
     assert!(std::fs::create_dir_all(&journal).is_ok());
-    let restoration = run(&ctx, &kept(), false, &Consent::Standing).await;
+    let restoration = run(&ctx, &kept(), false, (&Consent::Standing, None)).await;
     assert!(restoration.is_err());
     assert!(!pixel_stands(&device_keys));
     assert!(told_of_the_restore(&ctx));
@@ -125,7 +125,9 @@ async fn keys_of_a_backup_that_do_not_read_or_cannot_be_journaled_are_said() {
     };
     let vault = holding("{".to_owned());
     let (ctx, device_keys) = holding_a_device_key("restore-keys-unread", "/srv/media", &vault);
-    assert!(run(&ctx, &kept(), false, &Consent::Standing).await.is_err());
+    assert!(run(&ctx, &kept(), false, (&Consent::Standing, None))
+        .await
+        .is_err());
     assert!(pixel_stands(&device_keys));
 
     let vault = holding(a_claim_uncollected());
@@ -134,7 +136,9 @@ async fn keys_of_a_backup_that_do_not_read_or_cannot_be_journaled_are_said() {
     let _ = std::fs::remove_file(&journal);
     assert!(std::fs::create_dir_all(&journal).is_ok());
 
-    let refused = run(&ctx, &kept(), false, &Consent::Standing).await.err();
+    let refused = run(&ctx, &kept(), false, (&Consent::Standing, None))
+        .await
+        .err();
 
     let detail = refused
         .and_then(|problem| problem.detail)

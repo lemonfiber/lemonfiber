@@ -47,6 +47,7 @@ async fn restored(ctx: &Ctx, from: PathBuf) -> Result<Restoration, Box<Problem>>
         archive: Kept::At(from),
         repoint: false,
         consent: Consent::Standing,
+        without_backup: None,
     });
     match dispatch(restore, ctx).await? {
         Outcome::Restore(restoration) => Ok(restoration),

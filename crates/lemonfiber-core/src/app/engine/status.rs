@@ -63,6 +63,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
                     || waiting.iter().any(|held| held.service == service.id))
         })
         .collect();
+    let since_restore = crate::app::restore::awaiting::looked(ctx, &services, false);
     let scheduled = crate::app::scheduled::standing(ctx, &installed, &containers).await;
     let condition = with_runs(
         if forms.is_empty() {
@@ -86,6 +87,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
             .collect(),
         services,
         scheduled,
+        since_restore,
         disturbs: crate::model::Disturbances::all(ctx.patience),
     })
 }

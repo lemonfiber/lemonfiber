@@ -464,6 +464,7 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
         forwarded: None,
         secured: None,
         watched: None,
+        since_restore: None,
         switched: None,
         held: Some(reason.to_owned()),
         offer: None,

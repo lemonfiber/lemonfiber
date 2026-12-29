@@ -113,6 +113,10 @@ pub struct Arguments {
     pub at: Option<lemonfiber_core::instant::Instant>,
     /// Whether re-pointing to this machine's data root was accepted.
     pub repoint: bool,
+    /// The reading of what a restore replaces for good, as it named itself, that is agreed to go
+    /// on without a backup made first, where none can be made. An answer of its own that no other
+    /// stands for.
+    pub without_backup: Option<String>,
     /// Whether to produce the bundle, rather than say what one would hold.
     pub write: bool,
     /// How many log lines to take from each service.

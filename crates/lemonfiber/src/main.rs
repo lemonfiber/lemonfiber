@@ -89,32 +89,29 @@ fn walking(json: bool) -> std::sync::Arc<dyn lemonfiber_core::walkthrough::Narra
 
 /// A restore, which is the same command asked twice.
 ///
-/// The first asks what the archive holds and overwrites nothing; the second
-/// overwrites. An operator at a shell is present for both, so this makes both and
-/// prints the listing between them — which is the same pair of answers a browser
-/// gets as two requests, with the operator's decision in the gap.
-///
-/// A first answer that refuses ends the run: there is nothing to be shown, and
-/// asking again would only produce the same refusal after the operator had been
-/// told once.
-async fn restoring(ctx: &Ctx, archive: Kept, repoint: bool, json: bool) -> ExitCode {
+/// The first asks what the archive holds and overwrites nothing; the second overwrites, and
+/// the listing is printed between them. A first answer that refuses ends the run.
+async fn restoring(
+    ctx: &Ctx,
+    archive: Kept,
+    (repoint, without_backup): (bool, Option<String>),
+    json: bool,
+) -> ExitCode {
     let looking = Command::Restore(Restoring {
         archive: archive.clone(),
         repoint,
         consent: Consent::List,
+        without_backup: None,
     });
     match dispatch(looking, ctx).await {
         Ok(outcome) => render(&outcome, json),
         Err(problem) => return complain(&problem),
     }
-    // Standing consent rather than a name for the listing just printed. The two
-    // commands are one run over one look, so there is no gap for the archive to
-    // move in — which is exactly what the operator who typed the agreement in
-    // advance was agreeing to.
     let doing = Command::Restore(Restoring {
         archive,
         repoint,
         consent: Consent::Standing,
+        without_backup: agreed(without_backup),
     });
     match dispatch(doing, ctx).await {
         Ok(outcome) => {
@@ -388,7 +385,11 @@ async fn main() -> ExitCode {
         Request::Restore {
             archive: Some(archive),
             repoint,
-        } => return restoring(&ctx, Kept::At(archive), repoint, cli.json).await,
+            without_backup,
+        } => {
+            let answers = (repoint, without_backup);
+            return restoring(&ctx, Kept::At(archive), answers, cli.json).await;
+        }
         Request::Restore { archive: None, .. } => Command::Archives,
     };
 

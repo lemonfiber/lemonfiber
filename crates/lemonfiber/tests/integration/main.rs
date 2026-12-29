@@ -7,6 +7,7 @@ mod a_backup_holds_what_the_containers_mount;
 mod a_backup_keeps_who_owns_each_file;
 mod a_rehearsal_changes_nothing;
 mod a_removal_takes_the_jobs_off;
+mod a_restore_backs_up_what_it_replaces;
 mod a_restore_over_an_update_that_was_cut_off;
 mod every_plugin_step_runs_unattended;
 mod laid_out;

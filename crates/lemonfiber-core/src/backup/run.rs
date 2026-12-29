@@ -49,20 +49,37 @@ pub(crate) const KEEP: usize = 5;
 /// take does neither of them. Named as a pair so the one call that takes it cannot be
 /// given a retention without an answer to the other question.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Taking {
+pub struct Taking<'a> {
     /// How many archives of this scope to keep once one has been written.
     pub retention: Retention,
     /// Whether this run only says what it would capture, writing nothing.
     pub rehearsing: bool,
+    /// The name of each archive that stays whatever retention says.
+    pub sparing: &'a [String],
+    /// The bytes a restore is about to take on the same disk, where this is made before one.
+    pub before: Option<u64>,
 }
 
-impl Taking {
+impl<'a> Taking<'a> {
     /// A capture keeping `retention`'s worth of archives, taken or only said.
     #[must_use]
     pub const fn of(retention: Retention, rehearsing: bool) -> Self {
         Self {
             retention,
             rehearsing,
+            sparing: &[],
+            before: None,
+        }
+    }
+
+    /// The same, leaving each archive of `sparing`, and made before a restore that takes `before`
+    /// bytes where it is.
+    #[must_use]
+    pub const fn sparing(self, sparing: &'a [String], before: Option<u64>) -> Self {
+        Self {
+            sparing,
+            before,
+            ..self
         }
     }
 }
@@ -165,7 +182,7 @@ pub(crate) async fn capture(
     hands: &Hands<'_>,
     plan: Plan,
     stamp: Stamp<'_>,
-    taking: Taking,
+    taking: Taking<'_>,
     starting: &Starting,
 ) -> Result<Report, Box<Problem>> {
     let (paths, archive) = (&archives.paths, archives.vault.as_ref());
@@ -185,7 +202,13 @@ pub(crate) async fn capture(
         .iter()
         .map(|one| one.measured.taken.bytes())
         .fold(0, u64::saturating_add);
-    let space = roomy(archive, &dir, &plan, taken).await?;
+    let space = roomy(
+        archive,
+        &dir,
+        &plan,
+        taken.saturating_add(taking.before.unwrap_or(0)),
+    )
+    .await?;
 
     let described = Manifest::describe(&plan, stamp.product_version, stamp.at, stamp.data_root);
     let holds = |one: &&Release| plan.services.iter().any(|held| held.name == one.service);
@@ -193,15 +216,18 @@ pub(crate) async fn capture(
         releases: stamp.releases.iter().filter(holds).cloned().collect(),
         ..described
     };
-    let name = archive_name(&scope, stamp.at);
+    let name = match taking.before {
+        Some(_) => free_name(&dir, &scope, stamp.at),
+        None => archive_name(&scope, stamp.at),
+    };
     let dest = dir.join(&name);
     let pruned = if taking.rehearsing {
-        surplus(&dir, taking.retention, &scope, &name, archive).await
+        surplus(&dir, taking, &scope, &name, archive).await
     } else {
         swept(&dir);
         let copy = (hands, services.as_slice());
         packed(archive, (&dest, &manifest), &plan, copy, (space, starting)).await?;
-        prune(&dir, taking.retention, &scope, &name, archive).await
+        prune(&dir, taking, &scope, &name, archive).await
     };
     Ok(Report {
         path: dest,
@@ -211,7 +237,7 @@ pub(crate) async fn capture(
         left_out,
         access_lists,
         pruned,
-        pace: Pace::of(space.needed),
+        pace: Pace::of(space.needed.saturating_sub(taking.before.unwrap_or(0))),
         rehearsed: taking.rehearsing,
     })
 }
@@ -278,34 +304,70 @@ pub async fn behind(
     _claim: &Claim,
     service: Option<String>,
 ) -> Result<Report, Box<Problem>> {
-    let archives = ctx
-        .archives
-        .as_ref()
-        .ok_or_else(|| Box::new(nowhere_to_keep()))?;
-
     let scope = match service {
         Some(name) if super::Area::names_a_service(&name) => Scope::Service { name },
         Some(name) => return Err(Box::new(nothing_to_keep(&Scope::Service { name }))),
         None => Scope::WholeStack,
     };
+    captured(ctx, scope, None).await
+}
+
+/// Capture what a restore of `scope` from the archive at `restoring` is about to replace, for a
+/// caller that has already stopped the stack or only says what it would: a directory that is not
+/// there holds nothing to keep, whatever ran there before. `beside` is what the restore takes on
+/// the same disk still. The archive restored from stays whatever retention says.
+///
+/// # Errors
+///
+/// What [`behind`] returns, but for a directory that is gone.
+pub(crate) async fn first_of(
+    ctx: &Ctx,
+    scope: &Scope,
+    (restoring, beside): (&Path, u64),
+) -> Result<Report, Box<Problem>> {
+    captured(ctx, scope.clone(), Some((restoring, beside))).await
+}
+
+/// Capture `scope`, before a restore from the archive `before` names where it names one.
+async fn captured(
+    ctx: &Ctx,
+    scope: Scope,
+    before: Option<(&Path, u64)>,
+) -> Result<Report, Box<Problem>> {
+    let archives = ctx
+        .archives
+        .as_ref()
+        .ok_or_else(|| Box::new(nowhere_to_keep()))?;
     let data_root = data_root(ctx);
 
     let grounds = Grounds::of(ctx, &archives.paths);
     let known = known(ctx);
     let declared = rebuilt(&known);
     let known = known.into_iter().map(|(service, _)| service).collect();
-    let started = started(ctx, &known)
-        .await
-        .ok_or_else(|| Box::new(unproven(ctx)))?;
+    let started = match before {
+        Some(_) => std::collections::BTreeMap::new(),
+        None => started(ctx, &known)
+            .await
+            .ok_or_else(|| Box::new(unproven(ctx)))?,
+    };
     let plan =
         backup::plan(&grounds, &scope, &declared).proven_by(&grounds, &known, &declared, &started);
-    let _ = ctx.seams.trees.swept(&ctx.settings.project).await;
+    if !ctx.dry_run {
+        let _ = ctx.seams.trees.swept(&ctx.settings.project).await;
+    }
+    let restored_from = before.and_then(|(path, _)| path.file_name());
+    let (retention, mut sparing) = match awaiting::protected(ctx) {
+        Ok(protected) => (KEEP, protected),
+        Err(_) => (usize::MAX, Vec::new()),
+    };
+    sparing.extend(restored_from.map(|name| name.to_string_lossy().into_owned()));
     capture(
         archives,
         &Hands::of(ctx),
         plan,
         Stamp::of(ctx, &data_root, &crate::backup::releases::running(ctx)),
-        Taking::of(Retention::keeping(KEEP), ctx.dry_run),
+        Taking::of(Retention::keeping(retention), ctx.dry_run)
+            .sparing(&sparing, before.map(|(_, beside)| beside)),
         &Starting::of(ctx),
     )
     .await
@@ -435,7 +497,8 @@ use copied::{swept, Hands};
 use found::found;
 pub use refusing::REFUSALS;
 use refusing::{nothing_to_keep, nowhere_to_keep, unproven};
-use retaining::{archive_name, prune, surplus};
+use retaining::{archive_name, free_name, prune, surplus};
+pub(crate) use started::recorded as ran_last;
 use started::started;
 use writing::{packed, roomy};
 

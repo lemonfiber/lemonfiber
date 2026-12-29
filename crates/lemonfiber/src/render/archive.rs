@@ -221,6 +221,7 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
                     relocation.was, relocation.now
                 ));
             }
+            lines.extend(super::since_restore::leads_back(done));
             lines.extend(keyed(done));
             lines.extend(beside(done));
             for one in &done.set_aside {
@@ -399,6 +400,7 @@ fn would(preview: &Preview) -> Lines {
     if let Some(crossing) = &preview.crossing {
         lines.put(crossed(crossing));
     }
+    lines.extend(super::since_restore::foretold(preview));
     if let Some(relocation) = &preview.relocation {
         lines.put(format!(
             "It was taken against a different data root ({} → {}); re-run with --repoint to \

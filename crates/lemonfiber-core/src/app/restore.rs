@@ -17,20 +17,23 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::archive::Reader;
+use crate::archive::{Archiving, Reader};
 use crate::backup::run::Named;
 use crate::backup::{
     self, releases, Compatibility, Crossing, Manifest, Release, Relocation, Scope, SCHEMA,
 };
 use crate::error::Problem;
+use crate::model::{KeepsFirst, KeptFirst, Unbacked};
 
 use super::{engine, Ctx};
 
 pub use super::plugins::aside::SetAside;
 
+pub(crate) mod awaiting;
 mod consent;
 mod copy;
 mod forgetting;
+mod keeping;
 mod landing;
 mod location;
 mod naming;
@@ -70,6 +73,14 @@ pub struct Preview {
     /// That the files of the one service it puts back are of another release than the one that
     /// is to read them, or that this is not known.
     pub crossing: Option<Crossing>,
+    /// The backup this restore first makes of what it replaces. Absent where nothing is there to
+    /// keep, or where it cannot be made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keeps_first: Option<KeepsFirst>,
+    /// Why that backup cannot be made, where it cannot: the restore then goes on only where that
+    /// is agreed to by an answer of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unbacked: Option<Unbacked>,
     /// What this listing is, so consent given for it can name which listing it read.
     ///
     /// Carried on every listing rather than only on the ones that would re-point
@@ -127,6 +138,12 @@ pub struct Report {
     /// Why `core_keys` may leave some out, where it may.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub core_keys_unread: Option<String>,
+    /// The backup made first of what this restore replaced. Absent where nothing was there to
+    /// keep, or where it went on without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kept_first: Option<KeptFirst>,
+    /// Whether it went on without that backup, so nothing leads back.
+    pub nothing_leads_back: bool,
 }
 
 /// Which archive a restore is from.
@@ -205,7 +222,7 @@ pub async fn run(
     ctx: &Ctx,
     archive: &Kept,
     repoint: bool,
-    consent: &Consent,
+    (consent, without_backup): (&Consent, Option<&str>),
 ) -> Result<Restoration, Box<Problem>> {
     let archives = ctx.archives.as_ref().ok_or_else(|| Box::new(nowhere()))?;
     let path = match archive {
@@ -227,6 +244,9 @@ pub async fn run(
     )
     .await?;
     naming::known(ctx, &would.manifest.scope)?;
+    let services = put_back_of(ctx, archives, &would.manifest.scope);
+    let first = keeping::foretold(ctx, &path, &would.manifest.scope, &services).await;
+    let would = would.first(first);
     let data_location = location::located(ctx, &would).await;
     if !consent.overwrites() {
         return Ok(Restoration {
@@ -249,6 +269,7 @@ pub async fn run(
         schema: SCHEMA,
         root: &current_root,
         repoint,
+        without_backup,
     };
     let put_back = put_back(ctx, &claim, archives, &asked, is_whole).await;
     engine::released(claim).await;
@@ -347,7 +368,42 @@ fn listing(
         downgrade,
         relocation,
         crossing,
+        keeps_first: None,
+        unbacked: None,
         agreement,
+    }
+}
+
+/// Each service whose files a restore of `scope` replaces.
+fn put_back_of(ctx: &Ctx, archives: &Archiving, scope: &Scope) -> Vec<String> {
+    match scope {
+        Scope::Service { name } => vec![name.clone()],
+        Scope::WholeStack => backup::Grounds::of(ctx, &archives.paths)
+            .standing()
+            .into_iter()
+            .collect(),
+        Scope::Existing { .. } => Vec::new(),
+    }
+}
+
+impl Preview {
+    /// The same listing, with what `first` says is done before anything is replaced, naming itself
+    /// anew.
+    fn first(mut self, first: keeping::Foretold) -> Self {
+        let kept = first.keeps_first.as_ref();
+        let protects = kept.and_then(|kept| kept.protects.as_deref());
+        let unbacked = first.unbacked.as_ref();
+        self.agreement = crate::agreement::over(&[
+            &self.agreement,
+            if kept.is_some() { "backs up first" } else { "" },
+            protects.unwrap_or_default(),
+            unbacked.map_or("", |unbacked| &unbacked.agreement),
+        ]);
+        Self {
+            keeps_first: first.keeps_first,
+            unbacked: first.unbacked,
+            ..self
+        }
     }
 }
 

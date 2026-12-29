@@ -90,6 +90,7 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         at: takes(TAKES_RUN).then_some(STAMP),
         name: takes(TAKES_NAME).then(|| "ana".to_owned()),
         repoint: takes(TAKES_ARCHIVE),
+        without_backup: takes(TAKES_ARCHIVE).then(|| OFFER.to_owned()),
         write: takes(TAKES_BUNDLING),
         logs: takes(TAKES_BUNDLING).then_some(LOGS),
         tail: takes(TAKES_SELECTING).then_some(LOGS),

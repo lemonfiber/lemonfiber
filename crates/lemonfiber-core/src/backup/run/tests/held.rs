@@ -77,7 +77,7 @@ async fn each(ctx: &Ctx) -> [(&'static str, Option<Code>); 3] {
                     ctx,
                     &Kept::Named("lemonfiber-one.tar.gz".to_owned()),
                     false,
-                    &Consent::Standing,
+                    (&Consent::Standing, None),
                 )
                 .await
                 .err(),

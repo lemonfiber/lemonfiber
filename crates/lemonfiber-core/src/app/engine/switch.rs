@@ -232,6 +232,7 @@ async fn moving(
         forwarding: None,
         secured: None,
         watched: None,
+        since_restore: None,
         switched: Some(switched),
         held: None,
         offer: None,

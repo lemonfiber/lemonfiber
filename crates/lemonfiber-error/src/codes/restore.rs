@@ -167,4 +167,31 @@ codes! {
         remedy: "Update what brings that service first, as the message says, then restore.",
         household: fault,
     }
+    /// Raised where the backup a restore first makes of what it replaces cannot be made.
+    NOT_BACKED_UP = "RESTORE-16" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A restore first backs up what it replaces, so there is a way back where what it \
+            puts back does not work. That backup cannot be made, for want of room or for another \
+            reason. Nothing was changed. The message says why, and what the restore replaces for \
+            good without it.",
+        remedy: "Put right what the message says stands in its way, then restore again. Going on \
+            without a backup is an answer of its own: --without-backup with the name the message \
+            gives, or without_backup over the web API.",
+        household: fault,
+    }
+    /// Raised while what a restore put back has not been healthy since.
+    NOT_HEALTHY_SINCE = "RESTORE-21" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A restore put services back that have not been healthy since. The backup made \
+            just before it is kept for as long, because it holds the last state that is known to \
+            have worked. The message names the services, the backup and the command that puts it \
+            back.",
+        remedy: "Start them with lemonfiber up. Where they stay unhealthy, put that backup back. \
+            Where you do not need it, you may delete it.",
+        household: fault,
+    }
 }

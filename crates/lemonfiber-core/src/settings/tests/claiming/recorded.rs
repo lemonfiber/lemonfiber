@@ -344,7 +344,7 @@ async fn a_part_whose_state_a_restore_put_back_is_stopped_where_its_adapter_errs
         &restoring,
         &crate::app::restore::Kept::Named("lemonfiber-answering.tar.gz".to_owned()),
         false,
-        &crate::app::restore::Consent::Standing,
+        (&crate::app::restore::Consent::Standing, None),
     )
     .await;
     let first = brought_up(&machine).await;

@@ -281,6 +281,7 @@ pub(crate) fn a_lifecycle(action: &str, plan: Plan) -> LifecycleReport {
         forwarding: None,
         secured: None,
         watched: None,
+        since_restore: None,
         switched: None,
         held: None,
         offer: None,

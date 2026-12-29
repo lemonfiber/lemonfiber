@@ -55,6 +55,7 @@ fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
         forwarding: None,
         secured: None,
         watched: None,
+        since_restore: None,
         switched: None,
         held: None,
         offer: None,
