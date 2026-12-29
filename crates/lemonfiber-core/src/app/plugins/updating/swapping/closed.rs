@@ -20,7 +20,7 @@ use crate::app::engine::{came_up_within, Containers};
 use crate::app::putting_back::Noted;
 use crate::app::staying::{
     came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
-    own_refused, own_shut_out, role_taken, switched_off, unlocked, Out, Staying,
+    own_refused, own_secured, own_shut_out, role_taken, switched_off, unlocked, Out, Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -281,12 +281,9 @@ async fn removed(
     if let Some(why) = proving::up_from(ctx, would, stack, held, Some(&read)).await {
         return Err(why.into());
     }
-    let Some((server, all)) = answering(ctx, manifest).await else {
-        return Err(if own_refused(ctx, manifest).await {
-            Unkept::Lasting(own_shut_out(&would.plugin))
-        } else {
-            Unkept::Somebody("the service that holds the accounts did not answer".to_owned())
-        });
+    let (server, all) = match answering(ctx, manifest).await {
+        Some(answered) => answered,
+        None => secured(ctx, manifest, &would.plugin).await?,
     };
     let mut said = Vec::new();
     let among = staying.among(&all);
@@ -340,6 +337,30 @@ fn set_up_anew(plugin: &str, noted: bool) -> Result<Noted, String> {
                   password when its data was copied, is kept out of it"
             .to_owned(),
     })
+}
+
+/// The service of `plugin` that holds the accounts with who it holds, where it told neither
+/// since lemonfiber's own account came back without the password held for it, once that account
+/// was given it.
+///
+/// # Errors
+///
+/// Why it tells neither still.
+async fn secured(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    plugin: &str,
+) -> Result<(Arc<dyn source::Fills>, Vec<Member>), Unkept> {
+    let silent =
+        || Unkept::Somebody("the service that holds the accounts did not answer".to_owned());
+    if !own_refused(ctx, manifest).await {
+        return Err(silent());
+    }
+    if let Err(why) = own_secured(ctx, manifest).await {
+        let why = why.why();
+        return Err(Unkept::Lasting(format!("{}. {why}", own_shut_out(plugin))));
+    }
+    answering(ctx, manifest).await.ok_or_else(silent)
 }
 
 /// The service that holds the accounts, once it answers, with who it holds; nothing where it

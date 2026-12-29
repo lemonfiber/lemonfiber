@@ -14,6 +14,10 @@ use crate::config::MEDIA_SERVER_ADMIN_USER;
 use crate::plugin::{Installed, Placed};
 use crate::ports::service::Member;
 
+mod own;
+
+pub(crate) use own::own_secured;
+
 /// Who was in the household before older data of it comes back.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Staying {
