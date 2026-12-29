@@ -9,7 +9,7 @@ use crate::error::codes::config::CONFIG_UNREADABLE;
 /// What preparing the project for a run, starting where `starting`, came to: the code and
 /// the words it was refused with, where it was.
 async fn preparing(ctx: &Ctx, starting: bool) -> Result<(), (String, String)> {
-    let manifest = manifest().ok_or_else(Default::default)?;
+    let manifest = manifest().ok_or_else(|| (String::new(), String::new()))?;
     super::super::prepared(ctx, &manifest, &plan(), starting)
         .await
         .map(|_| ())
