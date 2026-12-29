@@ -220,7 +220,7 @@ pub(crate) async fn name_coming_down(ctx: &Ctx, services: &[String]) {
 
 /// The services the install, the update, the removal or the start `outcome` read would stop,
 /// to start again or for good; none where it acted or is none of them.
-fn stopped_by(outcome: &Outcome) -> Vec<String> {
+pub(crate) fn stopped_by(outcome: &Outcome) -> Vec<String> {
     let report = match outcome {
         Outcome::Plugins(report) => report,
         Outcome::Lifecycle(report) => return report.restarts.clone(),

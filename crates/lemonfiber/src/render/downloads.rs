@@ -3,9 +3,9 @@
 use lemonfiber_core::app::{untold, InFlightReport, Unread};
 use lemonfiber_core::dashboard::Protocol;
 use lemonfiber_error::plural::s;
-use lemonfiber_words::text::fitted;
+use lemonfiber_words::text::{fitted, plain};
 
-use super::{plain, Lines};
+use super::Lines;
 
 /// How wide the name column is before a name is shortened.
 const NAMED: usize = 40;

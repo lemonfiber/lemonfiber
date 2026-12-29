@@ -54,7 +54,7 @@ async fn a_form_holding_no_client_asks_nothing_at_all() {
 
     let found = in_flight(&ctx, &named(&["search"]), &[]).await;
 
-    assert!(found.is_empty());
+    assert!(found.quiet());
     assert!(
         fake.requests().is_empty(),
         "a form with no download client made requests anyway"

@@ -173,7 +173,20 @@ fn what_is_in_flight_is_named_with_how_far_along_it_is() {
 
 #[test]
 fn a_run_that_would_interrupt_a_transfer_says_how_to_let_it_finish() {
-    let problem = still_transferring(&["Ubuntu.iso (94%)".to_owned()]);
+    let problem = still_transferring(&InFlightReport {
+        downloads: vec![Unfinished {
+            protocol: Protocol::Torrent,
+            name: "Ubuntu.iso".to_owned(),
+            progress: 94,
+        }],
+        unread: vec![crate::app::Unread {
+            service: "sabnzbd".to_owned(),
+            protocol: Protocol::Usenet,
+        }],
+    });
+    let detail = problem.detail.clone().unwrap_or_default();
+    assert!(detail.contains("Ubuntu.iso (94%)"), "{detail}");
+    assert!(detail.contains("sabnzbd did not answer"), "{detail}");
     let remedy = problem.remedies.first().and_then(|one| one.detail.clone());
     assert_eq!(problem.code.to_string(), "UPDATE-3");
     assert_eq!(

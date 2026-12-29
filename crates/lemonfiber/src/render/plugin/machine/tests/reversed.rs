@@ -690,3 +690,19 @@ fn a_file_cleaned_out_is_said_left_as_it_is() {
         "left /data/film.mkv cleaned out of the library"
     );
 }
+
+/// What a removal would stop is what its downloads are read in before it is agreed to, and
+/// one already carried out stops nothing more.
+#[test]
+fn a_removal_only_read_names_what_it_would_stop() {
+    let stopped = |removed| {
+        crate::engine::stopped_by(&lemonfiber_core::app::Outcome::Plugins(taking(
+            removed,
+            Vec::new(),
+            Vec::new(),
+        )))
+    };
+
+    assert_eq!(stopped(false), ["komga", "komga-stats"]);
+    assert!(stopped(true).is_empty());
+}
