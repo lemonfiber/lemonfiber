@@ -4,7 +4,7 @@
 //! first, so whatever is cut off afterwards is found again; then the line stands in the
 //! server's place, and its owner lets lemonfiber in, by a code they approve there or by
 //! signing in once. That makes the one account lemonfiber has there, and everything else goes
-//! through it. A connection nobody let in can be given up, which leaves nothing there and
+//! through it. One nobody let in is disconnected at once, which leaves nothing there and
 //! starts the server lemonfiber runs again.
 
 use lemonfiber_contract::capabilities::server::connect;
@@ -35,7 +35,7 @@ const NAMES: usize = 5;
 /// What a claim on the stack says it is held for.
 const DOING: &str = "connecting your media server";
 
-/// Read, connect, let in or give up the operator's own media server.
+/// Read, connect, let in or disconnect the operator's own media server.
 ///
 /// # Errors
 ///
@@ -45,7 +45,7 @@ pub(crate) async fn owning(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport
         Owning::Read => read(ctx),
         Owning::Connect(connecting) => connected(ctx, connecting).await,
         Owning::LetIn(signing_in) => let_in(ctx, signing_in.as_ref()).await,
-        Owning::GiveUp => given_up(ctx).await,
+        Owning::Disconnect => disconnected(ctx).await,
     }
 }
 
@@ -489,7 +489,7 @@ async fn made(
 }
 
 /// Leave a server that has not let lemonfiber in.
-async fn given_up(ctx: &Ctx) -> Result<ConnectionReport, Box<Problem>> {
+async fn disconnected(ctx: &Ctx) -> Result<ConnectionReport, Box<Problem>> {
     match recorded(ctx)? {
         None => Err(Box::new(refusing::none_connected())),
         Some(connected) if connected.account.is_some() => {

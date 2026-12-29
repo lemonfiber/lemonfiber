@@ -369,7 +369,7 @@ async fn one_nobody_let_in_is_given_up_and_the_stacks_own_is_started_again() {
     assert!(agreed(&ctx).await.is_ok());
     let before = runner.seen().len();
 
-    let report = told(&ctx, &Owning::GiveUp).await;
+    let report = told(&ctx, &Owning::Disconnect).await;
 
     assert_eq!(report.map(|one| one.standing), Ok(ConnectionStanding::None));
     assert!(!kept(&ctx));
@@ -383,7 +383,7 @@ async fn nothing_connected_is_read_as_none_and_refused_to_be_let_in_or_given_up(
 
     let read = told(&ctx, &Owning::Read).await;
     assert_eq!(read.map(|one| one.standing), Ok(ConnectionStanding::None));
-    for asked in [Owning::LetIn(None), Owning::GiveUp] {
+    for asked in [Owning::LetIn(None), Owning::Disconnect] {
         assert_eq!(told(&ctx, &asked).await.err(), Some(codes::NOT_CONNECTED));
     }
 }
@@ -424,7 +424,7 @@ async fn an_unreadable_record_refuses_every_ask() {
         Owning::Read,
         connecting(None),
         Owning::LetIn(None),
-        Owning::GiveUp,
+        Owning::Disconnect,
     ] {
         assert_eq!(
             told(&ctx, &asked).await.err(),

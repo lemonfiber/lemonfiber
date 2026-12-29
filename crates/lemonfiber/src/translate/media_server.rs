@@ -34,7 +34,7 @@ fn media_server(action: Option<MediaServerCommand>, entered: &dyn Fn(&str) -> St
             name,
             password: entered(PASSWORD),
         })),
-        Some(MediaServerCommand::GiveUp) => Owning::GiveUp,
+        Some(MediaServerCommand::Disconnect) => Owning::Disconnect,
     }))
 }
 

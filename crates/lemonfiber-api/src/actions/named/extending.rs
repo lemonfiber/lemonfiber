@@ -34,7 +34,7 @@ const ABOUT: [&str; 12] = [
     "wiring-fill",
     "media-server-connect",
     "media-server-let-in",
-    "media-server-give-up",
+    "media-server-disconnect",
 ];
 
 /// Whether this action is about a plugin or what fills a capability.
@@ -61,7 +61,7 @@ fn owning(action: &str, given: Arguments) -> Result<Command, Refused> {
             (Some(_), None) => return Err(needs("server_password")),
             (None, Some(_)) => return Err(needs("name")),
         }),
-        _ => Owning::GiveUp,
+        _ => Owning::Disconnect,
     };
     Ok(Command::Wiring(Linking::Own(asked)))
 }

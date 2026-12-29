@@ -134,7 +134,7 @@ pub const OFFERED: &[&str] = &[
     "wiring-fill",
     "media-server-connect",
     "media-server-let-in",
-    "media-server-give-up",
+    "media-server-disconnect",
     "plugin-install",
     "plugin-update",
     "plugin-remove",

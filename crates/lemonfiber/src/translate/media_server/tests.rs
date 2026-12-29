@@ -54,8 +54,8 @@ fn a_password_is_asked_for_only_where_somebody_signs_in() {
     });
     assert_eq!(unasked, owning(Owning::LetIn(None)));
     assert_eq!(
-        asked(Some(MediaServerCommand::GiveUp)),
-        owning(Owning::GiveUp)
+        asked(Some(MediaServerCommand::Disconnect)),
+        owning(Owning::Disconnect)
     );
 }
 

@@ -27,7 +27,7 @@ pub enum Owning {
     /// Ask whether its owner approved the code, or sign in once in its place.
     LetIn(Option<SigningIn>),
     /// Leave one that has not let lemonfiber in yet.
-    GiveUp,
+    Disconnect,
 }
 
 /// The server to connect.

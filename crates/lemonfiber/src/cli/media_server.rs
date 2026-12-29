@@ -34,5 +34,5 @@ pub enum MediaServerCommand {
         name: Option<String>,
     },
     /// Leave a server that has not let lemonfiber in, and go back to the one it runs.
-    GiveUp,
+    Disconnect,
 }
