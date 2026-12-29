@@ -718,7 +718,7 @@ fn backed_up(core: &Core, root: &Path) {
     println!("{}", restored.printed);
     let after = files.each_ref().map(|file| stood(file));
     assert_eq!(after, before, "the files as they came back");
-    let up = core.approved_installs(&["up", FORM]);
+    let up = core.approved_installs(&UP);
     step(&up, "the stack after it");
     let runs = running("this build after a restore", left_out(&up));
     println!(
