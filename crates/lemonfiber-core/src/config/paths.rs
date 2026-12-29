@@ -33,6 +33,8 @@ pub const GATE_READ: &str = "gate-read.json";
 /// command that writes it reaches it beside the environment file rather than through
 /// this layout, so the two spellings have to be one.
 pub const PLUGINS: &str = "plugins.json";
+/// What proves the password the operator signs in with.
+pub(crate) const ADMISSION: &str = "admission.json";
 
 /// The file name of the record of every answer an installed plugin's adapter gave
 /// outside its contract, named once for the reason the install record's is.
@@ -425,7 +427,7 @@ impl Paths {
     /// front of it.
     #[must_use]
     pub fn admission(&self) -> PathBuf {
-        self.config.join("admission.json")
+        self.config.join(ADMISSION)
     }
 
     /// What pairing a phone with this stack rests on: the certificate the web surface

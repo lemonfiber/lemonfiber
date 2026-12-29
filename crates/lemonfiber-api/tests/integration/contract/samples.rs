@@ -392,6 +392,17 @@ fn a_restoration() -> lemonfiber_core::app::restore::Restoration {
                 now: Some("12.4".to_owned()),
                 is_older: true,
             }),
+            returns: vec![lemonfiber_core::app::restore::Returning {
+                kind: lemonfiber_core::app::restore::ReturnKind::Permissions,
+                differs: lemonfiber_core::app::restore::Differs::Yes,
+                outcome: lemonfiber_core::app::restore::Outcome::StaysOut,
+                names: vec![lemonfiber_core::app::restore::Returned {
+                    name: "SONARR_API_KEY@charts".to_owned(),
+                    was: lemonfiber_core::app::restore::Was::Removed,
+                }],
+                count: None,
+                why: None,
+            }],
             manifest: manifest(),
             downgrade: false,
             relocation: None,

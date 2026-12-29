@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::archive::Reader;
+use crate::archive::{Archiving, Reader};
 use crate::backup::run::Named;
 use crate::backup::{
     self, releases, Compatibility, Crossing, Manifest, Release, Relocation, Scope, SCHEMA,
@@ -40,6 +40,7 @@ mod refused;
 mod reviving;
 mod settled;
 mod whole;
+mod withheld;
 
 pub use consent::Consent;
 pub use copy::Earlier;
@@ -50,6 +51,7 @@ pub use settled::{Became, CoreKeySettled};
 pub use super::hosting::renewing::Outdated;
 pub use super::project::Stranded;
 pub(crate) use whole::mended;
+pub use withheld::{Differs, Kind as ReturnKind, Named as Returned, Outcome, Returning, Was};
 
 use landing::{put_back, Asked};
 use refusals::{
@@ -71,6 +73,10 @@ pub struct Preview {
     /// That the files of the one service it puts back are of another release than the one that
     /// is to read them, or that this is not known.
     pub crossing: Option<Crossing>,
+    /// Each kind of thing of lemonfiber's own in which the backup differs from what stands today,
+    /// or in which that cannot be told, and whether it stays out or comes back: none where
+    /// nothing differs, and none of a backup of one service, which holds none of it.
+    pub returns: Vec<Returning>,
     /// What this listing is, so consent given for it can name which listing it read.
     ///
     /// Carried on every listing rather than only on the ones that would re-point
@@ -228,6 +234,7 @@ pub async fn run(
     )
     .await?;
     naming::known(ctx, &would.manifest.scope)?;
+    let would = compared(ctx, archives, would, &path).await?;
     let data_location = location::located(ctx, &would).await;
     if !consent.overwrites() {
         return Ok(Restoration {
@@ -260,6 +267,28 @@ pub async fn run(
         data_location,
         done: Some(report),
     })
+}
+
+/// `would` with what the archive at `path` holds of lemonfiber's own compared with what stands
+/// today, where it holds the whole stack.
+///
+/// # Errors
+///
+/// Returns the refusal where the archive cannot be read.
+async fn compared(
+    ctx: &Ctx,
+    archives: &Archiving,
+    would: Preview,
+    path: &Path,
+) -> Result<Preview, Box<Problem>> {
+    if would.manifest.scope != Scope::WholeStack {
+        return Ok(would);
+    }
+    let read = withheld::archived(archives.vault.opening(path)).await;
+    let then = read.map_err(|fault| Box::new(corrupt(&fault)))?;
+    let config = archives.paths.config_dir();
+    let returns = withheld::returning(config, &then, ctx.stamp());
+    Ok(would.naming(returns))
 }
 
 /// The archive one name reaches beneath the backups directory, or nothing where it
@@ -332,8 +361,8 @@ pub async fn inspect(
 
 /// One listing, naming itself.
 ///
-/// The one way a [`Preview`] is built, so that the name and the words it is over
-/// cannot come apart: a listing assembled anywhere else could carry a name for a
+/// With [`Preview::naming`] the one way a [`Preview`] is built, so that the name and the words
+/// it is over cannot come apart: a listing assembled anywhere else could carry a name for a
 /// different reading of the same archive, and a consent checked against that would
 /// be checked against nothing.
 fn listing(
@@ -348,7 +377,23 @@ fn listing(
         downgrade,
         relocation,
         crossing,
+        returns: Vec::new(),
         agreement,
+    }
+}
+
+impl Preview {
+    /// The same listing, with what `returns` says of lemonfiber's own files, naming itself anew.
+    fn naming(mut self, returns: Vec<Returning>) -> Self {
+        if !returns.is_empty() {
+            let words: Vec<String> = returns.iter().flat_map(Returning::words).collect();
+            let words = words.iter().map(String::as_str);
+            let words: Vec<&str> = std::iter::once(self.agreement.as_str())
+                .chain(words)
+                .collect();
+            self.agreement = crate::agreement::over(&words);
+        }
+        Self { returns, ..self }
     }
 }
 

@@ -288,7 +288,7 @@ impl Reader for Vaulting {
     }
 
     fn opening(&self, _src: &std::path::Path) -> lemonfiber_core::held::Opening {
-        std::sync::Arc::new(|| Err(std::io::Error::other("nothing reads this archive")))
+        std::sync::Arc::new(|| Ok(Box::new(std::io::empty())))
     }
 }
 

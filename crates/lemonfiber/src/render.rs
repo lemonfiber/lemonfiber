@@ -71,6 +71,7 @@ pub(crate) mod walkthrough;
 mod watcher;
 mod wiring;
 mod wishing;
+mod withheld;
 
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{FormsReport, VersionReport, WizardReport};

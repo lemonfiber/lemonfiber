@@ -399,6 +399,10 @@ fn would(preview: &Preview) -> Lines {
     if let Some(crossing) = &preview.crossing {
         lines.put(crossed(crossing));
     }
+    lines.extend(super::withheld::returning(
+        &preview.returns,
+        &preview.manifest.created_at.said(),
+    ));
     if let Some(relocation) = &preview.relocation {
         lines.put(format!(
             "It was taken against a different data root ({} → {}); re-run with --repoint to \

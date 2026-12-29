@@ -11,6 +11,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
 
     let would = Preview {
         crossing: None,
+        returns: Vec::new(),
         manifest: Manifest {
             releases: Vec::new(),
             schema: SCHEMA,

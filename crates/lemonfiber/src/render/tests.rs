@@ -471,6 +471,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
             rehearsed: false,
             would: Preview {
                 crossing: None,
+                returns: Vec::new(),
                 manifest: an_archive(),
                 downgrade: false,
                 relocation: None,

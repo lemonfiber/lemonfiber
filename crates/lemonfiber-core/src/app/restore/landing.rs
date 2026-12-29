@@ -22,7 +22,7 @@ use super::refused::{unread, Refused};
 use super::reviving::{self, Standing};
 use super::settled::Settled;
 use super::whole::{followed, switched, Landed, Revoked};
-use super::{forgetting, inspect, naming, Report, RESTORE};
+use super::{forgetting, inspect, naming, withheld, Report, RESTORE};
 
 /// What a restore is made from, and what it is judged by.
 #[derive(Debug, Clone, Copy)]
@@ -212,7 +212,7 @@ async fn keyed(
     }
 }
 
-/// Make `copy` what is to stand here: without a key that was taken away since, with no device
+/// Make `copy` what is to stand here: without anything that was taken away since, with no device
 /// key that stands, and with settings that name this machine's data root where `relocation`
 /// says they are to. Answers what stops working once it is in place.
 ///
@@ -237,6 +237,10 @@ fn readied(
     if let Some(standing) = standing {
         standing.staged(&ours).map_err(|fault| unread(&fault))?;
         (revoked.again, revoked.claims) = standing.revoked();
+    }
+    let configured = ours.iter().find(|(target, _)| target == paths.config_dir());
+    if let Some((config, staged)) = configured {
+        withheld::kept_out(config, staged, ctx.stamp())?;
     }
     let Some(relocation) = relocation else {
         return Ok(revoked);
