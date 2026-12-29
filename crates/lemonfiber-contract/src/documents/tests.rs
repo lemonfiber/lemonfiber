@@ -412,6 +412,7 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("invite.decline@1".to_owned(), "claim"),
             ("invite.decline@1".to_owned(), "claims"),
             ("invite.decline@1".to_owned(), "locks"),
+            ("status.watch@1".to_owned(), "provision_all"),
             ("music.curate@1".to_owned(), "remove"),
             ("books.curate@1".to_owned(), "remove"),
             ("owner.claim@1".to_owned(), "claimed_by"),

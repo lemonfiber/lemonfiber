@@ -17,6 +17,16 @@ pub trait Answers: Send + Sync {
     fn made(&self, _path: &Path) -> Option<Fault> {
         None
     }
+
+    /// Whether `path` is root's to hand over, where this disk answers it.
+    fn rooted(&self, _path: &Path) -> Option<bool> {
+        None
+    }
+
+    /// What handing `path` to `_to` comes to, where this disk answers it.
+    fn handed(&self, _path: &Path, _to: (u32, u32)) -> Option<Result<(), Fault>> {
+        None
+    }
 }
 
 /// A disk answering as `answers` says where it answers, and as `inner` does everywhere
@@ -86,5 +96,17 @@ impl<A: Answers> Confined for Over<A> {
 
     fn removed(&self, path: &Path, within: &Path) -> Result<(), Fault> {
         self.inner.removed(path, within)
+    }
+
+    fn rooted(&self, path: &Path, within: &Path) -> bool {
+        self.answers
+            .rooted(path)
+            .unwrap_or_else(|| self.inner.rooted(path, within))
+    }
+
+    fn handed(&self, path: &Path, within: &Path, to: (u32, u32)) -> Result<(), Fault> {
+        self.answers
+            .handed(path, to)
+            .unwrap_or_else(|| self.inner.handed(path, within, to))
     }
 }

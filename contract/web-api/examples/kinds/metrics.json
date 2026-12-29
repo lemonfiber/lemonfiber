@@ -2,7 +2,36 @@
   "api_version": 1,
   "data": {
     "bytes": 0,
-    "dashboards": [],
+    "dashboards": [
+      {
+        "drifted": false,
+        "empty": [
+          "up",
+          "scrape_duration_seconds"
+        ],
+        "name": "stack",
+        "title": "Stack"
+      },
+      {
+        "drifted": false,
+        "empty": [
+          "caddy_http_requests_total",
+          "caddy_http_requests_in_flight",
+          "caddy_config_last_reload_successful"
+        ],
+        "name": "caddy",
+        "title": "caddy"
+      },
+      {
+        "drifted": false,
+        "empty": [
+          "unpackerr_gauges",
+          "unpackerr_counters"
+        ],
+        "name": "unpackerr",
+        "title": "unpackerr"
+      }
+    ],
     "hosted": false,
     "keep_days": 30,
     "projected_bytes": 0,
@@ -12,7 +41,7 @@
       "why": "its proof has not run"
     },
     "rehearsed": true,
-    "state": "unconfigured",
+    "state": "stale",
     "targets": [
       {
         "dropped": 0,
@@ -36,8 +65,13 @@
       },
       {
         "dropped": 0,
+        "missing": [
+          "caddy_http_requests_total",
+          "caddy_http_requests_in_flight",
+          "caddy_config_last_reload_successful"
+        ],
         "service": "caddy",
-        "state": "unmonitored"
+        "state": "down"
       },
       {
         "dropped": 0,
@@ -141,8 +175,12 @@
       },
       {
         "dropped": 0,
+        "missing": [
+          "unpackerr_gauges",
+          "unpackerr_counters"
+        ],
         "service": "unpackerr",
-        "state": "unmonitored"
+        "state": "down"
       }
     ],
     "unaddressed": "Nothing has served the web interface encrypted on your network yet, so no dashboard has an address another device can open. Serve the web interface on your network, encrypted and on a port that stays the same, to give each one."

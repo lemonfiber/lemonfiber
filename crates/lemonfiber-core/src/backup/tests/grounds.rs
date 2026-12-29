@@ -89,7 +89,7 @@ fn a_configuration_directory_holding_the_rest_is_copied_without_it() {
     };
 
     let carried = left_out(&Grounds::carried(&one));
-    for part in ["stack", "backups", "copying", "lifecycle.lock"] {
+    for part in ["stack", "backups", "copying", "lifecycle.lock", "run-locks"] {
         assert!(carried.contains(&PathBuf::from(part)), "{part}");
     }
     let nested = Grounds::own(&one, Path::new("/srv/lf/mine"));

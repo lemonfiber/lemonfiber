@@ -185,9 +185,15 @@ async fn answers_in_turn_carry_their_headers_and_a_late_one_runs_out_its_deadlin
         headed.map(|answered| (answered.status, answered.headers)),
         Ok((204, vec![("etag".to_owned(), "v1".to_owned())]))
     );
-    assert_eq!(late.err().map(|failure| failure.connected), Some(true));
     assert_eq!(
-        exhausted.err().map(|failure| failure.connected),
-        Some(false)
+        late.err()
+            .map(|failure| (failure.connected, failure.timed_out)),
+        Some((true, true))
+    );
+    assert_eq!(
+        exhausted
+            .err()
+            .map(|failure| (failure.connected, failure.timed_out)),
+        Some((false, false))
     );
 }

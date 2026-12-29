@@ -115,7 +115,7 @@
     },
     {
       "path": "media.serve/v1/operations/declared.json",
-      "sha256": "d5687e84bf14a90e25fb03c051c9f71dccd1af316f6697186ff6fc79c4063556"
+      "sha256": "3280a83addf16ec2a85e51e1af72fdfd4e4b93e9dfbd5266d6ad3c7cd6ead53b"
     },
     {
       "path": "media.serve/v1/operations/furnish.json",

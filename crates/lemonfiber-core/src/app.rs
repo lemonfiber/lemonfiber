@@ -141,7 +141,7 @@ pub use walkthrough::{walkthrough, worth_offering};
 // Named at the import, since the module and the variant take the arm past a line.
 use self_update::standing as stands;
 
-pub use scheduled::REFUSALS as SCHEDULED_REFUSALS;
+pub use {invite::REFUSALS as INVITE_REFUSALS, scheduled::REFUSALS as SCHEDULED_REFUSALS};
 // The data-location watch is a self-contained feature in its own module; these
 // are the names the rest of the crate and the binary reach it by.
 pub use watch::{supervise, WATCH};
@@ -538,7 +538,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Setup(action) => setup::setup(ctx, action).await.map(Outcome::Wizard),
         // Unconfirmed it says what moving onto this build's pins would change, and
         // touches nothing; confirmed it takes those steps behind a backup.
-        Command::Update(asked) => update::update(ctx, asked).await.map(Outcome::Update),
+        Command::Update(asked) => update::update(ctx, asked).await.map(Outcome::from),
         Command::Backup { service } => backup::backup(ctx, service).await.map(Outcome::Backup),
         Command::Support(asked) => bundled(ctx, asked).await,
         Command::Archives => archives::archives(ctx).await.map(Outcome::Archives),

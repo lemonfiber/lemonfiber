@@ -260,9 +260,10 @@ fn of_the_catalogue(requests: &[Request]) -> usize {
         .count()
 }
 
-/// A catalogue that has published no release has no index to resolve through.
+/// A catalogue that has published no release is said to have published nothing, and the
+/// connection that reached it is not blamed.
 #[tokio::test]
-async fn a_catalogue_with_no_release_is_refused_as_unreachable() {
+async fn a_catalogue_with_no_release_is_said_to_have_published_nothing() {
     let (ctx, _) = cataloguing(
         "catalogue-empty",
         Fake::always(Answer::reply(404, "Not Found")),
@@ -273,11 +274,18 @@ async fn a_catalogue_with_no_release_is_refused_as_unreachable() {
     assert_eq!(
         refused
             .as_ref()
-            .map(|problem| (problem.code.to_string(), problem.detail.clone())),
+            .map(|problem| (problem.code.to_string(), problem.summary.as_str())),
         Some((
             "PLUGIN-19".to_owned(),
-            Some("the catalogue has published no release, so there is no index to read".to_owned())
+            "The catalogue has published nothing to install from"
         ))
+    );
+    assert!(
+        refused.is_some_and(|problem| problem
+            .remedies
+            .iter()
+            .all(|one| !one.action.contains("github.com"))),
+        "a catalogue that answered is blamed on this machine"
     );
 }
 

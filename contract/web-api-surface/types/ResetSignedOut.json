@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "how": {
+      "type": [
+        "ref:SignedOutHow"
+      ],
+      "required": true
+    },
+    "place": {
+      "type": [
+        "ref:SignedOutOf"
+      ],
+      "required": true
+    },
+    "said": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

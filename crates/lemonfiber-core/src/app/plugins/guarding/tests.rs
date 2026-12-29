@@ -54,7 +54,7 @@ const ELSEWHERE: &str = "sha256:000000000000000000000000000000000000000000000000
 
 /// Each guard's plugin answering as its proofs ask, its account of itself listing a
 /// release at the digest its image is pinned by where `at_its_pin` and at another where
-/// not, and every contract call refused without its key.
+/// not, every contract call refused without its key, and the gate holding no route yet.
 fn answering(at_its_pin: bool) -> Arc<Fake> {
     saying(at_its_pin, "")
 }
@@ -69,7 +69,7 @@ fn saying(at_its_pin: bool, written: &str) -> Arc<Fake> {
             lemonfiber_contract::spoken(capability, major)
         )
     };
-    Fake::by_path(vec![
+    let beside = Fake::by_path(vec![
         (
             asked_about(gate),
             about(
@@ -88,7 +88,10 @@ fn saying(at_its_pin: bool, written: &str) -> Arc<Fake> {
         ),
         ("/health", Answer::reply(200, r#"{"key":null}"#)),
         ("/lemonfiber/", Answer::reply(401, "")),
-    ])
+    ]);
+    guards::Serving::beside(beside)
+        .gate(&Arc::new(guards::Gate::default()))
+        .transport()
 }
 
 /// A machine running both guards as the stack's own services, which this build moves
@@ -141,6 +144,7 @@ fn both_moved() -> Vec<Moved> {
             from: None,
             taken: true,
             why: None,
+            unsettled: Vec::new(),
         })
         .collect()
 }

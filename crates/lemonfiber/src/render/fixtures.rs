@@ -210,6 +210,9 @@ pub(super) fn a_watch() -> SupervisionReport {
         forms: vec!["media".to_owned()],
         reason: "the data location went away".to_owned(),
         stopped: true,
+        services: Vec::new(),
+        unstopped: Vec::new(),
+        outside: Vec::new(),
         would: None,
     }
 }
@@ -294,6 +297,7 @@ pub(crate) fn a_lifecycle(action: &str, plan: Plan) -> LifecycleReport {
         passing: None,
         unwatched: None,
         left_over: Vec::new(),
+        still_going: Vec::new(),
         fencing: None,
         unfenced: Vec::new(),
         outside_fence: Vec::new(),
@@ -302,6 +306,7 @@ pub(crate) fn a_lifecycle(action: &str, plan: Plan) -> LifecycleReport {
         rendering: None,
         unrendered: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
         forwarded: None,
         first: lemonfiber_core::model::FirstStart::default(),
     }

@@ -111,7 +111,7 @@ impl State {
 }
 
 /// One thing the operator can do about a problem.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Remedy {
     /// The action, phrased as something to do rather than something to know.
     pub action: String,
@@ -141,6 +141,18 @@ impl Remedy {
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = Some(crate::withheld::withheld_text(&detail.into()));
         self
+    }
+}
+
+impl From<&str> for Remedy {
+    fn from(action: &str) -> Self {
+        Self::new(action)
+    }
+}
+
+impl From<&String> for Remedy {
+    fn from(action: &String) -> Self {
+        Self::new(action.as_str())
     }
 }
 

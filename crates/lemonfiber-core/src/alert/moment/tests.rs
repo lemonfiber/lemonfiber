@@ -1,6 +1,6 @@
 use super::{Alert, Moment};
 use crate::condition::{Condition, Fault};
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 use crate::instant::Instant;
 
 /// What a check reports, with what it costs and something to do about it.
@@ -35,7 +35,7 @@ fn an_alert_carries_what_happened_what_it_means_and_what_to_do() {
         Some((
             "two downloads have not moved".to_owned(),
             "nothing is arriving for them".to_owned(),
-            vec!["look at it".to_owned()],
+            vec![Remedy::new("look at it")],
         ))
     );
 }
