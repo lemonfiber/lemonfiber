@@ -7,20 +7,23 @@
 //! through it. One nobody let in is disconnected at once, which leaves nothing there and
 //! starts the server lemonfiber runs again.
 
+mod letting_in;
+mod moving;
+
 use lemonfiber_contract::capabilities::server::connect;
 
 use super::address::Address;
 use super::proving::{proved, Given, Place, Proved};
 use super::refusing::{self, unusable};
-use crate::app::targets::connected::{recorded, Account, Connected, Server};
+use crate::app::targets::connected::{recorded, Connected, Server};
 use crate::app::targets::{self, MediaServer, Spoken};
-use crate::app::{record, Connecting, Ctx, Owning, SigningIn};
+use crate::app::{record, Connecting, Ctx, Owning};
 use crate::config::paths::CONNECTED;
 use crate::error::{Diagnose, Problem};
 use crate::line::asking::is_sha256;
 use crate::line::Line;
 use crate::model::{ConnectedServer, ConnectionMaking, ConnectionReport, ConnectionStanding};
-use crate::ports::service::{Guessing, LetIn, LetInBy, OwnAccount};
+use crate::ports::service::Guessing;
 use lemonfiber_manifest::container::Own;
 
 /// What the name of lemonfiber's own account there starts with, its mark after it.
@@ -29,13 +32,10 @@ const ACCOUNT: &str = "lemonfiber";
 /// How many characters the mark of this stack holds.
 const MARK: usize = 6;
 
-/// How many names are tried for the account where one is taken.
-const NAMES: usize = 5;
-
 /// What a claim on the stack says it is held for.
 const DOING: &str = "connecting your media server";
 
-/// Read, connect, let in or disconnect the operator's own media server.
+/// Read, connect, move, let in or disconnect the operator's own media server.
 ///
 /// # Errors
 ///
@@ -44,7 +44,8 @@ pub(crate) async fn owning(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport
     match asked {
         Owning::Read => read(ctx),
         Owning::Connect(connecting) => connected(ctx, connecting).await,
-        Owning::LetIn(signing_in) => let_in(ctx, signing_in.as_ref()).await,
+        Owning::Move(moving) => moving::moved(ctx, moving).await,
+        Owning::LetIn(signing_in) => letting_in::let_in(ctx, signing_in.as_ref()).await,
         Owning::Disconnect => disconnected(ctx).await,
     }
 }
@@ -323,19 +324,28 @@ async fn stood(
         .server
         .withhold_upstream(ctx)
         .map_err(|why| connected.unwritten(&why))?;
+    let adapter = reached(ctx, candidate, record).await?;
+    adapter
+        .ask_in()
+        .await
+        .map_err(|failure| candidate.silent(&failure))
+}
+
+/// Start the line as it is recorded, and the filler once it answers for the one server
+/// `record` names, within the time a service starting again is given.
+async fn reached(
+    ctx: &Ctx,
+    candidate: &Candidate,
+    record: &Connected,
+) -> Result<connect::Adapter, Box<Problem>> {
     started(ctx, candidate).await?;
-    let adapter = crate::patience::RESTART
+    crate::patience::RESTART
         .until(
             || answering(ctx, candidate, record),
             |answer| !matches!(answer, Err(Late(_))),
         )
         .await
-        .map_err(|Late(why)| why)?;
-    let adapter = adapter?;
-    adapter
-        .ask_in()
-        .await
-        .map_err(|failure| candidate.silent(&failure))
+        .map_err(|Late(why)| why)?
 }
 
 /// Why the filler does not answer for the server yet.
@@ -402,106 +412,6 @@ async fn left(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Problem>> {
             .map_err(|why| ours.unwritten(&why))?;
     }
     started(ctx, candidate).await
-}
-
-/// Ask whether the server's owner let lemonfiber in, or sign in once as `signing_in` in its
-/// place; once they did, make lemonfiber's own account and connect everything through it.
-async fn let_in(
-    ctx: &Ctx,
-    signing_in: Option<&SigningIn>,
-) -> Result<ConnectionReport, Box<Problem>> {
-    let Some(connected) = recorded(ctx)? else {
-        return Err(Box::new(refusing::none_connected()));
-    };
-    let waiting = standing(&connected);
-    if ctx.dry_run || connected.account.is_some() {
-        return Ok(waiting);
-    }
-    let candidate = Candidate::here(ctx)?;
-    let adapter = candidate.asked(ctx).await?;
-    same(&candidate, &adapter, &connected).await?;
-    let password = minted(ctx, &candidate.server)?;
-    let by = signing_in.map_or(LetInBy::Code {}, |one| LetInBy::SigningIn {
-        name: one.name.clone(),
-        password: one.password.clone(),
-    });
-    let mut came = (LetIn::NameTaken {}, String::new());
-    for nth in 0..NAMES {
-        let account = OwnAccount {
-            name: named(&connected.mark, nth),
-            password: password.clone(),
-        };
-        let let_in = adapter
-            .let_in(&by, &account)
-            .await
-            .map_err(|failure| candidate.silent(&failure))?;
-        came = (let_in, account.name);
-        if came.0 != (LetIn::NameTaken {}) {
-            break;
-        }
-    }
-    let told = |standing| {
-        Ok(ConnectionReport {
-            standing,
-            ..waiting.clone()
-        })
-    };
-    match came {
-        (LetIn::Made { id }, name) => made(ctx, Account { name, id }, &password).await,
-        (LetIn::Waiting {}, _) => told(ConnectionStanding::Waiting),
-        (LetIn::NotTheirs {}, _) => told(ConnectionStanding::NotTheirs),
-        (LetIn::NoAdministrator {}, _) => told(ConnectionStanding::NoAdministrator),
-        (LetIn::NameTaken {}, _) => Err(Box::new(refusing::names_taken(&connected.mark))),
-        (LetIn::Lapsed {}, _) => {
-            let code = adapter
-                .ask_in()
-                .await
-                .map_err(|failure| candidate.silent(&failure))?;
-            Ok(ConnectionReport {
-                standing: ConnectionStanding::Lapsed,
-                code,
-                ..waiting
-            })
-        }
-    }
-}
-
-/// The password lemonfiber's own account there has: the one it recorded before, or one it
-/// mints and records before it is used, so an account made in a run that was cut off is one
-/// it can still sign in to.
-fn minted(ctx: &Ctx, server: &MediaServer) -> Result<String, Box<Problem>> {
-    if let Some(held) = targets::recorded_secret(ctx, &server.setting) {
-        return Ok(held);
-    }
-    let password = crate::secret::generate(ctx.seams.random.as_ref())
-        .ok_or_else(|| Box::new(refusing::no_randomness()))?;
-    targets::record_secret(ctx, &server.setting, &password, DOING)
-        .map_err(|why| Box::new(why.problem()))?;
-    Ok(password)
-}
-
-/// Write down the `account` lemonfiber made there, hand its `password` to the server's
-/// filler, and connect the services beside it.
-async fn made(
-    ctx: &Ctx,
-    account: Account,
-    password: &str,
-) -> Result<ConnectionReport, Box<Problem>> {
-    record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| {
-        if let Some(connected) = kept {
-            connected.account = Some(account.clone());
-        }
-    })?;
-    let candidate = Candidate::here(ctx)?;
-    candidate
-        .server
-        .hand_upstream(ctx, password)
-        .map_err(|why| candidate.unwritten(&why))?;
-    let seeded = Box::pin(crate::seed::run::seeded(ctx, false)).await?;
-    Ok(ConnectionReport {
-        unwired: seeded.outstanding().len(),
-        ..read(ctx)?
-    })
 }
 
 /// Leave a server that has not let lemonfiber in.

@@ -9,7 +9,9 @@ const PASSWORD: &str = "a-typed-password";
 
 fn connecting(command: &Command) -> Option<&Connecting> {
     match command {
-        Command::Wiring(Linking::Own(Owning::Connect(connecting))) => Some(connecting),
+        Command::Wiring(Linking::Own(Owning::Connect(connecting) | Owning::Move(connecting))) => {
+            Some(connecting)
+        }
         _ => None,
     }
 }

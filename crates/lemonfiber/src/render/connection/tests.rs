@@ -110,3 +110,14 @@ fn none_connected_says_how_one_is() {
 
     assert!(said.contains("media-server connect <address>"), "{said}");
 }
+
+#[test]
+fn another_address_is_offered_before_it_is_used() {
+    let said = said(&ConnectionReport {
+        agreement: Some("00ff".to_owned()),
+        ..report(ConnectionStanding::Moving)
+    });
+
+    assert!(said.contains("answers at that address too"), "{said}");
+    assert!(said.contains("--offer 00ff"), "{said}");
+}

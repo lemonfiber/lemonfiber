@@ -24,6 +24,8 @@ pub enum Owning {
     Read,
     /// Prove one, and connect it once the operator agreed.
     Connect(Connecting),
+    /// Prove the connected one at another address, and reach it there once the operator agreed.
+    Move(Connecting),
     /// Ask whether its owner approved the code, or sign in once in its place.
     LetIn(Option<SigningIn>),
     /// Leave one that has not let lemonfiber in yet.

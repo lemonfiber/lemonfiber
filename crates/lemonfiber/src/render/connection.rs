@@ -18,7 +18,9 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
     lines.put(headed(report.standing, server));
     lines.extend(shown(server));
     lines.put(match report.standing {
-        ConnectionStanding::Connected => "What lemonfiber makes there:",
+        ConnectionStanding::Connected | ConnectionStanding::Moving => {
+            "What lemonfiber makes there:"
+        }
         _ => "What lemonfiber will make there:",
     });
     for making in &report.makes {
@@ -40,6 +42,9 @@ fn headed(standing: ConnectionStanding, server: &ConnectedServer) -> String {
         }
         ConnectionStanding::Offered => {
             format!("{name} can be connected. Nothing was changed yet.")
+        }
+        ConnectionStanding::Moving => {
+            format!("{name} answers at that address too. Nothing was changed yet.")
         }
         ConnectionStanding::Waiting => format!("{name} has not let lemonfiber in yet."),
         ConnectionStanding::Lapsed => {

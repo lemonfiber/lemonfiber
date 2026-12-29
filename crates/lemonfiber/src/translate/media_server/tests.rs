@@ -71,3 +71,21 @@ fn either_word_reaches_the_one_it_names() {
         owning(Owning::Read)
     );
 }
+
+#[test]
+fn another_address_is_asked_for_as_a_connection_is() {
+    assert_eq!(
+        asked(Some(MediaServerCommand::Address {
+            address: "http://192.168.1.21:8096".to_owned(),
+            household: None,
+            certificate: Some("0011".to_owned()),
+            offer: None,
+        })),
+        owning(Owning::Move(Connecting {
+            address: "http://192.168.1.21:8096".to_owned(),
+            household: None,
+            certificate: Some("0011".to_owned()),
+            agreement: None,
+        }))
+    );
+}

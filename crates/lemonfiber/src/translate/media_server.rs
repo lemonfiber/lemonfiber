@@ -24,18 +24,34 @@ fn media_server(action: Option<MediaServerCommand>, entered: &dyn Fn(&str) -> St
             household,
             certificate,
             offer,
-        }) => Owning::Connect(Connecting {
+        }) => Owning::Connect(connecting(address, household, certificate, offer)),
+        Some(MediaServerCommand::Address {
             address,
             household,
             certificate,
-            agreement: offer.filter(|name| !name.trim().is_empty()),
-        }),
+            offer,
+        }) => Owning::Move(connecting(address, household, certificate, offer)),
         Some(MediaServerCommand::LetIn { name }) => Owning::LetIn(name.map(|name| SigningIn {
             name,
             password: entered(PASSWORD),
         })),
         Some(MediaServerCommand::Disconnect) => Owning::Disconnect,
     }))
+}
+
+/// The server at `address`, a blank `offer` answering none.
+fn connecting(
+    address: String,
+    household: Option<String>,
+    certificate: Option<String>,
+    offer: Option<String>,
+) -> Connecting {
+    Connecting {
+        address,
+        household,
+        certificate,
+        agreement: offer.filter(|name| !name.trim().is_empty()),
+    }
 }
 
 #[cfg(test)]

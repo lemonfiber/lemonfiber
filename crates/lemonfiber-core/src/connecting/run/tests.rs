@@ -20,18 +20,18 @@ use crate::ports::service::{Answering, Guessing, LetIn};
 use crate::test_support::adapted::{answered, path_of};
 use crate::test_support::media;
 
-const HERE: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20));
-const LAN: &str = "http://192.168.1.20:8096";
-const ID: &str = "4815162342";
+pub(super) const HERE: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20));
+pub(super) const LAN: &str = "http://192.168.1.20:8096";
+pub(super) const ID: &str = "4815162342";
 const THEIR_PASSWORD: &str = "a-password-of-theirs";
 
 /// Where `operation` of `server.connect` is asked.
-fn at(operation: &str) -> &'static str {
+pub(super) fn at(operation: &str) -> &'static str {
     path_of(connect::CAPABILITY, connect::MAJOR, operation)
 }
 
 /// What a server that calls itself `id` says it is, set up where `set_up`.
-fn who(id: &str, set_up: bool) -> Answer {
+pub(super) fn who(id: &str, set_up: bool) -> Answer {
     answered(&Answering {
         id: id.to_owned(),
         name: "Living room".to_owned(),
@@ -42,13 +42,13 @@ fn who(id: &str, set_up: bool) -> Answer {
 }
 
 /// What the server says of itself to anybody.
-fn about() -> String {
+pub(super) fn about() -> String {
     json!({ "id": ID, "version": "10.11.11", "name": "Living room" }).to_string()
 }
 
 /// A transport the server answers over as `who`, letting lemonfiber in as each of `let_in`
 /// in turn.
-fn serving(who: Answer, let_in: &[LetIn]) -> Arc<Fake> {
+pub(super) fn serving(who: Answer, let_in: &[LetIn]) -> Arc<Fake> {
     Fake::by_path_in_turn(vec![
         ("/about", vec![Answer::reply(200, about())]),
         (
@@ -64,7 +64,7 @@ fn serving(who: Answer, let_in: &[LetIn]) -> Arc<Fake> {
 
 /// A machine whose media server may be one the operator runs, holding [`HERE`], answering
 /// over `http` and running programs as `runner` does.
-fn machine(name: &str, http: &Arc<Fake>, runner: &Arc<Recording>) -> Ctx {
+pub(super) fn machine(name: &str, http: &Arc<Fake>, runner: &Arc<Recording>) -> Ctx {
     let scratch = lemonfiber_fixtures::scratch::Scratch::new(&format!("connecting-{name}"));
     let mut ctx = crate::test_support::a_context()
         .over(crate::test_support::embedded())
@@ -117,7 +117,7 @@ fn connecting(agreement: Option<&str>) -> Owning {
 }
 
 /// What `asked` answers, or the code it is refused with.
-async fn told(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport, Code> {
+pub(super) async fn told(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport, Code> {
     owning(ctx, asked).await.map_err(|why| why.code)
 }
 
@@ -130,7 +130,7 @@ async fn offered(ctx: &Ctx) -> (ConnectionReport, String) {
 }
 
 /// Connect the server, agreeing to its offer.
-async fn agreed(ctx: &Ctx) -> Result<ConnectionReport, Code> {
+pub(super) async fn agreed(ctx: &Ctx) -> Result<ConnectionReport, Code> {
     let (_, name) = offered(ctx).await;
     told(ctx, &connecting(Some(&name))).await
 }

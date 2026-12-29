@@ -22,6 +22,8 @@ pub enum ConnectionStanding {
     NoAdministrator,
     /// It is connected.
     Connected,
+    /// It was proved at another address, and is reached there once the operator says yes.
+    Moving,
 }
 
 /// The operator's own media server.

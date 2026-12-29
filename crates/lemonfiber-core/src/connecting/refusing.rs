@@ -180,6 +180,17 @@ pub(crate) fn no_randomness() -> Problem {
     )
 }
 
+/// The refusal of another server than the connected one, called `name`, at `address`.
+pub(crate) fn not_the_connected(name: &str, address: &str) -> Problem {
+    Problem::new(
+        connect::NOT_ONE_SERVER,
+        format!("the server at {address} is another one than {name}"),
+        format!("Only the server that is connected can be given another address. {UNCHANGED}"),
+        Remedy::new("Give an address that opens the connected server, or disconnect it first")
+            .with_detail("lemonfiber media-server disconnect"),
+    )
+}
+
 /// The refusal of the server at `address`, whose own first setup was never done.
 pub(crate) fn not_set_up(address: &str) -> Problem {
     Problem::new(
