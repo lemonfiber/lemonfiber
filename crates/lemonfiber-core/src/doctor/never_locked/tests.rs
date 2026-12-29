@@ -5,6 +5,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::{NeverLockedCheck, CHECK};
 use crate::app::Ctx;
+use crate::config::paths::INVITATIONS;
 use crate::doctor::{Check, Finding, Mend as _, Verdict};
 use crate::ports::service::{LockedOuts, Locks, Member};
 use crate::repair::Attempt;
@@ -232,6 +233,98 @@ async fn what_is_agreed_to_says_whether_a_locked_account_is_let_in_again() {
         assert!(
             effects.iter().any(|effect| effect.contains(says)),
             "{tag}: {effects:?}"
+        );
+    }
+}
+
+/// Write `kept` where the invitations of `ctx`'s machine are kept.
+fn offers(ctx: &Ctx, kept: &str) {
+    let at = ctx.settings.env_file.as_ref();
+    let at = at.map(|env| env.with_file_name(INVITATIONS));
+    assert!(at.is_some_and(|at| std::fs::write(at, kept).is_ok()));
+}
+
+/// An invitation of each of `ids`, made an hour ago and over `hours` from now.
+fn open_for(ctx: &Ctx, ids: &[&str], hours: i64) -> String {
+    let offer =
+        || serde_json::json!({"offered": ctx.hours_ago(1), "lapses": ctx.hours_ago(-hours)});
+    let each = ids.iter().map(|id| ((*id).to_owned(), offer()));
+    serde_json::Value::Object(each.collect()).to_string()
+}
+
+/// An account has no number on purpose while its invitation is open, so it is not named. An
+/// administrator's is, since nobody puts its number back, and so is one whose invitation is over.
+#[tokio::test]
+async fn an_account_whose_invitation_is_open_is_named_only_where_it_administers_the_server() {
+    let mut runs_it = account("2", Some(Locks::Never));
+    runs_it.access.administrator = true;
+    let accounts = [account("1", Some(Locks::Never)), runs_it];
+    for (tag, hours, named) in [
+        ("open", 2, vec!["services.never-locked.2"]),
+        (
+            "over",
+            -1,
+            vec!["services.never-locked.2", "services.never-locked.1"],
+        ),
+    ] {
+        let (ctx, _) = machine(tag, vec![media::answered(&accounts)], media::taken());
+        offers(&ctx, &open_for(&ctx, &["1", "2"], hours));
+
+        let check = check(&ctx);
+        let found = check.run().await;
+
+        let names: Vec<&str> = found.iter().map(|one| one.check.as_str()).collect();
+        assert_eq!(names, named, "{tag}");
+        assert_eq!(check.repairs(&found).len(), named.len(), "{tag}");
+    }
+}
+
+/// Where it cannot be read who has an open invitation, nobody is named and nothing is offered.
+#[tokio::test]
+async fn invitations_that_cannot_be_read_leave_it_not_known() {
+    let accounts = [account("1", Some(Locks::Never))];
+    let (ctx, _) = machine(
+        "offers-unread",
+        vec![media::answered(&accounts)],
+        media::taken(),
+    );
+    offers(&ctx, "not a record");
+    let check = check(&ctx);
+
+    let found = check.run().await;
+
+    assert!(matches!(said(&found).as_slice(), [(check, "unknown", _)] if check == CHECK));
+    assert!(check.repairs(&found).is_empty());
+}
+
+/// An invitation made between the look and the yes stops the repair, and so does a record of
+/// them that cannot be read by then.
+#[tokio::test]
+async fn an_invitation_made_since_the_look_stops_the_repair() {
+    let accounts = [account("1", Some(Locks::Never))];
+    for tag in ["made-since", "unread-since"] {
+        let (ctx, http) = machine(tag, vec![media::answered(&accounts)], media::taken());
+        let check = check(&ctx);
+        let found = check.run().await;
+        let repairs = check.repairs(&found);
+        let [repair] = repairs.as_slice() else {
+            unreachable!("one account is never locked")
+        };
+        let kept = match tag {
+            "made-since" => open_for(&ctx, &["1"], 2),
+            _ => "not a record".to_owned(),
+        };
+        offers(&ctx, &kept);
+
+        let attempt = check.mend(repair).await;
+
+        assert!(
+            matches!(attempt, Attempt::Stopped { .. }),
+            "{tag}: {attempt:?}"
+        );
+        assert!(
+            media::asked(&http.requests(), "lock_after").is_empty(),
+            "{tag}"
         );
     }
 }

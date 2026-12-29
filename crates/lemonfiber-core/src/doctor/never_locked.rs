@@ -1,7 +1,8 @@
 //! Which accounts the media server never locks after wrong passwords, and having it lock them.
 //!
 //! lemonfiber's own account is left out: its password is drawn at random, and a number would let
-//! anybody lock lemonfiber out.
+//! anybody lock lemonfiber out. So is one whose invitation is open, which has no number on
+//! purpose until that is over, but for an administrator's, whose number nobody puts back.
 
 use std::sync::OnceLock;
 
@@ -14,6 +15,8 @@ use crate::error::codes::lockout::{LOCKS_NOBODY, NEVER_LOCKED};
 use crate::error::{Problem, Remedy};
 use crate::household::locked::Asked;
 use crate::household::run::locks_here;
+use crate::instant::Instant;
+use crate::invitation::{self, Offers};
 use crate::origin::Origin;
 use crate::ports::service::{Locks, Member, ASK_FOR_REPAIRS};
 use crate::repair::{Attempt, Repair};
@@ -135,8 +138,15 @@ impl Mend for NeverLockedCheck {
     }
 }
 
-/// The accounts somebody can guess at: every one that is switched on, but lemonfiber's own. The
-/// verdict that stands for all of them where they cannot be asked for.
+/// Whether `account` has no number on purpose at `now`: its invitation on `offers` is open, and
+/// it administers nothing.
+fn invited(account: &Member, offers: &Offers, now: Instant) -> bool {
+    !account.access.administrator && offers.get(&account.id).is_some_and(|one| one.lapses > now)
+}
+
+/// The accounts somebody can guess at: every one that is switched on, but lemonfiber's own and
+/// each whose invitation is open. The verdict that stands for all of them where that cannot be
+/// told.
 async fn accounts(ctx: &Ctx) -> Result<Vec<Member>, Verdict> {
     let Some(server) = members::household(ctx).await else {
         return Err(Verdict::Skipped {
@@ -150,7 +160,22 @@ async fn accounts(ctx: &Ctx) -> Result<Vec<Member>, Verdict> {
                 .with_detail("lemonfiber status"),
         });
     };
-    accounts.retain(|one| !one.access.disabled && !is_lemonfibers_own(&one.name));
+    let offers = invitation::on_record(ctx).map_err(|problem| Verdict::Unverified {
+        reason: format!(
+            "which accounts are never locked is not told, since who has an open invitation is not \
+             known: {}",
+            problem.summary
+        ),
+        remedy: problem
+            .remedies
+            .first()
+            .cloned()
+            .unwrap_or_else(|| Remedy::new("Look at the file it names")),
+    })?;
+    let now = ctx.stamp();
+    accounts.retain(|one| {
+        !one.access.disabled && !is_lemonfibers_own(&one.name) && !invited(one, &offers, now)
+    });
     Ok(accounts)
 }
 
@@ -283,9 +308,17 @@ fn stopped(leaving: impl Into<String>) -> Attempt {
     }
 }
 
-/// Have the media server lock `account`, and read back that it does.
+/// Have the media server lock `account`, and read back that it does. The invitations are read
+/// again first, because one may have been made since the run looked.
 async fn locking(ctx: &Ctx, account: &Member) -> Attempt {
     let name = &account.name;
+    let open = invitation::on_record(ctx).map(|offers| invited(account, &offers, ctx.stamp()));
+    if !matches!(open, Ok(false)) {
+        return stopped(format!(
+            "an invitation of {name} is open now, or that cannot be told, so nothing changed. Run \
+             the doctor again once it is over"
+        ));
+    }
     let Some(server) = members::household(ctx).await else {
         return stopped(format!(
             "the media server could not be asked, so {name}'s account is never locked still"
