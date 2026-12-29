@@ -57,6 +57,8 @@ impl Home {
     ) -> Self {
         let env = recorded_admin(tag);
         let stack = super::household::stack_beside(&env);
+        let addressed = std::fs::write(stack.join("fence.addresses"), "192.168.65.254\n");
+        assert!(addressed.is_ok(), "{addressed:?}");
         let mut routes = first;
         routes.extend(media::household(
             members,
@@ -81,6 +83,7 @@ impl Home {
                     .over(Source::External(stack.leaked()))
                     .settings(Settings {
                         env_file: Some(env.to_path_buf()),
+                        stack_dir: Some(stack.to_path_buf()),
                         household_host: Some("192.168.1.20".to_owned()),
                         ..Settings::default()
                     })
