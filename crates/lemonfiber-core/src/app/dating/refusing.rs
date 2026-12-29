@@ -8,7 +8,7 @@ use crate::error::{Problem, Remedy, State};
 use crate::model::{Going, InTheWay, Moving};
 
 /// What starting a service without its data loses.
-const LOST: &str = "its accounts and what was watched in it are lost.";
+pub(super) const LOST: &str = "its accounts and what was watched in it are lost.";
 
 /// What starting a service without its data leaves alone.
 const KEPT: &str = "The household's own files are not touched, and its old data stays where it \

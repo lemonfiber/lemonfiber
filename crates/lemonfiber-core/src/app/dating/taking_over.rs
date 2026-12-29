@@ -7,6 +7,7 @@
 use lemonfiber_manifest::version::{against, Standing};
 
 use super::finding::{answered, is_one};
+use super::refusing::LOST;
 use crate::app::Ctx;
 use crate::migration::image::{repository, standing_on};
 use crate::model::{CarryingReport, MigrationReport};
@@ -76,12 +77,17 @@ async fn refused(
     let version = answered(ctx, &theirs, placed, data.asked.as_ref())
         .await
         .or_else(|| tagged.clone().filter(|tag| is_one(tag)));
+    let at = directory(&theirs, placed);
+    let afresh = format!(
+        "Starting afresh with lemonfiber's own instead: {LOST} The household's own files are not \
+         touched, and lemonfiber deletes none of the old data"
+    );
     let (verdict, because) = match &version {
         Some(version) if against(version, &data.from) == Standing::Earlier => (
             "too old",
             format!(
-                "its data is of version {version}, and lemonfiber's takes data from {} on; \
-                 leave it running, or update it to {} first",
+                "its data{at} is of version {version}, and lemonfiber's takes data from {} on; \
+                 leave it running, or update it to {} first. {afresh}",
                 data.from, data.from
             ),
         ),
@@ -89,8 +95,9 @@ async fn refused(
         None => (
             "cannot tell",
             format!(
-                "which version wrote its data cannot be told, and lemonfiber's takes data from \
-                 {} on; start it as it is now, so that it can say its version, and look again",
+                "which version wrote its data{at} cannot be told, and lemonfiber's takes data \
+                 from {} on; start it as it is now, so that it can say its version, and look \
+                 again. {afresh}",
                 data.from
             ),
         ),
@@ -104,6 +111,18 @@ async fn refused(
         backup_first: false,
         refused: true,
     })
+}
+
+/// Where one of `theirs` keeps what `placed` keeps in its configuration directory, as the words
+/// after its data; nothing where none mounts a directory there.
+fn directory(theirs: &[Container], placed: &Placed) -> String {
+    let inside = std::path::Path::new(crate::project::entry::configuration(&placed.config_path));
+    theirs
+        .iter()
+        .flat_map(|one| &one.mounts)
+        .find(|mount| mount.destination == inside)
+        .map(|mount| format!(" in {}", mount.source.display()))
+        .unwrap_or_default()
 }
 
 /// Whether `project` stands on `image`, whichever version of it.

@@ -8,7 +8,7 @@ use crate::migration::tests::{container, image};
 use crate::migration::{surveyed, Ours};
 use crate::model::{CarryingReport, MigrationReport};
 use crate::plugin::Installed;
-use crate::ports::docker::{Container, Image, Lifecycle};
+use crate::ports::docker::{Container, Image, Lifecycle, Mounted};
 use crate::test_support::{a_context, a_placed, an_installed};
 
 /// The image of the service that says which data it takes.
@@ -61,7 +61,17 @@ fn one(survey: &MigrationReport) -> Option<&CarryingReport> {
 /// called, with both ways on.
 #[tokio::test]
 async fn a_running_one_says_its_version_and_older_data_is_not_taken_over() {
-    let seen = [container("media", "komga", &[25600])];
+    let mut running = container("media", "komga", &[25600]);
+    running.mounts = vec![Mounted {
+        source: "/srv/comics".into(),
+        destination: asking()
+            .services
+            .iter()
+            .map(|placed| placed.config_path.clone())
+            .collect::<String>()
+            .into(),
+    }];
+    let seen = [running];
     for tag in ["latest", "12.4"] {
         let images = [image(&[&format!("{IMAGE}:{tag}")], &["media"])];
         let survey = found(
@@ -75,9 +85,14 @@ async fn a_running_one_says_its_version_and_older_data_is_not_taken_over() {
         assert!(one.is_some_and(|one| one.refused), "{survey:?}");
         assert_eq!(one.map(|one| one.existing.as_str()), Some("10.11.11"));
         assert!(
-            one.is_some_and(|one| one
-                .because
-                .contains("leave it running, or update it to 12 first")),
+            one.is_some_and(|one| [
+                "its data in /srv/comics is of version 10.11.11",
+                "leave it running, or update it to 12 first",
+                "what was watched in it are lost",
+                "deletes none of the old data",
+            ]
+            .iter()
+            .all(|said| one.because.contains(said))),
             "{survey:?}"
         );
     }

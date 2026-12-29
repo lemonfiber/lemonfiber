@@ -55,7 +55,10 @@ pub async fn adopt(
         return Ok(AdoptReport {
             project: Some(project),
             stance: Stance::Blocked,
-            refusal: Some(refused.join(". ")),
+            refusal: Some(format!(
+                "{}. Nothing was changed, and that setup is left as it is",
+                refused.join(". ")
+            )),
             ..AdoptReport::default()
         });
     }
