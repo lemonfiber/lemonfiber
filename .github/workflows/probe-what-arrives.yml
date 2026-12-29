@@ -1,0 +1,130 @@
+name: probe-what-arrives
+on:
+  push:
+    branches: [probe/what-arrives]
+permissions:
+  contents: read
+concurrency:
+  group: probe-what-arrives
+  cancel-in-progress: true
+jobs:
+  generated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Format
+        run: cargo fmt --all --check
+      - name: What is generated, made again
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          into() { "${@:2}" > /tmp/next && cp /tmp/next "$1"; }
+          into contract/plugin-manifest.schema.json cargo run --quiet --example plugin_schema -p lemonfiber-core
+          into contract/extension-points.json cargo run --quiet --example extension_points -p lemonfiber-core
+          into contract/codes.json cargo run --quiet --example codes -p lemonfiber -- json
+          into reference/error-codes.md cargo run --quiet --example codes -p lemonfiber -- reference
+          cargo run --quiet --example contract -p lemonfiber-api
+          cargo run --quiet --example surface -p lemonfiber-api
+          cargo run --quiet --example reference -p lemonfiber
+          git add -A && git diff --cached --stat && git diff --cached > generated.patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: generated
+          path: generated.patch
+      - name: Clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy --all-targets --workspace --keep-going --locked -- -D warnings
+  coverage:
+    needs: generated
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    # Two minutes to set up and the budgets of the longest path below, a failing gate's
+    # with its three diagnosis steps, so the job's own limit never cuts off a step that
+    # names a miss. Each budget is the longest that step was measured taking, a quarter
+    # again and rounded up: the tests 27.4 minutes, reckoned at the pace of a run cut off
+    # at 26 with 14,287 of its 15,121 done, and each `report`, which re-reads the whole
+    # profile, 5.9.
+    timeout-minutes: 63
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: generated
+      - name: What is generated, as this head generates it
+        run: test ! -s generated.patch || git apply --index generated.patch; rm -f generated.patch
+      # The outermost edge only, where a test cannot follow — the justfile's
+      # `coverage` recipe says what each exclusion is and why. Read from the file the
+      # recipe reads, so the gate and a local run measure the same thing.
+      - name: What the gate does not measure
+        run: echo "SKIPPED=$(cat .config/coverage-skipped)" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      # Its own key: instrumented artifacts are not the ones `check` builds, and a
+      # shared key would have each job evicting the other's work.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: llvm-cov
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        with:
+          tool: cargo-nextest
+      # One instrumented run, read by two steps, so a failing test and a line nothing
+      # reached are told apart rather than both reading as a red gate.
+      #
+      # `--no-fail-fast` because a run stopped at its first failure leaves a profile of
+      # whatever had been reached, and the coverage step would report that partial
+      # profile as missed lines across every crate.
+      - name: Tests
+        timeout-minutes: 35
+        run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: Coverage (100% on applicable code)
+        if: success() || failure()
+        timeout-minutes: 8
+        run: cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info
+      # A gate that says only "below the threshold" sends whoever tripped it looking
+      # for a line the run already knew. `report` re-reads the profile just gathered.
+      #
+      # Two questions. `--show-missing-lines` reads the export's merged segments, while
+      # `--fail-under-lines` counts each instantiation, so a line one instantiation
+      # missed and another took is a miss the line list cannot show; the second
+      # question reads the regions, which do not merge. `just uncovered` asks the same
+      # two from a shell.
+      #
+      # The regions come first: they name every miss the gate counted, and each answer
+      # is its own step, so one that is cut short leaves the other's.
+      - name: The reader names a miss the line list cannot
+        if: failure()
+        timeout-minutes: 1
+        run: python3 scripts/counted_but_not_named.py --self-test
+      - name: The lines behind the count, and which kind each is
+        if: failure()
+        timeout-minutes: 8
+        run: |
+          cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
+          python3 scripts/counted_but_not_named.py < report.json
+      # The profile is gone with the runner, and rebuilding it costs the whole run; the
+      # report is a few megabytes and answers what the steps around it did not ask.
+      - name: Keep the report the gate read
+        if: failure()
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: report.json
+          retention-days: 7
+      - name: Which lines the gate missed
+        if: failure()
+        timeout-minutes: 8
+        run: cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines || true
