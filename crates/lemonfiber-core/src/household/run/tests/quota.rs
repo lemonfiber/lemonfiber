@@ -144,8 +144,7 @@ async fn a_service_that_will_not_stop_the_asking_says_so() {
     );
 }
 
-/// A request service that will not say what somebody may ask for has nothing taken from it,
-/// since there would be nothing to give back.
+/// Nothing is taken from somebody whose permissions the request service does not say.
 #[tokio::test]
 async fn nothing_is_taken_where_what_a_member_may_ask_for_cannot_be_read() {
     for (tag, unread) in [
@@ -177,8 +176,8 @@ async fn nothing_is_taken_where_what_a_member_may_ask_for_cannot_be_read() {
     }
 }
 
-/// Somebody nothing came off, though they could ask a moment before, stays written down with
-/// what they could ask for: it may have come off unheard.
+/// Somebody nothing came off, who could ask a moment before, stays written down with what they
+/// could ask for.
 #[tokio::test]
 async fn somebody_nothing_came_off_stays_written_down() {
     let (context, transport) = no_room_with(
@@ -196,8 +195,7 @@ async fn somebody_nothing_came_off_stays_written_down() {
     assert!(kept.contains(r#""5":32"#), "{kept}");
 }
 
-/// Somebody written down who may ask for something as it would go back is left as they are:
-/// nothing was taken from them, or the operator has decided since.
+/// Somebody written down who may ask for something is left as they are.
 #[tokio::test]
 async fn somebody_who_may_ask_already_is_given_nothing_and_forgotten() {
     let transport = taking(128).transport();
@@ -259,8 +257,7 @@ async fn a_service_that_will_not_give_it_back_keeps_the_record() {
     );
 }
 
-/// Where what somebody may ask for cannot be read, nothing is given back and the record is
-/// kept, so the next reading tries.
+/// Where what somebody may ask for cannot be read, nothing is given back and the record is kept.
 #[tokio::test]
 async fn nothing_is_given_back_where_what_a_member_may_ask_for_cannot_be_read() {
     let transport = Fake {
