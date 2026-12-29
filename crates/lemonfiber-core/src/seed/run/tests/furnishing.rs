@@ -464,68 +464,17 @@ async fn a_media_server_a_choice_took_out_of_its_form_is_given_no_library() {
     );
 }
 
-/// The files the media server's folders were given, by the folder each is in.
-fn put_in(files: &SeedFs) -> Vec<String> {
-    let put = files.wrote();
-    assert!(put.iter().all(|(at, _)| at.ends_with(".lemonfiber")));
-    put.iter()
-        .filter_map(|(at, _)| at.parent()?.file_name()?.to_str().map(str::to_owned))
-        .collect()
-}
-
 #[tokio::test]
-async fn a_folder_that_holds_nothing_is_given_a_file_before_the_media_server_is_asked() {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("furnishing-resting");
+async fn nothing_is_written_in_a_media_folder_the_media_server_is_handed() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("furnishing-writes-nothing");
     let http = answering("[]");
-    let files = Arc::new(SeedFs::keyed(None).empty("media/music", true));
+    let files = Arc::new(SeedFs::keyed(None));
     let ctx = contracted_ctx(&project, SERVICE, true, http.clone()).with_filesystem(files.clone());
     let fillers = stack(&project, &[serving(&["music"]), curating(&["tv"])]);
 
-    let wirings = furnished_beneath(&ctx, &fillers).await;
-
-    assert!(unmade(&wirings).is_empty(), "{wirings:?}");
-    assert_eq!(put_in(&files), ["music"]);
-    assert!(files.wrote().iter().all(|(_, text)| text
-        == "lemonfiber put this file here so that your media server watches this folder while \
-            it is empty.\n"));
-
     let _ = furnished_beneath(&ctx, &fillers).await;
-    assert_eq!(
-        put_in(&files),
-        ["music", "music"],
-        "every seed looks at the folder again"
-    );
-}
 
-#[tokio::test]
-async fn a_folder_that_could_not_be_given_the_file_is_named_and_the_media_server_is_asked() {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("furnishing-restless");
-    let http = answering("[]");
-    let ctx = contracted_ctx(&project, SERVICE, true, http.clone())
-        .with_filesystem(Arc::new(SeedFs::keyed(None).empty("media/music", false)));
-    let fillers = stack(&project, &[serving(&["music"])]);
-
-    let wirings = furnished_beneath(&ctx, &fillers).await;
-
-    let said = unmade(&wirings);
-    assert!(
-        matches!(said.as_slice(), [one] if one.contains("media/music is empty") && one.ends_with("read-only")),
-        "{wirings:?}"
-    );
     assert_eq!(asked(&http).len(), 1, "{:?}", http.requests());
-}
-
-#[tokio::test]
-async fn a_rehearsal_gives_no_folder_a_file() {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("furnishing-rehearsed-resting");
-    let files = Arc::new(SeedFs::keyed(None).empty("media/", true));
-    let mut ctx =
-        contracted_ctx(&project, SERVICE, true, answering("[]")).with_filesystem(files.clone());
-    ctx.dry_run = true;
-    let fillers = stack(&project, &[serving(&["music"])]);
-
-    let _ = furnished_beneath(&ctx, &fillers).await;
-
     assert!(files.wrote().is_empty(), "{:?}", files.wrote());
 }
 

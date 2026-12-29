@@ -6,8 +6,7 @@
 //! folder of the data root it is filed in, and adds a library for each whose folder
 //! exists and that none reads. It never changes one the operator arranged. Each of those
 //! folders is made beneath the data root first, so a media server whose media no curator
-//! files is still given its libraries, and one that holds nothing is given the file that
-//! has it watched meanwhile. A part claimed over `owner.claim` is asked only
+//! files is still given its libraries. A part claimed over `owner.claim` is asked only
 //! once lemonfiber holds it. A media type outside the stack manifest's vocabulary forms
 //! no folder and is reported, never handed over.
 
@@ -169,21 +168,6 @@ async fn made(ctx: &Ctx, data_root: Option<&Path>, asking: &[Asked<'_>]) -> Vec<
                 State::Failed {
                     detail: format!(
                         "the directory {} could not be made: {}",
-                        host.display(),
-                        fault.message
-                    ),
-                },
-            ));
-            continue;
-        }
-        if let Err(fault) = crate::seed::resting::put(ctx, &host, data_root).await {
-            unmade.push(Wiring::settled(
-                format!("the folder for {media_type} watched while it is empty"),
-                State::Failed {
-                    detail: format!(
-                        "{} is empty and could not be given the file that has a media server \
-                         watch it, so what lands in it first may stay unseen until the next \
-                         scheduled scan: {}",
                         host.display(),
                         fault.message
                     ),

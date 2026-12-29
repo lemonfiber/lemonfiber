@@ -2,8 +2,8 @@ use std::ffi::OsStr;
 use std::path::Path;
 
 use super::{
-    bytes, created, lies, made, make, moved, put_in_empty, removed, replaced, staging, steps,
-    unpacked_directory, unpacked_file, Kept, Lies, Refusal,
+    bytes, created, lies, made, make, moved, removed, replaced, staging, steps, unpacked_directory,
+    unpacked_file, Kept, Lies, Refusal,
 };
 use crate::fs::{OWNER_DIRECTORY, OWNER_FILE, SHARED_DIRECTORY, SHARED_FILE};
 use crate::scratch::Scratch;
@@ -78,39 +78,6 @@ fn a_file_created_beneath_is_made_with_the_directories_above_it() {
 
     assert!(file.is_ok(), "{file:?}");
     assert!(at.is_file());
-}
-
-#[test]
-fn a_file_is_put_in_a_directory_only_while_that_holds_nothing() {
-    let dir = Scratch::new("beneath");
-    let within = dir.path();
-    let folder = within.join("media").join("movies");
-    let at = folder.join(".kept");
-    let film = folder.join("film.mkv");
-    let put = || put_in_empty(&at, within, b"a line", SHARED_FILE);
-    assert!(
-        put().is_err_and(|why| matches!(why, Refusal::Said(said) if said.contains("not there")))
-    );
-    assert!(make(&folder, within).is_ok());
-
-    assert_eq!(put(), Ok(true));
-    assert_eq!(bytes(&at, within, 64), Ok(Some(b"a line".to_vec())));
-    assert_eq!(put(), Ok(false), "a file that is there is kept");
-    assert!(replaced(&at, within, b"theirs", Kept::SHARED).is_ok());
-    assert_eq!(put(), Ok(false));
-    assert_eq!(bytes(&at, within, 64), Ok(Some(b"theirs".to_vec())));
-
-    assert!(removed(&at, within).is_ok());
-    assert!(replaced(&film, within, b"film", Kept::SHARED).is_ok());
-    assert_eq!(
-        put(),
-        Ok(false),
-        "a directory that holds anything is left alone"
-    );
-    assert_eq!(bytes(&at, within, 64), Ok(None));
-
-    assert!(removed(&film, within).is_ok());
-    assert_eq!(put(), Ok(true), "one that is empty again is given it again");
 }
 
 #[test]

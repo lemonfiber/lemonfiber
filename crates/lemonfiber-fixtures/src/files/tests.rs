@@ -37,7 +37,6 @@ async fn every_capability_but_reading_answers_as_unused() {
     assert!(files.link(path, path).await.is_err());
     assert!(files.identify(path).await.is_err());
     assert!(files.ownership(path).await.is_none());
-    assert_eq!(files.put_in_empty(path, path, "ignored").await, Ok(false));
 
     // Neither answers anything, and neither may panic: a test that writes through
     // this fake is one whose subject is what it read back, not what it wrote.

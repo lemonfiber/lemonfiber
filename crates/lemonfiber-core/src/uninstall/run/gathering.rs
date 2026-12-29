@@ -43,9 +43,6 @@ pub(super) struct Gathered {
     pub(super) paths: Option<Paths>,
     /// The operator's data location, where this run could say.
     pub(super) root: Option<PathBuf>,
-    /// The files in media folders that have a media server watch them, where this tier
-    /// takes them.
-    pub(super) resting: Vec<PathBuf>,
     /// What the walk beneath the data location found.
     pub(super) walked: Walked,
     /// What lemonfiber's own two directories hold, each by where it is, where this
@@ -100,10 +97,6 @@ pub(super) async fn gather(ctx: &Ctx, tier: Tier) -> Gathered {
         .collect();
     let (walked, volume) = disk(ctx, root.as_deref(), &types, &mut confidence).await;
     let kept = ours(ctx, tier, paths.as_ref(), &mut confidence).await;
-    let resting = match root.as_deref().filter(|_| tier.touches_configuration()) {
-        Some(root) => crate::seed::resting::held(ctx, root).await,
-        None => Vec::new(),
-    };
     let jobs = match jobs::standing(ctx).await {
         Ok(jobs) => jobs,
         Err(why) => {
@@ -123,7 +116,6 @@ pub(super) async fn gather(ctx: &Ctx, tier: Tier) -> Gathered {
         images_answered: engine.images_read,
         paths,
         root,
-        resting,
         walked,
         kept,
         backups: super::removing::backups(ctx),

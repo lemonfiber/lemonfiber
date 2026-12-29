@@ -19,7 +19,6 @@ use std::path::{Path, PathBuf};
 
 use crate::app::engine::Claim;
 use crate::app::hosting::jobs::{self, Job};
-use crate::app::targets::data_root;
 use crate::app::{Ctx, Waiting};
 use crate::autostart::run::halted;
 use crate::backup::run::spared;
@@ -368,9 +367,6 @@ fn said(output: &crate::ports::process::Output) -> String {
 /// stack's, so a tree with anything of the operator's in it is removed directory by
 /// directory or not at all.
 ///
-/// A file in a media folder goes only where it still holds what lemonfiber put in it, looked
-/// at again here, since what is in that folder can have changed since it was listed.
-///
 /// Where the backups are `alone`, lemonfiber's own two directories hold nothing to name as
 /// gone, and are taken without a word: this run's lock has made one of them again.
 async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, alone: bool, went: &mut Went) {
@@ -384,14 +380,6 @@ async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, alone: bool, went:
     {
         let at = Path::new(&item.name);
         if attempted.iter().any(|tree| at.starts_with(tree)) {
-            continue;
-        }
-        if changed(ctx, at).await {
-            went.left.push(Left {
-                name: item.name.clone(),
-                why: "it no longer holds what lemonfiber put in it, so it was left".to_owned(),
-                by_hand: by_hand(ctx.environment, at),
-            });
             continue;
         }
         attempted.push(at.to_path_buf());
@@ -415,16 +403,6 @@ async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, alone: bool, went:
             outcome.map_err(|fault| fault.message),
         );
     }
-}
-
-/// Whether `at` is a file in a media folder that no longer holds what lemonfiber put in it.
-async fn changed(ctx: &Ctx, at: &Path) -> bool {
-    use crate::seed::resting;
-    let root = data_root(ctx).or_else(|| ctx.settings.data_root.clone());
-    let Some(root) = root.filter(|root| resting::named(at) && at.starts_with(root)) else {
-        return false;
-    };
-    !resting::ours(ctx, at, &root).await
 }
 
 /// The backups there are now, where this run knows where it keeps them.

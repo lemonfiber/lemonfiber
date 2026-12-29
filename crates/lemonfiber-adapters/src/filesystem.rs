@@ -97,19 +97,6 @@ impl FileSystem for Disk {
             .unwrap_or(Err(Fault::new("the directory was not made")))
     }
 
-    async fn put_in_empty(
-        &self,
-        path: &Path,
-        within: &Path,
-        contents: &str,
-    ) -> Result<bool, Fault> {
-        let (path, within) = (path.to_path_buf(), within.to_path_buf());
-        let contents = contents.to_owned();
-        tokio::task::spawn_blocking(move || confined::put_in_empty(&path, &within, &contents))
-            .await
-            .unwrap_or(Err(Fault::new("the file was not made")))
-    }
-
     /// One syscall, which is the whole point: `create_new` asks the kernel to create
     /// the file *and* fail if it already exists, so two processes racing here get one
     /// `true` between them. Anything built from a separate look-then-write would have

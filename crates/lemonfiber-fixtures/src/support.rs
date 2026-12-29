@@ -69,12 +69,6 @@ pub struct SeedFs {
     facts: lemonfiber_ports::filesystem::StorageFacts,
     elsewhere: Vec<(&'static str, lemonfiber_ports::filesystem::StorageFacts)>,
     wrote: std::sync::Mutex<Vec<(std::path::PathBuf, String)>>,
-    /// Path fragments of the folders that hold nothing, and whether a file can be put in
-    /// them.
-    empty: Vec<(&'static str, bool)>,
-    /// The texts of each file held at a path of its own, one for each read, the last of them
-    /// over and over.
-    held: Vec<(std::path::PathBuf, std::sync::Mutex<Vec<String>>)>,
 }
 
 impl SeedFs {
@@ -87,8 +81,6 @@ impl SeedFs {
             leading_away: Vec::new(),
             elsewhere: Vec::new(),
             wrote: std::sync::Mutex::new(Vec::new()),
-            empty: Vec::new(),
-            held: Vec::new(),
             facts: lemonfiber_ports::filesystem::StorageFacts {
                 point: std::path::PathBuf::new(),
                 kind: lemonfiber_ports::filesystem::FsKind::Linking("test".to_owned()),
@@ -103,23 +95,6 @@ impl SeedFs {
     #[must_use]
     pub fn with_facts(mut self, facts: lemonfiber_ports::filesystem::StorageFacts) -> Self {
         self.facts = facts;
-        self
-    }
-
-    /// The same, holding nothing in the folder `fragment` names, which a file can be put in
-    /// where `writable` says so.
-    #[must_use]
-    pub fn empty(mut self, fragment: &'static str, writable: bool) -> Self {
-        self.empty.push((fragment, writable));
-        self
-    }
-
-    /// The same, holding `texts` at `path`, one for each read, the last of them over and
-    /// over.
-    #[must_use]
-    pub fn holding(mut self, path: impl Into<std::path::PathBuf>, texts: &[&str]) -> Self {
-        let texts = texts.iter().rev().map(|text| (*text).to_owned()).collect();
-        self.held.push((path.into(), std::sync::Mutex::new(texts)));
         self
     }
 
@@ -204,14 +179,6 @@ impl lemonfiber_ports::filesystem::FileSystem for SeedFs {
     async fn write(&self, path: &std::path::Path, contents: &str) {
         crate::noted(&self.wrote, (path.to_path_buf(), contents.to_owned()));
     }
-    async fn put_in_empty(
-        &self,
-        path: &std::path::Path,
-        _within: &std::path::Path,
-        contents: &str,
-    ) -> Result<bool, lemonfiber_ports::filesystem::Fault> {
-        put(self, path, contents)
-    }
     async fn ownership(
         &self,
         _path: &std::path::Path,
@@ -234,38 +201,8 @@ impl lemonfiber_ports::filesystem::Storage for SeedFs {
 pub use crate::passwords::a_password;
 
 /// What this fixture holds at every path.
-fn keyed(seed: &SeedFs, path: &std::path::Path) -> Option<String> {
-    seed.held
-        .iter()
-        .find(|(at, _)| at == path)
-        .and_then(|(_, texts)| next(texts))
-        .or(seed.servarr.map(str::to_owned))
-}
-
-/// The next of `texts`, which are kept last to first, the last one staying.
-fn next(texts: &std::sync::Mutex<Vec<String>>) -> Option<String> {
-    let mut texts = texts.lock().ok()?;
-    if texts.len() > 1 {
-        return texts.pop();
-    }
-    texts.last().cloned()
-}
-
-/// `contents` put at `path` where its folder is one of those holding nothing.
-fn put(
-    seed: &SeedFs,
-    path: &std::path::Path,
-    contents: &str,
-) -> Result<bool, lemonfiber_ports::filesystem::Fault> {
-    let named = path.to_string_lossy();
-    match seed.empty.iter().find(|(folder, _)| named.contains(folder)) {
-        None => Ok(false),
-        Some((_, false)) => Err(lemonfiber_ports::filesystem::Fault::new("read-only")),
-        Some((_, true)) => {
-            crate::noted(&seed.wrote, (path.to_path_buf(), contents.to_owned()));
-            Ok(true)
-        }
-    }
+fn keyed(seed: &SeedFs, _path: &std::path::Path) -> Option<String> {
+    seed.servarr.map(str::to_owned)
 }
 
 fn resolved(

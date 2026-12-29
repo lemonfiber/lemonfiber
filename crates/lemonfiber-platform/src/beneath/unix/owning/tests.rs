@@ -5,7 +5,7 @@ use rustix::fd::AsFd as _;
 use rustix::fs::{lstat, Stat};
 
 use super::super::super::{created, handed, made, make, replaced, rooted, Kept, Refusal};
-use super::{goes_to, hand, handable, handed_by, handing, heir, own, passed_on, theirs, unopened};
+use super::{goes_to, hand, handable, handed_by, handing, heir, own, passed_on, unopened};
 use crate::scratch::Scratch;
 
 /// A service's user and group.
@@ -66,25 +66,6 @@ fn what_root_makes_in_a_directory_of_somebody_elses_goes_to_them_and_nothing_els
     assert_eq!(goes(&file, (0, 0), &roots), None);
     assert_eq!(goes(&file, (1002, 1002), &theirs), None);
     assert_eq!(goes(&link, (0, 0), &theirs), None);
-}
-
-#[test]
-fn a_file_goes_to_whom_its_directory_belongs_to_unless_it_is_theirs_already() {
-    let (_dir, root, _) = stack();
-    let (service, file) = (
-        root.join("config/service"),
-        root.join("config/service/kept"),
-    );
-    let (uid, gid) = SERVICE;
-    let goes = |whose| {
-        owned_by(&file, whose)
-            .zip(owned_by(&service, SERVICE))
-            .map(|(held, directory)| theirs(&held, &directory))
-    };
-
-    assert_eq!(goes(SERVICE), Some(None));
-    assert_eq!(goes((uid, gid + 1)), Some(Some(SERVICE)));
-    assert_eq!(goes((uid + 1, gid)), Some(Some(SERVICE)));
 }
 
 #[test]
