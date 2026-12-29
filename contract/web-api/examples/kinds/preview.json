@@ -18,7 +18,7 @@
     ],
     "installing": [
       {
-        "offer": "c42c0c20711ae8ccb20f4ac5e731399b-6f4e64b8-90bd3b5a-90bd3b5a-d202ef8d-90bd3b5a",
+        "offer": "fb4337ba32ae3c1da7f6c3614100c96a-6f4e64b8-90bd3b5a-90bd3b5a-d202ef8d-90bd3b5a",
         "plugin": "caddy"
       },
       {
@@ -50,7 +50,7 @@
         "plugin": "seerr"
       }
     ],
-    "offer": "fad642b1",
+    "offer": "9f2f5bb2",
     "profiles": [
       "media",
       "notify",

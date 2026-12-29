@@ -43,6 +43,13 @@
         "type": "string"
       }
     },
+    "unsettled": {
+      "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+      "type": "array",
+      "items": {
+        "$ref": "Unsettled.json"
+      }
+    },
     "unstopped": {
       "description": "Each service a stop of a part the reset could not claim back left running, with why;\nnone where every such part was stopped.",
       "type": "array",

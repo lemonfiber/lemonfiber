@@ -14,6 +14,13 @@
     "removal": {
       "description": "Whether anything was removed on this run.",
       "$ref": "UninstallRemoval.json"
+    },
+    "still_going": {
+      "description": "Each run of a service on its schedule that went on after the services were stopped: it\nends by itself, so it is nothing the removal could not take.",
+      "type": "array",
+      "items": {
+        "$ref": "StillGoing.json"
+      }
     }
   },
   "required": [

@@ -42,6 +42,12 @@
       ],
       "required": true
     },
+    "unsettled": {
+      "type": [
+        "array[ref:Unsettled]"
+      ],
+      "required": false
+    },
     "unstopped": {
       "type": [
         "array[ref:Unstopped]"

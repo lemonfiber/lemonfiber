@@ -51,6 +51,13 @@
     "tunnel": {
       "description": "Whether the tunnel came back with the stack.",
       "$ref": "BootTunnel.json"
+    },
+    "unsettled": {
+      "description": "Each step after the start that did not come through, with why and what to do about it.\nThe start held all the same. Absent where every such step came through and where the\nstart owed none.",
+      "type": "array",
+      "items": {
+        "$ref": "Unsettled.json"
+      }
     }
   },
   "required": [

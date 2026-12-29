@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::Forwarded;
+use super::{Forwarded, Unsettled};
 
 /// When this machine last started, what the run after it came to, and how long the
 /// stack has failed to come back.
@@ -46,6 +46,11 @@ pub struct BootVerification {
     /// The forwarded port before the start and after it, where the stack forwards one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub port: Option<Forwarded>,
+    /// Each step after the start that did not come through, with why and what to do about it.
+    /// The start held all the same. Absent where every such step came through and where the
+    /// start owed none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsettled: Vec<Unsettled>,
     /// The sentence the run raised, where it raised one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub said: Option<String>,

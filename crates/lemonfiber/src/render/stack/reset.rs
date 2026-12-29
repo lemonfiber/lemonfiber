@@ -14,6 +14,7 @@ pub(in crate::render) fn reset(report: &ResetReport) -> Lines {
     }
     lines.extend(super::super::first::left_running(&report.unstopped));
     lines.extend(super::super::moving::guards(&report.guards));
+    lines.extend(super::super::left_over::unsettled(&report.unsettled));
     lines
 }
 

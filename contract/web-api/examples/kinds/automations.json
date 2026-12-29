@@ -1,7 +1,17 @@
 {
   "api_version": 1,
   "data": {
-    "automations": []
+    "automations": [
+      {
+        "kind": "metrics",
+        "name": "lemonfiber",
+        "proof": {
+          "against": "the metrics store and the dashboards generated from the stack",
+          "state": "unproven",
+          "why": "its proof has not run"
+        }
+      }
+    ]
   },
   "kind": "automations"
 }

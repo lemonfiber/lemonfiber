@@ -29,19 +29,48 @@ const NOT_ALL_OURS: &str =
     "there are files beneath it the stack did not put there, so it is never removed as \
      one tree";
 
-/// Every line this tier reaches, in the order they are worth reading.
+/// The reason a job that starts something stays where the settings stay.
+const QUIET: &str =
+    "it stays, and starts nothing until you start the stack again with lemonfiber up";
+
+/// Every line this tier reaches, in the order they are worth reading, the jobs last.
 pub(super) fn items(
     tier: Tier,
     project: &str,
     gathered: &Gathered,
     foreign: &[Foreign],
 ) -> Vec<Item> {
-    match tier {
+    let mut lines = match tier {
         Tier::Stop => stopping(gathered),
         Tier::Services => services(project, gathered),
         Tier::Configuration => configuration(gathered),
         Tier::Media => media(gathered, foreign),
-    }
+    };
+    lines.extend(jobs(tier, gathered));
+    lines
+}
+
+/// The jobs: every one where the settings they read go, and otherwise each of this
+/// installation's that starts the stack or a service of it.
+fn jobs(tier: Tier, gathered: &Gathered) -> Vec<Item> {
+    let goes = tier.touches_configuration();
+    gathered
+        .jobs
+        .iter()
+        .filter(|job| goes || (job.ours() && job.starts()))
+        .map(|job| Item {
+            name: job.name.clone(),
+            sort: Sort::Job,
+            what: format!("a job this machine keeps running: it {}", job.what),
+            bytes: None,
+            kept: if goes {
+                job.elsewhere.clone()
+            } else {
+                Some(QUIET.to_owned())
+            },
+            secret: false,
+        })
+        .collect()
 }
 
 /// A container, going or kept.
