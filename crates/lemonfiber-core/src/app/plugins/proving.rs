@@ -98,7 +98,7 @@ pub(crate) async fn started(
         ctx,
         (installed, &addressed, stack),
         (&start, &services),
-        displaced,
+        (displaced, crate::app::engine::Chooser::Proving),
     )
     .await
     {

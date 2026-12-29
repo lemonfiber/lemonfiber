@@ -271,16 +271,16 @@ fn left_by(
         if !is_unanswered && !matches!(one.state, Wired::Failed { .. }) {
             continue;
         }
-        let named: BTreeSet<&String> = names
+        let meant: BTreeSet<&String> = names
             .iter()
             .filter(|(_, name)| is_named(&one.connection, name))
             .map(|(id, _)| id)
             .collect();
         let all_run = names.keys().all(|id| up.contains(id));
-        if named.is_empty() && (!is_unanswered || all_run) {
+        if meant.is_empty() && (!is_unanswered || all_run) {
             left.extend(up.iter().cloned());
-        } else if !is_unanswered || named.iter().all(|id| up.contains(*id)) {
-            left.extend(named.into_iter().cloned());
+        } else if !is_unanswered || meant.iter().all(|id| up.contains(*id)) {
+            left.extend(meant.into_iter().cloned());
         }
     }
     left
@@ -345,7 +345,7 @@ async fn running(ctx: &Ctx) -> Option<BTreeSet<String>> {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
     let services = survey_beside(
         &manifest,
-        &crate::app::plugins::profiled(ctx),
+        &crate::app::plugins::read_beside(ctx, &manifest),
         &manifest.profile_ids::<Vec<String>>(),
         &containers,
         &crate::docker::Halted::default(),

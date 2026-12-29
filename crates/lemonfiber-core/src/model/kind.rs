@@ -116,6 +116,8 @@ kinds! {
     HISTORY = "history",
     /// What the household asked for, member by member.
     HOUSEHOLD = "household",
+    /// Who a restore brought back, and what was chosen for them.
+    HOUSEHOLD_CHOICE = "household-choice",
     /// What one member can watch, as the media server answers it for them.
     HELD = "held",
     /// What the media server is playing now, for everybody or for one member.

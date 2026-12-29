@@ -149,7 +149,7 @@ pub(super) async fn withdrawn(
     .await;
     let kept = removed.map_err(|why| match why {
         Unkept::Somebody(why) => unremoved(why),
-        Unkept::Accounts(stuck) => unremoved(said_of(&stuck)),
+        Unkept::Accounts(left) => unremoved(said_of(&left)),
         Unkept::Unlocked(why) => why,
     })?;
     out.said.extend(kept.said);

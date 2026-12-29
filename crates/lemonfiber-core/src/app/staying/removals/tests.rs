@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{begun, leaving, noted};
+use super::{begun, leaving, noted, stays};
 use crate::app::fixtures::{keeping_apart, FakeArchive};
 use crate::app::Ctx;
 use crate::instant::Instant;
@@ -19,7 +19,7 @@ fn since(ctx: &Ctx, copied: Instant) -> Vec<String> {
 }
 
 #[test]
-fn whoever_is_taken_out_is_noted_from_that_very_moment() {
+fn whoever_is_taken_out_is_noted_until_they_stay_after_all() {
     let ctx = machine();
     let now = ctx.stamp();
     let later = Instant::from_seconds(now.seconds() + 1);
@@ -33,6 +33,8 @@ fn whoever_is_taken_out_is_noted_from_that_very_moment() {
 
     assert_eq!(since(&ctx, now), ["Bea"], "that very moment counts");
     assert!(since(&ctx, later).is_empty());
+    stays(&ctx, "b");
+    assert!(since(&ctx, now).is_empty());
 }
 
 #[test]

@@ -212,6 +212,7 @@ fn a_whole_snapshot_serialises_with_each_panel_filled_or_marked() {
             filtering: None,
             policy: None,
             allows: None,
+            restored: None,
         }),
     };
 

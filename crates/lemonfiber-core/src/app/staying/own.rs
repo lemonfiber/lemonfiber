@@ -14,7 +14,7 @@
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 
-use crate::app::targets::{hosted, identity, MediaServer};
+use crate::app::targets::{hosted, identity, record_secret, MediaServer};
 use crate::app::Ctx;
 use crate::config::store::{withheld_text, REDACTED};
 use crate::config::MEDIA_SERVER_ADMIN_USER;
@@ -122,8 +122,19 @@ pub(crate) fn held_or_made(ctx: &Ctx, server: &MediaServer) -> Result<String, St
         return Ok(held);
     }
     let made = generate(ctx.seams.random.as_ref()).ok_or(NO_RANDOMNESS_FOR_PASSWORD)?;
-    server.record_password(ctx, &made)?;
+    kept(ctx, server, &made)?;
     Ok(made)
+}
+
+/// Keep `password` as the one in force for `server`'s own account, its adapter handed it.
+///
+/// # Errors
+///
+/// Why it could not be kept.
+fn kept(ctx: &Ctx, server: &MediaServer, password: &str) -> Result<(), String> {
+    record_secret(ctx, &server.setting, password, crate::seed::OPERATION)
+        .map_err(|failure| failure.to_string())?;
+    server.hand_upstream(ctx, password)
 }
 
 /// Ask `server`, signed in to without a password, to give its own account `password`.

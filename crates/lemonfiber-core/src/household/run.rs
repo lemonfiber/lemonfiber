@@ -466,6 +466,7 @@ fn assemble(
         noted,
         available: true,
         filtering,
+        restored: None,
     }
 }
 
@@ -487,6 +488,7 @@ fn unavailable(reason: Obstacle) -> HouseholdReport {
         // this answer knows, and a caution beside an empty list is a claim about a
         // household nobody saw.
         filtering: None,
+        restored: None,
     }
 }
 

@@ -427,8 +427,13 @@ async fn lemonfibers_own_account_is_given_the_password_held_for_it() {
         let server = manifest
             .ok()
             .and_then(|manifest| crate::app::targets::hosted(&ctx, &manifest));
-        let recorded = held
-            .map(|held| server.is_some_and(|server| server.record_password(&ctx, held).is_ok()));
+        let recorded = held.map(|held| {
+            server.is_some_and(|server| {
+                let of = crate::seed::OPERATION;
+                crate::app::targets::record_secret(&ctx, &server.setting, held, of).is_ok()
+                    && server.hand_upstream(&ctx, held).is_ok()
+            })
+        });
         assert_ne!(recorded, Some(false));
         let mut own = media::member("own", "admin", true);
         own.access.administrator = true;

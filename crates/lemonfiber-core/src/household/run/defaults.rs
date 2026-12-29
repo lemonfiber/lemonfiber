@@ -68,6 +68,7 @@ pub(crate) async fn as_the_defaults(ctx: &Ctx) -> Result<HouseholdReport, Box<Pr
         findings,
         noted: Vec::new(),
         filtering: None,
+        restored: None,
     })
 }
 

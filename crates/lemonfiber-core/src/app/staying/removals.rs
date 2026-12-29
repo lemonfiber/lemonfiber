@@ -72,6 +72,11 @@ pub(crate) fn leaving(ctx: &Ctx, member: &Member) -> Option<String> {
     })
 }
 
+/// Note that the member known as `id` was not taken out after all.
+pub(crate) fn stays(ctx: &Ctx, id: &str) {
+    let _ = changed(ctx, |held| held.who.retain(|one| one.id != id));
+}
+
 /// Write `change` into the note, begun now where there was none. Nothing is written on a run
 /// that keeps no archives, or that only rehearses.
 fn changed(ctx: &Ctx, change: impl Fn(&mut Removals)) -> Result<(), Box<Problem>> {
