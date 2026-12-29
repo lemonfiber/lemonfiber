@@ -222,7 +222,14 @@ async fn each_unseasoned_series_is_offered_a_refresh_of_its_own_that_cannot_be_u
         )
     );
     assert!(!first.reversible);
-    assert_eq!(first.effects.len(), 1);
+    let costs = "The media server may write a small file next to your videos (season.nfo) \
+                 again. A season title you changed by hand in that file is lost.";
+    assert!(
+        repairs
+            .iter()
+            .all(|repair| repair.effects.iter().any(|effect| effect == costs)),
+        "{repairs:?}"
+    );
     assert_eq!(check.writes_to(&first), vec![SERVICE.to_owned()]);
 }
 
