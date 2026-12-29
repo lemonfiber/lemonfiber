@@ -375,10 +375,7 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
             RESTART
         },
         scale: unit.schedule.map(|_| NOT_KEPT),
-        user: (unit.user == UserMode::Uid).then(|| {
-            let (uid, gid) = ids(unit, values);
-            format!("{uid}:{gid}")
-        }),
+        user: run_as(unit, values),
         hostname: unit.hostname.filter(|_| !sharing).map(literal),
         extra_hosts: if unit.reaches_host && !sharing {
             host_named()
@@ -435,6 +432,14 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
         read_only: confined,
         mem_limit: unit.mem_limit_mib.map(|mib| format!("{mib}m")),
     }
+}
+
+/// The user and group a service is started as, where it is started as any but its image's own.
+fn run_as(unit: &Unit<'_>, values: &Values<'_>) -> Option<String> {
+    (unit.user == UserMode::Uid).then(|| {
+        let (uid, gid) = ids(unit, values);
+        format!("{uid}:{gid}")
+    })
 }
 
 /// The kernel capabilities `shape` adds to the ones every service that is not confined

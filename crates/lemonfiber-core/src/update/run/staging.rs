@@ -140,6 +140,7 @@ pub(super) async fn apply(
         moves: Vec::new(),
         moved: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
         pulled_into: Some(pulled_into),
         first,
     })
@@ -278,6 +279,7 @@ async fn moved(
     taking: &[Step],
 ) -> Result<Ran, Box<Problem>> {
     fetched(ctx, taking).await;
+    let _rested = crate::app::scheduled::rested(ctx, claim, OPERATION, None).await?;
     let before = engine::Containers::read(ctx).await;
     let interrupts = stopping::every(&before);
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;
@@ -474,7 +476,7 @@ async fn answering(ctx: &Ctx, manifest: &Manifest, service: &str) -> (Ending, Op
         .map(|one| one.profile.clone())
         .collect();
     let deadline = ctx.seams.clock.now() + ctx.patience;
-    let beside = crate::app::plugins::profiled(ctx);
+    let beside = crate::app::plugins::read_beside(ctx, manifest);
     loop {
         let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
             return (

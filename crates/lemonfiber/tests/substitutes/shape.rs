@@ -5,8 +5,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::{
-    bundled_at, downloading, fills, live, pinned_in, read, read_with, root, strings, Pinned, ARM,
-    ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, SOURCES, TREE, WORKFLOW,
+    bundled_at, downloading, fills, live, pinned_in, read, read_with, root, strings, Pinned,
+    APPLIED, ARM, ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, SOURCES,
+    TREE, WORKFLOW,
 };
 
 /// Whether `revision` is a full commit, written as git writes it.
@@ -322,4 +323,16 @@ fn the_workflow_runs_one_job_for_every_arm_and_no_other() {
     run.sort_unstable();
     arms.sort_unstable();
     assert_eq!(run, arms);
+}
+
+#[test]
+fn every_exporter_the_bundle_declares_is_scraped_by_an_arm() {
+    let declared = live::metered::in_the_bundle();
+    assert!(!declared.is_empty(), "the bundle declares no exporter");
+    let scraped: BTreeSet<String> = APPLIED
+        .iter()
+        .flat_map(|(_, part)| part.metered())
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(scraped, declared);
 }

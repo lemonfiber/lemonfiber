@@ -259,6 +259,7 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     // goes looking for a service that was never going to start.
     lines.extend(left_out(&report.plan));
     lines.extend(super::left_over::left_over(report));
+    lines.extend(super::left_over::still_going(&report.still_going));
     for unfenced in report.unfenced.iter().chain(&report.unegressed) {
         lines.put(format!("left out: {unfenced}"));
     }
@@ -302,6 +303,7 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     }
 
     lines.extend(clashes(&report.port_conflicts));
+    lines.extend(super::left_over::unsettled(&report.unsettled));
     lines
 }
 

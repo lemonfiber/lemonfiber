@@ -428,7 +428,7 @@ pub(super) async fn observe(
         .await
         .map_err(|err| err.problem().summary)?;
     let halted = crate::app::engine::halted::load(ctx);
-    let beside = crate::app::plugins::profiled(ctx);
+    let beside = crate::app::plugins::read_beside(ctx, manifest);
     let surveyed = survey_beside(
         manifest,
         &beside,
@@ -439,6 +439,6 @@ pub(super) async fn observe(
     );
     Ok((
         crate::app::project::awaiting::marked(ctx, surveyed).await,
-        crate::docker::undeclared_beside(manifest, &beside, &containers, &halted),
+        crate::docker::undeclared_beside(manifest, &beside.services, &containers, &halted),
     ))
 }

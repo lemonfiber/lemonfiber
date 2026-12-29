@@ -30,9 +30,13 @@ pub const SIGNATURE: &str =
 
 /// The public half of the key catalogue releases are signed with, as PEM.
 ///
-/// Empty in a build made before the key was published. Such a build verifies nothing,
-/// so every install by name from it is refused as unverifiable rather than accepted.
-const KEY: &str = "";
+/// A build that cannot read a key here verifies nothing, so every install by name from
+/// it is refused as unverifiable rather than accepted.
+const KEY: &str = "-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEvuA3lKle1S/vZGDYCMt7FHJq8xTr
+HtRLnznLMu22fLTmoUahUJHPIQnyGUyn/4G2OE0x/RNpyK95WA+bzedCPQ==
+-----END PUBLIC KEY-----
+";
 
 /// What the key is called where an install records what signed it.
 const KEY_NAMED: &str = "the lemonfiber-plugins catalogue key";

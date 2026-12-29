@@ -10,6 +10,7 @@ mod coming;
 mod converging;
 mod copying;
 mod fencing;
+mod giving;
 mod handing;
 mod host;
 mod lasting;
@@ -28,6 +29,7 @@ mod rendering;
 mod retiring;
 mod secrets;
 mod sourcing;
+mod stranding;
 mod sweeping;
 
 use std::collections::BTreeSet;
@@ -59,6 +61,7 @@ pub(crate) use copying::{pending as copies, Copies};
 pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
+pub(crate) use giving::{given, operated};
 pub(crate) use host::{asked as host_asked, listening as listener_readied, Asked};
 pub(crate) use lasting::{
     alone as guards_alone, answered as lifts_answered, here as guards_here, stood as guards_stood,
@@ -74,6 +77,7 @@ pub(crate) use profiled::last as last_profiles;
 pub(crate) use rendering::unrendered;
 pub(crate) use retiring::{retired, still_there};
 pub(crate) use secrets::written as secrets_written;
+pub(crate) use stranding::{changing, giving_back, locked_out, stranded, Stranded};
 pub(crate) use sweeping::{strays, swept, unwritten_taken_down, Sweep};
 
 /// The operation what the project's own upkeep changes is journalled under.

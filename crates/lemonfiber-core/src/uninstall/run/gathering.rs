@@ -12,6 +12,7 @@
 use std::path::PathBuf;
 
 use crate::app::engine::in_flight;
+use crate::app::hosting::jobs::{self, Job};
 use crate::app::targets::{data_root, layout};
 use crate::app::Ctx;
 use crate::config::paths::Paths;
@@ -58,6 +59,8 @@ pub(super) struct Gathered {
     pub(super) found: Vec<bool>,
     /// What could not be read, and why.
     pub(super) confidence: Confidence,
+    /// Every job of lemonfiber's this machine holds, another installation's among them.
+    pub(super) jobs: Vec<Job>,
 }
 
 /// The Compose project name this stack runs under, and the network it creates.
@@ -94,6 +97,16 @@ pub(super) async fn gather(ctx: &Ctx, tier: Tier) -> Gathered {
         .collect();
     let (walked, volume) = disk(ctx, root.as_deref(), &types, &mut confidence).await;
     let kept = ours(ctx, tier, paths.as_ref(), &mut confidence).await;
+    let jobs = match jobs::standing(ctx).await {
+        Ok(jobs) => jobs,
+        Err(why) => {
+            confidence = confidence.short(format!(
+                "the jobs this machine keeps running for lemonfiber could not be read, so none \
+                 is listed: {why}"
+            ));
+            Vec::new()
+        }
+    };
 
     Gathered {
         services,
@@ -121,6 +134,7 @@ pub(super) async fn gather(ctx: &Ctx, tier: Tier) -> Gathered {
             })
             .collect(),
         found: beside(ctx).await,
+        jobs,
         confidence,
     }
 }

@@ -92,10 +92,10 @@ pub(super) async fn surfaced(ctx: &Ctx, asked: Surfacing) -> Result<Outcome, Box
         Surfacing::Fetch(asked) => Answer::Octets(super::fetching::fetched(ctx, asked).await?),
         Surfacing::Export(asked) => Answer::Exported(super::exporting::exported(ctx, asked).await?),
         Surfacing::Gather { now } => Answer::Dashboard(Box::new(
-            dashboarding::gathered(ctx, now, Owes::Alerts).await,
+            Box::pin(dashboarding::gathered(ctx, now, Owes::Alerts)).await,
         )),
         Surfacing::Glance { now } => Answer::Dashboard(Box::new(
-            dashboarding::gathered(ctx, now, Owes::Nothing).await,
+            Box::pin(dashboarding::gathered(ctx, now, Owes::Nothing)).await,
         )),
         Surfacing::Standing => Answer::Standing(standing::standing(ctx)),
         Surfacing::Told(telling) => {

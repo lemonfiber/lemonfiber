@@ -6,6 +6,7 @@
 //! choices and what [`Reading`] answers. Nothing here touches the disk or the engine.
 
 mod answering;
+pub(crate) mod belonging;
 pub(crate) mod document;
 mod egressing;
 pub mod entry;

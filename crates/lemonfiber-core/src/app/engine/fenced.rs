@@ -3,6 +3,8 @@
 
 use crate::error::codes::stack::SERVICE_UNFENCED;
 use crate::error::{Problem, Remedy};
+use crate::fence::asking::UNMAPPED;
+use crate::fence::Unfenced;
 use crate::project::Project;
 use crate::stack::compose::Action;
 
@@ -34,24 +36,27 @@ pub(crate) fn held_back(action: &Action, project: &Project) -> Result<Vec<String
 
 /// The refusal of a start or a restart naming `service`, held back because no fence can be
 /// written for it.
-pub(super) fn refused(service: &str, why: crate::fence::Unfenced) -> Box<Problem> {
-    Box::new(
-        Problem::new(
-            SERVICE_UNFENCED,
-            format!(
-                "{service} runs only in a closed network, and it could not be held to one, so it \
-                 was not started"
-            ),
-            "Its network is one a fence lemonfiber writes beside it closes to the host's own \
-             addresses and every private address its rules do not pass, or one its guard closes \
-             to everything but the tunnel; its program is held back until that has happened.",
-            Remedy::new(
-                "Check the container engine is running and can fetch the fence's image and the \
-                 service's own, then start again",
-            ),
-        )
-        .with_detail(why.why(service)),
+pub(super) fn refused(service: &str, why: Unfenced) -> Box<Problem> {
+    let refused = Problem::new(
+        SERVICE_UNFENCED,
+        format!(
+            "{service} runs only in a closed network, and it could not be held to one, so it \
+             was not started"
+        ),
+        "Its network is one a fence lemonfiber writes beside it closes to the host's own \
+         addresses and every private address its rules do not pass, or one its guard closes \
+         to everything but the tunnel; its program is held back until that has happened.",
+        Remedy::new(
+            "Check the container engine is running and can fetch the fence's image and the \
+             service's own, then start again",
+        ),
     )
+    .with_detail(why.why(service));
+    Box::new(if why == Unfenced::Unaddressed {
+        refused.or_try(Remedy::new(UNMAPPED))
+    } else {
+        refused
+    })
 }
 
 #[cfg(test)]

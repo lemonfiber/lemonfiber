@@ -45,6 +45,14 @@ impl Confined for Naming {
     fn removed(&self, _: &Path, _: &Path) -> Result<(), Fault> {
         Err(Fault::new("removed"))
     }
+
+    fn rooted(&self, _: &Path, _: &Path) -> bool {
+        true
+    }
+
+    fn handed(&self, _: &Path, _: &Path, _: (u32, u32)) -> Result<(), Fault> {
+        Err(Fault::new("handed"))
+    }
 }
 
 /// A disk over [`Naming`] on which `/stack/held` is another user's.
@@ -77,6 +85,7 @@ fn every_other_call_is_the_disk_beneath() {
 
     assert!(matches!(disk.read(path, within), Beneath::Read(read) if read == "read"));
     assert_eq!(disk.lies(path, within), Lying::Escaped);
+    assert!(disk.rooted(path, within));
     let answers = [
         said(disk.overwrite(path, within, b"")),
         said(disk.written(path, within, b"", Readable::Shared)),
@@ -85,6 +94,7 @@ fn every_other_call_is_the_disk_beneath() {
         said(disk.replaced(path, within, b"", Readable::Shared)),
         said(disk.bytes(path, within)),
         said(disk.removed(path, within)),
+        said(disk.handed(path, within, (1000, 1000))),
     ];
     assert_eq!(
         answers,
@@ -95,7 +105,8 @@ fn every_other_call_is_the_disk_beneath() {
             "made",
             "replaced",
             "bytes",
-            "removed"
+            "removed",
+            "handed"
         ]
         .map(|call| Some(call.to_owned()))
     );

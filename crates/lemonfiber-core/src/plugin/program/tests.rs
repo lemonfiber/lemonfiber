@@ -552,3 +552,34 @@ async fn a_run_whose_certificate_cannot_be_written_is_unproven_and_never_run() {
     );
     assert!(program.asked().is_empty());
 }
+
+/// A certificate that cannot be laid into the throwaway copy leaves the run unproven, and
+/// nothing is run.
+#[tokio::test]
+async fn a_run_whose_certificate_cannot_be_laid_is_unproven_and_not_made() {
+    let program = Proving::exiting(0, "v8.7.3");
+    let Some(mut placed) = placed(RUNNING) else {
+        return;
+    };
+    placed.fields.certificate = Some(lemonfiber_manifest::container::Certificate {
+        key: "tls/key.pem".to_owned(),
+        certificate: "tls/key.pem/chain.pem".to_owned(),
+        names: vec!["service".to_owned()],
+    });
+
+    let came = performed(
+        program.as_ref(),
+        &placed,
+        Asking {
+            run: &run_of(&["-v"], None),
+            operator: &operator(),
+            starting: None,
+            confined: &lemonfiber_adapters::Disk,
+        },
+        &lemonfiber_fixtures::ports::Chance::cycling(),
+    )
+    .await;
+
+    assert!(matches!(came, Came::Unproven(_)));
+    assert!(program.asked().is_empty());
+}

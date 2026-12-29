@@ -66,6 +66,12 @@ impl Operator {
         Self { zone, ids }
     }
 
+    /// The operator's uid and gid as numbers, each the fallback user's where it is none.
+    fn pair(&self) -> (u32, u32) {
+        let id = |text: &str| text.parse().unwrap_or(OPERATOR_FALLBACK);
+        (id(&self.ids.0), id(&self.ids.1))
+    }
+
     /// What the entry writes where nothing is set, which every recording is made with so
     /// that one machine's settings never reach a recording another reproduces.
     pub(crate) fn recording() -> Self {
@@ -251,7 +257,9 @@ pub(crate) async fn performed_from(
         Ok(copy) => copy,
         Err(why) => return Came::Unproven(why),
     };
-    if let Err(why) = laid(placed.fields.certificate.clone(), &copy, confined) {
+    let lent = laid(placed.fields.certificate.clone(), &copy, confined)
+        .and_then(|_| super::adapting::lent_whole(copy.path(), copy.owner(), operator.pair()));
+    if let Err(why) = lent {
         return Came::Unproven(why);
     }
     let asked = settled(placed, image, run, operator, Some(copy.path()));
