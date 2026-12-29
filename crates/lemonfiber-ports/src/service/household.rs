@@ -538,6 +538,10 @@ pub struct Member {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[schemars(transform = crate::service::since::<3>)]
     pub tells_password: bool,
+    /// When somebody last signed in to it, where the media server says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<3>)]
+    pub last_signed_in: Option<Instant>,
     /// What they may watch.
     pub access: Access,
     /// When the server last saw them.
