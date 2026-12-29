@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{is_core_name, Violation};
-use crate::{Manifest, Wiring};
+use crate::{Manifest, Wiring, ITSELF};
 
 /// Every link between two services, and the rule that holds the two halves together.
 pub(super) fn check(manifest: &Manifest, found: &mut Vec<Violation>) {
@@ -41,7 +41,8 @@ pub(super) fn check(manifest: &Manifest, found: &mut Vec<Violation>) {
     }
 }
 
-/// Every end a link names is a service this stack declares, and is not its own end.
+/// Every end a link names is a service this stack declares, and is not its own end; what a
+/// choice of filler is made for may be lemonfiber itself.
 fn ends(wiring: &Wiring, declared: &BTreeSet<&str>) -> Vec<String> {
     let unknown = |field: &str, named: &str| {
         (!declared.contains(named))
@@ -52,6 +53,7 @@ fn ends(wiring: &Wiring, declared: &BTreeSet<&str>) -> Vec<String> {
             .then(|| format!("{field} names the service it runs from; nothing wires to itself"))
     };
     unknown("by", &wiring.by)
+        .filter(|_| wiring.by != ITSELF || wiring.filled_by.is_none())
         .into_iter()
         .chain(
             wiring
