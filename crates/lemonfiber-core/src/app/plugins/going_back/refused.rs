@@ -19,6 +19,25 @@ pub(in crate::app::plugins) fn cannot(
     ))
 }
 
+/// The last update of `plugin` cannot be undone, since `name` was replaced after it and only
+/// the data that would go back holds the older one: not before that replacement is, where it
+/// is `returnable`, and not any more otherwise.
+pub(super) fn replaced_since(plugin: &str, name: &str, returnable: bool) -> Box<Problem> {
+    let why = format!(
+        "{name} was replaced after the update, and only the data that would go back holds the \
+         older one, so nothing could sign in with the one held now"
+    );
+    if returnable {
+        let first = "Undo that replacement first, then undo the update";
+        return cannot(plugin, &why, first);
+    }
+    let why = format!(
+        "{why}. That replacement cannot be undone any more: it was replaced again since, or left \
+         the change record. So this update cannot be undone any more either"
+    );
+    cannot(plugin, &why, from_source(plugin))
+}
+
 /// What brings a version of `plugin` on that is not kept.
 pub(super) fn from_source(plugin: &str) -> String {
     format!(

@@ -371,7 +371,7 @@ fn interrupting(plugin: &str, services: &[String]) -> String {
 /// and a second claimant leaving is a contest resolving rather than a capability going.
 /// What is named here is a capability only this plugin fills, which is the one case an
 /// operator cannot find out about any other way.
-fn unfilled(
+pub(super) fn unfilled(
     going: &Installed,
     held: &[Installed],
     stack: &[lemonfiber_manifest::Service],

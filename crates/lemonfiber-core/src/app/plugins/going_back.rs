@@ -129,7 +129,12 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
         "putting {} back from {from} to {to} stops {} while it comes on. {}",
         change.target,
         super::offering::stopping(&judged.now).join(", "),
-        update.said().join(". ")
+        update
+            .said()
+            .into_iter()
+            .chain(judged.leaves.iter().map(|one| one.because.clone()))
+            .collect::<Vec<_>>()
+            .join(". ")
     );
     let swapping = Swapping {
         held: &judged.held,
@@ -160,7 +165,7 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
 /// what becomes of its versions and its data.
 fn reported(judged: &Judged, update: UndoneUpdate, rehearsed: bool) -> Reversal {
     let (now, would) = (&judged.now, &judged.would);
-    let mut noted = Vec::new();
+    let mut noted = judged.leaves.clone();
     if !judged.aside.state.is_empty() {
         noted.push(Noted {
             target: would.plugin.clone(),
