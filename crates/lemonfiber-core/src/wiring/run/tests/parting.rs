@@ -258,7 +258,13 @@ async fn a_part_chosen_back_after_its_network_went_is_created_again_first() {
     let read = super::substituting(&ctx, &fill("indexer.search", "prowlarr")).await;
     assert_eq!(
         read.ok().map(|read| (read.applied, read.created_again)),
-        Some((false, vec!["prowlarr".to_owned()]))
+        Some((
+            false,
+            vec![crate::model::CreatedAgain {
+                service: "prowlarr".to_owned(),
+                running: false,
+            }]
+        ))
     );
     assert_eq!(runner.seen().len(), before, "a reading runs nothing");
     let back = agreed(&ctx, fill("indexer.search", "prowlarr")).await;

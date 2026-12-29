@@ -176,9 +176,10 @@ pub struct LifecycleReport {
     pub networks_recreated: Vec<String>,
     /// Each stopped service whose container is created again before it starts, because a
     /// network of the project it was on is gone or was made anew, or on a rehearsal would be:
-    /// what it keeps in its volumes stays. Empty for an action that starts nothing.
+    /// what it keeps in its volumes stays. With each, every service inside its network, of
+    /// which one may still run. Empty for an action that starts nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub created_again: Vec<String>,
+    pub created_again: Vec<CreatedAgain>,
     /// Why the pass service is left out of the project a start writes, where the stream
     /// guard is filled and it is. Absent for every other action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -238,6 +239,16 @@ pub struct LifecycleReport {
     /// under `unclaimed`, and each owed proof. Absent where it first started none.
     #[serde(flatten)]
     pub first: crate::model::FirstStart,
+}
+
+/// One service whose container is created again before a start.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+pub struct CreatedAgain {
+    /// The service.
+    pub service: String,
+    /// Whether it still runs: inside the network of one that stopped, so without a network
+    /// since then. What it was doing is interrupted.
+    pub running: bool,
 }
 
 /// The operator's own overlay, named because nothing in it was held to the model.

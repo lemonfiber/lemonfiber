@@ -63,7 +63,7 @@ pub struct SubstitutionReport {
     /// network of the project it was on is gone or was made anew, or on a reading would be:
     /// what it keeps in its volumes stays.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub created_again: Vec<String>,
+    pub created_again: Vec<super::CreatedAgain>,
     /// Each part the change was to stop or start and could not, and each service it
     /// brought up that did not become healthy or answer, with why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

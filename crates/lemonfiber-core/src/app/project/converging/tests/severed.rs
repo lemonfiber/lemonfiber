@@ -7,7 +7,8 @@ use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_ports::docker::{Health, Lifecycle};
 
-use super::{digested, endpoint, machine, obeying, of, renewed, FIRST};
+use super::{digested, endpoint, machine, obeying, of, renewed, FENCED, FIRST};
+use crate::model::CreatedAgain;
 
 /// Each command taking containers away before a start of `scope`, over an engine holding the
 /// networks `held`, where `web`, doing `lifecycle`, was put on `a` and on the `b` of the id
@@ -108,6 +109,7 @@ async fn a_container_the_engine_can_start_or_no_start_reaches_is_left_as_it_is()
         ("whole", whole, (Lifecycle::Exited, "lemonfiber_b-0"), web),
         ("unsaid", whole, (Lifecycle::Created, ""), web),
         ("up", whole, (Lifecycle::Running, "an-earlier-one"), web),
+        ("paused", whole, (Lifecycle::Paused, "an-earlier-one"), web),
         (
             "elsewhere",
             (&["a"][..], false),
@@ -119,4 +121,86 @@ async fn a_container_the_engine_can_start_or_no_start_reaches_is_left_as_it_is()
 
         assert!(ran.is_empty(), "{name}: {ran:?}");
     }
+}
+
+/// The project with `crawler` running inside the network of `fence`, which is stopped, was
+/// created on `starts_on` and is on nothing else, with what it says.
+async fn behind(
+    name: &str,
+    starts_on: &str,
+) -> (
+    crate::app::Ctx,
+    Arc<lemonfiber_fixtures::support::Recording>,
+    Arc<lemonfiber_fixtures::heard::Heard>,
+) {
+    let first = digested(&format!("severed-{name}-first"), FENCED).await;
+    let networks = Networked::holding(&[("lemonfiber", "a")]);
+    networks.starting_on("id-fence", starts_on);
+    let runner = obeying();
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let name = format!("severed-{name}");
+    let mut ctx = machine(&name, FENCED, &[], (&networks, &runner))
+        .with_narrator(Arc::clone(&heard) as Arc<dyn crate::ports::Narrator>);
+    let guard = Reporting::holding(&["fence"], Lifecycle::Exited, Health::None).labelled(
+        "fence",
+        of(&first, "fence"),
+        &["lemonfiber_a"],
+    );
+    let inside = Reporting::holding(&["crawler"], Lifecycle::Running, Health::None).labelled(
+        "crawler",
+        of(&first, "crawler"),
+        &[],
+    );
+    ctx.seams.engine = Arc::new(guard.alongside(inside));
+    (ctx, runner, heard)
+}
+
+/// The engine takes the network from what runs inside a container when that one stops, and
+/// does not give it back when it starts again.
+#[tokio::test]
+async fn one_running_inside_the_network_of_one_created_again_goes_with_it_and_is_said() {
+    let (ctx, runner, heard) = behind("inside", "lemonfiber_gone").await;
+    let fence = ["fence".to_owned()];
+
+    let named = super::super::loose(&ctx, &fence, &[]).await;
+    let ran = renewed(&ctx, &["fence"], &[], &runner).await;
+
+    let one = |service: &str, running| CreatedAgain {
+        service: service.to_owned(),
+        running,
+    };
+    assert_eq!(named, [one("crawler", true), one("fence", false)]);
+    assert_eq!(ran, [["rm", "crawler", "fence"]]);
+    assert_eq!(
+        heard.said(),
+        ["crawler runs in the network of fence, which is gone, so crawler is started again"]
+    );
+}
+
+#[tokio::test]
+async fn one_running_inside_the_network_of_one_started_as_it_is_is_left_and_not_named() {
+    let (ctx, runner, heard) = behind("kept", "lemonfiber_a").await;
+
+    let named = super::super::loose(&ctx, &["fence".to_owned()], &[]).await;
+    let ran = renewed(&ctx, &["fence"], &[], &runner).await;
+
+    assert!(named.is_empty(), "{named:?}");
+    assert!(ran.is_empty(), "{ran:?}");
+    assert!(heard.said().is_empty(), "{:?}", heard.said());
+}
+
+/// What starts a part alone takes away only what is stopped: one still running inside is
+/// started again once the other is ready.
+#[tokio::test]
+async fn one_running_inside_is_not_taken_away_before_a_part_is_started_alone() {
+    let (ctx, runner, _) = behind("alone", "lemonfiber_gone").await;
+
+    let gone = super::super::let_go(&ctx, &["fence".to_owned()]).await;
+
+    assert_eq!(gone.ok(), Some(vec!["fence".to_owned()]));
+    let ran = runner.seen();
+    assert!(
+        !ran.iter().flatten().any(|word| word == "crawler"),
+        "{ran:?}"
+    );
 }

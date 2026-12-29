@@ -80,13 +80,13 @@ pub(super) async fn binding(
 }
 
 /// Each of `addressed` that is stopped and whose container `action` creates again before it
-/// starts it, with the networks `going` taken away.
+/// starts it, with the networks `going` taken away, and each service inside its network.
 pub(super) async fn created_again(
     ctx: &Ctx,
     action: &Action,
     addressed: &[String],
     going: &[String],
-) -> Vec<String> {
+) -> Vec<crate::model::CreatedAgain> {
     if keeps_running(action) {
         crate::app::project::loose(ctx, addressed, going).await
     } else {

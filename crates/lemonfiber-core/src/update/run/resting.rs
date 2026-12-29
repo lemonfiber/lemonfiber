@@ -34,10 +34,22 @@ async fn parked(ctx: &Ctx, manifest: &Manifest) -> Vec<Container> {
     parked
 }
 
-/// Start each of `parked` again, saying which the engine would not start.
+/// Start each of `parked` again, saying which the engine would not start; one tied to a network
+/// that went is said and left as it is, since the project declares nothing to create it from.
 async fn unparked(ctx: &Ctx, parked: &[Container]) {
+    let services: Vec<String> = parked.iter().map(|one| one.service.clone()).collect();
+    let loose = crate::app::project::loose(ctx, &services, &[]).await;
     for container in parked {
-        if !told(ctx, "start", &container.id).await {
+        if loose.iter().any(|one| one.service == container.service) {
+            ctx.narrator
+                .say(&format!(
+                    "the container of {}, which the stack no longer holds, was stopped for the \
+                     backup and is not started again: a network it was on is gone. It is left \
+                     as it is, with what it stored",
+                    container.service
+                ))
+                .await;
+        } else if !told(ctx, "start", &container.id).await {
             ctx.narrator
                 .say(&format!(
                     "the container of {}, which the stack no longer holds, was stopped for the \

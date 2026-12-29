@@ -5,20 +5,29 @@
 
 use std::collections::BTreeSet;
 
-use lemonfiber_ports::docker::{Container, Network};
+use lemonfiber_ports::docker::{Container, Lifecycle, Network};
 
 use super::super::handing::{aimed, obeyed};
-use super::{fetched, read, running, with_insiders};
+use super::{fetched, placed_inside, read, with_insiders};
 use crate::app::Ctx;
 use crate::error::Problem;
+use crate::model::CreatedAgain;
 use crate::project::document::named;
 use crate::stack::compose::Action;
+
+/// Whether `container` holds no process: one paused is not stopped.
+fn stopped(container: &Container) -> bool {
+    matches!(
+        container.lifecycle,
+        Lifecycle::Created | Lifecycle::Exited | Lifecycle::Dead
+    )
+}
 
 /// Whether `container` is stopped and the engine starts it on a network of the project that is
 /// not among `held`, or it is on one that is not, or that is held as another of the same
 /// name. Not where `held` is nothing, the engine not having said what it holds.
 pub(super) async fn severed(ctx: &Ctx, container: &Container, held: Option<&[Network]>) -> bool {
-    let Some(held) = held.filter(|_| !running(container)) else {
+    let Some(held) = held.filter(|_| stopped(container)) else {
         return false;
     };
     let ours = named(&ctx.settings.project, "");
@@ -41,17 +50,17 @@ pub(super) async fn severed(ctx: &Ctx, container: &Container, held: Option<&[Net
 }
 
 /// Each of `services` whose container is stopped and tied to a network that is gone, or that
-/// goes with `going`, and each stopped one running inside the network of one of them.
-pub(crate) async fn loose(ctx: &Ctx, services: &[String], going: &[String]) -> Vec<String> {
+/// goes with `going`, and each one inside the network of one of them: of those one may still
+/// run, without a network since the one it is inside stopped.
+pub(crate) async fn loose(ctx: &Ctx, services: &[String], going: &[String]) -> Vec<CreatedAgain> {
     let project = &ctx.settings.project;
     let Ok(mut held) = ctx.seams.networks.networks(project).await else {
         return Vec::new();
     };
     held.retain(|network| !going.contains(&network.name));
-    let mut stopped = ctx.seams.engine.list(project).await.unwrap_or_default();
-    stopped.retain(|container| !running(container));
+    let containers = ctx.seams.engine.list(project).await.unwrap_or_default();
     let mut loose = BTreeSet::new();
-    for container in &stopped {
+    for container in &containers {
         if services.contains(&container.service) && severed(ctx, container, Some(&held)).await {
             loose.insert(container.service.clone());
         }
@@ -59,19 +68,59 @@ pub(crate) async fn loose(ctx: &Ctx, services: &[String], going: &[String]) -> V
     if loose.is_empty() {
         return Vec::new();
     }
-    with_insiders(&read(ctx), &stopped, loose)
+    with_insiders(&read(ctx), &containers, loose)
         .into_iter()
+        .map(|service| CreatedAgain {
+            running: up(&containers, &service),
+            service,
+        })
         .collect()
 }
 
-/// Take away the container of each of `services` [`loose`] names, once the image each is
-/// created again on is here; each taken away.
+/// Whether `service` has a container among `containers` that is not stopped.
+fn up(containers: &[Container], service: &str) -> bool {
+    containers
+        .iter()
+        .any(|container| container.service == service && !stopped(container))
+}
+
+/// Say each of `going` that still runs inside the network of a service that does not, which
+/// the engine took from it when that one stopped, with how many downloads starting it again
+/// interrupts.
+pub(super) async fn said(ctx: &Ctx, going: &[String]) {
+    let placed = placed_inside(ctx);
+    if !placed.iter().any(|one| going.contains(&one.service)) {
+        return;
+    }
+    let project = &ctx.settings.project;
+    let containers = ctx.seams.engine.list(project).await.unwrap_or_default();
+    for one in placed.iter().filter(|one| {
+        going.contains(&one.service) && up(&containers, &one.service) && !up(&containers, &one.root)
+    }) {
+        let again = format!(
+            "{service} runs in the network of {root}, which is gone, so {service} is started \
+             again",
+            service = one.service,
+            root = one.root,
+        );
+        let cut = std::slice::from_ref(&one.service);
+        crate::app::engine::said_interrupting(ctx, &again, cut).await;
+    }
+}
+
+/// Take away the container of each of `services` [`loose`] names that does not run, once the
+/// image each is created again on is here; each taken away.
 ///
 /// # Errors
 ///
 /// Where an image could not be fetched, or a container could not be taken away.
 pub(crate) async fn let_go(ctx: &Ctx, services: &[String]) -> Result<Vec<String>, Box<Problem>> {
-    let loose = loose(ctx, services, &[]).await;
+    let loose: Vec<String> = loose(ctx, services, &[])
+        .await
+        .into_iter()
+        .filter(|one| !one.running)
+        .map(|one| one.service)
+        .collect();
     if !loose.is_empty() {
         fetched(ctx, &loose, &[]).await?;
         let removing = aimed(ctx, &loose, &Action::Remove(loose.clone()));

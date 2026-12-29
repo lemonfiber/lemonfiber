@@ -108,6 +108,7 @@ pub(crate) async fn renewed(
     for guard in &rebuilt {
         ctx.narrator.say(&rebuilding(guard)).await;
     }
+    severed::said(ctx, &gone).await;
     if !gone.is_empty() {
         obeyed(ctx, &gone, &removing(gone.clone())).await?;
     }

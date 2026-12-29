@@ -15,7 +15,7 @@
       "description": "Each stopped part the change starts whose container is created again first, because a\nnetwork of the project it was on is gone or was made anew, or on a reading would be:\nwhat it keeps in its volumes stays.",
       "type": "array",
       "items": {
-        "type": "string"
+        "$ref": "CreatedAgain.json"
       }
     },
     "ended": {

@@ -43,7 +43,10 @@ impl crate::seed::run::owning::Restarts for Restarted<'_> {
         let addressed = super::Addressed::of(self.ctx, self.installed);
         let command = super::invocation(self.ctx, &addressed, self.stack, &restart);
         match self.ctx.seams.runner.run(&command).await {
-            Ok(output) if output.succeeded() => {}
+            Ok(output) if output.succeeded() => {
+                let again = std::slice::from_ref(&upstream);
+                crate::app::project::behind::rejoined(self.ctx, again).await;
+            }
             Ok(refusing) => {
                 return Err(refused(format!(
                     "the container engine refused to start it again: {}",

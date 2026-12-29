@@ -138,7 +138,11 @@ async fn a_rehearsal_of_each_names_it_and_runs_nothing() {
         let Ok(Outcome::Lifecycle(report)) = said else {
             unreachable!("{name} is rehearsed: {said:?}")
         };
-        assert_eq!(report.created_again, [SERVICE], "{name}");
+        let named = crate::model::CreatedAgain {
+            service: SERVICE.to_owned(),
+            running: false,
+        };
+        assert_eq!(report.created_again, [named], "{name}");
         assert!(runner.seen().is_empty(), "{name}: {:?}", runner.seen());
     }
 }

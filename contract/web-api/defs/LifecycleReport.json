@@ -40,10 +40,10 @@
       ]
     },
     "created_again": {
-      "description": "Each stopped service whose container is created again before it starts, because a\nnetwork of the project it was on is gone or was made anew, or on a rehearsal would be:\nwhat it keeps in its volumes stays. Empty for an action that starts nothing.",
+      "description": "Each stopped service whose container is created again before it starts, because a\nnetwork of the project it was on is gone or was made anew, or on a rehearsal would be:\nwhat it keeps in its volumes stays. With each, every service inside its network, of\nwhich one may still run. Empty for an action that starts nothing.",
       "type": "array",
       "items": {
-        "type": "string"
+        "$ref": "CreatedAgain.json"
       }
     },
     "fencing": {

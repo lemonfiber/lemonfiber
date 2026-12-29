@@ -144,20 +144,22 @@ async fn healed(ctx: &Ctx, addressed: &[String]) {
     let unready = unready(ctx, hosts).await;
     let mut again = Vec::new();
     for Behind { service, host } in &read.behind {
-        let said = if unready.contains(host) {
-            format!(
+        if unready.contains(host) {
+            let left = format!(
                 "{service} has no network: {host}, whose network it runs in, was started again \
                  and is not ready. {service} is left as it is, and lemonfiber up starts it again \
                  once {host} is ready"
-            )
-        } else {
-            again.push(service.clone());
-            format!(
-                "{host} was started again under {service}, which runs in its network and lost \
-                 it, so {service} is started again"
-            )
-        };
-        ctx.narrator.say(&said).await;
+            );
+            ctx.narrator.say(&left).await;
+            continue;
+        }
+        again.push(service.clone());
+        let lost = format!(
+            "{host} was started again under {service}, which runs in its network and lost it, \
+             so {service} is started again"
+        );
+        let cut = std::slice::from_ref(service);
+        crate::app::engine::said_interrupting(ctx, &lost, cut).await;
     }
     if again.is_empty() {
         return;

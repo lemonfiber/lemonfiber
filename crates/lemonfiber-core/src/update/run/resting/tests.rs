@@ -67,6 +67,54 @@ async fn a_container_the_stack_does_not_hold_is_stopped_for_the_backup_and_start
     );
 }
 
+/// One stopped for the backup goes through the check every start does: started where its
+/// network is there, and left and said, never taken away, where that went meanwhile.
+#[tokio::test]
+async fn a_container_the_stack_does_not_hold_is_started_again_only_where_its_network_is_there() {
+    let network = "lemonfiber_old";
+    for (name, held, started) in [
+        ("there", &[("lemonfiber", "old")][..], true),
+        ("gone", &[][..], false),
+    ] {
+        let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+        let heard = Arc::new(Heard::default());
+        let mut ctx = machine(&runner).with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
+        let Ok(manifest) = crate::test_support::stack().manifest() else {
+            unreachable!("the carried stack has a manifest");
+        };
+        let networks = lemonfiber_fixtures::networked::Networked::holding(held);
+        networks.starting_on("id-orphan", network);
+        ctx.seams.networks = networks;
+        let parked = parked(&ctx, &manifest).await;
+        ctx.seams.engine = Arc::new(Reporting::holding(
+            &["orphan"],
+            Lifecycle::Exited,
+            Health::None,
+        ));
+
+        unparked(&ctx, &parked).await;
+
+        let ran = asked(&runner);
+        let verbs: Vec<&str> = ran
+            .iter()
+            .filter_map(|argv| argv.first().map(String::as_str))
+            .collect();
+        let expected: &[&str] = if started {
+            &["stop", "start"]
+        } else {
+            &["stop"]
+        };
+        assert_eq!(verbs, expected, "{name}");
+        let said = heard.said();
+        assert_eq!(
+            said.iter()
+                .any(|line| line.contains("a network it was on is gone")),
+            !started,
+            "{name}: {said:?}"
+        );
+    }
+}
+
 /// One the engine would not stop is not held as stopped, so it is not started either, and
 /// one it would not start again is said.
 #[tokio::test]

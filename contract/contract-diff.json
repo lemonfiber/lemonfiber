@@ -48,6 +48,7 @@
       "CleanupTitle",
       "ClientStanding",
       "Completion",
+      "CreatedAgain",
       "CredentialGiven",
       "CredentialGrantEnded",
       "CredentialGrantState",
