@@ -3,10 +3,10 @@
 use async_trait::async_trait;
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
-    Address, Addressing, Approving, Asking, Endpoint, Failure, FulfilmentTarget, Headroom, Holding,
-    HouseholdRequest, IdentitySource, Left, MediaServerLink, MediaStatus, Noticing, Occasion,
-    QualityProfile, Quota, RegisteredTarget, RequestStatus, Requesting, Requests, RouteOut,
-    RoutingOut, TargetFiling, Telling,
+    Address, Addressing, Approving, Arrivals, Asking, Endpoint, Failure, FulfilmentTarget,
+    Headroom, Holding, HouseholdRequest, IdentitySource, Left, LeftOff, MediaServerLink,
+    MediaStatus, Noticing, Occasion, QualityProfile, Quota, RegisteredTarget, RequestStatus,
+    Requesting, Requests, RouteOut, RoutingOut, TargetFiling, Telling,
 };
 use lemonfiber_ports::service::{Asked, Detail, Found, Page, Searching, Season, Wish};
 
@@ -157,6 +157,21 @@ impl Requests for Upstream {
     async fn end_sessions(&self) -> Result<(), Failure> {
         self.tell("ended every session".to_owned());
         Ok(())
+    }
+    async fn follow_arrivals(
+        &self,
+        ours: &[RegisteredTarget],
+        heard: &[String],
+    ) -> Result<Arrivals, Failure> {
+        self.tell(format!("arrivals {} {heard:?}", json(&ours)));
+        Ok(Arrivals {
+            on: vec!["Films".to_owned(), "series".to_owned()],
+            left: vec![LeftOff {
+                name: "Kids".to_owned(),
+                why: "somebody switched it off".to_owned(),
+            }],
+            besides: vec!["the page people sign in on".to_owned()],
+        })
     }
     async fn minted_as(&self) -> Result<String, Failure> {
         Ok("Seerr".to_owned())
