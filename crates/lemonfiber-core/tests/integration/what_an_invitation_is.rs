@@ -79,9 +79,9 @@ fn context_over(env: &std::path::Path, http: Arc<Fake>) -> Ctx {
 /// The same again, over a stack the caller chose and with the engine also holding what
 /// `beside` holds, the request service moved in only where the caller moves it.
 fn context_on(env: &std::path::Path, http: Arc<Fake>, stack: Source, beside: Reporting) -> Ctx {
-    media::keyed_in(
+    media::inviting_in(
         lemonfiber_testing::a_context()
-            .engine(Arc::new(media::running().alongside(beside)))
+            .engine(Arc::new(media::running_to_invite().alongside(beside)))
             .clock(Arc::new(lemonfiber_adapters::System))
             .over(stack)
             .settings(Settings {

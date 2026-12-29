@@ -59,6 +59,9 @@ fn invitation(report: &Invitation) -> Lines {
         ),
     });
     entering::link(&mut lines, &report.entry);
+    if report.rehearsed && report.standing != InvitationStanding::Joined {
+        lines.put(NO_LINK_YET.to_owned());
+    }
     if report.entry.link.is_some() {
         lines.put("  Afterwards they sign in here:".to_owned());
     }
@@ -201,6 +204,9 @@ fn withdrawals(mut lines: Lines, report: &Invitation) -> Lines {
 const NOT_ASKING_YET: &str = "The request service has not taken them up, so they can \
     watch but cannot ask for anything yet. Nothing is half-made and nothing needs \
     undoing — invite them again and it is asked once more.";
+
+/// Said in a rehearsal, where the link would stand.
+const NO_LINK_YET: &str = "  The link itself is made when this is really done.";
 
 /// Where the address works, said beside the address rather than under it.
 ///

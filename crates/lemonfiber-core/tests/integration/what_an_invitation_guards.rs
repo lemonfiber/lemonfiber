@@ -126,9 +126,9 @@ fn a_server(answers: Answers) -> Arc<Fake> {
 /// A context over the shipped stack, on the test clock, with the media server moved into
 /// its plugin and up.
 fn context(env: &std::path::Path, http: Arc<Fake>) -> Ctx {
-    media::keyed_in(
+    media::inviting_in(
         lemonfiber_testing::a_context()
-            .engine(Arc::new(media::running()))
+            .engine(Arc::new(media::running_to_invite()))
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
                 household_host: Some("192.168.1.20".to_owned()),
@@ -180,7 +180,7 @@ impl Ran {
 
     /// Whether a password was taken off anybody.
     fn reset_anybody(&self) -> bool {
-        !media::asked(&self.sent, "unclaim").is_empty()
+        !media::asked(&self.sent, "reset").is_empty()
     }
 }
 
@@ -225,7 +225,7 @@ fn our_offers(directory: &std::path::Path) {
     let record = serde_json::json!({
         "7": offer(january), "5": offer(january), "11": offer(yesterday)
     });
-    let _ = std::fs::write(directory.join("invitations.json"), record.to_string());
+    let _ = std::fs::write(directory.join("invitations.json"), media::on_offer(&record));
 }
 
 /// A record of offers this program cannot read, and so will not write over.
@@ -489,7 +489,7 @@ async fn a_reset_switches_the_account_back_on() {
         .sent
         .iter()
         .filter_map(|request| {
-            ["unclaim", "claimable"]
+            ["reset", "claimable"]
                 .into_iter()
                 .find(|operation| request.url.ends_with(media::identity(operation)))
                 .zip(
@@ -503,7 +503,7 @@ async fn a_reset_switches_the_account_back_on() {
         .collect();
     assert_eq!(
         written,
-        [("unclaim", "12".to_owned()), ("claimable", "12".to_owned())],
+        [("reset", "12".to_owned()), ("claimable", "12".to_owned())],
         "the account was not switched back on after its password came off"
     );
     assert!(ran.kept.contains(r#""12""#), "{}", ran.kept);
@@ -655,8 +655,8 @@ fn offered_to_fay_and_owner(directory: &std::path::Path) {
     let _ = std::fs::write(
         directory.join("invitations.json"),
         format!(
-            r#"{{"12":{{"offered":"{}Z","lapses":"2999-01-01T00:00:00Z"}},
-            "1":{{"offered":"2026-01-01T10:00:00Z","lapses":"2026-01-03T10:00:00Z"}}}}"#,
+            r#"{{"format":2,"offers":{{"12":{{"offered":"{}Z","lapses":"2999-01-01T00:00:00Z"}},
+            "1":{{"offered":"2026-01-01T10:00:00Z","lapses":"2026-01-03T10:00:00Z"}}}}}}"#,
             stamp(-DAY + 10 * HOUR)
         ),
     );

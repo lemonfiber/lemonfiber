@@ -28,6 +28,10 @@ pub const PORT: u16 = 8080;
 /// The key every adapter is asked with.
 pub const KEY: &str = "the-adapter-key";
 
+/// The least minor of each contract the core asks for more of than a pinned plugin may
+/// declare yet, so a test meets the contract as the core speaks it.
+const AT_LEAST: [(&str, u32, u32); 2] = [("identity.source", 1, 3), ("invite.decline", 1, 1)];
+
 /// A first-party plugin whose adapter stands in front of a service moved out of the
 /// stack.
 #[derive(Debug, Clone, Copy)]
@@ -41,13 +45,28 @@ pub struct Adapted {
 }
 
 impl Adapted {
-    /// The plugin as the bundle pins it, recorded as installed from its embedded tree.
+    /// The plugin as the bundle pins it, recorded as installed from its embedded tree, each
+    /// contract in [`AT_LEAST`] declared at no less than the minor named there.
     #[must_use]
     pub fn installed(self) -> Option<Installed> {
-        lemonfiber_bundled::PINNED
+        let mut installed = lemonfiber_bundled::PINNED
             .iter()
             .find(|one| one.first_party.plugin == self.plugin)
-            .and_then(recorded)
+            .and_then(recorded)?;
+        for placed in &mut installed.services {
+            for (capability, major, minor) in AT_LEAST {
+                let declared =
+                    lemonfiber_contract::declared_minor(&placed.speaks, capability, major);
+                if declared.is_some_and(|declared| declared < minor) {
+                    let earlier = |spoken: &String| {
+                        lemonfiber_contract::speaks(std::slice::from_ref(spoken), capability, major)
+                    };
+                    placed.speaks.retain(|spoken| !earlier(spoken));
+                    placed.speaks.push(format!("{capability}@{major}.{minor}"));
+                }
+            }
+        }
+        Some(installed)
     }
 
     /// The port the adapter speaks its contracts on in its container, as the bundle declares

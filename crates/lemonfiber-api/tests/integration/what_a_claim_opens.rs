@@ -48,7 +48,7 @@ fn keeping_offers(named: &str, transport: Arc<Fake>, offers: &str) -> Ctx {
 /// The record holding Ana's invitation, claimable by [`SECRET`].
 fn invited() -> String {
     format!(
-        r#"{{"a7f3":{{"offered":"2023-11-14T00:00:00Z","lapses":"2999-01-01T00:00:00Z","claim":"{HASHED}"}}}}"#
+        r#"{{"format":2,"offers":{{"a7f3":{{"offered":"2023-11-14T00:00:00Z","lapses":"2999-01-01T00:00:00Z","claim":"{HASHED}"}}}}}}"#
     )
 }
 

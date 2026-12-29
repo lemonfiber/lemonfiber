@@ -62,7 +62,7 @@ fn offered_in_january(ids: &[&str]) -> String {
             ((*id).to_owned(), offer)
         })
         .collect();
-    serde_json::Value::Object(offers).to_string()
+    media::on_offer(&serde_json::Value::Object(offers))
 }
 
 /// What one run answered, and everything it sent.
@@ -143,9 +143,9 @@ async fn remembering(
         &[],
     ));
     let http = Fake::by_path_in_turn(routes);
-    let ctx = media::keyed_in(
+    let ctx = media::inviting_in(
         lemonfiber_testing::a_context()
-            .engine(Arc::new(media::running()))
+            .engine(Arc::new(media::running_to_invite()))
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
                 household_host: Some("192.168.1.20".to_owned()),

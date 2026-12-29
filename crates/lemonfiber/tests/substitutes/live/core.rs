@@ -15,8 +15,8 @@ pub const WITHHELD: &str = "<withheld>";
 pub const SECRETS: [(&str, &str); 6] = [
     (kind::MINTED_KEY.as_str(), "/data/secret"),
     (kind::CREDENTIALS.as_str(), "/data/revealed/value"),
-    (kind::INVITATION.as_str(), "/data/entry/link"),
-    (kind::INVITATION.as_str(), "/data/entry/code"),
+    (kind::INVITATION.as_str(), "/data/link"),
+    (kind::INVITATION.as_str(), "/data/code"),
     (kind::ADMINISTRATOR_RESET.as_str(), "/data/password"),
     (kind::INVITATION.as_str(), "/data/join"),
 ];

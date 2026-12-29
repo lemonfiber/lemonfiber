@@ -313,6 +313,7 @@ async fn going(
             match stands(ctx, &member.id).await {
                 Stands::In if !member.claimed => again,
                 Stands::In => return Ok(Going::Joined(member.clone())),
+                Stands::OnlyInvited if member.last_seen.is_some() => again,
                 Stands::OnlyInvited => InvitationStanding::Waiting,
                 Stands::RanOut => again,
                 Stands::NotKnown => return Err(Box::new(not_told(&member.name))),

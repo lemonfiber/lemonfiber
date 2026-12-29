@@ -77,7 +77,7 @@ async fn read(
             ((*id).to_owned(), offer)
         })
         .collect();
-    let offers = serde_json::Value::Object(offers).to_string();
+    let offers = media::on_offer(&serde_json::Value::Object(offers));
     let _ = std::fs::write(env.with_file_name("invitations.json"), offers);
     if let Some(record) = record {
         let _ = std::fs::write(env.with_file_name("accesses.json"), record);

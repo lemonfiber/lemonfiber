@@ -116,10 +116,12 @@ fn the_media_server(libraries: Answer, readying: Answer) -> Vec<(&'static str, V
 /// A context over the shipped stack, with the media server and the request service moved
 /// into their plugins and up, and a password recorded.
 fn context(env: &std::path::Path, http: Arc<Fake>) -> Ctx {
-    REQUESTS.keyed_in(media::keyed_in(
+    REQUESTS.keyed_in(media::inviting_in(
         lemonfiber_testing::a_context()
             .stack_in(crate::common::household::stack_beside(env))
-            .engine(Arc::new(media::running().alongside(REQUESTS.running())))
+            .engine(Arc::new(
+                media::running_to_invite().alongside(REQUESTS.running()),
+            ))
             .clock(Arc::new(lemonfiber_adapters::System))
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
