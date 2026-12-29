@@ -16,7 +16,7 @@
       "$ref": "WiringCandidate.json"
     },
     "running": {
-      "description": "Whether the one that fills it runs now; absent where the engine could not say.",
+      "description": "Whether the one that fills it runs now; absent where the engine could not say, and where\nit runs only at the times it names.",
       "type": [
         "boolean",
         "null"

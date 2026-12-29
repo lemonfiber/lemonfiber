@@ -84,8 +84,8 @@ pub(crate) fn standing(
 }
 
 /// `standing_by`, each saying whether the service that fills its capability runs now, with
-/// the upstream it fronts where it is an adapter among `installed`; nothing said where the
-/// engine cannot be asked.
+/// the upstream it fronts where it is an adapter among `installed`. Nothing is said where the
+/// engine cannot be asked, nor of one that runs only at the times it names.
 pub(crate) async fn met(
     ctx: &Ctx,
     installed: &[Installed],
@@ -97,27 +97,25 @@ pub(crate) async fn met(
     let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
         return standing_by;
     };
-    let runs = |service: &str| {
-        containers.iter().any(|one| {
-            one.service == service && one.lifecycle == crate::ports::docker::Lifecycle::Running
-        })
-    };
-    let upstream = |service: &str| {
-        installed.iter().find_map(|one| {
-            let placed = one
-                .services
-                .iter()
-                .find(|placed| placed.service == service)?;
-            one.upstream_of(placed)
-                .map(|upstream| upstream.service.as_str())
-        })
+    let scheduled = crate::scheduled::of(ctx, installed);
+    let running = |filler: &str| {
+        let upstream =
+            crate::wiring::behind(installed, filler).map(|placed| placed.service.as_str());
+        let mut staying = std::iter::once(filler)
+            .chain(upstream)
+            .filter(|service| !scheduled.iter().any(|one| one.service == *service))
+            .peekable();
+        staying.peek()?;
+        Some(staying.all(|service| {
+            containers.iter().any(|one| {
+                one.service == service && one.lifecycle == crate::ports::docker::Lifecycle::Running
+            })
+        }))
     };
     standing_by
         .into_iter()
         .map(|one| crate::wiring::StandingBy {
-            running: Some(
-                runs(&one.filler.service) && upstream(&one.filler.service).is_none_or(runs),
-            ),
+            running: running(&one.filler.service),
             ..one
         })
         .collect()
