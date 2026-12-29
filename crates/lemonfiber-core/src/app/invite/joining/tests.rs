@@ -80,6 +80,7 @@ fn offered(ctx: &Ctx) {
             lapses: ctx.hours_ago(-48),
             decline: None,
             claim: None,
+            unfinished: false,
         },
     )]
     .into_iter()
@@ -122,6 +123,7 @@ fn a_claim_is_recorded_as_its_hash_on_an_offer_already_recorded() {
             lapses: IN_TWO_DAYS,
             decline: None,
             claim: None,
+            unfinished: false,
         },
     )]
     .into_iter()

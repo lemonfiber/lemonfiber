@@ -27,6 +27,7 @@ pub(super) fn recorded_now(ctx: &Ctx, held: &Held, member: &Member) -> bool {
         lapses: ctx.hours_ago(-HOURS_TO_CLAIM),
         decline: None,
         claim: None,
+        unfinished: false,
     };
     let seen = held.household.as_ref().map(|household| Seen {
         household,

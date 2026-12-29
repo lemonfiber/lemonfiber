@@ -87,6 +87,7 @@ fn offered(tag: &str, lapses_in: i64) -> Ctx {
             lapses: context.hours_ago(-lapses_in),
             decline: None,
             claim: None,
+            unfinished: false,
         },
     )]
     .into_iter()

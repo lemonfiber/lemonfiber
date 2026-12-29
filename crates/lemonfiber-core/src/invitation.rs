@@ -73,6 +73,11 @@ pub(crate) struct Offer {
     /// invitation and is kept nowhere, so a copy of this record claims nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) claim: Option<lemonfiber_sidecar::TokenHash>,
+    /// Whether its account may not hold the password it is offered with yet: written down
+    /// first and not dated again since. Nobody has taken up an offer that is unfinished,
+    /// whatever the media server records of a password moving.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) unfinished: bool,
 }
 
 /// An account with no password on it, with when this program offered it where it did.

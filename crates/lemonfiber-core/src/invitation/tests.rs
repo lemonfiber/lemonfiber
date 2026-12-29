@@ -31,6 +31,7 @@ fn offer(offered: &str) -> Offer {
         lapses: Instant::EPOCH,
         decline: None,
         claim: None,
+        unfinished: false,
     }
 }
 
