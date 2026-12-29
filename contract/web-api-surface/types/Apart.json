@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "signed_in": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "watched": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

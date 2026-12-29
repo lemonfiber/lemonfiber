@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A capability the service chosen fills as well, in the same act.",
+  "type": "object",
+  "properties": {
+    "called": {
+      "description": "What people call the service that fills it from then on.",
+      "type": "string"
+    },
+    "capability": {
+      "description": "The capability that goes along with the one chosen for.",
+      "type": "string"
+    },
+    "was": {
+      "description": "What fills it now, where one service does.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "capability",
+    "called"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The two media servers of a household that watches through one and signs in through the\nother, by what people call them.",
+  "type": "object",
+  "properties": {
+    "signed_in": {
+      "description": "The one it signs in through.",
+      "type": "string"
+    },
+    "watched": {
+      "description": "The one it watches through.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "watched",
+    "signed_in"
+  ]
+}
