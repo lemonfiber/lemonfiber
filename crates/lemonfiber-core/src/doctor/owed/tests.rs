@@ -1,28 +1,58 @@
-use super::{verdict, Shown};
-use crate::doctor::Verdict;
+use std::sync::Arc;
 
-/// What a warning over `owed` says, with everything it offers to do.
-fn said(owed: &[(String, Shown)]) -> String {
-    match verdict(owed) {
-        Verdict::Warn(problem) => format!("{problem:?}"),
-        other => format!("not a warning: {other:?}"),
+use super::{OwedCheck, Owes, Shown};
+use crate::doctor::{Category, Check as _, Verdict};
+
+/// The secrets a test says are owed another.
+struct Owing(Vec<(String, Shown)>);
+
+impl Owes for Owing {
+    fn owed(&self) -> Vec<(String, Shown)> {
+        self.0.clone()
     }
 }
 
-#[test]
-fn nothing_owed_passes() {
-    assert!(matches!(verdict(&[]), Verdict::Pass { note: None }));
+/// What the check finds where `owed` is.
+async fn found(owed: &[(&str, Shown)]) -> Vec<Verdict> {
+    let owed = owed
+        .iter()
+        .map(|(name, owed)| ((*name).to_owned(), *owed))
+        .collect();
+    let check = OwedCheck::new(Arc::new(Owing(owed)));
+    assert_eq!(check.category(), Category::Services);
+    check
+        .run()
+        .await
+        .into_iter()
+        .map(|one| one.verdict)
+        .collect()
+}
+
+/// What the check warns of where `owed` is, with everything it offers to do.
+async fn said(owed: &[(&str, Shown)]) -> String {
+    match found(owed).await.as_slice() {
+        [Verdict::Warn(problem)] => format!("{problem:?}"),
+        other => format!("not one warning: {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn nothing_owed_passes() {
+    assert!(matches!(
+        found(&[]).await.as_slice(),
+        [Verdict::Pass { note: None }]
+    ));
 }
 
 /// The next seed replaces one that is owed; one the server refused is not made again
 /// unasked, so what the operator does instead is offered beside it.
-#[test]
-fn a_password_not_replaced_is_named_with_what_replaces_it() {
-    let owed = said(&[("IDENTITY_SOURCE_ADMIN_PASSWORD".to_owned(), Shown::Owed)]);
+#[tokio::test]
+async fn a_password_not_replaced_is_named_with_what_replaces_it() {
+    let owed = said(&[("IDENTITY_SOURCE_ADMIN_PASSWORD", Shown::Owed)]).await;
     assert!(owed.contains("IDENTITY_SOURCE_ADMIN_PASSWORD"), "{owed}");
     assert!(owed.contains("lemonfiber seed"), "{owed}");
     assert!(!owed.contains("config set"), "{owed}");
 
-    let refused = said(&[("IDENTITY_SOURCE_ADMIN_PASSWORD".to_owned(), Shown::Refused)]);
+    let refused = said(&[("IDENTITY_SOURCE_ADMIN_PASSWORD", Shown::Refused)]).await;
     assert!(refused.contains("lemonfiber config set"), "{refused}");
 }
