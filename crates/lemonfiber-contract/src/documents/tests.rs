@@ -379,6 +379,7 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("subtitles.fetch@1".to_owned(), "placed"),
             ("subtitles.fetch@1".to_owned(), "flag"),
             ("subtitles.fetch@1".to_owned(), "forget"),
+            ("request.intake@1".to_owned(), "owner_due"),
             ("request.intake@1".to_owned(), "fulfilment_target_filing"),
             ("request.intake@1".to_owned(), "refile_fulfilment_target"),
             ("request.intake@1".to_owned(), "minted_as"),

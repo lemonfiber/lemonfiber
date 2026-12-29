@@ -46,6 +46,7 @@ async fn a_request_service_answers_its_setup_as_scripted() {
     assert!(service.initialized().await.is_ok_and(|done| !done));
     assert!(service.initialized().await.is_ok_and(|done| done));
     assert!(service.establish(&source).await.is_ok());
+    assert!(service.owner_due(&source).await.is_ok_and(|due| due));
     assert!(service.configure_identity(&source).await.is_ok());
     let telling = Telling {
         enabled: true,

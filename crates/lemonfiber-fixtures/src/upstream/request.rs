@@ -28,6 +28,10 @@ impl Requests for Upstream {
         self.tell(format!("establish {}", json(source)));
         Ok(())
     }
+    async fn owner_due(&self, source: &IdentitySource) -> Result<bool, Failure> {
+        self.tell(format!("owner due {}", json(source)));
+        Ok(true)
+    }
     async fn initialized(&self) -> Result<bool, Failure> {
         Ok(false)
     }
