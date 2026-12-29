@@ -10,6 +10,8 @@ license-file = "../../LICENSE"
 publish = false
 
 [dependencies]
+# What the core asks for its own use, which the stack may choose a filler of.
+lemonfiber-contract = { workspace = true }
 # The stack's own tables a schema 2 bundle declares are the stack manifest's.
 lemonfiber-manifest = { workspace = true }
 # Reading a copy through no link and waiting on no pipe.

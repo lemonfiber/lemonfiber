@@ -100,6 +100,11 @@ fn the_stacks_choice_for_what_only_the_core_asks_settles_its_one_ask() {
             }
         ))
     );
+    assert_eq!(
+        settled(&Chosen::read(Some("quality.sync=gone"))),
+        settled(&Chosen::default()),
+        "a choice of a service that is gone is none"
+    );
 }
 
 #[test]
