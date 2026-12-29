@@ -107,6 +107,16 @@ async fn a_rehearsal_says_the_pictures_it_would_give_and_that_it_may_restart_the
     assert_eq!(restarts(&runner), 0);
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_dashboard_over_a_drive_that_is_gone_is_given_no_pictures_and_runs_on() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let mut ctx = machine("pictured-away", PAGE, &runner);
+    crate::test_support::drive_gone(&mut ctx);
+
+    assert!(given(&ctx).await.is_empty());
+    assert_eq!(restarts(&runner), 0);
+}
+
 /// The panel list the dashboard was applied, as it was sent; empty where it was sent none.
 fn applied(http: &Fake) -> String {
     http.requests()

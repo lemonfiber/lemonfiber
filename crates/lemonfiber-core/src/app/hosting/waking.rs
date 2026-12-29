@@ -184,7 +184,7 @@ impl<'a> Waking<'a> {
         };
         let ctx = self.ctx.clone();
         let text = serde_json::to_string(&self.kept).unwrap_or_default();
-        let begun = self.writing.begun(PATIENCE, move || {
+        let work = Box::new(move || {
             if configured(&ctx) {
                 let _ = crate::config::store::write(&at, &text);
             }
@@ -192,7 +192,7 @@ impl<'a> Waking<'a> {
                 taken_away(&at);
             }
         });
-        if begun.await {
+        if self.writing.begun(PATIENCE, work).await {
             self.written = tokio::time::Instant::now();
         }
     }

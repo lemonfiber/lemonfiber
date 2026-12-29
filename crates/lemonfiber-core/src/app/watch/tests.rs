@@ -188,6 +188,17 @@ async fn a_rehearsed_watch_says_what_it_would_guard_and_never_takes_a_second_loo
 }
 
 #[tokio::test]
+async fn a_location_this_machine_says_nothing_of_begins_no_watch_rehearsed_or_not() {
+    let run = watching(Ok(spoke("")), Some("/data"));
+    let rehearsed = watching(Ok(spoke("")), Some("/data")).rehearsing();
+    for ctx in [run, rehearsed] {
+        let unsaid = Drive::settling(vec![Presence::Unknown]);
+        let refused = watch(&ctx, unsaid).await.err();
+        assert_eq!(refused.map(|problem| problem.code), Some(ALREADY_GONE));
+    }
+}
+
+#[tokio::test]
 async fn a_rehearsed_watch_with_nothing_to_guard_is_refused_the_way_a_real_one_is() {
     // The gates are facts about the machine rather than consequences of acting, so
     // a rehearsal meets them where a real watch meets them.

@@ -12,6 +12,12 @@
       ],
       "required": false
     },
+    "follows": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
     "forms": {
       "type": [
         "array|null[string]"

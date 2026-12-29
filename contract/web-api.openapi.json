@@ -1958,6 +1958,48 @@
           }
         ]
       },
+      "BackgroundJob": {
+        "description": "One job setup asks this machine to keep running, and what came of the answer.",
+        "properties": {
+          "command": {
+            "description": "The command that installs it.",
+            "type": "string"
+          },
+          "lacking": {
+            "description": "What does not happen while it is not installed, where it is not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "lemonfiber's own name for it: `boot`, the start that brings the stack back after a\nrestart, or `watch`, the guard that keeps watch.",
+            "type": "string"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/Hosting",
+            "description": "What stands between it and the machine."
+          },
+          "wanted": {
+            "description": "Whether the operator said yes to it.",
+            "type": "boolean"
+          },
+          "why": {
+            "description": "Why it could not be installed, or taken off after a no, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "wanted",
+          "standing",
+          "command"
+        ],
+        "type": "object"
+      },
       "BackupManifest": {
         "description": "The record written inside an archive, and read back to decide a restore.\n\nEverything a restore needs to know before it overwrites anything: what made\nthe archive, when, what data root it was taken against, what it covers, whether\nit is sensitive, and the contents to list. Round-trips through JSON so the same\nvalue the capture wrote is the value the restore reads.",
         "properties": {
@@ -8728,8 +8770,12 @@
               "null"
             ]
           },
+          "follows": {
+            "description": "Whether those are the forms last started, which the guard follows, rather than ones it\nwas installed with.",
+            "type": "boolean"
+          },
           "forms": {
-            "description": "The forms the installed guard on the data location guards; none for every other\ncommand, and where the guard is not installed.",
+            "description": "The forms the installed guard on the data location guards now; none for every other\ncommand, and where the guard is not installed.",
             "items": {
               "type": "string"
             },
@@ -8792,7 +8838,8 @@
           "guarantees",
           "command",
           "standing",
-          "takes_forms"
+          "takes_forms",
+          "follows"
         ],
         "type": "object"
       },
@@ -23313,6 +23360,13 @@
       "SetupReport": {
         "description": "What a setup run came to, and what it settled on.\n\n**Deliberately not the settings themselves.** Setup writes an indexer key and a\nservice password among them, and a report a script can read is a report a script\ncan log — into a file, a CI transcript, somebody's terminal history. So this says\nwhat was *decided* and never what was *entered*, and the fields are chosen one at\na time rather than by serialising a struct that might later gain a secret.\n\nThe indexer's address is left out for that reason rather than because it is\nitself a secret: it is entered beside its key, and the two travel together in\nevery place an operator copies them from.",
         "properties": {
+          "background": {
+            "description": "How each job setup asks this machine to keep running stands, once the answers were\napplied: empty where they were not.",
+            "items": {
+              "$ref": "#/components/schemas/BackgroundJob"
+            },
+            "type": "array"
+          },
           "data_root": {
             "description": "Where the library was put, where a location was chosen.",
             "type": [
@@ -23328,6 +23382,13 @@
             "$ref": "#/components/schemas/Protocols",
             "description": "Which ways of downloading the stack was set up for."
           },
+          "read_as_no": {
+            "description": "Each flag that was not given and was read as a no.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "service_user": {
             "description": "The user the services run as, as `uid:gid`, where one was set.",
             "type": [
@@ -23338,7 +23399,9 @@
         },
         "required": [
           "outcome",
-          "protocols"
+          "protocols",
+          "background",
+          "read_as_no"
         ],
         "type": "object"
       },
@@ -25763,6 +25826,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "starts_again": {
+            "description": "The command that starts the forms again once the drive is back; none on a rehearsal.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "stopped": {
             "description": "Whether stopping the services succeeded.",
@@ -30086,6 +30156,13 @@
             "$ref": "#/components/schemas/WizardStep",
             "description": "The step the operator is on."
           },
+          "background": {
+            "description": "How each job setup asks this machine to keep running stands, once the answers were\napplied; on a rehearsal, how each stands beside the answer it was given. Empty for\nevery other step.",
+            "items": {
+              "$ref": "#/components/schemas/BackgroundJob"
+            },
+            "type": "array"
+          },
           "guard": {
             "description": "What the VPN step asks of the egress guard where one carries the torrents, in the\norder it asks it: empty where nothing fills the guard or it asks nothing.",
             "items": {
@@ -30173,7 +30250,8 @@
           "written",
           "setup",
           "rehearsed",
-          "guard"
+          "guard",
+          "background"
         ],
         "type": "object"
       },
@@ -30247,7 +30325,12 @@
           },
           {
             "const": "autostart",
-            "description": "Whether to start on boot.",
+            "description": "Whether lemonfiber brings the stack back when this machine starts.",
+            "type": "string"
+          },
+          {
+            "const": "watch",
+            "description": "Whether lemonfiber keeps watch in the background.",
             "type": "string"
           },
           {
@@ -30753,7 +30836,7 @@
           },
           {
             "additionalProperties": false,
-            "description": "Whether to start on boot.",
+            "description": "Whether lemonfiber brings the stack back when this machine starts.",
             "properties": {
               "autostart": {
                 "type": "boolean"
@@ -30761,6 +30844,19 @@
             },
             "required": [
               "autostart"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether lemonfiber keeps watch in the background.",
+            "properties": {
+              "watch": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "watch"
             ],
             "type": "object"
           }

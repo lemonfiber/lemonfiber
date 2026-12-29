@@ -75,6 +75,20 @@ async fn a_guard_over_a_drive_silent_from_the_start_is_warned_about_and_begins_l
     assert!(report.is_ok_and(|report| report.reason.contains("no longer present")));
 }
 
+/// A rehearsal over such a drive waits for its answer and keeps nothing of the wait.
+#[tokio::test(start_paused = true)]
+async fn a_rehearsal_over_a_silent_drive_keeps_nothing() {
+    let mut ctx = guarded("guard-silent-rehearsed", "/media/films");
+    ctx.dry_run = true;
+    let late = Drive::settling(vec![Presence::On(9)]).starting(Duration::from_secs(60));
+    let forms = ["library".to_owned()];
+
+    let report = supervise(&ctx, &late, &forms, Duration::from_secs(5)).await;
+
+    assert!(report.is_ok_and(|report| report.would.is_some()));
+    assert_eq!(woke(&ctx, "guard"), (false, None));
+}
+
 /// Hold the doctor to warning that the guard does not do its work, naming the drive.
 async fn warned_of_the_drive(ctx: &Ctx) {
     let found = WakingCheck::new(ctx.clone()).run().await;

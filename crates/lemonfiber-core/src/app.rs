@@ -126,7 +126,7 @@ pub use command::{
     Wishing, HOSTABLE,
 };
 pub(crate) mod outcome;
-pub use ctx::{answering, AskedBy, Ctx, PATIENCE, STARTS_WITHIN};
+pub use ctx::{AskedBy, Ctx, PATIENCE, STARTS_WITHIN};
 pub use member_faults::MemberCall;
 pub use outcome::Outcome;
 pub use rehearsal::{carried, permitted, Asked, Rehearsal};

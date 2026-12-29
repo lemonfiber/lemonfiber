@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One job setup asks this machine to keep running, and what came of the answer.",
+  "type": "object",
+  "properties": {
+    "command": {
+      "description": "The command that installs it.",
+      "type": "string"
+    },
+    "lacking": {
+      "description": "What does not happen while it is not installed, where it is not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "name": {
+      "description": "lemonfiber's own name for it: `boot`, the start that brings the stack back after a\nrestart, or `watch`, the guard that keeps watch.",
+      "type": "string"
+    },
+    "standing": {
+      "description": "What stands between it and the machine.",
+      "$ref": "Hosting.json"
+    },
+    "wanted": {
+      "description": "Whether the operator said yes to it.",
+      "type": "boolean"
+    },
+    "why": {
+      "description": "Why it could not be installed, or taken off after a no, where it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "wanted",
+    "standing",
+    "command"
+  ]
+}

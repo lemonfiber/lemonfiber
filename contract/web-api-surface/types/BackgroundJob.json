@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "command": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "lacking": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "standing": {
+      "type": [
+        "ref:Hosting"
+      ],
+      "required": true
+    },
+    "wanted": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}
