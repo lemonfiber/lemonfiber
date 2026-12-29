@@ -179,6 +179,8 @@ fn a_try_of_the_doctors_is_nobodys_use_of_an_account() {
     let before = (Some(20), Some(10));
     assert_eq!(used(Some(302), Some(301), opened()), before);
     assert_eq!(used(None, Some(302), opened()), before);
+    assert_eq!(used(Some(302), None, opened()), before);
+    assert_eq!(used(Some(303), None, opened()), (Some(303), None));
     let later = tried(400, Answered::Asks, Some(302));
     assert_eq!(
         used(Some(302), Some(301), later),
