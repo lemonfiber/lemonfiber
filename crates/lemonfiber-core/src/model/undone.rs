@@ -25,7 +25,7 @@ pub struct UndoneUpdate {
 
 /// What stopping `server`, which the household watches on, means for them.
 #[must_use]
-pub fn nobody_watches(server: &str) -> String {
+pub(crate) fn nobody_watches(server: &str) -> String {
     format!(
         "Nobody can watch while {server} is stopped: a minute or two, and longer where it keeps a \
          lot."

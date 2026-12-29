@@ -59,6 +59,7 @@ pub(crate) async fn as_the_defaults(ctx: &Ctx) -> Result<HouseholdReport, Box<Pr
 
     Ok(HouseholdReport {
         rehearsed: false,
+        signs_in_itself: None,
         policy: asking.as_ref().map(Policy::of),
         allows: asking
             .and_then(|asking| asking.quota)

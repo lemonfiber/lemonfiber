@@ -1,12 +1,18 @@
 //! Where what is installed of somebody else's is kept: the install record, what each
-//! installed plugin is run with again, what its run proofs last came to, every answer its
+//! installed plugin is run with again, the release each service last wrote its data at, what its run proofs last came to, every answer its
 //! adapter gave outside its contract, and the newest catalogue index this machine verified.
 
 use std::path::PathBuf;
 
-use super::{Paths, CATALOGUE, NONCONFORMING, PLUGINS, RUN_VERDICTS, STARTING_KEPT};
+use super::{Paths, CATALOGUE, DATA_VERSIONS, NONCONFORMING, PLUGINS, RUN_VERDICTS, STARTING_KEPT};
 
 impl Paths {
+    /// The release each service was last started at on its data.
+    #[must_use]
+    pub fn data_versions(&self) -> PathBuf {
+        self.config.join(DATA_VERSIONS)
+    }
+
     /// Every answer an installed plugin's adapter gave outside its contract.
     #[must_use]
     pub fn nonconforming(&self) -> PathBuf {

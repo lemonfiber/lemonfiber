@@ -86,7 +86,7 @@
       "description": "What to do about it, most likely first. An alert that says what happened\nand not what to do is a notification, which is a different and worse thing.",
       "type": "array",
       "items": {
-        "type": "string"
+        "$ref": "Remedy.json"
       }
     },
     "severity": {

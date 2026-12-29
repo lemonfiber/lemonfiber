@@ -8,6 +8,7 @@
 //! something, and it says what it left out.
 
 use crate::config::REACH_REGISTRY_KEY;
+use crate::settings::own::BROWSER_PUSH;
 
 use super::{Command, Ctx};
 
@@ -19,12 +20,15 @@ pub fn off(ctx: &Ctx, command: &Command) -> Option<&'static str> {
         .filter(|setting| !ctx.settings.reaching.allows(setting))
 }
 
-/// Each setting some command cannot do its work without that is off on this machine.
+/// Each setting that is off on this machine and without which some command cannot do its
+/// work or a household member's browser is not woken.
 pub(crate) fn switched_off(ctx: &Ctx) -> Vec<String> {
     NEEDED
         .iter()
+        .copied()
         .filter(|setting| !ctx.settings.reaching.allows(setting))
-        .map(|setting| (*setting).to_owned())
+        .chain((!crate::settings::browser_push(ctx)).then_some(BROWSER_PUSH))
+        .map(str::to_owned)
         .collect()
 }
 

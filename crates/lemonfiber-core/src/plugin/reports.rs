@@ -239,6 +239,17 @@ pub struct Update {
     pub restored: Option<Restored>,
 }
 
+impl Update {
+    /// What it means for whoever watches, where the update stops the media server they do on.
+    #[must_use]
+    pub fn stops_watching(&self) -> Option<String> {
+        let server = self.install.would.media_server()?;
+        self.interrupts
+            .contains(&server.service)
+            .then(|| crate::model::nobody_watches(&server.service))
+    }
+}
+
 /// A capability the operator chose one of a plugin's services to fill.
 ///
 /// The only way anything a plugin brought comes to fill what the stack asks for in
