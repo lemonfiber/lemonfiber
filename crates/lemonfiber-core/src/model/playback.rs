@@ -28,8 +28,32 @@ pub struct PlaybackStatsReport {
     pub days: Vec<PlaybackDay>,
     /// Whether the figures are the last known while the media server does not answer.
     pub stale: bool,
-    /// Whether this was a rehearsal: a backfill asked for asks nothing.
+    /// What deleting the viewing history kept per member came to; absent where that was not
+    /// asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forgetting: Option<HistoryForgetting>,
+    /// Whether this was a rehearsal: a backfill asked for asks nothing, and nothing is
+    /// deleted.
     pub rehearsed: bool,
+}
+
+/// What deleting the viewing history kept per member came to, naming no member and no title.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct HistoryForgetting {
+    /// Whether it was deleted.
+    pub state: Forgetting,
+    /// How many plays kept per member went, or would go.
+    pub plays: u64,
+}
+
+/// Whether the viewing history kept per member was deleted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Forgetting {
+    /// Nothing was deleted: it was not agreed to, or this was a rehearsal.
+    Unconfirmed,
+    /// It was deleted, for good; each day's totals stay.
+    Done,
 }
 
 /// Where playback statistics stand.

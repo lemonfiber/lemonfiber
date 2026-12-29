@@ -9,13 +9,16 @@ use lemonfiber_fixtures::upstream::Upstream;
 
 use super::super::record::{self, Recorded, RECORDER};
 use super::super::recording::{paged, woke, PAGE, PAGE_PAUSE, WAKE};
-use super::super::{answered as counted, proving, rested, turned_off, woken, SESSIONS};
+use super::super::{answered as counted, proving, rested, woken, SESSIONS};
 use super::{at, machine, session, ACCOUNT};
 use crate::app::{Ctx, Outcome, PlaybackStatsAction};
 use crate::automations::fixtures::{answered, ready, unregistered};
 use crate::automations::{listed, Came};
 use crate::instant::DAY;
-use crate::model::{AutomationKind, HistoryState, PlaybackState, PlaybackStatsReport, ProofState};
+use crate::model::{
+    AutomationKind, Forgetting, HistoryForgetting, HistoryState, PlaybackState,
+    PlaybackStatsReport, ProofState,
+};
 use crate::test_support::media;
 
 /// A machine whose media server moved into its plugin, its adapter speaking playback
@@ -60,16 +63,6 @@ fn playing() -> Arc<Fake> {
         (media::serve("sessions"), answered(&sessions)),
         (media::serve("played"), answered(&serde_json::json!([]))),
     ])
-}
-
-/// Record that members' viewing history is off on `ctx`'s machine.
-fn members_history_off(ctx: &Ctx) {
-    let settings = ctx.settings.env_file.as_deref().map_or_else(
-        || unreachable!(),
-        |env| env.with_file_name(crate::config::paths::SETTINGS),
-    );
-    let off = [(crate::settings::own::MEMBER_HISTORY, Some("off"))].into();
-    assert!(crate::settings::store::recorded(&settings, &off).is_ok());
 }
 
 /// The statistics `action` answers with.
@@ -280,7 +273,7 @@ fn a_play_recorded_on_no_day_or_on_a_day_that_cannot_be_read_is_not_read_back() 
     let recorder = |filed| record::Recorder {
         recorded: Some(Recorded {
             filed,
-            ..record::recorded_of(&session(300, false), at(0))
+            ..record::recorded_of(&session(300, false), "ps1".to_owned(), at(0))
         }),
         ..record::Recorder::default()
     };
@@ -305,18 +298,89 @@ fn a_play_recorded_on_no_day_or_on_a_day_that_cannot_be_read_is_not_read_back() 
     ));
 }
 
-#[test]
-fn turning_members_history_off_answers_off() {
-    let (_project, ctx) = machine("playback-off");
-    members_history_off(&ctx);
-
-    assert!(turned_off(&ctx).is_ok());
-    assert_eq!(
-        super::super::watched(&ctx, ACCOUNT)
-            .map(|history| history.state)
-            .ok(),
-        Some(HistoryState::Off)
+/// Record whether members' viewing history is `kept`, on or off, on `ctx`'s machine.
+fn members_history(ctx: &Ctx, kept: &str) {
+    let settings = ctx.settings.env_file.as_deref().map_or_else(
+        || unreachable!(),
+        |env| env.with_file_name(crate::config::paths::SETTINGS),
     );
+    let one = [(crate::settings::own::MEMBER_HISTORY, Some(kept))].into();
+    assert!(crate::settings::store::recorded(&settings, &one).is_ok());
+}
+
+/// Whether [`ACCOUNT`]'s own history is kept, and how many plays it answers.
+fn mine(ctx: &Ctx) -> Option<(HistoryState, usize)> {
+    super::super::watched(ctx, ACCOUNT)
+        .ok()
+        .map(|history| (history.state, history.plays.len()))
+}
+
+#[tokio::test]
+async fn history_turned_off_is_answered_to_nobody_and_answered_again_once_turned_on() {
+    let (_project, ctx) = super::recorded("playback-off-and-on");
+    assert_eq!(mine(&ctx), Some((HistoryState::Kept, 1)));
+
+    members_history(&ctx, "off");
+    assert!(woke(&ctx, &Upstream::default()).await.is_ok());
+    assert_eq!(mine(&ctx), Some((HistoryState::Off, 0)));
+
+    members_history(&ctx, "on");
+    assert_eq!(mine(&ctx), Some((HistoryState::Kept, 1)));
+}
+
+#[tokio::test]
+async fn deleting_the_history_says_how_many_plays_would_go_until_it_is_agreed_to() {
+    let (_project, mut ctx) = super::recorded("playback-forget-unconfirmed");
+    let unconfirmed = Some(HistoryForgetting {
+        state: Forgetting::Unconfirmed,
+        plays: 1,
+    });
+    let asking = PlaybackStatsAction::Forget { confirm: false };
+    let agreeing = PlaybackStatsAction::Forget { confirm: true };
+
+    let asked_first = asked(&ctx, asking).await.and_then(|one| one.forgetting);
+    assert_eq!(asked_first, unconfirmed);
+    ctx.dry_run = true;
+    let rehearsed = asked(&ctx, agreeing).await.and_then(|one| one.forgetting);
+    assert_eq!(rehearsed, unconfirmed);
+    assert_eq!(mine(&ctx), Some((HistoryState::Kept, 1)));
+}
+
+#[tokio::test]
+async fn deleting_the_history_takes_every_members_play_and_keeps_the_totals() {
+    let (_project, ctx) = super::recorded("playback-forget");
+    let deleted = asked(&ctx, PlaybackStatsAction::Forget { confirm: true })
+        .await
+        .unwrap_or_else(|| unreachable!());
+
+    assert_eq!(
+        deleted.forgetting,
+        Some(HistoryForgetting {
+            state: Forgetting::Done,
+            plays: 1,
+        })
+    );
+    assert_eq!(deleted.days.first().map(|day| day.plays), Some(1));
+    assert_eq!(mine(&ctx), Some((HistoryState::Kept, 0)));
+    let last = record::recorder(&ctx).unwrap_or_default().recorded;
+    assert!(last.is_some_and(|last| last.account.is_none() && last.item.is_none()));
+    let again = asked(&ctx, PlaybackStatsAction::Forget { confirm: true }).await;
+    assert_eq!(
+        again.and_then(|one| one.forgetting).map(|one| one.plays),
+        Some(0)
+    );
+}
+
+#[tokio::test]
+async fn a_history_that_cannot_be_read_is_not_said_to_be_deleted() {
+    let (_project, ctx) = super::recorded("playback-forget-unreadable");
+    let days = record::at(&ctx)
+        .unwrap_or_else(|| unreachable!())
+        .join("days");
+    let _ = std::fs::write(days.join("2026-01-01.json"), "not a day");
+
+    let deleting = PlaybackStatsAction::Forget { confirm: true };
+    assert!(counted(&ctx, deleting).await.is_err());
 }
 
 #[test]
@@ -442,7 +506,7 @@ async fn a_backfill_with_members_history_off_files_its_plays_under_nobody() {
             .unwrap_or_default(),
         ),
     );
-    members_history_off(&ctx);
+    members_history(&ctx, "off");
     listening(&ctx, false);
     let server = served(&ctx).await;
 
@@ -527,26 +591,28 @@ async fn the_proof_is_unknown_where_the_server_does_not_say_what_plays() {
 }
 
 #[tokio::test]
-async fn a_wake_with_members_history_off_lets_go_of_who_played_on_every_day() {
+async fn a_wake_with_members_history_off_names_nobody_new_and_deletes_nobody_kept() {
     let (_project, ctx) = super::recorded("playback-wake-unnamed");
     let plain = lemonfiber_fixtures::ports::moment(0)
         .earlier(DAY)
         .day()
         .unwrap_or_else(|| unreachable!());
     assert!(record::keep_day(&ctx, plain, &record::Day::default()).is_ok());
-    members_history_off(&ctx);
+    members_history(&ctx, "off");
 
     woke(&ctx, &Upstream::default())
         .await
         .unwrap_or_else(|_| unreachable!());
 
-    let plays: Vec<_> = record::days(&ctx)
+    let (kept, unnamed): (Vec<_>, Vec<_>) = record::days(&ctx)
         .into_iter()
         .filter_map(|on| record::day(&ctx, on).ok())
         .flat_map(|day| day.plays.into_values())
-        .collect();
-    assert!(!plays.is_empty());
-    assert!(plays.iter().all(|play| !play.is_members()));
+        .partition(super::Play::is_members);
+    assert_eq!(kept.len(), 1);
+    assert!(!unnamed.is_empty());
+    let last = record::recorder(&ctx).unwrap_or_default().recorded;
+    assert!(last.is_some_and(|last| last.account.is_none() && last.item.is_none()));
 }
 
 /// A media server that does not answer is the statistics' own news; a record that cannot be

@@ -45,6 +45,7 @@ const fn playback_stats(action: PlaybackStatsCommand) -> Command {
         PlaybackStatsCommand::Show => PlaybackStatsAction::Show,
         PlaybackStatsCommand::Backfill => PlaybackStatsAction::Backfill,
         PlaybackStatsCommand::Prove => PlaybackStatsAction::Prove,
+        PlaybackStatsCommand::Forget { confirm } => PlaybackStatsAction::Forget { confirm },
         PlaybackStatsCommand::Record => PlaybackStatsAction::Record,
     }))
 }

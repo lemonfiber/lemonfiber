@@ -20,6 +20,7 @@ use crate::model::{
     ProofState,
 };
 
+mod forgetting;
 mod proving;
 mod record;
 mod recording;
@@ -49,6 +50,11 @@ pub enum PlaybackStatsAction {
     Backfill,
     /// Prove the record: the play recorded last read back and held against the server.
     Prove,
+    /// Delete the viewing history kept per member, or say how many plays that would take.
+    Forget {
+        /// Whether the operator agreed to it.
+        confirm: bool,
+    },
     /// Record what is played, waking every 30 seconds for as long as it runs; on a
     /// rehearsal, nothing.
     Record,
@@ -86,8 +92,12 @@ pub(crate) async fn answered(
     ctx: &Ctx,
     action: PlaybackStatsAction,
 ) -> Result<Outcome, Box<Problem>> {
+    let mut forgetting = None;
     match action {
         PlaybackStatsAction::Show => {}
+        PlaybackStatsAction::Forget { confirm } => {
+            forgetting = Some(forgetting::forgotten(ctx, confirm)?);
+        }
         PlaybackStatsAction::Backfill => {
             if !ctx.dry_run {
                 record::keep_asked(ctx, true)?;
@@ -107,7 +117,11 @@ pub(crate) async fn answered(
         }
     }
     let (runs, _) = reached(ctx).await;
-    report(ctx, runs).await.map(Outcome::PlaybackStats)
+    let report = report(ctx, runs).await?;
+    Ok(Outcome::PlaybackStats(PlaybackStatsReport {
+        forgetting,
+        ..report
+    }))
 }
 
 /// Record for as long as the command runs: a wake every [`WAKE`].
@@ -195,6 +209,7 @@ async fn report(ctx: &Ctx, runs: bool) -> Result<PlaybackStatsReport, Box<Proble
         keep_days: crate::settings::playback_keep_days(ctx),
         days,
         stale: runs && recorder.unanswered,
+        forgetting: None,
         rehearsed: ctx.dry_run,
     })
 }
@@ -278,14 +293,4 @@ pub(crate) fn plays(ctx: &Ctx) -> Result<Vec<PlayKept>, Box<Problem>> {
 /// The proof of playback statistics, as the last proof left it.
 pub(crate) fn proof(ctx: &Ctx) -> Proof {
     kept::proof(record::proved(ctx).as_ref(), AGAINST)
-}
-
-/// Let go of every play kept under a member, keeping each day's totals: members' history
-/// was turned off.
-///
-/// # Errors
-///
-/// Where a day cannot be read or written.
-pub(crate) fn turned_off(ctx: &Ctx) -> Result<(), Box<Problem>> {
-    recording::unnamed(ctx)
 }
