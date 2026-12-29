@@ -31,8 +31,10 @@ codes! {
         since: "0.20.0",
         meaning: "A service takes data from one version on, and nothing says which version wrote \
             the data already there: it does not run, lemonfiber wrote nothing down, and no \
-            container stands on it. Nothing was changed.",
-        remedy: "Start the service as it was, so it can say its version, and run this again.",
+            container stands on it; or a backup of that service alone does not note it. Nothing was \
+            changed.",
+        remedy: "Start the service as it was, so it can say its version, and run this again; \
+            for a backup, restore one of the whole stack instead.",
         household: fault,
     }
 }

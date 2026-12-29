@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::app::dating::bringing_back;
 use crate::app::hosting::renewing;
 use crate::app::plugins::aside::{mended_under, still_kept};
 use crate::app::{engine, project, quiesced, scheduled, Ctx};
@@ -127,6 +128,7 @@ pub(super) async fn restored(
     }
     let scope = &preview.manifest.scope;
     naming::known(ctx, scope)?;
+    bringing_back::taken(ctx, asked.archive, &preview.manifest)?;
     let grounds = Grounds::of(ctx, paths);
     let areas = backup::restored_areas(&grounds, scope);
     let owed = forgetting::owed(ctx, scope)?;
@@ -150,8 +152,12 @@ pub(super) async fn restored(
         standing.as_ref(),
         preview.relocation.as_ref(),
     );
-    let placed = match readied.and_then(|revoked| Ok((revoked, forgetting::done(owed)?))) {
-        Ok((revoked, forgot)) => switched(paths, copy.places(), forgot, is_whole, revoked),
+    let written = readied.and_then(|revoked| {
+        let wrote = forgetting::written(ctx, &preview.manifest, owed)?;
+        Ok((revoked, wrote))
+    });
+    let placed = match written {
+        Ok((revoked, wrote)) => switched(paths, copy.places(), wrote, is_whole, revoked),
         Err(refused) => Err(refused.into()),
     };
     let landed = match placed {

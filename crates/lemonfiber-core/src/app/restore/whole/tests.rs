@@ -5,6 +5,7 @@ use lemonfiber_fixtures::handing::Handing;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::hosting::Hosting;
 
+use super::super::forgetting::Wrote;
 use super::{mended, put_right, switched, Landed, Record, Revoked, Stage};
 use crate::app::command::Teardown;
 use crate::app::fixtures::{keeping_apart, FakeArchive, CURRENT};
@@ -76,11 +77,14 @@ impl Machine {
         let record = Record {
             stage,
             before: self.places.iter().map(Before::of).collect(),
-            forgot: serde_json::from_value::<Replaced>(serde_json::json!({
-                "path": forgot,
-                "text": "as it was",
-            }))
-            .ok(),
+            wrote: Wrote {
+                forgot: serde_json::from_value::<Replaced>(serde_json::json!({
+                    "path": forgot,
+                    "text": "as it was",
+                }))
+                .ok(),
+                dated: None,
+            },
             is_whole: true,
             revoked: Revoked {
                 devices: vec![a_device_key()],
@@ -332,7 +336,14 @@ fn a_restore_whose_record_cannot_be_written_leaves_everything_as_it_was() {
     assert!(std::fs::create_dir_all(&at).is_ok());
     let places = machine.places.clone();
 
-    let refused = switched(&machine.paths, places, None, true, Revoked::default()).err();
+    let refused = switched(
+        &machine.paths,
+        places,
+        Wrote::default(),
+        true,
+        Revoked::default(),
+    )
+    .err();
 
     assert!(refused.is_some_and(|refused| !refused.overwrote));
     assert_eq!(machine.holds(), some(["old", "", "old"]));
@@ -344,7 +355,14 @@ fn a_restore_whose_record_cannot_be_written_leaves_everything_as_it_was() {
     );
     write(&data.staged().join("restoring.json/in-the-way"), "");
 
-    let refused = switched(&machine.paths, vec![data], None, true, Revoked::default()).err();
+    let refused = switched(
+        &machine.paths,
+        vec![data],
+        Wrote::default(),
+        true,
+        Revoked::default(),
+    )
+    .err();
 
     assert!(refused.is_some_and(|refused| !refused.overwrote));
     assert_eq!(machine.holds(), some(["old", "", "old"]));

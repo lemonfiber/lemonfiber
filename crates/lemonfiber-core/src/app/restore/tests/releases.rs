@@ -140,3 +140,41 @@ fn the_refusal_names_what_brings_a_release_that_reads_the_files() {
         assert_eq!(named, command);
     }
 }
+
+/// **A backup of one service whose data this version of it does not take is refused before
+/// anything is unpacked**, whether it is listed or agreed to.
+#[tokio::test]
+async fn older_data_of_one_service_is_refused_before_the_yes_and_after_it() {
+    let mut reader = of_sonarr("10.11.11", "0.0.1");
+    if let Ok(manifest) = &mut reader.manifest {
+        for release in &mut manifest.releases {
+            release.plugin = Some("sonarr".to_owned());
+        }
+    }
+    let reader = Arc::new(reader);
+    let mut ctx = carried(&reader);
+    ctx.settings.env_file = ctx.archives.as_ref().map(|one| one.paths.env_file());
+    let made = ctx
+        .archives
+        .as_ref()
+        .map(|one| std::fs::create_dir_all(one.paths.config_dir()));
+    assert!(made.is_some_and(|made| made.is_ok()));
+    let mut placed = crate::test_support::a_placed("sonarr", &[], None);
+    placed.fields.data = Some(lemonfiber_manifest::container::Data {
+        from: "12".to_owned(),
+        asked: None,
+    });
+    let installed = crate::test_support::an_installed("sonarr", vec![placed]);
+    crate::test_support::letting::recorded(&ctx, installed);
+
+    for consent in [Consent::List, Consent::Standing] {
+        let refused = run(&ctx, &Kept::At(archive()), false, &consent).await.err();
+
+        assert_eq!(
+            refused.as_ref().map(|why| why.code),
+            Some(crate::error::codes::plugin::DATA_TOO_OLD),
+            "{refused:?}"
+        );
+    }
+    assert!(reader.extractions().is_empty(), "it unpacked it anyway");
+}

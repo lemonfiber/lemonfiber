@@ -9,8 +9,9 @@
 //! it best, since one that runs has converted its data already; then what lemonfiber wrote
 //! down as it started a service there; then the image of the container that stands on it.
 //! Where the last two contradict each other, or none of the three says it, that is refused
-//! as well.
+//! as well. Data out of a backup of one service is of the release that backup notes.
 
+pub(crate) mod bringing_back;
 mod finding;
 pub(crate) mod noting;
 mod refusing;

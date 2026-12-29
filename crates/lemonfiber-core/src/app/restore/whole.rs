@@ -21,12 +21,12 @@ use crate::backup::run::spared;
 use crate::config::paths::Paths;
 use crate::error::{Diagnose as _, Problem};
 use crate::held::switching::{returned, settled, switch, Before, Place, Unswitched};
-use crate::seed::run::owning::Replaced;
 use crate::{device_keys, keys};
 use lemonfiber_platform::fs::{sync_everything, write_owner_only};
 
 use super::copy::emptied;
-use super::refusals::{astray, not_switched, unmended, unrestored};
+use super::forgetting::Wrote;
+use super::refusals::{astray, not_switched, unmended};
 use super::refused::Refused;
 use super::RESTORE;
 
@@ -46,9 +46,8 @@ struct Record {
     stage: Stage,
     /// Each place it switches, as it was before.
     before: Vec<Before>,
-    /// The record of who holds each part as it was before the restore wrote over it, where it
-    /// did.
-    forgot: Option<Replaced>,
+    /// What it wrote over beside them, as it was before.
+    wrote: Wrote,
     /// Whether it puts back the whole stack.
     is_whole: bool,
     /// What stops working once the copy is in place, which is journaled and told of after.
@@ -82,7 +81,7 @@ pub(super) struct Landed {
 pub(super) fn switched(
     paths: &Paths,
     places: Vec<Place>,
-    forgot: Option<Replaced>,
+    wrote: Wrote,
     is_whole: bool,
     revoked: Revoked,
 ) -> Result<Landed, Refused> {
@@ -90,7 +89,7 @@ pub(super) fn switched(
     let mut record = Record {
         stage: Stage::Switching,
         before: places.iter().map(Before::of).collect(),
-        forgot,
+        wrote,
         is_whole,
         revoked,
     };
@@ -156,13 +155,13 @@ impl Record {
         }
     }
 
-    /// The refusal `problem` of a restore that replaced nothing: who holds each part is
-    /// recorded again as it was, and this record goes.
+    /// The refusal `problem` of a restore that replaced nothing: what it wrote over is written
+    /// again as it was, and this record goes.
     fn undone(&self, at: &Path, problem: Problem) -> Refused {
         let _ = std::fs::remove_file(at);
-        match self.forgot.as_ref().map(Replaced::undone) {
-            Some(Err(failure)) => Box::new(unrestored(&failure.problem())).into(),
-            _ => Box::new(problem).into(),
+        match self.wrote.undone() {
+            Err(why) => why.into(),
+            Ok(()) => Box::new(problem).into(),
         }
     }
 
@@ -240,14 +239,11 @@ async fn put_right(ctx: &Ctx, archives: &Archiving) -> Result<(), Box<Problem>> 
     let time = ctx.stamp().seconds();
     if record.stage == Stage::Switching {
         let discarded = returned(&record.before, time).map_err(|why| refused(&why))?;
-        let forgot = record.forgot.as_ref().map(Replaced::undone);
+        let undone = record.wrote.undone();
         let _ = std::fs::remove_file(&at);
         emptied(ctx, discarded).await;
         ctx.narrator.say(RETURNED).await;
-        return match forgot {
-            Some(Err(failure)) => Err(Box::new(unrestored(&failure.problem()))),
-            _ => Ok(()),
-        };
+        return undone;
     }
     let landed = Landed {
         record: at,

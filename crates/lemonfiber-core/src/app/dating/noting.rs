@@ -6,11 +6,13 @@
 //! undone puts back.
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use crate::app::targets::beside_env;
 use crate::app::{record, Ctx};
+use crate::backup::Release;
 use crate::config::paths::DATA_VERSIONS;
 use crate::error::Problem;
 use crate::plugin::{Installed, Placed};
@@ -37,6 +39,50 @@ impl Started {
             plugin: plugin.plugin.clone(),
             version: plugin.version.clone(),
         }
+    }
+
+    /// The release a backup notes as `release`, where a plugin brought it.
+    pub(super) fn noted(release: &Release) -> Option<Self> {
+        Some(Self {
+            called: release.called.clone(),
+            digest: release.digest.clone()?,
+            plugin: release.plugin.clone()?,
+            version: release.version.clone()?,
+        })
+    }
+
+    /// This release of `service`, as a backup notes it.
+    pub(crate) fn release(&self, service: &str) -> Release {
+        Release {
+            service: service.to_owned(),
+            called: self.called.clone(),
+            digest: Some(self.digest.clone()),
+            plugin: Some(self.plugin.clone()),
+            version: Some(self.version.clone()),
+        }
+    }
+}
+
+/// What was written down of one service before a restore wrote over it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct Replaced {
+    /// Where it is written down.
+    path: PathBuf,
+    /// The service.
+    service: String,
+    /// The release that was written down, where one was.
+    started: Option<Started>,
+}
+
+impl Replaced {
+    /// Write down again what was.
+    ///
+    /// # Errors
+    ///
+    /// Where it cannot be read or written.
+    pub(crate) fn undone(&self) -> Result<(), Box<Problem>> {
+        let was = (self.service.clone(), self.started.clone());
+        put(&self.path, std::iter::once(was))
     }
 }
 
@@ -87,6 +133,32 @@ pub(crate) fn returned(
     written(ctx, std::iter::once((service.to_owned(), earlier.cloned())))
 }
 
+/// Write `coming` down as the release of `service`, or that nothing says one, and answer what
+/// was written over, where that is another.
+///
+/// # Errors
+///
+/// Where what is there cannot be read, or the change not be written.
+pub(super) fn replaced(
+    ctx: &Ctx,
+    service: &str,
+    coming: Option<Started>,
+) -> Result<Option<Replaced>, Box<Problem>> {
+    let Some(path) = beside_env(ctx, DATA_VERSIONS) else {
+        return Ok(None);
+    };
+    let started = noted(ctx)?.remove(service);
+    if started == coming {
+        return Ok(None);
+    }
+    put(&path, std::iter::once((service.to_owned(), coming)))?;
+    Ok(Some(Replaced {
+        path,
+        service: service.to_owned(),
+        started,
+    }))
+}
+
 /// Write each of `changes` over what is written down, taking away what has no release.
 ///
 /// # Errors
@@ -96,10 +168,22 @@ fn written(
     ctx: &Ctx,
     changes: impl Iterator<Item = (String, Option<Started>)>,
 ) -> Result<(), Box<Problem>> {
-    if ctx.dry_run {
-        return Ok(());
+    match beside_env(ctx, DATA_VERSIONS).filter(|_| !ctx.dry_run) {
+        Some(at) => put(&at, changes),
+        None => Ok(()),
     }
-    let before = noted(ctx)?;
+}
+
+/// Write each of `changes` over what `at` holds, taking away what has no release.
+///
+/// # Errors
+///
+/// Where what is there cannot be read, or the change not be written.
+fn put(
+    at: &Path,
+    changes: impl Iterator<Item = (String, Option<Started>)>,
+) -> Result<(), Box<Problem>> {
+    let before: Noted = record::read(Some(at))?;
     let mut after = before.clone();
     for (service, started) in changes {
         match started {
@@ -107,9 +191,8 @@ fn written(
             None => after.remove(&service),
         };
     }
-    let at = beside_env(ctx, DATA_VERSIONS);
-    if after == before || at.is_none() {
+    if after == before {
         return Ok(());
     }
-    record::keep(at.as_deref(), &after)
+    record::keep(Some(at), &after)
 }

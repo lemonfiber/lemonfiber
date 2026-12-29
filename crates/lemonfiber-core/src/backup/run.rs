@@ -304,7 +304,7 @@ pub async fn behind(
         archives,
         &Hands::of(ctx),
         plan,
-        Stamp::of(ctx, &data_root, &crate::backup::releases::running(ctx)),
+        Stamp::of(ctx, &data_root, &crate::backup::releases::held(ctx)),
         Taking::of(Retention::keeping(KEEP), ctx.dry_run),
         &Starting::of(ctx),
     )

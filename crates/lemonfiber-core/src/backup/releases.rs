@@ -7,6 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::app::dating::noting;
 use crate::app::Ctx;
 use crate::stack::Source;
 use crate::version::Version;
@@ -88,6 +89,22 @@ pub(crate) fn running(ctx: &Ctx) -> Vec<Release> {
         })
     });
     own.chain(brought).collect()
+}
+
+/// The release that wrote what each service of this machine holds: the one lemonfiber last
+/// started on its data where that is written down, and else the one that is installed. Nothing
+/// where what is written down cannot be read, since none of them can be told then.
+pub(crate) fn held(ctx: &Ctx) -> Vec<Release> {
+    let Ok(mut started) = noting::noted(ctx) else {
+        return Vec::new();
+    };
+    running(ctx)
+        .into_iter()
+        .map(|one| match started.remove(&one.service) {
+            Some(last) => last.release(&one.service),
+            None => one,
+        })
+        .collect()
 }
 
 /// How the files of `service` in an archive that notes `noted` stand to what `running` says

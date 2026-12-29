@@ -227,6 +227,7 @@ pub async fn run(
     )
     .await?;
     naming::known(ctx, &would.manifest.scope)?;
+    super::dating::bringing_back::taken(ctx, &path, &would.manifest)?;
     let data_location = location::located(ctx, &would).await;
     if !consent.overwrites() {
         return Ok(Restoration {
