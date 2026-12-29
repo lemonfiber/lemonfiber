@@ -31,8 +31,8 @@ use super::{reaching, Reaching};
 ///
 /// # Errors
 ///
-/// Returns a [`Problem`](crate::error::Problem) where the stack has no media server,
-/// where it will not answer, where nobody is named, where nobody by that name is here,
+/// Returns a [`Problem`](crate::error::Problem) where the record of offers cannot be read,
+/// where the stack has no media server, where it will not answer, where nobody is named, where nobody by that name is here,
 /// where the account named administers the server, or where the reset could not be
 /// dated or the account switched back on.
 pub(crate) async fn reissue(
@@ -47,7 +47,7 @@ pub(crate) async fn reissue(
     } = reaching(ctx, &name).await?;
     let server = server.as_ref();
 
-    let offers = crate::app::record::beside(ctx, crate::invitation::RECORD);
+    let offers = crate::invitation::on_record(ctx)?;
     let Ok(household) = server.household().await else {
         return Err(Box::new(unreadable()));
     };
