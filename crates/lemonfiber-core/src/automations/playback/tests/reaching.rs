@@ -9,7 +9,7 @@ use lemonfiber_fixtures::upstream::Upstream;
 
 use super::super::record::{self, Recorded, RECORDER};
 use super::super::recording::{paged, woke, PAGE, PAGE_PAUSE, WAKE};
-use super::super::{answered as counted, proving, rested, turned_off, woken};
+use super::super::{answered as counted, proving, rested, turned_off, woken, SESSIONS};
 use super::{at, machine, session, ACCOUNT};
 use crate::app::{Ctx, Outcome, PlaybackStatsAction};
 use crate::automations::fixtures::{answered, ready, unregistered};
@@ -21,6 +21,12 @@ use crate::test_support::media;
 /// A machine whose media server moved into its plugin, its adapter speaking playback
 /// reporting and answering as `http` does.
 fn reporting(name: &str, http: Arc<Fake>) -> (Scratch, Ctx) {
+    declaring(name, http, SESSIONS.since().unwrap_or_default())
+}
+
+/// A machine whose media server moved into its plugin, its adapter declaring `minor` of its
+/// contract and answering as `http` does.
+fn declaring(name: &str, http: Arc<Fake>, minor: u32) -> (Scratch, Ctx) {
     let (project, ctx) = machine(name);
     let ctx = media::reaching(ctx).with_http(http);
     let register =
@@ -36,12 +42,9 @@ fn reporting(name: &str, http: Arc<Fake>) -> (Scratch, Ctx) {
             placed
                 .speaks
                 .retain(|spoken| !spoken.starts_with(serve::CAPABILITY));
-            placed.speaks.push(format!(
-                "{}@{}.{}",
-                serve::CAPABILITY,
-                serve::MAJOR,
-                super::super::SESSIONS.since().unwrap_or_default()
-            ));
+            placed
+                .speaks
+                .push(format!("{}@{}.{minor}", serve::CAPABILITY, serve::MAJOR));
         }
         let _ = rewritten.record(one);
     }
@@ -111,6 +114,33 @@ async fn a_stack_whose_media_server_reports_playback_lists_the_statistics_and_pr
         .unwrap_or_else(|| unreachable!());
     assert_eq!(shown.days.len(), 1);
     assert_eq!(shown.days.first().map(|day| day.plays), Some(1));
+}
+
+#[tokio::test]
+async fn a_media_server_naming_where_it_reads_a_token_and_no_more_has_no_statistics() {
+    for (minor, state) in [
+        (10, PlaybackState::Unconfigured),
+        (11, PlaybackState::Verifying),
+    ] {
+        let (_project, ctx) = declaring(&format!("playback-minor-{minor}"), playing(), minor);
+        let automations = listed(&ctx)
+            .await
+            .unwrap_or_else(|problem| unreachable!("{problem:?}"));
+        assert_eq!(
+            automations
+                .automations
+                .iter()
+                .any(|one| one.kind == AutomationKind::PlaybackStats),
+            state != PlaybackState::Unconfigured,
+            "minor {minor}"
+        );
+        let shown = asked(&ctx, PlaybackStatsAction::Show).await;
+        assert_eq!(
+            shown.map(|report| report.state),
+            Some(state),
+            "minor {minor}"
+        );
+    }
 }
 
 #[tokio::test]

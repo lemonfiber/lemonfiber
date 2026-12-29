@@ -207,9 +207,9 @@ crate::contract! {
         }
         impl Reporting {
             /// Each session playing now, for every account.
-            fn sessions() -> Vec<Streaming> where since = 10, asks = Asked {};
+            fn sessions() -> Vec<Streaming> where since = 11, asks = Asked {};
             /// The plays the server's playback reporting holds from an instant on, oldest first, or nothing where it keeps none.
-            fn played(value since: Instant, value most: u32) -> Option<Vec<Played>> where since = 10, asks = Asked {
+            fn played(value since: Instant, value most: u32) -> Option<Vec<Played>> where since = 11, asks = Asked {
                 since: Instant::EPOCH,
                 most: MOST,
             };
