@@ -3,10 +3,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use lemonfiber_core::platform::Environment;
 use lemonfiber_core::validate::{Credential, Validation, Validator};
 
 use super::{engine_quiet, scratch, setting_up, within, working_ctx, Scripted};
-use crate::setup::{Environment, Paths, SetupFlags};
+use crate::setup::{Paths, SetupFlags};
 
 /// A validator that says the same of every credential.
 struct Saying(fn() -> Validation);
