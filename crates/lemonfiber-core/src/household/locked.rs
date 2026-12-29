@@ -89,6 +89,7 @@ impl Against<'_> {
         let off = self.may_be(lock, |account| account.access.disabled);
         match lock.standing {
             LockStanding::Lifted => None,
+            LockStanding::Held if off && self.accounts.is_some() => Some(Stands::SwitchedOff),
             LockStanding::Held if self.now.seconds() <= lock.until.saturating_add(SETTLING) => {
                 there.then_some(Stands::Held)
             }
@@ -168,8 +169,7 @@ impl Closed<'_> {
             ),
             Stands::SwitchedOff => format!(
                 "{name}'s account was locked at {at} after wrong passwords, and somebody \
-                 switched it off meanwhile, so it stays off until it is switched on at the media \
-                 server"
+                 switched it off meanwhile, so it stays off. {command} gives a new way in"
             ),
             Stands::NotTold(LockUntold::Unrecorded) => format!(
                 "no password opens {name}'s account, and nothing records why. {command} gives a \

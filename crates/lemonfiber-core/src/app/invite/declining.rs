@@ -199,8 +199,9 @@ pub(super) async fn page(
     if minor.is_some_and(|minor| minor < LINKS_FROM) {
         return Err(Box::new(before_links(&filler.name)));
     }
-    let declining = asked(ctx, &fillers).await.ok_or_else(unserved)?;
-    let path = declining.page().await.map_err(|_| unserved())?;
+    let silent = || Box::new(unanswered(filler));
+    let declining = asked(ctx, &fillers).await.ok_or_else(silent)?;
+    let path = declining.page().await.map_err(|_| silent())?;
     if !path.starts_with('/') || !path.contains(TOKEN) {
         return Err(unserved());
     }
@@ -284,20 +285,31 @@ fn sent_on(address: &str) -> Problem {
     )
 }
 
+/// Said where `filler`, which serves the page an invitation is answered on, does not answer.
+fn unanswered(filler: &crate::wiring::Filler) -> Problem {
+    Problem::new(
+        codes::invite::UNANSWERED,
+        format!(
+            "{}, which serves the page somebody chooses their password on, does not answer",
+            filler.name
+        ),
+        "Nothing was made or reset. Whoever is invited opens that page to choose their password \
+         or decline, and without it they could not get in",
+        Remedy::new("Start it, then run this again")
+            .with_detail(format!("lemonfiber up --service {}", filler.id)),
+    )
+}
+
 /// Said where nothing serves the page an invitation is answered on.
 fn unanswerable() -> Problem {
     Problem::new(
         codes::invite::UNANSWERABLE,
-        "nothing in this stack serves the page somebody chooses their password on, so nothing \
-         was made or reset",
-        "Whoever is invited opens a page of the stack's own to choose their password or decline, \
+        "nothing in this stack serves the page somebody chooses their password on",
+        "Nothing was made or reset. Whoever is invited opens a page of the stack's own to choose their password or decline, \
          and without it they could not get in",
         Remedy::new("Install the decline service, then run this again")
             .with_detail("lemonfiber plugin install decline"),
     )
-    .or_try(Remedy::new(
-        "Where it is installed, see whether it is running with lemonfiber status",
-    ))
 }
 
 /// Said where the plugin of the service `name` is from before personal links.
@@ -319,13 +331,10 @@ pub(super) fn before_links(name: &str) -> Problem {
 pub(super) fn not_reached(name: &str) -> Problem {
     Problem::new(
         codes::invite::NOT_HANDED_OVER,
-        format!(
-            "the service that answers invitations did not take what it was handed, so {name} was \
-             not given a new way in"
-        ),
-        "Nothing was changed: the password they had still works",
-        Remedy::new("See whether the decline service is running, then run this again")
-            .with_detail("lemonfiber status"),
+        format!("the service that answers invitations did not take what it was handed for {name}"),
+        "Nothing was changed, so they got no new way in: the password they had still works",
+        Remedy::new("Start the decline service again, then run this again")
+            .with_detail(format!("lemonfiber up --service {SERVICE}")),
     )
 }
 

@@ -83,6 +83,18 @@ fn a_held_account_is_left_closed_only_well_past_its_time() {
     assert_eq!(stands(&held, 1, Some(&[]), None), None);
 }
 
+/// A held account is on, so one that is off was switched off meanwhile and opens at no time.
+#[test]
+fn a_held_account_that_is_off_is_not_said_to_open_by_itself() {
+    let held = lock("ana", AT, LockStanding::Held);
+
+    assert_eq!(
+        stands(&held, 1, Some(&[account("ana", true)]), None),
+        Some(Stands::SwitchedOff)
+    );
+    assert_eq!(stands(&held, 1, None, None), Some(Stands::Held));
+}
+
 #[test]
 fn an_account_switched_off_is_said_only_while_it_is_off() {
     for (standing, said) in [

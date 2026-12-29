@@ -8,7 +8,7 @@
 
 use lemonfiber_contract::capabilities::identity::source;
 
-use super::{declining, handing, reaching, renewing, Reaching};
+use super::{declining, handing, hosting, renewing, Hosted};
 use crate::accesses::OnRecord;
 use crate::app::{Ctx, Outcome, Reissuing};
 use crate::error::Problem;
@@ -22,6 +22,7 @@ use crate::ports::service::Member;
 mod administering;
 mod losing;
 mod refusals;
+mod switching;
 
 pub(super) use refusals::would_not_reissue;
 use refusals::{at_the_terminal, itself, nobody_here, unreadable};
@@ -38,14 +39,15 @@ use refusals::{at_the_terminal, itself, nobody_here, unreadable};
 /// by that name is here, where the account is the one lemonfiber signs in as, where another
 /// administrator's is asked for anywhere but at the command line, where nothing serves the page
 /// a new password is chosen on, and where the media server would not take the reset. Each but
-/// the last comes before anything is changed.
+/// the last comes before anything is changed. Asked for a lost device, one that stops short of
+/// a new way in leaves the account switched off instead, and says so.
 pub(crate) async fn reissue(ctx: &Ctx, asked: Reissuing) -> Result<Outcome, Box<Problem>> {
     let name = asked.name.trim().to_owned();
-    let Reaching {
+    let Hosted {
         server,
-        reachable,
+        port,
         manifest,
-    } = reaching(ctx, &name).await?;
+    } = hosting(ctx, &name).await?;
     let server = server.as_ref();
     if crate::app::members::is_lemonfibers_own(&name) {
         return Err(Box::new(itself(&name)));
@@ -83,34 +85,84 @@ pub(crate) async fn reissue(ctx: &Ctx, asked: Reissuing) -> Result<Outcome, Box<
             .map(Outcome::AdministratorReset);
     }
 
-    let page = super::served(ctx, &manifest).await?;
-    if rehearsed {
-        let entry = InvitationEntry {
-            with_code: asked.with_code,
-            signed_out: would_sign_out(ctx, &manifest, asked.lost),
-            ..InvitationEntry::default()
-        };
-        return Ok(Outcome::Invitation(renewed(
-            member.name,
-            reachable,
-            (true, entry),
-        )));
-    }
-    let drawn = handing::drawn(ctx, asked.with_code)?;
-    let opening = (&page, &drawn);
-    crate::screening::leaving(ctx, &manifest, &member.id).await;
-    let secret = renewing::renewed(ctx, server, &held, &member, None, opening).await?;
-    crate::screening::grants::forgotten(ctx, &member.id);
-    let joining = super::joining::carrying(ctx, &member, Some(&secret)).await;
-    let entry = InvitationEntry {
-        signed_out: signed_out(ctx, &manifest, asked.lost).await,
-        ..super::entered(opening, &secret)
+    let renewing = Renewing {
+        server,
+        manifest: &manifest,
+        held: &held,
+        member: &member,
+        port,
+        asked: &asked,
     };
-    Ok(Outcome::Invitation(Invitation {
-        join: joining.join,
-        unjoinable: joining.unjoinable,
-        ..renewed(member.name, reachable, (false, entry))
-    }))
+    match renewing.run(ctx, rehearsed).await {
+        Err(why) if asked.lost && rehearsed => Err(Box::new(switching::would(&member.name, *why))),
+        Err(why) if asked.lost => Err(Box::new(
+            switching::off(ctx, server, &manifest, &member, *why).await,
+        )),
+        said => said.map(Outcome::Invitation),
+    }
+}
+
+/// A reset that ends in a personal link, everything about its person read and nothing changed.
+struct Renewing<'r> {
+    /// The media server.
+    server: &'r dyn source::Fills,
+    /// The stack.
+    manifest: &'r lemonfiber_manifest::Manifest,
+    /// What the media server and the record of offers hold.
+    held: &'r super::standing::Held,
+    /// Whose account.
+    member: &'r Member,
+    /// The port a person opens the media server at.
+    port: u16,
+    /// What was asked.
+    asked: &'r Reissuing,
+}
+
+impl Renewing<'_> {
+    /// Give the account its new way in, or where `rehearsed` say what would come of it.
+    ///
+    /// # Errors
+    ///
+    /// Where there is no address to send, where nothing serves the page a new password is
+    /// chosen on, and where the account was not given one.
+    async fn run(&self, ctx: &Ctx, rehearsed: bool) -> Result<Invitation, Box<Problem>> {
+        let Self {
+            server,
+            manifest,
+            held,
+            member,
+            port,
+            asked,
+        } = *self;
+        let reachable = super::household_address(ctx, port)
+            .await
+            .ok_or_else(|| Box::new(super::refusals::nowhere_to_send()))?;
+        let name = member.name.clone();
+        let page = super::served(ctx, manifest).await?;
+        if rehearsed {
+            let entry = InvitationEntry {
+                with_code: asked.with_code,
+                signed_out: would_sign_out(ctx, manifest, asked.lost),
+                ..InvitationEntry::default()
+            };
+            return Ok(renewed(name, reachable, (true, entry)));
+        }
+        let drawn = handing::drawn(ctx, asked.with_code)?;
+        let opening = (&page, &drawn);
+        crate::screening::leaving(ctx, manifest, &member.id).await;
+        let secret = renewing::renewed(ctx, server, held, member, None, opening).await?;
+        crate::screening::grants::forgotten(ctx, &member.id);
+        let joining = super::joining::carrying(ctx, member, Some(&secret)).await;
+        let entry = InvitationEntry {
+            signed_out: signed_out(ctx, manifest, asked.lost).await,
+            ..super::entered(opening, &secret)
+        };
+        Ok(Invitation {
+            join: joining.join,
+            unjoinable: joining.unjoinable,
+            ..renewed(name, reachable, (false, entry))
+        })
+    }
 }
 
 /// Where a reset that went through signed its person out, everybody of the request service too

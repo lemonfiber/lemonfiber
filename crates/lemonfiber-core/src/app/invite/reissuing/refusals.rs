@@ -77,3 +77,59 @@ pub(super) fn would_not_reset(name: &str, administers: bool) -> Problem {
             .with_detail(format!("lemonfiber reissue {name}")),
     )
 }
+
+/// The command that finishes a reset of `name` for a lost device.
+pub(super) fn again(name: &str) -> String {
+    format!("lemonfiber reissue {name} --lost --confirm")
+}
+
+/// Said where `name`'s account was switched off because `why` kept a new way in from being
+/// made, with what became of the request service where there is one.
+pub(super) fn switched_off(name: &str, why: Problem, requests: Option<String>) -> Problem {
+    let mut meaning = format!(
+        "Nobody gets in with it, the lost device included, and every device of theirs is signed \
+         out. They have no new way in yet, because {}",
+        why.summary
+    );
+    if let Some(requests) = requests {
+        meaning.push_str(". ");
+        meaning.push_str(requests.trim_end_matches('.'));
+    }
+    finishing(
+        why,
+        Problem::new(
+            codes::reissue::SWITCHED_OFF,
+            format!("{name}'s account is switched off"),
+            meaning,
+            Remedy::new("Then run this again, which switches the account on with a new way in")
+                .with_detail(again(name)),
+        ),
+    )
+}
+
+/// Said where `why` kept a new way in for `name` from being made and the media server did not
+/// say that it switched the account off.
+pub(super) fn still_on(name: &str, why: Problem) -> Problem {
+    let meaning = format!(
+        "The lost device may still be signed in. They have no new way in either, because {}",
+        why.summary
+    );
+    finishing(
+        why,
+        Problem::new(
+            codes::reissue::STILL_ON,
+            format!("{name}'s account could not be switched off"),
+            meaning,
+            Remedy::new("Check the media server is running too, then run this again")
+                .with_detail(again(name)),
+        ),
+    )
+}
+
+/// `said`, with what puts `why` right before its own remedy.
+fn finishing(why: Problem, mut said: Problem) -> Problem {
+    let own = std::mem::replace(&mut said.remedies, why.remedies);
+    said.remedies.extend(own);
+    said.detail = why.detail;
+    said
+}
