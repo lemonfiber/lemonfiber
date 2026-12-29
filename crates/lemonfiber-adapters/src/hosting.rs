@@ -108,7 +108,7 @@ fn definition(at: &Path) -> Option<String> {
 
 /// Take the definition away, reporting a refusal to remove it as the failure it is.
 fn take(at: &Path) -> Result<(), Failure> {
-    std::fs::remove_file(at).map_err(|error| unwritable(at, &error))
+    lemonfiber_platform::fs::remove_file(at).map_err(|error| unwritable(at, &error))
 }
 
 /// `at` as it stood before it was written over: `former` put back, or nothing left there where

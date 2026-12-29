@@ -77,7 +77,7 @@ pub(super) fn read(ctx: &Ctx, job: Job) -> Result<Kept, Box<Problem>> {
 /// Forget what `job` kept, for one taken back off this machine.
 pub(super) fn forget(ctx: &Ctx, job: Job) {
     if let Some(at) = place(ctx, job) {
-        let _ = std::fs::remove_file(at);
+        let _ = lemonfiber_platform::fs::remove_file(at);
     }
 }
 

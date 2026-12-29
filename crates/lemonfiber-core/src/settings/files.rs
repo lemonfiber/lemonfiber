@@ -333,7 +333,10 @@ pub(crate) fn forgotten(ctx: &Ctx, plugin: &Installed) {
     super::before::discarded(ctx, plugin);
     if let Some(files) = super::resolved::files_of(ctx) {
         for placed in &plugin.services {
-            let _ = std::fs::remove_file(super::resolved::file_in(&files, &placed.service));
+            let _ = lemonfiber_platform::fs::remove_file(super::resolved::file_in(
+                &files,
+                &placed.service,
+            ));
         }
     }
 }

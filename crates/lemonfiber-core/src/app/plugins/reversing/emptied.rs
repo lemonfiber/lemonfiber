@@ -308,10 +308,10 @@ fn removed(at: &Path) -> Result<(), ()> {
         if entry.file_type().map_err(|_| ())?.is_dir() {
             removed(&path)?;
         } else {
-            std::fs::remove_file(&path).map_err(|_| ())?;
+            lemonfiber_platform::fs::remove_file(&path).map_err(|_| ())?;
         }
     }
-    std::fs::remove_dir(at).map_err(|_| ())
+    lemonfiber_platform::fs::remove_directory(at).map_err(|_| ())
 }
 
 /// A directory left, at `target`, with `because`.

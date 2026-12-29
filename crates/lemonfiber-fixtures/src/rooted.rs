@@ -17,6 +17,7 @@ pub type Rooted = Over<Handed>;
 pub struct Handed {
     to: Arc<Mutex<BTreeMap<PathBuf, (u32, u32)>>>,
     refused: BTreeSet<PathBuf>,
+    theirs: BTreeSet<PathBuf>,
 }
 
 impl Handed {
@@ -24,6 +25,13 @@ impl Handed {
     #[must_use]
     pub fn refusing(mut self, path: &Path) -> Self {
         self.refused.insert(path.to_path_buf());
+        self
+    }
+
+    /// The same, on which somebody but root can change the record `path`.
+    #[must_use]
+    pub fn not_roots_alone(mut self, path: &Path) -> Self {
+        self.theirs.insert(path.to_path_buf());
         self
     }
 
@@ -38,15 +46,15 @@ impl Handed {
 }
 
 impl Answers for Handed {
-    fn rooted(&self, path: &Path) -> Option<bool> {
-        Some(path.exists() && !self.all().contains_key(path))
+    fn rooted(&self, path: &Path, record: &Path) -> Option<bool> {
+        Some(path.exists() && !self.all().contains_key(path) && !self.theirs.contains(record))
     }
 
-    fn handed(&self, path: &Path, to: (u32, u32)) -> Option<Result<(), Fault>> {
+    fn handed(&self, path: &Path, record: &Path, to: (u32, u32)) -> Option<Result<(), Fault>> {
         if self.refused.contains(path) {
             return Some(Err(Fault::new("it cannot be handed over")));
         }
-        if self.rooted(path) == Some(true) {
+        if self.rooted(path, record) == Some(true) {
             self.to
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)

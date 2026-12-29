@@ -15,8 +15,10 @@ use crate::stack::compose::{build, Action};
 ///
 /// # Errors
 ///
-/// Where they could not be taken away, or not be started again.
+/// Where the check before every start refuses them, with nothing taken away, or they could not
+/// be taken away, or not be started again.
 pub(super) async fn recreated(ctx: &Ctx, services: &[String]) -> Result<(), Box<Problem>> {
+    crate::app::engine::before(ctx, &Action::Start(services.to_vec()), services).await?;
     for action in [
         Action::Remove(services.to_vec()),
         Action::Start(services.to_vec()),

@@ -58,7 +58,7 @@ pub(super) async fn apply(
     // that has not got the location mounts an empty directory under services that had
     // real ones a moment earlier, which is worse than the case this guard was written
     // for rather than outside it.
-    engine::verified(ctx).await?;
+    engine::startable(ctx).await?;
 
     let (held, taking) = taken(ctx, manifest, &changes);
     if taking.is_empty() && !bringing {
@@ -362,7 +362,7 @@ pub(super) async fn whole(
     action: &Action,
 ) -> Result<Vec<crate::model::StackEdit>, Box<Problem>> {
     let invocation = engine::invocation(ctx, &[], action).await?;
-    engine::before(ctx, action, &invocation.addressed)?;
+    engine::before(ctx, action, &invocation.addressed).await?;
     invocation.renewal.carried_out(ctx).await?;
     ctx.seams
         .runner
@@ -433,7 +433,7 @@ async fn staged(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> (Vec<Applied
 /// Where what the start addresses could not be let go of, or a container it creates again
 /// could not be taken away.
 async fn readied(ctx: &Ctx, step: &Step, service: &[String]) -> Result<(), Box<Problem>> {
-    engine::before(ctx, &Action::Start(service.to_vec()), service)?;
+    engine::before(ctx, &Action::Start(service.to_vec()), service).await?;
     step.renewal.carried_out(ctx).await.map(drop)
 }
 

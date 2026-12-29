@@ -3,8 +3,11 @@
 //!
 //! On Unix every step from the directory down is opened through the handle of the one
 //! above it, refusing a link and refusing to wait, so a link put on the way between one
-//! step and the next is refused rather than followed. Windows has no flag that refuses a
-//! link on the way, so each step there is looked at first and refused where it is one.
+//! step and the next is refused rather than followed. The directory itself is reached as
+//! `unix::reached` says: a directory of lemonfiber's own through the way resolved when it was
+//! settled, and any other, where the writer is root, through no link but root's own. Windows
+//! has no flag that refuses a link on the way, so each step there is looked at first and
+//! refused where it is one.
 //!
 //! What a caller means by a refusal is its own: every operation here answers with a
 //! [`Refusal`], which is the one refusal of something that is not a plain file of the
@@ -12,6 +15,7 @@
 //! anything else.
 
 use std::ffi::{OsStr, OsString};
+use std::hash::{BuildHasher as _, Hasher as _, RandomState};
 use std::path::{Component, Path};
 
 use crate::fs::{OWNER_DIRECTORY, OWNER_FILE, SHARED_DIRECTORY, SHARED_FILE};
@@ -151,6 +155,28 @@ fn unpacked(root: &Path, names: &[&OsStr], why: &str) -> Refusal {
         .iter()
         .fold(root.to_path_buf(), |at, name| at.join(name));
     Refusal::Said(format!("{} was not written: {why}", path.display()))
+}
+
+/// How many letters [`unguessed`] draws.
+const DRAWN: usize = 32;
+
+/// Whether `name` is one [`unguessed`] gives for `begins`.
+#[must_use]
+pub fn drawn(name: &OsStr, begins: &str) -> bool {
+    let rest = name.to_str().and_then(|name| name.strip_prefix(begins));
+    rest.is_some_and(|rest| {
+        rest.len() == DRAWN && rest.bytes().all(|letter| letter.is_ascii_hexdigit())
+    })
+}
+
+/// A name beginning with `begins` that nobody can tell beforehand.
+fn unguessed(begins: &str) -> OsString {
+    let drawn = [RandomState::new(), RandomState::new()].map(|state| {
+        let mut hasher = state.build_hasher();
+        hasher.write_u32(std::process::id());
+        hasher.finish()
+    });
+    OsString::from(format!("{begins}{:016x}{:016x}", drawn[0], drawn[1]))
 }
 
 #[cfg(unix)]

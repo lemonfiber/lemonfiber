@@ -114,14 +114,14 @@ async fn what_is_owed_waits_and_says_so_while_the_household_cannot_be_asked() {
 async fn somebody_removed_receives_on_nothing_and_whoever_stays_does() {
     let http = Fake::always(Answer::reply(200, "{}"));
     let ctx = machine("notify-forgotten", http);
-    forgotten(&ctx, "ada");
+    assert!(forgotten(&ctx, "ada"));
     assert!(backends::at(&ctx).is_some_and(|path| !path.exists()));
     let _ = keeping(&ctx, &chosen(&["ada", "bo"]));
     ready(&ctx, "ada");
     ready(&ctx, "bo");
 
-    forgotten(&ctx, "ada");
-    forgotten(&ctx, "ada");
+    assert!(forgotten(&ctx, "ada"));
+    assert!(forgotten(&ctx, "ada"));
 
     let house = house(&ctx);
     assert_eq!(house.receivers, ["bo"]);

@@ -8,8 +8,8 @@ use std::path::Path;
 
 use rustix::fd::OwnedFd;
 use rustix::fs::{
-    fstat, mkdirat, openat, renameat_with, statat, unlinkat, AtFlags, FileType, Mode, OFlags,
-    RawMode, RenameFlags, Stat, CWD,
+    fstat, openat, renameat_with, statat, unlinkat, AtFlags, FileType, Mode, OFlags, RawMode,
+    RenameFlags, Stat,
 };
 use rustix::io::Errno;
 use rustix::process::geteuid;
@@ -21,10 +21,18 @@ use crate::fs::{PERMISSION_BITS, SHARED_DIRECTORY};
 
 mod begun;
 mod owning;
-pub use begun::{created as begun, directory, over, written};
-use begun::{new, put};
+mod reached;
+mod unpacking;
+pub use begun::{
+    created as begun, directory, emptied, given_over, opened, renamed, taken_away, unlinked,
+    written,
+};
+use begun::{new, plain, put};
 pub use owning::{handed, rooted};
 use owning::{inherited, own};
+pub(crate) use reached::led;
+use reached::{passing, reached, step};
+pub use unpacking::Unpacking;
 
 /// Why a move is refused where what it found is not what it looked at.
 const REPLACED: &str = "something else was put in its place";
@@ -59,7 +67,12 @@ pub fn created(path: &Path, within: &Path, mode: u32) -> Result<File, Refusal> {
     let flags =
         OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
     openat(&here, name, flags, permitted(mode))
-        .and_then(|file| inherited(&file, &here).map(|()| File::from(file)))
+        .and_then(|file| {
+            if !plain(&file)? {
+                return Err(Errno::LOOP);
+            }
+            inherited(&file, &here).map(|()| File::from(file))
+        })
         .map_err(|error| match error {
             Errno::LOOP => Refusal::Escaped,
             error => Refusal::Said(error.to_string()),
@@ -69,7 +82,6 @@ pub fn created(path: &Path, within: &Path, mode: u32) -> Result<File, Refusal> {
 /// The directory `path`, made with every directory missing above it as [`make`] makes
 /// them, held open by the handle the walk ended on.
 fn opened_made(path: &Path, within: &Path) -> Result<OwnedFd, Refusal> {
-    let opening = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::CLOEXEC;
     let unmade = |error: Errno| {
         Refusal::Said(format!(
             "{} was not made beneath {}: {error}",
@@ -77,32 +89,11 @@ fn opened_made(path: &Path, within: &Path) -> Result<OwnedFd, Refusal> {
             within.display()
         ))
     };
-    let mut here = openat(CWD, within, opening, Mode::empty()).map_err(unmade)?;
+    let mut here = reached(within, None).map_err(unmade)?;
     for name in steps(path, within)? {
-        here = stepped(&here, name, opening, Some(SHARED_DIRECTORY)).map_err(unmade)?;
+        here = step(&here, name, Some(SHARED_DIRECTORY)).map_err(unmade)?;
     }
     Ok(here)
-}
-
-/// The directory `name` in the one `here` holds, opened with `opening` and never through a
-/// link; made first with the mode `making` names where it is not there, and then given to
-/// whoever the one it is made in belongs to, as [`inherited`] gives it.
-fn stepped(
-    here: &OwnedFd,
-    name: &OsStr,
-    opening: OFlags,
-    making: Option<u32>,
-) -> rustix::io::Result<OwnedFd> {
-    let made = match making.map(|mode| mkdirat(here, name, permitted(mode))) {
-        None | Some(Err(Errno::EXIST)) => false,
-        Some(Ok(())) => true,
-        Some(Err(error)) => return Err(error),
-    };
-    let next = openat(here, name, opening | OFlags::NOFOLLOW, Mode::empty())?;
-    if made {
-        inherited(&next, here)?;
-    }
-    Ok(next)
 }
 
 /// Where `path` lies beneath `within`: each directory on the way opened through the handle
@@ -113,15 +104,14 @@ pub fn lies(path: &Path, within: &Path) -> Lies {
     let Ok(mut names) = steps(path, within) else {
         return Lies::Escaped;
     };
-    let opening = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::DIRECTORY;
-    let Ok(mut here) = openat(CWD, within, opening, Mode::empty()) else {
+    let Ok(mut here) = reached(within, None) else {
         return Lies::Absent;
     };
     let Some(last) = names.pop() else {
         return Lies::Plain;
     };
     for name in names {
-        match openat(&here, name, opening | OFlags::NOFOLLOW, Mode::empty()) {
+        match step(&here, name, None) {
             Ok(opened) => here = opened,
             Err(Errno::NOENT) => return Lies::Absent,
             Err(_) => return Lies::Escaped,
@@ -159,7 +149,7 @@ fn moving(from: &Path, to: &Path, within: &Path, meanwhile: &dyn Fn()) -> Result
     let refused = |error: Errno| unmoved(from, to, &error.to_string());
     let (from_name, from_above) = ends(from, within)?;
     let (to_name, to_above) = ends(to, within)?;
-    let root = openat(CWD, within, opening(), Mode::empty()).map_err(refused)?;
+    let root = reached(within, None).map_err(refused)?;
     let source = walked_from(&root, &from_above, false).map_err(refused)?;
     let looked = statat(&source, from_name, AtFlags::SYMLINK_NOFOLLOW).map_err(refused)?;
     if let Some(why) = unplain(&looked) {
@@ -187,18 +177,12 @@ fn moving(from: &Path, to: &Path, within: &Path, meanwhile: &dyn Fn()) -> Result
     Ok(())
 }
 
-/// How every directory on the way of a move is opened: as a directory, never waiting on
-/// a pipe put where one was, and never left to a child.
-fn opening() -> OFlags {
-    OFlags::DIRECTORY | OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC
-}
-
 /// The directory `names` lead to from `root`, each step opened through the one above it
 /// and never through a link, each made first where `making` says so.
 fn walked_from(root: &OwnedFd, names: &[&OsStr], making: bool) -> rustix::io::Result<OwnedFd> {
-    let mut here = openat(root, ".", opening(), Mode::empty())?;
+    let mut here = openat(root, ".", passing(), Mode::empty())?;
     for name in names {
-        here = stepped(&here, name, opening(), making.then_some(SHARED_DIRECTORY))?;
+        here = step(&here, name, making.then_some(SHARED_DIRECTORY))?;
     }
     Ok(here)
 }
@@ -321,20 +305,15 @@ fn walked(
     kept: Kept,
     making: bool,
 ) -> Result<Option<OwnedFd>, Refusal> {
-    let opening = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
     let refused = |error: Errno| unmade(path, within, &linked(error));
-    if making {
-        crate::fs::directory(within, true, kept.directory)
-            .map_err(|error| unmade(path, within, &error.to_string()))?;
-    }
-    let mut here = match openat(CWD, within, opening, Mode::empty()) {
+    let mut here = match reached(within, making.then_some(kept.directory)) {
         Ok(here) => here,
         Err(Errno::NOENT) if !making => return Ok(None),
         Err(error) => return Err(refused(error)),
     };
     let whose = fstat(&here).map_err(refused)?.st_uid;
     for name in steps(path, within)? {
-        here = match stepped(&here, name, opening, making.then_some(kept.directory)) {
+        here = match step(&here, name, making.then_some(kept.directory)) {
             Ok(next) => next,
             Err(Errno::NOENT) if !making => return Ok(None),
             Err(error) => return Err(refused(error)),
@@ -405,11 +384,10 @@ pub fn unpacked_file(
 /// The directory `names` lead to beneath `root`, each step made where it is missing and
 /// opened through the handle of the one above it, never through a link.
 fn unpacked_walk(root: &Path, names: &[&OsStr], mode: u32) -> Result<OwnedFd, Refusal> {
-    let opening = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
     let unmade = |error: Errno| unpacked(root, names, &error.to_string());
-    let mut here = openat(CWD, root, opening | OFlags::NOFOLLOW, Mode::empty()).map_err(unmade)?;
+    let mut here = reached(root, None).map_err(unmade)?;
     for name in names {
-        here = stepped(&here, name, opening, Some(mode)).map_err(unmade)?;
+        here = step(&here, name, Some(mode)).map_err(unmade)?;
     }
     Ok(here)
 }

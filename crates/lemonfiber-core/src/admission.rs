@@ -238,7 +238,7 @@ pub fn keep(path: &Path, credential: &Credential) -> Result<(), Failure> {
 ///
 /// Returns [`Failure::NotWritten`] where the file is there and could not be removed.
 pub fn forget(path: &Path) -> Result<(), Failure> {
-    match std::fs::remove_file(path) {
+    match lemonfiber_platform::fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(err) => Err(Failure::NotWritten {

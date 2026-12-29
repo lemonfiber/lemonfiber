@@ -253,3 +253,41 @@ services:
         assert_eq!(handed.all().get(&source), Some(&(1005, 1006)), "{recorded}");
     }
 }
+
+/// Nothing is given on the word of a journal somebody but root can change, though it names it.
+#[test]
+fn a_journal_somebody_else_can_change_gives_nothing_away() {
+    let (mut ctx, project) = machine("giving-doubted", &Handed::default());
+    let journal = crate::app::targets::layout(&ctx)
+        .map(|paths| paths.journal())
+        .unwrap_or_default();
+    let handed = Handed::default().not_roots_alone(&journal);
+    ctx.seams.confined = Rooted::holding(ctx.seams.confined.clone(), handed.clone());
+    let data = ctx.settings.data_root.clone().unwrap_or_default();
+    let service = project.join("config/proxy");
+    let named = service.join("named-by-somebody");
+    assert!(std::fs::create_dir_all(&service).is_ok());
+    assert!(std::fs::write(&named, "{}").is_ok());
+    for path in [&data, &named] {
+        journalled(&ctx, path);
+    }
+
+    assert!(unlinked(&ctx, &proxy()).is_ok());
+
+    let handed = handed.all();
+    assert_eq!(handed.get(&data), None);
+    assert_eq!(handed.get(&named), None);
+    assert_eq!(handed.get(&service), Some(&SERVICES));
+}
+
+/// Nothing the project names is given where somebody but root can change the project.
+#[test]
+fn a_project_somebody_else_can_change_gives_nothing_away() {
+    let (mut ctx, project) = machine("giving-doubted-project", &Handed::default());
+    let handed = Handed::default().not_roots_alone(&project.join(FILE));
+    ctx.seams.confined = Rooted::holding(ctx.seams.confined.clone(), handed.clone());
+
+    assert!(unlinked(&ctx, &proxy()).is_ok());
+
+    assert!(handed.all().is_empty(), "{:?}", handed.all());
+}

@@ -1,37 +1,33 @@
-//! What is made at a path of its own: new, through the handle of the directory it is in and
-//! never through a link, and belonging to whoever that directory does where the writer is
-//! root.
+//! What is made or written at a path of its own: through the handle of the directory it is in,
+//! reached as [`super::reached`] reaches one, never through a link at its own name, and
+//! belonging to whoever that directory does where the writer is root.
 
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Write as _};
-use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 
 use rustix::fd::OwnedFd;
-use rustix::fs::{fstat, fsync, mkdirat, openat, renameat, unlinkat, AtFlags, Mode, OFlags, CWD};
+use rustix::fs::{
+    chownat, fstat, fsync, openat, renameat, statat, unlinkat, AtFlags, FileType, Gid, Mode,
+    OFlags, Uid,
+};
 use rustix::process::geteuid;
 
-use super::owning::{inherited, ROOT};
-use super::{opening, permitted, stepped};
+use super::owning::{inherited, noted};
+use super::permitted;
+use super::reached::{fresh, reached};
+use super::unpacking::cleared;
+use crate::fs::beneath_a_root;
+use crate::fs::settled::belongs;
 
-/// Why root writes over nothing but a plain file with one name in somebody else's directory.
+/// Why nothing but a plain file is written, and root writes none with another name.
 const LED: &str = "it is no plain file, or another name leads to it as well";
 
 /// The directory `at` is in, held open, and the name it has there.
 fn beside(at: &Path) -> io::Result<(OwnedFd, &OsStr)> {
     let name = at.file_name().ok_or(io::ErrorKind::InvalidInput)?;
-    Ok((held(at.parent().unwrap_or(at))?, name))
-}
-
-/// The directory `at` held open, the one the process stands in where it names none.
-fn held(at: &Path) -> rustix::io::Result<OwnedFd> {
-    let at = if at.as_os_str().is_empty() {
-        Path::new(".")
-    } else {
-        at
-    };
-    openat(CWD, at, opening(), Mode::empty())
+    Ok((reached(at.parent().unwrap_or(at), None)?, name))
 }
 
 /// The file `name` in the directory `here`, made new with `mode` and given to whoever the
@@ -44,9 +40,11 @@ pub(super) fn new(here: &OwnedFd, name: &OsStr, mode: u32) -> rustix::io::Result
         | OFlags::NONBLOCK
         | OFlags::CLOEXEC;
     let file = openat(here, name, flags, permitted(mode))?;
-    inherited(&file, here).inspect_err(|_| {
-        let _ = unlinkat(here, name, AtFlags::empty());
-    })?;
+    noted(&file)
+        .and_then(|()| inherited(&file, here))
+        .inspect_err(|_| {
+            let _ = unlinkat(here, name, AtFlags::empty());
+        })?;
     Ok(File::from(file))
 }
 
@@ -66,7 +64,8 @@ pub(super) fn put(
         .inspect_err(|_| {
             let _ = unlinkat(here, staging, AtFlags::empty());
         })?;
-    let _ = fsync(here);
+    let opening = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::CLOEXEC;
+    let _ = openat(here, ".", opening, Mode::empty()).and_then(fsync);
     Ok(())
 }
 
@@ -80,30 +79,37 @@ pub fn created(at: &Path, mode: u32) -> io::Result<File> {
     Ok(new(&here, name, mode)?)
 }
 
-/// `contents` written over the file `at`: where the writer is root and the directory it is in
-/// somebody else's, as [`plainly`] writes; and otherwise as any file is.
+/// The file `at`, opened to read and to write, each write at its end where `appending` says so;
+/// made with `mode` where nothing is there.
 ///
 /// # Errors
 ///
-/// Where the file cannot be written, or [`plainly`] refuses it.
-pub fn over(at: &Path, contents: &[u8]) -> io::Result<()> {
+/// Where a link or anything but a plain file stands at its name, where the writer is root and
+/// another name leads to it, or where the platform refuses.
+pub fn opened(at: &Path, mode: u32, appending: bool) -> io::Result<File> {
     let (here, name) = beside(at)?;
-    let led = geteuid().is_root() && fstat(&here)?.st_uid != ROOT;
-    let done = led.then(|| plainly(&here, name, contents));
-    done.unwrap_or_else(|| std::fs::write(at, contents))
-}
-
-/// `contents` written over the plain file `name` in the directory `here`, which no link and no
-/// other name leads elsewhere from.
-fn plainly(here: &OwnedFd, name: &OsStr, contents: &[u8]) -> io::Result<()> {
-    let flags = OFlags::WRONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let mut file = File::from(openat(here, name, flags, Mode::empty())?);
-    let found = file.metadata()?;
-    if !found.is_file() || found.nlink() != 1 {
+    let ends = if appending {
+        OFlags::APPEND
+    } else {
+        OFlags::empty()
+    };
+    let flags = OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::NONBLOCK;
+    let file = openat(&here, name, flags | OFlags::CLOEXEC | ends, permitted(mode))?;
+    if !plain(&file)? {
         return Err(io::Error::other(LED));
     }
-    file.set_len(0)?;
-    file.write_all(contents)
+    inherited(&file, &here)?;
+    Ok(File::from(file))
+}
+
+/// Whether `file` is a plain file, and one no other name leads to where the writer is root:
+/// whoever may put a name in its directory can give a file of root's one there.
+pub(super) fn plain(file: &OwnedFd) -> rustix::io::Result<bool> {
+    let found = fstat(file)?;
+    Ok(
+        FileType::from_raw_mode(found.st_mode) == FileType::RegularFile
+            && (!geteuid().is_root() || found.st_nlink == 1),
+    )
 }
 
 /// `contents` written whole as `staging` beside `at` and moved into place, with `mode`.
@@ -116,34 +122,93 @@ pub fn written(at: &Path, staging: &OsStr, contents: &[u8], mode: u32) -> io::Re
     put(&here, (name, staging), contents, mode)
 }
 
+/// Take away the file or the link `at`.
+///
+/// # Errors
+///
+/// Where it is not there, or the platform refuses.
+pub fn unlinked(at: &Path) -> io::Result<()> {
+    let (here, name) = beside(at)?;
+    Ok(unlinkat(&here, name, AtFlags::empty())?)
+}
+
+/// Take away the directory `at`, which holds nothing.
+///
+/// # Errors
+///
+/// Where it is not there or holds something, or the platform refuses.
+pub fn emptied(at: &Path) -> io::Result<()> {
+    let (here, name) = beside(at)?;
+    Ok(unlinkat(&here, name, AtFlags::REMOVEDIR)?)
+}
+
+/// Take away what stands at `at`, with all it holds; nothing where nothing does.
+///
+/// # Errors
+///
+/// Where something of it cannot be taken away.
+pub fn taken_away(at: &Path) -> io::Result<()> {
+    match beside(at) {
+        Ok((here, name)) => Ok(cleared(&here, name)?),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+/// Move `from` over `to` in the directory both are in.
+///
+/// # Errors
+///
+/// Where they are not in one directory, or the platform refuses.
+pub fn renamed(from: &Path, to: &Path) -> io::Result<()> {
+    let name = to
+        .file_name()
+        .filter(|_| from.parent() == to.parent())
+        .ok_or(io::ErrorKind::InvalidInput)?;
+    let (here, moved) = beside(from)?;
+    Ok(renameat(&here, moved, &here, name)?)
+}
+
+/// Give `at` to the user `uid` and the group `gid`, a link itself and never what it leads to.
+///
+/// # Errors
+///
+/// Where the platform refuses, or another name leads to a file at `at`: giving that away gives
+/// away what stands at the other name.
+pub fn given_over(at: &Path, uid: u32, gid: u32) -> io::Result<()> {
+    let (here, name) = beside(at)?;
+    let found = statat(&here, name, AtFlags::SYMLINK_NOFOLLOW)?;
+    let file = FileType::from_raw_mode(found.st_mode) == FileType::RegularFile;
+    if file && found.st_nlink != 1 && geteuid().is_root() {
+        return Err(io::Error::other(LED));
+    }
+    let (user, group) = (Uid::from_raw(uid), Gid::from_raw(gid));
+    chownat(
+        &here,
+        name,
+        Some(user),
+        Some(group),
+        AtFlags::SYMLINK_NOFOLLOW,
+    )?;
+    if let Some(real) = beneath_a_root(at) {
+        belongs(&real, uid);
+    }
+    Ok(())
+}
+
 /// The directory `at`, made with `mode`, and with every one missing above it where `parents`
 /// says so; each made in the one held open before it.
 ///
 /// # Errors
 ///
-/// Where the platform refuses, a link is put on the way as it is made, or, without
+/// Where the platform refuses, a link stands on the way where none is followed, or, without
 /// `parents`, something is there.
 pub fn directory(at: &Path, parents: bool, mode: u32) -> io::Result<()> {
-    if !parents {
+    if parents {
+        reached(at, Some(mode))?;
+    } else {
         let (here, name) = beside(at)?;
-        mkdirat(&here, name, permitted(mode))?;
-        stepped(&here, name, opening(), None).and_then(|made| inherited(&made, &here))?;
-        return Ok(());
-    }
-    let missing: Vec<&Path> = at
-        .ancestors()
-        .take_while(|step| !step.as_os_str().is_empty() && std::fs::symlink_metadata(step).is_err())
-        .collect();
-    let Some(first) = missing.last() else {
-        let there = at.as_os_str().is_empty() || at.is_dir();
-        return there
-            .then_some(())
-            .ok_or_else(|| io::ErrorKind::AlreadyExists.into());
-    };
-    let mut here = beside(first)?.0;
-    for step in missing.iter().rev() {
-        let name = step.file_name().ok_or(io::ErrorKind::InvalidInput)?;
-        here = stepped(&here, name, opening(), Some(mode))?;
+        fresh(&here, name, mode)?;
     }
     Ok(())
 }

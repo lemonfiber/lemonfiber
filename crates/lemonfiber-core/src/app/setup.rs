@@ -181,7 +181,7 @@ pub(crate) fn recovered(
         Resolution::StartOver(undos) => {
             crate::app::recover::undo(applying.confined, &undos, &env, Vec::new())?;
             clear_progress(paths);
-            let _ = std::fs::remove_file(paths.journal());
+            let _ = lemonfiber_platform::fs::remove_file(paths.journal());
             Ok(())
         }
     }
@@ -228,7 +228,7 @@ fn save(wizard: &Wizard, paths: &Paths) {
 /// not happen leaves a file a later run still reads as a finished setup, not a
 /// lost one — and removing a file already gone is not a failure.
 fn clear_progress(paths: &Paths) {
-    let _ = std::fs::remove_file(paths.setup_progress());
+    let _ = lemonfiber_platform::fs::remove_file(paths.setup_progress());
 }
 
 /// The problem of an answer that does not apply where setup is running.

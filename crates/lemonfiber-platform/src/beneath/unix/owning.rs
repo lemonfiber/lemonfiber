@@ -2,15 +2,22 @@
 //! never root's own where that is somebody else, given through the handle of what was made
 //! and never by its name.
 
+use std::collections::BTreeSet;
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 
 use rustix::fd::{AsFd, BorrowedFd, OwnedFd};
-use rustix::fs::{fchown, fstat, openat, statat, AtFlags, FileType, Gid, Mode, OFlags, Stat, Uid};
+use rustix::fs::{
+    fchown, fstat, openat, statat, AtFlags, FileType, Gid, Mode, OFlags, Stat, Uid, CWD,
+};
 use rustix::io::Errno;
 use rustix::process::geteuid;
 
 use super::super::{Kept, Refusal};
+use super::reached::{led, OTHERS_WRITE, STICKY};
 use super::walked;
+use crate::fs::beneath_a_root;
+use crate::fs::settled::belongs;
 
 /// The user id of root.
 pub(super) const ROOT: u32 = 0;
@@ -53,11 +60,66 @@ fn given(held: impl AsFd, (uid, gid): (u32, u32)) -> rustix::io::Result<()> {
     fchown(held, Some(Uid::from_raw(uid)), Some(Gid::from_raw(gid)))
 }
 
-/// Whether the writer is root and `path` beneath `within` root's to hand over: a directory,
-/// or a plain file no other name leads to, reached through no link.
+/// Everything root made in this run, by its device and its inode.
+static MADE: Mutex<BTreeSet<(i128, i128)>> = Mutex::new(BTreeSet::new());
+
+/// What tells the file `found` reads from any other.
+fn identity(found: &Stat) -> (i128, i128) {
+    (i128::from(found.st_dev), i128::from(found.st_ino))
+}
+
+/// Keep that this run made `held`, where the writer is root.
+pub(super) fn noted(held: impl AsFd) -> rustix::io::Result<()> {
+    if geteuid().is_root() {
+        let found = identity(&fstat(held)?);
+        MADE.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(found);
+    }
+    Ok(())
+}
+
+/// Whether root gives `held` away on the word of `record`: this run made it, or nobody but root
+/// can change what `record` says.
+fn vouched(held: &OwnedFd, record: &Path) -> bool {
+    let made = fstat(held).is_ok_and(|found| {
+        MADE.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(&identity(&found))
+    });
+    made || roots_alone(record)
+}
+
+/// Whether nobody but root can change the file `record` or put another in its place, where it is
+/// there and where it is not.
+fn roots_alone(record: &Path) -> bool {
+    let Ok(record) = std::path::absolute(record) else {
+        return false;
+    };
+    let (Some(above), Some(name)) = (record.parent(), record.file_name()) else {
+        return false;
+    };
+    let Ok(real) = led(above) else {
+        return false;
+    };
+    let kept = |at: &Path| match statat(CWD, at, AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(found) => {
+            let kind = FileType::from_raw_mode(found.st_mode);
+            let shared = found.st_mode & OTHERS_WRITE != 0;
+            let sticky = kind == FileType::Directory && found.st_mode & STICKY != 0;
+            found.st_uid == ROOT && kind != FileType::Symlink && (!shared || sticky)
+        }
+        Err(why) => why == Errno::NOENT,
+    };
+    real.join(name).ancestors().all(kept)
+}
+
+/// Whether the writer is root and `path` beneath `within` root's to hand over on the word of
+/// `record`: a directory, or a plain file no other name leads to, reached through no link, that
+/// this run made or that a record nobody but root can change names.
 #[must_use]
-pub fn rooted(path: &Path, within: &Path) -> bool {
-    geteuid().is_root() && matches!(handing(path, within), Ok(Some(_)))
+pub fn rooted(path: &Path, within: &Path, record: &Path) -> bool {
+    geteuid().is_root() && matches!(handing(path, within), Ok(Some(held)) if vouched(&held, record))
 }
 
 /// `path`, beneath `within`, given to `uid` and `gid` where it is [`rooted`], through a
@@ -67,16 +129,21 @@ pub fn rooted(path: &Path, within: &Path) -> bool {
 ///
 /// [`Refusal::Escaped`] where the writer is root and a link stands at its name; the
 /// platform's words where a step or the change is refused otherwise.
-pub fn handed(path: &Path, within: &Path, uid: u32, gid: u32) -> Result<(), Refusal> {
-    handed_by(geteuid().is_root(), path, within, (uid, gid))
+pub fn handed(path: &Path, within: &Path, record: &Path, to: (u32, u32)) -> Result<(), Refusal> {
+    handed_by(geteuid().is_root(), (path, within, record), to)
 }
 
 /// [`handed`], by root where `root` says so and by nobody who may otherwise.
-fn handed_by(root: bool, path: &Path, within: &Path, to: (u32, u32)) -> Result<(), Refusal> {
+fn handed_by(
+    root: bool,
+    (path, within, record): (&Path, &Path, &Path),
+    to: (u32, u32),
+) -> Result<(), Refusal> {
     if !root {
         return Ok(());
     }
-    handing(path, within)?.map_or(Ok(()), |held| hand(path, &held, to))
+    let held = handing(path, within)?.filter(|held| vouched(held, record));
+    held.map_or(Ok(()), |held| hand(path, &held, to))
 }
 
 /// `held`, which `path` names, given to `to`.
@@ -84,7 +151,11 @@ fn hand(path: &Path, held: &OwnedFd, to: (u32, u32)) -> Result<(), Refusal> {
     given(held, to).map_err(|error| {
         let (path, (uid, gid)) = (path.display(), to);
         Refusal::Said(format!("{path} was not handed to {uid}:{gid}: {error}"))
-    })
+    })?;
+    if let Some(real) = beneath_a_root(path) {
+        belongs(&real, to.0);
+    }
+    Ok(())
 }
 
 /// `path` beneath `within`, opened through no link, where it is root's to hand over as

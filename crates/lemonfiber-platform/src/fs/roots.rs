@@ -3,6 +3,7 @@
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 
+use super::settled::as_far;
 use super::Owned;
 
 /// Something of root's in a directory of somebody else's.
@@ -17,6 +18,18 @@ pub struct Left {
     pub whole: bool,
 }
 
+/// What looking for root's files came to.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Looked {
+    /// Everything of root's found, by where it stands.
+    pub left: Vec<Left>,
+    /// What could not be looked into, beneath nothing that was found.
+    pub unread: Vec<PathBuf>,
+    /// Where what was looked at is, each link on the way to it resolved. All else is named from
+    /// there, so that nothing named is reached through a link.
+    pub real: PathBuf,
+}
+
 /// One search for what is root's.
 struct Search<'a> {
     /// What is neither looked into nor named.
@@ -27,32 +40,67 @@ struct Search<'a> {
     volume: Option<u64>,
     /// What it found.
     found: Vec<Left>,
+    /// What it could not look into.
+    unread: Vec<PathBuf>,
 }
 
-/// Everything of root's in a directory of somebody else's beneath the directory `at`, or `at`
-/// itself, each with whoever that directory belongs to, as `whose` reads an owner. Each of
-/// `apart`, and what is on another volume, is left out, and a directory it stands in is never
-/// [`Left::whole`]; nor is one that could not be looked into. No link is followed.
+/// Everything of root's in a directory of somebody else's beneath the directory `at`, `at`
+/// itself, or a directory above it, each with whoever the directory it is in belongs to, as
+/// `whose` reads an owner; and what could not be looked into. Each of `apart`, and what is on
+/// another volume, is left out, and a directory it stands in is never [`Left::whole`]; nor is
+/// one that could not be looked into, or one above `at`. `at` is looked at where it is, and no link beneath it is followed.
 #[must_use]
-pub fn left_by_root(
-    at: &Path,
-    apart: &[PathBuf],
-    whose: fn(&Metadata) -> Option<Owned>,
-) -> Vec<Left> {
-    let read = |at: &Path| std::fs::symlink_metadata(at).ok();
+pub fn left_by_root(at: &Path, apart: &[PathBuf], whose: fn(&Metadata) -> Option<Owned>) -> Looked {
+    let real = as_far(at);
+    let apart: Vec<PathBuf> = apart.iter().map(|one| as_far(one)).collect();
+    let at = real.as_path();
     let mut search = Search {
-        apart,
+        apart: &apart,
         whose,
-        volume: read(at).map(|meta| volume(&meta)),
+        volume: std::fs::symlink_metadata(at).ok().map(|meta| volume(&meta)),
         found: Vec::new(),
+        unread: Vec::new(),
     };
-    let above = at.parent().and_then(read).and_then(|meta| whose(&meta));
+    let above = search.above(at);
     search.looked(at, above);
-    search.found.sort_by(|one, other| one.at.cmp(&other.at));
-    search.found
+    let Search {
+        found: mut left,
+        mut unread,
+        ..
+    } = search;
+    left.sort_by(|one, other| one.at.cmp(&other.at));
+    unread.retain(|one| !left.iter().any(|left| one.starts_with(&left.at)));
+    Looked { left, unread, real }
 }
 
 impl Search<'_> {
+    /// Look at each directory above `at`, from the top; whoever what is made in the last of them
+    /// belongs to. A volume mounted on the way is whoever's it says.
+    fn above(&mut self, at: &Path) -> Option<Owned> {
+        let mut ways: Vec<&Path> = at.ancestors().skip(1).collect();
+        ways.reverse();
+        let mut heir: Option<Owned> = None;
+        let mut on = None;
+        for way in ways {
+            let Ok(meta) = std::fs::symlink_metadata(way) else {
+                continue;
+            };
+            let crossed = on.replace(volume(&meta)) != Some(volume(&meta));
+            let Some(own) = (self.whose)(&meta) else {
+                continue;
+            };
+            match heir.filter(|heir| !crossed && own.uid == 0 && heir.uid != 0) {
+                Some(to) => self.found.push(Left {
+                    at: way.to_path_buf(),
+                    to,
+                    whole: false,
+                }),
+                None => heir = Some(own),
+            }
+        }
+        heir
+    }
+
     /// Look at `here`, in a directory that belongs to `above`, and beneath it; whether all of
     /// it is root's and none of it is left out.
     fn looked(&mut self, here: &Path, above: Option<Owned>) -> bool {
@@ -64,9 +112,12 @@ impl Search<'_> {
         let before = self.found.len();
         let mut whole = roots;
         if meta.is_dir() {
-            let entries = std::fs::read_dir(here);
-            whole &= entries.is_ok();
-            for entry in entries.into_iter().flatten().flatten() {
+            let entries = std::fs::read_dir(here).and_then(Iterator::collect::<Result<Vec<_>, _>>);
+            if entries.is_err() {
+                self.unread.push(here.to_path_buf());
+                whole = false;
+            }
+            for entry in entries.into_iter().flatten() {
                 whole &= self.looked(&entry.path(), heir);
             }
         }
@@ -83,10 +134,18 @@ impl Search<'_> {
     }
 
     /// What `here` is and whose, where it is not left out and can be read.
-    fn owner(&self, here: &Path) -> Option<(Metadata, Owned)> {
-        let meta = std::fs::symlink_metadata(here).ok()?;
-        let looked = !self.apart.iter().any(|one| one == here);
-        let own = (self.whose)(&meta).filter(|_| looked && self.volume == Some(volume(&meta)))?;
+    fn owner(&mut self, here: &Path) -> Option<(Metadata, Owned)> {
+        if self.apart.iter().any(|one| one == here) {
+            return None;
+        }
+        let meta = std::fs::symlink_metadata(here)
+            .map_err(|why| {
+                if why.kind() != std::io::ErrorKind::NotFound {
+                    self.unread.push(here.to_path_buf());
+                }
+            })
+            .ok()?;
+        let own = (self.whose)(&meta).filter(|_| self.volume == Some(volume(&meta)))?;
         Some((meta, own))
     }
 }

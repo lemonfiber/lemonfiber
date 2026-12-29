@@ -169,13 +169,13 @@ fn outermost_missing(into: &Path) -> PathBuf {
 /// `into` taken away, and each directory above it up to `outermost` the errand made,
 /// where nothing else was written into it since.
 fn taken_away(into: &Path, outermost: &Path) {
-    let _ = std::fs::remove_dir_all(into);
+    let _ = lemonfiber_platform::fs::remove_whole(into);
     for dir in into
         .ancestors()
         .skip(1)
         .take_while(|dir| dir.starts_with(outermost))
     {
-        if std::fs::remove_dir(dir).is_err() {
+        if lemonfiber_platform::fs::remove_directory(dir).is_err() {
             break;
         }
     }

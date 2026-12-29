@@ -388,10 +388,9 @@ fn regular(builder: &mut tar::Builder<GzEncoder<File>>, path: &str, data: &[u8])
 }
 
 #[test]
-fn an_area_is_staged_inside_its_target_and_an_archive_beside_its_destination() {
-    use super::{staging_for, write_staging};
+fn an_archive_is_staged_beside_its_destination() {
+    use super::write_staging;
     let plain = Path::new("/srv/config");
-    assert_eq!(staging_for(plain), Path::new("/srv/config/.restoring"));
     // A destination that ends in `..` has no file name to build a sibling from, so a
     // fixed one stands in.
     let odd = Path::new("/srv/media/..");
@@ -527,16 +526,17 @@ async fn a_staging_left_by_an_interrupted_restore_is_cleared_first() {
     let dest = root.join("clean.tar.gz");
     let _ = forge(&dest, |builder| regular(builder, "config/.env", b"NEW=1\n"));
 
-    // Both shapes an interrupted run can leave behind: a directory and a file.
-    let stale_dir = super::staging_for(restored.config_dir());
+    let stale = |target: &Path| target.join(format!("{}{}", super::STAGED, "0".repeat(32)));
+    let stale_dir = stale(restored.config_dir());
     let _ = fs::create_dir_all(stale_dir.join("left-over"));
-    let stale_file = super::staging_for(&restored.service_config());
+    let stale_file = stale(&restored.service_config());
     write_file(&stale_file, "half a restore");
+    assert_eq!(super::stagings(restored.config_dir()), [stale_dir.clone()]);
 
     let tar = Tar;
     let targets = backup::destinations(&Grounds::carried(&restored));
     assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
-    assert!(!stale_dir.join("left-over").exists());
+    assert!(!stale_dir.exists() && !stale_file.exists());
 }
 
 #[tokio::test]

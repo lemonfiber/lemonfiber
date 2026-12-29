@@ -52,6 +52,9 @@ pub(crate) async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bo
     // because this is where the one answer for the run already lives: everything
     // below reads it off the settings rather than asking the environment again.
     crate::render::host::settle(&settings);
+    if let Some(data) = &settings.data_root {
+        lemonfiber_platform::fs::settle_root(data);
+    }
 
     // Docker Engine and Docker Desktop are told apart by where the engine was found,
     // which the settings already carry.
@@ -282,6 +285,19 @@ pub(crate) fn settle_roots(cli: &mut Cli) {
         data: cli.data_dir.take(),
         stack: cli.stack_dir.clone(),
     });
+    for own in here().iter().flat_map(|paths| {
+        [
+            paths.config_dir().to_path_buf(),
+            paths.data_dir().to_path_buf(),
+            paths.stack(),
+            paths.backups(),
+        ]
+    }) {
+        lemonfiber_platform::fs::settle_root(&own);
+    }
+    if let Some(stack) = &cli.stack_dir {
+        lemonfiber_platform::fs::settle_root(stack);
+    }
 }
 
 /// `command` of lemonfiber, whole: named with the directories this run was given, so that it

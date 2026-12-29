@@ -415,15 +415,58 @@ fn a_link_at_the_staging_name_is_never_created_through() {
 }
 
 #[test]
-fn a_file_is_prepared_once_and_left_as_it_is_after() {
-    let dir = Scratch::new("prepared");
+fn a_file_opened_is_made_once_and_left_as_it_is_after() {
+    let dir = Scratch::new("opened-once");
     let at = dir.path().join("lock");
 
-    assert!(super::prepared(&at, OWNER_FILE).is_ok());
+    assert!(super::opened(&at, OWNER_FILE, false).is_ok());
     assert!(std::fs::write(&at, "held").is_ok());
-    assert!(super::prepared(&at, OWNER_FILE).is_ok());
+    assert!(super::opened(&at, OWNER_FILE, false).is_ok());
 
     assert_eq!(std::fs::read_to_string(&at).ok().as_deref(), Some("held"));
-    assert!(super::prepared(&dir.path().join("none/lock"), OWNER_FILE).is_err());
+    assert!(super::opened(&dir.path().join("none/lock"), OWNER_FILE, false).is_err());
+    assert!(super::opened(dir.path(), OWNER_FILE, false).is_err());
     assert!(super::created(&at, OWNER_FILE).is_err());
+}
+
+#[test]
+fn what_is_taken_away_goes_alone_or_with_all_it_holds() {
+    let dir = Scratch::new("taken-away");
+    let at = |name: &str| dir.path().join(name);
+    assert!(super::shared_directory(&at("one/two")).is_ok());
+    assert!(std::fs::write(at("one/two/file"), "held").is_ok());
+
+    assert!(super::remove_directory(at("one/two")).is_err());
+    assert!(super::renamed(&at("one/two/file"), &at("one/two/moved")).is_ok());
+    assert!(super::remove_file(at("one/two/moved")).is_ok());
+    assert!(super::remove_file(at("one/two/moved")).is_err());
+    assert!(super::remove_directory(at("one/two")).is_ok());
+    assert!(std::fs::write(at("one/file"), "held").is_ok());
+    assert!(super::remove_whole(at("one")).is_ok());
+    assert!(!at("one").exists());
+    assert!(super::remove_whole(at("one/none")).is_ok());
+}
+
+/// A file is this writer's own where it is theirs, or, where root writes, where it belongs to
+/// whoever its directory does.
+#[cfg(unix)]
+#[test]
+fn a_file_root_made_for_the_operator_is_its_own() {
+    use std::os::unix::fs::chown;
+    let dir = Scratch::new("owner-kept");
+    let at = dir.path().join("reading");
+    assert!(super::write_owner_only(&at, b"held").is_ok());
+    let kept = || std::fs::symlink_metadata(&at).is_ok_and(|meta| super::owner_kept(&at, &meta));
+    assert!(kept());
+
+    if rustix::process::geteuid().is_root() {
+        assert!(chown(dir.path(), Some(1000), Some(1000)).is_ok());
+        assert!(chown(&at, Some(1000), Some(1000)).is_ok());
+        assert!(kept());
+        assert!(chown(&at, Some(1002), Some(1002)).is_ok());
+        assert!(!kept());
+        assert!(chown(&at, Some(0), Some(0)).is_ok());
+    }
+    assert!(super::set_mode_at(&at, 0o644).is_ok());
+    assert!(!kept());
 }

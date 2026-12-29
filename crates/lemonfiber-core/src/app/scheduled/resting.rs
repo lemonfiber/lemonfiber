@@ -48,7 +48,7 @@ impl Rested {
 impl Drop for Rested {
     fn drop(&mut self) {
         for note in &self.notes {
-            let _ = std::fs::remove_file(note);
+            let _ = lemonfiber_platform::fs::remove_file(note);
         }
     }
 }

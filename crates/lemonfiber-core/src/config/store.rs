@@ -90,20 +90,30 @@ pub fn read(path: &Path) -> Result<EnvFile, Failure> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(EnvFile::parse(&text)),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(EnvFile::default()),
-        Err(err) => Err(unread(path, err.to_string(), owned)),
+        Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => {
+            Err(unread(path, err.to_string(), owned))
+        }
+        Err(err) => Err(Failure::Unreadable {
+            path: path.to_path_buf(),
+            reason: err.to_string(),
+        }),
     }
 }
 
-/// Why the file `path` was not read, given the operating system's `reason`: it is root's in a
-/// directory of somebody else's, as `whose` reads an owner, or anything else.
+/// Why the file `path` was not read, given the operating system's `reason`: it, or a directory
+/// it is in, is root's in a directory of somebody else's, as `whose` reads an owner, or anything
+/// else.
 fn unread(path: &Path, reason: String, whose: fn(&Metadata) -> Option<Owned>) -> Failure {
     let path = path.to_path_buf();
-    let roots = left_by_root(&path, &[], whose)
+    let looked = left_by_root(&path, &[], whose);
+    let roots = looked
+        .left
         .into_iter()
-        .find(|one| one.at == path);
+        .find(|one| looked.real.starts_with(&one.at));
     match roots {
         Some(left) => Failure::Roots {
             to: (left.to.uid, left.to.gid),
+            at: left.at,
             path,
             reason,
         },
@@ -112,17 +122,46 @@ fn unread(path: &Path, reason: String, whose: fn(&Metadata) -> Option<Owned>) ->
 }
 
 /// What gives each of `alone` back to the user and group it belongs to, and each directory of
-/// `whole` with everything in it.
-pub(crate) fn given_back((uid, gid): (u32, u32), alone: &[String], whole: &[String]) -> Remedy {
-    let typed = [("-h", alone), ("-hR", whole)]
+/// `whole` with everything in it: a command where their names can be typed, and otherwise the
+/// names to give back by hand.
+pub(crate) fn given_back((uid, gid): (u32, u32), alone: &[PathBuf], whole: &[PathBuf]) -> Remedy {
+    let typed: Vec<String> = [("-h", alone), ("-hR", whole)]
         .into_iter()
-        .filter(|(_, named)| !named.is_empty())
-        .map(|(how, named)| {
-            let named: Vec<String> = named.iter().map(|at| crate::shell::posix(at)).collect();
-            format!("sudo chown {how} {uid}:{gid} {}", named.join(" "))
-        });
-    Remedy::new(format!("Give them back to {uid}:{gid}"))
-        .with_detail(typed.collect::<Vec<_>>().join(" && "))
+        .filter_map(|(how, named)| {
+            let named: Vec<String> = named
+                .iter()
+                .filter_map(|at| at.to_str())
+                .map(crate::shell::posix)
+                .collect();
+            (!named.is_empty()).then(|| format!("sudo chown {how} {uid}:{gid} {}", named.join(" ")))
+        })
+        .collect();
+    let by_hand: Vec<String> = alone
+        .iter()
+        .chain(whole)
+        .filter(|at| at.to_str().is_none())
+        .map(|at| at.display().to_string())
+        .collect();
+    let mut says = format!("Give them back to {uid}:{gid}.");
+    if !typed.is_empty() {
+        says.push_str(
+            " The command is for what stood at each path when it was looked at, so look again \
+             first where somebody else can write there.",
+        );
+    }
+    if !by_hand.is_empty() {
+        says = format!(
+            "{says} No command is given for these, whose names hold letters that cannot be \
+             typed; give them back by hand: {}",
+            by_hand.join(", ")
+        );
+    }
+    let remedy = Remedy::new(says);
+    if typed.is_empty() {
+        remedy
+    } else {
+        remedy.with_detail(typed.join(" && "))
+    }
 }
 
 /// Change one setting, leaving the rest of the file as it was.
@@ -250,8 +289,14 @@ pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), Failure> {
     Ok(())
 }
 
-/// The failure for a location that would not take what was written to it.
+/// The failure for a location that would not take what was written to it, or that has gone
+/// since this run began.
 fn unwritable(path: &Path, err: &std::io::Error) -> Failure {
+    if fs::vanished(path) {
+        return Failure::Vanished {
+            path: path.to_path_buf(),
+        };
+    }
     Failure::NotWritten {
         path: path.to_path_buf(),
         reason: err.to_string(),
@@ -322,7 +367,9 @@ pub enum Failure {
         path: PathBuf,
         /// The operating system's own words.
         reason: String,
-        /// The user and group its directory belongs to.
+        /// What is root's: the file, or a directory it is in.
+        at: PathBuf,
+        /// The user and group it goes back to.
         to: (u32, u32),
     },
     /// A configuration file this run has read is not there any more.
@@ -375,11 +422,11 @@ impl Diagnose for Failure {
             )
             .in_state(State::Guided)
             .with_detail(reason.clone()),
-            Self::Roots { path, reason, to } => Problem::new(
+            Self::Roots { path, reason, at, to } => Problem::new(
                 LEFT_BY_ROOT,
-                format!("Your settings at {} belong to root, so they could not be read", path.display()),
-                "Nothing has been changed. The directory they are kept in is not root's, so they can be given back to whoever it belongs to.",
-                given_back(*to, &[path.display().to_string()], &[]),
+                format!("Your settings at {} could not be read, because {} belongs to root", path.display(), at.display()),
+                "Nothing has been changed. The directory that is in is not root's, so it can be given back to whoever that belongs to.",
+                given_back(*to, std::slice::from_ref(at), &[]),
             )
             .in_state(State::Guided)
             .with_detail(reason.clone()),

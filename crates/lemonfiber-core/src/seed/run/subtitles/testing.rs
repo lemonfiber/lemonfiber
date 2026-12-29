@@ -37,7 +37,7 @@ pub(super) fn unwatching(name: &str) -> Ctx {
 fn scratch(name: &str) -> Ctx {
     let dir_scratch = lemonfiber_fixtures::scratch::Scratch::named(name);
     let dir = dir_scratch.to_path_buf();
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = lemonfiber_platform::fs::remove_whole(&dir);
     let _ = std::fs::create_dir_all(&dir);
     let env = dir.join(".env");
     let _ = std::fs::write(&env, "");

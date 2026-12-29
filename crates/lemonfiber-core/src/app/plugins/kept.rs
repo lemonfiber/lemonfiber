@@ -26,7 +26,7 @@ pub(crate) fn kept(ctx: &Ctx, installed: &Installed, source: &Path) {
     let Some(into) = root(ctx, &installed.plugin) else {
         return;
     };
-    let _ = std::fs::remove_dir_all(&into);
+    let _ = lemonfiber_platform::fs::remove_whole(&into);
     if lemonfiber_platform::fs::shared_directory(&into).is_ok() {
         let _ = std::fs::read(source.join(MANIFEST)).and_then(|manifest| {
             lemonfiber_platform::fs::write_shared(&into.join(MANIFEST), &manifest)
@@ -164,7 +164,7 @@ pub(crate) fn in_place(was: &Installed, stack: &Path, change: &crate::journal::C
 /// Take away every starting file kept for `plugin`.
 pub(crate) fn forgotten(ctx: &Ctx, plugin: &str) {
     if let Some(at) = root(ctx, plugin) {
-        let _ = std::fs::remove_dir_all(at);
+        let _ = lemonfiber_platform::fs::remove_whole(at);
     }
 }
 
