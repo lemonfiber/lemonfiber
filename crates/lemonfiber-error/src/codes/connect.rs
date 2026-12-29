@@ -207,4 +207,24 @@ codes! {
         remedy: "Run lemonfiber media-server disconnect to see whose accounts can go.",
         household: fault,
     }
+    /// Said where the address given opens the media server lemonfiber runs.
+    OUR_OWN = "CONNECT-22" {
+        severity: Error,
+        status: 400,
+        since: "0.20.0",
+        meaning: "The address opens the media server lemonfiber already runs, not one of your \
+            own. Nothing was changed.",
+        remedy: "Give the address of your own media server.",
+        household: fault,
+    }
+    /// Said where the request service is set up with another media server, or does not say.
+    REQUESTS_IN_USE = "CONNECT-23" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The request service is already set up with another media server, or did not \
+            say whether it is. Nothing was changed.",
+        remedy: "Start the request service and try again, or keep the media server you have.",
+        household: fault,
+    }
 }

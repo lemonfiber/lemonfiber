@@ -30,6 +30,7 @@ fn report(standing: ConnectionStanding) -> ConnectionReport {
         ],
         guessing: None,
         code: None,
+        code_ends: None,
         agreement: None,
         leaving: None,
         unwired: 0,
@@ -67,6 +68,9 @@ fn an_offer_names_everything_made_there_what_guessing_meets_and_how_to_agree() {
 fn a_code_is_shown_with_what_to_do_with_it() {
     let said = said(&ConnectionReport {
         code: Some("482913".to_owned()),
+        code_ends: Some(lemonfiber_core::instant::Instant::from_seconds(
+            1_798_000_000,
+        )),
         ..report(ConnectionStanding::Waiting)
     });
 

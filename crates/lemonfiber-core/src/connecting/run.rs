@@ -18,11 +18,12 @@ use lemonfiber_contract::capabilities::server::connect;
 use super::address::Address;
 use super::proving::{proved, Given, Place, Proved};
 use super::refusing::{self, unusable};
-use crate::app::targets::connected::{recorded, Connected, Server};
+use crate::app::targets::connected::{recorded, Code, Connected, Server};
 use crate::app::targets::{self, MediaServer, Spoken};
 use crate::app::{record, Connecting, Ctx, Owning};
 use crate::config::paths::CONNECTED;
 use crate::error::{Diagnose, Problem};
+use crate::instant::Instant;
 use crate::line::asking::is_sha256;
 use crate::line::Line;
 use crate::model::{ConnectedServer, ConnectionMaking, ConnectionReport, ConnectionStanding};
@@ -55,7 +56,23 @@ pub(crate) async fn owning(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport
 
 /// How the one connected stands.
 fn read(ctx: &Ctx) -> Result<ConnectionReport, Box<Problem>> {
-    Ok(recorded(ctx)?.map_or_else(none, |connected| standing(&connected)))
+    let Some(connected) = recorded(ctx)? else {
+        return Ok(none());
+    };
+    let now = Instant::of(ctx.seams.clock.now());
+    let lapsed =
+        connected.account.is_none() && connected.code.as_ref().is_some_and(|code| code.ends <= now);
+    let report = standing(&connected);
+    Ok(if lapsed {
+        ConnectionReport {
+            standing: ConnectionStanding::Lapsed,
+            code: None,
+            code_ends: None,
+            ..report
+        }
+    } else {
+        report
+    })
 }
 
 /// That none is connected.
@@ -67,6 +84,7 @@ const fn none() -> ConnectionReport {
         makes: Vec::new(),
         guessing: None,
         code: None,
+        code_ends: None,
         agreement: None,
         leaving: None,
         unwired: 0,
@@ -90,6 +108,8 @@ fn standing(connected: &Connected) -> ConnectionReport {
             on_this_machine: !connected.line.this_machine.is_empty(),
         }),
         makes: makes(connected),
+        code: connected.code.as_ref().map(|code| code.code.clone()),
+        code_ends: connected.code.as_ref().map(|code| code.ends),
         ..none()
     }
 }
@@ -182,6 +202,14 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
     let given = given(asked)?;
     let proved = proved(ctx, &candidate.own, &given).await?;
     let adapter = candidate.asked(ctx).await?;
+    if adapter
+        .who()
+        .await
+        .is_ok_and(|ours| ours.id == proved.stated.id)
+    {
+        return Err(Box::new(refusing::our_own(given.address.as_str())));
+    }
+    unused(ctx).await?;
     let guessing = adapter
         .guessing(&proved.stated.version)
         .await
@@ -208,15 +236,34 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
     )?;
     match stood(ctx, &candidate, &record).await {
         Ok(code) => Ok(ConnectionReport {
-            standing: ConnectionStanding::Waiting,
-            code,
-            agreement: None,
-            ..offered
+            guessing: Some(guessing),
+            ..standing(&Connected { code, ..record })
         }),
         Err(why) => {
             let _ = left(ctx, &candidate).await;
             Err(why)
         }
+    }
+}
+
+/// Find that the request service was never set up, so it knows nobody of another media server.
+async fn unused(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let manifest = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .map_err(|why| Box::new(why.problem()))?;
+    let fillers = targets::fillers_here(ctx, &manifest);
+    let Some(filler) = targets::request_service(&fillers) else {
+        return Ok(());
+    };
+    let answered = match targets::requests_as_owner(ctx, filler).await {
+        Some(requests) => requests.initialized().await.ok(),
+        None => None,
+    };
+    match answered {
+        Some(false) => Ok(()),
+        Some(true) => Err(Box::new(refusing::requests_in_use(&filler.name))),
+        None => Err(Box::new(refusing::requests_unread(&filler.name))),
     }
 }
 
@@ -316,6 +363,7 @@ async fn begun(
         people: Vec::new(),
         inviting: Vec::new(),
         leaving: None,
+        code: None,
     })
 }
 
@@ -325,17 +373,37 @@ async fn stood(
     ctx: &Ctx,
     candidate: &Candidate,
     record: &Connected,
-) -> Result<Option<String>, Box<Problem>> {
+) -> Result<Option<Code>, Box<Problem>> {
     let connected = Candidate::here(ctx)?;
     connected
         .server
         .withhold_upstream(ctx)
         .map_err(|why| connected.unwritten(&why))?;
     let adapter = reached(ctx, candidate, record).await?;
-    adapter
+    coded(ctx, candidate, &adapter).await
+}
+
+/// Ask for a code the server's owner can approve, and write it down with when it ends.
+async fn coded(
+    ctx: &Ctx,
+    candidate: &Candidate,
+    adapter: &connect::Adapter,
+) -> Result<Option<Code>, Box<Problem>> {
+    let now = Instant::of(ctx.seams.clock.now());
+    let code = adapter
         .ask_in()
         .await
-        .map_err(|failure| candidate.silent(&failure))
+        .map_err(|failure| candidate.silent(&failure))?
+        .map(|asked| Code {
+            code: asked.code,
+            ends: now.later(asked.lasts_s.into()),
+        });
+    record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| {
+        if let Some(connected) = kept {
+            connected.code.clone_from(&code);
+        }
+    })?;
+    Ok(code)
 }
 
 /// Start the line as it is recorded, and the filler once it answers for the one server

@@ -5,7 +5,7 @@
 pub(crate) mod asking;
 
 use std::collections::BTreeMap;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 
 use lemonfiber_manifest::container::{Checked, Constant, Value};
 use serde::{Deserialize, Serialize};
@@ -21,6 +21,10 @@ pub const CERTIFICATE_SHA256: &str = "LINE_CERTIFICATE_SHA256";
 
 /// The variable it reads every address it may carry an unencrypted request to from.
 pub const THIS_MACHINE: &str = "LINE_THIS_MACHINE";
+
+/// The variable it reads the one address from whose word on who asked it takes, which is the
+/// guard's.
+pub const GUARD: &str = "LINE_GUARD";
 
 /// The variable it reads the port it answers unencrypted on from.
 pub const PORT: &str = "LINE_PORT";
@@ -72,9 +76,9 @@ impl Line {
     }
 
     /// The environment it is handed, presenting the certificate at `certificate` inside its
-    /// container.
+    /// container, `guard` being the address the guard asks it from where one stands before it.
     #[must_use]
-    pub fn handed(&self, certificate: String) -> BTreeMap<String, Value> {
+    pub fn handed(&self, certificate: String, guard: Option<Ipv4Addr>) -> BTreeMap<String, Value> {
         let machine: Vec<String> = self.this_machine.iter().map(ToString::to_string).collect();
         [
             (ADDRESS, self.address.clone()),
@@ -89,6 +93,7 @@ impl Line {
                 .clone()
                 .map(|pinned| (CERTIFICATE_SHA256, pinned)),
         )
+        .chain(guard.map(|guard| (GUARD, guard.to_string())))
         .map(|(name, value)| (name.to_owned(), Value::Constant(Constant::Text(value))))
         .collect()
     }

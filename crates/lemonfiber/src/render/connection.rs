@@ -154,8 +154,11 @@ fn next(report: &ConnectionReport) -> Lines {
         ));
     }
     if let Some(code) = &report.code {
+        let until = report
+            .code_ends
+            .map_or_else(String::new, |ends| format!(" (until {})", ends.said()));
         lines.put(format!(
-            "  Approve this code at your server, signed in as its administrator: {code}"
+            "  Approve this code at your server, signed in as its administrator: {code}{until}"
         ));
         lines.put("  Then run: lemonfiber media-server let-in");
     } else if letting_in(report.standing) {

@@ -6,10 +6,13 @@ use serde_norway::Value as Yaml;
 use super::super::{generated, stopping, Project, Reading, UNLINED};
 use super::egressed::EGRESS;
 use super::{carried, entry, environment, ports, sequence, text};
-use crate::line::{Line, ADDRESS, CERTIFICATE, CERTIFICATE_SHA256, PORT, THIS_MACHINE, TLS_PORT};
+use crate::line::{
+    Line, ADDRESS, CERTIFICATE, CERTIFICATE_SHA256, GUARD, PORT, THIS_MACHINE, TLS_PORT,
+};
 use crate::plugin::Installed;
 use crate::test_support::{a_contracted_media_server, MEDIA_ADAPTER, MEDIA_UPSTREAM};
 use crate::wiring::Chosen;
+use lemonfiber_manifest::container::{Constant, Value};
 
 const SHA256: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
@@ -99,12 +102,29 @@ fn a_line_to_this_machine_is_handed_where_it_may_go() {
         (TLS_PORT, "8920"),
         (CERTIFICATE, "/config/lemonfiber/internal.p12"),
         (CERTIFICATE_SHA256, ""),
+        (GUARD, ""),
     ] {
         assert_eq!(environment(&line, name), value, "{name}");
     }
     assert_eq!(
         sequence(&line, "extra_hosts"),
         ["host.docker.internal:host-gateway"]
+    );
+}
+
+#[test]
+fn a_line_is_told_who_the_guard_is_where_one_stands_before_it() {
+    let guard = std::net::Ipv4Addr::new(10, 80, 96, 18);
+    let told = |guard| {
+        here()
+            .handed("/config/internal.p12".to_owned(), guard)
+            .remove(GUARD)
+    };
+
+    assert_eq!(told(None), None);
+    assert_eq!(
+        told(Some(guard)),
+        Some(Value::Constant(Constant::Text("10.80.96.18".to_owned())))
     );
 }
 

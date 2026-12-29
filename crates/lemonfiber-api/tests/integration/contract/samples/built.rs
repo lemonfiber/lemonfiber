@@ -785,6 +785,9 @@ pub(super) fn a_connection() -> lemonfiber_core::model::ConnectionReport {
         ],
         guessing: Some(lemonfiber_core::ports::service::Guessing::LocksNone),
         code: Some("482913".to_owned()),
+        code_ends: Some(lemonfiber_core::instant::Instant::from_seconds(
+            1_798_000_000,
+        )),
         agreement: Some("a1b2c3-0123456789abcdef0123456789abcdef".to_owned()),
         leaving: Some(lemonfiber_core::model::ConnectionLeaving {
             account: "lemonfiber-a1b2c3".to_owned(),

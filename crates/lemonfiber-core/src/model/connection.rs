@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::instant::Instant;
 use crate::ports::service::Guessing;
 
 /// How the operator's own media server stands.
@@ -114,6 +115,8 @@ pub struct ConnectionReport {
     pub guessing: Option<Guessing>,
     /// The code its owner approves there, where the server offers one.
     pub code: Option<String>,
+    /// When that code can be approved no more.
+    pub code_ends: Option<Instant>,
     /// The name of this offer, which an answer to it repeats; none where nothing is offered.
     pub agreement: Option<String>,
     /// What leaving it takes out; none where it is not being left.

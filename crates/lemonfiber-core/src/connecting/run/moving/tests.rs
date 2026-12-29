@@ -105,7 +105,10 @@ async fn an_address_the_stack_cannot_reach_it_at_is_put_back() {
         .ok()
         .and_then(|one| one.agreement)
         .unwrap_or_default();
-    let ctx = ctx.with_http(serving(Answer::unreached("refused"), &[]));
+    let ctx = ctx.with_http(Fake::by_path(vec![
+        ("/about", Answer::reply(200, about())),
+        (at("who"), Answer::unreached("refused")),
+    ]));
 
     assert_eq!(
         told(&ctx, &moving(Some(&name))).await.err(),
