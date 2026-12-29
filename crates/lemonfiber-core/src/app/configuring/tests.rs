@@ -167,28 +167,6 @@ async fn a_name_the_settings_command_takes_is_refused_naming_it() {
     assert!(get(&ctx, Some(VPN_PORT_FORWARDING_KEY)).await.is_ok());
 }
 
-/// Naming the data location, also the one it already is, forgets where it was mounted; a
-/// rehearsal and another setting do not.
-#[tokio::test]
-async fn naming_the_data_location_again_forgets_where_it_was_mounted() {
-    for (key, value, rehearsed, gone) in [
-        ("DATA_ROOT", "/srv", false, true),
-        ("DATA_ROOT", "/srv", true, false),
-        ("PUID", "1000", false, false),
-    ] {
-        let path = env_at("mount-forgotten", "DATA_ROOT=/srv\nPUID=1000\n");
-        let mut ctx = ctx(path.to_path_buf());
-        ctx.dry_run = rehearsed;
-        let kept = path.with_file_name("data-mount.json");
-        ctx.settings.stack_dir = path.parent().map(|data| data.join("stack"));
-        assert!(std::fs::write(&kept, "{}").is_ok());
-
-        let _ = set(&ctx, Setting::to(key, value)).await;
-
-        assert_eq!(!kept.exists(), gone, "{key} {rehearsed}");
-    }
-}
-
 #[tokio::test]
 async fn an_unrelated_setting_says_nothing_about_seeding() {
     // Every setting a stack has passes through here. A sentence about seeding
@@ -297,7 +275,9 @@ async fn naming_the_data_location_again_forgets_where_it_was_mounted() {
         ("other", TORRENT_KEY, "on", true, false, true),
     ] {
         let env = env_at(&format!("named-{name}"), "DATA_ROOT=/srv/media\n");
+        let stack = env.parent().map(|data| data.join("stack"));
         let mut ctx = ctx_holding(env);
+        ctx.settings.stack_dir = stack;
         ctx.dry_run = rehearsed;
         let mount = crate::app::targets::layout(&ctx).map(|paths| paths.data_mount());
         let mount = mount.unwrap_or_default();
