@@ -14,9 +14,11 @@ use crate::config::MEDIA_SERVER_ADMIN_USER;
 use crate::plugin::{Installed, Placed};
 use crate::ports::service::{Member, Untried};
 pub(crate) use opening::Openings;
+pub(crate) use own::{given_where_none, held_or_made, own_secured, withheld, Unsecured};
 
 pub(crate) mod alone;
 mod opening;
+mod own;
 pub(crate) mod removals;
 
 /// Who was in the household before older data of it comes back.
@@ -505,21 +507,6 @@ pub(crate) fn unlocked(unlocked: &[&Member], plugin: &str) -> String {
          so anybody who knows that name could manage it",
         names.join(", ")
     )
-}
-
-/// Give the account lemonfiber signs in with the password it holds for it, where that account
-/// came back without one: whether the service answered to it.
-pub(crate) async fn own_secured(ctx: &Ctx, manifest: &Manifest) -> bool {
-    let Some(server) = super::targets::identity(ctx, manifest).await else {
-        return false;
-    };
-    let held = super::targets::hosted(ctx, manifest)
-        .and_then(|server| super::targets::recorded_secret(ctx, &server.setting));
-    let Some(password) = held.filter(|held| !held.is_empty()) else {
-        return true;
-    };
-    let claimed = server.claim(MEDIA_SERVER_ADMIN_USER, &password, crate::PRODUCT);
-    claimed.await.is_ok()
 }
 
 /// What is said of `member`, whose account stays on as the last that administers `plugin`

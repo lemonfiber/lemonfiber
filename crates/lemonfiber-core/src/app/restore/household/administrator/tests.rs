@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::righted;
+use super::{righted, Unrighted};
 use crate::app::targets::{hosted, record_secret, recorded_secret};
 use crate::app::Ctx;
 use crate::ports::service::Signed;
@@ -20,15 +20,14 @@ fn signs_in(is_taken: bool) -> Answer {
 }
 
 /// A machine whose store holds the password in force and the one before it, whose media server
-/// takes each password it is asked about as `taken` says in turn, and claims as `claims` says.
-fn machine(name: &str, taken: &[bool], claims: bool, set: Answer) -> (Ctx, Arc<Fake>) {
+/// takes each password it is asked about as `taken` says in turn.
+fn machine(name: &str, taken: &[bool], set: Answer) -> (Ctx, Arc<Fake>) {
     let env_file = crate::test_support::env_at(name, PASSWORDS[0]);
     let http = Fake::by_path_in_turn(vec![
         (
             media::identity("whoever"),
             taken.iter().copied().map(signs_in).collect(),
         ),
-        (media::identity("claim"), vec![media::answered(&claims)]),
         (media::identity("standing"), vec![media::answered(&false)]),
         (
             media::identity("sessions"),
@@ -60,10 +59,18 @@ fn server(ctx: &Ctx) -> crate::app::targets::MediaServer {
 }
 
 /// What putting the password in force back on `ctx`'s media server came to.
-async fn putting_back(ctx: &Ctx) -> Result<Option<String>, String> {
+async fn putting_back(ctx: &Ctx) -> Result<Option<String>, Unrighted> {
     match ctx.stack.manifest() {
         Ok(manifest) => righted(ctx, &manifest).await,
         Err(why) => unreachable!("the stack reads: {why:?}"),
+    }
+}
+
+/// Why the server of `ctx` stays stopped.
+async fn stays_stopped(ctx: &Ctx) -> String {
+    match putting_back(ctx).await {
+        Err(Unrighted::Shut(why)) => why,
+        other => unreachable!("it stays stopped: {other:?}"),
     }
 }
 
@@ -88,7 +95,7 @@ fn set_to(http: &Fake, operation: &str, field: &str) -> Vec<String> {
 #[tokio::test(start_paused = true)]
 async fn the_older_password_puts_the_one_in_force_back_and_opens_nothing_afterwards() {
     let taken = [false, true, false, true];
-    let (ctx, http) = machine("admin-older", &taken, false, media::taken());
+    let (ctx, http) = machine("admin-older", &taken, media::taken());
 
     assert_eq!(putting_back(&ctx).await, Ok(None));
 
@@ -109,13 +116,13 @@ async fn the_older_password_puts_the_one_in_force_back_and_opens_nothing_afterwa
 /// not take the one in force.
 #[tokio::test(start_paused = true)]
 async fn a_server_the_older_password_still_opens_stays_stopped() {
-    let (ctx, _) = machine("admin-still", &[false, true, true], false, media::taken());
-    let why = putting_back(&ctx).await.err().unwrap_or_default();
+    let (ctx, _) = machine("admin-still", &[false, true, true], media::taken());
+    let why = stays_stopped(&ctx).await;
     assert!(why.contains("still takes the earlier password"), "{why}");
 
     let refused = Answer::reply(500, "{}");
-    let (ctx, _) = machine("admin-unset", &[false, true], false, refused);
-    let why = putting_back(&ctx).await.err().unwrap_or_default();
+    let (ctx, _) = machine("admin-unset", &[false, true], refused);
+    let why = stays_stopped(&ctx).await;
     assert!(
         why.contains("was not seen to take the one in force"),
         "{why}"
@@ -127,7 +134,7 @@ async fn a_server_the_older_password_still_opens_stays_stopped() {
 /// it.
 #[tokio::test(start_paused = true)]
 async fn an_adapter_that_came_back_alone_is_handed_the_password_in_force() {
-    let (ctx, http) = machine("admin-adapter", &[true, false, true], false, media::taken());
+    let (ctx, http) = machine("admin-adapter", &[true, false, true], media::taken());
     assert_eq!(putting_back(&ctx).await, Ok(None));
     assert_eq!(handed(&ctx).as_deref(), Some(PASSWORDS[1]));
     assert!(media::asked(&http.requests(), "replace_admin_password").is_empty());
@@ -136,10 +143,60 @@ async fn an_adapter_that_came_back_alone_is_handed_the_password_in_force() {
 /// A server from before it was given a password is given the one in force.
 #[tokio::test(start_paused = true)]
 async fn a_server_that_came_back_without_a_password_is_given_the_one_in_force() {
-    let (ctx, http) = machine("admin-none", &[false, false], true, media::taken());
+    let taken = [false, false, true, false, true];
+    let (ctx, http) = machine("admin-none", &taken, media::taken());
     assert_eq!(putting_back(&ctx).await, Ok(None));
-    assert_eq!(set_to(&http, "claim", "password"), [PASSWORDS[1]]);
+    let [older, current] = PASSWORDS;
+    let set = set_to(&http, "replace_admin_password", "replacement");
+    assert_eq!(set, [current]);
+    let tried = set_to(&http, "whoever", "password");
+    assert_eq!(tried, [current, older, "", "", current]);
+    assert_eq!(handed(&ctx).as_deref(), Some(current));
+}
+
+/// Where such a server does not take the one in force, somebody at this machine has to give it
+/// that one, so it is said under which name it is kept.
+#[tokio::test(start_paused = true)]
+async fn a_server_that_opens_without_a_password_and_takes_none_is_left_to_the_operator() {
+    let refused = Answer::reply(500, "{}");
+    let (ctx, _) = machine("admin-bare", &[false, false, true], refused);
+
+    let came = putting_back(&ctx).await;
+
+    assert!(
+        matches!(&came, Err(Unrighted::Open { why, held_as })
+            if why.contains("did not give") && *held_as == server(&ctx).setting),
+        "{came:?}"
+    );
     assert_eq!(handed(&ctx).as_deref(), Some(PASSWORDS[1]));
+}
+
+/// Data from before the first setup was finished leaves that setup to whoever reaches the server
+/// first, so it is finished with the password in force.
+#[tokio::test(start_paused = true)]
+async fn a_server_that_was_never_set_up_is_set_up_with_the_password_in_force() {
+    for (name, answer, is_done) in [
+        ("admin-unfinished", media::taken(), true),
+        ("admin-unfinishable", Answer::reply(500, "{}"), false),
+    ] {
+        let (ctx, _) = machine(name, &[], media::taken());
+        let http = Fake::by_path_in_turn(vec![
+            (
+                media::identity("startup_completed"),
+                vec![media::answered(&false)],
+            ),
+            (media::identity("create_admin"), vec![answer]),
+        ]);
+        let ctx = ctx.with_http(http.clone());
+
+        let came = putting_back(&ctx).await;
+
+        assert_eq!(came == Ok(None), is_done, "{came:?}");
+        let said = format!("{came:?}");
+        assert!(is_done || said.contains("before its first setup was finished"));
+        assert_eq!(set_to(&http, "create_admin", "password"), [PASSWORDS[1]]);
+        assert!(set_to(&http, "whoever", "password").is_empty());
+    }
 }
 
 /// One no to a password is not the last word, since an account closed over wrong ones says no to
@@ -148,23 +205,22 @@ async fn a_server_that_came_back_without_a_password_is_given_the_one_in_force() 
 async fn a_password_nobody_here_knows_is_said_after_the_server_was_asked_again() {
     let (ctx, _) = machine(
         "admin-closed",
-        &[false, false, true, false, true],
-        false,
+        &[false, false, false, true, false, true],
         media::taken(),
     );
     assert_eq!(putting_back(&ctx).await, Ok(None));
 
-    let (ctx, http) = machine("admin-unknown", &[false], false, media::taken());
-    let why = putting_back(&ctx).await.err().unwrap_or_default();
+    let (ctx, http) = machine("admin-unknown", &[false], media::taken());
+    let why = stays_stopped(&ctx).await;
     assert!(why.contains("does not hold any more"), "{why}");
-    assert_eq!(set_to(&http, "whoever", "password").len(), 4);
+    assert_eq!(set_to(&http, "whoever", "password").len(), 6);
     assert!(media::asked(&http.requests(), "replace_admin_password").is_empty());
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_server_that_does_not_answer_is_said_to_be_silent() {
-    let (ctx, _) = machine("admin-silent", &[true], false, media::taken());
+    let (ctx, _) = machine("admin-silent", &[true], media::taken());
     let ctx = ctx.with_http(Fake::always(media::unavailable()));
-    let why = putting_back(&ctx).await.err().unwrap_or_default();
+    let why = stays_stopped(&ctx).await;
     assert!(why.contains("did not answer"), "{why}");
 }

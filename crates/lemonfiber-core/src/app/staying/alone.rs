@@ -367,7 +367,7 @@ async fn answering(
             return Some(answered);
         }
         if !is_secured {
-            is_secured = own_secured(ctx, manifest).await;
+            is_secured = own_secured(ctx, manifest).await.is_ok();
         }
         if waited >= ctx.patience {
             return None;

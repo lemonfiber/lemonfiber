@@ -35,10 +35,11 @@ mod foretelling;
 mod last;
 mod telling;
 
+use administrator::Unrighted;
 pub(crate) use choosing::chosen;
 pub(super) use foretelling::{foretold, outside};
 pub(crate) use last::reading;
-use telling::{came, said, stays_shut, stuck_in, unkept, unlocking, unread, untold};
+use telling::{came, giving, said, stays_shut, stuck_in, unkept, unlocking, unread, untold};
 
 /// What brought the older data back, as what is said of whoever is kept out names it.
 const RESTORED: Came = Came {
@@ -424,7 +425,7 @@ pub(crate) async fn settled(
         return None;
     }
     let kept = kept(ctx, would, &owed.staying).await;
-    if !matches!(kept, Err(Unkept::Unlocked(_))) {
+    if !matches!(kept, Err(Unsettled::Unlocked(_) | Unsettled::Bare { .. })) {
         closed(ctx, would).await;
     }
     Some(match kept {
@@ -455,15 +456,20 @@ pub(crate) async fn settled(
             );
             came
         }
-        Err(Unkept::Somebody(why)) => unkept(why, &[]),
-        Err(Unkept::Accounts(stuck)) => {
+        Err(Unsettled::Somebody(why)) => unkept(why, &[]),
+        Err(Unsettled::Accounts(stuck)) => {
             let shut = unkept(said_of(&stuck), &stuck);
             remembered(ctx, Owed { stuck, ..owed });
             shut
         }
-        Err(Unkept::Unlocked(why)) => stays_shut(HouseholdShut {
+        Err(Unsettled::Unlocked(why)) => stays_shut(HouseholdShut {
             why,
             remedy: unlocking(ctx, would),
+            stuck: Vec::new(),
+        }),
+        Err(Unsettled::Bare { why, held_as }) => stays_shut(HouseholdShut {
+            why,
+            remedy: giving(ctx, would, &held_as),
             stuck: Vec::new(),
         }),
     })
@@ -520,9 +526,51 @@ fn forgotten(ctx: &Ctx) {
     }
 }
 
+/// Why the household does not reach the restored accounts yet.
+enum Unsettled {
+    /// Whoever left could not be kept out of them.
+    Somebody(String),
+    /// These accounts of them could not be.
+    Accounts(Vec<Stuck>),
+    /// Whoever administers the media server with them has lost the password they had.
+    Unlocked(String),
+    /// Lemonfiber's own account opens without a password and could not be given one.
+    Bare {
+        /// Why it could not be.
+        why: String,
+        /// The setting the password it is to have is kept under.
+        held_as: String,
+    },
+}
+
+impl From<String> for Unsettled {
+    fn from(why: String) -> Self {
+        Self::Somebody(why)
+    }
+}
+
+impl From<Unkept> for Unsettled {
+    fn from(why: Unkept) -> Self {
+        match why {
+            Unkept::Somebody(why) => Self::Somebody(why),
+            Unkept::Accounts(stuck) => Self::Accounts(stuck),
+            Unkept::Unlocked(why) => Self::Unlocked(why),
+        }
+    }
+}
+
+impl From<Unrighted> for Unsettled {
+    fn from(why: Unrighted) -> Self {
+        match why {
+            Unrighted::Shut(why) => Self::Somebody(why),
+            Unrighted::Open { why, held_as } => Self::Bare { why, held_as },
+        }
+    }
+}
+
 /// Start `would` on the restored data where only this machine reaches it, and keep out of it
 /// whoever does not belong in the household as `staying` says.
-async fn kept(ctx: &Ctx, would: &Installed, staying: &Staying) -> Result<Kept, Unkept> {
+async fn kept(ctx: &Ctx, would: &Installed, staying: &Staying) -> Result<Kept, Unsettled> {
     let manifest = manifest(ctx).map_err(|why| why.summary)?;
     let (files, stack) = (files(ctx, would, &manifest).await?, stack(ctx)?);
     alone::raised(ctx, (would, &stack, &[]), &files).await?;

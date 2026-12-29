@@ -5,6 +5,7 @@ use super::AGAIN;
 use crate::app::staying::alone::{Kept, Stuck};
 use crate::app::staying::Out;
 use crate::app::Ctx;
+use crate::config::MEDIA_SERVER_ADMIN_USER;
 use crate::model::{HouseholdRestored, HouseholdShut, KeptOut, KeptOutHow, StuckIn};
 use crate::plugin::Installed;
 use crate::ports::service::Untried;
@@ -41,6 +42,27 @@ pub(super) fn unread() -> HouseholdShut {
 /// How whoever administers `would` gets a password while only this machine reaches it, and what
 /// goes on after.
 pub(super) fn unlocking(ctx: &Ctx, would: &Installed) -> String {
+    format!(
+        "It runs where only this machine reaches it: open {} here and set a password on that \
+         account, then run {AGAIN}, which looks again first. Until then nobody else reaches it",
+        address(ctx, would)
+    )
+}
+
+/// How the account lemonfiber signs in to `would` with is given the password kept as `held_as`
+/// while only this machine reaches it, and what goes on after.
+pub(super) fn giving(ctx: &Ctx, would: &Installed, held_as: &str) -> String {
+    format!(
+        "It runs where only this machine reaches it: open {} here, sign in as \
+         {MEDIA_SERVER_ADMIN_USER} without a password and give that account the password \
+         lemonfiber credentials --reveal {held_as} --confirm prints, then run {AGAIN}, which looks \
+         again first. Until then nobody else reaches it",
+        address(ctx, would)
+    )
+}
+
+/// Where this machine reaches `would` while nobody else does.
+fn address(ctx: &Ctx, would: &Installed) -> String {
     let moved = ctx.settings.env_file.as_deref();
     let moved = moved.and_then(|file| crate::config::store::read(file).ok());
     let moved = moved.map(|file| crate::app::beside::moved(&file));
@@ -49,13 +71,9 @@ pub(super) fn unlocking(ctx: &Ctx, would: &Installed) -> String {
         let to = moved.iter().flatten().find(|to| to.service == one.service);
         Some(to.map_or(port, |to| to.to))
     };
-    let at = would.services.iter().find_map(port).map_or_else(
+    would.services.iter().find_map(port).map_or_else(
         || would.plugin.clone(),
         |port| format!("http://{}:{port}", crate::project::entry::LOOPBACK),
-    );
-    format!(
-        "It runs where only this machine reaches it: open {at} here and set a password on that \
-         account, then run {AGAIN}, which looks again first. Until then nobody else reaches it"
     )
 }
 
