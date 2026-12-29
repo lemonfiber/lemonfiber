@@ -143,7 +143,7 @@ fn free(directory: &Path) -> PathBuf {
     };
     let first = named(".before".to_owned());
     std::iter::once(first.clone())
-        .chain((2_u32..).map(|at| named(format!(".before-{at}"))))
+        .chain((2..=u16::MAX).map(|at| named(format!(".before-{at}"))))
         .find(|at| at.symlink_metadata().is_err())
         .unwrap_or(first)
 }

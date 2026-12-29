@@ -6,7 +6,6 @@
 //! — is drawn by the same pieces that draw a removal and an install, so the three verbs
 //! cannot describe the same work in different words.
 
-use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_core::model::nobody_watches;
 use lemonfiber_core::plugin::{Placeholding, Reshipping, Restored, Update};
 
@@ -23,7 +22,7 @@ pub(super) fn updated(one: &Update) -> Lines {
         if acted { "Stopped:" } else { "Would stop:" },
         one.interrupts.join(", ")
     ));
-    let watched = one.install.would.speaking_for(serve::CAPABILITY);
+    let watched = one.install.would.media_server();
     if let Some(server) =
         watched.filter(|server| !acted && one.interrupts.contains(&server.service))
     {

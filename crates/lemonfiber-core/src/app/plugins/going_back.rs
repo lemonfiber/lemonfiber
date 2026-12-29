@@ -7,7 +7,6 @@
 //! recipe runs.
 
 use futures_util::future::BoxFuture;
-use lemonfiber_contract::capabilities::media::serve;
 
 use crate::app::engine::{self, Claim};
 use crate::app::putting_back::{Noted, Reversal};
@@ -49,7 +48,7 @@ pub(crate) fn undoable(ctx: &Ctx, changes: &[Change], change: &Change) -> Option
 /// What putting the version `aside` kept back does with its versions and its data.
 fn comes_to(aside: &Aside) -> UndoneUpdate {
     let accounts = holds_accounts(&aside.was);
-    let watched = aside.was.speaking_for(serve::CAPABILITY);
+    let watched = aside.was.media_server();
     let service = |placed: &Placed| {
         let returns = aside.state.contains_key(&placed.service);
         UndoneService {

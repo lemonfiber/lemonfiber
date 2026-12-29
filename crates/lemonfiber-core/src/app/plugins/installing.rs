@@ -117,8 +117,7 @@ pub(super) async fn install(
     // was installed at the moment its changes are journalled under. A plugin fetched
     // from a git source is recorded as coming from that source, at the one commit that
     // was fetched, rather than from the checkout it was read out of.
-    let stamp = ctx.stamp();
-    let stack_manifest = writing::stack_manifest(ctx)?;
+    let (stamp, stack_manifest) = (ctx.stamp(), writing::stack_manifest(ctx)?);
     let (mut would, named) = settled(&stack_manifest, held.installed(), &read, path, from, stamp);
     let trusted = crate::plugin::first_party::TRUSTED;
     let granting = super::granting::asked(ctx, &stack_manifest, held.installed(), &would, trusted);

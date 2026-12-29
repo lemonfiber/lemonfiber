@@ -411,9 +411,15 @@ impl Installed {
         self.speaking_for(lemonfiber_contract::capabilities::proxy::front::CAPABILITY)
     }
 
-    /// The service of this plugin that a speaker of `capability` answers for.
+    /// The service of this plugin a speaker of `media.serve` answers for: the media server
+    /// it brings, where it brings one.
     #[must_use]
-    pub fn speaking_for(&self, capability: &str) -> Option<&Placed> {
+    pub fn media_server(&self) -> Option<&Placed> {
+        self.speaking_for(lemonfiber_contract::capabilities::media::serve::CAPABILITY)
+    }
+
+    /// The service of this plugin that a speaker of `capability` answers for.
+    fn speaking_for(&self, capability: &str) -> Option<&Placed> {
         let provides = |one: &&Placed| one.provides.iter().any(|provided| provided == capability);
         self.upstream_of(self.services.iter().find(provides)?)
     }
