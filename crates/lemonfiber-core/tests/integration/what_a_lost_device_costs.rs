@@ -115,3 +115,24 @@ async fn a_service_the_operator_stopped_is_left_stopped() {
         Some(SignedOutHow::NotKnown)
     );
 }
+
+/// A stop made on the way is not written down as lemonfiber's own: cut off before it is started
+/// again, the service reads as one that is down, and `lemonfiber up` starts it as any other.
+#[tokio::test]
+async fn a_service_stopped_on_the_way_is_never_recorded_as_stopped_on_purpose() {
+    let home = Home::new(
+        "lost-cut-off",
+        Lifecycle::Running,
+        vec![(requests::intake("end_sessions"), vec![media::taken()])],
+    );
+
+    assert!(home.reset(true, true).await.is_ok());
+
+    let stopped = home
+        .runner
+        .seen()
+        .iter()
+        .any(|argv| argv.iter().any(|said| said == "stop"));
+    assert!(stopped, "{:?}", home.runner.seen());
+    assert!(!home.env.with_file_name("halted.json").exists());
+}
