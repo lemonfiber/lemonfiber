@@ -63,22 +63,28 @@ pub(crate) fn waiting(
     crate::settings::run::waiting(ctx, manifest, &installed)
 }
 
-/// What installing `would` beside `held` would do to the wiring.
+/// What installing `would` beside `beside` would do to the wiring.
 ///
 /// Read against the stack as it stands and the plugins already installed, so the answer
 /// is about this machine: an ask a plugin installed earlier has already contested is
-/// not this install's doing, and is not laid at its door.
+/// not this install's doing, and is not laid at its door. An update joins `beside`, which is
+/// `held` without the version it replaces.
 pub(crate) fn standing(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
-    held: &Register,
+    (held, beside): (&Register, &Register),
     would: &Installed,
 ) -> Standing {
     let chosen = super::super::targets::chosen_fillers(ctx);
     Standing {
-        contests: crate::wiring::contested_by(manifest, held.installed(), would, &chosen),
-        idle: crate::wiring::standing_by(manifest, held.installed(), would, &chosen),
-        asks: crate::wiring::asked_by(manifest, held.installed(), would, &chosen),
+        contests: crate::wiring::contested_by(
+            manifest,
+            (held.installed(), beside.installed()),
+            would,
+            &chosen,
+        ),
+        idle: crate::wiring::standing_by(manifest, beside.installed(), would, &chosen),
+        asks: crate::wiring::asked_by(manifest, beside.installed(), would, &chosen),
         restarts: Vec::new(),
     }
 }

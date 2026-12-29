@@ -107,8 +107,8 @@ fn candidate(service: &str, called: &str) -> super::super::Candidate {
 #[test]
 fn what_an_install_leaves_contested_is_only_what_it_turns_into_a_contest() {
     let first = plugin_filling("kavita", "kavita", "media.serve");
-    let made =
-        one_server().map(|manifest| contested_by(&manifest, &[], &first, &Chosen::default()));
+    let made = one_server()
+        .map(|manifest| contested_by(&manifest, (&[], &[]), &first, &Chosen::default()));
     assert_eq!(
         made,
         Some(vec![super::super::Contest {
@@ -124,12 +124,31 @@ fn what_an_install_leaves_contested_is_only_what_it_turns_into_a_contest() {
     let joined = one_server().map(|manifest| {
         contested_by(
             &manifest,
-            std::slice::from_ref(&first),
+            (std::slice::from_ref(&first), std::slice::from_ref(&first)),
             &second,
             &Chosen::default(),
         )
     });
     assert_eq!(joined, Some(Vec::new()), "it was contested already");
+}
+
+/// An update of a plugin that stood in a contest leaves it standing, and nothing fills it now.
+#[test]
+fn an_update_names_what_fills_a_capability_with_the_version_it_replaces_there() {
+    let was = plugin_filling("kavita", "kavita", "media.serve");
+    let now = |standing: &[crate::plugin::Installed]| {
+        one_server()
+            .map(|manifest| contested_by(&manifest, (standing, &[]), &was, &Chosen::default()))
+            .and_then(|contests| contests.into_iter().next())
+            .map(|one| one.now)
+    };
+
+    assert_eq!(now(std::slice::from_ref(&was)), Some(None));
+    let other = plugin_filling("kavita", "kavita", "status.watch");
+    assert_eq!(
+        now(std::slice::from_ref(&other)),
+        Some(Some(candidate("server", "server")))
+    );
 }
 
 /// A plugin's service that fills something else is not a candidate for this.
