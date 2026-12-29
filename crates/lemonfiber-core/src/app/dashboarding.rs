@@ -57,7 +57,7 @@ pub(super) async fn gathered(ctx: &Ctx, now: bool, owes: Owes) -> Snapshot {
     let due = last.as_ref().filter(|_| now).map(Gathered::due_now);
     let previous = if now { due.as_ref() } else { last.as_ref() };
     let early = Arc::clone(&ctx.early);
-    let fresh = waves(ctx, previous, move |first| early.first(first)).await;
+    let fresh = Box::pin(waves(ctx, previous, move |first| early.first(first))).await;
     let snapshot = fresh.snapshot.clone();
     *last = Some(fresh);
     drop(last);
