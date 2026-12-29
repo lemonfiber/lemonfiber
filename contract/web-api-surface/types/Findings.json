@@ -35,6 +35,12 @@
         "array[string]"
       ],
       "required": true
+    },
+    "unowned": {
+      "type": [
+        "array[ref:Unowned]"
+      ],
+      "required": false
     }
   },
   "variants": []

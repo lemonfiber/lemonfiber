@@ -7303,6 +7303,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "unowned": {
+            "description": "Each service this change leaves to the operator to look after while nobody is known\nto own it.",
+            "items": {
+              "$ref": "#/components/schemas/Unowned"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -7660,6 +7667,11 @@
           {
             "const": "stranded",
             "description": "There is a door, it is answering, and nothing here can say where another\ndevice would reach it.\n\nThe other way a door is unreachable, and a different thing to do about it:\nthe service is fine and the way to it is what is missing. Told apart from\n[`Standing::Unreachable`] because the two are fixed at opposite ends — one\nby starting a service, the other by giving this machine an address the\nhousehold's devices can use — and a household member who cannot arrive\nneeds to know which of the two they are looking at before they start\nblaming their own device.",
+            "type": "string"
+          },
+          {
+            "const": "unopened",
+            "description": "There is a door, and it stays closed to the household until lemonfiber holds it.\n\nWhoever signed in to it first would become its owner, so no way there is handed out\nbefore a seed has made it the household's.",
             "type": "string"
           },
           {
@@ -10465,6 +10477,13 @@
               "null"
             ]
           },
+          "opened": {
+            "description": "Each part it opened to the household, now that lemonfiber holds it, or closed to it,\nas nobody owns it any more.",
+            "items": {
+              "$ref": "#/components/schemas/Wiring"
+            },
+            "type": "array"
+          },
           "outside_fence": {
             "description": "Each running service the project places behind a fence that this act left running\noutside it, since it does not reach the service or holds it back. Empty for every\naction but a start and a restart, and on a rehearsal.",
             "items": {
@@ -10609,6 +10628,13 @@
             "description": "Each fenced service a start holds back because no fence can be written for it, in\nwords naming it and why. Empty for every other action.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "unowned": {
+            "description": "Each running part the household reaches that belongs to whoever comes to it first and\nthat lemonfiber does not hold for certain once the start is done.",
+            "items": {
+              "$ref": "#/components/schemas/Unowned"
             },
             "type": "array"
           },
@@ -13777,6 +13803,41 @@
               "namespace"
             ],
             "type": "object"
+          }
+        ]
+      },
+      "Ownerless": {
+        "description": "How a service lemonfiber does not hold for certain stands.",
+        "oneOf": [
+          {
+            "const": "closed",
+            "description": "Closed to the household until lemonfiber holds it.",
+            "type": "string"
+          },
+          {
+            "const": "lost",
+            "description": "Open to the household, and it says itself that nobody owns it any more.",
+            "type": "string"
+          },
+          {
+            "const": "refused",
+            "description": "Open to the household, and it does not take the key lemonfiber holds for it.",
+            "type": "string"
+          },
+          {
+            "const": "silent",
+            "description": "Open to the household, and it does not say who owns it.",
+            "type": "string"
+          },
+          {
+            "const": "nobodys",
+            "description": "Kept unmanaged by the operator, and it says itself that nobody owns it.",
+            "type": "string"
+          },
+          {
+            "const": "unguarded",
+            "description": "Kept unmanaged by the operator, and it cannot say who owns it.",
+            "type": "string"
           }
         ]
       },
@@ -24607,6 +24668,13 @@
             "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, and each service the update stops, named so that an update\ncarrying it back takes those steps and stops those services or is refused.",
             "type": "string"
           },
+          "opened": {
+            "description": "Each part it opened to the household, now that lemonfiber holds it, or closed to it,\nas nobody owns it any more.",
+            "items": {
+              "$ref": "#/components/schemas/Wiring"
+            },
+            "type": "array"
+          },
           "proved": {
             "description": "Each proof owed a service it started, with what asking it came to; on a rehearsal,\neach it would ask, with nothing.",
             "items": {
@@ -24679,6 +24747,13 @@
             "description": "Each part it could not claim, stopped again unless `unstopped` names it.",
             "items": {
               "$ref": "#/components/schemas/Unclaimed"
+            },
+            "type": "array"
+          },
+          "unowned": {
+            "description": "Each running part the household reaches that belongs to whoever comes to it first and\nthat lemonfiber does not hold for certain once the start is done.",
+            "items": {
+              "$ref": "#/components/schemas/Unowned"
             },
             "type": "array"
           },
@@ -24984,6 +25059,13 @@
             },
             "type": "array"
           },
+          "unowned": {
+            "description": "Each running service the household reaches that belongs to whoever comes to it first\nand that lemonfiber does not hold for certain, with how it stands.",
+            "items": {
+              "$ref": "#/components/schemas/Unowned"
+            },
+            "type": "array"
+          },
           "waiting": {
             "description": "The services held back until the operator gives what they need to start, each\nwith what it waits for and never a value.\n\nBeside the services, as what was filtered is: one that is not there is listed\nhere and nowhere else, because it is waiting rather than failing to start.",
             "items": {
@@ -24997,6 +25079,7 @@
           "active_forms",
           "filtered",
           "waiting",
+          "unowned",
           "marked",
           "condition",
           "services",
@@ -28208,6 +28291,39 @@
           "why_cut",
           "covers",
           "covers_more"
+        ],
+        "type": "object"
+      },
+      "Unowned": {
+        "description": "A service the household reaches that belongs to whoever comes to it first, while\nlemonfiber does not hold it for certain.",
+        "properties": {
+          "name": {
+            "description": "What it is called.",
+            "type": "string"
+          },
+          "remedy": {
+            "$ref": "#/components/schemas/Remedy",
+            "description": "What to do about it, with the command that does it where there is one."
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/Ownerless",
+            "description": "How it stands."
+          },
+          "why": {
+            "description": "What is so, in one sentence.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "name",
+          "standing",
+          "why",
+          "remedy"
         ],
         "type": "object"
       },

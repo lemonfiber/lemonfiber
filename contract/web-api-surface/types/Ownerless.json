@@ -1,0 +1,11 @@
+{
+  "fields": {},
+  "variants": [
+    "\"closed\"",
+    "\"lost\"",
+    "\"nobodys\"",
+    "\"refused\"",
+    "\"silent\"",
+    "\"unguarded\""
+  ]
+}

@@ -48,6 +48,13 @@
       "items": {
         "type": "string"
       }
+    },
+    "unowned": {
+      "description": "Each service this change leaves to the operator to look after while nobody is known\nto own it.",
+      "type": "array",
+      "items": {
+        "$ref": "Unowned.json"
+      }
     }
   },
   "required": [

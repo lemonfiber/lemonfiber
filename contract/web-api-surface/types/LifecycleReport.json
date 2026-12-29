@@ -96,6 +96,12 @@
       ],
       "required": false
     },
+    "opened": {
+      "type": [
+        "array[ref:Wiring]"
+      ],
+      "required": false
+    },
     "outside_fence": {
       "type": [
         "array[string]"
@@ -219,6 +225,12 @@
     "unfenced": {
       "type": [
         "array[string]"
+      ],
+      "required": false
+    },
+    "unowned": {
+      "type": [
+        "array[ref:Unowned]"
       ],
       "required": false
     },
