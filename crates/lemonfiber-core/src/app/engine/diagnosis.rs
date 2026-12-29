@@ -381,7 +381,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
             .map(crate::doctor::permissions::guarded)
             .unwrap_or_default(),
     );
-    let telling = deferring::telling(ctx, manifest);
     let plex_link = deferring::plex_link(ctx, manifest);
     let moves = crate::doctor::moving::MovesCheck::new(Arc::new(
         crate::app::plugins::moving_in::Offering::of(ctx, manifest),
@@ -418,7 +417,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(releases),
         Box::new(wiring),
         Box::new(seasons),
-        Box::new(telling),
+        Box::new(deferring::telling(ctx, manifest)),
         Box::new(crate::doctor::faulting::FaultingCheck::new(
             ctx.seams.filesystem.clone(),
             crate::app::targets::beside_env(ctx, crate::config::paths::ASKING_FAULTS),

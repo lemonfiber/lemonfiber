@@ -278,6 +278,7 @@
       }
     ],
     "undeclared": [],
+    "unowned": [],
     "waiting": [
       {
         "service": "gluetun",

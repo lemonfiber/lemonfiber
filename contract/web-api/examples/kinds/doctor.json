@@ -307,6 +307,18 @@
         }
       },
       {
+        "category": "config",
+        "check": "config.unowned",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Who becomes the owner of what the household reaches",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
         "category": "services",
         "check": "services.request-gate-record",
         "origin": {

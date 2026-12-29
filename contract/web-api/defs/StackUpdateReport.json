@@ -110,6 +110,13 @@
       "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, and each service the update stops, named so that an update\ncarrying it back takes those steps and stops those services or is refused.",
       "type": "string"
     },
+    "opened": {
+      "description": "Each part it opened to the household, now that lemonfiber holds it, or closed to it,\nas nobody owns it any more.",
+      "type": "array",
+      "items": {
+        "$ref": "Wiring.json"
+      }
+    },
     "proved": {
       "description": "Each proof owed a service it started, with what asking it came to; on a rehearsal,\neach it would ask, with nothing.",
       "type": "array",
@@ -183,6 +190,13 @@
       "type": "array",
       "items": {
         "$ref": "Unclaimed.json"
+      }
+    },
+    "unowned": {
+      "description": "Each running part the household reaches that belongs to whoever comes to it first and\nthat lemonfiber does not hold for certain once the start is done.",
+      "type": "array",
+      "items": {
+        "$ref": "Unowned.json"
       }
     },
     "unsettled": {

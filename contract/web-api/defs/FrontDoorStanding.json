@@ -23,6 +23,11 @@
       "const": "stranded"
     },
     {
+      "description": "There is a door, and it stays closed to the household until lemonfiber holds it.\n\nWhoever signed in to it first would become its owner, so no way there is handed out\nbefore a seed has made it the household's.",
+      "type": "string",
+      "const": "unopened"
+    },
+    {
       "description": "Nothing at all is published to the household: an operator-only configuration.",
       "type": "string",
       "const": "none"

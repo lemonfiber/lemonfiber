@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How a service lemonfiber does not hold for certain stands.",
+  "oneOf": [
+    {
+      "description": "Closed to the household until lemonfiber holds it.",
+      "type": "string",
+      "const": "closed"
+    },
+    {
+      "description": "Open to the household, and it says itself that nobody owns it any more.",
+      "type": "string",
+      "const": "lost"
+    },
+    {
+      "description": "Open to the household, and it does not take the key lemonfiber holds for it.",
+      "type": "string",
+      "const": "refused"
+    },
+    {
+      "description": "Open to the household, and it does not say who owns it.",
+      "type": "string",
+      "const": "silent"
+    },
+    {
+      "description": "Kept unmanaged by the operator, and it says itself that nobody owns it.",
+      "type": "string",
+      "const": "nobodys"
+    },
+    {
+      "description": "Kept unmanaged by the operator, and it cannot say who owns it.",
+      "type": "string",
+      "const": "unguarded"
+    }
+  ]
+}

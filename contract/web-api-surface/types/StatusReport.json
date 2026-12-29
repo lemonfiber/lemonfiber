@@ -54,6 +54,12 @@
       ],
       "required": true
     },
+    "unowned": {
+      "type": [
+        "array[ref:Unowned]"
+      ],
+      "required": true
+    },
     "waiting": {
       "type": [
         "array[ref:Waiting]"

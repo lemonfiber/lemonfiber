@@ -60,6 +60,13 @@
         "$ref": "Undeclared.json"
       }
     },
+    "unowned": {
+      "description": "Each running service the household reaches that belongs to whoever comes to it first\nand that lemonfiber does not hold for certain, with how it stands.",
+      "type": "array",
+      "items": {
+        "$ref": "Unowned.json"
+      }
+    },
     "waiting": {
       "description": "The services held back until the operator gives what they need to start, each\nwith what it waits for and never a value.\n\nBeside the services, as what was filtered is: one that is not there is listed\nhere and nowhere else, because it is waiting rather than failing to start.",
       "type": "array",
@@ -73,6 +80,7 @@
     "active_forms",
     "filtered",
     "waiting",
+    "unowned",
     "marked",
     "condition",
     "services",
