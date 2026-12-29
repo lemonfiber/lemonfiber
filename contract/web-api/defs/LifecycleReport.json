@@ -7,6 +7,17 @@
       "description": "The Compose subcommand that was run.",
       "type": "string"
     },
+    "after_restore": {
+      "description": "What the start did of what the last restore owes: the connections it made again, the\ncredentials it checked, and what is still to be done; on a rehearsal, what is owed now.\nAbsent where no restore owes anything, and for every action but a start.",
+      "anyOf": [
+        {
+          "$ref": "AfterRestore.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "claimed": {
       "description": "Each claim it asked, as a seed reports one: a part somebody else holds reads as\nrefused and was left running. On a rehearsal, each claim it would ask.",
       "type": "array",

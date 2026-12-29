@@ -640,6 +640,10 @@ that it is a fault of the stack.
 | `RESTORE-13` | `CLAIM_UNFORGOTTEN` | error | 1 | 500 | 0.20.0 | Raised when a restore could not forget who holds the parts whose state it puts back. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-14` | `SET_ASIDE_KEPT` | warning | 1 | 409 | 0.20.0 | Raised where what an update that was cut off kept is still where a restore of everything moved it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-15` | `NEWER_DATA` | error | 1 | 409 | 0.20.0 | Raised when an archive holds a service's files of a later release than the one this machine runs. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-17` | `NOT_RECONCILED` | warning | 1 | 409 | 0.20.0 | Raised while a restore still owes a service its connections with the others, or a try of the credentials it put back. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-18` | `NOT_NAMED` | error | 1 | 404 | 0.20.0 | Raised when a choice for somebody a restore brought back names nobody it can be made for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-19` | `CHOICE_REFUSED` | error | 1 | 409 | 0.20.0 | Raised when a choice for somebody a restore brought back cannot be made for them. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-20` | `CHOICE_MOVED` | error | 1 | 409 | 0.20.0 | Raised when a choice for somebody a restore brought back answers an offer that has moved. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SEED` — wiring the services together
 
@@ -749,6 +753,7 @@ that it is a fault of the stack.
 | `STACK-24` | `OUTSIDE_FENCE` | error | 1 | 409 | 0.20.0 | Raised where a service the project places behind a fence runs outside it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-25` | `LEFT_OVER` | warning | 1 | 409 | 0.20.0 | Raised where the engine holds a container of the project of a service nothing declares. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-26` | `LEFT_BEHIND` | error | 1 | 409 | 0.20.0 | Raised where a service running in another's network was left in one that is gone. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-32` | `SERVICE_SHUT` | error | 1 | 409 | 0.20.0 | Raised where a start or a restart names a service that stays stopped until whoever left the household is kept out of the accounts a restore brought back. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 

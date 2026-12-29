@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How a restore will tell who left the household since the backup was made, said before it\nbegins.",
+  "type": "object",
+  "properties": {
+    "administrator": {
+      "description": "What may keep the media server stopped afterwards, where its data comes back without the\npasswords of that day.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kept_out": {
+      "description": "What tells it.",
+      "$ref": "HouseholdToldBy.json"
+    },
+    "noted": {
+      "description": "Each member lemonfiber removed since the backup was made, by name: they are removed\nagain.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "why": {
+      "description": "Why the media server is not asked, where it is not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "kept_out",
+    "noted"
+  ]
+}

@@ -36,7 +36,7 @@ use installed::what_is_installed;
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
-use restored::{a_choice, a_removal, foretold, staying_out};
+use restored::{a_choice, a_leaver, foretold, staying_out};
 use undone::an_undo;
 use watched::{a_subtitle_finder, a_watcher};
 use watching::{a_play, a_tune, the_channels, the_guide};
@@ -311,7 +311,7 @@ fn serving() -> Vec<Outcome> {
             }],
             rehearsed: false,
         }),
-        a_removal(),
+        a_leaver(),
         a_choice(),
         Outcome::FrontDoor(a_front_door()),
         Outcome::Stack(a_stack()),

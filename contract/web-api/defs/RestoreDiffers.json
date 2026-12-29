@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether something of a kind differs.",
+  "oneOf": [
+    {
+      "description": "It does.",
+      "type": "string",
+      "const": "yes"
+    },
+    {
+      "description": "It could not be told, so nothing of it is kept out.",
+      "type": "string",
+      "const": "untold"
+    }
+  ]
+}

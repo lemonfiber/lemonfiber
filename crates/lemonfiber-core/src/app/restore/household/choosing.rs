@@ -145,7 +145,7 @@ fn found<'a>(
         Choice::KeepOut => {
             let one = back.iter().find(|one| is_it(&one.name));
             let names = back.iter().map(|one| one.name.as_str());
-            let one = one.ok_or_else(|| Box::new(unnamed(name, names.collect())))?;
+            let one = one.ok_or_else(|| Box::new(unnamed(name, &names.collect::<Vec<_>>())))?;
             if may_go(back, one) {
                 Ok(One::Back(one))
             } else {
@@ -167,7 +167,7 @@ fn unasked() -> Problem {
 }
 
 /// Nobody called `name` is one of `names`, whom that can be chosen for.
-fn unnamed(name: &str, names: Vec<&str>) -> Problem {
+fn unnamed(name: &str, names: &[&str]) -> Problem {
     let said = if names.is_empty() {
         "It names nobody that can be chosen for now.".to_owned()
     } else {

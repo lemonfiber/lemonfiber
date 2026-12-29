@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What became of one thing since the backup was made.",
+  "oneOf": [
+    {
+      "description": "It was taken away.",
+      "type": "string",
+      "const": "removed"
+    },
+    {
+      "description": "It was changed.",
+      "type": "string",
+      "const": "changed"
+    },
+    {
+      "description": "That could not be told.",
+      "type": "string",
+      "const": "untold"
+    }
+  ]
+}

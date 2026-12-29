@@ -1,0 +1,13 @@
+{
+  "fields": {},
+  "variants": [
+    "\"certificate\"",
+    "\"credentials\"",
+    "\"exposure\"",
+    "\"invitations\"",
+    "\"operator-password\"",
+    "\"permissions\"",
+    "\"push-endpoints\"",
+    "\"receivers\""
+  ]
+}

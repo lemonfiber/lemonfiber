@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a restore still owes one service.",
+  "type": "object",
+  "properties": {
+    "credentials": {
+      "description": "Whether the credentials the backup held for it are still to be checked.",
+      "type": "boolean"
+    },
+    "name": {
+      "description": "What it is called in front of an operator.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The service, by its id, or nothing for the credentials of what is outside the stack.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "wiring": {
+      "description": "Whether its connections with the others are still to be made again.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "wiring",
+    "credentials"
+  ]
+}

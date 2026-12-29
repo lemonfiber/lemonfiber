@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One kind in which the backup differs from what stands today, or in which that cannot be told.",
+  "type": "object",
+  "properties": {
+    "count": {
+      "description": "How many there are, for a kind whose things have no name.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint",
+      "minimum": 0
+    },
+    "differs": {
+      "description": "Whether something differs, or that this cannot be told.",
+      "$ref": "RestoreDiffers.json"
+    },
+    "kind": {
+      "description": "Which kind.",
+      "$ref": "RestoreReturnKind.json"
+    },
+    "names": {
+      "description": "Each of them that has a name, all of them; empty where the kind has none. Of permissions\nand of what is exposed, only what would become allowed or open.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreReturned.json"
+      }
+    },
+    "outcome": {
+      "description": "Whether it stays out or comes back. What cannot be told comes back.",
+      "$ref": "RestoreOutcome.json"
+    },
+    "why": {
+      "description": "Why it cannot be told, where it cannot.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "kind",
+    "differs",
+    "outcome",
+    "names"
+  ]
+}

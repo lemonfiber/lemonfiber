@@ -48,7 +48,7 @@ pub(super) fn staying_out() -> Returning {
 }
 
 /// Somebody taken out of the household, until its offer is answered.
-pub(super) fn a_removal() -> Outcome {
+pub(super) fn a_leaver() -> Outcome {
     Outcome::Removal(HouseholdRemoval {
         rehearsed: false,
         name: "ana".to_owned(),

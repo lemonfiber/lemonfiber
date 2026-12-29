@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "household": {
+      "type": [
+        "anyOf(null,ref:HouseholdForetold)"
+      ],
+      "required": false
+    },
     "manifest": {
       "type": [
         "ref:BackupManifest"
@@ -29,6 +35,12 @@
         "anyOf(null,ref:Relocation)"
       ],
       "required": false
+    },
+    "returns": {
+      "type": [
+        "array[ref:RestoreReturning]"
+      ],
+      "required": true
     }
   },
   "variants": []

@@ -254,17 +254,15 @@ async fn now(
         };
         (staying, Some(why))
     };
-    let told = match opened(ctx, running, &manifest).await {
-        Err(why) => silent(removed, why),
-        Ok(()) => {
-            let staying = Staying::asked(ctx, &manifest, removed).await;
-            match staying.now {
-                None => silent(
-                    staying.removed,
-                    "it named nobody who administers it".to_owned(),
-                ),
-                Some(_) => (staying.trying(ctx, &manifest, running).await, None),
-            }
+    let told = if let Err(why) = opened(ctx, running, &manifest).await {
+        silent(removed, why)
+    } else {
+        let staying = Staying::asked(ctx, &manifest, removed).await;
+        if staying.now.is_some() {
+            (staying.trying(ctx, &manifest, running).await, None)
+        } else {
+            let unnamed = "it named nobody who administers it".to_owned();
+            silent(staying.removed, unnamed)
         }
     };
     closed(ctx, running).await;
@@ -404,11 +402,11 @@ pub(crate) fn rehearsed(ctx: &Ctx) -> Option<HouseholdRestored> {
 pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<HouseholdRestored> {
     let owed = match loaded(ctx) {
         Ok(owed) => owed?,
-        Err(why) => return Some(unkept(format!("{}: {}", why.summary, why.meaning), &[])),
+        Err(why) => return Some(unkept(&format!("{}: {}", why.summary, why.meaning), &[])),
     };
     let register = match crate::app::plugins::read(ctx) {
         Ok(register) => register,
-        Err(why) => return Some(unkept(why.summary.clone(), &[])),
+        Err(why) => return Some(unkept(&why.summary, &[])),
     };
     let would = register.holds(&owed.plugin)?;
     if let Some(asked) = owed.asking() {
@@ -444,9 +442,9 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
             );
             came
         }
-        Err(Unsettled::Somebody(why)) => unkept(why, &[]),
+        Err(Unsettled::Somebody(why)) => unkept(&why, &[]),
         Err(Unsettled::Accounts(stuck)) => {
-            let shut = unkept(said_of(&stuck), &stuck);
+            let shut = unkept(&said_of(&stuck), &stuck);
             remembered(ctx, Owed { stuck, ..owed });
             shut
         }

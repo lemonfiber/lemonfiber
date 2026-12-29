@@ -39,6 +39,13 @@
         "$ref": "PluginMark.json"
       }
     },
+    "owed": {
+      "description": "What the last restore still owes each service: its connections with the others made\nagain, and the credentials the backup held for it checked. The next start of it does both.",
+      "type": "array",
+      "items": {
+        "$ref": "OwedAfterRestore.json"
+      }
+    },
     "scheduled": {
       "description": "Each run-and-exit service, with how its last run ended.\n\nApart from the services, which are kept running: one of these has a container\nonly while a run of it is going, and its health is the exit of its last run.",
       "type": "array",

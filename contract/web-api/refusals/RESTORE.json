@@ -3,5 +3,15 @@
     "name": "MOVED_ON",
     "status": 400,
     "description": "Raised when consent was given for a listing that no longer stands."
+  },
+  "RESTORE-15": {
+    "name": "NEWER_DATA",
+    "status": 409,
+    "description": "Raised when an archive holds a service's files of a later release than the one this machine runs."
+  },
+  "RESTORE-20": {
+    "name": "CHOICE_MOVED",
+    "status": 409,
+    "description": "Raised when a choice for somebody a restore brought back answers an offer that has moved."
   }
 }

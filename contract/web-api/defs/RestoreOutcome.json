@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a restore does with what differs.",
+  "oneOf": [
+    {
+      "description": "It is left out: what stands today goes on.",
+      "type": "string",
+      "const": "stays-out"
+    },
+    {
+      "description": "It comes back as the backup has it.",
+      "type": "string",
+      "const": "comes-back"
+    }
+  ]
+}

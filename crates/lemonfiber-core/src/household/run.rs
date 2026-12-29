@@ -137,16 +137,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     // Kept rather than consumed, because the same session is what hangs the house's
     // notices further down — and hanging them is the only half of this reading the
     // household itself ever sees.
-    let reached = match reaching(ctx, &manifest).await {
-        Ok(access) => Some(access),
-        Err(reason) => {
-            findings.push(reason);
-            None
-        }
-    };
-    if let Some(access) = &reached {
-        crate::wishing::settled_beside(ctx, access.requests.as_ref()).await;
-    }
+    let reached = requests_reached(ctx, &manifest, &mut findings).await;
     let kept = as_owner::kept(ctx);
     let (requests, asked) = asked_of(reached.as_ref(), &accounts, &kept, &mut findings).await;
     if asked.household.is_none() {
@@ -182,11 +173,9 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     // has nothing there to read.
     let mut accounts = accounts;
     accounts.append(&mut invitations.removed);
-    let restored = if member.is_none() {
-        last_restore::reading(ctx, Some(&accounts))
-    } else {
-        None
-    };
+    let restored = member
+        .is_none()
+        .then(|| last_restore::reading(ctx, Some(&accounts)));
     let members_by_id: BTreeMap<String, String> = accounts
         .iter()
         .map(|account| (account.id.clone(), account.name.clone()))
@@ -214,8 +203,23 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     kept::listed(ctx, &mut report, &members_by_id, &reasons).await;
     report.findings.append(&mut findings);
     report.noted.append(&mut noted);
-    report.restored = restored;
+    report.restored = restored.flatten();
     Ok(report)
+}
+
+/// The request service, once what was asked while it was silent is settled with it; nothing
+/// where it could not be reached, which is told in `findings`.
+async fn requests_reached(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    findings: &mut Vec<Obstacle>,
+) -> Option<crate::app::targets::HouseholdAccess> {
+    let access = reaching(ctx, manifest)
+        .await
+        .map_err(|reason| findings.push(reason))
+        .ok()?;
+    crate::wishing::settled_beside(ctx, access.requests.as_ref()).await;
+    Some(access)
 }
 
 /// What the household asked for, and what each member may ask for, from the request

@@ -37,7 +37,7 @@ const LIVE: &str = "fedcba9876543210fedcba9876543210";
 pub(crate) const MEMBER: &str = "ana";
 
 /// The id the media server files Ana under.
-const ANA: &str = "a7f3";
+pub(crate) const ANA: &str = "a7f3";
 
 /// Every part a household example reaches: the media server, the request service, the
 /// curators and the torrent client.

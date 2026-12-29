@@ -26,10 +26,10 @@ use lemonfiber_fixtures::ports::{Chance, Stopped};
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::support::{spoke, Reporting, Scripted};
 use lemonfiber_fixtures::walking::Walking;
-use lemonfiber_testing::adapted;
+use lemonfiber_testing::{adapted, media};
 
 use crate::disk::kept;
-use crate::house::PARTS;
+use crate::house::{ANA, MEMBER, PARTS};
 use serde_json::{json, Value};
 
 /// Where every world writes the repository's stack, beneath its own directory.
@@ -215,6 +215,33 @@ impl World {
             }],
         }] });
         self.recording(&register);
+        self
+    }
+
+    /// The same world, a backup put back whose household waits for a yes to who comes back:
+    /// lemonfiber's own account, Ana and Bea.
+    #[must_use]
+    pub(crate) fn returned(self) -> Self {
+        let back = [
+            ("own", "admin", true),
+            (ANA, MEMBER, false),
+            ("b8e4", "bea", false),
+        ];
+        let back = back.map(|(id, name, is_own)| {
+            json!({ "id": id, "name": name, "administers": is_own, "is_own": is_own })
+        });
+        let owed = json!({
+            "plugin": media::MOVED.plugin,
+            "services": [media::MOVED.plugin],
+            "staying": { "now": null, "removed": [], "opens": {} },
+            "untold": "the media server did not say who is in the household",
+            "at": AT,
+            "phase": "asking",
+            "back": back,
+        });
+        let at = Paths::at(&self.root, &self.root).household_owed();
+        let _ = at.parent().map(std::fs::create_dir_all);
+        let _ = std::fs::write(at, owed.to_string());
         self
     }
 

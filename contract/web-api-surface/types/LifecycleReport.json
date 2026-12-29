@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "after_restore": {
+      "type": [
+        "anyOf(null,ref:AfterRestore)"
+      ],
+      "required": false
+    },
     "claimed": {
       "type": [
         "array[ref:Wiring]"

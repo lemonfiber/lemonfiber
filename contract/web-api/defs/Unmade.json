@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A connection between two services a start after a restore could not make.",
+  "type": "object",
+  "properties": {
+    "connection": {
+      "description": "The connection, such as `SABnzbd into Sonarr`.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why it was not made.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "connection",
+    "why"
+  ]
+}

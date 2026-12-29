@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One account that comes back switched on with a restore.",
+  "type": "object",
+  "properties": {
+    "administers": {
+      "description": "Whether it administers the media server.",
+      "type": "boolean"
+    },
+    "may_keep_out": {
+      "description": "Whether it can be kept out before the yes: not the account lemonfiber signs in\nwith, and not the only one left that administers the media server.",
+      "type": "boolean"
+    },
+    "name": {
+      "description": "Whose it is.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "administers",
+    "may_keep_out"
+  ]
+}

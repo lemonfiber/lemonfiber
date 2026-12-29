@@ -81,7 +81,7 @@ fn address(ctx: &Ctx, would: &Installed) -> String {
 
 /// What is said where somebody could not be kept out, for `why`, `stuck` being who that was tried
 /// for.
-pub(super) fn unkept(why: String, stuck: &[Stuck]) -> HouseholdRestored {
+pub(super) fn unkept(why: &str, stuck: &[Stuck]) -> HouseholdRestored {
     let why = why.trim_end_matches('.');
     let stuck = stuck_in(stuck);
     stays_shut(HouseholdShut {

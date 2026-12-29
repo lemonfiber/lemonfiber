@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What the last restore of the household's accounts came to, for as long as somebody named in\nit is not back.",
+  "type": "object",
+  "properties": {
+    "at": {
+      "description": "When it was.",
+      "$ref": "Instant.json"
+    },
+    "back": {
+      "description": "Each account that comes back switched on, for as long as the media server waits for the\noperator's yes to them.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreComesBack.json"
+      }
+    },
+    "invite_again": {
+      "description": "Each who was in the household before it and has not been invited again, by name.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "kept_out": {
+      "description": "Each account it kept out that is still out.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreKeptOut.json"
+      }
+    },
+    "stuck": {
+      "description": "Each account that could not be kept out, for which the media server stays stopped.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreStuckIn.json"
+      }
+    },
+    "untold": {
+      "description": "What could not be told of who left the household.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "at",
+    "kept_out",
+    "invite_again",
+    "back",
+    "stuck"
+  ]
+}

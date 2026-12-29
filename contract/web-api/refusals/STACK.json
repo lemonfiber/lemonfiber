@@ -54,6 +54,11 @@
     "status": 500,
     "description": "Raised where the project lemonfiber would write for Docker is none Compose reads."
   },
+  "STACK-32": {
+    "name": "SERVICE_SHUT",
+    "status": 409,
+    "description": "Raised where a start or a restart names a service that stays stopped until whoever left the household is kept out of the accounts a restore brought back."
+  },
   "STACK-4": {
     "name": "STACK_NOT_SET_UP",
     "status": 500,

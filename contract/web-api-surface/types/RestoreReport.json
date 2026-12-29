@@ -36,6 +36,42 @@
       ],
       "required": true
     },
+    "household_back": {
+      "type": [
+        "array[ref:RestoreComesBack]"
+      ],
+      "required": true
+    },
+    "household_noted": {
+      "type": [
+        "array[ref:UndoNoted]"
+      ],
+      "required": true
+    },
+    "household_shut": {
+      "type": [
+        "anyOf(null,ref:HouseholdShut)"
+      ],
+      "required": false
+    },
+    "household_untold": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "invite_again": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "kept_out": {
+      "type": [
+        "array[ref:RestoreKeptOut]"
+      ],
+      "required": true
+    },
     "keys_again": {
       "type": [
         "array[ref:RestoredKey]"

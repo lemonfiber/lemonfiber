@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "administers": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "may_keep_out": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "credentials": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "wiring": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "at": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "back": {
+      "type": [
+        "array[ref:RestoreComesBack]"
+      ],
+      "required": true
+    },
+    "invite_again": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "kept_out": {
+      "type": [
+        "array[ref:RestoreKeptOut]"
+      ],
+      "required": true
+    },
+    "stuck": {
+      "type": [
+        "array[ref:RestoreStuckIn]"
+      ],
+      "required": true
+    },
+    "untold": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

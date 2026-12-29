@@ -84,7 +84,7 @@ pub(super) async fn righted(ctx: &Ctx, manifest: &Manifest) -> Result<Option<Str
                 let held_as = server.setting.clone();
                 return Err(Unrighted::Open { why, held_as });
             }
-            Err(Unsecured::Unsaid) => return Err(Unrighted::Shut(SILENT.to_owned())),
+            Err(unsaid @ Unsecured::Unsaid) => return Err(Unrighted::Shut(unsaid.why())),
             Err(Unsecured::Neither(_)) if is_asked_again => {
                 return Err(Unrighted::Shut(neither(server.name())));
             }

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One thing of a kind, by name and never by value.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "What it is called.",
+      "type": "string"
+    },
+    "was": {
+      "description": "What became of it since the backup was made.",
+      "$ref": "RestoreReturnedWas.json"
+    }
+  },
+  "required": [
+    "name",
+    "was"
+  ]
+}

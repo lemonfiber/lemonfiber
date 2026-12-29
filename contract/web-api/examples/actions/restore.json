@@ -75,7 +75,8 @@
           },
           "sensitive": true
         },
-        "relocation": null
+        "relocation": null,
+        "returns": []
       }
     },
     "kind": "restore"

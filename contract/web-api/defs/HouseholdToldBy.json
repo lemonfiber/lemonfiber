@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What tells a restore who left the household.",
+  "oneOf": [
+    {
+      "description": "The media server, asked before anything is replaced: whoever is not in it stays out.",
+      "type": "string",
+      "const": "asked"
+    },
+    {
+      "description": "What lemonfiber noted alone: only whom it removed itself stays out.",
+      "type": "string",
+      "const": "noted"
+    },
+    {
+      "description": "Nothing that reaches back to the backup: only whom lemonfiber removed since it began to\nnote that stays out.",
+      "type": "string",
+      "const": "untold"
+    }
+  ]
+}

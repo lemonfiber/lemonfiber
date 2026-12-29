@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "administrator": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "kept_out": {
+      "type": [
+        "ref:HouseholdToldBy"
+      ],
+      "required": true
+    },
+    "noted": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

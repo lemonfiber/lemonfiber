@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "again": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "how": {
+      "type": [
+        "ref:RestoreKeptOutHow"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}
