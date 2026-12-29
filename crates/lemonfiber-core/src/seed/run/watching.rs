@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::Watched;
 use crate::app::ctx::AskedBy;
-use crate::app::here::Here;
 use crate::app::watcher::covering::{wanted, Wanted};
 use crate::app::watcher::kept::{self, Kept, Made};
 use crate::app::Ctx;
@@ -41,15 +40,16 @@ async fn watched(ctx: &Ctx, stack: &Watched, fillers: &Fillers) -> Option<Vec<Wi
     let stack = here.narrowing(stack.clone());
     let should = wanted(ctx, &stack.services, &stack.installed, &stack.addressed).await;
     let held = kept::held(ctx);
-    let Some(watcher) = crate::app::watcher::asked(ctx, fillers).await else {
-        return unasked(&here, &held, &should).map(|wiring| vec![wiring]);
-    };
+    if let Some(why) = &here.unread {
+        return unasked(why, &held, &should).map(|wiring| vec![wiring]);
+    }
+    let watcher = crate::app::watcher::asked(ctx, fillers).await?;
     let monitors = match watcher.monitors().await {
         Ok(monitors) => monitors,
         Err(failure) => return Some(vec![settled(crate::seed::unreached(&failure))]),
     };
     let surplus = gone(&held, &monitors, &should);
-    let withheld = withheld(ctx, &here).filter(|_| !surplus.is_empty());
+    let withheld = withheld(ctx).filter(|_| !surplus.is_empty());
     let gone = if withheld.is_some() {
         BTreeSet::new()
     } else {
@@ -105,10 +105,10 @@ async fn watched(ctx: &Ctx, stack: &Watched, fillers: &Fillers) -> Option<Vec<Wi
     Some(wirings)
 }
 
-/// What is said where the watcher cannot be asked: that the engine's silence keeps every
-/// monitor `held` records of what `should` does not name, where it does.
-fn unasked(here: &Here, held: &Kept, should: &[Wanted]) -> Option<Wiring> {
-    let why = here.unread.as_ref()?;
+/// What is said where the engine, for `why`, listed no containers, so the watcher is not
+/// asked: that every monitor `held` records of what `should` does not name is kept, where
+/// there is one.
+fn unasked(why: &str, held: &Kept, should: &[Wanted]) -> Option<Wiring> {
     let kept_back = !gone(held, &[], should).is_empty();
     kept_back.then(|| {
         Wiring::settled(
@@ -123,15 +123,11 @@ fn unasked(here: &Here, held: &Kept, should: &[Wanted]) -> Option<Wiring> {
 /// What the report calls the monitors of what is not in the stack here.
 const SURPLUS: &str = "The outside watcher's monitors of what is not in the stack here";
 
-/// Why no monitor is taken away now, where none may be: nobody asked for this start, the
-/// engine cannot say which containers there are, or the forms last started have not come up
-/// whole for somebody who started them.
-fn withheld(ctx: &Ctx, here: &Here) -> Option<String> {
+/// Why no monitor is taken away now, where none may be: nobody asked for this start, or
+/// the forms last started have not come up whole for somebody who started them.
+fn withheld(ctx: &Ctx) -> Option<String> {
     if ctx.asked_by == AskedBy::Nobody {
         return Some(BY_ITSELF.to_owned());
-    }
-    if let Some(why) = &here.unread {
-        return Some(unlisted(why));
     }
     let returning = crate::autostart::run::load(ctx);
     (!returning.stands()).then(|| unsettled(returning.short()))
