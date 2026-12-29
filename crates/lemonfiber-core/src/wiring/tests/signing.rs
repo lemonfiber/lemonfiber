@@ -72,11 +72,11 @@ fn along(was: Option<&str>, to: &str) -> Vec<Along> {
 }
 
 /// A household that watches through `watched` and signs in through `signed_in`.
-fn apart(watched: &str, signed_in: &str) -> Option<Apart> {
-    Some(Apart {
+fn apart(watched: &str, signed_in: &str) -> Apart {
+    Apart {
         watched: format!("{watched} the stand-in"),
         signed_in: format!("{signed_in} the stand-in"),
-    })
+    }
 }
 
 /// The adapter and the upstream of `id`.
@@ -152,7 +152,7 @@ fn signing_in_through_another_server_stays_there_and_both_are_named() {
         made.map(|one| (one.along, one.apart, one.setting)),
         Some((
             Vec::new(),
-            apart("emby", "plex"),
+            Some(apart("emby", "plex")),
             "identity.source=plex-adapter,media.serve=emby-adapter".to_owned()
         ))
     );
@@ -170,7 +170,7 @@ fn choosing_where_to_sign_in_alone_moves_nothing_else_and_names_both() {
         made.map(|one| (one.along, one.apart, one.setting, one.stops)),
         Some((
             Vec::new(),
-            apart("jellyfin", "emby"),
+            Some(apart("jellyfin", "emby")),
             "identity.source=emby-adapter".to_owned(),
             Vec::new()
         ))
@@ -201,7 +201,7 @@ fn a_server_nobody_signs_in_through_takes_nothing_along() {
 
     assert_eq!(
         made.map(|one| (one.along, one.apart, one.stops)),
-        Some((Vec::new(), apart("emby", "jellyfin"), Vec::new()))
+        Some((Vec::new(), Some(apart("emby", "jellyfin")), Vec::new()))
     );
 }
 
