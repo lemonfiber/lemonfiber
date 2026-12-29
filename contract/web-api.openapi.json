@@ -9479,6 +9479,24 @@
         "minimum": 0,
         "type": "integer"
       },
+      "Instead": {
+        "description": "One choice that would let the household sign in to its request service again.",
+        "properties": {
+          "capability": {
+            "description": "The capability whose filler is chosen.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service that would fill it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "capability",
+          "service"
+        ],
+        "type": "object"
+      },
       "Interrupted": {
         "description": "An import that stopped part-way, in the words of whatever stopped it.",
         "properties": {
@@ -11722,6 +11740,26 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "MemberRequests": {
+        "description": "How many requests one member leaves behind.",
+        "properties": {
+          "member": {
+            "description": "The member, by the name the request service shows them under.",
+            "type": "string"
+          },
+          "requests": {
+            "description": "How many of their requests stay behind.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "member",
+          "requests"
         ],
         "type": "object"
       },
@@ -16544,6 +16582,16 @@
             ],
             "description": "The privileged shape lemonfiber writes for it, where it took one."
           },
+          "signs_in_through": {
+            "description": "The media servers its upstream signs a household in through, where it names any.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "speaks": {
             "default": [],
             "description": "Each capability contract it answers as an adapter, as its manifest names it:\n`capability@major`, or `capability@major.minor` where it declares a minor.",
@@ -19990,6 +20038,22 @@
             "type": "string"
           }
         ]
+      },
+      "RequestsLeft": {
+        "description": "The requests that stay behind in the request service as the household moves to another\nmedia server.",
+        "properties": {
+          "members": {
+            "description": "Each member who leaves any behind, or nothing where the request service did not\nanswer.",
+            "items": {
+              "$ref": "#/components/schemas/MemberRequests"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
       },
       "Requirement": {
         "description": "One requirement, and every release that shipped something citing it.",
@@ -25598,6 +25662,24 @@
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
           },
+          "requests_left": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestsLeft"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The requests that stay with the accounts the household leaves in its request service\nwhere the choice moves it to another media server: every one already decided, and\nwith it the message that it has arrived. Three answers, told apart by what is here:\nabsent, the choice moves nobody; without `members`, the request service did not\nanswer, so it is not known; with `members` empty, it answered and nobody leaves any\nbehind."
+          },
+          "sign_in_unknown": {
+            "description": "The request service that does not say which media servers it signs a household in\nthrough, by name, so that it is not known whether anybody can sign in after the\nchoice. Absent where it says, and where the choice does not bear on it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "signing_in": {
             "description": "What the choice means for inviting and for who signs in now, where the household\nwould watch from a media server that holds none of the accounts lemonfiber makes.",
             "type": [
@@ -27562,6 +27644,16 @@
             "description": "The medium it asked a filler of, where nothing filling it files that medium.",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "instead": {
+            "description": "Where the media server that would fill it is one the request service asking does not\nsign a household in through, so that nobody can ask for anything: each other request\nservice and media server installed that would fit, each as a choice of what fills a\ncapability. Empty where none is installed, and absent where nothing fills the ask at\nall.",
+            "items": {
+              "$ref": "#/components/schemas/Instead"
+            },
+            "type": [
+              "array",
               "null"
             ]
           },
