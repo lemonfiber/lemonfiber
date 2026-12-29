@@ -395,12 +395,18 @@ async fn a_refused_administrators_password_is_asked_about_again_only_where_someb
         media::identity("household"),
         media::refused(Kind::Unauthorised),
     )]);
-    let mut ctx =
-        crate::test_support::contracted_context(&project, crate::test_support::MEDIA_ADAPTER, true)
-            .build()
-            .with_http(http.clone());
+    let mut ctx = crate::test_support::contracted_context(
+        &project,
+        crate::test_support::MEDIA_ADAPTER,
+        false,
+    )
+    .build()
+    .with_http(http.clone());
     ctx.settings.env_file = Some(env.clone());
-    ctx.settings.stack_dir = Some(project.to_path_buf());
+    let stack = crate::app::targets::project_directory(&ctx.stack, None).unwrap_or_default();
+    let key = crate::plugin::key_file(&stack, crate::test_support::MEDIA_ADAPTER);
+    let _ = std::fs::create_dir_all(key.parent().unwrap_or(&stack));
+    assert!(std::fs::write(&key, crate::test_support::CONTRACTED_KEY).is_ok());
     let mut register = crate::plugin::Register::empty();
     assert!(register
         .record(crate::test_support::a_contracted_media_server(Some(
