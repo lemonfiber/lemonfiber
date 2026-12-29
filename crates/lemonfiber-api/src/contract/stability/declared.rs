@@ -193,6 +193,13 @@ pub const DECLARED: &[Declared] = &[
         moved: Moved::Retyped,
         because: CURATOR_IDS,
     },
+    Declared {
+        under: 1,
+        what: r#"Action = "rename-back""#,
+        moved: Moved::Gone,
+        because: "a setting has had one name since it was written, so no undo gives it another \
+                  back",
+    },
 ];
 
 /// Why a network may name no capability: a fenced service runs inside its fence, whose

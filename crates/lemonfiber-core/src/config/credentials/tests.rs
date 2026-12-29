@@ -86,10 +86,16 @@ fn a_credential_is_named_for_the_capability_it_reaches_and_what_tells_its_filler
 }
 
 #[test]
-fn two_services_sharing_a_name_are_named_only_once_their_ordinals_are_recorded() {
+fn two_services_sharing_a_name_are_named_with_the_ordinals_they_are_recorded_with() {
     let none = Ordinals::default();
-    assert_eq!(name_of(&none, "prowlarr", API_KEY_SUFFIX), None);
-    assert_eq!(name_of(&none, "nzbhydra2", ADMIN_PASSWORD_SUFFIX), None);
+    assert_eq!(
+        name_of(&none, "prowlarr", API_KEY_SUFFIX).as_deref(),
+        Some("INDEXER_SEARCH_API_KEY")
+    );
+    assert_eq!(
+        name_of(&none, "nzbhydra2", ADMIN_PASSWORD_SUFFIX).as_deref(),
+        Some("INDEXER_SEARCH_2_ADMIN_PASSWORD")
+    );
 
     let services = stack();
     let namings: Vec<Naming<'_>> = services.iter().map(Service::naming).collect();
@@ -154,7 +160,7 @@ fn services_holding_one_number_are_each_given_their_own_and_every_other_keeps_it
     services.push(Service::new("fourth", &["indexer.search"], &[]));
     let namings: Vec<Naming<'_>> = services.iter().map(Service::naming).collect();
     let recorded = Ordinals::read(Some(
-        "fourth@indexer.search=2,gone@indexer.search=1,jackett@indexer.search=1,\
+        "fourth@indexer.search=2,gone@indexer.search=3,jackett@indexer.search=1,\
          nzbhydra2@indexer.search=1,prowlarr@indexer.search=1",
     ));
 
@@ -166,10 +172,23 @@ fn services_holding_one_number_are_each_given_their_own_and_every_other_keeps_it
         .map(|service| apart.of(service, "indexer.search"))
         .collect();
     numbers.sort_unstable();
-    assert_eq!(numbers, [Some(1), Some(3), Some(4)]);
+    assert_eq!(numbers, [Some(1), Some(4), Some(5)]);
     assert_eq!(apart.of("fourth", "indexer.search"), Some(2));
-    assert_eq!(apart.of("gone", "indexer.search"), Some(1));
+    assert_eq!(apart.of("gone", "indexer.search"), Some(3));
     assert_eq!(apart.apart(&namings), apart);
+}
+
+#[test]
+fn an_ordinal_a_service_that_left_holds_is_given_to_no_other() {
+    let services = stack();
+    let namings: Vec<Naming<'_>> = services.iter().map(Service::naming).collect();
+    let mut recorded = Ordinals::default();
+    recorded.record("jackett", "indexer.search", 1);
+    recorded.record("elsewhere", "library.curate", 1);
+
+    assert_eq!(recorded.taken(&namings, "prowlarr", API_KEY_SUFFIX), 2);
+    assert_eq!(recorded.taken(&namings, "nzbhydra2", API_KEY_SUFFIX), 3);
+    assert_eq!(recorded.of("jackett", "indexer.search"), Some(1));
 }
 
 #[test]

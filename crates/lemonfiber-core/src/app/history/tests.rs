@@ -61,13 +61,6 @@ fn a_move_and_a_copy_read_as_where_each_went() {
         }),
         "copied the volume lemonfiber_caddy_data to /stack/mounts/caddy/data"
     );
-    assert_eq!(
-        did(&crate::journal::Kind::Renamed {
-            from: "JELLYFIN_MODE".to_owned(),
-            to: "MEDIA_SERVER_MODE".to_owned(),
-        }),
-        "moved the setting JELLYFIN_MODE to MEDIA_SERVER_MODE"
-    );
 }
 
 /// A device key is named with its backing where it was registered, and alone where revoked.

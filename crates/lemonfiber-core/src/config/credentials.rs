@@ -128,10 +128,25 @@ impl Ordinals {
             .insert((service.to_owned(), capability.to_owned()), ordinal);
     }
 
+    /// Each ordinal recorded within `capability` for a service that is not among
+    /// `services`.
+    fn left<'a>(
+        &'a self,
+        services: &'a [Naming<'_>],
+        capability: &'a str,
+    ) -> impl Iterator<Item = u32> + 'a {
+        self.0
+            .iter()
+            .filter(move |((service, within), _)| {
+                within == capability && !services.iter().any(|one| one.id == service)
+            })
+            .map(|(_, ordinal)| *ordinal)
+    }
+
     /// The ordinal `service` is to be recorded with within the capability and qualifier
     /// its credential ending in `holds` is named for, among `services`: the one recorded,
     /// and otherwise the lowest no other service there holds or takes before it, in
-    /// their order.
+    /// their order, and none that left holds still.
     #[must_use]
     pub(crate) fn taken(&self, services: &[Naming<'_>], service: &str, holds: &str) -> u32 {
         let Some(named) = services.iter().find(|one| one.id == service) else {
@@ -143,6 +158,7 @@ impl Ordinals {
         let mut held: Vec<u32> = sharing(services, &group, holds)
             .iter()
             .filter_map(|one| self.of(one.id, &group.0))
+            .chain(self.left(services, &group.0))
             .collect();
         sharing(services, &group, holds)
             .iter()
@@ -179,7 +195,8 @@ impl Ordinals {
                         .collect()
                 };
                 let before = numbers(services.get(..at).unwrap_or_default());
-                let taken = numbers(services);
+                let mut taken = numbers(services);
+                taken.extend(apart.left(services, &group.0));
                 if apart
                     .of(one.id, &group.0)
                     .is_some_and(|ordinal| before.contains(&ordinal))
@@ -210,8 +227,8 @@ fn sharing<'a>(
 
 /// The name a credential of `service` ending in `holds` would take among `services`,
 /// before another credential's is compared with it: none where it provides nothing the
-/// vocabulary carries, or shares its capability and qualifier with another service and
-/// has no ordinal recorded.
+/// vocabulary carries. One whose ordinal is not recorded yet is named with the one it is to
+/// be recorded with.
 fn candidate(
     services: &[Naming<'_>],
     ordinals: &Ordinals,
@@ -219,14 +236,9 @@ fn candidate(
     holds: &str,
 ) -> Option<String> {
     let group = reached(service, holds)?;
-    let shared = sharing(services, &group, holds)
-        .iter()
-        .any(|one| one.id != service.id);
-    let ordinal = match ordinals.of(service.id, &group.0) {
-        Some(ordinal) => ordinal,
-        None if shared => return None,
-        None => 1,
-    };
+    let ordinal = ordinals
+        .of(service.id, &group.0)
+        .unwrap_or_else(|| ordinals.taken(services, service.id, holds));
     Some(spelled(
         &group.0,
         group.1.as_deref(),

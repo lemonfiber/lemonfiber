@@ -20,7 +20,6 @@ pub mod paths;
 pub mod polling;
 pub mod reaching;
 mod reading;
-pub(crate) mod renamed;
 pub mod resending;
 mod starting;
 pub mod storage;

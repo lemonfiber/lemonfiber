@@ -163,7 +163,6 @@ fn restoring(action: &Action) -> String {
             format!("the old value of {secret} written back into {path}")
         }
         Action::MoveBack { from, .. } => format!("{from} moved back"),
-        Action::RenameBack { from, to } => format!("{to} moved back to {from}"),
         Action::KeepCopy { to, .. } => format!("{to} kept; the volume it came from is as it was"),
         Action::Repin { previous, .. } => format!("the version pinned back to {previous}"),
         Action::Revoke { name } => format!("the key {name} revoked"),

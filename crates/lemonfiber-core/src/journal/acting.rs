@@ -98,16 +98,6 @@ pub enum Action {
         /// Where it is now.
         to: String,
     },
-    /// Move a value in the environment file back to the key it was under.
-    ///
-    /// Only where the key it is under now holds a value and the one it goes back to holds
-    /// none.
-    RenameBack {
-        /// The key it goes back to.
-        from: String,
-        /// The key it is under now.
-        to: String,
-    },
     /// Keep the copy of a volume where it is: the volume was never changed, so nothing
     /// is put back.
     KeepCopy {

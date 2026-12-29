@@ -13,7 +13,7 @@ async fn a_key_that_would_not_be_revoked_is_not_forgotten() {
         crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY,
         "minted-earlier",
     );
-    let _ = store::set(&env, "JELLYFIN_API_KEY", "jellyfin-key");
+    let _ = store::set(&env, "MEDIA_SERVE_API_KEY", "jellyfin-key");
     let http = Fake::by_path(vec![(media::serve("filed_as"), media::refusing())]);
     let ctx = seed_ctx(true, None, Some(env.to_path_buf()))
         .with_http(http)
@@ -24,7 +24,7 @@ async fn a_key_that_would_not_be_revoked_is_not_forgotten() {
 
     let written = std::fs::read_to_string(&env).unwrap_or_default();
     assert!(
-        written.contains("JELLYFIN_API_KEY=jellyfin-key"),
+        written.contains("MEDIA_SERVE_API_KEY=jellyfin-key"),
         "a key still valid on the server was forgotten: {written}"
     );
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
@@ -40,7 +40,7 @@ async fn a_server_filing_no_key_of_ours_revokes_nothing_and_forgets_the_publishe
         crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY,
         "minted-earlier",
     );
-    let _ = store::set(&env, "JELLYFIN_API_KEY", "jellyfin-key");
+    let _ = store::set(&env, "MEDIA_SERVE_API_KEY", "jellyfin-key");
     let http = Fake::by_path(vec![
         (
             media::serve("filed_as"),
@@ -62,7 +62,7 @@ async fn a_server_filing_no_key_of_ours_revokes_nothing_and_forgets_the_publishe
         "a key was revoked on a server filing none of ours"
     );
     assert!(
-        !written.contains("JELLYFIN_API_KEY"),
+        !written.contains("MEDIA_SERVE_API_KEY"),
         "a key nothing reads is still held: {written}"
     );
 }
@@ -77,7 +77,7 @@ async fn a_key_filed_under_our_name_is_revoked_and_the_published_one_forgotten()
         crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY,
         "minted-earlier",
     );
-    let _ = store::set(&env, "JELLYFIN_API_KEY", "jellyfin-key");
+    let _ = store::set(&env, "MEDIA_SERVE_API_KEY", "jellyfin-key");
     let http = Fake::by_path(vec![
         (media::serve("filed_as"), media::answered(&["ours"])),
         (media::serve("revoke"), media::taken()),
@@ -93,7 +93,7 @@ async fn a_key_filed_under_our_name_is_revoked_and_the_published_one_forgotten()
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
     assert_eq!(media::served(&http.requests(), "revoke").len(), 1);
     assert!(
-        !written.contains("JELLYFIN_API_KEY"),
+        !written.contains("MEDIA_SERVE_API_KEY"),
         "a key nothing reads is still held: {written}"
     );
 }
@@ -107,7 +107,7 @@ async fn a_rehearsal_retires_nothing() {
         crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY,
         "minted-earlier",
     );
-    let _ = store::set(&env, "JELLYFIN_API_KEY", "jellyfin-key");
+    let _ = store::set(&env, "MEDIA_SERVE_API_KEY", "jellyfin-key");
     let http = Fake::by_path(vec![
         (media::serve("filed_as"), media::answered(&["ours"])),
         (media::serve("revoke"), media::taken()),
@@ -124,7 +124,7 @@ async fn a_rehearsal_retires_nothing() {
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
     assert!(http.requests().is_empty(), "{:?}", http.requests());
     assert!(
-        written.contains("JELLYFIN_API_KEY=jellyfin-key"),
+        written.contains("MEDIA_SERVE_API_KEY=jellyfin-key"),
         "{written}"
     );
 }

@@ -98,7 +98,7 @@ pub(crate) fn of_a_service(name: &str) -> bool {
 ///
 /// Where the file cannot be read, or cannot be written without the line.
 pub(crate) fn unfiled(env: &Path, key: &str) -> Result<(), Failure> {
-    if crate::config::store::read(env)?.written(key).is_none() {
+    if crate::config::store::read(env)?.get(key).is_none() {
         return Ok(());
     }
     crate::config::store::unset(env, key)

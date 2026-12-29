@@ -12,14 +12,6 @@ impl Action {
         }
     }
 
-    /// Put the key now under `to` back under `from`.
-    fn rename_back(from: &str, to: &str) -> Self {
-        Self::RenameBack {
-            from: from.to_owned(),
-            to: to.to_owned(),
-        }
-    }
-
     /// Move what is now at `to` back to `from`.
     fn move_back(from: &str, to: &str) -> Self {
         Self::MoveBack {
@@ -230,7 +222,6 @@ impl Change {
                 written,
             } => Action::reseed(path, plugin, secret, *written),
             Kind::Copied { volume, to } => Action::keep_copy(volume, to),
-            Kind::Renamed { from, to } => Action::rename_back(from, to),
             Kind::Moved { from, to } => Action::move_back(from, to),
             Kind::Pinned {
                 previous, current, ..

@@ -447,13 +447,10 @@ fn minted_account(
     let _ = crate::config::store::unset(&env, "DOWNLOAD_TORRENT_PASSWORD");
     let _ = crate::settings::dropped(
         &env.with_file_name(crate::config::paths::SECRETS),
-        &[
-            "DOWNLOAD_TORRENT_PASSWORD".to_owned(),
-            "QBITTORRENT_PASSWORD".to_owned(),
-        ],
+        &["DOWNLOAD_TORRENT_PASSWORD".to_owned()],
     );
     if let Some(password) = recorded {
-        crate::test_support::recorded_as(&env, "QBITTORRENT_PASSWORD", password);
+        crate::test_support::recorded_as(&env, "DOWNLOAD_TORRENT_PASSWORD", password);
     }
     let mut would = crate::plugin::Installed::of(&manifest);
     would.manifest = crate::test_support::CONTRACTED_MANIFEST.to_owned();
@@ -583,12 +580,12 @@ fn the_aggregator_and_the_listening_server_moved_in_place_keep_their_accounts() 
     let aggregator = carried(
         "seeded-carried-aggregator",
         crate::test_support::aggregator::MOVED.installed(),
-        &[("NZBHYDRA2_ADMIN_PASSWORD", RECORDED)],
+        &[("INDEXER_SEARCH_ADMIN_PASSWORD", RECORDED)],
     );
     let listening = carried(
         "seeded-carried-listening",
         crate::test_support::listening::MOVED.installed(),
-        &[("AUDIOBOOKSHELF_PASSWORD", RECORDED)],
+        &[("MEDIA_SERVE_AUDIOBOOKS_PASSWORD", RECORDED)],
     );
 
     let held =

@@ -26,11 +26,11 @@ struct Filing {
 /// File what the operator's environment file and the stack's hold into the stores, saying
 /// so where the stack's could not be filed yet.
 pub async fn everything(ctx: &Ctx) {
-    if let Err(failure) = super::renaming::renamed(ctx) {
+    if let Err(failure) = super::numbering::numbered(ctx) {
         ctx.narrator
             .say(&format!(
-                "the settings an earlier release kept under a part's name could not be moved \
-                 to their own names yet: {failure}"
+                "which of two services of one kind keeps the plain name for its passwords and \
+                 keys could not be recorded yet: {failure}"
             ))
             .await;
     }

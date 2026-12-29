@@ -23,39 +23,17 @@ impl Fillers {
         }
     }
 
-    /// The name an earlier release recorded a credential `filler` holds under, ending in
-    /// `holds`, where it named it after the service's id.
-    #[must_use]
-    pub(crate) fn earlier(filler: &Filler, holds: &str) -> Option<String> {
-        keeps_the_stacks_names(filler).then(|| crate::config::for_service(&filler.id, holds))
-    }
-
-    /// Every service whose credential ending in `holds` shares its capability and
-    /// qualifier with another's, with that capability and the ordinal it takes there.
+    /// Every service whose credential ending in `holds` is named for a capability, with that
+    /// capability and the ordinal it takes there.
     #[must_use]
     pub(crate) fn numbering(&self, holds: &str) -> Vec<(String, String, u32)> {
         let namings = self.namings();
-        let groups: Vec<Option<(String, Option<String>)>> = namings
-            .iter()
-            .map(|one| crate::config::credentials::reached(*one, holds))
-            .collect();
         namings
             .iter()
-            .zip(&groups)
-            .filter_map(|(one, group)| {
-                let group = group.as_ref()?;
-                let shared = groups
-                    .iter()
-                    .filter(|other| other.as_ref() == Some(group))
-                    .count()
-                    > 1;
-                shared.then(|| {
-                    (
-                        one.id.to_owned(),
-                        group.0.clone(),
-                        self.ordinals.taken(&namings, one.id, holds),
-                    )
-                })
+            .filter_map(|one| {
+                let (capability, _) = crate::config::credentials::reached(*one, holds)?;
+                let ordinal = self.ordinals.taken(&namings, one.id, holds);
+                Some((one.id.to_owned(), capability, ordinal))
             })
             .collect()
     }

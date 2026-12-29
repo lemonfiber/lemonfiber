@@ -156,15 +156,6 @@ pub enum Kind {
         /// Where it is now.
         to: String,
     },
-    /// A value in lemonfiber's environment file was moved from one key to another as it
-    /// stood. Undoing moves it back, only where the key it went to holds a value and the
-    /// key it left holds none. The value is not kept here, since it may be a credential.
-    Renamed {
-        /// The key it was under.
-        from: String,
-        /// The key it is under now.
-        to: String,
-    },
     /// The state a service kept in a volume the engine holds was copied into its mount
     /// tree. The volume was never changed, so undoing it puts nothing back.
     Copied {

@@ -109,22 +109,6 @@ fn recovery_reports_exactly_what_the_interrupted_apply_wrote() {
 }
 
 #[test]
-fn a_moved_setting_is_said_by_both_its_names() {
-    assert_eq!(
-        described(&Change {
-            at: Instant::EPOCH,
-            operation: "settings".to_owned(),
-            target: "MEDIA_SERVER_MODE".to_owned(),
-            kind: Kind::Renamed {
-                from: "JELLYFIN_MODE".to_owned(),
-                to: "MEDIA_SERVER_MODE".to_owned(),
-            },
-        }),
-        "the move of the setting JELLYFIN_MODE to MEDIA_SERVER_MODE"
-    );
-}
-
-#[test]
 fn a_written_change_is_said_plainly_enough_to_recognise() {
     // What whoever is choosing is shown of an interrupted run: the point is
     // that they recognise it, not that it round-trips.

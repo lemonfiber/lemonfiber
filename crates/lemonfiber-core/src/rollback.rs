@@ -303,7 +303,6 @@ fn by_kind(change: &Change, reads: &dyn Fn(&str) -> Option<String>) -> Standing 
         | Kind::Made { .. }
         | Kind::Moved { .. }
         | Kind::Seeded { .. }
-        | Kind::Renamed { .. }
         | Kind::Copied { .. }
         | Kind::Configured { .. }
         | Kind::KeyMinted { .. }

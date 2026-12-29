@@ -15,9 +15,6 @@ use crate::settings::{Keeping, Source};
 /// credential from the secret store alone, under the name it holds it as, and anything
 /// else from the environment file. The one reader for every credential lemonfiber records
 /// rather than reads from a service, so the read-back stays identical across them.
-///
-/// A credential named for what it reaches is read under the name an earlier release gave
-/// it while it has not moved yet.
 pub(crate) fn recorded_secret(ctx: &Ctx, key: &str) -> Option<String> {
     let file = ctx
         .settings
@@ -33,39 +30,11 @@ pub(crate) fn recorded_secret(ctx: &Ctx, key: &str) -> Option<String> {
             )
             .filter(|value| !value.is_empty())
     };
-    held(key).or_else(|| earlier_credential(ctx, key).and_then(|earlier| held(&earlier)))
-}
-
-/// The name an earlier release recorded the credential the stack now keeps as `key`
-/// under, where `key` names one.
-fn earlier_credential(ctx: &Ctx, key: &str) -> Option<String> {
-    let replacing = key.strip_suffix(crate::config::PENDING_SUFFIX);
-    let named = replacing.unwrap_or(key);
-    let endings: Vec<&str> = crate::config::CREDENTIAL_SUFFIXES
-        .into_iter()
-        .filter(|ending| named.ends_with(ending))
-        .collect();
-    if endings.is_empty() {
-        return None;
-    }
-    let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
-    let fillers = super::fillers_here(ctx, &manifest);
-    let earlier = fillers.services().find_map(|filler| {
-        endings
-            .iter()
-            .find(|ending| fillers.setting(filler, ending).as_deref() == Some(named))
-            .and_then(|ending| crate::wiring::Fillers::earlier(filler, ending))
-    })?;
-    Some(if replacing.is_some() {
-        format!("{earlier}{}", crate::config::PENDING_SUFFIX)
-    } else {
-        earlier
-    })
+    held(key)
 }
 
 /// The credential lemonfiber records for the service `service` of the stack here, ending
-/// in `holds`: under the name the whole stack gives it, which is the one it is written
-/// under, or under the name an earlier release gave it until it has moved.
+/// in `holds`, under the name the whole stack gives it, which is the one it is written under.
 pub(crate) fn recorded_credential(ctx: &Ctx, service: &str, holds: &str) -> Option<String> {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
     let fillers = super::fillers_here(ctx, &manifest);
@@ -73,7 +42,6 @@ pub(crate) fn recorded_credential(ctx: &Ctx, service: &str, holds: &str) -> Opti
     fillers
         .setting(filler, holds)
         .and_then(|named| recorded_secret(ctx, &named))
-        .or_else(|| recorded_secret(ctx, &crate::wiring::Fillers::earlier(filler, holds)?))
 }
 
 /// Which service the operator chose to fill each capability, and what they said about

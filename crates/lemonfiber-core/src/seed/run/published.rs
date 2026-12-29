@@ -39,13 +39,9 @@ pub(super) async fn retire_keys(ctx: &Ctx, fillers: &Fillers) {
     let file = crate::config::store::read(env).unwrap_or_default();
     // Only what is there: the file is rewritten by every removal, and a setting that
     // was never published is not a reason to touch it.
-    for setting in [
-        fillers.setting(filler, holds),
-        crate::wiring::Fillers::earlier(filler, holds),
-    ]
-    .into_iter()
-    .flatten()
-    .filter(|setting| file.written(setting).is_some())
+    if let Some(setting) = fillers
+        .setting(filler, holds)
+        .filter(|setting| file.get(setting).is_some())
     {
         let _ = crate::config::store::unset(env, &setting);
     }

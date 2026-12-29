@@ -709,7 +709,6 @@ fn a_change_made_and_not_recorded_says_it_stands() {
 }
 
 mod moving_back;
-mod renaming_back;
 mod rewinding;
 mod settling;
 mod standing;
