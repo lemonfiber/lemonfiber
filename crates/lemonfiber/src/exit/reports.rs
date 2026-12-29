@@ -51,6 +51,9 @@ pub(super) fn carrying(report: &lemonfiber_core::model::ImportReport) -> ExitCod
 /// What it would have left is not a failure — nothing happened — so a
 /// rehearsal exits as the reading it is either way.
 pub(super) fn installing(report: &lemonfiber_core::plugin::Installs) -> ExitCode {
+    if !report.unsettled.is_empty() {
+        return ExitCode::from(FAILURE);
+    }
     if report
         .removal
         .as_ref()
@@ -115,7 +118,7 @@ pub(super) fn moving(report: &lemonfiber_core::update::run::Report) -> ExitCode 
         // stack being up. A run brings back everything it took down for the capture,
         // and a start that would not run leaves that undone and says so here — so a
         // script reading this would otherwise go on against services that are down.
-        _ if report.halted.is_some() => ExitCode::from(FAILURE),
+        _ if report.halted.is_some() || !report.unsettled.is_empty() => ExitCode::from(FAILURE),
         State::Current | State::UpdatesAvailable | State::Updated => ExitCode::SUCCESS,
     }
 }
@@ -191,7 +194,8 @@ pub(super) fn lifecycle(report: &LifecycleReport) -> ExitCode {
                 .exit(),
         );
     }
-    if report.rehearsed || (report.status == Some(0) && report.first.unstopped.is_empty()) {
+    let whole = report.first.unstopped.is_empty() && report.unsettled.is_empty();
+    if report.rehearsed || (report.status == Some(0) && whole) {
         return ExitCode::SUCCESS;
     }
     ExitCode::from(FAILURE)
@@ -249,18 +253,40 @@ pub(super) fn pausing(report: &lemonfiber_core::bandwidth::Pauses) -> ExitCode {
 
 /// The exit code a question about the credentials earns.
 ///
-/// Only a rotation that was asked for and did not land is a failure. A reading is a
-/// question; a reveal either printed or said why it did not; a rehearsal was never
-/// asked to replace anything; and a rotation that landed but left a consumer waiting
+/// A rotation that was asked for and did not land, or that did not reach everything that reads
+/// it, is a failure, and a reveal that showed no value earns `VALIDATION`: it was asked for one
+/// value and gave none, and a script that read that as done would go on with nothing. A reading
+/// is a question; a rehearsal was never asked to replace anything; and a rotation that landed
+/// but left a consumer waiting
 /// on a restart is reported in words rather than as a failure, because nothing went
 /// wrong — the operator has one more command to run and the report names it.
 pub(super) fn rotating(inventory: &lemonfiber_core::credential::Inventory) -> ExitCode {
+    if unshown(inventory).is_some() {
+        return ExitCode::from(VALIDATION);
+    }
     match &inventory.rotated {
-        Some(rotated) if rotated.failed() => ExitCode::from(FAILURE),
+        Some(rotated) if rotated.failed() || !rotated.stranded().is_empty() => {
+            ExitCode::from(FAILURE)
+        }
         // No rotation was asked for, one was only rehearsed, or one landed. None is a
         // fault, so they answer alike rather than through arms saying the same thing.
         None | Some(_) => ExitCode::SUCCESS,
     }
+}
+
+/// Why the value a reveal asked for was not shown, as the error stream says it, or nothing
+/// where it was shown or none was asked for.
+pub(crate) fn unshown(inventory: &lemonfiber_core::credential::Inventory) -> Option<String> {
+    let revealed = inventory
+        .revealed
+        .as_ref()
+        .filter(|revealed| revealed.value.is_none())?;
+    let why = if revealed.warning == lemonfiber_core::credential::SHOULDER {
+        "it is shown once `--confirm` says you have read the warning."
+    } else {
+        &revealed.warning
+    };
+    Some(format!("No value was shown for {}: {why}", revealed.name))
 }
 
 /// The exit code an accounting of the disk earns.
@@ -385,7 +411,7 @@ pub(crate) fn reset_exit(report: &ResetReport) -> ExitCode {
                 .exit(),
         );
     }
-    if report.confirmed && !report.not_put_back.is_empty() {
+    if report.confirmed && (!report.not_put_back.is_empty() || !report.unsettled.is_empty()) {
         return ExitCode::from(FAILURE);
     }
     if !report.confirmed && pending {

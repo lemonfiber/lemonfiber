@@ -8,6 +8,7 @@ use crate::config::env::quoted;
 use crate::config::store::{self, Failure};
 use crate::error::{Diagnose as _, Problem};
 use crate::plugin::{Holding, Installed, Placed, Variable};
+use crate::ports::filesystem::Readable;
 
 use super::Resolved;
 
@@ -263,7 +264,13 @@ pub(crate) fn cleared(
     let files = every_file(None, std::slice::from_ref(&going), &resolved)
         .into_iter()
         .filter(|(_, path, _)| !returned.contains(path))
-        .map(|(_, path, variables)| (path, text(ctx, &variables)));
+        .filter(|(_, path, _)| path.exists())
+        .filter_map(|(_, path, variables)| {
+            text(ctx, &variables)
+                .and_then(|text| store::write(&path, &text))
+                .err()
+                .map(|why| (path, why.to_string()))
+        });
     let stack = crate::app::project::directory(ctx).unwrap_or_default();
     let unhanded = going
         .services
@@ -278,16 +285,14 @@ pub(crate) fn cleared(
             at.exists()
                 && crate::app::credentials::upstream_anew(ctx, &going, &stack, placed).is_err()
         })
-        .map(|(at, _)| (at, Ok("{}".to_owned())));
-    files
-        .chain(unhanded)
-        .filter(|(path, _)| path.exists())
-        .filter_map(|(path, text)| {
-            text.and_then(|text| store::write(&path, &text))
+        .filter_map(|(at, _)| {
+            ctx.seams
+                .confined
+                .replaced(&at, &stack, b"{}", Readable::Private)
                 .err()
-                .map(|why| (path, why.to_string()))
-        })
-        .collect()
+                .map(|fault| (at, fault.message))
+        });
+    files.chain(unhanded).collect()
 }
 
 /// Every variable of a stack service's secrets file, each with where its value is read

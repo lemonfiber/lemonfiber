@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "stop": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

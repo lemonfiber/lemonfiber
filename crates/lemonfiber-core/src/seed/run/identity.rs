@@ -105,7 +105,7 @@ fn handed(
         return Ok(password);
     }
     server
-        .hand_upstream(&password)
+        .hand_upstream(ctx, &password)
         .map(|()| password)
         .map_err(|why| crate::seed::State::Failed {
             detail: format!(

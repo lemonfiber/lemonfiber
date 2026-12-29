@@ -17,6 +17,12 @@
         "ref:UninstallRemoval"
       ],
       "required": true
+    },
+    "still_going": {
+      "type": [
+        "array[ref:StillGoing]"
+      ],
+      "required": false
     }
   },
   "variants": []

@@ -40,6 +40,17 @@ pub(crate) fn save(ctx: &Ctx, returning: &Returning) {
     crate::app::record::keep_beside(ctx, RECORD, returning);
 }
 
+/// Write down that the stack is to stay stopped until the operator starts it, where there
+/// are settings to keep that beside.
+pub(crate) fn halted(ctx: &Ctx) {
+    if ctx.dry_run || !crate::app::targets::configured(ctx) {
+        return;
+    }
+    let mut returning = load(ctx);
+    returning.stopped();
+    save(ctx, &returning);
+}
+
 /// What one lifecycle action says about what this machine is for.
 ///
 /// Two of the eight say anything at all. The rest change what is running without

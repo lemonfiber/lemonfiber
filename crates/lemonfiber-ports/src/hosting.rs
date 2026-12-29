@@ -253,7 +253,7 @@ impl Diagnose for Failure {
 
 /// Installing, reading and removing a long-running command as a service.
 ///
-/// Four operations rather than a file interface, because what a caller wants is
+/// Five operations rather than a file interface, because what a caller wants is
 /// never "write this file" — it is "keep this running", "is it running", and
 /// "take it back off". A wider seam would have every implementation of it
 /// carrying methods nothing calls.
@@ -288,6 +288,14 @@ pub trait Host: Send + Sync {
     /// is installed under is [`Held::absent`] rather than an error: not being
     /// installed is an ordinary answer.
     async fn standing(&self, name: &str) -> Result<Held, Failure>;
+
+    /// The name of each definition written here the way this writes one of lemonfiber's,
+    /// in alphabetical order. A platform with no manager holds none.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Failure`] where the directory the manager reads could not be read.
+    async fn installed(&self) -> Result<Vec<String>, Failure>;
 
     /// Take back everything installed under this name.
     ///

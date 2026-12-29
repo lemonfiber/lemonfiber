@@ -169,3 +169,17 @@ fn a_record_that_is_missing_the_answer_reads_as_not_asked_for() {
     );
     assert!(!Wanted::default().on_boot());
 }
+
+/// Naming no form starts every one of them, which is not the same as never starting any.
+#[test]
+fn a_machine_that_started_every_form_is_told_apart_from_one_that_never_started_any() {
+    let never = Returning::default().answering(true);
+    assert_eq!(never.last_started(), None);
+    assert!(never.last_run().is_empty());
+
+    let mut every = never;
+    every.started(&[]);
+    let kept = serde_json::to_string(&every).unwrap_or_default();
+    let read = serde_json::from_str::<Returning>(&kept).unwrap_or_default();
+    assert_eq!(read.last_started(), Some([].as_slice()), "{kept}");
+}

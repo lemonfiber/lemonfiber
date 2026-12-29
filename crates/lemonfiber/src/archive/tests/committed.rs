@@ -1,7 +1,7 @@
 //! The order a restore of the whole stack commits its areas in, and what it leaves of
 //! lemonfiber's configuration.
 
-use std::fs;
+use std::fs::{self, File};
 
 use lemonfiber_core::archive::Reader;
 use lemonfiber_core::backup::{self, Grounds, Scope};
@@ -105,4 +105,31 @@ mod failing {
         assert!(unpacked.is_err_and(|fault| fault.committed));
         assert_eq!(baseline(&paths).as_deref(), Some("current"));
     }
+}
+
+/// A restore replaces what each service's runs left and leaves the locks beside it alone, so
+/// the one it holds meanwhile is still the one a run asks for.
+#[tokio::test]
+async fn a_restore_of_the_whole_stack_leaves_a_lock_that_is_held_in_force() {
+    let root = scratch("committed-lock");
+    let paths = install(&root);
+    let left = paths.scheduled().join("recyclarr.json");
+    write_file(&left, "current");
+    let _ = forge(&root.join("whole.tar.gz"), |builder| {
+        regular(builder, "config/scheduled/recyclarr.json", b"archived");
+    });
+    let lock = paths.run_locks().join("recyclarr.lock");
+    write_file(&lock, "");
+    let held = File::options().write(true).open(&lock);
+    assert!(held.as_ref().is_ok_and(|held| held.try_lock().is_ok()));
+    let targets = backup::restored_areas(&Grounds::carried(&paths), &Scope::WholeStack);
+
+    let unpacked = Tar
+        .extract(&root.join("whole.tar.gz"), &targets, unmetered())
+        .await;
+
+    assert!(unpacked.is_ok(), "{unpacked:?}");
+    assert_eq!(fs::read_to_string(&left).ok().as_deref(), Some("archived"));
+    let asked = File::options().write(true).open(&lock);
+    assert!(asked.is_ok_and(|asked| asked.try_lock().is_err()));
 }

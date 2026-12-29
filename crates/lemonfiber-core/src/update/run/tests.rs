@@ -60,6 +60,7 @@ fn a_stack_with_anything_on_offer_is_never_current() {
                 from: Some("0.19.2".to_owned()),
                 taken: *taken,
                 why: (!taken).then(|| "it did not hold".to_owned()),
+                unsettled: Vec::new(),
             })
             .collect()
     };
