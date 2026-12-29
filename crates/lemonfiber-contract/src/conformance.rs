@@ -306,7 +306,12 @@ fn earlier_form(text: &str, schema: &Value, root: &Value, minor: u32) -> Option<
 
 /// The schema of the member `name` of what `schema` of `root` describes, among its own
 /// properties or those of any schema it combines, having followed `followed` references.
-fn field<'s>(schema: &'s Value, root: &'s Value, name: &str, followed: usize) -> Option<&'s Value> {
+pub(crate) fn field<'s>(
+    schema: &'s Value,
+    root: &'s Value,
+    name: &str,
+    followed: usize,
+) -> Option<&'s Value> {
     let schema = resolved(schema, root, followed);
     schema
         .get(PROPERTIES)
@@ -322,7 +327,7 @@ fn field<'s>(schema: &'s Value, root: &'s Value, name: &str, followed: usize) ->
 
 /// The schema of `root` that `schema` refers to, or `schema` itself where it refers to
 /// none or the reference is not followed.
-fn resolved<'s>(schema: &'s Value, root: &'s Value, followed: usize) -> &'s Value {
+pub(crate) fn resolved<'s>(schema: &'s Value, root: &'s Value, followed: usize) -> &'s Value {
     schema
         .get(REFERENCE)
         .and_then(Value::as_str)

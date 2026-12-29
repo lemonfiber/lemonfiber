@@ -14,6 +14,7 @@
 //! bound or an answer past the deadline is refused and never read ([`client`]).
 
 pub mod adapter;
+mod ahead;
 pub mod capabilities;
 pub mod client;
 pub mod conformance;
@@ -213,7 +214,7 @@ impl Operation {
     ///
     /// # Errors
     ///
-    /// As [`Contracted::call`].
+    /// As [`Contracted::about`].
     pub async fn judged(&self, client: &Contracted) -> Result<(), Failure> {
         (self.reads)(client, self.capability, self.major, self.name, self.bounds).await
     }
@@ -271,7 +272,14 @@ fn read_as<'c, R: serde::de::DeserializeOwned + Send + 'static>(
 ) -> Pin<Box<dyn Future<Output = Result<(), Failure>> + Send + 'c>> {
     Box::pin(async move {
         client
-            .call::<(), R>(capability, major, name, bounds, &())
+            .call::<(), R>(
+                capability,
+                major,
+                name,
+                bounds,
+                &serde_json::Value::Null,
+                &(),
+            )
             .await
             .map(drop)
     })

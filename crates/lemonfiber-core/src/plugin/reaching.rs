@@ -33,7 +33,7 @@ pub(crate) async fn reached(
     asked(
         ctx,
         (&placed.service, placed.inside()),
-        placed.contract_port(),
+        (placed.contract_port(), &placed.speaks),
         &key_file(stack, &placed.service),
     )
     .await
@@ -56,18 +56,18 @@ pub(crate) async fn filling(ctx: &Ctx, filler: &Filler) -> Result<Contracted, St
     asked(
         ctx,
         (service, filler.inside.as_deref()),
-        filler.contract,
+        (filler.contract, &filler.contracts),
         &key,
     )
     .await
 }
 
-/// `service`, running inside `inside` where it names one, speaking its contracts on
-/// `contract` with its key at `key`, asked over them.
+/// `service`, running inside `inside` where it names one, speaking the contracts `speaks`
+/// on `contract` with its key at `key`, asked over them.
 async fn asked(
     ctx: &Ctx,
     (service, inside): (&str, Option<&str>),
-    contract: Option<u16>,
+    (contract, speaks): (Option<u16>, &[String]),
     key: &Path,
 ) -> Result<Contracted, String> {
     let contract =
@@ -79,7 +79,8 @@ async fn asked(
         format!("http://{LOOPBACK}:{port}"),
         service,
         key,
-    ))
+    )
+    .declaring(speaks))
 }
 
 /// The key written beside `service`'s configuration, read as a file its container may
