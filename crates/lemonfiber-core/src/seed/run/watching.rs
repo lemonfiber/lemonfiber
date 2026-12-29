@@ -123,8 +123,8 @@ fn unasked(here: &Here, held: &Kept, should: &[Wanted]) -> Option<Wiring> {
 const SURPLUS: &str = "The outside watcher's monitors of what is not in the stack here";
 
 /// Why no monitor is taken away now, where none may be: nobody asked for this start, the
-/// engine cannot say which containers there are, or the forms last started have not come up whole for somebody who
-/// started them.
+/// engine cannot say which containers there are, or the forms last started have not come up
+/// whole for somebody who started them.
 fn withheld(ctx: &Ctx, here: &Here) -> Option<String> {
     if ctx.unattended {
         return Some(BY_ITSELF.to_owned());
@@ -476,7 +476,7 @@ pub(super) fn sentence(state: &State) -> Option<String> {
 
 /// What a start says where the watcher was given its monitors.
 const PROVISIONED: &str = "The outside watcher holds a monitor for every critical service, \
-                           household entry point and hosted job, and none for what is gone";
+                           household entry point and hosted job in the stack here";
 
 /// What a start says where the watcher could not be given them.
 const UNPROVISIONED: &str = "The outside watcher's monitors could not all be provisioned";
