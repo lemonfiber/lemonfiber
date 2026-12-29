@@ -8,6 +8,8 @@ use crate::ports::hosting::{Manager, Standing};
 use crate::ports::service::{Covers, MonitorKind, Provision};
 use lemonfiber_fixtures::hosting::Hosting;
 
+mod at_once;
+
 /// The plugin a contract-speaking watcher is installed as.
 const WATCHER: &str = "watcher";
 
@@ -23,6 +25,18 @@ const PROVISION: &str = "/lemonfiber/status.watch/v1/provision";
 
 /// Where the watcher is told to remove a monitor.
 const RETIRE: &str = "/lemonfiber/status.watch/v1/retire";
+
+/// Where the watcher is told every monitor at once.
+const PROVISION_ALL: &str = "/lemonfiber/status.watch/v1/provision_all";
+
+/// A watcher that takes one monitor a call, told them all at once.
+fn one_a_call() -> Answer {
+    Answer::served(
+        500,
+        crate::ports::http::PROBLEM,
+        r#"{"type":"unsupported","detail":"it takes one monitor a call"}"#,
+    )
+}
 
 /// What the watcher answers every provision with.
 const PROVISIONED: &str = r#"{"id":"7","instead":null}"#;
@@ -67,6 +81,8 @@ async fn seeded(ctx: &Ctx, project: &std::path::Path) -> Option<State> {
     let fillers = beside(project);
     seed_watcher(ctx, &carried_over(fillers.clone()), &fillers)
         .await
+        .into_iter()
+        .next()
         .map(|wiring| wiring.state)
 }
 
@@ -116,6 +132,7 @@ fn retired(http: &Fake) -> Vec<String> {
 fn holding(monitors: &str) -> Arc<Fake> {
     Fake::by_path(vec![
         (MONITORS, Answer::reply(200, monitors.to_owned())),
+        (PROVISION_ALL, one_a_call()),
         (PROVISION, Answer::reply(200, PROVISIONED)),
         (RETIRE, Answer::reply(204, "")),
     ])
@@ -238,6 +255,7 @@ async fn what_the_watcher_watches_instead_is_kept_beside_what_it_was_asked_to_wa
     let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-instead");
     let http = Fake::by_path(vec![
         (MONITORS, Answer::reply(200, "[]")),
+        (PROVISION_ALL, one_a_call()),
         (
             PROVISION,
             Answer::reply(
@@ -330,6 +348,7 @@ async fn a_watcher_that_will_not_provision_or_retire_keeps_what_the_record_held(
     let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-refusing");
     let http = Fake::by_path(vec![
         (MONITORS, Answer::reply(200, "[]")),
+        (PROVISION_ALL, one_a_call()),
         (PROVISION, Answer::reply(503, "")),
         (RETIRE, Answer::reply(503, "")),
     ]);
@@ -351,6 +370,7 @@ async fn a_watcher_that_will_not_provision_or_retire_keeps_what_the_record_held(
         &elsewhere,
         Fake::by_path(vec![
             (MONITORS, Answer::reply(200, "[]")),
+            (PROVISION_ALL, one_a_call()),
             (PROVISION, Answer::reply(200, PROVISIONED)),
             (RETIRE, Answer::reply(503, "")),
         ]),
@@ -382,7 +402,7 @@ async fn a_stack_nothing_watches_is_not_asked() {
     let fillers = fillers_at(carried(), &project);
     assert!(seed_watcher(&ctx, &carried_over(fillers.clone()), &fillers)
         .await
-        .is_none());
+        .is_empty());
     assert!(http.requests().is_empty());
 }
 

@@ -25,7 +25,9 @@ fn the_start_that_runs_at_a_login_is_asked_for_by_name_and_takes_no_forms() {
         })
     );
     assert_eq!(
-        hosting(Some(HostingCommand::Remove { what: Kept::Boot })),
+        hosting(Some(HostingCommand::Remove {
+            what: Taken::Kept(Kept::Boot)
+        })),
         Command::Hosting(Keeping::Remove {
             what: Hostable::Boot
         })
@@ -679,4 +681,39 @@ fn a_key_named_is_carried_as_the_pem_its_file_holds_and_an_unreadable_one_refuse
         super::super::plugin(install(vec![scratch.join("absent.pem")])),
         Err(crate::exit::USAGE)
     ));
+}
+
+/// The job of a service that runs on its schedule is taken back by the name it is installed
+/// under, and a word that could be no job's name is turned away with what it may be.
+#[test]
+fn a_job_is_taken_back_by_the_name_it_is_installed_under() {
+    use clap::Parser as _;
+    use lemonfiber::cli::{Cli, Request};
+
+    let asked = |word: &str| {
+        let line = ["lemonfiber", "hosting", "remove", word];
+        match Cli::try_parse_from(line).map(|cli| cli.command) {
+            Ok(Some(Request::Hosting { action })) => Ok(hosting(action)),
+            Ok(other) => unreachable!("{word} is read as {other:?}"),
+            Err(refused) => Err(refused.to_string()),
+        }
+    };
+    assert_eq!(
+        asked("run-recyclarr"),
+        Ok(Command::Hosting(Keeping::RemoveRun {
+            service: "recyclarr".to_owned()
+        }))
+    );
+    assert_eq!(
+        asked("boot"),
+        Ok(Command::Hosting(Keeping::Remove {
+            what: Hostable::Boot
+        }))
+    );
+    for word in ["run-", "run-../../notes", "recyclarr"] {
+        assert!(
+            asked(word).is_err_and(|said| said.contains("watch, expiring, upkeep, boot")),
+            "{word}"
+        );
+    }
 }

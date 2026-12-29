@@ -185,6 +185,13 @@
         "$ref": "Unclaimed.json"
       }
     },
+    "unsettled": {
+      "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+      "type": "array",
+      "items": {
+        "$ref": "Unsettled.json"
+      }
+    },
     "unstopped": {
       "description": "Every service it started that a claim or a proof did not hold for and that could\nnot be stopped again, each with why.",
       "type": "array",

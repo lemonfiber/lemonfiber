@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "jobs": {
+      "type": [
+        "array|null[ref:StoredJob]"
+      ],
+      "required": false
+    },
     "kept": {
       "type": [
         "array[ref:Kept]"

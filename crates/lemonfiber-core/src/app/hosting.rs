@@ -26,6 +26,7 @@ use crate::ports::hosting::{Cadence, Held, Hosted, Manager, Standing};
 use super::command::{Hostable, Keeping, HOSTABLE};
 use super::Ctx;
 
+pub(crate) mod jobs;
 pub(crate) mod judging;
 pub mod renewing;
 pub(crate) mod waking;
@@ -57,6 +58,9 @@ pub(crate) async fn hosting(ctx: &Ctx, asked: Keeping) -> Result<HostingReport, 
         Keeping::Read => None,
         Keeping::Install { what, forms } => Some(install(ctx, what, &forms).await?),
         Keeping::Remove { what } => Some(remove(ctx, what).await?),
+        Keeping::RemoveRun { service } => {
+            Some(withdrawn(ctx, &crate::scheduled::job(&service)).await?)
+        }
     };
     Ok(reading(ctx, changed).await)
 }
@@ -313,39 +317,36 @@ async fn left(ctx: &Ctx, what: Hostable) -> String {
 
 /// Take one back off the machine.
 async fn remove(ctx: &Ctx, what: Hostable) -> Result<Changed, Box<Problem>> {
+    let changed = withdrawn(ctx, what.name()).await?;
     if ctx.dry_run {
-        let held = ctx
-            .seams
-            .hosting
-            .standing(what.name())
-            .await
-            .unwrap_or_else(|_| Held::absent());
-        return Ok(Changed {
-            name: what.name().to_owned(),
-            installed: false,
-            touched: held.definition.into_iter().collect(),
-            started: false,
-            rehearsed: true,
-            forms: None,
-            forms_before: None,
-        });
+        return Ok(changed);
     }
-    let taken = ctx
-        .seams
-        .hosting
-        .withdraw(what.name())
-        .await
-        .map_err(|failure| Box::new(failure.problem()))?;
-    answered(ctx, what, false);
+    if super::targets::configured(ctx) {
+        answered(ctx, what, false);
+    }
     if let Some(job) = judging::job(what) {
         waking::forget(ctx, job);
     }
+    Ok(changed)
+}
+
+/// Take what is installed under `name` off the machine; on a rehearsal, say what would go.
+async fn withdrawn(ctx: &Ctx, name: &str) -> Result<Changed, Box<Problem>> {
+    let hosting = &ctx.seams.hosting;
+    let touched = if ctx.dry_run {
+        let held = hosting.standing(name).await;
+        let definition = held.unwrap_or_else(|_| Held::absent()).definition;
+        definition.into_iter().collect()
+    } else {
+        let taken = hosting.withdraw(name).await;
+        taken.map_err(|failure| Box::new(failure.problem()))?
+    };
     Ok(Changed {
-        name: what.name().to_owned(),
+        name: name.to_owned(),
         installed: false,
-        touched: taken,
+        touched,
         started: false,
-        rehearsed: false,
+        rehearsed: ctx.dry_run,
         forms: None,
         forms_before: None,
     })

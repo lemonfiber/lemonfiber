@@ -31,7 +31,7 @@ mod readying;
 mod restarting;
 mod waiting;
 
-pub(in crate::app::plugins) use addressed::{addressing, Addressed};
+pub(in crate::app::plugins) use addressed::{addressing, as_it_lies, Addressed};
 pub(super) use asking::answering;
 pub(crate) use bringing::{up, up_from};
 pub(super) use healthy::passed;

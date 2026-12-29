@@ -84,13 +84,20 @@ const CATALOGUE: &str = r#"{"catalogue":"read","intended":{"formats":["WEB Tier 
 /// A curator holding what the catalogue gives.
 const HELD: &str = r#"{"formats":[{"id":1,"name":"WEB Tier 01"}],"profiles":[{"id":4,"name":"WEB-1080p","minimum":0,"cutoff":10000,"scores":[{"format":"WEB Tier 01","score":1700}]}]}"#;
 
+/// A machine syncing its curators over a stack that declares no exporter.
+fn unmetered(name: &str, http: std::sync::Arc<Fake>) -> crate::app::Ctx {
+    let mut ctx = crate::test_support::syncing::running(name, http);
+    ctx.stack = crate::test_support::unmetered();
+    ctx
+}
+
 #[tokio::test]
 async fn a_stack_whose_quality_sync_is_read_back_lists_it_working_by_its_service() {
     let http = Fake::by_path(vec![
         ("/intended", Answer::reply(200, CATALOGUE)),
         ("/custom_formats", Answer::reply(200, HELD)),
     ]);
-    let ctx = crate::test_support::syncing::running("automations-working", http);
+    let ctx = unmetered("automations-working", http);
 
     let listed = listed(&ctx).await.unwrap_or_default();
 
@@ -170,7 +177,7 @@ async fn the_stacks_own_quality_sync_holding_no_curator_is_listed_unproven() {
 
 #[tokio::test]
 async fn a_kept_part_the_shipped_stack_runs_at_its_times_fills_no_quality_sync() {
-    let ctx = crate::test_support::syncing::running("automations-kept", Fake::by_path(vec![]));
+    let ctx = unmetered("automations-kept", Fake::by_path(vec![]));
     let register = crate::plugin::Register::empty()
         .to_json()
         .unwrap_or_default();
@@ -186,7 +193,7 @@ async fn a_kept_part_the_shipped_stack_runs_at_its_times_fills_no_quality_sync()
 #[tokio::test]
 async fn a_stack_running_no_quality_sync_lists_none_and_one_that_cannot_be_read_is_refused() {
     let http = Fake::by_path(vec![]);
-    let mut ctx = crate::test_support::syncing::running("automations-none", http);
+    let mut ctx = unmetered("automations-none", http);
     ctx.settings.unmanaged = vec![
         ("sync".to_owned(), "mine".to_owned()),
         ("recyclarr".to_owned(), "mine".to_owned()),

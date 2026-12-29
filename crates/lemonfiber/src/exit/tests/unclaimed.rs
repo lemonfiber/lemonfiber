@@ -48,6 +48,7 @@ fn reset(confirmed: bool, not_put_back: Vec<Wiring>, unstopped: Vec<Unstopped>) 
         offer: "00000000-00000000-00000000".to_owned(),
         confirmed,
         guards: Vec::new(),
+        unsettled: Vec::new(),
     }
 }
 

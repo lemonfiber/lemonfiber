@@ -80,6 +80,8 @@ Change one setting.
 
 Shows the difference between what the setting holds and what it would hold, and what changing it affects. A change setup catalogued as consequential — the data location, the download protocols, the user the services run as — is staged rather than applied until `--confirm`. A replacement credential is proven against its live service before the one it replaces is discarded.
 
+Each running service that reads a credential stops while it is written and starts again on it. Where one was not reached, it is named with what starts it and the command exits as a failure, though the credential is written.
+
 Usage: lemonfiber config set [OPTIONS] <KEY> <VALUE>
 
 Arguments:

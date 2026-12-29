@@ -41,6 +41,12 @@
         "ref:BootTunnel"
       ],
       "required": true
+    },
+    "unsettled": {
+      "type": [
+        "array[ref:Unsettled]"
+      ],
+      "required": false
     }
   },
   "variants": []

@@ -142,6 +142,7 @@ fn a_move_taken_or_not_says_which_and_why() {
             from: None,
             taken: true,
             why: None,
+            unsettled: Vec::new(),
         },
         lemonfiber_core::update::run::Moved {
             plugin: "bindery".to_owned(),
@@ -149,6 +150,7 @@ fn a_move_taken_or_not_says_which_and_why() {
             from: None,
             taken: false,
             why: Some("a value it sends needs approving".to_owned()),
+            unsettled: Vec::new(),
         },
     ])
     .text();
@@ -174,6 +176,7 @@ fn a_guard_moved_still_to_move_or_refused_says_which() {
         from: None,
         taken,
         why: why.map(str::to_owned),
+        unsettled: Vec::new(),
     };
     let said = super::guards(&[
         guard(true, None),
@@ -314,6 +317,7 @@ fn a_plugin_brought_along_or_not_says_which_and_why() {
         from: Some("0.19.2".to_owned()),
         taken,
         why: why.map(str::to_owned),
+        unsettled: Vec::new(),
     };
     let every = [
         updated(true, None),

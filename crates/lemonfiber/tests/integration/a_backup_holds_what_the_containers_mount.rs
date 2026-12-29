@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use lemonfiber_core::app::{dispatch, Command, Outcome, Removing};
 use lemonfiber_core::backup::run::backup;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::stored;
 use lemonfiber_core::uninstall::{Removal, Tier, Uninstall};
@@ -229,7 +230,7 @@ async fn a_backup_of_a_service_that_keeps_nothing_here_is_refused_and_writes_no_
 }
 
 /// The name of everything in `directory`.
-fn beneath(directory: &Path) -> Vec<String> {
+pub(super) fn beneath(directory: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(directory)
         .into_iter()
         .flatten()
@@ -241,7 +242,7 @@ fn beneath(directory: &Path) -> Vec<String> {
 }
 
 /// The removal `tier` names, read and then agreed to over `machine`.
-async fn taken_off(machine: &Machine, tier: Tier) -> Uninstall {
+pub(super) async fn taken_off(machine: &Machine, tier: Tier) -> Uninstall {
     let read = dispatch(Command::Uninstall(Removing::surveying(tier)), &machine.ctx).await;
     let Ok(Outcome::Uninstall(read)) = read else {
         unreachable!("the removal was not read: {read:?}")
@@ -466,4 +467,30 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
     let machine = machine.anew(10);
     let _ = machine.taken(None).await;
     assert!(!before.exists(), "it is counted again once it is put back");
+}
+
+/// A restore of everything leaves the locks the runs are kept apart by alone, so one that is held
+/// meanwhile still keeps a run out, and puts back what the runs left beside them.
+#[tokio::test]
+async fn a_restore_of_everything_leaves_a_lock_that_is_held_in_force() {
+    let machine = Machine::laid_out("lock-held", false);
+    let root = machine.scratch.path();
+    let paths = Paths::rooted(&root.join("cfg"), &root.join("share"));
+    let left = paths.scheduled().join("recyclarr.json");
+    write(&left, "as it was backed up");
+    let report = machine.taken(None).await;
+    write(&left, "since");
+    let lock = paths.run_locks().join("of-nobody.lock");
+    write(&lock, "");
+    let held = std::fs::File::options().write(true).open(&lock);
+    assert!(held.as_ref().is_ok_and(|held| held.try_lock().is_ok()));
+
+    machine.put_back(&report.path).await;
+
+    assert_eq!(
+        std::fs::read_to_string(&left).ok().as_deref(),
+        Some("as it was backed up")
+    );
+    let asked = std::fs::File::options().write(true).open(&lock);
+    assert!(asked.is_ok_and(|asked| asked.try_lock().is_err()));
 }

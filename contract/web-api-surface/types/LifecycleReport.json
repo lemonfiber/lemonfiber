@@ -168,6 +168,12 @@
       ],
       "required": false
     },
+    "still_going": {
+      "type": [
+        "array[ref:StillGoing]"
+      ],
+      "required": false
+    },
     "stopped": {
       "type": [
         "array[string]"
@@ -219,6 +225,12 @@
     "unrendered": {
       "type": [
         "array[string]"
+      ],
+      "required": false
+    },
+    "unsettled": {
+      "type": [
+        "array[ref:Unsettled]"
       ],
       "required": false
     },

@@ -77,6 +77,7 @@ fn verified(lines: &mut Lines, after: &str, verification: &BootVerification) {
     if let Some(said) = &verification.said {
         lines.put(format!("  {said}"));
     }
+    lines.extend(super::left_over::unsettled(&verification.unsettled));
 }
 
 #[cfg(test)]

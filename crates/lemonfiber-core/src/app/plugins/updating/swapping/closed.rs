@@ -16,19 +16,26 @@ use lemonfiber_manifest::Manifest;
 use super::super::super::aside::{self, Aside, Returning};
 use super::super::super::going_back::cannot;
 use super::super::super::proving;
+use crate::app::engine::{came_up_within, Containers};
 use crate::app::putting_back::Noted;
 use crate::app::staying::{
-    came_back_reset, came_open, holds_accounts, household, left_bare, left_on, own_secured,
-    switched_off, unlocked, Out, Staying,
+    came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
+    own_secured, role_taken, switched_off, unlocked, Out, Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
+use crate::model::Unsettled;
 use crate::plugin::Installed;
 use crate::ports::service::Member;
+use crate::stack::compose::Action;
 
 /// What each file a service is started from while only this machine may reach it ends with:
 /// the project's, then each overlay's with its number before it.
-const CLOSED: &str = "closed.yml";
+const CLOSED: &str = ".lemonfiber-closed.yml";
+
+/// The line each such file opens with.
+const OURS: &str =
+    "# lemonfiber starts a service from this while it undoes an update, then removes it";
 
 /// What brings the older data back, as what is said of whoever is kept out names it.
 const UNDONE: &str = "the update was undone";
@@ -39,13 +46,15 @@ const POLL: Duration = Duration::from_millis(500);
 /// What a service that leads the household to another fills.
 const LEADING: [&str; 2] = [front::CAPABILITY, guard::CAPABILITY];
 
-/// What keeping people out came to.
+/// What keeping people out came to, and what could not be told of what runs after it.
 #[derive(Debug, Default)]
 pub(super) struct KeptOut {
     /// Each service that leads the household on and is stopped still.
     pub(super) shut: Vec<String>,
     /// What is said of whoever was kept out, and of what could not be told.
     pub(super) said: Vec<Noted>,
+    /// That which image runs could not be told, where it could not.
+    pub(super) untold: Option<Unsettled>,
 }
 
 /// Why the older data may not be let in.
@@ -142,7 +151,7 @@ pub(super) async fn withdrawn(
     out.shut = crate::settings::running(ctx, &leading).await?;
     if !out.shut.is_empty() {
         aside::shutting(ctx, coming, &out.shut).map_err(|why| why.meaning)?;
-        crate::settings::paused(ctx, &out.shut).await?;
+        proving::as_it_lies(ctx, stack, &out.shut, Action::Stop).await?;
     }
     let at = laid(stack, files.len());
     let removed = removed(
@@ -153,15 +162,18 @@ pub(super) async fn withdrawn(
         (staying, noted),
     )
     .await;
-    for at in &at {
-        let _ = std::fs::remove_file(at);
-    }
+    unlaid(stack);
     out.said.extend(removed.map_err(|why| match why {
         Unkept::Somebody(why) => unremoved(why),
         Unkept::Unlocked(why) => why,
     })?);
-    let _ = opened(ctx, &out.shut).await;
-    out.shut.clear();
+    if !out.shut.is_empty() {
+        let before = Containers::read(ctx).await;
+        proving::as_it_lies(ctx, stack, &out.shut, Action::Start).await?;
+        let (shut, patience) = (&out.shut, crate::patience::RESTART);
+        came_up_within(ctx, manifest, &before, shut, patience, &BTreeSet::new()).await;
+        out.shut.clear();
+    }
     Ok(())
 }
 
@@ -191,9 +203,26 @@ fn laid(stack: &Path, count: usize) -> Vec<PathBuf> {
     (0..count)
         .map(|number| match number {
             0 => stack.join(CLOSED),
-            number => stack.join(format!("{number}.{CLOSED}")),
+            number => stack.join(format!("{number}{CLOSED}")),
         })
         .collect()
+}
+
+/// Take each such file beneath `stack` away: what goes by its name, is a file and opens with
+/// [`OURS`].
+pub(in crate::app::plugins) fn unlaid(stack: &Path) {
+    let laid = |one: &std::fs::DirEntry| {
+        let name = one.file_name().to_string_lossy().into_owned();
+        name.strip_suffix(CLOSED)
+            .is_some_and(|before| before.chars().all(|one| one.is_ascii_digit()))
+            && one.file_type().is_ok_and(|kind| kind.is_file())
+            && std::fs::read_to_string(one.path())
+                .is_ok_and(|text| text.lines().next() == Some(OURS))
+    };
+    let entries = std::fs::read_dir(stack).into_iter().flatten().flatten();
+    for one in entries.filter(laid) {
+        let _ = std::fs::remove_file(one.path());
+    }
 }
 
 /// Each service that leads the household to another: of the stack's own, and every service
@@ -212,8 +241,8 @@ fn leading(manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
         .collect()
 }
 
-/// Start each of `shut` again, what it leads to being on: what does not run of them, with
-/// why.
+/// Start each of `shut` again, what it leads to being on and the record naming it: what does
+/// not run of them, with why.
 pub(in crate::app::plugins) async fn opened(ctx: &Ctx, shut: &[String]) -> Option<String> {
     if shut.is_empty() {
         return None;
@@ -241,7 +270,8 @@ async fn removed(
     (staying, noted): (&Staying, bool),
 ) -> Result<Vec<Noted>, Unkept> {
     for (at, text) in at.iter().zip(files) {
-        crate::config::store::write(at, text).map_err(|why| why.to_string())?;
+        crate::config::store::write(at, &format!("{OURS}\n{text}"))
+            .map_err(|why| why.to_string())?;
     }
     let read: Vec<String> = at.iter().map(|at| at.display().to_string()).collect();
     if let Some(why) = proving::up_from(ctx, would, stack, held, Some(&read)).await {
@@ -265,14 +295,18 @@ async fn removed(
     for (member, out) in among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
-            Out::Gone | Out::Off | Out::Open | Out::Reset => server.suspend(&member.id).await,
+            Out::Gone | Out::Off | Out::Shut | Out::Open | Out::Reset => {
+                server.suspend(&member.id).await
+            }
         };
         kept_out.map_err(|why| format!("{}: {why}", member.name))?;
         match out {
             Out::Gone => said.push(switched_off(member, &would.plugin, UNDONE)),
             Out::Open => said.push(came_open(member, &would.plugin, UNDONE)),
             Out::Reset => said.push(came_back_reset(member, &would.plugin, UNDONE)),
-            Out::Removed | Out::Off => {}
+            Out::Shut => said.push(came_shut(member, &would.plugin, UNDONE)),
+            Out::Off => said.extend(role_taken(member, &would.plugin)),
+            Out::Removed => {}
         }
     }
     Ok(said)

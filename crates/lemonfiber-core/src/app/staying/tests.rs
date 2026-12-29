@@ -31,10 +31,11 @@ fn whoever_was_not_in_the_household_is_told_from_whoever_was() {
     for (member, out) in [
         (somebody("in", false), None),
         (somebody("off", false), Some(Out::Off)),
-        (somebody("off", true), None),
+        (somebody("off", true), Some(Out::Off)),
+        (somebody("in", true), Some(Out::Shut)),
         (somebody("removed", false), Some(Out::Removed)),
         (somebody("gone", false), Some(Out::Gone)),
-        (somebody("gone", true), None),
+        (somebody("gone", true), Some(Out::Gone)),
         (administrator("other", "bob"), Some(Out::Gone)),
         (administrator("own", "Admin"), None),
     ] {
@@ -51,6 +52,7 @@ fn where_the_service_did_not_say_only_whoever_is_noted_is_told_apart() {
 
     assert_eq!(staying.out(&somebody("removed", false)), Some(Out::Removed));
     assert_eq!(staying.out(&somebody("gone", false)), None);
+    assert_eq!(staying.out(&somebody("off", true)), Some(Out::Off));
 }
 
 /// Somebody known as `id` who has set no password.
@@ -81,8 +83,8 @@ fn an_account_that_had_no_password_yet_comes_back_open_only_where_it_still_has_n
     let (open, removed) = (Some(Out::Open), Some(Out::Removed));
     let (off, gone) = (Some(Out::Off), Some(Out::Gone));
     for (now, told) in [
-        (Some(now), [open, None, None, off, removed, gone]),
-        (None, [open, open, None, open, removed, open]),
+        (Some(now), [open, None, Some(Out::Shut), off, removed, gone]),
+        (None, [open, open, off, open, removed, open]),
     ] {
         let staying = Staying {
             now,
@@ -258,11 +260,17 @@ fn whoever_is_switched_off_is_told_how_they_come_back() {
         assert!(said.contains("run lemonfiber reissue Bob"), "{said}");
     }
     let role = "make them administrator again in jellyfin";
-    for said in [super::came_open, super::came_back_reset] {
+    let by_hand = "Switching it on in jellyfin itself lets";
+    assert!(of_bob.contains(by_hand) && of_ada.contains(by_hand));
+    for said in [super::came_open, super::came_shut, super::came_back_reset] {
         let of = |who| said(who, "jellyfin", "the backup was restored").because;
+        assert!(of(&bob).contains(by_hand) && of(&ada).contains(by_hand));
         assert!(of(&bob).contains(role) && !of(&ada).contains(role));
     }
     assert!(of_bob.contains(role) && !of_ada.contains(role), "{of_bob}");
+    assert!(super::role_taken(&ada, "jellyfin").is_none());
+    let kept_off = super::role_taken(&bob, "jellyfin").map(|one| (one.target, one.because));
+    assert!(kept_off.is_some_and(|(who, why)| who == "Bob" && why.contains("lost that role")));
 }
 
 /// Who a media server holding `members` says is in the household.

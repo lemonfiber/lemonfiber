@@ -53,6 +53,12 @@ pub(super) fn entries(text: &str) -> Vec<(String, serde_json::Value)> {
     read.collect()
 }
 
+/// The image the document `text` gives `service`, where it declares one.
+pub(crate) fn image(text: &str, service: &str) -> Option<String> {
+    let entry = services(text).get(service)?.get("image")?.clone();
+    entry.as_str().map(str::to_owned)
+}
+
 /// Every profile a service of the document `text` sits in.
 pub(crate) fn profiles(text: &str) -> std::collections::BTreeSet<String> {
     services(text)
@@ -99,12 +105,8 @@ pub(super) fn unanswered(text: &str, names: &[String]) -> String {
 /// tree beneath the project directory, by the service it is mounted into, as the engine
 /// is handed it.
 pub(crate) fn sources(text: &str) -> Vec<(String, String)> {
-    let document: serde_norway::Value = read(text);
-    document
-        .get("services")
-        .and_then(serde_norway::Value::as_mapping)
-        .into_iter()
-        .flatten()
+    services(text)
+        .iter()
         .flat_map(|(name, entry)| {
             let service = name.as_str().unwrap_or_default().to_owned();
             entry
@@ -133,12 +135,8 @@ pub(super) fn is_a_source(source: &str) -> bool {
 /// Each service of the document `text` in one of `profiles`, or in none, which every one of
 /// them starts.
 pub(crate) fn active(text: &str, profiles: &BTreeSet<String>) -> Vec<String> {
-    let document: serde_norway::Value = read(text);
-    document
-        .get("services")
-        .and_then(serde_norway::Value::as_mapping)
+    services(text)
         .into_iter()
-        .flatten()
         .filter(|(_, entry)| {
             let sits = entry.get("profiles").map(keys).unwrap_or_default();
             sits.is_empty() || sits.iter().any(|profile| profiles.contains(profile))
@@ -155,12 +153,8 @@ pub(crate) fn declared(text: &str) -> Vec<String> {
 /// Each service of the document `text` no start keeps a container of, since it runs only at
 /// the times its schedule names.
 pub(crate) fn unkept(text: &str) -> Vec<String> {
-    let document: serde_norway::Value = read(text);
-    document
-        .get("services")
-        .and_then(serde_norway::Value::as_mapping)
+    services(text)
         .into_iter()
-        .flatten()
         .filter(|(_, entry)| entry.get("scale").and_then(serde_norway::Value::as_u64) == Some(0))
         .filter_map(|(service, _)| service.as_str().map(str::to_owned))
         .collect()
