@@ -189,3 +189,25 @@ fn every_part_the_bundle_carries_starts_where_its_image_leads_nothing_elsewhere(
         .collect();
     assert!(refused.is_empty(), "{refused:?}");
 }
+
+#[test]
+fn no_manifest_the_bundle_carries_mounts_one_folder_beneath_another_it_writes_to() {
+    let mut read = 0;
+    for pinned in lemonfiber_bundled::PINNED {
+        let Ok(manifest) = lemonfiber_plugin::Manifest::from_toml(pinned.copy) else {
+            unreachable!("{} reads", pinned.first_party.plugin);
+        };
+        for service in &manifest.services {
+            let broken = service
+                .container(&manifest.plugin.id, &manifest.secrets)
+                .broken();
+            assert!(
+                broken.iter().all(|(_, what)| !what.contains("lies inside")),
+                "{}: {broken:?}",
+                service.id
+            );
+            read += 1;
+        }
+    }
+    assert!(read > 0);
+}
