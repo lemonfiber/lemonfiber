@@ -34,15 +34,11 @@ pub const FILE: &str = "bundle/bundle.toml";
 /// The directory each pinned plugin's copy is held in, from the same root.
 pub const COPIES: &str = "bundle/plugins";
 
-/// What a schema 1 copy's file name ends with, after the plugin's id.
-pub const EXTENSION: &str = ".toml";
-
-/// The manifest at the root of a schema 2 copy.
+/// The manifest at the root of a copy.
 pub const MANIFEST: &str = "plugin.toml";
 
-/// The schema versions this crate reads: a bundle of plugins alone, and one that also
-/// declares the stack's own tables and pins each plugin by its tree.
-pub const SCHEMAS: [u32; 2] = [1, 2];
+/// The schema version this crate reads.
+pub const SCHEMA: u32 = 2;
 
 /// What a pinned digest starts with.
 pub const DIGEST_PREFIX: &str = "sha256:";
@@ -53,28 +49,28 @@ pub const DIGEST_PREFIX: &str = "sha256:";
 pub struct Bundle {
     /// The schema version the file is written in.
     pub schema: u32,
-    /// Every profile of the stack it ships, at schema 2.
+    /// Every profile of the stack it ships.
     #[serde(default)]
     pub profile: Vec<Profile>,
-    /// Every form of the stack it ships, at schema 2.
+    /// Every form of the stack it ships.
     #[serde(default)]
     pub form: Vec<Form>,
-    /// The stack's choices of filler and its links by name, at schema 2.
+    /// The stack's choices of filler and its links by name.
     #[serde(default)]
     pub wiring: Vec<Wiring>,
-    /// Every service the catalogue no longer carries, at schema 2.
+    /// Every service the catalogue no longer carries.
     #[serde(default)]
     pub removed: Vec<Removed>,
     /// Every first-party plugin that is a part of the stack, ordered by id.
     #[serde(default)]
     pub plugin: Vec<Pin>,
-    /// Every first-party plugin the stack does not ship, ordered by id, at schema 2.
+    /// Every first-party plugin the stack does not ship, ordered by id.
     #[serde(default)]
     pub offered: Vec<Offered>,
-    /// The image a fenced service runs behind, at schema 2, where the bundle pins one.
+    /// The image a fenced service runs behind, where the bundle pins one.
     #[serde(default)]
     pub fence: Option<Image>,
-    /// The image a service declaring `egress` is carried out by, at schema 2, where the
+    /// The image a service declaring `egress` is carried out by, where the
     /// bundle pins one.
     #[serde(default)]
     pub egress: Option<Image>,
@@ -129,7 +125,7 @@ pub struct Pin {
     pub id: String,
     /// The plugin's repository, as an https URL.
     pub origin: String,
-    /// The version the release train tagged it at, without the `v`; absent at schema 2
+    /// The version the release train tagged it at, without the `v`; absent
     /// for a plugin pinned at a commit on its main branch.
     #[serde(default)]
     pub release: Option<String>,
@@ -137,18 +133,18 @@ pub struct Pin {
     pub revision: String,
     /// The digest of its manifest at that revision, written `sha256:<64 hex>`.
     pub manifest: String,
-    /// The digest of its tree at that revision, written `sha256:<64 hex>`, at schema 2.
+    /// The digest of its tree at that revision, written `sha256:<64 hex>`.
     #[serde(default)]
     pub tree: Option<String>,
     /// The capabilities it fills by default.
     pub fills: Vec<String>,
-    /// Whether it is assembled or installed, at schema 2.
+    /// Whether it is assembled or installed.
     #[serde(default)]
     pub stage: Option<Stage>,
-    /// The profile its services sit in, at schema 2.
+    /// The profile its services sit in.
     #[serde(default)]
     pub profile: Option<String>,
-    /// The day its upstream last released, `YYYY-MM-DD`, at schema 2.
+    /// The day its upstream last released, `YYYY-MM-DD`.
     #[serde(default)]
     pub last_release: Option<String>,
     /// The keys each of its services' images is signed with, none for an image whose
@@ -276,8 +272,7 @@ pub struct Held {
     pub pin: Pin,
     /// Its manifest's text, byte for byte.
     pub copy: String,
-    /// Every file of its tree beside the manifest, by its path from the copy's root;
-    /// empty at schema 1.
+    /// Every file of its tree beside the manifest, by its path from the copy's root.
     pub tree: BTreeMap<String, Vec<u8>>,
 }
 
@@ -340,7 +335,7 @@ pub fn read(root: &Path) -> Result<(Bundle, Vec<Held>), Refused> {
         return Err(Refused::Rules(unpinned));
     }
     let bundle: Bundle = toml::from_str(&text)?;
-    let copies = copies::read(&root.join(COPIES), bundle.schema)?;
+    let copies = copies::read(&root.join(COPIES))?;
     let mut broken = rules::broken(&bundle, &copies);
     if !broken.is_empty() {
         broken.sort();

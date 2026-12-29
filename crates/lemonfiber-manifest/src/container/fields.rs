@@ -90,13 +90,8 @@ macro_rules! container_fields {
             /// the stack, and each series it is expected to emit.
             #[serde(default)]
             pub metrics: ::std::option::Option<$crate::container::Metrics>,
-            /// Each kernel capability an earlier format granted it, read only to be refused
-            /// naming the shape that grants it.
-            #[serde(default, alias = "capabilities")]
-            #[schemars(skip)]
-            pub grants: ::std::vec::Vec<::std::string::String>,
-            /// Each service an earlier format started before it, read only to be refused
-            /// naming `network.via`.
+            /// Each service it asks to start after, as Compose spells it, read only to be
+            /// refused naming `network.via`.
             #[serde(default)]
             #[schemars(skip)]
             pub depends_on: ::std::vec::Vec<::std::string::String>,

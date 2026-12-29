@@ -596,7 +596,7 @@ const MORE_OF_THE_MACHINE: [(&str, &str, &str); 11] = [
         "cap_add",
     ),
     (
-        "a kernel capability, as the stack spells it",
+        "a kernel capability by another name",
         r#"grants = ["NET_ADMIN"]"#,
         "grants",
     ),

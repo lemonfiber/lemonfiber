@@ -1,4 +1,4 @@
-//! The stack a schema 2 bundle assembles: its own tables, and each assembled part's one
+//! The stack a bundle assembles: its own tables, and each assembled part's one
 //! service written as a stack service.
 
 use toml::{Table, Value};

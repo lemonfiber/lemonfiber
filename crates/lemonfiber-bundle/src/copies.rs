@@ -6,7 +6,7 @@ use std::fs::{File, FileType};
 use std::io::{Error, ErrorKind, Read as _};
 use std::path::Path;
 
-use crate::{Refused, EXTENSION, MANIFEST};
+use crate::{Refused, MANIFEST};
 
 /// How many bytes of a file are hashed at a time.
 const PIECE: u64 = 64 * 1024;
@@ -31,9 +31,8 @@ pub(crate) struct Copy {
 /// Every copy in `directory`, by the plugin id its name gives; a missing directory holds
 /// none.
 ///
-/// At schema 1 a copy is `<id>.toml`; otherwise it is the directory `<id>/`. An entry of
-/// the other kind is kept under its whole name, which no pin names.
-pub(crate) fn read(directory: &Path, schema: u32) -> Result<BTreeMap<String, Copy>, Refused> {
+/// A copy is the directory `<id>/`. Any other entry is kept as a copy holding nothing.
+pub(crate) fn read(directory: &Path) -> Result<BTreeMap<String, Copy>, Refused> {
     let entries = match listed(directory) {
         Ok(entries) => entries,
         Err(missing) if missing.kind() == ErrorKind::NotFound => return Ok(BTreeMap::new()),
@@ -51,18 +50,7 @@ pub(crate) fn read(directory: &Path, schema: u32) -> Result<BTreeMap<String, Cop
                 links: vec![String::new()],
                 ..Copy::default()
             }
-        } else if schema == 1 && kind.is_file() && name.ends_with(EXTENSION) {
-            let id = name.trim_end_matches(EXTENSION).to_owned();
-            copies.insert(
-                id,
-                Copy {
-                    name,
-                    manifest: Some(text(&path)?),
-                    ..Copy::default()
-                },
-            );
-            continue;
-        } else if schema != 1 && kind.is_dir() {
+        } else if kind.is_dir() {
             walked(&path)?
         } else {
             Copy::default()

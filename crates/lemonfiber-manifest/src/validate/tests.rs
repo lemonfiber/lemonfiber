@@ -208,29 +208,6 @@ fn added(line: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_grant_is_refused_naming_the_shape_that_grants_it() {
-    for spelling in ["grants", "capabilities"] {
-        let said = added(&format!(r#"{spelling} = ["NET_ADMIN"]"#));
-        assert!(
-            said.iter()
-                .any(|m| m
-                    .contains(r#"grants: NET_ADMIN is refused; shape = "egress-guard" grants it"#)),
-            "{spelling}: {said:?}"
-        );
-    }
-}
-
-#[test]
-fn a_grant_no_shape_gives_is_refused_saying_so() {
-    let said = added(r#"grants = ["SYS_ADMIN"]"#);
-    assert!(
-        said.iter()
-            .any(|m| m.contains("grants: SYS_ADMIN is refused, and no shape grants it")),
-        "{said:?}"
-    );
-}
-
-#[test]
 fn an_ordering_edge_is_refused_naming_network_via() {
     let said = added(r#"depends_on = ["gluetun"]"#);
     assert!(

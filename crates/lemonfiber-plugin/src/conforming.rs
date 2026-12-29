@@ -139,13 +139,12 @@ fn table_against(
     let closed = schema.get("additionalProperties") == Some(&Json::Bool(false));
     if closed {
         let takes = listed(properties.keys().cloned());
-        let retired = |key: &str| {
-            lemonfiber_manifest::container::RETIRED.contains(&key)
-                && root.pointer(SERVICE) == Some(schema)
+        let refused = |key: &str| {
+            key == lemonfiber_manifest::container::ORDERED && root.pointer(SERVICE) == Some(schema)
         };
         for key in table
             .keys()
-            .filter(|key| !properties.contains_key(*key) && !retired(key))
+            .filter(|key| !properties.contains_key(*key) && !refused(key))
         {
             found.push(Violation {
                 location: under(at, key),

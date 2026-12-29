@@ -374,7 +374,6 @@ impl Service {
             health: self.health.as_ref().map(Health::checking),
             schedule: self.schedule.as_ref(),
             metrics: self.metrics.as_ref(),
-            grants: &self.grants,
             depends_on: &self.depends_on,
         }
     }

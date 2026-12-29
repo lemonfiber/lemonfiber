@@ -15,9 +15,11 @@ fn catalogue(name: &str, bundle: &str, copies: &[(&str, &str)]) -> PathBuf {
     let written = std::fs::create_dir_all(root.join(COPIES))
         .and_then(|()| std::fs::write(root.join(FILE), bundle))
         .and_then(|()| {
-            copies
-                .iter()
-                .try_for_each(|(file, text)| std::fs::write(root.join(COPIES).join(file), text))
+            copies.iter().try_for_each(|(file, text)| {
+                let at = root.join(COPIES).join(file);
+                std::fs::create_dir_all(at.parent().unwrap_or(&root))
+                    .and_then(|()| std::fs::write(&at, text))
+            })
         });
     assert!(written.is_ok(), "{written:?}");
     root
@@ -48,7 +50,7 @@ fn pinning(manifest: &str, fields: &[(&str, &str)]) -> String {
     for (key, value) in &pin {
         let _ = writeln!(body, "{key} = {value}");
     }
-    format!("schema = 1\n\n[[plugin]]\n{body}")
+    format!("schema = 2\n\n[[plugin]]\n{body}")
 }
 
 /// What the catalogue at `root` holds, without the bundle's own tables.
@@ -73,35 +75,19 @@ fn names(broken: &[String], parts: &[&str]) -> bool {
 
 #[test]
 fn an_empty_bundle_pins_nothing() {
-    let read = read(&catalogue("empty", "schema = 1\nplugin = []\n", &[]));
+    let read = read(&catalogue("empty", "schema = 2\nplugin = []\n", &[]));
     assert!(matches!(read.as_deref(), Ok([])), "{read:?}");
 }
 
-#[test]
-fn a_pinned_copy_is_read_with_its_digest() {
-    let read = read(&catalogue(
-        "pinned",
-        &pinning(&hex(COPY.as_bytes()), &[]),
-        &[("jellyfin.toml", COPY)],
-    ));
-    let held = read.unwrap_or_default();
-    assert_eq!(held.len(), 1, "{held:?}");
-    for one in &held {
-        assert_eq!(one.pin.id, "jellyfin");
-        assert_eq!(one.copy, COPY);
-        assert_eq!(one.digest(), hex(COPY.as_bytes()));
-        assert_eq!(one.pin.fills, ["media.serve@1", "identity.source@1"]);
-    }
-}
 #[test]
 fn a_copy_that_is_not_the_pinned_manifest_is_refused() {
     let said = broken(
         "tampered",
         &pinning(&hex(COPY.as_bytes()), &[]),
-        &[("jellyfin.toml", &format!("{COPY}# changed\n"))],
+        &[("jellyfin/plugin.toml", &format!("{COPY}# changed\n"))],
     );
     assert!(
-        names(&said, &["jellyfin.toml", "does not match"]),
+        names(&said, &["jellyfin/plugin.toml", "does not match"]),
         "{said:?}"
     );
 }
@@ -116,13 +102,10 @@ fn a_pin_without_its_copy_is_refused() {
 fn a_copy_nothing_pins_is_refused() {
     let said = broken(
         "stray",
-        "schema = 1\nplugin = []\n",
-        &[("sonarr.toml", COPY), (".gitkeep", "")],
+        "schema = 2\nplugin = []\n",
+        &[("sonarr/plugin.toml", COPY), (".gitkeep", "")],
     );
-    assert_eq!(
-        said,
-        ["sonarr.toml is a copy the bundle pins no plugin for"]
-    );
+    assert_eq!(said, ["sonarr is a copy the bundle pins no plugin for"]);
 }
 
 #[test]
@@ -131,7 +114,7 @@ fn a_copy_of_another_plugins_manifest_is_refused() {
     let said = broken(
         "other",
         &pinning(&hex(other.as_bytes()), &[]),
-        &[("jellyfin.toml", &other)],
+        &[("jellyfin/plugin.toml", &other)],
     );
     assert!(
         names(&said, &["is not the manifest of plugin jellyfin"]),
@@ -177,7 +160,7 @@ fn a_release_is_three_numbers_without_leading_zeros() {
                 &hex(COPY.as_bytes()),
                 &[("release", &format!("\"{release}\""))],
             ),
-            &[("jellyfin.toml", COPY)],
+            &[("jellyfin/plugin.toml", COPY)],
         );
         assert!(
             names(&said, &[".release", "is not a version"]),
@@ -193,7 +176,7 @@ fn plugins_out_of_order_or_named_twice_are_refused() {
     let said = broken(
         "twice",
         &format!("{one}\n[[plugin]]{pin}"),
-        &[("jellyfin.toml", COPY)],
+        &[("jellyfin/plugin.toml", COPY)],
     );
     assert!(
         names(&said, &["plugin jellyfin comes after jellyfin"]),
@@ -203,15 +186,22 @@ fn plugins_out_of_order_or_named_twice_are_refused() {
 
 #[test]
 fn another_schema_is_refused() {
-    let said = broken("schema", "schema = 3\nplugin = []\n", &[]);
-    assert_eq!(said, ["schema 3 is not 1 or 2, the ones this build reads"]);
+    for schema in [1, 3] {
+        let said = broken("schema", &format!("schema = {schema}\nplugin = []\n"), &[]);
+        assert_eq!(
+            said,
+            [format!(
+                "schema {schema} is not 2, the one this build reads"
+            )]
+        );
+    }
 }
 
 #[test]
 fn an_unknown_field_is_a_syntax_refusal() {
     let read = read(&catalogue(
         "unknown",
-        "schema = 1\nplugin = []\nextra = 1\n",
+        "schema = 2\nplugin = []\nextra = 1\n",
         &[],
     ));
     assert!(matches!(read, Err(Refused::Syntax(_))), "{read:?}");
@@ -230,7 +220,7 @@ fn a_missing_bundle_is_unread() {
 
 #[test]
 fn a_catalogue_without_a_copies_directory_holds_none() {
-    let root = catalogue("bare", "schema = 1\nplugin = []\n", &[]);
+    let root = catalogue("bare", "schema = 2\nplugin = []\n", &[]);
     let removed = std::fs::remove_dir_all(root.join(COPIES));
     assert!(removed.is_ok(), "{removed:?}");
     let read = read(&root);
@@ -239,7 +229,7 @@ fn a_catalogue_without_a_copies_directory_holds_none() {
 
 #[test]
 fn a_copies_path_that_is_not_a_directory_is_unread() {
-    let root = catalogue("listless", "schema = 1\nplugin = []\n", &[]);
+    let root = catalogue("listless", "schema = 2\nplugin = []\n", &[]);
     let replaced = std::fs::remove_dir_all(root.join(COPIES))
         .and_then(|()| std::fs::write(root.join(COPIES), ""));
     assert!(replaced.is_ok(), "{replaced:?}");
@@ -251,32 +241,19 @@ fn a_copies_path_that_is_not_a_directory_is_unread() {
 }
 
 #[test]
-fn a_copy_that_is_not_a_file_is_refused() {
-    let root = catalogue("unreadable", &pinning(&hex(COPY.as_bytes()), &[]), &[]);
-    let made = std::fs::create_dir(root.join(COPIES).join("jellyfin.toml"));
-    assert!(made.is_ok(), "{made:?}");
-    let said = match read(&root) {
-        Err(Refused::Rules(said)) => said,
-        other => vec![format!("{other:?}")],
-    };
+fn a_file_where_a_copy_belongs_holds_no_manifest() {
+    let said = broken(
+        "unfoldered",
+        &pinning(&hex(COPY.as_bytes()), &[]),
+        &[("jellyfin", COPY)],
+    );
     assert!(
-        names(&said, &["plugin jellyfin has no copy at jellyfin.toml"]),
+        names(&said, &["plugin jellyfin has no jellyfin/plugin.toml"]),
         "{said:?}"
     );
 }
 
 mod second;
-
-/// A schema 1 bundle has no fence to pin.
-#[test]
-fn a_fence_at_schema_1_is_refused() {
-    let bundle = format!(
-        "schema = 1\nplugin = []\n\n[fence]\nimage = \"ghcr.io/lemonfiber/fence\"\ntag = \"0.18.0\"\ndigest = \"sha256:{}\"\n",
-        "a".repeat(64)
-    );
-    let broken = broken("fence-first", &bundle, &[]);
-    assert!(names(&broken, &["[fence]", "schema 1"]), "{broken:?}");
-}
 
 /// A copy declaring the jellyfin service and its adapter.
 const SERVED: &str = "[plugin]\nid = \"jellyfin\"\n\n[[service]]\nid = \"jellyfin\"\n\n[[service]]\nid = \"jellyfin-adapter\"\n";
@@ -290,33 +267,11 @@ fn keyed(keys: &str) -> String {
 const ADAPTER_IDENTITY: &str = "[[plugin.key]]\nservice = \"jellyfin-adapter\"\nissuer = \"https://token.actions.githubusercontent.com\"\nsubject = \"https://github.com/lemonfiber/spec/.github/workflows/adapter-release.yml@0123456789abcdef0123456789abcdef01234567\"\nrepository = \"https://github.com/lemonfiber/plugin-jellyfin\"\n";
 
 #[test]
-fn a_pin_names_keys_for_its_services_images() {
-    let read = read(&catalogue(
-        "keyed",
-        &keyed(ADAPTER_IDENTITY),
-        &[("jellyfin.toml", SERVED)],
-    ));
-    let keys: Vec<(String, Option<String>)> = read
-        .unwrap_or_default()
-        .into_iter()
-        .flat_map(|held| held.pin.key)
-        .map(|key| (key.service, key.issuer))
-        .collect();
-    assert_eq!(
-        keys,
-        [(
-            "jellyfin-adapter".to_owned(),
-            Some("https://token.actions.githubusercontent.com".to_owned())
-        )]
-    );
-}
-
-#[test]
 fn a_key_for_a_service_the_copy_does_not_declare_is_refused() {
     let said = broken(
         "keyed-elsewhere",
         &keyed(&ADAPTER_IDENTITY.replace("jellyfin-adapter", "emby")),
-        &[("jellyfin.toml", SERVED)],
+        &[("jellyfin/plugin.toml", SERVED)],
     );
     assert!(
         names(&said, &["names a key for service emby", "does not declare"]),
@@ -350,7 +305,7 @@ fn a_key_that_is_neither_shape_or_names_no_service_is_refused() {
         let said = broken(
             &format!("keyed-{at}"),
             &keyed(key),
-            &[("jellyfin.toml", SERVED)],
+            &[("jellyfin/plugin.toml", SERVED)],
         );
         assert!(names(&said, &["plugin jellyfin.key 1"]), "{key}: {said:?}");
     }

@@ -1,4 +1,4 @@
-//! What a schema 2 bundle and its copies keep: each part's tree and declaration, and
+//! What a bundle and its copies keep: each part's tree and declaration, and
 //! the stack's own tables naming only what the pinned parts declare.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -52,7 +52,7 @@ pub(crate) struct Part {
     tables: Vec<&'static str>,
 }
 
-/// Every rule a schema 2 `bundle` and its `copies` break, added to `broken`.
+/// Every rule `bundle` and its `copies` break, added to `broken`.
 pub(crate) fn broken(bundle: &Bundle, copies: &BTreeMap<String, Copy>, broken: &mut Vec<String>) {
     let pins = bundle.pins();
     let mut parts = BTreeMap::new();
@@ -168,7 +168,7 @@ fn copied(pin: &Pin, copy: Option<&Copy>, broken: &mut Vec<String>) -> Option<Pa
 }
 
 /// Every rule a part breaks against its pin's stage, profile and forms, and the fields
-/// schema 2 requires of a pin.
+/// a pin requires.
 fn staged(pin: &Pin, part: &Part, bundle: &Bundle, broken: &mut Vec<String>) {
     let id = &pin.id;
     for (field, given) in [
@@ -179,7 +179,7 @@ fn staged(pin: &Pin, part: &Part, bundle: &Bundle, broken: &mut Vec<String>) {
     ] {
         if !given {
             broken.push(format!(
-                "plugin {id}.{field} is missing, which schema 2 requires"
+                "plugin {id}.{field} is missing, which a pin requires"
             ));
         }
     }

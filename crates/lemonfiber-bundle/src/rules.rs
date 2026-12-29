@@ -3,9 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::copies::Copy;
-use crate::{
-    hex, parts, Bundle, Image, Pin, DIGEST_PREFIX, EGRESS_IMAGE, EXTENSION, FENCE_IMAGE, SCHEMAS,
-};
+use crate::{hex, parts, Bundle, Image, Pin, DIGEST_PREFIX, EGRESS_IMAGE, FENCE_IMAGE, SCHEMA};
 
 /// What an https origin starts with.
 const SECURE: &str = "https://";
@@ -31,7 +29,7 @@ const PARTS: &str = "plugin";
 /// The table each offered plugin's pin is written in.
 const OFFERED_TABLE: &str = "offered";
 
-/// The fields every `[[plugin]]` names, whatever the schema.
+/// The fields every `[[plugin]]` names.
 const PINNED: [&str; 5] = ["id", "origin", "revision", "manifest", "fills"];
 
 /// The fields every `[[offered]]` names.
@@ -105,10 +103,9 @@ fn entries<'a>(
 /// Every rule `bundle` and the `copies` beside it break.
 pub(crate) fn broken(bundle: &Bundle, copies: &BTreeMap<String, Copy>) -> Vec<String> {
     let mut broken = Vec::new();
-    if !SCHEMAS.contains(&bundle.schema) {
-        let [one, two] = SCHEMAS;
+    if bundle.schema != SCHEMA {
         broken.push(format!(
-            "schema {} is not {one} or {two}, the ones this build reads",
+            "schema {} is not {SCHEMA}, the one this build reads",
             bundle.schema
         ));
         return broken;
@@ -150,24 +147,17 @@ pub(crate) fn broken(bundle: &Bundle, copies: &BTreeMap<String, Copy>) -> Vec<St
         ("egress", &bundle.egress, EGRESS_IMAGE),
     ] {
         if let Some(pinned) = pinned {
-            held(table, pinned, published, bundle.schema, &mut broken);
+            held(table, pinned, published, &mut broken);
         }
     }
-    if bundle.schema == 1 {
-        first(bundle, copies, &mut broken);
-    } else {
-        parts::broken(bundle, copies, &mut broken);
-    }
+    parts::broken(bundle, copies, &mut broken);
     broken
 }
 
-/// What the pin of an image no plugin declares, `[table]`, breaks: being at schema 1, an
+/// What the pin of an image no plugin declares, `[table]`, breaks: an
 /// image published anywhere but `published`, a tag that is neither a release nor a commit
 /// image, or a digest that is not one.
-fn held(table: &str, pinned: &Image, published: &str, schema: u32, broken: &mut Vec<String>) {
-    if schema == 1 {
-        broken.push(format!("[{table}] is declared at schema 1, which has none"));
-    }
+fn held(table: &str, pinned: &Image, published: &str, broken: &mut Vec<String>) {
     if pinned.image != published {
         broken.push(format!(
             "{table}.image is {}, and the {table} is published as {published}",
@@ -187,49 +177,7 @@ fn held(table: &str, pinned: &Image, published: &str, schema: u32, broken: &mut 
     }
 }
 
-/// What a schema 1 bundle breaks: a stack table, or a field only schema 2 has, or a
-/// copy that is not its pinned manifest.
-fn first(bundle: &Bundle, copies: &BTreeMap<String, Copy>, broken: &mut Vec<String>) {
-    for (table, declared) in [
-        ("profile", bundle.profile.len()),
-        ("form", bundle.form.len()),
-        ("wiring", bundle.wiring.len()),
-        ("removed", bundle.removed.len()),
-        (OFFERED_TABLE, bundle.offered.len()),
-    ] {
-        if declared > 0 {
-            broken.push(format!(
-                "[[{table}]] is declared at schema 1, which has none"
-            ));
-        }
-    }
-    for pin in &bundle.plugin {
-        let id = &pin.id;
-        if pin.release.is_none() {
-            broken.push(format!(
-                "plugin {id}.release is missing, which schema 1 requires"
-            ));
-        }
-        for (field, given) in [
-            ("tree", pin.tree.is_some()),
-            ("stage", pin.stage.is_some()),
-            ("profile", pin.profile.is_some()),
-            ("last_release", pin.last_release.is_some()),
-        ] {
-            if given {
-                broken.push(format!(
-                    "plugin {id}.{field} is declared at schema 1, which has none"
-                ));
-            }
-        }
-        match copies.get(id).and_then(|copy| copy.manifest.as_deref()) {
-            None => broken.push(format!("plugin {id} has no copy at {id}{EXTENSION}")),
-            Some(manifest) => manifested(pin, manifest, &format!("{id}{EXTENSION}"), broken),
-        }
-    }
-}
-
-/// Every rule `pin`'s own fields break, whatever the schema.
+/// Every rule `pin`'s own fields break.
 fn pinned(pin: &Pin, broken: &mut Vec<String>) {
     let id = &pin.id;
     if !is_id(id) {

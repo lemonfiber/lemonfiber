@@ -56,7 +56,6 @@ pub(super) fn plain(env: &BTreeMap<String, Value>) -> Container<'_> {
         health: None,
         schedule: None,
         metrics: None,
-        grants: &[],
         depends_on: &[],
     }
 }

@@ -118,9 +118,9 @@ pub const MEDIA: [&str; 7] = [
 /// The capabilities a service may run inside the network of.
 pub const VIA: [&str; 1] = [EGRESS_GUARD];
 
-/// The fields the service model retired, each still read so it is refused naming what
-/// replaces it.
-pub const RETIRED: [&str; 3] = ["grants", "capabilities", "depends_on"];
+/// The field of Compose's a service takes no part in, read so it is refused naming what
+/// takes its place.
+pub const ORDERED: &str = "depends_on";
 
 /// What separates a setting's or a secret's namespace from its name.
 pub const NAMESPACED: char = ':';
@@ -304,9 +304,7 @@ pub struct Container<'a> {
     pub schedule: Option<&'a crate::schedule::Schedule>,
     /// The exporter it is scraped through, where it declares one.
     pub metrics: Option<&'a Metrics>,
-    /// Each kernel capability an earlier format granted it.
-    pub grants: &'a [String],
-    /// Each service an earlier format started before it.
+    /// Each service it asks to start after.
     pub depends_on: &'a [String],
 }
 
@@ -334,7 +332,7 @@ impl Container<'_> {
         self.held(&mut found);
         self.routed(&mut found);
         self.egressed(&mut found);
-        self.retired(&mut found);
+        self.ordered(&mut found);
         self.started(&mut found);
         self.checked(&mut found);
         self.timed(&mut found);
@@ -345,24 +343,11 @@ impl Container<'_> {
         found
     }
 
-    /// Each field the service model retired, refused naming what replaces it.
-    fn retired(&self, found: &mut Vec<(String, String)>) {
-        for granted in self.grants {
-            let refusal = match Shape::ALL
-                .into_iter()
-                .find(|shape| shape.grants().contains(&granted.as_str()))
-            {
-                Some(shape) => format!(
-                    "{granted} is refused; shape = \"{}\" grants it",
-                    shape.name()
-                ),
-                None => format!("{granted} is refused, and no shape grants it"),
-            };
-            found.push((self.at("grants"), refusal));
-        }
+    /// Each service it asks to start after, refused naming what takes the field's place.
+    fn ordered(&self, found: &mut Vec<(String, String)>) {
         for on in self.depends_on {
             found.push((
-                self.at("depends_on"),
+                self.at(ORDERED),
                 format!("{on} is refused; network = {{ via = \"<capability>\" }} replaces it"),
             ));
         }

@@ -27,7 +27,6 @@ tag = "5.0.3"
 port = 8081
 bind = "loopback"
 health = { kind = "http", path = "/api/v2/app/version", timeout_s = 60 }
-grants = ["NET_ADMIN"]
 criticality = "core"
 license = "GPL-2.0-only"
 upstream = "https://github.com/qbittorrent/qBittorrent"
@@ -134,30 +133,6 @@ fn reads_the_enumerated_fields_of_a_service() {
             Some(8081),
             vec!["gluetun".to_owned()]
         ))
-    );
-}
-
-/// A stack description written before the rename is still read.
-///
-/// The field was called `capabilities` and the word is now needed for something
-/// else. An operator's own stack description is theirs, so the old spelling is
-/// accepted rather than refused — and because the manifest refuses unknown fields,
-/// dropping the alias would turn every stack written until now into a parse failure
-/// rather than a warning.
-#[test]
-fn a_stack_written_before_the_rename_still_reads_its_kernel_grants() {
-    let older = MINIMAL.replace("grants = ", "capabilities = ");
-    let granted = service(&older).map(|service| service.grants);
-    let current = service(MINIMAL).map(|service| service.grants);
-
-    assert_eq!(
-        granted,
-        Some(vec!["NET_ADMIN".to_owned()]),
-        "the old spelling reads as what it always meant"
-    );
-    assert_eq!(
-        granted, current,
-        "and reads as the same thing the new one does"
     );
 }
 

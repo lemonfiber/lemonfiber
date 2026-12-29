@@ -132,7 +132,7 @@ fn catalogue(
     root
 }
 
-/// The schema 2 bundle of the one part, with `manifest`, `files`, `fields` and `tables`.
+/// The bundle of the one part, with `manifest`, `files`, `fields` and `tables`.
 fn bundle(
     manifest: &str,
     files: &BTreeMap<String, Vec<u8>>,
@@ -240,6 +240,39 @@ fn an_assembled_part_is_read_with_its_tree_and_the_stack_s_tables() {
     assert_eq!(one.map(|one| one.tree.clone()), Some(files()));
     assert_eq!(one.and_then(|one| one.pin.stage), Some(Stage::Assembled));
     assert_eq!(one.and_then(|one| one.pin.release.clone()), None);
+    assert_eq!(one.map(crate::Held::digest), Some(hex(PART.as_bytes())));
+    assert_eq!(
+        one.map(|one| one.pin.fills.clone()),
+        Some(vec!["download.usenet".to_owned()])
+    );
+}
+
+/// A keyless identity named for the part's image.
+const IDENTITY: &str = "[[plugin.key]]
+service = \"sabnzbd\"
+issuer = \"https://token.actions.githubusercontent.com\"
+subject = \"https://github.com/lemonfiber/spec/.github/workflows/image-release.yml@0123456789abcdef0123456789abcdef01234567\"
+repository = \"https://github.com/lemonfiber/plugin-sabnzbd\"
+";
+
+#[test]
+fn a_pin_names_keys_for_its_services_images() {
+    let keyed = format!("{}\n{IDENTITY}", bundle(PART, &files(), &[], TABLES));
+    let read = read(&catalogue("keyed", &keyed, "sabnzbd", PART, &files()));
+    let keys: Vec<(String, Option<String>)> = read
+        .map(|(_, held)| held)
+        .unwrap_or_default()
+        .into_iter()
+        .flat_map(|held| held.pin.key)
+        .map(|key| (key.service, key.issuer))
+        .collect();
+    assert_eq!(
+        keys,
+        [(
+            "sabnzbd".to_owned(),
+            Some("https://token.actions.githubusercontent.com".to_owned())
+        )]
+    );
 }
 
 #[test]
@@ -439,7 +472,7 @@ fn a_first_party_service_reaching_nothing_says_so_with_an_empty_reaches() {
 }
 
 #[test]
-fn schema_2_requires_the_tree_stage_profile_and_last_release() {
+fn a_pin_names_its_tree_stage_profile_and_last_release() {
     let fields = ["tree", "stage", "profile", "last_release"];
     let pinned = bundle(PART, &files(), &[], TABLES)
         .lines()
@@ -554,19 +587,6 @@ fn the_stack_s_tables_name_what_is_declared() {
         &["form tv names profile subs"],
         &["removed sabnzbd is a pinned plugin"],
         &["replaced by nzbget, which is not a pinned plugin"],
-    ] {
-        assert!(names(&said, words), "{words:?} in {said:?}");
-    }
-}
-
-#[test]
-fn schema_1_declares_no_stack_table_and_no_schema_2_field() {
-    let first = format!("schema = 1\n\n{TABLES}\n{}", pin(PART, &files(), &[]));
-    let said = refused(&catalogue("first", &first, "sabnzbd", PART, &files()));
-    for words in [
-        &["[[profile]] is declared at schema 1"][..],
-        &["plugin sabnzbd.release is missing"],
-        &["plugin sabnzbd.tree is declared at schema 1"],
     ] {
         assert!(names(&said, words), "{words:?} in {said:?}");
     }
