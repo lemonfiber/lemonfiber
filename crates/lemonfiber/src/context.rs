@@ -27,6 +27,7 @@ use lemonfiber_core::stack::Source;
 use lemonfiber_core::PRODUCT;
 
 use lemonfiber::carried::STACK;
+use lemonfiber::cli::Cli;
 
 /// Everything a command needs that the command itself does not carry.
 pub(crate) async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bool) -> Ctx {
@@ -243,19 +244,20 @@ impl Roots {
     /// These directories as the flags that name them, each path as a shell hands it back in
     /// one piece, with a space after each; nothing where none was given.
     fn flags(&self) -> String {
-        [
+        let named = [
             ("--config-dir", &self.config),
             ("--data-dir", &self.data),
             ("--stack-dir", &self.stack),
-        ]
-        .into_iter()
-        .filter_map(|(flag, given)| Some((flag, given.as_deref()?)))
-        .map(|(flag, path)| {
-            let path: PathBuf = path.components().collect();
-            let path = crate::render::typed(&path.to_string_lossy());
-            format!("{flag} {path} ")
-        })
-        .collect()
+        ];
+        let mut flags = String::new();
+        for (flag, given) in named {
+            if let Some(given) = given {
+                let path: PathBuf = given.components().collect();
+                let path = crate::render::typed(&path.to_string_lossy());
+                flags.extend([flag, " ", &path, " "]);
+            }
+        }
+        flags
     }
 }
 
@@ -274,11 +276,11 @@ static ROOTS: std::sync::OnceLock<Roots> = std::sync::OnceLock::new();
 /// A second call is ignored rather than obeyed, which is what the answer being a
 /// property of the run means: the flags are read once, before anything has asked
 /// where anything is.
-pub(crate) fn settle_roots(config: Option<PathBuf>, data: Option<PathBuf>, stack: Option<PathBuf>) {
+pub(crate) fn settle_roots(cli: &mut Cli) {
     let _ = ROOTS.set(Roots {
-        config,
-        data,
-        stack,
+        config: cli.config_dir.take(),
+        data: cli.data_dir.take(),
+        stack: cli.stack_dir.clone(),
     });
 }
 
