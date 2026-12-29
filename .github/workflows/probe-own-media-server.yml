@@ -1,0 +1,21 @@
+name: probe-own-media-server
+# What connecting to a media server lemonfiber does not run needs of it, and what is left there afterwards.
+on:
+  push:
+    branches: [probe/own-media-server]
+permissions:
+  contents: read
+jobs:
+  own:
+    name: own media server ${{ matrix.tag }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ["10.11.11", "12.4"]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 probe/own_media_server.py ${{ matrix.tag }}
