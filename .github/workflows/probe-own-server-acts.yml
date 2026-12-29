@@ -29,7 +29,10 @@ jobs:
           cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
       - name: Every test
         if: "!cancelled()"
-        run: cargo test --workspace --locked --no-fail-fast
+        run: |
+          cargo test --workspace --exclude lemonfiber-api --exclude lemonfiber --locked --no-fail-fast || first=$?
+          cargo test -p lemonfiber-api -p lemonfiber --locked --no-fail-fast
+          exit "${first:-0}"
       - name: The reference and the contract are as generated
         if: "!cancelled()"
         run: |
@@ -61,7 +64,8 @@ jobs:
             case "$said" in *"could not compile"*) echo "::error::it did not compile"; return 1 ;; esac
           }
           for name in no_credential_of_lemonfibers_own_server_reaches_the_other_one a_seed_before_it_was_let_in_signs_in_nowhere; do
-            said=$(cargo test --locked -p lemonfiber-core --lib -- "$name" 2>&1)
+            said=$(cargo test --locked -p lemonfiber-core --lib -- "$name" 2>&1) || true
+            printf '%s\n' "$said" | tail -40
             case "$said" in *"$name ... ok"*) echo "HELD $name" ;; *) echo "::error::$name is not green to begin with"; exit 1 ;; esac
           done
           cp $core/connecting/run.rs "$RUNNER_TEMP/run.rs"

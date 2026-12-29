@@ -275,7 +275,7 @@ pub struct Arguments {
     pub names: Vec<String>,
     /// Whether the connection to a media server the operator runs ends though that server does
     /// not answer or something lemonfiber made is there still.
-    pub forget: bool,
+    pub forget: Option<bool>,
     /// The address of a media server the operator runs themselves.
     pub address: Option<String>,
     /// The address the household opens that server at, where it is another.

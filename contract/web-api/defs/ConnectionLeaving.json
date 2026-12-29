@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What leaving the server takes out of it, or took.",
+  "type": "object",
+  "properties": {
+    "account": {
+      "description": "The account lemonfiber has there, which goes last; none where it was never let in.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "forgets": {
+      "description": "Whether the server is left with all of it, since it does not answer.",
+      "type": "boolean"
+    },
+    "keys": {
+      "description": "The name of each key lemonfiber made there.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "left": {
+      "description": "What is there still, and why.",
+      "type": "array",
+      "items": {
+        "$ref": "ConnectionLeft.json"
+      }
+    },
+    "people": {
+      "description": "Each person lemonfiber made an account for there.",
+      "type": "array",
+      "items": {
+        "$ref": "ConnectionPerson.json"
+      }
+    }
+  },
+  "required": [
+    "keys",
+    "people",
+    "forgets",
+    "left"
+  ]
+}

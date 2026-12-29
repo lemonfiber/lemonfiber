@@ -84,6 +84,12 @@
       ],
       "required": false
     },
+    "own": {
+      "type": [
+        "anyOf(null,ref:ServiceOwn)"
+      ],
+      "required": false
+    },
     "pictures": {
       "type": [
         "null|string"

@@ -242,7 +242,7 @@ async fn taken(
         by: caller.clone(),
     };
     let Some(key) = key else {
-        return carrying.out(&serving).await.reply();
+        return Box::pin(carrying.out(&serving)).await.reply();
     };
     let at = (serving.own.clock.now(), serving.ctx.settings.resending());
     let slot = match serving.answered.claim(&caller, key, asked, at).await {
@@ -251,7 +251,7 @@ async fn taken(
         // which is the moment it sends the same action again.
         Claim::First(slot) => {
             let answered = Arc::clone(&serving.answered);
-            let work = tokio::spawn(async move { carrying.out(&serving).await });
+            let work = tokio::spawn(async move { Box::pin(carrying.out(&serving)).await });
             let filling = Arc::clone(&slot);
             tokio::spawn(async move { answered.settle(&filling, work).await });
             slot

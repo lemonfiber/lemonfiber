@@ -73,7 +73,7 @@ fn owning(action: &str, given: Arguments) -> Result<Command, Refused> {
         }),
         _ => Owning::Disconnect(Leaving {
             remove: given.names,
-            forget: given.forget,
+            forget: given.forget.unwrap_or(false),
             agreement: filled(given.offer),
         }),
     };

@@ -653,6 +653,14 @@
     "file": false
   },
   {
+    "path": "/api/media-server",
+    "parameters": [],
+    "kinds": [
+      "connection"
+    ],
+    "file": false
+  },
+  {
     "path": "/api/settings",
     "parameters": [],
     "kinds": [

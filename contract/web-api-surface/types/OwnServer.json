@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "address": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "answers": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

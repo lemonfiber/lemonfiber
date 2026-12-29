@@ -1,0 +1,14 @@
+{
+  "fields": {},
+  "variants": [
+    "\"connected\"",
+    "\"lapsed\"",
+    "\"leaving\"",
+    "\"moving\"",
+    "\"no-administrator\"",
+    "\"none\"",
+    "\"not-theirs\"",
+    "\"offered\"",
+    "\"waiting\""
+  ]
+}

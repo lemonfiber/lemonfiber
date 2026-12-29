@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "address": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "certificate": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "household": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "on_this_machine": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "version": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

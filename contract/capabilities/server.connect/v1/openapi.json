@@ -93,6 +93,9 @@
     "/lemonfiber/server.connect/v1/ask_in": {
       "$ref": "operations/ask_in.json"
     },
+    "/lemonfiber/server.connect/v1/guessing": {
+      "$ref": "operations/guessing.json"
+    },
     "/lemonfiber/server.connect/v1/leave": {
       "$ref": "operations/leave.json"
     },

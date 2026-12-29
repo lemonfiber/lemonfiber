@@ -115,6 +115,7 @@ pub(crate) fn unit<'a>(
         dns_search: &[],
         hostname: fields.container_hostname.as_deref(),
         granted: &[],
+        kernel: &[],
         reaches_host: reaches_host(installed, placed),
         schedule: fields.schedule.as_ref(),
         carried: None,

@@ -3,15 +3,19 @@
   "files": [
     {
       "path": "server.connect/v1/openapi.json",
-      "sha256": "261f93aff614671689c90a966f76a11b367503d89fd57af4e8f05c0dee0f49ee"
+      "sha256": "7d5ed57fd42aa1bd226c4cc533a9f041c0d7bd15e88c74ce3811ef38bc554a3d"
     },
     {
       "path": "server.connect/v1/operations/who.json",
-      "sha256": "d5145ba1aa97fde425857cffa85a8d5f1909ff441ab22d63003cb1c0764d9314"
+      "sha256": "0e0fbd27df8259983f1fdebc54af133d6964a760d2b05a73d413fdb3911fd221"
+    },
+    {
+      "path": "server.connect/v1/operations/guessing.json",
+      "sha256": "832aa68ccff319e5b0f42048d5c53e3a6d2719aac5ff18f6f7294ca3b3d4cbc8"
     },
     {
       "path": "server.connect/v1/operations/ask_in.json",
-      "sha256": "88ce1d90427e4738432a1ae5a2ca3dca33bdb7f836a32107953d04c8daadf096"
+      "sha256": "c46f9a4fe6a369196048039a9382ae4e8a9ceea319d9d8628b752f5d6d45ed6f"
     },
     {
       "path": "server.connect/v1/operations/let_in.json",
@@ -31,7 +35,7 @@
     },
     {
       "path": "server.connect/v1/conformance.json",
-      "sha256": "e94702291dd34874b10dd03cfe2c22dd25527621747b0dc4dc1a389a73f2f2b6"
+      "sha256": "ce310c5d06433080b889f9e62ddf2ecc029a8388506be5b60e5b2cb13b56069f"
     }
   ],
   "major": 1

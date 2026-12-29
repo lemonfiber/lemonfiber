@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "account": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "forgets": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "keys": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "left": {
+      "type": [
+        "array[ref:ConnectionLeft]"
+      ],
+      "required": true
+    },
+    "people": {
+      "type": [
+        "array[ref:ConnectionPerson]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

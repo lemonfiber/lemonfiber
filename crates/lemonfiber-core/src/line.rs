@@ -35,8 +35,16 @@ pub const TLS_PORT: &str = "LINE_TLS_PORT";
 /// The variable it reads the path of the certificate it presents from.
 pub const CERTIFICATE: &str = "LINE_CERTIFICATE";
 
-/// The memory it is held to, in MiB.
-pub const MEMORY_MIB: u32 = 64;
+/// The memory it is held to, in MiB: what its connections may hold between them, with what
+/// [`KERNEL`] lets the kernel hold of each.
+pub const MEMORY_MIB: u32 = 160;
+
+/// What the kernel of its own network is set to, in bytes: the least, the usual and the most
+/// it holds of a connection in each direction. The line starts only where the most is this.
+pub const KERNEL: [(&str, &str); 2] = [
+    ("net.ipv4.tcp_rmem", "4096 131072 2097152"),
+    ("net.ipv4.tcp_wmem", "4096 16384 2097152"),
+];
 
 /// How long, in seconds, a failing check does not count against it once it starts.
 const STARTING_S: u32 = 5;

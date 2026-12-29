@@ -13,6 +13,12 @@ use crate::entitled::callable_by_a_key;
 /// to the same command either way and say nothing, so every argument is handed.
 fn everything(confirm: bool) -> Arguments {
     Arguments {
+        address: Some("http://192.168.1.20:8096".to_owned()),
+        household_address: Some("https://films.example.org".to_owned()),
+        certificate: Some("ab".repeat(32)),
+        server_password: Some(Handed("a password".to_owned())),
+        names: vec!["ana".to_owned()],
+        forget: Some(true),
         signers: Vec::new(),
         declined: vec!["SONARR_API_KEY@komga".to_owned()],
         forms: vec!["tv".to_owned()],

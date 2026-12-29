@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a service declares where the operator may run it instead of lemonfiber.",
+  "type": "object",
+  "properties": {
+    "from": {
+      "description": "The oldest release it is connected at, as numbers separated by `.`.",
+      "type": "string"
+    },
+    "majors": {
+      "description": "Every major its recordings prove, the first number of a release.",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "format": "uint32",
+        "minimum": 0
+      }
+    },
+    "told_at": {
+      "description": "Where it says who it is to somebody who has not signed in.",
+      "$ref": "ServiceOwnToldAt.json"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "from",
+    "majors",
+    "told_at"
+  ]
+}

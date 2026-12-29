@@ -1,0 +1,17 @@
+{
+  "api_version": 1,
+  "data": {
+    "agreement": null,
+    "code": null,
+    "code_ends": null,
+    "guessing": null,
+    "leaving": null,
+    "makes": [],
+    "rehearsed": false,
+    "replaces": null,
+    "server": null,
+    "standing": "none",
+    "unwired": 0
+  },
+  "kind": "connection"
+}

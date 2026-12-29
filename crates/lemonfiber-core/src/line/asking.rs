@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
-use super::{ADDRESS, CERTIFICATE_SHA256, MEMORY_MIB, RUN};
+use super::{ADDRESS, CERTIFICATE_SHA256, RUN};
 use crate::app::project::asking_engine;
 use crate::app::Ctx;
 use crate::fence::asking::{confined, run_once, unanswered};
@@ -21,6 +21,9 @@ use crate::ports::program::{Ended, Joined, Run};
 
 /// The word it is run with after [`RUN`].
 pub(crate) const ASK: &str = "ask";
+
+/// The memory one asking is held to, in MiB.
+const MEMORY_MIB: u32 = 64;
 
 /// The exit it answers with where no server answered it, having written why.
 const NOTHING_ANSWERED: i64 = 1;

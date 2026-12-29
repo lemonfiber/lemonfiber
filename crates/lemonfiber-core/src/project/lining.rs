@@ -86,6 +86,7 @@ impl Standing<'_> {
             dns_search: &[],
             hostname: None,
             granted: &[],
+            kernel: &crate::line::KERNEL,
             reaches_host: self.line.reaches_host(),
             schedule: None,
             carried: None,

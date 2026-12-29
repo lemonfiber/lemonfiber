@@ -138,6 +138,7 @@
           "forms": [],
           "id": "audiobookshelf",
           "name": "Audiobookshelf",
+          "own": null,
           "profile": "media",
           "state": "absent"
         },
@@ -149,6 +150,7 @@
           "forms": [],
           "id": "bazarr",
           "name": "Bazarr",
+          "own": null,
           "profile": "subs",
           "state": "absent"
         },
@@ -160,6 +162,7 @@
           "forms": [],
           "id": "bindery",
           "name": "Bindery",
+          "own": null,
           "profile": "books",
           "state": "absent"
         },
@@ -171,6 +174,7 @@
           "forms": [],
           "id": "caddy",
           "name": "Caddy",
+          "own": null,
           "profile": "proxy",
           "state": "absent"
         },
@@ -182,6 +186,7 @@
           "forms": [],
           "id": "calibre-web-automated",
           "name": "Calibre-Web-Automated",
+          "own": null,
           "profile": "media",
           "state": "absent"
         },
@@ -193,6 +198,7 @@
           "forms": [],
           "id": "decline",
           "name": "Decline service",
+          "own": null,
           "profile": "media",
           "state": "absent"
         },
@@ -204,6 +210,7 @@
           "forms": [],
           "id": "door",
           "name": "Door",
+          "own": null,
           "profile": "media",
           "state": "absent"
         },
@@ -215,6 +222,7 @@
           "forms": [],
           "id": "flaresolverr",
           "name": "FlareSolverr",
+          "own": null,
           "profile": "search",
           "state": "absent"
         },
@@ -226,6 +234,7 @@
           "forms": [],
           "id": "gluetun",
           "name": "Gluetun",
+          "own": null,
           "profile": "torrent",
           "state": "absent"
         },
@@ -237,6 +246,7 @@
           "forms": [],
           "id": "homepage",
           "name": "Homepage",
+          "own": null,
           "profile": "dash",
           "state": "absent"
         },
@@ -248,6 +258,7 @@
           "forms": [],
           "id": "lidarr",
           "name": "Lidarr",
+          "own": null,
           "profile": "music",
           "state": "absent"
         },
@@ -259,6 +270,7 @@
           "forms": [],
           "id": "navidrome",
           "name": "Navidrome",
+          "own": null,
           "profile": "media",
           "state": "absent"
         },
@@ -270,6 +282,7 @@
           "forms": [],
           "id": "nzbhydra2",
           "name": "NZBHydra2",
+          "own": null,
           "profile": "search",
           "state": "absent"
         },
@@ -281,6 +294,7 @@
           "forms": [],
           "id": "request-gate",
           "name": "Request gate",
+          "own": null,
           "profile": "media",
           "state": "absent"
         },
@@ -292,6 +306,7 @@
           "forms": [],
           "id": "sabnzbd",
           "name": "SABnzbd",
+          "own": null,
           "profile": "usenet",
           "state": "absent"
         },
@@ -303,6 +318,7 @@
           "forms": [],
           "id": "seerr",
           "name": "Seerr",
+          "own": null,
           "profile": "media",
           "state": "absent"
         },
@@ -314,6 +330,7 @@
           "forms": [],
           "id": "trackarr",
           "name": "Trackarr",
+          "own": null,
           "profile": "search",
           "state": "absent"
         },
@@ -325,6 +342,7 @@
           "forms": [],
           "id": "unpackerr",
           "name": "Unpackerr",
+          "own": null,
           "profile": "tuning",
           "state": "absent"
         },
@@ -336,6 +354,7 @@
           "forms": [],
           "id": "jellyfin",
           "name": "Jellyfin",
+          "own": null,
           "profile": "media",
           "state": "healthy"
         },
@@ -347,6 +366,7 @@
           "forms": [],
           "id": "prowlarr",
           "name": "Prowlarr",
+          "own": null,
           "profile": "search",
           "state": "healthy"
         },
@@ -360,6 +380,7 @@
           "forms": [],
           "id": "qbittorrent",
           "name": "qBittorrent",
+          "own": null,
           "profile": "torrent",
           "state": "healthy"
         },
@@ -371,6 +392,7 @@
           "forms": [],
           "id": "radarr",
           "name": "Radarr",
+          "own": null,
           "profile": "movies",
           "state": "healthy"
         },
@@ -382,6 +404,7 @@
           "forms": [],
           "id": "sonarr",
           "name": "Sonarr",
+          "own": null,
           "profile": "tv",
           "state": "healthy"
         }

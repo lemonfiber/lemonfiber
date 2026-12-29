@@ -207,7 +207,7 @@ pub(crate) const TAKEN: &[Taken] = &[
     Taken {
         name: "forget",
         takers: TAKES_LEAVING,
-        given: |arguments| arguments.forget,
+        given: |arguments| arguments.forget.is_some(),
     },
     Taken {
         name: "address",

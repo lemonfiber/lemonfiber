@@ -1,0 +1,8 @@
+{
+  "fields": {},
+  "variants": [
+    "\"locks-none\"",
+    "\"locks-where-set\"",
+    "\"not-known\""
+  ]
+}

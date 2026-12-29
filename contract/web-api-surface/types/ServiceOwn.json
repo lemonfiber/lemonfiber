@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "from": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "majors": {
+      "type": [
+        "array[integer/uint32]"
+      ],
+      "required": true
+    },
+    "told_at": {
+      "type": [
+        "ref:ServiceOwnToldAt"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

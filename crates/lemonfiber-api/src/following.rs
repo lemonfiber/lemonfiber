@@ -62,12 +62,14 @@ pub(crate) async fn followed(
         return unnameable();
     };
     let (ctx, live) = (Arc::clone(&serving.ctx), Arc::clone(&serving.live));
-    serving
-        .jobs
-        .begin(&job, ASKED_FOR, Lease::WhileAsked, by, async move {
-            following(&ctx, live, forms, services, tail).await
-        })
-        .await;
+    Box::pin(
+        serving
+            .jobs
+            .begin(&job, ASKED_FOR, Lease::WhileAsked, by, async move {
+                following(&ctx, live, forms, services, tail).await
+            }),
+    )
+    .await;
     accepted(&job, ASKED_FOR)
 }
 
