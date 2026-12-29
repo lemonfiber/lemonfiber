@@ -163,7 +163,7 @@ async fn a_backup_and_a_restore_wait_for_a_run_before_they_look() {
         .unwrap_or_else(|why| unreachable!("opened: {why:?}"));
 
     let backed_up = backup(&ctx, None).await.err();
-    let restored = restore::run(&ctx, &named, false, &Consent::Standing).await;
+    let restored = restore::run(&ctx, &named, false, (&Consent::Standing, None)).await;
     drop(lock);
     let looked = backup(&ctx, None).await.err();
 

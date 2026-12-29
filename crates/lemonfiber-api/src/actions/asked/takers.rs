@@ -379,6 +379,9 @@ pub const TAKES_NOW: &[&str] = &["run"];
 /// but here.
 pub const TAKES_ARCHIVE: &[&str] = &["restore"];
 
+/// The actions that go on without the backup they make first, on a yes of its own.
+pub const TAKES_UNBACKED: &[&str] = &["restore", "uninstall"];
+
 /// The actions that are about a person rather than a form, a file or a service.
 ///
 /// Five. Three of them are one errand — offering somebody an account, letting its

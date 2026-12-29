@@ -187,9 +187,9 @@ fn staying(backups: &Backups) -> Lines {
         s(backups.archives),
         humanize(backups.bytes)
     ));
-    if let Some(newest) = &backups.newest {
+    if let Some(command) = &backups.puts_back {
         lines.put(format!(
-            "  to put this machine back on a new install: lemonfiber restore {newest}"
+            "  to put this machine back on a new install: {command}"
         ));
         lines.put(format!(
             "  that one is the newest{}",

@@ -56,6 +56,7 @@ pub(crate) mod repair;
 mod seed;
 mod self_update;
 mod settled;
+mod since_restore;
 mod space;
 pub(crate) mod stack;
 mod stored;

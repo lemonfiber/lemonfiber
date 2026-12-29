@@ -17,8 +17,8 @@ use crate::backup::releases::Release;
 use crate::backup::Relocation;
 use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::restore::{
-    CLAIM_UNFORGOTTEN, CORRUPT, INCOMPATIBLE, NEEDS_REPOINT, NEWER_DATA, NOT_KEPT_HERE, NOT_OURS,
-    NOT_REPOINTED, NOT_RESTORED, NOWHERE_KEPT, TOO_NEW, UNSAFE,
+    CLAIM_UNFORGOTTEN, CORRUPT, INCOMPATIBLE, NEEDS_REPOINT, NEWER_DATA, NOT_BACKED_UP,
+    NOT_KEPT_HERE, NOT_OURS, NOT_REPOINTED, NOT_RESTORED, NOWHERE_KEPT, TOO_NEW, UNSAFE,
 };
 use crate::error::{Problem, Remedy, State};
 use crate::held::Refused;
@@ -178,6 +178,7 @@ pub(crate) fn newer_data(was: &Release, now: &Release) -> Problem {
     };
     Problem::new(
         NEWER_DATA,
+        NOT_BACKED_UP,
         format!(
             "This backup holds the files of {service} {}, and this machine runs {service} {}",
             was.called, now.called

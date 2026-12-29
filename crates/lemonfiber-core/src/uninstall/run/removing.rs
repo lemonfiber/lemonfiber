@@ -499,7 +499,7 @@ async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, alone: bool, went:
 pub(crate) fn backups(ctx: &Ctx) -> Option<Backups> {
     let paths = &ctx.archives.as_ref()?.paths;
     let by_hand = by_hand(ctx.environment, &paths.backups());
-    Some(Backups::standing(paths, by_hand))
+    Some(Backups::standing(paths, ctx.environment, by_hand))
 }
 
 /// What a removal of `at` took, where it left `kept` in it.

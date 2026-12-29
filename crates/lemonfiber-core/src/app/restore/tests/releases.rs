@@ -44,7 +44,9 @@ async fn files_of_a_later_release_than_the_one_that_runs_are_refused_with_nothin
     let ctx = carried(&reader);
 
     let kept = Kept::At(archive());
-    let refused = run(&ctx, &kept, false, &Consent::Standing).await.err();
+    let refused = run(&ctx, &kept, false, (&Consent::Standing, None))
+        .await
+        .err();
 
     assert_eq!(refused.as_ref().map(|why| why.code), Some(NEWER_DATA));
     assert!(

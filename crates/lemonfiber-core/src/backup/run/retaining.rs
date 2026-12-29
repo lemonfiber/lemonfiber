@@ -2,8 +2,9 @@
 
 use std::path::Path;
 
+use super::Taking;
 use crate::archive::Archive;
-use crate::backup::{Retention, Scope};
+use crate::backup::Scope;
 use crate::instant::Instant;
 
 /// The name that marks an archive's scope in its filename, so retention can tell a
@@ -30,6 +31,18 @@ pub(super) fn archive_name(scope: &Scope, stamp: Instant) -> String {
     format!("{}-{}-{}.tar.gz", crate::PRODUCT, scope_slug(scope), stamp)
 }
 
+/// The filename of a capture made before a restore, which may follow one of the same scope within
+/// the same second: the first in `dir` that none has.
+pub(super) fn free_name(dir: &Path, scope: &Scope, stamp: Instant) -> String {
+    let first = archive_name(scope, stamp);
+    let later = (2_u32..).map(|nth| {
+        let slug = scope_slug(scope);
+        format!("{}-{slug}-{stamp}-{nth}.tar.gz", crate::PRODUCT)
+    });
+    let mut names = std::iter::once(first.clone()).chain(later);
+    names.find(|name| !dir.join(name).exists()).unwrap_or(first)
+}
+
 /// Prune the archives of this scope older than the retention count allows, oldest
 /// first — but never the one just written.
 ///
@@ -42,13 +55,13 @@ pub(super) fn archive_name(scope: &Scope, stamp: Instant) -> String {
 /// must not get wrong.
 pub(super) async fn prune(
     dir: &Path,
-    retention: Retention,
+    taking: Taking<'_>,
     scope: &Scope,
     fresh: &str,
     archive: &dyn Archive,
 ) -> Vec<String> {
     let mut removed = Vec::new();
-    for name in surplus(dir, retention, scope, fresh, archive).await {
+    for name in surplus(dir, taking, scope, fresh, archive).await {
         if archive.remove(dir, &name).await.is_ok() {
             removed.push(name);
         }
@@ -65,7 +78,7 @@ pub(super) async fn prune(
 /// archive as safe that the next real capture deletes.
 pub(super) async fn surplus(
     dir: &Path,
-    retention: Retention,
+    taking: Taking<'_>,
     scope: &Scope,
     fresh: &str,
     archive: &dyn Archive,
@@ -78,8 +91,10 @@ pub(super) async fn surplus(
     let mine: Vec<_> = existing
         .into_iter()
         .filter(|backup| backup.name.starts_with(&prefix) && !spared.contains(&backup.name))
+        .filter(|backup| !taking.sparing.contains(&backup.name))
         .collect();
-    retention
+    taking
+        .retention
         .prune(mine)
         .into_iter()
         .map(|old| old.name)

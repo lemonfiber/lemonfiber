@@ -31,7 +31,7 @@ pub(super) async fn started(ctx: &Ctx, known: &BTreeSet<String>) -> Option<BTree
 
 /// Every service the stack's last start ran that keeps a container and mounts its own
 /// configuration directory, as the project and the profiles beside it say.
-fn recorded(ctx: &Ctx) -> Vec<String> {
+pub(crate) fn recorded(ctx: &Ctx) -> Vec<String> {
     let profiles = project::last_profiles(ctx);
     let Some(text) = project::held(ctx).filter(|_| !profiles.is_empty()) else {
         return Vec::new();

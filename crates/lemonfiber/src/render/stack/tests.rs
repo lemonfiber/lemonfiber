@@ -267,6 +267,7 @@ fn a_start_that_declined_says_why_and_nothing_of_the_plan_it_did_not_run() {
 #[test]
 fn a_switch_says_what_moved_in_each_direction() {
     let report = LifecycleReport {
+        since_restore: None,
         switched: Some(Switched {
             stopped: vec!["qbittorrent".to_owned()],
             started: vec!["sonarr".to_owned()],
@@ -290,6 +291,7 @@ fn a_switch_says_what_moved_in_each_direction() {
 #[test]
 fn a_switch_that_moved_nothing_says_so_and_still_shows_what_is_up() {
     let report = LifecycleReport {
+        since_restore: None,
         switched: Some(Switched {
             stopped: Vec::new(),
             started: Vec::new(),
@@ -315,6 +317,7 @@ fn a_switch_that_moved_nothing_says_so_and_still_shows_what_is_up() {
 #[test]
 fn a_switch_that_moved_nothing_in_a_direction_leaves_that_direction_unsaid() {
     let report = LifecycleReport {
+        since_restore: None,
         switched: Some(Switched {
             stopped: Vec::new(),
             started: vec!["sonarr".to_owned()],
@@ -334,6 +337,7 @@ fn a_rehearsed_switch_prints_both_invocations_in_the_order_they_would_run() {
     let report = LifecycleReport {
         rehearsed: true,
         command: vec!["docker".to_owned(), "compose".to_owned(), "up".to_owned()],
+        since_restore: None,
         switched: Some(Switched {
             stopped: vec!["qbittorrent".to_owned()],
             started: Vec::new(),
@@ -499,6 +503,7 @@ fn a_status_report_leads_with_the_condition() {
         undeclared: Vec::new(),
         services: vec![service("sonarr", State::Unhealthy, None)],
         scheduled: Vec::new(),
+        since_restore: None,
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
@@ -577,6 +582,7 @@ fn a_container_the_stack_never_declared_is_shown_with_an_unknown_description() {
         }],
         services: vec![service("sonarr", State::Absent, None)],
         scheduled: Vec::new(),
+        since_restore: None,
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
@@ -614,6 +620,7 @@ fn a_stranger_that_failed_is_worded_without_an_exit_code_to_quote() {
         }],
         services: vec![service("sonarr", State::Absent, None)],
         scheduled: Vec::new(),
+        since_restore: None,
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
@@ -640,6 +647,7 @@ fn a_stack_with_nothing_strange_running_says_nothing_about_strangers() {
         undeclared: Vec::new(),
         services: vec![service("sonarr", State::Absent, None)],
         scheduled: Vec::new(),
+        since_restore: None,
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),

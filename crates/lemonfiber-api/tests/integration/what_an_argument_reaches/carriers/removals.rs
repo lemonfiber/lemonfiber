@@ -16,9 +16,14 @@ pub(super) fn give_without_backup(given: &mut Arguments) {
     given.without_backup = Some(OFFER.to_owned());
 }
 
-/// Whether the command has the removal that is agreed to without a backup in it.
+/// Whether the command has the removal or the restore that is agreed to without a backup in it.
 pub(super) fn carries_without_backup(command: &Command) -> bool {
-    matches!(command, Command::Uninstall(asked) if asked.without_backup.as_deref() == Some(OFFER))
+    let given = match command {
+        Command::Uninstall(asked) => &asked.without_backup,
+        Command::Restore(asked) => &asked.without_backup,
+        _ => return false,
+    };
+    given.as_deref() == Some(OFFER)
 }
 
 pub(super) fn give_unseen(given: &mut Arguments) {

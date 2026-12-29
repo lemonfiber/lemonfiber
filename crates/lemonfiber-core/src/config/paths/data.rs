@@ -68,6 +68,13 @@ impl Paths {
         self.data.join("restoring.json")
     }
 
+    /// What the last restores put back that has not been healthy since. Outside every tree a
+    /// restore replaces.
+    #[must_use]
+    pub fn awaited(&self) -> PathBuf {
+        self.data.join("restored-awaited.json")
+    }
+
     /// Where the version of a plugin its last update replaced is kept, with its data, one
     /// directory for each plugin. Outside every tree a capture takes and a restore replaces.
     #[must_use]

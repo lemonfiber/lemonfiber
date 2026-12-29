@@ -60,6 +60,7 @@ fn unconfirmed(command: Command) -> Command {
             archive,
             repoint,
             consent: restore::Consent::List,
+            without_backup: None,
         }),
         Command::Repair { disruptive, .. } => Command::Repair {
             consent: repair::Consent::Offer,

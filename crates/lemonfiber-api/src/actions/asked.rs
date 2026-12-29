@@ -23,8 +23,8 @@ pub use takers::{
     TAKES_NOW, TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET,
     TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SECRET,
     TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE,
-    TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN, TAKES_VALUE,
-    TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_UNBACKED, TAKES_UNSEEN,
+    TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -113,6 +113,10 @@ pub struct Arguments {
     pub at: Option<lemonfiber_core::instant::Instant>,
     /// Whether re-pointing to this machine's data root was accepted.
     pub repoint: bool,
+    /// What a restore replaces, or a removal of the configuration takes, for good, as the listing
+    /// of it named itself, that is agreed to go on without a backup made first where none can be
+    /// made. An answer of its own that no other stands for.
+    pub without_backup: Option<String>,
     /// Whether to produce the bundle, rather than say what one would hold.
     pub write: bool,
     /// How many log lines to take from each service.
@@ -211,10 +215,6 @@ pub struct Arguments {
     /// name rather than falling to whichever removal the shape happened to default
     /// to — which on this subject would be a library gone.
     pub tier: Option<String>,
-    /// The listing of a removal of the configuration, as it named itself, that is agreed to be
-    /// carried out without a backup, where Docker does not answer and none can be made. An
-    /// answer of its own that no other stands for.
-    pub without_backup: Option<String>,
     /// The listing of everything lemonfiber keeps, as it named itself, that is agreed to be
     /// removed though Docker does not say whether a service still runs. An answer of its own that
     /// no other stands for.

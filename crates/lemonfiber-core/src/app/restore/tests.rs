@@ -66,6 +66,7 @@ async fn restoring_as(
         schema: SCHEMA,
         root: Path::new(root),
         repoint,
+        without_backup: None,
     };
     let restored = super::landing::restored(&ctx, archives, &asked).await;
     restored.map(|restored| restored.report)
@@ -308,7 +309,7 @@ async fn a_run_with_nowhere_it_keeps_archives_has_none_to_read() {
         &stopped(),
         &Kept::Named(KEPT.to_owned()),
         false,
-        &Consent::List,
+        (&Consent::List, None),
     )
     .await
     .err()
@@ -327,7 +328,7 @@ async fn a_name_that_is_a_path_is_refused_rather_than_followed() {
             &ctx,
             &Kept::Named(name.to_owned()),
             false,
-            &Consent::Standing,
+            (&Consent::Standing, None),
         )
         .await
         .err()
@@ -344,7 +345,7 @@ async fn an_unconfirmed_restore_lists_what_it_would_overwrite_and_touches_nothin
         &a_stopped_run(&vault),
         &Kept::Named(KEPT.to_owned()),
         false,
-        &Consent::List,
+        (&Consent::List, None),
     )
     .await
     .map_err(|problem| problem.code);
@@ -364,7 +365,7 @@ async fn a_confirmed_restore_reads_the_archive_by_that_name_from_the_backups_dir
         &ctx,
         &Kept::Named(KEPT.to_owned()),
         false,
-        &Consent::Standing,
+        (&Consent::Standing, None),
     )
     .await
     .map_err(|problem| problem.code);
@@ -382,7 +383,7 @@ async fn an_archive_named_by_path_is_read_from_where_it_was_named() {
         &a_stopped_run(&vault),
         &Kept::At(elsewhere.clone()),
         false,
-        &Consent::Standing,
+        (&Consent::Standing, None),
     )
     .await
     .map_err(|problem| problem.code);
@@ -408,7 +409,7 @@ async fn a_restore_is_refused_while_the_services_may_be_writing() {
         &keeping_apart(running, &vault),
         &Kept::Named(KEPT.to_owned()),
         false,
-        &Consent::Standing,
+        (&Consent::Standing, None),
     )
     .await
     .err()
@@ -446,7 +447,7 @@ fn kept() -> Kept {
 
 /// What the listing this run makes names itself, or nothing where it refused.
 async fn as_listed(ctx: &Ctx) -> String {
-    run(ctx, &kept(), true, &Consent::List)
+    run(ctx, &kept(), true, (&Consent::List, None))
         .await
         .ok()
         .map(|said| said.would.agreement)
@@ -573,9 +574,12 @@ async fn a_yes_is_not_spent_on_a_listing_that_moved_between_the_two_requests() {
         &moved,
         &kept(),
         true,
-        &Consent::Given {
-            listing: read.clone(),
-        },
+        (
+            &Consent::Given {
+                listing: read.clone(),
+            },
+            None,
+        ),
     )
     .await
     .err()
@@ -583,10 +587,15 @@ async fn a_yes_is_not_spent_on_a_listing_that_moved_between_the_two_requests() {
     assert_eq!(refusal, Some((MOVED_ON, 400)));
     assert!(vault.extractions().is_empty(), "nothing was unpacked");
 
-    let carried = run(&moved, &kept(), true, &Consent::Given { listing: stands })
-        .await
-        .map_err(|problem| problem.code)
-        .map(|said| said.done.and_then(|done| done.relocated).map(|to| to.now));
+    let carried = run(
+        &moved,
+        &kept(),
+        true,
+        (&Consent::Given { listing: stands }, None),
+    )
+    .await
+    .map_err(|problem| problem.code)
+    .map(|said| said.done.and_then(|done| done.relocated).map(|to| to.now));
     assert_eq!(
         carried,
         Ok(Some("/mnt/elsewhere".to_owned())),
@@ -609,7 +618,7 @@ async fn an_accepted_re_point_leaves_the_restored_settings_naming_this_machine()
         &rooted_at(&dir, "/mnt/library", &vault),
         &Kept::Named(KEPT.to_owned()),
         true,
-        &Consent::Standing,
+        (&Consent::Standing, None),
     )
     .await
     .map_err(|problem| problem.code);
@@ -631,7 +640,9 @@ async fn settings_that_could_not_be_re_pointed_refuse_the_restore_with_nothing_r
     let settings = device_keys.with_file_name(".env");
     assert!(std::fs::write(&settings, "DATA_ROOT=/mnt/library\n").is_ok());
 
-    let refusal = run(&ctx, &kept(), true, &Consent::Standing).await.err();
+    let refusal = run(&ctx, &kept(), true, (&Consent::Standing, None))
+        .await
+        .err();
 
     assert_eq!(refusal.map(|problem| problem.code), Some(NOT_REPOINTED));
     assert_eq!(
@@ -729,7 +740,7 @@ async fn a_restore_onto_an_empty_machine_takes_the_archives_location_and_says_wh
         ));
         ctx.settings.data_root = None;
 
-        let said = run(&ctx, &kept(), repoint, &Consent::Standing)
+        let said = run(&ctx, &kept(), repoint, (&Consent::Standing, None))
             .await
             .map_err(|problem| problem.code);
 

@@ -19,12 +19,13 @@ use crate::error::{Diagnose as _, Problem};
 use crate::uninstall::in_place;
 
 use super::copy::{copied, Copy};
+use super::keeping::First;
 use super::refusals::{needs_repoint, not_repointed, occupied};
 use super::refused::{unread, Refused};
 use super::reviving::{self, Standing};
 use super::settled::Settled;
 use super::whole::{followed, switched, Landed, Revoked};
-use super::{forgetting, inspect, naming, Report, RESTORE};
+use super::{awaiting, forgetting, inspect, keeping, naming, Report, RESTORE};
 
 /// What a restore is made from, and what it is judged by.
 #[derive(Debug, Clone, Copy)]
@@ -39,6 +40,8 @@ pub(super) struct Asked<'a> {
     pub(super) root: &'a Path,
     /// Whether the operator agreed to settings that name another one being changed to it.
     pub(super) repoint: bool,
+    /// The reading of what is lost without a backup made first that the operator agreed to.
+    pub(super) without_backup: Option<&'a str>,
 }
 
 /// The archive put back with the stack held, no device key standing after it.
@@ -64,7 +67,7 @@ pub(super) async fn put_back(
     let _rested = scheduled::rested(ctx, claim, RESTORE, None).await?;
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
     let restored = restored(ctx, archives, asked).await?;
-    let owed = followed(ctx, archives, is_whole, &restored.landed.revoked.devices).await;
+    let owed = followed(ctx, is_whole, &restored.landed.revoked.devices).await;
     let mut report = restored.report;
     report.undeleted = restored.landed.settled(ctx, restored.discarded).await;
     if is_whole {
@@ -154,16 +157,26 @@ pub(super) async fn restored(
     );
     let stack = paths.stack();
     let lifted = in_place::lifted(&stack);
+    let lay = (stack.as_path(), &lifted.places);
     let clear = in_the_way(&lifted.others).map_or(Ok(()), |at| Err(Box::new(occupied(at))));
-    let readied = clear.and(readied);
-    let placed = match readied.and_then(|revoked| Ok((revoked, forgetting::done(owed)?))) {
-        Ok((revoked, forgot)) => switched(paths, copy.places(), forgot, is_whole, revoked),
+    let kept = match clear.and(readied) {
+        Ok(revoked) => kept_first(ctx, asked, scope, &copy)
+            .await
+            .map(|kept| (revoked, kept)),
+        Err(refused) => Err(refused),
+    };
+    let (revoked, (first, is_protected)) = match kept {
+        Ok(kept) => kept,
+        Err(refused) => return Err(turned_back(ctx, &copy, lay, refused.into()).await),
+    };
+    let placed = match forgetting::done(owed) {
+        Ok(forgot) => switched(paths, copy.places(), forgot, is_whole, revoked),
         Err(refused) => Err(refused.into()),
     };
     let landed = match placed {
         Ok(landed) => landed,
         Err(refused) => {
-            let lay = (stack.as_path(), &lifted.places);
+            awaiting::returned(ctx);
             return Err(turned_back(ctx, &copy, lay, refused).await);
         }
     };
@@ -192,6 +205,10 @@ pub(super) async fn restored(
             outdated: Vec::new(),
             stranded: Vec::new(),
             give_back: Vec::new(),
+            kept_first: first
+                .name()
+                .and_then(|name| awaiting::first(ctx, name, is_protected)),
+            nothing_leads_back: first == First::Without,
         },
         discarded: copy.discarded(),
         landed,
@@ -204,6 +221,29 @@ pub(super) async fn restored(
 fn in_the_way(others: &[PathBuf]) -> Option<&Path> {
     let mut others = others.iter().map(PathBuf::as_path);
     others.find(|at| !at.is_dir())
+}
+
+/// The backup made of what the restore `asked` for, of `scope`, replaces with `copy`, and whether
+/// it is the protected one, once what that copy puts back is noted.
+///
+/// # Errors
+///
+/// Returns the refusal where it could not be made and that was not agreed to, or where what is
+/// put back could not be noted.
+async fn kept_first(
+    ctx: &Ctx,
+    asked: &Asked<'_>,
+    scope: &Scope,
+    copy: &Copy,
+) -> Result<(First, bool), Box<Problem>> {
+    let first = keeping::kept(ctx, asked.archive, scope, asked.without_backup).await?;
+    let restoring = awaiting::Restoring {
+        services: &copy.served(),
+        backup: first.name(),
+        is_whole: *scope == Scope::WholeStack,
+    };
+    let is_protected = awaiting::noted(ctx, &restoring)?;
+    Ok((first, is_protected))
 }
 
 /// The refusal of a restore whose `copy` did not take its place, as `refused` says: the copy goes

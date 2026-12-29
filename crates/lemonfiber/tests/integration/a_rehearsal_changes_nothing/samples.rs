@@ -452,6 +452,7 @@ fn over_what_this_machine_keeps() -> Vec<(&'static str, Command)> {
                 archive: lemonfiber_core::app::restore::Kept::Named("anything".to_owned()),
                 repoint: false,
                 consent: lemonfiber_core::app::restore::Consent::Standing,
+                without_backup: None,
             }),
         ),
         ("setup", Command::Setup(SetupAction::Apply)),

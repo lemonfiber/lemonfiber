@@ -40,6 +40,7 @@ fn report() -> LifecycleReport {
         forwarding: None,
         secured: None,
         watched: None,
+        since_restore: None,
         switched: None,
         held: None,
         offer: None,

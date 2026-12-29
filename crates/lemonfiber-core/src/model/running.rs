@@ -109,6 +109,10 @@ pub struct LifecycleReport {
     /// or nothing fills `status.watch`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watched: Option<String>,
+    /// What this start saw of what the last restores put back: which backup counts as an ordinary
+    /// one again, and what has not been healthy yet. Absent where nothing is waited for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since_restore: Option<super::SinceRestore>,
     /// What narrowing moved, where the command was a switch. Absent for every
     /// other action, which is what tells a reader that nothing was left running
     /// on purpose.

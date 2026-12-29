@@ -162,6 +162,7 @@ async fn a_dispatched_restore_serialises_under_its_own_kind() {
             archive: crate::app::restore::Kept::Named("lemonfiber-full-1.tar.gz".to_owned()),
             repoint: false,
             consent: crate::app::restore::Consent::List,
+            without_backup: None,
         }),
         &keeping_archives(&vault),
     )

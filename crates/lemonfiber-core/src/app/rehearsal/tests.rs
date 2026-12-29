@@ -564,6 +564,7 @@ fn answering_twice() -> Vec<Command> {
             archive: crate::app::restore::Kept::Named("anything".to_owned()),
             repoint: false,
             consent: crate::app::restore::Consent::Standing,
+            without_backup: None,
         }),
         bundling(true),
         Command::Seed,
