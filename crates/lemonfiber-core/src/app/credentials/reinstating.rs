@@ -2,8 +2,8 @@
 //!
 //! The earlier password opens the server once, for that alone, and is never recorded as
 //! the one in force. What follows says it is done only once the server was seen to refuse
-//! the earlier password and to take the one in force. Whether the earlier one is kept after
-//! that is the caller's: data a backup holds may still take it.
+//! the earlier password and to take the one in force. It stays in the
+//! store as the one before, since the data a backup of the media server alone holds takes it.
 //!
 //! | Cut off after | What the server takes | What the next asking finds |
 //! |---------------|-----------------------|----------------------------|

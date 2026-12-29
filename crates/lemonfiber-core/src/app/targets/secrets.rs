@@ -235,17 +235,6 @@ pub(crate) fn replaced_secret(ctx: &Ctx, key: &str) -> Option<String> {
     (secrets.value(&name) != Some(replaced)).then(|| replaced.to_owned())
 }
 
-/// The credential the one recorded for `key` replaced taken out of the secret store.
-///
-/// # Errors
-///
-/// Returns the [`store::Failure`] that stopped it being taken out, or
-/// [`store::Failure::Nowhere`] where there is no store.
-pub(crate) fn forget_replaced(ctx: &Ctx, key: &str) -> Result<(), store::Failure> {
-    let secrets = crate::settings::secrets_at(ctx).ok_or(store::Failure::Nowhere)?;
-    crate::settings::unreplaced(&secrets, &stored_as(&secrets, key)?)
-}
-
 /// The name the secret store at `secrets` holds the credential `key` as.
 ///
 /// # Errors

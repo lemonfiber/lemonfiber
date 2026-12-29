@@ -355,20 +355,6 @@ pub(crate) fn taken(path: &Path, name: &str) -> Result<(), Failure> {
     })
 }
 
-/// Take the value the one held under `name` replaced out of the store.
-///
-/// # Errors
-///
-/// Where the store cannot be read or written.
-pub(crate) fn unreplaced(path: &Path, name: &str) -> Result<(), Failure> {
-    super::kept::changed(path, &mut |secrets: &mut Secrets| {
-        if let Some(kept) = secrets.held.get_mut(name) {
-            kept.previous = None;
-        }
-        Ok(())
-    })
-}
-
 pub(crate) fn dropped(path: &Path, names: &[String]) -> Result<(), Failure> {
     super::kept::changed(path, &mut |secrets: &mut Secrets| {
         secrets.held.retain(|name, _| !names.contains(name));
