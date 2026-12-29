@@ -198,7 +198,7 @@ pub(crate) fn emitted(line: &str) {
     println!("{}", written(line));
 }
 
-/// The document as it goes out, with nothing in it a terminal would obey.
+/// The document as it goes out: ASCII alone, with nothing in it a terminal would obey.
 ///
 /// Both halves of the parser's door pass through here, for the reason both halves
 /// of the person's door pass through [`rendered`]: a rule remembered at each call
@@ -207,8 +207,9 @@ pub(crate) fn emitted(line: &str) {
 /// Making it plain is what the other door does and is the wrong answer here — a
 /// script asked for a value it could match against what the service holds, and a
 /// name with a character taken out of it no longer does. Written out as a `\uXXXX`
-/// it is the same string to anything that reads JSON, and six ASCII characters to
-/// the terminal the document is being printed to.
+/// it is the same string to anything that reads JSON, six ASCII characters to the
+/// terminal the document is being printed to, and the same bytes in whatever code page
+/// the program at the other end of a pipe reads them in.
 ///
 /// This door had nothing at all, on the stated grounds that serialising had already
 /// made the text safe. It has, below a space; above it `serde_json` carries the

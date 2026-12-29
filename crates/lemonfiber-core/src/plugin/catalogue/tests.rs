@@ -72,6 +72,26 @@ fn a_signature_that_does_not_hold_is_refused() {
     }
 }
 
+/// This build carries a key it can read, named as what signed an install, and that key
+/// refuses an index another key signed.
+#[test]
+fn this_build_carries_the_catalogues_key() {
+    let key = carried();
+    assert!(
+        key.as_ref().is_some_and(
+            |key| signer(key).starts_with("the lemonfiber-plugins catalogue key (sha256:")
+        ),
+        "this build carries no catalogue key it can read"
+    );
+
+    let refused =
+        Signing::new().map(|signing| verified(INDEX, &signing.signed(INDEX), key.as_ref()));
+    assert!(
+        matches!(refused, Some(Err(Refused::Unverified(ref why))) if why.contains("does not verify against")),
+        "{refused:?}"
+    );
+}
+
 /// A build carrying no key verifies nothing, so every index is refused however it
 /// is signed.
 #[test]
@@ -82,7 +102,6 @@ fn a_build_with_no_key_refuses_every_index() {
         matches!(refused, Some(Err(Refused::Unverified(ref why))) if why.contains("carries no key")),
         "{refused:?}"
     );
-    assert!(carried().is_none(), "this build carries a catalogue key");
 }
 
 /// A signed index this build cannot read, or of a shape it does not know, is refused

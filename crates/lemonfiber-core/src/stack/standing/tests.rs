@@ -1,6 +1,7 @@
 use super::{brought, left_out, needed_by, standings, Standing};
 use crate::config::Protocols;
 use crate::docker::{Criticality, Service, State};
+use crate::plugin::{Beside, Profiled};
 use crate::stack::closure::{Dropped, Protocol};
 use lemonfiber_manifest::Manifest;
 
@@ -29,7 +30,7 @@ fn healthy(id: &str) -> Service {
 /// Where the named form stands, given what is up.
 fn stands(form: &str, protocols: Protocols, running: &[Service]) -> Option<Standing> {
     let manifest = stack()?;
-    standings(&manifest, protocols, running)
+    standings(&manifest, protocols, &Beside::default(), running)
         .into_iter()
         .find(|(id, _)| id == form)
         .map(|(_, standing)| standing)
@@ -129,7 +130,7 @@ fn every_form_the_stack_declares_gets_exactly_one_standing() {
     let counted = manifest.as_ref().map(|manifest| {
         (
             manifest.forms.len(),
-            standings(manifest, Protocols::both(), &[]).len(),
+            standings(manifest, Protocols::both(), &Beside::default(), &[]).len(),
         )
     });
     assert!(
@@ -183,9 +184,15 @@ fn every_standing_publishes_the_state_under_one_key() {
 fn a_form_that_shares_a_service_with_a_running_one_is_named() {
     let running = services_of("full", Protocols::both());
     let stack = stack();
-    let told = stack
-        .as_ref()
-        .map(|manifest| needed_by(manifest, Protocols::both(), &running, &["tv".to_owned()]));
+    let told = stack.as_ref().map(|manifest| {
+        needed_by(
+            manifest,
+            Protocols::both(),
+            &Beside::default(),
+            &running,
+            &["tv".to_owned()],
+        )
+    });
 
     assert!(
         told.as_ref()
@@ -203,9 +210,15 @@ fn a_form_that_shares_a_service_with_a_running_one_is_named() {
 #[test]
 fn a_form_nobody_started_is_not_spoken_for() {
     let stack = stack();
-    let told = stack
-        .as_ref()
-        .map(|manifest| needed_by(manifest, Protocols::both(), &[], &["tv".to_owned()]));
+    let told = stack.as_ref().map(|manifest| {
+        needed_by(
+            manifest,
+            Protocols::both(),
+            &Beside::default(),
+            &[],
+            &["tv".to_owned()],
+        )
+    });
 
     assert_eq!(
         told,
@@ -223,6 +236,7 @@ fn stopping_the_only_form_that_is_up_is_nobody_elses_business() {
         needed_by(
             manifest,
             Protocols::none(),
+            &Beside::default(),
             &running,
             &["library".to_owned()],
         )
@@ -241,6 +255,7 @@ fn a_form_that_does_not_resolve_deprives_nobody() {
         needed_by(
             manifest,
             Protocols::both(),
+            &Beside::default(),
             &running,
             &["not-a-form".to_owned()],
         )
@@ -252,7 +267,7 @@ fn a_form_that_does_not_resolve_deprives_nobody() {
 /// The forms counted as bringing what is running, by name.
 fn brought_by(protocols: Protocols, running: &[Service]) -> Vec<String> {
     stack()
-        .map(|manifest| brought(&manifest, protocols, running))
+        .map(|manifest| brought(&manifest, protocols, &Beside::default(), running))
         .unwrap_or_default()
         .into_iter()
         .map(|(form, _)| form)
@@ -314,11 +329,137 @@ fn what_the_forms_left_out_is_named_once_with_every_form_that_asked() {
     let mut running = services_of("tv", USENET_ONLY);
     running.extend(services_of("movies", USENET_ONLY));
     let filtered = stack()
-        .map(|manifest| left_out(&manifest, &brought(&manifest, USENET_ONLY, &running)))
+        .map(|manifest| {
+            left_out(
+                &manifest,
+                &brought(&manifest, USENET_ONLY, &Beside::default(), &running),
+            )
+        })
         .unwrap_or_default();
     let ids: Vec<&str> = filtered.iter().map(|out| out.id.as_str()).collect();
     assert_eq!(ids, vec!["gluetun", "qbittorrent"]);
     assert!(filtered.iter().all(|out| out.needs == Protocol::Torrent
         && out.profile == "torrent"
         && out.forms == ["tv", "movies"]));
+}
+
+/// A service that runs at the times its schedule names is in no survey of what is up, and
+/// the form that holds it is up without it.
+#[test]
+fn a_form_holding_a_service_that_runs_at_its_times_is_up_without_it() {
+    let timed: Vec<String> = stack()
+        .map(|manifest| manifest.services)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|service| service.schedule.is_some())
+        .map(|service| service.id)
+        .collect();
+    let held = services_of("auto", Protocols::both());
+    let staying: Vec<Service> = held
+        .iter()
+        .filter(|service| !timed.contains(&service.id))
+        .cloned()
+        .collect();
+    assert!(staying.len() < held.len(), "{timed:?} are in no such form");
+
+    assert_eq!(
+        stands("auto", Protocols::both(), &staying),
+        Some(Standing::Active)
+    );
+    assert_eq!(brought_by(Protocols::both(), &staying), ["auto"]);
+}
+
+/// The ids of `services`.
+fn ids(services: &[Service]) -> std::collections::BTreeSet<String> {
+    services.iter().map(|one| one.id.clone()).collect()
+}
+
+/// The forms counted as bringing `running`, read with `beside`, by name.
+fn brought_beside(beside: &Beside, running: &[Service]) -> Vec<String> {
+    stack()
+        .map(|manifest| brought(&manifest, Protocols::both(), beside, running))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(form, _)| form)
+        .collect()
+}
+
+/// A form keeps running on the service that stands in for one of its own, and on that one
+/// alone: with it stopped the form is not up.
+#[test]
+fn a_form_is_up_on_what_stands_in_for_a_service_it_holds() {
+    let proxies = ids(&services_of("proxy", Protocols::both()));
+    let library = services_of("library", Protocols::both());
+    let beside = Beside {
+        services: vec![Profiled {
+            id: "another-proxy".to_owned(),
+            name: "Another proxy".to_owned(),
+            describes: "stands in for the stack's".to_owned(),
+            profile: "proxy".to_owned(),
+            criticality: lemonfiber_manifest::Criticality::Core,
+        }],
+        replaced: proxies.clone(),
+        ..Beside::default()
+    };
+    let mut running: Vec<Service> = library
+        .into_iter()
+        .filter(|one| !proxies.contains(&one.id))
+        .collect();
+
+    assert!(brought_beside(&beside, &running).is_empty());
+    running.push(healthy("another-proxy"));
+    assert_eq!(brought_beside(&beside, &running), ["library"]);
+    assert!(
+        brought_beside(&Beside::default(), &running).is_empty(),
+        "nothing stands in for the stack's proxy"
+    );
+}
+
+/// A service that waits for what only the operator gives does not count against the forms
+/// that hold it, and one all of whose services wait is not up.
+#[test]
+fn a_form_is_up_without_what_waits_and_never_on_waiting_alone() {
+    let tunnel = ["gluetun", "qbittorrent"].map(str::to_owned);
+    let waiting = |services: &[String]| Beside {
+        waiting: services.iter().cloned().collect(),
+        ..Beside::default()
+    };
+    let running: Vec<Service> = services_of("tv", Protocols::both())
+        .into_iter()
+        .filter(|one| !tunnel.contains(&one.id))
+        .collect();
+    assert!(!brought_beside(&Beside::default(), &running).contains(&"tv".to_owned()));
+    assert_eq!(brought_beside(&waiting(&tunnel), &running), ["tv"]);
+
+    let every: Vec<String> = ids(&running).into_iter().chain(tunnel).collect();
+    assert!(brought_beside(&waiting(&every), &running).is_empty());
+}
+
+/// A form none of whose services counts is not up, whichever way each is left out: they run
+/// at their times, or another stands in for each.
+#[test]
+fn a_form_nothing_counts_for_is_not_up() {
+    let held = services_of("library", Protocols::both());
+    let replaced = Beside {
+        replaced: ids(&held),
+        ..Beside::default()
+    };
+    assert!(brought_beside(&replaced, &held).is_empty());
+
+    let Some(mut manifest) = stack() else {
+        unreachable!("the embedded stack parses")
+    };
+    let schedule = manifest
+        .services
+        .iter()
+        .find_map(|service| service.schedule.clone());
+    assert!(schedule.is_some(), "the stack runs a service at its times");
+    for service in &mut manifest.services {
+        service.schedule.clone_from(&schedule);
+    }
+    let none = Beside::default();
+    assert!(brought(&manifest, Protocols::both(), &none, &held).is_empty());
+    assert!(standings(&manifest, Protocols::both(), &none, &held)
+        .iter()
+        .all(|(_, standing)| *standing == Standing::Available));
 }

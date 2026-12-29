@@ -2,18 +2,20 @@
 
 use super::{Came, Coming};
 use crate::app::Ctx;
+use crate::model::Unsettled;
 use crate::plugin::{Installed, Register, Update};
 
 /// Record the new version in place of the one it replaced, and put the front door in
-/// step with what the update wrote and withdrew. Answers the record as it stands
-/// after, or the update stopped by why it could not be written.
+/// step with what the update wrote and withdrew. Answers the record as it stands after with
+/// each step after it that did not come through, or the update stopped by why it could not
+/// be written.
 pub(super) async fn recorded(
     ctx: &Ctx,
     held: &Register,
     was: &Installed,
     coming: &Coming<'_>,
     account: &mut Update,
-) -> Result<Register, Came> {
+) -> Result<(Register, Vec<Unsettled>), Came> {
     let would = coming.would;
     let mut after = held.clone();
     after.replace(would.clone());
@@ -50,8 +52,8 @@ pub(super) async fn recorded(
     super::super::super::scheduled::owe(ctx, std::slice::from_ref(would), None);
     super::super::kept::kept(ctx, would, coming.source);
     let _ = super::super::conformance::cleared(ctx, &would.plugin);
-    crate::seed::run::reinstalled(ctx).await;
+    let unsettled = crate::seed::run::reinstalled(ctx).await;
     account.install.awaits =
         super::super::proving::waiting(ctx, coming.stack_manifest, would, coming.stack).await;
-    Ok(after)
+    Ok((after, unsettled))
 }

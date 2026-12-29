@@ -14,6 +14,16 @@
         "$ref": "StoredBeside.json"
       }
     },
+    "jobs": {
+      "description": "Each job this machine keeps running for lemonfiber, which a removal takes off it but\nfor another installation's. Nothing where they could not be read.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "StoredJob.json"
+      }
+    },
     "kept": {
       "description": "Each thing kept, configuration first and then what can be made again.",
       "type": "array",
