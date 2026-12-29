@@ -355,9 +355,14 @@ async fn what_the_stack_and_the_settings_add_to_it_is_said_too() {
     crate::test_support::adapted::parts_recorded(&ctx);
     let unset = noted(&one(&ctx).await).to_owned();
     assert!(!unset.contains("VPN"), "no tunnel is set up: {unset}");
-    let mut register = crate::app::plugins::read_or_empty(&ctx);
+    let mut register = crate::plugin::Register::empty();
     let tunnel = crate::test_support::contracted("tunnel", "tunnel", guard::CAPABILITY);
-    assert!(register.record(tunnel).is_ok());
+    let others = crate::test_support::adapted::installed_parts()
+        .into_iter()
+        .filter(|one| one.plugin != "gluetun");
+    for one in others.chain([tunnel]) {
+        assert!(register.record(one).is_ok());
+    }
     let kept = crate::app::plugins::kept_at(&ctx);
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
 
