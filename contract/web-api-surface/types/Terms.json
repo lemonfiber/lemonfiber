@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "unreplaced": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
     "window": {
       "type": [
         "string"

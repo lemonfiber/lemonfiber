@@ -40,7 +40,7 @@
       }
     },
     "switched_off": {
-      "description": "Each setting a command is refused without that is off on this machine.",
+      "description": "Each setting that is off on this machine and without which a command is refused or\na household member's browser is not woken.",
       "type": "array",
       "items": {
         "type": "string"
@@ -49,6 +49,13 @@
     "told": {
       "description": "Whether a way to be told is configured.",
       "type": "boolean"
+    },
+    "unready": {
+      "description": "Each action this machine is not set up for, and why: read where the standing is\nasked for with it, and empty otherwise.",
+      "type": "array",
+      "items": {
+        "$ref": "Unready.json"
+      }
     },
     "waiting": {
       "description": "Whether a phone's push endpoint is waiting to be woken.",

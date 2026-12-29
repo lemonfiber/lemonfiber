@@ -10,6 +10,13 @@
         "type": "string"
       }
     },
+    "outside": {
+      "description": "Each service outside the forms that still mounts the lost data location, left running.",
+      "type": "array",
+      "items": {
+        "$ref": "Unguarded.json"
+      }
+    },
     "reason": {
       "description": "Why the watch ended: the data root vanished, or a different volume took\nits place — or, on a run that only said what a watch would do, that nothing\nwas watched at all.",
       "type": "string"
@@ -18,9 +25,23 @@
       "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
       "type": "boolean"
     },
+    "services": {
+      "description": "Each service that ran and that the watch stopped.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "stopped": {
       "description": "Whether stopping the services succeeded.",
       "type": "boolean"
+    },
+    "unstopped": {
+      "description": "Each service the watch could not stop, with why.",
+      "type": "array",
+      "items": {
+        "$ref": "Unstopped.json"
+      }
     },
     "would": {
       "description": "The watch this run would have kept, where it only said what it would do.\n\nA guard has no ending of its own, so a rehearsal of it cannot be the command with\nits last step left out — it would hold until the drive was pulled. What it answers\nwith is this instead, and the fields above then describe a watch that never began:\nnothing ended, and nothing was stopped. Absent on every watch that actually ran.",
@@ -38,6 +59,9 @@
     "forms",
     "reason",
     "stopped",
+    "services",
+    "unstopped",
+    "outside",
     "rehearsed"
   ]
 }

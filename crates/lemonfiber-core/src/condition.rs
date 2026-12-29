@@ -17,7 +17,7 @@
 //! is the app layer's; what a condition *is*, and what raising and clearing one
 //! mean, is here.
 
-mod fault;
+pub(crate) mod fault;
 mod store;
 
 pub use fault::Fault;
@@ -25,7 +25,7 @@ pub use store::Conditions;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 use crate::instant::Instant;
 
 /// Something that is wrong, or was.
@@ -83,8 +83,8 @@ pub struct Condition {
     pub attempts: u32,
     /// What to do about it, most likely first. Never empty, since the fault it was
     /// raised from could not have been built without one.
-    #[serde(default)]
-    pub remedies: Vec<String>,
+    #[serde(default, deserialize_with = "fault::kept")]
+    pub remedies: Vec<Remedy>,
     /// The check this one is downstream of, where it is known to be. Refreshed with
     /// the fault, because what something is caused by can change as the picture
     /// fills in.

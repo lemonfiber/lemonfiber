@@ -76,6 +76,11 @@ fn kept_at(ctx: &Ctx) -> PathBuf {
         .join(format!("lemonfiber-logs-{}.txt", ctx.seconds()))
 }
 
+/// An export of `lines`, after what it says of itself.
+fn headed(lines: &str) -> String {
+    format!("{}\n\n{lines}", crate::app::exporting::UNREPLACED)
+}
+
 #[tokio::test]
 async fn the_lines_a_selection_reads_are_narrowed_and_written_beneath_the_stack() {
     let (ctx, files) = saying(true);
@@ -88,11 +93,12 @@ async fn the_lines_a_selection_reads_are_narrowed_and_written_beneath_the_stack(
         Some(Outcome::Surfaced(Answer::Exported(Exported {
             path: path.display().to_string(),
             rehearsed: false,
+            unreplaced: crate::app::exporting::UNREPLACED.to_owned(),
         })))
     );
     assert_eq!(
-        files.at(&path).as_deref(),
-        Some("jellyfin | level=error disk full\n")
+        files.at(&path),
+        Some(headed("jellyfin | level=error disk full\n"))
     );
 }
 
@@ -110,8 +116,10 @@ async fn a_selection_with_nothing_narrowed_keeps_every_line_it_reads() {
     assert!(dispatch(everything, &ctx).await.is_ok());
 
     assert_eq!(
-        files.at(&kept_at(&ctx)).as_deref(),
-        Some("jellyfin | level=error disk full\njellyfin | level=info DISK fine\n")
+        files.at(&kept_at(&ctx)),
+        Some(headed(
+            "jellyfin | level=error disk full\njellyfin | level=info DISK fine\n"
+        ))
     );
 }
 
@@ -128,6 +136,7 @@ async fn a_rehearsed_selection_says_where_it_would_go_and_writes_nothing() {
         Some(Outcome::Surfaced(Answer::Exported(Exported {
             path: path.display().to_string(),
             rehearsed: true,
+            unreplaced: crate::app::exporting::UNREPLACED.to_owned(),
         })))
     );
     assert_eq!(files.at(&path), None);

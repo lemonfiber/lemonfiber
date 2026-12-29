@@ -20,13 +20,39 @@
 //! phone, and a rule applied at only some of those places is a rule that holds
 //! until somebody adds the next surface.
 
-use serde::{Deserialize, Serialize};
+use serde::de::IgnoredAny;
+use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::error::Severity;
+use crate::error::{Problem, Remedy, Severity};
 
 /// One line of a fault, as it is safe to keep and to send.
 fn withheld(text: &str) -> String {
     crate::config::store::withheld_text(text)
+}
+
+/// A remedy as it is safe to keep and to send.
+fn offered(remedy: &Remedy) -> Remedy {
+    Remedy {
+        action: withheld(&remedy.action),
+        detail: remedy.detail.as_deref().map(withheld),
+    }
+}
+
+/// Remedies as a record kept them, or as anything else, which is no remedy.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Kept {
+    Remedies(Vec<Remedy>),
+    Other(IgnoredAny),
+}
+
+/// The remedies a record kept, none where what it kept is not remedies, so the rest of the
+/// record is still read and is written with them the next time its check is seen.
+pub(crate) fn kept<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Remedy>, D::Error> {
+    Kept::deserialize(from).map(|kept| match kept {
+        Kept::Remedies(remedies) => remedies,
+        Kept::Other(_) => Vec::new(),
+    })
 }
 
 /// Something a check found wrong.
@@ -50,7 +76,7 @@ pub struct Fault {
     /// worth knowing for. A fault carrying only the first is a notification.
     pub meaning: String,
     /// What to do about it, most likely first. Never empty.
-    pub remedies: Vec<String>,
+    pub remedies: Vec<Remedy>,
     /// The check whose fault this one is downstream of, where it is known to be.
     ///
     /// A disk that filled and the nine imports that then failed are one problem;
@@ -68,13 +94,33 @@ impl Fault {
     /// A fault: what happened, what it means, and the one thing an operator
     /// should do about it.
     #[must_use]
-    pub fn new(kind: &str, severity: Severity, summary: &str, meaning: &str, remedy: &str) -> Self {
+    pub fn new(
+        kind: &str,
+        severity: Severity,
+        summary: &str,
+        meaning: &str,
+        remedy: impl Into<Remedy>,
+    ) -> Self {
         Self {
             kind: kind.to_owned(),
             severity,
             summary: withheld(summary),
             meaning: withheld(meaning),
-            remedies: vec![withheld(remedy)],
+            remedies: vec![offered(&remedy.into())],
+            caused_by: None,
+            exit: None,
+        }
+    }
+
+    /// The fault `problem` is, with every remedy it offers, in its order.
+    #[must_use]
+    pub fn of(problem: &Problem) -> Self {
+        Self {
+            kind: problem.code.as_str().to_owned(),
+            severity: problem.severity,
+            summary: withheld(&problem.summary),
+            meaning: withheld(&problem.meaning),
+            remedies: problem.remedies.iter().map(offered).collect(),
             caused_by: None,
             exit: None,
         }
@@ -82,8 +128,8 @@ impl Fault {
 
     /// A further thing to try, after the ones already offered.
     #[must_use]
-    pub fn or_else(mut self, remedy: &str) -> Self {
-        self.remedies.push(withheld(remedy));
+    pub fn or_else(mut self, remedy: impl Into<Remedy>) -> Self {
+        self.remedies.push(offered(&remedy.into()));
         self
     }
 
