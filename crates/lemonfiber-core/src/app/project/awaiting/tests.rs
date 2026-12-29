@@ -85,6 +85,9 @@ async fn a_service_whose_last_word_is_that_it_waits_is_said_to_wait() {
             let states: Vec<State> = read.iter().map(|one| one.state).collect();
             let expected = if waits { State::AwaitingGuard } else { state };
             assert_eq!(states, [expected, state], "{name}");
+            let needs = read.first().map(|one| one.depends_on.clone());
+            let guard = waits.then(|| "guard".to_owned());
+            assert_eq!(needs, Some(guard.into_iter().collect()), "{name}");
         }
     }
 }
