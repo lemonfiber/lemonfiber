@@ -312,21 +312,3 @@ fn every_capability_the_vocabulary_names_has_a_contract_and_is_asked() {
 
     assert!(unasked.is_empty(), "{unasked:?}");
 }
-
-/// The bundle chooses for lemonfiber itself only what the core asks of one filler.
-#[test]
-fn a_choice_for_lemonfiber_itself_is_of_what_the_core_asks_of_one_filler() {
-    use lemonfiber_core::filling::{ASKED_BY_THE_CORE, ASKED_OF_EACH_BY_THE_CORE};
-    let stray: Vec<String> = stack()
-        .wirings
-        .into_iter()
-        .filter(|wiring| wiring.by == lemonfiber_manifest::ITSELF)
-        .filter_map(|wiring| wiring.asks)
-        .filter(|asks| {
-            !ASKED_BY_THE_CORE.contains(&asks.as_str())
-                || ASKED_OF_EACH_BY_THE_CORE.contains(&asks.as_str())
-        })
-        .collect();
-
-    assert!(stray.is_empty(), "{stray:?}");
-}

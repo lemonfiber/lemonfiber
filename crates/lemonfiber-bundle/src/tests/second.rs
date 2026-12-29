@@ -681,44 +681,43 @@ fn a_choice_reads_an_ask_its_named_service_makes_and_a_filler_speaking_it() {
 }
 
 #[test]
-fn a_choice_for_what_lemonfiber_asks_needs_a_filler_that_provides_it() {
-    let choice = |asks: &str, end: &str| {
-        format!(
-            "{TABLES}\n[[wiring]]\nby = \"lemonfiber\"\n{asks}{end}why = \"The stack's choice\"\n"
-        )
+fn a_choice_for_lemonfiber_is_of_what_it_asks_one_filler_of_and_one_that_provides_it() {
+    let part = PART.replace("download.usenet", "quality.sync");
+    let choice = |end: &str| {
+        format!("{TABLES}\n[[wiring]]\nby = \"lemonfiber\"\n{end}why = \"The stack's choice\"\n")
     };
-    assert!(reads(
-        "itself",
-        PART,
-        &files(),
-        &[],
-        &choice("asks = \"download.usenet\"\n", "filled_by = \"sabnzbd\"\n")
-    ));
-    let said = broken(
-        "itself-unfilled",
-        PART,
-        &files(),
-        &[],
-        &choice("asks = \"media.serve\"\n", "filled_by = \"sabnzbd\"\n"),
-    );
-    assert!(
-        names(
-            &said,
-            &["chooses sabnzbd for media.serve", "provides or speaks"]
+    let of = |capability: &str| {
+        choice(&format!(
+            "asks = \"{capability}\"\nfilled_by = \"sabnzbd\"\n"
+        ))
+    };
+    assert!(reads("itself", &part, &files(), &[], &of("quality.sync")));
+
+    for (at, tables, said) in [
+        (
+            "itself-unfilled",
+            of("subtitles.fetch"),
+            "chooses sabnzbd for subtitles.fetch, which no pinned service",
         ),
-        "{said:?}"
-    );
-    let said = broken(
-        "itself-by-name",
-        PART,
-        &files(),
-        &[],
-        &choice("", "to = \"sabnzbd\"\n"),
-    );
-    assert!(
-        names(&said, &["wiring by lemonfiber names lemonfiber"]),
-        "{said:?}"
-    );
+        (
+            "itself-unasked",
+            of("download.usenet"),
+            "chooses for download.usenet, which lemonfiber asks no one filler of",
+        ),
+        (
+            "itself-of-each",
+            of("indexer.source"),
+            "chooses for indexer.source, which lemonfiber asks no one filler of",
+        ),
+        (
+            "itself-by-name",
+            choice("to = \"sabnzbd\"\n"),
+            "names lemonfiber, which no pinned plugin declares",
+        ),
+    ] {
+        let broken = broken(at, &part, &files(), &[], &tables);
+        assert!(names(&broken, &[said]), "{at}: {broken:?}");
+    }
 }
 
 #[test]
