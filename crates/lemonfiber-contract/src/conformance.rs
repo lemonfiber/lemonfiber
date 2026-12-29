@@ -43,7 +43,7 @@ const UPSTREAM: &str = "upstream:";
 const POINTER: char = '#';
 
 /// The keywords a schema lists the schemas it combines under.
-const COMBINED: [&str; 3] = [ALL_OF, ANY_OF, ONE_OF];
+pub(crate) const COMBINED: [&str; 3] = [ALL_OF, ANY_OF, ONE_OF];
 
 /// A string in a case's ask that is filled before the case is posted.
 #[derive(Debug, Clone, PartialEq, Eq)]

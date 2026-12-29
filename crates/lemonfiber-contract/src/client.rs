@@ -180,7 +180,7 @@ impl Contracted {
         let minor = crate::declared_minor(&self.speaks, capability, major).unwrap_or(0);
         crate::ahead::ahead(&asked, described, minor).map_or(Ok(()), |ahead| {
             Err(self.refused(&format!(
-                "it declares {capability}@{major} at minor {minor}, and `{}` came at minor {}, \
+                "it declares {capability}@{major} at minor {minor}, and {} came at minor {}, \
                  so it was not asked",
                 ahead.field, ahead.since
             )))

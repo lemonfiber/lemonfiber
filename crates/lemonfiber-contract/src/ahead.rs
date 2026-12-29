@@ -8,8 +8,8 @@
 use lemonfiber_ports::service::SINCE;
 use serde_json::Value;
 
-use crate::conformance::{field, resolved};
-use crate::schema::{ANY_OF, ITEMS, OTHERS, TEXT, TYPE};
+use crate::conformance::{field, resolved, COMBINED};
+use crate::schema::{ITEMS, OTHERS, TEXT, TYPE};
 
 /// One field a request holds that was added after the minor its adapter declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,17 +51,38 @@ fn beneath(asked: &Value, schema: &Value, root: &Value, minor: u32, at: &str) ->
                 .iter()
                 .find_map(|item| beneath(item, described, root, minor, at))
         }
-        Value::String(_) => resolved(schema, root, 0)
-            .get(ANY_OF)?
-            .as_array()?
-            .iter()
-            .filter(|form| form.get(TYPE).and_then(Value::as_str) == Some(TEXT))
-            .find_map(|form| after(form, minor))
-            .map(|since| Ahead {
-                field: at.to_owned(),
-                since,
-            }),
+        Value::String(_) => text_after(schema, root, minor).map(|since| Ahead {
+            field: at.to_owned(),
+            since,
+        }),
         _ => None,
+    }
+}
+
+/// The minor `schema` of `root` took text at first, where it takes text and every form of it
+/// was added after `minor`.
+fn text_after(schema: &Value, root: &Value, minor: u32) -> Option<u64> {
+    let mut forms = Vec::new();
+    texts(schema, root, minor, 0, &mut forms);
+    forms
+        .into_iter()
+        .collect::<Option<Vec<u64>>>()?
+        .into_iter()
+        .min()
+}
+
+/// Every form of text `schema` of `root` takes, itself or through what it combines, each with
+/// the minor it was added at where that is after `minor`, having followed `followed` references.
+fn texts(schema: &Value, root: &Value, minor: u32, followed: usize, forms: &mut Vec<Option<u64>>) {
+    let schema = resolved(schema, root, followed);
+    if schema.get(TYPE).and_then(Value::as_str) == Some(TEXT) {
+        forms.push(after(schema, minor));
+    }
+    let combined = COMBINED
+        .iter()
+        .filter_map(|combined| schema.get(*combined).and_then(Value::as_array));
+    for form in combined.flatten() {
+        texts(form, root, minor, followed + 1, forms);
     }
 }
 

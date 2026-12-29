@@ -463,7 +463,7 @@ async fn a_field_added_after_the_declared_minor_is_never_sent_and_is_not_the_ada
                 Err(Failure::Refused { service, detail })
                     if service == "plex-adapter"
                         && detail.contains("invite.decline@1 at minor 0")
-                        && detail.contains("`server` came at minor 1")
+                        && detail.contains("server came at minor 1")
             ),
             "{speaks:?}: {answered:?}"
         );
