@@ -1,4 +1,4 @@
-use super::{as_adapter, handed_over, handed_over_whole, owner, running_as, HANDED_TO};
+use super::{as_adapter, handed_over_whole, lent_whole, owner, running_as, HANDED_TO};
 
 #[test]
 fn an_adapter_runs_as_the_owner_of_what_lemonfiber_writes_and_never_as_root() {
@@ -10,21 +10,16 @@ fn an_adapter_runs_as_the_owner_of_what_lemonfiber_writes_and_never_as_root() {
 }
 
 #[test]
-fn a_stack_written_by_its_operator_runs_its_adapters_as_them_and_hands_nothing_over() {
+fn a_stack_written_by_its_operator_runs_its_adapters_as_them() {
     let dir_scratch = lemonfiber_fixtures::scratch::Scratch::named("adapting-owner");
     let dir = dir_scratch.to_path_buf();
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(std::fs::create_dir_all(dir.join("config/one-adapter")).is_ok());
-    let key = dir.join("config/one-adapter/lemonfiber.key");
-    assert!(std::fs::write(&key, "key").is_ok());
+    assert!(std::fs::create_dir_all(&dir).is_ok());
 
     let operator = owner(&dir);
     assert!(operator.is_some());
     assert_eq!(running_as(&dir), operator.map(as_adapter));
-    assert_eq!(handed_over(&key, &dir), Ok(()));
-    assert_eq!(owner(&key), running_as(&dir));
     assert_eq!(running_as(&dir.join("nowhere")), None);
-    assert_eq!(handed_over(&dir.join("nowhere"), &dir), Ok(()));
 }
 
 #[test]
@@ -59,33 +54,28 @@ fn a_whole_tree_is_handed_over_without_following_a_link_out_of_it() {
     assert!(handed_over_whole(&dir.join("nowhere"), operator).is_err());
 }
 
-/// A stack directory root owns runs its adapters as the fallback user, and what is written
-/// for them is handed to that user, where whoever runs this may hand it over.
+/// A stack directory root owns runs its adapters as the fallback user.
+#[cfg(unix)]
 #[test]
-fn what_is_written_beneath_a_stack_root_owns_is_handed_to_the_fallback_user() {
-    let dir_scratch = lemonfiber_fixtures::scratch::Scratch::named("adapting-root");
-    let dir = dir_scratch.to_path_buf();
-    let _ = std::fs::remove_dir_all(&dir);
-    assert!(std::fs::create_dir_all(&dir).is_ok());
-    let key = dir.join("lemonfiber.key");
-    assert!(std::fs::write(&key, "key").is_ok());
+fn a_stack_root_owns_runs_its_adapters_as_the_fallback_user() {
     let rooted = std::path::Path::new("/");
+
     assert_eq!(owner(rooted).map(|(uid, _)| uid), Some(0));
     assert_eq!(running_as(rooted), Some(HANDED_TO));
+}
 
-    let handed = handed_over(&key, rooted);
+/// A throwaway copy goes to whoever runs with it where root made it, and is left where
+/// anybody else did.
+#[test]
+fn a_throwaway_copy_is_given_only_where_root_made_it() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("adapting-lent");
+    let nowhere = dir.join("nowhere");
+    let us = owner(dir.path()).unwrap_or_default();
 
-    let runner = owner(&key);
-    if runner == Some(HANDED_TO) || runner.is_some_and(|(uid, _)| uid == 0) {
-        assert_eq!(handed, Ok(()));
-    } else {
-        assert!(
-            handed
-                .as_ref()
-                .is_err_and(|why| why.contains("could not be handed to 1000:1000")),
-            "{handed:?}"
-        );
-    }
+    assert_eq!(lent_whole(&nowhere, None, us), Ok(()));
+    assert_eq!(lent_whole(&nowhere, Some((1000, 0)), us), Ok(()));
+    assert!(lent_whole(&nowhere, Some((0, 0)), us).is_err());
+    assert_eq!(lent_whole(dir.path(), Some((0, 0)), us), Ok(()));
 }
 
 /// A tree with a directory whose entries cannot be read is not handed over whole, and says

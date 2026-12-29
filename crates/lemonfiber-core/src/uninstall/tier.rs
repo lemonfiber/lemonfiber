@@ -58,7 +58,8 @@ impl Tier {
             }
             Self::Configuration => {
                 "Each service's own configuration and databases, everything lemonfiber keeps \
-                 on this machine, and every credential in either — including the accounts \
+                 on this machine, the jobs this machine keeps running for it, and every \
+                 credential in either — including the accounts \
                  everybody in the house signs in with, and everything each of them has \
                  watched."
             }

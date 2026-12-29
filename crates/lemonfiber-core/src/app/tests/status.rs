@@ -112,7 +112,7 @@ async fn a_status_serialises_under_its_own_kind() {
 #[tokio::test]
 async fn a_stack_running_the_form_it_was_asked_for_is_active_however_little_of_it_that_is() {
     let engine = Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy);
-    let ctx = watching(engine).with_http(let_in(200));
+    let ctx = watching(engine).with_http(let_in(Answer::reply(200, "")));
     let answered = dispatch(Command::Status { forms: Vec::new() }, &ctx).await;
     let Ok(Outcome::Status(report)) = answered else {
         unreachable!("a status answers with a status");
@@ -223,16 +223,18 @@ async fn a_container_nothing_declares_is_named_a_stranger() {
     );
 }
 
-/// The guard answering the household's asking with `answered`, and nothing else answering.
-fn let_in(answered: u16) -> std::sync::Arc<Fake> {
-    Fake::by_path(vec![("127.0.0.1:8096", Answer::reply(answered, ""))])
+/// The guard coming to `answer` where the household asks, and nothing else answering.
+fn let_in(answer: Answer) -> std::sync::Arc<Fake> {
+    Fake::by_path(vec![("127.0.0.1:8096", answer)])
 }
 
-/// What `status` reads of the stack whose guard and media server both run, where the guard
-/// answers the household's asking with `answered`: how the guard stands, and the stack.
-async fn entered(answered: u16) -> (Option<ServiceState>, Option<crate::docker::Condition>) {
+/// What `status` reads of the stack whose guard and media server both run, where the
+/// household's asking comes to what `http` answers: how the guard stands, and the stack.
+async fn entered(
+    http: std::sync::Arc<Fake>,
+) -> (Option<ServiceState>, Option<crate::docker::Condition>) {
     let up = Reporting::holding(&["door", "jellyfin"], Lifecycle::Running, Health::Healthy);
-    let ctx = watching(up).with_http(let_in(answered));
+    let ctx = watching(up).with_http(http);
     let report = dispatch(Command::Status { forms: Vec::new() }, &ctx).await;
     let Ok(Outcome::Status(report)) = report else {
         unreachable!("{report:?}");
@@ -241,32 +243,106 @@ async fn entered(answered: u16) -> (Option<ServiceState>, Option<crate::docker::
     (guard.map(|one| one.state), Some(report.condition))
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_guard_the_household_does_not_get_through_is_unhealthy_whatever_the_engine_says() {
-    let (let_in, _) = entered(200).await;
-    assert_eq!(let_in, Some(ServiceState::Healthy));
+    let (through, _) = entered(let_in(Answer::reply(200, ""))).await;
+    assert_eq!(through, Some(ServiceState::Healthy));
 
-    for answered in [502, 503, 504] {
-        let (guard, stack) = entered(answered).await;
-        assert_eq!(guard, Some(ServiceState::Unhealthy), "{answered}");
-        assert_ne!(stack, Some(crate::docker::Condition::Active), "{answered}");
+    for (said, answer) in [
+        ("502", Answer::reply(502, "")),
+        ("503", Answer::reply(503, "")),
+        ("504", Answer::reply(504, "")),
+        ("refused", Answer::unreached("connection refused")),
+        ("broken off", Answer::went_quiet("connection closed")),
+    ] {
+        let (guard, stack) = entered(let_in(answer)).await;
+        assert_eq!(guard, Some(ServiceState::Unhealthy), "{said}");
+        assert_ne!(stack, Some(crate::docker::Condition::Active), "{said}");
     }
 }
 
 /// The household's way in is asked beside the services with a wait of its own, so a guard
-/// that hangs does not hold up the reading that says so.
+/// that has not answered by then neither holds up the reading nor is called unhealthy by it.
 #[tokio::test(start_paused = true)]
-async fn a_guard_that_hangs_is_unhealthy_without_holding_the_status_up() {
-    let up = Reporting::holding(&["door", "jellyfin"], Lifecycle::Running, Health::Healthy);
-    let ctx = watching(up).with_http(Fake::late());
+async fn a_guard_slower_than_a_glance_stands_as_the_engine_says_and_holds_nothing_up() {
+    let (_, answered) = entered(let_in(Answer::reply(200, ""))).await;
     let asked = tokio::time::Instant::now();
+
+    let (guard, stack) = entered(Fake::late()).await;
+
+    assert!(asked.elapsed() < std::time::Duration::from_secs(3));
+    assert_eq!(guard, Some(ServiceState::Healthy));
+    assert_eq!(stack, answered);
+}
+
+/// Without a media server there is nothing for the household to get in to, so nothing is
+/// asked and the guard stands as the engine says, where a refusal would shut it.
+#[tokio::test]
+async fn a_stack_without_a_media_server_asks_no_way_in_and_its_guard_stands_as_the_engine_says() {
+    let without = lemonfiber_fixtures::scratch::Scratch::named("no-way-in");
+    lemonfiber_fixtures::stack::manifest_without(&without, "jellyfin");
+    let http = Fake::always(Answer::reply(502, ""));
+    let mut ctx = watching(Reporting::holding(
+        &["door"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ))
+    .with_http(http.clone());
+    ctx.stack = Source::External(Box::leak(without.to_path_buf().into_boxed_path()));
 
     let report = dispatch(Command::Status { forms: Vec::new() }, &ctx).await;
 
-    assert!(asked.elapsed() < std::time::Duration::from_secs(3));
-    let guard = stated(report).and_then(|services| {
-        let guard = services.into_iter().find(|(id, _)| id == "door");
-        guard.map(|(_, state)| state)
-    });
-    assert_eq!(guard, Some(ServiceState::Unhealthy));
+    let Ok(Outcome::Status(report)) = report else {
+        unreachable!("{report:?}");
+    };
+    let guard = report.services.iter().find(|one| one.id == "door");
+    assert_eq!(guard.map(|one| one.state), Some(ServiceState::Healthy));
+    assert!(http.requests().is_empty(), "{:?}", http.requests());
+}
+
+/// A form is up without what waits for the operator, and each service that waits is named
+/// with what it waits for.
+#[tokio::test]
+async fn a_form_is_up_beside_what_waits_and_what_waits_is_still_named() {
+    let settings = Settings {
+        protocols: crate::config::Protocols::both(),
+        ..Settings::default()
+    };
+    let ctx = a_context().settings(settings).build();
+    let Ok(manifest) = ctx.stack.manifest() else {
+        unreachable!("the stack reads");
+    };
+    let waiting: Vec<String> = crate::settings::run::waiting(&ctx, &manifest, &[])
+        .into_iter()
+        .map(|one| one.service)
+        .collect();
+    let held = crate::stack::closure::resolve(
+        &manifest,
+        &["full".to_owned()],
+        crate::config::Protocols::both(),
+    )
+    .map(|plan| plan.services)
+    .unwrap_or_default();
+    assert!(held.iter().any(|id| waiting.contains(id)), "{waiting:?}");
+    let running: Vec<&str> = held
+        .iter()
+        .filter(|id| !waiting.contains(*id))
+        .map(String::as_str)
+        .collect();
+    let mut ctx = ctx.with_http(let_in(Answer::reply(200, "")));
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &running,
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+
+    let answered = dispatch(Command::Status { forms: Vec::new() }, &ctx).await;
+    let Ok(Outcome::Status(report)) = answered else {
+        unreachable!("a status answers with a status");
+    };
+    assert_eq!(report.active_forms, vec!["full".to_owned()]);
+    assert_eq!(report.condition, crate::docker::Condition::Active);
+    let named: Vec<&String> = report.waiting.iter().map(|one| &one.service).collect();
+    assert_eq!(named, waiting.iter().collect::<Vec<_>>());
+    assert!(report.waiting.iter().all(|one| !one.wants.is_empty()));
 }

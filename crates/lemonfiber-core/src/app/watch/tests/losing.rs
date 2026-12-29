@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{nothing_running, rereading, watching};
+use super::{rereading, watching};
 use crate::app::watch::supervise;
 use crate::app::Ctx;
 use crate::config::paths::Paths;
@@ -180,7 +180,7 @@ async fn a_journal_that_cannot_be_written_ends_no_stop() {
 async fn settings_that_never_answer_hold_up_neither_the_guarding_nor_the_stop() {
     for from_the_start in [false, true] {
         let mut ctx = watching(Ok(spoke("")), Some("/data"));
-        ctx.seams.engine = Arc::new(nothing_running());
+        ctx.seams.engine = Arc::new(super::nothing_running());
         let (held, mut ctx) = rereading(ctx, "watch-never-answers", |env| {
             let made = std::process::Command::new("mkfifo").arg(env).status();
             assert!(made.is_ok_and(|status| status.success()));

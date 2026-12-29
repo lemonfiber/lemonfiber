@@ -308,6 +308,7 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
         agreement: OFFER.to_owned(),
         guards: Vec::new(),
         signing_in: None,
+        unsettled: Vec::new(),
     }
 }
 
@@ -373,7 +374,10 @@ fn a_reason_is_said_and_handed_back_quoted() {
     let said = substituted(&report).text();
     assert!(said.contains(r#"because  it's "faster""#), "{said}");
     assert!(
-        said.contains(r#"--reason "it's \"faster\" at \$5 \\ \`month\`" --offer"#),
+        said.contains(&format!(
+            "--reason {} --offer",
+            super::quoted(r#"it's "faster" at $5 \ `month`"#)
+        )),
         "{said}"
     );
 }

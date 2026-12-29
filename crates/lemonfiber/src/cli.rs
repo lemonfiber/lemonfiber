@@ -39,7 +39,7 @@ mod wiring;
 
 pub use under::{
     AlertCommand, Collected, ConfigAction, HostingCommand, HouseholdCommand, Kept, MigrateCommand,
-    QualityCommand, QueueCommand, SubtitlesCommand, UpdateCommand, Wished, Within,
+    QualityCommand, QueueCommand, SubtitlesCommand, Taken, UpdateCommand, Wished, Within,
 };
 
 // Re-exported rather than reached for through the module they now live in: where a

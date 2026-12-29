@@ -284,6 +284,32 @@ async fn a_setting_already_holding_what_was_asked_for_has_nothing_to_do() {
     );
 }
 
+/// Naming the data location, the same one as well, forgets where it was mounted. A rehearsal, a
+/// move nobody agreed to and any other setting keep it.
+#[tokio::test]
+async fn naming_the_data_location_again_forgets_where_it_was_mounted() {
+    use crate::config::{DATA_ROOT_KEY, TORRENT_KEY};
+    for (name, key, value, agreed, rehearsed, stays) in [
+        ("same", DATA_ROOT_KEY, "/srv/media", false, false, false),
+        ("moved", DATA_ROOT_KEY, "/srv/new", true, false, false),
+        ("unagreed", DATA_ROOT_KEY, "/srv/new", false, false, true),
+        ("rehearsed", DATA_ROOT_KEY, "/srv/media", false, true, true),
+        ("other", TORRENT_KEY, "on", true, false, true),
+    ] {
+        let env = env_at(&format!("named-{name}"), "DATA_ROOT=/srv/media\n");
+        let mut ctx = ctx_holding(env);
+        ctx.dry_run = rehearsed;
+        let mount = crate::app::targets::layout(&ctx).map(|paths| paths.data_mount());
+        let mount = mount.unwrap_or_default();
+        assert!(crate::config::store::write(&mount, "{}").is_ok());
+
+        let outcome = set(&ctx, Setting::to(key, value).agreed(agreed)).await;
+
+        assert!(outcome.is_ok(), "{name}: {outcome:?}");
+        assert_eq!(mount.exists(), stays, "{name}");
+    }
+}
+
 #[tokio::test]
 async fn a_setting_setup_never_asked_about_says_nothing_it_cannot_stand_behind() {
     // A cost invented for a setting whose consequences nobody worked out is worse

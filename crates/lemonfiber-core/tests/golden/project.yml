@@ -101,6 +101,7 @@ services:
     ports:
     - 0.0.0.0:5055:5055
     - 0.0.0.0:3030:3030
+    - 127.0.0.1::9180
     volumes:
     - ./config/caddy:/etc/caddy:ro
     - ./mounts/caddy/data:/data
@@ -696,6 +697,8 @@ services:
       UMASK: '002'
       UN_WEBSERVER_LISTEN_ADDR: 0.0.0.0:5656
       UN_WEBSERVER_METRICS: 'true'
+    ports:
+    - 127.0.0.1::5656
     volumes:
     - ./data:/data
     - ./config/unpackerr:/config

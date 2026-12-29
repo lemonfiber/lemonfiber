@@ -23,11 +23,7 @@ use super::{
 #[derive(Debug, Subcommand)]
 pub enum Request {
     /// Set up the stack by answering a few questions.
-    ///
-    /// Interactive by default. Given the flags below, it runs unattended: each
-    /// answers a question the wizard would otherwise ask, and `--yes` stands in for
-    /// the confirmation. A non-interactive run missing a flag it needs is told
-    /// which, rather than left waiting on input that will not come.
+    #[command(long_about = super::setup::ABOUT)]
     Setup {
         /// The answers, as the command line gives them.
         #[command(flatten)]

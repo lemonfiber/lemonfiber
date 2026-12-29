@@ -1,5 +1,6 @@
 //! The household's proxy, applied a route for every household service of every plugin.
 
+use super::super::following::{reinstalled, rerouted, unasked};
 use super::super::fronting::{refront, republished, seed_routes, served};
 use super::*;
 use crate::instant::Instant;
@@ -445,6 +446,45 @@ async fn a_service_waiting_for_its_key_is_given_no_route_and_fronted_nowhere_unt
     assert!(routed(&http), "{:?}", applied(&http));
 }
 
+/// A service another stands in for runs nowhere, so it is neither watched nor measured,
+/// while the one standing in for it is.
+#[tokio::test]
+async fn a_proxy_another_stands_in_for_is_neither_watched_nor_measured() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-replaced");
+    let parts = crate::test_support::adapted::installed_parts();
+    let ctx = proxied_beside(
+        &project,
+        Fake::silent(),
+        installed(true).into_iter().chain(parts).collect(),
+    );
+    let replaced = ctx
+        .stack
+        .manifest()
+        .map(|manifest| crate::app::targets::replaced_parts(&ctx, &manifest))
+        .unwrap_or_default();
+    assert_eq!(replaced, ["caddy", "caddy-adapter"]);
+
+    let Ok((watched, _)) = crate::seed::run::read_watched(&ctx) else {
+        unreachable!("the stack and what is installed read")
+    };
+    let ids: Vec<&str> = watched
+        .services
+        .iter()
+        .map(|service| service.id.as_str())
+        .chain(
+            watched
+                .installed
+                .iter()
+                .flat_map(|one| one.services.iter().map(|placed| placed.service.as_str())),
+        )
+        .collect();
+    assert!(ids.contains(&"proxy"), "{ids:?}");
+    assert!(
+        replaced.iter().all(|one| !ids.contains(&one.as_str())),
+        "{replaced:?} among {ids:?}"
+    );
+}
+
 /// A proxy whose published ports the project changed is created again at once, and one
 /// created from what the project says is left as it runs, as is one the operator runs.
 #[tokio::test]
@@ -498,17 +538,15 @@ async fn a_proxy_is_created_again_only_where_the_project_gives_it_another_entry(
     assert!(!brought(&none), "{:?}", none.seen());
 }
 
-/// A proxy the engine would not create again is said, with what tries it again.
+/// A proxy the engine would not create again is answered with why and what tries it again.
 #[tokio::test]
 async fn a_proxy_that_could_not_be_created_again_is_said() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("front-unrepublished");
-    let ctx = proxied_beside(&project, Fake::silent(), installed(true));
+    let mut ctx = proxied_beside(&project, Fake::silent(), installed(true));
     let written =
         crate::app::engine::invocation(&ctx, &[], &crate::stack::compose::Action::Stop(Vec::new()))
             .await;
     assert!(written.is_ok(), "{:?}", written.err());
-    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
-    let mut ctx = ctx.with_narrator(heard.clone() as Arc<dyn crate::ports::Narrator>);
     ctx.seams.runner = Arc::new(lemonfiber_fixtures::support::Recording::answering(Ok(
         lemonfiber_fixtures::support::refused("the engine is busy"),
     )));
@@ -521,14 +559,138 @@ async fn a_proxy_that_could_not_be_created_again_is_said() {
         .labelled("proxy", Some("another"), &[]),
     );
 
-    republished(&ctx).await;
+    let left = republished(&ctx).await;
+
+    let left = left.unwrap_or_else(|| unreachable!("the proxy was created again"));
+    assert_eq!(left.step, "The ports proxy publishes");
+    assert!(!left.why.is_empty());
+    assert_eq!(left.remedy.detail.as_deref(), Some("lemonfiber up"));
+}
+
+/// The proxy keeps another table than the one it was handed, and says so in its own words.
+fn refusing() -> Arc<Fake> {
+    let refusal = Answer::served(
+        500,
+        lemonfiber_contract::wire::PROBLEM,
+        r#"{"type":"refused","detail":"its table was changed by hand"}"#,
+    );
+    proxying(vec![refusal], Answer::reply(204, ""))
+}
+
+/// What a proxy does not take is left with the proxy's own words, and one that takes its
+/// routes leaves nothing.
+#[tokio::test]
+async fn routes_a_proxy_refuses_are_left_in_its_own_words_and_none_where_it_takes_them() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-left");
+    let refused = proxied_beside(&project, refusing(), installed(true));
+    let taking = proxying(
+        vec![Answer::reply(200, table(vec![comics_route()]))],
+        Answer::reply(204, ""),
+    );
+    let taken = proxied_beside(&project, taking, installed(true));
+
+    let left = reinstalled(&refused).await;
+
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert!(
+        left.iter().all(|one| one.step == "The proxy's routes"
+            && one.why.contains("its table was changed by hand")),
+        "{left:?}"
+    );
+    assert_eq!(reinstalled(&taken).await, Vec::new());
+}
+
+/// A proxy that runs and is not asked is no proxy that is not there: it is left with why,
+/// and nothing is where it does not run.
+#[tokio::test]
+async fn a_proxy_that_runs_and_is_not_asked_is_left_and_one_that_does_not_run_is_not() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-unasked");
+    let ctx = proxied_beside(&project, refusing(), installed(true));
+    crate::app::plugins::conformance::witness(&ctx, "routed", "proxy.front")
+        .nonconforming("routing", "the answer did not read");
+    let mut stopped = ctx.clone();
+    stopped.seams.engine = Arc::new(lemonfiber_fixtures::support::Reporting::holding(
+        &["proxy"],
+        crate::ports::docker::Lifecycle::Exited,
+        crate::ports::docker::Health::None,
+    ));
+
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-unanswered");
+    let unanswered = proxied_beside(&project, refusing(), installed(true));
+
+    let closed = unasked(&unanswered, "proxy.front", 1).await;
+    let outside = rerouted(&ctx).await;
 
     assert!(
-        heard
-            .said()
+        closed.as_ref().is_some_and(|(why, remedy)| {
+            why == "proxy runs and could not be asked"
+                && remedy.detail.as_deref() == Some("lemonfiber seed")
+        }),
+        "{closed:?}"
+    );
+
+    assert!(
+        outside.as_ref().is_some_and(|one| {
+            one.why.contains("outside its contract")
+                && one.remedy.detail.as_deref() == Some("lemonfiber plugin prove routed")
+        }),
+        "{outside:?}"
+    );
+    assert_eq!(rerouted(&stopped).await, None);
+}
+
+/// A change of the household's domain and a removal of a plugin hold all the same where the
+/// proxy does not take the routes that follow them, and their answers name them.
+#[tokio::test]
+async fn an_act_whose_routes_did_not_follow_answers_with_them_and_holds() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-act");
+    let mut ctx = proxied_beside(&project, refusing(), installed(true));
+    ctx.settings.stack_dir = Some(project.join("data").join("stack"));
+    let settled = |agreement: Option<String>| {
+        Command::Settings(crate::app::Settling::Set {
+            values: [("domain".to_owned(), "home.example.org".to_owned())].into(),
+            agreement,
+        })
+    };
+    let reading = dispatch(settled(None), &ctx).await;
+    let Ok(Outcome::Settings(reading)) = reading else {
+        unreachable!("the change was not read: {reading:?}")
+    };
+    assert!(reading.unsettled.is_empty(), "{:?}", reading.unsettled);
+
+    let agreement = reading.change.map(|change| change.agreement);
+    let changed = dispatch(settled(agreement), &ctx).await;
+    let Ok(Outcome::Settings(changed)) = changed else {
+        unreachable!("the change was refused: {changed:?}")
+    };
+
+    assert!(changed.change.is_some_and(|change| change.applied));
+    let steps: Vec<&str> = changed
+        .unsettled
+        .iter()
+        .map(|one| one.step.as_str())
+        .collect();
+    assert_eq!(steps, ["The proxy's routes"]);
+
+    let removing = |agreement: Option<String>| crate::app::plugins::Asked::Remove {
+        plugin: "comics".to_owned(),
+        consent: crate::app::plugins::Consent {
+            agreement,
+            ..crate::app::plugins::Consent::default()
+        },
+    };
+    let read = crate::app::plugins::plugins(&ctx, &removing(None)).await;
+    let read = read.unwrap_or_else(|why| unreachable!("the removal was not read: {why:?}"));
+    assert!(read.unsettled.is_empty(), "{:?}", read.unsettled);
+    let gone = crate::app::plugins::plugins(&ctx, &removing(read.agreement)).await;
+    let gone = gone.unwrap_or_else(|why| unreachable!("the removal was refused: {why:?}"));
+
+    assert!(gone.removal.is_some_and(|one| one.removed));
+    assert!(
+        gone.unsettled
             .iter()
-            .any(|said| said.contains("the ports proxy publishes could not be brought up to date")),
+            .any(|one| one.step == "The proxy's routes"),
         "{:?}",
-        heard.said()
+        gone.unsettled
     );
 }

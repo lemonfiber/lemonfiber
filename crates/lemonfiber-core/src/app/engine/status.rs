@@ -4,7 +4,7 @@ use super::super::Ctx;
 use crate::docker::{
     condition, condition_of_the_stack, survey_beside, undeclared_beside, Condition, Service, State,
 };
-use crate::doctor::way_in::{WayIn, AT_A_GLANCE};
+use crate::doctor::way_in::{Shut, WayIn, AT_A_GLANCE};
 use crate::error::{Diagnose, Problem};
 use crate::model::StatusReport;
 use crate::stack::closure::resolve;
@@ -42,28 +42,23 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
     // Surveyed whole and narrowed after, because which forms are up is a question
     // about every service they hold rather than about the ones asked after.
     let halted = super::halted::load(ctx);
-    let beside = crate::app::plugins::profiled(ctx);
-    let mut everything = survey_beside(&manifest, &beside, &whole, &containers, &halted, supported);
-    shut_out(ctx, &manifest, &mut everything).await;
-    let brought = brought(&manifest, supported, &everything);
-    let active_forms: Vec<String> = brought.iter().map(|(form, _)| form.clone()).collect();
-    let filtered = left_out(&manifest, &brought);
     let installed = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
         .unwrap_or_default();
     let waiting = crate::settings::run::waiting(ctx, &manifest, &installed);
+    let beside = crate::app::plugins::beside_waiting(ctx, &manifest, &installed, &waiting);
+    let mut everything = survey_beside(&manifest, &beside, &whole, &containers, &halted, supported);
+    shut_out(ctx, &manifest, &mut everything).await;
+    let brought = brought(&manifest, supported, &beside, &everything);
+    let active_forms: Vec<String> = brought.iter().map(|(form, _)| form.clone()).collect();
+    let filtered = left_out(&manifest, &brought);
     let marked = crate::plugin::marks(&installed);
-    let replaced = crate::wiring::replaced(
-        &manifest,
-        &installed,
-        &crate::app::targets::chosen_fillers(ctx),
-    );
     // A service an active form's closure left out, and that is not there, is reported
     // among what was filtered. Listing it again as absent would say it failed to start.
     let services: Vec<_> = everything
         .into_iter()
         .filter(|service| profiles.contains(&service.profile))
-        .filter(|service| !replaced.contains(&service.id))
+        .filter(|service| !beside.replaced.contains(&service.id))
         .filter(|service| {
             service.state != State::Absent
                 || !(filtered.iter().any(|out| out.id == service.id)
@@ -87,7 +82,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         waiting,
         marked,
         condition,
-        undeclared: undeclared_beside(&manifest, &beside, &containers, &halted)
+        undeclared: undeclared_beside(&manifest, &beside.services, &containers, &halted)
             .into_iter()
             .filter(|stranger| !scheduled.iter().any(|one| one.id == stranger.id))
             .collect(),
@@ -110,35 +105,40 @@ pub(crate) fn way_in(
 }
 
 /// What the household asks for the media server at read as unhealthy among `surveyed` where
-/// they do not get in: the guard in front of it, or the media server itself.
+/// they are known not to get in: the guard in front of it, or the media server
+/// itself. One that has not answered at a glance stands as the engine says.
 async fn shut_out(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, surveyed: &mut [Service]) {
-    let Some(way) = way_in(ctx, manifest, surveyed) else {
-        return;
-    };
-    let shut = way.shut(ctx.seams.http.as_ref(), AT_A_GLANCE).await;
-    if shut.is_none() {
-        return;
+    let mut shut = None;
+    if let Some(way) = way_in(ctx, manifest, surveyed) {
+        let found = way.shut(ctx.seams.http.as_ref(), AT_A_GLANCE).await;
+        shut = found
+            .filter(Shut::is_definite)
+            .map(|_| way.asked_at().to_owned());
     }
-    for asked in surveyed.iter_mut().filter(|one| one.id == way.asked_at()) {
+    for asked in surveyed
+        .iter_mut()
+        .filter(|one| shut.as_ref() == Some(&one.id))
+    {
         asked.state = State::Unhealthy;
     }
 }
 
-/// The forms whose every service the engine reports up, or none where it cannot be asked.
+/// The forms the services up now are there for, or none where it cannot be asked.
 pub(crate) async fn active(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Vec<String> {
     let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
         return Vec::new();
     };
     let supported = ctx.settings.supported();
+    let beside = crate::app::plugins::read_beside(ctx, manifest);
     let surveyed = survey_beside(
         manifest,
-        &crate::app::plugins::profiled(ctx),
+        &beside,
         &manifest.profile_ids::<Vec<String>>(),
         &containers,
         &super::halted::load(ctx),
         supported,
     );
-    brought(manifest, supported, &surveyed)
+    brought(manifest, supported, &beside, &surveyed)
         .into_iter()
         .map(|(form, _)| form)
         .collect()

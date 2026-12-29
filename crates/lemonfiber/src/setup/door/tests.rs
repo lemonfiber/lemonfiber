@@ -1,6 +1,8 @@
-use super::{awaited, handed, said};
+use super::{awaited, handed, said, told};
 use lemonfiber_core::app::standing::{Unready, Unserved};
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::door::{Address, Chosen, Facing};
+use lemonfiber_core::error::{Problem, Remedy};
 use lemonfiber_core::model::{FrontDoorReport, Standing};
 
 use crate::setup::tests::{ctx, engine_quiet, working_ctx};
@@ -83,6 +85,24 @@ fn what_the_household_cannot_do_yet_is_said_once_with_how_it_is_added_later() {
     assert!(playing.contains("It lacks something."), "{playing}");
     assert!(playing.contains("lemonfiber doctor"), "{playing}");
     assert_eq!(awaited(&one(Unserved::Invite)), "It lacks something.");
+}
+
+#[test]
+fn the_address_is_told_where_what_is_not_set_up_could_not_be_read() {
+    let door = answered(Some(Address {
+        url: "http://kitchen-nas.local:5055".to_owned(),
+        caution: None,
+    }));
+    let unread = Err(Box::new(Problem::new(
+        lemonfiber_core::error::codes::docker::ENGINE_UNREACHABLE,
+        "Docker did not answer",
+        "Nothing could be read from it.",
+        Remedy::new("Start Docker"),
+    )));
+    assert_eq!(
+        told(&Ok(Outcome::FrontDoor(door.clone())), &unread),
+        said(&door)
+    );
 }
 
 #[tokio::test(start_paused = true)]

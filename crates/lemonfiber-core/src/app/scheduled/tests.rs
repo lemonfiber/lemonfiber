@@ -601,6 +601,7 @@ async fn a_rehearsed_minute_in_a_form_the_last_start_did_not_run_records_nothing
 }
 
 mod now;
+mod resting;
 
 /// A run over a data location that never turns up starts nothing and says which it is.
 #[tokio::test(start_paused = true)]

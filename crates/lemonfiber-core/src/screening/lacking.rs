@@ -78,18 +78,19 @@ impl Lacking {
     }
 }
 
-/// The way out `action` says, with the command installing the part this build carries that
-/// fills `capability`, where it carries one.
+/// The way out `action` says, with the command installing the first part this build carries
+/// that fills `capability`.
 fn installing(action: &str, capability: &str) -> Remedy {
-    let remedy = Remedy::new(action);
-    let part = PINNED.iter().find(|part| part.fills.contains(&capability));
-    match part {
-        Some(part) => remedy.with_detail(format!(
-            "lemonfiber plugin install {}",
-            part.first_party.plugin
-        )),
-        None => remedy,
-    }
+    PINNED
+        .iter()
+        .filter(|part| part.fills.contains(&capability))
+        .take(1)
+        .fold(Remedy::new(action), |remedy, part| {
+            remedy.with_detail(format!(
+                "lemonfiber plugin install {}",
+                part.first_party.plugin
+            ))
+        })
 }
 
 /// What a browser lacks to play anything from this stack, or nothing where it plays.

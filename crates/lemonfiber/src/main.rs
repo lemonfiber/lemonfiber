@@ -11,7 +11,9 @@ use lemonfiber::cli::{
     Mending, RawDoctor, RawLogs, RawPass, RawSetup, RawSpace, RawStopSeeding, RawUi, RawUp, Request,
 };
 use lemonfiber_core::app::restore::{Consent, Kept};
-use lemonfiber_core::app::{dispatch, Command, Ctx, InstallsAgreed, Restoring, SetupAction};
+use lemonfiber_core::app::{
+    dispatch, Command, Ctx, InstallsAgreed, Outcome, Restoring, SetupAction,
+};
 
 mod acting;
 mod authoring;
@@ -498,6 +500,11 @@ async fn answered(command: Command, ctx: &Ctx, json: bool) -> ExitCode {
                 engine::name_interrupted(ctx, &outcome).await;
             }
             render(&outcome, json);
+            if let Outcome::Credentials(inventory) = &outcome {
+                if let Some(why) = exit::unshown(inventory) {
+                    say::complained(&why);
+                }
+            }
             settled(&outcome)
         }
         Err(problem) => complain(&problem),

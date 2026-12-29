@@ -115,7 +115,10 @@ async fn serving(again: Rebuilding, asked: crate::ui::Asked) -> ExitCode {
         Source::External(path) => Some(path.to_path_buf()),
         Source::Embedded(_) => None,
     };
-    let ctx = crate::context::context(stack, again.dry_run, again.force).await;
+    let ctx = match crate::context::beginning(stack, (again.dry_run, again.force), false).await {
+        Ok(ctx) => ctx,
+        Err(code) => return code,
+    };
     crate::ui::run(
         ctx,
         asked,

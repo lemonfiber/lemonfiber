@@ -207,18 +207,16 @@ pub(crate) fn read_by(
         .collect()
 }
 
-/// Every service of the stack and of what is installed whose secrets file reads the
-/// credential `setting` crosses under.
-pub(crate) fn crossed_by(ctx: &Ctx, setting: &str) -> Vec<String> {
-    let register = crate::app::plugins::read_or_empty(ctx);
+/// Every service of the stack and of what is installed whose secrets file reads `holding`.
+///
+/// # Errors
+///
+/// Where the record of what is installed cannot be read.
+pub(crate) fn readers_of(ctx: &Ctx, holding: &Holding) -> Result<Vec<String>, Box<Problem>> {
+    let register = crate::app::plugins::read(ctx)?;
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
     let resolved = Resolved::of(ctx, manifest.as_ref(), register.installed());
-    read_by(
-        ctx,
-        &Holding::Crossing(setting.to_owned()),
-        register.installed(),
-        &resolved,
-    )
+    Ok(read_by(ctx, holding, register.installed(), &resolved))
 }
 
 /// Every service whose secrets file reads `holding`, each such file written again with
@@ -242,7 +240,7 @@ pub(crate) fn reread_by(
 
 /// How far a value written into the secrets files of `services` reached each of them:
 /// each running one restarted to read it, unless the files could not be written for
-/// `unwritten`.
+/// `unwritten`, and each named as not reached where what runs could not be read.
 pub(crate) async fn restarted_with(
     ctx: &Ctx,
     services: &[String],
@@ -251,21 +249,30 @@ pub(crate) async fn restarted_with(
     if services.is_empty() {
         return Vec::new();
     }
-    let running = restarting::running(ctx, services).await.unwrap_or_default();
-    let unrestarted = match unwritten {
-        Some(_) => None,
-        None => restarting::restarted(ctx, &running).await,
+    let running = restarting::running(ctx, services).await;
+    let unrestarted = match (&unwritten, &running) {
+        (None, Ok(running)) => restarting::restarted(ctx, running).await,
+        _ => None,
     };
     services
         .iter()
         .map(|service| {
-            let reach = match (&unwritten, &unrestarted, running.contains(service)) {
-                (Some(why), _, _) | (None, Some(why), true) => Reach::Failed {
+            let ran = running
+                .as_ref()
+                .is_ok_and(|running| running.contains(service));
+            let reach = match (&unwritten, &running, &unrestarted) {
+                (Some(why), ..) => Reach::Failed {
                     detail: why.clone(),
                 },
-                (None, None, true) => Reach::Updated,
-                (None, _, false) => Reach::Pending {
-                    detail: format!("lemonfiber up --service {service}"),
+                (None, Err(why), _) => Reach::Failed {
+                    detail: restarting::unseen(service, why),
+                },
+                (None, Ok(_), Some(why)) if ran => Reach::Failed {
+                    detail: why.clone(),
+                },
+                (None, Ok(_), None) if ran => Reach::Updated,
+                (None, Ok(_), _) => Reach::Pending {
+                    detail: restarting::starting(service),
                 },
             };
             Propagation {

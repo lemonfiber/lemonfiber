@@ -122,8 +122,8 @@ async fn substituting(
     substitution.why = reason.map(str::to_owned);
 
     let standing = offer(&substitution);
-    let chosen = held.recorded(&substitution.setting);
     let unvetted = crate::overlay::unvetted(ctx);
+    let chosen = held.recorded(&substitution.setting);
     let (lapsing, ending) = crate::app::plugins::granting::ending(
         ctx,
         &manifest,
@@ -131,13 +131,14 @@ async fn substituting(
         (&held, &chosen),
     );
     let signing_in = signing_in(ctx, &manifest, &installed, &chosen);
-    let reading = |applied, unran, guards| SubstitutionReport {
+    let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
         rehearsed: false,
         substitution: substitution.clone(),
         applied,
         agreement: standing.clone(),
         unvetted: unvetted.clone(),
         unran,
+        unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
         guards,
         ended: ending.clone(),
         signing_in: signing_in.clone(),

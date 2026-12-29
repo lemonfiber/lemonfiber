@@ -240,14 +240,15 @@ async fn entered(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Result<
         .map_err(|why| format!("what runs could not be read: {why}"))?;
     let surveyed = crate::docker::survey_beside(
         manifest,
-        &crate::app::plugins::profiled(ctx),
+        &crate::app::plugins::read_beside(ctx, manifest),
         &manifest.profile_ids::<Vec<String>>(),
         &containers,
         &crate::app::engine::halted::load(ctx),
         ctx.settings.supported(),
     );
     crate::app::engine::status::way_in(ctx, manifest, &surveyed)
-        .ok_or_else(|| "no guard stands between the household and a media server here".to_owned())
+        .ok_or("no guard stands between the household and a media server here")
+        .map_err(str::to_owned)
 }
 
 /// The request gate as the core asks it, and where the last place read in its record is
@@ -326,7 +327,7 @@ pub(super) fn stored(
                     ctx.settings.data_root.clone(),
                     ctx.settings.storage_state.clone(),
                     ctx.environment,
-                    ctx.settings.service_user,
+                    crate::app::project::operated(&ctx),
                     Some(committed),
                     crate::app::project::crowded(&ctx),
                 )

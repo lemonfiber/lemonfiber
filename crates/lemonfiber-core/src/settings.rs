@@ -28,7 +28,7 @@ pub(crate) use files::{text, written};
 pub(crate) use resolved::{holding, Resolved, OPERATOR_KEYS};
 pub(crate) use restarting::{
     left_stopped, paused, restarted_or_left_stopped, restarted_where_running, resumed, running,
-    unread, unrisen, unseen,
+    starting, unknowing, unread, unrisen, unseen,
 };
 pub(crate) use secrets::keyed::UNMATCHED;
 pub(crate) use secrets::{

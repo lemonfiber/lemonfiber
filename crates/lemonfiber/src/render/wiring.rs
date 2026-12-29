@@ -15,6 +15,7 @@
 //! list, and a reader who had to spot it is the reason nobody would.
 
 use lemonfiber_core::model::{SubstitutionReport, WiringReport};
+use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::wiring::{Reaches, Settled, Unfilled, Whose, Wired};
 use lemonfiber_error::plural::s;
 
@@ -216,6 +217,7 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     lines.extend(parts(report));
     lines.extend(super::overlay::unvetted(report.unvetted.as_ref()));
     lines.extend(super::moving::guards(&report.guards));
+    lines.extend(super::left_over::unsettled(&report.unsettled));
     lines.extend(super::credentials::ended(&report.ended, report.applied, ""));
     if !report.applied {
         lines.extend(answering(report));
@@ -270,17 +272,14 @@ fn parts(report: &SubstitutionReport) -> Lines {
     lines
 }
 
-/// Words an operator typed, quoted so a shell hands them back as one argument.
+/// `said` as an operator types it at this machine's shell.
+pub(crate) fn typed(said: &str) -> String {
+    lemonfiber_platform::shell::typed(said, HOST_OS)
+}
+
+/// Words an operator typed, quoted so this machine's shell hands them back as one argument.
 pub(super) fn quoted(said: &str) -> String {
-    let mut held = String::from('"');
-    for letter in said.chars() {
-        if matches!(letter, '"' | '\\' | '$' | '`') {
-            held.push('\\');
-        }
-        held.push(letter);
-    }
-    held.push('"');
-    held
+    lemonfiber_platform::shell::quoted(said, HOST_OS)
 }
 
 /// What the change leaves with nothing filling it, said before it is agreed to.

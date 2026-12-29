@@ -196,7 +196,7 @@ pub async fn start_progress(
     agreed: Option<&super::InstallsAgreed>,
 ) -> Result<(Receiver<Progress>, Containers), Box<Problem>> {
     let action = aimed(services);
-    let mut installed = Vec::new();
+    let mut installed = super::installing::Brought::default();
     if matches!(action, Action::Up) && !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
             Box::pin(readied(&ctx.clone().rehearsing(), forms, &action, false)).await?;
@@ -212,12 +212,13 @@ pub async fn start_progress(
             }
         }
     }
-    if installed.is_empty() {
+    if installed.services.is_empty() {
         super::unheld::refused(ctx, forms, &action, &[]).await?;
     }
     let super::Readied {
         manifest,
         command,
+        report,
         sweep,
         copies,
         renewal,
@@ -237,7 +238,14 @@ pub async fn start_progress(
     // Let go of what this start addresses, as the waited-on path does: a service that
     // falls over on the way up fell over, whoever stopped it last.
     super::before(ctx, &action, &addressed)?;
-    let held = renewal.carried_out(ctx).await?.installing(&installed);
+    let held = renewal
+        .carried_out(ctx)
+        .await?
+        .installing(&installed.services)
+        .leaving(crate::seed::run::left(
+            installed.unsettled,
+            report.guards.iter(),
+        ));
     let progress = ctx
         .seams
         .runner
@@ -276,6 +284,7 @@ pub async fn started(
         ..
     } = readied(ctx, forms, &action, false).await?;
     report.status = status;
+    report.unsettled = crate::seed::run::left(before.unsettled().to_vec(), report.guards.iter());
     // The waited-on path writes the same record at the same point. A start that went
     // one way and not the other would leave the next boot bringing back whatever the
     // last start through the *other* path named, which is worse than nothing.
@@ -285,7 +294,7 @@ pub async fn started(
         super::grounded::mounted::kept(ctx).await;
         settled_into(ctx, &manifest, &mut report, (&addressed, before)).await?;
     } else {
-        fell_short_into(ctx, &manifest, &mut report).await;
+        fell_short_into(ctx, &manifest, &mut report, &addressed).await;
         report.first = super::first::started(ctx, before, &addressed).await;
     }
     report.outside_fence = super::super::project::outside::left_outside(ctx, &manifest).await;

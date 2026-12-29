@@ -89,9 +89,7 @@ pub(super) async fn entered(
         .map(|reader| reader.service.clone())
         .filter(|service| !starts.contains(service))
         .collect();
-    let restarts = restarting::running(ctx, &reading_services)
-        .await
-        .unwrap_or_default();
+    let (restarts, unread) = restarting::reading(ctx, &reading_services).await;
     let mut entering = SecretEntered {
         secret: secret.to_owned(),
         whose: readers::whose(secret),
@@ -99,7 +97,7 @@ pub(super) async fn entered(
         restarts,
         starts,
         deferred,
-        unrestarted: None,
+        unrestarted: unread,
         proved: Vec::new(),
         stopped: Vec::new(),
         unstopped: Vec::new(),
@@ -118,8 +116,8 @@ pub(super) async fn entered(
             writing::networked(ctx, &manifest, &register, &chosen, resolved, overwrites).await?;
         kept(ctx, secret, value, &overwrites)?;
         entering.held = true;
-        let first;
-        (entering.unrestarted, first) = restarting::first_started(ctx, &addressed).await;
+        let (unrestarted, first) = restarting::first_started(ctx, &addressed).await;
+        entering.unrestarted = restarting::both(entering.unrestarted.take(), unrestarted);
         crate::app::engine::first::refused(&first)?;
         (
             entering.claimed,

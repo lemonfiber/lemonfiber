@@ -16,6 +16,7 @@
 use lemonfiber_core::app::standing::{Unready, Unserved};
 use lemonfiber_core::app::surfacing::Answer;
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Surfacing};
+use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::FrontDoorReport;
 
 /// What setup says about the front door, once the stack is up.
@@ -24,27 +25,25 @@ use lemonfiber_core::model::FrontDoorReport;
 /// and the least of what setup did: everything above has already reported on a stack
 /// this broken, and a second complaint about it here would only bury them.
 pub(super) async fn handed(ctx: &Ctx) -> Vec<String> {
-    match dispatch(
-        Command::FrontDoor(lemonfiber_core::app::Doorway::default()),
-        ctx,
-    )
-    .await
-    {
-        Ok(Outcome::FrontDoor(report)) => {
-            let mut lines = said(&report);
-            lines.extend(unready(ctx).await.iter().map(awaited));
-            lines
-        }
-        _ => Vec::new(),
-    }
+    let door = Command::FrontDoor(lemonfiber_core::app::Doorway::default());
+    let weighing = Command::Surface(Surfacing::Weighed);
+    told(&dispatch(door, ctx).await, &dispatch(weighing, ctx).await)
 }
 
-/// What this machine is not set up for yet, of what a household would be offered.
-async fn unready(ctx: &Ctx) -> Vec<Unready> {
-    match dispatch(Command::Surface(Surfacing::Weighed), ctx).await {
-        Ok(Outcome::Surfaced(Answer::Standing(standing))) => standing.unready,
-        _ => Vec::new(),
+/// The lines `door` comes to, and under them what `weighed` says is not set up yet. Without
+/// the second, the first is still told.
+fn told(
+    door: &Result<Outcome, Box<Problem>>,
+    weighed: &Result<Outcome, Box<Problem>>,
+) -> Vec<String> {
+    let Ok(Outcome::FrontDoor(report)) = door else {
+        return Vec::new();
+    };
+    let mut lines = said(report);
+    if let Ok(Outcome::Surfaced(Answer::Standing(standing))) = weighed {
+        lines.extend(standing.unready.iter().map(awaited));
     }
+    lines
 }
 
 /// One thing the household cannot do yet, and how it is set up later.

@@ -297,6 +297,7 @@ pub(crate) fn a_lifecycle(action: &str, plan: Plan) -> LifecycleReport {
         passing: None,
         unwatched: None,
         left_over: Vec::new(),
+        still_going: Vec::new(),
         fencing: None,
         unfenced: Vec::new(),
         outside_fence: Vec::new(),
@@ -305,6 +306,7 @@ pub(crate) fn a_lifecycle(action: &str, plan: Plan) -> LifecycleReport {
         rendering: None,
         unrendered: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
         forwarded: None,
         first: lemonfiber_core::model::FirstStart::default(),
     }

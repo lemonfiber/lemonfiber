@@ -61,9 +61,11 @@ pub(crate) enum Shut {
     Unreached,
     /// The media server did not answer the guard in time.
     Unanswered,
+    /// No answer came within the wait.
+    Late,
     /// The guard holds nothing to enforce, so it lets nobody through.
     Unheld,
-    /// Nothing answered at the port the household asks at, for this reason.
+    /// The port the household asks at refused them, or broke off, for this reason.
     Silent(String),
 }
 
@@ -76,6 +78,11 @@ impl Shut {
             504 => Some(Self::Unanswered),
             _ => None,
         }
+    }
+
+    /// Whether this is known, rather than a wait that ran out before anything was.
+    pub(crate) const fn is_definite(&self) -> bool {
+        !matches!(self, Self::Late)
     }
 }
 
@@ -144,7 +151,7 @@ impl WayIn {
         };
         match http.send(&asked).await {
             Ok(answer) => self.guard.as_ref().and_then(|_| Shut::said(answer.status)),
-            Err(unreachable) if unreachable.connected => Some(Shut::Unanswered),
+            Err(unreachable) if unreachable.timed_out => Some(Shut::Late),
             Err(unreachable) => Some(Shut::Silent(unreachable.reason)),
         }
     }
@@ -168,7 +175,7 @@ impl WayIn {
                 again,
                 read(&self.server),
             ),
-            Shut::Unanswered => (
+            Shut::Unanswered | Shut::Late => (
                 if self.guard.is_some() {
                     format!("{server} did not answer through {asked} in time")
                 } else {

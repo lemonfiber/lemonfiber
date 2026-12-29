@@ -16,6 +16,7 @@ fn verification(against: Option<u64>, outcome: BootOutcome) -> BootVerification 
             now: None,
             pushed: false,
         }),
+        unsettled: Vec::new(),
         said: Some("the stack came back and its tunnel did not: vpn.tunnel".to_owned()),
     }
 }

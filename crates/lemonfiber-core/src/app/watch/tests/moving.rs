@@ -67,6 +67,17 @@ async fn a_location_nothing_runs_over_is_let_go_of() {
     assert!(reason.is_some_and(|why| why.contains("no longer present")));
 }
 
+/// A container on Docker Desktop mounts a drive of this machine beneath the engine's own
+/// name for it, and holds the watch on that drive all the same.
+#[tokio::test]
+async fn a_location_a_desktop_engine_names_its_own_way_is_guarded_too() {
+    let on = Presence::On(9);
+    let drives = moving(&[on, on, on, Presence::Gone], &[Presence::On(4)]);
+    let desktop = "/host_mnt/data";
+    let reason = ended("watch-desktop", "DATA_ROOT=/moved\n", desktop, &drives).await;
+    assert!(reason.is_some_and(|why| why.contains("no longer present")));
+}
+
 /// A container that stands still writes nothing, so one left over a location holds no watch
 /// on it.
 #[tokio::test]

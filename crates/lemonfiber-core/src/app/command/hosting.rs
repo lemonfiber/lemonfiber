@@ -127,8 +127,10 @@ impl Command {
             Self::Watch { .. }
                 | Self::Upkeep
                 | Self::Expiring(Arranged::AsAgreed)
-                | Self::Automations(Automating::Metrics(MetricsAction::Scrape))
-                | Self::Automations(Automating::PlaybackStats(PlaybackStatsAction::Record))
+                | Self::Automations(
+                    Automating::Metrics(MetricsAction::Scrape)
+                        | Automating::PlaybackStats(PlaybackStatsAction::Record)
+                )
         )
     }
 }
@@ -149,6 +151,11 @@ pub enum Keeping {
     Remove {
         /// Which one.
         what: Hostable,
+    },
+    /// Take the job of a service that runs on its schedule back off the machine.
+    RemoveRun {
+        /// The service, by its id.
+        service: String,
     },
 }
 

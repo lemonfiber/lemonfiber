@@ -32,6 +32,8 @@ mod recording_own;
 mod refusing_reach;
 mod scheduling;
 mod stacked;
+mod typing;
+mod unread;
 mod waiting;
 
 fn secrets_in(scratch: &Scratch) -> PathBuf {

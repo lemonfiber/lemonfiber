@@ -26,6 +26,7 @@ use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::ports::hosting::Manager;
 use lemonfiber_core::ports::{Host, Narrator, Runner};
 use lemonfiber_core::stack::Source;
+use lemonfiber_core::PRODUCT;
 use tokio::runtime::Handle;
 
 use lemonfiber::carried::STACK;
@@ -35,15 +36,28 @@ use crate::engine::Narrating;
 use crate::exit::complain;
 use crate::say::complain;
 
-/// The context what was typed is carried out in, once the settings answer. A command that goes
-/// on for as long as it is left waits for them; any other gives up and says that they do not.
+/// The context what was typed is carried out in, as [`beginning`] reaches it.
+///
+/// # Errors
+///
+/// As [`beginning`]'s.
+pub(crate) async fn begun(cli: &mut Cli) -> Result<Ctx, ExitCode> {
+    let goes_on = !cli.dry_run && cli.command.as_ref().is_some_and(Request::goes_on);
+    beginning(cli.stack_dir.take(), (cli.dry_run, cli.force), goes_on).await
+}
+
+/// The context a run over `stack_dir` is carried out in, once the settings answer. One that
+/// `goes_on` for as long as it is left waits for them; any other gives up and says that they do
+/// not.
 ///
 /// # Errors
 ///
 /// The code the run ends with, where they do not answer and it is not to wait.
-pub(crate) async fn begun(cli: &mut Cli) -> Result<Ctx, ExitCode> {
-    let (stack_dir, dry_run, force) = (cli.stack_dir.take(), cli.dry_run, cli.force);
-    let goes_on = !dry_run && cli.command.as_ref().is_some_and(Request::goes_on);
+pub(crate) async fn beginning(
+    stack_dir: Option<PathBuf>,
+    (dry_run, force): (bool, bool),
+    goes_on: bool,
+) -> Result<Ctx, ExitCode> {
     let at = Handle::current();
     let reading = move || at.block_on(context(stack_dir, dry_run, force));
     let env = here().map(|paths| paths.env_file());
@@ -272,6 +286,29 @@ struct Roots {
     config: Option<PathBuf>,
     /// Where regenerable data goes, instead of the directory this platform names.
     data: Option<PathBuf>,
+    /// The stack directory operated, instead of the stack this build carries.
+    stack: Option<PathBuf>,
+}
+
+impl Roots {
+    /// These directories as the flags that name them, each path as a shell hands it back in
+    /// one piece, with a space after each; nothing where none was given.
+    fn flags(&self) -> String {
+        let named = [
+            ("--config-dir", &self.config),
+            ("--data-dir", &self.data),
+            ("--stack-dir", &self.stack),
+        ];
+        let mut flags = String::new();
+        for (flag, given) in named {
+            if let Some(given) = given {
+                let path: PathBuf = given.components().collect();
+                let path = crate::render::typed(&path.to_string_lossy());
+                flags.extend([flag, " ", &path, " "]);
+            }
+        }
+        flags
+    }
 }
 
 /// What this run was told about where its own files go.
@@ -289,8 +326,19 @@ static ROOTS: std::sync::OnceLock<Roots> = std::sync::OnceLock::new();
 /// A second call is ignored rather than obeyed, which is what the answer being a
 /// property of the run means: the flags are read once, before anything has asked
 /// where anything is.
-fn settle_roots(config: Option<PathBuf>, data: Option<PathBuf>) {
-    let _ = ROOTS.set(Roots { config, data });
+fn settle_roots(cli: &mut Cli) {
+    let _ = ROOTS.set(Roots {
+        config: cli.config_dir.take(),
+        data: cli.data_dir.take(),
+        stack: cli.stack_dir.clone(),
+    });
+}
+
+/// `command` of lemonfiber, whole: named with the directories this run was given, so that it
+/// reads the same files.
+pub(crate) fn whole(command: &str) -> String {
+    let flags = ROOTS.get().map(Roots::flags).unwrap_or_default();
+    format!("{PRODUCT} {flags}{command}")
 }
 
 /// What the environment says about this terminal's character set.
@@ -320,7 +368,7 @@ pub(crate) fn asked() -> Cli {
     // And where this run keeps lemonfiber's own files, before anything has asked.
     // Everything after this builds a context, and a context reads the settings out of
     // one of these directories.
-    settle_roots(cli.config_dir.take(), cli.data_dir.take());
+    settle_roots(&mut cli);
     cli
 }
 
@@ -346,3 +394,6 @@ pub(crate) fn here() -> Option<Paths> {
         data.unwrap_or(&platform_data),
     ))
 }
+
+#[cfg(test)]
+mod tests;

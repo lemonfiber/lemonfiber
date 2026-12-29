@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A step that follows an act and did not come through, while the act itself held.",
+  "type": "object",
+  "properties": {
+    "remedy": {
+      "description": "What to do about it.",
+      "$ref": "Remedy.json"
+    },
+    "step": {
+      "description": "The step, by what it holds in step with the act.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why it did not come through.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "step",
+    "why",
+    "remedy"
+  ]
+}
