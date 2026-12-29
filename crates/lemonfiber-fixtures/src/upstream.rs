@@ -25,6 +25,7 @@ mod owner;
 mod proxy;
 mod quality;
 pub mod request;
+mod server;
 mod status;
 pub mod stream;
 pub mod subtitles;

@@ -31,6 +31,7 @@ use super::proxy::front;
 use super::quality::sync;
 use super::release::announce;
 use super::request::{gate, intake};
+use super::server::connect;
 use super::status::watch;
 use super::stream::guard;
 use super::subtitles::fetch;
@@ -52,6 +53,7 @@ mod parties;
 mod proxy;
 mod quality;
 mod request;
+mod server;
 mod status;
 mod stream;
 mod subtitles;
@@ -91,6 +93,7 @@ async fn dispatched(upstream: &Upstream, request: &Request) -> Response {
     let capability = segments.nth(1).unwrap_or_default();
     let body = request.body.as_deref().unwrap_or_default().as_bytes();
     let served = match capability {
+        connect::CAPABILITY => connect::dispatch(upstream, operation, body).await,
         torrent::CAPABILITY => torrent::dispatch(&Downloader, operation, body).await,
         egress::CAPABILITY => egress::dispatch(upstream, operation, body).await,
         usenet::CAPABILITY => usenet::dispatch(&Downloader, operation, body).await,

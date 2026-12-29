@@ -20,6 +20,7 @@ pub mod proxy;
 pub mod quality;
 pub mod release;
 pub mod request;
+pub mod server;
 pub mod status;
 pub mod stream;
 pub mod subtitles;
@@ -246,7 +247,11 @@ pub fn parties(media_types: &[String]) -> Vec<Party> {
 
 /// Every facet: a contract the core asks of every service that speaks it, never one a
 /// filler is chosen for, so a service speaks it and does not provide it.
-pub const FACETS: [&str; 2] = [indexer::pull::CAPABILITY, owner::claim::CAPABILITY];
+pub const FACETS: [&str; 3] = [
+    indexer::pull::CAPABILITY,
+    owner::claim::CAPABILITY,
+    server::connect::CAPABILITY,
+];
 
 /// Every capability whose contract is published before a bundled part provides it, which the
 /// vocabulary carries only once one does.
@@ -293,6 +298,7 @@ pub fn all() -> Vec<crate::Capability> {
         books::curate::capability(),
         owner::claim::capability(),
         metrics::render::capability(),
+        server::connect::capability(),
     ]
 }
 
