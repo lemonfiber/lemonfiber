@@ -29,7 +29,7 @@ fn each_service_that_did_not_stay_up_is_said_with_why_and_its_last_words() {
          \x20   no room\n\
          \x20   bye\n\
          \n\
-         The server stopped with an error and is not running.\n"
+         The server stopped with an error and is not running."
     );
     assert_eq!(super::down(&[]).text(), "");
 }

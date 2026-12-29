@@ -46,9 +46,10 @@ fn a_claim_that_collects_nothing_is_listed_as_unauthorised() {
 /// plugin contributed, a proof that runs a plugin's image or asks its service, a move in
 /// place on offer, a setting naming an address that is not one, the standing notice of the
 /// Plex link's `owner` mode, a credential of the operator's waiting for its grant, a service
-/// running outside its fence, one left behind on a network that went and a container left of
-/// a service nothing declares are each said inside a diagnosis rather than refusing one.
-const ANSWERED_ELSEWHERE: [Code; 15] = [
+/// running outside its fence, one left behind on a network that went, one that does not stay
+/// up or whose own check fails and a container left of a service nothing declares are each said
+/// inside a diagnosis rather than refusing one.
+const ANSWERED_ELSEWHERE: [Code; 17] = [
     quota::NOTHING_AGREED,
     quota::TOO_SOON,
     plugin::CONTRIBUTED_FAILED,
@@ -62,6 +63,8 @@ const ANSWERED_ELSEWHERE: [Code; 15] = [
     stack::OUTSIDE_FENCE,
     stack::LEFT_OVER,
     stack::LEFT_BEHIND,
+    stack::SERVICE_DOWN,
+    stack::SERVICE_UNWELL,
     serve::CORE_UNREACHED,
     notify::ALERTS_WAITING,
 ];
