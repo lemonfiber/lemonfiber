@@ -33,7 +33,7 @@ mod fetching;
 pub(crate) use fetching::{refusal as fetching_refusal, refused as fetching_refused};
 pub(crate) mod first;
 mod gate;
-mod grounded;
+pub(crate) mod grounded;
 pub(crate) mod halted;
 mod holding;
 mod inflight;
@@ -86,6 +86,8 @@ pub(crate) use streaming::{narrated, read as read_logs};
 // separate question from what happens to a finding that does.
 #[cfg(test)]
 pub(crate) use diagnosis::quoted;
+#[cfg(test)]
+pub(crate) use status::way_in;
 pub(crate) use status::{active, status};
 pub(crate) use switch::switch;
 

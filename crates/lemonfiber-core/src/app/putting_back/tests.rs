@@ -107,3 +107,51 @@ fn a_stamp_a_run_shares_with_the_projects_upkeep_names_the_run() {
         assert_eq!(run_named(operations).as_deref(), named, "{operations:?}");
     }
 }
+
+/// Undoing a stop starts the service again only over a data location that is there: one that
+/// is not refuses the undo before it changes anything.
+#[tokio::test(start_paused = true)]
+async fn an_undo_that_starts_a_service_waits_for_the_data_location() {
+    use crate::ports::filesystem::Presence;
+    use std::sync::Arc;
+
+    for (found, there) in [(Presence::Gone, false), (Presence::On(9), true)] {
+        let runner = Arc::new(lemonfiber_fixtures::support::Recording::answering(Ok(
+            crate::test_support::spoke(""),
+        )));
+        let held = lemonfiber_fixtures::scratch::Scratch::named(&format!("undo-over-{there}"));
+        let paths = crate::config::paths::Paths::rooted(&held.join("config"), &held.join("data"));
+        let ctx = crate::test_support::a_context()
+            .runner(runner.clone())
+            .settings(crate::config::Settings {
+                env_file: Some(paths.env_file()),
+                stack_dir: Some(paths.stack()),
+                data_root: Some("/data".into()),
+                ..crate::config::Settings::default()
+            })
+            .build()
+            .with_volume(Arc::new(lemonfiber_fixtures::mounted::Drive::settling(
+                vec![found],
+            )));
+        let at = Instant::from_seconds(60);
+        let stopped = Change {
+            at,
+            operation: "watch".to_owned(),
+            target: "jellyfin".to_owned(),
+            kind: Kind::Ran {
+                service: "jellyfin".to_owned(),
+                running: false,
+            },
+        };
+        assert!(crate::app::recover::journalled(&paths.journal(), &[stopped]).is_ok());
+
+        let undone = super::undo(&ctx, Some(at)).await;
+
+        let refused = undone.err().map(|problem| problem.code);
+        let absent = Some(crate::error::codes::life::NO_DATA_LOCATION);
+        assert_eq!(refused == absent, !there, "{refused:?}");
+        assert_eq!(runner.ran("jellyfin"), there);
+        let held = crate::app::recover::journal_at(&paths.journal());
+        assert!(held.is_ok_and(|held| held.changes().len() == 1 + usize::from(there)));
+    }
+}

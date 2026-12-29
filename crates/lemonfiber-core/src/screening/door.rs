@@ -193,19 +193,55 @@ pub(crate) fn passed(at: &str, pass: &str) -> String {
     format!("{at}{joiner}{}={pass}", lemonfiber_sidecar::pass::PARAMETER)
 }
 
+/// Why no browser has an address to play from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Unrouted {
+    /// The stack or the record of what is installed could not be read.
+    Unread,
+    /// No proxy fronts the household's services.
+    Proxy,
+    /// The guard in front of the media server publishes no route through the proxy.
+    Guard,
+    /// Several guards could stand there and none is chosen, as the operator is told it.
+    Contested(String),
+    /// No domain a network resolves is configured.
+    Domain,
+}
+
+impl Unrouted {
+    /// Why, as the operator is told it.
+    #[must_use]
+    pub(crate) fn said(&self) -> &str {
+        match self {
+            Self::Unread => UNREAD,
+            Self::Proxy => NO_PROXY,
+            Self::Guard => UNROUTED,
+            Self::Contested(why) => why,
+            Self::Domain => NO_DOMAIN,
+        }
+    }
+}
+
 /// The address the stack's front door serves the guard at for a browser, with a
 /// certificate a browser trusts: the label the guard's route is published under, in front
 /// of the domain the household's proxy serves; or why there is none.
 pub(crate) fn for_a_browser(ctx: &Ctx) -> Result<String, Obstacle> {
+    routed(ctx).map_err(|why| Obstacle::new(NO_BROWSER_ROUTE, why.said()))
+}
+
+/// The address [`for_a_browser`] answers, or which part of it is missing.
+pub(crate) fn routed(ctx: &Ctx) -> Result<String, Unrouted> {
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
-        .map_err(|_| Obstacle::new(NO_BROWSER_ROUTE, UNROUTED))?;
-    let register =
-        crate::app::plugins::read(ctx).map_err(|_| Obstacle::new(NO_BROWSER_ROUTE, UNROUTED))?;
+        .map_err(|_| Unrouted::Unread)?;
+    let register = crate::app::plugins::read(ctx).map_err(|_| Unrouted::Unread)?;
     let fillers = crate::app::targets::fillers_here(ctx, &manifest);
     if fillers.filling(front::CAPABILITY).is_none() {
-        return Err(Obstacle::new(NO_BROWSER_ROUTE, NO_PROXY));
+        return Err(Unrouted::Proxy);
+    }
+    if let Some(why) = crate::app::keeping_out::undecided(&fillers) {
+        return Err(Unrouted::Contested(why));
     }
     let label = fillers
         .filling(guard::CAPABILITY)
@@ -217,12 +253,15 @@ pub(crate) fn for_a_browser(ctx: &Ctx) -> Result<String, Obstacle> {
                 .find(|placed| placed.service == guarding.id)
         })
         .and_then(|placed| placed.reached.as_ref()?.hostname().map(str::to_owned))
-        .ok_or((NO_BROWSER_ROUTE, UNROUTED))?;
+        .ok_or(Unrouted::Guard)?;
     crate::door::proxied(&label, ctx.settings.household_domain.as_deref())
         .map(|address| address.url)
-        .ok_or((NO_BROWSER_ROUTE, NO_DOMAIN))
-        .map_err(Obstacle::from)
+        .ok_or(Unrouted::Domain)
 }
+
+/// Said where the stack or the record of what is installed could not be read.
+const UNREAD: &str = "The stack or the record of its plugins could not be read, so where a \
+                      browser plays from is not known.";
 
 /// Said where no proxy fronts the household's services, so no browser reaches the door.
 const NO_PROXY: &str = "No proxy fronts the household's services, so a browser has no address \

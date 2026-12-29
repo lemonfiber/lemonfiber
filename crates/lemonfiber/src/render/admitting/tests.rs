@@ -119,6 +119,10 @@ fn what_the_web_api_composes_from_is_said_line_by_line() {
         reaches: vec!["media.serve@1/approve_code".to_owned()],
         plays_from: lemonfiber_core::screening::Origin::of("https://watch.home.lan"),
         stalled: Vec::new(),
+        unready: vec![lemonfiber_core::app::standing::Unready {
+            action: lemonfiber_core::app::standing::Unserved::Play,
+            said: "It lacks something.".to_owned(),
+        }],
     };
     let said = shaped(&Outcome::Surfaced(
         lemonfiber_core::app::surfacing::Answer::Standing(standing),
@@ -128,6 +132,10 @@ fn what_the_web_api_composes_from_is_said_line_by_line() {
     assert!(said.contains("LEMONFIBER_REACH_REGISTRY is off."), "{said}");
     assert!(said.contains("A way to be told: yes."), "{said}");
     assert!(said.contains("A push waiting: no."), "{said}");
+    assert!(
+        said.contains("play is not set up: It lacks something."),
+        "{said}"
+    );
     assert!(
         said.contains("media.serve@1/approve_code is declared."),
         "{said}"

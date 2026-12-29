@@ -30,6 +30,7 @@ use crate::error::codes::wire::{
 use crate::error::Code;
 use crate::instant::Instant;
 
+mod apart;
 mod carrying;
 mod choosing;
 mod chosen;
@@ -45,6 +46,7 @@ mod settling;
 mod signing;
 mod substituting;
 
+pub(crate) use apart::{apart, Apart};
 pub use carrying::LeftBehind;
 pub(crate) use choosing::{choice, given_from};
 pub use chosen::{Chosen, REASON_MOST};

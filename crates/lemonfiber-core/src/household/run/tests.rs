@@ -252,6 +252,8 @@ fn account(name: &str, claimed: bool) -> Member {
         id: format!("id-{}", name.to_lowercase()),
         name: name.to_owned(),
         claimed,
+        tells_password: true,
+        last_signed_in: None,
         access: Access {
             every_library: true,
             ..Access::default()

@@ -324,6 +324,20 @@
       },
       {
         "category": "services",
+        "check": "services.way-in",
+        "origin": {
+          "origin": "bundled"
+        },
+        "service": "jellyfin",
+        "service_name": "Jellyfin",
+        "title": "The household reaches the media server",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "Door is not running, so the household's way in was not asked"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.decline-key",
         "origin": {
           "origin": "bundled"
@@ -336,6 +350,31 @@
             "action": "Check the media server is running",
             "detail": "lemonfiber status"
           }
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.guarded-keys",
+        "onset": 1893456000,
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "lemonfiber's own media server keys at the stream guard",
+        "verdict": {
+          "cause": null,
+          "code": "GUARD-1",
+          "detail": null,
+          "meaning": "Somebody holding a copy of one could use it through the guard, and nothing would say so. Each administers the whole media server",
+          "outcome": "warn",
+          "remedies": [
+            {
+              "action": "Update the stream guard's plugin to one that refuses them",
+              "detail": null
+            }
+          ],
+          "severity": "warning",
+          "state": "actionable",
+          "summary": "the stream guard does not refuse lemonfiber's own media server keys"
         }
       },
       {
@@ -366,6 +405,18 @@
         "verdict": {
           "outcome": "skipped",
           "reason": "Plex is not the media server the request service reaches through the request gate"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.browser-playing",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Members can play in a browser",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "the media server would not say who is in the household. Nothing plays in a browser: The guard in front of the media server publishes no route through the household's proxy, so a browser has nowhere to play from. Install the door plugin, which publishes one."
         }
       },
       {

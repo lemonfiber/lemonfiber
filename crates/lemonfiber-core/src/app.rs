@@ -71,6 +71,7 @@ mod household_commands;
 use household_commands::removed;
 pub(crate) mod import;
 pub(crate) mod invite;
+pub(crate) mod keeping_out;
 pub(crate) mod letting;
 pub(crate) mod materialise;
 pub mod member_faults;
@@ -141,7 +142,7 @@ pub use walkthrough::{walkthrough, worth_offering};
 // Named at the import, since the module and the variant take the arm past a line.
 use self_update::standing as stands;
 
-pub use scheduled::REFUSALS as SCHEDULED_REFUSALS;
+pub use {invite::REFUSALS as INVITE_REFUSALS, scheduled::REFUSALS as SCHEDULED_REFUSALS};
 // The data-location watch is a self-contained feature in its own module; these
 // are the names the rest of the crate and the binary reach it by.
 pub use watch::{supervise, WATCH};
@@ -521,8 +522,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::PushEndpoints(asked) => crate::push::run::asked(ctx, asked),
         Command::Notify(asked) => crate::notify::configuring::asked(ctx, asked).await,
         Command::Watch { .. } | Command::Upkeep => held_open(ctx, command).await,
-        // Said onto whatever the surface is listening with, which is how a walk is
-        // watched rather than read afterwards.
+        // Said onto whatever the surface is listening with, so a walk is watched as it goes.
         Command::Walkthrough { item } => walked(ctx, item).await,
         Command::WalkthroughOffer => worth_offering(ctx).await.map(Outcome::WalkthroughOffer),
         Command::Surface(asked) => Box::pin(surfacing::surfaced(ctx, asked)).await,

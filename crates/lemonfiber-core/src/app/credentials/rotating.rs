@@ -20,7 +20,7 @@ use crate::app::targets::{recorded_secret, MediaServer};
 use crate::app::Ctx;
 use crate::config;
 use crate::credential::{Consumer, Held, Origin, Propagation, Reach, Rotation, Settled, CATALOGUE};
-use crate::ports::service::Failure;
+use crate::ports::service::{AppKeys, Failure};
 
 use super::requesting::{self, is_request_key};
 
@@ -231,6 +231,44 @@ pub(super) fn unproven(held: &Held, detail: &str) -> Rotation {
             detail: detail.to_owned(),
         },
     )
+}
+
+/// `said`, with what became of handing the old key `back` to what held it.
+pub(super) fn handed_back(said: &str, back: Result<(), Failure>) -> String {
+    match back {
+        Ok(()) => format!("{said}. The old one was handed back"),
+        Err(failure) => {
+            format!("{said}. The old one could not be handed back: {failure}. Run lemonfiber seed")
+        }
+    }
+}
+
+/// `held` replaced as `landed` says, once every key `filed` before it is revoked. One the
+/// media server did not revoke opens it still, so the replacement is not said to be whole.
+pub(super) async fn finished(
+    client: &dyn AppKeys,
+    filed: &[String],
+    (held, landed): (&Held, &str),
+    consumer: &str,
+) -> Rotation {
+    let mut open: Vec<Failure> = Vec::new();
+    for other in filed {
+        open.extend(client.revoke(other).await.err());
+    }
+    let consumers = vec![Propagation {
+        consumer: consumer.to_owned(),
+        reach: Reach::Updated,
+    }];
+    let Some(failure) = open.first() else {
+        return Rotation::landed(&held.name, landed, consumers);
+    };
+    let detail = format!(
+        "{landed}. {} of the {} it replaces could not be revoked and opens the media server \
+         still: {failure}. Run lemonfiber seed, which revokes what nothing holds",
+        open.len(),
+        filed.len()
+    );
+    Rotation::unreached(&held.name, &detail, consumers)
 }
 
 /// What a service said about a failure, with anything credential-shaped in it

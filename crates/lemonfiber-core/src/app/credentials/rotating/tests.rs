@@ -497,3 +497,16 @@ fn the_indexer_key_is_recorded_where_it_is_also_handed_to_the_aggregator() {
         "{said}"
     );
 }
+
+#[test]
+fn an_old_key_that_cannot_be_handed_back_is_said_so_with_what_to_run() {
+    let failure = crate::ports::service::Failure::Unavailable {
+        service: "gate".to_owned(),
+    };
+    let said = super::handed_back("It was refused", Err(failure));
+    assert!(
+        said.starts_with("It was refused. The old one could not be handed back"),
+        "{said}"
+    );
+    assert!(said.ends_with("Run lemonfiber seed"), "{said}");
+}

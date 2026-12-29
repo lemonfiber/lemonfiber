@@ -25,6 +25,18 @@ pub fn is_ours(name: &str) -> bool {
     name.trim().to_ascii_lowercase().starts_with(OURS)
 }
 
+/// `why` a new key nobody is to hold is taken back, with what revoking it came to: where the
+/// server did not, that it opens the server still, and what revokes it.
+pub(crate) async fn withdrawn(keys: &dyn AppKeys, key: &str, why: &str) -> String {
+    match keys.revoke(key).await {
+        Ok(()) => format!("{why}, so it was revoked again"),
+        Err(failure) => format!(
+            "{why}, and it could not be revoked again: {failure}. It opens the media server \
+             until `lemonfiber seed` revokes it"
+        ),
+    }
+}
+
 /// Revoke the key filed under lemonfiber's own name, where there is one, and answer
 /// whether there was.
 ///

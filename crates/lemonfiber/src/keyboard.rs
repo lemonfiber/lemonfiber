@@ -80,7 +80,7 @@ pub(crate) struct Console;
 
 impl Surface for Console {
     fn interactive(&self) -> bool {
-        std::io::stdin().is_terminal()
+        std::io::stdin().is_terminal() && !crate::say::for_a_parser()
     }
 
     fn drawable(&self) -> bool {

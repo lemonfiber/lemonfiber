@@ -454,8 +454,26 @@ fn with_no_proxy_in_front_or_a_register_that_will_not_read_a_browser_has_no_addr
     assert!(std::fs::write(register_of(&unread), "{").is_ok());
     assert_eq!(
         super::for_a_browser(&unread),
-        Err(Obstacle::new(NO_BROWSER_ROUTE, super::UNROUTED))
+        Err(Obstacle::new(NO_BROWSER_ROUTE, super::UNREAD))
     );
+}
+
+/// With two guards and none chosen the advice is to choose, never to install the door that
+/// may well be one of them.
+#[test]
+fn with_two_guards_and_none_chosen_a_browser_is_told_which_and_to_choose_one() {
+    let two = bundled("two-guards", Some("home.lan"));
+    let mut register = crate::app::plugins::read(&two).unwrap_or_default();
+    assert!(register
+        .record(crate::test_support::a_stream_guard(1))
+        .is_ok());
+    assert!(std::fs::write(register_of(&two), register.to_json().unwrap_or_default()).is_ok());
+    let said = match super::routed(&two) {
+        Err(super::Unrouted::Contested(said)) => said,
+        _ => String::new(),
+    };
+    assert!(said.contains("door and stream-guard"), "{said}");
+    assert!(said.contains("`lemonfiber wiring fill`"), "{said}");
 }
 
 /// Where `ctx` records the plugins installed.

@@ -18,14 +18,16 @@
 //!
 //! **Unconfigured is a setting that is off.** A request the core refuses until a
 //! setting this machine has switched off is turned back on is the stack's to offer
-//! once it is, and is said to be so rather than missing or forbidden.
+//! once it is, and is said to be so rather than missing or forbidden. So is an action this
+//! machine is not set up for, whichever part is missing: what it is, is the operator's to
+//! read elsewhere.
 
 use std::collections::BTreeMap;
 
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Response;
-use lemonfiber_core::app::standing::StackStanding;
+use lemonfiber_core::app::standing::{StackStanding, BROWSER_PUSH};
 use lemonfiber_core::app::{Command, Ctx};
 use lemonfiber_core::keys::Scope as KeyScope;
 use lemonfiber_core::model::kind::CAPABILITIES as ANSWERED_UNDER;
@@ -54,8 +56,8 @@ pub const CAPABILITIES: &str = "/api/capabilities";
 pub enum Standing {
     /// This stack can do it, and this credential may.
     Available,
-    /// The stack has it, and a setting this machine has switched off has to be turned
-    /// back on first.
+    /// The stack has it, and this machine is not set up for it: a setting is switched off,
+    /// or something it needs is missing.
     Unconfigured,
     /// The stack has it, and this credential may not ask for it.
     Unpermitted,
@@ -130,7 +132,7 @@ pub fn routes() -> Serves<Serving> {
 
 /// The capabilities, in the envelope every read answers with.
 async fn answered(ctx: &Ctx, caller: &Caller) -> Response {
-    let standing = crate::standing::standing(ctx).await;
+    let standing = crate::standing::weighed(ctx).await;
     let said = Envelope::new(ANSWERED_UNDER, &declared(&standing, caller)).to_json();
     enveloped(StatusCode::OK, said)
 }
@@ -159,6 +161,12 @@ pub fn declared(standing: &StackStanding, caller: &Caller) -> Capabilities {
             Some((path, offered(standing, caller, door, command)))
         })
         .collect();
+    for unready in &standing.unready {
+        let action = served_at(unready.action.action());
+        if let Some(offered @ Standing::Available) = capabilities.get_mut(&action) {
+            *offered = Standing::Unconfigured;
+        }
+    }
     let beside: Vec<(String, Standing)> = BESIDE
         .iter()
         .filter_map(|(read, ruled)| {
@@ -185,6 +193,10 @@ pub fn declared(standing: &StackStanding, caller: &Caller) -> Capabilities {
                 (path.to_owned(), standing)
             }),
     );
+    capabilities.insert(
+        crate::push_endpoints::PUSH_KEY.to_owned(),
+        waking(standing, caller),
+    );
     let scope = Scope::of(caller);
     Capabilities {
         stack: standing.stack.clone(),
@@ -196,6 +208,21 @@ pub fn declared(standing: &StackStanding, caller: &Caller) -> Capabilities {
         },
         capabilities,
     }
+}
+
+/// What subscribing a browser to be woken comes to for `caller`: a member may only while
+/// this stack wakes browsers.
+fn waking(standing: &StackStanding, caller: &Caller) -> Standing {
+    match crate::push_endpoints::owner(caller) {
+        Err(_) => Standing::Unpermitted,
+        Ok(Some(_)) if is_off(standing, BROWSER_PUSH) => Standing::Unconfigured,
+        Ok(_) => Standing::Available,
+    }
+}
+
+/// Whether `setting` is off, as `standing` says.
+fn is_off(standing: &StackStanding, setting: &str) -> bool {
+    standing.switched_off.iter().any(|off| off == setting)
 }
 
 /// The path the action named `action` is served at.
@@ -219,7 +246,7 @@ fn offered(standing: &StackStanding, caller: &Caller, door: Door, command: Comma
         Permitted::Nothing | Permitted::NotForAKey(_) => Standing::Unpermitted,
         Permitted::This(command) => match command
             .needed_setting()
-            .filter(|setting| standing.switched_off.iter().any(|off| off == setting))
+            .filter(|setting| is_off(standing, setting))
         {
             Some(_) => Standing::Unconfigured,
             None => Standing::Available,
