@@ -36,7 +36,7 @@ pub(super) async fn gathered(
 ) -> Gathered {
     let (offers, problem) = match offers {
         Ok(offers) => (offers, None),
-        Err(problem) => (Offers::new(), Some(problem)),
+        Err(problem) => (Offers::default(), Some(problem)),
     };
     let judged = judged(ctx, server, accounts, &offers).await;
     if !judged.heard {
