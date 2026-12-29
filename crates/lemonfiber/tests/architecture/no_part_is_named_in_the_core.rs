@@ -249,7 +249,7 @@ const NAMED: &[Named] = &[
     Named {
         file: "crates/lemonfiber-core/src/wizard/answers.rs",
         part: "jellyfin",
-        count: 2,
+        count: 1,
         until: Until::Earlier,
     },
 ];
