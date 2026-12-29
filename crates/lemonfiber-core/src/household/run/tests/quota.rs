@@ -177,6 +177,25 @@ async fn nothing_is_taken_where_what_a_member_may_ask_for_cannot_be_read() {
     }
 }
 
+/// Somebody nothing came off, though they could ask a moment before, stays written down with
+/// what they could ask for: it may have come off unheard.
+#[tokio::test]
+async fn somebody_nothing_came_off_stays_written_down() {
+    let (context, transport) = no_room_with(
+        &asking_household(
+            request_service::answered(&Holding { taken: 0 }),
+            request_service::taken(),
+        ),
+        "nothing-came-off",
+    );
+
+    let _ = household(&context, None).await;
+
+    assert_eq!(held_back(&transport), ["5"]);
+    let kept = std::fs::read_to_string(record_of(&context)).unwrap_or_default();
+    assert!(kept.contains(r#""5":32"#), "{kept}");
+}
+
 /// Somebody written down who may ask for something as it would go back is left as they are:
 /// nothing was taken from them, or the operator has decided since.
 #[tokio::test]
@@ -238,6 +257,32 @@ async fn a_service_that_will_not_give_it_back_keeps_the_record() {
         kept.contains(r#""5":32"#),
         "the record was forgotten: {kept}"
     );
+}
+
+/// Where what somebody may ask for cannot be read, nothing is given back and the record is
+/// kept, so the next reading tries.
+#[tokio::test]
+async fn nothing_is_given_back_where_what_a_member_may_ask_for_cannot_be_read() {
+    let transport = Fake {
+        may_ask: request_service::unavailable(),
+        ..taking(32)
+    }
+    .transport();
+    let context = ctx_over(Arc::clone(&transport), "still-unread", false);
+    let _ = std::fs::write(record_of(&context), r#"{"5":32}"#);
+
+    let report = household(&context, None).await.unwrap_or_default();
+
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|said| said.said.contains("give the household back")),
+        "{report:?}"
+    );
+    assert!(given_back(&transport).is_empty());
+    let kept = std::fs::read_to_string(record_of(&context)).unwrap_or_default();
+    assert!(kept.contains(r#""5":32"#), "{kept}");
 }
 
 /// A record that cannot be written is said out loud rather than swallowed.
