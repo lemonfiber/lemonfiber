@@ -341,6 +341,12 @@ impl Paths {
         self.config.join(HALTED)
     }
 
+    /// The media server lemonfiber is connected to and does not run.
+    #[must_use]
+    pub fn connected(&self) -> PathBuf {
+        self.config.join(CONNECTED)
+    }
+
     /// How many connections the last wiring of the stack left to be made.
     #[must_use]
     pub fn unconnected(&self) -> PathBuf {

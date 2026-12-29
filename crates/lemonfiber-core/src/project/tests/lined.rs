@@ -3,7 +3,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use lemonfiber_manifest::Manifest;
 use serde_norway::Value as Yaml;
 
-use super::super::{generated, Project, Reading, UNLINED};
+use super::super::{generated, stopping, Project, Reading, UNLINED};
 use super::egressed::EGRESS;
 use super::{carried, entry, environment, ports, sequence, text};
 use crate::line::{Line, ADDRESS, CERTIFICATE, CERTIFICATE_SHA256, PORT, THIS_MACHINE, TLS_PORT};
@@ -123,7 +123,11 @@ fn a_server_no_line_can_stand_in_for_is_held_back_and_never_run() {
     let project = written(Some(&here()), None);
     let held = entry(&project, MEDIA_UPSTREAM);
 
-    assert_eq!(sequence(&held, "profiles"), [UNLINED]);
+    let of_the_server = entry(&written(None, None), MEDIA_UPSTREAM);
+    let own = sequence(&of_the_server, "profiles");
+    let stopped = own.iter().map(|profile| stopping(profile));
+    let expected: Vec<String> = std::iter::once(UNLINED.to_owned()).chain(stopped).collect();
+    assert_eq!(sequence(&held, "profiles"), expected);
     assert_eq!(text(&held, "image"), "");
 }
 

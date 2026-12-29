@@ -7,9 +7,13 @@ use std::collections::BTreeMap;
 use lemonfiber_manifest::container::{Posture, UserMode, Value};
 
 use super::entry::{literal, Library, Unit};
-use super::{Reading, UNLINED};
+use super::Reading;
 use crate::certificate::internal::INTERNAL;
 use crate::line::Line;
+
+/// The profile a media server lemonfiber does not run is held under where no line can stand in
+/// its place: one no start activates, and no form or plugin can be named.
+pub const UNLINED: &str = "lemonfiber.unlined";
 
 /// The line the project writes, where it writes one.
 pub(super) struct Lining<'a> {

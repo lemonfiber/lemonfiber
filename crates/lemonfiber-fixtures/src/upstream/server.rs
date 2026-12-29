@@ -7,6 +7,14 @@ use lemonfiber_ports::service::{
 
 use super::Upstream;
 
+/// How its owner let lemonfiber in, as it is written down.
+fn by_whom(by: &LetInBy) -> String {
+    match by {
+        LetInBy::Code {} => "the code".to_owned(),
+        LetInBy::SigningIn { name, password } => format!("{name} {password}"),
+    }
+}
+
 #[async_trait]
 impl Connecting for Upstream {
     async fn who(&self) -> Result<Answering, Failure> {
@@ -25,13 +33,11 @@ impl Connecting for Upstream {
         Ok(Some("482917".to_owned()))
     }
     async fn let_in(&self, by: &LetInBy, account: &OwnAccount) -> Result<LetIn, Failure> {
-        let as_whom = match by {
-            LetInBy::Code {} => "the code".to_owned(),
-            LetInBy::SigningIn { name, password } => format!("{name} {password}"),
-        };
         self.tell(format!(
-            "let-in {as_whom} {} {}",
-            account.name, account.password
+            "let-in {} {} {}",
+            by_whom(by),
+            account.name,
+            account.password
         ));
         Ok(LetIn::Made {
             id: "0a1b".to_owned(),

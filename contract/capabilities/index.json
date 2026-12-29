@@ -311,6 +311,18 @@
       "openapi": "metrics.render/v1/openapi.json",
       "operations": 2,
       "sha256": "ed7f6be3bb8629ffce89274f30ddd1e10d567b7aab1081698932431987774d83"
+    },
+    {
+      "capability": "server.connect",
+      "conformance": "server.connect/v1/conformance.json",
+      "facet": true,
+      "index": "server.connect/v1/index.json",
+      "majors": [
+        1
+      ],
+      "openapi": "server.connect/v1/openapi.json",
+      "operations": 5,
+      "sha256": "7b88c51da1c0c8a597e97eb171b12fdb66ff6ddaa2641c1e503aa0071345b3e6"
     }
   ]
 }

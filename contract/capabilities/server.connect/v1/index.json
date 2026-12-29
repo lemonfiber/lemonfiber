@@ -1,0 +1,38 @@
+{
+  "capability": "server.connect",
+  "files": [
+    {
+      "path": "server.connect/v1/openapi.json",
+      "sha256": "261f93aff614671689c90a966f76a11b367503d89fd57af4e8f05c0dee0f49ee"
+    },
+    {
+      "path": "server.connect/v1/operations/who.json",
+      "sha256": "d5145ba1aa97fde425857cffa85a8d5f1909ff441ab22d63003cb1c0764d9314"
+    },
+    {
+      "path": "server.connect/v1/operations/ask_in.json",
+      "sha256": "88ce1d90427e4738432a1ae5a2ca3dca33bdb7f836a32107953d04c8daadf096"
+    },
+    {
+      "path": "server.connect/v1/operations/let_in.json",
+      "sha256": "42a1f362f51b6c01eb89f6d7c4393ff11e782289fe75b972f601aaaf97294040"
+    },
+    {
+      "path": "server.connect/v1/operations/sees.json",
+      "sha256": "3181f01574b6abf51831265ed0b2d94a8007780fb4723620a8d85d46a26089ca"
+    },
+    {
+      "path": "server.connect/v1/operations/leave.json",
+      "sha256": "42fa3f0b2848e63ec43f237d2e3210303eca7805fcc13188bb7130f06ae06fdb"
+    },
+    {
+      "path": "server.connect/v1/holds.json",
+      "sha256": "1826d5c526b5c8a3ce5b4bac8e5ff7a58c35b9ace28c740aeda4c3a410768818"
+    },
+    {
+      "path": "server.connect/v1/conformance.json",
+      "sha256": "e94702291dd34874b10dd03cfe2c22dd25527621747b0dc4dc1a389a73f2f2b6"
+    }
+  ],
+  "major": 1
+}
