@@ -34,12 +34,19 @@
           "unrated": "let-through"
         },
         "asking": null,
+        "chosen": null,
         "claimed": true,
+        "code_used": null,
+        "invited_at": null,
         "last_seen": 1767225600,
+        "link_until": null,
+        "locked": null,
         "name": "ana",
         "requests": [],
         "standing": "active",
-        "to_hand_over": []
+        "to_hand_over": [],
+        "way_in": null,
+        "way_said": null
       }
     ],
     "noted": [],

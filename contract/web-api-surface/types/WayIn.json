@@ -1,0 +1,10 @@
+{
+  "fields": {},
+  "variants": [
+    "\"code\"",
+    "\"invited\"",
+    "\"not-known\"",
+    "\"open\"",
+    "\"password\""
+  ]
+}
