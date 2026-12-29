@@ -207,3 +207,18 @@ pub fn unpacked_file(
         .and_then(|mut made| made.write_all(contents))
         .map_err(|error| unpacked(root, names, &error.to_string()))
 }
+
+/// Nothing: the platform names no root.
+#[must_use]
+pub fn rooted(_path: &Path, _within: &Path) -> bool {
+    false
+}
+
+/// Nothing to hand over, where the platform names no owner.
+///
+/// # Errors
+///
+/// None.
+pub fn handed(_path: &Path, _within: &Path, _uid: u32, _gid: u32) -> Result<(), Refusal> {
+    Ok(())
+}

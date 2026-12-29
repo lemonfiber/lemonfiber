@@ -47,9 +47,17 @@ impl Scheduled {
     }
 }
 
+/// What the name of each run-and-exit service's job begins with.
+const RUN: &str = "run-";
+
 /// The name this machine's scheduler holds `service`'s job under.
 pub(crate) fn job(service: &str) -> String {
-    format!("run-{service}")
+    format!("{RUN}{service}")
+}
+
+/// The service whose job is called `job`, where it is one's.
+pub(crate) fn service_of(job: &str) -> Option<&str> {
+    job.strip_prefix(RUN).filter(|service| !service.is_empty())
 }
 
 /// What `service`'s job does, in one sentence.

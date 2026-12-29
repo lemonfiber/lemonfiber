@@ -28,7 +28,7 @@ use super::{
 
 /// The image the peer runs, and every look from inside the guard's network namespace,
 /// which carries `WireGuard`'s tools.
-const TOOLS: &str = "docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f";
+pub(super) const TOOLS: &str = "docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f";
 
 /// The peer's container, on this machine's own network.
 const PEER: &str = "lemonfiber-arm-peer";

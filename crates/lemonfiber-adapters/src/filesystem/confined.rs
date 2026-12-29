@@ -54,11 +54,11 @@ impl Confined for Disk {
     }
 
     fn moved(&self, from: &Path, to: &Path, within: &Path) -> Result<(), Fault> {
-        beneath::moved(from, to, within).map_err(|refusal| fault(refusal, to, within))
+        faulted(beneath::moved(from, to, within), to, within)
     }
 
     fn made(&self, path: &Path, within: &Path, readable: Readable) -> Result<(), Fault> {
-        beneath::made(path, within, kept(readable)).map_err(|refusal| fault(refusal, path, within))
+        faulted(beneath::made(path, within, kept(readable)), path, within)
     }
 
     fn replaced(
@@ -68,17 +68,33 @@ impl Confined for Disk {
         contents: &[u8],
         readable: Readable,
     ) -> Result<(), Fault> {
-        beneath::replaced(path, within, contents, kept(readable))
-            .map_err(|refusal| fault(refusal, path, within))
+        faulted(
+            beneath::replaced(path, within, contents, kept(readable)),
+            path,
+            within,
+        )
     }
 
     fn bytes(&self, path: &Path, within: &Path) -> Result<Option<Vec<u8>>, Fault> {
-        beneath::bytes(path, within, READ_LIMIT).map_err(|refusal| fault(refusal, path, within))
+        faulted(beneath::bytes(path, within, READ_LIMIT), path, within)
     }
 
     fn removed(&self, path: &Path, within: &Path) -> Result<(), Fault> {
-        beneath::removed(path, within).map_err(|refusal| fault(refusal, path, within))
+        faulted(beneath::removed(path, within), path, within)
     }
+
+    fn rooted(&self, path: &Path, within: &Path) -> bool {
+        beneath::rooted(path, within)
+    }
+
+    fn handed(&self, path: &Path, within: &Path, (uid, gid): (u32, u32)) -> Result<(), Fault> {
+        faulted(beneath::handed(path, within, uid, gid), path, within)
+    }
+}
+
+/// What `beneath` answered of `path`, its refusal as the port says one.
+fn faulted<T>(answered: Result<T, Refusal>, path: &Path, within: &Path) -> Result<T, Fault> {
+    answered.map_err(|refusal| fault(refusal, path, within))
 }
 
 /// What an opened handle turned out to be, against the name it was opened by.
@@ -141,8 +157,11 @@ pub(super) fn written(
     contents: &[u8],
     readable: Readable,
 ) -> Result<(), Fault> {
-    let file = beneath::created(path, within, kept(readable).file)
-        .map_err(|refusal| fault(refusal, path, within))?;
+    let file = faulted(
+        beneath::created(path, within, kept(readable).file),
+        path,
+        within,
+    )?;
     if standing(&file, path, within) != Standing::Plain {
         return Err(Fault::escaped(path, within));
     }
@@ -218,12 +237,12 @@ fn options(purpose: Use) -> std::fs::OpenOptions {
 /// Make `path` and every directory missing above it beneath `within`, never through a
 /// link.
 pub(super) fn make(path: &Path, within: &Path) -> Result<(), Fault> {
-    beneath::make(path, within).map_err(|refusal| fault(refusal, path, within))
+    faulted(beneath::make(path, within), path, within)
 }
 
 /// The names `path` steps through beneath `within`.
 pub(super) fn steps<'a>(path: &'a Path, within: &Path) -> Result<Vec<&'a std::ffi::OsStr>, Fault> {
-    beneath::steps(path, within).map_err(|refusal| fault(refusal, path, within))
+    faulted(beneath::steps(path, within), path, within)
 }
 
 /// What a refusal beneath `within` means for `path`, in the port's words.

@@ -408,6 +408,7 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("media.serve@1".to_owned(), "tune"),
             ("media.serve@1".to_owned(), "untune"),
             ("quality.sync@1".to_owned(), "intended"),
+            ("status.watch@1".to_owned(), "provision_all"),
             ("stream.guard@1".to_owned(), "tried"),
             ("invite.decline@1".to_owned(), "claim"),
             ("invite.decline@1".to_owned(), "claims"),
