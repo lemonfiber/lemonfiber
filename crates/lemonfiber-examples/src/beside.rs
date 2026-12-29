@@ -136,6 +136,7 @@ async fn set_up(seen: &mut Seen) -> Option<()> {
         library: Some("docker".to_owned()),
         household: Some(true),
         autostart: Some(false),
+        watch: Some(true),
         ..RawSetup::default()
     };
     let flags = SetupFlags::parse(given).ok()?;
