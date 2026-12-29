@@ -293,3 +293,11 @@ async fn a_stack_that_cannot_be_read_changes_no_monitor_and_is_said() {
     assert!(kept_back(&wirings).is_some_and(|why| !why.is_empty()));
     assert!(provisioned(&http).is_empty() && retired(&http).is_empty());
 }
+
+#[tokio::test]
+async fn a_start_that_takes_nothing_away_says_nothing_of_the_watcher() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-before-same");
+    let ctx = installed(&project, holding(&monitored(&[entry(LIBRARY)])));
+
+    assert_eq!(unwatching(&ctx, &["library".to_owned()], &[]).await, None);
+}
