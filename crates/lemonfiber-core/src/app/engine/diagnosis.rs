@@ -371,17 +371,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         ctx.environment,
         &ctx.settings.exposed,
     );
-    // Whether the files lemonfiber keeps credentials in are still readable only by
-    // their owner. Read from the layout this machine resolved rather than from a
-    // guessed path, and skipped where it resolved none — a check with nothing to look
-    // at must not report that it looked.
-    let permissions = crate::doctor::permissions::PermissionsCheck::new(
-        ctx.seams.filesystem.clone(),
-        crate::app::targets::layout(ctx)
-            .as_ref()
-            .map(crate::doctor::permissions::guarded)
-            .unwrap_or_default(),
-    );
     let telling = deferring::telling(ctx, manifest);
     let plex_link = deferring::plex_link(ctx, manifest);
     let moves = crate::doctor::moving::MovesCheck::new(Arc::new(
@@ -399,11 +388,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         crate::autostart::run::load(ctx).wanted().on_boot(),
         ctx.settings.home.clone(),
     );
-    let overlay = crate::doctor::overlay::OverlayCheck::new(
-        ctx.seams.filesystem.clone(),
-        ctx.settings.env_file.clone(),
-    )
-    .beside(crate::app::project::directory(ctx));
     let mut checks: Vec<Box<dyn Check>> = vec![
         Box::new(environment),
         Box::new(bridging),
@@ -439,14 +423,32 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     ];
     checks.extend(run_as(ctx));
     checks.extend(waiting_on_the_operator(ctx, manifest));
-    checks.push(Box::new(permissions));
-    checks.push(Box::new(overlay));
+    checks.extend(own_files(ctx));
     checks.extend(reached_through_the_proxy(ctx, stack));
     checks.push(Box::new(crate::doctor::answering::AddressesCheck::new(
         crate::settings::answering::unread(ctx, manifest, &stack.installed),
     )));
     checks.extend(declared_by_plugins(ctx, stack));
     checks
+}
+
+/// Whether the files lemonfiber keeps credentials in, in the layout this machine resolved,
+/// are readable only by their owner, and what the operator's overlay is merged over.
+fn own_files(ctx: &Ctx) -> [Box<dyn Check>; 2] {
+    let guarded = crate::app::targets::layout(ctx)
+        .as_ref()
+        .map(crate::doctor::permissions::guarded)
+        .unwrap_or_default();
+    let permissions =
+        crate::doctor::permissions::PermissionsCheck::new(ctx.seams.filesystem.clone(), guarded);
+    let overlay = crate::doctor::overlay::OverlayCheck::new(
+        ctx.seams.filesystem.clone(),
+        ctx.settings.env_file.clone(),
+    );
+    [
+        Box::new(permissions),
+        Box::new(overlay.beside(crate::app::project::directory(ctx))),
+    ]
 }
 
 /// Who the engine runs as, and who the services run as.
