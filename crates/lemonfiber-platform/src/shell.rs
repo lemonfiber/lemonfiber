@@ -24,6 +24,22 @@ pub fn powershell(word: &str) -> String {
     held
 }
 
+/// The command `words` as one line somebody types at the shell of `host`, each word as
+/// [`typed`] writes it. `PowerShell` runs a program whose name is quoted only where it is told
+/// to.
+#[must_use]
+pub fn line<Word: AsRef<str>>(words: &[Word], host: HostOs) -> String {
+    let typed: Vec<String> = words
+        .iter()
+        .map(|word| typed(word.as_ref(), host))
+        .collect();
+    let line = typed.join(" ");
+    if host == HostOs::Windows && line.starts_with(['"', '\'']) {
+        return format!("& {line}");
+    }
+    line
+}
+
 /// `word` as somebody types it at the shell of `host`: as it is where that shell hands it
 /// back unchanged, and [`quoted`] where it would not.
 #[must_use]

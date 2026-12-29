@@ -277,6 +277,11 @@ pub(crate) fn typed(said: &str) -> String {
     lemonfiber_platform::shell::typed(said, HOST_OS)
 }
 
+/// The command `words` as an operator types it at this machine's shell.
+pub(crate) fn command<Word: AsRef<str>>(words: &[Word]) -> String {
+    lemonfiber_platform::shell::line(words, HOST_OS)
+}
+
 /// Words an operator typed, quoted so this machine's shell hands them back as one argument.
 pub(super) fn quoted(said: &str) -> String {
     lemonfiber_platform::shell::quoted(said, HOST_OS)

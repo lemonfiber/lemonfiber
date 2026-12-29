@@ -15,9 +15,11 @@ use super::{compose, halted, lock, settled_into, Composed};
 use crate::app::Ctx;
 use crate::docker::{stopping_order, survey_beside, Service, State};
 use crate::error::{Diagnose, Problem};
-use crate::model::{LifecycleReport, Switched};
+use crate::model::{LifecycleReport, SwitchHalf, Switched};
 use crate::stack::closure::Plan;
 use crate::stack::compose::{build, Action};
+
+mod halfway;
 
 /// What this reports itself as having done.
 ///
@@ -258,6 +260,7 @@ async fn moving(
 
     if let Some(stopping) = stopping {
         if !stopped(ctx, &stopping, &leaving_behind, &mut report).await? {
+            halfway::left(ctx, &mut report, SwitchHalf::Stop).await;
             return Ok(report);
         }
     }
@@ -273,6 +276,7 @@ async fn moving(
     crate::app::scheduled::started(ctx, &Action::Up, &report);
     report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
     if !started.succeeded() {
+        halfway::left(ctx, &mut report, SwitchHalf::Start).await;
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);
     }
@@ -379,7 +383,7 @@ fn moved(running: &[Service], holds: &[String]) -> Switched {
         stopped,
         started,
         kept,
-        stop_command: None,
+        ..Switched::default()
     }
 }
 

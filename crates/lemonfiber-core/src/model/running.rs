@@ -55,7 +55,8 @@ pub struct LifecycleReport {
     /// report afterwards — two accounts of one run, and a second shape for it
     /// would be a way for them to differ.
     pub plan: crate::stack::closure::Plan,
-    /// The exact command, so what happened is never a matter of trust.
+    /// The exact command, so what happened is never a matter of trust. A switch whose stop
+    /// failed never ran it, which `switched.failed` says.
     pub command: Vec<String>,
     /// Whether this was a rehearsal.
     pub rehearsed: bool,
@@ -259,11 +260,13 @@ impl Unvetted {
 /// middle list is the one that makes the verb worth having: it is the promise that
 /// a download in flight was not interrupted to change the shape of the stack
 /// around it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Switched {
-    /// Stopped, because the new closure does not hold them.
+    /// Stopped, because the new closure does not hold them. Where the stop failed, only those
+    /// that are down.
     pub stopped: Vec<String>,
-    /// Started, because the new closure holds them and they were not up.
+    /// Started, because the new closure holds them and they were not up. Where the switch
+    /// failed, only those that run.
     pub started: Vec<String>,
     /// Left running: the new closure holds them too, so nothing here asked them to
     /// stop. Not a promise that nothing touched them — Compose recreates a container
@@ -274,6 +277,31 @@ pub struct Switched {
     /// to stop.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stop_command: Option<Vec<String>>,
+    /// Which half of the switch failed. Absent where both held, and on a rehearsal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed: Option<SwitchHalf>,
+    /// Still running, where the stop failed: the new closure does not hold them, and they did
+    /// not go down.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub still_running: Vec<String>,
+    /// Not running, where the switch failed: the new closure holds them, and they did not come
+    /// up or were never started.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_started: Vec<String>,
+    /// Each service the half that failed was about, where the engine would not say afterwards
+    /// what runs: named in no other list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unread: Vec<String>,
+}
+
+/// One half of a switch, which stops what it leaves behind before it starts anything.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum SwitchHalf {
+    /// The stop of what the new closure does not hold. Nothing was started after it.
+    Stop,
+    /// The start of what the new closure holds. What it leaves behind was stopped before it.
+    Start,
 }
 
 /// A stack file the operator edited, preserved rather than overwritten, with the

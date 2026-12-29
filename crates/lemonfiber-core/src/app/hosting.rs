@@ -132,7 +132,7 @@ async fn runs(ctx: &Ctx, service: &str) -> HostedCommand {
         wakes: None,
         name,
         guarantees: crate::scheduled::guarantees(service),
-        command: format!("lemonfiber {}", run_arguments(service).join(" ")),
+        command: whole(run_arguments(service)),
         standing,
         definition: held.definition,
         runs: held.runs,
@@ -237,7 +237,15 @@ pub(crate) fn settled(held: &Held) -> Hosting {
 
 /// The command as it would be typed at a terminal.
 fn typed(what: Hostable, forms: &[String]) -> String {
-    format!("lemonfiber {}", what.arguments(forms).join(" "))
+    whole(what.arguments(forms))
+}
+
+/// lemonfiber run with `arguments`, as it would be typed at a terminal.
+fn whole(arguments: Vec<String>) -> String {
+    let words: Vec<String> = std::iter::once("lemonfiber".to_owned())
+        .chain(arguments)
+        .collect();
+    crate::shell::line(&words, crate::platform::HOST_OS)
 }
 
 /// Whether `what` ended because what it runs on was withdrawn, which it ends on.

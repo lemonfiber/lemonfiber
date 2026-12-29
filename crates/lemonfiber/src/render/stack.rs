@@ -4,7 +4,7 @@
 //! Every one of them builds lines and hands them back; the printer is at the edge.
 
 use lemonfiber_core::docker::{Condition, Service, State, Undeclared};
-use lemonfiber_core::model::{ConflictReport, LifecycleReport, StatusReport, Switched};
+use lemonfiber_core::model::{ConflictReport, LifecycleReport, StatusReport, SwitchHalf, Switched};
 use lemonfiber_core::stack::closure::{Filtered, Footprint, Plan, Protocol, Running};
 use lemonfiber_error::plural::s;
 use lemonfiber_words::text::plain;
@@ -171,13 +171,19 @@ fn moved(switched: &Switched) -> Lines {
     // report that says only which profiles were named. What is still running is listed
     // underneath, because "already in that shape" is worth more with the shape beside
     // it.
-    if switched.stopped.is_empty() && switched.started.is_empty() {
+    if switched.failed.is_none() && switched.stopped.is_empty() && switched.started.is_empty() {
         lines.put("already in that shape — nothing was stopped or started");
     }
 
     for (what, services) in [
         ("stopped", &switched.stopped),
         ("started", &switched.started),
+        (
+            "still running, since they did not stop",
+            &switched.still_running,
+        ),
+        ("not started", &switched.not_started),
+        ("not known whether they run", &switched.unread),
         ("kept running", &switched.kept),
     ] {
         if !services.is_empty() {
@@ -193,11 +199,21 @@ fn moved(switched: &Switched) -> Lines {
 /// what went wrong, and because it is the number a script's caller will branch on. A
 /// run carrying no code at all was signalled rather than ended — a different thing to
 /// have happened, and a different thing to go looking into.
+///
+/// Of a switch, the half that failed is named, since what is down now follows from it.
 fn unfinished(report: &LifecycleReport) -> String {
+    let half = match report.switched.as_ref().and_then(|one| one.failed) {
+        Some(SwitchHalf::Stop) => "nothing was started, since stopping failed: ",
+        Some(SwitchHalf::Start) => "starting failed: ",
+        None => "",
+    };
     match report.status {
-        Some(code) => format!("{} did not finish — Compose exited {code}", report.action),
+        Some(code) => format!(
+            "{} did not finish — {half}Compose exited {code}",
+            report.action
+        ),
         None => format!(
-            "{} did not finish — Compose was stopped before it ended",
+            "{} did not finish — {half}Compose was stopped before it ended",
             report.action
         ),
     }
@@ -226,9 +242,9 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
             .as_ref()
             .and_then(|switched| switched.stop_command.as_ref())
         {
-            lines.put(format!("  {}", stopping.join(" ")));
+            lines.put(format!("  {}", super::wiring::command(stopping)));
         }
-        lines.put(format!("  {}", report.command.join(" ")));
+        lines.put(format!("  {}", super::wiring::command(&report.command)));
     }
     let profiles: Vec<&str> = report.plan.profiles.iter().map(String::as_str).collect();
     lines.put(format!("{}: {}", report.action, profiles.join(", ")));

@@ -1,16 +1,34 @@
 {
   "fields": {
+    "failed": {
+      "type": [
+        "anyOf(null,ref:SwitchHalf)"
+      ],
+      "required": false
+    },
     "kept": {
       "type": [
         "array[string]"
       ],
       "required": true
     },
+    "not_started": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "started": {
       "type": [
         "array[string]"
       ],
       "required": true
+    },
+    "still_running": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
     },
     "stop_command": {
       "type": [
@@ -23,6 +41,12 @@
         "array[string]"
       ],
       "required": true
+    },
+    "unread": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
     }
   },
   "variants": []

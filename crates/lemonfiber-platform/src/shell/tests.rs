@@ -1,4 +1,4 @@
-use super::{posix, powershell, quoted, typed};
+use super::{line, posix, powershell, quoted, typed};
 use crate::host::HostOs;
 
 /// A quote inside the word closes nothing, so what follows it stays part of the word.
@@ -74,4 +74,23 @@ fn a_plain_word_is_typed_without_quotes() {
     let path = r"C:\media";
     assert_eq!(typed(path, HostOs::Windows), path);
     assert_eq!(typed(path, HostOs::Linux), format!("'{path}'"));
+}
+
+/// A command is copied as the words it runs: one holding a space stays one, and the rest are
+/// as they were.
+#[test]
+fn a_word_holding_a_space_stays_one_word_of_the_command_shown() {
+    let words = ["docker", "compose", "-f", "/srv/my media/compose.yml", "up"];
+    assert_eq!(
+        line(&words, HostOs::Linux),
+        r#"docker compose -f "/srv/my media/compose.yml" up"#
+    );
+    assert_eq!(
+        line(&[r"C:\Program Files\lemonfiber.exe", "up"], HostOs::Windows),
+        r#"& "C:\Program Files\lemonfiber.exe" up"#
+    );
+    assert_eq!(
+        line(&["lemonfiber", "up"], HostOs::Windows),
+        "lemonfiber up"
+    );
 }

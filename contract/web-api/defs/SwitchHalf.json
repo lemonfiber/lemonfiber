@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One half of a switch, which stops what it leaves behind before it starts anything.",
+  "oneOf": [
+    {
+      "description": "The stop of what the new closure does not hold. Nothing was started after it.",
+      "type": "string",
+      "const": "stop"
+    },
+    {
+      "description": "The start of what the new closure holds. What it leaves behind was stopped before it.",
+      "type": "string",
+      "const": "start"
+    }
+  ]
+}

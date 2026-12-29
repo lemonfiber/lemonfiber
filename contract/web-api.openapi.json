@@ -10202,7 +10202,7 @@
             "type": "array"
           },
           "command": {
-            "description": "The exact command, so what happened is never a matter of trust.",
+            "description": "The exact command, so what happened is never a matter of trust. A switch whose stop\nfailed never ran it, which `switched.failed` says.",
             "items": {
               "type": "string"
             },
@@ -25823,9 +25823,35 @@
           }
         ]
       },
+      "SwitchHalf": {
+        "description": "One half of a switch, which stops what it leaves behind before it starts anything.",
+        "oneOf": [
+          {
+            "const": "stop",
+            "description": "The stop of what the new closure does not hold. Nothing was started after it.",
+            "type": "string"
+          },
+          {
+            "const": "start",
+            "description": "The start of what the new closure holds. What it leaves behind was stopped before it.",
+            "type": "string"
+          }
+        ]
+      },
       "Switched": {
         "description": "What narrowing the active set moved.\n\nThree lists rather than a before and an after, because the operator's question\nis not \"what is running now\" — they can ask that — but \"what did that do\". The\nmiddle list is the one that makes the verb worth having: it is the promise that\na download in flight was not interrupted to change the shape of the stack\naround it.",
         "properties": {
+          "failed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwitchHalf"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which half of the switch failed. Absent where both held, and on a rehearsal."
+          },
           "kept": {
             "description": "Left running: the new closure holds them too, so nothing here asked them to\nstop. Not a promise that nothing touched them — Compose recreates a container\nwhose configuration changed — but a promise that narrowing did not.",
             "items": {
@@ -25833,8 +25859,22 @@
             },
             "type": "array"
           },
+          "not_started": {
+            "description": "Not running, where the switch failed: the new closure holds them, and they did not come\nup or were never started.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "started": {
-            "description": "Started, because the new closure holds them and they were not up.",
+            "description": "Started, because the new closure holds them and they were not up. Where the switch\nfailed, only those that run.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "still_running": {
+            "description": "Still running, where the stop failed: the new closure does not hold them, and they did\nnot go down.",
             "items": {
               "type": "string"
             },
@@ -25851,7 +25891,14 @@
             ]
           },
           "stopped": {
-            "description": "Stopped, because the new closure does not hold them.",
+            "description": "Stopped, because the new closure does not hold them. Where the stop failed, only those\nthat are down.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unread": {
+            "description": "Each service the half that failed was about, where the engine would not say afterwards\nwhat runs: named in no other list.",
             "items": {
               "type": "string"
             },

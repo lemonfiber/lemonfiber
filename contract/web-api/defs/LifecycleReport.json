@@ -15,7 +15,7 @@
       }
     },
     "command": {
-      "description": "The exact command, so what happened is never a matter of trust.",
+      "description": "The exact command, so what happened is never a matter of trust. A switch whose stop\nfailed never ran it, which `switched.failed` says.",
       "type": "array",
       "items": {
         "type": "string"

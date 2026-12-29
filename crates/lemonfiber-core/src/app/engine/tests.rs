@@ -254,6 +254,7 @@ async fn a_rehearsed_start_takes_nothing_away() {
     assert!(runner.seen().is_empty(), "{:?}", runner.seen());
 }
 
+mod halfway;
 mod left_over;
 mod listening;
 mod sweeping;

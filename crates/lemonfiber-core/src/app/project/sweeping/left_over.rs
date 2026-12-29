@@ -91,7 +91,7 @@ pub(super) fn named(ctx: &Ctx, container: &Container, taken: &[String]) -> LeftO
     ]);
     LeftOver {
         service: container.service.clone(),
-        remove: command.join(" "),
+        remove: crate::shell::line(&command, crate::platform::HOST_OS),
         cut_off: taken.iter().any(|network| runs_on(container, network)),
     }
 }

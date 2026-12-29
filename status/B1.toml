@@ -11,7 +11,7 @@ requirement = [
   { id = "B1-R7", state = "done", evidence = ["crates/lemonfiber-core/src/stack/closure.rs", "crates/lemonfiber-core/src/model/running.rs"] },
   { id = "B1-R8", state = "done", evidence = ["crates/lemonfiber-core/src/stack/closure.rs", "crates/lemonfiber-manifest/src/schema.rs"] },
   { id = "B1-R9", state = "done", evidence = ["crates/lemonfiber-core/src/stack/closure.rs", "crates/lemonfiber-core/src/model/running.rs"] },
-  { id = "B1-R10", state = "done", evidence = ["crates/lemonfiber-core/src/app/engine/switch.rs"] },
+  { id = "B1-R10", state = "done", evidence = ["crates/lemonfiber-core/src/app/engine/switch.rs", "crates/lemonfiber-core/src/app/engine/switch/halfway.rs", "crates/lemonfiber-core/src/app/engine/tests/halfway.rs::a_switch_whose_stop_failed_says_so_and_what_still_runs_and_starts_nothing", "crates/lemonfiber-core/src/app/engine/tests/halfway.rs::a_switch_whose_start_failed_says_so_and_what_it_had_stopped_and_what_did_not_come_up"] },
   { id = "B1-R11", state = "done", evidence = ["crates/lemonfiber-core/src/app.rs", "crates/lemonfiber-core/src/app/engine.rs", "crates/lemonfiber-fixtures/src/support.rs"] },
   { id = "B1-R12", state = "done", evidence = ["crates/lemonfiber-core/src/app.rs", "crates/lemonfiber-core/src/stack.rs", "crates/lemonfiber-manifest/src/lib.rs", "crates/lemonfiber-manifest/src/schema.rs"] },
   { id = "B1-R13", state = "done", evidence = ["crates/lemonfiber-core/src/stack/closure.rs", "crates/lemonfiber-core/src/model/running.rs"] },

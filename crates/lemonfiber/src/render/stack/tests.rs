@@ -271,7 +271,7 @@ fn a_switch_says_what_moved_in_each_direction() {
             stopped: vec!["qbittorrent".to_owned()],
             started: vec!["sonarr".to_owned()],
             kept: vec!["jellyfin".to_owned()],
-            stop_command: None,
+            ..Switched::default()
         }),
         ..a_lifecycle("switch", a_plan("media", Vec::new()))
     };
@@ -294,7 +294,7 @@ fn a_switch_that_moved_nothing_says_so_and_still_shows_what_is_up() {
             stopped: Vec::new(),
             started: Vec::new(),
             kept: vec!["jellyfin".to_owned(), "seerr".to_owned()],
-            stop_command: None,
+            ..Switched::default()
         }),
         ..a_lifecycle("switch", a_plan("media", Vec::new()))
     };
@@ -319,7 +319,7 @@ fn a_switch_that_moved_nothing_in_a_direction_leaves_that_direction_unsaid() {
             stopped: Vec::new(),
             started: vec!["sonarr".to_owned()],
             kept: Vec::new(),
-            stop_command: None,
+            ..Switched::default()
         }),
         ..a_lifecycle("switch", a_plan("media", Vec::new()))
     };
@@ -343,6 +343,7 @@ fn a_rehearsed_switch_prints_both_invocations_in_the_order_they_would_run() {
                 "compose".to_owned(),
                 "stop".to_owned(),
             ]),
+            ..Switched::default()
         }),
         ..a_lifecycle("switch", a_plan("media", Vec::new()))
     };
@@ -727,4 +728,61 @@ fn a_start_that_failed_says_so_before_what_was_left_open() {
 #[test]
 fn a_switch_that_failed_says_so_before_what_was_left_open() {
     a_failure_is_said_before_what_was_left_open("switch");
+}
+
+/// A switch that failed names the half that did, and what is down, still up or not known.
+#[test]
+fn a_switch_that_failed_names_its_half_and_what_runs_now() {
+    let said = |switched: Switched| {
+        let mut report = a_lifecycle("switch", a_plan("media", Vec::new()));
+        report.status = Some(1);
+        report.switched = Some(switched);
+        lifecycle(&report).text()
+    };
+    let one = |service: &str| vec![service.to_owned()];
+
+    let stop = said(Switched {
+        failed: Some(SwitchHalf::Stop),
+        still_running: one("qbittorrent"),
+        not_started: one("sonarr"),
+        ..Switched::default()
+    });
+    let start = said(Switched {
+        failed: Some(SwitchHalf::Start),
+        stopped: one("qbittorrent"),
+        unread: one("sonarr"),
+        ..Switched::default()
+    });
+
+    for (text, says) in [
+        (
+            &stop,
+            "nothing was started, since stopping failed: Compose exited 1",
+        ),
+        (&stop, "still running, since they did not stop: qbittorrent"),
+        (&stop, "not started: sonarr"),
+        (&start, "starting failed: Compose exited 1"),
+        (&start, "stopped: qbittorrent"),
+        (&start, "not known whether they run: sonarr"),
+    ] {
+        assert!(text.contains(says), "{text}");
+        assert!(!text.contains("already in that shape"), "{text}");
+    }
+}
+
+/// A command is shown as it is typed: an argument holding a space is one argument of it.
+#[test]
+fn a_command_shown_keeps_an_argument_holding_a_space_whole() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    report.rehearsed = true;
+    report.command = ["docker", "compose", "-f", "/srv/my media/compose.yml", "up"]
+        .map(str::to_owned)
+        .to_vec();
+
+    let text = lifecycle(&report).text();
+
+    assert!(
+        text.contains(r#"docker compose -f "/srv/my media/compose.yml" up"#),
+        "{text}"
+    );
 }

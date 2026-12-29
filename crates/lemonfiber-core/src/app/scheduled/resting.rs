@@ -202,8 +202,9 @@ fn unended(doing: &str, going: &[String], containers: &[Container]) -> Problem {
     if ids.is_empty() {
         return refused;
     }
+    let stop: Vec<&str> = ["docker", "stop"].into_iter().chain(ids).collect();
     refused.or_try(
         Remedy::new("If it never ends, stop its container yourself")
-            .with_detail(format!("docker stop {}", ids.join(" "))),
+            .with_detail(crate::shell::line(&stop, crate::platform::HOST_OS)),
     )
 }
