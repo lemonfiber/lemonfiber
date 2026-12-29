@@ -151,4 +151,46 @@ codes! {
         remedy: "Invite the person under a name of their own.",
         household: fault,
     }
+    /// Said where this machine gives no randomness to draw a password from.
+    UNDRAWN = "INVITE-12" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "This machine gave no random password to offer an account with. An invited \
+            account holds a password nobody is told until somebody chooses their own, and one \
+            that is not random could be guessed.",
+        remedy: "Run this again.",
+        household: fault,
+    }
+    /// Said where nothing in the stack serves the page an invitation is answered on.
+    UNANSWERABLE = "INVITE-13" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "Nothing in the stack serves the page somebody chooses their password on, so \
+            whoever was invited could not get in. Nothing was made or reset.",
+        remedy: "Install the decline service with lemonfiber plugin install decline, or see with \
+            lemonfiber status whether it is running. Then run this again.",
+        household: fault,
+    }
+    /// Said where a plugin the invitation needs speaks a contract from before personal links.
+    BEFORE_LINKS = "INVITE-14" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A plugin an invitation needs is from before personal links, so nobody can be \
+            invited or reset with it. Nothing was made or reset.",
+        remedy: "Update the plugin with lemonfiber plugin update, naming it, then run this again.",
+        household: fault,
+    }
+    /// Said where the service that answers invitations did not take this one.
+    NOT_HANDED_OVER = "INVITE-15" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The service that answers invitations did not take this one, so its link would \
+            open nothing.",
+        remedy: "Check the decline service is running with lemonfiber status, then run this again.",
+        household: fault,
+    }
 }
