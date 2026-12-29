@@ -1,0 +1,33 @@
+name: probe-folder-at-rest
+on:
+  push:
+    branches: [probe/folder-at-rest]
+permissions:
+  contents: read
+jobs:
+  live:
+    name: ${{ matrix.where }}, ${{ matrix.how }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { where: folder, how: one }
+          - { where: drive, how: one }
+          - { where: drive, how: several }
+          - { where: drive, how: told }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          sudo apt-get update -q > /dev/null && sudo apt-get install -yq ffmpeg nfs-kernel-server > /dev/null
+          sudo mkdir -p /srv/here /srv/served /mnt/served && sudo chown "$(id -u):$(id -g)" /srv/here /srv/served
+          echo '/srv/served 127.0.0.1(rw,sync,no_subtree_check,no_root_squash)' | sudo tee /etc/exports
+          sudo systemctl restart nfs-kernel-server && sudo mount -t nfs 127.0.0.1:/srv/served /mnt/served
+      - env:
+          WHERE: ${{ matrix.where }}
+          HOW: ${{ matrix.how }}
+        run: python3 -u probe/watch.py "${WHERE}" "${HOW}"
