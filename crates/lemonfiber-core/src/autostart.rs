@@ -36,11 +36,11 @@ use serde::{Deserialize, Serialize};
 /// answer for somebody who starts the stack by hand and means to. The sentence
 /// has to leave that operator with a decision rather than a warning.
 pub const DECLINE_CONSEQUENCE: &str =
-    "After a restart — an overnight operating-system update, a power cut — lemonfiber starts \
-     nothing and checks nothing. Where Docker starts by itself, it brings back what was running. \
-     Where it does not, nothing comes back: downloads stop and the library goes offline, no error \
-     is shown and no notification is sent, and it stays that way until you run lemonfiber up \
-     yourself.";
+    "If you say no: after a restart, such as an overnight update or a power cut, Docker usually \
+     brings back what was running, where Docker starts by itself. But nothing tells you then that \
+     your data drive is missing or that a service stayed away, and a new VPN port is not passed \
+     on. Where Docker does not start by itself, nothing comes back, and no notification is sent, \
+     until you run lemonfiber up yourself.";
 
 /// The operator's answer to the autostart question, kept between runs.
 ///
