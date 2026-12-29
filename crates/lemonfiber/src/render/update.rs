@@ -58,7 +58,7 @@ fn said(report: &Report, telling: bool) -> Lines {
     }
     if !report.confirmed {
         lines.extend(stopping(report));
-        lines.extend(transfers(&report.in_flight));
+        lines.extend(transfers(report));
     }
     if current && report.moves.is_empty() && report.moved.is_empty() {
         lines.extend(super::moving::guards(&report.guards));
@@ -168,15 +168,18 @@ fn stopping(report: &Report) -> Lines {
 }
 
 /// What is still coming down, where anything is.
-fn transfers(active: &[String]) -> Lines {
+fn transfers(report: &Report) -> Lines {
     let mut lines = Lines::default();
-    if active.is_empty() {
+    if report.in_flight.is_empty() && report.in_flight_unread.is_empty() {
         return lines;
     }
-    lines.spaced("Still coming down, and updating stops the download clients:");
-    for one in active {
+    if !report.in_flight.is_empty() {
+        lines.spaced("Still coming down, and updating stops the download clients:");
+    }
+    for one in &report.in_flight {
         lines.put(format!("  {one}"));
     }
+    lines.extend(super::downloads::silent(&report.in_flight_unread));
     lines.put("Let them finish first with:  lemonfiber update stack --confirm --wait");
     lines.put("Interrupt them with:  lemonfiber update stack --confirm --interrupt");
     lines
@@ -190,6 +193,18 @@ fn carried(report: &Report) -> Lines {
     }
     for one in &report.interrupted {
         lines.put(format!("  {}", plain(one)));
+    }
+    if !report.interrupted_unread.is_empty() {
+        let names: Vec<&str> = report
+            .interrupted_unread
+            .iter()
+            .map(|one| one.service.as_str())
+            .collect();
+        lines.spaced(format!(
+            "{} did not answer before it was stopped, so it cannot be told whether anything \
+             there was interrupted.",
+            plain(&names.join(", "))
+        ));
     }
     if let Some(Room::Unverified { reason }) = &report.pulled_into {
         lines.spaced(format!(

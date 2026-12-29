@@ -64,7 +64,7 @@ pub(super) async fn apply(
     if taking.is_empty() && !bringing {
         return Ok(Report {
             held,
-            ..Report::proposed(changes, Vec::new(), true)
+            ..Report::proposed(changes, engine::InFlightReport::default(), true)
         });
     }
     // Built while nothing has been touched, so a stack that cannot be resolved or
@@ -73,15 +73,19 @@ pub(super) async fn apply(
     let taking = steps(ctx, taking).await?;
 
     // Asked before anything stops, because stopping is what would interrupt them.
-    let active = named(&engine::in_flight(ctx, &[], &[]).await);
-    let (active, interrupted) = match underway {
-        _ if active.is_empty() => (active, Vec::new()),
-        Underway::Unsaid => return Err(Box::new(still_transferring(&active))),
+    let read = engine::in_flight(ctx, &[], &[]).await;
+    let (waited, interrupted) = match underway {
+        _ if read.quiet() => (read, engine::InFlightReport::default()),
+        Underway::Unsaid => return Err(Box::new(still_transferring(&read))),
         Underway::Finishes => {
-            engine::drained(ctx, &[], &[]).await;
-            (active, Vec::new())
+            let ways = engine::Ways {
+                wait: Some(super::WAIT),
+                ahead: Some(super::INTERRUPT),
+            };
+            engine::drained(ctx, &[], &[], &ways).await?;
+            (read, engine::InFlightReport::default())
         }
-        Underway::Interrupted => (Vec::new(), active),
+        Underway::Interrupted => (engine::InFlightReport::default(), read),
     };
 
     // Before anything is pulled rather than after: a fetch that runs out of disk
@@ -121,8 +125,10 @@ pub(super) async fn apply(
         rehearsed: false,
         state: update::state(&changes, &applied),
         changes,
-        in_flight: active,
-        interrupted,
+        in_flight: named(&waited.downloads),
+        in_flight_unread: waited.unread,
+        interrupted: named(&interrupted.downloads),
+        interrupted_unread: interrupted.unread,
         interrupts,
         proxy: None,
         backs_up: true,
