@@ -9,8 +9,8 @@ use super::converging::placed_inside;
 use crate::docker::{Service, State};
 use crate::fence::NOT_STARTED;
 
-/// `services` with each whose own program is not started yet said to wait for its guard, which
-/// is among what it needs.
+/// `services` with each whose own program is not started yet said to wait for its guard, the
+/// one service it is then said to need.
 pub(crate) async fn marked(ctx: &Ctx, mut services: Vec<Service>) -> Vec<Service> {
     let asked: Vec<String> = services
         .iter()
@@ -34,11 +34,7 @@ pub(crate) async fn marked(ctx: &Ctx, mut services: Vec<Service>) -> Vec<Service
     for service in &mut services {
         if waiting.contains(&service.id) {
             service.state = State::AwaitingGuard;
-            if let Some(guard) = guards.get(&service.id) {
-                if !service.depends_on.contains(guard) {
-                    service.depends_on.push(guard.clone());
-                }
-            }
+            service.depends_on = guards.get(&service.id).cloned().into_iter().collect();
         }
     }
     services
