@@ -21,10 +21,18 @@ fn asked(installed: &[Installed]) -> BTreeSet<String> {
         domain: None,
         environment: Environment::LinuxNative,
     };
-    panels(&manifest.services, installed, &fillers, &place, "", None)
-        .hosts
-        .into_iter()
-        .collect()
+    panels(
+        &manifest.services,
+        installed,
+        &fillers,
+        &place,
+        "",
+        None,
+        &BTreeSet::new(),
+    )
+    .hosts
+    .into_iter()
+    .collect()
 }
 
 /// `page` and every service it reaches by name.

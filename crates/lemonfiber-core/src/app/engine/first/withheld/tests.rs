@@ -218,6 +218,13 @@ fn written_into(long: &str) -> FirstStart {
                 detail: format!("refused {long}"),
             },
         )],
+        opened: vec![Wiring::settled(
+            "Answering open to the household".to_owned(),
+            State::Failed {
+                detail: format!("refused {long}"),
+            },
+        )],
+        unowned: Vec::new(),
         unclaimed: vec![Unclaimed {
             service: "answering".to_owned(),
             adapter: Some("answering-adapter".to_owned()),
