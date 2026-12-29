@@ -1,0 +1,101 @@
+name: probe-windows-adapters
+on:
+  push:
+    branches: [probe/windows-adapters]
+permissions:
+  contents: read
+concurrency:
+  group: probe-windows-adapters
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: What a sh on Windows does with a closed output and a program it becomes
+        run: |
+          cat > "$RUNNER_TEMP/asks.py" <<'P'
+          import subprocess, time
+          for script in ("exec 1>&-; sleep 6", "exec 1>&- 2>&-; sleep 6"):
+              began = time.monotonic()
+              ran = subprocess.Popen(["sh", "-c", script], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+              ran.stdout.read()
+              print(repr(script), "end of output after", round(time.monotonic() - began, 1), "s, ended:", ran.wait(), "after", round(time.monotonic() - began, 1), flush=True)
+          def there(pid):
+              return subprocess.run(["kill", "-0", pid], capture_output=True).returncode == 0
+          def windows(pid):
+              said = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True).stdout
+              return str(pid) in said
+          for script in ("echo $$; exec sleep 20", "echo $$; sleep 20; true"):
+              ran = subprocess.Popen(["sh", "-c", script], stdout=subprocess.PIPE, text=True)
+              pid = ran.stdout.readline().strip()
+              time.sleep(1)
+              listed = subprocess.run(["ps", "-ef"], capture_output=True, text=True).stdout
+              print(repr(script), "sh says", pid, "Windows started", ran.pid, "\n", listed, flush=True)
+              ran.kill()
+              for waited in (0, 1, 3):
+                  time.sleep(waited)
+                  print("  after the kill: kill -0 finds it:", there(pid), "| Windows finds what it started:", windows(ran.pid), flush=True)
+          P
+          python "$RUNNER_TEMP/asks.py"
+      - name: Nothing outside is read or written with the program as it was
+        if: "!cancelled()"
+        run: |
+          was=1ec58846537207922cd94ee14e79bd4c036ce5d1
+          for file in crates/lemonfiber-adapters/src/filesystem/confined.rs crates/lemonfiber-platform/src/beneath/windows.rs; do
+            git show "$was:$file" > "$file"; done
+          cargo test -p lemonfiber-adapters --lib --locked filesystem:: 2>&1 | grep -v "Compiling\|Downloaded"
+          rc=${PIPESTATUS[0]}
+          git checkout -q -- crates
+          exit "$rc"
+      - name: When a program that closed its output is seen to have ended
+        if: "!cancelled()"
+        run: |
+          cat >> crates/lemonfiber-adapters/src/process/tests.rs <<'P'
+
+          #[tokio::test]
+          async fn probed_closing() {
+              use tokio::io::AsyncReadExt as _;
+              for (fed, script) in [(true, "exec 1>&-; sleep 12"), (false, "exec 1>&-; sleep 12"), (true, "exec 1>&- 2>&-; sleep 12"), (true, "sleep 12 1>&- 2>&-")] {
+                  let began = std::time::Instant::now();
+                  let stdin = if fed { std::process::Stdio::piped() } else { std::process::Stdio::null() };
+                  let mut child = tokio::process::Command::new("sh").args(["-c", script]).stdin(stdin)
+                      .stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap();
+                  let mut out = String::new();
+                  let read = child.stdout.take().unwrap().read_to_string(&mut out).await;
+                  println!("PROBED fed {fed} {script:?}: output ended after {:?} with {read:?}", began.elapsed());
+                  let status = tokio::time::timeout(std::time::Duration::from_secs(40), child.wait()).await;
+                  println!("PROBED   and the program after {:?} with {status:?}", began.elapsed());
+              }
+              let began = std::time::Instant::now();
+              let ran = bridged(&argv(&["sh", "-c", "exec 1>&-; sleep 12"]));
+              let mut out = String::new();
+              let read = match ran { Ok(mut one) => one.read_to_string(&mut out).await.map_err(|e| e.to_string()), Err(e) => Err(format!("{e:?}")) };
+              println!("PROBED bridged answered {read:?} after {:?}", began.elapsed());
+          }
+          P
+          cargo test -p lemonfiber-adapters --lib --locked probed_closing -- --nocapture 2>&1 | grep -E "PROBED|^error|panicked|test result"
+          git checkout -q -- crates
+      - name: Clippy
+        if: "!cancelled()"
+        run: cargo clippy -p lemonfiber-platform -p lemonfiber-ports -p lemonfiber-adapters --all-targets --locked -- -D warnings
+      - name: Tests, before the adapters are among them
+        if: "!cancelled()"
+        run: cargo test -p lemonfiber-platform -p lemonfiber-ports --locked 2>&1 | tail -30
+      - name: Tests, on the adapters
+        if: "!cancelled()"
+        run: cargo test -p lemonfiber-adapters --no-fail-fast --locked
