@@ -96,7 +96,8 @@ pub fn run(root: &Path, tree: &Path) {
     refused_without_the_approval(&core, &install);
 
     step(&core.approved_installs(&install), "install");
-    let _listening = core.running(&["metrics", "scrape"]);
+    let listening = core.kept_running(&["metrics", "scrape"]);
+    assert!(listening.is_ok(), "nothing listens for the stack");
     let reached = opened(taken);
     only_the_core(&reached, "once installed");
     step(&core.run(&["seed"], ""), "seed");
