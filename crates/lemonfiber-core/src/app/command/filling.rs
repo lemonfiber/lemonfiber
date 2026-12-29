@@ -38,7 +38,8 @@ pub enum Owning {
 pub struct Leaving {
     /// The people whose accounts go with the connection; everybody else keeps theirs.
     pub remove: Vec<String>,
-    /// Whether a server that does not answer is left with everything lemonfiber made there.
+    /// Whether the connection ends though something lemonfiber made is there still, everything
+    /// where the server does not answer.
     pub forget: bool,
     /// The offer being answered, as the reading that named it did; without one, what would
     /// be taken out is said and nothing is changed.

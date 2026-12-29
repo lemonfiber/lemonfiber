@@ -273,8 +273,8 @@ pub struct Arguments {
     /// The people whose accounts at a media server the operator runs go with the connection
     /// to it; everybody else keeps theirs.
     pub names: Vec<String>,
-    /// Whether a media server the operator runs that does not answer is left with everything
-    /// lemonfiber made there.
+    /// Whether the connection to a media server the operator runs ends though that server does
+    /// not answer or something lemonfiber made is there still.
     pub forget: bool,
     /// The address of a media server the operator runs themselves.
     pub address: Option<String>,

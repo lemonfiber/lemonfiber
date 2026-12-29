@@ -181,6 +181,7 @@ fn what_is_there_still_is_named_with_why() {
     );
 
     let offered = said(&ConnectionReport {
+        agreement: Some("00ff".to_owned()),
         leaving: Some(ConnectionLeaving {
             left: Vec::new(),
             ..left
