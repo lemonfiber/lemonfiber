@@ -411,27 +411,21 @@ fn a_member_removed() -> Outcome {
     })
 }
 
-/// A stack with nothing running and nothing wrong.
-fn a_status() -> StatusReport {
-    StatusReport {
-        forms: Vec::new(),
-        active_forms: Vec::new(),
-        filtered: Vec::new(),
-        condition: Condition::Inactive,
-        undeclared: Vec::new(),
-        services: Vec::new(),
-        scheduled: Vec::new(),
-        disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
-        waiting: Vec::new(),
-        marked: Vec::new(),
-        nonconforming: Vec::new(),
-    }
-}
-
 /// The second half of the list above.
 fn the_rest_of_them() -> Vec<Outcome> {
     vec![
-        Outcome::Status(a_status()),
+        Outcome::Status(StatusReport {
+            forms: Vec::new(),
+            active_forms: Vec::new(),
+            filtered: Vec::new(),
+            condition: Condition::Inactive,
+            undeclared: Vec::new(),
+            services: Vec::new(),
+            scheduled: Vec::new(),
+            disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
+            waiting: Vec::new(),
+            marked: Vec::new(),
+        }),
         Outcome::Doctor(DoctorReport {
             rehearsed: false,
             overall: Overall::Healthy,

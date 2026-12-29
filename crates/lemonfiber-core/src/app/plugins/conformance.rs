@@ -42,18 +42,6 @@ pub(crate) fn fills(ctx: &Ctx, plugin: &str, capability: &str) -> bool {
     })
 }
 
-/// What keeps `plugin` from filling `capability`, in words: the answer kept against it, or
-/// that the record cannot be read. Nothing where nothing does.
-pub(crate) fn against(ctx: &Ctx, plugin: &str, capability: &str) -> Option<String> {
-    match held(ctx) {
-        Ok(kept) => kept
-            .iter()
-            .find(|one| one.plugin == plugin && one.capability == capability)
-            .map(Nonconforming::said),
-        Err(unread) => Some(format!("{}. {}", unread.summary, unread.meaning)),
-    }
-}
-
 /// Take every answer kept against `plugin` off the record.
 ///
 /// # Errors

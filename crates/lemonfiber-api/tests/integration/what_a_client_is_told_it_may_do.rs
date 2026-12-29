@@ -95,13 +95,6 @@ async fn a_member_is_told_what_is_theirs_and_what_is_not() {
         Some("unpermitted"),
         "what is installed, and every answer kept against it, is the operator's: {said}"
     );
-    for read in ["/api/status", "/api/services", "/api/checks"] {
-        assert_eq!(
-            standing(&said, read),
-            Some("unpermitted"),
-            "{read} names each plugin on that record, for the operator alone: {said}"
-        );
-    }
     assert_eq!(
         standing(&said, "/api/actions/no-such-action"),
         None,

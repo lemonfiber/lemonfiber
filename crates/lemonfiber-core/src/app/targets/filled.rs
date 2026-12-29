@@ -157,21 +157,17 @@ pub(crate) enum Spoken {
     Not,
 }
 
-/// How `filler` is asked for `capability` at `major`, saying once why its plugin is asked
-/// nothing where an answer is kept against it.
+/// How `filler` is asked for `capability` at `major`.
 pub(crate) async fn spoken(ctx: &Ctx, filler: &Filler, capability: &str, major: u32) -> Spoken {
     if !filler.contracted(capability, major) {
         return Spoken::Not;
     }
-    let Some(named) = filler.brought_by() else {
+    let Some(named) = filler
+        .brought_by()
+        .filter(|named| conformance::fills(ctx, named, capability))
+    else {
         return Spoken::Unanswered;
     };
-    if !conformance::fills(ctx, named, capability) {
-        if let Some(why) = conformance::against(ctx, named, capability) {
-            ctx.said_once(&why).await;
-        }
-        return Spoken::Unanswered;
-    }
     let witness = conformance::witness(ctx, named, capability);
     match crate::plugin::reaching::filling(ctx, filler).await {
         Ok(adapter) => Spoken::Over(adapter.witnessed_by(witness)),

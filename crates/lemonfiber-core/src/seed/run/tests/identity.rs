@@ -3,8 +3,6 @@
 use super::*;
 use crate::instant::Instant;
 
-mod unanswered;
-
 /// Both halves of the identity step, as a run takes them on a stack without the gate.
 async fn identity(
     ctx: &Ctx,
