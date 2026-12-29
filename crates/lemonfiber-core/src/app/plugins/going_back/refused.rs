@@ -19,6 +19,25 @@ pub(in crate::app::plugins) fn cannot(
     ))
 }
 
+/// The last update of `plugin` cannot be undone, since `name` was replaced after it and only
+/// the data that would go back holds the older one: not before that replacement is, where it
+/// is `returnable`, and not any more otherwise.
+pub(super) fn replaced_since(plugin: &str, name: &str, returnable: bool) -> Box<Problem> {
+    let why = format!(
+        "{name} was replaced after the update, and only the data that would go back holds the \
+         older one, so nothing could sign in with the one held now"
+    );
+    if returnable {
+        let first = "Undo that replacement first, then undo the update";
+        return cannot(plugin, &why, first);
+    }
+    let why = format!(
+        "{why}. That replacement cannot be undone any more: it was replaced again since, or left \
+         the change record. So this update cannot be undone any more either"
+    );
+    cannot(plugin, &why, from_source(plugin))
+}
+
 /// What brings a version of `plugin` on that is not kept.
 pub(super) fn from_source(plugin: &str) -> String {
     format!(
@@ -89,8 +108,13 @@ fn kept_out(change: &Change, account: &Update, shut: &[String]) -> Problem {
     .with_detail(account.stopped.clone().unwrap_or_default())
 }
 
-/// The version `change` replaced was put back on and did not hold, as `account` says.
-pub(super) fn unheld(change: &Change, account: &Update, shut: &[String]) -> Problem {
+/// The version `change` replaced was put back on and did not hold, as `account` says: `shut`
+/// stays stopped for it, and where it `is_lasting` no other try ends otherwise.
+pub(super) fn unheld(
+    change: &Change,
+    account: &Update,
+    (shut, is_lasting): (&[String], bool),
+) -> Problem {
     if !shut.is_empty() {
         return kept_out(change, account, shut);
     }
@@ -117,11 +141,16 @@ pub(super) fn unheld(change: &Change, account: &Update, shut: &[String]) -> Prob
             unwhole(account)
         ),
     };
+    let next = if is_lasting {
+        from_source(plugin)
+    } else {
+        "Read why it did not hold, fix that, then undo the update again".to_owned()
+    };
     Problem::new(
         CANNOT_SUCCEED,
         format!("The update of {} was not undone", change.target),
         format!("{} was put back on and did not hold. {on}.", account.to),
-        Remedy::new("Read why it did not hold, fix that, then undo the update again"),
+        Remedy::new(next),
     )
     .with_detail(why)
 }

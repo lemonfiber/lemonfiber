@@ -15,6 +15,7 @@ use crate::instant::Instant;
 use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Failure;
+use crate::ports::service::Member;
 use crate::test_support::{a_context, a_placed, an_installed, env_at, media};
 
 /// What stands between the household and the media server.
@@ -417,53 +418,44 @@ async fn a_password_taken_off_since_opens_nothing_and_an_administrator_without_o
     assert_eq!(media::asked_about(&http.requests(), "suspend"), ["b8e4"]);
 }
 
-/// Where the account lemonfiber signs in with came back without a password it is given the one
-/// lemonfiber holds for it, once, and the rest goes on.
+/// `password` recorded as the one lemonfiber's own account at the media server has.
+fn recorded(ctx: &Ctx, password: &str) -> bool {
+    let manifest = ctx.stack.manifest().ok();
+    manifest
+        .and_then(|manifest| crate::app::targets::hosted(ctx, &manifest))
+        .is_some_and(|server| server.record_password(ctx, password).is_ok())
+}
+
+/// Where the older data does not open to lemonfiber's own account with the password held for
+/// it, that is said, and only where the service says so of a password lemonfiber holds.
 #[tokio::test(start_paused = true)]
-async fn lemonfibers_own_account_is_given_the_password_held_for_it() {
-    for (name, held) in [("closed-own", Some("held-now")), ("closed-own-none", None)] {
+async fn lemonfibers_own_account_that_does_not_open_lets_nobody_in() {
+    let wrong = || media::answered(&None::<Member>);
+    for (name, holds, answer, said) in [
+        ("closed-own", true, wrong(), true),
+        ("closed-own-unsaid", true, media::refusing(), false),
+        ("closed-own-none", false, wrong(), false),
+    ] {
         let (ctx, _) = house(name, true);
-        let manifest = ctx.stack.manifest();
-        let server = manifest
-            .ok()
-            .and_then(|manifest| crate::app::targets::hosted(&ctx, &manifest));
-        let recorded = held
-            .map(|held| server.is_some_and(|server| server.record_password(&ctx, held).is_ok()));
-        assert_ne!(recorded, Some(false));
-        let mut own = media::member("own", "admin", true);
-        own.access.administrator = true;
-        let refusing = Answer::reply(401, "");
-        let mut routes = vec![
-            (
-                media::identity("household"),
-                vec![refusing.clone(), refusing, media::answered(&[&own])],
-            ),
-            (media::identity("claim"), vec![media::answered(&true)]),
-        ];
-        routes.extend(media::household(&[], &own, &[]));
-        let http = Fake::by_path_in_turn(routes);
-        let ctx = ctx
-            .with_http(http.clone())
-            .with_patience(std::time::Duration::from_secs(5));
-        let staying = Staying {
-            now: Some(vec![own]),
-            removed: Vec::new(),
-        };
+        assert!(!holds || recorded(&ctx, "held-now"));
+        let http = Fake::by_path_in_turn(vec![
+            (media::identity("household"), vec![media::refusing()]),
+            (media::identity("whoever"), vec![answer]),
+        ]);
+        let ctx = ctx.with_http(http.clone());
 
-        let came = keeping_out(&ctx, &staying).await;
+        let came = keeping_out(&ctx, &Staying::default()).await;
 
-        assert!(
-            came.as_ref().is_some_and(|(came, _)| came.is_ok()),
-            "{came:?}"
-        );
-        let given: Vec<String> = media::asked(&http.requests(), "claim")
+        let (came, out) = came.unwrap_or_else(|| unreachable!("the media server is installed"));
+        let why = came.err().unwrap_or_default();
+        assert_eq!(why.starts_with("the account admin, which"), said, "{why}");
+        assert_eq!(why.contains("did not answer"), !said, "{why}");
+        assert_eq!(out.is_lasting, said);
+        let given: Vec<String> = media::asked(&http.requests(), "whoever")
             .iter()
             .filter_map(|asked| asked.get("password")?.as_str().map(str::to_owned))
             .collect();
-        assert_eq!(
-            given,
-            held.map(str::to_owned).into_iter().collect::<Vec<_>>()
-        );
+        assert_eq!(given, vec!["held-now"; usize::from(holds)]);
     }
 }
 

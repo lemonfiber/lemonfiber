@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use crate::instant::Instant;
 
 pub use acting::{Action, Undo};
-pub use keeping::{horizon, kept, runs, RUNS_KEPT};
+pub use keeping::{horizon, kept, runs, Held, RUNS_KEPT};
 pub use sealing::{is_sealed, Seal, KEY_FILE};
 pub(crate) use sealing::{scrubbed, store_of};
 

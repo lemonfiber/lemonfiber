@@ -2,13 +2,18 @@
 
 use std::sync::Arc;
 
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::http::Fake;
+use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 
-use super::super::on;
-use super::keeping::{held, kept, machine, updated, EARLIER, NEWER};
-use super::undoing::{describing, last, moved, why};
+use super::super::{document, on};
+use super::keeping::{held, kept, machine, made, root, updated, EARLIER, NEWER};
+use super::undoing::{describing, holding_accounts, last, moved, why};
 use crate::app::putting_back::undo;
 use crate::app::Ctx;
+use crate::plugin::Installed;
+use crate::ports::docker::{Health, Lifecycle};
+use crate::ports::service::Member;
+use crate::test_support::media;
 
 /// `ctx` whose secret store cannot be read, with what was asked of its engine.
 fn unreadable(mut ctx: Ctx) -> (Ctx, Arc<Recording>) {
@@ -65,4 +70,86 @@ async fn a_password_replaced_since_the_update_is_put_back_before_the_undo() {
     held_then(serde_json::json!({}));
     assert!(undo(&ctx, last(&ctx)).await.is_ok());
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+}
+
+/// Everything an undo changes: the versions on record, the plugin's entry in the project, each
+/// file its service wrote, what is kept of the version before, and the update to undo.
+type Machine = (
+    Vec<Installed>,
+    String,
+    [Option<String>; 3],
+    Vec<String>,
+    Option<crate::instant::Instant>,
+);
+
+/// `ctx`'s machine as an undo finds it.
+fn standing(ctx: &Ctx) -> Machine {
+    let read = |at: std::path::PathBuf| std::fs::read_to_string(at).ok();
+    let files = [
+        held(ctx),
+        read(made(ctx).join("index")),
+        read(root(ctx).join("komga/about.json")),
+    ];
+    let register = crate::app::plugins::read_or_empty(ctx);
+    (
+        register.installed().to_vec(),
+        document(ctx),
+        files,
+        kept(ctx),
+        last(ctx),
+    )
+}
+
+/// Older data in which lemonfiber's own account does not open with the password held for it
+/// turns the undo back: the machine is as it was, and what is said names the account, where
+/// its password is set and what still leads to the earlier version.
+#[tokio::test(start_paused = true)]
+async fn older_data_that_does_not_open_to_lemonfiber_leaves_the_machine_as_it_was() {
+    let (mut ctx, _) = holding_accounts(moved("secrets-own").await);
+    media::moved_in(&ctx);
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy)
+            .alongside(media::running()),
+    );
+    let server = ctx.stack.manifest().ok();
+    let server = server.and_then(|manifest| crate::app::targets::hosted(&ctx, &manifest));
+    assert!(server.is_some_and(|server| server.record_password(&ctx, "held-now").is_ok()));
+    let mut ada = media::member("a7f3", "Ada", true);
+    ada.access.administrator = true;
+    let now = media::answered(&[&ada]);
+    let http = Fake::by_path_in_turn(vec![
+        (
+            media::identity("household"),
+            vec![now.clone(), now, media::refusing()],
+        ),
+        (
+            media::identity("whoever"),
+            vec![media::answered(&None::<Member>)],
+        ),
+    ]);
+    let ctx = ctx.with_http(http.clone());
+    let before = standing(&ctx);
+    let [data, further, about] = &before.2;
+    assert_eq!(data.as_deref(), Some(NEWER));
+    assert_eq!(further.as_deref(), Some(NEWER));
+    assert!(about.is_some());
+
+    let refused = undo(&ctx, last(&ctx)).await.err();
+
+    assert_eq!(standing(&ctx), before);
+    let next = refused.as_ref().is_some_and(|one| {
+        let mut ways = one.remedies.iter();
+        ways.any(|way| way.action.contains("lemonfiber plugin update komga"))
+    });
+    let said = why(refused);
+    assert!(next, "{said}");
+    for told in [
+        "komga 1.3.0 is on again, with its data",
+        "the account admin, which lemonfiber signs in to komga with",
+        "The password of admin is set in komga itself",
+    ] {
+        assert!(said.contains(told), "{said}");
+    }
+    let sent = http.requests();
+    assert!(media::asked(&sent, "suspend").is_empty() && media::asked(&sent, "claim").is_empty());
 }

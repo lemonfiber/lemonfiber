@@ -41,7 +41,7 @@ pub use overtaken::SetAside;
 pub(crate) use overtaken::{left_aside, overtaken, still_kept};
 pub(super) use refused::unkept;
 pub(super) use returning::{
-    captured_since, earlier, given_back, only_held_in_data, readable, Returning,
+    captured_since, earlier, given_back, one_change_away, only_held_in_data, readable, Returning,
 };
 pub(super) use weighing::roomy;
 pub(super) use withdrawing::is_noted;

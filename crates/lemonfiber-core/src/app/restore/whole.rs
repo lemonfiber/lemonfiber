@@ -19,7 +19,7 @@ use crate::app::{engine, scheduled, Command, Ctx};
 use crate::archive::Archiving;
 use crate::backup::run::spared;
 use crate::config::paths::Paths;
-use crate::error::{Diagnose as _, Problem};
+use crate::error::Problem;
 use crate::held::switching::{returned, settled, switch, Before, Place, Unswitched};
 use crate::{device_keys, keys};
 use lemonfiber_platform::fs::{sync_everything, write_owner_only};

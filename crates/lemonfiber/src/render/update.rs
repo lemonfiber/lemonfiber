@@ -11,7 +11,6 @@
 //! supports rather than one it argues with.
 
 use lemonfiber_core::migration::version::Jump;
-use lemonfiber_core::model::nobody_watches;
 use lemonfiber_core::space::Room;
 use lemonfiber_core::update::run::Report;
 use lemonfiber_core::update::{Applied, Change, Ending, Reversal, State};
@@ -166,8 +165,8 @@ fn stopping(report: &Report) -> Lines {
             plain(proxy)
         ));
     }
-    if let Some(server) = &report.missed.watching {
-        lines.put(nobody_watches(&plain(server)));
+    if let Some(watching) = report.missed.stops_watching() {
+        lines.put(plain(&watching));
     }
     lines
 }

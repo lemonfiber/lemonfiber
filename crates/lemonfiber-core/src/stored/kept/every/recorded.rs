@@ -114,6 +114,15 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::plugins,
     },
     Entry {
+        accessor: "data_versions",
+        what: "the release each service last wrote its data at",
+        why: "A service may convert its data as it starts, and an earlier release cannot read \
+              what a later one wrote. This is what refuses to start one on data its release \
+              does not take, and it stays when a plugin goes, since its data does.",
+        secret: false,
+        at: Paths::data_versions,
+    },
+    Entry {
         accessor: "nonconforming",
         what: "what a plugin answered outside its contract",
         why: "Each answer an installed plugin's adapter gave that its contract does not \

@@ -25,10 +25,10 @@ const UNNOTED: &str = "carries no note of its author's saying why it is the evid
 /// Why a recording that answers no case establishes nothing.
 const UNOWED: &str = "answers no case an adapter of the plugin is asked";
 
-/// The cases of `identity.source` that ask for an account by its password.
-const BY_PASSWORD: [&str; 2] = ["whoever-answers", "claim-answers"];
+/// The case of `identity.source` that asks for an account by its password.
+const BY_PASSWORD: &str = "whoever-answers";
 
-/// Why an answer to one of them is refused where a host outside the stack holds the accounts.
+/// Why an answer to it is refused where a host outside the stack holds the accounts.
 const OFFERED: &str = "did not answer unsupported, and the manifest says that a host outside the \
      stack holds the accounts";
 
@@ -148,7 +148,7 @@ pub fn owed<'c>(speakers: &[Speaker], published: &'c [Capability]) -> Vec<Owed<'
                 recording: recording_of(&contract, &case.case),
                 unoffered: speaker.accounts_elsewhere
                     && (spoken.name, spoken.major) == (source::CAPABILITY, source::MAJOR)
-                    && BY_PASSWORD.contains(&case.case.as_str()),
+                    && case.case == BY_PASSWORD,
                 case,
                 pinned: speaker.pinned.clone(),
             }));

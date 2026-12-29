@@ -214,7 +214,7 @@ async fn what_an_update_says_it_stops_is_what_it_stops() {
 
     assert!(read.backs_up);
     assert_eq!(read.interrupts, stopped);
-    assert_eq!(read.proxy.as_deref(), Some("caddy"));
+    assert_eq!(read.missed.proxy.as_deref(), Some("caddy"));
     assert!(
         read.moves
             .iter()
@@ -224,9 +224,8 @@ async fn what_an_update_says_it_stops_is_what_it_stops() {
     );
     assert!(ran(&machine, "stop"));
     assert!(
-        run.as_ref()
-            .is_ok_and(|run| run.backs_up
-                && (&run.interrupts, &run.proxy) == (&read.interrupts, &read.proxy)),
+        run.as_ref().is_ok_and(|run| run.backs_up
+            && (&run.interrupts, &run.missed) == (&read.interrupts, &read.missed)),
         "{run:?}"
     );
 }

@@ -56,6 +56,17 @@
     "rehearsed": {
       "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
       "type": "boolean"
+    },
+    "signs_in_itself": {
+      "description": "Where people make their account, while the media server chosen signs them in itself\nand nobody can be invited: on the operator's reading of the whole household alone.",
+      "anyOf": [
+        {
+          "$ref": "SignsInItself.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [

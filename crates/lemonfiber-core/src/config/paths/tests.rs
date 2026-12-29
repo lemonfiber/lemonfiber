@@ -49,6 +49,7 @@ fn configuration_and_regenerable_data_are_kept_apart() {
         paths.admission(),
         paths.updates(),
         paths.plugins(),
+        paths.data_versions(),
         paths.gate_read(),
     ];
     let data: Vec<PathBuf> = vec![

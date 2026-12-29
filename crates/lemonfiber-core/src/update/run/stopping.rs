@@ -21,6 +21,14 @@ pub struct Missed {
     pub watching: Option<String>,
 }
 
+impl Missed {
+    /// What it means for whoever watches, where the media server is stopped.
+    #[must_use]
+    pub fn stops_watching(&self) -> Option<String> {
+        self.watching.as_deref().map(crate::model::nobody_watches)
+    }
+}
+
 /// Each service `held` has a container for that the engine may still answer from: what the
 /// stop before the backup stops, and what is started again after it.
 pub(super) fn every(held: &Containers) -> Vec<String> {
