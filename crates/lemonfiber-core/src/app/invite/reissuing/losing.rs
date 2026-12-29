@@ -53,15 +53,18 @@ fn ends(filler: &Filler) -> bool {
         .is_some_and(|minor| minor >= ENDS_SESSIONS_FROM)
 }
 
-/// What ending every session at `served` would come to, said before it is agreed to.
+/// What ending every session at `served` would come to, said before it is agreed to. Whether
+/// the service does it is known only once it is asked, so that is not promised.
 pub(super) fn would_end(filler: &Filler, served: &Filler) -> ResetSignedOut {
     if !ends(filler) {
         return cannot(served);
     }
     came_to(
-        SignedOutHow::SignedOut,
+        SignedOutHow::NotKnown,
         format!(
-            "{} is stopped for a moment, and everybody in the household signs in there again.",
+            "{} is stopped for a moment and asked to sign everybody out. Where it does, everybody \
+             in the household signs in there again. Where it cannot, a lost device stays signed \
+             in there, and this says so afterwards.",
             served.name
         ),
     )
@@ -121,11 +124,14 @@ pub(super) async fn ended(ctx: &Ctx, fillers: &Fillers, filler: &Filler) -> Rese
             SignedOutHow::NotKnown,
             format!("Everybody signs in to {name} again once it runs."),
         ),
+        (Some(Err(Failure::Unsupported { .. })), _, _) => (
+            SignedOutHow::StillSignedIn,
+            format!("{name} does not sign anybody out when asked, so a lost device stays signed in there."),
+        ),
         (
             None
             | Some(Err(
                 Failure::Refused { .. }
-                | Failure::Unsupported { .. }
                 | Failure::Disallowed { .. }
                 | Failure::Unauthorised { .. },
             )),

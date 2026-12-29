@@ -51,9 +51,8 @@ impl ResetSignedOut {
             return None;
         }
         match self.how {
-            SignedOutHow::StillSignedIn | SignedOutHow::NotKnown => {
-                Some(crate::shell::reissue_lost(name, false))
-            }
+            SignedOutHow::StillSignedIn => Some(crate::shell::reissue_lost(name, false)),
+            SignedOutHow::NotKnown => Some(crate::shell::reissue_lost(name, rehearsed)),
             SignedOutHow::SignedOut => rehearsed.then(|| crate::shell::reissue_lost(name, true)),
         }
     }

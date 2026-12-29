@@ -36,9 +36,10 @@ pub struct RawReissue {
     /// Whether to give a one-time code too.
     #[command(flatten)]
     pub code: RawCode,
-    /// A device of theirs is lost, so sign everybody out of the request service too.
+    /// A device of theirs is lost, so ask the request service to sign everybody out too.
     ///
-    /// It can sign out nobody alone, so everybody in the household signs in there again.
+    /// It can sign out nobody alone, so where it does, everybody in the household signs in
+    /// there again.
     /// Without --confirm this says what it comes to and does nothing.
     #[arg(long)]
     pub lost: bool,
