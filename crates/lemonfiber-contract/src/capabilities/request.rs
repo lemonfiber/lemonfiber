@@ -14,8 +14,8 @@ use std::collections::BTreeSet;
 
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
-    Address, Addressing, Admitted, Approving, Asked, Asking, Credential, Detail, Endpoint,
-    FulfilmentTarget, GateRecord, Gated, Gating, Headroom, Holding, HouseholdRequest,
+    Address, Addressing, Admitted, Approving, Arrivals, Asked, Asking, Credential, Detail,
+    Endpoint, FulfilmentTarget, GateRecord, Gated, Gating, Headroom, Holding, HouseholdRequest,
     IdentitySource, MediaServerLink, Noticing, Occasion, Page, Protocol, QualityProfile, Quota,
     RegisteredTarget, Requesting, Requests, RouteOut, RoutingOut, Searching, Target, TargetFiling,
     Telling, Wish,
@@ -317,6 +317,11 @@ crate::contract! {
             fn owned() -> bool where since = 4, asks = Asked {};
             /// End every session, everybody's, from the service's next start on, asked while it stands stopped.
             fn end_sessions() -> () where since = 4, asks = Asked {};
+            /// Learn from the media server's libraries and from these curators what has arrived, and say what that switched on, what stays off and why, and what else it switched on, until that is heard.
+            fn follow_arrivals(
+                slice ours: &[RegisteredTarget] as RegisteredTarget,
+                slice heard: &[String] as String,
+            ) -> Arrivals where since = 4, asks = Asked { ours: vec![listed_target()], heard: vec![NAMED.to_owned()] };
         }
         impl Approving {
             /// What the household may ask for where nobody chose otherwise.
