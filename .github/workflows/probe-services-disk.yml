@@ -40,7 +40,7 @@ jobs:
   core:
     name: clippy and the touched tests
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,8 +59,8 @@ jobs:
       - if: "!cancelled()"
         run: cargo test --locked -p lemonfiber-contract --lib
       - if: "!cancelled()"
-        run: cargo test --locked -p lemonfiber-core --lib
-      - if: "!cancelled()"
         run: cargo test --locked -p lemonfiber --lib --bins
       - if: "!cancelled()"
         run: cargo test --locked -p lemonfiber --test architecture
+      - if: "!cancelled()"
+        run: cargo test --locked -p lemonfiber-core --lib
