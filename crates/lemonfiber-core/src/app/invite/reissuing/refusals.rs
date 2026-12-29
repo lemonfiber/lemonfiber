@@ -97,14 +97,15 @@ pub(super) fn held_outside(name: &str, host: &str) -> Problem {
 pub(super) fn share_stays(name: &str, host: &str, requests: Option<String>) -> Problem {
     let meaning = [
         Some(format!(
-            "The device is signed in to their own account at {host}, which is still shared with, \
-             so whoever has it can go on watching."
+            "{name}'s account is held at {host}, and nothing here signs the device out of it. \
+             While the media server is shared with that account, whoever has the device can go \
+             on watching."
         )),
         requests,
     ];
     Problem::new(
         codes::reissue::SHARE_STAYS,
-        format!("a lost device of {name}'s can still be watched on"),
+        format!("a lost device of {name}'s may still be watched on"),
         spoken(meaning),
         Remedy::new(format!(
             "Have {name} sign the device out at {host}, or change their password there and sign \

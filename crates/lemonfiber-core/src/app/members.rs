@@ -49,7 +49,8 @@ pub(crate) fn is_lemonfibers_own(name: &str) -> bool {
 ///
 /// Somebody who was invited is in it once a password of their own was chosen on the account.
 /// That is read from what the decline service recorded of this very invitation, and otherwise
-/// from what is on record and what the media server says of its passwords. A member seen in
+/// from what is on record and what the media server says of its passwords. Where a service
+/// outside the stack holds the accounts, it is what that service says. A member seen in
 /// is judged against their invitation no more, so it is closed here.
 pub async fn stands(ctx: &Ctx, id: &str) -> Stands {
     let Ok(offers) = on_record(ctx) else {
@@ -58,7 +59,7 @@ pub async fn stands(ctx: &Ctx, id: &str) -> Stands {
     let Some(offer) = offers.get(id) else {
         return Stands::In;
     };
-    if offer.unfinished {
+    if offer.unfinished && super::targets::accounts_outside(ctx).is_none() {
         return Stands::OnlyInvited;
     }
     let stands = if chose_with(ctx, offer).await {

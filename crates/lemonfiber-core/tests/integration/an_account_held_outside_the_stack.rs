@@ -129,6 +129,25 @@ async fn a_share_is_offered_again_until_it_is_accepted() {
     }
 }
 
+/// A share that cannot be offered again keeps the offer it had, and one lemonfiber made no offer
+/// on gets none, so nothing later takes back what somebody else shared.
+#[tokio::test]
+async fn a_share_that_is_not_offered_again_is_left_as_it_was() {
+    for (tag, ours) in [("outside-kept", true), ("outside-not-ours", false)] {
+        let refusing = vec![(media::identity("claimable"), vec![media::refusing()])];
+        let home = house(tag, refusing, &[sharing("9", "ana", false)]);
+        if ours {
+            home.offering();
+        }
+
+        let (code, ..) = refused(home.run(inviting(true, false)).await);
+
+        assert_eq!(code, "INVITE-10");
+        assert_eq!(home.offered(), ours, "{tag}");
+        assert!(home.asked("withdraw").is_empty(), "{tag}");
+    }
+}
+
 /// A one-time code stands in for a password nobody here gives.
 #[tokio::test]
 async fn no_code_is_given_and_nothing_is_shared_for_one() {
@@ -223,7 +242,7 @@ async fn a_lost_device_ends_what_can_be_ended_and_the_share_is_said_to_stay() {
 
     let (code, meaning, named) = refused(home.reset(true, true).await.map(Outcome::Invitation));
     assert_eq!(code, "REISSUE-10");
-    assert!(meaning.contains("still shared with"), "{meaning}");
+    assert!(meaning.contains("can go on watching"), "{meaning}");
     assert!(meaning.contains("Everybody is signed out of"), "{meaning}");
     assert!(named.contains(HOST) && named.contains("lemonfiber remove ana"));
     assert!(home.ended() && home.asked("suspend").is_empty());
