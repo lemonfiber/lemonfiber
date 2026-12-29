@@ -56,7 +56,8 @@ impl Check for WaitingCheck {
     }
 }
 
-/// Pass where nothing waits, a warning naming each service and what it waits for
+/// Pass where nothing waits but for whoever left the household to be kept out, which is said of
+/// the restore that left it so, a warning naming each service and what it waits for
 /// otherwise, and unverified where what is installed cannot be read.
 fn verdict(waiting: Result<Vec<Waiting>, ()>) -> Verdict {
     let Ok(waiting) = waiting else {
@@ -68,6 +69,10 @@ fn verdict(waiting: Result<Vec<Waiting>, ()>) -> Verdict {
                 .with_detail("lemonfiber plugin installed"),
         };
     };
+    let waiting: Vec<Waiting> = waiting
+        .into_iter()
+        .filter(|one| !one.wants.contains(&crate::model::Wanted::Household))
+        .collect();
     if waiting.is_empty() {
         return Verdict::Pass { note: None };
     }

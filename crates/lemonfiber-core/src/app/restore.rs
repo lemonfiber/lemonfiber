@@ -23,6 +23,7 @@ use crate::backup::{
     self, releases, Compatibility, Crossing, Manifest, Release, Relocation, Scope, SCHEMA,
 };
 use crate::error::Problem;
+use crate::model::{HouseholdForetold, HouseholdRestored};
 
 use super::{engine, Ctx};
 
@@ -31,6 +32,7 @@ pub use super::plugins::aside::SetAside;
 mod consent;
 mod copy;
 mod forgetting;
+pub(crate) mod household;
 mod landing;
 mod location;
 mod naming;
@@ -77,6 +79,10 @@ pub struct Preview {
     /// or in which that cannot be told, and whether it stays out or comes back: none where
     /// nothing differs, and none of a backup of one service, which holds none of it.
     pub returns: Vec<Returning>,
+    /// How this restore will tell who left the household since the backup was made, where it
+    /// brings its accounts back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub household: Option<HouseholdForetold>,
     /// What this listing is, so consent given for it can name which listing it read.
     ///
     /// Carried on every listing rather than only on the ones that would re-point
@@ -134,6 +140,9 @@ pub struct Report {
     /// Why `core_keys` may leave some out, where it may.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub core_keys_unread: Option<String>,
+    /// What it came to for the people in the household's accounts, where it brought any back.
+    #[serde(flatten)]
+    pub household: HouseholdRestored,
 }
 
 /// Which archive a restore is from.
@@ -270,7 +279,7 @@ pub async fn run(
 }
 
 /// `would` with what the archive at `path` holds of lemonfiber's own compared with what stands
-/// today, where it holds the whole stack.
+/// today, where it holds the whole stack, and with how who left the household will be told.
 ///
 /// # Errors
 ///
@@ -281,14 +290,18 @@ async fn compared(
     would: Preview,
     path: &Path,
 ) -> Result<Preview, Box<Problem>> {
+    let made = would.manifest.created_at;
     if would.manifest.scope != Scope::WholeStack {
-        return Ok(would);
+        let household = household::foretold(ctx, &would.manifest.scope, None, made);
+        return Ok(would.naming(Vec::new(), household));
     }
     let read = withheld::archived(archives.vault.opening(path)).await;
     let then = read.map_err(|fault| Box::new(corrupt(&fault)))?;
     let config = archives.paths.config_dir();
     let returns = withheld::returning(config, &then, ctx.stamp());
-    Ok(would.naming(returns))
+    let installed = then.get(crate::config::paths::PLUGINS).map(Vec::as_slice);
+    let household = household::foretold(ctx, &would.manifest.scope, installed, made);
+    Ok(would.naming(returns, household))
 }
 
 /// The archive one name reaches beneath the backups directory, or nothing where it
@@ -378,22 +391,32 @@ fn listing(
         relocation,
         crossing,
         returns: Vec::new(),
+        household: None,
         agreement,
     }
 }
 
 impl Preview {
-    /// The same listing, with what `returns` says of lemonfiber's own files, naming itself anew.
-    fn naming(mut self, returns: Vec<Returning>) -> Self {
-        if !returns.is_empty() {
-            let words: Vec<String> = returns.iter().flat_map(Returning::words).collect();
+    /// The same listing, with what `returns` says of lemonfiber's own files and `household` of
+    /// who is kept out, naming itself anew.
+    fn naming(mut self, returns: Vec<Returning>, household: Option<HouseholdForetold>) -> Self {
+        let mut words: Vec<String> = returns.iter().flat_map(Returning::words).collect();
+        if let Some(household) = &household {
+            words.push(format!("{:?}", household.kept_out));
+            words.extend(household.noted.clone());
+        }
+        if !words.is_empty() {
             let words = words.iter().map(String::as_str);
             let words: Vec<&str> = std::iter::once(self.agreement.as_str())
                 .chain(words)
                 .collect();
             self.agreement = crate::agreement::over(&words);
         }
-        Self { returns, ..self }
+        Self {
+            returns,
+            household,
+            ..self
+        }
     }
 }
 

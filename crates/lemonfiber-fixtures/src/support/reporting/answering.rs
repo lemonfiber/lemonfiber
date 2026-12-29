@@ -1,7 +1,7 @@
 //! How `Reporting` answers each question the engine port asks.
 
 use lemonfiber_ports::docker::{
-    Container, ExecOutput, Failure as EngineFailure, Health, LogLine, LogQuery, Stats,
+    Container, ExecOutput, Failure as EngineFailure, Health, Lifecycle, LogLine, LogQuery, Stats,
 };
 use tokio::sync::mpsc::Receiver;
 
@@ -12,7 +12,7 @@ pub(super) async fn list(fake: &Reporting, project: &str) -> Result<Vec<Containe
     fake.hang().await;
     fake.answers(Question::List)?;
     let Some(engine) = &fake.over else {
-        return listed(fake, project);
+        return listed(fake, project).map(|listed| fake.stilled(listed));
     };
     let mut running = engine.list(project).await.unwrap_or_default();
     running.extend(listed(fake, project)?);
@@ -66,6 +66,18 @@ pub(super) async fn reporting_logs(
 }
 
 impl Reporting {
+    /// `listed`, each of them stopped where this engine is told they are.
+    fn stilled(&self, mut listed: Vec<Container>) -> Vec<Container> {
+        let stopped = self.stopped.as_ref();
+        if stopped.is_some_and(|stopped| stopped.load(std::sync::atomic::Ordering::Relaxed)) {
+            for one in &mut listed {
+                one.lifecycle = Lifecycle::Exited;
+                one.health = Health::None;
+            }
+        }
+        listed
+    }
+
     /// Never coming back, where this engine hangs.
     async fn hang(&self) {
         if self.hangs {

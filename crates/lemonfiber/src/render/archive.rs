@@ -221,6 +221,7 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
                     relocation.was, relocation.now
                 ));
             }
+            lines.extend(super::household_restored::restored(&done.household));
             lines.extend(keyed(done));
             lines.extend(beside(done));
             for one in &done.set_aside {
@@ -399,6 +400,9 @@ fn would(preview: &Preview) -> Lines {
     if let Some(crossing) = &preview.crossing {
         lines.put(crossed(crossing));
     }
+    lines.extend(super::household_restored::foretold(
+        preview.household.as_ref(),
+    ));
     lines.extend(super::withheld::returning(
         &preview.returns,
         &preview.manifest.created_at.said(),

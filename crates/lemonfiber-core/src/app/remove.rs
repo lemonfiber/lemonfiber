@@ -14,6 +14,7 @@
 //! removing anybody, and the removal reads it again when it runs and refuses where
 //! anything moved, so a yes agrees to the cost that was read.
 
+use crate::app::staying::removals;
 use crate::app::{engine, Ctx};
 use crate::error::codes::remove::REMOVAL_MOVED;
 use crate::model::{HouseholdRemoval, Revoked};
@@ -111,8 +112,10 @@ async fn asked(
     crate::screening::leaving(ctx, &manifest, &member.id).await;
     cost.findings
         .extend(super::plugins::aside::withdrawn(ctx, &member.id));
+    cost.findings.extend(removals::leaving(ctx, &member));
     if server.withdraw(&member.id).await.is_err() {
         super::plugins::aside::stays(ctx, &member.id);
+        removals::stays(ctx, &member.id);
         return Err(Box::new(would_not_remove(&member.name)));
     }
     crate::screening::grants::forgotten(ctx, &member.id);

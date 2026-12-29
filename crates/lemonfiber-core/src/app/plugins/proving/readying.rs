@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use super::{invocation, Addressed};
+use crate::app::engine::Chooser;
 use crate::app::project::picturing;
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -24,7 +25,7 @@ pub(super) async fn pulled(
         .await
 }
 
-/// Pass `start` of `services` of `installed` through the one gate, let go of what it
+/// Pass `start` of `services` of `installed` through the one gate as `chooser` chose it, let go of what it
 /// addresses, give each whose page shows pictures those it shows, bring every container of
 /// the project onto its service's networks, and take away first each one the start creates
 /// again, those of `displaced` among them.
@@ -37,10 +38,9 @@ pub(super) async fn readied(
     ctx: &Ctx,
     (installed, addressed, stack): (&Installed, &Addressed, &Path),
     (start, services): (&Action, &[String]),
-    displaced: &[String],
+    (displaced, chooser): (&[String], Chooser),
 ) -> Result<(), Box<Problem>> {
-    let proving = crate::app::engine::Chooser::Proving;
-    crate::app::engine::admitted(ctx, start, Some(installed), proving)?;
+    crate::app::engine::admitted(ctx, start, Some(installed), chooser)?;
     crate::app::engine::before(ctx, start, services)?;
     let installing = (std::slice::from_ref(installed), Some(installed));
     picturing::renewed(ctx, installing, services, displaced, |gone| {

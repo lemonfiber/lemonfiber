@@ -527,6 +527,7 @@ pub(crate) fn a_project(text: &str) -> crate::project::Project {
         unrendered: Vec::new(),
         routes_out: std::collections::BTreeMap::new(),
         owing: Vec::new(),
+        shut: Vec::new(),
         waiting: Vec::new(),
     }
 }

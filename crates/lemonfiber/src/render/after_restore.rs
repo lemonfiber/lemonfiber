@@ -11,6 +11,9 @@ pub(super) fn after_restore(after: Option<&AfterRestore>) -> Lines {
     let Some(after) = after else {
         return lines;
     };
+    if let Some(household) = &after.household {
+        lines.extend(super::household_restored::restored(household));
+    }
     if !after.reconciled.is_empty() {
         lines.spaced(format!(
             "connected again after the restore: {}",

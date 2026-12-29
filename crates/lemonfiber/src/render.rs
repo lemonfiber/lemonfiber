@@ -33,6 +33,7 @@ mod held;
 mod history;
 pub(crate) mod host;
 mod hosting;
+mod household_restored;
 mod invitation;
 mod keys;
 mod left_over;

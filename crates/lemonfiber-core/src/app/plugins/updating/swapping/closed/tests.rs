@@ -5,7 +5,8 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
 
 use super::super::super::super::aside::{Aside, Returning};
-use super::{files, opened, staying, withdrawn, KeptOut, CLOSED};
+use super::{files, opened, staying, withdrawn, KeptOut};
+use crate::app::staying::alone::CLOSED;
 use crate::app::staying::Staying;
 use crate::app::Ctx;
 use crate::instant::Instant;

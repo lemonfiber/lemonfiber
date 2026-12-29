@@ -7,7 +7,7 @@ use std::ops::ControlFlow;
 
 use super::Ctx;
 use crate::error::{Diagnose, Problem};
-use crate::model::LifecycleReport;
+use crate::model::{AfterRestore, LifecycleReport};
 use crate::stack::closure::{everything, resolve, Plan};
 use crate::stack::compose::Action;
 use beside::{beside_readied, Beside};
@@ -34,6 +34,7 @@ pub(crate) use fetching::{refusal as fetching_refusal, refused as fetching_refus
 pub(crate) mod first;
 mod gate;
 mod grounded;
+pub(crate) use grounded::grounded;
 pub(crate) mod halted;
 mod holding;
 mod inflight;
@@ -504,6 +505,7 @@ async fn worked(
     if starts(action) || matches!(action, Action::Restart(_)) {
         report.outside_fence = super::project::outside::left_outside(ctx, &manifest).await;
     }
+    report.after_restore = AfterRestore::telling(report.after_restore, installed.household);
 
     Ok(report)
 }

@@ -1,10 +1,12 @@
 //! What a start does before it writes the project: it installs what its forms offer to
-//! install, and is refused where the engine cannot hold a fence it needs.
+//! install, is refused where the engine cannot hold a fence it needs, and keeps out of the
+//! household's accounts whom the last restore left to be kept out.
 
 use std::ops::ControlFlow;
 
 use super::installing::Brought;
 use super::{installing, readied, starts, unheld, Readied};
+use crate::app::restore::household;
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::LifecycleReport;
@@ -55,5 +57,6 @@ pub(super) async fn installed(
     if installed.services.is_empty() {
         unheld::refused(ctx, forms, action, &[]).await?;
     }
+    installed.household = Box::pin(household::settled(ctx, claim)).await;
     Ok(ControlFlow::Continue(installed))
 }

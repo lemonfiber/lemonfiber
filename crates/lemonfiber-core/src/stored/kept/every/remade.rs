@@ -61,6 +61,34 @@ pub(super) const REMADE: &[Entry] = &[
         at: Paths::restored,
     },
     Entry {
+        accessor: "household_owed",
+        what: "whom the last restore still has to keep out",
+        why: "Who was in the household before a restore brought older accounts back, by name and \
+              by the media server's id. The media server starts only once whoever is not among \
+              them is kept out of it, and this goes then. Removing it before that lets in \
+              whoever left since the backup.",
+        secret: true,
+        at: Paths::household_owed,
+    },
+    Entry {
+        accessor: "household_restored",
+        what: "what the last restore did with the household's accounts",
+        why: "Who was kept out, who has to be invited again and what could not be told, by name \
+              and by the media server's id, so `lemonfiber household` can still say it. Removing \
+              it forgets that alone.",
+        secret: true,
+        at: Paths::household_restored,
+    },
+    Entry {
+        accessor: "removed",
+        what: "whom you removed from the household",
+        why: "Each member lemonfiber removed, by name, by the media server's id and with when, \
+              so a backup made before that does not let them in again. It is in no backup. \
+              Removing it leaves a restore to ask the media server alone.",
+        secret: true,
+        at: Paths::removed,
+    },
+    Entry {
         accessor: "earlier",
         what: "the version of each plugin its last update replaced",
         why: "What undoing that update puts back: its record, what it shipped, and a copy of the \

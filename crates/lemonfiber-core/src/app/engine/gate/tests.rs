@@ -3,7 +3,7 @@
 
 use super::{gated, Chooser, Hold};
 use crate::error::codes::stack::{
-    SERVICE_OWED, SERVICE_UNEGRESSED, SERVICE_UNFENCED, SERVICE_WAITING,
+    SERVICE_OWED, SERVICE_SHUT, SERVICE_UNEGRESSED, SERVICE_UNFENCED, SERVICE_WAITING,
 };
 use crate::error::Code;
 use crate::stack::compose::Action;
@@ -12,9 +12,10 @@ use super::super::holding::tests::holding_back;
 use super::super::registry::GivenUp;
 
 /// Each service of [`holding_back`] the stack holds, with the refusal a chooser that may
-/// not pass its hold meets: owed, held with an owed one, waiting for a value, held beside
+/// not pass its hold meets: kept shut, owed, held with an owed one, waiting for a value, held beside
 /// one waiting, unfenced and unegressed.
-const HELD: [(&str, Code); 6] = [
+const HELD: [(&str, Code); 7] = [
+    ("cinema", SERVICE_SHUT),
     ("tunnel", SERVICE_OWED),
     ("tunnel-beside", SERVICE_OWED),
     ("reader", SERVICE_WAITING),
@@ -23,7 +24,12 @@ const HELD: [(&str, Code); 6] = [
     ("seerr", SERVICE_UNEGRESSED),
 ];
 
-const CHOOSERS: [Chooser; 3] = [Chooser::Naming, Chooser::Leaving, Chooser::Proving];
+const CHOOSERS: [Chooser; 4] = [
+    Chooser::Naming,
+    Chooser::Leaving,
+    Chooser::Proving,
+    Chooser::KeepingOut,
+];
 
 /// Each action that runs `service` by name.
 fn running(service: &str) -> [Action; 3] {
@@ -50,7 +56,9 @@ fn every_action_running_a_held_service_by_name_is_refused_for_its_hold_by_every_
     for (service, code) in HELD {
         for action in running(service) {
             for chooser in CHOOSERS {
-                let passed = chooser == Chooser::Proving && code == SERVICE_OWED;
+                let passed = (chooser == Chooser::Proving && code == SERVICE_OWED)
+                    || (chooser == Chooser::KeepingOut
+                        && [SERVICE_OWED, SERVICE_SHUT].contains(&code));
                 let refused = gated(&action, &project, chooser, &GivenUp::default(), wanting)
                     .err()
                     .map(|problem| problem.code);

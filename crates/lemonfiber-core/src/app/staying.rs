@@ -15,7 +15,9 @@ use crate::plugin::{Installed, Placed};
 use crate::ports::service::{Member, Untried};
 pub(crate) use opening::Openings;
 
+pub(crate) mod alone;
 mod opening;
+pub(crate) mod removals;
 
 /// Who was in the household before older data of it comes back.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,6 +106,16 @@ impl Staying {
             .zip(self.now.as_ref())
         {
             self.opens = Openings::tried(ctx, (running, server.as_ref()), now.iter()).await;
+        }
+        self
+    }
+
+    /// The same, with each of `removed` taken out since as well.
+    pub(crate) fn since(mut self, removed: Vec<String>) -> Self {
+        for id in removed {
+            if !self.removed.contains(&id) {
+                self.removed.push(id);
+            }
         }
         self
     }

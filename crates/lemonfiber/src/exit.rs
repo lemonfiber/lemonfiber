@@ -53,10 +53,15 @@ pub(crate) fn exit_code(problem: &Problem) -> u8 {
 }
 
 /// A restore that only listed what it would put back is waiting on an agreement; one that
-/// put something back succeeded, and a reading of the copy running arrived.
+/// put something back succeeded, but where the media server stays stopped since whoever left the
+/// household could not be kept out; and a reading of the copy running arrived.
 fn copied(outcome: &Outcome) -> ExitCode {
     match outcome {
-        Outcome::Restore(report) if report.done.is_none() => ExitCode::from(VALIDATION),
+        Outcome::Restore(report) => match &report.done {
+            None => ExitCode::from(VALIDATION),
+            Some(done) if done.household.household_shut.is_some() => ExitCode::from(FAILURE),
+            Some(_) => ExitCode::SUCCESS,
+        },
         _ => ExitCode::SUCCESS,
     }
 }

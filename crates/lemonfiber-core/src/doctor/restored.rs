@@ -4,9 +4,10 @@
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Reported, Verdict};
-use crate::app::restore::owing;
+use crate::app::restore::{household, owing};
 use crate::app::Ctx;
 use crate::error::codes::restore::NOT_RECONCILED;
+use crate::error::codes::stack::SERVICE_SHUT;
 use crate::error::{Problem, Remedy};
 use crate::model::{OwedAfterRestore, WIRES_AGAIN};
 
@@ -15,6 +16,10 @@ const CHECK: &str = "services.restored";
 
 /// The heading an operator reads this under.
 const TITLE: &str = "What the last restore put back";
+
+/// Said where whoever left is not kept out of the restored accounts yet.
+const STILL_IN: &str = "The media server stays stopped since the last restore: whoever left the \
+                        household is not kept out of the restored accounts yet";
 
 /// Looks for what the last restore still owes.
 pub(crate) struct RestoredCheck {
@@ -31,6 +36,9 @@ impl RestoredCheck {
 
     /// What looking came to.
     fn verdict(&self) -> Verdict {
+        if household::stands(&self.ctx) {
+            return Verdict::Fail(Problem::declared(SERVICE_SHUT, STILL_IN));
+        }
         if let Some(why) = owing::unread(&self.ctx) {
             return Verdict::Unverified {
                 reason: format!(

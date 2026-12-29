@@ -350,6 +350,9 @@ pub enum Wanted {
         /// That service.
         service: String,
     },
+    /// That whoever left the household is kept out of the accounts a restore brought back,
+    /// which `lemonfiber up` does first.
+    Household,
 }
 
 impl Wanted {
@@ -378,11 +381,23 @@ impl Wanted {
             Self::Secret { secret } => format!("the secret {secret}"),
             Self::Service { service } => format!("{service}, which it runs through"),
             Self::Beside { service } => format!("{service}, which it runs beside"),
+            Self::Household => "whoever left the household to be kept out of the restored \
+                                accounts, which lemonfiber up does first"
+                .to_owned(),
         }
     }
 }
 
 impl Waiting {
+    /// `service`, waiting for whoever left the household to be kept out of what a restore
+    /// brought back.
+    pub(crate) fn kept_shut(service: &str) -> Self {
+        Self {
+            service: service.to_owned(),
+            wants: vec![Wanted::Household],
+        }
+    }
+
     /// The service and everything it waits for, as one sentence names them.
     #[must_use]
     pub fn said(&self) -> String {

@@ -392,6 +392,11 @@ fn a_restoration() -> lemonfiber_core::app::restore::Restoration {
                 now: Some("12.4".to_owned()),
                 is_older: true,
             }),
+            household: Some(lemonfiber_core::model::HouseholdForetold {
+                kept_out: lemonfiber_core::model::HouseholdToldBy::Asked,
+                noted: vec!["Bea".to_owned()],
+                why: None,
+            }),
             returns: vec![lemonfiber_core::app::restore::Returning {
                 kind: lemonfiber_core::app::restore::ReturnKind::Permissions,
                 differs: lemonfiber_core::app::restore::Differs::Yes,

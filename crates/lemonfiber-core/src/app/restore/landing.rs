@@ -22,7 +22,7 @@ use super::refused::{unread, Refused};
 use super::reviving::{self, Standing};
 use super::settled::Settled;
 use super::whole::{followed, switched, Landed, Revoked};
-use super::{forgetting, inspect, naming, withheld, Report, RESTORE};
+use super::{forgetting, household, inspect, naming, withheld, Report, RESTORE};
 
 /// What a restore is made from, and what it is judged by.
 #[derive(Debug, Clone, Copy)]
@@ -70,6 +70,9 @@ pub(super) async fn put_back(
         report.restarted = renewed.restarted;
         report.outdated = renewed.outdated;
         report.outdated.push(renewing::console());
+    }
+    if let Some(household) = household::settled(ctx, claim).await {
+        report.household = household;
     }
     restored
         .unsettled
@@ -150,8 +153,15 @@ pub(super) async fn restored(
         standing.as_ref(),
         preview.relocation.as_ref(),
     );
-    let placed = match readied.and_then(|revoked| Ok((revoked, forgetting::done(owed)?))) {
-        Ok((revoked, forgot)) => switched(paths, copy.places(), forgot, is_whole, revoked),
+    let asked = match readied {
+        Ok(revoked) => {
+            let asked = household::asked(ctx, paths, &copy, preview.manifest.created_at).await;
+            asked.map(|household| (revoked, household))
+        }
+        Err(refused) => Err(refused),
+    };
+    let placed = match asked.and_then(|leaving| Ok((leaving, forgetting::done(owed)?))) {
+        Ok((leaving, forgot)) => switched(paths, copy.places(), forgot, is_whole, leaving),
         Err(refused) => Err(refused.into()),
     };
     let landed = match placed {
@@ -183,6 +193,7 @@ pub(super) async fn restored(
             outdated: Vec::new(),
             stranded: Vec::new(),
             give_back: Vec::new(),
+            household: household::outside(ctx, paths, &copy).unwrap_or_default(),
         },
         discarded: copy.discarded(),
         landed,

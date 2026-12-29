@@ -18,6 +18,7 @@ pub(crate) struct Resolved {
     render_group: Option<u32>,
     owner: Option<(u32, u32)>,
     moved: Vec<crate::model::MovedReport>,
+    shut: Vec<String>,
     name: String,
     pass: Option<String>,
     host: Vec<std::net::IpAddr>,
@@ -53,6 +54,9 @@ impl Resolved {
                 .as_deref()
                 .and_then(crate::plugin::adapting::running_as),
             moved: crate::app::beside::moved(recorded.env()),
+            shut: manifest
+                .map(|manifest| crate::app::restore::household::shut(ctx, manifest, installed))
+                .unwrap_or_default(),
             recorded,
             changing: BTreeMap::new(),
             name: ctx.settings.project.clone(),
@@ -200,6 +204,7 @@ impl Resolved {
             render_group: self.render_group,
             nfs: self.nfs.as_ref(),
             moved: &self.moved,
+            shut: &self.shut,
             name: &self.name,
             operator: &operator,
             pass: self.pass.as_deref(),

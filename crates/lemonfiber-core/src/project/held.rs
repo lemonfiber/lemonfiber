@@ -6,10 +6,42 @@ use crate::model::Waiting;
 use crate::plugin::Installed;
 use crate::topology::Topology;
 
+/// Every service a project holds back, by why.
+pub(super) struct Held {
+    /// Each a proof its plugin still owes is asked of, and each held back with one.
+    pub(super) owing: Vec<String>,
+    /// Each that stays stopped until whoever left the household is kept out of the accounts a
+    /// restore brought back, and each held back with one.
+    pub(super) shut: Vec<String>,
+    /// Each of those, and each waiting for a value only the operator gives.
+    pub(super) waiting: Vec<String>,
+}
+
+impl Held {
+    /// Every service of `manifest`'s and `installed`'s held back, as `reading` and `topology`
+    /// settle it.
+    pub(super) fn of(
+        manifest: &Manifest,
+        installed: &[Installed],
+        reading: &super::Reading<'_>,
+        topology: &Topology,
+    ) -> Self {
+        let owing = owing(installed, topology);
+        let shut = shut(reading.shut, installed, topology);
+        let first: Vec<Waiting> = shut.iter().chain(&owing).cloned().collect();
+        let named = |held: Vec<Waiting>| held.into_iter().map(|one| one.service).collect();
+        Self {
+            waiting: waiting(manifest, installed, reading, topology, &first),
+            owing: named(owing),
+            shut: named(shut),
+        }
+    }
+}
+
 /// Each service of `installed` a proof its plugin still owes is asked of, and each held
 /// back with one, as `topology` and `installed` hold it: started only by the act that asks
 /// that proof, and kept from every other start until it holds.
-pub(super) fn owing(installed: &[Installed], topology: &Topology) -> Vec<Waiting> {
+fn owing(installed: &[Installed], topology: &Topology) -> Vec<Waiting> {
     crate::settings::waiting::through(
         installed
             .iter()
@@ -24,20 +56,31 @@ pub(super) fn owing(installed: &[Installed], topology: &Topology) -> Vec<Waiting
     )
 }
 
+/// Each of `shut`, which stay stopped until whoever left the household is kept out of the
+/// accounts a restore brought back, and each held back with one, as `topology` and `installed`
+/// hold it.
+fn shut(shut: &[String], installed: &[Installed], topology: &Topology) -> Vec<Waiting> {
+    crate::settings::waiting::through(
+        shut.iter().map(|one| Waiting::kept_shut(one)).collect(),
+        topology,
+        installed,
+    )
+}
+
 /// Each service of `manifest`'s and `installed`'s held back, as `reading` and `topology`
-/// settle it: each waiting for a value only the operator gives, each of `owing`, and each
-/// held back with either.
-pub(super) fn waiting(
+/// settle it: each waiting for a value only the operator gives, each of `first`, held back for
+/// another reason, and each held back with either.
+fn waiting(
     manifest: &Manifest,
     installed: &[Installed],
     reading: &super::Reading<'_>,
     topology: &Topology,
-    owing: &[Waiting],
+    first: &[Waiting],
 ) -> Vec<String> {
     let valued =
         crate::settings::held_back(manifest, installed, reading.setting, reading.held, topology);
     crate::settings::waiting::through(
-        valued.into_iter().chain(owing.iter().cloned()).collect(),
+        first.iter().cloned().chain(valued).collect(),
         topology,
         installed,
     )

@@ -8,6 +8,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::app::staying::removals;
 use crate::app::Ctx;
 use crate::invitation::{
     offered, run_out, Offered, Offers, Spent, HOURS_OF_RECORD, HOURS_TO_CLAIM, RECORD,
@@ -161,7 +162,11 @@ pub(crate) async fn take_back(
         .collect();
     let now = run_out(&due, ctx.hours_ago(HOURS_TO_CLAIM));
     for Offered { member, .. } in now.withdrawn {
+        let _ = removals::leaving(ctx, &member);
         let done = server.withdraw(&member.id).await.is_ok();
+        if !done {
+            removals::stays(ctx, &member.id);
+        }
         filed(member.name, done, &mut taken.withdrawn, &mut taken.refused);
     }
     for Offered { member, .. } in now.suspended {

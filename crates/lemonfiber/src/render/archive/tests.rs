@@ -182,6 +182,7 @@ fn a_restore_that_has_touched_nothing_lists_what_it_would_overwrite() {
         would: Preview {
             crossing: None,
             returns: Vec::new(),
+            household: None,
             manifest: manifest(),
             downgrade: true,
             relocation: Some(moved()),
@@ -207,6 +208,7 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
         would: Preview {
             crossing: None,
             returns: Vec::new(),
+            household: None,
             manifest: manifest(),
             downgrade: false,
             relocation: Some(moved()),
@@ -250,6 +252,7 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             }],
             give_back: vec!["sudo chown -hR 1000:1000 /stack/config/sonarr".to_owned()],
             core_keys_unread: None,
+            household: lemonfiber_core::model::HouseholdRestored::default(),
         }),
     })
     .text();
@@ -285,6 +288,7 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
         would: Preview {
             crossing: None,
             returns: Vec::new(),
+            household: None,
             manifest: manifest(),
             downgrade: false,
             relocation: None,
@@ -307,6 +311,7 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             stranded: Vec::new(),
             give_back: Vec::new(),
             core_keys_unread: None,
+            household: lemonfiber_core::model::HouseholdRestored::default(),
         }),
     })
     .text();
@@ -334,6 +339,7 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
         stranded: Vec::new(),
         give_back: Vec::new(),
         core_keys_unread: None,
+        household: lemonfiber_core::model::HouseholdRestored::default(),
     };
     for done in [None, Some(restored)] {
         for (there, words) in [
@@ -345,6 +351,7 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
                 would: Preview {
                     crossing: None,
                     returns: Vec::new(),
+                    household: None,
                     manifest: manifest(),
                     downgrade: false,
                     relocation: None,
@@ -558,6 +565,7 @@ fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
         would: Preview {
             crossing: None,
             returns: Vec::new(),
+            household: None,
             manifest: manifest(),
             downgrade: false,
             relocation: None,
@@ -586,6 +594,7 @@ fn a_restore_says_which_keys_work_again_and_what_waits_for_a_seed() {
             stranded: Vec::new(),
             give_back: Vec::new(),
             core_keys_unread: Some("a file of keys is damaged".to_owned()),
+            household: lemonfiber_core::model::HouseholdRestored::default(),
         }),
     })
     .text();
@@ -624,6 +633,7 @@ fn a_restore_names_what_it_did_not_give_back_and_what_it_left_beside() {
         would: Preview {
             crossing: None,
             returns: Vec::new(),
+            household: None,
             manifest: manifest(),
             downgrade: false,
             relocation: None,
@@ -642,6 +652,7 @@ fn a_restore_names_what_it_did_not_give_back_and_what_it_left_beside() {
             stranded: Vec::new(),
             give_back: Vec::new(),
             core_keys_unread: None,
+            household: lemonfiber_core::model::HouseholdRestored::default(),
             set_aside: Vec::new(),
             raised: vec![Named {
                 service: "sonarr".to_owned(),
@@ -683,6 +694,7 @@ fn a_listing_says_which_release_the_files_are_of() {
             downgrade: false,
             relocation: None,
             returns: Vec::new(),
+            household: None,
             crossing: Some(Crossing {
                 was: was.map(str::to_owned),
                 now: Some("12.4".to_owned()),

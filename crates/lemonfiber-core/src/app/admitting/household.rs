@@ -117,7 +117,13 @@ impl AtHand for Remembered {
 }
 
 /// The household `ctx` holds now, opened on a thread made for blocking.
+///
+/// None while whoever left it may be in the accounts a restore brought back still, so nobody
+/// signs in on them meanwhile.
 pub(super) async fn opened(ctx: &Ctx) -> Option<Arc<dyn Household>> {
+    if crate::app::restore::household::stands(ctx) {
+        return None;
+    }
     let ctx = ctx.clone();
     tokio::task::spawn_blocking(move || {
         tokio::runtime::Handle::current().block_on(ctx.admitting.household.now(&ctx))

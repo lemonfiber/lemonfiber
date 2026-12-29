@@ -34,6 +34,7 @@ pub(crate) fn closed(text: &str, names: &[String]) -> Result<(String, BTreeSet<S
         }
         kept_in(entry, &own);
         published_here(entry);
+        unprofiled(entry);
     }
     Ok((yaml(&document), own))
 }
@@ -79,6 +80,14 @@ fn kept_in(entry: &mut Value, own: &BTreeSet<String>) {
     if let (0, Some(entry)) = (left, entry.as_object_mut()) {
         entry.remove("networks");
         entry.insert("network_mode".to_owned(), Value::from("none"));
+    }
+}
+
+/// Take `entry` out of every profile, one it is held back under included: what starts it here
+/// names it.
+fn unprofiled(entry: &mut Value) {
+    if let Some(entry) = entry.as_object_mut() {
+        entry.remove("profiles");
     }
 }
 

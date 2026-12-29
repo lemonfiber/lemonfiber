@@ -5,6 +5,10 @@ use serde::Serialize;
 /// What a start did of what the last restore owes, and what is still owed after it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct AfterRestore {
+    /// Whom this start kept out of the household's accounts the restore brought back, or why it
+    /// could not, where that was still to be done.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub household: Option<crate::model::HouseholdRestored>,
     /// Each connection between the services that was made again.
     pub reconciled: Vec<String>,
     /// Each connection that could not be made, with why.
@@ -16,6 +20,22 @@ pub struct AfterRestore {
     pub undone: Vec<String>,
     /// What is still to be done, service by service.
     pub owed: Vec<OwedAfterRestore>,
+}
+
+impl AfterRestore {
+    /// What a start that did `after` came to where it kept `household` out first.
+    pub(crate) fn telling(
+        after: Option<Self>,
+        household: Option<crate::model::HouseholdRestored>,
+    ) -> Option<Self> {
+        let Some(household) = household else {
+            return after;
+        };
+        Some(Self {
+            household: Some(household),
+            ..after.unwrap_or_default()
+        })
+    }
 }
 
 /// A connection between two services a start after a restore could not make.

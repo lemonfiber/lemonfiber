@@ -290,6 +290,7 @@ pub async fn behind(
     };
     let data_root = data_root(ctx);
 
+    crate::app::staying::removals::begun(ctx);
     let grounds = Grounds::of(ctx, &archives.paths);
     let known = known(ctx);
     let declared = rebuilt(&known);

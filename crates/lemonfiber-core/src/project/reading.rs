@@ -30,6 +30,9 @@ pub struct Reading<'a> {
     pub pass: Option<&'a str>,
     /// Whether a secret, by its name in the secret store, holds a value.
     pub held: &'a dyn Fn(&str) -> bool,
+    /// Each service that stays stopped until whoever left the household is kept out of the
+    /// accounts a restore brought back.
+    pub shut: &'a [String],
     /// The image a fence runs, pinned by its digest, where this build's bundle pins one.
     pub fence: Option<&'a str>,
     /// The image an egress runs, pinned by its digest, where this build's bundle pins one.
@@ -70,6 +73,7 @@ impl Reading<'_> {
             render_group: None,
             nfs: None,
             moved: &[],
+            shut: &[],
             name: crate::PRODUCT,
             operator: &|_| None,
             pass: None,

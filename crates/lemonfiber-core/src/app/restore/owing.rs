@@ -10,6 +10,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::household;
 use crate::app::{record, Ctx};
 use crate::backup::Grounds;
 use crate::config::paths::Paths;
@@ -35,6 +36,10 @@ const OUTSIDE: &str = "Your indexer";
 
 /// Why nothing could be done while the engine is silent.
 const SILENT: &str = "Docker did not say what runs, so nothing was connected or checked";
+
+/// Why nothing is done while somebody who left may be in the household's accounts still.
+const KEPT_SHUT: &str = "whoever left the household since the backup is not kept out of the \
+                         restored accounts yet, so nothing was connected or checked";
 
 /// Why the credentials of a service that does not run are not known.
 const DOWN: &str = "it does not run, so nothing could be asked";
@@ -88,10 +93,11 @@ pub(crate) fn unread(ctx: &Ctx) -> Option<Box<Problem>> {
 /// What a rehearsed start says is owed, or nothing where nothing is.
 pub(crate) fn rehearsed(ctx: &Ctx) -> Option<AfterRestore> {
     let owed = standing(ctx);
-    (!owed.is_empty()).then(|| AfterRestore {
+    let after = (!owed.is_empty()).then(|| AfterRestore {
         owed,
         ..AfterRestore::default()
-    })
+    });
+    AfterRestore::telling(after, household::rehearsed(ctx))
 }
 
 /// Settle what the last restore owes for what runs now, and say what that came to; nothing where
@@ -115,6 +121,7 @@ pub(crate) async fn settled(ctx: &Ctx) -> Option<AfterRestore> {
     }
     let mut after = AfterRestore::default();
     match running(ctx).await {
+        _ if household::stands(ctx) => after.undone.push(KEPT_SHUT.to_owned()),
         Some(up) => {
             if !debt.unwired.is_disjoint(&up) {
                 rewired(ctx, &mut after).await;

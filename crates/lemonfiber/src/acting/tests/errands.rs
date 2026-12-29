@@ -340,6 +340,7 @@ fn a_restoration(relocation: Option<Relocation>) -> Restoration {
         would: Preview {
             crossing: None,
             returns: Vec::new(),
+            household: None,
             manifest: Manifest {
                 releases: Vec::new(),
                 schema: SCHEMA,

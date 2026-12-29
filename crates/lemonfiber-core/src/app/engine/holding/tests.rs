@@ -12,7 +12,9 @@ pub(in crate::app::engine) fn holding_back() -> crate::project::Project {
         unrendered: Vec::new(),
         routes_out: std::collections::BTreeMap::new(),
         owing: vec!["tunnel".to_owned(), "tunnel-beside".to_owned()],
+        shut: vec!["cinema".to_owned()],
         waiting: vec![
+            "cinema".to_owned(),
             "tunnel".to_owned(),
             "tunnel-beside".to_owned(),
             "reader".to_owned(),

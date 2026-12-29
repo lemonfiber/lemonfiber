@@ -472,6 +472,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
             would: Preview {
                 crossing: None,
                 returns: Vec::new(),
+                household: None,
                 manifest: an_archive(),
                 downgrade: false,
                 relocation: None,

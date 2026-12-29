@@ -333,4 +333,18 @@ codes! {
             in.",
         household: fault,
     }
+    /// Raised where a start or a restart names a service that stays stopped until whoever left
+    /// the household is kept out of the accounts a restore brought back.
+    SERVICE_SHUT = "STACK-27" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A restore brought back the household's accounts as they were when the backup \
+            was made, and whoever left since could not be kept out of them yet. The media server \
+            and what leads the household to it stay stopped until they are, so this one was not \
+            started. The rest of the stack starts.",
+        remedy: "Run lemonfiber up, which first tries again to keep them out and says why where \
+            it cannot. Restoring another backup goes on too.",
+        household: fault,
+    }
 }

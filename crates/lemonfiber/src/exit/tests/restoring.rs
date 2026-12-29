@@ -12,6 +12,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
     let would = Preview {
         crossing: None,
         returns: Vec::new(),
+        household: None,
         manifest: Manifest {
             releases: Vec::new(),
             schema: SCHEMA,
@@ -56,8 +57,31 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
                 stranded: Vec::new(),
                 give_back: Vec::new(),
                 core_keys_unread: None,
+                household: lemonfiber_core::model::HouseholdRestored::default(),
             }),
         }))),
         success()
     );
+}
+
+/// Where whoever left the household could not be kept out, the media server stays stopped, so
+/// neither the restore nor a start after it reads as done.
+#[test]
+fn a_media_server_that_stays_stopped_is_a_failure() {
+    use lemonfiber_core::model::{AfterRestore, HouseholdRestored};
+
+    let shut = HouseholdRestored {
+        household_shut: Some("somebody may be in it still".to_owned()),
+        ..HouseholdRestored::default()
+    };
+    let started = |household: HouseholdRestored| {
+        let mut report = lifecycle(Some(0));
+        report.after_restore = Some(AfterRestore {
+            household: Some(household),
+            ..AfterRestore::default()
+        });
+        shown(settled(&Outcome::Lifecycle(report)))
+    };
+    assert_eq!(started(HouseholdRestored::default()), success());
+    assert_eq!(started(shut), shown(std::process::ExitCode::from(FAILURE)));
 }

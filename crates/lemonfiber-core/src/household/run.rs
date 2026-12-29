@@ -173,6 +173,11 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     // has nothing there to read.
     let mut accounts = accounts;
     accounts.append(&mut invitations.removed);
+    let restored = if member.is_none() {
+        crate::app::restore::household::standing(ctx, &accounts)
+    } else {
+        None
+    };
     let members_by_id: BTreeMap<String, String> = accounts
         .iter()
         .map(|account| (account.id.clone(), account.name.clone()))
@@ -200,6 +205,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     kept::listed(ctx, &mut report, &members_by_id, &reasons).await;
     report.findings.append(&mut findings);
     report.noted.append(&mut noted);
+    report.restored = restored;
     Ok(report)
 }
 

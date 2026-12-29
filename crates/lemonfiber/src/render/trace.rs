@@ -93,6 +93,9 @@ pub(super) fn household(report: &HouseholdReport) -> Lines {
     for note in &report.noted {
         lines.put(format!("  ! {note}"));
     }
+    lines.extend(super::household_restored::standing(
+        report.restored.as_ref(),
+    ));
     // Last, because it is the one part of this screen meant to leave it: everything
     // above is about the list, and a block to copy out reads worst with the list's own
     // notes after it.
