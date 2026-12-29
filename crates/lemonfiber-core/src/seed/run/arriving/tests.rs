@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use lemonfiber_contract::capabilities::request::intake;
+use lemonfiber_contract::wire;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::{seed_arrivals, through_the_gate, UNASKED};
@@ -10,6 +11,7 @@ use crate::ports::media::Kind;
 use crate::ports::service::{Arrivals, Endpoint, LeftOff, RegisteredTarget};
 use crate::seed::{State, Wiring};
 use crate::test_support::egress::{fillers, ran, recorded};
+use crate::test_support::media::refused;
 use crate::test_support::CONTRACTED_REQUESTS;
 
 /// Where the request service's adapter is asked `operation`.
@@ -218,6 +220,29 @@ async fn a_service_that_refuses_is_said_to_and_one_not_set_up_is_not_asked() {
     let ctx = machine("arrivals-fresh", &fresh);
     assert!(seeded(&ctx).await.is_empty());
     assert!(handed(&fresh).is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_adapter_that_does_not_follow_arrivals_is_one_settled_line_saying_so() {
+    let http = answering(true, vec![refused(wire::Kind::Unsupported)]);
+    let ctx = machine("arrivals-unsupported", &http);
+
+    let lines = seeded(&ctx).await;
+
+    let [(connection, state)] = lines.as_slice() else {
+        unreachable!("one line: {lines:?}");
+    };
+    assert_eq!(connection, &format!("What arrives, seen by {}", called()));
+    assert!(
+        matches!(state, State::Unmatched { reason } if reason.contains("does not offer this")),
+        "{state:?}"
+    );
+    assert!(state.is_settled());
+    assert_eq!(handed(&http).len(), 1);
+    assert!(intake()
+        .services
+        .iter()
+        .all(|one| one.speaks == ["request.intake@1"]));
 }
 
 #[tokio::test(start_paused = true)]
