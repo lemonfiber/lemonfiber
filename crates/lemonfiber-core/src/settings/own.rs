@@ -96,6 +96,10 @@ pub(crate) const SUBTITLE_LANGUAGES: &str = "LEMONFIBER_SUBTITLE_LANGUAGES";
 /// comma-separated.
 pub(crate) const SUBTITLE_PROVIDERS: &str = "LEMONFIBER_SUBTITLE_PROVIDERS";
 
+/// The indexers kept out of cross-seeding, by the name the indexer manager gives each,
+/// comma-separated.
+pub(crate) const CROSS_SEED_EXCLUDED: &str = "LEMONFIBER_CROSS_SEED_EXCLUDED";
+
 /// How many minutes apart the libraries a subtitle finder watches are read, and how long an
 /// item stays missing before its subtitles are removed.
 pub(crate) const SUBTITLE_SETTLE: (&str, &str, std::ops::RangeInclusive<u32>, u32) = (
@@ -283,6 +287,9 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     if name == SUBTITLE_PROVIDERS {
         return subtitle_providers(value).err();
     }
+    if name == CROSS_SEED_EXCLUDED {
+        return cross_seed_excluded(value).err();
+    }
     if let Some(counted) = [
         COPY_STALLED,
         SUBTITLE_SETTLE,
@@ -382,23 +389,51 @@ pub(crate) fn subtitle_languages(value: &str) -> Result<Vec<String>, String> {
 ///
 /// Why `value` is not one, naming the setting.
 pub(crate) fn subtitle_providers(value: &str) -> Result<Vec<String>, String> {
+    named_once(value, |held, entry| held == entry).map_err(|wrong| {
+        format!(
+            "{SUBTITLE_PROVIDERS} is the subtitle providers needing an account that the household \
+         uses, by name, comma-separated and each named once, and {} is not one",
+            entries(&wrong)
+        )
+    })
+}
+
+/// The indexer names `value` holds, in its order, where none is empty or named twice in any
+/// case.
+///
+/// # Errors
+///
+/// Why `value` is not one, naming the setting.
+pub(crate) fn cross_seed_excluded(value: &str) -> Result<Vec<String>, String> {
+    named_once(value, |held, entry| {
+        held.to_lowercase() == entry.to_lowercase()
+    })
+    .map_err(|wrong| {
+        format!(
+            "{CROSS_SEED_EXCLUDED} is the indexers kept out of cross-seeding, by name, \
+             comma-separated and each named once, and {} is not one",
+            entries(&wrong)
+        )
+    })
+}
+
+/// The names `value` lists, in its order, or each that is empty or that `same` finds among
+/// those before it.
+fn named_once(value: &str, same: fn(&str, &str) -> bool) -> Result<Vec<String>, Vec<&str>> {
     let mut names: Vec<String> = Vec::new();
     let mut wrong = Vec::new();
     for entry in value.split(LISTED).map(str::trim) {
-        if entry.is_empty() || names.iter().any(|held| held == entry) {
+        if entry.is_empty() || names.iter().any(|held| same(held, entry)) {
             wrong.push(entry);
         } else {
             names.push(entry.to_owned());
         }
     }
     if wrong.is_empty() {
-        return Ok(names);
+        Ok(names)
+    } else {
+        Err(wrong)
     }
-    Err(format!(
-        "{SUBTITLE_PROVIDERS} is the subtitle providers needing an account that the household \
-         uses, by name, comma-separated and each named once, and {} is not one",
-        entries(&wrong)
-    ))
 }
 
 /// The entries `wrong` names, an empty one named as such.

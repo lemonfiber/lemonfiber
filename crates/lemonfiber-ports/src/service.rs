@@ -72,8 +72,8 @@ pub use addressing::{Address, Addressing};
 pub use aggregators::{Aggregator, AggregatorAt, Aggregators, KnownAggregator, PullsIndexers};
 pub use announcing::{
     AnnounceChannel, AnnounceChannelState, AnnounceDecision, AnnounceDestination,
-    AnnounceDestinations, AnnounceFilter, AnnounceLastMatched, AnnounceReplay, AnnounceTarget,
-    AnnounceUncaught, AnnounceUnparsed, Announcing, GrabCap, HeldBecause, HeldMatch,
+    AnnounceDestinations, AnnounceFilter, AnnounceReplay, AnnounceTarget, AnnounceTested,
+    AnnounceUncaught, AnnounceUnparsed, Announcing, GrabCap, HeldBecause, HeldMatch, TEST_FILTER,
 };
 pub use applications::{AppSync, Application, ApplicationKind, RegisteredApplication};
 pub use applying::{may_restart, on_restart, Applied, Handed, Restart};
@@ -93,10 +93,11 @@ pub use collecting::{
     MusicAsk, MusicCurating, MusicUnit, Profile,
 };
 pub use crossseeding::{
-    CredentialTaken, CrossSeedAsked, CrossSeedClient, CrossSeedCredentials, CrossSeedIndexer,
-    CrossSeedIndexers, CrossSeedLink, CrossSeedMatch, CrossSeedPass, CrossSeedPaths,
-    CrossSeedProved, CrossSeedStarted, CrossSeeding, IndexerAnswered, IndexerCredential, Inoded,
-    MatchDecision, MatchedItem, TorznabFeed,
+    CredentialTaken, CrossSeedAsked, CrossSeedClient, CrossSeedCredentials, CrossSeedFileTested,
+    CrossSeedIndexer, CrossSeedIndexers, CrossSeedLink, CrossSeedMatch, CrossSeedPass,
+    CrossSeedPaths, CrossSeedStarted, CrossSeedTestFile, CrossSeedTested, CrossSeeding,
+    IndexerAnswered, IndexerCredential, MatchDecision, MatchedItem, TestFileMatch, TorznabFeed,
+    CROSS_SEED_TEST_FILE,
 };
 pub use curator_id::{CuratorId, TextFrom, SUBTITLE_TEXT_IDS, TEXT_IDS};
 pub use declaring::{

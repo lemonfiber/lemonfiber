@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "forgetting": {
+      "type": [
+        "anyOf(null,ref:HistoryForgetting)"
+      ],
+      "required": false
+    },
     "hosted": {
       "type": [
         "boolean"

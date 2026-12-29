@@ -315,9 +315,22 @@ fn mine(ctx: &Ctx) -> Option<(HistoryState, usize)> {
         .map(|history| (history.state, history.plays.len()))
 }
 
+/// A machine holding one play by [`ACCOUNT`] of the day before the clock's.
+fn played_yesterday(name: &str) -> (Scratch, Ctx) {
+    let (project, ctx) = machine(name);
+    let began = lemonfiber_fixtures::ports::moment(0).earlier(DAY);
+    let mut played = session(444, false);
+    played.session = "yesterday".to_owned();
+    let mut day = record::Day::default();
+    super::folded(&mut day, &played, began, true);
+    let on = began.day().unwrap_or_else(|| unreachable!());
+    assert!(record::keep_day(&ctx, on, &day).is_ok());
+    (project, ctx)
+}
+
 #[tokio::test]
 async fn history_turned_off_is_answered_to_nobody_and_answered_again_once_turned_on() {
-    let (_project, ctx) = super::recorded("playback-off-and-on");
+    let (_project, ctx) = played_yesterday("playback-off-and-on");
     assert_eq!(mine(&ctx), Some((HistoryState::Kept, 1)));
 
     members_history(&ctx, "off");
@@ -592,12 +605,7 @@ async fn the_proof_is_unknown_where_the_server_does_not_say_what_plays() {
 
 #[tokio::test]
 async fn a_wake_with_members_history_off_names_nobody_new_and_deletes_nobody_kept() {
-    let (_project, ctx) = super::recorded("playback-wake-unnamed");
-    let plain = lemonfiber_fixtures::ports::moment(0)
-        .earlier(DAY)
-        .day()
-        .unwrap_or_else(|| unreachable!());
-    assert!(record::keep_day(&ctx, plain, &record::Day::default()).is_ok());
+    let (_project, ctx) = played_yesterday("playback-wake-unnamed");
     members_history(&ctx, "off");
 
     woke(&ctx, &Upstream::default())

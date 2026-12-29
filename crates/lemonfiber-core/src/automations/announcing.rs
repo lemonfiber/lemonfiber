@@ -28,7 +28,7 @@ mod tests;
 const AUTOMATION: &str = "the announce watcher";
 
 /// What the proof of announce-driven grabbing runs against.
-const AGAINST: &str = "the line a filter last matched, replayed";
+const AGAINST: &str = "a known announce line of each tracker";
 
 /// The longest announce line a replay takes, in bytes.
 pub(crate) const LONGEST_LINE: usize = 4096;
@@ -99,6 +99,19 @@ pub(crate) async fn answered(ctx: &Ctx, action: AnnounceAction) -> Result<Outcom
     report.reloaded = reloaded;
     report.replayed = replayed;
     Ok(Outcome::Announce(report))
+}
+
+/// Run the proof where this stack watches announces, only where the last one did not hold if
+/// `failing`.
+pub(super) async fn tested(ctx: &Ctx, fillers: &crate::wiring::Fillers, failing: bool) {
+    let Some((filler, _)) = fillers.filling(announce::CAPABILITY) else {
+        return;
+    };
+    if failing && proof(ctx).state == ProofState::Working {
+        return;
+    }
+    let watcher = asked(ctx, filler).await;
+    proving::prove(ctx, filler, watcher.as_ref()).await;
 }
 
 /// The watcher as the core asks it: over `release.announce`, and nothing where it cannot be

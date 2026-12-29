@@ -4,17 +4,21 @@
 //!
 //! What it watches, what each filter has done, what it holds and what it could not read
 //! are read; its filters are read again on the word; a line is replayed for the decision
-//! alone, never grabbed; and the most recent real line a filter matched is answered, which
-//! the core replays to prove the wiring. The core hands it every destination.
+//! alone, never grabbed; and a known line of a tracker is run through a filter of the test's
+//! own, which proves the wiring. The core hands it every destination.
 
 use lemonfiber_ports::service::{
     AnnounceChannel, AnnounceDecision, AnnounceDestination, AnnounceDestinations, AnnounceFilter,
-    AnnounceLastMatched, AnnounceReplay, AnnounceTarget, AnnounceUnparsed, Announcing, Credential,
+    AnnounceReplay, AnnounceTarget, AnnounceTested, AnnounceUnparsed, Announcing, Credential,
     Handed, HeldMatch, Protocol,
 };
 
 use super::NAMED;
 use crate::conformance::Placeholder;
+
+/// How long the core waits for a line to be tested: past the watcher holding its filters
+/// anew and deciding the line.
+pub const TEST_DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// The host the conformance cases hand an announce watcher a destination on.
 const DESTINATION_HOST: &str = "conformance-torrent";
@@ -70,8 +74,8 @@ crate::contract! {
                     filter: None,
                 },
             };
-            /// The most recent real line a filter matched.
-            fn last_matched() -> Option<AnnounceLastMatched> where asks = Asked {};
+            /// A known line of a tracker run through a filter of the test's own, grabbing nothing.
+            fn test_line(str tracker: &str) -> Option<AnnounceTested> where since = 1, deadline = TEST_DEADLINE, asks = Asked { tracker: NO_TRACKER.to_owned() };
             /// Deliver to the destinations given, and no other.
             fn use_destinations(refer given: &AnnounceDestinations as AnnounceDestinations) -> Handed where asks = Asked { given: destinations() };
         }

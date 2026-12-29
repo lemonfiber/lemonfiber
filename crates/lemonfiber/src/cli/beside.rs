@@ -103,8 +103,9 @@ pub enum CrossSeedCommand {
     Show,
     /// Start a pass, answering at once; with --dry-run, a pass that adds nothing.
     Search,
-    /// Prove the wiring: the tool's credentials, and a matched item searched again linked
-    /// to the file it seeds from.
+    /// Prove the wiring: the tool's credentials, an item the torrent client holds searched
+    /// for, and a file linked from where it is. Where the client holds nothing, with a small
+    /// file of lemonfiber's own, removed again.
     Prove,
 }
 
