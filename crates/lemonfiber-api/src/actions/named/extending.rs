@@ -16,7 +16,9 @@
 //! its own beside the offer.
 
 use lemonfiber_core::app::plugins::{Asked, Consent, Inputs};
-use lemonfiber_core::app::{Asking, Command, Connecting, Filling, Linking, Owning, SigningIn};
+use lemonfiber_core::app::{
+    Asking, Command, Connecting, Filling, Leaving, Linking, Owning, SigningIn,
+};
 use lemonfiber_core::plugin::Source;
 
 use super::{filled, Arguments, Handed, Refused};
@@ -69,7 +71,11 @@ fn owning(action: &str, given: Arguments) -> Result<Command, Refused> {
             (Some(_), None) => return Err(needs("server_password")),
             (None, Some(_)) => return Err(needs("name")),
         }),
-        _ => Owning::Disconnect,
+        _ => Owning::Disconnect(Leaving {
+            remove: given.names,
+            forget: given.forget,
+            agreement: filled(given.offer),
+        }),
     };
     Ok(Command::Wiring(Linking::Own(asked)))
 }

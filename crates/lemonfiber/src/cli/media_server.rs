@@ -52,6 +52,20 @@ pub enum MediaServerCommand {
         #[arg(long)]
         name: Option<String>,
     },
-    /// Leave a server that has not let lemonfiber in, and go back to the one it runs.
-    Disconnect,
+    /// Leave the connected server, and go back to the one lemonfiber runs.
+    ///
+    /// Named on its own it lists what lemonfiber made there and whose accounts would stay,
+    /// changes nothing, and prints a name for that offer; answering with that name is the
+    /// yes. Everybody keeps their account there unless you name them.
+    Disconnect {
+        /// Remove this person's account there too. May be given more than once.
+        #[arg(long, value_name = "NAME")]
+        remove: Vec<String>,
+        /// Leave a server that does not answer, with everything lemonfiber made there.
+        #[arg(long)]
+        forget: bool,
+        /// The offer being answered, as the run that made it printed it.
+        #[arg(long, value_name = "NAME")]
+        offer: Option<String>,
+    },
 }

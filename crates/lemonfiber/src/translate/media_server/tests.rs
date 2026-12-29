@@ -1,4 +1,4 @@
-use lemonfiber_core::app::{Command, Connecting, Linking, Owning, SigningIn};
+use lemonfiber_core::app::{Command, Connecting, Leaving, Linking, Owning, SigningIn};
 
 use super::{media_server, wired, MediaServerCommand, Wired};
 
@@ -54,8 +54,16 @@ fn a_password_is_asked_for_only_where_somebody_signs_in() {
     });
     assert_eq!(unasked, owning(Owning::LetIn(None)));
     assert_eq!(
-        asked(Some(MediaServerCommand::Disconnect)),
-        owning(Owning::Disconnect)
+        asked(Some(MediaServerCommand::Disconnect {
+            remove: vec!["ana".to_owned()],
+            forget: true,
+            offer: Some("00".to_owned())
+        })),
+        owning(Owning::Disconnect(Leaving {
+            remove: vec!["ana".to_owned()],
+            forget: true,
+            agreement: Some("00".to_owned())
+        }))
     );
 }
 

@@ -50,6 +50,7 @@ fn connection(holding: bool) -> Connected {
         minting: Vec::new(),
         people: Vec::new(),
         inviting: Vec::new(),
+        leaving: None,
     }
 }
 

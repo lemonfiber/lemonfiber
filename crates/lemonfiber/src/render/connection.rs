@@ -2,7 +2,7 @@
 
 use lemonfiber_core::connecting::guessing_said;
 use lemonfiber_core::model::{
-    ConnectedServer, ConnectionMaking, ConnectionReport, ConnectionStanding,
+    ConnectedServer, ConnectionLeaving, ConnectionMaking, ConnectionReport, ConnectionStanding,
 };
 
 use super::Lines;
@@ -11,12 +11,21 @@ use super::Lines;
 pub(super) fn connection(report: &ConnectionReport) -> Lines {
     let mut lines = Lines::default();
     let Some(server) = &report.server else {
+        if let Some(leaving) = &report.leaving {
+            lines.put("Your own media server is no longer connected.");
+            lines.extend(taken_out(leaving));
+        }
         lines.put("The stack uses the media server lemonfiber runs.");
         lines.put("  Connect one of your own with: lemonfiber media-server connect <address>");
         return lines;
     };
     lines.put(headed(report.standing, server));
     lines.extend(shown(server));
+    if let Some(leaving) = &report.leaving {
+        lines.extend(left(leaving));
+        lines.extend(next(report));
+        return lines;
+    }
     lines.put(match report.standing {
         ConnectionStanding::Connected | ConnectionStanding::Moving => {
             "What lemonfiber makes there:"
@@ -45,6 +54,9 @@ fn headed(standing: ConnectionStanding, server: &ConnectedServer) -> String {
         }
         ConnectionStanding::Moving => {
             format!("{name} answers at that address too. Nothing was changed yet.")
+        }
+        ConnectionStanding::Leaving => {
+            format!("{name} is still connected.")
         }
         ConnectionStanding::Waiting => format!("{name} has not let lemonfiber in yet."),
         ConnectionStanding::Lapsed => {
@@ -88,6 +100,49 @@ fn made(making: &ConnectionMaking) -> String {
         ConnectionMaking::People => "an account for each person, once you invite them".to_owned(),
         ConnectionMaking::Library => "a library, only when you ask for one".to_owned(),
     }
+}
+
+/// What leaving it takes out, and what is there still.
+fn left(leaving: &ConnectionLeaving) -> Lines {
+    let mut lines = Lines::default();
+    if leaving.left.is_empty() {
+        lines.put(if leaving.forgets {
+            "It does not answer, so all of this stays there:"
+        } else {
+            "What lemonfiber takes out of it:"
+        });
+        for key in &leaving.keys {
+            lines.put(format!("  the key {key}"));
+        }
+        for person in leaving.people.iter().filter(|person| !person.stays) {
+            lines.put(format!("  the account of {}", person.name));
+        }
+        lines.put(format!("  its own account, {}", leaving.account));
+    }
+    lines.extend(taken_out(leaving));
+    lines
+}
+
+/// Who keeps their account, what is there still, and what the server keeps of it.
+fn taken_out(leaving: &ConnectionLeaving) -> Lines {
+    let mut lines = Lines::default();
+    let staying: Vec<&str> = leaving
+        .people
+        .iter()
+        .filter(|person| person.stays)
+        .map(|person| person.name.as_str())
+        .collect();
+    if !staying.is_empty() {
+        lines.put(format!(
+            "  These people keep their account there: {}",
+            staying.join(", ")
+        ));
+    }
+    for one in &leaving.left {
+        lines.put(format!("  Still there: {}. {}", one.what, one.why));
+    }
+    lines.put("  The server's own log keeps its lines about lemonfiber.");
+    lines
 }
 
 /// What the operator does next.

@@ -10,7 +10,7 @@ use lemonfiber_manifest::container::{Own, ToldAt};
 use serde_json::json;
 
 use super::{guessing_said, marked, owning, recorded};
-use crate::app::{Connecting, Ctx, Owning, SigningIn};
+use crate::app::{Connecting, Ctx, Leaving, Owning, SigningIn};
 use crate::config::paths::CONNECTED;
 use crate::error::codes::connect as codes;
 use crate::error::Code;
@@ -136,7 +136,7 @@ pub(super) async fn agreed(ctx: &Ctx) -> Result<ConnectionReport, Code> {
 }
 
 /// Every call of `operation` in `http`.
-fn asked(http: &Fake, operation: &str) -> Vec<Request> {
+pub(super) fn asked(http: &Fake, operation: &str) -> Vec<Request> {
     http.requests()
         .into_iter()
         .filter(|one| one.url.ends_with(at(operation)))
@@ -144,7 +144,7 @@ fn asked(http: &Fake, operation: &str) -> Vec<Request> {
 }
 
 /// Whether anything of the connection is kept beside the env file of `ctx`.
-fn kept(ctx: &Ctx) -> bool {
+pub(super) fn kept(ctx: &Ctx) -> bool {
     recorded(ctx).ok().flatten().is_some()
 }
 
@@ -278,7 +278,9 @@ async fn no_credential_of_lemonfibers_own_server_reaches_the_other_one() {
     ctx.seams.runner = Arc::new(looking);
 
     assert!(agreed(&ctx).await.is_ok());
-    assert!(told(&ctx, &Owning::Disconnect).await.is_ok());
+    assert!(told(&ctx, &Owning::Disconnect(Leaving::default()))
+        .await
+        .is_ok());
 
     let seen = held.lock().map(|seen| seen.clone()).unwrap_or_default();
     assert_eq!(seen.first(), Some(&json!({ "server": ID })));
@@ -436,7 +438,7 @@ async fn one_nobody_let_in_is_given_up_and_the_stacks_own_is_started_again() {
     assert!(agreed(&ctx).await.is_ok());
     let before = runner.seen().len();
 
-    let report = told(&ctx, &Owning::Disconnect).await;
+    let report = told(&ctx, &Owning::Disconnect(Leaving::default())).await;
 
     assert_eq!(report.map(|one| one.standing), Ok(ConnectionStanding::None));
     assert!(!kept(&ctx));
@@ -450,7 +452,7 @@ async fn nothing_connected_is_read_as_none_and_refused_to_be_let_in_or_given_up(
 
     let read = told(&ctx, &Owning::Read).await;
     assert_eq!(read.map(|one| one.standing), Ok(ConnectionStanding::None));
-    for asked in [Owning::LetIn(None), Owning::Disconnect] {
+    for asked in [Owning::LetIn(None), Owning::Disconnect(Leaving::default())] {
         assert_eq!(told(&ctx, &asked).await.err(), Some(codes::NOT_CONNECTED));
     }
 }
@@ -491,7 +493,7 @@ async fn an_unreadable_record_refuses_every_ask() {
         Owning::Read,
         connecting(None),
         Owning::LetIn(None),
-        Owning::Disconnect,
+        Owning::Disconnect(Leaving::default()),
     ] {
         assert_eq!(
             told(&ctx, &asked).await.err(),

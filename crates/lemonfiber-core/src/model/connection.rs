@@ -22,6 +22,8 @@ pub enum ConnectionStanding {
     NoAdministrator,
     /// It is connected.
     Connected,
+    /// It is connected, and what lemonfiber made there is taken out once the operator says yes.
+    Leaving,
     /// It was proved at another address, and is reached there once the operator says yes.
     Moving,
 }
@@ -63,6 +65,39 @@ pub enum ConnectionMaking {
     Library,
 }
 
+/// One person lemonfiber made an account for there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct ConnectionPerson {
+    /// Their name.
+    pub name: String,
+    /// Whether their account stays there.
+    pub stays: bool,
+}
+
+/// One thing lemonfiber made there that is there still.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct ConnectionLeft {
+    /// What it is called there.
+    pub what: String,
+    /// Why it is there still.
+    pub why: String,
+}
+
+/// What leaving the server takes out of it, or took.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct ConnectionLeaving {
+    /// The account lemonfiber has there, which goes last.
+    pub account: String,
+    /// The name of each key lemonfiber made there.
+    pub keys: Vec<String>,
+    /// Each person lemonfiber made an account for there.
+    pub people: Vec<ConnectionPerson>,
+    /// Whether the server is left with all of it, since it does not answer.
+    pub forgets: bool,
+    /// What is there still, and why.
+    pub left: Vec<ConnectionLeft>,
+}
+
 /// What connecting the operator's own media server came to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ConnectionReport {
@@ -81,6 +116,8 @@ pub struct ConnectionReport {
     pub code: Option<String>,
     /// The name of this offer, which an answer to it repeats; none where nothing is offered.
     pub agreement: Option<String>,
+    /// What leaving it takes out; none where it is not being left.
+    pub leaving: Option<ConnectionLeaving>,
     /// How many connections of the services beside it could not be made yet.
     pub unwired: usize,
 }

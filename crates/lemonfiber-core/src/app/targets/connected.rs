@@ -143,6 +143,10 @@ pub(crate) struct Connected {
     /// The name of each person lemonfiber began to make an account for and never read back.
     #[serde(default)]
     pub(crate) inviting: Vec<String>,
+    /// The ids of the people whose accounts go, from when the operator agreed to leave the
+    /// server until everything lemonfiber made there is out of it.
+    #[serde(default)]
+    pub(crate) leaving: Option<Vec<String>>,
 }
 
 /// The server lemonfiber is connected to, as it was proved.

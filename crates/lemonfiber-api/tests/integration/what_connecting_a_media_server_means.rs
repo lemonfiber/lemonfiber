@@ -4,7 +4,7 @@
 //! and its password is one of that server's, never the operator's own.
 
 use lemonfiber_api::actions::{answering, named, Answering, Arguments, Handed, Refused};
-use lemonfiber_core::app::{Command, Connecting, Linking, Owning, SigningIn};
+use lemonfiber_core::app::{Command, Connecting, Leaving, Linking, Owning, SigningIn};
 
 fn owning(owning: Owning) -> Command {
     Command::Wiring(Linking::Own(owning))
@@ -84,7 +84,7 @@ fn a_sign_in_there_names_both_halves_or_neither() {
 #[test]
 fn only_the_reading_is_answered_on_the_spot() {
     assert_eq!(answering(&owning(Owning::Read)), Answering::Now);
-    for asked in [Owning::LetIn(None), Owning::Disconnect] {
+    for asked in [Owning::LetIn(None), Owning::Disconnect(Leaving::default())] {
         assert_eq!(answering(&owning(asked)), Answering::Later);
     }
 }

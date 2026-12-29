@@ -7,8 +7,11 @@
 //! through it. One nobody let in is disconnected at once, which leaves nothing there and
 //! starts the server lemonfiber runs again.
 
+mod leaving;
 mod letting_in;
 mod moving;
+
+pub(crate) use leaving::resumed;
 
 use lemonfiber_contract::capabilities::server::connect;
 
@@ -46,7 +49,7 @@ pub(crate) async fn owning(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport
         Owning::Connect(connecting) => connected(ctx, connecting).await,
         Owning::Move(moving) => moving::moved(ctx, moving).await,
         Owning::LetIn(signing_in) => letting_in::let_in(ctx, signing_in.as_ref()).await,
-        Owning::Disconnect => disconnected(ctx).await,
+        Owning::Disconnect(leaving) => leaving::disconnected(ctx, leaving).await,
     }
 }
 
@@ -65,6 +68,7 @@ const fn none() -> ConnectionReport {
         guessing: None,
         code: None,
         agreement: None,
+        leaving: None,
         unwired: 0,
     }
 }
@@ -311,6 +315,7 @@ async fn begun(
         minting: Vec::new(),
         people: Vec::new(),
         inviting: Vec::new(),
+        leaving: None,
     })
 }
 
@@ -414,21 +419,6 @@ async fn left(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Problem>> {
             .map_err(|why| ours.unwritten(&why))?;
     }
     started(ctx, candidate).await
-}
-
-/// Leave a server that has not let lemonfiber in.
-async fn disconnected(ctx: &Ctx) -> Result<ConnectionReport, Box<Problem>> {
-    match recorded(ctx)? {
-        None => Err(Box::new(refusing::none_connected())),
-        Some(connected) if connected.account.is_some() => {
-            Err(Box::new(refusing::already(&connected.server.name)))
-        }
-        Some(_) if ctx.dry_run => Ok(none()),
-        Some(_) => {
-            left(ctx, &Candidate::here(ctx)?).await?;
-            Ok(none())
-        }
-    }
 }
 
 /// What is said of a release that does `guessing` with somebody who keeps trying passwords.

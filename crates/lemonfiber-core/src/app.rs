@@ -119,7 +119,7 @@ pub use crate::automations::{
 pub use command::{
     AlertAction, Allowance, Answer, Arranged, Asking, BandwidthAsked, Chosen, Command, Connecting,
     Decision, Diagnosing, Doorway, Downloading, Entered, Exporting, Fetching, Filling, Gathering,
-    Halting, Hostable, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, Owning,
+    Halting, Hostable, Inviting, Keeping, Leaving, LettingGo, Linking, Live, MigrateAction, Owning,
     PlayFrom, Polled, QualityAction, Queueing, ReadingLogs, Reclaiming, Removing, Restarting,
     Restoring, Selecting, Setting, Settling, Shelf, Shown, SigningIn, SubtitlesAction, Surfacing,
     Teardown, Tracing, Viewing, Whom, Wishing, HOSTABLE,

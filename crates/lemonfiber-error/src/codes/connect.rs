@@ -187,4 +187,24 @@ codes! {
         remedy: "Open it and finish its own setup, then do this again.",
         household: fault,
     }
+    /// Said where the connected server does not answer, so nothing can be taken out of it.
+    NOT_ANSWERING_TO_LEAVE = "CONNECT-20" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Your own media server does not answer, so what lemonfiber made there cannot be \
+            taken out. Nothing was changed.",
+        remedy: "Do this again once the server answers, or forget the connection with --forget.",
+        household: fault,
+    }
+    /// Said where somebody named to be removed has no account lemonfiber made there.
+    NOT_MADE_FOR = "CONNECT-21" {
+        severity: Error,
+        status: 400,
+        since: "0.20.0",
+        meaning: "lemonfiber made no account there for somebody who was named. Nothing was \
+            changed.",
+        remedy: "Run lemonfiber media-server disconnect to see whose accounts can go.",
+        household: fault,
+    }
 }

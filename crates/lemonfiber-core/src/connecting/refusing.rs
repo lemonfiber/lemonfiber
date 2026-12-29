@@ -191,6 +191,37 @@ pub(crate) fn not_the_connected(name: &str, address: &str) -> Problem {
     )
 }
 
+/// The refusal to leave the server called `name` while it does not answer, `made` being what
+/// lemonfiber made there.
+pub(crate) fn not_answering_to_leave(name: &str, made: &[String]) -> Problem {
+    Problem::new(
+        connect::NOT_ANSWERING_TO_LEAVE,
+        format!("{name} does not answer, so nothing can be taken out of it now"),
+        format!(
+            "lemonfiber made these there: {}. {UNCHANGED}",
+            made.join(", ")
+        ),
+        Remedy::new("Do this again once the server answers"),
+    )
+    .or_try(
+        Remedy::new("Or forget the connection, and remove those there yourself")
+            .with_detail("lemonfiber media-server disconnect --forget"),
+    )
+}
+
+/// The refusal to remove `name`, for whom lemonfiber made no account there.
+pub(crate) fn not_made_for(name: &str) -> Problem {
+    Problem::new(
+        connect::NOT_MADE_FOR,
+        format!(
+            "lemonfiber made no account for {:?} there",
+            cut(name, LONGEST_SAID)
+        ),
+        format!("Only accounts lemonfiber made can go with the connection. {UNCHANGED}"),
+        Remedy::new("See whose accounts can go").with_detail("lemonfiber media-server disconnect"),
+    )
+}
+
 /// The refusal of the server at `address`, whose own first setup was never done.
 pub(crate) fn not_set_up(address: &str) -> Problem {
     Problem::new(

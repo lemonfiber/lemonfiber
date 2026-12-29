@@ -1,7 +1,7 @@
 //! Where what is said of a media server the operator runs is carried.
 
 use lemonfiber_api::actions::{Arguments, Handed};
-use lemonfiber_core::app::{Command, Connecting, Linking, Owning, SigningIn};
+use lemonfiber_core::app::{Command, Connecting, Leaving, Linking, Owning, SigningIn};
 
 const ADDRESS: &str = "https://films.example.org";
 const CERTIFICATE: &str = "0011";
@@ -24,9 +24,35 @@ pub(super) fn signing_in(command: &Command) -> Option<&SigningIn> {
     }
 }
 
+fn leaving(command: &Command) -> Option<&Leaving> {
+    match command {
+        Command::Wiring(Linking::Own(Owning::Disconnect(leaving))) => Some(leaving),
+        _ => None,
+    }
+}
+
 /// Whether `command` answers `offer`.
 pub(super) fn agrees(command: &Command, offer: &str) -> bool {
-    connecting(command).is_some_and(|one| one.agreement.as_deref() == Some(offer))
+    let agreement = connecting(command)
+        .and_then(|one| one.agreement.as_deref())
+        .or_else(|| leaving(command)?.agreement.as_deref());
+    agreement == Some(offer)
+}
+
+pub(super) fn carries_names(command: &Command) -> bool {
+    leaving(command).is_some_and(|one| one.remove == ["ana"])
+}
+
+pub(super) fn give_names(given: &mut Arguments) {
+    given.names = vec!["ana".to_owned()];
+}
+
+pub(super) fn carries_forget(command: &Command) -> bool {
+    leaving(command).is_some_and(|one| one.forget)
+}
+
+pub(super) fn give_forget(given: &mut Arguments) {
+    given.forget = true;
 }
 
 pub(super) fn carries_address(command: &Command) -> bool {
