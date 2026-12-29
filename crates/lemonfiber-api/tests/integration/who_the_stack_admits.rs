@@ -212,6 +212,28 @@ async fn a_one_time_code_opens_no_session_and_leaves_the_invitation_standing() {
     assert!(offers(&ctx).contains("a7f3"), "the offer was closed");
 }
 
+/// Inviting somebody sets the password their account holds, and the media server records that
+/// as a change like any other, no later than the offer: nobody is let in on it, and whoever
+/// changed the password a second after it is.
+#[tokio::test]
+async fn the_password_an_invitation_itself_set_is_nobodys_own() {
+    let offered = 1_577_664_000;
+    for (named, changed, code) in [
+        ("stack-own-write", offered, "ADMIT-22"),
+        ("stack-theirs", offered + 1, ""),
+    ] {
+        let ctx = a_stack(named, recording(Some(changed)));
+        seeded(&ctx);
+        offered_until(&ctx, "2999-01-01T00:00:00Z");
+        let (router, _) = door_over(&ctx);
+
+        let answer = knocked(router, &hers()).await;
+
+        assert_eq!(said(&answer.body, "/data/code"), code, "{}", answer.body);
+        assert_eq!(session(&answer.body).is_empty(), !code.is_empty());
+    }
+}
+
 /// Somebody who chose a password at the media server itself is a member, and the offer is
 /// closed so they are never judged against it again.
 #[tokio::test]
