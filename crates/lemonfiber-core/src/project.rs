@@ -17,6 +17,7 @@ mod held;
 mod hosted;
 mod housed;
 mod inputs;
+mod lining;
 pub mod overlay;
 mod profiled;
 mod proxying;
@@ -77,6 +78,10 @@ pub const UNFENCED: &str = "lemonfiber.unfenced";
 /// The profile a service declaring egress no egress can be written for is held under: one
 /// no start activates, and no form or plugin can be named.
 pub const UNEGRESSED: &str = "lemonfiber.unegressed";
+
+/// The profile a media server lemonfiber does not run is held under where no line can stand in
+/// its place: one no start activates, and no form or plugin can be named.
+pub const UNLINED: &str = "lemonfiber.unlined";
 
 /// What the profile a stop activates to reach what a profile holds back starts with, before
 /// that profile: one no start activates, and no form or plugin can be named.
@@ -154,8 +159,11 @@ pub fn generated(
         owner: reading.owner,
     };
     let proxying = proxying::Proxying::of((manifest, installed, chosen), reading.setting);
-    let mut units: Vec<Unit<'_>> = every_unit(manifest, installed, &inputs, &topology, reading)
+    let every = every_unit(manifest, installed, &inputs, &topology, reading);
+    let lining = lining::Lining::of(&every, reading);
+    let mut units: Vec<Unit<'_>> = every
         .into_iter()
+        .map(|unit| lining.lined(unit))
         .map(|unit| match &proxying {
             Some(proxying) => proxying.published(unit),
             None => unit,

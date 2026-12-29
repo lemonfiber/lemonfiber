@@ -4,7 +4,7 @@ use lemonfiber_contract::capabilities::owner::claim;
 use lemonfiber_contract::client::Call;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{permit, Act, LOOKING, NOT_RUN, ON_KEYS, READING, THEIR_OWN, UNREAD};
+use super::{permit, Act, NOT_RUN, ON_KEYS, READING, THEIR_OWN, UNREAD};
 use crate::app::Ctx;
 use crate::config::paths::CONNECTED;
 use crate::test_support::a_context;
@@ -12,7 +12,8 @@ use crate::test_support::a_context;
 const SERVER: &str = "media-upstream";
 
 /// The record of a connection in the place of [`SERVER`].
-const RECORD: &str = r#"{"service":"media-upstream","mark":"a1b2c3"}"#;
+const RECORD: &str = r#"{"service":"media-upstream","mark":"a1b2c3",
+    "line":{"address":"http://host.docker.internal:8096","port":8096,"tls_port":8920}}"#;
 
 /// What a sign-in carrying a password posts.
 const SIGNING_IN: &str = r#"{"name":"alice","password":"hers","device":"a-phone"}"#;
@@ -39,7 +40,6 @@ fn listed() -> Vec<Act> {
     READING
         .into_iter()
         .chain(THEIR_OWN)
-        .chain([LOOKING])
         .chain(ON_KEYS)
         .collect()
 }
@@ -109,6 +109,7 @@ fn every_act_that_writes_is_withheld_by_name() {
         (source::CAPABILITY, "claimable"),
         (source::CAPABILITY, "suspend"),
         (source::CAPABILITY, "withdraw"),
+        (serve::CAPABILITY, "rescan"),
         (serve::CAPABILITY, "refresh"),
         (serve::CAPABILITY, "trust_only"),
         (serve::CAPABILITY, "allow_only"),
@@ -153,6 +154,7 @@ fn no_account_is_tried_without_a_password() {
 
 #[test]
 fn a_server_no_record_names_is_lemonfibers_own() {
+    let another = RECORD.replace(SERVER, "another-server");
     for (tag, written) in [
         ("absent", None),
         ("empty", Some("null")),

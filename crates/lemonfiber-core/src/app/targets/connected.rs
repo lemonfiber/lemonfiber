@@ -67,9 +67,6 @@ const THEIR_OWN: [Act; 9] = [
     (serve::CAPABILITY, "untune"),
 ];
 
-/// Asking it to look for new files.
-const LOOKING: Act = (serve::CAPABILITY, "rescan");
-
 /// The acts on a key: each is held to the keys lemonfiber made there.
 const ON_KEYS: [Act; 6] = [
     (serve::CAPABILITY, "filed_as"),
@@ -94,6 +91,8 @@ pub(crate) struct Connected {
     pub(crate) service: String,
     /// What the name of everything lemonfiber makes there ends in, this stack's alone.
     pub(crate) mark: String,
+    /// The line that stands in its place in the stack.
+    pub(crate) line: crate::line::Line,
     /// Each key lemonfiber made there and has not revoked.
     #[serde(default)]
     pub(crate) keys: Vec<keys::Made>,
@@ -118,14 +117,15 @@ pub(crate) fn permit(ctx: &Ctx, service: &str, media: bool) -> Option<Arc<dyn Pe
 }
 
 /// The record of the connection is there and cannot be read.
-struct Unread;
+#[derive(Debug)]
+pub(crate) struct Unread;
 
 /// The record of the connection, where there is one.
 ///
 /// # Errors
 ///
 /// Where it is there and cannot be read.
-fn recorded(ctx: &Ctx) -> Result<Option<Connected>, Unread> {
+pub(crate) fn recorded(ctx: &Ctx) -> Result<Option<Connected>, Unread> {
     let at = super::beside_env(ctx, paths::CONNECTED);
     record::read(at.as_deref()).map_err(|_| Unread)
 }
@@ -139,7 +139,7 @@ struct Held {
 impl Permit for Held {
     fn asking(&self, call: Call<'_>) -> Result<Option<String>, String> {
         let act = (call.capability, call.operation);
-        let listed = READING.contains(&act) || THEIR_OWN.contains(&act) || act == LOOKING;
+        let listed = READING.contains(&act) || THEIR_OWN.contains(&act);
         let tried_open = act == (source::CAPABILITY, "whoever") && !names_a_password(call.asked);
         if listed && !tried_open {
             return Ok(None);

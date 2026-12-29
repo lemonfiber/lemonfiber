@@ -88,6 +88,7 @@ pub mod household;
 pub mod invitation;
 pub mod journal;
 pub mod keys;
+pub mod line;
 pub mod listener;
 pub mod locale;
 pub mod logs;

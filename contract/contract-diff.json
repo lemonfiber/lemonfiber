@@ -185,6 +185,7 @@
       "Inventory",
       "Invitation",
       "KeyClaim",
+      "Library",
       "LifecycleReport",
       "ListedDeviceKey",
       "LogsExported",

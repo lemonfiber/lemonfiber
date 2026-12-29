@@ -340,6 +340,13 @@ async fn an_adapter_inside_the_guard_it_fronts_is_asked_where_that_guard_publish
         .is_some_and(|request| request.url.starts_with("http://127.0.0.1:18998/")));
 }
 
+/// The record of a connection in the place of `service`.
+fn connected_to(service: &str) -> String {
+    format!(
+        r#"{{"service":"{service}","mark":"a1b2c3","line":{{"address":"http://host.docker.internal:8096","port":8096,"tls_port":8920}}}}"#
+    )
+}
+
 /// A media server's adapter reached on a machine whose record of the connection holds
 /// `written`, and its transport, which answers every call with nothing.
 async fn answering_for_a_media_server(
@@ -363,25 +370,30 @@ async fn answering_for_a_media_server(
 
 #[tokio::test]
 async fn an_act_on_a_server_lemonfiber_does_not_run_never_leaves() {
-    use crate::ports::service::{Failure, Fronted, Library};
+    use crate::ports::service::{Failure, Fronted, Furnishing, Library, Screening};
     use lemonfiber_contract::capabilities::media::serve;
 
     for (tag, written) in [
-        ("connected", r#"{"service":"the-server","mark":"a1b2c3"}"#),
-        ("unread", "not a record"),
+        ("connected", connected_to("the-server")),
+        ("unread", "not a record".to_owned()),
     ] {
-        let (_stack, fake, adapter) = answering_for_a_media_server(tag, written).await;
+        let (_stack, fake, adapter) = answering_for_a_media_server(tag, &written).await;
         let server = serve::Adapter(adapter);
 
-        let restarted = server.restart().await;
-        assert!(
-            matches!(restarted, Err(Failure::LeftToOperator { .. })),
-            "{tag}: {restarted:?}"
-        );
+        for (act, answer) in [
+            ("restart", server.restart().await),
+            ("rescan", server.rescan().await),
+            ("furnish", server.furnish(&[]).await.map(|_| ())),
+        ] {
+            assert!(
+                matches!(answer, Err(Failure::LeftToOperator { .. })),
+                "{tag}: {act}: {answer:?}"
+            );
+        }
         assert!(fake.requests().is_empty(), "{tag}: nothing is sent");
 
-        assert!(server.rescan().await.is_ok(), "{tag}");
-        assert!(fake.asked_for("/media.serve/v1/rescan"), "{tag}");
+        assert!(server.sign_out("a-phone").await.is_ok(), "{tag}");
+        assert!(fake.asked_for("/media.serve/v1/sign_out"), "{tag}");
     }
 }
 
@@ -391,8 +403,7 @@ async fn a_server_lemonfiber_runs_is_asked_everything() {
     use lemonfiber_contract::capabilities::media::serve;
 
     let (_stack, fake, adapter) =
-        answering_for_a_media_server("own", r#"{"service":"another-server","mark":"a1b2c3"}"#)
-            .await;
+        answering_for_a_media_server("own", &connected_to("another-server")).await;
 
     assert!(serve::Adapter(adapter).restart().await.is_ok());
     assert!(fake.asked_for("/media.serve/v1/restart"));

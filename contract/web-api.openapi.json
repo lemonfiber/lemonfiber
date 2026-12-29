@@ -21441,21 +21441,21 @@
           },
           {
             "description": "The service is one lemonfiber does not run, and what this connection would change\nthere is left to whoever runs it. Nothing was sent.\n\nSettled, because no run changes it.",
-            "type": "object",
             "properties": {
               "reason": {
                 "description": "What is left to the operator, in lemonfiber's words.",
                 "type": "string"
               },
               "state": {
-                "type": "string",
-                "const": "left-to-operator"
+                "const": "left-to-operator",
+                "type": "string"
               }
             },
             "required": [
               "state",
               "reason"
-            ]
+            ],
+            "type": "object"
           },
           {
             "description": "A third-party plugin's service asks for what another service fills, and the\nconnection would carry that service's credential, which the operator has not\ngranted the plugin: declined, or never asked of them because the filler came after\nthe plugin's install or replaced the one its grant was given for.\n\nSettled, because no run changes it: the operator's grant does.",
