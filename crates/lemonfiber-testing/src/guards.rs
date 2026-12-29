@@ -80,7 +80,6 @@ impl Serving {
     pub fn beside(beside: Arc<dyn Http>) -> Self {
         Self {
             gate: None,
-            decline: None,
             beside,
             asked: Arc::new(Mutex::new(Vec::new())),
         }

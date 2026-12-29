@@ -125,7 +125,6 @@ pub(crate) async fn offer(
         return Ok(Invitation {
             name: going.member().map_or(name, |member| member.name.clone()),
             address: reachable.url,
-            decline: None,
             join: None,
             unjoinable: None,
             caution: reachable.caution,
@@ -192,7 +191,6 @@ pub(crate) async fn offer(
     Ok(Invitation {
         name: member.name,
         address: reachable.url,
-        decline: None,
         join: joining.join,
         unjoinable: joining.unjoinable,
         caution: reachable.caution,

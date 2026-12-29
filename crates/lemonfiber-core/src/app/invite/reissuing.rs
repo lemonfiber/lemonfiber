@@ -266,7 +266,6 @@ fn renewed(
     Invitation {
         name,
         address: reachable.url,
-        decline: None,
         join: None,
         unjoinable: None,
         caution: reachable.caution,
