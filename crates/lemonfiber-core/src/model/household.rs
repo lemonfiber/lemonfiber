@@ -243,6 +243,18 @@ pub struct HouseholdMember {
     pub to_hand_over: Vec<String>,
 }
 
+/// Where people make their account, while nobody can be invited: the media server the
+/// household watches from holds none of the accounts lemonfiber makes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct SignsInItself {
+    /// Which media server it is, that people sign in there with an account made in it, and
+    /// what becomes of the accounts there already are.
+    pub said: String,
+    /// The address a person opens, or nothing where this machine has none they could arrive
+    /// at.
+    pub address: Option<String>,
+}
+
 /// Who is in the household, what each may watch, and what each has asked for.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct HouseholdReport {
@@ -278,6 +290,10 @@ pub struct HouseholdReport {
     /// it is not back. Written for the operator alone, so a member's own reading carries none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub restored: Option<super::HouseholdAfterRestore>,
+    /// Where people make their account, while the media server chosen signs them in itself
+    /// and nobody can be invited: on the operator's reading of the whole household alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signs_in_itself: Option<SignsInItself>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     ///
     /// Said in a field of its own so that a rehearsal is never told from the real run by

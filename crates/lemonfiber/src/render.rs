@@ -74,6 +74,8 @@ mod wiring;
 mod wishing;
 mod withheld;
 
+pub(crate) use wiring::typed;
+
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{FormsReport, VersionReport, WizardReport};
 use lemonfiber_core::wizard::Phase;

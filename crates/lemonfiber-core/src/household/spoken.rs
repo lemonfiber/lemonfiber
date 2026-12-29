@@ -151,6 +151,7 @@ fn household(report: HouseholdReport) -> HouseholdReport {
         noted: Vec::new(),
         filtering: None,
         restored: None,
+        signs_in_itself: None,
         ..report
     }
 }

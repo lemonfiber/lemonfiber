@@ -205,6 +205,7 @@ fn a_whole_snapshot_serialises_with_each_panel_filled_or_marked() {
         }),
         household: Panel::Ready(crate::model::HouseholdReport {
             rehearsed: false,
+            signs_in_itself: None,
             members: Vec::new(),
             available: true,
             findings: Vec::new(),

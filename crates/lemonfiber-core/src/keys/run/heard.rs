@@ -3,7 +3,7 @@
 
 use crate::alert::{Alert, Moment};
 use crate::app::Ctx;
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 use crate::PRODUCT;
 
 use super::super::Record;
@@ -48,10 +48,8 @@ fn alert(record: &Record, heard: &Heard) -> Alert {
                 "Whoever holds it can reach {PRODUCT} as far as {scope} admits, from now until \
                  it is revoked."
             ),
-            format!(
-                "If nobody meant to mint it, revoke it: {PRODUCT} key revoke {}",
-                record.name
-            ),
+            Remedy::new("If nobody meant to mint it, revoke it")
+                .with_detail(format!("{PRODUCT} key revoke {}", record.name)),
         ),
         Heard::Collected { from } => (
             format!(
@@ -65,10 +63,8 @@ fn alert(record: &Record, heard: &Heard) -> Alert {
                 from.as_deref()
                     .unwrap_or("an address that could not be told")
             ),
-            format!(
-                "If nothing you meant collected it, revoke it: {PRODUCT} key revoke {}",
-                record.name
-            ),
+            Remedy::new("If nothing you meant collected it, revoke it")
+                .with_detail(format!("{PRODUCT} key revoke {}", record.name)),
         ),
         Heard::Revoked => (
             format!(
@@ -76,7 +72,7 @@ fn alert(record: &Record, heard: &Heard) -> Alert {
                 record.name
             ),
             "Whatever held it is refused from its next request.".to_owned(),
-            "Mint a new key for anything that still needs one".to_owned(),
+            Remedy::new("Mint a new key for anything that still needs one"),
         ),
         Heard::Lapsed => (
             format!(
@@ -86,7 +82,7 @@ fn alert(record: &Record, heard: &Heard) -> Alert {
             "Its claim stopped collecting anything, so the key never had a secret and nothing \
              holds it."
                 .to_owned(),
-            "Mint it as a claim again, and collect it within ten minutes".to_owned(),
+            Remedy::new("Mint it as a claim again, and collect it within ten minutes"),
         ),
         Heard::Restored => (
             format!(

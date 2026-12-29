@@ -1,15 +1,4 @@
-//! Setting the password in force on a media server that takes the one before it.
-//!
-//! The earlier password opens the server once, for that alone, and is never recorded as
-//! the one in force. What follows says it is done only once the server was seen to refuse
-//! the earlier password and to take the one in force. It stays in the
-//! store as the one before, since the data a backup of the media server alone holds takes it.
-//!
-//! | Cut off after | What the server takes | What the next asking finds |
-//! |---------------|-----------------------|----------------------------|
-//! | the earlier password is handed to the adapter | the earlier one | the password in force on record as refused, and the earlier one still kept: it is done again |
-//! | the server was given the one in force | the one in force | that one taken: the adapter is handed it, and the rest is done |
-//! | the adapter is handed it | the one in force | the same |
+//! The password in force set again on a media server that takes the one before it.
 
 use lemonfiber_contract::capabilities::identity::source;
 
@@ -53,15 +42,11 @@ impl Passwords {
     }
 }
 
-/// Set the password in force on `server`, asked through `client`, where it takes the one
-/// before it instead.
-///
-/// Where the server takes the password in force already, its adapter is handed it and the
-/// rest is proven the same, which is what finishes a run that was cut off.
+/// The password in force set again on `server`, asked through `client`.
 ///
 /// # Errors
 ///
-/// What stopped it, in the operator's words, where the server took either.
+/// What stopped it, in the operator's words.
 pub(crate) async fn reinstated(
     ctx: &Ctx,
     server: &MediaServer,
@@ -101,9 +86,7 @@ pub(crate) async fn reinstated(
     Ok(Reinstated::Set { still_open })
 }
 
-/// Set the password in force on `server`, which takes `earlier`. The one in force is
-/// on record as refused until the server is seen to take it, and its adapter is left
-/// holding that one whatever came of it.
+/// The password in force given to `server`, which takes `earlier`.
 async fn set(
     ctx: &Ctx,
     server: &MediaServer,
@@ -124,8 +107,8 @@ async fn set(
     })
 }
 
-/// That `server` refuses the earlier password and takes the one in force, and what is still
-/// signed in from before, `opened` being the sign-in the earlier one was given here.
+/// What is still signed in from before on `server`, proven to refuse the earlier password and
+/// take the one in force, `opened` being the sign-in the earlier one was given.
 ///
 /// # Errors
 ///
