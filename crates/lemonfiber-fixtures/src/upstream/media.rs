@@ -272,6 +272,7 @@ pub fn declared() -> Declared {
                 schemes: vec!["MediaBrowser".to_owned(), "Emby".to_owned()],
                 field: "Token".to_owned(),
             }],
+            known_at: Some("/System/Endpoint".to_owned()),
         },
         locations: Locations {
             stream: "{base}/films/{item}/reel".to_owned(),

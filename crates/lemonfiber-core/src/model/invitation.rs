@@ -138,7 +138,6 @@ pub struct Invitation {
     /// declining anything. Absent on a rehearsal, for somebody already in the household,
     /// and where the stack runs no decline service.
     /// The page behind `link` declines it too, and takes the place of this.
-    #[schemars(extend("deprecated" = true))]
     #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub decline: Option<String>,
     /// The link the companion app opens this invitation at, `lemonfiber://join` with the

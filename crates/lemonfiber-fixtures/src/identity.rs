@@ -155,6 +155,10 @@ impl Requests for RequestSetup {
         establish(self, _source)
     }
 
+    async fn owner_due(&self, source: &IdentitySource) -> Result<bool, Failure> {
+        Ok(source.credential.is_none())
+    }
+
     async fn initialized(&self) -> Result<bool, Failure> {
         initialized(self)
     }

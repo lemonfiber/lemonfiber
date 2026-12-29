@@ -705,6 +705,7 @@ fn fielded() -> crate::ports::service::Declared {
         schemes: vec!["MediaBrowser".to_owned()],
         field: "Token".to_owned(),
     }];
+    declared.token.known_at = Some("/session".to_owned());
     declared
 }
 
@@ -755,10 +756,11 @@ async fn first(name: &str, minor: u32) -> crate::ports::service::Guarded {
 }
 
 #[tokio::test]
-async fn a_guard_at_minor_0_is_handed_neither_a_key_nor_a_token_field() {
+async fn a_guard_at_minor_0_is_handed_nothing_of_minor_1() {
     let envelope = first("envelope-minor-0", 0).await;
     assert!(envelope.kept_out.is_empty());
     assert!(envelope.declared.token.fields.is_empty());
+    assert_eq!(envelope.declared.token.known_at, None);
 }
 
 #[tokio::test]

@@ -3,8 +3,8 @@
 //! handed to it.
 //!
 //! A guard is told of them from minor `1` of `stream.guard`. One at minor `0` is handed
-//! neither a key's SHA-256 nor a token field, and refuses none of them, which the doctor
-//! says.
+//! neither a key's SHA-256, nor a token field, nor where a member is told apart, and
+//! refuses none of the keys, which the doctor says.
 
 use lemonfiber_contract::capabilities::stream::guard;
 
@@ -66,7 +66,7 @@ async fn told(guard: &dyn Guarding, key: String) -> Result<(), String> {
 
 /// `envelope` as `guarding` is handed it, `guard` being it over its contract: naming every
 /// key filed at the media server under a name of the core's own, or where those cannot be
-/// read the ones it names now; and where it speaks minor `0`, no key and no token field.
+/// read the ones it names now; and where it speaks minor `0`, no key, no token field and no path a member is told apart at.
 pub(crate) async fn fitted(
     ctx: &Ctx,
     fillers: &Fillers,
@@ -77,6 +77,7 @@ pub(crate) async fn fitted(
     if !keeps(guarding) {
         envelope.kept_out.clear();
         envelope.declared.token.fields.clear();
+        envelope.declared.token.known_at = None;
         return envelope;
     }
     envelope.kept_out = match filed(ctx, fillers).await {
