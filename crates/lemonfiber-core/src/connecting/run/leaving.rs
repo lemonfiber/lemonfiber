@@ -19,7 +19,7 @@ use crate::error::Problem;
 use crate::model::{
     ConnectionLeaving, ConnectionLeft, ConnectionPerson, ConnectionReport, ConnectionStanding,
 };
-use crate::ports::service::Failure;
+use crate::ports::service::{Connecting as _, Failure};
 
 /// Leave the connected server as `asked`.
 pub(super) async fn disconnected(

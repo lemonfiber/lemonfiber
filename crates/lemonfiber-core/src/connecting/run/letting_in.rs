@@ -10,7 +10,7 @@ use crate::config::paths::CONNECTED;
 use crate::connecting::refusing;
 use crate::error::{Diagnose, Problem};
 use crate::model::{ConnectionReport, ConnectionStanding};
-use crate::ports::service::{LetIn, LetInBy, OwnAccount};
+use crate::ports::service::{Connecting as _, LetIn, LetInBy, OwnAccount};
 
 /// How many names are tried for the account where one is taken.
 const NAMES: usize = 5;
