@@ -1,8 +1,9 @@
 //! Why a service would not answer, and what that means for the operator.
 //!
-//! Five causes told apart because their remedies differ — a wrong key, a service that is
-//! not up, one that refused, one speaking a version this build does not, and one refusing
-//! what was asked because what was asked is one it never does.
+//! Six causes told apart because their remedies differ — a wrong key, a service that is
+//! not up, one that refused, one speaking a version this build does not, one refusing
+//! what was asked because what was asked is one it never does, and one lemonfiber does not
+//! ask because the service is the operator's own.
 
 /// What an operator types to be offered the repairs.
 ///
@@ -18,8 +19,8 @@ pub const ASK_FOR_REPAIRS: &str = "lemonfiber doctor --fix";
 
 use super::{Diagnose, Problem, Remedy, State};
 use lemonfiber_error::codes::seed::{
-    SERVICE_DISALLOWED, SERVICE_REFUSED, SERVICE_UNAUTHORISED, SERVICE_UNAVAILABLE,
-    SERVICE_UNSUPPORTED,
+    SERVICE_DISALLOWED, SERVICE_LEFT_TO_OPERATOR, SERVICE_REFUSED, SERVICE_UNAUTHORISED,
+    SERVICE_UNAVAILABLE, SERVICE_UNSUPPORTED,
 };
 use thiserror::Error;
 
@@ -66,6 +67,15 @@ pub enum Failure {
         /// Why, in the service's words.
         detail: String,
     },
+    /// lemonfiber did not ask: the service is one it does not run, and what was to be
+    /// asked is left to whoever runs it. Nothing was sent.
+    #[error("{service} is left to you: {detail}")]
+    LeftToOperator {
+        /// The service that was not asked.
+        service: String,
+        /// What is left to the operator, in lemonfiber's words.
+        detail: String,
+    },
 }
 
 impl Diagnose for Failure {
@@ -104,6 +114,13 @@ impl Diagnose for Failure {
                 format!("{service} refused what was asked"),
                 "The service answered that what was asked is something it never does, so asking again would be refused the same way. Nothing failed on its side.",
                 Remedy::new("Ask it for something it does"),
+            )
+            .with_detail(detail.clone()),
+            Self::LeftToOperator { service, detail } => Problem::new(
+                SERVICE_LEFT_TO_OPERATOR,
+                format!("{service} is left to you"),
+                "lemonfiber does not run this server, so it leaves this to you. Nothing was sent to it.",
+                Remedy::new("Change it in the server itself, if you want it changed"),
             )
             .with_detail(detail.clone()),
         }

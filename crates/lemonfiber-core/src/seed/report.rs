@@ -130,6 +130,14 @@ pub enum State {
         /// What fills it, what asked, and why nothing connects them.
         reason: String,
     },
+    /// The service is one lemonfiber does not run, and what this connection would change
+    /// there is left to whoever runs it. Nothing was sent.
+    ///
+    /// Settled, because no run changes it.
+    LeftToOperator {
+        /// What is left to the operator, in lemonfiber's words.
+        reason: String,
+    },
     /// A third-party plugin's service asks for what another service fills, and the
     /// connection would carry that service's credential, which the operator has not
     /// granted the plugin: declined, or never asked of them because the filler came after
@@ -188,6 +196,7 @@ impl State {
                 | Self::TakenBack
                 | Self::Observed { .. }
                 | Self::Unmatched { .. }
+                | Self::LeftToOperator { .. }
                 | Self::NotGranted { .. }
         )
     }
@@ -355,7 +364,8 @@ pub(crate) const NOT_ANSWERING: &str = "the service is not answering; a later ru
 /// A failure as the state it leaves a connection in: a service not answering is
 /// skipped and retried; one that refuses is a failure, carrying its own words; one
 /// that answers `unsupported` does not offer what was asked, which leaves the
-/// connection unmatched, by the answer's type alone.
+/// connection unmatched, by the answer's type alone; and one lemonfiber does not run is
+/// left to its operator.
 pub(super) fn unreached(failure: &Failure) -> State {
     match failure {
         Failure::Unavailable { .. } => State::Skipped {
@@ -369,6 +379,9 @@ pub(super) fn unreached(failure: &Failure) -> State {
         },
         Failure::Unsupported { service, detail } => State::Unmatched {
             reason: format!("{service} does not offer this: {detail}"),
+        },
+        Failure::LeftToOperator { detail, .. } => State::LeftToOperator {
+            reason: detail.clone(),
         },
     }
 }

@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::http::Method;
 use lemonfiber_ports::service::{Applied, Failure};
 
-use super::{Bounds, Contracted, Witness, DEADLINE, LARGEST};
+use super::{Bounds, Contracted, Permit, Witness, DEADLINE, LARGEST};
 
 /// Records what it was told.
 #[derive(Default)]
@@ -423,4 +423,36 @@ async fn a_refusal_of_what_was_asked_is_read_only_at_its_own_status() {
         Err(Failure::Refused { .. })
     ));
     assert_eq!(told.count(), 1);
+}
+
+/// Withholds a call that posts what it holds.
+struct Withholding(&'static str);
+
+impl Permit for Withholding {
+    fn withheld(&self, capability: &str, operation: &str, asked: &str) -> Option<String> {
+        (asked == self.0).then(|| format!("{capability} {operation}"))
+    }
+}
+
+#[tokio::test]
+async fn a_call_its_permit_withholds_is_never_sent_and_is_no_answer_outside_the_contract() {
+    let (fake, client, told) = adapter(Answer::reply(200, "7"));
+    let client = client.permitted_by(Arc::new(Withholding("\"2026-10\"")));
+
+    assert!(matches!(
+        asked::<u32>(&client).await,
+        Err(Failure::LeftToOperator { service, detail })
+            if service == "plex-adapter" && detail == "download.torrent moved"
+    ));
+    assert!(fake.requests().is_empty());
+    assert_eq!(told.count(), 0);
+}
+
+#[tokio::test]
+async fn a_call_its_permit_does_not_withhold_is_sent() {
+    let (fake, client, _) = adapter(Answer::reply(200, "7"));
+    let client = client.permitted_by(Arc::new(Withholding("something else")));
+
+    assert_eq!(asked::<u32>(&client).await.ok(), Some(7));
+    assert_eq!(fake.requests().len(), 1);
 }

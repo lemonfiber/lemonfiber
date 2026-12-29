@@ -339,3 +339,60 @@ async fn an_adapter_inside_the_guard_it_fronts_is_asked_where_that_guard_publish
         .request()
         .is_some_and(|request| request.url.starts_with("http://127.0.0.1:18998/")));
 }
+
+/// A media server's adapter reached on a machine whose record of the connection holds
+/// `written`, and its transport, which answers every call with nothing.
+async fn answering_for_a_media_server(
+    tag: &str,
+    written: &str,
+) -> (Scratch, Arc<Fake>, lemonfiber_contract::Contracted) {
+    let (stack, mut ctx, _) = keyed(tag, Some("the-key"), &[(ADAPTER, "127.0.0.1", 8080)]);
+    let fake = Fake::always(Answer::reply(200, "null"));
+    ctx = ctx.with_http(fake.clone());
+    ctx.settings.env_file = Some(stack.join(".env"));
+    let _ = std::fs::write(stack.join(crate::config::paths::CONNECTED), written);
+    let placed = crate::plugin::Placed {
+        fronts: Some("the-server".to_owned()),
+        ..speaking(Some(8080))
+    };
+    match reached(&ctx, &stack, &placed).await {
+        Ok(adapter) => (stack, fake, adapter),
+        Err(why) => unreachable!("{why}"),
+    }
+}
+
+#[tokio::test]
+async fn an_act_on_a_server_lemonfiber_does_not_run_never_leaves() {
+    use crate::ports::service::{Failure, Fronted, Library};
+    use lemonfiber_contract::capabilities::media::serve;
+
+    for (tag, written) in [
+        ("connected", r#"{"service":"the-server"}"#),
+        ("unread", "not a record"),
+    ] {
+        let (_stack, fake, adapter) = answering_for_a_media_server(tag, written).await;
+        let server = serve::Adapter(adapter);
+
+        let restarted = server.restart().await;
+        assert!(
+            matches!(restarted, Err(Failure::LeftToOperator { .. })),
+            "{tag}: {restarted:?}"
+        );
+        assert!(fake.requests().is_empty(), "{tag}: nothing is sent");
+
+        assert!(server.rescan().await.is_ok(), "{tag}");
+        assert!(fake.asked_for("/media.serve/v1/rescan"), "{tag}");
+    }
+}
+
+#[tokio::test]
+async fn a_server_lemonfiber_runs_is_asked_everything() {
+    use crate::ports::service::Fronted;
+    use lemonfiber_contract::capabilities::media::serve;
+
+    let (_stack, fake, adapter) =
+        answering_for_a_media_server("own", r#"{"service":"another-server"}"#).await;
+
+    assert!(serve::Adapter(adapter).restart().await.is_ok());
+    assert!(fake.asked_for("/media.serve/v1/restart"));
+}

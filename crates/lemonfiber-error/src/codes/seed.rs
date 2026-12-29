@@ -53,4 +53,14 @@ codes! {
         remedy: "Ask it for something it does.",
         household: fault,
     }
+    /// Raised when lemonfiber leaves something to whoever runs the server.
+    SERVICE_LEFT_TO_OPERATOR = "SEED-6" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "lemonfiber does not run this server, and what was to be done there is not on \
+            the list of what it does on a server it does not run. Nothing was sent to it.",
+        remedy: "Change it in the server itself, if you want it changed.",
+        household: fault,
+    }
 }

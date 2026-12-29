@@ -11,10 +11,13 @@ use std::path::Path;
 use std::sync::Arc;
 
 use lemonfiber_contract::adapter::KEY_FILE;
+use lemonfiber_contract::capabilities::identity::source;
+use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::Contracted;
 
 use super::container::LOOPBACK;
 use super::{key_file, Placed};
+use crate::app::targets::connected;
 use crate::app::Ctx;
 use crate::ports::filesystem::Beneath;
 use crate::wiring::Filler;
@@ -37,6 +40,7 @@ pub(crate) async fn reached(
         &key_file(stack, &placed.service),
     )
     .await
+    .map(|adapter| held_to(ctx, adapter, placed.fronts.as_deref(), &placed.speaks))
 }
 
 /// The service filling a capability, asked over the contracts it speaks, or why it
@@ -60,6 +64,24 @@ pub(crate) async fn filling(ctx: &Ctx, filler: &Filler) -> Result<Contracted, St
         &key,
     )
     .await
+    .map(|adapter| held_to(ctx, adapter, filler.fronts.as_deref(), &filler.contracts))
+}
+
+/// `adapter`, standing in front of `fronts` or of nothing and speaking `speaks`, asked no
+/// more than may be asked of a media server lemonfiber does not run, where the one it
+/// answers for is such a server.
+fn held_to(ctx: &Ctx, adapter: Contracted, fronts: Option<&str>, speaks: &[String]) -> Contracted {
+    let answers_for = fronts.unwrap_or_else(|| adapter.service());
+    let media = [
+        (source::CAPABILITY, source::MAJOR),
+        (serve::CAPABILITY, serve::MAJOR),
+    ]
+    .into_iter()
+    .any(|(capability, major)| lemonfiber_contract::speaks(speaks, capability, major));
+    match connected::permit(ctx, answers_for, media) {
+        Some(permit) => adapter.permitted_by(permit),
+        None => adapter,
+    }
 }
 
 /// `service`, running inside `inside` where it names one, speaking its contracts on

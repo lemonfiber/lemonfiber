@@ -47,6 +47,10 @@ pub(super) fn connection(wiring: &lemonfiber_core::seed::Wiring) -> Lines {
             lines.put(format!("  · {connection}   reached by nothing here"));
             lines.put(format!("      {reason}"));
         }
+        SeedState::LeftToOperator { reason } => {
+            lines.put(format!("  · {connection}   left to you"));
+            lines.put(format!("      {reason}"));
+        }
         SeedState::NotGranted { credential, cure } => {
             lines.put(format!(
                 "  · {connection}   not granted — {credential} does not cross until you grant it"
