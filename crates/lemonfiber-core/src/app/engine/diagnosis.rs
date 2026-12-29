@@ -430,6 +430,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(owned),
         Box::new(deferring::gated(ctx, manifest)),
         Box::new(deferring::declined(ctx, manifest)),
+        Box::new(deferring::locked_out(ctx, manifest)),
         Box::new(deferring::astray(ctx, manifest)),
         Box::new(plex_link),
         Box::new(moves),

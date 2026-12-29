@@ -6,7 +6,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::FixedRandom;
 use lemonfiber_sidecar::TokenHash;
 
-use super::{joining, with_claim, written, Joining, UNREADIED};
+use super::{carrying, joining, with_claim, written, Joining, Secret, UNREADIED};
 use crate::app::Ctx;
 use crate::companion::{served, Material};
 use crate::config::Settings;
@@ -179,6 +179,7 @@ async fn an_offer_on_a_machine_served_encrypted_is_handed_a_link_that_claims_it(
 async fn somebody_already_in_the_house_is_handed_a_link_with_nothing_to_claim() {
     let (ctx, kept) = served_machine("joining-joined", Some((0..16).collect()));
 
+    offered(&ctx);
     let said = joining(&ctx, &ana(), InvitationStanding::Joined).await;
 
     let link = said.join.unwrap_or_default();
@@ -186,7 +187,12 @@ async fn somebody_already_in_the_house_is_handed_a_link_with_nothing_to_claim() 
         link.ends_with(&format!("&expires={IN_TWO_DAYS}&name=Ana%20Lu")),
         "{link}"
     );
-    assert!(on_record(&ctx).is_empty(), "a joined link wrote an offer");
+    assert!(
+        on_record(&ctx)
+            .get("9")
+            .is_some_and(|one| one.claim.is_none()),
+        "a joined link wrote a secret down"
+    );
     let _ = std::fs::remove_dir_all(kept);
 }
 
@@ -236,7 +242,12 @@ async fn a_machine_never_served_encrypted_says_why_it_has_no_link() {
         .holding(companion)
         .build();
 
-    let said = joining(&ctx, &ana(), InvitationStanding::Made).await;
+    let secret = Secret {
+        value: "a-secret".to_owned(),
+        until: IN_TWO_DAYS,
+    };
+
+    let said = carrying(&ctx, &ana(), InvitationStanding::Made, Some(&secret)).await;
 
     let reason = said.unjoinable.unwrap_or_default();
     assert!(said.join.is_none());
