@@ -6,7 +6,9 @@ use lemonfiber_fixtures::handing::Handing;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{spoke, Recording};
 
-use super::{foretold, rehearsed, settled, shut, standing, stands, AGAIN, NOBODY_TO_ASK};
+use super::{
+    foretold, rehearsed, settled, shut, standing, stands, unkept_of, AGAIN, NOBODY_TO_ASK,
+};
 use crate::app::fixtures::{keeping_apart, FakeArchive};
 use crate::app::restore::{run, Consent, Kept, Report};
 use crate::app::staying::removals;
@@ -50,6 +52,9 @@ fn answered(members: &[Member]) -> Answer {
     answer
 }
 
+/// How long each command to the engine takes.
+const COMMAND: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// A stopped machine whose media server is a plugin and answers who is in the household with
 /// each of `told` in turn, taking every write but where `refuses`, and a backup of its data.
 struct Machine {
@@ -73,6 +78,7 @@ impl Machine {
         let (up, down) = (Arc::clone(&stopped), Arc::clone(&stopped));
         let runner = Arc::new(
             Recording::answering(Ok(spoke("")))
+                .taking(COMMAND)
                 .on("up", move || up.store(false, Ordering::Relaxed))
                 .on("stop", move || down.store(true, Ordering::Relaxed)),
         );
@@ -129,6 +135,27 @@ impl Machine {
         came
     }
 
+    /// Each command that started something, in order.
+    fn starts(&self) -> Vec<Vec<String>> {
+        let ran = self.runner.seen().into_iter();
+        ran.filter(|argv| argv.iter().any(|word| word == "up"))
+            .collect()
+    }
+
+    /// Put the backup back, cut off as the media server is first started on the restored data.
+    async fn cut_off(&self) {
+        let on_the_restored = async {
+            while self.starts().len() < 2 {
+                tokio::time::sleep(COMMAND / 100).await;
+            }
+        };
+        tokio::select! {
+            biased;
+            () = on_the_restored => {}
+            done = self.restored() => unreachable!("it was cut off before {done:?}"),
+        }
+    }
+
     /// Whose account `operation` was asked about.
     fn asked(&self, operation: &str) -> Vec<String> {
         media::asked_about(&self.http.requests(), operation)
@@ -177,15 +204,9 @@ async fn whoever_left_since_is_kept_out_before_anybody_can_sign_in() {
     assert_eq!(done.invite_again, ["Dirk"]);
     assert_eq!(done.household_untold, None);
     assert!(!stands(&machine.ctx));
-    let starts: Vec<Vec<String>> = machine
-        .runner
-        .seen()
-        .into_iter()
-        .filter(|argv| argv.iter().any(|word| word == "up"))
-        .collect();
+    let starts = machine.starts();
     assert_eq!(starts.len(), 2, "{starts:?}");
-    let is_closed = |argv: &Vec<String>| argv.iter().any(|word| word.ends_with("closed.yml"));
-    assert!(starts.iter().all(is_closed), "{starts:?}");
+    assert!(starts.iter().all(is_alone), "{starts:?}");
 
     let after = standing(&machine.ctx, &house.now);
     let after = after.map(|one| (one.kept_out.len(), one.invite_again));
@@ -194,6 +215,72 @@ async fn whoever_left_since_is_kept_out_before_anybody_can_sign_in() {
         Some((1, vec![])),
         "Dirk is in, and Cas has no account"
     );
+}
+
+/// Whether `argv` starts something where only this machine reaches it.
+fn is_alone(argv: &Vec<String>) -> bool {
+    argv.iter().any(|word| word.ends_with("closed.yml"))
+}
+
+/// A restore cut off once its data is in place, with nobody kept out of it yet: the next start,
+/// asked for or at a login, keeps them out before it starts anything else.
+#[tokio::test(start_paused = true)]
+async fn a_restore_cut_off_before_anybody_is_kept_out_is_finished_by_the_next_start() {
+    for is_login in [false, true] {
+        let house = Household::new();
+        let told = vec![
+            answered(&house.now),
+            answered(&house.now),
+            answered(&house.then),
+        ];
+        let machine = Machine::answering("restored-cut-off", told, false);
+        assert_eq!(removals::leaving(&machine.ctx, &bea()), None);
+
+        machine.cut_off().await;
+
+        assert!(stands(&machine.ctx), "whom to keep out is still known");
+        assert!(machine.asked("withdraw").is_empty());
+        let before = machine.starts().len();
+        let forms = ["library".to_owned()];
+        let up = crate::stack::compose::Action::Up;
+        let _ = if is_login {
+            engine::booted(&machine.ctx, &forms, &up).await
+        } else {
+            engine::lifecycle(&machine.ctx, &forms, &up).await
+        };
+
+        let after = machine.starts().split_off(before);
+        assert!(after.first().is_some_and(is_alone), "{after:?}");
+        assert_eq!(machine.asked("withdraw"), ["b8e4"]);
+        assert_eq!(machine.asked("suspend"), ["c0c0"]);
+        assert!(!stands(&machine.ctx));
+    }
+}
+
+/// An account that is gone by the time it is switched off is out already, and one the media
+/// server keeps is named with why.
+#[tokio::test(start_paused = true)]
+async fn an_account_that_is_gone_is_out_and_one_that_is_kept_is_named() {
+    let house = Household::new();
+    let without_cas: Vec<Member> = house.then.iter().take(2).cloned().collect();
+    for (left, is_out) in [(without_cas, true), (house.then.clone(), false)] {
+        let told = vec![
+            answered(&house.now),
+            answered(&house.now),
+            answered(&house.then),
+            answered(&left),
+        ];
+        let machine = Machine::answering("restored-gone", told, true);
+        assert_eq!(removals::leaving(&machine.ctx, &bea()), None);
+
+        let done = machine.restored().await.household;
+
+        assert_eq!(done.household_shut.is_none(), is_out, "{done:?}");
+        assert_eq!(stands(&machine.ctx), !is_out);
+        let stuck = unkept_of(&machine.ctx);
+        assert_eq!(stuck.is_none(), is_out);
+        assert!(stuck.is_none_or(|why| why.starts_with("Cas: ")));
+    }
 }
 
 /// Where somebody cannot be kept out the media server stays stopped and says why, nothing is

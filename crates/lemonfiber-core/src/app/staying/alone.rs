@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use lemonfiber_contract::capabilities::{identity::source, proxy::front, stream::guard};
 use lemonfiber_manifest::Manifest;
+use serde::{Deserialize, Serialize};
 
 use super::{
     came_back_reset, came_open, came_shut, came_untold, household, left_bare, left_on, left_open,
@@ -48,10 +49,29 @@ pub(crate) struct Came {
 /// Why the older data may not be let in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Unkept {
-    /// Somebody of it could not be kept out.
+    /// Whoever left could not be kept out of it.
     Somebody(String),
+    /// These accounts of it could not be.
+    Accounts(Vec<Stuck>),
     /// Whoever administers the service with it has lost the password they had.
     Unlocked(String),
+}
+
+/// One who could not be kept out of the older data.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Stuck {
+    /// The service's id for their account.
+    pub(crate) id: String,
+    /// The name it has.
+    pub(crate) name: String,
+    /// Why they could not be.
+    pub(crate) why: String,
+}
+
+/// Each of `stuck` with why, in words.
+pub(crate) fn said_of(stuck: &[Stuck]) -> String {
+    let each = stuck.iter().map(|one| format!("{}: {}", one.name, one.why));
+    each.collect::<Vec<_>>().join("; ")
 }
 
 impl From<String> for Unkept {
@@ -204,13 +224,17 @@ pub(crate) async fn kept_out(
     if !among.unlocked.is_empty() {
         return Err(Unkept::Unlocked(unlocked(&among.unlocked, plugin)));
     }
+    let (mut kept, mut stuck) = (Vec::new(), Vec::new());
     for (member, out) in &among.out {
-        let kept_out = if *out == Out::Removed {
-            server.withdraw(&member.id).await
-        } else {
-            server.suspend(&member.id).await
-        };
-        kept_out.map_err(|why| format!("{}: {why}", member.name))?;
+        match put_out(server, member, out).await {
+            Ok(true) => {}
+            Ok(false) => continue,
+            Err(why) => {
+                stuck.push(why);
+                continue;
+            }
+        }
+        kept.push(((*member).clone(), out.clone()));
         match out {
             Out::Gone => said.push(switched_off(member, plugin, when)),
             Out::Open => said.push(came_open(member, plugin, when)),
@@ -221,6 +245,9 @@ pub(crate) async fn kept_out(
             Out::Removed => {}
         }
     }
+    if !stuck.is_empty() {
+        return Err(Unkept::Accounts(stuck));
+    }
     let now = staying.now.iter().flatten().filter(|_| among.is_told);
     Ok(Kept {
         said,
@@ -228,11 +255,34 @@ pub(crate) async fn kept_out(
             .filter(|now| !all.iter().any(|one| one.id == now.id))
             .cloned()
             .collect(),
-        out: among
-            .out
-            .into_iter()
-            .map(|(member, out)| (member.clone(), out))
-            .collect(),
+        out: kept,
+    })
+}
+
+/// Take `member` out of `server` or switch them off there, as `out` says: whether they had an
+/// account there still, one that is gone being out already.
+///
+/// # Errors
+///
+/// That they could not be, and why.
+async fn put_out(server: &dyn source::Fills, member: &Member, out: &Out) -> Result<bool, Stuck> {
+    let kept_out = if *out == Out::Removed {
+        server.withdraw(&member.id).await
+    } else {
+        server.suspend(&member.id).await
+    };
+    let Err(why) = kept_out else {
+        return Ok(true);
+    };
+    let left = server.household().await.unwrap_or_default();
+    let is_told = left.iter().any(|one| one.access.administrator);
+    if is_told && left.iter().all(|one| one.id != member.id) {
+        return Ok(false);
+    }
+    Err(Stuck {
+        id: member.id.clone(),
+        name: member.name.clone(),
+        why: why.to_string(),
     })
 }
 

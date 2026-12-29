@@ -37,7 +37,11 @@ impl RestoredCheck {
     /// What looking came to.
     fn verdict(&self) -> Verdict {
         if household::stands(&self.ctx) {
-            return Verdict::Fail(Problem::declared(SERVICE_SHUT, STILL_IN));
+            let problem = Problem::declared(SERVICE_SHUT, STILL_IN);
+            return Verdict::Fail(match household::unkept_of(&self.ctx) {
+                Some(why) => problem.with_detail(why),
+                None => problem,
+            });
         }
         if let Some(why) = owing::unread(&self.ctx) {
             return Verdict::Unverified {

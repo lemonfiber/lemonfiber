@@ -29,7 +29,7 @@ pub(super) fn waiting(held: &[Waiting]) -> Lines {
     if held
         .iter()
         .flat_map(|one| &one.wants)
-        .any(|want| *want == Wanted::Household)
+        .any(Wanted::is_household)
     {
         lines.put("lemonfiber up keeps whoever left the household out first, then starts it.");
     }

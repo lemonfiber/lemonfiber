@@ -61,7 +61,9 @@ fn owing(installed: &[Installed], topology: &Topology) -> Vec<Waiting> {
 /// hold it.
 fn shut(shut: &[String], installed: &[Installed], topology: &Topology) -> Vec<Waiting> {
     crate::settings::waiting::through(
-        shut.iter().map(|one| Waiting::kept_shut(one)).collect(),
+        shut.iter()
+            .map(|one| Waiting::kept_shut(one, None))
+            .collect(),
         topology,
         installed,
     )

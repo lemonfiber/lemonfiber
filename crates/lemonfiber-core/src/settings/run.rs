@@ -156,7 +156,11 @@ fn held_back_once(
         &setting,
     );
     let shut = crate::app::restore::household::shut(ctx, manifest, installed);
-    let shut = shut.iter().map(|one| crate::model::Waiting::kept_shut(one));
+    let why = (!shut.is_empty()).then(|| crate::app::restore::household::unkept_of(ctx));
+    let why = why.flatten();
+    let shut = shut
+        .iter()
+        .map(|one| crate::model::Waiting::kept_shut(one, why.as_deref()));
     let valued = super::held_back(
         manifest,
         installed,

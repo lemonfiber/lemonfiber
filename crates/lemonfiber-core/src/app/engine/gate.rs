@@ -83,7 +83,7 @@ impl<'a> Hold<'a> {
     /// saying what each service held back waits for.
     fn refusal(self, service: &str, wanting: impl FnOnce() -> Vec<Waiting>) -> Box<Problem> {
         match self {
-            Self::Shut => shut(service),
+            Self::Shut => shut(service, wanting),
             Self::Owed => owed(service),
             Self::Waiting => waiting(service, wanting),
             Self::Unfenced(why) => super::fenced::refused(service, *why),
@@ -184,9 +184,11 @@ pub(crate) fn holds(refused: &Problem) -> bool {
 }
 
 /// The refusal of an action naming `service`, held back until whoever left the household is
-/// kept out of the accounts a restore brought back.
-fn shut(service: &str) -> Box<Problem> {
-    Box::new(Problem::new(
+/// kept out of the accounts a restore brought back, naming who could not be as `wanting` says.
+fn shut(service: &str, wanting: impl FnOnce() -> Vec<Waiting>) -> Box<Problem> {
+    let held = wanting();
+    let said = held.iter().find(|one| one.service == service);
+    let problem = Problem::new(
         SERVICE_SHUT,
         format!(
             "{service} stays stopped until whoever left the household is kept out of the restored \
@@ -198,7 +200,11 @@ fn shut(service: &str) -> Box<Problem> {
             "Run lemonfiber up, which first tries again to keep them out, or restore another \
              backup",
         ),
-    ))
+    );
+    Box::new(match said {
+        Some(one) => problem.with_detail(one.said()),
+        None => problem,
+    })
 }
 
 /// The refusal of an action naming `service`, held back until every proof owed it holds.

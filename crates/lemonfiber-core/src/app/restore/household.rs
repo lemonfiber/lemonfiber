@@ -14,7 +14,7 @@ use lemonfiber_manifest::Manifest;
 use serde::{Deserialize, Serialize};
 
 use crate::app::plugins::proving;
-use crate::app::staying::alone::{self, Came, Kept, Unkept};
+use crate::app::staying::alone::{self, said_of, Came, Kept, Stuck, Unkept};
 use crate::app::staying::{elsewhere, held_elsewhere, holds_accounts, removals, Out, Staying};
 use crate::app::{engine, project, quiesced, record, Ctx};
 use crate::backup::Scope;
@@ -87,6 +87,9 @@ pub(super) struct Owed {
     /// What could not be told of who left.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     untold: Option<String>,
+    /// Each who could not be kept out when that was last tried.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    stuck: Vec<Stuck>,
 }
 
 /// Who is to be kept out of what `copy` brings back, from the media server as it is now: nothing
@@ -140,6 +143,7 @@ pub(super) async fn asked(
                 .collect(),
             staying,
             untold,
+            stuck: Vec::new(),
         },
         stood,
     }))
@@ -363,8 +367,29 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
             came
         }
         Err(Unkept::Somebody(why)) => unkept(why),
+        Err(Unkept::Accounts(stuck)) => {
+            let why = said_of(&stuck);
+            remembered(ctx, Owed { stuck, ..owed });
+            unkept(why)
+        }
         Err(Unkept::Unlocked(why)) => stays_shut(format!("{why}. {}", unlocking(ctx, would))),
     })
+}
+
+/// Write `owed` down in place of what is there, so each surface says who could not be kept out:
+/// one that cannot be written keeps them owed as before.
+fn remembered(ctx: &Ctx, owed: Owed) {
+    let at = ctx
+        .archives
+        .as_ref()
+        .map(|kept| kept.paths.household_owed());
+    let _ = record::keep(at.as_deref(), &Some(owed));
+}
+
+/// Who could not be kept out when that was last tried, and why, where somebody could not.
+pub(crate) fn unkept_of(ctx: &Ctx) -> Option<String> {
+    let owed = loaded(ctx).ok().flatten()?;
+    (!owed.stuck.is_empty()).then(|| said_of(&owed.stuck))
 }
 
 /// Let go of whom the last restore had to keep out.
@@ -487,7 +512,8 @@ pub(super) fn foretold(
         (
             ToldBy::Untold,
             Some(format!(
-                "{NOBODY_TO_ASK}, and it began to note whom it removed after the backup was made"
+                "{NOBODY_TO_ASK}, and this computer doesn't know who was removed after this \
+                 backup was made"
             )),
         )
     };
