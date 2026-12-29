@@ -13,6 +13,7 @@ fn service(id: &str, state: State) -> Service {
         state,
         criticality: Criticality::Core,
         exit: None,
+        own: None,
         depends_on: Vec::new(),
     }
 }

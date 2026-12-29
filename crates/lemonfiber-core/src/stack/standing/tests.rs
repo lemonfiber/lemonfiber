@@ -24,6 +24,7 @@ fn healthy(id: &str) -> Service {
         criticality: Criticality::Core,
         depends_on: Vec::new(),
         exit: None,
+        own: None,
     }
 }
 

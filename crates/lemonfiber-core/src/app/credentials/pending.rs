@@ -119,9 +119,10 @@ async fn settle(ctx: &Ctx, server: &MediaServer) {
 /// Whether the server signs its administrator in with `password`: yes, no, or nothing
 /// where it would not say.
 async fn taken(ctx: &Ctx, server: &MediaServer, password: &str) -> Option<bool> {
+    let administrator = server.administrator()?;
     let source = Box::pin(server.identifying(ctx)).await?;
     source
-        .whoever(server.administrator(), password, crate::PRODUCT)
+        .whoever(administrator, password, crate::PRODUCT)
         .await
         .ok()
         .map(|signed| signed.is_some())

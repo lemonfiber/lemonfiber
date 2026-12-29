@@ -165,6 +165,8 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         code: takes(TAKES_CODE).then(|| Handed("123456".to_owned())),
         password: takes(TAKES_PASSWORD).then(|| Handed("a password".to_owned())),
         address: takes(TAKES_ADDRESS).then(|| "http://192.168.1.20:8096".to_owned()),
+        names: Vec::new(),
+        forget: false,
         household_address: None,
         certificate: None,
         server_password: takes(TAKES_SERVER_PASSWORD).then(|| Handed("a password".to_owned())),

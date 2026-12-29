@@ -1,0 +1,87 @@
+//! The accounts lemonfiber makes for people on a media server it does not run.
+//!
+//! An account there that lemonfiber did not write down as one it made is somebody's who was
+//! there before it, whatever its name: it is never changed, limited, reset, switched off or
+//! removed.
+
+use lemonfiber_contract::capabilities::identity::source;
+use lemonfiber_contract::client::Call;
+use serde::Deserialize;
+
+use super::{posted, Account, Connected, Ledger};
+use crate::ports::service::Member;
+
+/// Said of an account lemonfiber did not write down as one it made.
+pub(super) const THERE_BEFORE: &str =
+    "this person had an account on that media server before lemonfiber, so it was left as it is";
+
+/// Which account an act is on, as every act on one names it.
+#[derive(Deserialize)]
+struct On {
+    id: String,
+}
+
+impl Ledger {
+    /// Whether an act on a person's account may be asked: one that makes an account, and one
+    /// on an account lemonfiber made.
+    pub(super) fn asking_of_a_person(&self, call: Call<'_>) -> Result<(), String> {
+        match call.operation {
+            "invite" => {
+                let asked: source::invite::Asked = posted(call.asked)?;
+                self.change(&|connected| {
+                    if !connected.inviting.contains(&asked.name) {
+                        connected.inviting.push(asked.name.clone());
+                    }
+                })
+            }
+            "claim" => {
+                let asked: source::claim::Asked = posted(call.asked)?;
+                self.one_of_ours(&|one| one.name == asked.name)
+            }
+            _ => {
+                let on: On = posted(call.asked)?;
+                self.one_of_ours(&|one| one.id == on.id)
+            }
+        }
+    }
+
+    /// Write down what the answer of an act on a person's account says was made or removed.
+    pub(super) fn answering_of_a_person(&self, call: Call<'_>, answer: &str) -> Result<(), String> {
+        match call.operation {
+            "invite" => {
+                let asked: source::invite::Asked = posted(call.asked)?;
+                let made: Member = posted(answer)?;
+                self.change(&|connected| {
+                    connected.inviting.retain(|name| *name != asked.name);
+                    forgotten(connected, &made.id);
+                    connected.people.push(Account {
+                        name: made.name.clone(),
+                        id: made.id.clone(),
+                    });
+                })
+            }
+            "withdraw" => {
+                let on: On = posted(call.asked)?;
+                self.change(&|connected| forgotten(connected, &on.id))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether `which` is an account lemonfiber made for somebody there.
+    fn one_of_ours(&self, which: &dyn Fn(&Account) -> bool) -> Result<(), String> {
+        if self.made()?.people.iter().any(which) {
+            Ok(())
+        } else {
+            Err(THERE_BEFORE.to_owned())
+        }
+    }
+}
+
+/// Take the account `id` out of those lemonfiber made.
+fn forgotten(connected: &mut Connected, id: &str) {
+    connected.people.retain(|one| one.id != id);
+}
+
+#[cfg(test)]
+mod tests;

@@ -16,6 +16,7 @@ fn depending(id: &str, on: &[&str]) -> Service {
         criticality: Criticality::Core,
         depends_on: on.iter().map(|id| (*id).to_owned()).collect(),
         exit: None,
+        own: None,
     }
 }
 

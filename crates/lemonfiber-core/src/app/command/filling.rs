@@ -24,10 +24,25 @@ pub enum Owning {
     Read,
     /// Prove one, and connect it once the operator agreed.
     Connect(Connecting),
+    /// Prove the connected one at another address, and reach it there once the operator agreed.
+    Move(Connecting),
     /// Ask whether its owner approved the code, or sign in once in its place.
     LetIn(Option<SigningIn>),
-    /// Leave one that has not let lemonfiber in yet.
-    Disconnect,
+    /// Take back out what lemonfiber made there and leave it, once the operator agreed; one
+    /// that has not let lemonfiber in yet is left at once.
+    Disconnect(Leaving),
+}
+
+/// How the connected server is left.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Leaving {
+    /// The people whose accounts go with the connection; everybody else keeps theirs.
+    pub remove: Vec<String>,
+    /// Whether a server that does not answer is left with everything lemonfiber made there.
+    pub forget: bool,
+    /// The offer being answered, as the reading that named it did; without one, what would
+    /// be taken out is said and nothing is changed.
+    pub agreement: Option<String>,
 }
 
 /// The server to connect.

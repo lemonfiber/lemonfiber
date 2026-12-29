@@ -521,6 +521,7 @@ fn a_service_is_named_with_what_it_is_doing() {
         criticality: lemonfiber_core::docker::Criticality::Core,
         depends_on: Vec::new(),
         exit: None,
+        own: None,
     };
     let lines = said(&services(&Panel::Ready(vec![running]), &[], WIDE));
     assert!(lines

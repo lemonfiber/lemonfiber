@@ -18,7 +18,7 @@ use crate::error::Code;
 pub use run::guessing_said;
 
 /// Every refusal of connecting such a server, and of an act left to whoever runs it.
-pub const REFUSALS: [Code; 20] = [
+pub const REFUSALS: [Code; 22] = [
     seed::SERVICE_LEFT_TO_OPERATOR,
     connect::NOT_AN_ADDRESS,
     connect::THIS_COMPUTER_ALONE,
@@ -39,4 +39,6 @@ pub const REFUSALS: [Code; 20] = [
     connect::NO_RANDOMNESS,
     connect::OFFER_MOVED,
     connect::NOT_SET_UP,
+    connect::NOT_ANSWERING_TO_LEAVE,
+    connect::NOT_MADE_FOR,
 ];

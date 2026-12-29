@@ -1,4 +1,4 @@
-use lemonfiber_core::app::{Command, Connecting, Linking, Owning, SigningIn};
+use lemonfiber_core::app::{Command, Connecting, Leaving, Linking, Owning, SigningIn};
 
 use super::{media_server, wired, MediaServerCommand, Wired};
 
@@ -54,8 +54,16 @@ fn a_password_is_asked_for_only_where_somebody_signs_in() {
     });
     assert_eq!(unasked, owning(Owning::LetIn(None)));
     assert_eq!(
-        asked(Some(MediaServerCommand::Disconnect)),
-        owning(Owning::Disconnect)
+        asked(Some(MediaServerCommand::Disconnect {
+            remove: vec!["ana".to_owned()],
+            forget: true,
+            offer: Some("00".to_owned())
+        })),
+        owning(Owning::Disconnect(Leaving {
+            remove: vec!["ana".to_owned()],
+            forget: true,
+            agreement: Some("00".to_owned())
+        }))
     );
 }
 
@@ -69,5 +77,23 @@ fn either_word_reaches_the_one_it_names() {
     assert_eq!(
         wired(Wired::MediaServer { action: None }, &typed),
         owning(Owning::Read)
+    );
+}
+
+#[test]
+fn another_address_is_asked_for_as_a_connection_is() {
+    assert_eq!(
+        asked(Some(MediaServerCommand::Address {
+            address: "http://192.168.1.21:8096".to_owned(),
+            household: None,
+            certificate: Some("0011".to_owned()),
+            offer: None,
+        })),
+        owning(Owning::Move(Connecting {
+            address: "http://192.168.1.21:8096".to_owned(),
+            household: None,
+            certificate: Some("0011".to_owned()),
+            agreement: None,
+        }))
     );
 }

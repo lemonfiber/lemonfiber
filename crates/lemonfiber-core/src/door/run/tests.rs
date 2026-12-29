@@ -317,6 +317,7 @@ fn up(id: &str, state: crate::docker::State) -> crate::docker::Service {
         criticality: lemonfiber_manifest::Criticality::Important,
         depends_on: Vec::new(),
         exit: None,
+        own: None,
     }
 }
 

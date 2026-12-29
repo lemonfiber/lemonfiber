@@ -133,6 +133,7 @@ pub const OFFERED: &[&str] = &[
     "search",
     "wiring-fill",
     "media-server-connect",
+    "media-server-address",
     "media-server-let-in",
     "media-server-disconnect",
     "plugin-install",

@@ -1,5 +1,6 @@
 use lemonfiber_core::model::{
-    ConnectedServer, ConnectionMaking, ConnectionReport, ConnectionStanding,
+    ConnectedServer, ConnectionLeaving, ConnectionLeft, ConnectionMaking, ConnectionPerson,
+    ConnectionReport, ConnectionStanding,
 };
 use lemonfiber_core::ports::service::Guessing;
 
@@ -30,12 +31,13 @@ fn report(standing: ConnectionStanding) -> ConnectionReport {
         guessing: None,
         code: None,
         agreement: None,
+        leaving: None,
         unwired: 0,
     }
 }
 
 fn said(report: &ConnectionReport) -> String {
-    connection(report).to_string()
+    connection(report).text()
 }
 
 #[test]
@@ -109,4 +111,81 @@ fn none_connected_says_how_one_is() {
     });
 
     assert!(said.contains("media-server connect <address>"), "{said}");
+}
+
+#[test]
+fn another_address_is_offered_before_it_is_used() {
+    let said = said(&ConnectionReport {
+        agreement: Some("00ff".to_owned()),
+        ..report(ConnectionStanding::Moving)
+    });
+
+    assert!(said.contains("answers at that address too"), "{said}");
+    assert!(said.contains("--offer 00ff"), "{said}");
+}
+
+fn leaving() -> ConnectionLeaving {
+    let person = |name: &str, stays| ConnectionPerson {
+        name: name.to_owned(),
+        stays,
+    };
+    ConnectionLeaving {
+        account: "lemonfiber-a1b2c3".to_owned(),
+        keys: vec!["gate-a1b2c3".to_owned()],
+        people: vec![person("ana", true), person("bo", false)],
+        forgets: false,
+        left: Vec::new(),
+    }
+}
+
+#[test]
+fn leaving_lists_what_goes_and_who_stays_before_it_is_agreed_to() {
+    let said = said(&ConnectionReport {
+        agreement: Some("00ff".to_owned()),
+        leaving: Some(leaving()),
+        ..report(ConnectionStanding::Leaving)
+    });
+
+    for part in [
+        "is still connected",
+        "the key gate-a1b2c3",
+        "the account of bo",
+        "its own account, lemonfiber-a1b2c3",
+        "keep their account there: ana",
+        "own log keeps its lines",
+        "--offer 00ff",
+    ] {
+        assert!(said.contains(part), "{part}: {said}");
+    }
+}
+
+#[test]
+fn what_is_there_still_is_named_with_why() {
+    let left = ConnectionLeaving {
+        forgets: true,
+        left: vec![ConnectionLeft {
+            what: "gate-a1b2c3".to_owned(),
+            why: "the server did not answer".to_owned(),
+        }],
+        ..leaving()
+    };
+    let gone = said(&ConnectionReport {
+        server: None,
+        leaving: Some(left.clone()),
+        ..report(ConnectionStanding::None)
+    });
+    assert!(gone.contains("no longer connected"), "{gone}");
+    assert!(
+        gone.contains("Still there: gate-a1b2c3. the server did not answer"),
+        "{gone}"
+    );
+
+    let offered = said(&ConnectionReport {
+        leaving: Some(ConnectionLeaving {
+            left: Vec::new(),
+            ..left
+        }),
+        ..report(ConnectionStanding::Leaving)
+    });
+    assert!(offered.contains("all of this stays there"), "{offered}");
 }

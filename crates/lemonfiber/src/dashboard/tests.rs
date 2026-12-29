@@ -309,6 +309,7 @@ fn a_wordy_snapshot() -> Snapshot {
         criticality: lemonfiber_core::docker::Criticality::Core,
         depends_on: Vec::new(),
         exit: None,
+        own: None,
     }]);
     snapshot.alerts = vec![lemonfiber_core::alert::Alert {
         id: None,

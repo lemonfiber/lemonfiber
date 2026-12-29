@@ -19,12 +19,12 @@ pub use takers::{
     TAKES_ARCHIVE, TAKES_BACKENDS, TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE,
     TAKES_CONSENT, TAKES_CREDENTIAL, TAKES_DECLINED, TAKES_DEVICE, TAKES_DISRUPTION,
     TAKES_DOWNLOAD, TAKES_FILTER, TAKES_FORMS, TAKES_HIDDEN, TAKES_INTERRUPTING, TAKES_ITEM,
-    TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_MEDIA_TYPE, TAKES_NAME,
-    TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY,
-    TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN,
-    TAKES_SECRET, TAKES_SELECTING, TAKES_SERVER_PASSWORD, TAKES_SERVICE, TAKES_SERVICES,
-    TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE,
-    TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LEAVING, TAKES_LINE,
+    TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD,
+    TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
+    TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SELECTING, TAKES_SERVER_PASSWORD, TAKES_SERVICE,
+    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM,
+    TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -270,6 +270,12 @@ pub struct Arguments {
     #[schemars(with = "Option<String>", extend("default" = null))]
     #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub password: Option<Handed>,
+    /// The people whose accounts at a media server the operator runs go with the connection
+    /// to it; everybody else keeps theirs.
+    pub names: Vec<String>,
+    /// Whether a media server the operator runs that does not answer is left with everything
+    /// lemonfiber made there.
+    pub forget: bool,
     /// The address of a media server the operator runs themselves.
     pub address: Option<String>,
     /// The address the household opens that server at, where it is another.

@@ -209,6 +209,8 @@ pub const TAKES_CONSENT: &[&str] = &[
     "uninstall",
     "wiring-fill",
     "media-server-connect",
+    "media-server-address",
+    "media-server-disconnect",
     "plugin-install",
     "plugin-update",
     "plugin-remove",
@@ -414,9 +416,13 @@ pub const TAKES_NAME: &[&str] = &[
 /// either without the other before this is reached.
 pub const TAKES_POLICY: &[&str] = &["household-allow"];
 
-/// The action whose command carries where a media server the operator runs is, and which
+/// The actions whose command carries where a media server the operator runs is, and which
 /// certificate of it they agreed to.
-pub const TAKES_ADDRESS: &[&str] = &["media-server-connect"];
+pub const TAKES_ADDRESS: &[&str] = &["media-server-connect", "media-server-address"];
+
+/// The action whose command carries what goes with the connection to a media server the
+/// operator runs.
+pub const TAKES_LEAVING: &[&str] = &["media-server-disconnect"];
 
 /// The action whose command signs in once at a media server the operator runs.
 pub const TAKES_SERVER_PASSWORD: &[&str] = &["media-server-let-in"];

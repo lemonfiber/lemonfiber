@@ -786,6 +786,19 @@ pub(super) fn a_connection() -> lemonfiber_core::model::ConnectionReport {
         guessing: Some(lemonfiber_core::ports::service::Guessing::LocksNone),
         code: Some("482913".to_owned()),
         agreement: Some("a1b2c3-0123456789abcdef0123456789abcdef".to_owned()),
+        leaving: Some(lemonfiber_core::model::ConnectionLeaving {
+            account: "lemonfiber-a1b2c3".to_owned(),
+            keys: vec!["lemonfiber-request-gate-a1b2c3".to_owned()],
+            people: vec![lemonfiber_core::model::ConnectionPerson {
+                name: "ana".to_owned(),
+                stays: true,
+            }],
+            forgets: false,
+            left: vec![lemonfiber_core::model::ConnectionLeft {
+                what: "lemonfiber-request-gate-a1b2c3".to_owned(),
+                why: "the server did not answer".to_owned(),
+            }],
+        }),
         unwired: 1,
     }
 }

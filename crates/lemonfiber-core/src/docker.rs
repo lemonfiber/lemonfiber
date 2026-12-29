@@ -127,6 +127,20 @@ pub struct Service {
     pub depends_on: Vec<String>,
     /// How it exited, where it has exited.
     pub exit: Option<i32>,
+    /// The server the operator runs themselves that it stands for, where it does: its own
+    /// state is then that of the line lemonfiber runs in that server's place.
+    pub own: Option<OwnServer>,
+}
+
+/// A media server the operator runs themselves.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct OwnServer {
+    /// The name its owner gave it.
+    pub name: String,
+    /// The address the household opens it at.
+    pub address: String,
+    /// Whether it answers.
+    pub answers: bool,
 }
 
 /// What a whole set of services amounts to.
@@ -309,6 +323,7 @@ fn surveyed(
                 .into_iter()
                 .collect(),
             exit: found.get(service.id.as_str()).and_then(|c| c.exit),
+            own: None,
         })
         .collect();
     services.extend(
@@ -327,6 +342,7 @@ fn surveyed(
                 criticality: one.criticality,
                 depends_on: Vec::new(),
                 exit: found.get(one.id.as_str()).and_then(|c| c.exit),
+                own: None,
             }),
     );
 

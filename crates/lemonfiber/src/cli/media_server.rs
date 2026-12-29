@@ -24,6 +24,25 @@ pub enum MediaServerCommand {
         #[arg(long, value_name = "NAME")]
         offer: Option<String>,
     },
+    /// Reach the connected server at another address.
+    ///
+    /// Named on its own it reads the server there, changes nothing, and prints a name for
+    /// that offer; answering with that name is the yes. Only the server that is connected
+    /// can be moved to.
+    Address {
+        /// Its address, as other devices at home open it, such as `http://192.168.1.20:8096`.
+        address: String,
+        /// The address the household opens, where that is another.
+        #[arg(long, value_name = "ADDRESS")]
+        household: Option<String>,
+        /// The SHA-256 of its certificate, where no public authority vouches for it and you
+        /// compared it with the one your server shows.
+        #[arg(long, value_name = "SHA256")]
+        certificate: Option<String>,
+        /// The offer being answered, as the run that made it printed it.
+        #[arg(long, value_name = "NAME")]
+        offer: Option<String>,
+    },
     /// Go on once you approved the code at your server, or sign in there once.
     ///
     /// With `--name` your password is asked for, used for that one sign-in and kept
@@ -33,6 +52,20 @@ pub enum MediaServerCommand {
         #[arg(long)]
         name: Option<String>,
     },
-    /// Leave a server that has not let lemonfiber in, and go back to the one it runs.
-    Disconnect,
+    /// Leave the connected server, and go back to the one lemonfiber runs.
+    ///
+    /// Named on its own it lists what lemonfiber made there and whose accounts would stay,
+    /// changes nothing, and prints a name for that offer; answering with that name is the
+    /// yes. Everybody keeps their account there unless you name them.
+    Disconnect {
+        /// Remove this person's account there too. May be given more than once.
+        #[arg(long, value_name = "NAME")]
+        remove: Vec<String>,
+        /// Leave a server that does not answer, with everything lemonfiber made there.
+        #[arg(long)]
+        forget: bool,
+        /// The offer being answered, as the run that made it printed it.
+        #[arg(long, value_name = "NAME")]
+        offer: Option<String>,
+    },
 }

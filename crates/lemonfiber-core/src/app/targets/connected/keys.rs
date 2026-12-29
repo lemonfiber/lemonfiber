@@ -10,9 +10,7 @@ use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::client::Call;
 use serde::{Deserialize, Serialize};
 
-use super::{recorded, Connected, UNREAD};
-use crate::app::{record, Ctx};
-use crate::config::paths;
+use super::{posted, Ledger, MISREAD};
 use crate::ports::digest::sha256;
 use crate::ports::service::Dated;
 
@@ -23,12 +21,6 @@ const NOT_OURS: &str = "lemonfiber did not make this key, so it is left as it is
 const NOT_ALL_OURS: &str = "keys lemonfiber did not make are filed under a name of its own there, \
                             so it cannot say when its own were used";
 
-/// Said where the connection ended while a key was being asked about.
-const ENDED: &str = "lemonfiber is no longer connected to this media server";
-
-/// Said where what crossed is not what the act posts or answers.
-const MISREAD: &str = "what was asked about a key could not be read, so nothing was done with it";
-
 /// One key lemonfiber made there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Made {
@@ -38,23 +30,9 @@ pub(crate) struct Made {
     pub(crate) sha256: String,
 }
 
-/// The keys lemonfiber made on the server it is connected to.
-pub(super) struct Keys {
-    ctx: Ctx,
-    mark: String,
-}
-
-impl Keys {
-    /// The keys whose names end in `mark`, as the record beside `ctx` holds them.
-    pub(super) fn of(ctx: &Ctx, mark: String) -> Self {
-        Self {
-            ctx: ctx.clone(),
-            mark,
-        }
-    }
-
+impl Ledger {
     /// What an act on a key posts, asked by the name lemonfiber files it under.
-    pub(super) fn asking(&self, call: Call<'_>) -> Result<Option<String>, String> {
+    pub(super) fn asking_of_a_key(&self, call: Call<'_>) -> Result<Option<String>, String> {
         if call.operation == "revoke" {
             let asked: serve::revoke::Asked = posted(call.asked)?;
             let made = self.made()?;
@@ -79,7 +57,11 @@ impl Keys {
     }
 
     /// What the answer of an act on a key says, of the keys lemonfiber made alone.
-    pub(super) fn answering(&self, call: Call<'_>, answer: &str) -> Result<Option<String>, String> {
+    pub(super) fn answering_of_a_key(
+        &self,
+        call: Call<'_>,
+        answer: &str,
+    ) -> Result<Option<String>, String> {
         match call.operation {
             "mint" => {
                 let app = self.marked(call.asked)?;
@@ -126,29 +108,6 @@ impl Keys {
         let asked: serve::mint::Asked = posted(asked)?;
         Ok(format!("{}-{}", asked.app, self.mark))
     }
-
-    /// The record as it stands.
-    fn made(&self) -> Result<Connected, String> {
-        recorded(&self.ctx)
-            .map_err(|_| UNREAD.to_owned())?
-            .ok_or_else(|| ENDED.to_owned())
-    }
-
-    /// Change the record as `change` does.
-    fn change(&self, change: &dyn Fn(&mut Connected)) -> Result<(), String> {
-        self.made()?;
-        record::changed::<Option<Connected>>(&self.ctx, paths::CONNECTED, &mut |kept| {
-            if let Some(connected) = kept {
-                change(connected);
-            }
-        })
-        .map_err(|problem| problem.summary)
-    }
-}
-
-/// `text` read as what an act posts or answers.
-fn posted<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
-    serde_json::from_str(text).map_err(|_| MISREAD.to_owned())
 }
 
 #[cfg(test)]

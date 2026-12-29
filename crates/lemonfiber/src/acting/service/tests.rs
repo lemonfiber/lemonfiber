@@ -25,6 +25,7 @@ fn a_service(id: &str, name: &str, state: State) -> Service {
         criticality: Criticality::Core,
         depends_on: Vec::new(),
         exit: None,
+        own: None,
     }
 }
 

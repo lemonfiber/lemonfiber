@@ -16,13 +16,15 @@
 //! its own beside the offer.
 
 use lemonfiber_core::app::plugins::{Asked, Consent, Inputs};
-use lemonfiber_core::app::{Asking, Command, Connecting, Filling, Linking, Owning, SigningIn};
+use lemonfiber_core::app::{
+    Asking, Command, Connecting, Filling, Leaving, Linking, Owning, SigningIn,
+};
 use lemonfiber_core::plugin::Source;
 
 use super::{filled, Arguments, Handed, Refused};
 
 /// Every act on what extends the stack.
-const ABOUT: [&str; 12] = [
+const ABOUT: [&str; 13] = [
     "plugin-install",
     "plugin-update",
     "plugin-remove",
@@ -33,6 +35,7 @@ const ABOUT: [&str; 12] = [
     "internal-certificate-replace",
     "wiring-fill",
     "media-server-connect",
+    "media-server-address",
     "media-server-let-in",
     "media-server-disconnect",
 ];
@@ -49,19 +52,30 @@ fn owning(action: &str, given: Arguments) -> Result<Command, Refused> {
         argument: argument.to_owned(),
     };
     let asked = match action {
-        "media-server-connect" => Owning::Connect(Connecting {
-            address: filled(given.address).ok_or_else(|| needs("address"))?,
-            household: filled(given.household_address),
-            certificate: filled(given.certificate),
-            agreement: filled(given.offer),
-        }),
+        "media-server-connect" | "media-server-address" => {
+            let connecting = Connecting {
+                address: filled(given.address).ok_or_else(|| needs("address"))?,
+                household: filled(given.household_address),
+                certificate: filled(given.certificate),
+                agreement: filled(given.offer),
+            };
+            if action == "media-server-connect" {
+                Owning::Connect(connecting)
+            } else {
+                Owning::Move(connecting)
+            }
+        }
         "media-server-let-in" => Owning::LetIn(match (filled(given.name), given.server_password) {
             (None, None) => None,
             (Some(name), Some(Handed(password))) => Some(SigningIn { name, password }),
             (Some(_), None) => return Err(needs("server_password")),
             (None, Some(_)) => return Err(needs("name")),
         }),
-        _ => Owning::Disconnect,
+        _ => Owning::Disconnect(Leaving {
+            remove: given.names,
+            forget: given.forget,
+            agreement: filled(given.offer),
+        }),
     };
     Ok(Command::Wiring(Linking::Own(asked)))
 }
