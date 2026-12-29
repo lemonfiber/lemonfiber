@@ -452,13 +452,15 @@ async fn a_refused_administrators_password_is_asked_about_again_only_where_someb
     }
     assert_eq!(manifests.len(), 1, "the embedded stack parses");
 
+    for server in manifests
+        .iter()
+        .filter_map(|manifest| crate::app::targets::hosted(&ctx, manifest))
+    {
+        let waiting = crate::app::credentials::pending::pending(&server.setting);
+        crate::test_support::recorded_as(&env, &waiting, "waiting");
+        crate::app::targets::refused_now(&ctx, &waiting);
+    }
     for manifest in &manifests {
-        let servers = crate::app::targets::hosted(&ctx, manifest);
-        for server in &servers {
-            let waiting = crate::app::credentials::pending::pending(&server.setting);
-            crate::test_support::recorded_as(&env, &waiting, "waiting");
-            crate::app::targets::refused_now(&ctx, &waiting);
-        }
         let found = super::administrator(&ctx, manifest).run().await;
         assert!(
             matches!(found.as_slice(), [one]
