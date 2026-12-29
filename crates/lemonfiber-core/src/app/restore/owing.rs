@@ -281,7 +281,7 @@ fn left_by(
 
 /// Whether `text` holds `name` as words of its own.
 fn is_named(text: &str, name: &str) -> bool {
-    let ends = |found: Option<char>| !found.is_some_and(char::is_alphanumeric);
+    let ends = |found: Option<char>| found.is_none_or(|one| !one.is_alphanumeric());
     !name.is_empty()
         && text.match_indices(name).any(|(at, _)| {
             let (before, after) = (text.get(..at), text.get(at + name.len()..));
