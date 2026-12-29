@@ -152,18 +152,6 @@
         }
       },
       {
-        "category": "storage",
-        "check": "storage.services-space",
-        "origin": {
-          "origin": "bundled"
-        },
-        "title": "Free space for the services' own files",
-        "verdict": {
-          "note": "3.0 TiB free at /srv/lemonfiber/stack/config",
-          "outcome": "pass"
-        }
-      },
-      {
         "category": "vpn",
         "check": "vpn",
         "origin": {
@@ -451,6 +439,18 @@
         "title": "Services on their feet",
         "verdict": {
           "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "storage",
+        "check": "storage.services-space",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Free space for the services' own files",
+        "verdict": {
+          "note": "3.0 TiB free at /srv/lemonfiber/stack/config",
           "outcome": "pass"
         }
       },

@@ -43,7 +43,7 @@ fn a_services_disk_of_its_own_is_judged_by_the_same_floors() {
 
     let low = apart(9 * GIB);
     assert!(
-        matches!(&low, Verdict::Warn(said) if said.summary.contains("9")
+        matches!(&low, Verdict::Warn(said) if said.summary.contains('9')
             && said.meaning.contains("/files")),
         "{low:?}"
     );
