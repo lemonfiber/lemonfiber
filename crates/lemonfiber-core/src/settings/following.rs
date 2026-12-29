@@ -44,19 +44,13 @@ pub(super) async fn followed(ctx: &Ctx, changing: &BTreeMap<&str, Option<&str>>)
 ///
 /// # Errors
 ///
-/// Where what was turned off cannot be cleared, or a service first started is refused.
+/// Where a service first started is refused.
 pub(super) async fn started(
     ctx: &Ctx,
     change: &mut SettingChange,
     changing: &BTreeMap<&str, Option<&str>>,
     watched: &mut Option<String>,
 ) -> Result<(), Box<Problem>> {
-    if changing
-        .get(own::MEMBER_HISTORY)
-        .is_some_and(|value| !value.is_none_or(crate::config::reads_as_on))
-    {
-        crate::automations::turned_off(ctx)?;
-    }
     let seeded = if changing.contains_key(crate::plex_link::SETTING) {
         Box::pin(crate::seed::run::seeded(ctx, false)).await.ok()
     } else {

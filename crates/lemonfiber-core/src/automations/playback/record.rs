@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use super::super::Proved;
 use crate::app::Ctx;
-use crate::error::Problem;
+use crate::config::held::Hold;
+use crate::error::{Diagnose as _, Problem};
 use crate::instant::Instant;
 use crate::model::PlaybackReporting;
 use crate::ports::service::{PlayedItem, Streaming};
@@ -105,10 +106,23 @@ pub(super) struct Recorded {
     pub(super) session: String,
     /// When it started, which names the day it is filed under.
     pub(super) filed: Instant,
-    /// The account the server said it played under.
-    pub(super) account: String,
-    /// The item the server said it played.
-    pub(super) item: String,
+    /// The account the server said it played under; none while members' history is off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) account: Option<String>,
+    /// The item the server said it played; none while members' history is off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) item: Option<String>,
+}
+
+impl Recorded {
+    /// The same play, naming nobody and nothing.
+    pub(super) fn unnamed(self) -> Self {
+        Self {
+            account: None,
+            item: None,
+            ..self
+        }
+    }
 }
 
 /// What the recorder keeps of itself.
@@ -194,6 +208,21 @@ pub(super) fn keep_asked(ctx: &Ctx, asked: bool) -> Result<(), Box<Problem>> {
     crate::app::record::keep(file(ctx, ASKED).as_deref(), &asked)
 }
 
+/// The record held until what is answered is let go of, so no other act changes a day between
+/// its reading and its writing.
+///
+/// # Errors
+///
+/// Where there is nowhere to keep it, or it cannot be held.
+pub(super) fn held(ctx: &Ctx) -> Result<Hold, Box<Problem>> {
+    let path = file(ctx, RECORDER)
+        .ok_or_else(|| Box::new(crate::config::store::Failure::Nowhere.problem()))?;
+    Hold::taken(&path).map_err(|why| {
+        let reason = why.to_string();
+        Box::new(crate::config::store::Failure::NotWritten { path, reason }.problem())
+    })
+}
+
 /// The file of `day`, or an empty day where there is none.
 pub(super) fn day(ctx: &Ctx, day: Date) -> Result<Day, Box<Problem>> {
     crate::app::record::read(day_file(ctx, day).as_deref())
@@ -233,12 +262,13 @@ pub(super) fn forget_day(ctx: &Ctx, day: Date) {
     }
 }
 
-/// What the media server said of one session, as the record keeps it.
-pub(super) fn recorded_of(session: &Streaming, filed: Instant) -> Recorded {
+/// What the media server said of one session, as the record keeps it: filed under `session`
+/// on the day of `filed`.
+pub(super) fn recorded_of(said: &Streaming, session: String, filed: Instant) -> Recorded {
     Recorded {
-        session: session.session.clone(),
+        session,
         filed,
-        account: session.account.clone(),
-        item: session.item.id.clone(),
+        account: Some(said.account.clone()),
+        item: Some(said.item.id.clone()),
     }
 }

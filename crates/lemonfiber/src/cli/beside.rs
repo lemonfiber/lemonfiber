@@ -81,6 +81,15 @@ pub enum PlaybackStatsCommand {
     /// Prove the record: the play recorded last read back and held against what the media
     /// server said of it.
     Prove,
+    /// Delete the viewing history kept of every member, for good.
+    ///
+    /// Each day's totals stay, and whether history is kept from here on is not changed. It
+    /// only says how many plays would go until `--confirm`.
+    Forget {
+        /// Go ahead and delete it, having seen how many plays would go.
+        #[arg(long)]
+        confirm: bool,
+    },
     /// Record what the media server plays, waking every 30 seconds for as long as it runs;
     /// what `hosting install playback` keeps running.
     Record,

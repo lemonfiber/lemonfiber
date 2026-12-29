@@ -2,7 +2,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::upstream::Upstream;
 
 use super::record::{self, Day, Play, Recorded, Recorder};
-use super::recording::{folded, paged, reported, unnamed, woke};
+use super::recording::{folded, paged, reported, woke};
 use super::watched::completion;
 use super::{hidden, proving, state, watched};
 use crate::app::Ctx;
@@ -108,6 +108,38 @@ fn a_play_folded_while_history_is_off_names_nobody_and_nothing() {
 }
 
 #[test]
+fn a_play_going_on_after_history_is_turned_off_is_left_as_it_was_kept_and_counted_once() {
+    let mut day = Day::default();
+    folded(&mut day, &session(0, false), at(0), true);
+    folded(&mut day, &session(30, false), at(30), true);
+    let kept = day.plays.get("ps1").cloned();
+
+    let apart = folded(&mut day, &session(60, false), at(60), false);
+    folded(&mut day, &session(90, false), at(90), false);
+
+    assert_eq!(day.plays.get("ps1"), kept.as_ref());
+    assert_ne!(apart, "ps1");
+    let unnamed = day.plays.get(&apart).cloned().unwrap_or_default();
+    assert!(!unnamed.is_members());
+    assert_eq!((unnamed.started, unnamed.heard), (at(0), at(90)));
+    assert_eq!((day.totals.plays, day.totals.seconds), (1, 90));
+}
+
+#[test]
+fn a_play_still_going_on_when_history_is_turned_on_again_counts_no_second_twice() {
+    let mut day = Day::default();
+    folded(&mut day, &session(0, false), at(0), true);
+    folded(&mut day, &session(30, false), at(30), false);
+    folded(&mut day, &session(60, false), at(60), true);
+
+    assert_eq!((day.totals.plays, day.totals.seconds), (1, 60));
+    assert_eq!(
+        day.plays.get("ps1").and_then(|play| play.furthest),
+        Some(60)
+    );
+}
+
+#[test]
 fn a_reported_play_is_filed_once() {
     let played = Played {
         account: ACCOUNT.to_owned(),
@@ -188,7 +220,11 @@ fn recorded(name: &str) -> (Scratch, Ctx) {
         &ctx,
         &Recorder {
             listening_since: Some(at(0)),
-            recorded: Some(record::recorded_of(&session(444, false), at(0))),
+            recorded: Some(record::recorded_of(
+                &session(444, false),
+                "ps1".to_owned(),
+                at(0),
+            )),
             ..Recorder::default()
         },
     )
@@ -223,8 +259,8 @@ fn the_proof_is_unproven_until_a_play_is_recorded() {
         recorded: Some(Recorded {
             session: "gone".to_owned(),
             filed: at(0),
-            account: ACCOUNT.to_owned(),
-            item: "sintel".to_owned(),
+            account: Some(ACCOUNT.to_owned()),
+            item: Some("sintel".to_owned()),
         }),
         ..Recorder::default()
     };
@@ -298,21 +334,6 @@ fn hiding_a_hidden_history_again_changes_nothing_and_a_rehearsal_hides_nothing()
             Some(HistoryState::Hidden)
         );
     }
-}
-
-#[test]
-fn turning_history_off_lets_go_of_every_member_s_play_keeping_the_totals() {
-    let (_project, ctx) = recorded("playback-off");
-    unnamed(&ctx).unwrap_or_else(|_| unreachable!());
-    for on in record::days(&ctx) {
-        let day = record::day(&ctx, on).unwrap_or_default();
-        assert!(day.plays.values().all(|play: &Play| !play.is_members()));
-        assert_eq!(day.totals.plays, 1);
-    }
-    assert!(watched(&ctx, ACCOUNT)
-        .unwrap_or_else(|_| unreachable!())
-        .plays
-        .is_empty());
 }
 
 #[tokio::test]

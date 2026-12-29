@@ -127,6 +127,10 @@ fn playback_stats() -> lemonfiber_core::model::PlaybackStatsReport {
             seconds: 7_260,
         }],
         stale: false,
+        forgetting: Some(lemonfiber_core::model::HistoryForgetting {
+            state: lemonfiber_core::model::Forgetting::Unconfirmed,
+            plays: 3,
+        }),
         rehearsed: false,
     }
 }
