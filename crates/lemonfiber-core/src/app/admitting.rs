@@ -20,6 +20,7 @@ pub use attempts::Attempts;
 pub(crate) use attempts::Door;
 pub use caller::{Arrived, Caller, Calling, Carried};
 pub use coded::{Coded, SignInCode};
+pub(crate) use household::opened;
 pub use household::{AtHand, Remembered, Stacked, KEPT_FOR};
 pub use refused::{not_the_password, REFUSALS};
 pub use sessions::{Admitted, Opened, Sessions, SignedOut};

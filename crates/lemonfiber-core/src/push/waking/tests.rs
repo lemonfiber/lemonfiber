@@ -17,6 +17,8 @@ use crate::model::DeliveryOutcome;
 use crate::ports::http::Http;
 use crate::push::{Kept, Record, Saying};
 
+mod household;
+
 fn record(auth: &str) -> Record {
     Record {
         name: "pixel".to_owned(),

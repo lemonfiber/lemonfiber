@@ -9,6 +9,7 @@ use crate::alert::Alert;
 use crate::dashboard::run::{waves, Gathered};
 use crate::dashboard::Snapshot;
 use crate::notify::fanning::Fanning;
+use crate::notify::standing::Standing;
 use crate::push::run::Waking;
 
 use super::Ctx;
@@ -26,12 +27,14 @@ impl Early for Unheard {
     fn first(&self, _snapshot: Snapshot) {}
 }
 
-/// What a run holds of its dashboard: the last gather, and the deliveries under way.
+/// What a run holds of its dashboard: the last gather, the deliveries under way, and who
+/// the household last said stands in it.
 #[derive(Default)]
 pub struct Dashboarding {
     last: Mutex<Option<Gathered>>,
     waking: Waking,
     fanning: Fanning,
+    pub(crate) standing: Standing,
 }
 
 impl Dashboarding {

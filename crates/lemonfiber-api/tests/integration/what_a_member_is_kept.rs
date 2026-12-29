@@ -112,6 +112,47 @@ async fn a_member_removed_is_refused_at_their_next_call_whatever_was_kept() {
     assert_eq!(after.status, StatusCode::FORBIDDEN, "{}", after.body);
 }
 
+/// How many more things a stream that should have ended is let say before it is taken as
+/// one that never will.
+const BEFORE_IT_ENDS: usize = 8;
+
+/// A member's own stream, already open, ends soon after they leave the household, however
+/// they left it.
+#[tokio::test(start_paused = true)]
+async fn a_removed_members_open_stream_ends_within_one_asking() {
+    use futures_util::StreamExt as _;
+    use tower::ServiceExt as _;
+
+    let household = Recognising::knowing("a7f3");
+    let kept = keeping("kept-stream-left");
+    let (router, _, _) = door_with(Some(kept.path()), Arc::clone(&household), not_the_token());
+    let session = crate::what_a_member_may_ask_for::signed_in(router.clone()).await;
+    let mut building = Request::builder()
+        .method("GET")
+        .uri(lemonfiber_api::events::PATH)
+        .header(TOKEN_HEADER, session);
+    for (name, value) in from_here() {
+        building = building.header(name, value);
+    }
+    let Ok(request) = building.body(Body::empty()) else {
+        unreachable!("the request a test writes is one that can be built")
+    };
+    let Ok(response) = router.oneshot(request).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let mut body = response.into_body().into_data_stream();
+    assert!(body.next().await.is_some(), "their stream said nothing");
+
+    let left = tokio::time::Instant::now();
+    household.withdraw();
+    let mut said = 0;
+    while said < BEFORE_IT_ENDS && body.next().await.is_some() {
+        said += 1;
+    }
+
+    assert!(said < BEFORE_IT_ENDS, "somebody removed went on hearing");
+    assert!(left.elapsed() <= lemonfiber_api::events::RECHECKED_EVERY * 2);
+}
+
 /// A household that counts how often it is opened, and opens nothing until told to.
 struct Counted {
     /// How many times it has been opened.

@@ -25,6 +25,7 @@ mod proving;
 pub(crate) mod reading;
 pub(crate) mod run;
 pub(crate) mod sending;
+pub(crate) mod standing;
 
 use async_trait::async_trait;
 

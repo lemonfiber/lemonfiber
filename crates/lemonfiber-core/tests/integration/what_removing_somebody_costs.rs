@@ -17,8 +17,10 @@ use lemonfiber_core::config::Settings;
 use lemonfiber_core::model::{HouseholdRemoval, Revoked};
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::{HouseholdRequest, MediaStatus, Member, RequestStatus};
+use lemonfiber_core::push::run::Waking;
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::phones::{a_phone_key, a_phone_secret};
 use lemonfiber_ports::media::Kind;
 use lemonfiber_testing::requests::{self, REQUESTS};
 use lemonfiber_testing::{media, Holds as _};
@@ -665,5 +667,130 @@ async fn somebody_removed_has_the_sessions_the_core_opened_for_them_ended_and_fo
     assert_eq!(
         left.pointer("/1/signed_in_as"),
         Some(&serde_json::json!(["0c"]))
+    );
+}
+
+/// A phone `owner` registered as `name`, owed that something they asked for is ready.
+fn phone(name: &str, owner: &str) -> serde_json::Value {
+    serde_json::json!({
+        "name": name, "endpoint": format!("https://push.example/{name}"),
+        "p256dh": a_phone_key(), "auth": a_phone_secret(), "registered": 0, "owner": owner,
+        "owing": [{ "title": "lemonfiber", "says": "Something you asked for is ready" }],
+    })
+}
+
+/// Keep `held` under `name` at `path`, as lemonfiber's own stores are kept.
+fn stored(path: &std::path::Path, name: &str, held: &serde_json::Value) {
+    let text = serde_json::json!({ "schema": 1, "written_by": "0.1.0", name: held });
+    assert!(std::fs::write(path, text.to_string()).is_ok());
+}
+
+/// What is kept at `path`.
+fn kept(path: &std::path::Path) -> serde_json::Value {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+/// Remove ana, and hand back what was found: as it was read, and once it was done.
+async fn found(ctx: &Ctx) -> [String; 2] {
+    let read = Command::Remove {
+        name: "ana".to_owned(),
+        agreement: None,
+    };
+    [dispatch(read, ctx).await, confirmed(ctx, "ana").await].map(|answered| match answered {
+        Ok(Outcome::Removal(report)) => report.findings.join("\n"),
+        _ => String::new(),
+    })
+}
+
+/// Confirmed, the phones they registered and their place among those a service tells are
+/// taken away with what each still owed them, and nobody else's is touched.
+#[tokio::test]
+async fn somebody_removed_is_told_nothing_more_and_nobody_else_is_forgotten() {
+    let env = recorded_admin("told-nothing-more");
+    let phones = env.with_file_name(lemonfiber_core::config::paths::PUSH_ENDPOINTS);
+    let services = env.with_file_name("notify-backends.json");
+    let owed = |to: &str| {
+        serde_json::json!({
+            "kind": "ready", "summary": "Something you asked for is ready", "urgent": false,
+            "at": 1, "to": to,
+        })
+    };
+    let both = serde_json::json!([phone("hers", "9"), phone("theirs", "5")]);
+    stored(&phones, "endpoints", &both);
+    let house = serde_json::json!([{
+        "id": "house", "kind": "ntfy", "url": "http://ntfy.home", "chosen_by": "operator",
+        "members": "ntfy", "receivers": ["9", "5"], "attempts": 3, "delays": [1],
+        "proof": "unproven", "owed": [owed("9"), owed("5")], "added": 1,
+    }]);
+    stored(&services, "backends", &house);
+
+    for said in found(&context(&env, answering())).await {
+        assert!(said.contains("sent to house goes to one address"), "{said}");
+    }
+
+    let (phones, services) = (kept(&phones), kept(&services));
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+    assert_eq!(phones.pointer("/endpoints/0/name"), Some(&"theirs".into()));
+    assert_eq!(phones.pointer("/endpoints/1"), None);
+    let told = services.pointer("/backends/0/receivers");
+    assert_eq!(told, Some(&serde_json::json!(["5"])));
+    assert_eq!(services.pointer("/backends/0/owed/0/to"), Some(&"5".into()));
+    assert_eq!(services.pointer("/backends/0/owed/1"), None);
+}
+
+#[tokio::test]
+async fn services_that_cannot_be_read_are_said_by_a_removal() {
+    let env = recorded_admin("told-on-unread");
+    let services = env.with_file_name("notify-backends.json");
+    assert!(std::fs::write(&services, "no store").is_ok());
+
+    let said = found(&context(&env, answering())).await;
+
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+    for one in said {
+        assert!(one.contains("told on could not be read"), "{one}");
+    }
+}
+
+/// Whoever the media server itself says is here is woken, and whoever it does not is not.
+#[tokio::test]
+async fn whoever_the_media_server_holds_is_woken_and_nobody_else_is() {
+    let env = recorded_admin("woken-while-here");
+    let phones = env.with_file_name(lemonfiber_core::config::paths::PUSH_ENDPOINTS);
+    let both = serde_json::json!([phone("hers", "9"), phone("somebody-gones", "77")]);
+    stored(&phones, "endpoints", &both);
+    let mut routes = the_media_server(media::taken());
+    routes.push(("push.example", vec![Answer::reply(201, "")]));
+    let http = Fake::by_path_in_turn(routes);
+    let ctx = Arc::new(context(&env, http.clone()));
+
+    Waking::default().owing(&ctx, &[]);
+
+    let owing = |at: &str| {
+        kept(&phones)
+            .pointer(at)
+            .is_some_and(|one| one != &serde_json::json!([]))
+    };
+    for _ in 0..1000 {
+        if !owing("/endpoints/0/owing") && !owing("/endpoints/1/owing") && !http.octets().is_empty()
+        {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    let left = kept(&phones);
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+    let woken: Vec<String> = http
+        .octets()
+        .into_iter()
+        .map(|(asked, _)| asked.url)
+        .collect();
+    assert_eq!(woken, ["https://push.example/hers"], "{left}");
+    assert_eq!(
+        left.pointer("/endpoints/1/name"),
+        Some(&"somebody-gones".into())
     );
 }

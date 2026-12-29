@@ -13,6 +13,7 @@ use super::{sealing, vapid, Kept, Record, Said, Saying};
 use crate::alert::{Alert, Named, Outside};
 use crate::app::Ctx;
 use crate::model::DeliveryOutcome;
+use crate::notify::standing::{self, Goes};
 use crate::ports::http::{Method, Request};
 
 /// The deliveries under way, one to an endpoint, each apart from whatever reads the stack
@@ -110,10 +111,20 @@ fn asleep(record: &Record, browsers: bool) -> bool {
 
 /// Send `name` everything it is owed, one message at a time, each carrying an id its phone
 /// confirms it by, until its distributor answers that it is gone: the endpoint stays, the
-/// failure shown, until the phone or the operator removes it.
+/// failure shown, until the phone or the operator removes it. A member's own phone is sent
+/// something only while their account stands and is on.
 async fn delivered(ctx: &Ctx, path: &Path, name: &str) {
     let browsers = crate::settings::browser_push(ctx);
-    while let Some((record, saying)) = next_owed(path, name, browsers) {
+    while let Some(phone) = still_owed(path, name, browsers) {
+        let owner = phone.owner.as_deref();
+        let goes = ctx.dashboarding.standing.of(ctx, owner).await;
+        if goes != Goes::Out {
+            unsent(path, name, goes, crate::notify::now(ctx));
+            return;
+        }
+        let Some((record, saying)) = next_owed(path, name, browsers) else {
+            return;
+        };
         let Some(id) = super::woken::fresh(ctx) else {
             return;
         };
@@ -129,6 +140,29 @@ async fn delivered(ctx: &Ctx, path: &Path, name: &str) {
             return;
         }
     }
+}
+
+/// The phone `name` as it is kept, where it is owed something and may be woken.
+fn still_owed(path: &Path, name: &str, browsers: bool) -> Option<Record> {
+    let kept: Kept = crate::settings::kept::read(path).ok()?;
+    kept.endpoints
+        .into_iter()
+        .find(|one| one.name == name && !one.owing.is_empty() && !asleep(one, browsers))
+}
+
+/// Drop what `name` is owed where it `goes` nowhere, and otherwise keep it, said among its
+/// failures.
+fn unsent(path: &Path, name: &str, goes: Goes, now: u64) {
+    let _ = crate::settings::kept::changed(path, &mut |kept: &mut Kept| {
+        for one in kept.endpoints.iter_mut().filter(|one| one.name == name) {
+            if goes == Goes::Nowhere {
+                one.owing.clear();
+            } else {
+                standing::waiting(&mut one.failures, super::woken::MOST_KEPT, now);
+            }
+        }
+        Ok(())
+    });
 }
 
 /// `name`'s record and what the message about to be sent says, no longer owed: nothing

@@ -94,7 +94,10 @@ pub(crate) struct Owed {
     /// How many attempts it has been given.
     #[serde(default)]
     pub attempts: u32,
-    /// When it is next tried, where an attempt has failed.
+    /// The member it is for, by their account's id; nobody in particular where none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    /// When it is next tried, where an attempt has failed or it waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next: Option<u64>,
 }

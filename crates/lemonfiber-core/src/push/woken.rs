@@ -20,7 +20,7 @@ use crate::model::{Delivery, DeliveryOutcome};
 const ID_BYTES: usize = 16;
 
 /// The most wakes kept waiting for their phone's word, and the most failures kept.
-const MOST_KEPT: usize = 20;
+pub(super) const MOST_KEPT: usize = 20;
 
 /// A fresh id for one wake, where the machine supplies the bytes for one.
 pub(super) fn fresh(ctx: &Ctx) -> Option<String> {

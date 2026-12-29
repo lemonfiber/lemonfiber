@@ -39,6 +39,21 @@ pub(crate) fn ready(ctx: &Ctx, member: &str) {
     }
 }
 
+/// Take away each phone `member`, by their account's id, registered, with what it is still
+/// owed, as they leave the household.
+pub(crate) fn forgotten(ctx: &Ctx, member: &str) {
+    if !owns_one(ctx, member) {
+        return;
+    }
+    if let Ok(path) = super::run::kept_at(ctx) {
+        let _ = crate::settings::kept::changed(&path, &mut |kept: &mut Kept| {
+            kept.endpoints
+                .retain(|one| one.owner.as_deref() != Some(member));
+            Ok(())
+        });
+    }
+}
+
 /// Every endpoint as a back-end the stack delivers to, by the host its distributor is on.
 pub(crate) fn as_backends(ctx: &Ctx) -> Vec<crate::model::BackendReport> {
     super::run::kept_at(ctx)

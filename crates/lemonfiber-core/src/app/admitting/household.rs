@@ -117,7 +117,7 @@ impl AtHand for Remembered {
 }
 
 /// The household `ctx` holds now, opened on a thread made for blocking.
-pub(super) async fn opened(ctx: &Ctx) -> Option<Arc<dyn Household>> {
+pub(crate) async fn opened(ctx: &Ctx) -> Option<Arc<dyn Household>> {
     let ctx = ctx.clone();
     tokio::task::spawn_blocking(move || {
         tokio::runtime::Handle::current().block_on(ctx.admitting.household.now(&ctx))

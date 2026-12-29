@@ -34,6 +34,8 @@ pub struct Recognising {
     unreachable: AtomicBool,
     /// Whether the account it knows has since been taken off the server.
     withdrawn: AtomicBool,
+    /// Whether the account has since been switched off at the server.
+    switched_off: AtomicBool,
     /// Whether the account's password has since been changed at the server.
     moved_on: AtomicBool,
     /// Whether its members sign in by a code an outside service issues.
@@ -92,6 +94,11 @@ impl Recognising {
         self.withdrawn.store(true, Ordering::SeqCst);
     }
 
+    /// Switch the account off, still held by the server.
+    pub fn switch_off(&self) {
+        self.switched_off.store(true, Ordering::SeqCst);
+    }
+
     /// Change the account's password at the server.
     pub fn change_password(&self) {
         self.moved_on.store(true, Ordering::SeqCst);
@@ -111,6 +118,7 @@ impl Recognising {
             known,
             unreachable: AtomicBool::new(unreachable),
             withdrawn: AtomicBool::new(false),
+            switched_off: AtomicBool::new(false),
             moved_on: AtomicBool::new(false),
             by_code: false,
             approved: AtomicBool::new(false),
@@ -233,7 +241,8 @@ impl Household for Recognising {
 /// How `Recognising` answers `standing`.
 fn standing(fake: &Recognising, signed: &Signed) -> Result<bool, Failure> {
     fake.answering()?;
-    if fake.withdrawn.load(Ordering::SeqCst) || fake.moved_on.load(Ordering::SeqCst) {
+    let ended = [&fake.withdrawn, &fake.switched_off, &fake.moved_on];
+    if ended.iter().any(|one| one.load(Ordering::SeqCst)) {
         return Ok(false);
     }
     Ok(fake.known.as_deref() == Some(signed.id.as_str()))
@@ -252,7 +261,10 @@ fn household(fake: &Recognising) -> Result<Vec<Member>, Failure> {
             id: id.clone(),
             name: "ana".to_owned(),
             claimed: true,
-            access: Access::default(),
+            access: Access {
+                disabled: fake.switched_off.load(Ordering::SeqCst),
+                ..Access::default()
+            },
             last_seen: None,
         })
         .collect())

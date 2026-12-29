@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use lemonfiber_fixtures::household::Recognising;
 use lemonfiber_fixtures::phones::{a_phone_key, a_phone_secret};
 use lemonfiber_fixtures::ports::Stopped;
 use ring::agreement::{EphemeralPrivateKey, ECDH_P256};
@@ -15,6 +16,7 @@ use crate::alert::Moment;
 use crate::app::{Ctx, Outcome};
 use crate::error::codes::push::{BROWSER_PUSH_OFF, NO_WAKE_TO_READ, PUSH_NOT_HTTPS};
 use crate::model::DeliveryOutcome;
+use crate::ports::service::Household;
 use crate::push::run::{asked, Asked, Waking, HELD_FOR};
 use crate::push::sealing::tests::opened;
 
@@ -215,6 +217,8 @@ async fn what_a_wake_said_is_read_back_by_whoever_registered_it_for_a_day() {
 #[tokio::test]
 async fn a_members_own_browser_is_told_only_that_something_is_ready_in_the_households_words() {
     let (ctx, distributor) = browsing("push-wake-ready", true);
+    let household: Arc<dyn Household> = Recognising::knowing("ada");
+    let ctx = ctx.with_household(Arc::new(household));
     assert!(asked(&ctx, theirs("ada-chrome", "ada")).is_ok());
     crate::push::telling::ready(&ctx, "ada");
     let ctx = Arc::new(ctx);
