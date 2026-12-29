@@ -2,7 +2,10 @@ use std::sync::{Arc, Mutex};
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::http::Method;
-use lemonfiber_ports::service::{Applied, Failure};
+use lemonfiber_ports::service::{ActedOn, Applied, Declining as _, Failure};
+use serde_json::Value;
+
+use crate::capabilities::invite::decline;
 
 use super::{Bounds, Contracted, Witness, DEADLINE, LARGEST};
 
@@ -35,7 +38,14 @@ fn adapter(answer: Answer) -> (Arc<Fake>, Contracted, Arc<Told>) {
 
 async fn asked<R: serde::de::DeserializeOwned>(client: &Contracted) -> Result<R, Failure> {
     client
-        .call("download.torrent", 1, "moved", Bounds::STANDARD, &"2026-10")
+        .call(
+            "download.torrent",
+            1,
+            "moved",
+            Bounds::STANDARD,
+            &Value::Null,
+            &"2026-10",
+        )
         .await
 }
 
@@ -190,6 +200,7 @@ async fn a_request_that_cannot_be_written_is_refused_and_never_sent() {
                 1,
                 "moved",
                 Bounds::STANDARD,
+                &Value::Null,
                 &unwritable
             )
             .await,
@@ -230,6 +241,7 @@ async fn an_answer_is_read_up_to_the_bound_its_operation_declares() {
                 largest: LARGEST * 2,
                 deadline: DEADLINE,
             },
+            &Value::Null,
             &(),
         )
         .await;
@@ -394,6 +406,7 @@ async fn an_operation_declaring_a_longer_deadline_is_awaited_that_long() {
             1,
             "solve",
             declared.unwrap_or(Bounds::STANDARD),
+            &Value::Null,
             &(),
         )
         .await;
@@ -423,4 +436,46 @@ async fn a_refusal_of_what_was_asked_is_read_only_at_its_own_status() {
         Err(Failure::Refused { .. })
     ));
     assert_eq!(told.count(), 1);
+}
+
+/// What a decline service declaring `speaks` came to when it was handed a key and the server
+/// it acts on, with whether it was sent anything and how often it was called nonconforming.
+async fn handed(speaks: &[&str]) -> (Result<(), Failure>, bool, usize) {
+    let (fake, client, told) = adapter(Answer::reply(200, "null"));
+    let speaks: Vec<String> = speaks.iter().map(|spoken| (*spoken).to_owned()).collect();
+    let server = ActedOn {
+        native: "native".to_owned(),
+        address: "https://media:8920".to_owned(),
+    };
+    let answered = decline::Adapter(client.declaring(&speaks))
+        .hold("k", &[], Some(server))
+        .await;
+    (answered, fake.request().is_some(), told.count())
+}
+
+#[tokio::test]
+async fn a_field_added_after_the_declared_minor_is_never_sent_and_is_not_the_adapters_fault() {
+    for speaks in [&["invite.decline@1"][..], &["media.serve@1.9"], &[]] {
+        let (answered, sent, told) = handed(speaks).await;
+        assert!(
+            matches!(
+                &answered,
+                Err(Failure::Refused { service, detail })
+                    if service == "plex-adapter"
+                        && detail.contains("invite.decline@1 at minor 0")
+                        && detail.contains("`server` came at minor 1")
+            ),
+            "{speaks:?}: {answered:?}"
+        );
+        assert!(!sent, "{speaks:?}");
+        assert_eq!(told, 0, "{speaks:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_field_is_sent_to_an_adapter_declaring_the_minor_it_was_added_at() {
+    let (answered, sent, told) = handed(&["invite.decline@1.1"]).await;
+    assert!(answered.is_ok(), "{answered:?}");
+    assert!(sent);
+    assert_eq!(told, 0);
 }

@@ -89,6 +89,13 @@ macro_rules! contract {
                         )*
                     }
 
+                    /// How the published document describes it, each field added after the major
+                    /// was published marked with its minor.
+                    pub(crate) static DESCRIBED: ::std::sync::LazyLock<::serde_json::Value> =
+                        ::std::sync::LazyLock::new(|| {
+                            $crate::marked_for(CAPABILITY, ::schemars::schema_for!(Asked)).into()
+                        });
+
                     /// What its conformance case posts.
                     #[must_use]
                     pub fn asks() -> Asked {
@@ -126,6 +133,7 @@ macro_rules! contract {
                                         largest: $crate::contract!(@largest $($largest)?),
                                         deadline: $crate::contract!(@deadline $($deadline)?),
                                     },
+                                    &$op::DESCRIBED,
                                     &asked,
                                 )
                                 .await

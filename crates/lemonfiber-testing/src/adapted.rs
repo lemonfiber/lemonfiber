@@ -123,6 +123,12 @@ impl Adapted {
             self.adapter,
             KEY,
         )
+        .declaring(
+            &self
+                .placed()
+                .map(|placed| placed.speaks)
+                .unwrap_or_default(),
+        )
     }
 
     /// Where `operation` of `capability` is asked of this adapter in `major`, on the

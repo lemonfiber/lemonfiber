@@ -138,9 +138,13 @@ async fn dispatched(upstream: &Upstream, request: &Request) -> Response {
     }
 }
 
-/// The core's end of a contract, over `served`.
+/// The core's end of every contract, each at the highest minor it carries, over `served`.
 fn contracted(served: Arc<Fake>) -> Contracted {
-    Contracted::new(served, "http://adapter", SERVICE, "k")
+    let speaks: Vec<String> = super::all()
+        .iter()
+        .map(|one| format!("{}@{}.{}", one.name, one.major, one.highest_minor()))
+        .collect();
+    Contracted::new(served, "http://adapter", SERVICE, "k").declaring(&speaks)
 }
 
 #[tokio::test]
@@ -285,6 +289,7 @@ async fn a_capability_nobody_serves_refuses_every_operation() {
             1,
             "anything",
             crate::Bounds::STANDARD,
+            &serde_json::Value::Null,
             &(),
         )
         .await;
