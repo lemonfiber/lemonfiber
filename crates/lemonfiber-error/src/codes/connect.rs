@@ -228,4 +228,14 @@ codes! {
         remedy: "Start the request service and try again, or keep the media server you have.",
         household: fault,
     }
+    /// Said where the engine will not set what the program in front of the server needs.
+    ENGINE_REFUSES = "CONNECT-24" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Docker on the computer lemonfiber runs on refuses a network setting that the \
+            program in front of your own server needs. Nothing was changed.",
+        remedy: "Update Docker and that computer, then connect again.",
+        household: fault,
+    }
 }

@@ -325,6 +325,7 @@ pub(crate) fn confined(
         pids_limit: i64::from(PROCESSES),
         read_only: true,
         memory: Some(memory),
+        sysctls: Vec::new(),
         bound,
         within: WITHIN,
         read_at_most: READ_AT_MOST,

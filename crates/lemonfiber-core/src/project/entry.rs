@@ -409,14 +409,22 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
         },
         devices: passed(unit.shape).chain(render_devices).collect(),
         group_add: render_groups,
-        sysctls: if matches!(placed, Placed::On(_)) {
-            unit.kernel.iter().copied().collect()
-        } else {
-            BTreeMap::new()
-        },
+        sysctls: networked(unit.kernel, placed),
         pids_limit: unit.processes,
         read_only: confined,
         mem_limit: unit.mem_limit_mib.map(|mib| format!("{mib}m")),
+    }
+}
+
+/// What of `kernel` is written for a service placed as `placed`: nothing where it has no
+/// network of its own, since the engine would set another container's network to it.
+fn networked(
+    kernel: &'static [(&'static str, &'static str)],
+    placed: &Placed,
+) -> BTreeMap<&'static str, &'static str> {
+    match placed {
+        Placed::On(_) => kernel.iter().copied().collect(),
+        Placed::Inside(_) | Placed::Nowhere => BTreeMap::new(),
     }
 }
 
@@ -519,3 +527,6 @@ fn operated(values: &Values<'_>, key: &str, fallback: &str) -> String {
 pub fn literal(text: &str) -> String {
     text.replace('$', "$$")
 }
+
+#[cfg(test)]
+mod tests;

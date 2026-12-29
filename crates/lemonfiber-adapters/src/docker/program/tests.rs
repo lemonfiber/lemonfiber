@@ -22,6 +22,7 @@ fn run() -> Run {
         pids_limit: 1024,
         read_only: true,
         memory: Some(256 * 1024 * 1024),
+        sysctls: Vec::new(),
         bound: Some(Bound {
             source: PathBuf::from("/tmp/copy"),
             target: "/config".to_owned(),
@@ -289,4 +290,29 @@ fn a_start_the_engine_did_not_finish_in_time_is_said_as_one_and_not_as_a_refusal
         }),
         Unran::Refused { reason } if reason.contains("no such network")
     ));
+}
+
+#[test]
+fn a_kernel_setting_is_asked_for_only_in_a_network_of_the_runs_own() {
+    let setting = (
+        "net.ipv4.tcp_rmem".to_owned(),
+        "4096 131072 2097152".to_owned(),
+    );
+    for (network, set) in [
+        (Joined::Outward("host.docker.internal".to_owned()), true),
+        (Joined::Nothing, true),
+        (Joined::Host, false),
+        (Joined::Namespace("0a1b".to_owned()), false),
+    ] {
+        let run = Run {
+            sysctls: vec![setting.clone()],
+            network,
+            ..run()
+        };
+        let config = body(&run).host_config.unwrap_or_default();
+        let asked = config
+            .sysctls
+            .and_then(|asked| asked.get(&setting.0).cloned());
+        assert_eq!(asked, set.then(|| setting.1.clone()), "{:?}", run.network);
+    }
 }

@@ -22,6 +22,8 @@ pub(crate) enum Unproven {
     /// It presents a certificate no public authority vouches for and nobody agreed to,
     /// whose SHA-256 this is.
     Certificate(String),
+    /// The engine will not set this for the program that would carry to it.
+    Unset(String),
     /// Another server answers in one of the three places.
     Another(Place),
     /// Its release is older than the oldest it is connected at.
@@ -299,6 +301,19 @@ pub(crate) fn refused(why: &Unproven, given: &Given, own: &Own) -> Problem {
             .with_detail(format!("--certificate {sha256}")),
         )
         .with_detail(sha256.clone()),
+        Unproven::Unset(setting) => Problem::new(
+            connect::ENGINE_REFUSES,
+            "Docker here will not start what lemonfiber puts in front of your own server",
+            format!(
+                "That program needs {setting} set in its own network, or a film would stutter, \
+                 and Docker refuses to set it. {UNCHANGED}"
+            ),
+            Remedy::new(
+                "Update Docker and the computer lemonfiber runs on, and connect again; until \
+                 then keep using the media server lemonfiber runs",
+            ),
+        )
+        .with_detail(setting.clone()),
         Unproven::Another(from) => Problem::new(
             connect::NOT_ONE_SERVER,
             format!(

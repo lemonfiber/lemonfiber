@@ -2,7 +2,8 @@
 //! once as `egress line ask <path>` and removed, asks for that one path and says what
 //! answered.
 //!
-//! It is handed the address and, where the operator agreed to one, the SHA-256 of a
+//! It is started with the settings the line needs of its kernel, so an engine that refuses
+//! them is found before anything is offered. It is handed the address and, where the operator agreed to one, the SHA-256 of a
 //! certificate, and nothing secret: no mount, no capability, a read-only root filesystem.
 //! It sends nothing to a server whose certificate neither a public authority vouches for nor
 //! the operator agreed to, and says what that certificate's SHA-256 is.
@@ -12,7 +13,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
-use super::{ADDRESS, CERTIFICATE_SHA256, RUN};
+use super::{ADDRESS, CERTIFICATE_SHA256, KERNEL, RUN};
 use crate::app::project::asking_engine;
 use crate::app::Ctx;
 use crate::fence::asking::{confined, run_once, unanswered};
@@ -52,6 +53,12 @@ pub(crate) enum Answered {
     Untrusted {
         /// The certificate's SHA-256.
         sha256: String,
+    },
+    /// The engine would not start a container with this one of the settings the line needs of
+    /// its kernel, so no line could stand here.
+    Unset {
+        /// The setting.
+        setting: String,
     },
     /// A server that answered.
     Told {
@@ -108,6 +115,9 @@ async fn asked_of(
     let run = Run {
         env,
         within: WITHIN,
+        sysctls: KERNEL
+            .map(|(setting, value)| (setting.to_owned(), value.to_owned()))
+            .to_vec(),
         ..confined(
             image,
             &[RUN, ASK, path],
@@ -115,7 +125,17 @@ async fn asked_of(
             (&[], i64::from(MEMORY_MIB) * MEBIBYTE),
         )
     };
-    let ran = run_once(asking_engine(ctx), run, ASKING).await?;
+    let ran = match run_once(asking_engine(ctx), run, ASKING).await {
+        Ok(ran) => ran,
+        Err(why) => {
+            return match KERNEL.iter().find(|(setting, _)| why.contains(setting)) {
+                Some((setting, _)) => Ok(Answered::Unset {
+                    setting: (*setting).to_owned(),
+                }),
+                None => Err(why),
+            }
+        }
+    };
     let said = String::from_utf8_lossy(&ran.stdout);
     match ran.ended {
         Ended::Exited(0) => read(&said),

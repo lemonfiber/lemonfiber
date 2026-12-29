@@ -40,6 +40,9 @@ pub struct Run {
     pub read_only: bool,
     /// Its memory ceiling in bytes, where it has one.
     pub memory: Option<i64>,
+    /// What the kernel of its own network is set to, by each setting's name. A run on the
+    /// host's network or in another container's is given none, whose they would be.
+    pub sysctls: Vec<(String, String)>,
     /// The directory on the engine's machine bound into it, where it has one.
     pub bound: Option<Bound>,
     /// How long it may take before it is stopped.

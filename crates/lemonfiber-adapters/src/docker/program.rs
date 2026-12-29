@@ -74,6 +74,16 @@ pub(super) async fn ran(daemon: &Daemon, run: &Run) -> Result<Ran, Unran> {
     outcome
 }
 
+/// What the kernel of `run`'s own network is set to; nothing where it has none of its own.
+fn sysctls(run: &Run) -> Option<HashMap<String, String>> {
+    match run.network {
+        Joined::Host | Joined::Namespace(_) => None,
+        Joined::Nothing | Joined::HostNamed(_) | Joined::Outward(_) => {
+            Some(run.sysctls.iter().cloned().collect())
+        }
+    }
+}
+
 /// What the engine is asked to create for `run`.
 pub(super) fn body(run: &Run) -> ContainerCreateBody {
     ContainerCreateBody {
@@ -107,6 +117,7 @@ pub(super) fn body(run: &Run) -> ContainerCreateBody {
             pids_limit: Some(run.pids_limit),
             readonly_rootfs: Some(run.read_only),
             memory: run.memory,
+            sysctls: sysctls(run),
             privileged: Some(false),
             log_config: Some(HostConfigLogConfig {
                 typ: Some(NO_LOGS.to_owned()),
