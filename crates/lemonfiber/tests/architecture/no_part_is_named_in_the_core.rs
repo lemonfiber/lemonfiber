@@ -195,7 +195,7 @@ const NAMED: &[Named] = &[
     Named {
         file: "crates/lemonfiber-core/src/config/renamed.rs",
         part: "jellyfin",
-        count: 2,
+        count: 1,
         until: Until::Earlier,
     },
     Named {
@@ -245,12 +245,6 @@ const NAMED: &[Named] = &[
         part: "jellyfin",
         count: 5,
         until: Until::Product,
-    },
-    Named {
-        file: "crates/lemonfiber-core/src/wizard/answers.rs",
-        part: "jellyfin",
-        count: 1,
-        until: Until::Earlier,
     },
 ];
 

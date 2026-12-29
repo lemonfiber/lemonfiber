@@ -6,7 +6,7 @@ use crate::test_support::{a_context, env_without_password};
 
 fn machine(name: &str, dry_run: bool) -> Ctx {
     let env = env_without_password(&format!("renaming-{name}"));
-    assert!(store::set(&env, "JELLYFIN_MODE", "native").is_ok());
+    assert!(store::set(&env, "SONARR_API_KEY", "moved-key").is_ok());
     let ctx = a_context()
         .settings(crate::config::Settings {
             env_file: Some(env.to_path_buf()),
@@ -27,7 +27,7 @@ fn written(ctx: &Ctx, key: &str) -> Option<String> {
         .env_file
         .as_deref()
         .and_then(|env| store::read(env).ok())
-        .and_then(|file| file.written(key).map(str::to_owned))
+        .and_then(|file| file.get(key).map(str::to_owned))
 }
 
 fn renames(ctx: &Ctx) -> Vec<(String, String)> {
@@ -54,13 +54,16 @@ fn a_value_under_an_earlier_key_is_moved_to_its_own_once_and_journalled() {
     assert!(super::renamed(&ctx).is_ok());
 
     assert_eq!(
-        written(&ctx, "MEDIA_SERVER_MODE").as_deref(),
-        Some("native")
+        written(&ctx, "LIBRARY_CURATE_TV_API_KEY").as_deref(),
+        Some("moved-key")
     );
-    assert_eq!(written(&ctx, "JELLYFIN_MODE"), None);
+    assert_eq!(written(&ctx, "SONARR_API_KEY"), None);
     assert_eq!(
         renames(&ctx),
-        [("JELLYFIN_MODE".to_owned(), "MEDIA_SERVER_MODE".to_owned())]
+        [(
+            "SONARR_API_KEY".to_owned(),
+            "LIBRARY_CURATE_TV_API_KEY".to_owned()
+        )]
     );
 }
 
@@ -68,15 +71,18 @@ fn a_value_under_an_earlier_key_is_moved_to_its_own_once_and_journalled() {
 fn a_key_that_holds_a_value_already_leaves_the_earlier_one_as_it_is() {
     let ctx = machine("held", false);
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    assert!(store::set(&env, "MEDIA_SERVER_MODE", "docker").is_ok());
+    assert!(store::set(&env, "LIBRARY_CURATE_TV_API_KEY", "own-key").is_ok());
 
     assert!(super::renamed(&ctx).is_ok());
 
     assert_eq!(
-        written(&ctx, "MEDIA_SERVER_MODE").as_deref(),
-        Some("docker")
+        written(&ctx, "LIBRARY_CURATE_TV_API_KEY").as_deref(),
+        Some("own-key")
     );
-    assert_eq!(written(&ctx, "JELLYFIN_MODE").as_deref(), Some("native"));
+    assert_eq!(
+        written(&ctx, "SONARR_API_KEY").as_deref(),
+        Some("moved-key")
+    );
 }
 
 #[test]
@@ -85,10 +91,13 @@ fn a_rehearsal_moves_nothing_and_reads_the_earlier_key() {
 
     assert!(super::renamed(&ctx).is_ok());
 
-    assert_eq!(written(&ctx, "JELLYFIN_MODE").as_deref(), Some("native"));
     assert_eq!(
-        crate::app::targets::recorded_secret(&ctx, "MEDIA_SERVER_MODE").as_deref(),
-        Some("native")
+        written(&ctx, "SONARR_API_KEY").as_deref(),
+        Some("moved-key")
+    );
+    assert_eq!(
+        crate::app::targets::recorded_secret(&ctx, "LIBRARY_CURATE_TV_API_KEY").as_deref(),
+        Some("moved-key")
     );
     assert!(renames(&ctx).is_empty());
 }
@@ -289,7 +298,7 @@ fn an_ordinal_the_journal_will_not_take_is_not_recorded() {
 fn a_grant_the_journal_will_not_take_is_not_rewritten() {
     let ctx = machine("granted-unjournalled", false);
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    assert!(store::unset(&env, "JELLYFIN_MODE").is_ok());
+    assert!(store::unset(&env, "SONARR_API_KEY").is_ok());
     let mut reader = crate::test_support::a_crossing_reader();
     reader.granted = vec![crate::plugin::Grant {
         credential: "SONARR_API_KEY".to_owned(),
@@ -323,13 +332,16 @@ fn a_value_the_environment_file_will_not_take_stays_under_its_earlier_key() {
 
     let _ = std::fs::remove_dir_all(&blocked);
     assert!(renamed.is_err());
-    assert_eq!(written(&ctx, "JELLYFIN_MODE").as_deref(), Some("native"));
+    assert_eq!(
+        written(&ctx, "SONARR_API_KEY").as_deref(),
+        Some("moved-key")
+    );
 }
 
 #[test]
 fn a_machine_with_nowhere_to_journal_or_no_readable_environment_file_moves_nothing() {
     let env = env_without_password("renaming-nowhere");
-    assert!(store::set(&env, "JELLYFIN_MODE", "native").is_ok());
+    assert!(store::set(&env, "SONARR_API_KEY", "moved-key").is_ok());
     let nowhere = a_context()
         .settings(crate::config::Settings {
             env_file: Some(env.to_path_buf()),
@@ -342,8 +354,8 @@ fn a_machine_with_nowhere_to_journal_or_no_readable_environment_file_moves_nothi
         Err(crate::config::store::Failure::Nowhere)
     ));
     assert_eq!(
-        written(&nowhere, "JELLYFIN_MODE").as_deref(),
-        Some("native")
+        written(&nowhere, "SONARR_API_KEY").as_deref(),
+        Some("moved-key")
     );
 
     let unreadable = a_context()

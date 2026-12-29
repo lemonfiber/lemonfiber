@@ -25,7 +25,7 @@ fn back() -> Undo {
 fn written(env: &std::path::Path, key: &str) -> Option<String> {
     store::read(env)
         .ok()
-        .and_then(|file| file.written(key).map(str::to_owned))
+        .and_then(|file| file.get(key).map(str::to_owned))
 }
 
 #[test]

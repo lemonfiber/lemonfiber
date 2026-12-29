@@ -1,16 +1,14 @@
 //! Moving the values an earlier release kept under a part's name to the keys that say
 //! what they hold.
 //!
-//! The media server's mode moves by a name this build holds. A credential moves from the
-//! name an earlier release spelled from its service's id to the one spelled from the
-//! capability it reaches, which only the stack it is in can say, so each is worked out
-//! from who fills what here, after the ordinal of every service sharing a name with
-//! another is recorded. A grant naming a credential by its earlier name is
-//! rewritten with it.
+//! A credential moves from the name an earlier release spelled from its service's id to
+//! the one spelled from the capability it reaches, which only the stack it is in can say,
+//! so each is worked out from who fills what here, after the ordinal of every service
+//! sharing a name with another is recorded. A grant naming a credential by its earlier
+//! name is rewritten with it.
 
 use crate::app::Ctx;
 use crate::config::credentials::{Ordinals, ORDINALS_KEY};
-use crate::config::renamed::RENAMED;
 use crate::config::store::{self, Failure};
 use crate::config::{CREDENTIAL_SUFFIXES, PENDING_SUFFIX};
 use crate::journal::{Change, Kind};
@@ -41,15 +39,11 @@ pub(crate) fn renamed(ctx: &Ctx) -> Result<(), Failure> {
             &crate::app::targets::fillers_here(ctx, manifest),
         )
     })?;
-    let pairs: Vec<(String, String)> =
-        RENAMED
-            .iter()
-            .map(|(was, now)| ((*was).to_owned(), (*now).to_owned()))
-            .chain(manifest.iter().flat_map(|manifest| {
-                credentials(&crate::app::targets::fillers_here(ctx, manifest))
-            }))
-            .collect();
-    let held = |key: &str| file.written(key).filter(|value| !value.is_empty());
+    let pairs: Vec<(String, String)> = manifest
+        .iter()
+        .flat_map(|manifest| credentials(&crate::app::targets::fillers_here(ctx, manifest)))
+        .collect();
+    let held = |key: &str| file.get(key).filter(|value| !value.is_empty());
     let moving: Vec<(&str, &str, &str)> = pairs
         .iter()
         .filter_map(|(was, now)| match (held(was), held(now)) {
@@ -126,7 +120,7 @@ fn numbered(
             [holds.to_owned(), format!("{holds}{PENDING_SUFFIX}")]
                 .iter()
                 .any(|ending| {
-                    file.written(&crate::config::for_service(service, ending))
+                    file.get(&crate::config::for_service(service, ending))
                         .is_some_and(|value| !value.is_empty())
                 })
         };
@@ -145,7 +139,7 @@ fn numbered(
     if &ordinals == fillers.ordinals() {
         return Ok(());
     }
-    let previous = file.written(ORDINALS_KEY).map(str::to_owned);
+    let previous = file.get(ORDINALS_KEY).map(str::to_owned);
     let current = ordinals.written();
     journalled(
         ctx,
