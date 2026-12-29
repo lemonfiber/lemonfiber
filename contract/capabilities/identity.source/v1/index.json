@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "identity.source/v1/openapi.json",
-      "sha256": "2dac6e820509038a61ba5969158ed176569be7acfe038335294e2befe8eb6c62"
+      "sha256": "babe70d54b18d9c4044f2dfa7782f73542023185048b56ad6a622039daff3788"
     },
     {
       "path": "identity.source/v1/operations/startup_completed.json",
@@ -19,7 +19,7 @@
     },
     {
       "path": "identity.source/v1/operations/household.json",
-      "sha256": "8e484db959b5f2aefbd275ac32a4cf74664aacf0593b08a5390abc0719d47ba1"
+      "sha256": "8a574ce6b388cb3c6d88a9615b6cbec8e691bfa50d1cc86e464cd867cccd9acf"
     },
     {
       "path": "identity.source/v1/operations/whoever.json",
@@ -31,15 +31,7 @@
     },
     {
       "path": "identity.source/v1/operations/invite.json",
-      "sha256": "75cc6a232e2e935cf62b45896f28c09d0cba77cb15b2a2678d60fd914cc99769"
-    },
-    {
-      "path": "identity.source/v1/operations/claim.json",
-      "sha256": "4555fda2c3d8f5a2aa947ac982d2244a9ba72bea5bef1f1f1ec8c634ecc71ce2"
-    },
-    {
-      "path": "identity.source/v1/operations/unclaim.json",
-      "sha256": "e2742135729d53459bc04da1d8d4fcc383fc3bd79dea410da5e4f44ee6782a14"
+      "sha256": "86f3b88feca8dd5f99f5500d443d2d6027f31998d5a55b6721b878c22c0032ce"
     },
     {
       "path": "identity.source/v1/operations/reset.json",
@@ -106,12 +98,16 @@
       "sha256": "91afe1803dce69d8bc83b4af6e12a192faaefcb420619f5cb347cfc0ad2fbf23"
     },
     {
+      "path": "identity.source/v1/operations/lock_after.json",
+      "sha256": "0d31d9eb2c0f5b84b99cd9a178dc57aad51bf7ddbf3c96201ab781f0528b66dc"
+    },
+    {
       "path": "identity.source/v1/holds.json",
       "sha256": "021029113130e4e73895b36cbb0386919fff431d18664ad6cca60ba37de0c827"
     },
     {
       "path": "identity.source/v1/conformance.json",
-      "sha256": "635c35b5c4cdf21af875981504af937fab342a53d56218e64e995203304b08cc"
+      "sha256": "5fc47a1cbcf1e9f62523855fe64c0be7bf15304800b42db5da379a7a98abe679"
     }
   ],
   "major": 1

@@ -1,4 +1,4 @@
-name: probe-link-in-use
+name: probe-what-the-link-replaces
 # Writes the contract files anew, then clippy over every target and every test, on the branch that asks.
 on:
   push:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: probe-link-in-use
+  group: ${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

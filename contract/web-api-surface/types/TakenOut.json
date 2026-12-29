@@ -1,0 +1,8 @@
+{
+  "fields": {},
+  "variants": [
+    "\"deleted\"",
+    "\"kept\"",
+    "\"not-known\""
+  ]
+}

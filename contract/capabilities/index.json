@@ -129,8 +129,8 @@
         1
       ],
       "openapi": "identity.source/v1/openapi.json",
-      "operations": 25,
-      "sha256": "21856aa3dab2d2756e5648ec8295fe90d1c199b539c23555d0945834ffee5ae6"
+      "operations": 24,
+      "sha256": "fa4114c1ad6062a6e8e47d6cd25e72c8c6b67fb0be02e4235e291ef11c634d76"
     },
     {
       "capability": "media.serve",
@@ -214,7 +214,7 @@
       ],
       "openapi": "invite.decline/v1/openapi.json",
       "operations": 9,
-      "sha256": "07a9b6dce21200d90365e3453fc09f8b795e6e52112f545d7a668a2e45d1ba35"
+      "sha256": "f030a280c9265a09db079e088738444b81ef393ff6e11a9e5c4c491ad0cec671"
     },
     {
       "capability": "request.gate",
