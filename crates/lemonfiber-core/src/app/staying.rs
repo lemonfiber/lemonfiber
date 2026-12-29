@@ -316,19 +316,30 @@ pub(crate) fn unlocked(unlocked: &[&Member], plugin: &str) -> String {
     )
 }
 
-/// Give the account lemonfiber signs in with the password it holds for it, where that account
-/// came back without one: whether the service answered to it.
-pub(crate) async fn own_secured(ctx: &Ctx, manifest: &Manifest) -> bool {
-    let Some(server) = super::targets::identity(ctx, manifest).await else {
+/// Whether the service that holds the accounts does not open the account lemonfiber signs in
+/// with to the password held for it: not where it did not say, nor where none is held.
+pub(crate) async fn own_refused(ctx: &Ctx, manifest: &Manifest) -> bool {
+    let held = super::targets::hosted(ctx, manifest)
+        .and_then(|server| super::targets::recorded_secret(ctx, &server.setting))
+        .filter(|held| !held.is_empty());
+    let server = super::targets::identity(ctx, manifest).await;
+    let Some((server, password)) = server.zip(held) else {
         return false;
     };
-    let held = super::targets::hosted(ctx, manifest)
-        .and_then(|server| super::targets::recorded_secret(ctx, &server.setting));
-    let Some(password) = held.filter(|held| !held.is_empty()) else {
-        return true;
-    };
-    let claimed = server.claim(MEDIA_SERVER_ADMIN_USER, &password, crate::PRODUCT);
-    claimed.await.is_ok()
+    let opened = server.whoever(MEDIA_SERVER_ADMIN_USER, &password, crate::PRODUCT);
+    matches!(opened.await, Ok(None))
+}
+
+/// Why the older data of `plugin` tells nobody who is in it: [`own_refused`] of it.
+pub(crate) fn own_shut_out(plugin: &str) -> String {
+    format!(
+        "the account {MEDIA_SERVER_ADMIN_USER}, which lemonfiber signs in to {plugin} with, does \
+         not open in the older data with the password lemonfiber holds for it: it may have had \
+         another then, or none, or have been switched off. So nobody can tell who is in that \
+         data, or keep anybody out of it. The password of {MEDIA_SERVER_ADMIN_USER} is set in \
+         {plugin} itself, in the data it has now and never in the older data, so undoing this \
+         update again ends the same way"
+    )
 }
 
 /// What is said of `member`, whose account stays on as the last that administers `plugin`

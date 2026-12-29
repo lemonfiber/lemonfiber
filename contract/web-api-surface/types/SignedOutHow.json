@@ -1,0 +1,8 @@
+{
+  "fields": {},
+  "variants": [
+    "\"not-known\"",
+    "\"signed-out\"",
+    "\"still-signed-in\""
+  ]
+}

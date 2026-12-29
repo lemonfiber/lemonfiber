@@ -104,6 +104,7 @@ pub(super) fn guarded(declared: Declared) -> Guarded {
         adapter: None,
         proxy: LOOPBACK.to_owned(),
         pass: format!("http://{PASS}:{PASS_PORT}/pass"),
+        kept_out: Vec::new(),
     }
 }
 

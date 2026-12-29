@@ -18,15 +18,70 @@
         }
       ]
     },
+    "chosen": {
+      "description": "When and where they chose their password, where that is recorded.",
+      "anyOf": [
+        {
+          "$ref": "PasswordChosen.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "claimed": {
       "description": "Whether somebody has set a password on the account. False is an invitation\nnobody has taken up, or an account lemonfiber did not offer, told apart by\n`standing`.",
       "type": "boolean"
+    },
+    "code_used": {
+      "description": "When somebody signed in with their one-time code, where one was used.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "invited_at": {
+      "description": "When they were invited or reset, while that stands open.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "last_seen": {
       "description": "When the media server last saw them. Absent where nobody has ever signed in.",
       "anyOf": [
         {
           "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "link_until": {
+      "description": "Until when their link is good, or was.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "locked": {
+      "description": "The lock on their account, where it is locked or was left off.",
+      "anyOf": [
+        {
+          "$ref": "MemberLocked.json"
         },
         {
           "type": "null"
@@ -54,6 +109,24 @@
       "items": {
         "type": "string"
       }
+    },
+    "way_in": {
+      "description": "How they get in. Absent in a member's own reading.",
+      "anyOf": [
+        {
+          "$ref": "WayIn.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "way_said": {
+      "description": "The same in words every surface can show.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

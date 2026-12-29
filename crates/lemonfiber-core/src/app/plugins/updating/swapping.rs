@@ -75,8 +75,9 @@ pub(in crate::app::plugins) enum Swapped {
         said: Vec<Noted>,
     },
     /// It did not hold, and the version it was to replace was put back: what leads the
-    /// household there and stays stopped, since that version could not be.
-    Back(Vec<String>),
+    /// household there and stays stopped, since that version could not be, and whether the
+    /// older data itself stood in the way.
+    Back(KeptOut),
 }
 
 /// Take `was` off and put `would` on in its place, as `swapping` says: the record as it
@@ -154,7 +155,7 @@ async fn moved(
                 aside::dropped(ctx, &was.plugin);
             }
             account.restored = Some(back);
-            return Ok(Swapped::Back(Vec::new()));
+            return Ok(Swapped::Back(KeptOut::default()));
         }
     }
 
@@ -211,7 +212,7 @@ async fn moved(
         account.stopped = (!said.is_empty()).then(|| said.join(". "));
     }
     account.restored = Some(restored);
-    Ok(Swapped::Back(out.shut))
+    Ok(Swapped::Back(out))
 }
 
 /// Whether putting `was`, the version an update replaces, back takes `change` away: one
@@ -319,24 +320,7 @@ async fn on(
             return Came::Stopped(why);
         }
     }
-    let put = super::super::planned::fenced(ctx, coming.would, &asked)
-        .and_then(|()| {
-            super::super::planned::writes(ctx, coming.would, coming.stack, Some(coming.source))
-        })
-        .and_then(|planned| {
-            super::super::writing::unlinked(ctx, coming.would, coming.stack)
-                .and_then(|()| {
-                    super::super::minting::minted(
-                        ctx,
-                        coming.would,
-                        coming.manifest,
-                        coming.stamp,
-                        crate::plugin::first_party::TRUSTED,
-                    )
-                })
-                .and_then(|()| carry_out(ctx, coming.would, coming.stamp, &planned))
-        })
-        .and_then(|()| handed(ctx, (coming.stack_manifest, coming.would, coming.stack)));
+    let put = written(ctx, coming, &asked);
     asked.let_go(ctx);
     if let Err(why) = put {
         return Came::from(why);
@@ -408,6 +392,32 @@ async fn on(
         }
         Err(unfollowed) => Came::Unfollowed(unfollowed),
     }
+}
+
+/// Write the new version's files, its secrets and its adapters' credentials.
+///
+/// # Errors
+///
+/// Why any of it could not be, or a fenced service of it could not start.
+fn written(ctx: &Ctx, coming: &Coming<'_>, asked: &Asked) -> Result<(), Box<Problem>> {
+    super::super::planned::fenced(ctx, coming.would, asked)
+        .and_then(|()| {
+            super::super::planned::writes(ctx, coming.would, coming.stack, Some(coming.source))
+        })
+        .and_then(|planned| {
+            super::super::writing::unlinked(ctx, coming.would, coming.stack)
+                .and_then(|()| {
+                    super::super::minting::minted(
+                        ctx,
+                        coming.would,
+                        coming.manifest,
+                        coming.stamp,
+                        crate::plugin::first_party::TRUSTED,
+                    )
+                })
+                .and_then(|()| carry_out(ctx, coming.would, coming.stamp, &planned))
+        })
+        .and_then(|()| handed(ctx, (coming.stack_manifest, coming.would, coming.stack)))
 }
 
 /// Hand each adapter of `would` its media server's administrator's credential, as the store

@@ -34,6 +34,11 @@
                     "description": "The media server's id for the account made for it.",
                     "type": "string"
                   },
+                  "code": {
+                    "description": "Whether that password is a one-time code, which stops opening the account at the first\nsign-in with it.",
+                    "type": "boolean",
+                    "x-lemonfiber-since": 1
+                  },
                   "issued": {
                     "description": "When it was issued, in seconds since the Unix epoch.",
                     "format": "uint64",
@@ -49,6 +54,14 @@
                   "name": {
                     "description": "The name the account was made under, which the decline page names.",
                     "type": "string"
+                  },
+                  "sealed": {
+                    "description": "The password the account holds until somebody chooses one, sealed under the\ninvitation's secret as [`crate::sealing::seal`] writes it; none where the core made it\nnone.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "x-lemonfiber-since": 1
                   },
                   "token": {
                     "description": "The SHA-256 of its decline token, in lower-case hexadecimal.",
@@ -78,6 +91,16 @@
                       "$ref": "#/$defs/Declinable"
                     },
                     "type": "array"
+                  },
+                  "least": {
+                    "description": "The fewest characters a chosen password may have.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "x-lemonfiber-since": 1
                   }
                 },
                 "required": [
