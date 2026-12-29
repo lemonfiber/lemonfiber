@@ -9,27 +9,22 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{is_core_name, Violation};
-use crate::{Manifest, Wiring, ITSELF};
+use crate::{Manifest, Service, Wiring, ITSELF};
 
 /// Every link between two services, and the rule that holds the two halves together.
 pub(super) fn check(manifest: &Manifest, found: &mut Vec<Violation>) {
-    let declared: BTreeSet<&str> = manifest
+    let services: BTreeMap<&str, &Service> = manifest
         .services
         .iter()
-        .map(|service| service.id.as_str())
-        .collect();
-    let provides: BTreeMap<&str, &[String]> = manifest
-        .services
-        .iter()
-        .map(|service| (service.id.as_str(), service.provides.as_slice()))
+        .map(|service| (service.id.as_str(), service))
         .collect();
 
     let mut seen: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
     for wiring in &manifest.wirings {
-        let faults = ends(wiring, &declared)
+        let faults = ends(wiring, &services)
             .into_iter()
             .chain(one_end(wiring))
-            .chain(asked(wiring, &provides))
+            .chain(asked(wiring, &services))
             .chain(named(wiring))
             .chain(once(wiring, &mut seen));
 
@@ -43,9 +38,9 @@ pub(super) fn check(manifest: &Manifest, found: &mut Vec<Violation>) {
 
 /// Every end a link names is a service this stack declares, and is not its own end; what a
 /// choice of filler is made for may be lemonfiber itself.
-fn ends(wiring: &Wiring, declared: &BTreeSet<&str>) -> Vec<String> {
+fn ends(wiring: &Wiring, services: &BTreeMap<&str, &Service>) -> Vec<String> {
     let unknown = |field: &str, named: &str| {
-        (!declared.contains(named))
+        (!services.contains_key(named))
             .then(|| format!("{field} names {named}, which is not a service"))
     };
     let itself = |field: &str, named: &str| {
@@ -84,7 +79,7 @@ fn one_end(wiring: &Wiring) -> Vec<String> {
 }
 
 /// What an ask has to get right, including the claimant it chose where it chose one.
-fn asked(wiring: &Wiring, provides: &BTreeMap<&str, &[String]>) -> Vec<String> {
+fn asked(wiring: &Wiring, services: &BTreeMap<&str, &Service>) -> Vec<String> {
     let Some(asks) = wiring.asks.as_deref() else {
         return Vec::new();
     };
@@ -97,21 +92,23 @@ fn asked(wiring: &Wiring, provides: &BTreeMap<&str, &[String]>) -> Vec<String> {
     shape
         .into_iter()
         .chain(each)
-        .chain(chosen(wiring, asks, provides))
+        .chain(chosen(wiring, asks, services))
         .collect()
 }
 
-/// What choosing a claimant has to get right: a reason, and a service that claims it.
-fn chosen(wiring: &Wiring, asks: &str, provides: &BTreeMap<&str, &[String]>) -> Vec<String> {
+/// What choosing a claimant has to get right: a reason, and a service that claims it, or
+/// one that runs only at the times it names, whose claim comes with the plugin that moves
+/// in its place.
+fn chosen(wiring: &Wiring, asks: &str, services: &BTreeMap<&str, &Service>) -> Vec<String> {
     let Some(filler) = wiring.filled_by.as_deref() else {
         return Vec::new();
     };
     let unreasoned = said(wiring.why.as_deref())
         .is_none()
         .then(|| format!("chooses {filler} and does not say why"));
-    let declares = provides
-        .get(filler)
-        .is_some_and(|named| named.iter().any(|one| one == asks));
+    let declares = services.get(filler).is_some_and(|service| {
+        service.schedule.is_some() || service.provides.iter().any(|one| one == asks)
+    });
     let unclaimed =
         (!declares).then(|| format!("chooses {filler} to fill {asks}, which it does not provide"));
     unreasoned.into_iter().chain(unclaimed).collect()
