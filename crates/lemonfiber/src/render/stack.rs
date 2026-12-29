@@ -426,6 +426,9 @@ pub(crate) fn doing(service: &Service) -> String {
             Some(code) => format!("failed ({code})"),
             None => "failed".to_owned(),
         },
+        State::AwaitingGuard if !service.depends_on.is_empty() => {
+            format!("waits for {}", service.depends_on.join(", "))
+        }
         state => worded(state).to_owned(),
     }
 }

@@ -97,8 +97,9 @@ async fn settle(
                 })
                 .map(|service| service.id.clone())
                 .collect();
+            let guards = guards_of(&services, &waiting);
             return Err(Box::new(
-                never_settled(ctx, manifest, &waiting, &gone).await,
+                never_settled(ctx, manifest, &waiting, (&gone, &guards)).await,
             ));
         }
 
@@ -148,9 +149,29 @@ pub(crate) fn costs(manifest: &lemonfiber_manifest::Manifest, waiting: &[String]
     format!("What that costs, while it lasts: {}.", said.join("; "))
 }
 
+/// Each guard the services of `waiting` wait for, where every one of them waits for one.
+fn guards_of(services: &[Service], waiting: &[String]) -> Vec<String> {
+    let held: Vec<&Service> = services
+        .iter()
+        .filter(|service| waiting.contains(&service.id))
+        .collect();
+    if held
+        .iter()
+        .any(|service| service.state != crate::docker::State::AwaitingGuard)
+    {
+        return Vec::new();
+    }
+    let guards: BTreeSet<String> = held
+        .iter()
+        .flat_map(|service| service.depends_on.iter().cloned())
+        .collect();
+    guards.into_iter().collect()
+}
+
 /// What to tell an operator whose stack did not finish starting, naming apart each of
 /// `gone`, the services the engine holds no container for, since those did not fail to
-/// start so much as stop existing.
+/// start so much as stop existing, and first of all `guards`, where all that is missing waits
+/// for those.
 ///
 /// The services' own recent output is attached, because the explanation is
 /// almost always in it and an operator who has to go and find it has been given
@@ -160,10 +181,15 @@ async fn never_settled(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     waiting: &[String],
-    gone: &[String],
+    (gone, guards): (&[String], &[String]),
 ) -> Problem {
     let named = waiting.join(", ");
-    let summary = if gone.len() == waiting.len() {
+    let summary = if !guards.is_empty() {
+        format!(
+            "{} did not close its network, so what runs inside it was not started: {named}",
+            guards.join(", ")
+        )
+    } else if gone.len() == waiting.len() {
         format!("{named} is not running: the engine holds no container for it")
     } else {
         format!("{named} did not finish starting")
@@ -373,3 +399,6 @@ pub(crate) async fn fell_short_into(
     report.services = read;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

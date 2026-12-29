@@ -3,7 +3,7 @@
 //! laid beside it, and whether they stood asked after.
 //!
 //! Each family of addresses is asked in one run of the guard's own image on no network, with
-//! the capabilities the guard has and the kernel settings its network is given. After a start
+//! no capability but `NET_ADMIN` and the kernel settings its network is given. After a start
 //! the fence image says, from inside the guard's network, whether the engine's own resolver
 //! is refused: the last of the rules, so where it stands the guard ran them all.
 
@@ -24,7 +24,7 @@ use crate::fence::asking::{ran, unanswered, MEMORY};
 use crate::fence::lasting::{source, Family, Lifts, DIRECTORY, LIFTS_HELD};
 use crate::fence::RESOLVER;
 use crate::ports::program::{Ended, Joined, Run};
-use crate::project::entry::{granted, DROPPED, KEPT, PROCESSES, SECURITY};
+use crate::project::entry::{granted, DROPPED, PROCESSES, SECURITY};
 use crate::project::Guard;
 use crate::stack::Failure;
 
@@ -78,9 +78,7 @@ async fn taken(ctx: &Ctx, image: &str, family: Family) -> bool {
         user: None,
         security_opt: SECURITY.map(str::to_owned).to_vec(),
         cap_drop: DROPPED.map(str::to_owned).to_vec(),
-        cap_add: KEPT
-            .into_iter()
-            .chain(granted(Some(Shape::EgressGuard)))
+        cap_add: granted(Some(Shape::EgressGuard))
             .map(str::to_owned)
             .collect(),
         sysctls: family

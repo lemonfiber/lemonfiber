@@ -680,6 +680,7 @@ fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
     );
 }
 
+mod guarded;
 mod watching;
 
 #[test]

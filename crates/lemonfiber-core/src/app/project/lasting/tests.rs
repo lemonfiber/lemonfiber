@@ -110,7 +110,7 @@ async fn each_family_is_tried_in_the_guards_own_image_as_its_network_would_start
         assert_eq!(run.image, GUARD);
         assert_eq!(run.program.as_deref(), Some("/bin/sh"));
         assert_eq!(run.network, Joined::Nothing);
-        assert!(run.cap_add.contains(&"NET_ADMIN".to_owned()));
+        assert_eq!(run.cap_add, ["NET_ADMIN"]);
         assert!(run.sysctls.values().all(|value| value == "1"));
     }
 }
