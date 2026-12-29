@@ -336,9 +336,14 @@ fn carried(ctx: &Ctx, lands: crate::plugin::Lands) -> Option<String> {
         path: stack_of(ctx).join("config/komga/application.yml"),
         lands,
     }];
-    super::super::writing::carry_out(ctx, "komga", Instant::from_seconds(1), &planned)
-        .err()
-        .map(|problem| problem.detail.unwrap_or_default())
+    super::super::writing::carry_out(
+        ctx,
+        &crate::test_support::an_installed("komga", Vec::new()),
+        Instant::from_seconds(1),
+        &planned,
+    )
+    .err()
+    .map(|problem| problem.detail.unwrap_or_default())
 }
 
 #[test]
@@ -399,8 +404,12 @@ fn an_adapter_waiting_for_a_key_only_the_operator_holds_is_written_an_upstream_w
         },
     }];
 
-    let carried =
-        super::super::writing::carry_out(&ctx, "komga", Instant::from_seconds(1), &planned);
+    let carried = super::super::writing::carry_out(
+        &ctx,
+        &crate::test_support::an_installed("komga", Vec::new()),
+        Instant::from_seconds(1),
+        &planned,
+    );
 
     assert!(carried.is_ok(), "{carried:?}");
     assert_eq!(read(&at), "{}");

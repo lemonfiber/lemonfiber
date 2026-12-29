@@ -73,7 +73,7 @@ async fn answered(
     forms: &[String],
     agreed: Option<&super::InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    let mut installed = Vec::new();
+    let mut installed = super::installing::Brought::default();
     if !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
             let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms, &[])).await?;
@@ -89,14 +89,15 @@ async fn answered(
                         offline,
                     ));
                 }
-                super::installing::Answered::Installed(services) => installed = services,
+                super::installing::Answered::Installed(brought) => installed = brought,
             }
         }
     }
-    if !ctx.dry_run && installed.is_empty() {
+    if !ctx.dry_run && installed.services.is_empty() {
         super::unheld::refused(ctx, forms, &Action::Up, &[]).await?;
     }
-    let mut report = Box::pin(moving(ctx, forms, &installed)).await?;
+    let mut report = Box::pin(moving(ctx, forms, &installed.services)).await?;
+    report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
     if ctx.dry_run {
         report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);
         let plan = report.plan.clone();
@@ -119,15 +120,14 @@ async fn standing(ctx: &Ctx, manifest: &Manifest) -> Result<Vec<Service>, Box<Pr
         .list(&ctx.settings.project)
         .await
         .map_err(|err| Box::new(err.problem()))?;
-    let beside = crate::plugin::every(
-        crate::app::plugins::read(ctx)
-            .unwrap_or_default()
-            .installed(),
-    );
+    let beside = crate::plugin::Beside {
+        services: crate::plugin::every(crate::app::plugins::read_or_empty(ctx).installed()),
+        ..crate::app::plugins::read_beside(ctx, manifest)
+    };
     let profiles: Vec<String> = manifest
         .profile_ids::<Vec<String>>()
         .into_iter()
-        .chain(beside.iter().map(|one| one.profile.clone()))
+        .chain(beside.services.iter().map(|one| one.profile.clone()))
         .collect();
     Ok(survey_beside(
         manifest,
@@ -155,7 +155,10 @@ async fn stopped(
         .map_err(|err| Box::new(err.problem()))?;
     report.status = output.status;
     report.compose_said = super::failing::said(ctx, &output);
-    halted::after(ctx, &Action::Stop(leaving_behind.to_vec()), leaving_behind).await;
+    let stopped = Action::Stop(leaving_behind.to_vec());
+    halted::after(ctx, &stopped, leaving_behind).await;
+    report.still_going =
+        crate::app::scheduled::still_going(ctx, &[], &stopped, leaving_behind).await;
     Ok(output.succeeded())
 }
 
@@ -230,6 +233,8 @@ async fn moving(
         restarts: Vec::new(),
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
+        still_going: Vec::new(),
+        unsettled: Vec::new(),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
         unwatched: sweep.unwatched(beside.passing.as_deref()),
@@ -264,6 +269,8 @@ async fn moving(
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
     report.status = started.status;
     report.compose_said = super::failing::said(ctx, &started);
+    crate::app::autostart::noted(ctx, &Action::Up, forms, &report);
+    crate::app::scheduled::started(ctx, &Action::Up, &report);
     report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
     if !started.succeeded() {
         report.first = super::first::started(ctx, &held, &addressed).await;

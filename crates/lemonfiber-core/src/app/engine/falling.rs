@@ -62,7 +62,7 @@ impl Watch {
 pub(super) async fn over(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
-    (profiles, held): (&[String], &[Waiting]),
+    (profiles, addressed, held): (&[String], &[String], &[Waiting]),
     (settled, started): (Vec<Service>, impl Fn(&str) -> bool),
 ) -> (Vec<Service>, Vec<Down>) {
     let began = ctx.seams.clock.now();
@@ -76,12 +76,13 @@ pub(super) async fn over(
         })
         .collect();
     let mut services = settled;
+    let beside = crate::app::plugins::read_beside(ctx, manifest);
     while watched.values().any(|watch| !watch.over()) {
         if ctx.seams.clock.now() >= began + ctx.patience {
             break;
         }
         tokio::time::sleep(POLL).await;
-        let Ok(read) = surveyed(ctx, manifest, profiles, held).await else {
+        let Ok(read) = surveyed(ctx, manifest, profiles, (addressed, held), &beside).await else {
             break;
         };
         for service in &read {

@@ -16,6 +16,7 @@ use crate::docker::{condition, survey_beside, unsettled, Service};
 use crate::error::Problem;
 use crate::error::{Diagnose, Remedy, State};
 use crate::model::{LifecycleReport, Waiting};
+use crate::plugin::Beside;
 use crate::ports::docker::{LogLine, LogQuery};
 
 /// How often the engine is asked whether anything has changed.
@@ -37,9 +38,9 @@ pub(super) const POLL: std::time::Duration = std::time::Duration::from_millis(50
 /// that is the moment this begins — so without it the operator meets minutes of
 /// silence exactly where they have most reason to think the command has hung.
 ///
-/// A service the start did not address that has no container is not waited for: nothing
-/// is going to start it. Nor is one of `held`, held back until the operator gives what it
-/// needs to start, which the start does not start.
+/// A service the start did not address that has no container, or a stopped one, is not waited
+/// for: nothing is going to start it. Nor is one of `held`, held back until the operator gives
+/// what it needs to start, which the start does not start.
 async fn settle(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -51,14 +52,18 @@ async fn settle(
     // How much of the wait has already been spoken for, which is what keeps the
     // narration on its own interval rather than on the poll's.
     let mut spoken = 0;
+    let beside = crate::app::plugins::read_beside(ctx, manifest);
 
     loop {
-        let services = surveyed(ctx, manifest, profiles, held).await?;
+        let services = surveyed(ctx, manifest, profiles, (addressed, held), &beside).await?;
 
         let waiting: Vec<String> = unsettled(&services)
             .into_iter()
             .filter(|service| {
-                service.state != crate::docker::State::Absent || addressed.contains(&service.id)
+                !matches!(
+                    service.state,
+                    crate::docker::State::Absent | crate::docker::State::Stopped
+                ) || addressed.contains(&service.id)
             })
             .filter(|service| !held.iter().any(|one| one.service == service.id))
             .filter(|service| !halted.contains(&service.id))
@@ -95,8 +100,8 @@ async fn settle(
     }
 }
 
-/// What every service in `profiles` is doing now, without each of `held` that has no
-/// container.
+/// What every service in `profiles` is doing now, as [`started_here`] leaves them for a start
+/// that `addressed` some by name, with what is read `beside` the manifest.
 ///
 /// # Errors
 ///
@@ -105,7 +110,8 @@ pub(super) async fn surveyed(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     profiles: &[String],
-    held: &[Waiting],
+    (addressed, held): (&[String], &[Waiting]),
+    beside: &Beside,
 ) -> Result<Vec<Service>, Box<Problem>> {
     let containers = ctx
         .seams
@@ -113,24 +119,29 @@ pub(super) async fn surveyed(
         .list(&ctx.settings.project)
         .await
         .map_err(|err| Box::new(err.problem()))?;
-    Ok(unheld(
+    Ok(started_here(
         survey_beside(
             manifest,
-            &crate::app::plugins::profiled(ctx),
+            beside,
             profiles,
             &containers,
             &super::halted::load(ctx),
             ctx.settings.supported(),
         ),
-        held,
+        (addressed, held, &beside.replaced),
     ))
 }
 
-/// `services` without each of `held` the engine holds no container for: it was not started,
-/// and is named among what waits rather than as a service that fell short.
-fn unheld(services: Vec<Service>, held: &[Waiting]) -> Vec<Service> {
+/// `services` without each of `replaced`, which a choice of filler took out of its form, but
+/// for one `addressed` by name, and without each of `held` the engine holds no container for:
+/// it was not started, and is named among what waits rather than as a service that fell short.
+fn started_here(
+    services: Vec<Service>,
+    (addressed, held, replaced): (&[String], &[Waiting], &BTreeSet<String>),
+) -> Vec<Service> {
     services
         .into_iter()
+        .filter(|service| addressed.contains(&service.id) || !replaced.contains(&service.id))
         .filter(|service| {
             service.state != crate::docker::State::Absent
                 || !held.iter().any(|one| one.service == service.id)
@@ -316,7 +327,7 @@ pub(crate) async fn settled_into(
     let (settled, down) = super::falling::over(
         ctx,
         manifest,
-        (&profiles, &report.waiting),
+        (&profiles, addressed, &report.waiting),
         (settled, |id: &str| {
             addressed.iter().any(|one| one == id) && !halted.contains(id)
         }),
@@ -359,9 +370,12 @@ pub(crate) async fn fell_short_into(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     report: &mut LifecycleReport,
+    addressed: &[String],
 ) {
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
-    let Ok(read) = surveyed(ctx, manifest, &profiles, &report.waiting).await else {
+    let beside = crate::app::plugins::read_beside(ctx, manifest);
+    let among = (addressed, report.waiting.as_slice());
+    let Ok(read) = surveyed(ctx, manifest, &profiles, among, &beside).await else {
         return;
     };
     report.condition = Some(condition(&read));

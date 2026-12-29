@@ -23,4 +23,16 @@ codes! {
             everything removed in one go with lemonfiber uninstall configuration.",
         household: fault,
     }
+    /// Raised when everything kept was to be removed while a job would not come off this machine.
+    JOB_STAYS = "KEPT-3" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A job this machine keeps running for lemonfiber could not be taken off it. It \
+            would go on starting at every login on a machine without lemonfiber's settings, and \
+            nothing left here could name it. No file was removed.",
+        remedy: "Have the job taken off with lemonfiber hosting remove and its name, then ask \
+            for the removal again.",
+        household: fault,
+    }
 }

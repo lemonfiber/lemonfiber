@@ -130,6 +130,11 @@ pub enum Keeping {
         /// Which one.
         what: Hostable,
     },
+    /// Take the job of a service that runs on its schedule back off the machine.
+    RemoveRun {
+        /// The service, by its id.
+        service: String,
+    },
 }
 
 #[cfg(test)]

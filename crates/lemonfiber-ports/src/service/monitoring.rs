@@ -149,6 +149,40 @@ pub struct Provisioned {
     pub instead: Option<Instead>,
 }
 
+/// What telling the watcher of one monitor among all of them came to.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Settling {
+    /// The watcher holds it as asked.
+    Held(Provisioned),
+    /// No monitor holds its tag.
+    Gone,
+    /// The watcher was told, and does not hold it as asked yet.
+    Unread {
+        /// Why not, in words.
+        why: String,
+    },
+    /// The watcher was not told, and holds what it held.
+    Refused {
+        /// Why not, in words.
+        why: String,
+    },
+}
+
+/// One monitor the watcher was told of among all of them, and what that came to.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct ToldMonitor {
+    /// Its tag, as asked.
+    pub tag: String,
+    /// What telling the watcher of it came to.
+    pub came_to: Settling,
+}
+
 /// What a monitor lemonfiber provisions covers, which its tag names.
 #[derive(
     Debug,
@@ -254,6 +288,22 @@ pub trait Monitoring: Send + Sync {
     /// Returns [`Failure::Unsupported`] where its monitors cannot be configured, and
     /// [`Failure`] where it is unreachable or refuses.
     async fn retire(&self, tag: &str) -> Result<(), Failure>;
+
+    /// Hold a monitor for each of `provisions`, as [`Self::provision`] makes one, and none
+    /// for each tag of `retire`, all at once: what each came to, every tag asked answered
+    /// once. One already held as asked is left as it is, and one refused keeps the watcher
+    /// from no other.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unsupported`] where its monitors cannot be configured or it takes
+    /// them one at a time alone, [`Failure::Disallowed`] where a tag is named twice, and
+    /// [`Failure`] where it is unreachable or refuses them all.
+    async fn provision_all(
+        &self,
+        provisions: &[Provision],
+        retire: &[String],
+    ) -> Result<Vec<ToldMonitor>, Failure>;
 }
 
 #[cfg(test)]

@@ -56,6 +56,7 @@ pub mod seasons;
 pub(crate) mod services_room;
 pub(crate) mod standing;
 pub mod storage;
+pub(crate) mod stranded;
 pub mod telling;
 pub(crate) mod undelivered;
 pub(crate) mod unfenced;
