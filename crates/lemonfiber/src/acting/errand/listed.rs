@@ -120,7 +120,7 @@ static AFTER: &[Errand] = &[
     },
     Errand {
         name: "a support bundle",
-        about: "what somebody helping would ask for, with every credential replaced",
+        about: "what somebody helping asks for; its logs can name people, so read it first",
         action: "support",
         asks: "Write the bundle",
         needs: Needs::Bundling("How many lines of each service's log to take"),

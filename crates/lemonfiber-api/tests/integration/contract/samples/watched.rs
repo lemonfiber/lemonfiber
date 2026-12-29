@@ -543,3 +543,23 @@ fn an_announce() -> lemonfiber_core::model::AnnounceReport {
         rehearsed: false,
     }
 }
+
+/// A guard that found the data location gone and stopped all but one service.
+pub(super) fn a_guard_that_stopped() -> lemonfiber_core::model::SupervisionReport {
+    lemonfiber_core::model::SupervisionReport {
+        rehearsed: false,
+        forms: vec!["media".to_owned()],
+        reason: "the data location went away".to_owned(),
+        stopped: true,
+        services: vec!["sonarr".to_owned()],
+        unstopped: vec![lemonfiber_core::model::Unstopped {
+            service: "jellyfin".to_owned(),
+            because: "it had not stopped after 60 seconds".to_owned(),
+        }],
+        outside: vec![lemonfiber_core::model::Unguarded {
+            service: "prowlarr".to_owned(),
+            command: vec!["docker".to_owned(), "stop".to_owned(), "0f1e2d".to_owned()],
+        }],
+        would: None,
+    }
+}

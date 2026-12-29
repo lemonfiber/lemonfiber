@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where people make their account, while nobody can be invited: the media server the\nhousehold watches from holds none of the accounts lemonfiber makes.",
+  "type": "object",
+  "properties": {
+    "address": {
+      "description": "The address a person opens, or nothing where this machine has none they could arrive\nat.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "said": {
+      "description": "Which media server it is, that people sign in there with an account made in it, and\nwhat becomes of the accounts there already are.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "said"
+  ]
+}

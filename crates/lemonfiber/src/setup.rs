@@ -30,7 +30,7 @@ use interrupted::recover_setup;
 use crate::context::settings_at;
 use crate::exit::{complain, USAGE};
 use crate::prompt::{Prompt, SetupFlags};
-use crate::say::{complain, say};
+use crate::say::{complain, for_a_parser, say};
 use lemonfiber::setting_up::{self, default_data_location, Walked};
 
 /// The three ways setup reaches a person: whether one is there, what they typed,
@@ -41,7 +41,8 @@ use lemonfiber::setting_up::{self, default_data_location, Walked};
 /// already configured, what to do with an answer — is all on this side of it, and
 /// is the part worth holding to anything.
 pub(crate) trait Surface {
-    /// Whether anyone is present to answer.
+    /// Whether anyone is present to answer: never where what the run prints is parsed, since
+    /// a question is no document.
     fn interactive(&self) -> bool;
 
     /// Whether there is a screen to draw on.
@@ -85,6 +86,16 @@ fn concluded(outcome: SetupOutcome, settings: &Settings, prose: &[String], parse
         return;
     }
     for line in prose {
+        say!("{line}");
+    }
+}
+
+/// Say `line` beside the answer: on the error stream where the answer is `parsed`, so that
+/// standard output holds documents alone.
+fn aside(line: &str, parsed: bool) {
+    if parsed {
+        complain!("{line}");
+    } else {
         say!("{line}");
     }
 }
@@ -169,12 +180,15 @@ pub(crate) async fn greeting(ctx: Ctx, paths: &Paths, surface: &dyn Surface) -> 
         .await;
     }
 
-    say!("No configuration found.");
+    aside("No configuration found.", for_a_parser());
 
     if !surface.interactive() {
         // No one is here to take the offer, so it is stated rather than asked —
         // never left waiting on input that will not come.
-        say!("Run `{PRODUCT} setup` to configure your stack.");
+        aside(
+            &format!("Run `{PRODUCT} setup` to configure your stack."),
+            for_a_parser(),
+        );
         return ExitCode::SUCCESS;
     }
     if !confirm_setup(surface) {
@@ -240,7 +254,10 @@ pub(crate) async fn setting_up(
     if report.phase == Phase::Applying {
         return Box::pin(recover_setup(ctx, paths, surface, report.written)).await;
     }
-    say!("Picking up where a previous setup left off.");
+    aside(
+        "Picking up where a previous setup left off.",
+        for_a_parser(),
+    );
     Box::pin(drive(ctx, paths, surface, report, flags)).await
 }
 
@@ -260,7 +277,7 @@ async fn fresh_setup(
                 "This machine is already set up.".to_owned(),
                 format!("Change a setting with `{PRODUCT} config set`, or start it with `{PRODUCT} up`."),
             ],
-            crate::say::for_a_parser(),
+            for_a_parser(),
         );
         return ExitCode::from(USAGE);
     }
@@ -307,16 +324,16 @@ async fn drive(
                 SetupOutcome::Applied,
                 &ctx.settings,
                 &["\nSetup is done — bringing your stack up.".to_owned()],
-                crate::say::for_a_parser(),
+                for_a_parser(),
             );
-            Box::pin(start(&ctx, surface)).await
+            Box::pin(start(&ctx, surface, for_a_parser())).await
         }
         Ok(Walked::Abandoned) => {
             concluded(
                 SetupOutcome::Abandoned,
                 &ctx.settings,
                 &["\nSetup was left here — nothing was written.".to_owned()],
-                crate::say::for_a_parser(),
+                for_a_parser(),
             );
             ExitCode::SUCCESS
         }
