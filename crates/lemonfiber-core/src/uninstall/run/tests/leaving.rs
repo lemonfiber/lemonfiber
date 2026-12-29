@@ -1,5 +1,7 @@
 //! What a run goes by once it removed its own settings.
 
+use std::path::Path;
+
 use super::*;
 
 /// The settings a run removed itself are not ones that went missing under it.
@@ -65,4 +67,71 @@ async fn a_job_of_this_installation_comes_off_with_its_settings() {
 
     assert!(removal.is_some());
     assert_eq!(manager.withdrawn(), ["upkeep"]);
+}
+
+/// Where the file that has a media folder watched is, in the folder `media`.
+fn resting(media: &str) -> PathBuf {
+    PathBuf::from(ROOT)
+        .join("media")
+        .join(media)
+        .join(".lemonfiber")
+}
+
+/// A machine whose media folders hold `files`, taking everything away through `eraser`.
+fn a_house(files: SeedFs, eraser: &Arc<Erasing>) -> Ctx {
+    a_machine()
+        .with_filesystem(Arc::new(files))
+        .with_eraser(Arc::clone(eraser) as Arc<dyn Eraser>)
+}
+
+/// The files lemonfiber put in empty media folders are named among what goes with the
+/// configuration and go with it; one that holds anything else is neither named nor touched,
+/// and no other tier names one.
+#[tokio::test]
+async fn the_files_in_media_folders_go_with_the_settings_where_they_are_unchanged() {
+    let words = crate::seed::resting::words();
+    let held = || {
+        SeedFs::keyed(None)
+            .holding(resting("movies"), &[words])
+            .holding(resting("tv"), &["my own notes"])
+    };
+    let eraser = Erasing::willing();
+    let ctx = a_house(held(), &eraser);
+
+    let manifest = read(&ctx, Tier::Configuration).await;
+    let files = manifest
+        .as_ref()
+        .map(|manifest| named(manifest, ".lemonfiber"))
+        .unwrap_or_default();
+    assert!(
+        matches!(files.as_slice(), [one] if one.goes() && Path::new(&one.name) == resting("movies")),
+        "{files:?}"
+    );
+    assert!(confirmed(&ctx, Tier::Configuration).await.is_some());
+    let asked = eraser.asked();
+    assert!(asked.contains(&resting("movies")), "{asked:?}");
+    assert!(!asked.contains(&resting("tv")), "{asked:?}");
+
+    let stopped = read(&ctx, Tier::Stop).await;
+    assert!(stopped.is_some_and(|manifest| named(&manifest, ".lemonfiber").is_empty()));
+}
+
+/// A file somebody wrote in after the list was read stays, and is said to have stayed.
+#[tokio::test]
+async fn a_file_changed_after_it_was_listed_is_left_and_named() {
+    let words = crate::seed::resting::words();
+    let files = SeedFs::keyed(None).holding(resting("movies"), &[words, "my own notes"]);
+    let eraser = Erasing::willing();
+    let ctx = a_house(files, &eraser);
+
+    let asked = Removing::surveying(Tier::Configuration).confirmed(true);
+    let removal = answer(&ctx, asked).await.map(|answered| answered.removal);
+
+    let left = removal.as_ref().map(left).unwrap_or_default();
+    assert!(
+        left.iter()
+            .any(|one| Path::new(&one.name) == resting("movies") && one.why.contains("no longer")),
+        "{removal:?}"
+    );
+    assert!(!eraser.asked().contains(&resting("movies")));
 }

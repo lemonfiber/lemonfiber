@@ -240,6 +240,12 @@ pub(super) fn make(path: &Path, within: &Path) -> Result<(), Fault> {
     faulted(beneath::make(path, within), path, within)
 }
 
+/// Put `contents` in a file made new at `path` where the directory it is in holds nothing.
+pub(super) fn put_in_empty(path: &Path, within: &Path, contents: &str) -> Result<bool, Fault> {
+    beneath::put_in_empty(path, within, contents.as_bytes(), Kept::SHARED.file)
+        .map_err(|refusal| fault(refusal, path, within))
+}
+
 /// The names `path` steps through beneath `within`.
 pub(super) fn steps<'a>(path: &'a Path, within: &Path) -> Result<Vec<&'a std::ffi::OsStr>, Fault> {
     faulted(beneath::steps(path, within), path, within)

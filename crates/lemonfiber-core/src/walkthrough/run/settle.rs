@@ -5,11 +5,12 @@
 //! one that ends in a shrug. The file was either hardlinked or copied, and an operator who
 //! is not told will discover the second one as a full disk in four months. The media
 //! server scans on its own schedule, so content that has genuinely arrived is genuinely
-//! invisible for as long as an hour unless it is asked to look. And the moment it plays is
+//! invisible for hours unless it is asked to look. And the moment it plays is
 //! the moment they have nothing to do, which is where a product either points somewhere or
 //! loses them.
 
 use super::choose::Chosen;
+use super::showing::shown;
 use super::walk::Walk;
 use crate::app::targets::{data_root, filling_serve, household_requests};
 use crate::app::Ctx;
@@ -39,14 +40,12 @@ pub(super) async fn settle(
     };
 
     walk.say(Line::at(Step::Scanning));
-    // A scan that will not run is not fatal: the library will find it on its own schedule,
-    // and the check below is what decides whether the operator is told it is there.
+    // A scan that will not run is not fatal: the library may find it by itself, and the
+    // wait below is what decides whether the operator is told it is there.
     let _ = server.rescan().await;
 
-    let visible = server
-        .has_item(chosen.kind().into(), &chosen.entry.title)
-        .await
-        .unwrap_or(false);
+    let kinds = [chosen.kind().into()];
+    let visible = shown(walk, server.as_ref(), &kinds, &chosen.entry.title).await;
     if !visible {
         return walk.stopped(
             Shape::Pipeline,

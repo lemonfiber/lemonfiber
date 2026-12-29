@@ -226,7 +226,7 @@ pub trait Library: Send + Sync {
     /// Tell the media server to look at what is on disk now.
     ///
     /// A library scans on its own schedule, so content that has just been imported is
-    /// genuinely there and genuinely invisible for as long as an hour. Left alone that is
+    /// genuinely there and genuinely invisible for hours. Left alone that is
     /// the walkthrough's worst possible ending — everything worked and nothing is there —
     /// so it is asked for rather than waited on.
     ///

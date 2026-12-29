@@ -1,7 +1,8 @@
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use super::{moving, Refusal};
+use super::{kept_whole, moving, put_in_empty, Refusal};
+use crate::fs::SHARED_FILE;
 use crate::scratch::Scratch;
 
 /// A project directory whose configuration tree holds a service's state, and a
@@ -95,4 +96,29 @@ fn a_link_standing_where_the_state_is_is_refused_and_left_alone() {
     assert!(std::fs::symlink_metadata(&from).is_ok_and(|found| found.is_symlink()));
     assert!(std::fs::symlink_metadata(&to).is_err());
     assert!(untouched(&elsewhere));
+}
+
+#[test]
+fn a_file_that_could_not_be_written_whole_is_taken_away_again() {
+    let (_dir, root, _elsewhere) = project();
+    let _ = std::fs::write(root.join("half"), "ha");
+    let here = std::fs::File::open(&root).map(rustix::fd::OwnedFd::from);
+    assert!(here.is_ok());
+    let Ok(here) = here else {
+        return;
+    };
+
+    let full = std::io::Error::other("the disk is full");
+    let put = kept_whole(Err(full), &here, std::ffi::OsStr::new("half"));
+
+    assert!(put.is_err_and(|error| error.to_string().contains("full")));
+    assert!(!root.join("half").exists());
+}
+
+#[test]
+fn nothing_is_put_at_a_path_that_names_no_file() {
+    let (_dir, root, _elsewhere) = project();
+    let put = put_in_empty(Path::new("/"), &root, b"a line", SHARED_FILE);
+    assert!(put
+        .is_err_and(|why| matches!(why, Refusal::Said(said) if said.contains("it names no file"))));
 }

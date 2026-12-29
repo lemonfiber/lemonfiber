@@ -42,6 +42,7 @@
 mod clients;
 pub(crate) mod drift;
 mod report;
+pub(crate) mod resting;
 mod roots;
 pub(crate) mod run;
 mod services;
