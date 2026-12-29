@@ -531,6 +531,8 @@ pub enum Locks {
     /// It never does, and no number makes it: this version of the server keeps one and does not
     /// lock by it.
     Unable,
+    /// It locks by a rule of its own, and keeps no number for each account.
+    OwnRule,
 }
 
 /// Somebody the media server holds an account for.
