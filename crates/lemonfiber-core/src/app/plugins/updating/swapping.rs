@@ -319,24 +319,7 @@ async fn on(
             return Came::Stopped(why);
         }
     }
-    let put = super::super::planned::fenced(ctx, coming.would, &asked)
-        .and_then(|()| {
-            super::super::planned::writes(ctx, coming.would, coming.stack, Some(coming.source))
-        })
-        .and_then(|planned| {
-            super::super::writing::unlinked(ctx, coming.would, coming.stack)
-                .and_then(|()| {
-                    super::super::minting::minted(
-                        ctx,
-                        coming.would,
-                        coming.manifest,
-                        coming.stamp,
-                        crate::plugin::first_party::TRUSTED,
-                    )
-                })
-                .and_then(|()| carry_out(ctx, coming.would, coming.stamp, &planned))
-        })
-        .and_then(|()| handed(ctx, (coming.stack_manifest, coming.would, coming.stack)));
+    let put = written(ctx, coming, &asked);
     asked.let_go(ctx);
     if let Err(why) = put {
         return Came::from(why);
@@ -408,6 +391,32 @@ async fn on(
         }
         Err(unfollowed) => Came::Unfollowed(unfollowed),
     }
+}
+
+/// Write the new version's files, its secrets and its adapters' credentials.
+///
+/// # Errors
+///
+/// Why any of it could not be, or a fenced service of it could not start.
+fn written(ctx: &Ctx, coming: &Coming<'_>, asked: &Asked) -> Result<(), Box<Problem>> {
+    super::super::planned::fenced(ctx, coming.would, asked)
+        .and_then(|()| {
+            super::super::planned::writes(ctx, coming.would, coming.stack, Some(coming.source))
+        })
+        .and_then(|planned| {
+            super::super::writing::unlinked(ctx, coming.would, coming.stack)
+                .and_then(|()| {
+                    super::super::minting::minted(
+                        ctx,
+                        coming.would,
+                        coming.manifest,
+                        coming.stamp,
+                        crate::plugin::first_party::TRUSTED,
+                    )
+                })
+                .and_then(|()| carry_out(ctx, coming.would, coming.stamp, &planned))
+        })
+        .and_then(|()| handed(ctx, (coming.stack_manifest, coming.would, coming.stack)))
 }
 
 /// Hand each adapter of `would` its media server's administrator's credential, as the store
