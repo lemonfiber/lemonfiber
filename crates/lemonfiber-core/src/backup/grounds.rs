@@ -40,6 +40,7 @@ impl Grounds {
                 paths.copying(),
                 paths.restoring(),
                 paths.config_dir().join(LOCKFILE),
+                paths.run_locks(),
             ],
             project: paths.stack(),
             own: false,
@@ -71,11 +72,6 @@ impl Grounds {
     #[must_use]
     pub fn configuration(&self) -> &Path {
         &self.configuration
-    }
-
-    /// The directory the stack runs from.
-    pub(crate) fn project(&self) -> &Path {
-        &self.project
     }
 
     /// What lies inside the configuration directory and is copied apart or not at all, as

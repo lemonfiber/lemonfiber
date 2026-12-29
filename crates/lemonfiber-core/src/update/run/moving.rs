@@ -37,6 +37,10 @@ pub struct Moved {
     /// Why it was not taken, where it was not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// Each step after it that did not come through, carried to the act that took it, whose
+    /// answer says what is left of them once it ends.
+    #[serde(skip)]
+    pub unsettled: Vec<crate::model::Unsettled>,
 }
 
 /// One move on offer, with the name its install's reading goes by or why it could not be
@@ -145,7 +149,7 @@ fn installed(ctx: &Ctx, offered: &MoveOffered) -> Option<Installed> {
 /// Each service `was` and `would` both hold that the update moves to another version of
 /// what it runs, but the adapters, which keep no state of their own, each saying what leads
 /// back from it.
-fn stepped(ctx: &Ctx, was: &Installed, would: &Installed) -> Vec<Change> {
+pub(crate) fn stepped(ctx: &Ctx, was: &Installed, would: &Installed) -> Vec<Change> {
     let earlier = Earlier::of(
         crate::app::plugins::guarding::guards(&would.plugin),
         crate::plugin::first_party::behind(was).is_some_and(|one| one.withdrawn.is_some()),
@@ -300,14 +304,15 @@ pub(crate) async fn taken(
                 },
             ))
             .await
-            .and_then(|installs| held(&installs)),
+            .and_then(|installs| held(&installs).map(|()| installs.unsettled)),
         };
         moved.push(Moved {
             plugin: one.offered.plugin.clone(),
             service: one.offered.service.clone(),
             from: one.offered.from.clone(),
             taken: outcome.is_ok(),
-            why: outcome.err(),
+            why: outcome.as_ref().err().cloned(),
+            unsettled: outcome.unwrap_or_default(),
         });
     }
     moved
@@ -329,6 +334,7 @@ pub(crate) async fn taken_alone(ctx: &Ctx, read: &[Read], approved: &[String]) -
                 from: one.offered.from.clone(),
                 taken: false,
                 why: Some(why.summary.clone()),
+                unsettled: Vec::new(),
             })
             .collect(),
     }

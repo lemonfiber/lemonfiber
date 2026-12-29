@@ -3,7 +3,7 @@ use lemonfiber_manifest::Criticality;
 use super::{container, manifest};
 use crate::config::Protocols;
 use crate::docker::{survey_beside, undeclared_beside, Halted, State};
-use crate::plugin::Profiled;
+use crate::plugin::{Beside, Profiled};
 use crate::ports::docker::{Health, Lifecycle};
 use lemonfiber_fixtures::stack::LIBRARY;
 
@@ -23,10 +23,13 @@ fn beside(id: &str, profile: &str) -> Profiled {
 /// service; and neither is a container the stack never declared.
 #[test]
 fn a_moved_service_is_surveyed_with_the_profile_it_sits_in() {
-    let moved = [
-        beside("jellyfin-adapter", "media"),
-        beside("jellyfin", "media"),
-    ];
+    let moved = Beside {
+        services: vec![
+            beside("jellyfin-adapter", "media"),
+            beside("jellyfin", "media"),
+        ],
+        ..Beside::default()
+    };
     let running: Vec<_> = LIBRARY
         .iter()
         .chain(["jellyfin-adapter"].iter())
@@ -55,7 +58,7 @@ fn a_moved_service_is_surveyed_with_the_profile_it_sits_in() {
         matches!(jellyfin.as_slice(), [one] if one.name != "jellyfin moved in"),
         "{jellyfin:?}"
     );
-    assert!(undeclared_beside(&manifest, &moved, &running, &Halted::default()).is_empty());
+    assert!(undeclared_beside(&manifest, &moved.services, &running, &Halted::default()).is_empty());
 }
 
 /// A moved service nobody started is absent from its profile, not missing from it.
@@ -67,7 +70,10 @@ fn a_moved_service_nobody_started_is_absent() {
 
     let seen = survey_beside(
         &manifest,
-        &[beside("jellyfin-adapter", "media")],
+        &Beside {
+            services: vec![beside("jellyfin-adapter", "media")],
+            ..Beside::default()
+        },
         &["media".to_owned()],
         &[],
         &Halted::default(),
@@ -77,4 +83,37 @@ fn a_moved_service_nobody_started_is_absent() {
     assert!(seen.iter().any(|one| one.id == "jellyfin-adapter"
         && one.state == State::Absent
         && one.forms.is_empty()));
+}
+
+/// A service another stands in for is up for no form, though the form that held it is up.
+#[test]
+fn a_service_another_stands_in_for_is_up_for_no_form() {
+    let Some(manifest) = manifest() else {
+        unreachable!("the carried stack parses");
+    };
+    let running: Vec<_> = LIBRARY
+        .iter()
+        .map(|id| container(id, Lifecycle::Running, Health::Healthy))
+        .collect();
+    let replaced = Beside {
+        replaced: ["navidrome".to_owned()].into(),
+        ..Beside::default()
+    };
+
+    let seen = survey_beside(
+        &manifest,
+        &replaced,
+        &["media".to_owned()],
+        &running,
+        &Halted::default(),
+        Protocols::both(),
+    );
+
+    let forms = |id: &str| {
+        seen.iter()
+            .find(|one| one.id == id)
+            .map(|one| one.forms.clone())
+    };
+    assert_eq!(forms("navidrome"), Some(Vec::new()));
+    assert_eq!(forms("jellyfin"), Some(vec!["library".to_owned()]));
 }

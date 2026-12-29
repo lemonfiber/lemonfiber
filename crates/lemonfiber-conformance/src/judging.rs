@@ -327,9 +327,8 @@ async fn verdict_of(one: &Owed<'_>, recording: &Recording) -> Verdict {
             .witnessed_by(told.clone());
             let answer = case.operation.judged(&client).await;
             let mut faults = told.said();
-            if one.unoffered && !matches!(answer, Err(Failure::Unsupported { .. })) {
-                faults.push(OFFERED.to_owned());
-            }
+            let is_offered = !matches!(answer, Err(Failure::Unsupported { .. }));
+            faults.extend((one.unoffered && is_offered).then_some(OFFERED.to_owned()));
             verdict(faults)
         }
     }

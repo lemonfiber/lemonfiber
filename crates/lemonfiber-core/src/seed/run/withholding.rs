@@ -74,11 +74,20 @@ impl LeftAlone {
         services: &mut Vec<lemonfiber_manifest::Service>,
         installed: &mut [crate::plugin::Installed],
     ) {
-        services.retain(|service| !self.ids.contains(&service.id));
-        for one in installed {
-            one.services
-                .retain(|placed| !self.ids.contains(&placed.service));
-        }
+        taken_out(services, installed, |id| self.ids.contains(id));
+    }
+}
+
+/// Take each service `gone` answers true of, by id, out of the stack's `services` and of
+/// its plugin's record in `installed`.
+fn taken_out(
+    services: &mut Vec<lemonfiber_manifest::Service>,
+    installed: &mut [crate::plugin::Installed],
+    gone: impl Fn(&str) -> bool,
+) {
+    services.retain(|service| !gone(&service.id));
+    for one in installed {
+        one.services.retain(|placed| !gone(&placed.service));
     }
 }
 
@@ -128,22 +137,21 @@ pub(super) fn held_out(
         .iter()
         .flat_map(crate::plugin::Installed::owing)
         .collect();
-    let held =
-        |id: &str| waiting.iter().any(|one| one.service == id) || owing.iter().any(|one| one == id);
-    services.retain(|service| !held(&service.id));
-    for one in installed {
-        one.services.retain(|placed| !held(&placed.service));
-    }
+    taken_out(services, installed, |id| {
+        waiting.iter().any(|one| one.service == id) || owing.iter().any(|one| one == id)
+    });
 }
 
 /// What the outside watcher and the metrics targets are read over: the stack's services and
-/// what is installed here with every service held back kept, and who answers at which
-/// address among them all, which only the watcher's monitors are pointed at.
+/// what is installed here with every service held back kept and every one the operator's
+/// choices take out of its form left out, and who answers at which address among them all,
+/// which only the watcher's monitors are pointed at.
 #[derive(Debug, Clone)]
 pub(crate) struct Watched {
-    /// The stack's services, every one held back kept.
+    /// The stack's services, every one held back kept and every one passed over left out.
     pub(crate) services: Vec<lemonfiber_manifest::Service>,
-    /// What is installed here, every service held back kept.
+    /// What is installed here, every service held back kept and every one passed over left
+    /// out.
     pub(crate) installed: Vec<crate::plugin::Installed>,
     /// Who fills each ask among them all, read for each service's address alone.
     pub(crate) addressed: crate::wiring::Fillers,
@@ -183,6 +191,11 @@ pub(super) fn acted_on(
     let mut services = manifest.services;
     alone.out_of(&mut services, &mut installed);
     alone.out_of(&mut offering.services, &mut offered_installed);
+    taken_out(&mut services, &mut installed, |id| {
+        addressed
+            .service(id)
+            .is_some_and(|one| addressed.passed_over(one))
+    });
     ActedOn {
         manifest: offering,
         installed: offered_installed,

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::app::hosting::renewing;
 use crate::app::plugins::aside::{overtaken, SetAside};
 use crate::app::rehearsal::Rehearsal;
-use crate::app::{engine, Command, Ctx};
+use crate::app::{engine, scheduled, Command, Ctx};
 use crate::archive::Archiving;
 use crate::backup::run::spared;
 use crate::config::paths::Paths;
@@ -216,7 +216,10 @@ pub(crate) async fn mended(command: &Command, ctx: &Ctx) -> Result<(), Box<Probl
         return Ok(());
     }
     let claim = engine::claimed(ctx, RESTORE).await?;
-    let mended = put_right(ctx, archives).await;
+    let mended = match scheduled::rested(ctx, &claim, RESTORE, None).await {
+        Ok(_rested) => put_right(ctx, archives).await,
+        Err(why) => Err(why),
+    };
     engine::released(claim).await;
     match mended {
         Err(why) if matches!(command, Command::Down(_) | Command::Halt(_)) => {

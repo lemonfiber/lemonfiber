@@ -110,6 +110,7 @@ fn the_listing_says_what_each_plugin_is_doing() {
         sources: Vec::new(),
         unvetted: None,
         guards: Vec::new(),
+        unsettled: Vec::new(),
         unproxied: false,
     })
     .text();
@@ -161,6 +162,7 @@ fn a_reviewed_plugin_says_so_and_one_row_reads_as_one() {
         sources: Vec::new(),
         unvetted: None,
         guards: Vec::new(),
+        unsettled: Vec::new(),
         unproxied: false,
     })
     .text();
@@ -274,6 +276,7 @@ fn a_source_that_cannot_be_fetched_is_said_to_leave_the_plugin_unupdatable() {
         ],
         unvetted: None,
         guards: Vec::new(),
+        unsettled: Vec::new(),
         unproxied: false,
     })
     .text();
@@ -313,6 +316,7 @@ fn an_answer_kept_against_a_plugin_is_named_with_when_why_and_what_it_stops() {
         sources: Vec::new(),
         unvetted: None,
         guards: Vec::new(),
+        unsettled: Vec::new(),
         unproxied: false,
     })
     .text();

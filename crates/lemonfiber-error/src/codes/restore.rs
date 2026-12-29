@@ -26,8 +26,7 @@ codes! {
         since: "0.3.0",
         meaning: "The archive's format cannot be restored by this build. Restoring it could \
             leave the configuration in a state neither version expects. Nothing was touched.",
-        remedy: "Restore it with the lemonfiber version that made it, or take its files out by \
-            hand with tar -xzf.",
+        remedy: "Restore it with the lemonfiber that made it, which the refusal names.",
         household: fault,
     }
     /// Raised when an archive holds a member that would be written outside its area.

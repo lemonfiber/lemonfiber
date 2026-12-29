@@ -13,10 +13,10 @@ use crate::ports::process::{Failure, Output};
 use crate::settings::restarting::Unrestarted;
 use crate::settings::Resolved;
 
-const CROSSING: &str = "LIBRARY_CURATE_TV_API_KEY";
+pub(super) const CROSSING: &str = "LIBRARY_CURATE_TV_API_KEY";
 
 /// `installed` recorded as the one plugin installed on `machine`.
-fn registered(machine: &Machine, installed: Installed) {
+pub(super) fn registered(machine: &Machine, installed: Installed) {
     let mut register = crate::plugin::Register::empty();
     assert!(register.record(installed).is_ok());
     assert!(std::fs::write(
@@ -91,7 +91,7 @@ async fn replacing_a_crossing_credential_regenerates_and_restarts_what_reads_it(
 
 #[tokio::test]
 async fn a_reader_that_is_not_running_takes_the_replacement_when_it_next_starts() {
-    let (machine, installed) = crossed("crossed-stopped", Reporting::absent());
+    let (machine, installed) = crossed("crossed-stopped", running(&[]));
 
     let reached_now = reached(&machine, &installed, CROSSING).await;
 
@@ -99,6 +99,24 @@ async fn a_reader_that_is_not_running_takes_the_replacement_when_it_next_starts(
         == Reach::Pending {
             detail: format!("lemonfiber up --service {}", one.consumer)
         }));
+    assert!(machine.runner.seen().is_empty());
+}
+
+#[tokio::test]
+async fn a_reader_that_may_run_on_the_old_value_is_named_as_not_reached() {
+    let (machine, installed) = crossed("crossed-unread", Reporting::absent());
+
+    let reached_now = reached(&machine, &installed, CROSSING).await;
+
+    assert_eq!(reached_now.len(), 2);
+    assert!(
+        reached_now
+            .iter()
+            .all(|one| matches!(&one.reach, Reach::Failed { detail }
+            if detail.contains("it may still run on the old value")
+                && detail.contains(&format!("lemonfiber up --service {}", one.consumer)))),
+        "{reached_now:?}"
+    );
     assert!(machine.runner.seen().is_empty());
 }
 
@@ -447,7 +465,32 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
     )
     .is_ok());
 
-    assert!(entered("entered-key").await.is_ok());
+    let rehearsing = machine.ctx.clone().rehearsing();
+    let rehearsed = crate::app::configuring::set(
+        &rehearsing,
+        crate::app::Setting::to(crate::credential::VPN_PRIVATE_KEY, "entered-key"),
+    )
+    .await;
+    assert!(
+        rehearsed
+            .as_ref()
+            .ok()
+            .and_then(|report| report.consequence.as_deref())
+            .is_some_and(|said| said.contains("what runs could not be read")
+                && said.contains("lemonfiber up --service holder")),
+        "{rehearsed:?}"
+    );
+
+    let answered = entered("entered-key").await;
+    assert!(
+        answered.as_ref().is_ok_and(|report| report
+            .consumers
+            .iter()
+            .any(|one| one.consumer == "holder"
+                && matches!(&one.reach, Reach::Failed { detail }
+                    if detail.contains("it may still run on the old value")))),
+        "{answered:?}"
+    );
     assert!(holds("entered-key"));
     let last =
         crate::app::recover::journal_at(&machine.env.with_file_name(crate::config::paths::JOURNAL))

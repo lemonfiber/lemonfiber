@@ -52,7 +52,7 @@ pub(crate) use alongside::{activating, alongside, fence_beside};
 use coming::awaited;
 pub(crate) use coming::coming;
 pub(crate) use converging::{
-    fetched_ahead, outdated, overlays, renewed, restarted_by, running_with_insiders,
+    fetched_ahead, images_of, outdated, overlays, renewed, restarted_by, running_with_insiders,
     with_running_insiders, Act,
 };
 pub(crate) use copying::{pending as copies, Copies};

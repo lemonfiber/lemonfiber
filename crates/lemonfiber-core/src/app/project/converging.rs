@@ -35,10 +35,12 @@ use crate::ports::digest::sha256;
 
 mod again;
 mod fetching;
+mod imaged;
 mod inside;
 pub(crate) use again::{restarted_by, Act};
 pub(super) use fetching::fetched;
 pub(crate) use fetching::fetched_ahead;
+pub(crate) use imaged::images_of;
 pub(super) use inside::{placed_inside, Placing};
 pub(crate) use inside::{running_with_insiders, with_running_insiders};
 
@@ -306,13 +308,7 @@ fn written(ctx: &Ctx) -> Option<(String, BTreeMap<String, Wanted>, Option<String
 
 /// Whether the image `one` names is on this machine another than the one `container` runs.
 async fn moved(ctx: &Ctx, container: &Container, one: &Wanted) -> bool {
-    let Some(reference) = one.image.as_deref() else {
-        return false;
-    };
-    matches!(
-        ctx.seams.images.identified(reference).await,
-        Ok(Some(id)) if id != container.image_id
-    )
+    imaged::is_on(ctx, container, one).await == Some(false)
 }
 
 /// Connect `container` to each network `one` joins, again where the names it answers to there

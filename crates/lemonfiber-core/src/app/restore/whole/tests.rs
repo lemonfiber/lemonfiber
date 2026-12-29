@@ -262,6 +262,30 @@ async fn a_restore_put_back_whose_claims_could_not_be_is_said_once() {
     assert!(mended(&acting(), &machine.ctx).await.is_ok());
 }
 
+/// A restore of one service that was cut off once it had switched is finished without a word of
+/// what still runs, since lemonfiber's own settings are as they were.
+#[tokio::test]
+async fn a_restore_of_one_service_that_had_switched_names_no_command_that_still_runs() {
+    let machine = Machine::staged();
+    machine.recorded(Stage::Switched, &machine.baseline());
+    machine.cut_off_after(3);
+    let at = machine.paths.restoring();
+    let mut record: serde_json::Value =
+        serde_json::from_str(&read(&at).unwrap_or_default()).unwrap_or_default();
+    if let Some(is_whole) = record.get_mut("is_whole") {
+        *is_whole = false.into();
+    }
+    write(&at, &record.to_string());
+
+    assert!(mended(&acting(), &machine.ctx).await.is_ok());
+
+    assert!(!at.exists());
+    assert_eq!(
+        machine.heard.said().last().map(String::as_str),
+        Some(super::FINISHED)
+    );
+}
+
 #[tokio::test]
 async fn a_run_that_keeps_no_archives_has_no_restore_to_settle() {
     let ctx = crate::test_support::a_context().build();

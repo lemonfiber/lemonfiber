@@ -134,10 +134,26 @@ async fn a_newer_archive_is_refused_with_the_version_gap() {
 }
 
 #[tokio::test]
-async fn an_archive_in_an_unreadable_format_is_refused() {
-    let reader = Arc::new(FakeArchive::holding(CURRENT, SCHEMA + 1));
-    let refusal = restoring(&reader).await.err().map(|problem| problem.code);
-    assert_eq!(refusal, Some(INCOMPATIBLE));
+async fn an_archive_in_another_format_is_refused_naming_the_lemonfiber_that_made_it() {
+    for (version, schema, with) in [
+        ("0.19.2", SCHEMA - 1, "lemonfiber 0.19.2, which made it"),
+        (CURRENT, SCHEMA + 1, "which made it"),
+        ("of no version", SCHEMA, "the lemonfiber that made it"),
+    ] {
+        let reader = Arc::new(FakeArchive::holding(version, schema));
+
+        let refused = restoring(&reader).await.err();
+
+        assert_eq!(
+            refused.as_ref().map(|problem| problem.code),
+            Some(INCOMPATIBLE)
+        );
+        assert!(
+            refused.is_some_and(|problem| format!("{:?}", problem.remedies).contains(with)),
+            "{version}"
+        );
+        assert!(reader.extractions().is_empty(), "nothing was unpacked");
+    }
 }
 
 /// An archive of a setup lemonfiber does not manage is refused, and says where

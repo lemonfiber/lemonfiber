@@ -373,6 +373,7 @@ fn putting_back(reversed: Vec<Undo>, left: Vec<Left>) -> Reversal {
         rehearsed: false,
         ended: Vec::new(),
         given: Vec::new(),
+        unsettled: Vec::new(),
     }
 }
 
@@ -531,6 +532,7 @@ fn a_rehearsed_reversal_says_what_would_go_back_rather_than_what_did() {
         rehearsed: true,
         ended: Vec::new(),
         given: Vec::new(),
+        unsettled: Vec::new(),
     })
     .text();
 

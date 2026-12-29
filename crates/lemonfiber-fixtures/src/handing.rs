@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::io::{Read, Result, Write};
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use lemonfiber_platform::fs::{numbered, owned, set_mode_at};
@@ -93,22 +93,25 @@ impl Handing {
         if let Ok(mut asked) = self.asked.lock() {
             asked.push((owner.service.clone(), writes));
         }
-        if let Ok(mut left) = self.left.lock() {
-            match left.as_mut() {
-                Some(0) => {
-                    return Err(Failure::Unreachable {
-                        reason: "it stopped answering".to_owned(),
-                    })
-                }
-                Some(times) => *times -= 1,
-                None => {}
-            }
+        let mut left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
+        if *left == Some(0) {
+            return Err(Failure::Unreachable {
+                reason: "it stopped answering".to_owned(),
+            });
         }
+        *left = left.map(|times| times - 1);
+        drop(left);
         Ok(())
     }
 
-    /// Everything at and beneath `from`, called `name` in `archive`.
-    fn packed(&self, archive: &mut tar::Builder<Vec<u8>>, name: &Path, from: &Path) -> Result<()> {
+    /// Everything at and beneath `from`, called `name` in `archive`, a file already in it by the
+    /// name `firsts` has it under.
+    fn packed(
+        &self,
+        (archive, firsts): (&mut tar::Builder<Vec<u8>>, &mut BTreeMap<u64, PathBuf>),
+        name: &Path,
+        from: &Path,
+    ) -> Result<()> {
         let meta = std::fs::symlink_metadata(from)?;
         let (user, group, mode) = self.owner(from);
         let mut header = tar::Header::new_gnu();
@@ -122,6 +125,11 @@ impl Handing {
             return archive.append_link(&mut header, name, std::fs::read_link(from)?);
         }
         if meta.is_file() {
+            let first = number(from).map(|file| firsts.entry(file).or_insert_with(|| name.into()));
+            if let Some(first) = first.filter(|first| first.as_path() != name) {
+                header.set_entry_type(EntryType::Link);
+                return archive.append_link(&mut header, name, first);
+            }
             header.set_entry_type(EntryType::Regular);
             header.set_size(meta.len());
             return archive.append_data(&mut header, name, std::fs::File::open(from)?);
@@ -131,7 +139,8 @@ impl Handing {
         let mut within = std::fs::read_dir(from)?.collect::<Result<Vec<_>>>()?;
         within.sort_by_key(std::fs::DirEntry::file_name);
         for entry in within {
-            self.packed(archive, &name.join(entry.file_name()), &entry.path())?;
+            let name = name.join(entry.file_name());
+            self.packed((&mut *archive, &mut *firsts), &name, &entry.path())?;
         }
         Ok(())
     }
@@ -147,10 +156,11 @@ impl Handing {
         if self.is_silent {
             return Ok(());
         }
-        let mut archive = tar::Builder::new(Vec::new());
+        let (mut archive, mut firsts) = (tar::Builder::new(Vec::new()), BTreeMap::new());
         for (place, tree) in trees.iter().enumerate() {
             let name = Path::new(TREES).join(place.to_string());
-            self.packed(&mut archive, &name, tree).map_err(here)?;
+            self.packed((&mut archive, &mut firsts), &name, tree)
+                .map_err(here)?;
         }
         let archive = archive.into_inner().map_err(here)?;
         let mut reading: &mut dyn Read = &mut &*archive;

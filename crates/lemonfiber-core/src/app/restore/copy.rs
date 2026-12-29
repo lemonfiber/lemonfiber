@@ -200,3 +200,6 @@ async fn weight(ctx: &Ctx, at: &Path) -> Option<u64> {
     let weighed = measured(ctx.seams.trees.as_ref(), &kept).await;
     weighed.ok().map(|weighed| weighed.taken.bytes())
 }
+
+#[cfg(test)]
+mod tests;

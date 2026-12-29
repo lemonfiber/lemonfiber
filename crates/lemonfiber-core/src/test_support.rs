@@ -63,7 +63,10 @@ pub(crate) mod every_alert;
 mod filled;
 pub(crate) use crossing::{a_crossing_reader, a_grant, a_trusted_crossing_reader, crossing_stack};
 pub(crate) use filled::{stack_fillers, stack_fillers_choosing};
+
+mod stacks;
 pub(crate) use lemonfiber_fixtures::typing::Typing;
+pub(crate) use stacks::{embedded, unmetered, STACKLET};
 mod conforming;
 mod contracting;
 mod declining;
@@ -494,26 +497,6 @@ pub(crate) fn shipped_stack_version() -> String {
         .map(|manifest| manifest.stack_version)
         .unwrap_or_default()
 }
-
-/// The stack this build carries inside it, as a machine that
-/// has chosen no stack directory yet holds it.
-pub(crate) fn embedded() -> crate::stack::Source {
-    crate::stack::Source::Embedded(&crate::stack::BUNDLED)
-}
-
-/// A small stack with a service of each kind a test needs: its manifest and the files it
-/// writes beside it.
-pub(crate) static STACKLET: crate::stack::Carried = crate::stack::Carried {
-    manifest: include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/stacklet.toml"
-    )),
-    files: &STACKLET_FILES,
-};
-
-/// What [`STACKLET`] writes beside its manifest.
-static STACKLET_FILES: include_dir::Dir<'_> =
-    include_dir::include_dir!("$CARGO_MANIFEST_DIR/tests/fixtures/stacklet");
 
 /// Every part the bundle installs as having run as the stack's own service where `ctx`
 /// writes its stack, so no start offers to install one: the machine a test of something

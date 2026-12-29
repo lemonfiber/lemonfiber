@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use super::super::refusals::newer_data;
 use super::super::{inspect, run, Consent, Kept};
 use super::{archive, stopped};
 use crate::app::fixtures::{keeping_apart, FakeArchive, CURRENT};
@@ -97,4 +98,45 @@ async fn the_listing_says_which_release_the_files_are_of_or_that_nobody_knows() 
         })
     );
     assert_ne!(earlier.agreement, unnoted.agreement);
+}
+
+/// Files of the very release that runs are listed with nothing to say of it.
+#[tokio::test]
+async fn files_of_the_release_that_runs_are_listed_without_a_word_of_it() {
+    let ctx = carried(&Arc::new(FakeArchive::roomy()));
+    let running = crate::backup::releases::running(&ctx);
+    let mut reader = of_sonarr("3.0", "0.0.1");
+    if let Ok(manifest) = &mut reader.manifest {
+        manifest.releases.clone_from(&running);
+    }
+
+    let root = Path::new("/srv/media");
+    let listed = inspect(&archive(), "0.3.0", SCHEMA, root, &running, &reader).await;
+
+    assert!(running.iter().any(|one| one.service == "sonarr"));
+    assert!(listed.is_ok_and(|listed| listed.crossing.is_none()));
+}
+
+/// What to update first is what brought the service: its plugin, by the command that does it,
+/// or lemonfiber.
+#[test]
+fn the_refusal_names_what_brings_a_release_that_reads_the_files() {
+    let of = |plugin: Option<&str>| Release {
+        service: "jellyfin".to_owned(),
+        called: "12.4".to_owned(),
+        digest: None,
+        plugin: plugin.map(str::to_owned),
+        version: None,
+    };
+    for (plugin, command) in [
+        (Some("jellyfin"), Some("lemonfiber plugin update jellyfin")),
+        (None, None),
+    ] {
+        let refused = newer_data(&of(plugin), &of(plugin));
+        let named = refused
+            .remedies
+            .first()
+            .and_then(|one| one.detail.as_deref());
+        assert_eq!(named, command);
+    }
 }
