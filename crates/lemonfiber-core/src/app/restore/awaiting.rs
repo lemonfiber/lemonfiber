@@ -8,7 +8,6 @@
 //! | nothing left to wait for | counts that backup as an ordinary one again |
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
