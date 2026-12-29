@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "outside": {
+      "type": [
+        "array[ref:Unguarded]"
+      ],
+      "required": true
+    },
     "reason": {
       "type": [
         "string"
@@ -18,9 +24,21 @@
       ],
       "required": true
     },
+    "services": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "stopped": {
       "type": [
         "boolean"
+      ],
+      "required": true
+    },
+    "unstopped": {
+      "type": [
+        "array[ref:Unstopped]"
       ],
       "required": true
     },

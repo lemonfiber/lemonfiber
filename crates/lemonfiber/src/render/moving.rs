@@ -140,6 +140,39 @@ pub(crate) fn unanswered(report: &LifecycleReport) -> Option<Lines> {
     Some(lines)
 }
 
+/// What a first setup says of a start that answered none of the installs it offers: that the
+/// settings are kept and nothing runs, what is on offer, and the commands that go on, each
+/// whole. Nothing for any other report.
+pub(crate) fn unstarted(report: &LifecycleReport) -> Option<Lines> {
+    unanswered(report)?;
+    let mut up = std::iter::once(report.action.as_str())
+        .chain(report.plan.forms.iter().map(String::as_str))
+        .map(super::typed)
+        .collect::<Vec<_>>();
+    let mut lines = Lines::default();
+    let go_on = if let Some(offer) = &report.offer {
+        lines.spaced(
+            "Your settings are saved, and nothing runs yet: an install is on offer, and nobody \
+             said yes to it.",
+        );
+        up.extend(["--offer".to_owned(), super::typed(offer)]);
+        let approvals = report.installing.iter().flat_map(|one| &one.approvals);
+        up.extend(approvals.flat_map(|approval| ["--approve".to_owned(), super::typed(approval)]));
+        "To install and start, run:"
+    } else {
+        lines
+            .spaced("Your settings are saved, and nothing runs yet: an install could not be read.");
+        "Once what is said above is put right, run:"
+    };
+    lines.extend(restarting(&report.restarts));
+    lines.extend(installing(&report.installing, None));
+    lines.spaced(go_on);
+    lines.put(format!("  {}", crate::context::whole(&up.join(" "))));
+    lines.put("And once it runs, to connect the services to each other:");
+    lines.put(format!("  {}", crate::context::whole("seed")));
+    Some(lines)
+}
+
 /// What a rehearsed start offers to install, and the offer that takes it.
 pub(crate) fn rehearsed(report: &LifecycleReport) -> Lines {
     if report.rehearsed {
