@@ -39,6 +39,7 @@ fn only_the_question_steps_report_as_questions() {
         Step::Library,
         Step::Household,
         Step::Autostart,
+        Step::Watch,
     ] {
         assert!(step.is_question(), "{step:?} asks something");
     }
@@ -145,6 +146,7 @@ fn an_answer_is_recorded_against_its_field() {
         .answer(Answer::Notifications(Appetite::default_appetite()))
         .unwrap_or(());
     wizard.answer(Answer::Autostart(false)).unwrap_or(());
+    wizard.answer(Answer::Watch(false)).unwrap_or(());
 
     let answers = wizard.answers();
     assert_eq!(answers.protocols, Some(Protocols::both()));
@@ -195,6 +197,7 @@ fn the_unanswered_questions_shrink_as_they_are_answered() {
             Step::Household,
             Step::Notifications,
             Step::Autostart,
+            Step::Watch,
         ]
     );
     assert!(!wizard.ready_for_review());
@@ -232,6 +235,7 @@ fn is_answered_tracks_each_step() {
         Step::Library,
         Step::Household,
         Step::Autostart,
+        Step::Watch,
     ] {
         assert!(!wizard.is_answered(step));
     }

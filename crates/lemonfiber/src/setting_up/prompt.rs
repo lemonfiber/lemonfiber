@@ -59,8 +59,10 @@ pub trait Prompt {
     fn household(&self) -> bool;
     /// How much the operator wants to be told about.
     fn notifications(&self) -> Appetite;
-    /// Whether the stack starts on boot.
+    /// Whether lemonfiber brings the stack back when this machine starts.
     fn autostart(&self) -> bool;
+    /// Whether lemonfiber keeps watch in the background.
+    fn watch(&self) -> bool;
     /// The house's zone and locale, offered `proposed` to confirm or change.
     fn house(&self, proposed: &House) -> House;
     /// Whether the operator, shown what applying will write, confirms it.

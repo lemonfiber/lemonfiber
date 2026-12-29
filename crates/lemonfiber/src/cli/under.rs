@@ -426,8 +426,8 @@ pub enum HostingCommand {
         /// recorder of what is played, or the scraper of what the services measure.
         what: Kept,
         /// The forms the guard stops if the data location is lost. The guard alone
-        /// takes them. It is not installed a first time without them, and installed
-        /// again with none named it goes on guarding the ones it has.
+        /// takes them. Installed with none named it follows the ones last started, and
+        /// installed again with none named it goes on guarding what it guarded.
         forms: Vec<String>,
     },
     /// Take one back off this machine, leaving nothing behind.

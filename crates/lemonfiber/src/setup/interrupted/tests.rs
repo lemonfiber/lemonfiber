@@ -120,6 +120,7 @@ fn halfway(paths: &Paths) -> Wizard {
         Answer::Household(true),
         Answer::Notifications(Appetite::default_appetite()),
         Answer::Autostart(false),
+        Answer::Watch(false),
     ] {
         let _ = wizard.answer(answer);
     }

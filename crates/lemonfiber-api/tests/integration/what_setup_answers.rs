@@ -191,6 +191,7 @@ fn every_answer(root: &Path) -> Vec<String> {
         r#"{"household":false}"#.to_owned(),
         r#"{"notifications":"problems-only"}"#.to_owned(),
         r#"{"autostart":false}"#.to_owned(),
+        r#"{"watch":false}"#.to_owned(),
     ]
 }
 

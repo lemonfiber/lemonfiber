@@ -100,6 +100,7 @@ pub(crate) fn raw() -> RawSetup {
         household: None,
         notifications: None,
         autostart: None,
+        watch: None,
         locale: None,
     }
 }

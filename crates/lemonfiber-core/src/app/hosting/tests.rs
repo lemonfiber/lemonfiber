@@ -169,19 +169,6 @@ async fn installing_the_clock_needs_no_forms_and_takes_none() {
 }
 
 #[tokio::test]
-async fn a_guard_named_against_nothing_is_refused_by_name() {
-    let refused = hosting(
-        &a_machine(Fake::with(Manager::Launchd)),
-        Keeping::Install {
-            what: Hostable::Watch,
-            forms: Vec::new(),
-        },
-    )
-    .await;
-    assert!(refused.is_err_and(|problem| problem.code.as_str() == "HOST-6"));
-}
-
-#[tokio::test]
 async fn a_guard_named_against_a_word_that_is_no_form_installs_nothing() {
     for word in [
         "tv\nExecStartPre=/bin/sh -c 'touch /tmp/owned'\nDescription=",

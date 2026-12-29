@@ -254,11 +254,12 @@ async fn a_context_nobody_told_hosts_nothing_and_refuses_to_pretend() {
     }
 }
 
-/// A guard installed against nothing is refused before anything is written.
+/// A guard installed with no form named is written down with none, so that it follows the
+/// ones last started.
 #[tokio::test]
-async fn a_guard_with_nothing_to_guard_is_refused_and_installs_nothing() {
+async fn a_guard_told_no_form_is_installed_with_none_written_down() {
     let manager = Fake::with(Manager::Launchd);
-    let refused = dispatch(
+    let installed = dispatch(
         Command::Hosting(Keeping::Install {
             what: Hostable::Watch,
             forms: Vec::new(),
@@ -267,6 +268,7 @@ async fn a_guard_with_nothing_to_guard_is_refused_and_installs_nothing() {
     )
     .await;
 
-    assert!(refused.is_err_and(|problem| problem.code.as_str() == "HOST-6"));
-    assert!(manager.placed().is_empty());
+    assert!(installed.is_ok());
+    let placed = manager.placed();
+    assert!(matches!(placed.as_slice(), [one] if one.arguments == ["watch"]));
 }

@@ -1,9 +1,10 @@
 use super::{
-    hosting, stands, underneath, Changed, HostedCommand, Hosting, HostingReport, StackReport,
-    StackSource,
+    background, hosting, stands, underneath, Changed, HostedCommand, Hosting, HostingReport,
+    StackReport, StackSource,
 };
+use lemonfiber::setting_up::Background;
 use lemonfiber_core::instant::Instant;
-use lemonfiber_core::model::{HostedWakes, MissedWake, WakesState};
+use lemonfiber_core::model::{BackgroundJob, HostedWakes, MissedWake, WakesState};
 use lemonfiber_core::ports::hosting::Manager;
 use std::path::PathBuf;
 
@@ -18,6 +19,7 @@ fn a_command(name: &str, standing: Hosting) -> HostedCommand {
         output: None,
         missing: None,
         takes_forms: name == "watch",
+        follows: false,
         forms: None,
         wakes: None,
     }
@@ -358,4 +360,75 @@ fn one_that_was_started_and_is_over_is_not_said_to_run_nor_to_have_failed_to_sta
     assert!(!boot.contains("did not start"));
     assert!(said("watch", Hosting::Stopped).contains("started it — watch is not running now"));
     assert!(said("watch", Hosting::Hosted).contains("started it — watch is running now"));
+}
+
+#[test]
+fn a_guard_that_follows_says_so_and_which_forms_those_are_now() {
+    let said = |forms: &[&str]| {
+        let command = HostedCommand {
+            follows: true,
+            forms: Some(forms.iter().map(|form| (*form).to_owned()).collect()),
+            ..a_command("watch", Hosting::Hosted)
+        };
+        hosting(&a_report(Manager::Systemd, vec![command])).text()
+    };
+    assert!(said(&["library"]).contains("guards the forms last started: library"));
+    assert!(said(&[]).contains("guards the forms last started: none was started yet"));
+}
+
+/// How setup says `name` stands, asked for or not.
+fn a_job(name: &str, wanted: bool, standing: Hosting) -> BackgroundJob {
+    BackgroundJob {
+        name: name.to_owned(),
+        wanted,
+        standing,
+        why: None,
+        lacking: (!standing.installed()).then(|| "Nothing comes back.".to_owned()),
+        command: format!("lemonfiber hosting install {name}"),
+    }
+}
+
+/// What setup says of `jobs`, with each flag of `read_as_no` not given.
+fn after_setup(jobs: Vec<BackgroundJob>, read_as_no: &[&str]) -> String {
+    background(&Background {
+        jobs,
+        read_as_no: read_as_no.iter().map(|flag| (*flag).to_owned()).collect(),
+    })
+    .text()
+}
+
+#[test]
+fn what_setup_installed_is_said_to_be_installed_and_to_run() {
+    let said = after_setup(
+        vec![
+            a_job("boot", true, Hosting::Stopped),
+            a_job("watch", true, Hosting::Hosted),
+        ],
+        &[],
+    );
+    assert!(said.contains("after a restart: installed, and runs at each start"));
+    assert!(said.contains("watch in the background: this machine is keeping it running"));
+    assert!(!said.contains("without it"), "{said}");
+    assert!(!said.contains("Read as a no"), "{said}");
+}
+
+#[test]
+fn what_setup_did_not_install_says_what_goes_without_it_and_what_installs_it() {
+    let refused = BackgroundJob {
+        why: Some("The service manager refused".to_owned()),
+        ..a_job("watch", true, Hosting::NotHosted)
+    };
+    let said = after_setup(
+        vec![a_job("boot", false, Hosting::NotHosted), refused],
+        &["--autostart"],
+    );
+    assert!(said.contains("after a restart: no"), "{said}");
+    assert!(said.contains("without it: Nothing comes back."), "{said}");
+    assert!(said.contains("to install it: lemonfiber hosting install boot"));
+    assert!(
+        said.contains("background: could not be installed"),
+        "{said}"
+    );
+    assert!(said.contains("why: The service manager refused"), "{said}");
+    assert!(said.contains("because it was not given: --autostart."));
 }

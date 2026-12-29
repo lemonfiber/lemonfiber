@@ -88,6 +88,7 @@ pub async fn setup(ctx: &Ctx, action: SetupAction) -> Result<WizardReport, Box<P
     let guard = super::guard(ctx);
 
     let mut proof = super::proving::Proof::default();
+    let mut background = Vec::new();
     match action {
         SetupAction::Where => {}
         SetupAction::Answer(answer) => {
@@ -133,6 +134,7 @@ pub async fn setup(ctx: &Ctx, action: SetupAction) -> Result<WizardReport, Box<P
                 let stamp = ctx.stamp();
                 super::resume(&mut wizard, &applying(ctx, &paths, stamp, guard.as_ref()))?;
             }
+            background = super::background::settled(ctx, wizard.answers()).await;
         }
         // Refused where nothing is part-way through: the three ways out are about a
         // half-written apply, and offering them for a run that has not begun one
@@ -156,12 +158,17 @@ pub async fn setup(ctx: &Ctx, action: SetupAction) -> Result<WizardReport, Box<P
                 // would describe a run that no longer exists anywhere.
                 if choice == Choice::StartOver {
                     wizard = Wizard::new(ctx.environment).proposing(proposed(ctx));
+                } else {
+                    background = super::background::settled(ctx, wizard.answers()).await;
                 }
             }
         }
     }
 
-    Ok(reported(&wizard, &paths, proof, guard.as_ref()))
+    Ok(WizardReport {
+        background,
+        ..reported(&wizard, &paths, proof, guard.as_ref())
+    })
 }
 
 /// The house's zone and locale setup proposes: the host's own, from the zone its clock
@@ -264,6 +271,7 @@ fn reported(
             .map(|shown| SettingReport::of(shown, crate::origin::Origin::Operator))
             .collect(),
         guard: guard.map(super::Guard::questions).unwrap_or_default(),
+        background: Vec::new(),
     }
 }
 

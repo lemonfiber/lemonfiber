@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use lemonfiber_core::alert::Appetite;
-use lemonfiber_core::app::setup::Asking;
+use lemonfiber_core::app::setup::{Asking, FIRST_MINUTES, UNWATCHED};
 use lemonfiber_core::autostart::DECLINE_CONSEQUENCE;
 use lemonfiber_core::config::Protocols;
 use lemonfiber_core::error::Problem;
@@ -449,12 +449,17 @@ impl Prompt for Terminal {
         // machine quiet — and then loses the stack to the next operating-system
         // update with nothing anywhere to tell them. Said in the same words a later
         // report would use, from the one place they are written.
-        say!("\n{DECLINE_CONSEQUENCE}");
+        say!("\nIf you say no:\n  {DECLINE_CONSEQUENCE}");
         // Defaulted to no all the same. The sentence above is what makes a no an
         // informed answer rather than the absence of one, and it is a reasonable
         // answer — a laptop that is not always on has no business starting a media
         // stack at login. Nothing here decides for them.
-        self.yes_no("Start the stack when this machine boots?", false)
+        self.yes_no("Bring the stack back when this machine starts?", false)
+    }
+    fn watch(&self) -> bool {
+        say!("\nIf you say no:\n  {UNWATCHED}");
+        say!("If you say yes:\n  {FIRST_MINUTES}");
+        self.yes_no("Keep watch in the background?", false)
     }
     fn house(&self, proposed: &House) -> House {
         House {

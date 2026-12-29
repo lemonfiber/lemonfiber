@@ -47,6 +47,7 @@ fn answer_all(wizard: &mut Wizard) {
         .answer(Answer::Notifications(Appetite::default_appetite()))
         .unwrap_or(());
     wizard.answer(Answer::Autostart(false)).unwrap_or(());
+    wizard.answer(Answer::Watch(false)).unwrap_or(());
 }
 
 /// The value a plan records for a key, if any.

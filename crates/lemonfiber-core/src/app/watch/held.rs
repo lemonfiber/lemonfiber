@@ -33,31 +33,45 @@ const DESKTOP: &str = "/host_mnt";
 /// One reading of the settings, with the services the forms come to under it.
 struct Reading {
     ctx: Arc<Ctx>,
+    forms: Vec<String>,
     services: Option<Vec<String>>,
+}
+
+/// The forms a guard told `told` guards now: those, or the ones last started where it was
+/// told none.
+pub(super) fn guarding(ctx: &Ctx, told: &[String]) -> Vec<String> {
+    if told.is_empty() {
+        crate::autostart::run::load(ctx).last_run().to_vec()
+    } else {
+        told.to_vec()
+    }
 }
 
 /// The settings a watch goes by, which stay the last ones it could read.
 pub(super) struct Held<'a> {
     run: &'a Ctx,
-    forms: &'a [String],
+    told: &'a [String],
     wakes: Wakes<'a>,
     reading: Asking<'a, Option<Result<Reading, Box<Problem>>>>,
     last: Reading,
 }
 
 impl<'a> Held<'a> {
-    /// The settings `run` holds, for a watch over `forms`.
-    pub(super) async fn of(run: &'a Ctx, forms: &'a [String]) -> Self {
+    /// The settings `run` holds, for a watch over the forms `told`, or over the ones last
+    /// started where none are.
+    pub(super) async fn of(run: &'a Ctx, told: &'a [String]) -> Self {
         Self {
             run,
-            forms,
+            told,
             wakes: Wakes::of(run, GUARD).await,
             reading: Asking::new(),
-            last: Reading {
-                services: reached(run, forms).await,
-                ctx: Arc::new(run.clone()),
-            },
+            last: over(Arc::new(run.clone()), told).await,
         }
+    }
+
+    /// The forms guarded, as last read.
+    pub(super) fn forms(&self) -> &[String] {
+        &self.last.forms
     }
 
     /// The context to go by now.
@@ -67,12 +81,12 @@ impl<'a> Held<'a> {
 
     /// Read the settings again, and whether they could be.
     pub(super) async fn read(&mut self) -> bool {
-        let (run, forms) = (self.run, self.forms);
+        let (run, told) = (self.run, self.told);
         let answer = self.reading.answer(|| {
-            let (run, forms) = (run.clone(), forms.to_vec());
+            let (run, told) = (run.clone(), told.to_vec());
             async move {
                 let at = Handle::current();
-                let reading = move || at.block_on(read(&run, &forms));
+                let reading = move || at.block_on(read(&run, &told));
                 tokio::task::spawn_blocking(reading).await.ok()
             }
         });
@@ -140,7 +154,7 @@ impl<'a> Held<'a> {
 
     async fn brought_down(&self) -> bool {
         let action = Action::Stop(Vec::new());
-        let stopping = Box::pin(lifecycle(self.ctx(), self.forms, &action));
+        let stopping = Box::pin(lifecycle(self.ctx(), self.forms(), &action));
         matches!(
             tokio::time::timeout(PROJECT, stopping).await,
             Ok(Ok(report)) if report.status == Some(0)
@@ -214,12 +228,18 @@ pub(super) async fn used(ctx: &Ctx, root: &Path) -> bool {
         })
 }
 
-async fn read(run: &Ctx, forms: &[String]) -> Result<Reading, Box<Problem>> {
-    let ctx = run.as_it_stands(true).await?;
-    Ok(Reading {
-        services: reached(&ctx, forms).await,
+async fn read(run: &Ctx, told: &[String]) -> Result<Reading, Box<Problem>> {
+    Ok(over(run.as_it_stands(true).await?, told).await)
+}
+
+/// What a guard told `told` goes by under `ctx`.
+async fn over(ctx: Arc<Ctx>, told: &[String]) -> Reading {
+    let forms = guarding(&ctx, told);
+    Reading {
+        services: reached(&ctx, &forms).await,
+        forms,
         ctx,
-    })
+    }
 }
 
 /// The services a stop of `forms` reaches, where that can be told.

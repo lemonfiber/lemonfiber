@@ -6,10 +6,12 @@
 //! turn the answers into configuration.
 
 mod answering;
+mod background;
 mod guarding;
 mod proving;
 
 pub use answering::{setup, SetupAction};
+pub use background::{FIRST_MINUTES, UNWATCHED};
 pub(crate) use guarding::checking;
 pub use guarding::{Asking, Guard};
 

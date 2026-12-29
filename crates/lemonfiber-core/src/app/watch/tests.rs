@@ -273,6 +273,24 @@ fn rereading(ctx: Ctx, named: &str, file: impl FnOnce(&std::path::Path)) -> (Scr
     (held, ctx)
 }
 
+/// A watch told no form guards the ones last started, read again as it goes.
+#[tokio::test]
+async fn a_watch_told_no_form_guards_the_ones_last_started() {
+    let (_held, ctx) = rereading(over_nothing(), "watch-following", |env| {
+        assert!(std::fs::write(env, format!("{DATA_ROOT_KEY}=/data\n")).is_ok());
+        let started = env.with_file_name(crate::config::paths::AUTOSTART);
+        assert!(std::fs::write(started, r#"{"last_run":["library"]}"#).is_ok());
+    });
+    let drive = Drive::playing(vec![Presence::On(9), Presence::On(9), Presence::Gone]);
+
+    let report = supervise(&ctx, &drive, &[], std::time::Duration::ZERO).await;
+
+    assert_eq!(
+        report.ok().map(|report| report.forms),
+        Some(vec!["library".to_owned()])
+    );
+}
+
 /// A data location moved while the watch runs is the one it guards from then on, once it is
 /// there; until then the one before is.
 #[tokio::test]

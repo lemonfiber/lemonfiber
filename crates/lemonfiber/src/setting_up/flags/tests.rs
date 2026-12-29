@@ -67,6 +67,7 @@ fn a_flag_run_answers_from_what_it_was_given() {
         usenet_pass: Some("secret".to_owned()),
         service_user: Some("1000:1000".to_owned()),
         autostart: Some(true),
+        watch: Some(true),
         ..workable()
     };
     let flags = SetupFlags::parse(given).unwrap_or(SetupFlags::none());
@@ -90,6 +91,7 @@ fn a_flag_run_answers_from_what_it_was_given() {
     assert!(matches!(prompt.library(), Library::Docker));
     assert!(prompt.household());
     assert!(prompt.autostart());
+    assert!(prompt.watch());
     // Consent given up front is what stands in for a person confirming.
     assert!(prompt.confirm(&[]));
     assert!(prompt.storage_warning(
@@ -132,6 +134,7 @@ fn a_flag_run_without_consent_keeps_nothing_it_could_not_prove() {
     assert_eq!(prompt.service_user(), None);
     assert!(!prompt.household());
     assert!(!prompt.autostart());
+    assert!(!prompt.watch());
     assert!(matches!(prompt.library(), Library::Docker));
     assert_eq!(
         prompt.protocols(),
@@ -258,7 +261,6 @@ fn a_fresh_non_interactive_run_names_every_flag_it_needs() {
         "--data-location",
         "--library",
         "--household",
-        "--autostart",
         "--yes",
     ] {
         assert!(
@@ -452,4 +454,30 @@ fn the_house_s_locale_is_the_flag_s_or_the_proposal_and_its_zone_the_proposal() 
     })
     .err()
     .is_some_and(|why| why.starts_with("--locale: LEMONFIBER_LOCALE is the house's language")));
+}
+
+/// A flag for what this machine is asked to keep running is never required: one not given
+/// reads as a no, and is said to where its question was still open.
+#[test]
+fn what_this_machine_keeps_running_is_a_no_where_no_flag_says_otherwise() {
+    let both = [Step::Autostart, Step::Watch];
+    assert!(SetupFlags::none()
+        .missing(&both)
+        .iter()
+        .all(|flag| *flag == "--yes"));
+    assert_eq!(
+        SetupFlags::none().read_as_no(&both),
+        ["--autostart", "--watch"]
+    );
+    assert_eq!(
+        SetupFlags::none().read_as_no(&[Step::Watch]),
+        ["--watch"],
+        "an answer given before is not taken back"
+    );
+    let given = SetupFlags::parse(RawSetup {
+        watch: Some(false),
+        ..raw()
+    })
+    .unwrap_or(SetupFlags::none());
+    assert_eq!(given.read_as_no(&both), ["--autostart"]);
 }

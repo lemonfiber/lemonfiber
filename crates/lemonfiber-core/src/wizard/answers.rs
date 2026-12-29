@@ -309,8 +309,10 @@ pub struct Answers {
     /// than failing the resume.
     #[serde(default)]
     pub vpn: Option<Vpn>,
-    /// Whether the stack starts on boot.
+    /// Whether lemonfiber brings the stack back when this machine starts.
     pub autostart: Option<bool>,
+    /// Whether lemonfiber keeps watch in the background.
+    pub watch: Option<bool>,
     /// The house's zone and locale, where the operator confirmed or gave them. Absent
     /// from a progress file written before the question existed, so defaulted.
     #[serde(default)]
@@ -360,8 +362,10 @@ pub enum Answer {
     Notifications(Appetite),
     /// Whether the household uses it.
     Household(bool),
-    /// Whether to start on boot.
+    /// Whether lemonfiber brings the stack back when this machine starts.
     Autostart(bool),
+    /// Whether lemonfiber keeps watch in the background.
+    Watch(bool),
 }
 
 /// Why an answer could not be accepted.

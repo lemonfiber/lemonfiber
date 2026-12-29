@@ -235,6 +235,9 @@ impl Prompt for Scripted {
     fn autostart(&self) -> bool {
         false
     }
+    fn watch(&self) -> bool {
+        true
+    }
     fn house(&self, proposed: &lemonfiber_core::wizard::House) -> lemonfiber_core::wizard::House {
         proposed.clone()
     }
@@ -299,6 +302,31 @@ fn planned(prompt: &Scripted, key: &str) -> Option<String> {
         .map(|setting| setting.value.clone())
 }
 
+/// How a walk that ended is reported.
+fn outcome(walked: Option<Walked>) -> Option<SetupOutcome> {
+    walked.map(|walked| walked.came_to().0)
+}
+
+/// Each question about what this machine keeps running is put, and what came of it is what
+/// the walk ends with.
+#[tokio::test]
+async fn a_walk_ends_with_how_each_job_it_asked_about_stands() {
+    let (dir, paths) = scratch("walk-jobs");
+    let ctx = proving(&paths);
+    let prompt = Scripted::workable(dir.join("media"));
+
+    let jobs = walked(&ctx, &prompt)
+        .await
+        .map(|walked| walked.came_to().1)
+        .unwrap_or_default();
+
+    let answered: Vec<(&str, bool)> = jobs
+        .iter()
+        .map(|job| (job.name.as_str(), job.wanted))
+        .collect();
+    assert_eq!(answered, [("boot", false), ("watch", true)]);
+}
+
 #[tokio::test]
 async fn a_walk_put_to_its_end_applies_what_was_answered() {
     let (dir, paths) = scratch("walk-applied");
@@ -307,7 +335,7 @@ async fn a_walk_put_to_its_end_applies_what_was_answered() {
 
     let walked = walked(&ctx, &prompt).await;
 
-    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(outcome(walked), Some(SetupOutcome::Applied));
     assert!(paths.env_file().exists());
     assert_eq!(*prompt.prerequisites_shown.borrow(), 1);
     assert_eq!(*prompt.linked.borrow(), vec![dir.join("media")]);
@@ -352,7 +380,7 @@ async fn a_location_that_copies_and_is_declined_is_asked_for_again() {
 
     let walked = walked(&ctx, &prompt).await;
 
-    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(outcome(walked), Some(SetupOutcome::Applied));
     assert!(matches!(
         prompt.warned.borrow().as_slice(),
         [StorageFinding::CopyOnly { .. }]
@@ -381,7 +409,7 @@ async fn a_location_that_copies_and_is_kept_is_used_as_it_is() {
 
     let walked = walked(&ctx, &prompt).await;
 
-    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(outcome(walked), Some(SetupOutcome::Applied));
     assert_eq!(prompt.warned.borrow().len(), 1);
     assert_eq!(
         planned(&prompt, "DATA_ROOT"),
@@ -407,7 +435,7 @@ async fn an_indexer_given_where_both_are_chosen_is_asked_which_it_serves_and_kep
 
     let walked = walked(&ctx, &prompt).await;
 
-    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(outcome(walked), Some(SetupOutcome::Applied));
     assert_eq!(*prompt.asked_indexer_protocol.borrow(), 1);
     assert_eq!(
         planned(&prompt, "INDEXER_PROTOCOL").as_deref(),
@@ -436,7 +464,7 @@ async fn which_protocol_an_indexer_serves_is_not_asked_of_one_protocol_or_of_no_
 
         let walked = walked(&ctx, &prompt).await;
 
-        assert_eq!(walked, Some(Walked::Applied), "{name}");
+        assert_eq!(outcome(walked), Some(SetupOutcome::Applied), "{name}");
         assert_eq!(*prompt.asked_indexer_protocol.borrow(), 0, "{name}");
         assert_eq!(written(&paths, "INDEXER_PROTOCOL"), None, "{name}");
     }
@@ -467,7 +495,7 @@ async fn a_credential_that_fails_is_entered_again_where_the_operator_retries() {
 
     let walked = walked(&ctx, &prompt).await;
 
-    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(outcome(walked), Some(SetupOutcome::Applied));
     assert_eq!(validator.asked(), 2);
     assert_eq!(*prompt.failed.borrow(), 1);
     assert_eq!(
@@ -489,7 +517,7 @@ async fn a_credential_that_fails_is_left_unset_where_the_operator_skips_it() {
 
     let walked = walked(&ctx, &prompt).await;
 
-    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(outcome(walked), Some(SetupOutcome::Applied));
     assert_eq!(validator.asked(), 1);
     assert_eq!(planned(&prompt, "INDEXER_URL"), None);
 }
@@ -540,7 +568,7 @@ async fn a_refused_key_and_an_unanswered_indexer_are_each_told_the_remedy_the_do
 
     let walked = walked(&ctx, &prompt).await;
 
-    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(outcome(walked), Some(SetupOutcome::Applied));
     let indexer = Credential::Indexer {
         url: "http://indexer.test".to_owned(),
         key: "first-key".to_owned(),
@@ -577,7 +605,7 @@ async fn a_credential_the_service_accepted_and_is_limiting_is_kept_and_said_so()
 
     let walked = walked(&ctx, &prompt).await;
 
-    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(outcome(walked), Some(SetupOutcome::Applied));
     assert_eq!(*prompt.limited.borrow(), 1);
     assert_eq!(*prompt.failed.borrow(), 0);
     assert_eq!(
@@ -602,7 +630,7 @@ async fn torrents_without_a_vpn_are_asked_again_until_the_exposure_is_accepted()
 
     let walked = walked(&ctx, &prompt).await;
 
-    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(outcome(walked), Some(SetupOutcome::Applied));
     assert!(prompt.vpn.borrow().is_empty() && prompt.unprotected.borrow().is_empty());
 }
 
@@ -638,7 +666,7 @@ async fn a_usenet_only_walk_is_never_asked_about_a_vpn() {
 
     let walked = walked(&ctx, &prompt).await;
 
-    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(outcome(walked), Some(SetupOutcome::Applied));
     assert_eq!(prompt.vpn.borrow().len(), 1);
     assert_eq!(prompt.unprotected.borrow().len(), 1);
 }
@@ -715,7 +743,7 @@ async fn a_login_that_fails_is_entered_again_where_the_operator_retries() {
 
     let walked = walked(&ctx, &prompt).await;
 
-    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(outcome(walked), Some(SetupOutcome::Applied));
     assert_eq!(validator.asked(), 2);
     assert_eq!(*prompt.failed.borrow(), 1);
     assert!(prompt.providers.borrow().is_empty());
@@ -734,7 +762,7 @@ async fn a_login_that_fails_is_left_unset_where_the_operator_skips_it() {
 
     let walked = walked(&ctx, &prompt).await;
 
-    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(outcome(walked), Some(SetupOutcome::Applied));
     assert_eq!(validator.asked(), 1);
     assert_eq!(prompt.providers.borrow().len(), 1);
 }
@@ -758,9 +786,12 @@ async fn a_walk_stopped_short_says_how_it_ended() {
 
 #[test]
 fn a_walk_is_reported_as_the_way_it_ended() {
-    assert_eq!(SetupOutcome::from(Walked::Applied), SetupOutcome::Applied);
     assert_eq!(
-        SetupOutcome::from(Walked::Abandoned),
-        SetupOutcome::Abandoned
+        Walked::Applied(Vec::new()).came_to().0,
+        SetupOutcome::Applied
+    );
+    assert_eq!(
+        Walked::Abandoned.came_to(),
+        (SetupOutcome::Abandoned, Vec::new())
     );
 }

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use lemonfiber_core::config::{Protocols, Settings};
 
-use super::{aside, concluded, document, SetupOutcome};
+use super::{aside, concluded, document, Background, SetupOutcome};
 
 use lemonfiber_core::ports::docker::{Engine, Health, Lifecycle};
 use lemonfiber_core::ports::process::{Output, Runner};
@@ -682,7 +682,7 @@ fn a_setup_a_script_asked_for_is_one_document_it_can_parse() {
         ..Settings::default()
     };
 
-    let said = document(SetupOutcome::Applied, &settings).text();
+    let said = document(SetupOutcome::Applied, &settings, kept_watch()).text();
 
     assert_eq!(said.lines().count(), 1, "one document: {said}");
     assert!(said.contains("\"kind\":\"setup\""), "{said}");
@@ -692,13 +692,35 @@ fn a_setup_a_script_asked_for_is_one_document_it_can_parse() {
         "and what it settled on: {said}"
     );
     assert!(said.contains("\"1000:1000\""), "{said}");
+    assert!(said.contains("\"name\":\"watch\""), "{said}");
+    assert!(said.contains("\"read_as_no\":[\"--autostart\"]"), "{said}");
+}
+
+/// A machine that keeps watch, where the other flag was not given.
+fn kept_watch() -> Background {
+    Background {
+        jobs: vec![lemonfiber_core::model::BackgroundJob {
+            name: "watch".to_owned(),
+            wanted: true,
+            standing: lemonfiber_core::model::Hosting::Hosted,
+            why: None,
+            lacking: None,
+            command: "lemonfiber hosting install watch".to_owned(),
+        }],
+        read_as_no: vec!["--autostart".to_owned()],
+    }
 }
 
 /// A machine that was already set up ends a different way and answers in the
 /// same shape, which is the whole reason one place decides it.
 #[test]
 fn a_run_that_asked_nothing_still_says_how_it_ended() {
-    let said = document(SetupOutcome::AlreadySetUp, &Settings::default()).text();
+    let said = document(
+        SetupOutcome::AlreadySetUp,
+        &Settings::default(),
+        Background::default(),
+    )
+    .text();
 
     assert!(said.contains("\"outcome\":\"already-set-up\""), "{said}");
     assert!(
@@ -711,8 +733,15 @@ fn a_run_that_asked_nothing_still_says_how_it_ended() {
 #[test]
 fn both_audiences_a_conclusion_is_written_for_are_reachable() {
     let prose = ["it ended".to_owned()];
-    concluded(SetupOutcome::Abandoned, &Settings::default(), &prose, false);
-    concluded(SetupOutcome::Abandoned, &Settings::default(), &prose, true);
+    for parsed in [false, true] {
+        concluded(
+            SetupOutcome::Abandoned,
+            &Settings::default(),
+            Background::default(),
+            &prose,
+            parsed,
+        );
+    }
 }
 
 /// Torrents given a VPN by flags are put each of the egress guard's questions, and what

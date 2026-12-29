@@ -215,6 +215,7 @@ impl Wizard {
                 self.progress.answers.notifications = Some(appetite);
             }
             Answer::Autostart(boot) => self.progress.answers.autostart = Some(boot),
+            Answer::Watch(watch) => self.progress.answers.watch = Some(watch),
         }
         Ok(())
     }
@@ -290,6 +291,7 @@ impl Wizard {
             Step::Household => answers.household.is_some(),
             Step::Notifications => answers.notifications.is_some(),
             Step::Autostart => answers.autostart.is_some(),
+            Step::Watch => answers.watch.is_some(),
             // Informing steps have no answer to hold, and the house's zone and locale
             // stand as proposed until the operator gives others.
             Step::Welcome | Step::Preflight | Step::Prerequisites | Step::Review => true,
@@ -337,13 +339,14 @@ impl Wizard {
     /// operator confirms exactly what lands. Built from whatever has been
     /// answered, so it is empty at the start and complete at review; an
     /// unanswered question contributes no setting rather than a guessed default.
-    /// The household and autostart choices are not settings and so are not here:
-    /// neither is a value Compose is handed, and the environment file is handed to
-    /// Compose as it stands. The autostart answer is nonetheless kept — apply writes
+    /// The household choice and what this machine is asked to keep running are not settings
+    /// and so are not here: none is a value Compose is handed, and the environment file is
+    /// handed to Compose as it stands. The autostart answer is nonetheless kept — apply writes
     /// it to [`crate::config::paths::Paths::autostart`] beside the settings, where a
     /// backup carries it — because an answer gathered under a stated consequence and
     /// then discarded leaves the operator believing they decided something. The
-    /// household choice is applied by its own feature.
+    /// household choice is applied by its own feature, and setup installs or takes off what
+    /// the machine is asked to keep running once the answers are applied.
     #[must_use]
     pub fn plan(&self) -> Plan {
         let house = self.house();

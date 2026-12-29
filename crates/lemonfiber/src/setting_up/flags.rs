@@ -133,6 +133,7 @@ pub struct SetupFlags {
     household: Option<bool>,
     notifications: Option<Appetite>,
     autostart: Option<bool>,
+    watch: Option<bool>,
     locale: Option<Locale>,
 }
 
@@ -158,6 +159,7 @@ impl SetupFlags {
             household: None,
             notifications: None,
             autostart: None,
+            watch: None,
             locale: None,
         }
     }
@@ -227,6 +229,7 @@ impl SetupFlags {
                 .map(|value| parse_appetite(&value))
                 .transpose()?,
             autostart: raw.autostart,
+            watch: raw.watch,
             locale: raw
                 .locale
                 .map(|value| Locale::read(&value).map_err(|why| format!("--locale: {why}")))
@@ -248,10 +251,25 @@ impl SetupFlags {
         missing
     }
 
+    /// Each flag for what this machine is asked to keep running that was not given while its
+    /// question is among `unanswered`, which reads as a no.
+    #[must_use]
+    pub fn read_as_no(&self, unanswered: &[Step]) -> Vec<String> {
+        [
+            (Step::Autostart, "--autostart", self.autostart),
+            (Step::Watch, "--watch", self.watch),
+        ]
+        .into_iter()
+        .filter(|(step, _, given)| given.is_none() && unanswered.contains(step))
+        .map(|(_, flag, _)| flag.to_owned())
+        .collect()
+    }
+
     /// The flag a step needs where one is required and absent — `None` where the
     /// step's flag is present, or where the step has a supported default answer
     /// (an indexer left unset, a container user left to the image default, a
-    /// notification appetite left at the quiet preset). Requiring a flag for a
+    /// notification appetite left at the quiet preset, a job this machine is not asked to
+    /// keep running). Requiring a flag for a
     /// question that has a safe answer is friction an unattended install pays for
     /// nothing.
     fn flag_for(&self, step: Step) -> Option<&'static str> {
@@ -276,10 +294,6 @@ impl SetupFlags {
                 .household
                 .is_none()
                 .then_some("--household <true|false>"),
-            Step::Autostart => self
-                .autostart
-                .is_none()
-                .then_some("--autostart <true|false>"),
             _ => None,
         }
     }
@@ -375,6 +389,9 @@ impl Prompt for Flags {
     }
     fn autostart(&self) -> bool {
         self.flags.autostart.unwrap_or(false)
+    }
+    fn watch(&self) -> bool {
+        self.flags.watch.unwrap_or(false)
     }
     fn house(&self, proposed: &House) -> House {
         House {

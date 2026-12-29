@@ -120,6 +120,7 @@ async fn the_rest(ctx: &Ctx, paths: &Paths) {
         Answer::Household(false),
         Answer::Notifications(crate::alert::Appetite::default_appetite()),
         Answer::Autostart(false),
+        Answer::Watch(false),
     ] {
         let _ = setup(ctx, SetupAction::Answer(answer)).await;
     }

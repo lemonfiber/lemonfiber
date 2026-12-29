@@ -89,7 +89,7 @@ const UNLOOKED: &str = "you asked for the stack to come back with this machine. 
 
 /// [`UNLOOKED`], where the operator asked for the stack to come back with this machine and
 /// the start at boot is not installed.
-pub async fn unlooked(ctx: &Ctx) -> Option<&'static str> {
+pub(crate) async fn unlooked(ctx: &Ctx) -> Option<&'static str> {
     if !crate::autostart::run::load(ctx).wanted().on_boot() {
         return None;
     }

@@ -12,10 +12,10 @@
 //! its own state and says so — because the failure this exists to remove is an
 //! operator believing a guarantee is in force while nothing is keeping it.
 //!
-//! Installing is asked for and never arrived at. No other command reaches this,
-//! and running one of the long commands does not offer it: an operator who
-//! asked to guard a volume this afternoon has not asked for something on their
-//! machine that starts at every login. A run-and-exit service's job is the one
+//! Installing is asked for and never arrived at. Setup reaches this for the two commands
+//! it asks about, and no other command does: running one of the long commands does not
+//! offer it, since an operator who asked to guard a volume this afternoon has not asked for
+//! something on their machine that starts at every login. A run-and-exit service's job is the one
 //! that comes and goes by itself, with the plugin declaring it: installing that
 //! plugin is the asking.
 
@@ -29,7 +29,7 @@ use super::Ctx;
 pub(crate) mod jobs;
 pub(crate) mod judging;
 pub(crate) mod waking;
-use crate::error::codes::host::{NOTHING_NAMED_TO_GUARD, NOWHERE_TO_WRITE, NO_PROGRAM};
+use crate::error::codes::host::{NOWHERE_TO_WRITE, NO_PROGRAM};
 
 /// What a systemd user session does not do, said before it is relied on.
 const UNTIL_LOGOUT: &str = "A user service runs while you are logged in. Surviving a logout \
@@ -51,7 +51,7 @@ const INSTEAD: &str = "lemonfiber does not configure this platform's way of star
 ///
 /// Returns a [`Problem`] where an install or a removal could not be carried out:
 /// a platform with no manager, a manager that refused, a machine that will not
-/// say where it keeps its files, or a guard named against no forms.
+/// say where it keeps its files, or a guard named against a word that is no form.
 pub(crate) async fn hosting(ctx: &Ctx, asked: Keeping) -> Result<HostingReport, Box<Problem>> {
     let changed = match asked {
         Keeping::Read => None,
@@ -95,7 +95,7 @@ async fn described(ctx: &Ctx, what: Hostable) -> HostedCommand {
         Err(_) => (Hosting::Unsupported, Held::absent()),
         Ok(held) => (settled(&held), held),
     };
-    let forms = guards(what, &held);
+    let told = told(what, &held);
     let wakes = if standing.installed() {
         judging::judged(ctx, what).await.map(|judged| judged.wakes)
     } else {
@@ -103,7 +103,8 @@ async fn described(ctx: &Ctx, what: Hostable) -> HostedCommand {
     };
     HostedCommand {
         takes_forms: what.takes_forms(),
-        forms,
+        follows: told.as_ref().is_some_and(Vec::is_empty),
+        forms: told.map(|told| guarded(ctx, told)),
         wakes,
         name: what.name().to_owned(),
         guarantees: what.guarantees().to_owned(),
@@ -128,6 +129,7 @@ async fn runs(ctx: &Ctx, service: &str) -> HostedCommand {
     };
     HostedCommand {
         takes_forms: false,
+        follows: false,
         forms: None,
         wakes: None,
         name,
@@ -218,10 +220,26 @@ pub(crate) async fn keeping(ctx: &Ctx, what: Hostable) -> bool {
         .is_ok_and(|held| held.standing == Standing::Running)
 }
 
-/// The forms the guard `held` holds guards, where `what` is the guard and is installed.
-fn guards(what: Hostable, held: &Held) -> Option<Vec<String>> {
+/// The forms the guard `held` holds was told, none where it follows the ones last started,
+/// where `what` is the guard and is installed.
+fn told(what: Hostable, held: &Held) -> Option<Vec<String>> {
     (what.takes_forms() && held.standing != Standing::Absent)
         .then(|| held.arguments.iter().skip(1).cloned().collect())
+}
+
+/// The forms a guard that was told `told` guards now: those, or each of the ones last
+/// started where it was told none.
+fn guarded(ctx: &Ctx, told: Vec<String>) -> Vec<String> {
+    if !told.is_empty() {
+        return told;
+    }
+    match super::autostart::load(ctx).last_started() {
+        None => Vec::new(),
+        Some([]) => super::engine::forms(ctx)
+            .map(|report| report.forms.into_iter().map(|form| form.id).collect())
+            .unwrap_or_default(),
+        Some(forms) => forms.to_vec(),
+    }
 }
 
 /// What the manager's answer amounts to.
@@ -247,16 +265,18 @@ pub(crate) fn meant_to_end(ctx: &Ctx, what: Hostable) -> bool {
 
 /// Hand one to the machine, in place of what was installed under its name.
 ///
-/// A guard installed again with no form named goes on guarding the forms it guarded.
+/// A guard installed with no form named goes on guarding what it was told before, and
+/// follows the forms last started where it was told none or was not installed.
 async fn install(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Changed, Box<Problem>> {
     let before = ctx.seams.hosting.standing(what.name()).await.ok();
-    let forms_before = before.as_ref().and_then(|held| guards(what, held));
-    let forms = match &forms_before {
+    let told_before = before.as_ref().and_then(|held| told(what, held));
+    let forms = match &told_before {
         Some(before) if forms.is_empty() => before.as_slice(),
         _ => forms,
     };
     let wanted = wanted(ctx, what, forms)?;
-    let forms = what.takes_forms().then(|| forms.to_vec());
+    let forms = what.takes_forms().then(|| guarded(ctx, forms.to_vec()));
+    let forms_before = told_before.map(|told| guarded(ctx, told));
     if ctx.dry_run {
         return Ok(Changed {
             name: what.name().to_owned(),
@@ -382,10 +402,7 @@ fn answered(ctx: &Ctx, what: Hostable, wanted: bool) {
 /// guard that fails when it is needed — and one carrying a line break or a leading dash
 /// would be read by the manager or by the program as something other than a form.
 fn wanted(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Hosted, Box<Problem>> {
-    if what.takes_forms() {
-        if forms.is_empty() {
-            return Err(Box::new(nothing_to_guard(ctx)?));
-        }
+    if what.takes_forms() && !forms.is_empty() {
         super::engine::resolved(ctx, forms)?;
     }
     let Some(program) = ctx.settings.program.clone() else {
@@ -403,31 +420,6 @@ fn wanted(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Hosted, Box<Pro
         cadence: Cadence::Kept,
         ends: what.runs_once() || meant_to_end(ctx, what),
     })
-}
-
-/// The problem for a guard to be hosted against nothing, naming the forms there are.
-///
-/// # Errors
-///
-/// Where the stack that declares them cannot be read.
-fn nothing_to_guard(ctx: &Ctx) -> Result<Problem, Box<Problem>> {
-    let forms: Vec<String> = super::engine::forms(ctx)?
-        .forms
-        .into_iter()
-        .map(|form| form.id)
-        .collect();
-    Ok(Problem::new(
-        NOTHING_NAMED_TO_GUARD,
-        "The guard was not told what to guard",
-        "A guard stops the forms it was started against, so one started against none would \
-         watch the data location and then have nothing to stop.",
-        Remedy::new(format!(
-            "Name the forms to guard, any of: {}",
-            forms.join(", ")
-        ))
-        .with_detail("lemonfiber hosting install watch <form>"),
-    )
-    .in_state(State::Guided))
 }
 
 /// The problem for a run that cannot say where its own program is.

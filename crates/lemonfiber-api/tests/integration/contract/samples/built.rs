@@ -620,6 +620,14 @@ pub(super) fn a_setup_part_way() -> WizardReport {
             observed: "the indexer answered with its capabilities".to_owned(),
         }),
         guard: a_guards_questions(),
+        background: vec![lemonfiber_core::model::BackgroundJob {
+            name: "watch".to_owned(),
+            wanted: true,
+            standing: lemonfiber_core::model::Hosting::NotHosted,
+            why: Some("The service manager refused".to_owned()),
+            lacking: Some(lemonfiber_core::app::setup::UNWATCHED.to_owned()),
+            command: "lemonfiber hosting install watch".to_owned(),
+        }],
     }
 }
 

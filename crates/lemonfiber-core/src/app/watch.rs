@@ -29,7 +29,7 @@ mod held;
 mod recording;
 
 use asking::Asking;
-use held::{used, Held};
+use held::{guarding, used, Held};
 
 /// How often a watch re-checks that the data root is still there.
 ///
@@ -250,8 +250,8 @@ async fn beside(held: &mut Held<'_>, paced: Paced, unasked: Option<&'static str>
     }
 }
 
-/// Watch the data root while the given forms run, and stop them the moment it is
-/// lost — never restarting it, because whether the state that came back is
+/// Watch the data root while the given forms run, or the ones last started where none are
+/// given, and stop them the moment it is lost — never restarting it, because whether the state that came back is
 /// trustworthy is the operator's call, not this one's. Where the settings went with the
 /// drive, the stop goes by the last ones the watch could read.
 ///
@@ -285,16 +285,16 @@ pub async fn supervise(
     // went — and both gates above still apply, because a location that is not there
     // is not one a watch would have held either.
     if ctx.dry_run {
-        return would_watch(ctx, root, forms, interval).await;
+        return would_watch(ctx, root, &guarding(ctx, forms), interval).await;
     }
 
     let mut held = Held::of(ctx, forms).await;
-    let guarding = Guarding {
+    let locations = Guarding {
         drives: volume,
         guarded: vec![Guarded::new(root.to_path_buf(), baseline)],
         coming: Asking::new(),
     };
-    let (gone, loss) = Box::pin(watch_until_lost(&mut held, guarding, interval)).await;
+    let (gone, loss) = Box::pin(watch_until_lost(&mut held, locations, interval)).await;
 
     // The stop is attempted whatever its outcome: the data root is gone either
     // way, and reporting that the services could not be stopped is more use than
@@ -303,7 +303,7 @@ pub async fn supervise(
 
     Ok(SupervisionReport {
         rehearsed: false,
-        forms: forms.to_vec(),
+        forms: held.forms().to_vec(),
         reason: describe_loss(&loss),
         stopped: halt.stopped,
         services: halt.services,

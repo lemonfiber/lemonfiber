@@ -135,15 +135,11 @@ async fn unkept(ctx: &Ctx) -> Option<Finding> {
     if crate::app::healing::healing(ctx).on {
         said.push("Stuck downloads are cleared only when you run lemonfiber queue heal".to_owned());
     }
-    let returning = crate::autostart::run::load(ctx);
-    let forms = match returning.last_started() {
-        Some(forms) if !forms.is_empty() => forms.join(" "),
-        _ => "<form>".to_owned(),
-    };
-    said.push(format!(
+    said.push(
         "This holds for as long as you do not run lemonfiber watch yourself. To have it kept \
-         running for you: lemonfiber hosting install watch {forms}"
-    ));
+         running for you: lemonfiber hosting install watch"
+            .to_owned(),
+    );
     Some(Finding::in_category(
         Category::Services,
         &format!("{HOSTED}.{}", Hostable::Watch.name()),

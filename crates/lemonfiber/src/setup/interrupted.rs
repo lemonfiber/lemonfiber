@@ -11,7 +11,8 @@
 
 use std::process::ExitCode;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, SetupAction};
+use lemonfiber::setting_up::Background;
+use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, SetupAction};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::wizard::Choice;
 use lemonfiber_core::PRODUCT;
@@ -60,11 +61,11 @@ pub(super) async fn recover_setup(
     // one step now, so there is no moment between them to report from — and what is
     // about to happen is what an operator watching a pause wants to read.
     say!("\n{}", about_to(choice));
-    if let Err(problem) =
-        Box::pin(dispatch(Command::Setup(SetupAction::Recover(choice)), &ctx)).await
-    {
-        return complain(&problem);
-    }
+    let recovered =
+        match Box::pin(dispatch(Command::Setup(SetupAction::Recover(choice)), &ctx)).await {
+            Ok(recovered) => recovered,
+            Err(problem) => return complain(&problem),
+        };
 
     if choice == Choice::StartOver {
         say!("Nothing of the interrupted setup remains.");
@@ -74,6 +75,13 @@ pub(super) async fn recover_setup(
     // The settings read at startup predate the file the recovery just wrote, so
     // they are refreshed before the stack is brought up against them.
     ctx.settings = settings_at(Some(&ctx), Some(paths));
+    if let Outcome::Wizard(report) = recovered {
+        let background = Background {
+            jobs: report.background,
+            read_as_no: Vec::new(),
+        };
+        crate::render::background(&background).print();
+    }
     say!("\nSetup is done — bringing your stack up.");
     Box::pin(start(&ctx, surface, parsed)).await
 }

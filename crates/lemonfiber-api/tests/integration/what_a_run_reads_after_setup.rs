@@ -112,6 +112,7 @@ async fn a_run_started_before_setup_answers_from_what_setup_wrote() {
         r#"{"household":false}"#.to_owned(),
         r#"{"notifications":"problems-only"}"#.to_owned(),
         r#"{"autostart":false}"#.to_owned(),
+        r#"{"watch":false}"#.to_owned(),
     ] {
         run.asked("POST", "/api/setup/answer", &answer).await;
     }

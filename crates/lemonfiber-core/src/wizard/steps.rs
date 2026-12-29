@@ -60,15 +60,17 @@ pub enum Step {
     Household,
     /// How much the operator wants to be told about — one question, three presets.
     Notifications,
-    /// Whether to start on boot.
+    /// Whether lemonfiber brings the stack back when this machine starts.
     Autostart,
+    /// Whether lemonfiber keeps watch in the background.
+    Watch,
     /// The complete summary, before anything is written. Informs.
     Review,
 }
 
 impl Step {
     /// The steps in presentation order.
-    pub(crate) const ORDER: [Self; 15] = [
+    pub(crate) const ORDER: [Self; 16] = [
         Self::Welcome,
         Self::Preflight,
         Self::Protocols,
@@ -83,6 +85,7 @@ impl Step {
         Self::Household,
         Self::Notifications,
         Self::Autostart,
+        Self::Watch,
         Self::Review,
     ];
 
@@ -106,7 +109,8 @@ impl Step {
             Self::Household => 11,
             Self::Notifications => 12,
             Self::Autostart => 13,
-            Self::Review => 14,
+            Self::Watch => 14,
+            Self::Review => 15,
         }
     }
 
@@ -131,7 +135,8 @@ impl Step {
             Self::Library => "How the library is served",
             Self::Household => "Whether others in the home will use it",
             Self::Notifications => "How much to be told about",
-            Self::Autostart => "Whether to start on boot",
+            Self::Autostart => "Whether to bring the stack back after a restart",
+            Self::Watch => "Whether to keep watch in the background",
             Self::Review => "Review",
         }
     }
@@ -212,6 +217,7 @@ impl Step {
                 | Self::Household
                 | Self::Notifications
                 | Self::Autostart
+                | Self::Watch
         )
     }
 }

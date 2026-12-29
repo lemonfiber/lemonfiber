@@ -92,9 +92,14 @@ pub struct RawSetup {
     /// What to be told about: `problems`, `completions`, or `everything`.
     #[arg(long, value_name = "APPETITE")]
     pub notifications: Option<String>,
-    /// Whether to start the stack when the machine boots.
+    /// Whether to bring the stack back when this machine starts, which installs what does;
+    /// a no where it is not given.
     #[arg(long, value_name = "BOOL")]
     pub autostart: Option<bool>,
+    /// Whether to keep watch in the background, which installs the guard; a no where it is
+    /// not given.
+    #[arg(long, value_name = "BOOL")]
+    pub watch: Option<bool>,
     /// The house's language and region as a `language-REGION` tag, such as `nl-NL`; the
     /// one the host's `LANG` names where it is not given.
     #[arg(long, value_name = "TAG")]

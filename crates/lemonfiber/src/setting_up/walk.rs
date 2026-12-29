@@ -6,7 +6,7 @@
 //! step.
 
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, SetupAction};
-use lemonfiber_core::model::{SetupOutcome, StorageFinding, WizardReport};
+use lemonfiber_core::model::{BackgroundJob, SetupOutcome, StorageFinding, WizardReport};
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::validate::{Validation, REFUSALS};
 use lemonfiber_core::wizard::{Answer, Guarded, Indexer, Provider, Step, Vpn};
@@ -15,19 +15,22 @@ use lemonfiber_error::Problem;
 use super::{CredentialChoice, Prompt};
 
 /// How a walk through setup ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Walked {
-    /// The reviewed answers were applied.
-    Applied,
+    /// The reviewed answers were applied, with how each job this machine was asked to keep
+    /// running then stands.
+    Applied(Vec<BackgroundJob>),
     /// The operator saw the plan and chose not to apply it.
     Abandoned,
 }
 
-impl From<Walked> for SetupOutcome {
-    fn from(walked: Walked) -> Self {
-        match walked {
-            Walked::Applied => Self::Applied,
-            Walked::Abandoned => Self::Abandoned,
+impl Walked {
+    /// How the run ended as it is reported, with how each job stands.
+    #[must_use]
+    pub fn came_to(self) -> (SetupOutcome, Vec<BackgroundJob>) {
+        match self {
+            Self::Applied(jobs) => (SetupOutcome::Applied, jobs),
+            Self::Abandoned => (SetupOutcome::Abandoned, Vec::new()),
         }
     }
 }
@@ -109,8 +112,8 @@ async fn walking(
                 if !prompt.confirm(&report.plan) {
                     return Ok(Walked::Abandoned);
                 }
-                step(ctx, SetupAction::Apply).await?;
-                return Ok(Walked::Applied);
+                let applied = step(ctx, SetupAction::Apply).await?;
+                return Ok(Walked::Applied(applied.background));
             }
             Step::Preflight if report.asks => {
                 answer(ctx, Answer::House(prompt.house(&report.house))).await?
@@ -137,6 +140,7 @@ async fn walking(
                 answer(ctx, Answer::Notifications(prompt.notifications())).await?
             }
             Step::Autostart if asked => answer(ctx, Answer::Autostart(prompt.autostart())).await?,
+            Step::Watch if asked => answer(ctx, Answer::Watch(prompt.watch())).await?,
             _ => step(ctx, SetupAction::Next).await?,
         };
     }

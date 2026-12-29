@@ -58,6 +58,7 @@ fn answered(dir: &Path) -> Wizard {
         Answer::Household(true),
         Answer::Notifications(Appetite::default_appetite()),
         Answer::Autostart(false),
+        Answer::Watch(false),
     ] {
         wizard.answer(answer).unwrap_or(());
     }
@@ -152,6 +153,7 @@ fn an_apply_with_no_guard_to_hold_a_vpn_answer_to_writes_none_of_it() {
         Answer::Household(false),
         Answer::Notifications(Appetite::default_appetite()),
         Answer::Autostart(false),
+        Answer::Watch(false),
     ] {
         let _ = wizard.answer(answer);
     }

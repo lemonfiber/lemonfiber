@@ -32,6 +32,7 @@ mod held;
 mod history;
 pub(crate) mod host;
 mod hosting;
+pub(crate) use hosting::background;
 mod invitation;
 mod keys;
 mod left_over;

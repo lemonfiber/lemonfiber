@@ -126,6 +126,7 @@ fn answering_autostart(data_root: &Path, on_boot: bool) -> Wizard {
         .answer(Answer::Notifications(Appetite::default_appetite()))
         .unwrap_or(());
     wizard.answer(Answer::Autostart(on_boot)).unwrap_or(());
+    wizard.answer(Answer::Watch(false)).unwrap_or(());
     assert!(wizard.transition(Phase::Reviewing), "answers are complete");
     wizard
 }

@@ -49,15 +49,6 @@ codes! {
         remedy: "Run this again from an installed copy of lemonfiber rather than a piped one.",
         household: fault,
     }
-    /// Raised when the guard is to be hosted against nothing.
-    NOTHING_NAMED_TO_GUARD = "HOST-6" {
-        severity: Error,
-        status: 500,
-        since: "0.12.0",
-        meaning: "The guard is to be hosted against nothing — it was not told what to guard.",
-        remedy: "Name the forms to guard, as you would when running the guard yourself.",
-        household: fault,
-    }
     /// Raised when the service named to run on its schedule is no run-and-exit service.
     NOT_SCHEDULED = "HOST-7" {
         severity: Error,

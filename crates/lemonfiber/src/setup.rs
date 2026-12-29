@@ -31,7 +31,7 @@ use crate::context::settings_at;
 use crate::exit::{complain, USAGE};
 use crate::prompt::{Prompt, SetupFlags};
 use crate::say::{complain, for_a_parser, say};
-use lemonfiber::setting_up::{self, default_data_location, Walked};
+use lemonfiber::setting_up::{self, default_data_location, Background, Walked};
 
 /// The three ways setup reaches a person: whether one is there, what they typed,
 /// and what does the asking.
@@ -80,11 +80,18 @@ fn unfinished(report: &WizardReport) -> bool {
 /// Say what the run came to, in the shape whoever asked for it can use.
 ///
 /// One place, so a run that can end three ways cannot answer in three shapes.
-fn concluded(outcome: SetupOutcome, settings: &Settings, prose: &[String], parsed: bool) {
+fn concluded(
+    outcome: SetupOutcome,
+    settings: &Settings,
+    background: Background,
+    prose: &[String],
+    parsed: bool,
+) {
     if parsed {
-        document(outcome, settings).print();
+        document(outcome, settings, background).print();
         return;
     }
+    crate::render::background(&background).print();
     for line in prose {
         say!("{line}");
     }
@@ -104,10 +111,14 @@ fn aside(line: &str, parsed: bool) {
 ///
 /// Built from the settings as they stand once the run is over, so what a script is
 /// told is what the machine now holds rather than what was typed at it.
-fn document(outcome: SetupOutcome, settings: &Settings) -> crate::render::Lines {
+fn document(
+    outcome: SetupOutcome,
+    settings: &Settings,
+    background: Background,
+) -> crate::render::Lines {
     let mut lines = crate::render::Lines::for_a_parser();
     lines.put(
-        setting_up::report(outcome, settings)
+        setting_up::report(outcome, settings, background)
             .to_json()
             .unwrap_or(crate::render::UNRENDERABLE.to_owned()),
     );
@@ -273,6 +284,7 @@ async fn fresh_setup(
         concluded(
             SetupOutcome::AlreadySetUp,
             &ctx.settings,
+            Background::default(),
             &[
                 "This machine is already set up.".to_owned(),
                 format!("Change a setting with `{PRODUCT} config set`, or start it with `{PRODUCT} up`."),
@@ -301,9 +313,11 @@ async fn drive(
         return code;
     }
 
+    let mut read_as_no = Vec::new();
     let prompt: Box<dyn Prompt> = if surface.interactive() {
         surface.asking(ctx.environment, default_data_location(paths))
     } else {
+        read_as_no = flags.read_as_no(&report.unanswered);
         match setting_up::answering(&report.unanswered, flags, paths) {
             Ok(flags) => Box::new(flags),
             Err(missing) => {
@@ -318,11 +332,12 @@ async fn drive(
     };
 
     match setting_up::walk(&ctx, prompt.as_ref(), report).await {
-        Ok(Walked::Applied) => {
+        Ok(Walked::Applied(jobs)) => {
             ctx.settings = settings_at(Some(&ctx), Some(paths));
             concluded(
                 SetupOutcome::Applied,
                 &ctx.settings,
+                Background { jobs, read_as_no },
                 &["\nSetup is done — bringing your stack up.".to_owned()],
                 for_a_parser(),
             );
@@ -332,6 +347,7 @@ async fn drive(
             concluded(
                 SetupOutcome::Abandoned,
                 &ctx.settings,
+                Background::default(),
                 &["\nSetup was left here — nothing was written.".to_owned()],
                 for_a_parser(),
             );

@@ -177,27 +177,61 @@ async fn only_what_may_be_over_with_its_work_done_is_installed_as_such() {
     assert_eq!(ending, vec!["expiring".to_owned(), "boot".to_owned()]);
 }
 
-#[tokio::test]
-async fn a_first_guard_with_no_form_named_is_refused_naming_the_forms_there_are() {
-    let ctx = a_machine(Fake::with(Manager::Launchd));
-    let refused = hosting(&ctx, a_guard(&[])).await.err();
-    let remedy = refused
-        .and_then(|problem| problem.remedies.first().cloned())
-        .map(|remedy| remedy.action)
-        .unwrap_or_default();
-    let there: Vec<String> = crate::app::engine::forms(&ctx)
-        .map(|report| report.forms.into_iter().map(|form| form.id).collect())
-        .unwrap_or_default();
-    assert!(!there.is_empty());
-    for form in there {
-        assert!(remedy.contains(&form), "{remedy}");
-    }
+/// What the guard reads as: the forms it guards now, and whether those are the ones last
+/// started.
+fn followed(report: &HostingReport) -> Option<(Vec<String>, bool)> {
+    report
+        .commands
+        .iter()
+        .find(|command| command.name == "watch")
+        .and_then(|command| Some((command.forms.clone()?, command.follows)))
+}
 
-    let mut stackless = a_machine(Fake::with(Manager::Launchd));
-    stackless.stack = crate::test_support::nowhere();
-    assert!(hosting(&stackless, a_guard(&[]))
-        .await
-        .is_err_and(|problem| problem.code.as_str() != "HOST-6"));
+#[tokio::test]
+async fn a_guard_installed_with_no_form_named_follows_the_ones_last_started() {
+    let manager = Fake::with(Manager::Launchd);
+    let ctx = recording("following", Arc::clone(&manager));
+    let start = |forms: &[&str]| {
+        let named: Vec<String> = forms.iter().map(|form| (*form).to_owned()).collect();
+        let mut returning = crate::autostart::run::load(&ctx);
+        returning.started(&named);
+        crate::autostart::run::save(&ctx, &returning);
+    };
+
+    let first = read(&ctx, a_guard(&[])).await;
+    assert_eq!(followed(&first), Some((Vec::new(), true)));
+    assert!(guarding(&manager).is_empty(), "no form is written down");
+
+    start(&["library"]);
+    let before = Some(vec!["library".to_owned()]);
+    assert_eq!(forms(&read(&ctx, Keeping::Read).await), before);
+    start(&["tv", "movies"]);
+    let again = read(&ctx, a_guard(&[])).await;
+    let now = vec!["tv".to_owned(), "movies".to_owned()];
+    assert_eq!(followed(&again), Some((now.clone(), true)));
+    assert!(again
+        .changed
+        .is_some_and(|changed| changed.forms.as_ref() == Some(&now)));
+
+    let named = read(&ctx, a_guard(&["tv"])).await;
+    assert_eq!(followed(&named), Some((vec!["tv".to_owned()], false)));
+    assert!(named
+        .changed
+        .is_some_and(|changed| changed.forms_before == Some(now)));
+}
+
+#[tokio::test]
+async fn a_guard_following_a_start_of_every_form_says_each_of_them() {
+    let ctx = recording("following-every", Fake::with(Manager::Systemd));
+    let mut returning = crate::autostart::run::load(&ctx);
+    returning.started(&[]);
+    crate::autostart::run::save(&ctx, &returning);
+
+    let guarded = forms(&read(&ctx, a_guard(&[])).await).unwrap_or_default();
+
+    for form in ["library", "tv"] {
+        assert!(guarded.iter().any(|one| one == form), "{guarded:?}");
+    }
 }
 
 #[tokio::test]

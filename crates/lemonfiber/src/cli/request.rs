@@ -131,8 +131,8 @@ pub enum Request {
     },
     /// Guard the data location while forms run, stopping them if it disappears.
     Watch {
-        /// The forms to stop if the data location is lost.
-        #[arg(required = true)]
+        /// The forms to stop if the data location is lost: the ones last started, read again
+        /// as it goes, where none are named.
         forms: Vec<String>,
     },
     /// Learn what the line carries and look for a newer lemonfiber, every hour.

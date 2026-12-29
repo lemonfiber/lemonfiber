@@ -100,7 +100,7 @@ fn planned(report: Option<&WizardReport>, key: &str) -> Option<String> {
 }
 
 /// Every answer this platform asks for, in order.
-fn all_of_them(root: &Path) -> [Answer; 9] {
+fn all_of_them(root: &Path) -> [Answer; 10] {
     [
         Answer::Protocols(Protocols::both()),
         Answer::Vpn(Vpn::Carrying(Guarded::default())),
@@ -111,6 +111,7 @@ fn all_of_them(root: &Path) -> [Answer; 9] {
         Answer::Household(false),
         Answer::Notifications(Appetite::ProblemsOnly),
         Answer::Autostart(false),
+        Answer::Watch(false),
     ]
 }
 

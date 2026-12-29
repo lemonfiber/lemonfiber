@@ -19,6 +19,7 @@ fn part_way() -> WizardReport {
         storage: None,
         proof: None,
         guard: Vec::new(),
+        background: Vec::new(),
     }
 }
 

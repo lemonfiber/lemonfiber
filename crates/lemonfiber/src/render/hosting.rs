@@ -8,11 +8,12 @@
 
 use lemonfiber_core::app::Hostable;
 use lemonfiber_core::model::{
-    Changed, HostedCommand, HostedWakes, Hosting, HostingReport, StackReport, StackSource,
-    WakesState,
+    BackgroundJob, Changed, HostedCommand, HostedWakes, Hosting, HostingReport, StackReport,
+    StackSource, WakesState,
 };
 
 use super::Lines;
+use lemonfiber::setting_up::Background;
 
 /// What this machine keeps running, and what this run did about it.
 pub(super) fn hosting(report: &HostingReport) -> Lines {
@@ -68,10 +69,19 @@ fn said(lines: &mut Lines, changed: &Changed, commands: &[HostedCommand]) {
         lines.put(format!("  {}", path.display()));
     }
     if let Some(forms) = &changed.forms {
-        lines.put(format!("  guards: {}", forms.join(", ")));
+        lines.put(format!("  guards: {}", over(forms)));
     }
     if let Some(before) = &changed.forms_before {
-        lines.put(format!("  guarded before: {}", before.join(", ")));
+        lines.put(format!("  guarded before: {}", over(before)));
+    }
+}
+
+/// The forms a guard guards, or that none was started yet for it to follow.
+fn over(forms: &[String]) -> String {
+    if forms.is_empty() {
+        "none was started yet".to_owned()
+    } else {
+        forms.join(", ")
     }
 }
 
@@ -109,7 +119,11 @@ fn described(lines: &mut Lines, command: &HostedCommand) {
         ));
     }
     if let Some(forms) = &command.forms {
-        lines.put(format!("  guards: {}", forms.join(", ")));
+        lines.put(if command.follows {
+            format!("  guards the forms last started: {}", over(forms))
+        } else {
+            format!("  guards: {}", over(forms))
+        });
     }
     if let Some(wakes) = &command.wakes {
         woke(lines, wakes);
@@ -159,6 +173,50 @@ const fn stands(standing: Hosting) -> &'static str {
             "nothing here can keep this running — it stops when the window it was started in \
              closes"
         }
+    }
+}
+
+/// What setup asked this machine to keep running, how each stands, and what goes without it
+/// where it is not installed.
+pub(crate) fn background(background: &Background) -> Lines {
+    let mut lines = Lines::default();
+    for job in &background.jobs {
+        lines.put(String::new());
+        kept(&mut lines, job);
+    }
+    if !background.read_as_no.is_empty() {
+        lines.spaced(format!(
+            "Read as a no, because it was not given: {}.",
+            background.read_as_no.join(", ")
+        ));
+    }
+    lines
+}
+
+/// One job setup asked about: whether it is installed and runs, or what goes without it and
+/// what installs it.
+fn kept(lines: &mut Lines, job: &BackgroundJob) {
+    let once = Hostable::named(&job.name).is_some_and(Hostable::runs_once);
+    lines.put(format!(
+        "{}: {}",
+        if once {
+            "Bringing the stack back after a restart"
+        } else {
+            "Keeping watch in the background"
+        },
+        match (job.standing, job.wanted) {
+            (Hosting::NotHosted | Hosting::Unsupported, true) => "could not be installed",
+            (Hosting::NotHosted | Hosting::Unsupported, false) => "no",
+            (Hosting::Hosted | Hosting::Stopped, _) if once => "installed, and runs at each start",
+            (standing, _) => stands(standing),
+        }
+    ));
+    if let Some(why) = &job.why {
+        lines.put(format!("  why: {why}"));
+    }
+    if let Some(lacking) = &job.lacking {
+        lines.put(format!("  without it: {lacking}"));
+        lines.put(format!("  to install it: {}", job.command));
     }
 }
 

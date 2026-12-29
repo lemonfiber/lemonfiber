@@ -238,6 +238,31 @@ pub struct SetupReport {
     pub data_root: Option<std::path::PathBuf>,
     /// The user the services run as, as `uid:gid`, where one was set.
     pub service_user: Option<String>,
+    /// How each job setup asks this machine to keep running stands, once the answers were
+    /// applied: empty where they were not.
+    pub background: Vec<BackgroundJob>,
+    /// Each flag that was not given and was read as a no.
+    pub read_as_no: Vec<String>,
+}
+
+/// One job setup asks this machine to keep running, and what came of the answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct BackgroundJob {
+    /// lemonfiber's own name for it: `boot`, the start that brings the stack back after a
+    /// restart, or `watch`, the guard that keeps watch.
+    pub name: String,
+    /// Whether the operator said yes to it.
+    pub wanted: bool,
+    /// What stands between it and the machine.
+    pub standing: super::Hosting,
+    /// Why it could not be installed, or taken off after a no, where it could not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    /// What does not happen while it is not installed, where it is not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lacking: Option<String>,
+    /// The command that installs it.
+    pub command: String,
 }
 
 /// Where a setup run stands, and what it is still asking for.
@@ -308,6 +333,10 @@ pub struct WizardReport {
     /// What the VPN step asks of the egress guard where one carries the torrents, in the
     /// order it asks it: empty where nothing fills the guard or it asks nothing.
     pub guard: Vec<GuardQuestion>,
+    /// How each job setup asks this machine to keep running stands, once the answers were
+    /// applied; on a rehearsal, how each stands beside the answer it was given. Empty for
+    /// every other step.
+    pub background: Vec<BackgroundJob>,
 }
 
 /// What testing a data location for hardlinks found.

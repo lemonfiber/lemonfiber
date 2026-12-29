@@ -13,6 +13,7 @@ fn the_states_are_spelled_the_way_the_operator_reads_them() {
             output: None,
             missing: None,
             takes_forms: true,
+            follows: false,
             forms: None,
             wakes: None,
         })

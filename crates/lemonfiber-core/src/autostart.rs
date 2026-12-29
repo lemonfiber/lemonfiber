@@ -36,7 +36,7 @@ use serde::{Deserialize, Serialize};
 /// answer for somebody who starts the stack by hand and means to. The sentence
 /// has to leave that operator with a decision rather than a warning.
 pub const DECLINE_CONSEQUENCE: &str =
-    "If you say no: after a restart, such as an overnight update or a power cut, Docker usually \
+    "After a restart, such as an overnight update or a power cut, Docker usually \
      brings back what was running, where Docker starts by itself. But nothing tells you then that \
      your data drive is missing or that a service stayed away, and a new VPN port is not passed \
      on. Where Docker does not start by itself, nothing comes back, and no notification is sent, \

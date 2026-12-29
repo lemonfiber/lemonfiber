@@ -358,6 +358,8 @@ fn the_yes_or_no_questions_take_their_own_defaults() {
     // login, and that operator presses enter.
     assert!(!answered(&[""]).autostart());
     assert!(answered(&["y"]).autostart());
+    assert!(!answered(&[""]).watch());
+    assert!(answered(&["y"]).watch());
     // An answer that is neither takes the default.
     assert!(!answered(&["maybe"]).household());
 }

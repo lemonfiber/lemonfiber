@@ -2,11 +2,13 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::mounted::Drive;
 use lemonfiber_fixtures::ports::Stopped;
 
 use super::super::testing::{items, stack, television_at, unwatching};
 use super::{forget_settled, settled, Library};
 use crate::app::Ctx;
+use crate::ports::filesystem::Presence;
 use crate::ports::media::Kind;
 use crate::ports::service::{CuratorId, FoundItem, SubtitledItem};
 use crate::test_support::adapted::{answered, asked_at, refusing, running, taken, unavailable};
@@ -172,6 +174,31 @@ async fn an_item_gone_from_two_reads_an_hour_apart_is_forgotten() {
             episode: None,
         }]
     );
+}
+
+/// The guard is what removes them: one that runs on for four hours forgets what two of its
+/// reads an hour apart lacked.
+#[tokio::test(start_paused = true)]
+async fn a_guard_that_runs_on_forgets_what_is_gone() {
+    let mut ctx = stack("forgetting-guarded");
+    let http = finder(
+        &television_at(&ctx),
+        vec![items(&[1, 2]), items(&[1])],
+        vec![taken()],
+    );
+    ctx = ctx.with_http(http.clone());
+    ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+    ctx.settings.data_root = Some("/data".into());
+    let mut looks = vec![Presence::On(9); 5];
+    looks.push(Presence::Gone);
+    let every = std::time::Duration::from_secs(HOUR);
+
+    let report =
+        crate::app::watch::supervise(&ctx, &Drive::playing(looks), &["tv".to_owned()], every).await;
+
+    assert!(report.is_ok());
+    let gone: Vec<CuratorId> = forgotten(&http).into_iter().map(|one| one.id).collect();
+    assert_eq!(gone, [CuratorId::from(2)]);
 }
 
 #[tokio::test]

@@ -1,0 +1,120 @@
+//! What setup asks this machine to keep running: the start that brings the stack back after a
+//! restart, and the guard that keeps watch. A yes installs one as `lemonfiber hosting install`
+//! does, and a no takes off the one that stands.
+
+use crate::app::command::{Hostable, Keeping};
+use crate::app::hosting::{self, jobs};
+use crate::app::Ctx;
+use crate::autostart::DECLINE_CONSEQUENCE;
+use crate::error::Problem;
+use crate::model::{BackgroundJob, Hosting};
+use crate::wizard::Answers;
+
+/// What does not happen while nothing keeps watch, said beside the question and after a no.
+pub const UNWATCHED: &str =
+    "If your data drive goes away, nothing stops the services. A new port from your VPN is only \
+     passed on at a start, with the doctor or while the dashboard is open. The subtitles of \
+     titles you delete stay behind.";
+
+/// What a yes to keeping watch leaves open, said beside the question.
+pub const FIRST_MINUTES: &str =
+    "After a restart Docker starts first, so if your data drive is missing, something can still \
+     be written in the first minutes.";
+
+/// Each job setup asks about, in the order it asks.
+const ASKED: [Hostable; 2] = [Hostable::Boot, Hostable::Watch];
+
+/// Install each job `answers` says yes to and take off each it says no to, and how each then
+/// stands. On a rehearsal, how each stands, with the answer it was given.
+///
+/// A job that could not be installed or taken off is said with why, and stops nothing.
+pub(super) async fn settled(ctx: &Ctx, answers: &Answers) -> Vec<BackgroundJob> {
+    let mut jobs = Vec::with_capacity(ASKED.len());
+    for what in ASKED {
+        let wanted = asked(answers, what);
+        let why = if ctx.dry_run {
+            None
+        } else if wanted {
+            installed(ctx, what).await
+        } else {
+            taken_off(ctx, what).await
+        };
+        jobs.push(standing(ctx, what, wanted, why).await);
+    }
+    jobs
+}
+
+/// Whether `answers` asks for `what`.
+fn asked(answers: &Answers, what: Hostable) -> bool {
+    let answer = match what {
+        Hostable::Boot => answers.autostart,
+        _ => answers.watch,
+    };
+    answer.unwrap_or(false)
+}
+
+/// Install `what`, and why it could not be, where it could not.
+async fn installed(ctx: &Ctx, what: Hostable) -> Option<String> {
+    let installing = Keeping::Install {
+        what,
+        forms: Vec::new(),
+    };
+    let refused = hosting::hosting(ctx, installing).await.err()?;
+    Some(because(&refused))
+}
+
+/// Take `what` off where this installation put it there, and why it stayed, where it did.
+async fn taken_off(ctx: &Ctx, what: Hostable) -> Option<String> {
+    if !ctx.seams.hosting.manager().configurable() {
+        return None;
+    }
+    let jobs = match jobs::standing(ctx).await {
+        Ok(jobs) => jobs,
+        Err(why) => return Some(why),
+    };
+    let job = jobs.into_iter().find(|job| job.name == what.name())?;
+    if !job.ours() {
+        return job.elsewhere;
+    }
+    let refused = hosting::hosting(ctx, Keeping::Remove { what })
+        .await
+        .err()?;
+    Some(because(&refused))
+}
+
+/// A refusal in one line: what happened, and the machine's own words where it gave any.
+fn because(refused: &Problem) -> String {
+    refused.detail.as_ref().map_or_else(
+        || refused.summary.clone(),
+        |detail| format!("{}: {detail}", refused.summary),
+    )
+}
+
+/// How `what` stands, asked for or not.
+async fn standing(ctx: &Ctx, what: Hostable, wanted: bool, why: Option<String>) -> BackgroundJob {
+    let standing = ctx
+        .seams
+        .hosting
+        .standing(what.name())
+        .await
+        .map_or(Hosting::Unsupported, |held| hosting::settled(&held));
+    BackgroundJob {
+        name: what.name().to_owned(),
+        wanted,
+        standing,
+        why,
+        lacking: (!standing.installed()).then(|| lacking(what).to_owned()),
+        command: format!("lemonfiber hosting install {}", what.name()),
+    }
+}
+
+/// What does not happen while `what` is not installed.
+const fn lacking(what: Hostable) -> &'static str {
+    match what {
+        Hostable::Boot => DECLINE_CONSEQUENCE,
+        _ => UNWATCHED,
+    }
+}
+
+#[cfg(test)]
+mod tests;

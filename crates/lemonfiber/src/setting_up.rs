@@ -11,7 +11,7 @@ use lemonfiber_core::app::Ctx;
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::model::kind::SETUP;
-use lemonfiber_core::model::{Envelope, SetupOutcome, SetupReport};
+use lemonfiber_core::model::{BackgroundJob, Envelope, SetupOutcome, SetupReport};
 use lemonfiber_core::wizard::Step;
 use lemonfiber_error::Problem;
 
@@ -56,9 +56,23 @@ pub fn answering(
     }
 }
 
-/// The report a parser is handed for a run that came to `outcome` under `settings`.
+/// What this machine was asked to keep running, and what came of it.
+#[derive(Debug, Default)]
+pub struct Background {
+    /// How each job stands: none where nothing was applied.
+    pub jobs: Vec<BackgroundJob>,
+    /// Each flag that was not given and was read as a no.
+    pub read_as_no: Vec<String>,
+}
+
+/// The report a parser is handed for a run that came to `outcome` under `settings`, with
+/// what this machine keeps running for it.
 #[must_use]
-pub fn report(outcome: SetupOutcome, settings: &Settings) -> Envelope<SetupReport> {
+pub fn report(
+    outcome: SetupOutcome,
+    settings: &Settings,
+    background: Background,
+) -> Envelope<SetupReport> {
     Envelope::new(
         SETUP,
         SetupReport {
@@ -68,6 +82,8 @@ pub fn report(outcome: SetupOutcome, settings: &Settings) -> Envelope<SetupRepor
             service_user: settings
                 .service_user
                 .map(|(user, group)| format!("{user}:{group}")),
+            background: background.jobs,
+            read_as_no: background.read_as_no,
         },
     )
 }
@@ -93,9 +109,12 @@ pub async fn by_flags(
         .await
         .map_err(Unwalked::Failed)?
         .ok_or(Unwalked::Unread)?;
+    let read_as_no = flags.read_as_no(&standing.unanswered);
     let prompt = answering(&standing.unanswered, flags, paths).map_err(Unwalked::Missing)?;
-    let outcome = walk(ctx, &prompt, standing)
+    let (outcome, jobs) = walk(ctx, &prompt, standing)
         .await
-        .map_err(Unwalked::Failed)?;
-    Ok(report(outcome.into(), &as_written(ctx, paths)))
+        .map_err(Unwalked::Failed)?
+        .came_to();
+    let background = Background { jobs, read_as_no };
+    Ok(report(outcome, &as_written(ctx, paths), background))
 }

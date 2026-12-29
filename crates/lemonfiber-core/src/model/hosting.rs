@@ -76,9 +76,12 @@ pub struct HostedCommand {
     /// Whether it is installed with the forms it is to watch over, whether or not it is
     /// installed now.
     pub takes_forms: bool,
-    /// The forms the installed guard on the data location guards; none for every other
+    /// The forms the installed guard on the data location guards now; none for every other
     /// command, and where the guard is not installed.
     pub forms: Option<Vec<String>>,
+    /// Whether those are the forms last started, which the guard follows, rather than ones it
+    /// was installed with.
+    pub follows: bool,
     /// How it wakes, for an installed command that wakes on a rhythm.
     pub wakes: Option<HostedWakes>,
 }

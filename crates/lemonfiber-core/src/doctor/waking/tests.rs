@@ -334,18 +334,10 @@ async fn what_does_not_happen_without_the_guard_is_said_as_information() {
         note.starts_with("If your data drive goes, nothing stops the stack"),
         "{note}"
     );
-    assert!(
-        note.ends_with("lemonfiber hosting install watch <form>"),
-        "{note}"
-    );
+    assert!(note.ends_with("lemonfiber hosting install watch"), "{note}");
     for not_here in ["VPN", "Subtitles", "queue heal"] {
         assert!(!note.contains(not_here), "{note}");
     }
-
-    let mut returning = crate::autostart::run::load(&ctx);
-    returning.started(&["library".to_owned(), "tv".to_owned()]);
-    crate::autostart::run::save(&ctx, &returning);
-    assert!(noted(&one(&ctx).await).ends_with("hosting install watch library tv"));
 
     let hosted = Fake::installed("watch", Standing::Running);
     let guarded =
