@@ -140,19 +140,6 @@ impl Environment {
         matches!(self, Self::LinuxNative)
     }
 
-    /// Whether the setup wizard should offer to run the media server natively rather than
-    /// in a container.
-    ///
-    /// Native mode exists to reach a hardware encoder the Docker VM cannot, so it
-    /// is offered only where the container cannot transcode and the platform is
-    /// one lemonfiber supports — macOS and Windows. On Linux, Docker reaches the
-    /// encoder directly, so native mode buys nothing and must not be offered;
-    /// offering it there would trade away deployment uniformity for no gain.
-    #[must_use]
-    pub const fn offers_native_media_server(self) -> bool {
-        !self.can_transcode_in_docker() && !matches!(self, Self::Unsupported)
-    }
-
     /// Whether hardware transcoding is reachable from inside a container.
     ///
     /// True on Linux, where device passthrough works, and false where the

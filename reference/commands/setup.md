@@ -70,7 +70,7 @@ Options:
           [possible values: true, false]
 
       --library <MODE>
-          How to serve the library: `docker`, `native`, or `none`
+          How to serve the library: `docker` or `none`
 
       --service-user <UID:GID>
           The container user, as `UID:GID`

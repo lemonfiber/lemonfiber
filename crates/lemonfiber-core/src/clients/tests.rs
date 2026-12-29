@@ -5,7 +5,6 @@ use super::{
 use crate::platform::Environment;
 use crate::quality::Preset;
 use crate::transcoding::{warn_before_confirming, Playback};
-use crate::wizard::Library;
 
 /// Every cause says how to tell it from the others under its symptom.
 ///
@@ -134,10 +133,7 @@ fn every_device_says_what_to_use_on_it() {
 /// anything to do with a video that stops, which is the step nobody takes.
 #[test]
 fn a_preset_this_machine_can_only_transcode_in_software_names_the_transcode() {
-    let strained = warn_before_confirming(
-        Preset::Maximum,
-        Playback::of(Environment::MacOs, Library::Docker),
-    );
+    let strained = warn_before_confirming(Preset::Maximum, Playback::of(Environment::MacOs, true));
     assert!(strained.is_some(), "the fixture must warrant a caution");
 
     assert_eq!(
@@ -171,18 +167,15 @@ fn a_preset_this_machine_can_only_transcode_in_software_names_the_transcode() {
 /// reaches this through a different arm of the decision.
 #[test]
 fn guidance_that_warrants_no_caution_does_not_gain_one() {
-    let software_only = Playback::of(Environment::MacOs, Library::Docker);
+    let software_only = Playback::of(Environment::MacOs, true);
     let mut asked = 0_usize;
     for (preset, playback) in [
         (Preset::Balanced, software_only),
         (
             Preset::Maximum,
-            Playback::of(Environment::LinuxNative, Library::Docker),
+            Playback::of(Environment::LinuxNative, true),
         ),
-        (
-            Preset::Maximum,
-            Playback::of(Environment::MacOs, Library::None),
-        ),
+        (Preset::Maximum, Playback::of(Environment::MacOs, false)),
     ] {
         asked += 1;
         let all = guidance(warn_before_confirming(preset, playback));

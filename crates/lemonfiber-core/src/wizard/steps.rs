@@ -7,9 +7,9 @@ use super::Answers;
 #[cfg(doc)]
 use super::Status;
 use crate::config::{
-    Protocols, DATA_ROOT_KEY, INDEXER_APIKEY_KEY, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY,
-    MEDIA_SERVER_MODE_KEY, PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY,
-    PROVIDER_TLS_KEY, PROVIDER_USER_KEY, PUID_KEY, TORRENT_KEY, USENET_KEY, VPN_KEY,
+    Protocols, DATA_ROOT_KEY, INDEXER_APIKEY_KEY, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY, PGID_KEY,
+    PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY, PROVIDER_TLS_KEY, PROVIDER_USER_KEY,
+    PUID_KEY, TORRENT_KEY, USENET_KEY, VPN_KEY,
 };
 use serde::{Deserialize, Serialize};
 
@@ -186,7 +186,6 @@ impl Step {
                 PROVIDER_TLS_KEY,
             ],
             Self::ServiceUser => &[PUID_KEY, PGID_KEY],
-            Self::Library => &[MEDIA_SERVER_MODE_KEY],
             Self::Vpn => &[VPN_KEY],
             _ => &[],
         }

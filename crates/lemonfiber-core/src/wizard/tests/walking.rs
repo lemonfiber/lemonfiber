@@ -4,18 +4,6 @@ use super::*;
 use crate::wizard::ContainerUser;
 
 #[test]
-fn a_recorded_mode_round_trips_back_to_the_library_choice() {
-    for library in [Library::Docker, Library::Native] {
-        let mode = library.mode().unwrap_or_default();
-        assert_eq!(Library::from_mode(mode), Some(library));
-    }
-    // No media server writes no mode, and an unrecognised value stands for
-    // nothing rather than being guessed at.
-    assert_eq!(Library::None.mode(), None);
-    assert_eq!(Library::from_mode("elsewhere"), None);
-}
-
-#[test]
 fn a_fresh_wizard_starts_at_welcome_with_nothing_answered() {
     let wizard = on_native_linux();
     assert_eq!(wizard.at(), Step::Welcome);
@@ -168,21 +156,6 @@ fn a_container_user_is_refused_where_ownership_is_mapped_away() {
 }
 
 #[test]
-fn a_native_media_server_is_refused_where_it_buys_nothing() {
-    let mut linux = on_native_linux();
-    assert_eq!(
-        linux.answer(Answer::Library(Library::Native)),
-        Err(super::super::Rejected::NativeMediaServerUnavailable)
-    );
-    assert_eq!(linux.answers().library, None);
-
-    // Where it is offered, it is accepted.
-    let mut macos = on_macos();
-    assert_eq!(macos.answer(Answer::Library(Library::Native)), Ok(()));
-    assert_eq!(macos.answers().library, Some(Library::Native));
-}
-
-#[test]
 fn the_unanswered_questions_shrink_as_they_are_answered() {
     let mut wizard = on_native_linux();
     assert_eq!(
@@ -256,21 +229,6 @@ fn progress_survives_a_round_trip_so_setup_can_resume() {
 }
 
 #[test]
-fn resuming_where_a_native_media_server_is_no_longer_offered_clears_it() {
-    // Chosen on macOS, resumed on Linux, where the container transcodes and
-    // native mode buys nothing: the choice this machine rejects must not be
-    // carried into what would be written.
-    let mut macos = on_macos();
-    macos.answer(Answer::Library(Library::Native)).unwrap_or(());
-    let saved = macos.progress().clone();
-
-    let resumed = Wizard::resume(Environment::LinuxNative, saved);
-    assert_eq!(resumed.answers().library, None);
-    // The question returns, to be answered afresh where it now applies.
-    assert!(resumed.unanswered().contains(&Step::Library));
-}
-
-#[test]
 fn resuming_where_ownership_is_mapped_away_drops_the_container_user() {
     // A concrete uid/gid chosen on native Linux is meaningless once resumed on
     // macOS, so it is dropped rather than applied.
@@ -304,12 +262,12 @@ fn resuming_re_homes_a_cursor_left_on_a_skipped_step() {
 fn the_serialised_step_and_answers_read_as_their_kebab_names() {
     let mut wizard = on_macos();
     wizard
-        .answer(Answer::Library(Library::Native))
+        .answer(Answer::Library(Library::Docker))
         .unwrap_or(());
     wizard.progress.at = Step::DataLocation;
     let json = serde_json::to_string(wizard.progress()).unwrap_or_default();
     assert!(json.contains(r#""at":"data-location""#), "{json}");
-    assert!(json.contains(r#""library":"host""#), "{json}");
+    assert!(json.contains(r#""library":"container""#), "{json}");
 }
 
 #[test]

@@ -184,12 +184,11 @@ pub const PLAYBACK_WILL_STRUGGLE: &str =
      long time to start, or stops partway through, that transcode is the likely cause \
      rather than the app, the device or the network.";
 
-/// The two things that stop it, for an operator who would rather playback were
+/// What stops it, for an operator who would rather playback were
 /// smooth than deep.
 pub const A_LIGHTER_PRESET: &str =
     "A lighter preset leaves most devices nothing to transcode: lemonfiber quality set \
-     balanced decides what arrives next and changes nothing already on disk. Running \
-     the media server natively, where it can reach the encoder, is the other answer.";
+     balanced decides what arrives next and changes nothing already on disk.";
 
 /// Why playback here is likely to struggle, whatever app the household installs.
 ///

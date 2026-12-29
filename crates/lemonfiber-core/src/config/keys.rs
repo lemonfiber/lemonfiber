@@ -193,13 +193,6 @@ pub(crate) const VPN_PROVIDER_KEY: &str = "VPN_PROVIDER";
 /// and the port-forward check reads that as "does not apply" rather than a fault.
 pub(crate) const VPN_PORT_FORWARDING_KEY: &str = "VPN_PORT_FORWARDING";
 
-/// The setting selecting how the media server is served: in a container or on the host.
-///
-/// A single switch is the whole of the difference between the two modes — the
-/// compose stack drops one service and the URLs change, nothing more. Absent
-/// where the operator runs no media server at all.
-pub(crate) const MEDIA_SERVER_MODE_KEY: &str = "MEDIA_SERVER_MODE";
-
 /// The `https` address the stack's services reach the core's web surface at to tell it
 /// what happened, in place of `host.docker.internal` and the port kept for them.
 pub const EVENTS_ADDRESS_KEY: &str = "LEMONFIBER_EVENTS_ADDRESS";
@@ -438,7 +431,6 @@ pub const SETTINGS: &[&str] = &[
     PGID_KEY,
     VPN_PROVIDER_KEY,
     VPN_PORT_FORWARDING_KEY,
-    MEDIA_SERVER_MODE_KEY,
     INDEXER_URL_KEY,
     INDEXER_APIKEY_KEY,
     INDEXER_PROTOCOL_KEY,

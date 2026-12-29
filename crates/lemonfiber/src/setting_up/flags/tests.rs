@@ -144,11 +144,7 @@ fn a_flag_run_without_consent_keeps_nothing_it_could_not_prove() {
 
 #[test]
 fn each_library_choice_can_be_named_on_the_command_line() {
-    for (given, expected) in [
-        ("docker", Library::Docker),
-        ("native", Library::Native),
-        ("NONE", Library::None),
-    ] {
+    for (given, expected) in [("docker", Library::Docker), ("NONE", Library::None)] {
         let flags = SetupFlags::parse(RawSetup {
             library: Some(given.to_owned()),
             ..raw()
@@ -201,7 +197,7 @@ fn a_choice_the_command_line_does_not_offer_names_what_it_expected() {
     });
     assert!(library
         .err()
-        .is_some_and(|message| message.contains("docker, native or none")));
+        .is_some_and(|message| message.contains("docker or none")));
     let indexer = SetupFlags::parse(RawSetup {
         indexer_protocol: Some("newznab".to_owned()),
         ..raw()

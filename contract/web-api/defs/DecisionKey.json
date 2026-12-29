@@ -8,10 +8,6 @@
     },
     {
       "type": "string",
-      "const": "MEDIA_SERVER_MODE"
-    },
-    {
-      "type": "string",
       "const": "LEMONFIBER_USENET"
     },
     {

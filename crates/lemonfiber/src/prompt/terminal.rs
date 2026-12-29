@@ -15,7 +15,6 @@ use lemonfiber_core::config::Protocols;
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::locale::Locale;
 use lemonfiber_core::model::{SettingReport, StorageFinding};
-use lemonfiber_core::platform::Environment;
 use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::storage::COPY_CONSEQUENCE;
@@ -28,7 +27,6 @@ use lemonfiber::setting_up::flags::parse_ids;
 
 /// A prompt that reads the operator's answers from the terminal.
 pub struct Terminal {
-    environment: Environment,
     default_data: PathBuf,
     answers: Box<dyn Answers>,
     /// Words this conversation has already explained.
@@ -38,24 +36,15 @@ pub struct Terminal {
 }
 
 impl Terminal {
-    /// A terminal prompt for `environment`, proposing `default_data` where the
+    /// A terminal prompt proposing `default_data` where the
     /// operator does not name a data location of their own.
-    pub fn new(environment: Environment, default_data: PathBuf) -> Self {
-        Self::answered_by(
-            environment,
-            default_data,
-            Box::new(crate::keyboard::Keyboard),
-        )
+    pub fn new(default_data: PathBuf) -> Self {
+        Self::answered_by(default_data, Box::new(crate::keyboard::Keyboard))
     }
 
     /// The same, reading its answers from somewhere else — a script, in a test.
-    pub fn answered_by(
-        environment: Environment,
-        default_data: PathBuf,
-        answers: Box<dyn Answers>,
-    ) -> Self {
+    pub fn answered_by(default_data: PathBuf, answers: Box<dyn Answers>) -> Self {
         Self {
-            environment,
             default_data,
             answers,
             met: RefCell::new(Vec::new()),
@@ -338,16 +327,11 @@ impl Prompt for Terminal {
     }
 
     fn library(&self) -> Library {
-        let native = self.environment.offers_native_media_server();
         say!("\nServe your library with a media server?");
-        say!("  1) Yes, in a container — works everywhere");
-        if native {
-            say!("  2) Yes, on the host — reaches a hardware transcoder the container cannot");
-        }
-        say!("  3) No media server");
+        say!("  1) Yes, in a container");
+        say!("  2) No media server");
         match self.answers.ask("Choose [1]:").as_str() {
-            "2" if native => Library::Native,
-            "3" => Library::None,
+            "2" => Library::None,
             _ => Library::Docker,
         }
     }

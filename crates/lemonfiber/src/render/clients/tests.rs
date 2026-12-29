@@ -3,7 +3,6 @@ use lemonfiber_core::clients::{Support, A_LIGHTER_PRESET, DEVICES, PLAYBACK_WILL
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::quality::Preset;
 use lemonfiber_core::transcoding::{warn_before_confirming, Playback};
-use lemonfiber_core::wizard::Library;
 
 /// What playback will struggle with is said before the devices, and says what
 /// the trouble will be rather than only that a preset is set.
@@ -12,10 +11,7 @@ use lemonfiber_core::wizard::Library;
 /// and a caution met after the blocks arrives after the decision it is for.
 #[test]
 fn what_playback_will_struggle_with_is_said_before_any_device() {
-    let strained = warn_before_confirming(
-        Preset::Maximum,
-        Playback::of(Environment::MacOs, Library::Docker),
-    );
+    let strained = warn_before_confirming(Preset::Maximum, Playback::of(Environment::MacOs, true));
     assert!(strained.is_some(), "the fixture must warrant a caution");
     let drawn = guidance(&lemonfiber_core::clients::guidance(strained)).text();
 

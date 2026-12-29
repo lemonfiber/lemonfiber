@@ -27,9 +27,8 @@
 
 use crate::config::{
     DATA_ROOT_KEY, FRONT_DOOR_KEY, INDEXER_APIKEY_KEY, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY,
-    MEDIA_SERVER_MODE_KEY, PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY,
-    PROVIDER_TLS_KEY, PROVIDER_USER_KEY, PUID_KEY, TORRENT_KEY, USENET_KEY, VPN_KEY,
-    VPN_PROVIDER_KEY, ZONE_KEY,
+    PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY, PROVIDER_TLS_KEY,
+    PROVIDER_USER_KEY, PUID_KEY, TORRENT_KEY, USENET_KEY, VPN_KEY, VPN_PROVIDER_KEY, ZONE_KEY,
 };
 
 // Reached by their own names rather than flattened up here. Three questions about
@@ -61,8 +60,6 @@ pub enum Cost {
 pub enum DecisionKey {
     /// Where the library and every download live.
     DataRoot,
-    /// Whether the media server runs as a container or natively.
-    MediaServerMode,
     /// Whether the stack downloads over Usenet.
     Usenet,
     /// Whether the stack torrents.
@@ -105,7 +102,6 @@ impl DecisionKey {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::DataRoot => DATA_ROOT_KEY,
-            Self::MediaServerMode => MEDIA_SERVER_MODE_KEY,
             Self::Usenet => USENET_KEY,
             Self::Torrent => TORRENT_KEY,
             Self::Vpn => VPN_KEY,
@@ -172,16 +168,11 @@ pub struct Decision {
 /// appetite is not: setup writes it and nothing changes it afterwards, which is a
 /// decision made once and then unchangeable, which is the trap this catalogue exists to
 /// close. It is listed as owed rather than quietly left out.
-pub(crate) const DECISIONS: [Decision; 19] = [
+pub(crate) const DECISIONS: [Decision; 18] = [
     Decision {
         key: DecisionKey::DataRoot,
         cost: Cost::Consequential,
         affects: "where every download and every library file lives. Each curator holds absolute paths to its root folders, so moving this without re-pointing them leaves a library that points at nothing",
-    },
-    Decision {
-        key: DecisionKey::MediaServerMode,
-        cost: Cost::Consequential,
-        affects: "whether the media server runs as a container or natively. Its configuration and its library paths differ between the two and have to be carried across",
     },
     Decision {
         key: DecisionKey::Usenet,

@@ -2,19 +2,17 @@
 //!
 //! The deepest quality preset asks for 4K HDR, which a media server must
 //! transcode for any device that cannot direct-play it. Whether that transcode
-//! is smooth or pins every CPU core is a property of the platform and how
-//! the media server runs, not of the preset — and the operator cannot see it from the
-//! choice itself. lemonfiber can: it knows the environment and whether the media server
-//! runs in its container or on the host, so it states the consequence for
-//! household playback before the choice is confirmed rather than after the
-//! complaints.
+//! is smooth or pins every CPU core is a property of the platform the media server's
+//! container runs on, not of the preset — and the operator cannot see it from the
+//! choice itself. lemonfiber can: it knows the environment and whether the stack runs a
+//! media server, so it states the consequence for household playback before the choice
+//! is confirmed rather than after the complaints.
 //!
 //! This module is pure: it maps facts to a caution. Whether and how that caution
 //! is shown, and the confirmation it precedes, belong to the surface.
 
 use crate::platform::Environment;
 use crate::quality::Preset;
-use crate::wizard::Library;
 
 /// What the media server this stack runs can do with content a client cannot
 /// direct-play.
@@ -32,28 +30,22 @@ pub enum Playback {
 }
 
 impl Playback {
-    /// What this environment and media server mode amount to: Linux reaches the
-    /// encoder from inside the container; macOS and Windows reach it only when
-    /// the media server runs natively; without a media server there is nothing to reach.
+    /// What this environment amounts to where the stack runs a media server, as `served`
+    /// says: Linux reaches the encoder from inside the container, macOS and Windows do
+    /// not, and without a media server there is nothing to reach.
     ///
-    /// This is the one place transcoding bridges the platform and the operator's
-    /// media-server choice; everything downstream takes the [`Playback`] it
-    /// returns and stays clear of both. The judgment is at the granularity of the
+    /// This is the one place transcoding bridges the platform and the stack's media
+    /// server; everything downstream takes the [`Playback`] it returns and stays clear of
+    /// both. The judgment is at the granularity of the
     /// platform, not the silicon: a Linux host is taken to reach its encoder,
     /// which a headless server with no GPU does not — narrowing that to detected
     /// hardware is left to a later check.
-    ///
-    /// Native mode maps to hardware transcoding on its own because it is only ever
-    /// a valid choice where the platform offers it — macOS and Windows — so the
-    /// pair that would misread it (an unsupported platform running native) does not
-    /// arise through the wizard.
     #[must_use]
-    pub const fn of(environment: Environment, library: Library) -> Self {
-        match library {
-            Library::None => Self::NoServer,
-            Library::Native => Self::HardwareTranscoding,
-            Library::Docker if environment.can_transcode_in_docker() => Self::HardwareTranscoding,
-            Library::Docker => Self::SoftwareOnly,
+    pub const fn of(environment: Environment, served: bool) -> Self {
+        match (served, environment.can_transcode_in_docker()) {
+            (false, _) => Self::NoServer,
+            (true, true) => Self::HardwareTranscoding,
+            (true, false) => Self::SoftwareOnly,
         }
     }
 }

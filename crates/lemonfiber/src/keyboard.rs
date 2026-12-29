@@ -10,7 +10,6 @@ use std::io::IsTerminal as _;
 use std::path::PathBuf;
 
 use crate::prompt::Prompt;
-use lemonfiber_core::platform::Environment;
 
 use crate::prompt::{Answers, Terminal};
 use crate::setup::Surface;
@@ -91,7 +90,7 @@ impl Surface for Console {
         Keyboard.ask(prompt)
     }
 
-    fn asking(&self, environment: Environment, default_data: PathBuf) -> Box<dyn Prompt> {
-        Box::new(Terminal::new(environment, default_data))
+    fn asking(&self, default_data: PathBuf) -> Box<dyn Prompt> {
+        Box::new(Terminal::new(default_data))
     }
 }
