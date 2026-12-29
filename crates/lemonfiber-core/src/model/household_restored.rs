@@ -19,10 +19,104 @@ pub struct HouseholdRestored {
     /// What is said of each account that was kept out, or that stays though the backup or the
     /// media server says otherwise.
     pub household_noted: Vec<Noted>,
+    /// Each account that comes back switched on, those that administer the media server first,
+    /// where who left the household could not be told. Nobody can sign in before the stack is
+    /// started, and until then one is kept out by name.
+    pub household_back: Vec<ComesBack>,
     /// Why the media server and what leads the household to it stay stopped, with what goes on,
-    /// where somebody could not be kept out.
+    /// where they do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub household_shut: Option<String>,
+    pub household_shut: Option<HouseholdShut>,
+}
+
+/// One account that comes back switched on with a restore.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "RestoreComesBack")]
+pub struct ComesBack {
+    /// Whose it is.
+    pub name: String,
+    /// Whether it administers the media server.
+    pub administers: bool,
+    /// Whether it can be kept out before the next start: not the account lemonfiber signs in
+    /// with, and not the only one left that administers the media server.
+    pub may_keep_out: bool,
+}
+
+/// Why the media server stays stopped after a restore, and what goes on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct HouseholdShut {
+    /// Why.
+    pub why: String,
+    /// What the operator does to go on.
+    pub remedy: String,
+    /// Each account that could not be kept out.
+    pub stuck: Vec<StuckIn>,
+}
+
+/// One account a restore could not keep out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "RestoreStuckIn")]
+pub struct StuckIn {
+    /// Whose it is.
+    pub name: String,
+    /// Why it could not be.
+    pub why: String,
+    /// Whether it can be let back in by name: not where it opens without a password, or that
+    /// could not be told.
+    pub may_return: bool,
+}
+
+/// What an operator chooses for one account a restore brought back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+#[schemars(rename = "RestoreChoice")]
+pub enum Choice {
+    /// Let somebody back in whom the restore could not keep out.
+    LetIn,
+    /// Keep somebody out before the next start.
+    KeepOut,
+}
+
+impl Choice {
+    /// The words of the command line that choose it.
+    #[must_use]
+    pub const fn command(self) -> &'static str {
+        match self {
+            Self::LetIn => "household let-in",
+            Self::KeepOut => "household keep-out",
+        }
+    }
+}
+
+/// A choice for one account a restore brought back. Until its offer is answered it only says
+/// what follows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choosing {
+    /// What is chosen.
+    pub choice: Choice,
+    /// Whose account.
+    pub name: String,
+    /// The offer being answered, as the reading that made it printed it.
+    pub agreement: Option<String>,
+}
+
+/// What choosing for one account comes to, or came to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct HouseholdChoice {
+    /// Whether this run only said what it would do.
+    pub rehearsed: bool,
+    /// Whose account it is.
+    pub name: String,
+    /// What is chosen for it.
+    pub choice: Choice,
+    /// Whether that is done. Until its offer is answered nothing is.
+    pub done: bool,
+    /// What follows from it.
+    pub said: String,
+    /// The offer that is answered to go ahead.
+    pub offer: String,
+    /// The command that goes on after it.
+    pub next: String,
 }
 
 /// One account a restore kept out.
@@ -62,6 +156,11 @@ pub struct HouseholdAfterRestore {
     /// What could not be told of who left the household.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub untold: Option<String>,
+    /// Each account that comes back switched on, for as long as the media server has not
+    /// started since and one can be kept out by name.
+    pub back: Vec<ComesBack>,
+    /// Each account that could not be kept out, for which the media server stays stopped.
+    pub stuck: Vec<StuckIn>,
 }
 
 /// How a restore will tell who left the household since the backup was made, said before it

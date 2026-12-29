@@ -410,12 +410,12 @@ const fn described(command: &Command) -> Asked {
         // before it writes anything.
         Command::Backup { .. } => reports("backup", &[kind::BACKUP]),
 
-        // The eight whose yes a rehearsal takes back. Each already answers twice —
+        // The nine whose yes a rehearsal takes back. Each already answers twice —
         // unconfirmed it says what it would do, confirmed it does it — so the report a
-        // rehearsal wants is the one it already gives, in the same words. See
-        // [`unconfirmed`].
+        // rehearsal wants is the one it already gives. See [`unconfirmed`].
         Command::Migrate(_) => reports("migrate", MOVING_IN),
         Command::Remove { .. } => reports("remove", &[kind::REMOVAL]),
+        Command::ComesBack(asked) => reports(asked.choice.command(), &[kind::HOUSEHOLD_CHOICE]),
         Command::QualityUpgrade { .. } => reports("quality upgrade", &[kind::UPGRADE]),
         Command::Repair { .. } => reports("doctor --fix", &[kind::REPAIR]),
         Command::Reset { .. } => reports("reset", &[kind::RESET]),

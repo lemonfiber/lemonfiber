@@ -17,6 +17,7 @@
 use lemonfiber_core::app::{Allowance, Answer, Chosen, Command, Decision, Inviting};
 use lemonfiber_core::asking::Policy;
 use lemonfiber_core::collected::NotAReference;
+use lemonfiber_core::model::{Choice, Choosing};
 use lemonfiber_core::ports::service::{Quota, Unrated};
 
 use super::filled;
@@ -27,11 +28,13 @@ use crate::actions::{Arguments, Refused};
 /// A list rather than a match arm for the reason the tables next door are lists: it is
 /// read from two places — the row that hands them over, and the reading below that
 /// tells them apart — and two matches would be two answers to which requests these are.
-const ADDRESSED: [&str; 7] = [
+const ADDRESSED: [&str; 9] = [
     "invite",
     "reissue",
     "remove",
     "household-handoff",
+    "household-let-in",
+    "household-keep-out",
     "household-allow",
     "household-approve",
     "household-decline",
@@ -78,7 +81,8 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         ..
     } = given;
     match action {
-        "invite" | "reissue" | "remove" | "household-handoff" => about_a_person(
+        "invite" | "reissue" | "remove" | "household-handoff" | "household-let-in"
+        | "household-keep-out" => about_a_person(
             action,
             name,
             Consent { confirm, offer },
@@ -99,15 +103,14 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
     }
 }
 
-/// The command one of the four actions addressed to a person names.
+/// The command one of the actions addressed to a person names.
 ///
 /// All are addressed to a member rather than to a form, a file or a service, and all are
 /// refused the same way when nobody is named — so the refusal is written once.
 ///
-/// What they may watch reaches only the one that makes an account. The other three are
+/// What they may watch reaches only the one that makes an account. The others are
 /// given it and drop it, which they may because the carrier refuses it to them first:
-/// a library, an age limit or a choice about unrated content named to a reissue, a
-/// removal or a hand-off is turned away by name before this is reached.
+/// a library, an age limit or a choice about unrated content named to any of them is turned away by name before this is reached.
 fn about_a_person(
     action: &str,
     name: Option<String>,
@@ -131,6 +134,8 @@ fn about_a_person(
         })),
         "reissue" => Ok(Command::Reissue { name }),
         "household-handoff" => Ok(Command::Handoff { name }),
+        "household-let-in" => Ok(coming_back(Choice::LetIn, name, consent)),
+        "household-keep-out" => Ok(coming_back(Choice::KeepOut, name, consent)),
         _ => Ok(Command::Remove {
             name,
             agreement: filled(consent.offer),
@@ -138,8 +143,18 @@ fn about_a_person(
     }
 }
 
+/// What is chosen for somebody the last restore brought back, under the offer answered.
+fn coming_back(choice: Choice, name: String, consent: Consent) -> Command {
+    Command::ComesBack(Choosing {
+        choice,
+        name,
+        agreement: filled(consent.offer),
+    })
+}
+
 /// What was said to go ahead with: a bare yes, which an invitation takes, and the offer
-/// a reading printed, which is the only yes a removal takes.
+/// a reading printed, which is the only yes a removal takes, and a choice for
+/// somebody a restore brought back.
 struct Consent {
     /// The bare yes.
     confirm: bool,

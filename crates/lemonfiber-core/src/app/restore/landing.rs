@@ -71,7 +71,7 @@ pub(super) async fn put_back(
         report.outdated = renewed.outdated;
         report.outdated.push(renewing::console());
     }
-    if let Some(household) = household::settled(ctx, claim).await {
+    if let Some(household) = household::settled(ctx, claim, false).await {
         report.household = household;
     }
     restored

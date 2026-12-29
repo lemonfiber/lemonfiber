@@ -28,6 +28,12 @@ pub(crate) struct Staying {
     pub(crate) removed: Vec<String>,
     /// Which of them opened without a password then, where that was tried.
     pub(crate) opens: Openings,
+    /// Each the operator lets in all the same, by identity.
+    #[serde(default)]
+    pub(crate) let_in: Vec<String>,
+    /// Each the operator keeps out, by identity.
+    #[serde(default)]
+    pub(crate) barred: Vec<String>,
 }
 
 /// What somebody of the older data was before it came back.
@@ -88,7 +94,7 @@ impl Staying {
         Self {
             now,
             removed,
-            opens: Openings::default(),
+            ..Self::default()
         }
     }
 
@@ -110,8 +116,10 @@ impl Staying {
         self
     }
 
-    /// The same, with each of `removed` taken out since as well.
+    /// The same for another copy of that data, with each of `removed` taken out since as well:
+    /// who was let in was let in to the copy before it.
     pub(crate) fn since(mut self, removed: Vec<String>) -> Self {
+        self.let_in.clear();
         for id in removed {
             if !self.removed.contains(&id) {
                 self.removed.push(id);
@@ -205,11 +213,12 @@ impl Staying {
     /// has a password on it, they do not either, nor where the older data's could not be told, or
     /// where the older data alone holds them switched off, which may be how it was locked.
     fn out(&self, member: &Member, opens: &Openings) -> Option<Out> {
-        if is_own(member) {
+        if is_own(member) || self.let_in.contains(&member.id) {
             return None;
         }
         let is_off = member.access.disabled;
         match self.now.is_some().then(|| self.found(member)) {
+            _ if self.barred.contains(&member.id) => Some(Out::Gone),
             Some(Some(now)) if now.access.disabled => Some(Out::Off),
             Some(Some(_)) if is_off => Some(Out::Shut),
             Some(Some(now)) => self.unlike(now, opens.asks(member)),
@@ -244,7 +253,7 @@ impl Staying {
 }
 
 /// Whether `member` is the account lemonfiber signs in with.
-fn is_own(member: &Member) -> bool {
+pub(crate) fn is_own(member: &Member) -> bool {
     member.access.administrator && member.name.eq_ignore_ascii_case(MEDIA_SERVER_ADMIN_USER)
 }
 

@@ -1,0 +1,134 @@
+//! What is said of who was kept out of the accounts a restore brought back, who could not be,
+//! and what goes on.
+
+use super::AGAIN;
+use crate::app::staying::alone::{Kept, Stuck};
+use crate::app::staying::Out;
+use crate::app::Ctx;
+use crate::model::{HouseholdRestored, HouseholdShut, KeptOut, KeptOutHow, StuckIn};
+use crate::plugin::Installed;
+use crate::ports::service::Untried;
+
+/// What is said where the media server of now could not say who is in the household, for `why`,
+/// `reaches` being whether whoever lemonfiber took out since the backup is known.
+pub(super) fn untold(plugin: &str, why: &str, reaches: bool) -> String {
+    let noted = if reaches {
+        "whoever lemonfiber removed since the backup is kept out"
+    } else {
+        "whoever lemonfiber removed since the backup is kept out as far as this machine noted it, \
+         which began after the backup was made"
+    };
+    format!(
+        "the media server here could not say who is in the household now ({why}), so only {noted}, \
+         and whoever had no password in {plugin} when the backup was made. Look through \
+         lemonfiber household for anybody else who left"
+    )
+}
+
+/// Said where a start named who comes back, which nobody could have read before.
+pub(super) fn unread() -> HouseholdShut {
+    HouseholdShut {
+        why: "This computer doesn't know who was removed after the backup was made, so the media \
+              server and what leads there stay stopped until you have read who comes back"
+            .to_owned(),
+        remedy: format!(
+            "Keep somebody out with lemonfiber household keep-out <name>, then run {AGAIN} to go on"
+        ),
+        stuck: Vec::new(),
+    }
+}
+
+/// How whoever administers `would` gets a password while only this machine reaches it, and what
+/// goes on after.
+pub(super) fn unlocking(ctx: &Ctx, would: &Installed) -> String {
+    let moved = ctx.settings.env_file.as_deref();
+    let moved = moved.and_then(|file| crate::config::store::read(file).ok());
+    let moved = moved.map(|file| crate::app::beside::moved(&file));
+    let port = |one: &crate::plugin::Placed| {
+        let port = one.reached.as_ref()?.port();
+        let to = moved.iter().flatten().find(|to| to.service == one.service);
+        Some(to.map_or(port, |to| to.to))
+    };
+    let at = would.services.iter().find_map(port).map_or_else(
+        || would.plugin.clone(),
+        |port| format!("http://{}:{port}", crate::project::entry::LOOPBACK),
+    );
+    format!(
+        "It runs where only this machine reaches it: open {at} here and set a password on that \
+         account, then run {AGAIN}, which looks again first. Until then nobody else reaches it"
+    )
+}
+
+/// What is said where somebody could not be kept out, for `why`, `stuck` being who that was tried
+/// for.
+pub(super) fn unkept(why: String, stuck: &[Stuck]) -> HouseholdRestored {
+    let why = why.trim_end_matches('.');
+    let stuck = stuck_in(stuck);
+    let returning = if stuck.iter().any(|one| one.may_return) {
+        ", or let somebody it names back in with lemonfiber household let-in <name>"
+    } else {
+        ""
+    };
+    stays_shut(HouseholdShut {
+        why: format!(
+            "People who left the household since the backup may be in it again, so the media \
+             server and what leads there stay stopped: {why}"
+        ),
+        remedy: format!(
+            "Run {AGAIN} to try again, or lemonfiber restore <archive> to put another backup \
+             back{returning}"
+        ),
+        stuck,
+    })
+}
+
+/// Each of `stuck` as an answer names them.
+pub(super) fn stuck_in(stuck: &[Stuck]) -> Vec<StuckIn> {
+    let named = |one: &Stuck| StuckIn {
+        name: one.name.clone(),
+        why: one.why.clone(),
+        may_return: one.asks,
+    };
+    stuck.iter().map(named).collect()
+}
+
+/// What is said where the household does not reach the media server for `shut`.
+pub(super) fn stays_shut(shut: HouseholdShut) -> HouseholdRestored {
+    HouseholdRestored {
+        household_shut: Some(shut),
+        ..HouseholdRestored::default()
+    }
+}
+
+/// What `kept` came to, `untold` being what could not be told of who left.
+pub(super) fn came(untold: Option<String>, kept: &Kept) -> HouseholdRestored {
+    HouseholdRestored {
+        kept_out: kept
+            .out
+            .iter()
+            .map(|(who, out)| said(&who.name, out))
+            .collect(),
+        invite_again: kept.joined.iter().map(|one| one.name.clone()).collect(),
+        household_untold: untold,
+        household_noted: kept.said.clone(),
+        household_back: Vec::new(),
+        household_shut: None,
+    }
+}
+
+/// What was done with the account `name` was kept out of for `out`.
+pub(super) fn said(name: &str, out: &Out) -> KeptOut {
+    let (how, again) = match out {
+        Out::Removed => (KeptOutHow::Removed, None),
+        Out::Untold(Untried::Outside { .. }) => (KeptOutHow::SwitchedOff, None),
+        _ => (
+            KeptOutHow::SwitchedOff,
+            Some(format!("lemonfiber reissue {name}")),
+        ),
+    };
+    KeptOut {
+        name: name.to_owned(),
+        how,
+        again,
+    }
+}

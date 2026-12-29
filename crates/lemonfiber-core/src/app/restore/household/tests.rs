@@ -6,17 +6,20 @@ use lemonfiber_fixtures::handing::Handing;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{spoke, Recording};
 
-use super::{
-    foretold, rehearsed, settled, shut, standing, stands, unkept_of, AGAIN, NOBODY_TO_ASK,
-};
+use super::foretelling::NOBODY_TO_ASK;
+use super::{begun, chosen, foretold, reading, rehearsed, settled, shut, stands, unkept_of, AGAIN};
 use crate::app::fixtures::{keeping_apart, FakeArchive};
 use crate::app::restore::{run, Consent, Kept, Report};
 use crate::app::staying::removals;
 use crate::app::{engine, Ctx};
 use crate::backup::Scope;
+use crate::error::codes::restore::{CHOICE_MOVED, CHOICE_REFUSED, NOT_NAMED};
+use crate::error::Code;
 use crate::instant::Instant;
-use crate::model::{HouseholdRestored, HouseholdToldBy, KeptOut, KeptOutHow};
-use crate::ports::service::Member;
+use crate::model::{
+    Choice, Choosing, HouseholdChoice, HouseholdRestored, HouseholdToldBy, KeptOut, KeptOutHow,
+};
+use crate::ports::service::{Member, Opening};
 use crate::test_support::media;
 
 /// Everybody `then`, when the backup was made, and `now`: Ada administers the media server
@@ -52,6 +55,9 @@ fn answered(members: &[Member]) -> Answer {
     answer
 }
 
+/// The minor of `identity.source` that offers trying an account without a password.
+const TRIED_FROM: u32 = 2;
+
 /// How long each command to the engine takes.
 const COMMAND: std::time::Duration = std::time::Duration::from_secs(1);
 
@@ -70,6 +76,8 @@ impl Machine {
         let mut routes = media::household(&[], &bea(), &[]);
         routes.retain(|(path, _)| *path != media::identity("household"));
         routes.push((media::identity("household"), told));
+        let tried = media::identity("opens_without_password");
+        routes.push((tried, vec![media::answered(&Opening::Asks)]));
         if refuses {
             routes.insert(0, ("/suspend", vec![Answer::reply(500, "{}")]));
         }
@@ -94,7 +102,10 @@ impl Machine {
             .build()
             .with_http(http.clone())
             .with_patience(std::time::Duration::ZERO);
-        media::moved_in(&ctx);
+        match media::speaking(TRIED_FROM) {
+            Some(installed) => media::MOVED.moved_in_as(&ctx, installed),
+            None => unreachable!("the bundle pins it"),
+        }
         let mut vault = FakeArchive::of_service(media::PLUGIN);
         vault.carrying = true;
         let mut ctx = keeping_apart(ctx, &Arc::new(vault));
@@ -130,7 +141,7 @@ impl Machine {
         let Ok(claim) = claim else {
             unreachable!("nothing else holds the stack")
         };
-        let came = settled(&self.ctx, &claim).await;
+        let came = settled(&self.ctx, &claim, true).await;
         engine::released(claim).await;
         came
     }
@@ -154,6 +165,28 @@ impl Machine {
             () = on_the_restored => {}
             done = self.restored() => unreachable!("it was cut off before {done:?}"),
         }
+    }
+
+    /// What choosing `choice` for `name` under `offer` came to, or the code it was refused with.
+    async fn choosing(
+        &self,
+        choice: Choice,
+        name: &str,
+        offer: Option<&str>,
+    ) -> Result<HouseholdChoice, Code> {
+        let asked = Choosing {
+            choice,
+            name: name.to_owned(),
+            agreement: offer.map(str::to_owned),
+        };
+        chosen(&self.ctx, &asked).await.map_err(|why| why.code)
+    }
+
+    /// Choose `choice` for `name`, read first and then answered.
+    async fn chose(&self, choice: Choice, name: &str) -> Result<HouseholdChoice, Code> {
+        let read = self.choosing(choice, name, None).await?;
+        assert!(!read.done);
+        self.choosing(choice, name, Some(&read.offer)).await
     }
 
     /// Whose account `operation` was asked about.
@@ -208,7 +241,7 @@ async fn whoever_left_since_is_kept_out_before_anybody_can_sign_in() {
     assert_eq!(starts.len(), 2, "{starts:?}");
     assert!(starts.iter().all(is_alone), "{starts:?}");
 
-    let after = standing(&machine.ctx, &house.now);
+    let after = reading(&machine.ctx, Some(&house.now));
     let after = after.map(|one| (one.kept_out.len(), one.invite_again));
     assert_eq!(
         after,
@@ -298,9 +331,13 @@ async fn a_media_server_somebody_could_not_be_kept_out_of_stays_stopped_until_th
 
     let done = machine.restored().await.household;
 
-    let why = done.household_shut.unwrap_or_default();
-    assert!(why.contains("Cas") || why.contains("Bea"), "{why}");
-    assert!(why.contains(AGAIN), "{why}");
+    let Some(shut_for) = done.household_shut else {
+        unreachable!("it stays stopped")
+    };
+    let named: Vec<&str> = shut_for.stuck.iter().map(|one| one.name.as_str()).collect();
+    assert_eq!(named, ["Bea", "Cas"]);
+    assert!(shut_for.why.contains("Cas: "), "{}", shut_for.why);
+    assert!(shut_for.remedy.contains(AGAIN), "{}", shut_for.remedy);
     assert!(done.kept_out.is_empty());
     assert!(stands(&machine.ctx));
     assert!(rehearsed(&machine.ctx).is_some_and(|one| one.household_shut.is_some()));
@@ -324,6 +361,8 @@ async fn a_media_server_somebody_could_not_be_kept_out_of_stays_stopped_until_th
     let mut routes = media::household(&house.then, &bea(), &[]);
     routes.retain(|(path, _)| *path != media::identity("household"));
     routes.push((media::identity("household"), vec![answered(&house.then)]));
+    let tried = media::identity("opens_without_password");
+    routes.push((tried, vec![media::answered(&Opening::Asks)]));
     again.http = Fake::by_path_in_turn(routes);
     again.ctx = again.ctx.with_http(again.http.clone());
 
@@ -352,6 +391,126 @@ async fn without_an_answer_only_whom_lemonfiber_removed_stays_out_and_that_is_sa
     let why = done.household_untold.unwrap_or_default();
     assert!(why.contains("did not answer"), "{why}");
     assert!(why.contains("began after the backup"), "{why}");
+}
+
+/// Whoever could not be kept out is let back in by name alone, under the offer that stands, and
+/// only where their account asks for a password; everybody else is still kept out.
+#[tokio::test(start_paused = true)]
+async fn somebody_who_could_not_be_kept_out_is_let_back_in_by_name() {
+    let house = Household::new();
+    let told = vec![
+        answered(&house.now),
+        answered(&house.now),
+        answered(&house.then),
+    ];
+    let machine = Machine::answering("restored-let-in", told, true);
+    assert_eq!(removals::leaving(&machine.ctx, &bea()), None);
+    let done = machine.restored().await.household;
+    assert!(done.household_shut.is_some());
+
+    let other = machine.choosing(Choice::LetIn, "Bea", None).await;
+    assert_eq!(other.err(), Some(NOT_NAMED), "she was removed again");
+    let moved = machine.choosing(Choice::LetIn, "cas", Some("other")).await;
+    assert_eq!(moved.err(), Some(CHOICE_MOVED));
+    assert!(unkept_of(&machine.ctx).is_some(), "nothing changed so far");
+
+    let let_in = machine.chose(Choice::LetIn, "cas").await;
+
+    assert!(let_in.is_ok_and(|one| one.done && one.said.contains("password they had")));
+    assert!(stands(&machine.ctx), "the next start goes on");
+    let came = machine.next_start().await.unwrap_or_default();
+    assert_eq!(came.household_shut, None);
+    assert!(!stands(&machine.ctx));
+}
+
+/// An account that opens without a password is never let back in.
+#[tokio::test(start_paused = true)]
+async fn an_account_without_a_password_is_not_let_back_in() {
+    let house = Household::new();
+    let told = vec![
+        answered(&house.now),
+        answered(&house.now),
+        answered(&house.then),
+    ];
+    let mut machine = Machine::answering("restored-open", told.clone(), true);
+    let mut routes = media::household(&[], &bea(), &[]);
+    routes.retain(|(path, _)| *path != media::identity("household"));
+    routes.push((media::identity("household"), told));
+    let tried = media::identity("opens_without_password");
+    routes.push((tried, vec![media::answered(&Opening::Opens)]));
+    routes.insert(0, ("/suspend", vec![Answer::reply(500, "{}")]));
+    machine.http = Fake::by_path_in_turn(routes);
+    machine.ctx = machine.ctx.with_http(machine.http.clone());
+
+    let done = machine.restored().await.household;
+
+    let stuck = done
+        .household_shut
+        .map(|shut| shut.stuck)
+        .unwrap_or_default();
+    assert!(!stuck.is_empty() && stuck.iter().all(|one| !one.may_return));
+    let refused = machine.choosing(Choice::LetIn, "Cas", None).await;
+    assert_eq!(refused.err(), Some(CHOICE_REFUSED));
+}
+
+/// A restore cut off before it could name who comes back: the next start names them and leaves
+/// the media server stopped, one is kept out by name, and the start after that has them out.
+#[tokio::test(start_paused = true)]
+async fn who_comes_back_is_named_before_anybody_can_sign_in_on_a_computer_that_cannot_know() {
+    let house = Household::new();
+    let told = vec![Answer::reply(500, "{}"), answered(&house.then)];
+    let machine = Machine::answering("restored-elsewhere", told, false);
+
+    machine.cut_off().await;
+    let named = machine.next_start().await.unwrap_or_default();
+
+    let names: Vec<(&str, bool)> = named
+        .household_back
+        .iter()
+        .map(|one| (one.name.as_str(), one.may_keep_out))
+        .collect();
+    assert_eq!(names, [("Ada", false), ("Bea", true), ("Cas", true)]);
+    assert!(named.household_shut.is_some());
+    assert!(stands(&machine.ctx), "it stays stopped once");
+    assert!(machine.asked("suspend").is_empty());
+    let read = reading(&machine.ctx, None).map(|one| one.back.len());
+    assert_eq!(read, Some(3), "they can be read until it starts");
+
+    let last = machine.chose(Choice::KeepOut, "Ada").await;
+    assert_eq!(last.err(), Some(CHOICE_REFUSED), "she alone administers it");
+    let nobody = machine.chose(Choice::KeepOut, "Eve").await;
+    assert_eq!(nobody.err(), Some(NOT_NAMED));
+    assert!(machine.chose(Choice::KeepOut, "Cas").await.is_ok());
+
+    let came = machine.next_start().await.unwrap_or_default();
+
+    assert_eq!(machine.asked("suspend"), ["c0c0"]);
+    assert_eq!(came.household_shut, None);
+    assert_eq!(came.kept_out.len(), 1);
+    assert!(!stands(&machine.ctx));
+}
+
+/// The names stay until the media server runs, and are gone from then on.
+#[tokio::test(start_paused = true)]
+async fn who_comes_back_can_be_read_until_the_media_server_starts() {
+    let house = Household::new();
+    let told = vec![Answer::reply(500, "{}"), answered(&house.then)];
+    let machine = Machine::answering("restored-names", told, false);
+    let done = machine.restored().await.household;
+    assert_eq!(done.household_back.len(), 3);
+    assert!(!stands(&machine.ctx), "the answer named them already");
+
+    assert_eq!(machine.next_start().await, None);
+    begun(&machine.ctx).await;
+    let read = || reading(&machine.ctx, None).map(|one| one.back.len());
+    assert_eq!(read(), Some(3), "a start of something else keeps them");
+
+    let up = ["docker".to_owned(), "up".to_owned()];
+    assert!(machine.ctx.seams.runner.run(&up).await.is_ok());
+    begun(&machine.ctx).await;
+    assert_eq!(read(), Some(0));
+    let gone = machine.choosing(Choice::KeepOut, "Cas", None).await;
+    assert_eq!(gone.err(), Some(NOT_NAMED));
 }
 
 /// What says whom to keep out and cannot be read is never taken for nobody.

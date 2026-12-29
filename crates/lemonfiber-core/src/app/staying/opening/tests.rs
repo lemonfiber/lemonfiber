@@ -8,15 +8,7 @@ use crate::test_support::{a_context, env_at, media};
 
 /// The media server's plugin, its adapter speaking `identity.source` at `minor`.
 fn speaking(minor: u32) -> Installed {
-    let mut installed = media::moved().unwrap_or_else(|| unreachable!("the bundle pins it"));
-    for placed in &mut installed.services {
-        for spoken in &mut placed.speaks {
-            if spoken.starts_with(source::CAPABILITY) {
-                *spoken = lemonfiber_contract::spoken_at(source::CAPABILITY, source::MAJOR, minor);
-            }
-        }
-    }
-    installed
+    media::speaking(minor).unwrap_or_else(|| unreachable!("the bundle pins it"))
 }
 
 /// A machine whose media server answers each try with `opening`, and what it is asked.

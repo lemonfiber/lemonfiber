@@ -2,11 +2,7 @@
 //!
 //! Apart from the requests themselves because they answer a different question: that
 //! file says what may be asked for, and this says what the three words with verbs
-//! under them accept. Each of these grows every time one of those words gains
-//! something to do, which is what pushed the two apart.
-//!
-//! They are re-exported beside the requests, so `cli::QualityCommand` reads the same
-//! as it always did.
+//! under them accept. They are re-exported beside the requests.
 
 use clap::{Subcommand, ValueEnum};
 use lemonfiber_core::collected::Reference;
@@ -104,6 +100,9 @@ pub enum HouseholdCommand {
         /// and dashes.
         device: String,
     },
+    /// Choose for somebody the last restore brought back.
+    #[command(flatten)]
+    ComesBack(super::ComesBackCommand),
     /// Record how far somebody got through a title, as their own progress.
     Watched {
         /// Whose progress, named the way they sign in.

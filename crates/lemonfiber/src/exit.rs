@@ -267,6 +267,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // success would carry on as though the person were gone; a removal that reached
         // only the media server left an account behind that the next run has to take.
         Outcome::Removal(report) => removing(report),
+        Outcome::HouseholdChoice(report) if !report.done => ExitCode::from(VALIDATION),
         // Listing the credentials is a question, and asking one is never a failure —
         // including when the answer is that several have gone stale, which is an
         // advisory rather than a fault. What is a failure is a replacement that was
@@ -380,6 +381,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // An invitation was made or it was not; a refusal already comes back as a
         // problem, so there is nothing for a code to tell apart here.
         | Outcome::Invitation(_)
+        | Outcome::HouseholdChoice(_)
         // Material was made, or a certificate was replaced or what replacing it costs
         // was said; anything that stopped either comes back as a problem.
         | Outcome::Pairing(_)

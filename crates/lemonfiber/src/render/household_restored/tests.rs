@@ -1,11 +1,11 @@
 use lemonfiber_core::app::putting_back::Noted;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{
-    HouseholdAfterRestore, HouseholdForetold, HouseholdRestored, HouseholdToldBy, KeptOut,
-    KeptOutHow,
+    Choice, ComesBack, HouseholdAfterRestore, HouseholdChoice, HouseholdForetold,
+    HouseholdRestored, HouseholdShut, HouseholdToldBy, KeptOut, KeptOutHow, StuckIn,
 };
 
-use super::{foretold, restored, standing};
+use super::{chosen, foretold, restored, standing};
 
 /// `lines` as one line of single spaces.
 fn said(lines: &crate::render::Lines) -> String {
@@ -27,6 +27,16 @@ fn two() -> Vec<KeptOut> {
             again: Some("lemonfiber reissue Cas".to_owned()),
         },
     ]
+}
+
+/// Two who could not be kept out, Bea with a password and Cas without one.
+fn two_stuck() -> Vec<StuckIn> {
+    let one = |name: &str, may_return| StuckIn {
+        name: name.to_owned(),
+        why: "it refused".to_owned(),
+        may_return,
+    };
+    vec![one("Bea", true), one("Cas", false)]
 }
 
 #[test]
@@ -64,6 +74,7 @@ fn what_a_restore_did_for_the_household_is_said_with_what_to_do() {
             target: "Ada".to_owned(),
             because: "she stays on".to_owned(),
         }],
+        household_back: Vec::new(),
         household_shut: None,
     }));
     for part in [
@@ -78,10 +89,20 @@ fn what_a_restore_did_for_the_household_is_said_with_what_to_do() {
     }
 
     let shut = said(&restored(&HouseholdRestored {
-        household_shut: Some("It stays stopped.".to_owned()),
+        household_shut: Some(HouseholdShut {
+            why: "It stays stopped".to_owned(),
+            remedy: "Run lemonfiber up".to_owned(),
+            stuck: two_stuck(),
+        }),
         ..HouseholdRestored::default()
     }));
-    assert_eq!(shut, "It stays stopped.");
+    assert!(shut.starts_with("It stays stopped. Bea: it refused. Let them back in"));
+    assert!(shut.contains("household let-in Bea"), "{shut}");
+    assert!(
+        shut.contains("Cas: it refused. Their account may open"),
+        "{shut}"
+    );
+    assert!(shut.ends_with("Run lemonfiber up."), "{shut}");
 }
 
 #[test]
@@ -91,8 +112,57 @@ fn what_still_stands_of_the_last_restore_is_said_of_the_household() {
         kept_out: two(),
         invite_again: Vec::new(),
         untold: Some("Not all could be told.".to_owned()),
+        back: Vec::new(),
+        stuck: two_stuck(),
     })));
     assert!(after.starts_with("Since the restore of"), "{after}");
     assert!(after.contains("Cas is switched off"), "{after}");
-    assert!(after.ends_with("Not all could be told."), "{after}");
+    assert!(after.contains("Not all could be told."), "{after}");
+    assert!(after.contains("could not be kept out: Bea"), "{after}");
+}
+
+/// Who comes back is named, with that nobody can sign in yet and what keeps one out.
+#[test]
+fn who_comes_back_is_named_with_that_nobody_can_sign_in_yet() {
+    let one = |name: &str, administers| ComesBack {
+        name: name.to_owned(),
+        administers,
+        may_keep_out: !administers,
+    };
+    let said = said(&restored(&HouseholdRestored {
+        household_back: vec![one("Ada", true), one("Bea", false)],
+        ..HouseholdRestored::default()
+    }));
+    for part in [
+        "Nobody can sign in until lemonfiber up: Ada administers the media server Bea",
+        "household keep-out <name>",
+    ] {
+        assert!(said.contains(part), "{part}: {said}");
+    }
+}
+
+#[test]
+fn a_choice_says_what_follows_and_what_goes_ahead() {
+    let made = |choice, done| {
+        said(&chosen(&HouseholdChoice {
+            rehearsed: false,
+            name: "Bea".to_owned(),
+            choice,
+            done,
+            said: "It follows".to_owned(),
+            offer: "00000000".to_owned(),
+            next: "lemonfiber up".to_owned(),
+        }))
+    };
+    let asked = made(Choice::KeepOut, false);
+    assert!(asked.starts_with("It follows. Nothing has been changed."));
+    assert!(
+        asked.contains("household keep-out Bea --offer 00000000"),
+        "{asked}"
+    );
+    let done = made(Choice::LetIn, true);
+    assert!(
+        done.ends_with("Bea is let back in. Run lemonfiber up to go on."),
+        "{done}"
+    );
 }

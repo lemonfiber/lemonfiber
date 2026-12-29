@@ -327,6 +327,7 @@ pub(crate) async fn settled_into(
     report.forwarded = pass
         .as_ref()
         .and_then(super::super::forwarding::Pass::forwarded);
+    crate::app::restore::household::begun(ctx).await;
     report.after_restore = Box::pin(crate::app::restore::owing::settled(ctx)).await;
     Ok(())
 }

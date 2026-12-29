@@ -10,6 +10,7 @@ mod installed;
 mod keys;
 mod notifying;
 mod offered;
+mod restored;
 mod undone;
 mod watched;
 mod watching;
@@ -35,6 +36,7 @@ use installed::what_is_installed;
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
+use restored::{a_choice, a_removal, foretold, staying_out};
 use undone::an_undo;
 use watched::{a_subtitle_finder, a_watcher};
 use watching::{a_play, a_tune, the_channels, the_guide};
@@ -304,18 +306,8 @@ fn serving() -> Vec<Outcome> {
             }],
             rehearsed: false,
         }),
-        Outcome::Removal(lemonfiber_core::model::HouseholdRemoval {
-            rehearsed: false,
-            name: "ana".to_owned(),
-            confirmed: false,
-            offer: "00000000-00000000-00000000".to_owned(),
-            requests: 1,
-            asks_through_the_request_service: true,
-            revoked: lemonfiber_core::model::Revoked::Nothing,
-            watch_history: "Their watch history goes with the account, and cannot be got back."
-                .to_owned(),
-            findings: Vec::new(),
-        }),
+        a_removal(),
+        a_choice(),
         Outcome::FrontDoor(a_front_door()),
         Outcome::Stack(a_stack()),
         Outcome::Settled(lemonfiber_core::model::SettledReport {
@@ -392,22 +384,8 @@ fn a_restoration() -> lemonfiber_core::app::restore::Restoration {
                 now: Some("12.4".to_owned()),
                 is_older: true,
             }),
-            household: Some(lemonfiber_core::model::HouseholdForetold {
-                kept_out: lemonfiber_core::model::HouseholdToldBy::Asked,
-                noted: vec!["Bea".to_owned()],
-                why: None,
-            }),
-            returns: vec![lemonfiber_core::app::restore::Returning {
-                kind: lemonfiber_core::app::restore::ReturnKind::Permissions,
-                differs: lemonfiber_core::app::restore::Differs::Yes,
-                outcome: lemonfiber_core::app::restore::Outcome::StaysOut,
-                names: vec![lemonfiber_core::app::restore::Returned {
-                    name: "SONARR_API_KEY@charts".to_owned(),
-                    was: lemonfiber_core::app::restore::Was::Removed,
-                }],
-                count: None,
-                why: None,
-            }],
+            household: Some(foretold()),
+            returns: vec![staying_out()],
             manifest: manifest(),
             downgrade: false,
             relocation: None,

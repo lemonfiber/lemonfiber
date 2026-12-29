@@ -179,4 +179,39 @@ codes! {
         remedy: "Start what it names with lemonfiber up.",
         household: fault,
     }
+    /// Raised when a choice for somebody a restore brought back names nobody it can be made for.
+    NOT_NAMED = "RESTORE-18" {
+        severity: Error,
+        status: 404,
+        since: "0.20.0",
+        meaning: "Somebody is let back in after a restore only where it could not keep them out, \
+            and kept out before the next start only where its answer names them as coming back. \
+            The name given is neither. The message says whom the restore does name.",
+        remedy: "Look at whom the restore names with lemonfiber household, then name one of them.",
+        household: fault,
+    }
+    /// Raised when a choice for somebody a restore brought back cannot be made for them.
+    CHOICE_REFUSED = "RESTORE-19" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "An account that opens without a password, or may, is not let back in, because \
+            anybody who knows the name could sign in. The account lemonfiber signs in with, and \
+            the last one that administers the media server, are not kept out, because nobody could \
+            look after it then. Nothing was changed.",
+        remedy: "Run lemonfiber up, which tries again to keep out whoever left, or restore another \
+            backup.",
+        household: fault,
+    }
+    /// Raised when a choice for somebody a restore brought back answers an offer that has moved.
+    CHOICE_MOVED = "RESTORE-20" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "What the choice was agreed to is not what follows from it now, so nothing was \
+            changed.",
+        remedy: "Ask for it again without an answer, read what follows, and answer the offer it \
+            prints.",
+        household: fault,
+    }
 }

@@ -52,6 +52,20 @@ pub fn moved() -> Option<Installed> {
     MOVED.installed()
 }
 
+/// [`moved`], its adapter speaking `identity.source` at `minor`.
+#[must_use]
+pub fn speaking(minor: u32) -> Option<Installed> {
+    let mut installed = moved()?;
+    let spoken = installed
+        .services
+        .iter_mut()
+        .flat_map(|one| &mut one.speaks);
+    for spoken in spoken.filter(|one| one.starts_with(source::CAPABILITY)) {
+        *spoken = lemonfiber_contract::spoken_at(source::CAPABILITY, source::MAJOR, minor);
+    }
+    Some(installed)
+}
+
 /// The engine's account of [`ADAPTER`] running healthy, published on [`PORT`].
 #[must_use]
 pub fn running() -> Reporting {

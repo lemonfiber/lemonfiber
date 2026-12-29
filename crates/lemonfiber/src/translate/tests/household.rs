@@ -326,6 +326,34 @@ fn a_line_asked_about_and_not_changed_carries_no_answers() {
     );
 }
 
+/// Choosing for somebody a restore brought back names them, with the offer answered.
+#[test]
+fn a_choice_for_somebody_a_restore_brought_back_names_them_and_the_offer() {
+    use lemonfiber::cli::ComesBackCommand;
+    use lemonfiber_core::model::{Choice, Choosing};
+
+    let name = || "ana".to_owned();
+    let offer = || Some("00000000".to_owned());
+    let let_in = ComesBackCommand::LetIn {
+        name: name(),
+        offer: offer(),
+    };
+    let keep_out = ComesBackCommand::KeepOut {
+        name: name(),
+        offer: offer(),
+    };
+    for (asked, choice) in [(let_in, Choice::LetIn), (keep_out, Choice::KeepOut)] {
+        assert_eq!(
+            household(whom(None, false), Some(HouseholdCommand::ComesBack(asked))),
+            Ok(Command::ComesBack(Choosing {
+                choice,
+                name: name(),
+                agreement: offer(),
+            }))
+        );
+    }
+}
+
 /// Handing a device over names the person, and reaches the hand-off with that name.
 #[test]
 fn a_hand_off_names_whose_device_it_is() {

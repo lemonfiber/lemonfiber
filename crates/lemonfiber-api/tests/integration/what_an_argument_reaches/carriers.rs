@@ -245,11 +245,13 @@ fn carries_offer(command: &Command) -> bool {
         // only yes it takes: dropped, it is a removal nobody could ask for; kept
         // silently, one nobody read the cost of.
         Command::Uninstall(asked) => asked.agreement.as_deref() == Some(OFFER),
-        // And taking somebody out of the household, reverting the operator's edits,
+        // And taking somebody out of the household, choosing for somebody a restore
+        // brought back, reverting the operator's edits,
         // choosing what fills a capability, or giving or ending a grant of a credential,
         // where the offer's own name is the only yes: dropped, nothing could be done; kept
         // silently, one nobody read the cost of.
         Command::Remove { agreement, .. }
+        | Command::ComesBack(lemonfiber_core::model::Choosing { agreement, .. })
         | Command::Reset { agreement }
         | Command::Wiring(Linking::Fill(Filling { agreement, .. }))
         | Command::Credentials(

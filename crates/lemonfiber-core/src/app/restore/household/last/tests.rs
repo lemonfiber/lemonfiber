@@ -28,12 +28,17 @@ fn a_name_stands_until_that_person_is_back() {
         said: Vec::new(),
         out: vec![(bea, Out::Removed), (cas.clone(), Out::Gone)],
         joined: vec![member("d", "Dirk", true)],
+        back: Vec::new(),
     };
-    assert_eq!(standing(&ctx, &[]), None);
-    kept(&ctx, &came, None);
+    assert_eq!(standing(&ctx, Some(&[])), None);
+    kept(
+        &ctx,
+        (&came, crate::instant::Instant::from_seconds(5)),
+        None,
+    );
 
     let named = |members: &[Member]| {
-        let one = standing(&ctx, members)?;
+        let one = standing(&ctx, Some(members))?;
         let out: Vec<String> = one.kept_out.into_iter().map(|one| one.name).collect();
         Some((out, one.invite_again))
     };
@@ -51,7 +56,15 @@ fn a_name_stands_until_that_person_is_back() {
     assert_eq!(named(&[cas.clone(), dirk.clone()]), some(&["Bea"], &[]));
     assert_eq!(named(&[cas, dirk, member("e", "Bea", false)]), None);
 
-    kept(&ctx, &Kept::default(), Some("nobody said".to_owned()));
-    let untold = standing(&ctx, &[]).and_then(|one| one.untold);
+    let never = standing(&ctx, None).map(|one| (one.kept_out.len(), one.invite_again.len()));
+    assert_eq!(
+        never,
+        Some((2, 1)),
+        "all of it where nobody says who is in it"
+    );
+
+    let at = crate::instant::Instant::from_seconds(6);
+    kept(&ctx, (&Kept::default(), at), Some("nobody said".to_owned()));
+    let untold = standing(&ctx, Some(&[])).and_then(|one| one.untold);
     assert_eq!(untold.as_deref(), Some("nobody said"));
 }

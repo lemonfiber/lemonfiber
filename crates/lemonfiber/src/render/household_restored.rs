@@ -2,8 +2,8 @@
 //! keeps out, who has to be invited again, and what could not be told.
 
 use lemonfiber_core::model::{
-    HouseholdAfterRestore, HouseholdForetold, HouseholdRestored, HouseholdToldBy, KeptOut,
-    KeptOutHow,
+    Choice, ComesBack, HouseholdAfterRestore, HouseholdChoice, HouseholdForetold,
+    HouseholdRestored, HouseholdToldBy, KeptOut, KeptOutHow, StuckIn,
 };
 use lemonfiber_words::text::plain;
 
@@ -52,8 +52,11 @@ pub(super) fn restored(household: &HouseholdRestored) -> Lines {
         return lines;
     }
     if let Some(shut) = &household.household_shut {
-        lines.spaced(plain(shut));
+        lines.spaced(format!("{}.", plain(&shut.why)));
+        lines.extend(stuck(&shut.stuck));
+        lines.put(format!("{}.", plain(&shut.remedy)));
     }
+    lines.extend(coming(&household.household_back));
     lines.extend(kept_out(&household.kept_out, &household.invite_again));
     if let Some(why) = &household.household_untold {
         lines.put(plain(why));
@@ -79,6 +82,67 @@ pub(super) fn standing(household: Option<&HouseholdAfterRestore>) -> Lines {
     lines.extend(kept_out(&household.kept_out, &household.invite_again));
     if let Some(why) = &household.untold {
         lines.put(plain(why));
+    }
+    if !household.stuck.is_empty() {
+        lines.put("The media server stays stopped, because these could not be kept out:");
+        lines.extend(stuck(&household.stuck));
+    }
+    lines.extend(coming(&household.back));
+    lines
+}
+
+/// What choosing for one account follows with, or that it is done.
+pub(super) fn chosen(report: &HouseholdChoice) -> Lines {
+    let mut lines = Lines::default();
+    let (name, said) = (plain(&report.name), plain(&report.said));
+    let command = report.choice.command();
+    let done = match report.choice {
+        Choice::LetIn => "is let back in",
+        Choice::KeepOut => "is kept out",
+    };
+    lines.put(format!("{said}."));
+    lines.spaced(if report.done {
+        format!("{name} {done}. Run {} to go on.", report.next)
+    } else {
+        format!(
+            "Nothing has been changed. Run `lemonfiber {command} {name} --offer {}` to \
+             go ahead.",
+            report.offer
+        )
+    });
+    lines
+}
+
+/// Everybody who comes back switched on, and that nobody can sign in yet.
+fn coming(back: &[ComesBack]) -> Lines {
+    let mut lines = Lines::default();
+    if back.is_empty() {
+        return lines;
+    }
+    lines.spaced("These accounts come back. Nobody can sign in until lemonfiber up:");
+    for one in back {
+        let administers = if one.administers {
+            " administers the media server"
+        } else {
+            ""
+        };
+        lines.put(format!("  {}{administers}", plain(&one.name)));
+    }
+    lines.put("Keep somebody out before that with lemonfiber household keep-out <name>.");
+    lines
+}
+
+/// Each account that could not be kept out, and whether it can be let back in.
+fn stuck(stuck: &[StuckIn]) -> Lines {
+    let mut lines = Lines::default();
+    for one in stuck {
+        let (name, why) = (plain(&one.name), plain(&one.why));
+        let back = if one.may_return {
+            format!(". Let them back in with lemonfiber household let-in {name}")
+        } else {
+            ". Their account may open without a password, so it is not let back in".to_owned()
+        };
+        lines.put(format!("  {name}: {why}{back}"));
     }
     lines
 }

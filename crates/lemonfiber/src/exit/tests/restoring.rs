@@ -68,10 +68,14 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
 /// neither the restore nor a start after it reads as done.
 #[test]
 fn a_media_server_that_stays_stopped_is_a_failure() {
-    use lemonfiber_core::model::{AfterRestore, HouseholdRestored};
+    use lemonfiber_core::model::{AfterRestore, HouseholdRestored, HouseholdShut};
 
     let shut = HouseholdRestored {
-        household_shut: Some("somebody may be in it still".to_owned()),
+        household_shut: Some(HouseholdShut {
+            why: "somebody may be in it still".to_owned(),
+            remedy: "Run lemonfiber up".to_owned(),
+            stuck: Vec::new(),
+        }),
         ..HouseholdRestored::default()
     };
     let started = |household: HouseholdRestored| {
@@ -84,4 +88,27 @@ fn a_media_server_that_stays_stopped_is_a_failure() {
     };
     assert_eq!(started(HouseholdRestored::default()), success());
     assert_eq!(started(shut), shown(std::process::ExitCode::from(FAILURE)));
+}
+
+/// A choice for somebody a restore brought back waits for its offer, and is done under it.
+#[test]
+fn a_choice_that_waits_for_its_offer_is_told_apart_from_one_that_is_made() {
+    use lemonfiber_core::model::{Choice, HouseholdChoice};
+
+    let ended = |done| {
+        shown(settled(&Outcome::HouseholdChoice(HouseholdChoice {
+            rehearsed: false,
+            name: "Bea".to_owned(),
+            choice: Choice::KeepOut,
+            done,
+            said: String::new(),
+            offer: "00000000".to_owned(),
+            next: "lemonfiber up".to_owned(),
+        })))
+    };
+    assert_eq!(
+        ended(false),
+        shown(std::process::ExitCode::from(VALIDATION))
+    );
+    assert_eq!(ended(true), success());
 }

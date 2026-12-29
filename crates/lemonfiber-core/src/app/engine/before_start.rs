@@ -57,6 +57,6 @@ pub(super) async fn installed(
     if installed.services.is_empty() {
         unheld::refused(ctx, forms, action, &[]).await?;
     }
-    installed.household = Box::pin(household::settled(ctx, claim)).await;
+    installed.household = Box::pin(household::settled(ctx, claim, true)).await;
     Ok(ControlFlow::Continue(installed))
 }

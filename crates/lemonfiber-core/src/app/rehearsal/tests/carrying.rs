@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// A rehearsal of the eight that answer twice is the answer they already give
+/// A rehearsal of the nine that answer twice is the answer they already give
 /// unconfirmed, so the go-ahead is taken back on the way in.
 #[test]
 fn a_rehearsal_carries_the_confirmable_commands_without_their_yes() {
@@ -15,6 +15,11 @@ fn a_rehearsal_carries_the_confirmable_commands_without_their_yes() {
             name: "ana".to_owned(),
             agreement: Some("00000000-00000000-00000000".to_owned()),
         },
+        Command::ComesBack(crate::model::Choosing {
+            choice: crate::model::Choice::KeepOut,
+            name: "ana".to_owned(),
+            agreement: Some("00000000".to_owned()),
+        }),
         Command::QualityUpgrade { confirm: true },
         Command::Migrate(MigrateAction::Act {
             mode: crate::migration::mode::Mode::Adopt,
