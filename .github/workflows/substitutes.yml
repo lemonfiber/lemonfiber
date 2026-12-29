@@ -383,8 +383,8 @@ jobs:
           ref: c251459c745863ffa3333ccc6c63a8902c0e5765
           path: .undo/later
           persist-credentials: false
-      # The build carries this plugin, so each checkout is given ids of its own.
-      - name: Ids no plugin this build carries has
+      # The build carries this plugin, so each checkout is given ids and a port of its own.
+      - name: Ids and a port no plugin this build carries has
         if: env.RUNS == 'true'
         run: |
           set -euo pipefail
@@ -392,8 +392,10 @@ jobs:
             manifest=".undo/${release}/plugin.toml"
             sed --in-place --regexp-extended \
               --expression '/^native +=/!s/"emby(-adapter)?"/"screen\1"/' \
+              --expression 's/^(port +=) 8097$/\1 8098/' \
               --expression 's|^fronts +=.*$|&\nargs = ["--upstream", "http://screen:8096"]|' "${manifest}"
             test "$(grep --count --extended-regexp '^id += "screen(-adapter)?"$' "${manifest}")" = 3
+            grep --extended-regexp '^port += 8098$' "${manifest}"
             grep --fixed-strings 'args = ["--upstream", "http://screen:8096"]' "${manifest}"
           done
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
