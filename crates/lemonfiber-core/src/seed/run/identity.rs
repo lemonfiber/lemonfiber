@@ -117,19 +117,22 @@ fn handed(
     if ctx.dry_run {
         return Ok(password);
     }
-    if recorded != Some(password.as_str()) {
+    let placed = if recorded == Some(password.as_str()) {
+        Ok(())
+    } else {
         promoted(ctx, &server.setting, &password, crate::seed::OPERATION)
-            .map_err(|detail| crate::seed::State::Failed { detail })?;
-    }
-    server
-        .hand_upstream(ctx, &password)
-        .map(|()| password)
-        .map_err(|why| crate::seed::State::Failed {
-            detail: format!(
-                "{} could not be handed its administrator's password: {why}",
-                server.name()
-            ),
+    };
+    placed
+        .and_then(|()| {
+            server.hand_upstream(ctx, &password).map_err(|why| {
+                format!(
+                    "{} could not be handed its administrator's password: {why}",
+                    server.name()
+                )
+            })
         })
+        .map(|()| password)
+        .map_err(|detail| crate::seed::State::Failed { detail })
 }
 
 /// The second half: the request service signed in through the media server — at the

@@ -9,6 +9,7 @@ use crate::app::targets::{last_refused, record_secret, MediaServer};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::doctor::{Category, Check, Finding, Verdict};
+use crate::repair::{Attempt, Repair};
 use crate::test_support::media;
 
 /// A machine whose media server is contracted, holding a password for its administrator,
@@ -207,4 +208,57 @@ async fn a_refusal_is_kept_until_the_password_is_taken_or_replaced() {
         crate::app::credentials::OPERATION,
     );
     assert!(replaced.is_ok() && !last_refused(&machine.ctx, &machine.server.setting));
+}
+
+/// **A refused password is not handed to the server by a page that asks by itself**, over
+/// either contract, and is once somebody asks.
+#[tokio::test]
+async fn a_refused_password_reaches_the_server_only_where_somebody_asks() {
+    let machine = Machine::answering(
+        "administrator-by-a-page",
+        vec![media::refused(Kind::Unauthorised)],
+    );
+    let page = machine.ctx.clone().by_itself();
+    assert!(machine.server.identifying(&page).await.is_some());
+
+    let _ = machine.found(OnRecord::Nothing).await;
+
+    assert!(machine.server.identifying(&page).await.is_none());
+    assert!(machine.server.administering(&page).await.is_none());
+    assert!(machine.server.identifying(&machine.ctx).await.is_some());
+}
+
+/// A repair that has nothing to go by, and one the server was not seen to finish, say what
+/// they leave.
+#[tokio::test]
+async fn a_repair_that_does_not_come_through_says_what_it_leaves() {
+    let machine = Machine::answering("administrator-unmended", vec![Answer::reply(200, "[]")]);
+    let repair = Repair {
+        check: "credentials.jellyfin".to_owned(),
+        does: String::new(),
+        effects: Vec::new(),
+        reversible: false,
+    };
+
+    for (earlier, says) in [
+        (None, "no earlier password is kept"),
+        (
+            Some(machine.server.clone()),
+            "did not show that it ended what was signed in",
+        ),
+    ] {
+        let mut administrator = machine.administrator(OnRecord::Nothing).await;
+        administrator.earlier = earlier;
+        let check = AdministratorCheck::new(Some(administrator));
+        let Some(mender) = check.mender() else {
+            unreachable!("the check mends");
+        };
+
+        let came = mender.mend(&repair).await;
+
+        assert!(
+            matches!(&came, Attempt::Stopped { leaving } if leaving.contains(says)),
+            "{came:?}"
+        );
+    }
 }

@@ -368,14 +368,20 @@ async fn a_server_that_does_not_say_is_asked_once_more_after_a_while() {
 /// recorded.
 #[tokio::test(start_paused = true)]
 async fn a_server_that_takes_neither_or_does_not_say_is_left_as_it_is() {
-    for (name, answer, said) in [
-        ("returned-neither", refuses(), "takes neither"),
-        ("returned-unsaid", unsaid(), "did not say"),
+    for (name, signs_in, asks, said) in [
+        ("returned-neither", vec![refuses()], 2, "takes neither"),
+        ("returned-unsaid", vec![unsaid()], 2, "did not say"),
+        (
+            "returned-earlier-unsaid",
+            vec![refuses(), unsaid()],
+            3,
+            "did not say",
+        ),
     ] {
         let machine = Machine::answering(
             name,
             Answers {
-                signs_in: vec![answer],
+                signs_in,
                 ..Answers::default()
             },
         );
@@ -387,11 +393,56 @@ async fn a_server_that_takes_neither_or_does_not_say_is_left_as_it_is() {
                 .is_err_and(|why| why.contains(said) && why.contains("nothing was changed")),
             "{name}: {came:?}"
         );
-        assert_eq!(machine.asked_for("whoever"), 2, "{name}");
+        assert_eq!(machine.asked_for("whoever"), asks, "{name}");
         assert_eq!(machine.asked_for("replace_admin_password"), 0, "{name}");
         assert_eq!(machine.kept().as_deref(), Some(EARLIER), "{name}");
         assert_eq!(machine.handed(), None, "{name}");
     }
+}
+
+/// A server whose adapter cannot be asked, and one lemonfiber holds no password for, are left
+/// as they are, and nothing signs in there.
+#[tokio::test(start_paused = true)]
+async fn a_server_that_cannot_be_asked_or_has_no_password_held_is_left_as_it_is() {
+    let unasked = Machine::answering("returned-unasked", Answers::default());
+    let key = crate::plugin::key_file(&unasked.project, MEDIA_ADAPTER);
+    assert!(std::fs::remove_file(key).is_ok());
+    let unheld = Machine::answering("returned-unheld", Answers::default());
+    let forgot = crate::app::targets::forget_secret(&unheld.ctx, &unheld.server.setting, OPERATION);
+    assert!(forgot.is_ok());
+
+    for (machine, said) in [(&unasked, "did not say"), (&unheld, "takes neither")] {
+        let came = returned(&machine.ctx, &machine.server).await;
+
+        assert!(
+            came.as_ref().is_err_and(|why| why.contains(said)),
+            "{came:?}"
+        );
+        assert_eq!(machine.asked_for("whoever"), 0, "{said}");
+        assert_eq!(machine.handed(), None, "{said}");
+    }
+}
+
+/// A password on record as refused stays unproven where the server does not say whether it
+/// takes it.
+#[tokio::test]
+async fn a_password_on_record_as_refused_is_unproven_where_the_server_does_not_say() {
+    let machine = Machine::answering(
+        "returned-check-unsaid",
+        Answers {
+            signs_in: vec![unsaid()],
+            ..Answers::default()
+        },
+    );
+    refused_now(&machine.ctx, &machine.server.setting);
+
+    let found = machine.check().await.run().await;
+
+    assert!(
+        matches!(found.as_slice(), [one] if matches!(one.verdict, Verdict::Unverified { .. })),
+        "{found:?}"
+    );
+    assert!(last_refused(&machine.ctx, &machine.server.setting));
 }
 
 /// **Where no earlier password is kept, the one held is asked about alone**: taken, the
