@@ -9,6 +9,8 @@ use std::sync::OnceLock;
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Mend, Reported, Verdict};
+use crate::accesses::judging::claims_read;
+use crate::accesses::OnRecord;
 use crate::app::members::{self, is_lemonfibers_own};
 use crate::app::Ctx;
 use crate::error::codes::lockout::{LOCKS_NOBODY, NEVER_LOCKED};
@@ -29,6 +31,10 @@ const TITLE: &str = "Accounts the media server never locks";
 
 /// How many wrong passwords an account is locked after, where lemonfiber sets the number.
 const WRONG: u32 = 5;
+
+/// How long after an invitation is over the decline service may take to put the number of its
+/// account back, in seconds. It looks every ten.
+const PUT_BACK_WITHIN: u64 = 2 * 60;
 
 /// What the run found that can be put right.
 struct Found {
@@ -76,8 +82,8 @@ impl Check for NeverLockedCheck {
 
     async fn run(&self) -> Vec<Finding> {
         let verdicts = match accounts(&self.ctx).await {
-            Ok(accounts) => {
-                let verdicts = judged(&accounts);
+            Ok((accounts, left_out)) => {
+                let verdicts = judged(&accounts, &left_out);
                 let _ = self.found.set(Found {
                     let_in_again: matches!(locks_here(&self.ctx).await, Asked::Read(_)),
                     never: never(accounts),
@@ -138,16 +144,65 @@ impl Mend for NeverLockedCheck {
     }
 }
 
-/// Whether `account` has no number on purpose at `now`: its invitation on `offers` is open, and
-/// it administers nothing.
-fn invited(account: &Member, offers: &Offers, now: Instant) -> bool {
-    !account.access.administrator && offers.get(&account.id).is_some_and(|one| one.lapses > now)
+/// The invitations that are open, and the passwords that were just chosen.
+struct Inviting {
+    /// Every invitation on record.
+    offers: Offers,
+    /// What is on record of each account's password.
+    held: OnRecord,
+    /// The moment they were read.
+    now: Instant,
+}
+
+impl Inviting {
+    /// What is on record of them now, once the decline service was asked who chose a password.
+    ///
+    /// # Errors
+    ///
+    /// Why it cannot be told, where a record cannot be read or the service does not say.
+    async fn read(ctx: &Ctx) -> Result<Self, (String, Remedy)> {
+        let unread = |problem: &Problem| {
+            let remedy = problem.remedies.first().cloned();
+            let remedy = remedy.unwrap_or_else(|| Remedy::new("Look at the file it names"));
+            (problem.summary.clone(), remedy)
+        };
+        let offers = invitation::on_record(ctx).map_err(|problem| unread(&problem))?;
+        match claims_read(ctx).await {
+            (OnRecord::Unreadable(problem), _) => Err(unread(&problem)),
+            (_, false) => Err((
+                "the decline service does not say who chose a password".to_owned(),
+                Remedy::new("Have lemonfiber start it again").with_detail(ASK_FOR_REPAIRS),
+            )),
+            (held, true) => Ok(Self {
+                offers,
+                held,
+                now: ctx.stamp(),
+            }),
+        }
+    }
+
+    /// Whether `account` has no number on purpose: its invitation is open, or was until so
+    /// recently that the decline service may not have put the number back yet. An invitation is
+    /// over once a password was chosen. The service never does so for an administrator.
+    fn of(&self, account: &Member) -> bool {
+        let offer = self.offers.get(&account.id);
+        let access = self.held.of(&account.id);
+        let chosen = access
+            .and_then(|access| access.chosen)
+            .filter(|chosen| chosen.finished)
+            .filter(|chosen| offer.is_none_or(|offer| chosen.at >= offer.offered));
+        let over = chosen
+            .map(|chosen| chosen.at)
+            .or_else(|| offer.map(|offer| offer.lapses));
+        !account.access.administrator
+            && over.is_some_and(|over| over.later(PUT_BACK_WITHIN) > self.now)
+    }
 }
 
 /// The accounts somebody can guess at: every one that is switched on, but lemonfiber's own and
-/// each whose invitation is open. The verdict that stands for all of them where that cannot be
+/// each that is never locked on purpose for its invitation, which are named beside them. The verdict that stands for all of them where that cannot be
 /// told.
-async fn accounts(ctx: &Ctx) -> Result<Vec<Member>, Verdict> {
+async fn accounts(ctx: &Ctx) -> Result<(Vec<Member>, Vec<String>), Verdict> {
     let Some(server) = members::household(ctx).await else {
         return Err(Verdict::Skipped {
             reason: "there is no media server to ask who is in the household".to_owned(),
@@ -160,23 +215,19 @@ async fn accounts(ctx: &Ctx) -> Result<Vec<Member>, Verdict> {
                 .with_detail("lemonfiber status"),
         });
     };
-    let offers = invitation::on_record(ctx).map_err(|problem| Verdict::Unverified {
-        reason: format!(
+    let inviting = Inviting::read(ctx).await.map_err(|(why, remedy)| {
+        let reason = format!(
             "which accounts are never locked is not told, since who has an open invitation is not \
-             known: {}",
-            problem.summary
-        ),
-        remedy: problem
-            .remedies
-            .first()
-            .cloned()
-            .unwrap_or_else(|| Remedy::new("Look at the file it names")),
+             known: {why}"
+        );
+        Verdict::Unverified { reason, remedy }
     })?;
-    let now = ctx.stamp();
-    accounts.retain(|one| {
-        !one.access.disabled && !is_lemonfibers_own(&one.name) && !invited(one, &offers, now)
-    });
-    Ok(accounts)
+    accounts.retain(|one| !one.access.disabled && !is_lemonfibers_own(&one.name));
+    let (left_out, accounts): (Vec<Member>, Vec<Member>) = accounts
+        .into_iter()
+        .partition(|one| one.locks == Some(Locks::Never) && inviting.of(one));
+    let left_out = left_out.into_iter().map(|one| one.name).collect();
+    Ok((accounts, left_out))
 }
 
 /// The accounts of `accounts` that are never locked and can be, an administrator's first.
@@ -191,8 +242,9 @@ fn reported_as(account: &Member) -> String {
     format!("{CHECK}.{}", account.id)
 }
 
-/// What is known of `accounts`, each verdict by the name it is reported under.
-fn judged(accounts: &[Member]) -> Vec<(String, Verdict)> {
+/// What is known of `accounts`, each verdict by the name it is reported under, where those named
+/// in `left_out` are never locked on purpose for now.
+fn judged(accounts: &[Member], left_out: &[String]) -> Vec<(String, Verdict)> {
     let mut found: Vec<(String, Verdict)> = never(accounts.to_vec())
         .iter()
         .map(|account| (reported_as(account), Verdict::Warn(guessable(account))))
@@ -220,12 +272,14 @@ fn judged(accounts: &[Member]) -> Vec<(String, Verdict)> {
         } else {
             "every account is locked after a number of wrong passwords"
         };
-        found.push((
-            CHECK.to_owned(),
-            Verdict::Pass {
-                note: Some(note.to_owned()),
-            },
-        ));
+        let but = if left_out.is_empty() {
+            String::new()
+        } else {
+            let named = left_out.join(", ");
+            format!(", but for one whose invitation is open, which is not, on purpose: {named}")
+        };
+        let note = Some(format!("{note}{but}"));
+        found.push((CHECK.to_owned(), Verdict::Pass { note }));
     }
     found
 }
@@ -312,11 +366,11 @@ fn stopped(leaving: impl Into<String>) -> Attempt {
 /// again first, because one may have been made since the run looked.
 async fn locking(ctx: &Ctx, account: &Member) -> Attempt {
     let name = &account.name;
-    let open = invitation::on_record(ctx).map(|offers| invited(account, &offers, ctx.stamp()));
-    if !matches!(open, Ok(false)) {
+    let inviting = Inviting::read(ctx).await;
+    if !inviting.is_ok_and(|inviting| !inviting.of(account)) {
         return stopped(format!(
-            "an invitation of {name} is open now, or that cannot be told, so nothing changed. Run \
-             the doctor again once it is over"
+            "an invitation of {name} is open or was just now, or that cannot be told, so nothing \
+             changed. Run the doctor again in a few minutes"
         ));
     }
     let Some(server) = members::household(ctx).await else {

@@ -4,9 +4,11 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::{NeverLockedCheck, CHECK};
+use crate::accesses::{Accesses, Chosen, Way};
 use crate::app::Ctx;
-use crate::config::paths::INVITATIONS;
+use crate::config::paths::{ACCESSES, INVITATIONS};
 use crate::doctor::{Check, Finding, Mend as _, Verdict};
+use crate::instant::Instant;
 use crate::ports::service::{LockedOuts, Locks, Member};
 use crate::repair::Attempt;
 use crate::test_support::guards::{with_decline, Decline};
@@ -327,4 +329,69 @@ async fn an_invitation_made_since_the_look_stops_the_repair() {
             "{tag}"
         );
     }
+}
+
+/// The accounts named, and how many repairs are offered, on `ctx`.
+async fn named(ctx: &Ctx) -> (Vec<String>, usize) {
+    let check = check(ctx);
+    let found = check.run().await;
+    let names = found.iter().map(|one| one.check.clone()).collect();
+    (names, check.repairs(&found).len())
+}
+
+/// The decline service puts an account's number back shortly after its invitation is over, so
+/// until it had the time the account is not named and nothing is offered, whether the window
+/// closed or a password was chosen. After that it is.
+#[tokio::test]
+async fn an_account_whose_invitation_was_just_over_is_left_to_the_decline_service() {
+    let accounts = [account("1", Some(Locks::Never))];
+    for (tag, seconds, repairs) in [("just-over", 119, 0), ("long-over", 121, 1)] {
+        let over = |ctx: &Ctx| ctx.stamp().earlier(seconds);
+
+        let (ctx, _) = machine(tag, vec![media::answered(&accounts)], media::taken());
+        let offer = serde_json::json!({"offered": ctx.hours_ago(48), "lapses": over(&ctx)});
+        offers(&ctx, &serde_json::json!({"1": offer}).to_string());
+        assert_eq!(named(&ctx).await.1, repairs, "{tag}, closed");
+        let words = said(&check(&ctx).run().await);
+        let left_out = matches!(words.as_slice(), [(_, "pass", words)]
+            if words.contains("on purpose: somebody-1"));
+        assert_eq!(left_out, repairs == 0, "{tag}: {words:?}");
+
+        let tag = format!("{tag}-chosen");
+        let (ctx, _) = machine(&tag, vec![media::answered(&accounts)], media::taken());
+        offers(&ctx, &open_for(&ctx, &["1"], 2));
+        chose(&ctx, over(&ctx));
+        assert_eq!(named(&ctx).await.1, repairs, "{tag}");
+    }
+}
+
+/// Record that account 1's password was chosen `at`.
+fn chose(ctx: &Ctx, at: Instant) {
+    let mut held = Accesses::default();
+    held.accounts.entry("1".to_owned()).or_default().chosen = Some(Chosen {
+        at,
+        by: Way::Page,
+        finished: true,
+    });
+    crate::app::record::keep_beside(ctx, ACCESSES, &held);
+}
+
+/// Where the decline service does not say who chose a password, or the record of it cannot be
+/// read, nobody is named and nothing is offered.
+#[tokio::test]
+async fn nobody_is_named_where_who_just_chose_a_password_is_not_known() {
+    let accounts = [account("1", Some(Locks::Never))];
+    let (ctx, _) = machine("unsaid", vec![media::answered(&accounts)], media::taken());
+    let ctx = with_decline(ctx, &Arc::new(Decline::default().refusing(&["claims"])));
+    assert_eq!(named(&ctx).await, (vec![CHECK.to_owned()], 0));
+
+    let (ctx, _) = machine(
+        "unread-held",
+        vec![media::answered(&accounts)],
+        media::taken(),
+    );
+    let at = ctx.settings.env_file.as_ref();
+    let at = at.map(|env| env.with_file_name(ACCESSES));
+    assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+    assert_eq!(named(&ctx).await, (vec![CHECK.to_owned()], 0));
 }
