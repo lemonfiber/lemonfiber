@@ -88,6 +88,7 @@ async fn watch_until_lost(
     baseline: u64,
     interval: Duration,
 ) -> Loss {
+    let ctx = &ctx.clone().by_itself();
     let mut readings = Readings::default();
     let mut wakes = Wakes::of(ctx, super::watcher::covering::GUARD).await;
     loop {

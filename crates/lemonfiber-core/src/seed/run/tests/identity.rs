@@ -3,6 +3,8 @@
 use super::*;
 use crate::instant::Instant;
 
+mod taking;
+
 /// Both halves of the identity step, as a run takes them on a stack without the gate.
 async fn identity(
     ctx: &Ctx,
@@ -208,6 +210,57 @@ async fn identity_leaves_an_already_set_up_household_alone() {
         Some(&crate::seed::State::AlreadyWired)
     );
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+}
+
+/// **A first run that was cut off is finished with the password it kept**, whether the media
+/// server has finished its setup by itself since or still waits for the last step: the one
+/// kept goes in force, and none is minted.
+#[tokio::test]
+async fn a_first_run_that_was_cut_off_is_finished_with_the_password_it_kept() {
+    use crate::app::credentials::pending::pending;
+    use crate::test_support::media;
+    let setting = crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY;
+    for completed in [true, false] {
+        let env = config_scratch(&format!("jellyfin-cut-off-{completed}"));
+        if let Some(parent) = env.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        crate::test_support::recorded_as(&env, &pending(setting), "kept-before");
+        let signed = Answer::reply(200, r#"{"id":"admin","token":"granted"}"#);
+        let http = Fake::by_path_in_turn(vec![
+            (media::identity("whoever"), vec![signed]),
+            (
+                media::identity("startup_completed"),
+                vec![media::answered(&completed)],
+            ),
+            (media::identity("create_admin"), vec![media::taken()]),
+        ]);
+        let ctx = seed_ctx(true, None, Some(env.to_path_buf())).with_http(http.clone());
+
+        let server = [media_server_svc()];
+        let records = crate::baseline::Baseline::new();
+        let (wirings, _, _) = identity_in(&ctx, &server, &[], &records).await;
+
+        assert!(
+            matches!(wirings.as_slice(), [one] if matches!(
+                one.state,
+                crate::seed::State::Wired | crate::seed::State::AlreadyWired
+            )),
+            "{wirings:?}"
+        );
+        let recorded = |key: &str| crate::app::targets::recorded_secret(&ctx, key);
+        assert_eq!(recorded(setting).as_deref(), Some("kept-before"));
+        assert_eq!(recorded(&pending(setting)), None);
+        let given: Vec<String> = http
+            .requests()
+            .into_iter()
+            .filter(|one| one.url.ends_with("create_admin"))
+            .filter_map(|one| one.body)
+            .collect();
+        assert_eq!(given.len(), usize::from(!completed));
+        assert!(given.iter().all(|body| body.contains("kept-before")));
+        let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+    }
 }
 
 /// A password recorded on an earlier run is handed to the moved server's adapter, which has

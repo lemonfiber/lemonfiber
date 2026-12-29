@@ -380,3 +380,69 @@ async fn the_vpn_check_asks_no_port_where_torrents_were_chosen_without_a_vpn() {
     assert!(ports_asked("deferring-guarded", false).await > 0);
     assert_eq!(ports_asked("deferring-unguarded", true).await, 0);
 }
+
+/// **A page that asks again and again has a refused password asked about once**, and
+/// somebody asking for it has the media server asked again.
+#[tokio::test]
+async fn a_refused_administrators_password_is_asked_about_again_only_where_somebody_asks() {
+    use crate::test_support::media;
+    use lemonfiber_contract::wire::Kind;
+    use lemonfiber_fixtures::http::Fake;
+
+    let project = lemonfiber_fixtures::scratch::Scratch::new("administrator-by-itself");
+    let env = project.join(".env");
+    let http = Fake::by_path(vec![(
+        media::identity("household"),
+        media::refused(Kind::Unauthorised),
+    )]);
+    let mut ctx = crate::test_support::contracted_context(
+        &project,
+        crate::test_support::MEDIA_ADAPTER,
+        false,
+    )
+    .build()
+    .with_http(http.clone());
+    ctx.settings.env_file = Some(env.clone());
+    let stack = crate::app::targets::project_directory(&ctx.stack, None).unwrap_or_default();
+    let key = crate::plugin::key_file(&stack, crate::test_support::MEDIA_ADAPTER);
+    let _ = std::fs::create_dir_all(key.parent().unwrap_or(&stack));
+    assert!(std::fs::write(&key, crate::test_support::CONTRACTED_KEY).is_ok());
+    let mut register = crate::plugin::Register::empty();
+    assert!(register
+        .record(crate::test_support::a_contracted_media_server(Some(
+            "upstream"
+        )))
+        .is_ok());
+    let kept = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+    crate::test_support::recorded_as(
+        &env,
+        crate::wiring::FILLS_KEY,
+        "identity.source=media-adapter",
+    );
+    let manifests: Vec<_> = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .into_iter()
+        .collect();
+    for server in manifests
+        .iter()
+        .filter_map(|manifest| crate::app::targets::hosted(&ctx, manifest))
+    {
+        crate::test_support::recorded_as(&env, &server.setting, "held");
+    }
+    let page = ctx.clone().by_itself();
+
+    for (asking, asked_in_all) in [(&page, 1), (&page, 1), (&ctx, 2), (&page, 2)] {
+        for manifest in &manifests {
+            let found = super::administrator(asking, manifest).run().await;
+            assert!(
+                matches!(found.as_slice(), [one]
+                    if matches!(one.verdict, crate::doctor::Verdict::Fail(_))),
+                "{found:?}"
+            );
+        }
+        assert_eq!(http.requests().len(), asked_in_all, "{:?}", http.requests());
+    }
+    assert_eq!(manifests.len(), 1, "the embedded stack parses");
+}

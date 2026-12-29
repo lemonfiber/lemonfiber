@@ -1,0 +1,237 @@
+//! Whether the media server still takes the administrator's password lemonfiber holds.
+//!
+//! Its adapter signs in with that password for everything it does, so without one that
+//! works nothing of lemonfiber's works at the media server, while the server itself plays
+//! on. Where the server took neither the password in force nor the one waiting to replace
+//! it, that is read from the record and not asked again: a server that counts wrong
+//! passwords locks the account over the asking.
+//!
+//! A refusal is kept with the password it is about, until another is recorded or the server
+//! takes it. A surface that asks by itself is answered from that; somebody asking has the
+//! server asked again.
+//!
+//! Where the password held replaced another, a repair asks the server about that one, once,
+//! and puts it back in force where the server takes it.
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use lemonfiber_contract::capabilities::identity::source;
+
+use super::{Category, Check, Finding, Mend, Verdict};
+use crate::app::targets::MediaServer;
+use crate::app::Ctx;
+use crate::error::codes::cred::ADMINISTRATOR_REFUSED;
+use crate::error::{Problem, Remedy, State};
+use crate::ports::service::Failure;
+use crate::repair::{Attempt, Repair, ASK_FOR_REPAIRS};
+
+/// The media server's administrator, as lemonfiber holds the password of it.
+pub(crate) struct Administrator {
+    /// The id of the media server, which names the finding.
+    pub(crate) id: String,
+    /// What the media server is called.
+    pub(crate) name: String,
+    /// The setting its administrator's password is recorded under.
+    pub(crate) setting: String,
+    /// What is on record of the password held, so that it is not asked about.
+    pub(crate) on_record: OnRecord,
+    /// The adapter it is asked through, or nothing where it cannot be asked.
+    pub(crate) asked: Option<Arc<dyn source::Fills>>,
+    /// The machine it is recorded on.
+    pub(crate) ctx: Ctx,
+    /// The server the password before this one is put back on, or nothing where none is kept.
+    pub(crate) earlier: Option<MediaServer>,
+}
+
+/// What is on record of whether the media server takes the password held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OnRecord {
+    /// Nothing that keeps it from being asked.
+    Nothing,
+    /// It took neither the password in force nor the one waiting to replace it.
+    Neither,
+    /// It refused the password in force when it was last asked, and nobody asks now.
+    Refused,
+}
+
+impl Administrator {
+    /// The name its finding carries.
+    fn reported_as(&self) -> String {
+        format!("credentials.{}", self.id)
+    }
+}
+
+/// Reports whether the media server takes the administrator's password lemonfiber holds.
+pub(crate) struct AdministratorCheck {
+    /// The administrator, or nothing where lemonfiber holds no password for one.
+    administrator: Option<Administrator>,
+}
+
+impl AdministratorCheck {
+    /// A check over `administrator`.
+    #[must_use]
+    pub(crate) const fn new(administrator: Option<Administrator>) -> Self {
+        Self { administrator }
+    }
+}
+
+#[async_trait]
+impl Check for AdministratorCheck {
+    fn category(&self) -> Category {
+        Category::Credentials
+    }
+
+    async fn run(&self) -> Vec<Finding> {
+        found(self.administrator.as_ref()).await
+    }
+
+    fn mender(&self) -> Option<&dyn Mend> {
+        Some(self)
+    }
+}
+
+/// The one finding over `administrator`, or none where lemonfiber holds no password for one.
+async fn found(administrator: Option<&Administrator>) -> Vec<Finding> {
+    let Some(administrator) = administrator else {
+        return Vec::new();
+    };
+    vec![Finding::in_category(
+        Category::Credentials,
+        &administrator.reported_as(),
+        &format!("{} administrator's password", administrator.name),
+        verdict(administrator).await,
+    )
+    .about(&administrator.id)]
+}
+
+#[async_trait]
+impl Mend for AdministratorCheck {
+    fn repairs(&self, found: &[Finding]) -> Vec<Repair> {
+        self.administrator
+            .iter()
+            .filter(|one| one.earlier.is_some())
+            .filter(|one| {
+                found.iter().any(|finding| {
+                    finding.check == one.reported_as()
+                        && matches!(finding.verdict, Verdict::Fail(_))
+                })
+            })
+            .map(|one| Repair {
+                check: one.reported_as(),
+                does: format!(
+                    "Try the administrator's password lemonfiber held before this one at {}, \
+                     once, and hold that one again where {} takes it",
+                    one.name, one.name
+                ),
+                effects: Vec::new(),
+                reversible: false,
+            })
+            .collect()
+    }
+
+    fn writes_to(&self, _repair: &Repair) -> Vec<String> {
+        self.administrator
+            .iter()
+            .map(|one| one.setting.clone())
+            .collect()
+    }
+
+    async fn mend(&self, _repair: &Repair) -> Attempt {
+        mended(self).await
+    }
+}
+
+/// The password before the one held tried at the media server, and what it came to.
+async fn mended(check: &AdministratorCheck) -> Attempt {
+    let earlier = check
+        .administrator
+        .as_ref()
+        .and_then(|one| Some((&one.ctx, one.earlier.as_ref()?)));
+    let Some((ctx, server)) = earlier else {
+        return Attempt::Stopped {
+            leaving: "no earlier password is kept, so nothing was changed".to_owned(),
+        };
+    };
+    match crate::app::credentials::pending::returned(ctx, server).await {
+        Ok(()) => Attempt::carried(),
+        Err(leaving) => Attempt::Stopped { leaving },
+    }
+}
+
+/// What the password comes to at the media server.
+async fn verdict(administrator: &Administrator) -> Verdict {
+    if administrator.on_record != OnRecord::Nothing {
+        return Verdict::Fail(refused(administrator));
+    }
+    let Some(asked) = &administrator.asked else {
+        return Verdict::Skipped {
+            reason: format!(
+                "{} could not be asked yet; the adapter in front of it is still starting or \
+                 has not answered as its contract says, and a later run proves it once it does",
+                administrator.name
+            ),
+        };
+    };
+    match asked.household().await {
+        Ok(_) => {
+            crate::app::targets::taken_now(&administrator.ctx, &administrator.setting);
+            Verdict::Pass { note: None }
+        }
+        Err(Failure::Unauthorised { .. }) => Verdict::Fail(refused(administrator)),
+        Err(_) => Verdict::Unverified {
+            reason: format!(
+                "{} did not answer with who is in the household, so its administrator's \
+                 password could not be proven",
+                administrator.name
+            ),
+            remedy: Remedy::new("Check the service is running, then check again")
+                .with_detail("lemonfiber ps"),
+        },
+    }
+}
+
+/// The media server refuses every password lemonfiber holds for its administrator, and
+/// what gives lemonfiber one that works.
+fn refused(administrator: &Administrator) -> Problem {
+    let Administrator { name, setting, .. } = administrator;
+    let account = crate::config::MEDIA_SERVER_ADMIN_USER;
+    let by_hand = Remedy::new(format!(
+        "Set a new password for {account} in {name} itself, record it here, and let \
+         lemonfiber hand it on"
+    ))
+    .with_detail(format!(
+        "lemonfiber config set {setting} <password>, then lemonfiber seed"
+    ));
+    let raised = |first| {
+        Problem::new(
+            ADMINISTRATOR_REFUSED,
+            format!("{name} refuses the administrator's password lemonfiber holds"),
+            format!(
+                "lemonfiber signs in to {name} as {account}, and {name} does not take the \
+                 password it holds. Until it holds one that works it cannot invite anybody, \
+                 show the household or connect the request service there. {name} itself keeps \
+                 running: whoever has an account signs in and watches as before.{}",
+                if administrator.on_record == OnRecord::Refused {
+                    " This is what it answered when it was last asked: lemonfiber doctor asks \
+                     it again."
+                } else {
+                    ""
+                }
+            ),
+            first,
+        )
+    };
+    if administrator.earlier.is_none() {
+        return raised(by_hand);
+    }
+    raised(
+        Remedy::new("Let lemonfiber try the password it held before this one, once")
+            .with_detail(ASK_FOR_REPAIRS),
+    )
+    .or_try(by_hand)
+    .in_state(State::Remediable)
+}
+
+#[cfg(test)]
+mod tests;

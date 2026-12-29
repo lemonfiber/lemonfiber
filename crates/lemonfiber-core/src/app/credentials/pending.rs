@@ -12,7 +12,10 @@
 //! which one the service takes is then a question for the service: [`settled`] asks it
 //! at the start of the next command, before anything signs in with either.
 
-use crate::app::targets::{forget_secret, hosted, record_secret, recorded_secret, MediaServer};
+use crate::app::targets::{
+    forget_secret, hosted, record_secret, recorded_secret, refused_now, refused_since,
+    replaced_secret, MediaServer,
+};
 use crate::app::Ctx;
 use crate::config;
 
@@ -21,14 +24,20 @@ pub(crate) fn pending(setting: &str) -> String {
     format!("{setting}{}", config::PENDING_SUFFIX)
 }
 
-/// Move a replacement the service has taken into place, and take its pending copy away.
+/// Move a replacement the service has taken into place, and take its pending copy away,
+/// both journalled under `operation`.
 ///
 /// # Errors
 ///
 /// What the operator is owed where the move would not write: the replacement is in
 /// force and is still kept under its pending name, which the next command settles.
-pub(super) fn promoted(ctx: &Ctx, setting: &str, replacement: &str) -> Result<(), String> {
-    record_secret(ctx, setting, replacement, super::OPERATION).map_err(|failure| {
+pub(crate) fn promoted(
+    ctx: &Ctx,
+    setting: &str,
+    replacement: &str,
+    operation: &str,
+) -> Result<(), String> {
+    record_secret(ctx, setting, replacement, operation).map_err(|failure| {
         config::store::withheld_text(&format!(
             "the service took the replacement, but it could not be moved into place in the \
              record: {failure}. It is kept under {}, and the next command signs in with it \
@@ -36,7 +45,7 @@ pub(super) fn promoted(ctx: &Ctx, setting: &str, replacement: &str) -> Result<()
             pending(setting)
         ))
     })?;
-    forgotten(ctx, setting);
+    let _ = forget_secret(ctx, &pending(setting), operation);
     Ok(())
 }
 
@@ -65,9 +74,12 @@ pub(super) fn forgotten(ctx: &Ctx, setting: &str) {
 /// stays, under the credential's own name, and the pending copy goes.
 ///
 /// Nothing is asked of any service where nothing is pending, which is every run but the
-/// one after a rotation that stopped part-way. Where the service takes neither, or will
-/// not answer, both are left for a later run to ask again. A run that only says what it
-/// would do writes nothing, so it settles nothing either.
+/// one after a rotation or a first run that stopped part-way. Where the service will not
+/// answer, both are left for a later run to ask again. Where it takes neither, both are
+/// kept and asked about again only once either is recorded anew, since a service that
+/// counts wrong passwords locks its administrator out over a question asked at every
+/// command. A run that only says what it would do writes nothing, so it settles nothing
+/// either.
 pub(crate) async fn settled(ctx: &Ctx) {
     if ctx.dry_run {
         return;
@@ -97,22 +109,83 @@ fn is_any_pending(ctx: &Ctx) -> bool {
         .any(|name| name.ends_with(config::PENDING_SUFFIX))
 }
 
+/// Whether the service took neither the credential recorded for `setting` nor the one
+/// waiting to replace it, and neither was recorded since.
+pub(crate) fn is_refused(ctx: &Ctx, setting: &str) -> bool {
+    refused_since(ctx, &pending(setting), setting)
+}
+
 /// Settle the administrator's password of whatever media server fills the identity
 /// source, kept under that server's own setting: the one in force stays where the server
 /// takes it, and the replacement moves into place, and to the server's adapter, where
 /// the server takes that instead.
-async fn settle(ctx: &Ctx, server: &MediaServer) {
-    let Some(replacement) = recorded_secret(ctx, &pending(&server.setting)) else {
+pub(crate) async fn settle(ctx: &Ctx, server: &MediaServer) {
+    if ctx.dry_run {
+        return;
+    }
+    let replacing = pending(&server.setting);
+    let Some(replacement) = recorded_secret(ctx, &replacing) else {
         return;
     };
-    let current = recorded_secret(ctx, &server.setting).unwrap_or_default();
-    match taken(ctx, server, &current).await {
-        Some(true) => forgotten(ctx, &server.setting),
-        Some(false) if taken(ctx, server, &replacement).await == Some(true) => {
-            let _ = promoted(ctx, &server.setting, &replacement)
+    if is_refused(ctx, &server.setting) {
+        return;
+    }
+    if let Some(current) = recorded_secret(ctx, &server.setting) {
+        match taken(ctx, server, &current).await {
+            Some(true) => return forgotten(ctx, &server.setting),
+            Some(false) => {}
+            None => return,
+        }
+    }
+    match taken(ctx, server, &replacement).await {
+        Some(true) => {
+            let _ = promoted(ctx, &server.setting, &replacement, super::OPERATION)
                 .and_then(|()| server.hand_upstream(ctx, &replacement));
         }
-        Some(false) | None => {}
+        Some(false) => refused_now(ctx, &replacing),
+        None => {}
+    }
+}
+
+/// How long a server that locked its administrator out over wrong passwords is waited for
+/// before it is asked once more.
+const LOCKED: std::time::Duration = std::time::Duration::from_secs(65);
+
+/// Put the administrator's password in force before this one back, where `server` takes it.
+///
+/// It is asked once, and once more after [`LOCKED`] where it did not say, since a server
+/// that locked the account over wrong passwords says nothing of the right one until then.
+///
+/// # Errors
+///
+/// What it came to instead: nothing changed where the server does not take it or does not
+/// say, and which part stopped where it takes it and it could not be put back.
+pub(crate) async fn returned(ctx: &Ctx, server: &MediaServer) -> Result<(), String> {
+    let name = server.name();
+    let earlier = replaced_secret(ctx, &server.setting)
+        .ok_or_else(|| format!("no earlier password for {name} is kept, so nothing was changed"))?;
+    let mut said = taken(ctx, server, &earlier).await;
+    if said.is_none() {
+        ctx.narrator
+            .say(&format!(
+                "{name} did not say whether it takes the earlier password. It may have locked \
+                 the account for a while over wrong ones, so lemonfiber asks once more in {} \
+                 seconds.",
+                LOCKED.as_secs()
+            ))
+            .await;
+        tokio::time::sleep(LOCKED).await;
+        said = taken(ctx, server, &earlier).await;
+    }
+    match said {
+        Some(true) => promoted(ctx, &server.setting, &earlier, super::OPERATION)
+            .and_then(|()| server.hand_upstream(ctx, &earlier)),
+        Some(false) => Err(format!(
+            "{name} does not take the earlier password either, so nothing was changed"
+        )),
+        None => Err(format!(
+            "{name} did not say whether it takes the earlier password, so nothing was changed"
+        )),
     }
 }
 

@@ -1,12 +1,18 @@
 use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use lemonfiber_contract::adapter::{UPSTREAM_FILE, UPSTREAM_PASSWORD};
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{is_any_pending, pending, settle, settled};
+use super::{forgotten, is_any_pending, pending, promoted, settle, settled};
+use crate::app::credentials::OPERATION;
 use crate::app::targets::{record_secret, recorded_secret, service_config_dir, MediaServer};
+use crate::app::Ctx;
 use crate::config;
 use crate::test_support::{a_contracted_media_server, contracted_context, MEDIA_ADAPTER};
+
+mod returning;
 
 /// What a settled replacement left: the password under the server's setting, what was
 /// still pending, and the credential the adapter reads its upstream's from.
@@ -19,6 +25,29 @@ struct Settled {
 /// Settle a replacement left pending for a contracted media server, its adapter
 /// answering each sign-in in turn.
 async fn settled_over_its_contract(name: &str, signs_in: Vec<Answer>) -> Settled {
+    let (ctx, server, project, _) = left_part_way(name, Some("in-force"), signs_in);
+
+    settle(&ctx, &server).await;
+
+    let upstream = service_config_dir(&project, MEDIA_ADAPTER).join(UPSTREAM_FILE);
+    Settled {
+        recorded: recorded_secret(&ctx, &server.setting),
+        left_pending: recorded_secret(&ctx, &pending(&server.setting)),
+        handed: std::fs::read(&upstream)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default(),
+    }
+}
+
+/// A contracted media server for which a run that stopped part-way left a replacement
+/// pending, beside `in_force` where one is, its adapter answering each sign-in in turn:
+/// the context, the server, the stack's directory, and what was asked.
+fn left_part_way(
+    name: &str,
+    in_force: Option<&str>,
+    signs_in: Vec<Answer>,
+) -> (Ctx, MediaServer, PathBuf, Arc<Fake>) {
     let env = crate::test_support::env_without_password(name);
     let project = env
         .parent()
@@ -33,7 +62,7 @@ async fn settled_over_its_contract(name: &str, signs_in: Vec<Answer>) -> Settled
         })
         .holding(env)
         .build()
-        .with_http(asking);
+        .with_http(asking.clone());
     let server = crate::test_support::stack()
         .manifest()
         .ok()
@@ -48,31 +77,116 @@ async fn settled_over_its_contract(name: &str, signs_in: Vec<Answer>) -> Settled
     let Some(server) = server else {
         unreachable!("the contracted media server fills the identity source");
     };
-    let setting = server.setting.clone();
-    let _ = record_secret(
-        &ctx,
-        &setting,
-        "in-force",
-        crate::app::credentials::OPERATION,
-    );
-    let _ = record_secret(
-        &ctx,
-        &pending(&setting),
-        "replacement",
-        crate::app::credentials::OPERATION,
+    if let Some(in_force) = in_force {
+        let _ = record_secret(&ctx, &server.setting, in_force, OPERATION);
+    }
+    let _ = record_secret(&ctx, &pending(&server.setting), "replacement", OPERATION);
+    (ctx, server, project, asking)
+}
+
+/// A replacement for a server nothing is recorded in force for, as a first run cut off
+/// before it was seen to finish leaves one, is asked about alone and moved into place.
+#[tokio::test]
+async fn a_first_run_cut_off_after_the_server_took_its_password_is_settled_with_it() {
+    let (ctx, server, _, asked) = left_part_way(
+        "pending-first-run",
+        None,
+        vec![Answer::reply(200, r#"{"id":"admin","token":"granted"}"#)],
     );
 
     settle(&ctx, &server).await;
 
-    let upstream = service_config_dir(&project, MEDIA_ADAPTER).join(UPSTREAM_FILE);
-    Settled {
-        recorded: recorded_secret(&ctx, &setting),
-        left_pending: recorded_secret(&ctx, &pending(&setting)),
-        handed: std::fs::read(&upstream)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default(),
+    assert_eq!(
+        recorded_secret(&ctx, &server.setting).as_deref(),
+        Some("replacement")
+    );
+    assert_eq!(recorded_secret(&ctx, &pending(&server.setting)), None);
+    assert_eq!(asked.requests().len(), 1, "{:?}", asked.requests());
+}
+
+/// A run cut off after the replacement was moved into place and before its pending copy
+/// went leaves one password under both names, and settles to it.
+#[tokio::test]
+async fn a_move_cut_off_before_the_pending_copy_went_is_settled_with_the_one_in_place() {
+    let (ctx, server, _, _) = left_part_way(
+        "pending-both-names",
+        Some("replacement"),
+        vec![Answer::reply(200, r#"{"id":"admin","token":"granted"}"#)],
+    );
+
+    settle(&ctx, &server).await;
+
+    assert_eq!(
+        recorded_secret(&ctx, &server.setting).as_deref(),
+        Some("replacement")
+    );
+    assert_eq!(recorded_secret(&ctx, &pending(&server.setting)), None);
+}
+
+/// **A server that takes neither is not asked again at every command.** One that counts
+/// wrong passwords would lock its administrator out over it. Both stay, and are asked
+/// about again once either is recorded anew.
+#[tokio::test]
+async fn a_server_that_takes_neither_is_asked_again_only_once_either_is_recorded_anew() {
+    for anew in [None, Some("in-force"), Some("replacement")] {
+        let (mut ctx, server, _, asked) = left_part_way(
+            &format!("pending-neither-{}", anew.unwrap_or("nothing")),
+            Some("in-force"),
+            vec![Answer::reply(200, "null")],
+        );
+        for _ in 0..3 {
+            settle(&ctx, &server).await;
+        }
+        assert_eq!(
+            asked.requests().len(),
+            2,
+            "{anew:?}: {:?}",
+            asked.requests()
+        );
+        assert!(super::is_refused(&ctx, &server.setting), "{anew:?}");
+        assert_eq!(
+            recorded_secret(&ctx, &server.setting).as_deref(),
+            Some("in-force")
+        );
+        assert_eq!(
+            recorded_secret(&ctx, &pending(&server.setting)).as_deref(),
+            Some("replacement")
+        );
+        let Some(anew) = anew else {
+            continue;
+        };
+        ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
+        let named = if anew == "in-force" {
+            server.setting.clone()
+        } else {
+            pending(&server.setting)
+        };
+        let _ = record_secret(&ctx, &named, anew, OPERATION);
+
+        settle(&ctx, &server).await;
+
+        assert_eq!(asked.requests().len(), 4, "{anew}: {:?}", asked.requests());
     }
+}
+
+/// A replacement that cannot be moved into place says it is kept and that the next
+/// command moves it.
+#[test]
+fn a_replacement_that_cannot_be_moved_into_place_is_said_to_be_kept() {
+    let ctx = crate::test_support::a_context().build();
+
+    let said = promoted(
+        &ctx,
+        config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY,
+        "one",
+        OPERATION,
+    );
+
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.contains("the next command signs in with it")),
+        "{said:?}"
+    );
 }
 
 /// A replacement the contracted server takes is moved into place and handed to its
@@ -125,12 +239,7 @@ async fn a_contracted_server_that_will_not_answer_leaves_both_for_later() {
 /// What [`settled`] leaves pending under `setting`, where `ctx`'s settings file holds a
 /// replacement for it.
 async fn left_pending(ctx: &crate::app::Ctx, setting: &str) -> Option<String> {
-    let _ = record_secret(
-        ctx,
-        &pending(setting),
-        "replacement",
-        crate::app::credentials::OPERATION,
-    );
+    let _ = record_secret(ctx, &pending(setting), "replacement", OPERATION);
     settled(ctx).await;
     recorded_secret(ctx, &pending(setting))
 }
@@ -191,22 +300,12 @@ fn a_replacement_is_pending_where_the_store_or_an_unfiled_line_holds_one() {
     let held = pending_in("pending-held").build();
     let setting = config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY;
     assert!(!is_any_pending(&held));
-    let _ = record_secret(
-        &held,
-        setting,
-        "in-force",
-        crate::app::credentials::OPERATION,
-    );
+    let _ = record_secret(&held, setting, "in-force", OPERATION);
     assert!(
         !is_any_pending(&held),
         "a credential in force is not pending"
     );
-    let _ = record_secret(
-        &held,
-        &pending(setting),
-        "replacement",
-        crate::app::credentials::OPERATION,
-    );
+    let _ = record_secret(&held, &pending(setting), "replacement", OPERATION);
     assert!(is_any_pending(&held));
 
     let unfiled = pending_in("pending-unfiled").build();
