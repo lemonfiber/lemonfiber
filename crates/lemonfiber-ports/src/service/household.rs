@@ -160,6 +160,8 @@ pub trait Household: Send + Sync {
     /// not it does now: a server that takes that right away to set the password gives it back,
     /// and one that never had it is given it. Without `owed`, an account that administers the
     /// server is refused and nothing of it is changed.
+    /// Where the reset does not finish, the account can be without that right until the same
+    /// reset is made again.
     ///
     /// # Errors
     ///
