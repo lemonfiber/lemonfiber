@@ -211,14 +211,7 @@ async fn substituting(
     );
     crate::app::recover::journalled(&paths.journal(), &changes)
         .map_err(|failure| Box::new(failure.problem()))?;
-    for (key, value) in writes {
-        kept(path, key, &value)?;
-    }
-    crate::app::plugins::writing::overwritten(
-        ctx,
-        &overwrites,
-        crate::app::plugins::writing::WIRING,
-    )?;
+    recorded(ctx, path, (writes, &overwrites))?;
     let mut register = installed.clone();
     crate::app::plugins::granting::ended(ctx, &mut register, &lapsing, stamp).await?;
     crate::app::project::secrets_written(ctx, &manifest, register.installed())
@@ -227,6 +220,25 @@ async fn substituting(
 
     let unran = carried_out(ctx, &stack, &substitution).await;
     Ok(reading(true, unran, taken(ctx, &manifest).await))
+}
+
+/// Each of `writes` kept in the settings file at `path`, then each of `overwrites` made.
+///
+/// # Errors
+///
+/// The [`Problem`] for a setting or a file that could not be written.
+fn recorded(
+    ctx: &Ctx,
+    path: &std::path::Path,
+    (writes, overwrites): (
+        Vec<(&'static str, String)>,
+        &[crate::app::plugins::writing::Overwrite],
+    ),
+) -> Result<(), Box<Problem>> {
+    for (key, value) in writes {
+        kept(path, key, &value)?;
+    }
+    crate::app::plugins::writing::overwritten(ctx, overwrites, crate::app::plugins::writing::WIRING)
 }
 
 /// What `chosen` would mean for who signs in and who can be invited, where it leaves the
