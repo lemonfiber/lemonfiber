@@ -435,6 +435,13 @@ impl Ctx {
         self
     }
 
+    /// The same context, asked by a surface by itself rather than by somebody now.
+    #[must_use]
+    pub const fn by_itself(mut self) -> Self {
+        self.asker = Asker::Itself;
+        self
+    }
+
     /// Say `what` through the narrator, where this run has not said it before.
     pub(crate) async fn said_once(&self, what: &str) {
         let is_new = self
