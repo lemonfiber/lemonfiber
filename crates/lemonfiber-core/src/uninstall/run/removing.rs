@@ -77,7 +77,7 @@ pub(super) async fn remove(
     waiting: Waiting,
 ) -> Result<(Removal, Vec<StillGoing>), Box<Problem>> {
     if waiting == Waiting::ForTheDownloads {
-        crate::app::engine::drained(ctx, &[], &[]).await;
+        crate::app::engine::drained(ctx, &[], &[], &crate::app::engine::GO_AHEAD).await?;
     }
 
     let claim = crate::app::engine::claimed(ctx, REMOVAL).await?;

@@ -102,7 +102,8 @@ pub(crate) fn agreed(asked: Asked, report: &Report, ask: &dyn Fn(&str) -> String
     if !is_yes(&ask(ASK_TO_UPDATE)) {
         return Agreed::No;
     }
-    let underway = if report.in_flight.is_empty() || asked.underway != Underway::Unsaid {
+    let settled = report.in_flight.is_empty() && report.in_flight_unread.is_empty();
+    let underway = if settled || asked.underway != Underway::Unsaid {
         asked.underway
     } else if is_yes(&ask(ASK_TO_INTERRUPT)) {
         Underway::Interrupted

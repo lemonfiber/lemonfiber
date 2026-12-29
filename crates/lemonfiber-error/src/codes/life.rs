@@ -284,4 +284,18 @@ codes! {
         remedy: "Try again once the run has ended. lemonfiber status says whether it has.",
         household: fault,
     }
+    /// Raised when an act told to wait for the downloads ended its wait on a client that did
+    /// not answer.
+    CLIENT_SILENT = "LIFE-23" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "An act was told to wait until nothing is downloading, and a download client \
+            that runs did not answer for five minutes in a row, so it cannot be told whether \
+            anything is downloading there. The act stopped nothing and changed nothing. The \
+            message names the client.",
+        remedy: "See why the client does not answer, then wait again; or go ahead without \
+            waiting, which interrupts whatever is downloading there.",
+        household: fault,
+    }
 }

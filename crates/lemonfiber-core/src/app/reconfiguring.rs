@@ -93,6 +93,12 @@ fn refusal(findings: &Findings, unread: Option<String>, settled: bool) -> Option
             s(active)
         ));
     }
+    if let Some(said) = super::engine::Unread::said(&findings.active_unread) {
+        return Some(format!(
+            "{said} Nothing was written. Re-run with --wait to wait for it, or with --confirm to \
+             go ahead."
+        ));
+    }
     findings.edited.as_ref().map(|_| {
         "this setting was changed outside lemonfiber since it last wrote there, so nothing was \
          written. Re-run with --confirm to write over that edit."

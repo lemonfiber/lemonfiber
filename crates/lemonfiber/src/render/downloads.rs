@@ -1,9 +1,9 @@
 //! What is still coming down, said in a way an operator can act on.
 
-use lemonfiber_core::app::{InFlightReport, Unfinished};
+use lemonfiber_core::app::{InFlightReport, Unread};
 use lemonfiber_core::dashboard::Protocol;
 use lemonfiber_error::plural::s;
-use lemonfiber_words::text::fitted;
+use lemonfiber_words::text::{fitted, plain};
 
 use super::Lines;
 
@@ -21,7 +21,7 @@ pub(crate) const fn protocol(protocol: Protocol) -> &'static str {
     }
 }
 
-/// What stopping would interrupt, named one by one.
+/// What stopping would interrupt, named one by one, and each client that did not say.
 ///
 /// Named rather than counted. "3 downloads still active" and a list naming them lead
 /// to different decisions, and the question an operator actually has is whether the
@@ -29,13 +29,16 @@ pub(crate) const fn protocol(protocol: Protocol) -> &'static str {
 ///
 /// The client is named beside each, because "still downloading" is only half of what
 /// they need: the other half is which of the two clients to go and look in.
-pub(crate) fn interrupting(active: &[Unfinished]) -> Lines {
+pub(crate) fn interrupting(read: &InFlightReport) -> Lines {
+    let active = &read.downloads;
     let mut lines = Lines::default();
-    lines.spaced(format!(
-        "{} download{} still active:",
-        active.len(),
-        s(active.len())
-    ));
+    if !active.is_empty() {
+        lines.spaced(format!(
+            "{} download{} still active:",
+            active.len(),
+            s(active.len())
+        ));
+    }
     for download in active {
         lines.put(format!(
             "  {:<8}  {:<width$}  {:>3}%",
@@ -45,17 +48,27 @@ pub(crate) fn interrupting(active: &[Unfinished]) -> Lines {
             width = NAMED
         ));
     }
+    lines.extend(silent(&read.unread));
+    lines
+}
+
+/// Each client that did not say what it is downloading, or nothing where every one did.
+pub(super) fn silent(unread: &[Unread]) -> Lines {
+    let mut lines = Lines::default();
+    if let Some(said) = Unread::said(unread) {
+        lines.spaced(plain(&said));
+    }
     lines
 }
 
 /// What is coming down, or that nothing is.
 pub(super) fn in_flight(report: &InFlightReport) -> Lines {
-    if report.downloads.is_empty() {
+    if report.quiet() {
         let mut lines = Lines::default();
         lines.put("Nothing is coming down.");
         return lines;
     }
-    interrupting(&report.downloads)
+    interrupting(report)
 }
 
 #[cfg(test)]

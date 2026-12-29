@@ -114,6 +114,42 @@ async fn a_teardown_asked_to_wait_holds_on_until_nothing_is_coming_down() {
     );
 }
 
+/// A client that never answers ends the wait, and the teardown behind it stops nothing.
+#[tokio::test(start_paused = true)]
+async fn a_teardown_whose_client_never_answers_is_refused_and_stops_nothing() {
+    let heard = Arc::new(Heard::default());
+    let mut context = ctx(Fake::silent(), "never-answers", &heard);
+    let runner = Arc::new(lemonfiber_fixtures::support::Recording::answering(Ok(
+        lemonfiber_core::ports::process::Output {
+            status: Some(0),
+            stdout: String::new(),
+            stderr: String::new(),
+        },
+    )));
+    context.seams.runner = Arc::clone(&runner) as Arc<dyn lemonfiber_core::ports::process::Runner>;
+
+    let refused = dispatch(
+        Command::Down(Teardown {
+            forms: named(&["dl"]),
+            wait: Waiting::ForTheDownloads,
+        }),
+        &context,
+    )
+    .await
+    .err();
+
+    assert_eq!(
+        refused.map(|why| why.code),
+        Some(lemonfiber_core::error::codes::life::CLIENT_SILENT)
+    );
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+    assert!(
+        heard.said().iter().any(|line| line.contains("qbittorrent")),
+        "{:?}",
+        heard.said()
+    );
+}
+
 #[tokio::test]
 async fn a_teardown_that_was_not_asked_to_wait_asks_the_clients_nothing() {
     // The ordinary teardown. Going to the network to discover there is nothing to

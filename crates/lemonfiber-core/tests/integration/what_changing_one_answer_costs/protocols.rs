@@ -109,6 +109,45 @@ async fn dropping_usenet_names_what_is_coming_down_over_usenet_and_not_the_torre
     assert_eq!(held(&env, USENET), None);
 }
 
+/// A client of the protocol being dropped that runs and does not answer refuses the change as
+/// a download would, named, and a client of the other protocol is not.
+#[tokio::test]
+async fn dropping_a_protocol_whose_client_does_not_answer_names_that_client_alone() {
+    let from = PathBuf::from("/srv/media");
+    let env = env_at("silent", &from);
+    let mut ctx = downloading(over(
+        env.to_path_buf(),
+        &from,
+        Protocols::both(),
+        lemonfiber_fixtures::http::Fake::silent(),
+        Vec::new(),
+    ));
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(
+            &["sonarr", torrent::PLUGIN, "sabnzbd"],
+            Lifecycle::Running,
+            Health::Healthy,
+        )
+        .alongside(usenet::running())
+        .alongside(torrent::running()),
+    );
+
+    let review = changing(&ctx, TORRENT, "off", UNSAID).await;
+
+    let named: Vec<String> = review
+        .as_ref()
+        .map(|review| {
+            let unread = review.findings.active_unread.iter();
+            unread.map(|client| client.service.clone()).collect()
+        })
+        .unwrap_or_default();
+    assert_eq!(named, vec![torrent::PLUGIN.to_owned()]);
+    assert_eq!(stance(review.as_ref()), Some(Stance::Blocked));
+    let refusal = refusal(review.as_ref()).unwrap_or_default();
+    assert!(refusal.contains(torrent::PLUGIN), "{refusal}");
+    assert_eq!(held(&env, TORRENT), None, "a refused change writes nothing");
+}
+
 #[tokio::test]
 async fn the_offer_to_wait_taken_up_lets_the_downloads_finish_and_then_makes_the_change() {
     // The clients hold nothing, so the wait is over as soon as it begins — which is
