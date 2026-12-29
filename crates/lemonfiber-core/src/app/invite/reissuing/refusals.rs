@@ -83,8 +83,11 @@ pub(super) fn held_outside(name: &str, host: &str) -> Problem {
     Problem::new(
         codes::reissue::HELD_OUTSIDE,
         format!("{name}'s password is at {host}, so it cannot be reset here"),
-        "Nothing was reset. The account is their own there, and only they can change its password",
-        Remedy::new(format!("Have them change it at {host}")),
+        "Nothing was reset. The account and its password are held there, so that is where they \
+         are changed",
+        Remedy::new(format!(
+            "Have it changed at {host}, by {name} or by whoever manages that account there"
+        )),
     )
     .or_try(
         Remedy::new("Or see what taking them out of the household comes to")
@@ -97,8 +100,8 @@ pub(super) fn held_outside(name: &str, host: &str) -> Problem {
 pub(super) fn share_stays(name: &str, host: &str, requests: Option<String>) -> Problem {
     let meaning = [
         Some(format!(
-            "{name}'s account is held at {host}, and nothing here signs the device out of it. \
-             While the media server is shared with that account, whoever has the device can go \
+            "{name}'s account is held at {host}, and nothing here signs the device out of it \
+             or of lemonfiber. While the media server is shared with that account, whoever has the device can go \
              on watching."
         )),
         requests,
@@ -108,12 +111,12 @@ pub(super) fn share_stays(name: &str, host: &str, requests: Option<String>) -> P
         format!("a lost device of {name}'s may still be watched on"),
         spoken(meaning),
         Remedy::new(format!(
-            "Have {name} sign the device out at {host}, or change their password there and sign \
-             every device out"
+            "Have the device signed out at {host}, by {name} or by whoever manages that account \
+             there"
         )),
     )
     .or_try(
-        Remedy::new("Or take them out of the household, and invite them again after")
+        Remedy::new("Or see what taking them out of the household comes to")
             .with_detail(remove(name)),
     )
 }

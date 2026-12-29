@@ -243,6 +243,7 @@ async fn a_lost_device_ends_what_can_be_ended_and_the_share_is_said_to_stay() {
     let (code, meaning, named) = refused(home.reset(true, true).await.map(Outcome::Invitation));
     assert_eq!(code, "REISSUE-10");
     assert!(meaning.contains("can go on watching"), "{meaning}");
+    assert!(meaning.contains("or of lemonfiber"), "{meaning}");
     assert!(meaning.contains("Everybody is signed out of"), "{meaning}");
     assert!(named.contains(HOST) && named.contains("lemonfiber remove ana"));
     assert!(home.ended() && home.asked("suspend").is_empty());
@@ -281,7 +282,7 @@ async fn the_household_says_who_accepted() {
 
     for (member, way, words) in [
         (&ana, WayIn::Invited, "is good still"),
-        (&bo, WayIn::Password, "with their own account at"),
+        (&bo, WayIn::Password, "with the account they have at"),
         (&cy, WayIn::Invited, "did not invite them"),
     ] {
         assert_eq!(member.entry.way_in, Some(way), "{member:?}");
