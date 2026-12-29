@@ -1,5 +1,8 @@
-use super::{handed, said};
+use super::{awaited, handed, said, told};
+use lemonfiber_core::app::standing::{Unready, Unserved};
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::door::{Address, Chosen, Facing};
+use lemonfiber_core::error::{Problem, Remedy};
 use lemonfiber_core::model::{FrontDoorReport, Standing};
 
 use crate::setup::tests::{ctx, engine_quiet, working_ctx};
@@ -68,6 +71,37 @@ fn a_stack_with_no_door_at_all_is_told_that_rather_than_shown_a_blank() {
     assert_eq!(
         said(&nothing).last().map(String::as_str),
         Some("There is no front door.")
+    );
+}
+
+#[test]
+fn what_the_household_cannot_do_yet_is_said_once_with_how_it_is_added_later() {
+    let one = |action| Unready {
+        action,
+        said: "It lacks something.".to_owned(),
+    };
+    let playing = awaited(&one(Unserved::Play));
+    assert!(playing.contains("isn't set up yet"), "{playing}");
+    assert!(playing.contains("It lacks something."), "{playing}");
+    assert!(playing.contains("lemonfiber doctor"), "{playing}");
+    assert_eq!(awaited(&one(Unserved::Invite)), "It lacks something.");
+}
+
+#[test]
+fn the_address_is_told_where_what_is_not_set_up_could_not_be_read() {
+    let door = answered(Some(Address {
+        url: "http://kitchen-nas.local:5055".to_owned(),
+        caution: None,
+    }));
+    let unread = Err(Box::new(Problem::new(
+        lemonfiber_core::error::codes::docker::ENGINE_UNREACHABLE,
+        "Docker did not answer",
+        "Nothing could be read from it.",
+        Remedy::new("Start Docker"),
+    )));
+    assert_eq!(
+        told(&Ok(Outcome::FrontDoor(door.clone())), &unread),
+        said(&door)
     );
 }
 

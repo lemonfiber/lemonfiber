@@ -8,7 +8,7 @@
       "const": "available"
     },
     {
-      "description": "The stack has it, and a setting this machine has switched off has to be turned\nback on first.",
+      "description": "The stack has it, and this machine is not set up for it: a setting is switched off,\nor something it needs is missing.",
       "type": "string",
       "const": "unconfigured"
     },

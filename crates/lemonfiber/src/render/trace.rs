@@ -85,6 +85,12 @@ pub(super) fn household(report: &HouseholdReport) -> Lines {
     if let Some(filtering) = &report.filtering {
         lines.put(format!("  {filtering}"));
     }
+    if let Some(itself) = &report.signs_in_itself {
+        lines.put(format!("  {}", itself.said));
+        if let Some(address) = &itself.address {
+            lines.put(format!("  {address}"));
+        }
+    }
     // What could not be read, said rather than left to look like an empty household,
     // and then what else is worth the operator's attention.
     for finding in &report.findings {
