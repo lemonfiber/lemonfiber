@@ -31,6 +31,19 @@ const LISTING: &str = concat!(
     r#""State":"exited","Status":"Exited (137) 2 hours ago"}]"#
 );
 
+/// An engine reached as this platform reaches its own, where none listens.
+fn nobody() -> lemonfiber_adapters::Daemon {
+    let endpoint = if cfg!(windows) {
+        "npipe:////./pipe/lemonfiber-no-such-engine"
+    } else {
+        "unix:///tmp/lemonfiber-no-such-engine.sock"
+    };
+    lemonfiber_adapters::Daemon::reaching(lemonfiber_ports::docker::Target::at(
+        endpoint,
+        lemonfiber_ports::docker::Origin::Variable,
+    ))
+}
+
 mod holding;
 mod listing;
 mod reaching;
