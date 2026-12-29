@@ -14,6 +14,8 @@ fn a_service(
     kind: lemonfiber_manifest::ApiKind,
 ) -> crate::wiring::Filler {
     crate::wiring::Filler {
+        operated: None,
+        own: None,
         minted: None,
         account: Vec::new(),
         granted: Vec::new(),
