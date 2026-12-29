@@ -248,6 +248,8 @@ mod forwarding;
 mod losing;
 mod moving;
 mod silent;
+#[cfg(unix)]
+mod starting;
 
 /// An engine that answers, over a machine that runs nothing.
 fn nothing_running() -> Reporting {

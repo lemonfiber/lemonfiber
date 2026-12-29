@@ -38,7 +38,7 @@ mod ui;
 mod updating;
 
 use crate::say::{complain, say};
-use context::{context, here};
+use context::here;
 use engine::{halting, pull, starting, stream, switching};
 use exit::{complain, no_config_home, settled, USAGE};
 use keyboard::{Console, Keyboard};
@@ -223,11 +223,11 @@ fn main() -> ExitCode {
 async fn run() -> ExitCode {
     let mut cli = context::asked();
 
-    let Some(request) = cli.command else {
-        return greeted(context(cli.stack_dir.take(), cli.dry_run, cli.force).await).await;
-    };
+    let mut ctx = taken!(context::begun(&mut cli).await);
 
-    let mut ctx = context(cli.stack_dir.take(), cli.dry_run, cli.force).await;
+    let Some(request) = cli.command else {
+        return greeted(ctx).await;
+    };
 
     let command = match request {
         // Streaming is not a value that arrives once, so it does not become a

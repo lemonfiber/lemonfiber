@@ -20,7 +20,9 @@ use crate::model::{SupervisionReport, Vigil};
 use crate::ports::filesystem::{Presence, Volume};
 use crate::stack::compose::Action;
 
+use super::ctx::Wakes;
 use super::engine::invocation;
+use super::watcher::covering::GUARD;
 use super::Ctx;
 use crate::error::codes::watch::{ALREADY_GONE, NOTHING_TO_WATCH};
 
@@ -28,7 +30,7 @@ mod asking;
 mod held;
 mod recording;
 
-use asking::Asking;
+use asking::{Asking, PATIENCE};
 use held::{used, Held};
 
 /// How often a watch re-checks that the data root is still there.
@@ -288,7 +290,7 @@ pub async fn supervise(
     let Some(root) = ctx.settings.data_root.as_deref() else {
         return Err(Box::new(nothing_to_watch()));
     };
-    let baseline = match volume.presence(root).await {
+    let baseline = match first_look(ctx, volume, root).await {
         Presence::On(volume) => volume,
         // Missing, or unreadable at the outset: either way there is no baseline
         // to watch against, so the watch does not begin. Once it is running, an
@@ -331,6 +333,19 @@ pub async fn supervise(
         outside: halt.outside,
         would: None,
     })
+}
+
+/// What the first look at the data location finds. One that does not answer in time is kept as
+/// a wake that came to nothing, since nothing is guarded until it does.
+async fn first_look(ctx: &Ctx, volume: &dyn Volume, root: &Path) -> Presence {
+    let mut looking = volume.presence(root);
+    if let Ok(found) = tokio::time::timeout(PATIENCE, &mut looking).await {
+        return found;
+    }
+    if !ctx.dry_run {
+        Wakes::of(ctx, GUARD).await.came_to(ctx, Some(SILENT)).await;
+    }
+    looking.await
 }
 
 /// The watch this run would have kept, reported in place of keeping it.

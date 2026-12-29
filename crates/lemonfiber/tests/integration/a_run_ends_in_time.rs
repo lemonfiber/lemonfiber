@@ -3,7 +3,7 @@
 //! Asked of the program as it ships: what keeps a process from ending is a thread of its own,
 //! which nothing inside it can say anything about.
 
-use std::io::Read as _;
+use std::io::{BufRead as _, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -39,24 +39,27 @@ fn beneath(root: &Path, name: &str) -> Option<PathBuf> {
         })
 }
 
-/// A guard over a data location of its own on the machine at `root`, whose engine is nowhere.
-fn guard(root: &Path) -> Option<Child> {
+/// The settings of the machine at `root`, naming a data location of its own.
+fn settled(root: &Path) -> Option<PathBuf> {
     let media = root.join("media");
     let settings = root.join("config/lemonfiber");
     for made in [&media, &settings, &root.join("data")] {
         std::fs::create_dir_all(made).ok()?;
     }
-    std::fs::write(
-        settings.join(".env"),
-        format!("DATA_ROOT={}\n", media.display()),
-    )
-    .ok()?;
+    let settings = settings.join(".env");
+    std::fs::write(&settings, format!("DATA_ROOT={}\n", media.display())).ok()?;
+    Some(settings)
+}
+
+/// `asked` of the machine at `root`, whose engine is nowhere.
+fn running(root: &Path, asked: &[&str]) -> Option<Child> {
     Command::new(BINARY)
         .arg("--config-dir")
         .arg(root.join("config"))
         .arg("--data-dir")
         .arg(root.join("data"))
-        .args(["--json", "watch", "library"])
+        .arg("--json")
+        .args(asked)
         .env_clear()
         .env("PATH", "")
         .env("HOME", root)
@@ -67,9 +70,26 @@ fn guard(root: &Path) -> Option<Child> {
         .current_dir(root)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .ok()
+}
+
+/// Put in place of `settings` what answers nothing, reached at the path given back too.
+fn silenced(root: &Path, settings: &Path) -> PathBuf {
+    let pipe = root.join("silent");
+    let made = Command::new("mkfifo").arg(&pipe).status();
+    assert!(made.is_ok_and(|made| made.success()));
+    assert!(std::fs::hard_link(&pipe, root.join("beside")).is_ok());
+    assert!(std::fs::rename(root.join("beside"), settings).is_ok());
+    pipe
+}
+
+/// What `from` holds up to its first line's end.
+fn first_line(from: impl std::io::Read) -> String {
+    let mut line = String::new();
+    let _ = std::io::BufReader::new(from).read_line(&mut line);
+    line
 }
 
 /// How a guard ended: its code, and each document it said, its answer the last of them.
@@ -79,14 +99,11 @@ type Ended = (Option<i32>, Vec<serde_json::Value>);
 /// answers again, where they are `silent`.
 fn lost(name: &str, silent: bool) -> Option<Ended> {
     let root = Scratch::new(name);
-    let mut guard = guard(&root)?;
+    let settings = settled(&root)?;
+    let mut guard = running(&root, &["watch", "library"])?;
     let begun = within(|| beneath(&root.join("config"), "guard.json").is_some());
     if silent {
-        let pipe = root.join("silent");
-        let made = Command::new("mkfifo").arg(&pipe).status();
-        assert!(made.is_ok_and(|made| made.success()));
-        let settings = beneath(&root.join("config"), ".env")?;
-        assert!(std::fs::rename(&pipe, settings).is_ok());
+        let _ = silenced(&root, &settings);
     }
     assert!(std::fs::remove_dir_all(root.join("media")).is_ok());
 
@@ -110,8 +127,8 @@ fn text<'a>(document: Option<&'a serde_json::Value>, pointer: &str) -> &'a str {
         .unwrap_or_default()
 }
 
-/// A guard that lost its drive ends, so the machine starts it again, also where a read it began
-/// is never answered: with the same code and the same whole answer as one nothing holds up,
+/// A guard that lost its drive ends, so the machine lists it as stopped, also where a read it
+/// began is never answered: with the same code and the same whole answer as one nothing holds up,
 /// having said that its settings could not be read.
 #[test]
 fn a_guard_whose_read_is_never_answered_ends_as_any_other_does() {
@@ -129,4 +146,59 @@ fn a_guard_whose_read_is_never_answered_ends_as_any_other_does() {
         text(said.first(), "/data").contains("could not be read"),
         "{said:?}"
     );
+}
+
+/// Settings that never answer end a command in time, saying so, and with it what a guard that
+/// starts now does not do yet.
+#[test]
+fn settings_silent_from_the_start_end_a_command_that_says_so() {
+    let root = Scratch::new("ends-silent-doctor");
+    let Some(settings) = settled(&root) else {
+        unreachable!("a machine is set up");
+    };
+    let _ = silenced(&root, &settings);
+    let Some(mut doctor) = running(&root, &["doctor"]) else {
+        unreachable!("a doctor runs");
+    };
+
+    let ended = within(|| matches!(doctor.try_wait(), Ok(Some(_))));
+    let _ = doctor.kill();
+    let code = doctor.wait().ok().and_then(|ended| ended.code());
+    let mut said = String::new();
+    let heard = doctor.stderr.take();
+    assert!(heard.is_some_and(|mut heard| heard.read_to_string(&mut said).is_ok()));
+    assert!(ended, "the doctor waits for ever: {said}");
+    assert!(code.is_some_and(|code| code != 0), "{code:?}");
+    assert!(said.contains("nothing answered in time"), "{said}");
+    assert!(said.contains("guards nothing yet"), "{said}");
+}
+
+/// A guard that starts over settings that do not answer says so, and begins once they do.
+#[test]
+fn a_guard_over_settings_silent_from_the_start_says_so_and_begins_later() {
+    let root = Scratch::new("ends-silent-guard");
+    let Some(settings) = settled(&root) else {
+        unreachable!("a machine is set up");
+    };
+    let answer = std::fs::read(&settings).unwrap_or_default();
+    let pipe = silenced(&root, &settings);
+    let Some(mut guard) = running(&root, &["watch", "library"]) else {
+        unreachable!("a guard runs");
+    };
+
+    let said = guard.stdout.take().map(first_line).unwrap_or_default();
+    let early = beneath(&root.join("config"), "guard.json");
+    let answering = settings.with_extension("answering");
+    assert!(std::fs::write(&answering, &answer).is_ok());
+    assert!(std::fs::rename(&answering, &settings).is_ok());
+    let asked = std::fs::OpenOptions::new().write(true).open(&pipe);
+    assert!(asked.is_ok_and(|mut asked| asked.write_all(&answer).is_ok()));
+    let begun = within(|| beneath(&root.join("config"), "guard.json").is_some());
+    let going_on = matches!(guard.try_wait(), Ok(None));
+    let _ = guard.kill();
+    let _ = guard.wait();
+
+    assert!(said.contains("guards nothing yet"), "{said}");
+    assert_eq!(early, None, "it has not begun while they are silent");
+    assert!(begun && going_on, "it begins once they answer");
 }

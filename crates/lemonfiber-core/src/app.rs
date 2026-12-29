@@ -125,7 +125,7 @@ pub use command::{
     Wishing, HOSTABLE,
 };
 pub(crate) mod outcome;
-pub use ctx::{Ctx, PATIENCE};
+pub use ctx::{answering, Ctx, PATIENCE};
 pub use member_faults::MemberCall;
 pub use outcome::Outcome;
 pub use rehearsal::{carried, permitted, Asked, Rehearsal};
@@ -350,7 +350,7 @@ async fn mended(
 /// and the one that says so where a rehearsal was asked for and this command cannot give one.
 pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     rehearsal::permitted(&command, ctx)?;
-    let ctx = &ctx.as_it_stands(!rehearsal::unsettled(&command)).await?;
+    let ctx = &ctx.standing_for(&command).await?;
     let reported = command.asked().rehearsal == rehearsal::Rehearsal::Reports;
     if !rehearsal::unsettled(&command) {
         stack_first(&command, ctx).await;

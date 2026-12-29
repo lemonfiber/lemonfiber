@@ -11,6 +11,11 @@
 //! and whether a given answer is a process that never exits or a process that starts
 //! afresh is not the question they are asking.
 
+use super::household::Arranged;
+use super::Command;
+use crate::app::{MetricsAction, PlaybackStatsAction};
+use crate::automations::Automating;
+
 /// A command this machine can be asked to keep running.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hostable {
@@ -110,6 +115,21 @@ impl Hostable {
             Self::Playback => vec!["playback-stats".to_owned(), "record".to_owned()],
             Self::Metrics => vec!["metrics".to_owned(), "scrape".to_owned()],
         }
+    }
+}
+
+impl Command {
+    /// Whether it goes on for as long as it is left, so that what holds its start up is waited
+    /// for rather than its end.
+    pub(crate) const fn goes_on(&self) -> bool {
+        matches!(
+            self,
+            Self::Watch { .. }
+                | Self::Upkeep
+                | Self::Expiring(Arranged::AsAgreed)
+                | Self::Automations(Automating::Metrics(MetricsAction::Scrape))
+                | Self::Automations(Automating::PlaybackStats(PlaybackStatsAction::Record))
+        )
     }
 }
 

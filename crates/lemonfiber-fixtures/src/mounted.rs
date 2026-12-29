@@ -17,6 +17,8 @@ pub struct Drive {
     looked: AtomicUsize,
     /// What goes with it once it is found gone.
     taking: Option<PathBuf>,
+    /// How long the first look takes.
+    at_first: Duration,
     /// How long every look after the first takes.
     slowly: Duration,
     /// The drive answering for a path of its own.
@@ -51,6 +53,13 @@ impl Drive {
         self
     }
 
+    /// Answering its first look only after `wait`, and each one after it at once.
+    #[must_use]
+    pub fn starting(mut self, wait: Duration) -> Self {
+        self.at_first = wait;
+        self
+    }
+
     /// With `other` answering every look at `path`.
     #[must_use]
     pub fn beside(mut self, path: &Path, other: Self) -> Self {
@@ -70,6 +79,7 @@ impl Drive {
             after,
             looked: AtomicUsize::new(0),
             taking: None,
+            at_first: Duration::ZERO,
             slowly: Duration::ZERO,
             beside: None,
         }
@@ -94,8 +104,13 @@ impl Volume for Drive {
 /// How `drive` answers its next look.
 async fn looked_at(drive: &Drive) -> Presence {
     let at = drive.looked.fetch_add(1, Ordering::SeqCst);
-    if at > 0 && !drive.slowly.is_zero() {
-        tokio::time::sleep(drive.slowly).await;
+    let wait = if at == 0 {
+        drive.at_first
+    } else {
+        drive.slowly
+    };
+    if !wait.is_zero() {
+        tokio::time::sleep(wait).await;
     }
     let read = drive
         .readings

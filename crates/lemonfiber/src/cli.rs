@@ -11,6 +11,7 @@ mod companion;
 mod credentials;
 mod device_keys;
 mod downloads;
+mod going_on;
 mod keys;
 mod live;
 mod logs;

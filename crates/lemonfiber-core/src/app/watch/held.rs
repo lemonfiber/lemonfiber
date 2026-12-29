@@ -8,13 +8,12 @@ use std::time::Duration;
 use futures_util::future::join_all;
 use tokio::runtime::Handle;
 
-use crate::config::store::Failure;
-use crate::error::{Diagnose as _, Problem};
+use crate::error::Problem;
 use crate::model::{Unguarded, Unstopped};
 use crate::ports::docker::{Container, Lifecycle};
 use crate::stack::compose::Action;
 
-use super::super::ctx::Wakes;
+use super::super::ctx::{unanswered, Wakes};
 use super::super::engine::{invocation, lifecycle};
 use super::super::watcher::covering::GUARD;
 use super::super::Ctx;
@@ -84,7 +83,8 @@ impl<'a> Held<'a> {
             }
         });
         let read = answer.await.flatten();
-        let read = read.unwrap_or_else(|| Err(Box::new(unanswered(run).problem())));
+        let env = run.settings.env_file.as_deref();
+        let read = read.unwrap_or_else(|| Err(unanswered(env)));
         match self.wakes.taken(read).await {
             Some(now) => {
                 self.last = now;
@@ -252,11 +252,4 @@ fn lies_on(container: &Container, root: &Path) -> bool {
         source.starts_with(root)
             || here.is_ok_and(|rest| Path::new("/").join(rest).starts_with(root))
     })
-}
-
-fn unanswered(run: &Ctx) -> Failure {
-    Failure::Unreadable {
-        path: run.settings.env_file.clone().unwrap_or_default(),
-        reason: "nothing answered in time".to_owned(),
-    }
 }

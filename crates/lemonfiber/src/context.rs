@@ -11,26 +11,49 @@
 //! all. The platform is asked only for whichever half was not named.
 
 use std::path::PathBuf;
+use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::Parser as _;
 use lemonfiber_adapters::{Launchd, Systemd, TaskScheduler, Unhosted};
 use lemonfiber_core::acknowledged::Acknowledged;
-use lemonfiber_core::app::Ctx;
+use lemonfiber_core::app::{answering, Ctx};
 use lemonfiber_core::archive::Archiving;
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::{Settings, Surroundings};
 use lemonfiber_core::contained::MOUNT_TABLE;
 use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::ports::hosting::Manager;
-use lemonfiber_core::ports::{Host, Runner};
+use lemonfiber_core::ports::{Host, Narrator, Runner};
 use lemonfiber_core::stack::Source;
+use tokio::runtime::Handle;
 
 use lemonfiber::carried::STACK;
-use lemonfiber::cli::Cli;
+use lemonfiber::cli::{Cli, Request};
+
+use crate::engine::Narrating;
+use crate::exit::complain;
+
+/// The context what was typed is carried out in, once the settings answer. A command that goes
+/// on for as long as it is left waits for them; any other ends saying that they do not.
+///
+/// # Errors
+///
+/// The code the run ends with, where they do not answer and it is not to wait.
+pub(crate) async fn begun(cli: &mut Cli) -> Result<Ctx, ExitCode> {
+    let (stack_dir, dry_run, force) = (cli.stack_dir.take(), cli.dry_run, cli.force);
+    let waits = !dry_run && cli.command.as_ref().is_some_and(Request::goes_on);
+    let at = Handle::current();
+    let reading = move || at.block_on(context(stack_dir, dry_run, force));
+    let env = here().map(|paths| paths.env_file());
+    let waiting = waits.then_some(&Narrating as &dyn Narrator);
+    answering(env.as_deref(), waiting, reading)
+        .await
+        .map_err(|problem| complain(&problem))
+}
 
 /// Everything a command needs that the command itself does not carry.
-pub(crate) async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bool) -> Ctx {
+async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bool) -> Ctx {
     // The path outlives the process, and `Source` is Copy so it can be handed
     // around freely; leaking one allocation at startup buys both.
     let stack = match stack_dir {

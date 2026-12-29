@@ -1,4 +1,6 @@
 use super::{Hostable, HOSTABLE};
+use crate::app::{Arranged, Command, MetricsAction, PlaybackStatsAction};
+use crate::automations::Automating;
 
 #[test]
 fn every_one_of_them_is_named_and_answers_to_its_name() {
@@ -50,4 +52,29 @@ fn no_two_of_them_answer_to_the_same_word() {
     let held = names.len();
     names.dedup();
     assert_eq!(names.len(), held);
+}
+
+/// Each command that goes on is waited for as it starts, and nothing else is.
+#[test]
+fn what_goes_on_is_told_from_what_ends() {
+    let scraping = Automating::Metrics(MetricsAction::Scrape);
+    let recording = Automating::PlaybackStats(PlaybackStatsAction::Record);
+    for goes_on in [
+        Command::Watch { forms: Vec::new() },
+        Command::Upkeep,
+        Command::Expiring(Arranged::AsAgreed),
+        Command::Automations(scraping),
+        Command::Automations(recording),
+    ] {
+        assert!(goes_on.goes_on(), "{goes_on:?}");
+    }
+    let shown = Automating::Metrics(MetricsAction::Show);
+    for ends in [
+        Command::AtBoot,
+        Command::Version,
+        Command::Expiring(Arranged::Never),
+        Command::Automations(shown),
+    ] {
+        assert!(!ends.goes_on(), "{ends:?}");
+    }
 }

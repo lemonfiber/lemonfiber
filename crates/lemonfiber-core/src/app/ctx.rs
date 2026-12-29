@@ -32,7 +32,8 @@ use crate::walkthrough::{Narrator as Stepwise, Unheard};
 
 mod acting;
 mod afresh;
-pub(crate) use afresh::Wakes;
+pub use afresh::answering;
+pub(crate) use afresh::{unanswered, Wakes};
 mod machine;
 mod moment;
 pub(crate) use moment::instant;

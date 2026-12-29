@@ -53,6 +53,30 @@ async fn a_drive_that_stops_answering_is_warned_about_with_which_it_is() {
     guarding(&ctx, &drive, Duration::from_secs(720)).await;
 
     assert_eq!(woke(&ctx, "guard"), (false, Some(SILENT.to_owned())));
+    warned_of_the_drive(&ctx).await;
+}
+
+/// A guard that starts over a drive that does not answer guards nothing yet: the doctor warns of
+/// that, with which drive it is, and it begins once the drive answers.
+#[tokio::test(start_paused = true)]
+async fn a_guard_over_a_drive_silent_from_the_start_is_warned_about_and_begins_later() {
+    let ctx = guarded("guard-silent-start", "/media/films");
+    let readings = || vec![Presence::On(9), Presence::On(9)];
+    let never = Drive::playing(readings()).starting(Duration::from_secs(86_400));
+
+    guarding(&ctx, &never, Duration::from_secs(720)).await;
+
+    assert_eq!(woke(&ctx, "guard"), (false, Some(SILENT.to_owned())));
+    warned_of_the_drive(&ctx).await;
+
+    let late = Drive::playing(readings()).starting(Duration::from_secs(60));
+    let forms = ["library".to_owned()];
+    let report = supervise(&ctx, &late, &forms, Duration::from_secs(5)).await;
+    assert!(report.is_ok_and(|report| report.reason.contains("no longer present")));
+}
+
+/// Hold the doctor to warning that the guard does not do its work, naming the drive.
+async fn warned_of_the_drive(ctx: &Ctx) {
     let found = WakingCheck::new(ctx.clone()).run().await;
     let warned: Vec<_> = found
         .iter()

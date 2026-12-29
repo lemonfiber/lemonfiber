@@ -8,17 +8,70 @@
 //! are gone: the command is refused, and the wake does nothing.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use tokio::runtime::Handle;
 
 use crate::app::hosting::waking::{reason, Waking};
+use crate::app::rehearsal::unsettled;
 use crate::app::watcher::covering::Job;
+use crate::app::Command;
 use crate::config::paths::{SECRETS, SETTINGS};
 use crate::config::store::Failure;
 use crate::config::{Settings, Surroundings};
 use crate::error::{Diagnose as _, Problem};
+use crate::ports::Narrator;
 
 use super::{live, Ctx};
+
+/// How long settings are waited for before a run says that they do not answer.
+const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
+
+/// What settings that do not answer mean for what this machine keeps running.
+const MEANWHILE: &str = "nothing answered in time. Whatever lemonfiber starts on this machine \
+     until they answer has not begun its work: a guard on your data location that starts now \
+     guards nothing yet";
+
+/// What `reading` the settings kept at `env` comes to, apart from the run that asks, which a
+/// drive that never answers then holds up no longer than a few seconds. A run that goes on for
+/// as long as it is left says so to `waiting`, and begins once they answer.
+///
+/// # Errors
+///
+/// Returns a [`Problem`] where they do not answer in time and nothing waits on.
+pub async fn answering<T: Send + 'static>(
+    env: Option<&Path>,
+    waiting: Option<&dyn Narrator>,
+    reading: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, Box<Problem>> {
+    let mut reading = tokio::task::spawn_blocking(reading);
+    let in_time = tokio::time::timeout(ANSWERED_WITHIN, &mut reading).await;
+    let read = match (in_time, waiting) {
+        (Ok(read), _) => read.ok(),
+        (Err(_), None) => None,
+        (Err(_), Some(waiting)) => {
+            waiting.say(&said_of(&unanswered(env))).await;
+            reading.await.ok()
+        }
+    };
+    read.ok_or_else(|| unanswered(env))
+}
+
+/// The problem of settings kept at `env` that do not answer.
+pub(crate) fn unanswered(env: Option<&Path>) -> Box<Problem> {
+    let failure = Failure::Unreadable {
+        path: env.map(Path::to_path_buf).unwrap_or_default(),
+        reason: MEANWHILE.to_owned(),
+    };
+    Box::new(failure.problem())
+}
+
+/// What a run that waits says of `problem`.
+fn said_of(problem: &Problem) -> String {
+    format!("{}: {MEANWHILE}. This begins once they do", problem.summary)
+}
 
 /// Where a run reads its settings again from, with each file of them it has found there.
 pub struct Around {
@@ -118,6 +171,21 @@ impl Ctx {
             );
         }
         Ok(Arc::new(now))
+    }
+
+    /// This context with its settings as they stand now, for `command` to be carried out
+    /// against, waited for as long as `command` may wait.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::as_it_stands`] returns, and a [`Problem`] where they do not answer.
+    pub(crate) async fn standing_for(&self, command: &Command) -> Result<Arc<Self>, Box<Problem>> {
+        let filing = !unsettled(command);
+        let (ctx, at) = (self.clone(), Handle::current());
+        let waits = command.goes_on() && !self.dry_run;
+        let waiting = waits.then_some(self.narrator.as_ref());
+        let reading = move || at.block_on(ctx.as_it_stands(filing));
+        answering(self.settings.env_file.as_deref(), waiting, reading).await?
     }
 
     /// Take the settings this run removed for settings nobody made.
