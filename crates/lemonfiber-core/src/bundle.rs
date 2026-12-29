@@ -7,7 +7,7 @@
 //! are exactly the ones that matter, because a key inside a query string in a log line
 //! does not look like a key.
 //!
-//! So nothing is taken out here. Things are *let through*. Every field not named safe is
+//! So no setting is taken out here. Settings are *let through*. Every field not named safe is
 //! replaced, which is the whole difference between a bundle that leaks whatever nobody
 //! anticipated and one that leaks nothing: a list of what is secret is only as good as the
 //! last time somebody thought about it, and new fields arrive with every service release.
@@ -31,6 +31,7 @@ use serde::Serialize;
 ///
 /// Sixteen is far past guessing, and the salt is the whole of what makes a stand-in
 mod allowed;
+mod filenames;
 mod plugins;
 mod prose;
 pub mod run;
@@ -85,7 +86,7 @@ impl From<Filenames> for bool {
 ///
 /// Carried in the bundle rather than known only to the command that wrote it, because the
 /// person who reads one is usually not the person who chose any of this.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Terms {
     /// How much of the logs was taken, said as it would be said aloud.
     pub window: String,
@@ -93,6 +94,20 @@ pub struct Terms {
     pub filenames: Filenames,
     /// The settings the operator asked to have shown as they are.
     pub revealed: Vec<String>,
+    /// What can still be in the bundle, as every surface says it before one is made and once
+    /// it is.
+    pub unreplaced: String,
+}
+
+impl Default for Terms {
+    fn default() -> Self {
+        Self {
+            window: String::new(),
+            filenames: Filenames::default(),
+            revealed: Vec::new(),
+            unreplaced: UNREPLACED.to_owned(),
+        }
+    }
 }
 
 impl Terms {
@@ -176,7 +191,10 @@ pub struct Contents {
 
 /// What every bundle says about its own redaction, so a reader knows what the marks in it
 /// mean without having to be told separately.
-const NOTE: &str = "Every value not named safe has been replaced. A replacement reads the same wherever the same value appeared in this bundle, and means nothing in any other.";
+const NOTE: &str = "Every setting not named safe has been replaced, and in every other file whatever reads as a password or a key. A replacement reads the same wherever the same value appeared in this bundle, and means nothing in any other.";
+
+/// What a bundle can still say about the people of a house.
+pub const UNREPLACED: &str = "In service logs, and in what the checks quote, only what looks like a password or a key is replaced. A password that nothing marks as one stays, and so do titles, names of people and devices, and addresses. Read all of it before you share it.";
 
 /// The name the bundle's own first page carries.
 pub const MANIFEST: &str = "README.txt";
@@ -193,13 +211,14 @@ impl Contents {
         });
         let gaps = self.gaps();
         let terms = self.terms.stated();
+        let unreplaced = &self.terms.unreplaced;
         let Taken {
             lemonfiber,
             stack,
             at,
         } = &self.taken;
         format!(
-            "lemonfiber support bundle\n\nlemonfiber {lemonfiber}\nstack {stack}\ntaken {at}\n\nHolds:\n{holds}{gaps}{terms}\n{NOTE}\n"
+            "lemonfiber support bundle\n\nlemonfiber {lemonfiber}\nstack {stack}\ntaken {at}\n\n{unreplaced}\n\nHolds:\n{holds}{gaps}{terms}\n{NOTE}\n"
         )
     }
 

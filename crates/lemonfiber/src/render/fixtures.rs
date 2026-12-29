@@ -210,6 +210,9 @@ pub(super) fn a_watch() -> SupervisionReport {
         forms: vec!["media".to_owned()],
         reason: "the data location went away".to_owned(),
         stopped: true,
+        services: Vec::new(),
+        unstopped: Vec::new(),
+        outside: Vec::new(),
         would: None,
     }
 }

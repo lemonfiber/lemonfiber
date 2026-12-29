@@ -34,7 +34,7 @@ mod fetching;
 pub(crate) use fetching::{refusal as fetching_refusal, refused as fetching_refused};
 pub(crate) mod first;
 mod gate;
-mod grounded;
+pub(crate) mod grounded;
 pub(crate) mod halted;
 mod holding;
 mod inflight;
