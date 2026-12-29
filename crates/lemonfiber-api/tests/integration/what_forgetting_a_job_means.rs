@@ -32,7 +32,7 @@ async fn forgetting_a_name_leaves_the_work_running() {
 
     let before = looked.looked();
     for _ in 0..LOOKS {
-        tokio::time::advance(WATCH).await;
+        tokio::time::sleep(WATCH).await;
     }
     assert!(
         looked.looked() > before,

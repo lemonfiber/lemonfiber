@@ -303,19 +303,23 @@ async fn settings_are_waited_for_in_words_and_given_up_in_time() {
     let slowly = |seconds| move || std::thread::sleep(Duration::from_millis(seconds));
 
     let heard = Heard::default();
-    let late = super::answering(Some(env), &heard, within, slowly(5_300)).await;
+    let soon = Ctx::answering(Some(env), &heard, within, slowly(0)).await;
+    assert!(soon.is_ok());
+    assert!(heard.said().is_empty());
+
+    let late = Ctx::answering(Some(env), &heard, within, slowly(5_300)).await;
     assert!(late.is_ok());
     assert_eq!(heard.said(), [super::WAITING]);
 
     let heard = Heard::default();
-    let never = super::answering(Some(env), &heard, within, slowly(7_000)).await;
+    let never = Ctx::answering(Some(env), &heard, within, slowly(7_000)).await;
     let refused = never.err().map(|problem| (problem.code, problem.detail));
     let detail = Some(super::MEANWHILE.to_owned());
     assert_eq!(refused, Some((CONFIG_UNREADABLE, detail)));
     assert_eq!(heard.said(), [super::WAITING]);
 
     let heard = Heard::default();
-    let begun = super::answering(Some(env), &heard, None, slowly(7_000)).await;
+    let begun = Ctx::answering(Some(env), &heard, None, slowly(7_000)).await;
     assert!(begun.is_ok());
     let said = heard.said();
     assert!(matches!(said.as_slice(), [one] if one.contains("begins once they do")));

@@ -45,35 +45,6 @@ const MEANWHILE: &str = "nothing answered in time. Whatever lemonfiber starts on
      until they answer has not begun its work: a guard on your data location that starts now \
      guards nothing yet";
 
-/// What `reading` the settings kept at `env` comes to, apart from the run that asks, which a
-/// drive that never answers would hold up for ever. A wait is said to `narrator`. It ends after
-/// `within`, and where there is no such limit only once they answer.
-///
-/// # Errors
-///
-/// Returns a [`Problem`] where they do not answer in time.
-pub async fn answering<T: Send + 'static>(
-    env: Option<&Path>,
-    narrator: &dyn Narrator,
-    within: Option<Duration>,
-    reading: impl FnOnce() -> T + Send + 'static,
-) -> Result<T, Box<Problem>> {
-    let mut reading = tokio::task::spawn_blocking(reading);
-    let soon = tokio::time::timeout(SAID_AFTER, &mut reading).await;
-    let read = if let Ok(read) = soon {
-        read.ok()
-    } else if let Some(within) = within {
-        narrator.say(WAITING).await;
-        let left = within.saturating_sub(SAID_AFTER);
-        let later = tokio::time::timeout(left, reading).await;
-        later.ok().and_then(Result::ok)
-    } else {
-        narrator.say(&said_of(&unanswered(env))).await;
-        reading.await.ok()
-    };
-    read.ok_or_else(|| unanswered(env))
-}
-
 /// The problem of settings kept at `env` that do not answer.
 pub(crate) fn unanswered(env: Option<&Path>) -> Box<Problem> {
     let failure = Failure::Unreadable {
@@ -188,6 +159,35 @@ impl Ctx {
         Ok(Arc::new(now))
     }
 
+    /// What `reading` the settings kept at `env` comes to, apart from the run that asks, which a
+    /// drive that never answers would hold up for ever. A wait is said to `narrator`. It ends after
+    /// `within`, and where there is no such limit only once they answer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Problem`] where they do not answer in time.
+    pub async fn answering<T: Send + 'static>(
+        env: Option<&Path>,
+        narrator: &dyn Narrator,
+        within: Option<Duration>,
+        reading: impl FnOnce() -> T + Send + 'static,
+    ) -> Result<T, Box<Problem>> {
+        let mut reading = tokio::task::spawn_blocking(reading);
+        let soon = tokio::time::timeout(SAID_AFTER, &mut reading).await;
+        let read = if let Ok(read) = soon {
+            read.ok()
+        } else if let Some(within) = within {
+            narrator.say(WAITING).await;
+            let left = within.saturating_sub(SAID_AFTER);
+            let later = tokio::time::timeout(left, reading).await;
+            later.ok().and_then(Result::ok)
+        } else {
+            narrator.say(&said_of(&unanswered(env))).await;
+            reading.await.ok()
+        };
+        read.ok_or_else(|| unanswered(env))
+    }
+
     /// This context with its settings as they stand now, for `command` to be carried out
     /// against, waited for as long as `command` may wait.
     ///
@@ -201,7 +201,7 @@ impl Ctx {
         let within = ends.then_some(BEGINS_WITHIN);
         let env = self.settings.env_file.as_deref();
         let reading = move || at.block_on(ctx.as_it_stands(filing));
-        answering(env, self.narrator.as_ref(), within, reading).await?
+        Self::answering(env, self.narrator.as_ref(), within, reading).await?
     }
 
     /// Take the settings this run removed for settings nobody made.

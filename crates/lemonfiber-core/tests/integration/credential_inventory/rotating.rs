@@ -5,9 +5,11 @@ use lemonfiber_contract::wire::Kind;
 use lemonfiber_core::app::Asking;
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY;
+use lemonfiber_core::ports::filesystem::Presence;
 use lemonfiber_core::ports::http::Http;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::mounted::Drive;
 use lemonfiber_fixtures::support::FixedRandom;
 use lemonfiber_testing::media;
 use std::sync::Arc;
@@ -453,4 +455,34 @@ async fn the_internal_certificate_is_offered_for_replacement_before_anything_mov
         "{:?}",
         rotated.map(|one| &one.settled)
     );
+}
+
+/// The media server's certificate is not replaced while the data location that server mounts is
+/// not there, since it could not start again to present the new one.
+#[tokio::test]
+async fn a_certificate_is_not_replaced_over_a_drive_that_is_gone() {
+    let env = env_at("certificate-away", &[]);
+    let mut ctx = ctx(env.to_path_buf(), Files::empty(), silent());
+    media::moved_in(&ctx);
+    let register = env.with_file_name("plugins.json");
+    let mounting = std::fs::read_to_string(&register)
+        .unwrap_or_default()
+        .replace("\"takes_data\":false", "\"takes_data\":true");
+    assert!(mounting.contains("\"takes_data\":true"), "{mounting}");
+    assert!(std::fs::write(&register, mounting).is_ok());
+    ctx.settings.data_root = Some("/Volumes/media".into());
+    let ctx = ctx.with_volume(Arc::new(Drive::settling(vec![Presence::Gone])));
+
+    let inventory = asked(
+        &ctx,
+        Asking::Rotate {
+            credential: "Media server internal certificate".to_owned(),
+            agreement: None,
+        },
+    )
+    .await;
+
+    let said = format!("{:?}", inventory.rotated.map(|one| one.settled));
+    assert!(said.starts_with("Some(Refused"), "{said}");
+    assert!(said.contains("/Volumes/media is not there"), "{said}");
 }

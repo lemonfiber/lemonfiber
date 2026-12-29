@@ -33,12 +33,11 @@ async fn releasing_a_name_stops_the_work_rather_than_only_the_record_of_it() {
     let looked = there();
     let job = watching(&jobs, Arc::clone(&looked) as Arc<dyn Volume>).await;
 
-    // Long enough that a guard still running would have looked several times over.
-    // Advanced a look at a time, because the next one is only scheduled once the
-    // last has woken — one long jump would fire one timer, not all of them.
+    // Long enough that a guard still running would have looked several times over. Slept
+    // through on the stopped clock, which moves only once nothing else is left to do.
     let looks_ahead = || async {
         for _ in 0..LOOKS {
-            tokio::time::advance(WATCH).await;
+            tokio::time::sleep(WATCH).await;
         }
     };
     looks_ahead().await;

@@ -17,7 +17,7 @@ use std::sync::Arc;
 use clap::Parser as _;
 use lemonfiber_adapters::{Launchd, Systemd, TaskScheduler, Unhosted};
 use lemonfiber_core::acknowledged::Acknowledged;
-use lemonfiber_core::app::{answering, Ctx, STARTS_WITHIN};
+use lemonfiber_core::app::{Ctx, STARTS_WITHIN};
 use lemonfiber_core::archive::Archiving;
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::{Settings, Surroundings};
@@ -63,7 +63,7 @@ pub(crate) async fn beginning(
     let env = here().map(|paths| paths.env_file());
     let narrator: &dyn Narrator = if goes_on { &Narrating } else { &Beside };
     let within = (!goes_on).then_some(STARTS_WITHIN);
-    answering(env.as_deref(), narrator, within, reading)
+    Ctx::answering(env.as_deref(), narrator, within, reading)
         .await
         .map_err(|problem| complain(&problem))
 }

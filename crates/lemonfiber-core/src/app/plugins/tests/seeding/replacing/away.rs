@@ -52,3 +52,43 @@ async fn a_replaced_key_is_not_put_back_where_its_service_could_not_start_again(
     assert_eq!(read(&starting_of(&ctx)), settled(&after));
     assert!(noted(&told).is_empty());
 }
+
+/// A key taken back is replaced all the same, since an access ends with it: what reads it and
+/// could not start again stays stopped, and is named with what starts it.
+#[tokio::test(start_paused = true)]
+async fn a_key_taken_back_leaves_what_could_not_start_again_stopped() {
+    let (mut ctx, before) = beside("seeded-away-taken", Lifecycle::Running).await;
+    crate::test_support::drive_gone(&mut ctx);
+    let told = noting(&mut ctx, None);
+    let register = crate::app::plugins::read_or_empty(&ctx);
+    let Ok(stack) = ctx.stack.manifest() else {
+        unreachable!("the carried stack has a manifest");
+    };
+    let project = crate::app::project::directory(&ctx);
+    let fillers = crate::wiring::Fillers::of(
+        &stack,
+        register.installed(),
+        &crate::wiring::Chosen::default(),
+        project.as_deref(),
+    );
+    let Some(upstream) = fillers.service("komga") else {
+        unreachable!("the plugin brings its upstream");
+    };
+
+    let amid = crate::app::credentials::Amid { fillers: &fillers };
+    let rotated = crate::app::credentials::reminted(&ctx, upstream, &amid).await;
+
+    assert!(
+        rotated
+            .as_ref()
+            .is_some_and(|one| matches!(one.settled, Settled::Replaced { .. })),
+        "{rotated:?}"
+    );
+    assert_ne!(minted(&ctx), Some(before));
+    assert!(
+        matches!(reach(rotated.as_ref(), "komga"), Some(Reach::Pending { detail })
+            if detail.contains("stays so") && detail.contains("up --service komga")),
+        "{rotated:?}"
+    );
+    assert!(noted(&told).iter().all(|(what, _)| *what == "stop"));
+}
