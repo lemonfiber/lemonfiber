@@ -12,7 +12,7 @@ fn a_plugin_media_server(ctx: &crate::app::Ctx) -> std::path::PathBuf {
 }
 
 /// The same, its media server changed by `change` first.
-fn a_plugin_media_server_as(
+pub(super) fn a_plugin_media_server_as(
     ctx: &crate::app::Ctx,
     change: impl FnOnce(&mut crate::plugin::Placed),
 ) -> std::path::PathBuf {
@@ -47,7 +47,7 @@ fn recorded_as_installed(
 }
 
 /// Every change the journal holds.
-fn journal(ctx: &crate::app::Ctx) -> Vec<Change> {
+pub(super) fn journal(ctx: &crate::app::Ctx) -> Vec<Change> {
     crate::app::targets::layout(ctx)
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
         .map(|journal| journal.changes().to_vec())
