@@ -52,7 +52,7 @@ fn a_services_disk_of_its_own_is_judged_by_the_same_floors() {
         let critical = apart(free);
         assert!(
             matches!(&critical, Verdict::Fail(said) if said.summary.contains("may not come back")
-                && said.meaning.contains("goes on running")),
+                && said.meaning.contains("until there is room again")),
             "{free}: {critical:?}"
         );
     }

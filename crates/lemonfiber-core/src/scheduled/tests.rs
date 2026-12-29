@@ -321,3 +321,39 @@ fn what_is_installed_reaches_a_key_with_each_mark_and_none_of_its_detail() {
         marked(Stands::Running { because: None }, None)
     );
 }
+
+/// **What a service that did not stay up wrote is the operator's alone**: a key and a member are
+/// told which service it is and none of its lines.
+#[test]
+fn a_start_reaches_a_key_and_a_member_without_what_a_service_that_fell_wrote() {
+    use crate::app::Outcome;
+    let mut started = crate::app::boot::nothing_started("");
+    started.down = vec![crate::model::Down {
+        service: "server".to_owned(),
+        name: "The server".to_owned(),
+        how: crate::model::Fell::Stopped,
+        said: vec!["a line it wrote".to_owned()],
+        because: None,
+    }];
+    let started = Outcome::from(started);
+    let told = |outcome: Outcome| {
+        let Outcome::Lifecycle(report) = outcome else {
+            unreachable!("a start stays one");
+        };
+        report
+            .down
+            .into_iter()
+            .map(|one| (one.service, one.said.len()))
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(told(started.clone()), [("server".to_owned(), 1)]);
+    assert_eq!(
+        told(started.clone().for_a_key()),
+        [("server".to_owned(), 0)]
+    );
+    assert_eq!(
+        told(started.for_household().outcome),
+        [("server".to_owned(), 0)]
+    );
+}

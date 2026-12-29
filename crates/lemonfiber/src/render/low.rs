@@ -12,7 +12,9 @@ pub(super) fn low(volumes: &[Volume]) -> Lines {
     for volume in volumes {
         lines.put(format!(
             "low on space: {} left for {} at {} — as it fills, {}",
-            humanize(volume.free.unwrap_or_default()),
+            volume
+                .free
+                .map_or_else(|| "an unread amount".to_owned(), humanize),
             volume.role.word(),
             plain(&volume.at),
             volume.role.costs()

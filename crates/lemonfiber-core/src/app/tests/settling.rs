@@ -229,7 +229,7 @@ async fn a_crash_loop_is_not_something_starting_waits_out() {
     assert_eq!(produced.down.len(), LIBRARY.len());
     assert!(
         produced.down.iter().any(|one| one.service == "jellyfin"
-            && one.restarting
+            && one.how == crate::model::Fell::KeepsRestarting
             && one.said == ["Cannot open database"]),
         "{:?}",
         produced.down

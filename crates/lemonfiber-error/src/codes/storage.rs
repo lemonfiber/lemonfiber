@@ -124,8 +124,8 @@ codes! {
         severity: Warning,
         status: 500,
         since: "0.20.0",
-        meaning: "The disk the services keep their configuration and databases on is low. As it \
-            fills, a service stops starting again before its database stops being written.",
+        meaning: "The disk the services keep their configuration and databases on is low. Once \
+            it is full, they cannot write them.",
         remedy: "Free space on that disk. lemonfiber space shows what is on each.",
         household: fault,
     }
@@ -135,9 +135,8 @@ codes! {
         status: 500,
         since: "0.20.0",
         meaning: "The disk the services keep their configuration and databases on is nearly \
-            full. What runs goes on running, and a service that asks for free space as it \
-            starts, as a media server does, stays away after its next restart. Nothing of it is \
-            lost: it starts again once there is room.",
+            full. A service that needs more free space than is left to start does not come back \
+            after its next restart until there is room.",
         remedy: "Free at least a few gigabytes on that disk before anything is restarted or \
             updated. lemonfiber space shows what is on each.",
         household: fault,

@@ -26,4 +26,11 @@ fn a_low_disk_is_said_with_what_is_left_where_and_what_filling_it_costs() {
         assert!(said.contains(part), "{part}: {said}");
     }
     assert_eq!(super::low(&[]).text(), "");
+
+    let unread = Volume {
+        free: None,
+        ..volume
+    };
+    let said = super::low(&[unread]).text();
+    assert!(said.contains("an unread amount left"), "{said}");
 }

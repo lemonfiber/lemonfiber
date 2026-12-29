@@ -1,9 +1,5 @@
 //! Whether there is room left on the disk the services keep their configuration and
 //! databases on.
-//!
-//! Many machines keep the films elsewhere, so the disk the films are on says nothing of this
-//! one. It is judged by the same floors. Where both are one disk, what is low there is said
-//! once, as the films' disk; what stops a service from starting again is said here either way.
 
 use async_trait::async_trait;
 
@@ -75,7 +71,7 @@ fn verdict(volumes: &[Volume]) -> Verdict {
     }
 }
 
-/// The disk is low, and nothing has stopped yet.
+/// The disk is low.
 fn low(services: &Volume, free: u64) -> Problem {
     Problem::new(
         SERVICES_SPACE_LOW,
@@ -84,8 +80,8 @@ fn low(services: &Volume, free: u64) -> Problem {
             humanize(free)
         ),
         format!(
-            "They keep their configuration and databases at {}. As this disk fills, a service \
-             stops starting again before its database stops being written.",
+            "They keep their configuration and databases at {}. Once this disk is full, they \
+             cannot write them.",
             services.at
         ),
         room(),
@@ -102,9 +98,9 @@ fn critical(services: &Volume, free: u64) -> Problem {
             humanize(free)
         ),
         format!(
-            "They keep their configuration and databases at {}. What runs goes on running. A \
-             service that asks for free space as it starts, as a media server does, stays away \
-             after its next restart or update, until there is room again. Nothing of it is lost.",
+            "They keep their configuration and databases at {}. A service that needs more free \
+             space than this to start does not come back after its next restart or update until \
+             there is room again.",
             services.at
         ),
         room(),

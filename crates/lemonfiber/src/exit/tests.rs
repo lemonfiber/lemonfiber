@@ -204,7 +204,7 @@ fn a_start_whose_service_did_not_stay_up_does_not_succeed() {
     fell.down = vec![lemonfiber_core::model::Down {
         service: "jellyfin".to_owned(),
         name: "Jellyfin".to_owned(),
-        restarting: true,
+        how: lemonfiber_core::model::Fell::KeepsRestarting,
         said: Vec::new(),
         because: None,
     }];

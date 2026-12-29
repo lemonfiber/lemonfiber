@@ -33,6 +33,18 @@ pub struct LeftOver {
     pub cut_off: bool,
 }
 
+/// How a service was seen not to stay up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Fell {
+    /// It fell again, or went on waiting to be started again.
+    KeepsRestarting,
+    /// It failed and is not running.
+    Stopped,
+    /// It had not yet stayed up when the wait for it ended.
+    Undecided,
+}
+
 /// A service a start brought up that did not stay up.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Down {
@@ -40,9 +52,10 @@ pub struct Down {
     pub service: String,
     /// What it is called in front of an operator.
     pub name: String,
-    /// Whether it keeps being started again, rather than having stopped with an error.
-    pub restarting: bool,
-    /// The last lines it wrote, each value the secret store holds withheld.
+    /// How it was seen not to stay up.
+    pub how: Fell,
+    /// The last lines it wrote, each cut to a length and with each value the secret store holds
+    /// withheld; none to a key or a member, neither of which is handed them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub said: Vec<String>,
     /// What the disk it keeps its files on says of it, where that is too full to start on.

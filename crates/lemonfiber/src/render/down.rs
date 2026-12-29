@@ -1,22 +1,22 @@
 //! The services a start brought up that did not stay up, as `up` says them.
 
-use lemonfiber_core::model::Down;
+use lemonfiber_core::model::{Down, Fell};
 use lemonfiber_words::text::plain;
 
 use super::Lines;
 
-/// Each service that did not stay up: whether it keeps restarting or stopped, what the disk
-/// says of it, and the last it wrote.
+/// Each service that did not stay up: how that was seen, what the disk says of it, and the
+/// last it wrote.
 pub(super) fn down(services: &[Down]) -> Lines {
     let mut lines = Lines::default();
     for one in services {
         lines.spaced(format!(
             "{} {}.",
             plain(&one.name),
-            if one.restarting {
-                "keeps restarting and is not usable"
-            } else {
-                "stopped with an error and is not running"
+            match one.how {
+                Fell::KeepsRestarting => "keeps restarting and is not usable",
+                Fell::Stopped => "failed and is not running",
+                Fell::Undecided => "had not yet stayed up when the wait for it ended",
             }
         ));
         if let Some(because) = &one.because {

@@ -169,10 +169,15 @@ fn a_member_is_refused_a_quality_sync_and_a_score_explained_at_either_door() {
 
 #[test]
 fn a_member_is_refused_something_that_changes_the_machine() {
-    assert_eq!(
-        may(&member(), Door::Reading, Command::AtBoot),
-        Permitted::Nothing
-    );
+    let up = Command::Up {
+        forms: vec!["library".to_owned()],
+        offer: None,
+    };
+    for command in [Command::AtBoot, up, a_restart()] {
+        for door in [Door::Reading, Door::Acting] {
+            assert_eq!(may(&member(), door, command.clone()), Permitted::Nothing);
+        }
+    }
 }
 
 /// Both of the people this product already answered everything for keep the

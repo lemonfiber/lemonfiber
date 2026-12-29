@@ -1,7 +1,4 @@
 //! Whether each service the stack runs is on its feet.
-//!
-//! One that falls over every time it is started is running for part of the time, so where
-//! one is only just starting it is looked at again before it is taken to be well.
 
 use std::time::Duration;
 
@@ -142,13 +139,12 @@ fn fallen_over(first: &Service, fallen: &[&Service], because: Option<&str>) -> P
             let how = if service.state == Doing::CrashLooping {
                 "keeps restarting"
             } else {
-                "stopped with an error"
+                "failed and is not running"
             };
             format!("{} {how}", service.name)
         })
         .collect();
-    let mut meaning =
-        "Nothing it does is happening while it is down. The rest of the stack runs.".to_owned();
+    let mut meaning = "What it does is not happening while it is down.".to_owned();
     if let Some(because) = because {
         meaning = format!("{meaning} The disk may be why: {because}.");
     }

@@ -124,8 +124,8 @@ pub(crate) async fn no_room_to_start(ctx: &Ctx) -> Option<String> {
         .and_then(|volume| {
             volume.free.map(|free| {
                 format!(
-                    "only {} is free at {}, where the services keep their own files, and some \
-                     do not start without a few gigabytes",
+                    "only {} is free at {}, where the services keep their own files, and a \
+                     service may need more than that to start",
                     crate::bytes::humanize(free),
                     volume.at
                 )

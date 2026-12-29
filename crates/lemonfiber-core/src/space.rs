@@ -405,7 +405,7 @@ fn naming(offered: &[Occupant]) -> String {
 }
 
 /// Each of `volumes` that is low, fullest first, one holding both the films and the services'
-/// own files once: as the services', whose filling costs more.
+/// own files once, as the services'.
 #[must_use]
 pub(crate) fn low(volumes: Vec<Volume>) -> Vec<Volume> {
     let services: Vec<Volume> = volumes

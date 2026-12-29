@@ -40,7 +40,7 @@ fn a_service_that_does_not_stay_up_is_named() {
     };
     assert_eq!(
         said.summary,
-        "The server keeps restarting; The reader stopped with an error"
+        "The server keeps restarting; The reader failed and is not running"
     );
     assert!(said.meaning.contains("only 1 GiB is free at /srv"));
     assert!(said
