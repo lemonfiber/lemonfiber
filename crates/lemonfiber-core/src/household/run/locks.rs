@@ -3,7 +3,10 @@
 
 use std::collections::BTreeMap;
 
+use lemonfiber_contract::capabilities::invite::decline;
+
 use crate::app::invite::declining;
+use crate::app::targets::fillers_here;
 use crate::app::Ctx;
 use crate::household::locked::{
     asked, closed, resets, same_account, Against, Asked, Closed, Stands,
@@ -49,7 +52,11 @@ async fn here(ctx: &Ctx) -> Asked {
     let runs_one = ctx
         .stack
         .checked_manifest(ctx.today())
-        .is_ok_and(|manifest| declining::service(&manifest.services).is_some());
+        .is_ok_and(|manifest| {
+            fillers_here(ctx, &manifest)
+                .filling(decline::CAPABILITY)
+                .is_some()
+        });
     if !runs_one {
         return Asked::NotNeeded;
     }

@@ -35,11 +35,18 @@ pub(super) struct Secret {
     pub(super) until: Instant,
 }
 
+/// The join link for `member`, offered with `standing`, its secret minted here, or why there is
+/// none.
+pub(super) async fn joining(ctx: &Ctx, member: &Member, standing: InvitationStanding) -> Joining {
+    let secret = minted(ctx, &member.id, standing);
+    carrying(ctx, member, standing, secret.as_ref()).await
+}
+
 /// The join link for `member`, offered with `standing`, or why there is none.
 ///
 /// It carries `secret` for every standing but `joined`, which has nothing to claim and is
 /// handed a link that only adds the house.
-pub(super) async fn joining(
+pub(super) async fn carrying(
     ctx: &Ctx,
     member: &Member,
     standing: InvitationStanding,
@@ -65,8 +72,11 @@ pub(super) async fn joining(
 }
 
 /// Mint the secret of the offer recorded on `member` and record its hash there; nothing where
-/// any step could not be taken.
-pub(super) fn minted(ctx: &Ctx, member: &str) -> Option<Secret> {
+/// any step could not be taken, or where `standing` leaves nothing to claim.
+pub(super) fn minted(ctx: &Ctx, member: &str, standing: InvitationStanding) -> Option<Secret> {
+    if standing == InvitationStanding::Joined {
+        return None;
+    }
     let value = super::declining::minted(ctx)?;
     let mut until = None;
     crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {

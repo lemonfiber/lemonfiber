@@ -90,9 +90,7 @@ pub(crate) async fn reissue(
     // A new decline address with the new offer: the old token went with the old record,
     // so a refusal of it no longer reads as this account's standing.
     let decline = super::declining::issued(ctx, &manifest, server, &member).await;
-    let secret = super::joining::minted(ctx, &member.id);
-    let joining =
-        super::joining::joining(ctx, &member, InvitationStanding::Reset, secret.as_ref()).await;
+    let joining = super::joining::joining(ctx, &member, InvitationStanding::Reset).await;
     Ok(Invitation {
         decline,
         join: joining.join,

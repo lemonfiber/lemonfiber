@@ -19,7 +19,6 @@ use crate::invitation::{Offers, RECORD};
 use crate::ports::service::{
     Claimed, Declinable, Declined, Declining, Household, Invitations, Lapsed, Member, TakenBack,
 };
-use crate::stack::compose::Action;
 use crate::wiring::Fillers;
 
 /// The decline service's id in the stack manifest.
@@ -116,35 +115,6 @@ pub(crate) async fn declined(ctx: &Ctx, offers: &Offers) -> BTreeSet<String> {
 pub(crate) async fn here(ctx: &Ctx) -> Option<Arc<dyn Declining>> {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
     asked(ctx, &crate::app::targets::fillers_here(ctx, &manifest)).await
-}
-
-/// The decline service of the stack written to disk, to be started again where it does not
-/// answer.
-pub(crate) struct Running(pub(crate) Ctx);
-
-#[async_trait::async_trait]
-impl crate::doctor::locked_out::Service for Running {
-    async fn reached(&self) -> Option<Arc<dyn Declining>> {
-        here(&self.0).await
-    }
-
-    async fn started_again(&self) -> Result<(), String> {
-        started_again(&self.0).await
-    }
-}
-
-/// Start the decline service again, held back and proved as any restart is.
-async fn started_again(ctx: &Ctx) -> Result<(), String> {
-    let restart = Action::Restart(vec![SERVICE.to_owned()]);
-    let report = Box::pin(crate::app::engine::lifecycle(ctx, &[], &restart))
-        .await
-        .map_err(|problem| problem.summary)?;
-    match report.status {
-        Some(0) => Ok(()),
-        _ => Err(report
-            .compose_said
-            .unwrap_or_else(|| "the engine did not say why".to_owned())),
-    }
 }
 
 /// Whether `offer`'s token is the one `hash` names.

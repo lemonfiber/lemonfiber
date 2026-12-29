@@ -140,7 +140,8 @@ fn newest(locks: &[LockedOut]) -> Vec<&LockedOut> {
             .iter_mut()
             .find(|held| same_account(&held.account, &lock.account));
         match held {
-            Some(held) => *held = std::cmp::max_by_key(*held, lock, |one| one.at),
+            Some(held) if held.at <= lock.at => *held = lock,
+            Some(_) => {}
             None => newest.push(lock),
         }
     }

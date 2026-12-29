@@ -128,7 +128,13 @@ async fn a_service_that_does_not_answer_is_said_and_one_there_is_no_need_of_is_n
     for (house, told) in [
         (a_house(Some(Decline::default().refusing(&["locks"]))), 1),
         (a_house(Some(Decline::default())), 0),
-        (a_house(None), 1),
+        (
+            Ctx {
+                stack: crate::test_support::unguarded_embedded(),
+                ..a_house(None)
+            },
+            0,
+        ),
         (
             Ctx {
                 stack: crate::test_support::nowhere(),

@@ -17,6 +17,7 @@ use crate::ports::service::{Declining, Household, LockedOut, LockedOuts, Member}
 use crate::repair::{Attempt, Repair};
 
 mod opening;
+pub(crate) mod starting;
 mod wording;
 
 /// The name this check reports against, and what each account's finding begins with.
@@ -140,7 +141,7 @@ impl Mend for LockedOutCheck {
 
 /// The name the finding on the account `lock` is on carries.
 fn reported_as(lock: &LockedOut) -> String {
-    format!("{CHECK}.{}", lock.account)
+    format!("services.locked-out.{}", lock.account)
 }
 
 /// What the decline service says of locks, as findings.
