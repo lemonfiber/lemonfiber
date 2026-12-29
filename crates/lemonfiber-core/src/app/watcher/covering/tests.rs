@@ -154,6 +154,7 @@ fn an_entry_point_is_watched_over_the_households_address_and_said_where_it_canno
         name: id,
         facing: Some(Facing::Asking),
         reached: Reached::Port(Some(5055)),
+        closed: false,
     };
     let known = Place {
         named: None,
