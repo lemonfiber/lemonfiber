@@ -23,7 +23,7 @@
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{Invitation, InvitationStanding, Linked};
@@ -151,9 +151,7 @@ async fn reissuing(scratch: &str, name: &str, http: Arc<Fake>, rehearsing: bool)
     let ctx = context(&env, http.clone(), rehearsing);
 
     let said = dispatch(
-        Command::Reissue {
-            name: name.to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal(name.to_owned())),
         &ctx,
     )
     .await;
@@ -345,6 +343,7 @@ async fn a_reset_stands_for_its_own_window_and_not_the_account_s_age() {
             name: "cy".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -409,6 +408,7 @@ async fn offering_an_account_to_somebody_reset_says_their_password_went() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )

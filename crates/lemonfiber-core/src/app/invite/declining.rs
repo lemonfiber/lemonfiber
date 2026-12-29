@@ -16,8 +16,7 @@ use crate::error::{codes, Problem, Remedy};
 use crate::invitation::{on_record, Offers};
 use crate::ports::http::{Method, Request};
 use crate::ports::service::{
-    Claimed, Declinable, Declined, Declining, Household, Invitations, Lapsed, LockedOut, Member,
-    TakenBack,
+    Claimed, Declinable, Declined, Declining, Household, Invitations, Lapsed, Member, TakenBack,
 };
 use crate::wiring::Fillers;
 
@@ -169,11 +168,9 @@ impl Page {
         self.address.replace(TOKEN, secret)
     }
 
-    /// The accounts the service behind it says the media server locked, none where it does not
-    /// say.
-    pub(super) async fn locks(&self) -> Vec<LockedOut> {
-        let locks = self.declining.locks().await;
-        locks.map(|held| held.locks).unwrap_or_default()
+    /// The service that answers it.
+    pub(super) fn service(&self) -> &dyn Declining {
+        self.declining.as_ref()
     }
 }
 

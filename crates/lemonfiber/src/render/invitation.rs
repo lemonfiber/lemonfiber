@@ -1,13 +1,11 @@
 //! What to send somebody, and the one thing they should know before they accept.
 //!
-//! The shape is the answer first: who it is for, then the single address to pass
-//! on. An operator reading only the first two lines has everything they need to
-//! send the message.
+//! The shape is the answer first: who it is for, then the link to pass on. An operator
+//! reading only the first two lines has everything they need to send the message.
 //!
-//! The codes beneath it are the join link, the same address and the decline address
-//! again, each for a camera. Somebody being invited is usually holding the phone they
-//! will watch on, and typing an address and then a password on a phone keyboard is
-//! exactly the friction that makes people give up before they start.
+//! The codes beneath it are the same link, the join link and the address again, each for a
+//! camera: somebody being invited is usually holding the phone they will watch on. A
+//! one-time code is never drawn as one, because it is there to be typed.
 
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{Applied, Invitation, InvitationStanding, Linked};
@@ -18,12 +16,15 @@ use super::{qr, Lines};
 // asked about again once somebody has it.
 mod handoff;
 
+mod entering;
+
 use handoff::handoff;
 
 /// The invitation offered, or where a device handed its address stands.
 pub(super) fn offered(outcome: &Outcome) -> Lines {
     match outcome {
         Outcome::Invitation(report) => invitation(report),
+        Outcome::AdministratorReset(report) => entering::administrator(report),
         Outcome::Handoff(report) => handoff(report),
         _ => Lines::default(),
     }
@@ -38,11 +39,11 @@ fn invitation(report: &Invitation) -> Lines {
     }
     lines.put(match report.standing {
         InvitationStanding::Made => format!(
-            "{} can sign in — unclaimed until they set a password, and it lapses in {} hours",
+            "{} is invited — send them this link, where they choose a password within {} hours",
             report.name, report.hours
         ),
         InvitationStanding::Waiting => format!(
-            "{} was already invited and it still stands, so here is that message again",
+            "{} was already invited, so here is a new link; an older one opens nothing",
             report.name
         ),
         InvitationStanding::Joined => format!("{} is already in the house", report.name),
@@ -52,11 +53,15 @@ fn invitation(report: &Invitation) -> Lines {
         // somebody has watched on, so this is the one place the consequence is spelled
         // out rather than left to the word "lapses".
         InvitationStanding::Reset => format!(
-            "{}'s old password no longer works — they set a new one next time they sign \
-             in, within {} hours or the account is switched off until you reissue it",
+            "{}'s old password no longer works — send them this link, where they choose a new \
+             one within {} hours, or the account is switched off until you do this again",
             report.name, report.hours
         ),
     });
+    entering::link(&mut lines, &report.entry);
+    if report.entry.link.is_some() {
+        lines.put("  Afterwards they sign in here:".to_owned());
+    }
     lines.put(format!("  {}", report.address));
     lines.put(HOME_ONLY.to_owned());
     if let Some(caution) = &report.caution {
@@ -69,14 +74,23 @@ fn invitation(report: &Invitation) -> Lines {
     if let Some(unjoinable) = &report.unjoinable {
         lines.put(format!("  {unjoinable}"));
     }
-    if let Some(decline) = &report.decline {
-        lines.put("  If they would rather not, they can decline it here:".to_owned());
-        lines.put(format!("  {decline}"));
-    }
+    entering::code(&mut lines, &report.entry);
+    entering::signed_out(
+        &mut lines,
+        &report.name,
+        (&report.entry.signed_out, report.rehearsed),
+    );
     if let Some(applied) = &report.applied {
         granted(&mut lines, applied);
     }
 
+    if let Some(link) = &report.entry.link {
+        qr::labelled(
+            &mut lines,
+            "To choose a password or decline, point their phone's camera at this:",
+            link,
+        );
+    }
     if let Some(join) = &report.join {
         qr::labelled(
             &mut lines,
@@ -89,16 +103,13 @@ fn invitation(report: &Invitation) -> Lines {
         "To sign in from a browser, this:",
         &report.address,
     );
-    if let Some(decline) = &report.decline {
-        qr::labelled(&mut lines, "To decline it, this:", decline);
-    }
 
     if report.standing == InvitationStanding::Joined {
         return footer(lines, report);
     }
 
     lines.spaced(format!(
-        "Tell them to sign in as `{}`. They will be asked to set a password.",
+        "Tell them they sign in as `{}`, with the password they choose.",
         report.name
     ));
 

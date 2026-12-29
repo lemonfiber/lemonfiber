@@ -283,6 +283,7 @@ fn reaching(unrated: Option<Unrated>) -> Command {
             unrated,
         },
         confirm: true,
+        with_code: false,
     })
 }
 

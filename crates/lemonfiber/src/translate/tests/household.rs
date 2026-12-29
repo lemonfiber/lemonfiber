@@ -275,6 +275,7 @@ fn an_invitation_carries_what_was_chosen_as_one_allowance() {
                 unrated: Some(Unrated::HeldBack),
             },
             confirm: true,
+            with_code: false,
         })
     );
 }

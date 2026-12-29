@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::instant::Instant;
@@ -213,6 +213,7 @@ fn inviting(name: &str, allowance: Allowance) -> Command {
         name: name.to_owned(),
         allowance,
         confirm: true,
+        with_code: false,
     })
 }
 
@@ -445,9 +446,7 @@ async fn an_offer_still_standing_keeps_what_it_had_when_it_cannot_be_narrowed() 
 async fn a_reset_that_cannot_be_written_down_leaves_the_password_working() {
     let ran = running(
         "reset-unrecorded",
-        Command::Reissue {
-            name: "fay".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("fay".to_owned())),
         a_server(Answers::accepted()),
         unreadable_record,
     )
@@ -462,9 +461,7 @@ async fn a_reset_that_cannot_be_written_down_leaves_the_password_working() {
 async fn a_reset_the_server_will_not_switch_on_says_so() {
     let ran = running(
         "reset-unready",
-        Command::Reissue {
-            name: "fay".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("fay".to_owned())),
         a_server(Answers {
             readying: media::refusing(),
             ..Answers::accepted()
@@ -482,9 +479,7 @@ async fn a_reset_the_server_will_not_switch_on_says_so() {
 async fn a_reset_switches_the_account_back_on() {
     let ran = running(
         "reset",
-        Command::Reissue {
-            name: "fay".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("fay".to_owned())),
         a_server(Answers::accepted()),
         our_offers,
     )

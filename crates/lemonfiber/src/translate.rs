@@ -53,7 +53,7 @@ pub(crate) use beside::beside;
 pub(crate) use credentials::credentials;
 pub(crate) use extending::plugin;
 pub(crate) use notifying::notifying;
-pub(crate) use people::{held, household, invitation, watching};
+pub(crate) use people::{held, household, invitation, reissued, watching};
 pub(crate) use settling::settings;
 
 /// What a support bundle was asked to hold, and where it goes.

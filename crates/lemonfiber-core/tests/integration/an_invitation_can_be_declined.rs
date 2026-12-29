@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::MemberStanding;
@@ -115,6 +115,7 @@ async fn invited(ctx: &Ctx, confirm: bool) -> Option<lemonfiber_core::model::Inv
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm,
+            with_code: false,
         }),
         ctx,
     )
@@ -413,9 +414,7 @@ async fn reissuing_a_declined_account_offers_it_under_a_new_token() {
     );
 
     let reissued = match dispatch(
-        Command::Reissue {
-            name: "ana".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
         &ctx,
     )
     .await

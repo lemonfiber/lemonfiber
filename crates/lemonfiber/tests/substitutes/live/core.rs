@@ -12,10 +12,12 @@ use lemonfiber_core::model::kind;
 pub const WITHHELD: &str = "<withheld>";
 
 /// Where an answer of each kind holds a secret, as a JSON pointer into the answer.
-pub const SECRETS: [(&str, &str); 4] = [
+pub const SECRETS: [(&str, &str); 6] = [
     (kind::MINTED_KEY.as_str(), "/data/secret"),
     (kind::CREDENTIALS.as_str(), "/data/revealed/value"),
-    (kind::INVITATION.as_str(), "/data/decline"),
+    (kind::INVITATION.as_str(), "/data/entry/link"),
+    (kind::INVITATION.as_str(), "/data/entry/code"),
+    (kind::ADMINISTRATOR_RESET.as_str(), "/data/password"),
     (kind::INVITATION.as_str(), "/data/join"),
 ];
 

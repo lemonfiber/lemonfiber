@@ -13,7 +13,7 @@ use super::offering;
 use super::standing::Held;
 use crate::app::Ctx;
 use crate::error::Problem;
-use crate::ports::service::{Allowed, LockStanding, Member};
+use crate::ports::service::{Allowed, Declining, LockStanding, Member};
 
 /// `member`'s account, holding what was `drawn` for it in place of any password it had, and
 /// allowed what is `allowed` where anything was chosen. The secret that opens it comes back.
@@ -37,7 +37,7 @@ pub(super) async fn renewed(
     crate::accesses::noted(ctx, member, &mut |access| access.reset = Some(now))?;
     let began = offering::begun(ctx, held, member)
         .ok_or_else(|| Box::new(super::refusals::would_not_renew(&member.name)))?;
-    lifted(server, page, member).await;
+    lifted(server, Some(page.service()), member).await;
     server
         .reset(&member.id, drawn.password(), false)
         .await
@@ -50,12 +50,19 @@ pub(super) async fn renewed(
     Ok(secret)
 }
 
-/// Lift the hold the service behind `page` has on `member`, where it has one, so the password
+/// Lift the hold the `declining` service has on `member`, where it has one, so the password
 /// is given to the account as it is without it. A hold that cannot be read or lifted is left
 /// for the reset to meet.
-async fn lifted(server: &dyn source::Fills, page: &Page, member: &Member) {
-    let locks = page.locks().await;
-    let aside = locks.into_iter().find_map(|lock| {
+pub(super) async fn lifted(
+    server: &dyn source::Fills,
+    declining: Option<&dyn Declining>,
+    member: &Member,
+) {
+    let locks = match declining {
+        Some(declining) => declining.locks().await.map(|held| held.locks),
+        None => return,
+    };
+    let aside = locks.unwrap_or_default().into_iter().find_map(|lock| {
         (lock.account == member.id && lock.standing == LockStanding::Held)
             .then_some(lock.aside)
             .flatten()

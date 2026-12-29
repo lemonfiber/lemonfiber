@@ -19,12 +19,12 @@ pub use takers::{
     TAKES_BACKENDS, TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT,
     TAKES_CREDENTIAL, TAKES_DECLINED, TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FILTER,
     TAKES_FORMS, TAKES_HIDDEN, TAKES_INTERRUPTING, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT,
-    TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING,
-    TAKES_NOW, TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET,
-    TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SECRET,
-    TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE,
-    TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES,
-    TAKES_WAITING, TAKES_WISH,
+    TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_LOST, TAKES_MEDIA_TYPE, TAKES_NAME,
+    TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY,
+    TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN,
+    TAKES_SECRET, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING,
+    TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE,
+    TAKES_VALUES, TAKES_WAITING, TAKES_WISH, TAKES_WITH_CODE,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -83,6 +83,12 @@ pub struct Arguments {
     /// word this build does not know is refused by name rather than falling to
     /// whichever answer the shape happened to default to.
     pub unrated: Option<String>,
+    /// Whether a one-time code is given beside the personal link, for a device nobody can
+    /// type a password on.
+    pub with_code: bool,
+    /// Whether a device of theirs is lost, so everybody is signed out of the request service
+    /// too. Unconfirmed, what that comes to is said and nothing is done.
+    pub lost: bool,
     /// The configuration key to change.
     pub key: Option<String>,
     /// The secret a value is entered for, as the settings read and a service held back
@@ -324,6 +330,8 @@ impl Arguments {
             libraries: vec!["Films".to_owned()],
             age_limit: Some(12),
             unrated: Some("allow".to_owned()),
+            with_code: true,
+            lost: true,
             key: Some("DATA_ROOT".to_owned()),
             secret: Some("vpn:private-key".to_owned()),
             value: Some(Handed("/srv".to_owned())),

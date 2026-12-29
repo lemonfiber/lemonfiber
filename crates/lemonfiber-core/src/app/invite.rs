@@ -261,6 +261,19 @@ async fn served(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
 ) -> Result<Page, Box<crate::error::Problem>> {
+    speaks_passwords(ctx, manifest)?;
+    declining::page(ctx, manifest).await
+}
+
+/// Whether the media server's adapter can give an account a password.
+///
+/// # Errors
+///
+/// Where it speaks a contract from before that, naming the service.
+fn speaks_passwords(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+) -> Result<(), Box<crate::error::Problem>> {
     let fillers = super::targets::fillers_here(ctx, manifest);
     let speaks = super::targets::declared(&fillers, source::CAPABILITY, source::MAJOR);
     if speaks.is_some_and(|minor| minor < PASSWORDS_FROM) {
@@ -270,7 +283,7 @@ async fn served(
         );
         return Err(Box::new(declining::before_links(&name)));
     }
-    declining::page(ctx, manifest).await
+    Ok(())
 }
 
 /// Where an offer on the account that is `already` there is going, with the page it is answered

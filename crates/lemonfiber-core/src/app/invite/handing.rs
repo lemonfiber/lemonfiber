@@ -61,10 +61,9 @@ impl Drawn {
         &self.password
     }
 
-    /// The one-time code, in the two groups it is shown in, where one was asked for.
+    /// The one-time code, where one was asked for.
     pub(super) fn code(&self) -> Option<String> {
-        let (first, last) = self.password.split_at_checked(CODE_LETTERS / 2)?;
-        self.code.then(|| format!("{first} {last}"))
+        self.code.then(|| self.password.clone())
     }
 }
 

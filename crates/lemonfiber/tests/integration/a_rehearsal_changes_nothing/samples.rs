@@ -5,8 +5,8 @@ use lemonfiber_core::app::Restarting;
 use lemonfiber_core::app::{
     plugins, AlertAction, Arranged, Asking, BandwidthAsked, Chosen, Command, Decision, Diagnosing,
     Filling, Gathering, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom,
-    QualityAction, Queueing, Removing, Restoring, Setting, Settling, SetupAction, Teardown,
-    Tracing, Viewing, Waiting,
+    QualityAction, Queueing, Reissuing, Removing, Restoring, Setting, Settling, SetupAction,
+    Teardown, Tracing, Viewing, Waiting,
 };
 use lemonfiber_core::app::{
     AnnounceAction, Automating, CleanupAction, CrossSeedAction, MetricsAction, PlaybackStatsAction,
@@ -331,13 +331,12 @@ fn over_the_household() -> Vec<(&'static str, Command)> {
                 name: "ana".to_owned(),
                 allowance: lemonfiber_core::app::Allowance::default(),
                 confirm: true,
+                with_code: false,
             }),
         ),
         (
             "reissue",
-            Command::Reissue {
-                name: "ana".to_owned(),
-            },
+            Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
         ),
         (
             "remove",

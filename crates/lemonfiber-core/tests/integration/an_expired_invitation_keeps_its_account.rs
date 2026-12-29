@@ -154,6 +154,7 @@ async fn offering_beside(
             name: name.to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )

@@ -12,7 +12,7 @@ use lemonfiber_core::app::Restarting;
 use lemonfiber_core::app::{Answer, Asking, Chosen, Decision, Filling, Keeping, Linking};
 use lemonfiber_core::app::{Command, MigrateAction, QualityAction, Setting, Waiting};
 use lemonfiber_core::app::{Diagnosing, Gathering, Restoring, Teardown, Tracing};
-use lemonfiber_core::app::{Inviting, LettingGo};
+use lemonfiber_core::app::{Inviting, LettingGo, Reissuing};
 use lemonfiber_core::bundle::run::Wanted;
 use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::doctor::Narrowing;
@@ -149,6 +149,7 @@ fn carries_agreement(command: &Command) -> bool {
             | Command::QualityUpgrade { confirm: true }
             | Command::Forget { confirm: true }
             | Command::Invite(Inviting { confirm: true, .. })
+            | Command::Reissue(Reissuing { confirm: true, .. })
             | Command::Migrate(MigrateAction::Act {
                 confirmed: true,
                 ..
@@ -507,6 +508,33 @@ fn give_unrated(given: &mut Arguments) {
     given.unrated = Some(UNRATED.to_owned());
 }
 
+/// Whether the command gives a one-time code beside the link.
+fn carries_with_code(command: &Command) -> bool {
+    matches!(
+        command,
+        Command::Invite(Inviting {
+            with_code: true,
+            ..
+        }) | Command::Reissue(Reissuing {
+            with_code: true,
+            ..
+        })
+    )
+}
+
+fn give_with_code(given: &mut Arguments) {
+    given.with_code = true;
+}
+
+/// Whether the command says that a device is lost.
+fn carries_lost(command: &Command) -> bool {
+    matches!(command, Command::Reissue(Reissuing { lost: true, .. }))
+}
+
+fn give_lost(given: &mut Arguments) {
+    given.lost = true;
+}
+
 fn give_check(given: &mut Arguments) {
     given.check = Some(WARNED.to_owned());
 }
@@ -686,6 +714,8 @@ pub(super) const SWEEPS: [Sweep; 77] = [
     ("libraries", give_libraries, carries_libraries),
     ("age_limit", give_age_limit, carries_age_limit),
     ("unrated", give_unrated, carries_unrated),
+    ("with_code", give_with_code, carries_with_code),
+    ("lost", give_lost, carries_lost),
     ("term", give_term, carries_term),
     ("season", give_season, carries_season),
     ("download", give_download, carries_download),

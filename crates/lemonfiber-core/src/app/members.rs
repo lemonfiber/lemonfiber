@@ -39,6 +39,12 @@ pub enum Stands {
     NotKnown,
 }
 
+/// Whether `name` is the account lemonfiber itself signs in to the media server as.
+#[must_use]
+pub(crate) fn is_lemonfibers_own(name: &str) -> bool {
+    name.eq_ignore_ascii_case(crate::config::MEDIA_SERVER_ADMIN_USER)
+}
+
 /// How whoever holds account `id` stands with the household now.
 ///
 /// Somebody who was invited is in it once a password of their own was chosen on the account.

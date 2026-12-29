@@ -32,7 +32,7 @@
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::{Certificate, Member};
@@ -112,13 +112,12 @@ fn both_ways_an_account_becomes_claimable() -> Vec<(Command, Arc<Fake>)> {
                 name: "ana".to_owned(),
                 allowance: Allowance::default(),
                 confirm: true,
+                with_code: false,
             }),
             a_server_holding_nobody(),
         ),
         (
-            Command::Reissue {
-                name: "ana".to_owned(),
-            },
+            Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
             a_server_holding_a_claimed_account(),
         ),
     ]
@@ -154,6 +153,7 @@ async fn offering(scratch: &str) -> (Vec<Request>, Option<Outcome>) {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         a_server_holding_nobody(),
     )
@@ -176,6 +176,7 @@ async fn allowing(scratch: &str) -> (Vec<Request>, Option<Outcome>) {
                 unrated: None,
             },
             confirm: true,
+            with_code: false,
         }),
         a_server_holding_nobody(),
     )
@@ -314,9 +315,7 @@ async fn what_is_passed_on_carries_no_password() {
 async fn a_reset_asks_for_one_and_sends_nothing_else() {
     let (sent, _) = driving(
         "reset-body",
-        Command::Reissue {
-            name: "ana".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
         a_server_holding_a_claimed_account(),
     )
     .await;
@@ -340,9 +339,7 @@ async fn a_reset_asks_for_one_and_sends_nothing_else() {
 async fn what_a_reset_passes_on_is_an_invitation_with_no_password_in_it() {
     let (_, made) = driving(
         "reset-passed-on",
-        Command::Reissue {
-            name: "ana".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
         a_server_holding_a_claimed_account(),
     )
     .await;

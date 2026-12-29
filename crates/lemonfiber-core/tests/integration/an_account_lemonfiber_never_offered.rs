@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Inviting, Outcome, Whom};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Inviting, Outcome, Reissuing, Whom};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{HouseholdReport, Invitation, InvitationStanding, MemberStanding};
@@ -175,6 +175,7 @@ fn inviting(name: &str) -> Command {
         name: name.to_owned(),
         allowance: Allowance::default(),
         confirm: true,
+        with_code: false,
     })
 }
 
@@ -382,9 +383,7 @@ async fn a_silent_media_server_forgets_nobody_elses_invitation() {
     let record = offered_in_january(&["7"]);
     let mut den = household();
     den.push(media::member("12", "fay", true));
-    let reissuing = Command::Reissue {
-        name: "fay".to_owned(),
-    };
+    let reissuing = Command::Reissue(Reissuing::at_the_terminal("fay".to_owned()));
     for (command, household, recorded) in [
         (inviting("dee"), media::answered(&den), r#""4""#),
         (inviting("dee"), media::refusing(), r#""4""#),

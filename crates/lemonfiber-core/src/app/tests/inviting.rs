@@ -1,7 +1,7 @@
 //! Offering somebody an account, taking one back, and what either leaves behind.
 
 use super::*;
-use crate::app::Inviting;
+use crate::app::{Inviting, Reissuing};
 
 /// Removing somebody dispatches, and unconfirmed it removes nobody.
 ///
@@ -87,9 +87,7 @@ async fn a_reset_hands_back_an_invitation_under_its_own_standing() {
     let ctx = offered_at(&env, http);
 
     let said = dispatch(
-        Command::Reissue {
-            name: "ana".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
         &ctx,
     )
     .await;
@@ -127,6 +125,7 @@ async fn offering_an_account_hands_back_one_address_and_a_name() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -178,6 +177,7 @@ async fn a_machine_with_no_address_makes_no_account_and_says_so() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -221,6 +221,7 @@ async fn a_server_that_cannot_be_asked_makes_no_account_and_says_so() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -252,6 +253,7 @@ async fn offering(
             name: name.to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -435,6 +437,7 @@ async fn an_invitation_nobody_claimed_is_taken_back_and_named() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -481,6 +484,7 @@ async fn offered_without_writing(named: &str, dry_run: bool, confirm: bool) {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm,
+            with_code: false,
         }),
         &ctx,
     )
@@ -545,6 +549,7 @@ async fn an_offer_on_a_stack_running_the_decline_service_carries_its_decline_add
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -593,6 +598,7 @@ async fn an_offer_on_a_machine_served_encrypted_carries_a_join_link() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )

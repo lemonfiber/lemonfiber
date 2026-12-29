@@ -32,7 +32,7 @@ use built::{
 };
 use configured::the_configuration;
 use installed::what_is_installed;
-use invited::an_invitation;
+use invited::{an_administrator_reset, an_invitation};
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
@@ -286,6 +286,7 @@ fn serving() -> Vec<Outcome> {
         Outcome::Copying(a_copy()),
         Outcome::Queue(healing::a_queue()),
         Outcome::Invitation(an_invitation()),
+        Outcome::AdministratorReset(an_administrator_reset()),
         Outcome::Handoff(lemonfiber_core::model::Handoff {
             name: "ana".to_owned(),
             state: lemonfiber_core::model::HandoffState::Connected,
