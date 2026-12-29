@@ -8,7 +8,7 @@ Part of the [command reference](../commands.md).
 ```text
 Offer somebody in the house an account they can claim.
 
-Makes them an account on the media server with no password on it, and prints the one address to send them. Whoever sets the first password claims it; an invitation nobody takes up is withdrawn.
+Makes them an account on the media server with a password nobody is told, and prints the link to send them. It opens a page where they choose their own; an invitation nobody takes up is withdrawn.
 
 Usage: lemonfiber invite [OPTIONS] <NAME>
 
@@ -38,6 +38,11 @@ Options:
           Possible values:
           - block: Hold it back
           - allow: Let it through
+
+      --code
+          Give a one-time code too, for a television nobody can type a password on.
+
+          It signs them in once at the media server. Whoever reads it can use it, so the link is the better way wherever a phone or a browser will do.
 
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one

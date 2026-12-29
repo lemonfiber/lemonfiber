@@ -1,6 +1,7 @@
 {
   "api_version": 1,
   "kinds": {
+    "administrator-reset": "ref:AdministratorReset",
     "admission": "ref:Admitted",
     "adoption": "ref:AdoptReport",
     "alert": "ref:Alert",
@@ -150,6 +151,9 @@
     "ADMIT-18": 400,
     "ADMIT-19": 500,
     "ADMIT-20": 403,
+    "ADMIT-21": 401,
+    "ADMIT-22": 403,
+    "ADMIT-23": 503,
     "ADMIT-4": 403,
     "ADMIT-5": 403,
     "ADMIT-6": 403,

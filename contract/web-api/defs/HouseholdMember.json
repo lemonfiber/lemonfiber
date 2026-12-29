@@ -3,6 +3,13 @@
   "description": "One household member: who they are, what they may watch, when they were last\nseen, and everything they have asked for.",
   "type": "object",
   "properties": {
+    "accepted": {
+      "description": "Whether they accepted what was shared with that account. Absent where the stack's own\nmedia server holds it.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
     "access": {
       "description": "What they may watch.",
       "$ref": "MemberAccess.json"
@@ -92,6 +99,13 @@
       "description": "The member, by the name their account is held under.",
       "type": "string"
     },
+    "own_account": {
+      "description": "The host outside the stack that holds their account, where one does.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "requests": {
       "description": "What they asked for, newest first.",
       "type": "array",
@@ -103,6 +117,17 @@
       "description": "Where the account stands: an invitation still out or run out, a member who can\nsign in, or one switched off.",
       "$ref": "MemberStanding.json"
     },
+    "taken_out": {
+      "description": "What taking them out of the household does to their account where it is held. Absent in\na member's own reading.",
+      "anyOf": [
+        {
+          "$ref": "TakenOut.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "to_hand_over": {
       "description": "What this member would be told, in the words they would read it in.\n\nEverything a household member is owed at the moment of asking and cannot be\nshown where they ask: what happens to what they ask for, what their period has\nleft and when it makes room, what is still waiting on an answer, and what was\nrefused and why. Written to them rather than about them, in the household's own\nwords, so it can be handed over as it stands.\n\nEmpty where there is nothing to tell them — a member the request service holds\nno account for has no standing to report and nothing waiting.",
       "type": "array",
@@ -110,8 +135,19 @@
         "type": "string"
       }
     },
+    "tried_at": {
+      "description": "When the doctor last tried the account, where what is said rests on that try.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "way_in": {
-      "description": "How they get in. Absent in a member's own reading.",
+      "description": "How they get in. Absent in a member's own reading, and with all that goes with it where\ntheir account is held outside the stack.",
       "anyOf": [
         {
           "$ref": "WayIn.json"
@@ -122,7 +158,7 @@
       ]
     },
     "way_said": {
-      "description": "The same in words every surface can show.",
+      "description": "The same in words every surface can show, holding no moment: each is in its own field.",
       "type": [
         "string",
         "null"

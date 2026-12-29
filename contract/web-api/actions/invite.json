@@ -48,6 +48,14 @@
       }
     },
     {
+      "name": "with_code",
+      "type": {
+        "default": false,
+        "description": "Whether a one-time code is given beside the personal link, for a device nobody can\ntype a password on.",
+        "type": "boolean"
+      }
+    },
+    {
       "name": "confirm",
       "type": {
         "default": false,

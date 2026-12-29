@@ -6,22 +6,35 @@ Part of the [command reference](../commands.md).
 ## `lemonfiber reissue`
 
 ```text
-Let somebody set a new password, without you choosing or seeing it.
+Let somebody choose a new password, without you choosing or seeing it.
 
-Their account goes back to having no password on it — the state a fresh invitation leaves it in — so they claim it again by setting the first one themselves. Their old password stops working immediately. What this prints is the invitation to send them: the same address, the same code.
+Their old password stops working and every device of theirs is signed out of the media server and of lemonfiber at once. What this prints is a new link to send them, where they choose the next one. Another administrator of the media server gets no link: a new password of theirs is shown here, this once.
 
 Usage: lemonfiber reissue [OPTIONS] <NAME>
 
 Arguments:
   <NAME>
-          Whose account to make claimable again
+          Whose account
 
 Options:
+      --code
+          Give a one-time code too, for a television nobody can type a password on.
+
+          It signs them in once at the media server. Whoever reads it can use it, so the link is the better way wherever a phone or a browser will do.
+
       --json
           Print machine-readable output
 
       --dry-run
           Say what would happen, and change nothing
+
+      --lost
+          A device of theirs is lost, so sign everybody out of the request service too.
+
+          It can sign out nobody alone, so everybody in the household signs in there again. Without --confirm this says what it comes to and does nothing.
+
+      --confirm
+          Go ahead for a lost device
 
       --force
           Take the stack from a run that claimed it and did not give it back

@@ -23,8 +23,17 @@ use crate::wiring::Fillers;
 /// The decline service's id in the stack manifest.
 pub(crate) const SERVICE: &str = "decline";
 
-/// The minor of `invite.decline` an invitation carries its sealed password from.
+/// The minor of `invite.decline` an invitation carries its sealed password from, and the service
+/// is told which media server it acts on.
 const LINKS_FROM: u32 = 1;
+
+/// Whether `filler`, the decline service, speaks a contract from before personal links. One not
+/// asked over that contract is not told apart here.
+pub(crate) fn from_before_links(filler: &crate::wiring::Filler) -> bool {
+    filler
+        .declares(decline::CAPABILITY, decline::MAJOR)
+        .is_some_and(|minor| minor < LINKS_FROM)
+}
 
 /// How long the page's own address may take to answer over HTTPS.
 const ANSWERS_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
@@ -195,8 +204,7 @@ pub(super) async fn page(
     let fillers = crate::app::targets::fillers_here(ctx, manifest);
     let unserved = || Box::new(unanswerable());
     let (filler, _) = fillers.filling(decline::CAPABILITY).ok_or_else(unserved)?;
-    let minor = filler.declares(decline::CAPABILITY, decline::MAJOR);
-    if minor.is_some_and(|minor| minor < LINKS_FROM) {
+    if from_before_links(filler) {
         return Err(Box::new(before_links(&filler.name)));
     }
     let silent = || Box::new(unanswered(filler));

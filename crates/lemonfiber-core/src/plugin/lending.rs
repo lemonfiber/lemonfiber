@@ -120,7 +120,8 @@ async fn ready(
                 adapter.called()
             )
         })?;
-    let asked = Contracted::new(ctx.seams.http.clone(), base, &adapter.service, key);
+    let asked = Contracted::new(ctx.seams.http.clone(), base, &adapter.service, key)
+        .declaring(&adapter.speaks);
     super::recording::answering(ctx.seams.serving.as_ref(), &asked, served, ctx.patience).await?;
     Ok(asked)
 }

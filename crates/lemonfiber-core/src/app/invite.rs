@@ -37,7 +37,7 @@ use lemonfiber_contract::capabilities::identity::source;
 
 use crate::app::{Allowance, Ctx};
 use crate::invitation::{Spent, HOURS_TO_CLAIM};
-use crate::model::{Applied, Invitation, InvitationEntry, InvitationStanding, Linked};
+use crate::model::{Applied, Invitation, InvitationEntry, Linked};
 use crate::ports::service::{Allowed, Member};
 
 use allowing::{allowing, would_not_allow};
