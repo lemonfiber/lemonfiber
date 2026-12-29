@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
     Access, Allowed, Certificate, Failure, HoldAside, Household, Invited, Member, NamedLibrary,
-    PasswordsChanged, Session, SignInCode, Signed,
+    Opening, PasswordsChanged, Session, SignInCode, Signed,
 };
 
 /// The name a household that does not answer, or refuses, is reported under.
@@ -233,6 +233,10 @@ impl Household for Recognising {
     }
 
     async fn signs_devices_in(&self) -> Result<bool, Failure> {
+        unasked()
+    }
+
+    async fn opens_without_password(&self, _: &str) -> Result<Opening, Failure> {
         unasked()
     }
 
