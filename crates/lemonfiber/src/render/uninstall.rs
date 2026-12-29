@@ -162,22 +162,26 @@ fn staying(backups: &Backups) -> Lines {
             "  to put this machine back on a new install: lemonfiber restore {newest}"
         ));
         lines.put(format!(
-            "  that one is the newest, made {} UTC",
-            backups
-                .newest_made
-                .and_then(Instant::calendar)
-                .unwrap_or_default()
+            "  that one is the newest{}",
+            dated(backups.newest_made)
         ));
     }
     for one in &backups.marked {
         lines.put(format!(
-            "  stays for sure when a new install prunes its own: {}, made {} UTC",
+            "  stays for sure when a new install prunes its own: {}{}",
             one.name,
-            one.made.calendar().unwrap_or_default()
+            dated(one.made)
         ));
     }
     lines.put(format!("  to remove them for good: {}", backups.by_hand));
     lines
+}
+
+/// When an archive was made, as the end of a sentence about it, or nothing where nobody knows.
+fn dated(made: Option<Instant>) -> String {
+    made.and_then(Instant::calendar)
+        .map(|made| format!(", made {made} UTC"))
+        .unwrap_or_default()
 }
 
 /// What this reading could not read, so a short list says why it is short.

@@ -7,15 +7,14 @@
 //! surfaces read the same one, which is what stops a browser carrying its own idea
 //! of what is on this disk.
 //!
-//! Names and nothing else, in the order they were taken. What an archive *holds* is
-//! its own manifest's account of itself, and naming one to a restore answers with
-//! that account having touched nothing — so a listing that opened every archive to
-//! describe it would be doing the next request's work as well as its own, on every
-//! archive rather than on the one that was chosen.
+//! Names in the order they were taken, and which of them this lemonfiber cannot put back,
+//! read from what each says of itself at its very beginning. What an archive *holds* is
+//! answered by naming it to a restore, which touches nothing until it is agreed to.
 
 use serde::Serialize;
 
 use crate::archive::Fault;
+use crate::backup::{Compatibility, Manifest, SCHEMA};
 use crate::error::{Problem, Remedy, State};
 
 use super::Ctx;
@@ -30,6 +29,35 @@ pub struct Listing {
     /// asks for, and it carries the moment the archive was taken and what it
     /// covers, because that is how a capture names one.
     pub archives: Vec<String>,
+    /// Each of them a restore by this lemonfiber refuses, and why.
+    pub not_restorable: Vec<NotRestorable>,
+}
+
+/// An archive a restore refuses.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct NotRestorable {
+    /// The name it was written under.
+    pub name: String,
+    /// Why it is refused.
+    pub why: String,
+}
+
+/// Why this build cannot restore the archive that says `manifest` of itself, where it cannot.
+fn refused(manifest: Result<Manifest, Fault>) -> Option<String> {
+    let manifest = match manifest {
+        Ok(manifest) => manifest,
+        Err(fault) => return Some(format!("it cannot be read: {}", fault.message)),
+    };
+    match Compatibility::assess(&manifest, env!("CARGO_PKG_VERSION"), SCHEMA) {
+        Compatibility::Compatible | Compatibility::Downgrade { .. } => None,
+        Compatibility::TooNew { archive, .. } => Some(format!(
+            "it was made by lemonfiber {archive}, which is newer"
+        )),
+        Compatibility::Incompatible { detail } => Some(detail),
+        Compatibility::NotOurs { project, .. } => Some(format!(
+            "it holds the setup {project}, which lemonfiber does not manage"
+        )),
+    }
 }
 
 /// List the archives this machine has kept, newest first.
@@ -56,8 +84,20 @@ pub async fn archives(ctx: &Ctx) -> Result<Listing, Box<Problem>> {
             .cmp(&one.created_at)
             .then_with(|| one.name.cmp(&other.name))
     });
+    let archives: Vec<String> = existing.into_iter().map(|found| found.name).collect();
+    let mut not_restorable = Vec::new();
+    for name in &archives {
+        let at = archiving.paths.backups().join(name);
+        if let Some(why) = refused(archiving.vault.read_manifest(&at).await) {
+            not_restorable.push(NotRestorable {
+                name: name.clone(),
+                why,
+            });
+        }
+    }
     Ok(Listing {
-        archives: existing.into_iter().map(|found| found.name).collect(),
+        archives,
+        not_restorable,
     })
 }
 

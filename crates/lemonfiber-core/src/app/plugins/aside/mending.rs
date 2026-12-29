@@ -76,11 +76,16 @@ async fn all_settled(ctx: &Ctx) -> Result<Vec<Unmended>, Box<Problem>> {
     Ok(unmended)
 }
 
-/// Settle each update that was cut off, in turn, with the stack held: each that could not be.
+/// Take away what a copy that was cut off left in the engine, then settle each update that was,
+/// in turn, with the stack held: each that could not be.
 fn settling<'a>(ctx: &'a Ctx, claim: &'a Claim) -> BoxFuture<'a, Vec<Unmended>> {
     Box::pin(async move {
         let mut unmended = Vec::new();
-        let begun = if ctx.dry_run { Vec::new() } else { begun(ctx) };
+        if ctx.dry_run {
+            return unmended;
+        }
+        let _ = ctx.seams.trees.swept(&ctx.settings.project).await;
+        let begun = begun(ctx);
         for at in begun {
             if let Err(why) = one_settled(ctx, claim, &at).await {
                 unmended.push(Unmended {
@@ -199,10 +204,17 @@ async fn settled(ctx: &Ctx, claim: &Claim, aside: &Aside) -> Result<(), Box<Prob
     let _rested = quiet(ctx, claim, MENDING, [was, to]).await?;
     let (back, restored) = put_back(ctx, aside, &register, &stack).await;
     if restored.placed {
+        for noted in &back.noted {
+            let said = format!("{}: {}", noted.target, noted.because);
+            ctx.narrator.say(&said).await;
+        }
         let_in(ctx, aside).await;
         Ok(())
     } else {
-        Err(refused(&left(&back)))
+        let refused = refused(&left(&back));
+        Err(crate::app::plugins::granting::keys::unkeyed(
+            ctx, was, refused,
+        ))
     }
 }
 

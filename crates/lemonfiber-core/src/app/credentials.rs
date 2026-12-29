@@ -121,8 +121,8 @@ pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, B
 }
 
 /// `inventory` listing every grant the plugins of `installed` hold and every credential
-/// one of them waits for a grant of; a grant whose service is gone or passed over is ended,
-/// and listed as neither.
+/// one of them waits for a grant of, and every key the core made; a grant whose service is gone
+/// or passed over is ended, and listed as neither.
 fn granted(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -145,7 +145,9 @@ fn granted(
             .iter()
             .any(|(plugin, grant)| *one == crate::credential::Granted::of(plugin, grant))
     });
-    inventory
+    inventory.keyed(super::plugins::granting::keys::held(
+        ctx, manifest, installed,
+    ))
 }
 
 /// The inventory with one value printed, or with the reason there is nothing to print.

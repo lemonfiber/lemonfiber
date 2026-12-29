@@ -339,13 +339,14 @@ fn a_waiting_grant() -> lemonfiber_core::credential::Granted {
 /// Revoking that grant, ended or not, restarting `restarts`.
 fn revoked(ended: bool, restarts: &[&str]) -> lemonfiber_core::credential::Revoked {
     lemonfiber_core::credential::Revoked {
-        grant: a_grant(),
+        grant: Some(a_grant()),
+        keys: Vec::new(),
         restarts: restarts.iter().map(|one| (*one).to_owned()).collect(),
         agreement: "1a2b3c4d".to_owned(),
         ended,
         unrestarted: None,
         held: true,
-        rotate: "lemonfiber credentials --rotate QBITTORRENT_PASSWORD".to_owned(),
+        rotate: Some("lemonfiber credentials --rotate QBITTORRENT_PASSWORD".to_owned()),
     }
 }
 
@@ -357,6 +358,7 @@ fn given(given: bool, restarts: &[&str]) -> lemonfiber_core::credential::Given {
         agreement: "1a2b3c4d".to_owned(),
         given,
         unrestarted: None,
+        core: None,
     }
 }
 
@@ -411,12 +413,12 @@ fn each_grant_an_act_ends_says_whether_the_plugin_may_still_hold_it() {
     let held = lemonfiber_core::credential::Ended {
         grant: a_grant(),
         held: true,
-        rotate: "lemonfiber credentials --rotate QBITTORRENT_PASSWORD".to_owned(),
+        rotate: Some("lemonfiber credentials --rotate QBITTORRENT_PASSWORD".to_owned()),
     };
     let unheld = lemonfiber_core::credential::Ended {
         grant: a_waiting_grant(),
         held: false,
-        rotate: "lemonfiber credentials --rotate LIBRARY_CURATE_TV_API_KEY".to_owned(),
+        rotate: Some("lemonfiber credentials --rotate LIBRARY_CURATE_TV_API_KEY".to_owned()),
     };
 
     let would = super::ended(std::slice::from_ref(&held), false, "").text();
@@ -627,17 +629,19 @@ fn the_operators_own_credential_is_said_as_theirs() {
             agreement: "1a2b3c4d".to_owned(),
             given: true,
             unrestarted: None,
+            core: None,
         }),
     );
     let revoking = drawn(Inventory::of(Vec::new()).revoking(
         lemonfiber_core::credential::Revoked {
-            grant: the_login_waiting(),
+            grant: Some(the_login_waiting()),
+            keys: Vec::new(),
             restarts: Vec::new(),
             agreement: "1a2b3c4d".to_owned(),
             ended: false,
             unrestarted: None,
             held: true,
-            rotate: "lemonfiber credentials --rotate USENET_PASS".to_owned(),
+            rotate: Some("lemonfiber credentials --rotate USENET_PASS".to_owned()),
         },
     ));
 
@@ -658,5 +662,48 @@ fn the_operators_own_credential_is_said_as_theirs() {
     assert!(
         revoking.contains("would stop lemonfiber handing it to sabnzbd"),
         "{revoking}"
+    );
+}
+
+/// The one grant of a service let reach lemonfiber, whatever becomes of it, is said as reaching
+/// lemonfiber: listed, given, revoked, and ended with a plugin's update.
+#[test]
+fn a_service_let_reach_lemonfiber_is_never_said_as_a_credential() {
+    let grant = lemonfiber_core::plugin::Grant::of_the_core("charts-adapter", "metrics.render");
+    let granted = lemonfiber_core::credential::Granted::of("charts", &grant);
+    let mut listed = Inventory::of(Vec::new());
+    listed.grants = vec![granted.clone()];
+    let given = Inventory::of(Vec::new()).giving(lemonfiber_core::credential::Given {
+        grant: granted.clone(),
+        restarts: vec!["charts-adapter".to_owned()],
+        agreement: "1a2b3c4d".to_owned(),
+        given: false,
+        unrestarted: None,
+        core: None,
+    });
+    let revoked = Inventory::of(Vec::new()).revoking(lemonfiber_core::credential::Revoked {
+        grant: Some(granted),
+        keys: Vec::new(),
+        restarts: vec!["charts-adapter".to_owned()],
+        agreement: "1a2b3c4d".to_owned(),
+        ended: false,
+        unrestarted: None,
+        held: false,
+        rotate: None,
+    });
+
+    assert!(drawn(listed).contains("Reaching lemonfiber from behind a fence"));
+    assert!(drawn(given).contains("This lets charts-adapter of charts reach lemonfiber"));
+    assert!(drawn(revoked).contains("This stops charts-adapter of charts reaching lemonfiber"));
+    let ended = super::ended(
+        &[lemonfiber_core::credential::Ended::of("charts", &grant)],
+        true,
+        "",
+    )
+    .text();
+    assert!(
+        ended.contains("reaching lemonfiber from behind its fence: charts-adapter")
+            && !ended.contains("may still hold it"),
+        "{ended}"
     );
 }

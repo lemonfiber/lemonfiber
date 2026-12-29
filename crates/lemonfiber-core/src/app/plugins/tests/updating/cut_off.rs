@@ -11,20 +11,16 @@ use super::super::{
     answering, document, next, on, project_of, record_of, source, stack_of, updating, REPINNED,
 };
 use super::keeping::{
-    archived, cut_off, database, held, kept, machine, root, updated, EARLIER, NEWER,
+    cut_off, database, files_in, handed, held, kept, machine, root, updated, EARLIER, KEEPING,
+    NEWER,
 };
-use crate::app::fixtures::FakeArchive;
 use crate::app::plugins::aside::{self, Aside};
 use crate::app::{dispatch, engine, Command, Ctx};
-use crate::archive::Fault;
 use crate::ports::docker::{Health, Lifecycle};
 
 /// A machine whose update to 1.3.0 did not hold, and whose data could not go back.
 pub(super) async fn stuck(name: &str) -> Ctx {
-    let ctx = archived(machine(name).await, |vault| {
-        vault.extract = Err(Fault::new("the disk is full"));
-    })
-    .with_http(answering(503));
+    let ctx = handed(machine(name).await, Some(KEEPING)).with_http(answering(503));
     assert!(updated(&ctx, name).await.is_some());
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
     ctx
@@ -32,10 +28,7 @@ pub(super) async fn stuck(name: &str) -> Ctx {
 
 #[tokio::test]
 async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything_starts() {
-    let ctx = archived(machine("kept-stuck").await, |vault| {
-        vault.extract = Err(Fault::new("the disk is full"));
-    })
-    .with_http(answering(503));
+    let ctx = handed(machine("kept-stuck").await, Some(KEEPING)).with_http(answering(503));
 
     let failed = updated(&ctx, "kept-stuck").await;
 
@@ -46,7 +39,7 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
         .unwrap_or_default();
     assert!(said
         .iter()
-        .any(|one| one.because.contains("the disk is full")));
+        .any(|one| one.because.contains("it stopped answering")));
     assert_eq!(
         failed
             .and_then(|one| one.restored)
@@ -62,7 +55,7 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
     );
     assert!(dispatch(Command::Version, &ctx).await.is_ok());
 
-    let mut absent = archived(ctx, |_| ());
+    let mut absent = handed(ctx, None);
     absent.seams.engine = Arc::new(Reporting::absent());
     let unseen = aside::mended(&absent).await.err();
     assert!(unseen
@@ -115,7 +108,7 @@ fn starting(ctx: &mut Ctx) -> Starts {
 #[tokio::test]
 async fn an_earlier_version_starts_on_the_data_kept_for_it_or_not_at_all() {
     for (name, data) in [("kept-between", NEWER), ("kept-unstarted", EARLIER)] {
-        let mut ctx = archived(stuck(name).await, |_| ());
+        let mut ctx = handed(stuck(name).await, None);
         assert!(!document(&ctx).contains(REPINNED));
         assert!(std::fs::write(database(&ctx), data).is_ok());
         let seen = starting(&mut ctx);
@@ -154,8 +147,7 @@ async fn an_earlier_version_starts_on_the_data_kept_for_it_or_not_at_all() {
 /// where the version cannot be put back the rest starts without it, and that is said.
 #[tokio::test(start_paused = true)]
 async fn the_start_of_a_boot_puts_an_update_that_was_cut_off_back() {
-    let stuck = |vault: &mut FakeArchive| vault.extract = Err(Fault::new("the disk is full"));
-    let ctx = archived(machine("kept-booted").await, stuck).with_http(answering(503));
+    let ctx = handed(machine("kept-booted").await, Some(KEEPING)).with_http(answering(503));
     assert!(updated(&ctx, "kept-booted").await.is_some());
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
     let mut returning = crate::autostart::Returning::default().answering(true);
@@ -197,7 +189,7 @@ async fn the_start_of_a_boot_puts_an_update_that_was_cut_off_back() {
     );
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
 
-    let mut waking = archived(ctx, |_| ());
+    let mut waking = handed(ctx, None);
     waking.seams.engine = Arc::new(
         Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy).waking_after(3),
     );
@@ -416,7 +408,7 @@ async fn an_update_that_runs_still_is_waited_for() {
 /// for whole.
 #[tokio::test]
 async fn what_the_newer_version_made_goes_or_it_is_tried_again() {
-    let ctx = archived(stuck("kept-made").await, |_| ());
+    let ctx = handed(stuck("kept-made").await, None);
     let tree = crate::plugin::mount_tree(&stack_of(&ctx), "komga");
     let _ = std::fs::remove_dir_all(&tree);
     assert!(std::fs::write(&tree, "in the way").is_ok());
@@ -433,7 +425,7 @@ async fn what_the_newer_version_made_goes_or_it_is_tried_again() {
 /// What it shipped not going back keeps the version from being taken for whole.
 #[tokio::test]
 async fn what_a_version_shipped_goes_back_with_it_or_it_is_tried_again() {
-    let ctx = archived(stuck("kept-shipped").await, |_| ());
+    let ctx = handed(stuck("kept-shipped").await, None);
     let shipped = crate::app::plugins::kept::root(&ctx, "komga").unwrap_or_default();
     let _ = std::fs::remove_dir_all(&shipped);
     assert!(std::fs::write(&shipped, "in the way").is_ok());
@@ -527,8 +519,9 @@ async fn an_update_does_not_begin_over_what_one_cut_off_keeps() {
     );
     assert!(at.join("about.json").exists());
     assert!(at.join("shipped/config/komga/start.yml").exists());
-    let data = at.join("state/komga.tar.gz/config/komga/database.sqlite");
-    assert_eq!(std::fs::read_to_string(data).ok().as_deref(), Some(EARLIER));
+    let copied = files_in(&at.join("state/komga.tar.gz"));
+    let data = copied.get("config/komga/database.sqlite");
+    assert_eq!(data.map(String::as_str), Some(EARLIER));
 }
 
 /// An update cut off after an act looked and before it held the stack is settled once it
@@ -550,7 +543,7 @@ async fn an_update_cut_off_while_an_act_waited_for_the_stack_is_settled_first() 
 
     let heard = Arc::new(Heard::default());
     ctx.narrator = heard.clone();
-    let ctx = archived(ctx, |_| ());
+    let ctx = handed(ctx, None);
     assert!(updating(&ctx, &at).await.is_ok());
 
     assert!(heard

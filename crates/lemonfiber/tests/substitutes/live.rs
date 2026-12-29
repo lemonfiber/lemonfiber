@@ -21,6 +21,7 @@ pub mod guarding;
 mod http;
 mod hydra;
 mod importing;
+pub mod letting;
 mod member;
 pub mod metered;
 mod news;

@@ -92,14 +92,15 @@ codes! {
             lemonfiber history shows what was written.",
         household: fault,
     }
-    /// The wiring went down and the record of what is installed did not.
+    /// The record of what is installed could not be written, for an install or for a removal.
     UNRECORDABLE = "PLUGIN-8" {
         severity: Error,
         status: 500,
         since: "0.16.0",
-        meaning: "The plugin held every proof and could not be recorded as installed, so the \
-            install was put back.",
-        remedy: "Check the permissions on the configuration directory, then install it again.",
+        meaning: "The record of what is installed could not be written: a plugin that held every \
+            proof was put back, or one that was removed is still named in it.",
+        remedy: "Check the permissions on the configuration directory, then install or remove it \
+            again.",
         household: fault,
     }
     /// The plugin's own service would not start, so nothing about it could be proved.

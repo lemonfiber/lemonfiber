@@ -6,6 +6,7 @@ use crate::credential::{Ended, Granted};
 use crate::instant::Instant;
 use crate::journal::{Action, Change, Kind, Undo};
 use crate::plugin::Grant;
+use crate::test_support::letting;
 
 /// The grant of Sonarr's API key to the plugin `tdarr`, for what its service asks.
 fn sonarr_key() -> Grant {
@@ -106,4 +107,37 @@ fn a_stamp_a_run_shares_with_the_projects_upkeep_names_the_run() {
     ] {
         assert_eq!(run_named(operations).as_deref(), named, "{operations:?}");
     }
+}
+
+/// A reversal that stopped the keys of a plugin still installed says so where its containers
+/// stand, and beneath the refusal where it did not get through.
+#[test]
+fn a_plugin_still_installed_without_its_keys_is_said_unless_its_containers_came_off() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("undone-unkeyed");
+    let env = scratch.join(".env");
+    let mut ctx = crate::test_support::a_context().holding(scratch).build();
+    ctx.settings.env_file = Some(env);
+    let going = letting::a_renderer_let_through();
+    letting::recorded(&ctx, going.clone());
+    let told = |off, reversal| super::leaving::unkeyed(&ctx, (Some(&going), off), reversal);
+
+    let stands = told(false, Ok(Reversal::default())).unwrap_or_default();
+    assert!(
+        matches!(stands.noted.as_slice(), [one] if one.target == letting::RENDERER_ADAPTER
+            && one.because.contains("lemonfiber seed makes it one")),
+        "{:?}",
+        stands.noted
+    );
+    let off = told(true, Ok(Reversal::default())).unwrap_or_default();
+    assert_eq!(off.noted, Vec::new());
+    let refused = told(true, Err(Box::new(super::refused::nowhere_to_look()))).err();
+    assert!(refused
+        .and_then(|one| one.detail)
+        .is_some_and(|said| said.contains(letting::RENDERER_ADAPTER)));
+    let none = super::leaving::unkeyed(&ctx, (None, false), Ok(Reversal::default()));
+    assert!(none.is_ok_and(|one| one.noted.is_empty()));
+
+    letting::recorded(&ctx, crate::test_support::an_installed("other", Vec::new()));
+    let gone = told(false, Ok(Reversal::default())).unwrap_or_default();
+    assert_eq!(gone.noted, Vec::new());
 }

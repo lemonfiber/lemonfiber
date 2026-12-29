@@ -11,7 +11,7 @@ use super::super::{
     answering, document, installing, journalled, next, on, project_of, removing, source, updating,
     PINNED, PROVING, REPINNED,
 };
-use super::keeping::{held, kept, machine, made, root, updated, EARLIER, NEWER};
+use super::keeping::{handed, held, kept, machine, made, root, updated, EARLIER, KEEPING, NEWER};
 use crate::app::plugins::aside;
 use crate::app::putting_back::{undo, Reversal};
 use crate::app::{dispatch, Command, Ctx};
@@ -23,6 +23,9 @@ use crate::ports::docker::{Health, Lifecycle};
 use crate::rollback::Reversal as Reversible;
 use crate::test_support::media;
 
+/// How often the engine is asked to put back what a service kept: once to unpack it and once
+/// to read back what it unpacked.
+const PUTTING_BACK: usize = 2;
 /// The id of the image the engine says the plugin runs.
 pub(super) const RUNS: &str = "image-komga";
 
@@ -201,15 +204,12 @@ async fn an_earlier_version_that_does_not_hold_gives_way_to_the_one_it_was_to_re
 
 #[tokio::test]
 async fn an_undo_whose_data_cannot_go_back_says_the_next_command_tries_again() {
-    let ctx = moved("undone-stuck").await;
-    let mut vault = crate::app::fixtures::FakeArchive::carrying();
-    vault.extract = Err(crate::archive::Fault::new("the disk is full"));
-    let ctx = ctx.with_archives(crate::app::fixtures::archiving(&Arc::new(vault)));
+    let ctx = handed(moved("undone-stuck").await, Some(KEEPING));
 
     let said = why(undo(&ctx, last(&ctx)).await.err());
 
     assert!(said.contains("The next command tries again"), "{said}");
-    assert!(said.contains("the disk is full"), "{said}");
+    assert!(said.contains("it stopped answering"), "{said}");
 }
 
 #[tokio::test]
@@ -436,10 +436,7 @@ pub(super) fn behind_a_door(mut ctx: Ctx) -> Ctx {
 #[tokio::test(start_paused = true)]
 async fn an_undo_that_cannot_be_turned_back_keeps_the_household_out_until_it_is() {
     let (ctx, seen) = holding_accounts(behind_a_door(moved("undone-unturned").await));
-    let mut vault = crate::app::fixtures::FakeArchive::carrying();
-    vault.extract = Err(crate::archive::Fault::new("the disk is full"));
-    vault.unpacks = 1;
-    let ctx = ctx.with_archives(crate::app::fixtures::archiving(&Arc::new(vault)));
+    let ctx = handed(ctx, Some(KEEPING + PUTTING_BACK));
 
     let refused = undo(&ctx, last(&ctx)).await.err();
 
@@ -455,7 +452,7 @@ async fn an_undo_that_cannot_be_turned_back_keeps_the_household_out_until_it_is(
     assert_eq!(starting.as_deref(), Some("lemonfiber up --service door"));
     let said = why(refused);
     assert!(said.contains("could not be removed from it"), "{said}");
-    assert!(said.contains("the disk is full"), "{said}");
+    assert!(said.contains("it stopped answering"), "{said}");
     assert!(said.contains("komga stays stopped"), "{said}");
     assert_eq!(starts(&seen), vec![true]);
 
@@ -463,11 +460,6 @@ async fn an_undo_that_cannot_be_turned_back_keeps_the_household_out_until_it_is(
         forms: Vec::new(),
         services: vec![DOOR.to_owned()],
     };
-    let ctx = ctx.with_archives(crate::app::fixtures::archiving(&Arc::new({
-        let mut vault = crate::app::fixtures::FakeArchive::carrying();
-        vault.extract = Err(crate::archive::Fault::new("the disk is full"));
-        vault
-    })));
     let refused = dispatch(start(), &ctx).await.err();
     assert_eq!(
         refused.map(|one| one.code.to_string()).as_deref(),
@@ -475,9 +467,7 @@ async fn an_undo_that_cannot_be_turned_back_keeps_the_household_out_until_it_is(
     );
     assert_eq!(starts(&seen), vec![true]);
 
-    let ctx = ctx.with_archives(crate::app::fixtures::archiving(&Arc::new(
-        crate::app::fixtures::FakeArchive::carrying(),
-    )));
+    let ctx = handed(ctx, None);
     let started = dispatch(start(), &ctx).await;
     assert!(started.is_ok(), "{started:?}");
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
@@ -588,10 +578,7 @@ async fn the_start_of_a_boot_starts_the_door_an_undo_had_stopped() {
 /// what leads the household to it stopped.
 #[tokio::test(start_paused = true)]
 async fn the_start_of_a_boot_leaves_the_door_of_an_undo_that_is_stuck_stopped() {
-    let mut vault = crate::app::fixtures::FakeArchive::carrying();
-    vault.extract = Err(crate::archive::Fault::new("the disk is full"));
-    let mut ctx = behind_a_door(moved("undone-shut-out").await)
-        .with_archives(crate::app::fixtures::archiving(&Arc::new(vault)));
+    let mut ctx = handed(behind_a_door(moved("undone-shut-out").await), Some(0));
     let mut register = crate::app::plugins::read_or_empty(&ctx);
     let at = root(&ctx);
     assert!(std::fs::rename(at.join("komga"), at.join("komga.coming")).is_ok());

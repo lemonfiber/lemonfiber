@@ -15,7 +15,7 @@
       ]
     },
     "grants": {
-      "description": "Every credential granted to a third-party plugin, then every one waiting for a\ngrant.",
+      "description": "Every credential granted to a third-party plugin and every service let reach the core\nfrom behind its fence, then every one waiting for a grant.",
       "type": "array",
       "items": {
         "$ref": "CredentialGranted.json"
@@ -27,6 +27,20 @@
       "items": {
         "$ref": "CredentialHeld.json"
       }
+    },
+    "keys": {
+      "description": "Every key the core made for a service that still opens anything, whether or not what\nbrought the service is still installed.",
+      "type": "array",
+      "items": {
+        "$ref": "CredentialCoreKey.json"
+      }
+    },
+    "keys_unread": {
+      "description": "Why `keys` may leave some out: a file of them could not be read, and opens nothing until\nit can.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "protection": {
       "description": "What keeping them in files does and does not protect against.",
@@ -74,6 +88,7 @@
     "held",
     "protection",
     "grants",
+    "keys",
     "rehearsed"
   ]
 }

@@ -27,6 +27,7 @@ pub(super) async fn recorded(
     super::super::kept::kept(ctx, would, coming.source);
     let (ended, given) = (&was.granted, &would.granted);
     super::super::granting::journalled(ctx, &would.plugin, ended, given, coming.stamp)?;
+    super::super::granting::keys::dropped(ctx, was, Some(would))?;
     super::super::super::record::keep(super::super::kept_at(ctx).as_deref(), &after).map_err(
         |why| {
             Came::Stopped(format!(

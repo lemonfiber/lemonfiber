@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "That a service's files are of another release than the one that is to read them.",
+  "type": "object",
+  "properties": {
+    "is_older": {
+      "description": "Whether the files are of the earlier of the two. Where not, which is the earlier cannot\nbe told.",
+      "type": "boolean"
+    },
+    "now": {
+      "description": "The release that is to read them, where it is known.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "was": {
+      "description": "The release the files are of, as its image calls it, where the archive says.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "is_older"
+  ]
+}

@@ -154,12 +154,22 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
         Swapped::On {
             unsettled, said, ..
         } => {
+            let would = &judged.would;
+            let reached = super::granting::reaching::let_in(ctx, would, &[]).await;
+            let closed = reached.and_then(|core| core.closed);
             let mut undone = reported(&judged, update, false);
             undone.noted.extend(said);
+            undone.noted.extend(closed.map(|because| Noted {
+                target: would.plugin.clone(),
+                because,
+            }));
             undone.unsettled = unsettled;
             Ok(undone)
         }
-        Swapped::Back(shut) => Err(Box::new(refused::unheld(change, &judged.account, &shut))),
+        Swapped::Back(shut) => {
+            let refused = Box::new(refused::unheld(change, &judged.account, &shut));
+            Err(super::granting::keys::unkeyed(ctx, &judged.now, refused))
+        }
     }
 }
 

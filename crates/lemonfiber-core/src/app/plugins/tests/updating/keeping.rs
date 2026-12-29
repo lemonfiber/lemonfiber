@@ -5,16 +5,17 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use lemonfiber_fixtures::handing::Handing;
 use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Recording, Reporting};
 
 use super::super::{
     answering, counted, document, installing, journalled, next, on, project_of, proving, refusal,
     refused, removing, report, source, stack_of, update, updating, PROVING, REPINNED,
 };
-use crate::app::fixtures::{archiving, FakeArchive};
+use crate::app::fixtures::FakeArchive;
 use crate::app::plugins::aside::{self, Aside};
 use crate::app::Ctx;
-use crate::archive::Fault;
+use crate::archive::Archiving;
 use crate::journal::Kind;
 use crate::ports::docker::{Health, Lifecycle};
 
@@ -96,11 +97,85 @@ pub(super) async fn machine(name: &str) -> Ctx {
     ctx
 }
 
-/// The same, keeping its archives with `change` made to what holds them.
+/// The same, keeping its archives in its own layout with `change` made to what holds them.
 pub(super) fn archived(ctx: Ctx, change: impl FnOnce(&mut FakeArchive)) -> Ctx {
     let mut vault = FakeArchive::carrying();
     change(&mut vault);
-    ctx.with_archives(archiving(&Arc::new(vault)))
+    let Some(paths) = crate::app::targets::layout(&ctx) else {
+        unreachable!("the machine has a layout of its own")
+    };
+    ctx.with_archives(Archiving {
+        paths,
+        vault: Arc::new(vault),
+    })
+}
+
+/// The same, with an engine that hands over and unpacks a service's own directories, `times`
+/// more where that is said.
+pub(super) fn handed(mut ctx: Ctx, times: Option<usize>) -> Ctx {
+    let engine = Handing::willing();
+    if let Some(times) = times {
+        engine.stopping_after(times);
+    }
+    ctx.seams.trees = engine;
+    ctx
+}
+
+/// How often the engine is asked for what a service keeps before any of it goes back: once to
+/// measure it and once to copy it.
+pub(super) const KEEPING: usize = 2;
+
+/// Each file the archive at `at` holds, by its name in it.
+pub(in crate::app::plugins::tests) fn files_in(at: &std::path::Path) -> BTreeMap<String, String> {
+    let Ok(file) = std::fs::File::open(at) else {
+        return BTreeMap::new();
+    };
+    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(file));
+    let entries = archive.entries().into_iter().flatten().flatten();
+    entries
+        .filter(|entry| entry.header().entry_type().is_file())
+        .map(|mut entry| {
+            let name = entry.path().map(|path| path.display().to_string());
+            let text = std::io::read_to_string(&mut entry);
+            (name.unwrap_or_default(), text.unwrap_or_default())
+        })
+        .collect()
+}
+
+/// Write the archive at `at` again with `text` in its file `name`, or without that file.
+pub(in crate::app::plugins::tests) fn rewritten(
+    at: &std::path::Path,
+    name: &str,
+    text: Option<&str>,
+) {
+    let held = std::fs::read(at).unwrap_or_default();
+    let mut read = tar::Archive::new(flate2::read::GzDecoder::new(held.as_slice()));
+    let made = std::fs::File::create(at)
+        .map(|file| flate2::write::GzEncoder::new(file, flate2::Compression::default()));
+    let Ok(mut written) = made.map(tar::Builder::new) else {
+        unreachable!("{} cannot be written again", at.display())
+    };
+    for mut entry in read.entries().into_iter().flatten().flatten() {
+        let path = entry
+            .path()
+            .map(std::borrow::Cow::into_owned)
+            .unwrap_or_default();
+        let mut header = entry.header().clone();
+        let mut bytes = Vec::new();
+        assert!(std::io::copy(&mut entry, &mut bytes).is_ok());
+        if path == std::path::Path::new(name) {
+            let Some(text) = text else { continue };
+            bytes = text.as_bytes().to_vec();
+        }
+        header.set_size(u64::try_from(bytes.len()).unwrap_or_default());
+        assert!(written
+            .append_data(&mut header, &path, bytes.as_slice())
+            .is_ok());
+    }
+    let whole = written
+        .into_inner()
+        .and_then(flate2::write::GzEncoder::finish);
+    assert!(whole.is_ok(), "{whole:?}");
 }
 
 /// Move the version kept back to where an update that has not held keeps it.
@@ -139,13 +214,16 @@ async fn an_update_that_holds_keeps_the_version_it_replaced_with_its_data() {
             vec!["config".to_owned()]
         )]))
     );
-    let copy = at.join("state/komga.tar.gz/config/komga");
+    let copied = files_in(&at.join("state/komga.tar.gz"));
+    let names = [
+        "config/komga/covers/one.jpg",
+        "config/komga/database.sqlite",
+    ];
     assert_eq!(
-        std::fs::read_to_string(copy.join("database.sqlite")).ok(),
-        Some(EARLIER.to_owned())
+        copied,
+        BTreeMap::from(names.map(|name| (name.to_owned(), EARLIER.to_owned())))
     );
-    assert!(!copy.join("upstream.json").exists());
-    assert!(copy.join("covers/one.jpg").exists());
+    assert!(!at.join("state/komga.tar.spool").exists());
     assert_eq!(
         std::fs::read_to_string(at.join("shipped/config/komga/start.yml")).ok(),
         Some("a".to_owned())
@@ -176,6 +254,7 @@ async fn what_is_kept_is_readable_by_its_owner_alone_and_holds_no_link() {
     };
     assert_eq!(mode("").ok(), Some(0o700));
     assert_eq!(mode("komga/about.json").ok(), Some(0o600));
+    assert_eq!(mode("komga/state/komga.tar.gz").ok(), Some(0o600));
     assert_eq!(
         mode("komga/shipped/config/komga/start.yml").ok(),
         Some(0o600)
@@ -222,6 +301,30 @@ async fn an_update_of_a_service_that_keeps_nothing_yet_puts_nothing_back() {
     assert_eq!(kept(&ctx), Vec::<String>::new());
 }
 
+/// Files another user owns are kept, and come back with that owner and their mode.
+#[tokio::test]
+async fn what_a_service_keeps_comes_back_with_its_owner_and_mode() {
+    let mut ctx = machine("kept-owned").await.with_http(answering(503));
+    let engine = Handing::willing();
+    let root = (0, 0, 0o600);
+    engine.give(&database(&ctx), root);
+    ctx.seams.trees = engine.clone();
+
+    assert!(updated(&ctx, "kept-owned").await.is_some());
+
+    assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
+    assert_eq!(engine.owner(&database(&ctx)), root);
+    let config = stack_of(&ctx).join("config");
+    let left: Vec<String> = std::fs::read_dir(config)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|one| one.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with("komga."))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+}
+
 /// What a service says it rebuilds is copied no more than a backup would.
 #[tokio::test]
 async fn what_a_service_rebuilds_is_not_kept() {
@@ -238,17 +341,15 @@ async fn what_a_service_rebuilds_is_not_kept() {
 
     assert!(updated(&ctx, "kept-rebuilt").await.is_some());
 
-    let copy = root(&ctx).join("komga/state/komga.tar.gz/config/komga");
-    assert!(copy.join("database.sqlite").exists());
-    assert!(!copy.join("covers/one.jpg").exists());
+    let copied = files_in(&root(&ctx).join("komga/state/komga.tar.gz"));
+    let names: Vec<&str> = copied.keys().map(String::as_str).collect();
+    assert_eq!(names, ["config/komga/database.sqlite"]);
 }
 
 /// What a service keeps that cannot be read is no reason to update it without a copy.
 #[tokio::test]
 async fn an_update_of_a_service_whose_files_cannot_be_read_does_not_go_ahead() {
-    let ctx = archived(machine("kept-shut").await, |vault| {
-        vault.unread = Some(Fault::new("permission denied"));
-    });
+    let ctx = handed(machine("kept-shut").await, Some(0));
 
     let (code, _) = refused(updating(&ctx, &source("kept-shut-next", &next())).await);
 
@@ -258,9 +359,7 @@ async fn an_update_of_a_service_whose_files_cannot_be_read_does_not_go_ahead() {
 
 #[tokio::test]
 async fn an_update_whose_earlier_version_cannot_be_kept_does_not_go_ahead() {
-    let ctx = archived(machine("kept-unread").await, |vault| {
-        vault.write = Err(Fault::new("permission denied"));
-    });
+    let ctx = handed(machine("kept-unread").await, Some(1));
     let at = source("kept-unread-next", &next());
 
     let (code, _) = refused(updating(&ctx, &at).await);

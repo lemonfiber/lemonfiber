@@ -26,8 +26,7 @@ codes! {
         since: "0.3.0",
         meaning: "The archive's format cannot be restored by this build. Restoring it could \
             leave the configuration in a state neither version expects. Nothing was touched.",
-        remedy: "Restore it with the lemonfiber version that made it, or take its files out by \
-            hand with tar -xzf.",
+        remedy: "Restore it with the lemonfiber that made it, which the refusal names.",
         household: fault,
     }
     /// Raised when an archive holds a member that would be written outside its area.
@@ -57,10 +56,10 @@ codes! {
         severity: Error,
         status: 500,
         since: "0.3.0",
-        meaning: "The archive could not be unpacked, and the restore stopped part-way through \
-            writing the configuration back.",
-        remedy: "Check the configuration location is writable and restore again. A seed \
-            afterwards reconciles anything left half-written.",
+        meaning: "Part of what the backup holds was put in place, and what it replaced could \
+            not all be put back. Nothing is lost: the message names what lies where.",
+        remedy: "Check the locations the message names can be written, then run any command \
+            that changes something: it puts everything back as it was first.",
         household: fault,
     }
     /// Raised when a restore could not be shown that nothing is writing to a database.
@@ -97,14 +96,14 @@ codes! {
         remedy: "Set a home directory for this user, then restore again.",
         household: fault,
     }
-    /// Raised when the restored settings could not be pointed at this machine's data root.
+    /// Raised when a backup's settings could not be pointed at this machine's data root.
     NOT_REPOINTED = "RESTORE-10" {
         severity: Error,
         status: 500,
         since: "0.9.0",
-        meaning: "The archive was unpacked, and the data root it recorded could not be changed \
-            to this machine's — so the settings that landed name a library that is not here.",
-        remedy: "Set the data root by hand, then run lemonfiber seed.",
+        meaning: "The settings in the backup name the data root it was taken with, and could \
+            not be changed to this machine's before they were put in place. Nothing was moved.",
+        remedy: "Check the configuration directory can be written, then restore again.",
         household: fault,
     }
     /// Raised when consent was given for a listing that no longer stands.
@@ -154,6 +153,18 @@ codes! {
             it, because it may hold something you want to keep.",
         remedy: "Look whether you still need what it holds, then delete the directory named \
             beside it.",
+        household: fault,
+    }
+    /// Raised when an archive holds a service's files of a later release than the one this
+    /// machine runs.
+    NEWER_DATA = "RESTORE-15" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The archive holds the files of a service at a later release than the one this \
+            machine runs, which may not be able to read them. Nothing was stopped and nothing was \
+            changed. The message names both releases.",
+        remedy: "Update what brings that service first, as the message says, then restore.",
         household: fault,
     }
 }

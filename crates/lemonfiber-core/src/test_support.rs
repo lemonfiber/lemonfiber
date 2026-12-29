@@ -74,6 +74,7 @@ pub(crate) mod egress;
 pub(crate) mod embying;
 pub(crate) mod fencing;
 mod gating;
+pub(crate) mod letting;
 pub(crate) mod plexing;
 pub(crate) mod syncing;
 pub(crate) use conforming::recordings_owed;

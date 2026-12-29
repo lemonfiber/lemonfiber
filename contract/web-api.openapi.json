@@ -1,6 +1,35 @@
 {
   "components": {
     "schemas": {
+      "AccessLists": {
+        "description": "The access lists of the services' files, which no backup holds: a file that had one may\ncome back with wider rights for its group.",
+        "properties": {
+          "found": {
+            "description": "Each file and directory found to have one, by service.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceFiles"
+            },
+            "type": "array"
+          },
+          "looked": {
+            "description": "Whether this machine can say that a file has one. Where it cannot, the rest is empty\nand says nothing about the files.",
+            "type": "boolean"
+          },
+          "unseen": {
+            "description": "Each service with a directory this user may not look into, whose files may have more.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "looked",
+          "found",
+          "unseen"
+        ],
+        "type": "object"
+      },
       "Act": {
         "description": "One of the three acts a run takes on an item that struck out.",
         "oneOf": [
@@ -1980,6 +2009,14 @@
             "description": "The lemonfiber version that wrote it, checked against the one restoring.",
             "type": "string"
           },
+          "releases": {
+            "default": [],
+            "description": "The release of each service whose files it holds; one that is not here is not known.",
+            "items": {
+              "$ref": "#/components/schemas/BackupRelease"
+            },
+            "type": "array"
+          },
           "schema": {
             "description": "The archive format, checked before anything inside is trusted.",
             "format": "uint32",
@@ -2006,9 +2043,59 @@
         ],
         "type": "object"
       },
+      "BackupRelease": {
+        "description": "The release of one service.",
+        "properties": {
+          "called": {
+            "description": "What its image calls the release.",
+            "type": "string"
+          },
+          "digest": {
+            "description": "The digest that fixes what runs, where one does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plugin": {
+            "description": "The plugin that brought it, or nothing where the stack did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version of what brought it, or nothing where the operator's own stack did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "service",
+          "called"
+        ],
+        "type": "object"
+      },
       "BackupReport": {
         "description": "What a capture produced.",
         "properties": {
+          "access_lists": {
+            "$ref": "#/components/schemas/AccessLists",
+            "description": "The access lists of the services' files, which a backup does not hold."
+          },
+          "left_out": {
+            "description": "Each symbolic link, socket and other entry that is neither a file nor a directory, by\nservice: a backup holds none.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceFiles"
+            },
+            "type": "array"
+          },
           "missing": {
             "description": "What the backup does not hold because no file of it was there to copy, each part as\na listing names it. For a setup taken over, each is the host path it was looked for\nat.",
             "items": {
@@ -2049,6 +2136,8 @@
           "scope",
           "sensitive",
           "missing",
+          "left_out",
+          "access_lists",
           "pruned",
           "pace",
           "rehearsed"
@@ -3509,6 +3598,13 @@
             },
             "type": "array"
           },
+          "reaching": {
+            "description": "Its services that have to reach the core from behind their fence, with the approval an\ninstall asks the operator for before they do.",
+            "items": {
+              "$ref": "#/components/schemas/PluginReaching"
+            },
+            "type": "array"
+          },
           "refusals": {
             "description": "Everything the two published vocabularies refuse, in one pass.",
             "items": {
@@ -4548,6 +4644,29 @@
         },
         "type": "object"
       },
+      "CoreReached": {
+        "description": "What became of a plugin's services reaching the core once the operator let them.",
+        "properties": {
+          "closed": {
+            "description": "Why their fences stay closed, where they do.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wirings": {
+            "description": "Each connection to the core they were given, with what it came to.",
+            "items": {
+              "$ref": "#/components/schemas/Wiring"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "wirings"
+        ],
+        "type": "object"
+      },
       "Cost": {
         "description": "What changing a decision costs.",
         "oneOf": [
@@ -4722,12 +4841,93 @@
           }
         ]
       },
+      "CredentialCoreKey": {
+        "description": "A key the core made for one service of a plugin, for as long as it opens anything: named by\nwhom it was made for and by what it opens, never by its value.",
+        "properties": {
+          "opens": {
+            "$ref": "#/components/schemas/CredentialCoreKeyOpens",
+            "description": "What it opens."
+          },
+          "plugin": {
+            "description": "The plugin that brings the service; absent where nothing installed here does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "renewed": {
+            "$ref": "#/components/schemas/CredentialCoreKeyRenewed",
+            "description": "What makes the service another once this one is dropped."
+          },
+          "revoke": {
+            "description": "The command that drops it, with every other such key of the plugin, or by the service's\nname where nothing installed here brings it.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service it was made for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "opens",
+          "renewed",
+          "revoke"
+        ],
+        "type": "object"
+      },
+      "CredentialCoreKeyOpens": {
+        "description": "What a key the core made opens.",
+        "oneOf": [
+          {
+            "const": "events",
+            "description": "Telling the core what happened.",
+            "type": "string"
+          },
+          {
+            "const": "metrics",
+            "description": "Reading the numbers the core keeps.",
+            "type": "string"
+          }
+        ]
+      },
+      "CredentialCoreKeyRenewed": {
+        "description": "What makes a service another key once the one it holds is dropped.",
+        "oneOf": [
+          {
+            "const": "seed",
+            "description": "The next seed.",
+            "type": "string"
+          },
+          {
+            "const": "letting-through",
+            "description": "The operator letting it reach the core through its fence.",
+            "type": "string"
+          },
+          {
+            "const": "nothing",
+            "description": "Nothing: the operator declared it unmanaged, or nothing installed here brings it.",
+            "type": "string"
+          }
+        ]
+      },
       "CredentialGiven": {
         "description": "What granting one credential waiting for a grant came to, or would come to.",
         "properties": {
           "agreement": {
             "description": "The name this reading goes by, which the grant takes as its yes.",
             "type": "string"
+          },
+          "core": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoreReached"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What became of its services reaching the core, once a grant letting them was given."
           },
           "given": {
             "description": "Whether the grant was given, rather than read or rehearsed.",
@@ -4761,25 +4961,27 @@
         "type": "object"
       },
       "CredentialGrantEnded": {
-        "description": "A grant that ended, with what the plugin may still hold of it.\n\nlemonfiber writes the plugin's entries again without the credential, and cannot take\nback a copy the plugin's service already keeps in its own database or configuration;\nreplacing the credential is what does.",
+        "description": "A grant that ended, with what the plugin may still hold of it: nothing where it let a\nservice reach the core, whose keys stopped with it.\n\nlemonfiber writes the plugin's entries again without the credential, and cannot take\nback a copy the plugin's service already keeps in its own database or configuration;\nreplacing the credential is what does.",
         "properties": {
           "grant": {
             "$ref": "#/components/schemas/CredentialGranted",
             "description": "The grant it was."
           },
           "held": {
-            "description": "Whether the plugin may still hold the credential, which it always may.",
+            "description": "Whether the plugin may still hold what crossed, which it may of any credential.",
             "type": "boolean"
           },
           "rotate": {
-            "description": "The command that replaces the credential, taking back any copy the plugin kept.",
-            "type": "string"
+            "description": "The command that replaces the credential, taking back any copy the plugin kept; absent\nwhere nothing crossed.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "grant",
-          "held",
-          "rotate"
+          "held"
         ],
         "type": "object"
       },
@@ -4799,7 +5001,7 @@
         ]
       },
       "CredentialGranted": {
-        "description": "A credential granted to a third-party plugin, another service's or the operator's own,\nnamed by the setting it is held under and never by its value.",
+        "description": "A credential granted to a third-party plugin, another service's or the operator's own,\nnamed by the setting it is held under and never by its value; or a service of any plugin\nlet reach the core from behind its fence, named `core`.",
         "properties": {
           "asks": {
             "description": "The plugin's service whose ask a connection carries it for, or which fills the\ncapability an operator's credential is handed for; absent on a grant a secret asks.",
@@ -4828,7 +5030,7 @@
             "type": "string"
           },
           "of": {
-            "description": "The service whose credential it is; absent on the operator's own.",
+            "description": "The service whose credential it is; absent on the operator's own and the core's.",
             "type": [
               "string",
               "null"
@@ -4836,7 +5038,7 @@
           },
           "owner": {
             "$ref": "#/components/schemas/GrantOwner",
-            "description": "Whose credential it is: a service's, which `of` names, or the operator's own."
+            "description": "Whose credential it is: a service's, which `of` names, the operator's own, or the\ncore's, where it lets the service `asks` names reach it."
           },
           "plugin": {
             "description": "The plugin it is granted to.",
@@ -4971,23 +5173,37 @@
         ]
       },
       "CredentialRevoked": {
-        "description": "What revoking one grant came to, or would come to.",
+        "description": "What revoking one grant came to, or would come to: a credential's, or everything that lets a\nplugin reach the core, its approval and the keys the core made it.",
         "properties": {
           "agreement": {
             "description": "The name this reading goes by, which the revoke takes as its yes.",
             "type": "string"
           },
           "ended": {
-            "description": "Whether the grant was ended, rather than read or rehearsed.",
+            "description": "Whether it was ended, rather than read or rehearsed.",
             "type": "boolean"
           },
           "grant": {
-            "$ref": "#/components/schemas/CredentialGranted",
-            "description": "The grant it ends."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CredentialGranted"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The grant it ends; absent where the plugin holds only keys the core made it."
           },
           "held": {
-            "description": "Whether the plugin may still hold the credential, which it always may.",
+            "description": "Whether the plugin may still hold what crossed, which it may of any credential.",
             "type": "boolean"
+          },
+          "keys": {
+            "description": "Each key the core made that it drops, which opens nothing any more once it ended.",
+            "items": {
+              "$ref": "#/components/schemas/CredentialCoreKey"
+            },
+            "type": "array"
           },
           "restarts": {
             "description": "The plugin's services that read the credential, restarted once it is withdrawn.",
@@ -4997,8 +5213,11 @@
             "type": "array"
           },
           "rotate": {
-            "description": "The command that replaces the credential, taking back any copy the plugin kept.",
-            "type": "string"
+            "description": "The command that replaces the credential, taking back any copy the plugin kept; absent\nwhere nothing crossed.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "unrestarted": {
             "description": "Why its services did not restart, where they did not.",
@@ -5009,12 +5228,10 @@
           }
         },
         "required": [
-          "grant",
           "restarts",
           "agreement",
           "ended",
-          "held",
-          "rotate"
+          "held"
         ],
         "type": "object"
       },
@@ -7720,6 +7937,11 @@
             "const": "operator",
             "description": "The operator's own, with no `of`.",
             "type": "string"
+          },
+          {
+            "const": "core",
+            "description": "The core itself, with no `of`: `asks` names the service let reach it.",
+            "type": "string"
           }
         ]
       },
@@ -9426,7 +9648,7 @@
             "description": "What became of granting a credential waiting for a grant, where one was asked for."
           },
           "grants": {
-            "description": "Every credential granted to a third-party plugin, then every one waiting for a\ngrant.",
+            "description": "Every credential granted to a third-party plugin and every service let reach the core\nfrom behind its fence, then every one waiting for a grant.",
             "items": {
               "$ref": "#/components/schemas/CredentialGranted"
             },
@@ -9438,6 +9660,20 @@
               "$ref": "#/components/schemas/CredentialHeld"
             },
             "type": "array"
+          },
+          "keys": {
+            "description": "Every key the core made for a service that still opens anything, whether or not what\nbrought the service is still installed.",
+            "items": {
+              "$ref": "#/components/schemas/CredentialCoreKey"
+            },
+            "type": "array"
+          },
+          "keys_unread": {
+            "description": "Why `keys` may leave some out: a file of them could not be read, and opens nothing until\nit can.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "protection": {
             "$ref": "#/components/schemas/Protection",
@@ -9485,6 +9721,7 @@
           "held",
           "protection",
           "grants",
+          "keys",
           "rehearsed"
         ],
         "type": "object"
@@ -9822,6 +10059,28 @@
         ],
         "type": "object"
       },
+      "KeptAside": {
+        "description": "What a restore that was cut off had replaced, which nobody deletes but the operator.",
+        "properties": {
+          "at": {
+            "description": "Where it is.",
+            "type": "string"
+          },
+          "bytes": {
+            "description": "The bytes it takes, where they could be counted.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "type": "object"
+      },
       "KeyClaim": {
         "description": "A key minted as a claim: the link that collects it, and no secret.",
         "properties": {
@@ -9940,7 +10199,7 @@
         ]
       },
       "Leaving": {
-        "description": "Everything that leaves this machine: lemonfiber's own requests, those it makes on an\ninstalled plugin's behalf, and the stack's.",
+        "description": "Everything that leaves this machine: lemonfiber's own requests, those it makes on an\ninstalled plugin's behalf, and the stack's; and what reaches lemonfiber itself on it.",
         "properties": {
           "on_behalf": {
             "description": "Every request lemonfiber makes on an installed plugin's behalf.",
@@ -9956,6 +10215,13 @@
             },
             "type": "array"
           },
+          "staying": {
+            "description": "Each service the operator lets reach lemonfiber itself, which leaves this machine\nnowhere.",
+            "items": {
+              "$ref": "#/components/schemas/OutboundStaying"
+            },
+            "type": "array"
+          },
           "theirs": {
             "description": "The requests made by services this stack runs, attributed to them.",
             "items": {
@@ -9967,7 +10233,8 @@
         "required": [
           "ours",
           "on_behalf",
-          "theirs"
+          "theirs",
+          "staying"
         ],
         "type": "object"
       },
@@ -10871,10 +11138,18 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "not_restorable": {
+            "description": "Each of them a restore by this lemonfiber refuses, and why.",
+            "items": {
+              "$ref": "#/components/schemas/NotRestorable"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "archives"
+          "archives",
+          "not_restorable"
         ],
         "type": "object"
       },
@@ -12253,6 +12528,13 @@
             "description": "The plugin the bundle installs.",
             "type": "string"
           },
+          "reaching": {
+            "description": "Its services that have to reach the core from behind their fence, with the one approval\nthat lets them and was not given for the copy installed, where an update read its\ninstall.",
+            "items": {
+              "$ref": "#/components/schemas/PluginReaching"
+            },
+            "type": "array"
+          },
           "service": {
             "description": "The stack's own service it would take the place of, under the same container name,\nconfiguration directory, data and names; for a plugin installed already, its first\nservice.",
             "type": "string"
@@ -12655,6 +12937,24 @@
         },
         "required": [
           "form"
+        ],
+        "type": "object"
+      },
+      "NotRestorable": {
+        "description": "An archive a restore refuses.",
+        "properties": {
+          "name": {
+            "description": "The name it was written under.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it is refused.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "why"
         ],
         "type": "object"
       },
@@ -13432,6 +13732,59 @@
             "type": "string"
           }
         ]
+      },
+      "OutboundStaying": {
+        "description": "A service of an installed plugin the operator lets reach lemonfiber itself from behind its\nfence, which refuses it everything else: reach that stays on this machine.",
+        "properties": {
+          "plugin": {
+            "description": "The plugin that brings the service, by its id.",
+            "type": "string"
+          },
+          "purpose": {
+            "description": "What it reaches lemonfiber for.",
+            "type": "string"
+          },
+          "revoke": {
+            "description": "The command that ends it.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "service",
+          "purpose",
+          "revoke"
+        ],
+        "type": "object"
+      },
+      "OutdatedCommand": {
+        "description": "A command of lemonfiber's own that goes on with the settings and the certificate it started\nwith, until it is started again.",
+        "properties": {
+          "command": {
+            "description": "The command that starts it again.",
+            "type": "string"
+          },
+          "name": {
+            "description": "What lemonfiber calls it: `ui` for the web console, and otherwise the name it is hosted\nunder.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why lemonfiber did not start it again itself, where it tried.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "command"
+        ],
+        "type": "object"
       },
       "Outside": {
         "description": "Something an uninstall leaves behind, and how to remove it by hand.",
@@ -15408,7 +15761,7 @@
       },
       "PluginGrant": {
         "additionalProperties": false,
-        "description": "A credential the operator granted a third-party plugin, another service's or the\noperator's own, named by the setting it is held under and never by its value.",
+        "description": "A credential the operator granted a third-party plugin, another service's or the\noperator's own, named by the setting it is held under and never by its value; or, named\n[`CORE`], one service of any plugin let reach the core from behind its fence.",
         "properties": {
           "asks": {
             "description": "The plugin's service whose ask a connection carries the credential for, or which\nfills the capability an operator's credential is handed for; absent on a grant a\nsecret asks.",
@@ -15446,7 +15799,7 @@
           "owner": {
             "$ref": "#/components/schemas/GrantOwner",
             "default": "service",
-            "description": "Whose credential it is: a service's, which `of` names, or the operator's own; a\nservice's where it is not written."
+            "description": "Whose credential it is: a service's, which `of` names, the operator's own, or the\ncore's, which `asks` names the service let reach it of; a service's where it is not\nwritten."
           }
         },
         "required": [
@@ -15539,6 +15892,17 @@
             },
             "type": "array"
           },
+          "core": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoreReached"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What became of its services reaching the core from behind their fences, where the act\nput them on and the operator lets them."
+          },
           "ended": {
             "description": "Every grant the act ended, or would end: of an update, one for what the new version\nno longer asks or the operator declined; of either, one of any plugin whose service\nis gone or passed over once it is made. Each says the plugin may still hold the\ncredential.",
             "items": {
@@ -15564,6 +15928,13 @@
             "description": "Every proof that has to hold before the plugin is installed, and on a run\nthat asked them, what each came to.",
             "items": {
               "$ref": "#/components/schemas/PluginProving"
+            },
+            "type": "array"
+          },
+          "reaching": {
+            "description": "Its services that have to reach the core from behind their fence, with the one approval\nthat lets them, which is approved and never declined.",
+            "items": {
+              "$ref": "#/components/schemas/PluginReaching"
             },
             "type": "array"
           },
@@ -16597,6 +16968,50 @@
             "type": "object"
           }
         ]
+      },
+      "PluginReaching": {
+        "description": "The services of a plugin that have to reach the core from behind their fence, with the one\napproval that lets them all: it cannot be declined, and nothing is installed without it.",
+        "properties": {
+          "approval": {
+            "description": "What approving it is written as, apart from the offer.",
+            "type": "string"
+          },
+          "plugin": {
+            "description": "The plugin that brings them.",
+            "type": "string"
+          },
+          "services": {
+            "description": "Each service it lets through.",
+            "items": {
+              "$ref": "#/components/schemas/PluginReachingService"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "plugin",
+          "approval",
+          "services"
+        ],
+        "type": "object"
+      },
+      "PluginReachingService": {
+        "description": "One service that has to reach the core from behind its fence.",
+        "properties": {
+          "needs": {
+            "description": "The capability that needs the core.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "needs"
+        ],
+        "type": "object"
       },
       "PluginRecipe": {
         "additionalProperties": false,
@@ -17686,6 +18101,17 @@
           "agreement": {
             "description": "What this listing is, so consent given for it can name which listing it read.\n\nCarried on every listing rather than only on the ones that would re-point\nsomething: a surface that has to look for it is a surface that can fail to\nfind it, and a restore that would overwrite the same configuration in place\nis still one somebody may agree to.",
             "type": "string"
+          },
+          "crossing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestoreCrossing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That the files of the one service it puts back are of another release than the one that\nis to read them, or that this is not known."
           },
           "downgrade": {
             "description": "Whether the archive is old enough that a compatibility warning applies.",
@@ -20033,12 +20459,95 @@
         ],
         "type": "object"
       },
+      "RestoreCrossing": {
+        "description": "That a service's files are of another release than the one that is to read them.",
+        "properties": {
+          "is_older": {
+            "description": "Whether the files are of the earlier of the two. Where not, which is the earlier cannot\nbe told.",
+            "type": "boolean"
+          },
+          "now": {
+            "description": "The release that is to read them, where it is known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "was": {
+            "description": "The release the files are of, as its image calls it, where the archive says.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "is_older"
+        ],
+        "type": "object"
+      },
       "RestoreReport": {
         "description": "What a restore did.",
         "properties": {
+          "claims_revoked": {
+            "description": "Each claim the backup held uncollected, by name: the restore revoked it, since it may have\nbeen collected since, and its program needs a new one where it has no key.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "core_keys": {
+            "description": "What became of the keys the core made its services: each dropped where lemonfiber's own\nconfiguration was put back, and each a service restored alone came back with that was\nreplaced since, or of which that cannot be told.",
+            "items": {
+              "$ref": "#/components/schemas/RestoredCoreKey"
+            },
+            "type": "array"
+          },
+          "core_keys_unread": {
+            "description": "Why `core_keys` may leave some out, where it may.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "earlier": {
+            "description": "What a restore that was cut off earlier had replaced where nobody can say whether it was\ndone. Nobody deletes it but the operator.",
+            "items": {
+              "$ref": "#/components/schemas/KeptAside"
+            },
+            "type": "array"
+          },
           "from_version": {
             "description": "The lemonfiber version the archive was written by.",
             "type": "string"
+          },
+          "give_back": {
+            "description": "The commands that give those files to the user each service runs as, to type in this\norder before the stack is started.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "keys_again": {
+            "description": "Each key an operator made for a program that opens what it opened again, where this\nmachine kept no record to tell whether it was revoked since; empty where it did, since\nevery key revoked before the restore is revoked after it.",
+            "items": {
+              "$ref": "#/components/schemas/RestoredKey"
+            },
+            "type": "array"
+          },
+          "outdated": {
+            "description": "Each command that goes on with the settings and the certificate it started with, once\nlemonfiber's own were put back: the web console, where one runs, and each hosted command\nthat could not be started again.",
+            "items": {
+              "$ref": "#/components/schemas/OutdatedCommand"
+            },
+            "type": "array"
+          },
+          "raised": {
+            "description": "Each file of a service that ran with the rights of its owner or group, and does not any\nmore: no restore gives those back.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceFiles"
+            },
+            "type": "array"
           },
           "relocated": {
             "anyOf": [
@@ -20051,6 +20560,13 @@
             ],
             "description": "The data root that was re-pointed, where the restore accepted one."
           },
+          "restarted": {
+            "description": "Each command this machine keeps running that was started again once lemonfiber's own\nsettings were put back, by name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "scope": {
             "$ref": "#/components/schemas/Scope",
             "description": "What was restored."
@@ -20061,12 +20577,36 @@
               "$ref": "#/components/schemas/RestoreSetAside"
             },
             "type": "array"
+          },
+          "stranded": {
+            "description": "Each service whose own files came back as another user's than it runs as, or as whose\ncould not be read: such a service cannot use them.",
+            "items": {
+              "$ref": "#/components/schemas/Stranded"
+            },
+            "type": "array"
+          },
+          "undeleted": {
+            "description": "What this restore replaced and could not delete, which the next one tries again.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
           "scope",
           "from_version",
-          "set_aside"
+          "keys_again",
+          "claims_revoked",
+          "set_aside",
+          "raised",
+          "earlier",
+          "undeleted",
+          "restarted",
+          "outdated",
+          "stranded",
+          "give_back",
+          "core_keys"
         ],
         "type": "object"
       },
@@ -20085,6 +20625,69 @@
         "required": [
           "plugin",
           "at"
+        ],
+        "type": "object"
+      },
+      "RestoredCoreKey": {
+        "description": "What became of a key the core made a service, once a restore put something back.",
+        "properties": {
+          "became": {
+            "$ref": "#/components/schemas/RestoredCoreKeyBecame",
+            "description": "What became of it."
+          },
+          "key": {
+            "$ref": "#/components/schemas/CredentialCoreKey",
+            "description": "The key, by whom it was made for, what it opened and what gives its service another."
+          },
+          "why": {
+            "description": "Why it cannot be told, where it cannot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "became"
+        ],
+        "type": "object"
+      },
+      "RestoredCoreKeyBecame": {
+        "description": "What became of a key the core made a service.",
+        "oneOf": [
+          {
+            "const": "dropped",
+            "description": "It was dropped, with the restore of lemonfiber's own configuration or between the backup and\nthe restore of its service alone, and opens nothing.",
+            "type": "string"
+          },
+          {
+            "const": "replaced",
+            "description": "lemonfiber answers to another made since the backup, which its service came back without.",
+            "type": "string"
+          },
+          {
+            "const": "untold",
+            "description": "Its service may have come back with one that was replaced since, which cannot be told.",
+            "type": "string"
+          }
+        ]
+      },
+      "RestoredKey": {
+        "description": "A key that opens what it opened again, since this machine keeps no record to tell whether it\nwas revoked by.",
+        "properties": {
+          "name": {
+            "description": "What it is called.",
+            "type": "string"
+          },
+          "revoke": {
+            "description": "The command that revokes it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "revoke"
         ],
         "type": "object"
       },
@@ -22123,6 +22726,27 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ServiceFiles": {
+        "description": "Some of one service's files, by the path each has or would have had in the backup.",
+        "properties": {
+          "paths": {
+            "description": "Each of them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The service they are of.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "paths"
+        ],
         "type": "object"
       },
       "ServiceIdVariables": {
@@ -25133,6 +25757,57 @@
         ],
         "type": "object"
       },
+      "Stranded": {
+        "description": "A service whose own files belong to another user than the one it runs as.",
+        "properties": {
+          "commands": {
+            "description": "The commands that give them back to it, in the order they are typed in, which stop and\nstart it where it runs; none where every such directory could not be read.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "directories": {
+            "description": "Each directory of its own another user owns.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "gid": {
+            "description": "The group it runs as.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          },
+          "uid": {
+            "description": "The user it runs as.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unread": {
+            "description": "Each directory of its own whose owner could not be read.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "service",
+          "uid",
+          "gid",
+          "directories",
+          "unread",
+          "commands"
+        ],
+        "type": "object"
+      },
       "Stream": {
         "description": "Which stream a log line arrived on.",
         "oneOf": [
@@ -27496,7 +28171,7 @@
                 "type": "null"
               }
             ],
-            "description": "When that one was made."
+            "description": "When that one was made, where the platform says."
           }
         },
         "required": [
@@ -27654,8 +28329,15 @@
         "description": "An archive a new install leaves when it prunes its own.",
         "properties": {
           "made": {
-            "$ref": "#/components/schemas/Instant",
-            "description": "When it was made."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was made, where the platform says."
           },
           "name": {
             "description": "What it is called.",
@@ -27663,8 +28345,7 @@
           }
         },
         "required": [
-          "name",
-          "made"
+          "name"
         ],
         "type": "object"
       },
@@ -28028,6 +28709,13 @@
             "description": "The plugin the bundle installs, in place of the stack's own service of its id.",
             "type": "string"
           },
+          "reaching": {
+            "description": "Its services that have to reach the core from behind their fence, with the one approval\nthat lets them, which no start takes: it says why this one is not installed.",
+            "items": {
+              "$ref": "#/components/schemas/PluginReaching"
+            },
+            "type": "array"
+          },
           "taking": {
             "description": "Every service its install has take a privileged shape, with what the shape gives.",
             "items": {
@@ -28036,7 +28724,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Why its install could not be read, where it could not.",
+            "description": "Why no start installs it: its install could not be read, or letting it reach the core\nis the operator's to approve, installing it themselves.",
             "type": [
               "string",
               "null"

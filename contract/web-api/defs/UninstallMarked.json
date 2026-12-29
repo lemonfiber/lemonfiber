@@ -4,8 +4,15 @@
   "type": "object",
   "properties": {
     "made": {
-      "description": "When it was made.",
-      "$ref": "Instant.json"
+      "description": "When it was made, where the platform says.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "name": {
       "description": "What it is called.",
@@ -13,7 +20,6 @@
     }
   },
   "required": [
-    "name",
-    "made"
+    "name"
   ]
 }

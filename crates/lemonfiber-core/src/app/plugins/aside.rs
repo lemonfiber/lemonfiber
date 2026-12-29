@@ -222,7 +222,7 @@ async fn filled(
     let mut state = BTreeMap::new();
     for placed in moved(was, to) {
         let copy = copy_of(into, &placed.service);
-        let held = state::out(ctx, stack, placed, (&copy, stamp)).await?;
+        let held = state::out(ctx, stack, placed, &copy).await?;
         state.insert(placed.service.clone(), held);
     }
     let mut started = noting::noted(ctx)?;
@@ -413,6 +413,7 @@ async fn on_again(
     };
     let whole = !stands && unreturned.is_empty();
     back.left.extend(unreturned);
+    back.noted.extend(super::granting::keys::wanting(ctx, was));
     if !whole {
         return (back, missing(was));
     }
@@ -470,7 +471,7 @@ async fn returned(ctx: &Ctx, aside: &Aside, stack: &Path) -> Vec<Left> {
     let mut missing = Vec::new();
     for (service, held) in &aside.state {
         let copy = copy_of(&kept, service);
-        let back = state::back(ctx, stack, (service, held), &copy).await;
+        let back = state::back(ctx, stack, (service, held), (&copy, &[])).await;
         let back = back.and_then(|()| {
             noting::returned(ctx, service, aside.started.get(service))
                 .map_err(|why| why.summary.clone())

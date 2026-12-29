@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "approval": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "plugin": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "services": {
+      "type": [
+        "array[ref:PluginReachingService]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

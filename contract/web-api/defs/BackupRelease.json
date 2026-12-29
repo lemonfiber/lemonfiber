@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The release of one service.",
+  "type": "object",
+  "properties": {
+    "called": {
+      "description": "What its image calls the release.",
+      "type": "string"
+    },
+    "digest": {
+      "description": "The digest that fixes what runs, where one does.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "plugin": {
+      "description": "The plugin that brought it, or nothing where the stack did.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    },
+    "version": {
+      "description": "The version of what brought it, or nothing where the operator's own stack did.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "service",
+    "called"
+  ]
+}

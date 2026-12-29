@@ -1,19 +1,12 @@
-//! Reading an archive back onto disk, safely.
-//!
-//! Everything about *taking apart* what a capture wrote: where a member is
-//! allowed to land, what a leftover staging looks like, how much room a tree
-//! needs. Kept apart from the packing side so the rules a hostile archive is held
-//! to read as one piece rather than as asides in the middle of writing one.
+//! What both halves of an archive ask of this disk: what a tree holds and weighs, what is
+//! free, and which paths stay where they are to.
 
-use std::fs::{self, File};
+use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use flate2::read::GzDecoder;
 use lemonfiber_core::archive::{Fault, Found};
 
-use lemonfiber_core::copying::Meter;
-
-use super::{Metered, MANIFEST, STAGING};
+use super::STAGING;
 
 /// Remove a path whether it is a file, a directory, or a symlink — and treat its
 /// absence as already done.
@@ -25,111 +18,6 @@ pub(super) fn remove_any(path: &Path) -> std::io::Result<()> {
     }
 }
 
-/// Unpack every entry into its area's staging directory, refusing any that would
-/// escape its area or that is not a plain file or directory.
-pub(super) fn stage(
-    src: &Path,
-    plan: &[(&str, &Path, PathBuf)],
-    meter: &dyn Meter,
-) -> Result<(), Fault> {
-    let file = File::open(src).map_err(fault)?;
-    let mut archive = tar::Archive::new(Metered {
-        inner: GzDecoder::new(file),
-        meter,
-    });
-    // Force every extracted file to owner-only access. A backup's own permission
-    // bits are not trusted: a hostile or tampered archive could store a
-    // secret-bearing file — `config/.env` carries the VPN key and provider
-    // passwords — group- or world-readable or -writable, defeating the 0600 the
-    // rest of the code enforces. The mask clears every group and other bit as each
-    // entry is written (the applied mode is `(archive_mode & 0o777) & !0o077`, owner
-    // bits only), so nothing lands more open than owner-only whatever the archive
-    // claimed; the services reclaim the config permissions they need on the `up` the
-    // restore mandates afterwards.
-    archive.set_mask(0o077);
-    for entry in archive.entries().map_err(fault)? {
-        let mut entry = entry.map_err(fault)?;
-        let path = entry.path().map_err(fault)?.into_owned();
-        if path == Path::new(MANIFEST) {
-            continue;
-        }
-        if !contained(&path) {
-            return Err(Fault::refused(
-                &path,
-                format!(
-                    "the archive entry {} would be written outside its area",
-                    path.display()
-                ),
-            ));
-        }
-        // Drop any leading `./` the archive used, so an entry named `./config/.env`
-        // is placed under `config` rather than silently skipped for not beginning
-        // with a plain name — the completeness hazard of a partial restore that
-        // reports success.
-        let normalized: PathBuf = path
-            .components()
-            .filter(|component| !matches!(component, Component::CurDir))
-            .collect();
-        let mut components = normalized.components();
-        let Some(Component::Normal(_)) = components.next() else {
-            // Nothing but `.`: the archive's own root marker, not a member.
-            continue;
-        };
-        let Some((_, target, staging)) = plan
-            .iter()
-            .find(|(within, _, _)| normalized.starts_with(within))
-        else {
-            return Err(Fault::refused(
-                &normalized,
-                format!(
-                    "the archive entry {} lies outside every area this restore writes",
-                    normalized.display()
-                ),
-            ));
-        };
-        let rest: PathBuf = components.collect();
-        let lands = target.join(&rest);
-        if plan.iter().any(|(_, other, _)| {
-            other != target && other.starts_with(target) && lands.starts_with(other)
-        }) {
-            return Err(Fault::refused(
-                &normalized,
-                format!(
-                    "the archive entry {} would be written where another area is restored",
-                    normalized.display()
-                ),
-            ));
-        }
-        match entry.header().entry_type() {
-            tar::EntryType::Regular | tar::EntryType::Directory => {}
-            other => {
-                return Err(Fault::refused(
-                    &normalized,
-                    format!(
-                        "the archive entry {} is a {other:?}, not a file or directory",
-                        normalized.display()
-                    ),
-                ))
-            }
-        }
-
-        meter.writing(&normalized.to_string_lossy());
-        let out = staging.join(&rest);
-        if entry.header().entry_type() == tar::EntryType::Directory {
-            fs::create_dir_all(&out).map_err(unwritten(&out))?;
-        } else {
-            // Statement-level rather than `if let`: a joined path always has a
-            // parent, so the absent arm would be a line no test could reach.
-            out.parent()
-                .map_or(Ok(()), fs::create_dir_all)
-                .map_err(unwritten(&out))?;
-            entry.unpack(&out).map_err(unpacking)?;
-        }
-    }
-    std::io::copy(&mut archive.into_inner(), &mut std::io::sink()).map_err(fault)?;
-    Ok(())
-}
-
 /// Whether an archive-relative path stays within the tree it unpacks into: a
 /// non-empty path of ordinary names, no `..`, no root, no drive prefix.
 pub(super) fn contained(path: &Path) -> bool {
@@ -137,13 +25,6 @@ pub(super) fn contained(path: &Path) -> bool {
         && path
             .components()
             .all(|component| matches!(component, Component::Normal(_) | Component::CurDir))
-}
-
-/// The directory a target area is unpacked into before it is swapped over the target —
-/// inside it, so the rename that swaps it stays on one filesystem wherever the target is
-/// mounted or linked to, and nothing is written beside a directory the operator keeps.
-pub(super) fn staging_for(target: &Path) -> PathBuf {
-    target.join(format!(".{STAGING}"))
 }
 
 /// A process-unique temporary name for an archive being written, beside its
@@ -169,7 +50,7 @@ pub(super) fn unwritten(path: &Path) -> impl Fn(std::io::Error) -> Fault + '_ {
 
 /// A fault unpacking one entry: raised reading the archive where its kind is one a
 /// stream that cannot be read gives, and raised writing on this machine otherwise.
-fn unpacking(error: std::io::Error) -> Fault {
+pub(super) fn unpacking(error: std::io::Error) -> Fault {
     use std::io::ErrorKind::{InvalidData, InvalidInput, Other, UnexpectedEof};
     let read = matches!(
         error.kind(),
@@ -180,50 +61,6 @@ fn unpacking(error: std::io::Error) -> Fault {
     } else {
         fault(error).while_writing()
     }
-}
-
-/// Where a commit moves the child of a target at `landed` while it puts the new one in
-/// its place.
-pub(super) fn aside_of(landed: &Path) -> PathBuf {
-    let name = landed
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    landed.with_file_name(format!("{name}.replaced"))
-}
-
-/// Refuse to commit `plan` where a child it would replace has an aside a stopped restore
-/// left, which may be the only copy of what that child held.
-pub(super) fn left_aside(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
-    for (_, target, staging) in plan {
-        let Ok(children) = fs::read_dir(staging) else {
-            continue;
-        };
-        for child in children.flatten() {
-            let aside = aside_of(&target.join(child.file_name()));
-            if aside.symlink_metadata().is_ok() {
-                return Err(Fault::left(
-                    &aside,
-                    format!(
-                        "{} was left by a restore that stopped part-way, and may be the only \
-                         copy of what it held",
-                        aside.display()
-                    ),
-                ));
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Refuse an archive that staged no file at all.
-pub(super) fn something(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
-    for (_, _, staging) in plan {
-        if holds(staging, &[]).map_err(unwritten(staging))? == Found::Held {
-            return Ok(());
-        }
-    }
-    Err(Fault::new("the archive holds no file to restore"))
 }
 
 /// What `source` holds: a file where it is one, or where it is a directory with one anywhere

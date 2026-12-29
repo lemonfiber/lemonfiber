@@ -26,7 +26,7 @@ use lemonfiber_manifest::container::{is_target, PICTURES};
 
 use super::container::Reading;
 use super::installed::{Installed, Placed};
-use crate::project::entry::{service_config_dir, MOUNT_TREE};
+use crate::project::entry::{service_config_dir, service_mount_dir};
 
 /// One thing an install puts on the machine.
 ///
@@ -124,7 +124,7 @@ pub fn key_file(stack: &Path, service: &str) -> PathBuf {
 /// Where one of a plugin's services keeps the sources of its further mounts.
 #[must_use]
 pub fn mount_tree(stack: &Path, service: &str) -> PathBuf {
-    stack.join(MOUNT_TREE).join(service)
+    service_mount_dir(stack, service)
 }
 
 /// Where the pictures the page of one of a plugin's services shows are kept, in that

@@ -26,7 +26,10 @@ mod running_as;
 mod sharing;
 mod valued;
 
-pub(crate) use keeping::{service_config_dir, services_config_dir, CONFIGURATION_TREE, MOUNT_TREE};
+pub(crate) use keeping::{
+    service_config_dir, service_mount_dir, services_config_dir, services_mount_dir,
+    CONFIGURATION_TREE, MOUNT_TREE,
+};
 pub use mounting::Library;
 pub(crate) use mounting::{configuration, mounts, tmpfs};
 pub(crate) use publishing::ports;

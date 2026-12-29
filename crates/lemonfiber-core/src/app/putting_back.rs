@@ -31,6 +31,7 @@ use refused::{nowhere_to_look, unread};
 #[cfg(test)]
 mod tests;
 
+mod crossing;
 mod judging;
 use judging::judged;
 mod leaving;
@@ -98,37 +99,6 @@ pub struct Reversal {
     /// Each step that follows putting these changes back and did not come through.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsettled: Vec<crate::model::Unsettled>,
-}
-
-impl Reversal {
-    /// This reversal, with every grant what it put back ended or gave again said in the
-    /// shape every other grant is said in.
-    #[must_use]
-    pub(crate) fn crossing(self) -> Self {
-        let regranted = |give: bool| {
-            self.reversed
-                .iter()
-                .filter_map(move |undo| match &undo.action {
-                    crate::journal::Action::Regrant {
-                        plugin,
-                        grant,
-                        give: given,
-                    } if *given == give => Some((plugin.as_str(), grant)),
-                    _ => None,
-                })
-        };
-        let ended = regranted(false)
-            .map(|(plugin, grant)| crate::credential::Ended::of(plugin, grant))
-            .collect();
-        let given = regranted(true)
-            .map(|(plugin, grant)| crate::credential::Granted::of(plugin, grant))
-            .collect();
-        Self {
-            ended,
-            given,
-            ..self
-        }
-    }
 }
 
 /// One change a reversal did not put back, and why it did not.
@@ -359,9 +329,12 @@ async fn carried_out(
         });
     }
     let reading = read.map_err(|why| Box::new(unread(at, why)))?;
+    let keyless = leaving::keyless(ctx, run, (at, containers))?;
+    let unkeyed = (keyless.as_ref(), reading.going.is_some());
     let stopping = &reading.stopping;
     if let Err(refused) = Box::pin(halted(ctx, changes, run, (at, stopping))).await {
-        return Box::pin(brought_back(ctx, Err(refused), stopping, noted)).await;
+        let refused = Box::pin(brought_back(ctx, Err(refused), stopping, noted)).await;
+        return leaving::unkeyed(ctx, unkeyed, refused);
     }
 
     let off = leaving::off(ctx, &reading, (at, stack, containers)).await;
@@ -375,7 +348,8 @@ async fn carried_out(
         .collect();
     let put = put_back(ctx, (paths, stack), run, &undos, leaving).await;
     let reversal = Box::pin(brought_back(ctx, put, stopping, noted)).await;
-    leaving::settled(ctx, &reading, off, &returned, reversal)
+    let reversal = leaving::settled(ctx, &reading, off, &returned, reversal);
+    leaving::unkeyed(ctx, unkeyed, reversal)
 }
 
 /// `undos` carried out, newest first, and `run` recorded as put back: what went back and

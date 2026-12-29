@@ -12,7 +12,9 @@
 //! to have it counted against the product that started it.
 
 use lemonfiber_core::config::OFFLINE_KEY;
-use lemonfiber_core::outbound::{Elsewhere, Leaving, OnBehalf, Outbound, NOTHING_CONFIGURED};
+use lemonfiber_core::outbound::{
+    Elsewhere, Leaving, OnBehalf, Outbound, Staying, NOTHING_CONFIGURED,
+};
 
 use super::Lines;
 
@@ -28,6 +30,7 @@ pub(crate) fn leaving(report: &Leaving) -> Lines {
     ));
     lines.extend(on_behalf(&report.on_behalf));
     lines.extend(theirs(&report.theirs));
+    lines.extend(staying(&report.staying));
     lines
 }
 
@@ -97,6 +100,24 @@ fn theirs(services: &[Elsewhere]) -> Lines {
             goes(service)
         ));
         lines.put(format!("    {}", service.purpose));
+    }
+    lines
+}
+
+/// What reaches lemonfiber itself from behind a fence, headed as staying on this machine.
+fn staying(services: &[Staying]) -> Lines {
+    let mut lines = Lines::default();
+    if services.is_empty() {
+        return lines;
+    }
+    lines.spaced("What reaches lemonfiber itself, and never leaves this machine:");
+    for one in services {
+        lines.spaced(format!(
+            "  {} (plugin {}) — lemonfiber, on this machine",
+            one.service, one.plugin
+        ));
+        lines.put(format!("    {}", one.purpose));
+        lines.put(format!("    off by  {}", one.revoke));
     }
     lines
 }

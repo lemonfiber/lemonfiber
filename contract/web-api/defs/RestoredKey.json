@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A key that opens what it opened again, since this machine keeps no record to tell whether it\nwas revoked by.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "What it is called.",
+      "type": "string"
+    },
+    "revoke": {
+      "description": "The command that revokes it.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "revoke"
+  ]
+}

@@ -190,11 +190,8 @@ fn did(kind: &Kind) -> String {
         Kind::Granted {
             plugin,
             grant,
-            given: true,
-        } => format!("granted {} to {plugin}", grant.credential),
-        Kind::Granted { plugin, grant, .. } => {
-            format!("ended {plugin}'s grant of {}", grant.credential)
-        }
+            given,
+        } => granted(plugin, grant, *given),
         Kind::Overlaid { path, current, .. } => match current {
             None => format!("saw the overlay {path} taken away"),
             Some(_) => format!("saw the overlay {path} change"),
@@ -227,6 +224,19 @@ fn did(kind: &Kind) -> String {
             kept,
             whole,
         } => asked(*unit, reference, kept, *whole),
+    }
+}
+
+/// `grant` of `plugin` given where `given`, and ended otherwise.
+fn granted(plugin: &str, grant: &crate::plugin::Grant, given: bool) -> String {
+    let credential = &grant.credential;
+    match (grant.reaching(), given) {
+        (Some(service), true) => {
+            format!("let {service} of {plugin} reach lemonfiber from behind its fence")
+        }
+        (Some(service), false) => format!("stopped {service} of {plugin} reaching lemonfiber"),
+        (None, true) => format!("granted {credential} to {plugin}"),
+        (None, false) => format!("ended {plugin}'s grant of {credential}"),
     }
 }
 

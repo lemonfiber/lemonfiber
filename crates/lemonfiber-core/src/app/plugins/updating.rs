@@ -133,8 +133,9 @@ pub(crate) async fn update(
     }
 }
 
-/// What the update recorded comes to once a guard's is journalled as made for good and the
-/// claim recipes of the new version have run, where its claim made its part `Ours`.
+/// What the update recorded comes to once a guard's is journalled as made for good, the
+/// claim recipes of the new version have run, where its claim made its part `Ours`, and each
+/// of its services let reach the core is connected to it.
 ///
 /// # Errors
 ///
@@ -151,6 +152,7 @@ async fn claimed(
     super::guarding::journalled(ctx, stack, would)?;
     let ran = super::claimed::recorded(ctx, manifest, would, stack).await?;
     account.install.recipes_ran.extend(ran);
+    account.install.core = super::granting::reaching::let_in(ctx, would, &[]).await;
     Ok(Installs {
         unsettled,
         ..answering(after.installed().to_vec(), account, offer)
@@ -187,9 +189,11 @@ pub(super) fn started(
             reversed: None,
             recipes_ran: Vec::new(),
             awaits: Vec::new(),
+            core: None,
             ended: Vec::new(),
             taking,
             granting: crate::plugin::granting(would),
+            reaching: would.let_through(),
             sharing: crate::plugin::sharing(would),
             waiting: Vec::new(),
             secured: None,

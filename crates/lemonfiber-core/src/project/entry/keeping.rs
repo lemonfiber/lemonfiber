@@ -21,3 +21,14 @@ pub(crate) fn service_config_dir(project: &Path, id: &str) -> PathBuf {
 /// Where each service's own mount tree is kept, beneath the project and apart from its
 /// configuration directory.
 pub(crate) const MOUNT_TREE: &str = "mounts";
+
+/// The directory beneath `project` holding every service's own mount tree, one directory
+/// each.
+pub(crate) fn services_mount_dir(project: &Path) -> PathBuf {
+    project.join(MOUNT_TREE)
+}
+
+/// The directory beneath `project` the service `id` keeps its own mount tree in.
+pub(crate) fn service_mount_dir(project: &Path, id: &str) -> PathBuf {
+    services_mount_dir(project).join(id)
+}

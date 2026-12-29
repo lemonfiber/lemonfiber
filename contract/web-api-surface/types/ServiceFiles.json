@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "paths": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

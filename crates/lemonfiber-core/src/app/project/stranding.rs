@@ -240,6 +240,15 @@ async fn left(ctx: &Ctx, (key, value): (&str, &str), to: (u32, u32), made: bool)
     ))
 }
 
+/// Each service among `services`, or among all where it is empty, whose own files came back as
+/// another user's than it runs as, with the commands that give every one of them back, in one
+/// list to type in order.
+pub(crate) async fn given_back(ctx: &Ctx, services: &[String]) -> (Vec<Stranded>, Vec<String>) {
+    let stranded = stranded(ctx, services, None).await;
+    let typed = giving_back(ctx, &stranded).await;
+    (stranded, typed)
+}
+
 /// The commands that give every directory of `stranded` back, in one list to type in order.
 pub(crate) async fn giving_back(ctx: &Ctx, stranded: &[Stranded]) -> Vec<String> {
     commands(stranded, &running(ctx, stranded).await, &[])

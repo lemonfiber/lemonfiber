@@ -1,7 +1,6 @@
 //! A change exits on whether it happened, and on what it left behind.
 
 use super::*;
-use lemonfiber_core::instant::Instant;
 
 /// A walk that ended in one state, with nothing else to say about it.
 fn walked(state: WalkState) -> Outcome {
@@ -21,52 +20,6 @@ fn walked(state: WalkState) -> Outcome {
 }
 
 #[test]
-fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
-    // The listing is what a run that has not been confirmed produces, and a
-    // script told it succeeded would believe the archive had been put back.
-    use lemonfiber_core::app::restore::{Preview, Report as Restored, Restoration};
-    use lemonfiber_core::backup::{Manifest, Scope, SCHEMA};
-
-    let would = Preview {
-        manifest: Manifest {
-            schema: SCHEMA,
-            product_version: "0.7.0".to_owned(),
-            created_at: Instant::from_seconds(1_785_369_600),
-            data_root: "/srv/media".to_owned(),
-            scope: Scope::WholeStack,
-            sensitive: true,
-            members: Vec::new(),
-        },
-        downgrade: false,
-        relocation: None,
-        agreement: "5c3a1d20".to_owned(),
-    };
-    assert_eq!(
-        shown(settled(&Outcome::Restore(Restoration {
-            rehearsed: false,
-            would: would.clone(),
-            data_location: None,
-            done: None,
-        }))),
-        shown(std::process::ExitCode::from(VALIDATION))
-    );
-    assert_eq!(
-        shown(settled(&Outcome::Restore(Restoration {
-            rehearsed: false,
-            would,
-            data_location: None,
-            done: Some(Restored {
-                scope: Scope::WholeStack,
-                from_version: "0.7.0".to_owned(),
-                relocated: None,
-                set_aside: Vec::new(),
-            }),
-        }))),
-        success()
-    );
-}
-
-#[test]
 fn a_capture_and_a_bundle_succeed_by_having_arrived() {
     use lemonfiber_core::app::support::Bundle;
     use lemonfiber_core::backup::run::Report as Capture;
@@ -79,6 +32,8 @@ fn a_capture_and_a_bundle_succeed_by_having_arrived() {
             scope: Scope::WholeStack,
             sensitive: true,
             missing: Vec::new(),
+            left_out: Vec::new(),
+            access_lists: lemonfiber_core::backup::run::AccessLists::default(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(1_024),
             rehearsed: false,
@@ -464,8 +419,10 @@ fn installed(
             contests: Vec::new(),
             recipes_ran: Vec::new(),
             awaits: Vec::new(),
+            core: None,
             ended: Vec::new(),
             taking: Vec::new(),
+            reaching: Vec::new(),
             granting: Vec::new(),
             sharing: Vec::new(),
             restarts: Vec::new(),
@@ -642,8 +599,10 @@ fn an_update_that_did_not_hold_exits_as_a_refusal() {
                     contests: Vec::new(),
                     recipes_ran: Vec::new(),
                     awaits: Vec::new(),
+                    core: None,
                     ended: Vec::new(),
                     taking: Vec::new(),
+                    reaching: Vec::new(),
                     granting: Vec::new(),
                     sharing: Vec::new(),
                     restarts: Vec::new(),

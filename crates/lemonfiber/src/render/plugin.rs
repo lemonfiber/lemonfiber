@@ -31,7 +31,7 @@ pub(super) mod machine;
 pub(crate) mod offered;
 pub(crate) mod recording;
 
-pub(crate) use machine::{installs, taking};
+pub(crate) use machine::{installs, reaching, taking};
 
 use super::Lines;
 
@@ -250,6 +250,26 @@ pub(crate) fn claims(read: &Claimed) -> Lines {
             "  A check reports on a running stack rather than gating one, so none of these \
              decides whether this is installed."
                 .to_owned(),
+        );
+    }
+
+    if let Some(asked) = read.reaching.first() {
+        lines.spaced(format!(
+            "It has to reach lemonfiber from behind its fence, so installing it asks the operator \
+             to approve {}",
+            asked.approval
+        ));
+        for one in &asked.services {
+            lines.put(format!(
+                "  {}, over {}, to {}",
+                one.service,
+                one.needs,
+                one.purpose()
+            ));
+        }
+        lines.put(
+            "  No manifest can ask for this or give it, and no start of the stack approves it, so \
+             a bundle can offer this plugin and never install it itself.",
         );
     }
 

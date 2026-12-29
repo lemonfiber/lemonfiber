@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "staying": {
+      "type": [
+        "array[ref:OutboundStaying]"
+      ],
+      "required": true
+    },
     "theirs": {
       "type": [
         "array[ref:Elsewhere]"

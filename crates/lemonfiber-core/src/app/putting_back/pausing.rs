@@ -81,10 +81,13 @@ pub(super) async fn brought_back(
             .collect()
     };
     match put {
-        Ok((reversal, _)) => Ok(Reversal {
-            noted: noted.into_iter().chain(down).chain(unseen).collect(),
-            ..reversal
-        }),
+        Ok((mut reversal, _)) => {
+            let told = std::mem::take(&mut reversal.noted);
+            reversal
+                .noted
+                .extend(noted.into_iter().chain(told).chain(down).chain(unseen));
+            Ok(reversal)
+        }
         Err(problem) if down.is_empty() => Err(problem),
         Err(problem) => {
             let said: Vec<String> = problem

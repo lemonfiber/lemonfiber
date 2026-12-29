@@ -169,9 +169,10 @@ pub fn described(change: &Change) -> String {
         }
         Kind::Setting { name, .. } => format!("the setting {name}"),
         Kind::Secret { name, .. } => format!("the secret {name}"),
-        Kind::Granted { plugin, grant, .. } => {
-            format!("{plugin}'s grant of {}", grant.credential)
-        }
+        Kind::Granted { plugin, grant, .. } => grant.reaching().map_or_else(
+            || format!("{plugin}'s grant of {}", grant.credential),
+            |service| format!("whether {service} of {plugin} may reach lemonfiber"),
+        ),
         Kind::Overlaid { path, .. } => format!("the overlay {path}"),
         Kind::Certified { service, .. } => format!("the internal certificate of {service}"),
         Kind::Repinned { .. } => crate::companion::PINNED.to_owned(),

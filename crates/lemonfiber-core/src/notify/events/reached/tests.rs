@@ -1,6 +1,6 @@
 //! Where a service is told to send what happened, and the certificate it pins there.
 
-use super::{address, Told, HOST, PATH};
+use super::{Told, HOST, PATH};
 use crate::app::Ctx;
 use crate::companion::served::{record, Served};
 use crate::config::Settings;
@@ -23,6 +23,11 @@ fn machine(named: &str, environment: Environment, written: Option<&str>) -> Ctx 
         })
         .holding(dir)
         .build()
+}
+
+/// Where a service on `ctx`'s machine tells the core what happened.
+fn address(ctx: &Ctx) -> Result<Told, String> {
+    super::served(ctx).map(super::Served::told)
 }
 
 /// The digest of the certificate `ctx` keeps.

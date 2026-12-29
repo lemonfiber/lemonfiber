@@ -29,6 +29,8 @@ fn a_capture() -> backup::Report {
         scope: Scope::WholeStack,
         sensitive: false,
         missing: Vec::new(),
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
         rehearsed: false,
@@ -336,7 +338,9 @@ fn a_restoration(relocation: Option<Relocation>) -> Restoration {
     Restoration {
         rehearsed: false,
         would: Preview {
+            crossing: None,
             manifest: Manifest {
+                releases: Vec::new(),
                 schema: SCHEMA,
                 product_version: "0.9.0".to_owned(),
                 created_at: Instant::from_seconds(1_787_702_400),

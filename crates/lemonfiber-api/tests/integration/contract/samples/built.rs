@@ -23,6 +23,7 @@ fn offered(plugin: &str, from: Option<&str>) -> lemonfiber_core::app::plugins::M
         changes: Vec::new(),
         configured_by: None,
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
     }
 }
@@ -126,6 +127,16 @@ pub(super) fn a_credential_inventory() -> Inventory {
         name: "qBittorrent web UI password".to_owned(),
         value: Some(format!("{}{}", "the-", "value-itself")),
         warning: lemonfiber_core::credential::REVEALED.to_owned(),
+    })
+    .keyed(lemonfiber_core::credential::CoreKeys {
+        held: vec![lemonfiber_core::credential::CoreKey {
+            plugin: Some("sonarr".to_owned()),
+            service: "sonarr-adapter".to_owned(),
+            opens: lemonfiber_core::credential::Opens::Events,
+            renewed: lemonfiber_core::credential::Renewed::Seed,
+            revoke: "lemonfiber credentials revoke sonarr core".to_owned(),
+        }],
+        unread: Some("a file of keys could not be read".to_owned()),
     })
 }
 
@@ -390,6 +401,12 @@ pub(super) fn what_leaves() -> lemonfiber_core::outbound::Leaving {
             purpose: "runs the searches everything else asks for".to_owned(),
             recorded: true,
             origin: lemonfiber_core::origin::Origin::Bundled,
+        }],
+        staying: vec![lemonfiber_core::outbound::Staying {
+            plugin: "grafana".to_owned(),
+            service: "grafana".to_owned(),
+            purpose: "To draw the numbers lemonfiber keeps, over metrics.render.".to_owned(),
+            revoke: "lemonfiber credentials revoke grafana core".to_owned(),
         }],
     }
 }
@@ -711,6 +728,13 @@ pub(super) fn a_word() -> Term {
 /// comparison needs of one.
 pub(super) fn manifest() -> lemonfiber_core::backup::Manifest {
     lemonfiber_core::backup::Manifest {
+        releases: vec![lemonfiber_core::backup::Release {
+            service: "jellyfin".to_owned(),
+            called: "10.11.11".to_owned(),
+            digest: Some("sha256:aefb67e6".to_owned()),
+            plugin: Some("jellyfin".to_owned()),
+            version: Some("1.4.0".to_owned()),
+        }],
         schema: lemonfiber_core::backup::SCHEMA,
         product_version: "0.1.0".to_owned(),
         created_at: Instant::EPOCH,

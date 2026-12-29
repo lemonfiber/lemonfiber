@@ -7,7 +7,7 @@ use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
 
 use super::super::{next, on, source, stack_of, updating};
 use super::cut_off::stuck;
-use super::keeping::{archived, held, kept, machine, EARLIER, NEWER};
+use super::keeping::{handed, held, kept, machine, EARLIER, NEWER};
 use super::undoing::{last, moved};
 use crate::app::plugins::aside;
 use crate::app::putting_back::undo;
@@ -58,7 +58,7 @@ async fn nothing_of_a_plugin_is_replaced_under_a_run_of_it() {
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
 
-    let (ctx, runner) = beside(archived(stuck("waiting-cut-off").await, |_| ()), "komga");
+    let (ctx, runner) = beside(handed(stuck("waiting-cut-off").await, None), "komga");
     assert!(over_a_run(aside::mended(&ctx).await.err()));
     assert!(untouched(&runner), "{:?}", runner.seen());
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
@@ -74,10 +74,7 @@ async fn a_run_of_another_service_is_not_waited_for() {
     let (ctx, _) = beside(moved("waiting-other-undo").await, "recyclarr");
     assert!(undo(&ctx, last(&ctx)).await.is_ok());
 
-    let (ctx, _) = beside(
-        archived(stuck("waiting-other-cut").await, |_| ()),
-        "recyclarr",
-    );
+    let (ctx, _) = beside(handed(stuck("waiting-other-cut").await, None), "recyclarr");
     assert!(aside::mended(&ctx).await.is_ok());
 }
 
@@ -85,7 +82,7 @@ async fn a_run_of_another_service_is_not_waited_for() {
 /// act where the undo was cut off, and nothing else of the stack's directory does.
 #[tokio::test]
 async fn what_an_undo_that_was_cut_off_started_from_is_taken_away() {
-    let ctx = archived(stuck("waiting-closed").await, |_| ());
+    let ctx = handed(stuck("waiting-closed").await, None);
     let stack = stack_of(&ctx);
     let ours = "# lemonfiber starts a service from this while it undoes an update, then removes it";
     let files = [

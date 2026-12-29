@@ -17,6 +17,19 @@
 
 use lemonfiber_ports::docker::{Failure, Reach, Target};
 
+/// How long the engine has to say which version it speaks before it counts as not
+/// there: a running daemon answers at once, and a socket that accepts and never
+/// answers would otherwise hold every caller for the whole request timeout.
+pub(super) const ANSWERS: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// What an engine that never said which version it speaks is reported as.
+pub(super) fn unanswered() -> String {
+    format!(
+        "the container engine did not answer within {} seconds",
+        ANSWERS.as_secs()
+    )
+}
+
 /// What a name that could not be turned into an address is said to be.
 ///
 /// Spelled as several platforms spell it. The resolver's wording belongs to the

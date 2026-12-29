@@ -1,7 +1,7 @@
 //! Capturing a configuration to a backup archive.
 //!
 //! The decision of what a capture holds is [`crate::backup`]'s, and pure; this is
-//! the executor that carries it out, driving the [`Archive`] port in the order a
+//! the executor that carries it out, driving the [`Archive`](crate::archive::Archive) port in the order a
 //! safe capture needs: measure the room first and refuse where it would not fit,
 //! then write, then prune the surplus. Retention is deliberately the last and
 //! weakest step — a capture that succeeded is not undone because an old archive
@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::archive::{Archive, Archiving, Fault, Found};
-use crate::backup::{self, Grounds, Item, Manifest, Pace, Part, Plan, Ran, Retention, Scope};
+use crate::archive::Archiving;
+use crate::backup::{self, Grounds, Manifest, Pace, Plan, Release, Retention, Scope};
 use crate::copying::Starting;
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -82,6 +82,11 @@ pub struct Report {
     /// a listing names it. For a setup taken over, each is the host path it was looked for
     /// at.
     pub missing: Vec<String>,
+    /// Each symbolic link, socket and other entry that is neither a file nor a directory, by
+    /// service: a backup holds none.
+    pub left_out: Vec<Named>,
+    /// The access lists of the services' files, which a backup does not hold.
+    pub access_lists: AccessLists,
     /// The older backups retention pruned, oldest first — or would prune.
     pub pruned: Vec<String>,
     /// What the capture moved, against what a capture is meant to stay inside.
@@ -100,14 +105,40 @@ pub struct Report {
     pub rehearsed: bool,
 }
 
+/// What a capture is written down as: the version that makes it, when, and the data root it
+/// is taken against.
+#[derive(Debug, Clone, Copy)]
+pub struct Stamp<'a> {
+    /// The version of lemonfiber that makes it.
+    pub product_version: &'a str,
+    /// When it is taken.
+    pub at: Instant,
+    /// The data root it is taken against.
+    pub data_root: &'a str,
+    /// The release of every service this machine runs.
+    pub releases: &'a [Release],
+}
+
+impl<'a> Stamp<'a> {
+    /// What this run of `ctx`, whose services are of `releases`, writes down against
+    /// `data_root`.
+    fn of(ctx: &Ctx, data_root: &'a str, releases: &'a [Release]) -> Self {
+        Self {
+            product_version: env!("CARGO_PKG_VERSION"),
+            at: ctx.stamp(),
+            data_root,
+            releases,
+        }
+    }
+}
+
 /// Capture a configuration to a backup archive under `paths`, pruning older ones
 /// beyond the retention count.
 ///
 /// The room is measured before anything is written and the capture refused where
 /// the estimate plus headroom would not fit, so an insufficient disk is caught
 /// before the capture begins rather than part-way through it. The `manifest` the
-/// [`crate::backup`] plan describes — stamped with the `product_version`, `stamp`
-/// and `data_root` the surface supplies — is written into the archive, marked
+/// [`crate::backup`] plan describes, stamped as `stamp` says, is written into the archive, marked
 /// sensitive because it carries the operator's credentials. Retention runs last
 /// and best-effort against the archives already there.
 ///
@@ -129,12 +160,11 @@ pub struct Report {
 /// could not be measured, where it would not fit, or where the archive could not be
 /// written. A failure to list or prune
 /// older archives is not one of these: the capture has succeeded by then.
-pub async fn capture(
+pub(crate) async fn capture(
     archives: &Archiving,
+    hands: &Hands<'_>,
     plan: Plan,
-    product_version: &str,
-    stamp: Instant,
-    data_root: &str,
+    stamp: Stamp<'_>,
     taking: Taking,
     starting: &Starting,
 ) -> Result<Report, Box<Problem>> {
@@ -142,40 +172,47 @@ pub async fn capture(
     let scope = plan.scope.clone();
     let dir = paths.backups();
 
-    let (held, empty) = held(archive, &plan).await?;
-    if held.is_empty() {
+    let found = found(archive, hands, &plan).await?;
+    if found.items.is_empty() && found.services.is_empty() {
         return Err(Box::new(nothing_to_keep(&scope)));
     }
-    let (plan, missing) = plan.holding(held, &empty);
+    let access_lists = AccessLists::of(&found.services);
+    let (services, left_out) = (found.services, found.apart);
+    let served = services.iter().map(|one| one.served.clone()).collect();
+    let (plan, missing) = plan.holding(found.items, served, &found.empty);
 
-    let space = roomy(archive, &dir, &plan).await?;
+    let taken = services
+        .iter()
+        .map(|one| one.measured.taken.bytes())
+        .fold(0, u64::saturating_add);
+    let space = roomy(archive, &dir, &plan, taken).await?;
 
-    let manifest = Manifest::describe(&plan, product_version, stamp, data_root);
-    let name = archive_name(&scope, stamp);
+    let described = Manifest::describe(&plan, stamp.product_version, stamp.at, stamp.data_root);
+    let holds = |one: &&Release| plan.services.iter().any(|held| held.name == one.service);
+    let manifest = Manifest {
+        releases: stamp.releases.iter().filter(holds).cloned().collect(),
+        ..described
+    };
+    let name = archive_name(&scope, stamp.at);
     let dest = dir.join(&name);
-    if taking.rehearsing {
-        return Ok(Report {
-            path: dest,
-            scope: manifest.scope,
-            sensitive: manifest.sensitive,
-            missing,
-            pruned: surplus(&dir, taking.retention, &scope, &name, archive).await,
-            pace: Pace::of(space.needed),
-            rehearsed: true,
-        });
-    }
-    packed(archive, (&dest, &manifest), &plan, space, starting).await?;
-
-    let pruned = prune(&dir, taking.retention, &scope, &name, archive).await;
-
+    let pruned = if taking.rehearsing {
+        surplus(&dir, taking.retention, &scope, &name, archive).await
+    } else {
+        swept(&dir);
+        let copy = (hands, services.as_slice());
+        packed(archive, (&dest, &manifest), &plan, copy, (space, starting)).await?;
+        prune(&dir, taking.retention, &scope, &name, archive).await
+    };
     Ok(Report {
         path: dest,
         scope: manifest.scope,
         sensitive: manifest.sensitive,
         missing,
+        left_out,
+        access_lists,
         pruned,
         pace: Pace::of(space.needed),
-        rehearsed: false,
+        rehearsed: taking.rehearsing,
     })
 }
 
@@ -217,6 +254,9 @@ pub async fn within(
     claim: &Claim,
     service: Option<String>,
 ) -> Result<Report, Box<Problem>> {
+    if quiesced::of(ctx, &ctx.settings.project).await == quiesced::Stack::Unknown {
+        return Err(Box::new(unproven(ctx)));
+    }
     quiesced::required(ctx, STILL_RUNNING, BACKUP).await?;
     behind(ctx, claim, service).await
 }
@@ -244,7 +284,7 @@ pub async fn behind(
         .ok_or_else(|| Box::new(nowhere_to_keep()))?;
 
     let scope = match service {
-        Some(name) if lemonfiber_manifest::container::is_label(&name) => Scope::Service { name },
+        Some(name) if super::Area::names_a_service(&name) => Scope::Service { name },
         Some(name) => return Err(Box::new(nothing_to_keep(&Scope::Service { name }))),
         None => Scope::WholeStack,
     };
@@ -256,60 +296,19 @@ pub async fn behind(
     let known = known.into_iter().map(|(service, _)| service).collect();
     let started = started(ctx, &known)
         .await
-        .ok_or_else(|| Box::new(quiesced::unproven(STILL_RUNNING, BACKUP)))?;
+        .ok_or_else(|| Box::new(unproven(ctx)))?;
     let plan =
         backup::plan(&grounds, &scope, &declared).proven_by(&grounds, &known, &declared, &started);
+    let _ = ctx.seams.trees.swept(&ctx.settings.project).await;
     capture(
         archives,
+        &Hands::of(ctx),
         plan,
-        env!("CARGO_PKG_VERSION"),
-        ctx.stamp(),
-        &data_root,
+        Stamp::of(ctx, &data_root, &crate::backup::releases::running(ctx)),
         Taking::of(Retention::keeping(KEEP), ctx.dry_run),
         &Starting::of(ctx),
     )
     .await
-}
-
-/// Each item of `plan` that holds a file to copy, and each service of it that is there and
-/// holds none.
-///
-/// # Errors
-///
-/// Returns the refusal where one could not be read, or where a part that has run is not
-/// there.
-async fn held(archive: &dyn Archive, plan: &Plan) -> Result<(Vec<Item>, Vec<Item>), Box<Problem>> {
-    let refused = |fault: Fault| Box::new(unread::shut(&fault));
-    let looked_for: Vec<Item> = plan.parts.iter().map(|part| part.item.clone()).collect();
-    let judged = archive.found(&looked_for).await.map_err(refused)?;
-    let parts = || plan.parts.iter().zip(&judged);
-    let gone: Vec<(&Part, &Ran)> = parts()
-        .filter(|(_, found)| **found == Found::Absent)
-        .filter_map(|(part, _)| part.ran.as_ref().map(|ran| (part, ran)))
-        .collect();
-    if let Some((first, ran)) = gone.first() {
-        return Err(Box::new(unread::gone(first, ran, &gone)));
-    }
-    let empty = parts()
-        .filter(|(part, found)| **found == Found::Empty && part.service.is_some())
-        .map(|(part, _)| part.item.clone())
-        .collect();
-    Ok((filled(archive, &plan.items).await?, empty))
-}
-
-/// Each of `items` that holds a file to copy.
-///
-/// # Errors
-///
-/// Returns the refusal where one could not be read.
-async fn filled(archive: &dyn Archive, items: &[Item]) -> Result<Vec<Item>, Box<Problem>> {
-    let found = archive.found(items).await;
-    let found = found.map_err(|fault| Box::new(unread::shut(&fault)))?;
-    let held = items.iter().zip(found);
-    Ok(held
-        .filter(|(_, found)| *found == Found::Held)
-        .map(|(item, _)| item.clone())
-        .collect())
 }
 
 /// Every path beneath a service's configuration directory `known` says it rebuilds, as the
@@ -407,110 +406,37 @@ async fn taking_over(
 
     capture(
         archives,
+        &Hands::of(ctx),
         backup::plan(
             &Grounds::of(ctx, &archives.paths),
             &Scope::existing(project, host_paths),
             &[],
         ),
-        env!("CARGO_PKG_VERSION"),
-        ctx.stamp(),
-        &data_root(ctx),
+        Stamp::of(ctx, &data_root(ctx), &[]),
         Taking::of(Retention::keeping(KEEP), ctx.dry_run),
         &Starting::of(ctx),
     )
     .await
 }
 
-/// The name that marks an archive's scope in its filename, so retention can tell a
-/// whole-stack backup from a single service's without opening either.
-fn scope_slug(scope: &Scope) -> String {
-    match scope {
-        Scope::WholeStack => "full".to_owned(),
-        Scope::Service { name } => name.clone(),
-        // Per project, so taking over two setups in turn does not leave the second
-        // capture pruning the first — they protect different machines' worth of
-        // configuration and neither is a spare copy of the other.
-        Scope::Existing { project, .. } => format!("existing-{project}"),
-    }
-}
-
-/// The filename a capture of `scope` taken at `stamp` is written under.
-///
-/// Carries the scope so retention keeps each kind of backup on its own count, and
-/// the instant in whole seconds, which is legal in a name on every platform. Two
-/// captures of the same scope within one second would name the same file; the
-/// archive adapter refuses to overwrite one already there, so the collision
-/// surfaces rather than silently replacing a backup.
-fn archive_name(scope: &Scope, stamp: Instant) -> String {
-    format!("{}-{}-{}.tar.gz", crate::PRODUCT, scope_slug(scope), stamp)
-}
-
-/// Prune the archives of this scope older than the retention count allows, oldest
-/// first — but never the one just written.
-///
-/// Per scope, so a targeted single-service backup is never pruned merely because
-/// later whole-stack ones are newer. Best-effort: the capture has already
-/// succeeded, so a directory that cannot be listed leaves the pruning for next
-/// time, and an archive that will not delete is left in place while the rest are
-/// pruned. The archive just written is excluded whatever a skewed clock made its
-/// recorded time, since keeping the freshest capture is the one thing retention
-/// must not get wrong.
-async fn prune(
-    dir: &std::path::Path,
-    retention: Retention,
-    scope: &Scope,
-    fresh: &str,
-    archive: &dyn Archive,
-) -> Vec<String> {
-    let mut removed = Vec::new();
-    for name in surplus(dir, retention, scope, fresh, archive).await {
-        if archive.remove(dir, &name).await.is_ok() {
-            removed.push(name);
-        }
-    }
-    removed
-}
-
-/// Which archives of this scope retention has no more room for, oldest first.
-///
-/// The deciding half of [`prune`], apart from the removing half so a rehearsal can
-/// report what a capture would drop without dropping it. One reckoning rather than
-/// two: a preview worked out separately would be a second opinion about what retention
-/// keeps, and the one nobody runs is the one that goes wrong — here, by naming an
-/// archive as safe that the next real capture deletes.
-async fn surplus(
-    dir: &std::path::Path,
-    retention: Retention,
-    scope: &Scope,
-    fresh: &str,
-    archive: &dyn Archive,
-) -> Vec<String> {
-    let (Ok(existing), Ok(spared)) = (archive.existing(dir).await, spared::spared(dir)) else {
-        return Vec::new();
-    };
-    let prefix = format!("{}-{}-", crate::PRODUCT, scope_slug(scope));
-    let mine: Vec<_> = existing
-        .into_iter()
-        .filter(|backup| backup.name.starts_with(&prefix) && !spared.contains(&backup.name))
-        .collect();
-    retention
-        .prune(mine)
-        .into_iter()
-        .map(|old| old.name)
-        .filter(|name| name != fresh)
-        .collect()
-}
-
+mod apart;
+pub(crate) mod copied;
+mod found;
 mod refusing;
+mod retaining;
+pub(crate) mod room;
 pub(crate) mod spared;
 mod started;
 mod unread;
 mod writing;
 
+pub use apart::{AccessLists, Named};
+use copied::{swept, Hands};
+use found::found;
 pub use refusing::REFUSALS;
-use refusing::{nothing_to_keep, nowhere_to_keep};
+use refusing::{nothing_to_keep, nowhere_to_keep, unproven};
+use retaining::{archive_name, prune, surplus};
 use started::started;
-pub(crate) use writing::set_aside;
 use writing::{packed, roomy};
 
 #[cfg(test)]

@@ -37,12 +37,17 @@ pub struct InstallOffered {
     /// The name its install's offer goes by, where it could be read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offer: Option<String>,
-    /// Why its install could not be read, where it could not.
+    /// Why no start installs it: its install could not be read, or letting it reach the core
+    /// is the operator's to approve, installing it themselves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
     /// Every service its install has take a privileged shape, with what the shape gives.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub taking: Vec<crate::plugin::Taking>,
+    /// Its services that have to reach the core from behind their fence, with the one approval
+    /// that lets them, which no start takes: it says why this one is not installed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reaching: Vec<crate::plugin::Reaching>,
     /// Every approval its install's reading lists, each given apart from the offer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub approvals: Vec<String>,
@@ -182,19 +187,25 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
         let plugin = pinned.first_party.plugin;
         let read = crate::app::plugins::read_after(ctx, plugin, &before).await;
         let (mut taking, mut approvals) = (Vec::new(), Vec::new());
+        let (mut reaching, mut never) = (Vec::new(), None);
         if let Some(install) = read.as_ref().ok().and_then(|one| one.install.as_ref()) {
             before.push(install.would.clone());
             taking = crate::plugin::taking(&install.would);
             approvals = install.would.asked(&taking);
+            reaching = install.would.let_through();
+            approvals.retain(|one| reaching.iter().all(|asked| asked.approval != *one));
+            never = crate::app::plugins::granting::reaching::never_by_a_start(&install.would);
         }
         installs.push(InstallOffered {
             plugin: plugin.to_owned(),
             offer: read
                 .as_ref()
                 .ok()
+                .filter(|_| never.is_none())
                 .map(|installs| installs.agreement.clone().unwrap_or_default()),
-            why: read.err().map(|problem| problem.summary),
+            why: read.err().map(|problem| problem.summary).or(never),
             taking,
+            reaching,
             approvals,
         });
     }

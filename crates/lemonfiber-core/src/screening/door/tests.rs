@@ -166,6 +166,7 @@ fn the_doors_upstream_address_is_the_one_the_projects_networks_fix_for_it() {
                 fronts: None,
                 egress_for: None,
                 egressed: false,
+                core: crate::topology::Core::Refused,
                 joins: crate::topology::Joins::Apart,
             },
             crate::topology::Member {
@@ -177,6 +178,7 @@ fn the_doors_upstream_address_is_the_one_the_projects_networks_fix_for_it() {
                 fronts: None,
                 egress_for: None,
                 egressed: false,
+                core: crate::topology::Core::Refused,
                 joins: crate::topology::Joins::Apart,
             },
         ],

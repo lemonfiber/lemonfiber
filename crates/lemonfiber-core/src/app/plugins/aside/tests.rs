@@ -71,3 +71,49 @@ fn an_update_whose_directory_cannot_be_made_does_not_begin() {
     assert!(!coming.is_symlink() && coming.is_dir());
     assert!(elsewhere.join("mine").exists());
 }
+
+/// A version is kept with an archive of what its service holds, or with none where it holds
+/// nothing, and the update is refused where that archive cannot be written.
+#[tokio::test]
+async fn what_a_service_holds_is_copied_or_the_update_is_refused() {
+    use std::sync::Arc;
+
+    use crate::app::fixtures::{keeping_apart, FakeArchive};
+    use lemonfiber_fixtures::handing::Handing;
+
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("aside-copied");
+    let stack = scratch.path().join("stack");
+    let database = stack.join("config/komga/database.sqlite");
+    assert!(std::fs::create_dir_all(stack.join("config/komga")).is_ok());
+    assert!(std::fs::write(&database, "rows").is_ok());
+    assert!(std::fs::write(scratch.path().join("a-file"), "").is_ok());
+    let machine = |vault: FakeArchive| {
+        let ctx = crate::test_support::a_context().trees(Handing::willing());
+        keeping_apart(ctx.build(), &Arc::new(vault))
+    };
+    let (held, without) = ("komga", "comics");
+    let placed = |name: &str| crate::test_support::a_placed(name, &[], None);
+    let ctx = machine(FakeArchive::roomy());
+    let into = scratch.path().join("kept.tar.gz");
+
+    let nothing = super::state::out(&ctx, &stack, &placed(without), &into).await;
+    assert_eq!(nothing.ok(), Some(Vec::new()));
+    assert!(!into.exists());
+
+    let copied = super::state::out(&ctx, &stack, &placed(held), &into).await;
+    assert_eq!(copied.ok(), Some(vec!["config".to_owned()]));
+
+    let beneath_a_file = scratch.path().join("a-file/kept.tar.gz");
+    for taken in [&into, &beneath_a_file] {
+        let refused = super::state::out(&ctx, &stack, &placed(held), taken).await;
+        assert!(refused.is_err(), "{}", taken.display());
+    }
+
+    let unmeasured = machine(FakeArchive {
+        space: Err(crate::archive::Fault::new("no such volume")),
+        ..FakeArchive::roomy()
+    });
+    let another = scratch.path().join("another.tar.gz");
+    let refused = super::state::out(&unmeasured, &stack, &placed(held), &another).await;
+    assert!(refused.is_err());
+}

@@ -595,3 +595,20 @@ fn a_file_cleaned_out_is_named_by_where_it_was() {
         "the deletion of /data/film.mkv by library cleanup"
     );
 }
+
+#[test]
+fn a_service_let_reach_the_core_is_said_by_the_service_and_its_plugin() {
+    assert_eq!(
+        described(&Change {
+            at: Instant::EPOCH,
+            operation: "charts".to_owned(),
+            target: "charts".to_owned(),
+            kind: Kind::Granted {
+                plugin: "charts".to_owned(),
+                grant: crate::plugin::Grant::of_the_core("charts-adapter", "metrics.render"),
+                given: true,
+            },
+        }),
+        "whether charts-adapter of charts may reach lemonfiber"
+    );
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The services of a plugin that have to reach the core from behind their fence, with the one\napproval that lets them all: it cannot be declined, and nothing is installed without it.",
+  "type": "object",
+  "properties": {
+    "approval": {
+      "description": "What approving it is written as, apart from the offer.",
+      "type": "string"
+    },
+    "plugin": {
+      "description": "The plugin that brings them.",
+      "type": "string"
+    },
+    "services": {
+      "description": "Each service it lets through.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginReachingService.json"
+      }
+    }
+  },
+  "required": [
+    "plugin",
+    "approval",
+    "services"
+  ]
+}

@@ -45,7 +45,7 @@ impl Archive for Unasked {
         &self,
         _dest: &Path,
         _manifest: &Manifest,
-        _items: &[Item],
+        _contents: lemonfiber_core::archive::Contents,
         _meter: std::sync::Arc<dyn lemonfiber_core::copying::Meter>,
     ) -> Result<(), ArchiveFault> {
         Err(ArchiveFault::new("unused"))
@@ -74,13 +74,18 @@ impl Reader for Unasked {
         Err(ArchiveFault::new("unused"))
     }
 
-    async fn extract(
+    async fn staged(
         &self,
-        _src: &Path,
-        _targets: &[(String, PathBuf)],
+        _src: &std::path::Path,
+        _areas: &[lemonfiber_core::backup::Area],
+        _time: u64,
         _meter: std::sync::Arc<dyn lemonfiber_core::copying::Meter>,
-    ) -> Result<(), ArchiveFault> {
+    ) -> Result<lemonfiber_core::archive::Beside, lemonfiber_core::archive::Fault> {
         Err(ArchiveFault::new("unused"))
+    }
+
+    fn opening(&self, _src: &std::path::Path) -> lemonfiber_core::held::Opening {
+        std::sync::Arc::new(|| Err(std::io::Error::other("nothing reads this archive")))
     }
 }
 
@@ -352,7 +357,9 @@ async fn each_services_own_files_are_named_with_where_they_lie() {
     let paths = Paths::rooted(&scratch.path().join("cfg"), &scratch.path().join("share"));
     let config = paths.stack().join("config/sonarr");
     let mounts = paths.stack().join("mounts/sonarr");
-    for directory in [&config, &mounts, &paths.stack().join("mounts/postgres")] {
+    let replaced = paths.stack().join("config/sonarr.replaced");
+    let another = paths.stack().join("mounts/postgres");
+    for directory in [&config, &mounts, &replaced, &another] {
         assert!(std::fs::create_dir_all(directory).is_ok());
     }
     let ctx = ctx(Erasing::willing()).with_archives(Archiving {
@@ -372,7 +379,7 @@ async fn each_services_own_files_are_named_with_where_they_lie() {
         .collect();
     assert_eq!(
         named,
-        [("postgres".to_owned(), 1), ("sonarr".to_owned(), 2)]
+        [("postgres".to_owned(), 1), ("sonarr".to_owned(), 3)]
     );
     assert!(report
         .backup

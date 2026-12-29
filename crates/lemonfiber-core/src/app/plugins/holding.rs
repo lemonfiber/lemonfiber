@@ -6,6 +6,8 @@
 
 use std::path::Path;
 
+use futures_util::future::BoxFuture;
+
 use super::{aside, fetching, installing, read, removing, updating, Consent, Errand};
 use crate::app::engine::{self, Claim};
 use crate::app::scheduled::{rested, Rested};
@@ -106,17 +108,15 @@ async fn over(
     consent: &Consent,
 ) -> Result<Installs, Box<Problem>> {
     let signers = errand.signers();
-    match errand {
+    let carrying: BoxFuture<'_, Result<Installs, Box<Problem>>> = match errand {
         Errand::Install { .. } => {
-            Box::pin(installing::install(ctx, held, path, from, signers, consent)).await
+            Box::pin(installing::install(ctx, held, path, from, signers, consent))
         }
-        Errand::Update { plugin, .. } => {
-            Box::pin(updating::update(
-                ctx, held, plugin, path, from, signers, consent,
-            ))
-            .await
-        }
-    }
+        Errand::Update { plugin, .. } => Box::pin(updating::update(
+            ctx, held, plugin, path, from, signers, consent,
+        )),
+    };
+    carrying.await
 }
 
 /// Take `plugin` off, holding the stack as [`carried`] does. An update of it that was cut off

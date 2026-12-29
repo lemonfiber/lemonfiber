@@ -385,6 +385,11 @@ fn a_restoration() -> lemonfiber_core::app::restore::Restoration {
     lemonfiber_core::app::restore::Restoration {
         rehearsed: false,
         would: lemonfiber_core::app::restore::Preview {
+            crossing: Some(lemonfiber_core::backup::Crossing {
+                was: Some("10.11.11".to_owned()),
+                now: Some("12.4".to_owned()),
+                is_older: true,
+            }),
             manifest: manifest(),
             downgrade: false,
             relocation: None,
@@ -413,6 +418,8 @@ fn keeping() -> Vec<Outcome> {
             scope: lemonfiber_core::backup::Scope::WholeStack,
             sensitive: true,
             missing: Vec::new(),
+            left_out: Vec::new(),
+            access_lists: lemonfiber_core::backup::run::AccessLists::default(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(0),
             rehearsed: false,
@@ -427,6 +434,7 @@ fn keeping() -> Vec<Outcome> {
         Outcome::Restore(a_restoration()),
         Outcome::Archives(lemonfiber_core::app::archives::Listing {
             archives: vec!["lemonfiber-full-1.tar.gz".to_owned()],
+            not_restorable: Vec::new(),
         }),
         Outcome::Stored(lemonfiber_core::stored::stored(
             &lemonfiber_core::config::paths::Paths::rooted(

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a restore that was cut off had replaced, which nobody deletes but the operator.",
+  "type": "object",
+  "properties": {
+    "at": {
+      "description": "Where it is.",
+      "type": "string"
+    },
+    "bytes": {
+      "description": "The bytes it takes, where they could be counted.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "at"
+  ]
+}

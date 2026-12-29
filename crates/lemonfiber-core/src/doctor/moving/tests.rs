@@ -24,6 +24,7 @@ fn checking(moves: Result<Vec<MoveOffered>, ()>) -> MovesCheck {
 fn jellyfin() -> MoveOffered {
     MoveOffered {
         taking: Vec::new(),
+        reaching: Vec::new(),
         approvals: Vec::new(),
         plugin: "jellyfin".to_owned(),
         service: "jellyfin".to_owned(),

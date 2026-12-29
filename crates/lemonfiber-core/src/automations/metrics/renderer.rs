@@ -2,6 +2,7 @@
 //! datasource it reads the store through, and the key it reads with, minted for it alone at
 //! each provisioning, kept only as its digest, and taken nowhere but at the query endpoint.
 
+use std::collections::BTreeMap;
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -17,6 +18,7 @@ use crate::app::Ctx;
 use crate::config::paths::METRICS_RENDERER;
 use crate::error::codes::automation::QUERY_REFUSED;
 use crate::error::{Problem, Remedy, State};
+use crate::notify::events::Served;
 use crate::ports::digest::sha256;
 use crate::wiring::Fillers;
 
@@ -36,6 +38,9 @@ pub(crate) struct Keyed {
     /// The certificate digest it was handed to pin.
     #[serde(default)]
     pub pin: Option<String>,
+    /// The service whose capability it was provisioned over.
+    #[serde(default)]
+    pub of: Option<String>,
 }
 
 /// The renderer as the core asks it, over `metrics.render`, and the plugin filling it, by
@@ -50,28 +55,27 @@ pub(super) async fn asked(ctx: &Ctx, fillers: &Fillers) -> Option<(String, Arc<d
     }
 }
 
-/// Provision `renderer` with `dashboards` and the datasource it reads the store through, a
-/// key minted for it at each provisioning, unless `whole` is not asked and it already holds
+/// Provision `renderer`, which the service `of` speaks, with `dashboards` and the datasource it
+/// reads the store through, at the address and certificate `told` says, a key minted for it at each provisioning, unless `whole` is not asked and it already holds
 /// them with a key still kept for the address and certificate it would be handed; on a
 /// rehearsal, only what that would change, with a key no one keeps.
 ///
 /// # Errors
 ///
-/// Why it was not provisioned: no address it can reach the core at, no key minted or kept, or
-/// its refusal.
+/// Why it was not provisioned: no key minted or kept, or its refusal.
 pub(super) async fn provisioned(
     ctx: &Ctx,
-    renderer: &dyn Rendering,
+    (of, renderer, told): (&str, &dyn Rendering, &Served),
     dashboards: &[Dashboard],
     whole: bool,
 ) -> Result<Handed, String> {
-    let told = crate::notify::events::served(ctx)?;
     let address = format!("{}{QUERY}", told.base);
     let path = at(ctx).ok_or_else(|| "there is nowhere to keep its key".to_owned())?;
     let kept = crate::settings::kept::read::<Keyed>(&path).unwrap_or_default();
     let handed = kept.key.is_some()
         && kept.address.as_deref() == Some(address.as_str())
-        && kept.pin.as_deref() == Some(told.pin.as_str());
+        && kept.pin.as_deref() == Some(told.pin.as_str())
+        && kept.of.as_deref() == Some(of);
     if !whole && handed {
         let held = renderer
             .dashboards()
@@ -102,12 +106,64 @@ pub(super) async fn provisioned(
                 key: Some(sha256(&key)),
                 address: Some(address.clone()),
                 pin: Some(told.pin.clone()),
+                of: Some(of.to_owned()),
             };
             Ok(())
         })
         .map_err(|failure| failure.to_string())?;
     }
     Ok(answered)
+}
+
+/// Forget the renderer's key where one of `services` was provisioned with it, so what it asks
+/// from now on is refused until it is provisioned again.
+///
+/// # Errors
+///
+/// Where the key cannot be read or written, which leaves it standing.
+pub(crate) fn forgotten(ctx: &Ctx, services: &[&str]) -> Result<(), crate::config::store::Failure> {
+    let Some(path) = at(ctx) else {
+        return Ok(());
+    };
+    crate::settings::kept::changed(&path, &mut |kept: &mut Keyed| {
+        if kept.of.as_deref().is_some_and(|of| services.contains(&of)) {
+            *kept = Keyed::default();
+        }
+        Ok(())
+    })
+}
+
+/// The one service whose key reads the store, where one was made.
+///
+/// # Errors
+///
+/// Where the key cannot be read.
+pub(crate) fn keyed(ctx: &Ctx) -> Result<Vec<String>, crate::config::store::Failure> {
+    let Some(path) = at(ctx) else {
+        return Ok(Vec::new());
+    };
+    Ok(keyed_at(&path)?.into_keys().collect())
+}
+
+/// The one service whose key the file at `path` holds, where one does, with the key's digest.
+///
+/// # Errors
+///
+/// Where it cannot be read.
+pub(crate) fn keyed_at(
+    path: &std::path::Path,
+) -> Result<BTreeMap<String, String>, crate::config::store::Failure> {
+    let kept: Keyed = crate::settings::kept::read(path)?;
+    Ok(kept.of.zip(kept.key).into_iter().collect())
+}
+
+/// Have the file at `path` hold no key, whatever it holds.
+///
+/// # Errors
+///
+/// Where it cannot be written.
+pub(crate) fn emptied(path: &std::path::Path) -> Result<(), crate::config::store::Failure> {
+    crate::settings::kept::emptied::<Keyed>(path)
 }
 
 /// Where the digest is kept, where anywhere is configured.
@@ -140,11 +196,12 @@ pub(super) async fn admitted(
     Ok(())
 }
 
-/// Whether `presented` is the key the renderer was minted.
+/// Whether `presented` is the key the renderer was minted: none where whose it is was not kept.
 pub(super) fn holds(ctx: &Ctx, presented: &str) -> bool {
     let presented = sha256(presented);
     at(ctx)
         .and_then(|path| crate::settings::kept::read::<Keyed>(&path).ok())
+        .filter(|kept| kept.of.is_some())
         .and_then(|kept| kept.key)
         .is_some_and(|digest| crate::ports::digest::same(&digest, &presented))
 }

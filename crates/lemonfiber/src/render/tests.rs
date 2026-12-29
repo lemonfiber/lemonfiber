@@ -32,6 +32,7 @@ use lemonfiber_words::glossary::Vocabulary;
 /// An archive's own account of itself, holding nothing.
 fn an_archive() -> Manifest {
     Manifest {
+        releases: Vec::new(),
         schema: SCHEMA,
         product_version: "0.8.0".to_owned(),
         created_at: Instant::from_seconds(1_785_369_600),
@@ -410,6 +411,21 @@ fn a_member_removed() -> Outcome {
     })
 }
 
+/// A backup of everything that left nothing out.
+fn a_backup_of_everything() -> Outcome {
+    Outcome::Backup(Capture {
+        path: std::path::PathBuf::from("/data/lemonfiber/backups/full.tar.gz"),
+        scope: Scope::WholeStack,
+        sensitive: false,
+        missing: Vec::new(),
+        left_out: Vec::new(),
+        access_lists: lemonfiber_core::backup::run::AccessLists::default(),
+        pruned: Vec::new(),
+        pace: lemonfiber_core::backup::Pace::of(1_024),
+        rehearsed: false,
+    })
+}
+
 /// The second half of the list above.
 fn the_rest_of_them() -> Vec<Outcome> {
     vec![
@@ -440,15 +456,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
         Outcome::Glossary(Vocabulary {
             words: vec![a_term()],
         }),
-        Outcome::Backup(Capture {
-            path: std::path::PathBuf::from("/data/lemonfiber/backups/full.tar.gz"),
-            scope: Scope::WholeStack,
-            sensitive: false,
-            missing: Vec::new(),
-            pruned: Vec::new(),
-            pace: lemonfiber_core::backup::Pace::of(1_024),
-            rehearsed: false,
-        }),
+        a_backup_of_everything(),
         // Nothing gathered, nothing revealed and nothing written: the answer a
         // bare run gives, which is the one with every optional paragraph absent.
         Outcome::Bundle(Bundle {
@@ -461,6 +469,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
         Outcome::Restore(Restoration {
             rehearsed: false,
             would: Preview {
+                crossing: None,
                 manifest: an_archive(),
                 downgrade: false,
                 relocation: None,
@@ -475,6 +484,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
         Outcome::Undo(Reversal::default()),
         Outcome::Archives(Listing {
             archives: vec!["lemonfiber-full-1.tar.gz".to_owned()],
+            not_restorable: Vec::new(),
         }),
         Outcome::Invitation(lemonfiber_core::model::Invitation {
             name: "ana".to_owned(),

@@ -61,6 +61,13 @@ impl Paths {
         self.data.join("copying")
     }
 
+    /// The record of a restore from its first rename to its last step, which the next command
+    /// settles it by where it was cut off. Outside every tree a restore replaces.
+    #[must_use]
+    pub fn restoring(&self) -> PathBuf {
+        self.data.join("restoring.json")
+    }
+
     /// Where the version of a plugin its last update replaced is kept, with its data, one
     /// directory for each plugin. Outside every tree a capture takes and a restore replaces.
     #[must_use]

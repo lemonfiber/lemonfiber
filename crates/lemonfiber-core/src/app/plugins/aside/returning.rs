@@ -8,10 +8,10 @@ use crate::app::dating::noting;
 use crate::app::{record, Ctx};
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::plugin::seeding::shipped_by;
+use crate::plugin::seeding::{self, shipped_by, Shipped};
 use crate::plugin::{Installed, Secret};
-use crate::ports::filesystem::{Beneath, Fault, Readable};
 
+use super::state::Rewriting;
 use super::{Aside, ABOUT, COMING, LEFT, SHIPPED};
 
 /// A version kept, and where it is.
@@ -149,61 +149,43 @@ pub(in crate::app::plugins) async fn given_back(
     returning: &Returning<'_>,
     stack: &Path,
 ) -> Result<(), String> {
+    let files = shipped_by(&returning.aside.was, &returning.shipped()).unwrap_or_default();
     for (service, held) in &returning.aside.state {
         let copy = super::copy_of(returning.at, service);
-        super::state::back(ctx, stack, (service, held), &copy)
+        let rewriting: Vec<Rewriting<'_>> = files
+            .iter()
+            .filter(|file| file.service == *service)
+            .map(|file| reseeding(ctx, returning, file))
+            .collect();
+        super::state::back(ctx, stack, (service, held), (&copy, &rewriting))
             .await
             .map_err(|why| format!("the data of {service} could not be put back: {why}"))?;
         noting::returned(ctx, service, returning.aside.started.get(service))
             .map_err(|why| why.summary.clone())?;
     }
-    reseeded(ctx, returning, stack)
+    Ok(())
 }
 
-/// Write each secret replaced since `returning` was kept into the starting files its data
-/// brought back, on the line each file as shipped puts it on.
-///
-/// # Errors
-///
-/// Naming the file one could not be written into, and why.
-fn reseeded(ctx: &Ctx, returning: &Returning<'_>, stack: &Path) -> Result<(), String> {
-    let (was, confined) = (&returning.aside.was, ctx.seams.confined.as_ref());
-    let secrets = crate::settings::Stores::of(ctx).secrets;
-    let files = shipped_by(was, &returning.shipped()).unwrap_or_default();
-    for file in files
-        .iter()
-        .filter(|file| returning.aside.state.contains_key(&file.service))
-    {
-        let at = crate::plugin::configuration(stack, &file.service).join(&file.path);
-        let refused = |why: String| format!("{} could not be written: {why}", at.display());
+/// The starting file `file` as the data `returning` holds brings it back, with each secret
+/// replaced since written over the older value, on the line the file as shipped puts it on.
+fn reseeding<'a>(ctx: &'a Ctx, returning: &'a Returning<'_>, file: &'a Shipped) -> Rewriting<'a> {
+    let over = move |mut current: Vec<u8>| {
+        let secrets = crate::settings::Stores::of(ctx).secrets;
         for placeholder in crate::plugin::placeholding(&file.bytes) {
-            let name = crate::settings::named(&was.plugin, &placeholder.secret);
+            let name = crate::settings::named(&returning.aside.was.plugin, &placeholder.secret);
             let unchanged =
                 secrets.fingerprint(&name).as_ref() == returning.aside.credentials.get(&name);
             let (false, Some(value)) = (unchanged, secrets.value(&name)) else {
                 continue;
             };
-            let current = match confined.read(&at, stack) {
-                Beneath::Read(text) => text,
-                Beneath::Absent => continue,
-                Beneath::Escaped => return Err(refused("it is reached through a link".to_owned())),
-            };
-            let random = ctx.seams.random.as_ref();
-            let written = crate::plugin::seeding::replaced(
-                &file.bytes,
-                current.as_bytes(),
-                &placeholder.secret,
-                value,
-                random,
-            )
-            .map_err(Fault::new)
-            .and_then(|text| {
-                text.map_or(Ok(()), |text| {
-                    confined.written(&at, stack, &text, Readable::Owner)
-                })
-            });
-            written.map_err(|fault| refused(fault.message))?;
+            let (named, random) = (&placeholder.secret, ctx.seams.random.as_ref());
+            let written = seeding::replaced(&file.bytes, &current, named, value, random)?;
+            current = written.unwrap_or(current);
         }
+        Ok(current)
+    };
+    Rewriting {
+        path: Path::new(&file.path),
+        over: Box::new(over),
     }
-    Ok(())
 }

@@ -383,7 +383,7 @@ fn waits(report: &LifecycleReport) -> String {
         if report.offer.is_some() {
             "offers the install"
         } else {
-            "says why it could not be read"
+            "says why no start installed it"
         }
     )
 }

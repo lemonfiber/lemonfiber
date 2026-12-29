@@ -25,7 +25,8 @@ pub(crate) struct Keyed {
 
 pub use crate::ports::service::{Event, Happened};
 
-pub(crate) use reached::{address, served, Told};
+pub(crate) use fenced::behind_a_fence;
+pub(crate) use reached::{served, Served, Told};
 pub use reached::{HOST, PATH};
 
 /// Each contract whose `events` operation has a filler tell the core what happened, as its
@@ -41,17 +42,41 @@ pub(crate) const TOLD_OVER: [(&str, u32); 2] = [
     ),
 ];
 
-/// Whether a service speaking `speaks`, each contract at whatever minor, tells the core what
-/// happened.
-pub(crate) fn tells(speaks: &[String]) -> bool {
+/// The capability over whose contract a service speaking `speaks`, each contract at whatever
+/// minor, tells the core what happened, where it does.
+pub(crate) fn tells(speaks: &[String]) -> Option<&'static str> {
     TOLD_OVER
         .iter()
-        .any(|(capability, major)| lemonfiber_contract::speaks(speaks, capability, *major))
+        .find(|(capability, major)| lemonfiber_contract::speaks(speaks, capability, *major))
+        .map(|(capability, _)| *capability)
 }
 
 /// Where the keys are kept, where anywhere is configured.
 fn at(ctx: &Ctx) -> Option<PathBuf> {
     crate::app::targets::beside_env(ctx, NOTIFY_EVENTS)
+}
+
+/// Each service the core made a key to tell it what happened with.
+///
+/// # Errors
+///
+/// Where the keys cannot be read.
+pub(crate) fn keyed(ctx: &Ctx) -> Result<Vec<String>, crate::config::store::Failure> {
+    let keyed = at(ctx).map_or_else(|| Ok(BTreeMap::new()), |path| keyed_at(&path))?;
+    Ok(keyed.into_keys().collect())
+}
+
+/// The digest of the key `service` tells the core what happened with, where it was made one.
+///
+/// # Errors
+///
+/// Where the keys cannot be read.
+pub(crate) fn digest_of(
+    ctx: &Ctx,
+    service: &str,
+) -> Result<Option<String>, crate::config::store::Failure> {
+    let keyed = at(ctx).map_or_else(|| Ok(BTreeMap::new()), |path| keyed_at(&path))?;
+    Ok(keyed.get(service).cloned())
 }
 
 /// A fresh key for `service` to tell the core with, its digest kept in place of any it had.
@@ -69,6 +94,44 @@ pub(crate) fn minted(ctx: &Ctx, service: &str) -> Result<String, String> {
     })
     .map_err(|failure| failure.to_string())?;
     Ok(key)
+}
+
+/// Forget the key of each of `services`, so what any of them tells the core from now on is
+/// refused until it is minted another.
+///
+/// # Errors
+///
+/// Where the keys cannot be read or written, which leaves them standing.
+pub(crate) fn forgotten(ctx: &Ctx, services: &[&str]) -> Result<(), crate::config::store::Failure> {
+    let Some(path) = at(ctx) else {
+        return Ok(());
+    };
+    crate::settings::kept::changed(&path, &mut |kept: &mut Keyed| {
+        kept.keys
+            .retain(|service, _| !services.contains(&service.as_str()));
+        Ok(())
+    })
+}
+
+/// Each service whose key the file of keys at `path` holds, with the key's digest.
+///
+/// # Errors
+///
+/// Where it cannot be read.
+pub(crate) fn keyed_at(
+    path: &std::path::Path,
+) -> Result<BTreeMap<String, String>, crate::config::store::Failure> {
+    let kept: Keyed = crate::settings::kept::read(path)?;
+    Ok(kept.keys)
+}
+
+/// Have the file of keys at `path` hold none, whatever it holds.
+///
+/// # Errors
+///
+/// Where it cannot be written.
+pub(crate) fn emptied(path: &std::path::Path) -> Result<(), crate::config::store::Failure> {
+    crate::settings::kept::emptied::<Keyed>(path)
 }
 
 /// An event a service posted, the key it presented, and where it came from.
@@ -231,6 +294,7 @@ fn refused() -> Box<Problem> {
     )
 }
 
+mod fenced;
 mod reached;
 
 #[cfg(test)]

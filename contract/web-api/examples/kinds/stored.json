@@ -445,6 +445,12 @@
         "why": "How far the copy running on this machine has got, and the lock it holds while it runs, so any process can say so whoever started it. It names what is copied and never what the files hold, and the reading goes when the copy ends."
       },
       {
+        "at": "/srv/lemonfiber/restoring.json",
+        "secret": true,
+        "what": "the record of the restore running now",
+        "why": "How far putting a backup back has got, so the next command finishes it or takes it back where it was cut off. It names each directory it replaces and each key that stops working with it, by its digest and never its secret, and goes when the restore ends. Removing it before then leaves a restore that was cut off half done."
+      },
+      {
         "at": "/srv/lemonfiber/plugin-earlier",
         "secret": true,
         "what": "the version of each plugin its last update replaced",
