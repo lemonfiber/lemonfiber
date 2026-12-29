@@ -1,0 +1,80 @@
+name: probe-link-shape
+# Writes the contract files anew, then clippy over every target and every test, on the branch that asks.
+on:
+  push:
+    branches: [probe/link-shape-closed]
+permissions:
+  contents: read
+concurrency:
+  group: probe-link-shape
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: clippy and contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest,just
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Check
+        if: always()
+        run: cargo check --all-targets --workspace --keep-going
+      - name: Clippy
+        if: always()
+        run: cargo clippy --all-targets --workspace --keep-going -- -D warnings
+      - name: Contract files
+        if: always()
+        run: |
+          set -x
+          for made in capability-contracts contract surface codes reference capabilities shapes plugin-schema; do
+            just "$made" || echo "::error::just $made failed"
+          done
+          git add -A contract reference
+          git diff --cached --binary > contract.patch
+          git diff --cached --stat | tail -40
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: contract
+          path: contract.patch
+
+  tests:
+    name: tests and coverage
+    needs: probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
+      - name: Room
+        run: sudo rm -rf target /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Tests
+        run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: Coverage
+        if: always()
+        run: |
+          SKIPPED=$(cat .config/coverage-skipped)
+          cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info || {
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
+            python3 scripts/counted_but_not_named.py < report.json
+            exit 1
+          }
