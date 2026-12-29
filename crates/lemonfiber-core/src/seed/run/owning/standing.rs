@@ -12,6 +12,7 @@ use super::{ours, Ctx};
 use crate::model::{Ownerless, Unowned};
 use crate::plugin::Installed;
 use crate::ports::service::{Failure, Owner, Ownership};
+use crate::seed::{State, Wiring};
 use crate::wiring::Filler;
 
 /// How long a part has to say who owns it before it is taken as silent.
@@ -128,6 +129,31 @@ pub(crate) async fn left_to_the_operator(
     .filter(|one| matches!(one.standing, Ownerless::Nobodys | Ownerless::Unguarded))
     .filter(|one| !already.contains(&one.service))
     .collect()
+}
+
+/// Each request service the operator leaves to lemonfiber that it does not hold for certain
+/// once a seed is done, as the seed reports it: nothing on a rehearsal.
+pub(crate) async fn unsure(ctx: &Ctx) -> Vec<Wiring> {
+    if ctx.dry_run {
+        return Vec::new();
+    }
+    unowned_here(ctx, Asking::BesideTheClaimed)
+        .await
+        .into_iter()
+        .filter_map(|one| {
+            let state = match one.standing {
+                Ownerless::Nobodys | Ownerless::Unguarded => return None,
+                Ownerless::Refused => State::Refused { reason: one.why },
+                Ownerless::Closed | Ownerless::Lost | Ownerless::Silent => {
+                    State::Skipped { reason: one.why }
+                }
+            };
+            Some(Wiring::settled(
+                format!("{} held by lemonfiber", one.name),
+                state,
+            ))
+        })
+        .collect()
 }
 
 /// Whether `speaker` claims the part it stands in front of.

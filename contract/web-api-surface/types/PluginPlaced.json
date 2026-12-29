@@ -150,6 +150,12 @@
       ],
       "required": false
     },
+    "signs_in_through": {
+      "type": [
+        "array|null[string]"
+      ],
+      "required": false
+    },
     "speaks": {
       "type": [
         "array[string]"

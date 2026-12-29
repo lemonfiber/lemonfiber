@@ -10,7 +10,8 @@ use std::collections::BTreeSet;
 use async_trait::async_trait;
 
 use super::{
-    Credential, Endpoint, Failure, FulfilmentTarget, Protocol, RegisteredTarget, TargetFiling,
+    Arrivals, Credential, Endpoint, Failure, FulfilmentTarget, Protocol, RegisteredTarget,
+    TargetFiling,
 };
 use crate::instant::Instant;
 use crate::media::Kind;
@@ -170,6 +171,16 @@ pub trait Requests: Send + Sync {
     /// Returns [`Failure`] when it is unreachable or refuses, and
     /// [`Failure::Unsupported`] for a protocol it does not sign in through.
     async fn establish(&self, source: &IdentitySource) -> Result<(), Failure>;
+
+    /// Whether its owner has yet to sign in through `source`, so [`Requests::establish`] needs
+    /// their name and password. Asked with a source that carries no credential, and signs
+    /// nobody in.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable or refuses, and [`Failure::Unsupported`]
+    /// where it cannot say.
+    async fn owner_due(&self, source: &IdentitySource) -> Result<bool, Failure>;
 
     /// Whether it has already been initialised — the gate that never re-points a
     /// running instance's identity source and so keeps its existing sign-ins.
@@ -388,13 +399,30 @@ pub trait Requests: Send + Sync {
     /// [`Failure::Unsupported`] where it cannot tell.
     async fn owned(&self) -> Result<bool, Failure>;
 
-    /// End every session at the service, everybody's, and answer once it answers again.
+    /// End every session at the service, everybody's, from its next start on. Asked while the
+    /// service stands stopped.
     ///
     /// # Errors
     ///
-    /// Returns [`Failure`] when it is unreachable or refuses, and
-    /// [`Failure::Unsupported`] where it cannot end them.
+    /// Returns [`Failure`], with nothing changed, while the service still answers and where what
+    /// it would change cannot be read or is not what it expects, and [`Failure::Unsupported`]
+    /// where it cannot end them.
     async fn end_sessions(&self) -> Result<(), Failure>;
+
+    /// Learn from the media server's film and series libraries, and from the targets in `ours`,
+    /// that what was asked for has arrived.
+    ///
+    /// `heard` holds what an earlier answer named under [`Arrivals::besides`] and somebody has
+    /// been told: it is not named again. A name the service never gave out is ignored.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable or refuses.
+    async fn follow_arrivals(
+        &self,
+        ours: &[RegisteredTarget],
+        heard: &[String],
+    ) -> Result<Arrivals, Failure>;
 }
 
 /// Where the request service reaches the media server, and the key it presents there.

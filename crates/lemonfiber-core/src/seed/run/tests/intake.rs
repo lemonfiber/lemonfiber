@@ -168,7 +168,11 @@ async fn set_up_and_told(
         ),
         (
             "/v1/initialized",
-            vec![Answer::reply(200, "false"), Answer::reply(200, "true")],
+            vec![
+                Answer::reply(200, "false"),
+                Answer::reply(200, "false"),
+                Answer::reply(200, "true"),
+            ],
         ),
         ("/v1/establish", vec![Answer::reply(204, "")]),
         ("/v1/configure_identity", vec![Answer::reply(204, "")]),

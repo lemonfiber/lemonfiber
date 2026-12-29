@@ -328,13 +328,23 @@ pub(crate) fn lapsing(path: &Path, name: &str, value: &str, at: u64) -> Result<(
     })
 }
 
-/// The secret `name` in the store at `path` noted as `owed`, or as nothing where the store
-/// holds no such secret; the note goes with the value, so a replacement carries none.
+/// The secret `name` in the store at `path` noted as `owed`; the note goes with the value, so a
+/// replacement carries none.
+///
+/// # Errors
+///
+/// Returns the [`Failure`] that stopped it being noted, the store holding no such secret
+/// among them.
 pub(crate) fn noted_shown(path: &Path, name: &str, owed: Shown) -> Result<(), Failure> {
     super::kept::changed(path, &mut |secrets: &mut Secrets| {
-        if let Some(kept) = secrets.held.get_mut(name) {
-            kept.shown = Some(owed);
-        }
+        let kept = secrets
+            .held
+            .get_mut(name)
+            .ok_or_else(|| Failure::NotWritten {
+                path: path.to_path_buf(),
+                reason: format!("it holds no {name}"),
+            })?;
+        kept.shown = Some(owed);
         Ok(())
     })
 }

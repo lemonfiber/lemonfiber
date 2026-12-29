@@ -181,6 +181,16 @@
         }
       ]
     },
+    "signs_in_through": {
+      "description": "The media servers its upstream signs a household in through, where it names any.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
     "speaks": {
       "description": "Each capability contract it answers as an adapter, as its manifest names it:\n`capability@major`, or `capability@major.minor` where it declares a minor.",
       "type": "array",

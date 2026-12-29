@@ -136,6 +136,7 @@ pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, 
     report
         .wirings
         .extend(Box::pin(owning::followed(ctx, &before)).await);
+    report.wirings.extend(Box::pin(owning::unsure(ctx)).await);
     Ok(report)
 }
 
