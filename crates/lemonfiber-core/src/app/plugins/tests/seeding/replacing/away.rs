@@ -86,8 +86,13 @@ async fn a_key_taken_back_leaves_what_could_not_start_again_stopped() {
     );
     assert_ne!(minted(&ctx), Some(before));
     assert!(
-        matches!(reach(rotated.as_ref(), "komga"), Some(Reach::Pending { detail })
-            if detail.contains("stays so") && detail.contains("up --service komga")),
+        rotated
+            .as_ref()
+            .is_some_and(|rotation| rotation.consumers.iter().any(|one| {
+                one.consumer == "komga"
+                    && matches!(&one.reach, Reach::Pending { detail }
+                        if detail.contains("stays so") && detail.contains("up --service komga"))
+            })),
         "{rotated:?}"
     );
     assert!(noted(&told).iter().all(|(what, _)| *what == "stop"));

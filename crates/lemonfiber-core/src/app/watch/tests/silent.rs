@@ -85,7 +85,7 @@ async fn a_rehearsal_over_a_silent_drive_keeps_nothing() {
 
     let report = supervise(&ctx, &late, &forms, Duration::from_secs(5)).await;
 
-    assert!(report.is_ok_and(|report| report.rehearsed));
+    assert!(report.is_ok_and(|report| report.would.is_some()));
     assert_eq!(woke(&ctx, "guard"), (false, None));
 }
 
