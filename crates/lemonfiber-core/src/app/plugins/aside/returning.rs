@@ -154,7 +154,8 @@ pub(in crate::app::plugins) async fn given_back(
         super::state::back(ctx, stack, (service, held), &copy)
             .await
             .map_err(|why| format!("the data of {service} could not be put back: {why}"))?;
-        noting::returned(ctx, service, returning.aside.started.get(service));
+        noting::returned(ctx, service, returning.aside.started.get(service))
+            .map_err(|why| why.summary.clone())?;
     }
     reseeded(ctx, returning, stack)
 }

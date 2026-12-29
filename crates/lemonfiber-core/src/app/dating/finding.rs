@@ -35,8 +35,12 @@ pub(super) async fn found(
     if let Some(version) = answered(ctx, &containers, placed, data.asked.as_ref()).await {
         return Found::Wrote(version);
     }
-    let noted = noting::noted(ctx)
+    let Ok(mut noted) = noting::noted(ctx) else {
+        return Found::Unsaid;
+    };
+    let noted = noted
         .remove(&placed.service)
+        .map(|started| started.called)
         .or_else(|| was.map(|was| was.tag.clone()))
         .filter(|version| is_one(version));
     let standing = containers

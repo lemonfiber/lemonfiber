@@ -12,7 +12,7 @@ use super::super::{
     PROVING,
 };
 use super::keeping::{held, kept, machine, EARLIER, NEWER};
-use crate::app::dating::noting::{noted, returned};
+use crate::app::dating::noting::{noted, returned, Started};
 use crate::app::Ctx;
 use crate::ports::docker::{Health, Lifecycle};
 
@@ -145,12 +145,16 @@ async fn an_installation_over_data_left_behind_goes_by_what_is_known_of_it() {
     let left = crate::plugin::configuration(&stack_of(&ctx), "komga");
     assert!(std::fs::create_dir_all(&left).is_ok());
     assert!(std::fs::write(left.join("database.sqlite"), EARLIER).is_ok());
-    assert_eq!(noted(&ctx).get("komga").map(String::as_str), Some("1.11.0"));
+    let earlier = written(&ctx);
+    assert_eq!(
+        earlier.as_ref().map(|one| one.called.as_str()),
+        Some("1.11.0")
+    );
 
     let older = source("dated-left-older", &taking(&next(), "1.12"));
     assert_eq!(refused(installing(&ctx, &older).await).0, "PLUGIN-61");
 
-    returned(&ctx, "komga", None);
+    assert!(returned(&ctx, "komga", None).is_ok());
     let unsaid = standing(ctx.clone(), Lifecycle::Exited, "latest", None);
     let again = source("dated-left-again", &taking(PROVING, "1.11"));
     for ctx in [&ctx, &unsaid] {
@@ -159,25 +163,51 @@ async fn an_installation_over_data_left_behind_goes_by_what_is_known_of_it() {
     }
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
 
-    returned(&ctx, "komga", Some(&Some("1.11.0".to_owned())));
+    assert!(returned(&ctx, "komga", earlier.as_ref()).is_ok());
     assert_eq!(counted(installing(&ctx, &again).await), Some(1));
 }
 
-/// **What is written down follows the data**: the new version as an update starts it, and the
+/// What is written down of the service.
+fn written(ctx: &Ctx) -> Option<Started> {
+    noted(ctx).ok()?.remove("komga")
+}
+
+/// **What is written down follows the data**: the new release as an update starts it, and the
 /// earlier one where the update is turned back.
 #[tokio::test]
 async fn what_is_written_down_goes_back_with_the_data() {
-    let written = |ctx: &Ctx| noted(ctx).get("komga").cloned();
-    let holding = machine("dated-noted").await;
-    assert_eq!(written(&holding).as_deref(), Some("1.11.0"));
-    assert_eq!(
-        counted(updating(&holding, &source("dated-noted-next", &next())).await),
-        Some(1)
+    let called = |ctx: &Ctx| written(ctx).map(|one| (one.called, one.version));
+    let (before, after) = (
+        Some(("1.11.0".to_owned(), "1.2.0".to_owned())),
+        Some(("1.12.0".to_owned(), "1.3.0".to_owned())),
     );
-    assert_eq!(written(&holding).as_deref(), Some("1.12.0"));
+    let holding = machine("dated-noted").await;
+    assert_eq!(called(&holding), before);
+    let next_one = source("dated-noted-next", &next());
+    assert_eq!(counted(updating(&holding, &next_one).await), Some(1));
+    assert_eq!(called(&holding), after);
 
     let failing = machine("dated-noted-back").await.with_http(answering(503));
     let _ = updating(&failing, &source("dated-noted-back-next", &next())).await;
-    assert_eq!(written(&failing).as_deref(), Some("1.11.0"));
+    assert_eq!(called(&failing), before);
     assert!(untouched(&failing).await);
+}
+
+/// **A service whose release cannot be written down is not started**, and one whose release
+/// cannot be read is not taken for one nothing is known of.
+#[tokio::test]
+async fn a_start_whose_release_cannot_be_written_down_does_not_go_ahead() {
+    let ctx = machine("dated-unwritten").await;
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::DATA_VERSIONS)
+        .unwrap_or_default();
+    assert!(std::fs::write(&at, "{ not a record").is_ok());
+
+    let done = updating(&ctx, &source("dated-unwritten-next", &next())).await;
+    assert!(done.map_or(true, |one| one
+        .update
+        .is_some_and(|one| !one.install.recorded)));
+    assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
+
+    let (code, _) = refused_from(&ctx, "dated-unread", "1.11").await;
+    assert_eq!(code, "PLUGIN-63");
 }

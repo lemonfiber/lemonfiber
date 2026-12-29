@@ -90,7 +90,7 @@ pub(crate) struct Aside {
     /// The version each of those services was last started at on what it kept, where that was
     /// written down.
     #[serde(default)]
-    pub(crate) started: BTreeMap<String, Option<String>>,
+    pub(crate) started: BTreeMap<String, noting::Started>,
 }
 
 /// Say on the disk that an update of `plugin` begins, before anything of it stops, so the
@@ -225,11 +225,8 @@ async fn filled(
         let held = state::out(ctx, stack, placed, (&copy, stamp)).await?;
         state.insert(placed.service.clone(), held);
     }
-    let mut noted = noting::noted(ctx);
-    let started = state
-        .keys()
-        .map(|service| (service.clone(), noted.remove(service)))
-        .collect();
+    let mut started = noting::noted(ctx)?;
+    started.retain(|service, _| state.contains_key(service));
     let shipped = super::kept::root(ctx, &was.plugin).unwrap_or_default();
     copied(&shipped, &into.join(SHIPPED))?;
     withdrawing::begun(into)?;
@@ -473,12 +470,16 @@ async fn returned(ctx: &Ctx, aside: &Aside, stack: &Path) -> Vec<Left> {
     let mut missing = Vec::new();
     for (service, held) in &aside.state {
         let copy = copy_of(&kept, service);
-        match state::back(ctx, stack, (service, held), &copy).await {
-            Ok(()) => noting::returned(ctx, service, aside.started.get(service)),
-            Err(why) => missing.push(Left {
+        let back = state::back(ctx, stack, (service, held), &copy).await;
+        let back = back.and_then(|()| {
+            noting::returned(ctx, service, aside.started.get(service))
+                .map_err(|why| why.summary.clone())
+        });
+        if let Err(why) = back {
+            missing.push(Left {
                 target: service.clone(),
                 because: format!("its data from before the update could not be put back: {why}"),
-            }),
+            });
         }
     }
     let shipped = super::kept::root(ctx, &aside.was.plugin).unwrap_or_default();
