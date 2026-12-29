@@ -98,6 +98,7 @@ pub(crate) async fn update(
     );
     let mut account = started(&was, &would, &read.manifest, changes, wiring, taking);
     account.install.ended = ended;
+    account.steps = crate::update::run::moving::stepped(ctx, &was, &would);
     account.reshipped = super::kept::reshipped(ctx, &was, &would, stack, path);
     account.install.waiting =
         super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
@@ -193,6 +194,7 @@ pub(super) fn started(
             waiting: Vec::new(),
             secured: None,
         },
+        steps: Vec::new(),
         reshipped: Vec::new(),
         stopped: None,
         restored: None,

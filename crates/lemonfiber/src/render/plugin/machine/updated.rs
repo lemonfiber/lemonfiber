@@ -8,6 +8,7 @@
 
 use lemonfiber_core::model::nobody_watches;
 use lemonfiber_core::plugin::{Placeholding, Reshipping, Restored, Update};
+use lemonfiber_core::update::Change;
 
 use super::super::super::Lines;
 
@@ -27,6 +28,9 @@ pub(super) fn updated(one: &Update) -> Lines {
         watched.filter(|server| !acted && one.interrupts.contains(&server.service))
     {
         lines.put(format!("    {}", nobody_watches(&server.service)));
+    }
+    if !acted {
+        lines.extend(returning(&one.steps));
     }
     // Each half is named by its version and then drawn by the piece that draws it for
     // a removal and an install, which carries its own heading in the right tense.
@@ -75,6 +79,19 @@ pub(super) fn updated(one: &Update) -> Lines {
         one.install.recorded,
         "    ",
     ));
+    lines
+}
+
+/// What leads back from the update, for each service whose data the new version may migrate.
+fn returning(steps: &[Change]) -> Lines {
+    let mut lines = Lines::default();
+    if steps.is_empty() {
+        return lines;
+    }
+    lines.spaced("    Going back afterwards:");
+    for step in steps {
+        lines.put(format!("      {}: {}", step.service, step.because));
+    }
     lines
 }
 

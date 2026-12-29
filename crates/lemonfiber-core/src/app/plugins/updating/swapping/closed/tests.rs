@@ -1,16 +1,20 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use lemonfiber_contract::adapter::UPSTREAM_FILE;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
 
 use super::super::super::super::aside::{Aside, Returning};
 use super::{files, opened, staying, withdrawn, KeptOut, CLOSED};
+use crate::app::plugins::updating::restored;
 use crate::app::staying::Staying;
+use crate::app::targets::{handed_again, record_secret};
 use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};
+use crate::ports::process::Failure;
 use crate::test_support::{a_context, a_placed, an_installed, env_at, media};
 
 /// What stands between the household and the media server.
@@ -324,6 +328,62 @@ async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
     }
 }
 
+/// Somebody who may be in the household now and whom the older data holds switched off is
+/// kept off and named.
+#[tokio::test(start_paused = true)]
+async fn whoever_the_older_data_holds_switched_off_is_kept_off_and_said() {
+    let (ctx, _) = house("closed-shut", true);
+    let ada = media::member("a7f3", "Ada", true);
+    let bea = media::member("b8e4", "Bea", true);
+    let mut off = ada.clone();
+    off.access.disabled = true;
+    let http = Fake::by_path_in_turn(media::household(&[off, bea.clone()], &bea, &[]));
+    let ctx = ctx.with_http(http.clone());
+    let staying = Staying {
+        now: Some(vec![ada, bea]),
+        removed: Vec::new(),
+    };
+
+    let came = keeping_out(&ctx, &staying).await;
+
+    let named: Vec<&str> = came
+        .iter()
+        .flat_map(|(_, out)| &out.said)
+        .map(|one| one.target.as_str())
+        .collect();
+    assert_eq!(named, ["Ada"], "{came:?}");
+    assert_eq!(media::asked_about(&http.requests(), "suspend"), ["a7f3"]);
+}
+
+/// Where what leads the household there cannot be stopped, the undo ends in the engine's
+/// words, and nothing is started from the older data.
+#[tokio::test(start_paused = true)]
+async fn a_door_that_cannot_be_stopped_ends_the_undo() {
+    let gone = Failure::NotFound {
+        program: "docker".to_owned(),
+    };
+    for (name, answer, words) in [
+        (
+            "closed-stuck",
+            Ok(refused("the engine is busy")),
+            "door: the engine is busy",
+        ),
+        ("closed-gone", Err(gone), "docker was not found"),
+    ] {
+        let mut ctx = with_a_door(house(name, true).0);
+        let runner = Keyed::answering(vec![("stop", answer)], Ok(spoke("")));
+        ctx.seams.runner = runner.clone();
+
+        let came = removing(&ctx, &["b8e4"]).await.and_then(Result::err);
+
+        assert!(
+            came.as_ref().is_some_and(|why| why.contains(words)),
+            "{came:?}"
+        );
+        assert!(!runner.ran("up"));
+    }
+}
+
 /// A password taken off somebody since opens nothing, and the one who administers the media
 /// server without a password, as before, is named.
 #[tokio::test(start_paused = true)]
@@ -494,9 +554,9 @@ async fn an_overlay_opens_nothing_while_somebody_removed_is_in() {
             })
             .filter_map(|word| word.rsplit('/').next())
             .collect();
-        assert_eq!(read, [CLOSED, "1.closed.yml"], "{seen:?}");
+        assert_eq!(read, [CLOSED, "1.lemonfiber-closed.yml"], "{seen:?}");
         let stack = crate::app::project::directory(&ctx).unwrap_or_default();
-        assert!(!stack.join(CLOSED).exists() && !stack.join("1.closed.yml").exists());
+        assert!(!stack.join(CLOSED).exists() && !stack.join("1.lemonfiber-closed.yml").exists());
         assert!(overlay.exists());
     }
 }
@@ -686,4 +746,47 @@ async fn the_last_administrator_back_without_a_password_lets_nobody_in() {
         "{why}"
     );
     assert!(media::asked_about(&http.requests(), "suspend").is_empty());
+}
+
+/// The adapter of the media server is given the administrator's credential again wherever a
+/// version is put on or back on, since no copy of its directory holds one: the one held now,
+/// where it was replaced since. Where the store, the stack or the file is in the way, that is
+/// said.
+#[tokio::test(start_paused = true)]
+async fn a_version_put_on_is_given_the_administrators_credential_again() {
+    let (mut ctx, _) = house("closed-handed", true);
+    ctx.settings.data_root = Some("/srv/media".into());
+    let stack = crate::app::project::directory(&ctx).unwrap_or_default();
+    let at = crate::plugin::configuration(&stack, media::ADAPTER).join(UPSTREAM_FILE);
+    let was = installed(&ctx).unwrap_or_else(|| unreachable!("the media server is installed"));
+    let manifest = ctx.stack.manifest();
+    let manifest = manifest.unwrap_or_else(|why| unreachable!("{why}"));
+    let handed = || std::fs::read_to_string(&at).is_ok_and(|text| text.contains("a-password"));
+    assert!(!handed());
+
+    assert_eq!(handed_again(&ctx, &manifest, &was), Ok(()));
+    assert!(handed());
+
+    let key = crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY;
+    assert!(record_secret(&ctx, key, "another-one", "a test").is_ok());
+    let stamp = Instant::from_seconds(1);
+    let _ = restored(&ctx, (&was, &[]), &stack, stamp).await;
+    assert!(std::fs::read_to_string(&at).is_ok_and(|text| text.contains("another-one")));
+    assert!(!handed());
+
+    let mut unread = ctx.clone();
+    unread.stack = crate::test_support::nowhere();
+    assert!(!restored(&unread, (&was, &[]), &stack, stamp).await.placed);
+
+    assert!(std::fs::remove_file(&at).is_ok());
+    assert!(std::fs::create_dir_all(at.join("in-the-way")).is_ok());
+    assert!(handed_again(&ctx, &manifest, &was).is_err());
+    assert!(std::fs::remove_dir_all(&at).is_ok());
+
+    let secrets = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    assert!(std::fs::remove_file(&secrets).is_ok());
+    assert!(std::fs::create_dir(&secrets).is_ok());
+    assert!(handed_again(&ctx, &manifest, &was).is_err());
+    assert!(!restored(&ctx, (&was, &[]), &stack, stamp).await.placed);
+    assert!(!at.exists());
 }

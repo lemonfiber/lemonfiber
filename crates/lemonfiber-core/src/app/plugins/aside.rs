@@ -207,7 +207,7 @@ pub(super) async fn kept(
     let into = coming(ctx, &versions.0.plugin).ok_or_else(nowhere)?;
     let made = filled(ctx, versions, stack, (&into, stamp)).await;
     if made.is_err() {
-        let _ = std::fs::remove_dir_all(&into);
+        let _ = tokio::fs::remove_dir_all(&into).await;
     }
     made
 }
@@ -253,7 +253,7 @@ async fn filled(
 ///
 /// # Errors
 ///
-/// Where the stack's manifest, which numbers those names, cannot be read.
+/// Where the secret store or the stack's manifest, which numbers those names, cannot be read.
 fn credentials(ctx: &Ctx, was: &Installed) -> Result<BTreeMap<String, String>, Box<Problem>> {
     let stack = super::writing::stack_manifest(ctx)?;
     let named = crate::wiring::Fillers::of(
@@ -264,7 +264,7 @@ fn credentials(ctx: &Ctx, was: &Installed) -> Result<BTreeMap<String, String>, B
     )
     .numbered(crate::app::targets::ordinals(ctx))
     .kept_for(&was.plugin);
-    let secrets = crate::settings::Stores::of(ctx).secrets;
+    let secrets = crate::settings::Stores::read(ctx)?.secrets;
     let its_own = |name: &str| {
         crate::settings::in_namespace(name, &was.plugin) || named.iter().any(|one| one == name)
     };

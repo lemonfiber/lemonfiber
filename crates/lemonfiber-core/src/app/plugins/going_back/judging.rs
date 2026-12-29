@@ -63,6 +63,10 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
             "Start the container engine, then ask again",
         )
     })?;
+    crate::settings::Stores::read(ctx).map_err(|why| {
+        let unread = format!("{} still runs {}, and {why}", now.plugin, now.version);
+        cannot(&change.target, &unread, READABLE)
+    })?;
     if let Some(name) = aside::only_held_in_data(ctx, &returning) {
         return Err(cannot(
             &change.target,
@@ -122,6 +126,9 @@ fn signed_in(ctx: &Ctx, returning: &Returning<'_>) -> Vec<Noted> {
         });
     accounts.into_iter().chain(captured).collect()
 }
+
+/// What to do where the secrets cannot be read.
+const READABLE: &str = "Make that file readable again, then undo the update";
 
 /// What to do where setup never ran.
 const SETUP: &str = "Run lemonfiber setup first";

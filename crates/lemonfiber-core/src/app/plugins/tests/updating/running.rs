@@ -10,6 +10,7 @@ use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 use super::super::{document, on, project_of, PINNED, REPINNED};
 use super::keeping::{held, kept, EARLIER, NEWER};
 use super::undoing::{behind_a_door, holding_accounts, image, last, moved, RUNS};
+use crate::app::project::images_of;
 use crate::app::putting_back::undo;
 use crate::app::Ctx;
 use crate::ports::docker::{Health, Lifecycle};
@@ -54,8 +55,33 @@ async fn the_door_opening_again_does_not_bring_the_newer_version_back_on() {
     let seen = named.lock().map(|all| all.clone()).unwrap_or_default();
     assert_eq!(seen, vec![false; 3], "{:?}", runner.seen());
     assert!(!document(&ctx).contains(REPINNED));
-    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    let register = crate::app::plugins::read_or_empty(&ctx);
+    let version = register.holds("komga").map(|one| one.version.as_str());
+    assert_eq!(version, Some("1.2.0"));
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
+}
+
+/// A project that names the newer version's image by the time the earlier one is started is
+/// noticed, whatever the engine says of what runs.
+#[tokio::test]
+async fn an_undo_whose_project_names_the_newer_version_again_is_turned_back() {
+    let mut ctx = moved("running-rewritten").await;
+    let project = project_of(&ctx);
+    let runner = Recording::answering(Ok(spoke(""))).on("up", move || {
+        let text = std::fs::read_to_string(&project).unwrap_or_default();
+        let _ = std::fs::write(&project, text.replace(PINNED, REPINNED));
+    });
+    ctx.seams.runner = Arc::new(runner);
+
+    let refused = undo(&ctx, last(&ctx)).await.err();
+
+    let said = format!("{refused:?}");
+    assert!(
+        said.contains("komga does not run on the image komga 1.2.0 has"),
+        "{said}"
+    );
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
+    assert_eq!(held(&ctx).as_deref(), Some(NEWER));
 }
 
 /// An undo after which another image runs than the earlier version has says so and brings the
@@ -107,4 +133,43 @@ async fn where_neither_image_runs_the_plugin_is_taken_off_and_everything_kept() 
         "{:?}",
         runner.seen()
     );
+}
+
+/// Where the engine does not say which image runs, the undo holds and says that nobody could
+/// tell, with the command that shows it.
+#[tokio::test(start_paused = true)]
+async fn an_undo_after_which_the_image_cannot_be_told_holds_and_says_so() {
+    let ctx = moved("running-untold").await;
+    let ctx = ctx.with_images(Pulled::holding(Vec::new()));
+
+    let undone = undo(&ctx, last(&ctx)).await;
+
+    let untold = undone.iter().flat_map(|one| &one.unsettled);
+    let said: Vec<String> = untold
+        .filter(|one| one.step == "Checking which image komga runs")
+        .map(|one| format!("{} {:?}", one.why, one.remedy))
+        .collect();
+    assert_eq!(said.len(), 1, "{undone:?}");
+    for part in ["komga 1.2.0 is what runs", PINNED, "ps --no-trunc"] {
+        assert!(said.iter().all(|one| one.contains(part)), "{said:?}");
+    }
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
+}
+
+/// No image is told by an engine that does not answer, and a container that runs one command
+/// once is not the service's own.
+#[tokio::test(start_paused = true)]
+async fn what_runs_is_told_of_the_services_own_containers_alone() {
+    let mut ctx = moved("running-engine").await;
+    let services = ["komga".to_owned()];
+
+    ctx.seams.engine = Arc::new(Reporting::absent());
+    let silent = images_of(&ctx, &services).await;
+    assert_eq!((silent.other, silent.untold), (vec![], services.to_vec()));
+
+    let once = Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy);
+    ctx.seams.engine = Arc::new(once.running_once());
+    let once = images_of(&ctx, &services).await;
+    assert!(once.other.is_empty() && once.untold.is_empty(), "{once:?}");
 }

@@ -143,7 +143,7 @@ fn installed(ctx: &Ctx, offered: &MoveOffered) -> Option<Installed> {
 /// Each service `was` and `would` both hold that the update moves to another version of
 /// what it runs, but the adapters, which keep no state of their own, each saying what leads
 /// back from it.
-fn stepped(ctx: &Ctx, was: &Installed, would: &Installed) -> Vec<Change> {
+pub(crate) fn stepped(ctx: &Ctx, was: &Installed, would: &Installed) -> Vec<Change> {
     let earlier = Earlier::of(
         crate::app::plugins::guarding::guards(&would.plugin),
         crate::plugin::first_party::behind(was).is_some_and(|one| one.withdrawn.is_some()),

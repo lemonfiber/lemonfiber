@@ -87,18 +87,36 @@ async fn a_run_of_another_service_is_not_waited_for() {
 async fn what_an_undo_that_was_cut_off_started_from_is_taken_away() {
     let ctx = archived(stuck("waiting-closed").await, |_| ());
     let stack = stack_of(&ctx);
-    let files = ["closed.yml", "1.closed.yml", "mine.closed.yml"];
-    for file in files {
-        assert!(std::fs::write(stack.join(file), "services: {}").is_ok());
+    let ours = "# lemonfiber starts a service from this while it undoes an update, then removes it";
+    let files = [
+        (".lemonfiber-closed.yml", ours),
+        ("1.lemonfiber-closed.yml", ours),
+        ("2.lemonfiber-closed.yml", "# my own"),
+        ("mine.lemonfiber-closed.yml", ours),
+        ("closed.yml", ours),
+    ];
+    for (file, line) in files {
+        assert!(std::fs::write(stack.join(file), format!("{line}\nservices: {{}}")).is_ok());
     }
+    assert!(std::fs::create_dir(stack.join("3.lemonfiber-closed.yml")).is_ok());
 
     assert!(aside::mended(&ctx).await.is_ok());
 
     let left: Vec<&str> = files
         .into_iter()
+        .map(|(file, _)| file)
+        .chain(["3.lemonfiber-closed.yml"])
         .filter(|file| stack.join(file).exists())
         .collect();
-    assert_eq!(left, vec!["mine.closed.yml"]);
+    assert_eq!(
+        left,
+        vec![
+            "2.lemonfiber-closed.yml",
+            "mine.lemonfiber-closed.yml",
+            "closed.yml",
+            "3.lemonfiber-closed.yml"
+        ]
+    );
 }
 
 /// An undo brings the ports the proxy publishes in step with the version that came back, and

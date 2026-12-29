@@ -326,7 +326,12 @@ async fn only_the_services_asked_for_are_judged_by_the_ids_in_force() {
 /// Where nothing says who the services run as, no service is named.
 #[tokio::test]
 async fn nothing_is_stranded_where_nobody_says_who_the_services_run_as() {
-    let ctx = crate::test_support::a_context().build();
+    let mut ctx = crate::test_support::a_context()
+        .over(crate::test_support::embedded())
+        .build();
+    ctx.settings.stack_dir = None;
+    ctx.settings.env_file = None;
+    assert_eq!(crate::app::project::operated(&ctx), None);
 
     let found = stranded(&ctx, &[], None).await;
 
