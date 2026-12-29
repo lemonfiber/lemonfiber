@@ -4,7 +4,7 @@ use crate::test_support::Holds as _;
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 use lemonfiber_sidecar::TokenHash;
 
-use super::{household, judged, stands, Stands};
+use super::{household, is_lemonfibers_own, judged, stands, Stands};
 use crate::accesses::{Chosen, TakenUp, Way};
 use crate::app::Ctx;
 use crate::ports::service::{ClaimMade, ClaimedAt, Claiming, Claims, Signed};
@@ -208,5 +208,18 @@ fn only_a_password_chosen_to_the_end_makes_somebody_a_member() {
         (TakenUp::NotKnown, true, Stands::NotKnown),
     ] {
         assert_eq!(judged(taken_up, lapsed), said, "{taken_up:?} {lapsed}");
+    }
+}
+
+/// The name lemonfiber signs in under is its own, however it is written, and no other is.
+#[test]
+fn only_the_name_lemonfiber_signs_in_under_is_its_own() {
+    for (name, own) in [
+        ("admin", true),
+        ("Admin", true),
+        ("ana", false),
+        ("admin2", false),
+    ] {
+        assert_eq!(is_lemonfibers_own(name), own, "{name}");
     }
 }

@@ -25,6 +25,12 @@ pub async fn household(ctx: &Ctx) -> Option<Arc<dyn Household>> {
     Some(identity)
 }
 
+/// Whether `name` is what every sign-in of lemonfiber's own uses, so whoever holds it is
+/// lemonfiber's, whatever the media server says of their rights.
+pub(crate) fn is_lemonfibers_own(name: &str) -> bool {
+    name.eq_ignore_ascii_case(crate::config::MEDIA_SERVER_ADMIN_USER)
+}
+
 /// How somebody who proved an account's password stands with the household.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stands {
