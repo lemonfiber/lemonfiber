@@ -142,3 +142,12 @@ async fn a_part_its_form_holds_that_was_never_installed_is_not_in_the_stack_here
     }
     assert!(among(&read(&ctx).await, &["jellyfin", "navidrome", "caddy"]).is_empty());
 }
+
+#[tokio::test]
+async fn a_service_waiting_for_what_only_the_operator_gives_is_in_the_stack_here() {
+    let ctx = machine("here-waiting", Some(&["dl"]), holding(&[]));
+    let waits = crate::seed::run::read_watched(&ctx)
+        .is_ok_and(|(_, fillers)| fillers.service("gluetun").is_none());
+    assert!(waits, "gluetun waits for its tunnel here");
+    assert_eq!(among(&read(&ctx).await, &["gluetun"]), ["gluetun"]);
+}
