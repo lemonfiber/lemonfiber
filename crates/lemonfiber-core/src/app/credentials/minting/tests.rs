@@ -1,6 +1,7 @@
 use lemonfiber_fixtures::http::Answer;
 
-use super::{copy, secured, Amid, GUARD_CONTROL, UNTAKEN};
+use super::copies::{copy, UNTAKEN};
+use super::{secured, Amid, GUARD_CONTROL};
 use crate::credential::{Propagation, Reach};
 use crate::seed::State;
 use crate::test_support::egress::{answering, fillers, guard, machine, ran};

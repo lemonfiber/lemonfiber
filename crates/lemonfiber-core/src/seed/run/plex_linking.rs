@@ -15,6 +15,7 @@ use super::Ctx;
 use crate::app::targets::MediaServer;
 use crate::app_keys::GATE_APP;
 use crate::certificate::fronted::{kept, kept_or_made, withdrawn, Beneath, HOSTS};
+use crate::certificate::Unkept;
 use crate::plex_link::Mode;
 use crate::ports::digest::sha256;
 use crate::ports::service::{
@@ -84,16 +85,14 @@ async fn written_anew(
     at: Beneath<'_>,
 ) -> Result<State, String> {
     let reading = [parts.gate.id.clone(), parts.requests.id.clone()];
-    let held = kept(ctx.seams.confined.as_ref(), at).map_err(|why| why.to_string())?;
-    if !held {
-        if let Some(reason) = super::restarting::away(ctx, &reading).await {
-            return Ok(State::Skipped { reason });
-        }
-    }
-    let written = kept_or_made(ctx.seams.confined.as_ref(), at).map_err(|why| why.to_string())?;
-    if !written {
+    let said = |why: Unkept| why.to_string();
+    if kept(ctx.seams.confined.as_ref(), at).map_err(said)? {
         return Ok(State::AlreadyWired);
     }
+    if let Some(reason) = super::restarting::away(ctx, &reading).await {
+        return Ok(State::Skipped { reason });
+    }
+    kept_or_made(ctx.seams.confined.as_ref(), at).map_err(said)?;
     for id in &reading {
         super::restarting::restart(ctx, id).await?;
     }

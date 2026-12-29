@@ -87,7 +87,7 @@ const BEFORE: [(&str, &str, &str); 23] = [
     (
         "seed/run/plex_linking.rs",
         "::away(ctx",
-        "let written = kept_or_made(",
+        "kept_or_made(ctx.seams",
     ),
     (
         "seed/run/automating.rs",

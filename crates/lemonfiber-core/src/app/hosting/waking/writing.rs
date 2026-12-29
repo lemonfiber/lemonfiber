@@ -14,7 +14,7 @@ impl Writing {
     pub(super) async fn begun(
         &mut self,
         patience: Duration,
-        work: impl FnOnce() + Send + 'static,
+        work: Box<dyn FnOnce() + Send>,
     ) -> bool {
         if self.0.as_ref().is_some_and(|going| !going.is_finished()) {
             return false;
