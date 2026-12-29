@@ -83,14 +83,14 @@ pub(super) async fn over(
             break;
         }
         tokio::time::sleep(POLL).await;
-        if let Ok(read) = surveyed(ctx, manifest, profiles, (addressed, held), &beside).await {
-            services = read;
-            for service in &services {
-                if let Some(watch) = watched.get_mut(&service.id) {
-                    *watch = watch.seen(service.state, ctx.seams.clock.now());
-                }
+        let read = surveyed(ctx, manifest, profiles, (addressed, held), &beside).await;
+        let read = read.ok();
+        for service in read.iter().flatten() {
+            if let Some(watch) = watched.get_mut(&service.id) {
+                *watch = watch.seen(service.state, ctx.seams.clock.now());
             }
         }
+        services = read.unwrap_or(services);
     }
     watched.retain(|_, watch| *watch != Watch::Stayed);
     if watched.is_empty() {
