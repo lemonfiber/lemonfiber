@@ -173,23 +173,34 @@ async fn a_journal_that_cannot_be_written_ends_no_stop() {
     assert_eq!(report, Some((true, vec!["jellyfin".to_owned()])));
 }
 
-/// Settings on a drive that answers nothing hold up neither the guarding nor the stop.
+/// Settings on a drive that answers nothing hold up neither the guarding nor the stop, whether
+/// they went silent while the guard ran or before it had worked out what its forms come to.
 #[cfg(unix)]
 #[tokio::test]
 async fn settings_that_never_answer_hold_up_neither_the_guarding_nor_the_stop() {
-    let mut ctx = watching(Ok(spoke("")), Some("/data"));
-    ctx.seams.engine = Arc::new(nothing_running());
-    let (held, ctx) = rereading(ctx, "watch-never-answers", |env| {
-        let made = std::process::Command::new("mkfifo").arg(env).status();
-        assert!(made.is_ok_and(|status| status.success()));
-    });
-    let env = kept(&held).env_file();
+    for from_the_start in [false, true] {
+        let mut ctx = watching(Ok(spoke("")), Some("/data"));
+        ctx.seams.engine = Arc::new(nothing_running());
+        let (held, mut ctx) = rereading(ctx, "watch-never-answers", |env| {
+            let made = std::process::Command::new("mkfifo").arg(env).status();
+            assert!(made.is_ok_and(|status| status.success()));
+        });
+        let env = kept(&held).env_file();
+        ctx.settings.env_file = from_the_start.then(|| env.clone());
+        let (ended, ending) = std::sync::mpsc::channel();
+        let answering = std::thread::spawn(move || {
+            let in_time = ending.recv_timeout(Duration::from_secs(30)).is_ok();
+            let answering = std::fs::OpenOptions::new().write(true).open(&env);
+            assert!(std::fs::remove_file(&env).is_ok());
+            drop(answering);
+            in_time
+        });
 
-    let limit = Duration::from_secs(30);
-    let report = tokio::time::timeout(limit, guarding(&ctx, &pulled())).await;
+        let report = guarding(&ctx, &pulled()).await;
 
-    let answering = std::fs::OpenOptions::new().write(true).open(&env);
-    assert!(std::fs::remove_file(&env).is_ok());
-    drop(answering);
-    assert_eq!(report.ok().flatten().map(|one| one.stopped), Some(true));
+        let _ = ended.send(());
+        let in_time = answering.join().is_ok_and(|in_time| in_time);
+        assert!(in_time, "from the start: {from_the_start}");
+        assert_eq!(report.map(|one| one.stopped), Some(true));
+    }
 }
