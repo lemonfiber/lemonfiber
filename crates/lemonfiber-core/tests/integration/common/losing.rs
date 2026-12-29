@@ -152,7 +152,7 @@ impl Home {
         };
         let minted = self.run(Command::Keys(minting)).await;
         let said = minted.map(|outcome| outcome.envelope().to_json());
-        let Ok(said) = said else {
+        let Ok(Some(said)) = said else {
             unreachable!("a key is made for {member}: {said:?}")
         };
         let secret = said

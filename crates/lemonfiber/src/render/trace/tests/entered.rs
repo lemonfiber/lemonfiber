@@ -69,6 +69,7 @@ fn every_moment_stands_behind_the_sentence_it_belongs_to() {
             standing: LockedHow::Held,
             said: "was locked".to_owned(),
         }),
+        ..MemberEntry::default()
     };
     let left_off = entry.locked.clone().map(|lock| MemberLocked {
         standing: LockedHow::LeftOff,
