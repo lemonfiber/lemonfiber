@@ -415,7 +415,6 @@ fn an_invitation() -> Outcome {
     Outcome::Invitation(lemonfiber_core::model::Invitation {
         name: "ana".to_owned(),
         address: "http://a-machine.local:8096".to_owned(),
-        decline: None,
         join: None,
         unjoinable: None,
         caution: None,
