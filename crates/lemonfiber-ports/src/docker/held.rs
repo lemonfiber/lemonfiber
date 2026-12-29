@@ -136,6 +136,17 @@ pub struct Endpoint {
     pub aliases: Vec<String>,
 }
 
+/// How a container stands on its networks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Footing {
+    /// The network the engine starts it on, by its name or as the mode the container was
+    /// created with says it, and which has to be there for it to start, whether or not the
+    /// container was disconnected from it since; empty where the engine says none.
+    pub starts_on: String,
+    /// How it is on each network it is on.
+    pub endpoints: Vec<Endpoint>,
+}
+
 /// Creating, listing and taking away the networks of a project, and connecting a container to
 /// one or disconnecting it.
 ///
@@ -180,12 +191,12 @@ pub trait Networks: Send + Sync {
     /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
     async fn disconnected(&self, network: &str, container: &str) -> Result<(), Failure>;
 
-    /// How the container `container` is on each network it is on.
+    /// How the container `container` stands on its networks.
     ///
     /// # Errors
     ///
-    /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
-    async fn endpoints(&self, container: &str) -> Result<Vec<Endpoint>, Failure>;
+    /// Where the engine could not say.
+    async fn footing(&self, container: &str) -> Result<Footing, Failure>;
 }
 
 /// One volume to copy out of the engine, and where to.

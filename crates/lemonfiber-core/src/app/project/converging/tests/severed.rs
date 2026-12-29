@@ -66,6 +66,40 @@ async fn a_stopped_container_whose_network_was_made_again_under_its_name_is_crea
     assert_eq!(another, [["rm", "web"]]);
 }
 
+/// The network a container was created on is the one the engine starts it on, by its name,
+/// also once it was disconnected from it.
+#[tokio::test]
+async fn a_stopped_container_starting_on_a_network_that_went_is_created_again() {
+    let first = digested("severed-mode-first", FIRST).await;
+    for (starts_on, again) in [
+        ("lemonfiber_gone", true),
+        ("lemonfiber_a", false),
+        ("bridge", false),
+    ] {
+        let networks = Networked::holding(&[("lemonfiber", "a"), ("lemonfiber", "b")]);
+        networks.starting_on("id-web", starts_on);
+        let runner = obeying();
+        let name = format!("severed-mode-{starts_on}");
+        let mut ctx = machine(&name, FIRST, &[], (&networks, &runner));
+        ctx.seams.engine = Arc::new(
+            Reporting::holding(&["web"], Lifecycle::Exited, Health::None).labelled(
+                "web",
+                of(&first, "web"),
+                &[],
+            ),
+        );
+
+        let ran = renewed(&ctx, &["web"], &[], &runner).await;
+
+        let expected: Vec<Vec<String>> = if again {
+            vec![vec!["rm".to_owned(), "web".to_owned()]]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(ran, expected, "{starts_on}");
+    }
+}
+
 #[tokio::test]
 async fn a_container_the_engine_can_start_or_no_start_reaches_is_left_as_it_is() {
     let whole = (&["a", "b"][..], true);

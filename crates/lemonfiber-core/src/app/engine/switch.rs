@@ -197,8 +197,7 @@ async fn moving(
 
     let running = standing(ctx, &manifest).await?;
     let switched = stopping_off(ctx, (&project, &stack), &running, (&plan, &addressed));
-    let stopping = switched.stop_command.clone();
-    let leaving_behind = switched.stopped.clone();
+    let (stopping, leaving_behind) = (switched.stop_command.clone(), switched.stopped.clone());
 
     // Only what is about to start. A service the switch keeps running already holds
     // its port and cannot clash with itself, and one it is stopping is giving a port
@@ -230,6 +229,7 @@ async fn moving(
         guards,
         installing: Vec::new(),
         restarts: Vec::new(),
+        created_again: crate::app::project::loose(ctx, &addressed, &networking.taken(&sweep)).await,
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
         still_going: Vec::new(),

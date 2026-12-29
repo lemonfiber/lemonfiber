@@ -10215,6 +10215,13 @@
             ],
             "description": "What those services amount to, as one word."
           },
+          "created_again": {
+            "description": "Each stopped service whose container is created again before it starts, because a\nnetwork of the project it was on is gone or was made anew, or on a rehearsal would be:\nwhat it keeps in its volumes stays. Empty for an action that starts nothing.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "fencing": {
             "description": "Why the addresses of the engine's host were not asked or not kept for a fence, where\na service is fenced and they were not; on a rehearsal, that a start asks the engine\nfirst. Absent for every other action.",
             "type": [
@@ -25290,6 +25297,13 @@
           "applied": {
             "description": "Whether it was written, or only worked out.\n\nA run that only says what it would do writes nothing and reports the same\nanswer, so the two are told apart here rather than by the caller remembering\nwhich flags it passed.",
             "type": "boolean"
+          },
+          "created_again": {
+            "description": "Each stopped part the change starts whose container is created again first, because a\nnetwork of the project it was on is gone or was made anew, or on a reading would be:\nwhat it keeps in its volumes stays.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "ended": {
             "description": "Every grant to a third-party plugin of the credential of a service the change passes\nover, ended by it or on a reading that it would end; each says the plugin may still\nhold the credential.",

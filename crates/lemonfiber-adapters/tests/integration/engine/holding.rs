@@ -234,7 +234,7 @@ async fn a_container_is_connected_and_disconnected_and_a_refusal_is_said() {
 
 /// A container on two networks, as the engine inspects it.
 const INSPECTED: &str = concat!(
-    r#"{"Id":"c1abcdef0123456789","Name":"/lemonfiber-web-1","NetworkSettings":{"Networks":{"#,
+    r#"{"Id":"c1abcdef0123456789","Name":"/lemonfiber-web-1","HostConfig":{"NetworkMode":"lemonfiber_gone"},"NetworkSettings":{"Networks":{"#,
     r#""lemonfiber_a":{"NetworkID":"n1","IPAMConfig":{"IPv4Address":"10.80.0.5"},"#,
     r#""Aliases":["lemonfiber-web-1","web","site","c1abcdef0123"]},"#,
     r#""lemonfiber_b":{"IPAMConfig":{"IPv4Address":""},"Aliases":null}}}}"#
@@ -257,10 +257,15 @@ async fn how_a_container_stands_on_each_network_is_read_apart_from_its_own_names
         )],
     );
 
-    let read = Daemon::at(&holding.socket).endpoints("c1").await;
-    let refused = Daemon::at(&refusing.socket).endpoints("c1").await;
+    let read = Daemon::at(&holding.socket).footing("c1").await;
+    let refused = Daemon::at(&refusing.socket).footing("c1").await;
 
-    let mut read = read.unwrap_or_default();
+    let footing = read.unwrap_or_default();
+    assert_eq!(
+        footing.starts_on, "lemonfiber_gone",
+        "named though the container is on it no more"
+    );
+    let mut read = footing.endpoints;
     read.sort_by(|one, other| one.network.cmp(&other.network));
     assert_eq!(
         read,

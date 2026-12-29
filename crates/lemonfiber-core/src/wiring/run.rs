@@ -133,12 +133,14 @@ async fn substituting(
         (installed.installed(), installed.installed()),
         (&held, &held.recorded(&substitution.setting)),
     );
+    let created_again = crate::app::project::loose(ctx, &substitution.starts, &[]).await;
     let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
         rehearsed: false,
         substitution: substitution.clone(),
         applied,
         agreement: standing.clone(),
         unvetted: unvetted.clone(),
+        created_again: created_again.clone(),
         unran,
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
         guards,

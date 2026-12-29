@@ -276,6 +276,7 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     for why in report.fencing.iter().chain(&report.rendering) {
         lines.put(format!("not asked: {why}"));
     }
+    lines.extend(super::again::said(&report.created_again, report.rehearsed));
     lines.extend(super::waiting::waiting(&report.waiting));
 
     if let Some(condition) = report.condition {

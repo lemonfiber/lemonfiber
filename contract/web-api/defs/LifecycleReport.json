@@ -39,6 +39,13 @@
         }
       ]
     },
+    "created_again": {
+      "description": "Each stopped service whose container is created again before it starts, because a\nnetwork of the project it was on is gone or was made anew, or on a rehearsal would be:\nwhat it keeps in its volumes stays. Empty for an action that starts nothing.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "fencing": {
       "description": "Why the addresses of the engine's host were not asked or not kept for a fence, where\na service is fenced and they were not; on a rehearsal, that a start asks the engine\nfirst. Absent for every other action.",
       "type": [

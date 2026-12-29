@@ -65,6 +65,7 @@ pub(super) fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
         swept: Vec::new(),
         networks_created: Vec::new(),
         networks_recreated: Vec::new(),
+        created_again: Vec::new(),
         passing: None,
         unwatched: None,
         left_over: Vec::new(),

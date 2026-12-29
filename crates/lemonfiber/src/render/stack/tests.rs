@@ -711,3 +711,26 @@ fn a_service_left_outside_its_fence_is_named_with_what_puts_it_behind() {
         "{text}"
     );
 }
+
+#[test]
+fn a_container_created_again_is_named_with_why_and_what_stays() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    report.created_again = vec!["jellyfin".to_owned()];
+
+    let made = lifecycle(&report).text();
+    report.rehearsed = true;
+    let rehearsed = lifecycle(&report).text();
+
+    assert!(
+        made.contains(
+            "created again before starting, because a network it was on is gone: jellyfin"
+        ),
+        "{made}"
+    );
+    assert!(!made.contains("would be created"), "{made}");
+    assert!(
+        rehearsed.contains("would be created again before starting"),
+        "{rehearsed}"
+    );
+    assert!(rehearsed.contains("What is stored stays."), "{rehearsed}");
+}

@@ -76,6 +76,7 @@ const fn said(action: &Action) -> Option<Said> {
         Action::Start(_)
         | Action::Stop(_)
         | Action::Remove(_)
+        | Action::Create(_)
         | Action::Restart(_)
         | Action::Pull(_)
         | Action::Once(_)

@@ -30,6 +30,12 @@
       ],
       "required": false
     },
+    "created_again": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "fencing": {
       "type": [
         "null|string"

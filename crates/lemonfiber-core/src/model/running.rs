@@ -174,6 +174,11 @@ pub struct LifecycleReport {
     /// every service on it, or named and left by a rehearsal. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub networks_recreated: Vec<String>,
+    /// Each stopped service whose container is created again before it starts, because a
+    /// network of the project it was on is gone or was made anew, or on a rehearsal would be:
+    /// what it keeps in its volumes stays. Empty for an action that starts nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub created_again: Vec<String>,
     /// Why the pass service is left out of the project a start writes, where the stream
     /// guard is filled and it is. Absent for every other action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
