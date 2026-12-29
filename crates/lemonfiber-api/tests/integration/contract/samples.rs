@@ -268,6 +268,24 @@ fn diagnosing() -> Vec<Outcome> {
     ]
 }
 
+/// Somebody asked about before they are taken out of the household.
+fn a_removal() -> lemonfiber_core::model::HouseholdRemoval {
+    lemonfiber_core::model::HouseholdRemoval {
+        rehearsed: false,
+        name: "ana".to_owned(),
+        confirmed: false,
+        offer: "00000000-00000000-00000000".to_owned(),
+        requests: 1,
+        asks_through_the_request_service: true,
+        revoked: lemonfiber_core::model::Revoked::Nothing,
+        watch_history: "Their watch history goes with the account, and cannot be got back."
+            .to_owned(),
+        own_account: None,
+        taken_out: lemonfiber_core::ports::service::TakenOut::NotKnown,
+        findings: Vec::new(),
+    }
+}
+
 /// What the household and the words answer with.
 fn serving() -> Vec<Outcome> {
     vec![
@@ -317,20 +335,7 @@ fn serving() -> Vec<Outcome> {
             }],
             rehearsed: false,
         }),
-        Outcome::Removal(lemonfiber_core::model::HouseholdRemoval {
-            rehearsed: false,
-            name: "ana".to_owned(),
-            confirmed: false,
-            offer: "00000000-00000000-00000000".to_owned(),
-            requests: 1,
-            asks_through_the_request_service: true,
-            revoked: lemonfiber_core::model::Revoked::Nothing,
-            watch_history: "Their watch history goes with the account, and cannot be got back."
-                .to_owned(),
-            own_account: None,
-            taken_out: lemonfiber_core::ports::service::TakenOut::NotKnown,
-            findings: Vec::new(),
-        }),
+        Outcome::Removal(a_removal()),
         Outcome::FrontDoor(a_front_door()),
         Outcome::Stack(a_stack()),
         Outcome::Settled(lemonfiber_core::model::SettledReport {

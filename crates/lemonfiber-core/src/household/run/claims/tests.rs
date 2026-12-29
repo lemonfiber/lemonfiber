@@ -142,7 +142,7 @@ fn a_code_and_no_password_says_when_and_how_they_get_a_password() {
         let (way, line) = said(&entry);
         assert_eq!(way, Some(WayIn::Code));
         assert!(
-            line.contains("`lemonfiber reissue ana` gives a new one"),
+            line.contains("lemonfiber reissue ana gives a new one"),
             "{line}"
         );
     }

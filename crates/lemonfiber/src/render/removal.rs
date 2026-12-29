@@ -54,8 +54,9 @@ pub(super) fn removal(report: &HouseholdRemoval) -> Lines {
                 .to_owned()
         }
         Revoked::Nothing => format!(
-            "Nothing has been removed. Run `lemonfiber remove {} --offer {}` to go ahead.",
-            report.name, report.offer
+            "Nothing has been removed. Run `{} --offer {}` to go ahead.",
+            lemonfiber_core::shell::remove(&report.name),
+            report.offer
         ),
     });
 
