@@ -30,6 +30,13 @@ jobs:
       - name: Check
         if: always()
         run: cargo check --all-targets --workspace --keep-going
+      - name: The crates an adapter pins, without what only tests pull in
+        if: always()
+        run: |
+          for one in ports contract adapter-kit fixtures plugin pinned; do
+            cargo check --lib -p "lemonfiber-$one" || red=1
+          done
+          exit "${red:-0}"
       - name: Clippy
         if: always()
         run: cargo clippy --all-targets --workspace --keep-going -- -D warnings
