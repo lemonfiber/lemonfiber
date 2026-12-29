@@ -129,7 +129,7 @@ async fn what_goes_and_who_stays_is_listed_before_anything_is_taken_out() {
             (one.account, one.keys, people, one.forgets)
         }),
         Some((
-            "lemonfiber-a1b2c3".to_owned(),
+            Some("lemonfiber-a1b2c3".to_owned()),
             vec!["gate-a1b2c3".to_owned()],
             vec![("ana".to_owned(), true), ("bo".to_owned(), false)],
             false

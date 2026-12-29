@@ -277,8 +277,13 @@ impl MediaServer {
             UPSTREAM_USERNAME: administrator,
             UPSTREAM_PASSWORD: password,
         });
-        if let Some(operated) = &self.served.operated {
-            credential[UPSTREAM_SERVER] = operated.server.clone().into();
+        if let Some((operated, fields)) = self
+            .served
+            .operated
+            .as_ref()
+            .zip(credential.as_object_mut())
+        {
+            fields.insert(UPSTREAM_SERVER.to_owned(), operated.server.clone().into());
         }
         self.write_upstream(ctx, &credential)
     }

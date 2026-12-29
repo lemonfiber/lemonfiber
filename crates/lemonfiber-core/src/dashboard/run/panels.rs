@@ -437,7 +437,12 @@ pub(super) async fn observe(
         &halted,
         ctx.settings.supported(),
     );
-    crate::app::targets::connected::shown(ctx, manifest, &mut services).await;
+    Box::pin(crate::app::targets::connected::shown(
+        ctx,
+        manifest,
+        &mut services,
+    ))
+    .await;
     Ok((
         services,
         crate::docker::undeclared_beside(manifest, &beside.services, &containers, &halted),

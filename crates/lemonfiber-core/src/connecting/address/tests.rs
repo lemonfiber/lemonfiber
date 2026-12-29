@@ -19,6 +19,7 @@ fn an_address_is_kept_as_it_was_given_but_for_the_space_and_the_slash_around_it(
             true,
         ),
         ("https://[fd00::20]:8920", "https://[fd00::20]:8920", true),
+        ("HTTP://192.168.1.20:80", "HTTP://192.168.1.20:80", false),
     ] {
         let read = Address::read(given);
         assert_eq!(
@@ -49,6 +50,19 @@ fn what_is_no_whole_address_and_nothing_more_is_refused() {
         "http://192.168.1.20:8096\\b",
         "http://192.168.1.20:80 96",
         "http://192.168.1.20:8096/a\tb",
+        "http:192.168.1.20:8096",
+        "http:/192.168.1.20:8096",
+        "http://192.168.1:8096",
+        "http://0xC0A80114:8096",
+        "http://192.168.1.20:08096",
+        "http://192.168.1.20:",
+        "http://fïlms.example.org",
+        "http://192.168.1.20:8096/fïlms",
+        "http://169.254.169.254",
+        "http://[::ffff:169.254.169.254]",
+        "http://[fe80::1]:8096",
+        "http://224.0.0.1:8096",
+        "http://255.255.255.255:8096",
     ] {
         assert_eq!(Address::read(given), Err(Unusable::NotOne), "{given:?}");
     }

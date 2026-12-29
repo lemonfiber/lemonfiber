@@ -63,7 +63,12 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
                     || waiting.iter().any(|held| held.service == service.id))
         })
         .collect();
-    crate::app::targets::connected::shown(ctx, &manifest, &mut services).await;
+    Box::pin(crate::app::targets::connected::shown(
+        ctx,
+        &manifest,
+        &mut services,
+    ))
+    .await;
     let scheduled = crate::app::scheduled::standing(ctx, &installed, &containers).await;
     let condition = with_runs(
         if forms.is_empty() {

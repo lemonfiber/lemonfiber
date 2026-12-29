@@ -63,7 +63,7 @@ pub(crate) fn unusable(why: Unusable, given: &str) -> Problem {
         ),
         Unusable::ItselfAlone => Problem::new(
             connect::THIS_COMPUTER_ALONE,
-            format!("{given} means this computer only to this computer itself"),
+            format!("{given} means a computer only to that computer itself"),
             format!(
                 "The stack runs in containers and your household opens it on other devices, and \
                  to each of those that address means the device it is on. {UNCHANGED}"
@@ -206,9 +206,9 @@ pub(crate) fn names_taken(mark: &str) -> Problem {
 pub(crate) fn no_randomness() -> Problem {
     Problem::new(
         connect::NO_RANDOMNESS,
-        "this computer gave nothing random to make a password from",
+        "the computer lemonfiber runs on gave nothing random to make a password from",
         format!("A password that could be guessed would open your server. {UNCHANGED}"),
-        Remedy::new("Do this again; if it keeps failing, restart this computer"),
+        Remedy::new("Do this again; if it keeps failing, restart the computer lemonfiber runs on"),
     )
 }
 
@@ -369,7 +369,7 @@ fn unread(from: Place, untold: &Untold, given: &Given) -> Problem {
                 }
                 Place::Here | Place::Household => {
                     "Check that your server is on, and that this address opens it in a browser on \
-                     this computer"
+                     the computer lemonfiber runs on"
                 }
             }),
         ),
@@ -414,7 +414,7 @@ fn at(from: Place, given: &Given) -> &str {
 /// Where a read was made from, in words that end a sentence.
 const fn place(from: Place) -> &'static str {
     match from {
-        Place::Here => "from this computer",
+        Place::Here => "from the computer lemonfiber runs on",
         Place::Inside => "from inside the stack",
         Place::Household => "at the address your household opens",
     }

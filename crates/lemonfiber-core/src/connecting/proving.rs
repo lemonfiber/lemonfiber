@@ -99,7 +99,7 @@ async fn judged(ctx: &Ctx, own: &Own, given: &Given) -> Result<Proved, Unproven>
         Taken::Older => return Err(Unproven::Older(stated)),
         Taken::Unproven => return Err(Unproven::OfNoMajor(stated)),
     }
-    let this_machine = Some(reached.address).filter(|_| !ctx.settings.docker.is_remote());
+    let this_machine = (!ctx.settings.docker.is_remote()).then_some(reached.address);
     let this_machine = match this_machine {
         Some(address) if ctx.seams.interfaces.held().await.contains(&address) => Some(address),
         _ => None,

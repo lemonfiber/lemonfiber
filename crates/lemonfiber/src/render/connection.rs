@@ -89,7 +89,7 @@ fn shown(server: &ConnectedServer) -> Lines {
         lines.put(format!("  Certificate you agreed to: {certificate}"));
     }
     if server.on_this_machine {
-        lines.put("  It runs on this computer.");
+        lines.put("  It runs on the computer lemonfiber runs on.");
     }
     lines
 }
