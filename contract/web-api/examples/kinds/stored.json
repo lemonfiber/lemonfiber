@@ -467,6 +467,12 @@
         "secret": false,
         "what": "what the disk could do last time",
         "why": "Whether importing by hardlink worked when it was last looked at, so losing that capability is noticed rather than showing up as a disk filling twice as fast. Losing this costs one run's history and nothing else."
+      },
+      {
+        "at": "/srv/lemonfiber/data-mount.json",
+        "secret": false,
+        "what": "where the drive your data is on was mounted",
+        "why": "At a start, what tells the drive from the empty directory it leaves behind when it is not connected, so nothing is written onto the disk underneath. Losing this costs that comparison until the next start."
       }
     ],
     "only_backups": null,

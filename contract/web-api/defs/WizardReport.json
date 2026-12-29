@@ -11,6 +11,13 @@
       "description": "The step the operator is on.",
       "$ref": "WizardStep.json"
     },
+    "background": {
+      "description": "How each job setup asks this machine to keep running stands, once the answers were\napplied; on a rehearsal, how each stands beside the answer it was given. Empty for\nevery other step.",
+      "type": "array",
+      "items": {
+        "$ref": "BackgroundJob.json"
+      }
+    },
     "guard": {
       "description": "What the VPN step asks of the egress guard where one carries the torrents, in the\norder it asks it: empty where nothing fills the guard or it asks nothing.",
       "type": "array",
@@ -98,6 +105,7 @@
     "written",
     "setup",
     "rehearsed",
-    "guard"
+    "guard",
+    "background"
   ]
 }

@@ -281,7 +281,6 @@ that it is a fault of the stack.
 | `HOST-3` | `MANAGER_REFUSED` | error | 1 | 500 | 0.12.0 | Raised where the service manager refused what it was asked. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `HOST-4` | `NOWHERE_TO_WRITE` | error | 1 | 500 | 0.12.0 | Raised when this machine will not say where it keeps its own files. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `HOST-5` | `NO_PROGRAM` | error | 1 | 500 | 0.12.0 | Raised when this run cannot say where its own program is. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `HOST-6` | `NOTHING_NAMED_TO_GUARD` | error | 1 | 500 | 0.12.0 | Raised when the guard is to be hosted against nothing. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `HOST-7` | `NOT_SCHEDULED` | error | 1 | 404 | 0.18.0 | Raised when the service named to run on its schedule is no run-and-exit service. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `HOST-8` | `SCHEDULED_RUN_FAILED` | warning | 1 | 500 | 0.18.0 | Raised when a run-and-exit service's last run did not exit zero, or its schedule names no time. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `HOST-9` | `JOB_NOT_WAKING` | warning | 1 | 500 | 0.20.0 | Raised when a command this machine keeps running has stopped waking on time. | A fault of the stack: not working right now, with whoever runs the house told. |
@@ -871,4 +870,4 @@ that it is a fault of the stack.
 
 ## Retired
 
-Published once, raised by nothing, and never given to another problem: `ASKING-11`, `CONFIG-7`, `QUOTA-3`, `SETUP-6`, `STACK-3`, `WISH-14`.
+Published once, raised by nothing, and never given to another problem: `ASKING-11`, `CONFIG-7`, `HOST-6`, `QUOTA-3`, `SETUP-6`, `STACK-3`, `WISH-14`.

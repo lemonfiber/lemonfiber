@@ -68,9 +68,14 @@
       "const": "notifications"
     },
     {
-      "description": "Whether to start on boot.",
+      "description": "Whether lemonfiber brings the stack back when this machine starts.",
       "type": "string",
       "const": "autostart"
+    },
+    {
+      "description": "Whether lemonfiber keeps watch in the background.",
+      "type": "string",
+      "const": "watch"
     },
     {
       "description": "The complete summary, before anything is written. Informs.",

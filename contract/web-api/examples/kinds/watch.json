@@ -10,6 +10,7 @@
     "services": [
       "jellyfin"
     ],
+    "starts_again": "lemonfiber up library",
     "stopped": true,
     "unstopped": [],
     "would": null

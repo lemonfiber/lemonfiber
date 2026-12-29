@@ -1,5 +1,11 @@
 {
   "fields": {
+    "background": {
+      "type": [
+        "array[ref:BackgroundJob]"
+      ],
+      "required": true
+    },
     "data_root": {
       "type": [
         "null|string"
@@ -15,6 +21,12 @@
     "protocols": {
       "type": [
         "ref:Protocols"
+      ],
+      "required": true
+    },
+    "read_as_no": {
+      "type": [
+        "array[string]"
       ],
       "required": true
     },

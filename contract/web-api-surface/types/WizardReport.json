@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "background": {
+      "type": [
+        "array[ref:BackgroundJob]"
+      ],
+      "required": true
+    },
     "guard": {
       "type": [
         "array[ref:GuardQuestion]"

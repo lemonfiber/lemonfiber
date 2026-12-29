@@ -32,6 +32,13 @@
         "type": "string"
       }
     },
+    "starts_again": {
+      "description": "The command that starts the forms again once the drive is back; none on a rehearsal.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "stopped": {
       "description": "Whether stopping the services succeeded.",
       "type": "boolean"

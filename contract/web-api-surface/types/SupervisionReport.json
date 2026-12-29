@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "starts_again": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "stopped": {
       "type": [
         "boolean"

@@ -3,6 +3,7 @@
   "data": {
     "asks": false,
     "at": "welcome",
+    "background": [],
     "guard": [
       {
         "asks": "choice",
@@ -285,7 +286,8 @@
       "library",
       "household",
       "notifications",
-      "autostart"
+      "autostart",
+      "watch"
     ],
     "written": []
   },

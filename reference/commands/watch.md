@@ -8,11 +8,11 @@ Part of the [command reference](../commands.md).
 ```text
 Guard the data location while forms run, stopping them if it disappears
 
-Usage: lemonfiber watch [OPTIONS] <FORMS>...
+Usage: lemonfiber watch [OPTIONS] [FORMS]...
 
 Arguments:
-  <FORMS>...
-          The forms to stop if the data location is lost
+  [FORMS]...
+          The forms to stop if the data location is lost: the ones last started, read again as it goes, where none are named
 
 Options:
       --json
