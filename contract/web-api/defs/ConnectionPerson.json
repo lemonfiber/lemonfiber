@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One person lemonfiber made an account for there.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "Their name.",
+      "type": "string"
+    },
+    "stays": {
+      "description": "Whether their account stays there.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "stays"
+  ]
+}

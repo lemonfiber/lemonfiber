@@ -52,7 +52,7 @@ pub(super) fn carries_forget(command: &Command) -> bool {
 }
 
 pub(super) fn give_forget(given: &mut Arguments) {
-    given.forget = true;
+    given.forget = Some(true);
 }
 
 pub(super) fn carries_address(command: &Command) -> bool {

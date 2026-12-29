@@ -1,0 +1,71 @@
+{
+  "fields": {
+    "agreement": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "code": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "code_ends": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "guessing": {
+      "type": [
+        "anyOf(null,ref:Guessing)"
+      ],
+      "required": false
+    },
+    "leaving": {
+      "type": [
+        "anyOf(null,ref:ConnectionLeaving)"
+      ],
+      "required": false
+    },
+    "makes": {
+      "type": [
+        "array[ref:ConnectionMaking]"
+      ],
+      "required": true
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "replaces": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "server": {
+      "type": [
+        "anyOf(null,ref:ConnectedServer)"
+      ],
+      "required": false
+    },
+    "standing": {
+      "type": [
+        "ref:ConnectionStanding"
+      ],
+      "required": true
+    },
+    "unwired": {
+      "type": [
+        "integer/uint"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How the operator's own media server stands.",
+  "oneOf": [
+    {
+      "description": "None is connected.",
+      "type": "string",
+      "const": "none"
+    },
+    {
+      "description": "It was proved, and nothing is made there until the operator says yes.",
+      "type": "string",
+      "const": "offered"
+    },
+    {
+      "description": "It waits for its owner to approve the code, or to sign in once.",
+      "type": "string",
+      "const": "waiting"
+    },
+    {
+      "description": "The code was not approved in time; another can be asked for.",
+      "type": "string",
+      "const": "lapsed"
+    },
+    {
+      "description": "The server would not take the name and the password.",
+      "type": "string",
+      "const": "not-theirs"
+    },
+    {
+      "description": "Whoever let lemonfiber in may not make accounts there.",
+      "type": "string",
+      "const": "no-administrator"
+    },
+    {
+      "description": "It is connected.",
+      "type": "string",
+      "const": "connected"
+    },
+    {
+      "description": "It is connected, and what lemonfiber made there is taken out once the operator says yes.",
+      "type": "string",
+      "const": "leaving"
+    },
+    {
+      "description": "It was proved at another address, and is reached there once the operator says yes.",
+      "type": "string",
+      "const": "moving"
+    }
+  ]
+}

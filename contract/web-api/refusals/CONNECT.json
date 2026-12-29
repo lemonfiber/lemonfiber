@@ -1,0 +1,117 @@
+{
+  "CONNECT-1": {
+    "name": "NOT_AN_ADDRESS",
+    "status": 400,
+    "description": "Said where what was given is no address of a server."
+  },
+  "CONNECT-10": {
+    "name": "NOT_A_DIGEST",
+    "status": 400,
+    "description": "Said where what was given is not the SHA-256 of a certificate."
+  },
+  "CONNECT-11": {
+    "name": "NOT_OFFERED",
+    "status": 409,
+    "description": "Said where nothing here can be a server of the operator's own."
+  },
+  "CONNECT-12": {
+    "name": "FILLER_SILENT",
+    "status": 409,
+    "description": "Said where the filler a server is connected through could not be asked."
+  },
+  "CONNECT-13": {
+    "name": "ALREADY_CONNECTED",
+    "status": 409,
+    "description": "Said where a server of the operator's own is connected already."
+  },
+  "CONNECT-14": {
+    "name": "NOT_CONNECTED",
+    "status": 409,
+    "description": "Said where no server of the operator's own is connected."
+  },
+  "CONNECT-15": {
+    "name": "NOT_STANDING",
+    "status": 500,
+    "description": "Said where the stack would not start with the server in its place."
+  },
+  "CONNECT-16": {
+    "name": "NAMES_TAKEN",
+    "status": 409,
+    "description": "Said where every name lemonfiber's own account could have there is taken."
+  },
+  "CONNECT-17": {
+    "name": "NO_RANDOMNESS",
+    "status": 500,
+    "description": "Said where this machine gives nothing random to make a password from."
+  },
+  "CONNECT-18": {
+    "name": "OFFER_MOVED",
+    "status": 400,
+    "description": "Said where an answer names an offer that no longer stands."
+  },
+  "CONNECT-19": {
+    "name": "NOT_SET_UP",
+    "status": 409,
+    "description": "Said where the server's own first setup was never done."
+  },
+  "CONNECT-2": {
+    "name": "THIS_COMPUTER_ALONE",
+    "status": 400,
+    "description": "Said where the address given names a computer to itself alone."
+  },
+  "CONNECT-20": {
+    "name": "NOT_ANSWERING_TO_LEAVE",
+    "status": 409,
+    "description": "Said where the connected server does not answer, so nothing can be taken out of it."
+  },
+  "CONNECT-21": {
+    "name": "NOT_MADE_FOR",
+    "status": 400,
+    "description": "Said where somebody named to be removed has no account lemonfiber made there."
+  },
+  "CONNECT-22": {
+    "name": "OUR_OWN",
+    "status": 400,
+    "description": "Said where the address given opens the media server lemonfiber runs."
+  },
+  "CONNECT-23": {
+    "name": "REQUESTS_IN_USE",
+    "status": 409,
+    "description": "Said where the request service is set up with another media server, or does not say."
+  },
+  "CONNECT-3": {
+    "name": "UNREACHED",
+    "status": 409,
+    "description": "Said where a server of the operator's own did not answer."
+  },
+  "CONNECT-4": {
+    "name": "NOT_SUCH_A_SERVER",
+    "status": 409,
+    "description": "Said where what answers does not say who it is as such a server does."
+  },
+  "CONNECT-5": {
+    "name": "CERTIFICATE_UNKNOWN",
+    "status": 409,
+    "description": "Said where a server presents a certificate nobody vouches for or agreed to."
+  },
+  "CONNECT-6": {
+    "name": "NOT_ONE_SERVER",
+    "status": 409,
+    "description": "Said where not one and the same server answers from each place."
+  },
+  "CONNECT-7": {
+    "name": "RELEASE_TOO_OLD",
+    "status": 409,
+    "description": "Said where a server's release is older than the oldest it is connected at."
+  },
+  "CONNECT-8": {
+    "name": "RELEASE_UNPROVEN",
+    "status": 409,
+    "description": "Said where a server's release is one this build was not proved with."
+  },
+  "CONNECT-9": {
+    "name": "UNENCRYPTED",
+    "status": 409,
+    "description": "Said where a server on another machine would be reached in the clear."
+  }
+}

@@ -20,12 +20,39 @@
         "content": {
           "application/json": {
             "schema": {
+              "$defs": {
+                "ApprovalCode": {
+                  "additionalProperties": false,
+                  "description": "A code its owner can approve at that server.",
+                  "properties": {
+                    "code": {
+                      "description": "The code, as it is typed there.",
+                      "type": "string"
+                    },
+                    "lasts_s": {
+                      "description": "How many seconds it can be approved for.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "lasts_s"
+                  ],
+                  "type": "object"
+                }
+              },
               "$schema": "https://json-schema.org/draft/2020-12/schema",
-              "title": "Nullable_string",
-              "type": [
-                "string",
-                "null"
-              ]
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ApprovalCode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nullable_ApprovalCode"
             }
           }
         },

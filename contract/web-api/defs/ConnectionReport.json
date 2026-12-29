@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What connecting the operator's own media server came to.",
+  "type": "object",
+  "properties": {
+    "agreement": {
+      "description": "The name of this offer, which an answer to it repeats; none where nothing is offered.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "code": {
+      "description": "The code its owner approves there, where the server offers one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "code_ends": {
+      "description": "When that code can be approved no more.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "guessing": {
+      "description": "What the release it runs is known to do with somebody who keeps guessing passwords,\nwhere the server was just proved.",
+      "anyOf": [
+        {
+          "$ref": "Guessing.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "leaving": {
+      "description": "What leaving it takes out; none where it is not being left.",
+      "anyOf": [
+        {
+          "$ref": "ConnectionLeaving.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "makes": {
+      "description": "Everything lemonfiber makes there.",
+      "type": "array",
+      "items": {
+        "$ref": "ConnectionMaking.json"
+      }
+    },
+    "rehearsed": {
+      "description": "Whether this was a rehearsal.",
+      "type": "boolean"
+    },
+    "replaces": {
+      "description": "The media server lemonfiber runs that stops being used, where one is offered in its\nplace: nobody watches through the stack from the yes until the offered one lets\nlemonfiber in.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "server": {
+      "description": "The server; none where none is connected.",
+      "anyOf": [
+        {
+          "$ref": "ConnectedServer.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "standing": {
+      "description": "How it stands.",
+      "$ref": "ConnectionStanding.json"
+    },
+    "unwired": {
+      "description": "How many connections of the services beside it could not be made yet.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "rehearsed",
+    "standing",
+    "makes",
+    "unwired"
+  ]
+}

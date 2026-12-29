@@ -117,6 +117,17 @@
         }
       ]
     },
+    "own": {
+      "description": "What it takes of the operator's own in its place, where it declares it.",
+      "anyOf": [
+        {
+          "$ref": "ServiceOwn.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "pictures": {
       "description": "Where inside its container the pictures its page shows are mounted.",
       "type": [

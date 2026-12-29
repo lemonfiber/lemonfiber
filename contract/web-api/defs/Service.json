@@ -41,6 +41,17 @@
       "description": "What it is called in front of an operator.",
       "type": "string"
     },
+    "own": {
+      "description": "The server the operator runs themselves that it stands for, where it does: its own\nstate is then that of the line lemonfiber runs in that server's place.",
+      "anyOf": [
+        {
+          "$ref": "OwnServer.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "profile": {
       "description": "The profile that declared it.",
       "type": "string"

@@ -29,15 +29,15 @@ fn address(ctx: &Ctx) -> Option<(String, String)> {
         .map(|one| (one.address, one.line.address))
 }
 
-fn both(address: &str) -> Option<(String, String)> {
-    Some((address.to_owned(), address.to_owned()))
+fn both(address: &str) -> (String, String) {
+    (address.to_owned(), address.to_owned())
 }
 
 /// The machine `name` with the server connected at [`LAN`], and its transport.
 async fn connected(name: &str) -> (Ctx, Arc<Fake>) {
     let http = serving(who(ID, true), &[]);
     let ctx = machine(name, &http, &crate::test_support::egress::ran());
-    assert!(agreed(&ctx).await.is_ok());
+    assert!(Box::pin(agreed(&ctx)).await.is_ok());
     (ctx, http)
 }
 
@@ -50,7 +50,7 @@ async fn the_same_server_at_another_address_is_offered_and_reached_there_after_t
         offered.as_ref().map(|one| one.standing),
         Ok(ConnectionStanding::Moving)
     );
-    assert_eq!(address(&ctx), both(LAN));
+    assert_eq!(address(&ctx), Some(both(LAN)));
     assert_eq!(
         told(&ctx, &moving(Some("another"))).await.err(),
         Some(codes::OFFER_MOVED)
@@ -65,7 +65,7 @@ async fn the_same_server_at_another_address_is_offered_and_reached_there_after_t
             .map(|one| one.standing),
         Ok(ConnectionStanding::Moving)
     );
-    assert_eq!(address(&ctx), both(LAN));
+    assert_eq!(address(&ctx), Some(both(LAN)));
 
     assert_eq!(
         told(&ctx, &moving(Some(&name)))
@@ -73,7 +73,7 @@ async fn the_same_server_at_another_address_is_offered_and_reached_there_after_t
             .map(|one| one.standing),
         Ok(ConnectionStanding::Waiting)
     );
-    assert_eq!(address(&ctx), both(MOVED));
+    assert_eq!(address(&ctx), Some(both(MOVED)));
 }
 
 #[tokio::test(start_paused = true)]
@@ -94,7 +94,7 @@ async fn another_server_at_the_new_address_is_refused_and_nothing_is_changed() {
         told(&ctx, &moving(None)).await.err(),
         Some(codes::NOT_ONE_SERVER)
     );
-    assert_eq!(address(&ctx), both(LAN));
+    assert_eq!(address(&ctx), Some(both(LAN)));
 }
 
 #[tokio::test(start_paused = true)]
@@ -114,7 +114,7 @@ async fn an_address_the_stack_cannot_reach_it_at_is_put_back() {
         told(&ctx, &moving(Some(&name))).await.err(),
         Some(codes::FILLER_SILENT)
     );
-    assert_eq!(address(&ctx), both(LAN));
+    assert_eq!(address(&ctx), Some(both(LAN)));
 }
 
 #[tokio::test(start_paused = true)]

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One thing lemonfiber made there that is there still.",
+  "type": "object",
+  "properties": {
+    "what": {
+      "description": "What it is called there.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why it is there still.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "what",
+    "why"
+  ]
+}

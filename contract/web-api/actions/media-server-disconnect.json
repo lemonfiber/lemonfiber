@@ -1,0 +1,39 @@
+{
+  "action": "media-server-disconnect",
+  "arguments": [
+    {
+      "name": "names",
+      "type": {
+        "default": [],
+        "description": "The people whose accounts at a media server the operator runs go with the connection\nto it; everybody else keeps theirs.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    {
+      "name": "forget",
+      "type": {
+        "default": false,
+        "description": "Whether the connection to a media server the operator runs ends though that server does\nnot answer or something lemonfiber made is there still.",
+        "type": "boolean"
+      }
+    },
+    {
+      "name": "offer",
+      "type": {
+        "default": null,
+        "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  ],
+  "consent": [
+    "offer"
+  ],
+  "rehearsal": true
+}

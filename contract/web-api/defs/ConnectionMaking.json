@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One thing lemonfiber makes there.",
+  "oneOf": [
+    {
+      "description": "An account of its own, which administers the server.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "what": {
+          "type": "string",
+          "const": "account"
+        }
+      },
+      "required": [
+        "what",
+        "name"
+      ]
+    },
+    {
+      "description": "The keys the services beside it reach the server with.",
+      "type": "object",
+      "properties": {
+        "ending": {
+          "description": "What the name of each ends in.",
+          "type": "string"
+        },
+        "what": {
+          "type": "string",
+          "const": "keys"
+        }
+      },
+      "required": [
+        "what",
+        "ending"
+      ]
+    },
+    {
+      "description": "An account for each person invited, once they are.",
+      "type": "object",
+      "properties": {
+        "what": {
+          "type": "string",
+          "const": "people"
+        }
+      },
+      "required": [
+        "what"
+      ]
+    },
+    {
+      "description": "A library, once the operator asks for one.",
+      "type": "object",
+      "properties": {
+        "what": {
+          "type": "string",
+          "const": "library"
+        }
+      },
+      "required": [
+        "what"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "post": {
+    "operationId": "guessing",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "version": {
+                "description": "The port's `version`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "version"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "What the release a server runs is known to do with somebody who keeps guessing a\npassword.",
+              "oneOf": [
+                {
+                  "const": "locks-where-set",
+                  "description": "It locks an account a number of wrong passwords is set for, and no other.",
+                  "type": "string"
+                },
+                {
+                  "const": "locks-none",
+                  "description": "It locks no account.",
+                  "type": "string"
+                },
+                {
+                  "const": "not-known",
+                  "description": "Nothing is known of that release.",
+                  "type": "string"
+                }
+              ],
+              "title": "Guessing"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 0
+  }
+}

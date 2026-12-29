@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The operator's own media server.",
+  "type": "object",
+  "properties": {
+    "address": {
+      "description": "The address the operator gave.",
+      "type": "string"
+    },
+    "certificate": {
+      "description": "The SHA-256 of its certificate the operator agreed to, where they did.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "household": {
+      "description": "The address the household opens, where it is another.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "name": {
+      "description": "The name its owner gave it.",
+      "type": "string"
+    },
+    "on_this_machine": {
+      "description": "Whether it runs on this machine.",
+      "type": "boolean"
+    },
+    "version": {
+      "description": "The release it ran when it was last proved.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "address",
+    "on_this_machine"
+  ]
+}

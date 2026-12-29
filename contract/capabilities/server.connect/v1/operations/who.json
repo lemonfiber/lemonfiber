@@ -20,36 +20,10 @@
         "content": {
           "application/json": {
             "schema": {
-              "$defs": {
-                "Guessing": {
-                  "description": "What the release a server runs is known to do with somebody who keeps guessing a\npassword.",
-                  "oneOf": [
-                    {
-                      "const": "locks-where-set",
-                      "description": "It locks an account a number of wrong passwords is set for, and no other.",
-                      "type": "string"
-                    },
-                    {
-                      "const": "locks-none",
-                      "description": "It locks no account.",
-                      "type": "string"
-                    },
-                    {
-                      "const": "not-known",
-                      "description": "Nothing is known of that release.",
-                      "type": "string"
-                    }
-                  ]
-                }
-              },
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
               "description": "The server that answers, before anybody let lemonfiber in to it.",
               "properties": {
-                "guessing": {
-                  "$ref": "#/$defs/Guessing",
-                  "description": "What that release is known to do with wrong passwords."
-                },
                 "id": {
                   "description": "The id it tells itself apart by.",
                   "type": "string"
@@ -76,8 +50,7 @@
                 "name",
                 "version",
                 "supported",
-                "set_up",
-                "guessing"
+                "set_up"
               ],
               "title": "Answering",
               "type": "object"

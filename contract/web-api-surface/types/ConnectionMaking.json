@@ -1,0 +1,31 @@
+{
+  "fields": {
+    "ending": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "what": {
+      "type": [
+        "const:\"account\"",
+        "const:\"keys\"",
+        "const:\"library\"",
+        "const:\"people\""
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"account\"",
+    "\"keys\"",
+    "\"library\"",
+    "\"people\""
+  ]
+}

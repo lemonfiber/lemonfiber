@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A media server the operator runs themselves.",
+  "type": "object",
+  "properties": {
+    "address": {
+      "description": "The address the household opens it at.",
+      "type": "string"
+    },
+    "answers": {
+      "description": "Whether it answers.",
+      "type": "boolean"
+    },
+    "name": {
+      "description": "The name its owner gave it.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "address",
+    "answers"
+  ]
+}

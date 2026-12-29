@@ -14,6 +14,7 @@
       "certificate",
       "cleanup",
       "config",
+      "connection",
       "credentials",
       "cross-seed",
       "doctor",

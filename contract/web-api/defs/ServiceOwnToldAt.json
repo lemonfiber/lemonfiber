@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where a server says who it is: a path answered with JSON, and where in that JSON each\npart is, as a JSON pointer.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Where the id it tells itself apart by is.",
+      "type": "string"
+    },
+    "name": {
+      "description": "Where the name its owner gave it is.",
+      "type": "string"
+    },
+    "path": {
+      "description": "The path, from `/`.",
+      "type": "string"
+    },
+    "version": {
+      "description": "Where the release it runs is.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "path",
+    "id",
+    "version",
+    "name"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What the release a server runs is known to do with somebody who keeps guessing a\npassword.",
+  "oneOf": [
+    {
+      "description": "It locks an account a number of wrong passwords is set for, and no other.",
+      "type": "string",
+      "const": "locks-where-set"
+    },
+    {
+      "description": "It locks no account.",
+      "type": "string",
+      "const": "locks-none"
+    },
+    {
+      "description": "Nothing is known of that release.",
+      "type": "string",
+      "const": "not-known"
+    }
+  ]
+}

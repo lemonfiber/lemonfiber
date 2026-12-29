@@ -4228,6 +4228,343 @@
         ],
         "type": "object"
       },
+      "ConnectedServer": {
+        "description": "The operator's own media server.",
+        "properties": {
+          "address": {
+            "description": "The address the operator gave.",
+            "type": "string"
+          },
+          "certificate": {
+            "description": "The SHA-256 of its certificate the operator agreed to, where they did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "household": {
+            "description": "The address the household opens, where it is another.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name its owner gave it.",
+            "type": "string"
+          },
+          "on_this_machine": {
+            "description": "Whether it runs on this machine.",
+            "type": "boolean"
+          },
+          "version": {
+            "description": "The release it ran when it was last proved.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "address",
+          "on_this_machine"
+        ],
+        "type": "object"
+      },
+      "ConnectionLeaving": {
+        "description": "What leaving the server takes out of it, or took.",
+        "properties": {
+          "account": {
+            "description": "The account lemonfiber has there, which goes last; none where it was never let in.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "forgets": {
+            "description": "Whether the server is left with all of it, since it does not answer.",
+            "type": "boolean"
+          },
+          "keys": {
+            "description": "The name of each key lemonfiber made there.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "left": {
+            "description": "What is there still, and why.",
+            "items": {
+              "$ref": "#/components/schemas/ConnectionLeft"
+            },
+            "type": "array"
+          },
+          "people": {
+            "description": "Each person lemonfiber made an account for there.",
+            "items": {
+              "$ref": "#/components/schemas/ConnectionPerson"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "keys",
+          "people",
+          "forgets",
+          "left"
+        ],
+        "type": "object"
+      },
+      "ConnectionLeft": {
+        "description": "One thing lemonfiber made there that is there still.",
+        "properties": {
+          "what": {
+            "description": "What it is called there.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it is there still.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what",
+          "why"
+        ],
+        "type": "object"
+      },
+      "ConnectionMaking": {
+        "description": "One thing lemonfiber makes there.",
+        "oneOf": [
+          {
+            "description": "An account of its own, which administers the server.",
+            "properties": {
+              "name": {
+                "description": "Its name.",
+                "type": "string"
+              },
+              "what": {
+                "const": "account",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what",
+              "name"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The keys the services beside it reach the server with.",
+            "properties": {
+              "ending": {
+                "description": "What the name of each ends in.",
+                "type": "string"
+              },
+              "what": {
+                "const": "keys",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what",
+              "ending"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "An account for each person invited, once they are.",
+            "properties": {
+              "what": {
+                "const": "people",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A library, once the operator asks for one.",
+            "properties": {
+              "what": {
+                "const": "library",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ConnectionPerson": {
+        "description": "One person lemonfiber made an account for there.",
+        "properties": {
+          "name": {
+            "description": "Their name.",
+            "type": "string"
+          },
+          "stays": {
+            "description": "Whether their account stays there.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "stays"
+        ],
+        "type": "object"
+      },
+      "ConnectionReport": {
+        "description": "What connecting the operator's own media server came to.",
+        "properties": {
+          "agreement": {
+            "description": "The name of this offer, which an answer to it repeats; none where nothing is offered.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "description": "The code its owner approves there, where the server offers one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code_ends": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When that code can be approved no more."
+          },
+          "guessing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Guessing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the release it runs is known to do with somebody who keeps guessing passwords,\nwhere the server was just proved."
+          },
+          "leaving": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionLeaving"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What leaving it takes out; none where it is not being left."
+          },
+          "makes": {
+            "description": "Everything lemonfiber makes there.",
+            "items": {
+              "$ref": "#/components/schemas/ConnectionMaking"
+            },
+            "type": "array"
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal.",
+            "type": "boolean"
+          },
+          "replaces": {
+            "description": "The media server lemonfiber runs that stops being used, where one is offered in its\nplace: nobody watches through the stack from the yes until the offered one lets\nlemonfiber in.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "server": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectedServer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The server; none where none is connected."
+          },
+          "standing": {
+            "$ref": "#/components/schemas/ConnectionStanding",
+            "description": "How it stands."
+          },
+          "unwired": {
+            "description": "How many connections of the services beside it could not be made yet.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rehearsed",
+          "standing",
+          "makes",
+          "unwired"
+        ],
+        "type": "object"
+      },
+      "ConnectionStanding": {
+        "description": "How the operator's own media server stands.",
+        "oneOf": [
+          {
+            "const": "none",
+            "description": "None is connected.",
+            "type": "string"
+          },
+          {
+            "const": "offered",
+            "description": "It was proved, and nothing is made there until the operator says yes.",
+            "type": "string"
+          },
+          {
+            "const": "waiting",
+            "description": "It waits for its owner to approve the code, or to sign in once.",
+            "type": "string"
+          },
+          {
+            "const": "lapsed",
+            "description": "The code was not approved in time; another can be asked for.",
+            "type": "string"
+          },
+          {
+            "const": "not-theirs",
+            "description": "The server would not take the name and the password.",
+            "type": "string"
+          },
+          {
+            "const": "no-administrator",
+            "description": "Whoever let lemonfiber in may not make accounts there.",
+            "type": "string"
+          },
+          {
+            "const": "connected",
+            "description": "It is connected.",
+            "type": "string"
+          },
+          {
+            "const": "leaving",
+            "description": "It is connected, and what lemonfiber made there is taken out once the operator says yes.",
+            "type": "string"
+          },
+          {
+            "const": "moving",
+            "description": "It was proved at another address, and is reached there once the operator says yes.",
+            "type": "string"
+          }
+        ]
+      },
       "Consumption": {
         "description": "One line of the accounting.",
         "properties": {
@@ -7877,6 +8214,26 @@
               "needs"
             ],
             "type": "object"
+          }
+        ]
+      },
+      "Guessing": {
+        "description": "What the release a server runs is known to do with somebody who keeps guessing a\npassword.",
+        "oneOf": [
+          {
+            "const": "locks-where-set",
+            "description": "It locks an account a number of wrong passwords is set for, and no other.",
+            "type": "string"
+          },
+          {
+            "const": "locks-none",
+            "description": "It locks no account.",
+            "type": "string"
+          },
+          {
+            "const": "not-known",
+            "description": "Nothing is known of that release.",
+            "type": "string"
           }
         ]
       },
@@ -13492,6 +13849,29 @@
             "type": "string"
           }
         ]
+      },
+      "OwnServer": {
+        "description": "A media server the operator runs themselves.",
+        "properties": {
+          "address": {
+            "description": "The address the household opens it at.",
+            "type": "string"
+          },
+          "answers": {
+            "description": "Whether it answers.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The name its owner gave it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "answers"
+        ],
+        "type": "object"
       },
       "Owner": {
         "description": "Whose a setting or a secret is.",
@@ -21704,6 +22084,17 @@
             "description": "What it is called in front of an operator.",
             "type": "string"
           },
+          "own": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnServer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The server the operator runs themselves that it stands for, where it does: its own\nstate is then that of the line lemonfiber runs in that server's place."
+          },
           "profile": {
             "description": "The profile that declared it.",
             "type": "string"
@@ -22001,6 +22392,17 @@
             ],
             "description": "The network it runs inside."
           },
+          "own": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceOwn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it takes of the operator's own in its place, where it declares it."
+          },
           "pictures": {
             "description": "Where inside its container the pictures its page shows are mounted.",
             "type": [
@@ -22187,6 +22589,64 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ServiceOwn": {
+        "additionalProperties": false,
+        "description": "What a service declares where the operator may run it instead of lemonfiber.",
+        "properties": {
+          "from": {
+            "description": "The oldest release it is connected at, as numbers separated by `.`.",
+            "type": "string"
+          },
+          "majors": {
+            "description": "Every major its recordings prove, the first number of a release.",
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "told_at": {
+            "$ref": "#/components/schemas/ServiceOwnToldAt",
+            "description": "Where it says who it is to somebody who has not signed in."
+          }
+        },
+        "required": [
+          "from",
+          "majors",
+          "told_at"
+        ],
+        "type": "object"
+      },
+      "ServiceOwnToldAt": {
+        "additionalProperties": false,
+        "description": "Where a server says who it is: a path answered with JSON, and where in that JSON each\npart is, as a JSON pointer.",
+        "properties": {
+          "id": {
+            "description": "Where the id it tells itself apart by is.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Where the name its owner gave it is.",
+            "type": "string"
+          },
+          "path": {
+            "description": "The path, from `/`.",
+            "type": "string"
+          },
+          "version": {
+            "description": "Where the release it runs is.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "id",
+          "version",
+          "name"
+        ],
         "type": "object"
       },
       "ServicePosture": {
@@ -30733,6 +31193,9 @@
             "$ref": "#/components/schemas/kind-config"
           },
           {
+            "$ref": "#/components/schemas/kind-connection"
+          },
+          {
             "$ref": "#/components/schemas/kind-copying"
           },
           {
@@ -32001,6 +32464,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/ConfigReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-connection": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ConnectionReport",
             "description": "The payload."
           },
           "host": {
@@ -38628,6 +39131,296 @@
         }
       }
     },
+    "/api/actions/media-server-address": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "address": {
+                    "default": null,
+                    "description": "The address of a media server the operator runs themselves.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "certificate": {
+                    "default": null,
+                    "description": "The SHA-256 of that server's certificate the operator agreed to, where no public\nauthority vouches for it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "household_address": {
+                    "default": null,
+                    "description": "The address the household opens that server at, where it is another.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "offer": {
+                    "default": null,
+                    "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/media-server-connect": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "address": {
+                    "default": null,
+                    "description": "The address of a media server the operator runs themselves.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "certificate": {
+                    "default": null,
+                    "description": "The SHA-256 of that server's certificate the operator agreed to, where no public\nauthority vouches for it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "household_address": {
+                    "default": null,
+                    "description": "The address the household opens that server at, where it is another.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "offer": {
+                    "default": null,
+                    "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/media-server-disconnect": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "forget": {
+                    "default": false,
+                    "description": "Whether the connection to a media server the operator runs ends though that server does\nnot answer or something lemonfiber made is there still.",
+                    "type": "boolean"
+                  },
+                  "names": {
+                    "default": [],
+                    "description": "The people whose accounts at a media server the operator runs go with the connection\nto it; everybody else keeps theirs.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "offer": {
+                    "default": null,
+                    "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/media-server-let-in": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "default": null,
+                    "description": "Who an action addressed to somebody in the household is for, as they sign in.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "server_password": {
+                    "default": null,
+                    "description": "The password of the account named, at a media server the operator runs: used for one\nsign-in there and kept nowhere.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "x-lemonfiber-secret": true
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/metrics-prove": {
       "post": {
         "requestBody": {
@@ -43360,6 +44153,9 @@
                       "$ref": "#/components/schemas/kind-config"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-connection"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-credentials"
                     },
                     {
@@ -43568,6 +44364,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-config"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-connection"
                     },
                     {
                       "$ref": "#/components/schemas/kind-credentials"
@@ -43780,6 +44579,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-config"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-connection"
                     },
                     {
                       "$ref": "#/components/schemas/kind-credentials"
@@ -44151,6 +44953,33 @@
                       "$ref": "#/components/schemas/kind-log"
                     }
                   ]
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/media-server": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-connection"
                 }
               }
             },
