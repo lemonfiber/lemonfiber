@@ -1,0 +1,15 @@
+# New issues: label needs-triage and assign the covering maintainer from the
+# generated CODEOWNERS, through spec's shared triage. herald posts each newly
+# opened issue to the private maintainer channel. OPS-R25, OPS-R27.
+name: triage
+on:
+  issues:
+    types: [opened, reopened]
+permissions:
+  contents: read
+jobs:
+  triage:
+    permissions:
+      contents: read
+      issues: write
+    uses: lemonfiber/spec/.github/workflows/triage.yml@148e3e1bde648f2af987d02f1a4b1741e6c835dd # v1.0.223

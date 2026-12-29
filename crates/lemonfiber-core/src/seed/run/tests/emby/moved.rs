@@ -99,6 +99,14 @@ const AROUND_A_SIGN_IN: [&str; 3] = [
     "replace_admin_password",
 ];
 
+/// The same, where the gate accepts no token the request service holds, so it is handed one.
+const AROUND_A_SIGN_IN_AND_THE_LINK: [&str; 4] = [
+    AROUND_A_SIGN_IN[0],
+    AROUND_A_SIGN_IN[1],
+    AROUND_A_SIGN_IN[2],
+    "link_media_server",
+];
+
 /// Whether the request service was handed a password in any `establish` it was sent.
 fn password_sent(http: &Fake) -> bool {
     requests::told::<IdentitySource>(&http.requests(), "establish", "source")
@@ -214,7 +222,11 @@ async fn a_request_service_reaching_the_server_itself_is_asked_about_that_addres
         [format!("http://{SERVER}:8096")],
         "{wirings:?}"
     );
-    assert_eq!(handed(&http), AROUND_A_SIGN_IN);
+    assert_eq!(handed(&http), AROUND_A_SIGN_IN_AND_THE_LINK);
+    assert_eq!(
+        requests::told::<Endpoint>(&http.requests(), "link_media_server", "at"),
+        [here()]
+    );
 }
 
 /// **A sign-in that did not come back has handed the password over all the same.**
@@ -400,13 +412,13 @@ async fn a_request_service_already_there_is_handed_a_password_only_where_its_own
         (
             "due",
             requests::answered(&true),
-            &AROUND_A_SIGN_IN[..],
+            &AROUND_A_SIGN_IN_AND_THE_LINK[..],
             Some(State::AlreadyWired),
         ),
         (
             "not-due",
             requests::answered(&false),
-            &["establish"][..],
+            &["establish", "link_media_server"][..],
             Some(State::AlreadyWired),
         ),
         ("silent", requests::unavailable(), &[][..], None),
@@ -463,7 +475,7 @@ async fn an_adapter_too_old_to_say_is_taken_to_need_the_password() {
 
     let wirings = seeded_beside(&ctx, beside_requests(&at, old)).await;
 
-    assert_eq!(handed(&http), AROUND_A_SIGN_IN, "{wirings:?}");
+    assert_eq!(handed(&http), AROUND_A_SIGN_IN_AND_THE_LINK, "{wirings:?}");
     assert_eq!(owed(&ctx, &at), None);
 }
 

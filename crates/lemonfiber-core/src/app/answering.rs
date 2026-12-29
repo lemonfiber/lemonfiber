@@ -117,7 +117,7 @@ const fn read(command: &Command) -> &'static [Kind] {
 /// What the web surface asks for itself answers with.
 const fn surfaced(asked: &Surfacing) -> &'static [Kind] {
     match asked {
-        Surfacing::Standing => &[kind::STANDING],
+        Surfacing::Standing | Surfacing::Weighed => &[kind::STANDING],
         Surfacing::Polled(polled) => polls(polled),
         Surfacing::Told(_) => &[kind::NOTIFY_HEARD],
         Surfacing::Untune => &[kind::UNTUNED],

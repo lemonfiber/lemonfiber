@@ -1,0 +1,288 @@
+# Publish the machine-readable contract with the release that produced it.
+#
+# Every SDK generates its types from this artefact rather than transcribing the
+# shapes. Reaching it should not mean cloning a Rust repo, so each
+# release carries it as an asset: the `contract/web-api/` directory as one
+# archive, `web-api.contract.tar.gz`.
+#
+# Separate from `release.yml`, which dist autogenerates and would overwrite.
+#
+# Onto the draft `release.yml` leaves, before a maintainer publishes it, so that
+# nothing about a release changes once it is published: that is what lets the
+# repository hold published releases immutable, assets and tag alike.
+# `workflow_run` rather than a `release` trigger, since GitHub fires no release
+# event for a draft — the same reason `release-changelog` runs this way.
+#
+# Two jobs, because `workflow_run` carries a write token. `gather` reads the tagged
+# tree and can write nothing; `attach` holds the write grant and checks out no code
+# at all, taking what `gather` read as an artifact. Whatever a tag contains, it is
+# never read by the half that can act on the repository.
+name: release-contract
+
+on:
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  gather:
+    # The generated workflow also runs on every pull request; only a successful
+    # tag push, or dispatch from `main` naming a tag (OPS-R97), produced a draft to
+    # attach to. And only one from this repository:
+    # a `workflow_run` fires for a fork's run too.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_branch == 'main') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Reading the record a dispatched release run leaves beside its artifacts.
+      actions: read
+    outputs:
+      commit: ${{ steps.built.outputs.commit }}
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      # A tag push names its tag and commit in the run. A dispatch from `main`
+      # (OPS-R97) is a run of `main`, and records beside its artifacts the tag and
+      # the commit it built; the steps below hold the tag to that commit again.
+      - name: The tag and the commit the release run built
+        id: built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          REF: ${{ github.event.workflow_run.head_branch }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ]; then
+            tag="$REF"
+            commit="$HEAD"
+            source_ref="refs/tags/${REF}"
+          else
+            gh run download "$RUN" --name release-source --dir "$RUNNER_TEMP/release-source"
+            record="$RUNNER_TEMP/release-source/release-source.json"
+            tag=$(jq -r .tag "$record")
+            commit=$(jq -r .commit "$record")
+            if [ "$(jq -r .main "$record")" != "$HEAD" ]; then
+              echo "::error::the run's record names another main commit than the run, ${HEAD}"
+              exit 1
+            fi
+            if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::the dispatched release run records no version tag at a commit"
+              exit 1
+            fi
+            source_ref=refs/heads/main
+          fi
+          {
+            echo "tag=${tag}"
+            echo "commit=${commit}"
+            echo "source-ref=${source_ref}"
+          } >> "$GITHUB_OUTPUT"
+
+      # The tag reaches `ref:` below, so its shape is settled before anything
+      # uses it rather than trusted because of who can push a tag.
+      - name: Refuse a tag that is not a version
+        id: tag
+        env:
+          TAG: ${{ steps.built.outputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *)
+              echo "::error::refusing to act on a tag that is not vN.N.N: $TAG"
+              exit 1
+              ;;
+          esac
+          printf 'tag=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
+
+      # The run that built the release was for one commit, and a tag can be
+      # moved or pushed again after it. What is gathered here comes from that
+      # commit, and a tag naming another one stops the run.
+      - name: The tag still names the commit the release was built from
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          BUILT: ${{ steps.built.outputs.commit }}
+        run: |
+          set -euo pipefail
+          held=$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)
+          if [ "$held" != "$BUILT" ]; then
+            echo "::error::${TAG} names ${held}, and the release run was for ${BUILT}. Nothing is attached from a commit the release was not built from."
+            exit 1
+          fi
+
+      - name: Take the tag's own copy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+          # The stack is a submodule and its manifest is what the step below reads,
+          # so a checkout without it would leave the declaration unwritable.
+          submodules: true
+
+      - name: The tree checked out is the commit the release was built from
+        env:
+          BUILT: ${{ steps.built.outputs.commit }}
+        run: |
+          set -euo pipefail
+          held=$(git rev-parse HEAD)
+          if [ "$held" != "$BUILT" ]; then
+            echo "::error::The tag moved to ${held} after it was checked, and the release run was for ${BUILT}. Nothing is built from a commit the release was not built from."
+            exit 1
+          fi
+
+      - name: Gather the contract
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          contract="contract/web-api"
+
+          # A release without it leaves every SDK unable to sync that version,
+          # which is better discovered here than by a consumer.
+          if [ ! -s "$contract/index.json" ]; then
+            echo "::error::$contract/index.json is missing or empty at $TAG"
+            exit 1
+          fi
+
+          # Every file is parsed, not only the index: one that is not JSON is a
+          # directory no SDK can generate from.
+          find "$contract" -type f -name '*.json' -print0 |
+            xargs -0 python3 -c 'import json,sys; [json.load(open(f)) for f in sys.argv[1:]]'
+
+          # One archive with the directory at its root, so a consumer takes a
+          # release's contract as a single asset and unpacks it as it was committed.
+          mkdir -p "$RUNNER_TEMP/attached"
+          tar -czf "$RUNNER_TEMP/attached/web-api.contract.tar.gz" -C contract web-api
+          echo "gathered $contract from $TAG as web-api.contract.tar.gz"
+
+      # What a plugin author's tooling reads, the schemas of a stack's own files, and
+      # the code registry, and what the release's contract changed against the last
+      # release's, on the same terms and for the same reason. An editor
+      # validating `plugin.toml` or `stack.toml`, the documentation rendering a
+      # manifest's fields or a family of codes, and a catalogue checking a claim
+      # against the vocabulary it was written for, all want the copy generated
+      # against the release they are targeting rather than whatever is on the trunk
+      # today. The names are unversioned so a consumer can ask a release
+      # for a fixed name and get that release's copy.
+      - name: Gather what a plugin or a stack is authored against
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          for artefact in \
+            contract/plugin-manifest.schema.json \
+            contract/capability-vocabulary.json \
+            contract/extension-points.json \
+            contract/stack-manifest.schema.json \
+            contract/stack-service.schema.json \
+            contract/codes.json \
+            contract/contract-diff.json
+          do
+            # A release missing one leaves an author's editor with nothing to validate
+            # against and a catalogue unable to check a claim, which is better
+            # discovered here than by a consumer.
+            if [ ! -s "$artefact" ]; then
+              echo "::error::$artefact is missing or empty at $TAG"
+              exit 1
+            fi
+
+            python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$artefact"
+
+            cp "$artefact" "$RUNNER_TEMP/attached/"
+            echo "gathered $artefact from $TAG"
+          done
+
+      # A release says which manifest generation its stack carries, so that a copy
+      # reading the release list can tell whether an update brings one it cannot read.
+      # The declaration is the *name*: names arrive in the same reply the version is
+      # read out of, so an older copy learns this without a second request and without
+      # sending anything it was not already sending.
+      - name: Declare the stack generation this release carries
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          assembly="crates/lemonfiber-bundle/src/assembly.rs"
+
+          # Read off the generation the shipped stack is assembled at rather than
+          # restated here. A number copied into this file is one that goes stale the
+          # first time the generation moves, and it would go stale silently.
+          if [ ! -s "$assembly" ]; then
+            echo "::error::$assembly is missing at $TAG"
+            exit 1
+          fi
+          schema=$(sed -n 's/^const STACK_SCHEMA: i64 = \([0-9][0-9]*\);.*/\1/p' "$assembly" | head -n 1)
+          if [ -z "$schema" ]; then
+            echo "::error::$assembly declares no STACK_SCHEMA"
+            exit 1
+          fi
+
+          # The number, rather than nothing. Only the name is read — the reader
+          # strips the prefix off the asset name and never opens the file — so an
+          # empty one was the honest shape and it is the one shape that cannot be
+          # uploaded: GitHub answers a zero-length body with `HTTP 400: Bad
+          # Content-Length`, which is what happened on v0.14.0 and left the
+          # release declaring nothing at all. A release that says nothing is
+          # answered as unknown rather than as an error, so nobody downstream
+          # would have reported it either.
+          marker="stack-schema-$schema"
+          printf '%s\n' "$schema" > "$RUNNER_TEMP/attached/$marker"
+          echo "declared $marker for $TAG"
+
+      - name: Hand it to the half that attaches it
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-contract
+          path: ${{ runner.temp }}/attached/
+          if-no-files-found: error
+
+  attach:
+    needs: gather
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Take what was gathered
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-contract
+          path: attached
+
+      - name: Attach it to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.gather.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # Found over the listing rather than by tag: a draft release is not yet
+          # attached to its tag, so the by-tag endpoint cannot see it, and the
+          # listing returns drafts to a token with push access.
+          draft=$(gh api "repos/${REPO}/releases?per_page=100" \
+            --jq '[.[] | select(.tag_name == env.TAG) | .draft] | first // empty')
+          if [ -z "$draft" ]; then
+            echo "::error::no release found for ${TAG}."
+            exit 1
+          fi
+          # Nothing is attached to a release once it is published, so one published
+          # before this ran carries no contract, which is better said here than by a
+          # consumer.
+          if [ "$draft" != "true" ]; then
+            echo "::error::${TAG} was published before its contract was attached, and nothing is attached to a published release."
+            exit 1
+          fi
+          gh release upload "$TAG" attached/* --clobber --repo "$REPO"
+          for file in attached/*; do
+            echo "attached ${file#attached/} to ${TAG}"
+          done

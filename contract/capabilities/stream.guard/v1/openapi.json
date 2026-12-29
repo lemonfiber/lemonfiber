@@ -98,6 +98,9 @@
     },
     "/lemonfiber/stream.guard/v1/guarding": {
       "$ref": "operations/guarding.json"
+    },
+    "/lemonfiber/stream.guard/v1/tried": {
+      "$ref": "operations/tried.json"
     }
   }
 }

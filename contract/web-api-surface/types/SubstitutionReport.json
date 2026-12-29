@@ -30,13 +30,7 @@
       ],
       "required": true
     },
-    "requests_left": {
-      "type": [
-        "anyOf(null,ref:RequestsLeft)"
-      ],
-      "required": false
-    },
-    "sign_in_unknown": {
+    "signing_in": {
       "type": [
         "null|string"
       ],

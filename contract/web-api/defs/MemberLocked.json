@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A lock the media server put on somebody's account for wrong passwords.",
+  "type": "object",
+  "properties": {
+    "at": {
+      "description": "When it was locked.",
+      "$ref": "Instant.json"
+    },
+    "said": {
+      "description": "The same in words every surface can show.",
+      "type": "string"
+    },
+    "standing": {
+      "description": "How the lock stands.",
+      "$ref": "LockedHow.json"
+    },
+    "until": {
+      "description": "Until when no password opens it.",
+      "$ref": "Instant.json"
+    }
+  },
+  "required": [
+    "at",
+    "until",
+    "standing",
+    "said"
+  ]
+}
