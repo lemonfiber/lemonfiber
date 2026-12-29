@@ -22,6 +22,7 @@ mod minting;
 pub(crate) use minting::upstream_anew;
 pub(crate) mod pending;
 mod reading;
+pub(crate) mod reinstating;
 mod requesting;
 mod revealing;
 mod rotating;

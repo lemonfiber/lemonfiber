@@ -10,8 +10,11 @@
 //! takes it. A surface that asks by itself is answered from that; somebody asking has the
 //! server asked again.
 //!
-//! Where the password held replaced another, a repair asks the server about that one, once,
-//! and puts it back in force where the server takes it.
+//! Where the password held replaced another, a repair sets the one held on the server again,
+//! opening it once with the one before, which opens nothing there afterwards.
+//!
+//! A password on record as refused is asked about itself, since the adapter answers for
+//! whichever one it was handed.
 
 use std::sync::Arc;
 
@@ -19,7 +22,7 @@ use async_trait::async_trait;
 use lemonfiber_contract::capabilities::identity::source;
 
 use super::{Category, Check, Finding, Mend, Verdict};
-use crate::app::targets::MediaServer;
+use crate::app::targets::{last_refused, recorded_secret, MediaServer};
 use crate::app::Ctx;
 use crate::error::codes::cred::ADMINISTRATOR_REFUSED;
 use crate::error::{Problem, Remedy, State};
@@ -40,7 +43,7 @@ pub(crate) struct Administrator {
     pub(crate) asked: Option<Arc<dyn source::Fills>>,
     /// The machine it is recorded on.
     pub(crate) ctx: Ctx,
-    /// The server the password before this one is put back on, or nothing where none is kept.
+    /// The server the password held is set on again, or nothing where none before it is kept.
     pub(crate) earlier: Option<MediaServer>,
 }
 
@@ -120,11 +123,15 @@ impl Mend for AdministratorCheck {
             .map(|one| Repair {
                 check: one.reported_as(),
                 does: format!(
-                    "Try the administrator's password lemonfiber held before this one at {}, \
-                     once, and hold that one again where {} takes it",
-                    one.name, one.name
+                    "Set the administrator's password lemonfiber holds on {} again, signing in \
+                     once with the one it held before, which stops working there",
+                    one.name
                 ),
-                effects: Vec::new(),
+                effects: vec![format!(
+                    "Whoever is signed in to {} as {} is signed out",
+                    one.name,
+                    crate::config::MEDIA_SERVER_ADMIN_USER
+                )],
                 reversible: false,
             })
             .collect()
@@ -142,7 +149,7 @@ impl Mend for AdministratorCheck {
     }
 }
 
-/// The password before the one held tried at the media server, and what it came to.
+/// The password held set on the media server again, and what it came to.
 async fn mended(check: &AdministratorCheck) -> Attempt {
     let earlier = check
         .administrator
@@ -173,21 +180,46 @@ async fn verdict(administrator: &Administrator) -> Verdict {
             ),
         };
     };
+    if last_refused(&administrator.ctx, &administrator.setting) {
+        match held_is_taken(administrator, asked.as_ref()).await {
+            Ok(true) => {}
+            Ok(false) => return Verdict::Fail(refused(administrator)),
+            Err(_) => return unproven(administrator),
+        }
+    }
     match asked.household().await {
         Ok(_) => {
             crate::app::targets::taken_now(&administrator.ctx, &administrator.setting);
             Verdict::Pass { note: None }
         }
         Err(Failure::Unauthorised { .. }) => Verdict::Fail(refused(administrator)),
-        Err(_) => Verdict::Unverified {
-            reason: format!(
-                "{} did not answer with who is in the household, so its administrator's \
-                 password could not be proven",
-                administrator.name
-            ),
-            remedy: Remedy::new("Check the service is running, then check again")
-                .with_detail("lemonfiber ps"),
-        },
+        Err(_) => unproven(administrator),
+    }
+}
+
+/// Whether the media server signs its administrator in with the very password held.
+async fn held_is_taken(
+    administrator: &Administrator,
+    asked: &dyn source::Fills,
+) -> Result<bool, Failure> {
+    let held = recorded_secret(&administrator.ctx, &administrator.setting).unwrap_or_default();
+    let account = crate::config::MEDIA_SERVER_ADMIN_USER;
+    asked
+        .whoever(account, &held, crate::PRODUCT)
+        .await
+        .map(|signed| signed.is_some())
+}
+
+/// The media server did not answer, so the password held is neither taken nor refused.
+fn unproven(administrator: &Administrator) -> Verdict {
+    Verdict::Unverified {
+        reason: format!(
+            "{} did not answer with who is in the household, so its administrator's password \
+             could not be proven",
+            administrator.name
+        ),
+        remedy: Remedy::new("Check the service is running, then check again")
+            .with_detail("lemonfiber ps"),
     }
 }
 
@@ -226,8 +258,11 @@ fn refused(administrator: &Administrator) -> Problem {
         return raised(by_hand);
     }
     raised(
-        Remedy::new("Let lemonfiber try the password it held before this one, once")
-            .with_detail(ASK_FOR_REPAIRS),
+        Remedy::new(format!(
+            "Let lemonfiber set the password it holds on {name} again, signing in once with the \
+             one it held before"
+        ))
+        .with_detail(ASK_FOR_REPAIRS),
     )
     .or_try(by_hand)
     .in_state(State::Remediable)
