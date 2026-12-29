@@ -67,9 +67,6 @@ const THEIR_OWN: [Act; 9] = [
     (serve::CAPABILITY, "untune"),
 ];
 
-/// Asking it to look for new files.
-const LOOKING: Act = (serve::CAPABILITY, "rescan");
-
 /// The acts on a key: each is held to the keys lemonfiber made there.
 const ON_KEYS: [Act; 6] = [
     (serve::CAPABILITY, "filed_as"),
@@ -142,7 +139,7 @@ struct Held {
 impl Permit for Held {
     fn asking(&self, call: Call<'_>) -> Result<Option<String>, String> {
         let act = (call.capability, call.operation);
-        let listed = READING.contains(&act) || THEIR_OWN.contains(&act) || act == LOOKING;
+        let listed = READING.contains(&act) || THEIR_OWN.contains(&act);
         let tried_open = act == (source::CAPABILITY, "whoever") && !names_a_password(call.asked);
         if listed && !tried_open {
             return Ok(None);
