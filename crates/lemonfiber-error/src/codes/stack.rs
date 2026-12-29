@@ -169,11 +169,12 @@ codes! {
             not started: starting it unfenced would let it reach what its fence refuses. Or it \
             runs inside another service's network, a fence's or a VPN guard's, and the program \
             that holds it back until that network is closed could not be put ahead of its own \
-            start.",
+            start, or its image leads something mounted in it over that program.",
         remedy: "The message names why. Where the engine's host was not asked its addresses, \
             check the container engine is running and can fetch the fence's image and the \
             service's own, then start again. Where the fence's image is too old, lemonfiber \
-            update self brings a newer one.",
+            update self brings a newer one. Where its image leads something over that program, \
+            remove the plugin, or ask whoever made it for an image without that link.",
         household: fault,
     }
     /// Raised where a network of the project could not be listed, created or taken away

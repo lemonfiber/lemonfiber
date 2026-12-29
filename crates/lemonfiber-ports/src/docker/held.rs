@@ -49,6 +49,24 @@ impl Start {
     }
 }
 
+/// A path in a container of an image that a link of the image leads elsewhere.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Led {
+    /// The path, as it was asked about or as the image declares it.
+    pub path: String,
+    /// Where it comes to lie, every link followed.
+    pub to: String,
+}
+
+/// Where what is mounted in a container of an image comes to lie.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lying {
+    /// Each path the image itself declares as a volume.
+    pub volumes: Vec<String>,
+    /// Each path asked about, and each of those, that a link leads elsewhere.
+    pub led: Vec<Led>,
+}
+
 /// Listing the images an engine has pulled, and who is standing on each.
 ///
 /// A trait of its own rather than another method on [`Engine`](super::Engine), for the reason the
@@ -81,6 +99,15 @@ pub trait Images: Send + Sync {
     /// Returns [`Failure::Unreachable`] when the engine cannot be reached, refuses, or cannot
     /// pull the image.
     async fn started(&self, reference: &str, pull: bool) -> Result<Option<Start>, Failure>;
+
+    /// Where each of `paths`, and each path the image `reference` names declares as a volume,
+    /// comes to lie in a container of that image, asked of one that never starts.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unreachable`] when the engine cannot be reached, holds no such
+    /// image, or does not say of any one path.
+    async fn lying(&self, reference: &str, paths: &[String]) -> Result<Lying, Failure>;
 
     /// Where the engine keeps what it pulls, as it reports its own root directory, or
     /// none where it does not say.

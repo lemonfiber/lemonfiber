@@ -141,11 +141,8 @@ pub fn generated(
     let waiting = held::waiting(manifest, installed, reading, &topology, &owing);
     let replaced = crate::wiring::replaced(manifest, installed, chosen);
     let written = every_unit(manifest, installed, &inputs, &topology, reading);
-    let images: BTreeMap<&str, &str> = written
-        .iter()
-        .map(|unit| (unit.id, unit.image.as_str()))
-        .collect();
-    let fencing = fencing::Fencing::of(&inputs, &topology, reading, &images);
+    let runs = fencing::runs(&written, installed);
+    let fencing = fencing::Fencing::of(&inputs, &topology, reading, &runs);
     let egressing = egressing::Egressing::of(&inputs, reading);
     let placed = |id: &str| {
         egressing

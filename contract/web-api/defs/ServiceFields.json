@@ -79,6 +79,13 @@
         "type": "string"
       }
     },
+    "last_rules": {
+      "description": "Where its image reads the firewall commands it runs after its own rules, where it is\nan egress guard that names it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "mem_limit_mib": {
       "description": "Its memory ceiling.",
       "type": [

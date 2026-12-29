@@ -1,5 +1,5 @@
 use super::held_back;
-use crate::fence::Unfenced;
+use crate::fence::{Covered, Unfenced};
 use crate::project::Project;
 use crate::stack::compose::Action;
 
@@ -54,4 +54,44 @@ fn a_start_or_restart_naming_it_is_refused_naming_it_and_why() {
             "{refused:?}"
         );
     }
+}
+
+#[test]
+fn a_start_naming_a_service_whose_image_covers_the_waiting_program_is_refused_with_the_cure() {
+    let covered = Unfenced::Covered(Covered {
+        plugin: Some("theirs".to_owned()),
+        path: "/config".to_owned(),
+        to: "/lemonfiber".to_owned(),
+    });
+    let mut project = project();
+    project.unfenced = vec![("solver".to_owned(), covered)];
+
+    let refused = held_back(&Action::Start(vec!["solver".to_owned()]), &project).err();
+
+    let said = refused.map(|problem| {
+        let remedy = problem
+            .remedies
+            .first()
+            .map(|remedy| remedy.action.clone())
+            .unwrap_or_default();
+        [
+            problem.summary,
+            problem.meaning,
+            problem.detail.unwrap_or_default(),
+            remedy,
+        ]
+    });
+    let expected = [
+        "solver was not started: its image leads /config",
+        "Nothing else was stopped, and no setting allows it",
+        "leads /config to /lemonfiber",
+        "lemonfiber plugin remove theirs",
+    ];
+    assert!(
+        said.as_ref().is_some_and(|said| said
+            .iter()
+            .zip(expected)
+            .all(|(said, expected)| said.contains(expected))),
+        "{said:?}"
+    );
 }

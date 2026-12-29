@@ -705,6 +705,11 @@
           "default": [],
           "items": {"type": "string"}
         },
+        "last_rules": {
+          "description": "Where inside an egress guard's container its image reads the firewall commands\nit runs after its own rules: a file lemonfiber alone writes.",
+          "type": ["string", "null"],
+          "default": null
+        },
         "listens": {
           "description": "The port it answers on inside the stack's network, where lemonfiber and the\nservices that ask reach it. Required where `speaks` is.",
           "type": ["integer", "null"],

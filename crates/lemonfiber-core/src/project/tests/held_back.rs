@@ -3,11 +3,11 @@
 
 use std::collections::BTreeMap;
 
-use super::super::{generated, Project, Reading, UNFENCED};
+use super::super::{generated, guarded, Project, Reading, UNFENCED};
 use super::{carried, entry, inside_the_guard, sequence, text};
-use crate::fence::{Program, Unfenced};
+use crate::fence::{Looked, Program, Unfenced};
 use crate::plugin::{program::pinned, Installed};
-use crate::ports::docker::Start;
+use crate::ports::docker::{Lying, Start};
 use crate::test_support::fencing::IMAGE as FENCE;
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;
@@ -40,6 +40,22 @@ fn starting(
         .collect()
 }
 
+/// Each image `installed` runs inside another's network, leading nothing mounted in it
+/// elsewhere.
+fn level(installed: &Installed) -> BTreeMap<String, Looked> {
+    guarded(
+        &carried(),
+        std::slice::from_ref(installed),
+        &Chosen::read(None),
+        false,
+        &|_| None,
+    )
+    .inside
+    .into_iter()
+    .map(|(image, paths)| (image, Looked::at(paths, Lying::default())))
+    .collect()
+}
+
 /// `installed` beside the stack, as the engine answered `starts`, the waiting program in
 /// place where `program`.
 fn written(
@@ -47,6 +63,7 @@ fn written(
     starts: Option<&BTreeMap<String, Start>>,
     program: Program,
 ) -> Project {
+    let lying = level(installed);
     generated(
         &carried(),
         std::slice::from_ref(installed),
@@ -54,6 +71,7 @@ fn written(
         &Reading {
             fence: Some(FENCE),
             starts,
+            lying: &lying,
             program,
             ..Reading::bare()
         },
@@ -76,7 +94,7 @@ fn why(project: &Project) -> Option<Unfenced> {
         .unfenced
         .iter()
         .find(|(service, _)| service == "client")
-        .map(|(_, why)| *why)
+        .map(|(_, why)| why.clone())
 }
 
 #[test]
@@ -148,7 +166,7 @@ fn a_service_nothing_could_hold_back_is_never_started() {
         let project = written(&client, Some(starts), program);
         let written = entry(&project, "client");
 
-        assert_eq!(why(&project), Some(expected));
+        assert_eq!(why(&project), Some(expected.clone()));
         assert!(sequence(&written, "profiles").contains(&UNFENCED.to_owned()));
         assert_eq!(text(&written, "network_mode"), "none");
         assert!(sequence(&written, "entrypoint").is_empty());

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -5,7 +6,7 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::volumed::Volumed;
 
-use super::{readied, shown, starts, taken_down, unused};
+use super::{lying, readied, shown, starts, taken_down, unused, Mounting};
 use crate::app::Ctx;
 use crate::fence::{volume, Program, PROGRAM_HELD};
 use crate::ports::docker::{EngineVolumes, Images};
@@ -51,9 +52,15 @@ fn kept(project: &std::path::Path) -> Option<String> {
     std::fs::read_to_string(project.join(PROGRAM_HELD)).ok()
 }
 
-/// The one image a waiting service runs.
-fn run() -> [String; 1] {
-    [RUN.to_owned()]
+/// The one image a waiting service runs, its configuration mounted at `/config`.
+fn run() -> Mounting {
+    mounting(RUN, &["/config"])
+}
+
+/// `image`, with something mounted at each of `paths` in it.
+fn mounting(image: &str, paths: &[&str]) -> Mounting {
+    let paths = paths.iter().map(|&path| path.to_owned()).collect();
+    BTreeMap::from([(image.to_owned(), paths)])
 }
 
 #[tokio::test]
@@ -219,9 +226,35 @@ async fn a_start_once_told_is_not_asked_for_again_and_goes_with_its_service() {
     assert_eq!(readied(&ctx, &run(), Some(FENCE)).await, None);
     assert!(starts(&ctx).contains_key(RUN));
 
-    let other = ["another@sha256:1".to_owned()];
+    let other = mounting("another@sha256:1", &[]);
     assert!(readied(&ctx, &other, Some(FENCE)).await.is_some());
     assert!(!starts(&ctx).contains_key(RUN));
+}
+
+#[tokio::test]
+async fn where_an_images_mounts_lie_is_kept_with_the_paths_asked_and_asked_again_for_another() {
+    let program = Proving::exiting(0, "held\n");
+    let images = Pulled::leading(&[("/config", "/lemonfiber")]);
+    let (ctx, _) = machine("lying-kept", &program, images, &Volumed::none());
+    let covering = |ctx: &Ctx| {
+        run()
+            .get(RUN)
+            .and_then(|paths| lying(ctx).get(RUN)?.covering(paths).cloned())
+            .map(|led| led.to)
+    };
+
+    assert_eq!(readied(&ctx, &run(), Some(FENCE)).await, None);
+    assert_eq!(covering(&ctx).as_deref(), Some("/lemonfiber"));
+
+    let ctx = ctx.with_images(Pulled::unlooked());
+    assert_eq!(readied(&ctx, &run(), Some(FENCE)).await, None);
+    assert_eq!(covering(&ctx).as_deref(), Some("/lemonfiber"));
+
+    let more = mounting(RUN, &["/config", "/downloads"]);
+    let why = readied(&ctx, &more, Some(FENCE)).await.unwrap_or_default();
+    assert!(why.contains("comes to lie is not known"), "{why}");
+    assert!(lying(&ctx).is_empty());
+    assert!(starts(&ctx).contains_key(RUN));
 }
 
 #[tokio::test]
@@ -230,7 +263,7 @@ async fn nothing_is_asked_where_nothing_waits_or_a_rehearsal_runs() {
     let images = Pulled::holding(Vec::new());
     let (ctx, project) = machine("program-unasked", &program, images, &Volumed::none());
 
-    assert_eq!(readied(&ctx, &[], Some(FENCE)).await, None);
+    assert_eq!(readied(&ctx, &BTreeMap::new(), Some(FENCE)).await, None);
     assert_eq!(readied(&ctx, &run(), None).await, None);
     let rehearsing = ctx.clone().rehearsing();
     assert_eq!(readied(&rehearsing, &run(), Some(FENCE)).await, None);

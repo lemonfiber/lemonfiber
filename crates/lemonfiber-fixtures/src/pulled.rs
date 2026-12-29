@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use lemonfiber_ports::docker::{Failure, Image, Images, Start};
+use lemonfiber_ports::docker::{Failure, Image, Images, Led, Lying, Start};
 
 /// An engine that has pulled exactly these images, or one that will not say.
 pub struct Pulled {
@@ -16,18 +16,29 @@ pub struct Pulled {
     identified: Vec<(String, String)>,
     root: Option<String>,
     starts: Option<Start>,
+    lying: Option<Lying>,
 }
 
 impl Pulled {
+    /// An engine holding no image it was told of, each it is asked about starting with its own
+    /// init and leading nothing elsewhere.
+    fn plain() -> Self {
+        Self {
+            held: Vec::new(),
+            unreachable: None,
+            identified: Vec::new(),
+            root: None,
+            starts: Some(init()),
+            lying: Some(Lying::default()),
+        }
+    }
+
     /// An engine holding exactly these images.
     #[must_use]
     pub fn holding(held: Vec<Image>) -> Arc<Self> {
         Arc::new(Self {
             held,
-            unreachable: None,
-            identified: Vec::new(),
-            root: None,
-            starts: Some(init()),
+            ..Self::plain()
         })
     }
 
@@ -36,10 +47,8 @@ impl Pulled {
     pub fn keeping(held: Vec<Image>, root: &str) -> Arc<Self> {
         Arc::new(Self {
             held,
-            unreachable: None,
-            identified: Vec::new(),
             root: Some(root.to_owned()),
-            starts: Some(init()),
+            ..Self::plain()
         })
     }
 
@@ -52,13 +61,11 @@ impl Pulled {
                 .iter()
                 .map(|(reference, _)| Self::image(reference, 0, &[]))
                 .collect(),
-            unreachable: None,
             identified: identified
                 .iter()
                 .map(|(reference, id)| ((*reference).to_owned(), (*id).to_owned()))
                 .collect(),
-            root: None,
-            starts: Some(init()),
+            ..Self::plain()
         })
     }
 
@@ -66,11 +73,8 @@ impl Pulled {
     #[must_use]
     pub fn startless() -> Arc<Self> {
         Arc::new(Self {
-            held: Vec::new(),
-            unreachable: None,
-            identified: Vec::new(),
-            root: None,
             starts: None,
+            ..Self::plain()
         })
     }
 
@@ -78,11 +82,35 @@ impl Pulled {
     #[must_use]
     pub fn nameless() -> Arc<Self> {
         Arc::new(Self {
-            held: Vec::new(),
-            unreachable: None,
-            identified: Vec::new(),
-            root: None,
             starts: Some(Start::default()),
+            ..Self::plain()
+        })
+    }
+
+    /// An engine holding any image, each leading the first path of each of `led` to the second.
+    #[must_use]
+    pub fn leading(led: &[(&str, &str)]) -> Arc<Self> {
+        Arc::new(Self {
+            lying: Some(Lying {
+                volumes: Vec::new(),
+                led: led
+                    .iter()
+                    .map(|(path, to)| Led {
+                        path: (*path).to_owned(),
+                        to: (*to).to_owned(),
+                    })
+                    .collect(),
+            }),
+            ..Self::plain()
+        })
+    }
+
+    /// An engine holding any image, and saying of none where what is mounted in it lies.
+    #[must_use]
+    pub fn unlooked() -> Arc<Self> {
+        Arc::new(Self {
+            lying: None,
+            ..Self::plain()
         })
     }
 
@@ -90,11 +118,8 @@ impl Pulled {
     #[must_use]
     pub fn unreachable(reason: &str) -> Arc<Self> {
         Arc::new(Self {
-            held: Vec::new(),
             unreachable: Some(reason.to_owned()),
-            identified: Vec::new(),
-            root: None,
-            starts: Some(init()),
+            ..Self::plain()
         })
     }
 
@@ -126,6 +151,13 @@ impl Images for Pulled {
 
     async fn started(&self, _: &str, _: bool) -> Result<Option<Start>, Failure> {
         listed(self).map(|_| self.starts.clone())
+    }
+
+    async fn lying(&self, reference: &str, _: &[String]) -> Result<Lying, Failure> {
+        listed(self)?;
+        self.lying.clone().ok_or_else(|| Failure::Unreachable {
+            reason: format!("nothing is said of {reference}"),
+        })
     }
 
     async fn kept_at(&self) -> Result<Option<String>, Failure> {

@@ -24,6 +24,7 @@ pub(crate) struct Resolved {
     networks: BTreeMap<String, crate::fence::Answered>,
     nftables: bool,
     starts: BTreeMap<String, crate::ports::docker::Start>,
+    lying: BTreeMap<String, crate::fence::Looked>,
     program: crate::fence::Program,
     lifts: BTreeMap<String, crate::fence::lasting::Lifts>,
     coming: Option<crate::topology::Topology>,
@@ -63,6 +64,7 @@ impl Resolved {
             networks: crate::app::project::networks_answered(ctx),
             nftables: crate::app::project::nftables_held(ctx),
             starts: crate::app::project::starts_answered(ctx),
+            lying: crate::app::project::lying_answered(ctx),
             program: crate::app::project::program_shown(ctx),
             lifts: crate::app::project::lifts_answered(ctx),
             coming: manifest
@@ -211,6 +213,7 @@ impl Resolved {
             networks: &self.networks,
             nftables: self.nftables,
             starts: Some(&self.starts),
+            lying: &self.lying,
             program: self.program,
             lifts: &self.lifts,
             coming: self.coming.as_ref(),

@@ -14,12 +14,14 @@ use lemonfiber_manifest::container::Network;
 use crate::topology::Topology;
 
 pub(crate) mod asking;
+mod covering;
 pub mod lasting;
 mod waiting;
 
+pub use covering::{Covered, Looked};
 pub use waiting::{
-    volume, volumes, Program, LASTING, NOT_STARTED, PORTLESS, PROGRAM, PROGRAM_HELD, RESOLVER,
-    STARTS_HELD, UNLASTING, VOLUME, WAIT, WAITING, WAITING_IN,
+    volume, volumes, Program, LASTING, LYING_HELD, NOT_STARTED, PORTLESS, PROGRAM, PROGRAM_HELD,
+    RESOLVER, STARTS_HELD, UNLASTING, VOLUME, WAIT, WAITING, WAITING_IN,
 };
 
 /// Every refusal a start answers with for a fenced service: one it names that no fence can
@@ -394,7 +396,7 @@ impl Rules {
 }
 
 /// Why no fence can be written for a service that runs behind one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unfenced {
     /// Another service holds the id its fence would run under.
     Taken,
@@ -415,20 +417,28 @@ pub enum Unfenced {
     /// How its image starts could not be read from the engine, so nothing could be written
     /// ahead of it.
     Unstartable,
+    /// The engine did not say whether its image leads what is mounted in it over that program.
+    Unlooked,
+    /// Its image leads something mounted in it over that program.
+    Covered(Covered),
 }
 
 impl Unfenced {
     /// Whether it is for want of what the engine answers a run of the fence's image.
-    pub(crate) const fn unanswered(self) -> bool {
+    pub(crate) const fn unanswered(&self) -> bool {
         matches!(
             self,
-            Self::Unheld | Self::Unaddressed | Self::Unprogrammed | Self::Unstartable
+            Self::Unheld
+                | Self::Unaddressed
+                | Self::Unprogrammed
+                | Self::Unstartable
+                | Self::Unlooked
         )
     }
 
     /// Why `service` is not started, in words naming it.
     #[must_use]
-    pub fn why(self, service: &str) -> String {
+    pub fn why(&self, service: &str) -> String {
         match self {
             Self::Taken => format!(
                 "{service} is fenced, and another service is named {}, the id its fence runs \
@@ -460,6 +470,12 @@ impl Unfenced {
                 "{service} runs inside another service's network, and the engine did not say how \
                  its image starts, so nothing could hold it back until that network is closed"
             ),
+            Self::Unlooked => format!(
+                "{service} runs inside another service's network, and the engine did not say \
+                 whether its image leads what is mounted in it over the program that holds it \
+                 back until that network is closed"
+            ),
+            Self::Covered(covered) => covered.why(service),
             Self::Unread => format!(
                 "{service} is held inside the stack, and the subnet and gateway of a network it \
                  joins could not be read from the engine, so its fence could not pass only what \

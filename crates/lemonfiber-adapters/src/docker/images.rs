@@ -19,6 +19,8 @@
 //! The correlation is pure, so every case of it is driven without a daemon. What one image is
 //! and how a container of it starts is asked of the engine beside it.
 
+mod lying;
+
 use std::collections::HashMap;
 
 use bollard::models::{ContainerSummary, ImageSummary};
@@ -26,6 +28,7 @@ use bollard::models::{ContainerSummary, ImageSummary};
 use lemonfiber_ports::docker::{Failure, Image, Start};
 
 use super::PROJECT_LABEL;
+pub(super) use lying::lying;
 
 /// The Compose projects standing on each image, keyed by image id and by every name
 /// a container was started from.

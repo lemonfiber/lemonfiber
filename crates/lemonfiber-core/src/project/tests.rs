@@ -741,6 +741,7 @@ fn sequence(entry: &Yaml, key: &str) -> Vec<String> {
 mod awaiting;
 mod beside;
 mod confined;
+mod covered;
 mod egressed;
 mod exporting;
 mod fenced;

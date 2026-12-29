@@ -60,6 +60,12 @@
       ],
       "required": false
     },
+    "last_rules": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "mem_limit_mib": {
       "type": [
         "integer|null/uint32"

@@ -123,6 +123,17 @@ somewhere further in. The fake engine in the adapter's tests claims a version
 other than the one compiled in, and a test holds every request after the
 version call to the claimed one.
 
+### Asking where a mount comes to lie
+
+The engine follows an image's links as it mounts, so a folder mounted at one path can land
+at another. Before a service starts behind the program that holds it back until its network
+is closed, a container of its image is created and never started, on no network, and
+`HEAD /containers/{id}/archive` is asked about each step of each path something is mounted
+at, of each volume the image declares and of the folder that program is mounted in. The
+answer's `X-Docker-Container-Path-Stat` header names where a link ends. The container is
+removed with its volumes whatever the answers were. A service whose image leads one of them
+over that program is not started, and neither is one the engine did not answer for.
+
 ## Correlation, and what the summary does not carry
 
 Containers are matched back to services by Compose's own labels —

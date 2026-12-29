@@ -4,7 +4,7 @@
 use crate::error::codes::stack::SERVICE_UNFENCED;
 use crate::error::{Problem, Remedy};
 use crate::fence::asking::UNMAPPED;
-use crate::fence::Unfenced;
+use crate::fence::{Covered, Unfenced};
 use crate::project::Project;
 use crate::stack::compose::Action;
 
@@ -25,7 +25,7 @@ pub(crate) fn held_back(action: &Action, project: &Project) -> Result<Vec<String
         .iter()
         .find(|(service, _)| named.contains(service))
     {
-        return Err(refused(service, *why));
+        return Err(refused(service, why));
     }
     Ok(project
         .unfenced
@@ -36,7 +36,10 @@ pub(crate) fn held_back(action: &Action, project: &Project) -> Result<Vec<String
 
 /// The refusal of a start or a restart naming `service`, held back because no fence can be
 /// written for it.
-pub(super) fn refused(service: &str, why: Unfenced) -> Box<Problem> {
+pub(super) fn refused(service: &str, why: &Unfenced) -> Box<Problem> {
+    if let Unfenced::Covered(covered) = why {
+        return Box::new(covering(service, covered));
+    }
     let refused = Problem::new(
         SERVICE_UNFENCED,
         format!(
@@ -52,11 +55,27 @@ pub(super) fn refused(service: &str, why: Unfenced) -> Box<Problem> {
         ),
     )
     .with_detail(why.why(service));
-    Box::new(if why == Unfenced::Unaddressed {
+    Box::new(if *why == Unfenced::Unaddressed {
         refused.or_try(Remedy::new(UNMAPPED))
     } else {
         refused
     })
+}
+
+/// The refusal of a start or a restart naming `service`, whose image leads a mount over the
+/// program that holds it back, as `covered` says.
+fn covering(service: &str, covered: &Covered) -> Problem {
+    Problem::new(
+        SERVICE_UNFENCED,
+        covered.summary(service),
+        covered.meaning(service),
+        Remedy::new(covered.remedy()),
+    )
+    .with_detail(format!(
+        "{service}'s image leads {} to {}, over the program that holds it back until its network \
+         is closed",
+        covered.path, covered.to
+    ))
 }
 
 #[cfg(test)]

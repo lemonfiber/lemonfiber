@@ -733,7 +733,7 @@ that it is a fault of the stack.
 | `STACK-12` | `VOLUME_NOT_COPIED` | error | 1 | 500 | 0.18.0 | Raised when a service's state kept in a volume could not be copied into its mount tree before the service first starts from there. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-13` | `RESET_MOVED` | error | 1 | 400 | 0.18.0 | Raised where the offer a reset answers is not the one a reading of it makes now. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-14` | `CERTIFICATE_NOT_MADE` | error | 1 | 500 | 0.18.0 | Raised where the certificate a service declares could not be made or read before it starts. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `STACK-15` | `SERVICE_UNFENCED` | error | 1 | 409 | 0.18.0 | Raised where a start names a fenced service no fence can be written for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-15` | `SERVICE_UNFENCED` | error | 1 | 409 | 0.18.0 | Raised where a start names a service that runs only in a closed network and cannot be held to one. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-16` | `NETWORK_NOT_MADE` | error | 1 | 500 | 0.18.0 | Raised where a network of the project could not be listed, created or taken away before a start. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-17` | `CONTAINER_NOT_RENEWED` | error | 1 | 500 | 0.18.0 | Raised where a container a start creates again could not be taken away first, or an image the start needs could not be fetched before that. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-18` | `SERVICE_UNEGRESSED` | error | 1 | 409 | 0.19.2 | Raised where a start names a service declaring egress no egress can be written for. | A fault of the stack: not working right now, with whoever runs the house told. |
@@ -745,6 +745,9 @@ that it is a fault of the stack.
 | `STACK-24` | `OUTSIDE_FENCE` | error | 1 | 409 | 0.20.0 | Raised where a service the project places behind a fence runs outside it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-25` | `LEFT_OVER` | warning | 1 | 409 | 0.20.0 | Raised where the engine holds a container of the project of a service nothing declares. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-26` | `LEFT_BEHIND` | error | 1 | 409 | 0.20.0 | Raised where a service running in another's network was left in one that is gone. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-29` | `GUARD_UNCLOSED` | error | 1 | 502 | 0.20.0 | Raised where a VPN guard was started and its last rules were not shown to stand. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-30` | `GUARD_AWAITED` | error | 1 | 409 | 0.20.0 | Raised where services inside another's network are not started, or did not come back. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-31` | `GUARD_ALONE` | warning | 1 | 409 | 0.20.0 | Raised where a VPN guard's network is not closed from its first moment. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 

@@ -4,17 +4,27 @@
 //! The engine fills a volume of its own from the fence image, named after that image's digest,
 //! and the image itself then says whether the volume holds its very program. One that does not
 //! is taken away and filled again, so no service starts with half a program. How each such
-//! service's image starts is asked of the engine too, and kept by the image, whose digest
+//! service's image starts is asked of the engine too, and whether a link of the image leads
+//! what is mounted in the service over that program; both are kept by the image, whose digest
 //! answers the same for good.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use serde::de::DeserializeOwned;
+use serde::Serialize;
 
 use super::super::Ctx;
 use super::fencing::{engine, kept};
 use crate::fence::asking::{ran, unanswered, MEMORY};
-use crate::fence::{Program, PROGRAM, PROGRAM_HELD, STARTS_HELD, VOLUME, WAITING_IN};
+use crate::fence::{
+    Looked, Program, LYING_HELD, PROGRAM, PROGRAM_HELD, STARTS_HELD, VOLUME, WAITING_IN,
+};
 use crate::ports::docker::Start;
 use crate::ports::program::{Bound, Ended, Joined, Source};
+
+/// Each image a waiting service runs, with each path something is mounted at in it.
+type Mounting = BTreeMap<String, BTreeSet<String>>;
 
 /// What the engine is asked when it is asked for the waiting program.
 const ASKING: &str = "whether the program that waits for a closed network is in place";
@@ -22,10 +32,11 @@ const ASKING: &str = "whether the program that waits for a closed network is in 
 /// The exit the fence image answers a command it does not know with.
 const UNKNOWN: i64 = 2;
 
-/// Put the program of the fence `image` in place and have the engine say how each of `images`
-/// starts, keeping each answer where the project reads it; say why one is not, where it is
-/// not. A rehearsal asks and keeps nothing, and so does a project with no such service.
-pub(super) async fn readied(ctx: &Ctx, images: &[String], image: Option<&str>) -> Option<String> {
+/// Put the program of the fence `image` in place, and have the engine say how each of
+/// `images` starts and where what is mounted in it, at the paths beside it, comes to lie;
+/// keep each answer where the project reads it, and say why one is not, where it is not. A
+/// rehearsal asks and keeps nothing, and so does a project with no such service.
+pub(super) async fn readied(ctx: &Ctx, images: &Mounting, image: Option<&str>) -> Option<String> {
     if ctx.dry_run || images.is_empty() {
         return None;
     }
@@ -38,16 +49,27 @@ pub(super) async fn readied(ctx: &Ctx, images: &[String], image: Option<&str>) -
         Err(Unplaced::Unshown(_)) => Program::Unshown,
     };
     let unkept = kept(&directory.join(PROGRAM_HELD), &shown.kept(image)).err();
-    let (starts, unread) = asked(ctx, images).await;
-    let written = serde_json::to_string(&starts)
-        .map_err(|why| why.to_string())
-        .and_then(|text| kept(&directory.join(STARTS_HELD), &text));
+    let told = asked(ctx, images).await;
+    let unwritten = written(&directory, STARTS_HELD, &told.starts)
+        .and(written(&directory, LYING_HELD, &told.lying))
+        .err();
     stands
         .err()
         .map(Unplaced::why)
         .or(unkept)
-        .or(unread)
-        .or(written.err())
+        .or(told.unread)
+        .or(unwritten)
+}
+
+/// Keep `told` in the file `named` of `directory`.
+///
+/// # Errors
+///
+/// Why it could not be.
+fn written<Told: Serialize>(directory: &Path, named: &str, told: &Told) -> Result<(), String> {
+    serde_json::to_string(told)
+        .map_err(|why| why.to_string())
+        .and_then(|text| kept(&directory.join(named), &text))
 }
 
 /// Why the waiting program does not stand in its volume.
@@ -139,34 +161,97 @@ async fn holds(ctx: &Ctx, image: &str, name: &str) -> Result<(), Unplaced> {
     }
 }
 
-/// How each of `images` starts, as it was kept or as the engine answers now, and why one is
-/// not known, where one is not.
-async fn asked(ctx: &Ctx, images: &[String]) -> (BTreeMap<String, Start>, Option<String>) {
-    let mut held = starts(ctx);
-    held.retain(|image, _| images.contains(image));
-    let mut unread = None;
-    for image in images {
-        if held.contains_key(image) {
+/// What the engine said of the images waiting services run.
+struct Told {
+    /// How each starts.
+    starts: BTreeMap<String, Start>,
+    /// Where what is mounted in each comes to lie.
+    lying: BTreeMap<String, Looked>,
+    /// Why one is not known, where one is not.
+    unread: Option<String>,
+}
+
+/// How each of `images` starts and where what is mounted in it comes to lie, as it was kept
+/// or as the engine answers now.
+async fn asked(ctx: &Ctx, images: &Mounting) -> Told {
+    let mut told = Told {
+        starts: starts(ctx),
+        lying: lying(ctx),
+        unread: None,
+    };
+    told.starts.retain(|image, _| images.contains_key(image));
+    told.lying
+        .retain(|image, looked| images.get(image).is_some_and(|paths| looked.answers(paths)));
+    for (image, paths) in images {
+        if told.starts.contains_key(image) && told.lying.contains_key(image) {
             continue;
         }
-        let pull = ctx.fetching().is_some();
-        let why = match ctx.seams.images.started(image, pull).await {
-            Ok(Some(start)) if !start.is_empty() => {
-                held.insert(image.clone(), start);
-                continue;
+        let answered = match started(ctx, image).await {
+            Ok(start) => {
+                told.starts.insert(image.clone(), start);
+                looked(ctx, image, paths).await
             }
-            Ok(Some(_)) => "its image names nothing to run".to_owned(),
-            Ok(None) => "the engine holds no such image".to_owned(),
-            Err(why) => why.to_string(),
+            Err(why) => Err(why),
         };
-        unread.get_or_insert(format!("how {image} starts is not known: {why}"));
+        match answered {
+            Ok(looked) => {
+                told.lying.insert(image.clone(), looked);
+            }
+            Err(why) => {
+                told.unread.get_or_insert(why);
+            }
+        }
     }
-    (held, unread)
+    told
+}
+
+/// How `image` starts, fetched first where the engine holds none and it may be.
+///
+/// # Errors
+///
+/// Why it is not known.
+async fn started(ctx: &Ctx, image: &str) -> Result<Start, String> {
+    let pull = ctx.fetching().is_some();
+    let why = match ctx.seams.images.started(image, pull).await {
+        Ok(Some(start)) if !start.is_empty() => return Ok(start),
+        Ok(Some(_)) => "its image names nothing to run".to_owned(),
+        Ok(None) => "the engine holds no such image".to_owned(),
+        Err(why) => why.to_string(),
+    };
+    Err(format!("how {image} starts is not known: {why}"))
+}
+
+/// Where what is mounted at each of `paths` in `image` comes to lie, and the folder of the
+/// waiting program with them.
+///
+/// # Errors
+///
+/// Why it is not known.
+async fn looked(ctx: &Ctx, image: &str, paths: &BTreeSet<String>) -> Result<Looked, String> {
+    let asked: Vec<String> = std::iter::once(WAITING_IN.to_owned())
+        .chain(paths.iter().cloned())
+        .collect();
+    ctx.seams
+        .images
+        .lying(image, &asked)
+        .await
+        .map(|lying| Looked::at(paths.clone(), lying))
+        .map_err(|why| format!("where what is mounted in {image} comes to lie is not known: {why}"))
 }
 
 /// How each image a waiting service runs starts, as the engine last answered.
 pub(crate) fn starts(ctx: &Ctx) -> BTreeMap<String, Start> {
-    super::held_as(ctx, STARTS_HELD)
+    answered(ctx, STARTS_HELD)
+}
+
+/// Where what is mounted in each such image comes to lie, as the engine last answered.
+pub(crate) fn lying(ctx: &Ctx) -> BTreeMap<String, Looked> {
+    answered(ctx, LYING_HELD)
+}
+
+/// What the file `named` of the project keeps, by image.
+fn answered<Told: DeserializeOwned>(ctx: &Ctx, named: &str) -> BTreeMap<String, Told> {
+    super::held_as(ctx, named)
         .and_then(|held| serde_json::from_str(&held).ok())
         .unwrap_or_default()
 }

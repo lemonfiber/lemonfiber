@@ -8,8 +8,9 @@ use lemonfiber_manifest::Manifest;
 use super::super::{generated, guarded, Guard, Project, Reading};
 use super::{carried, entry, inside_the_guard, sequence};
 use crate::fence::lasting::Lifts;
+use crate::fence::Looked;
 use crate::plugin::{program::pinned, Installed};
-use crate::ports::docker::Start;
+use crate::ports::docker::{Lying, Start};
 use crate::test_support::fencing::IMAGE as FENCE;
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;
@@ -59,6 +60,17 @@ fn written(manifest: &Manifest, lifts: Lifts) -> Project {
             (pinned(placed), start)
         })
         .collect();
+    let lying: BTreeMap<String, Looked> = guarded(
+        manifest,
+        std::slice::from_ref(&client),
+        &Chosen::read(None),
+        false,
+        &|_| None,
+    )
+    .inside
+    .into_iter()
+    .map(|(image, paths)| (image, Looked::at(paths, Lying::default())))
+    .collect();
     let lifts = BTreeMap::from([(image(manifest), lifts)]);
     generated(
         manifest,
@@ -67,6 +79,7 @@ fn written(manifest: &Manifest, lifts: Lifts) -> Project {
         &Reading {
             fence: Some(FENCE),
             starts: Some(&starts),
+            lying: &lying,
             program: crate::fence::Program::Held,
             lifts: &lifts,
             ..Reading::bare()

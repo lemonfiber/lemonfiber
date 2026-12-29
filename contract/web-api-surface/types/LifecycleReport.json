@@ -48,6 +48,12 @@
       ],
       "required": false
     },
+    "guarded_alone": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "guards": {
       "type": [
         "array[ref:StackMoveTaken]"

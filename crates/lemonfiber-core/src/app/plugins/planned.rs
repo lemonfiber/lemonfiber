@@ -11,6 +11,7 @@ use super::super::project::Asked;
 use super::super::Ctx;
 use crate::error::{Problem, Remedy};
 use crate::fence::asking::{MAPPED, UNMAPPED};
+use crate::fence::Unfenced;
 use crate::listener::Drawing;
 use crate::plugin::{Installed, Register, Write};
 use crate::settings::Resolved;
@@ -113,11 +114,13 @@ pub(crate) fn fenced(ctx: &Ctx, installed: &Installed, asked: &Asked) -> Result<
         .iter()
         .map(|placed| placed.service.clone())
         .collect();
-    let unanswered = project
+    let held = project
         .unfenced
         .iter()
         .find(|(service, _)| services.contains(service))
-        .is_some_and(|(_, why)| why.unanswered());
+        .map(|(_, why)| why);
+    let unanswered = held.is_some_and(Unfenced::unanswered);
+    let covered = matches!(held, Some(Unfenced::Covered(_)));
     crate::app::engine::held_back(&Action::Start(services), &project)
         .map(|_| ())
         .map_err(|refused| {
@@ -130,6 +133,12 @@ pub(crate) fn fenced(ctx: &Ctx, installed: &Installed, asked: &Asked) -> Result<
             let mut refused = refused.with_detail(why);
             if mapped {
                 refused.remedies = vec![Remedy::new(UNMAPPED)];
+            }
+            if covered {
+                refused.remedies = vec![Remedy::new(format!(
+                    "Ask whoever made {} for an image without that link",
+                    installed.plugin
+                ))];
             }
             Box::new(if unanswered {
                 ctx.given_up.beneath(refused)

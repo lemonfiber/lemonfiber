@@ -546,6 +546,43 @@
       },
       {
         "category": "services",
+        "check": "services.awaiting-guard",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Services waiting for their guard",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "no service runs in the network of another"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.guard-closed",
+        "onset": 1893456000,
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "VPN guards closed from their first moment",
+        "verdict": {
+          "cause": null,
+          "code": "STACK-31",
+          "detail": null,
+          "meaning": "The network of this VPN guard is not closed from its first moment, but once the guard has closed it itself. Each service inside it is held back until then, so nothing goes past the tunnel. What is missing is the second lock, which holds even where the first would fail.",
+          "outcome": "warn",
+          "remedies": [
+            {
+              "action": "Nothing has to be done. An engine or a kernel that takes the second lock, or a guard whose plugin names where it reads its last rules, adds it at the next lemonfiber up.",
+              "detail": null
+            }
+          ],
+          "severity": "warning",
+          "state": "actionable",
+          "summary": "gluetun does not say where it reads its last rules, so its network is not closed before gluetun has closed it itself. Each service inside it waits until it is, and starts after: qbittorrent"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.left-over",
         "origin": {
           "origin": "bundled"

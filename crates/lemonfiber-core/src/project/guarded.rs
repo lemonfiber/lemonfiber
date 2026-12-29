@@ -2,10 +2,12 @@
 //! is written from, so what the engine is asked before a start and what the start writes
 //! are one answer.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_manifest::Manifest;
 
+use super::entry::mounted_at;
+use super::Reading;
 use crate::plugin::Installed;
 use crate::topology::Placed;
 use crate::wiring::Chosen;
@@ -16,8 +18,8 @@ pub struct Guarded {
     /// Each service written behind a fence, or held back for want of one.
     pub fenced: Vec<String>,
     /// The image of each service written inside another's network, whose program waits until
-    /// that network is closed.
-    pub inside: Vec<String>,
+    /// that network is closed, with each path something is mounted at in any of them.
+    pub inside: BTreeMap<String, BTreeSet<String>>,
     /// The image of each VPN guard that reads its last rules from a file.
     pub lasting: Vec<String>,
     /// Each service declaring egress.
@@ -37,30 +39,25 @@ pub fn guarded(
 ) -> Guarded {
     let inputs = super::inputs::read(manifest, installed, chosen, pass, setting);
     let topology = inputs.topology();
-    let stacked = super::written(manifest, installed).map(|service| {
-        let reads = service.last_rules.is_some();
-        (service.id.as_str(), service.reference(), reads)
-    });
-    let placed = installed
-        .iter()
-        .flat_map(|one| &one.services)
-        .map(|placed| {
-            let image = crate::plugin::program::pinned(placed);
-            let reads = placed.fields.last_rules.is_some();
-            (placed.service.as_str(), image, reads)
-        });
-    let mut inside = BTreeSet::new();
+    let reading = Reading {
+        setting,
+        ..Reading::bare()
+    };
+    let mut inside: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut lasting = BTreeSet::new();
-    for (id, image, reads) in stacked.chain(placed) {
-        if matches!(topology.placed.get(id), Some(Placed::Inside(_))) {
-            inside.insert(image.clone());
+    for unit in super::every_unit(manifest, installed, &inputs, &topology, &reading) {
+        if matches!(topology.placed.get(unit.id), Some(Placed::Inside(_))) {
+            inside
+                .entry(unit.image.clone())
+                .or_default()
+                .extend(mounted_at(&unit));
         }
-        if reads {
-            lasting.insert(image);
+        if unit.last_rules.is_some() {
+            lasting.insert(unit.image);
         }
     }
     Guarded {
-        inside: inside.into_iter().collect(),
+        inside,
         lasting: lasting.into_iter().collect(),
         fenced: inputs
             .fenced

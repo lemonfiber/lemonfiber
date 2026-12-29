@@ -116,7 +116,7 @@ pub(crate) fn kept_for(
 
 /// Keep in `directory` that the volume of the fence this build pins holds its waiting program,
 /// and how each image starts that a service of `manifest` or `installed` runs inside another's
-/// network.
+/// network, leading nothing mounted in it elsewhere.
 pub(crate) fn programmed(
     ctx: &crate::app::Ctx,
     directory: &std::path::Path,
@@ -127,12 +127,17 @@ pub(crate) fn programmed(
         entrypoint: vec!["/init".to_owned()],
         command: Vec::new(),
     };
-    let starts: BTreeMap<String, crate::ports::docker::Start> =
-        crate::app::project::guarded(ctx, manifest, installed)
-            .inside
-            .into_iter()
-            .map(|image| (image, start.clone()))
-            .collect();
+    let inside = crate::app::project::guarded(ctx, manifest, installed).inside;
+    let starts: BTreeMap<&String, &crate::ports::docker::Start> =
+        inside.keys().map(|image| (image, &start)).collect();
+    let lying: BTreeMap<&String, crate::fence::Looked> = inside
+        .iter()
+        .map(|(image, paths)| {
+            let looked =
+                crate::fence::Looked::at(paths.clone(), crate::ports::docker::Lying::default());
+            (image, looked)
+        })
+        .collect();
     let _ = std::fs::write(
         directory.join(crate::fence::PROGRAM_HELD),
         lemonfiber_bundled::FENCE.unwrap_or_default(),
@@ -140,5 +145,9 @@ pub(crate) fn programmed(
     let _ = std::fs::write(
         directory.join(crate::fence::STARTS_HELD),
         serde_json::to_string(&starts).unwrap_or_default(),
+    );
+    let _ = std::fs::write(
+        directory.join(crate::fence::LYING_HELD),
+        serde_json::to_string(&lying).unwrap_or_default(),
     );
 }

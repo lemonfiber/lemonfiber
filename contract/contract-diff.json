@@ -213,10 +213,12 @@
       "Schedule",
       "SeedReport",
       "SeedState",
+      "Service",
       "ServiceFields",
       "ServiceNetwork",
       "ServiceSecretOf",
       "ServiceSetting",
+      "ServiceState",
       "SettingChange",
       "SettingChoice",
       "SettingRead",
@@ -381,7 +383,8 @@
       "ASK-11",
       "PLUGIN-47",
       "PUSH-3",
-      "QUOTA-7"
+      "QUOTA-7",
+      "STACK-15"
     ]
   },
   "events": {

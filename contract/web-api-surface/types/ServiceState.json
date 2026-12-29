@@ -2,6 +2,7 @@
   "fields": {},
   "variants": [
     "\"absent\"",
+    "\"awaiting-guard\"",
     "\"crash-looping\"",
     "\"failed\"",
     "\"healthy\"",

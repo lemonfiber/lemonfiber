@@ -83,6 +83,7 @@ pub(super) fn held(
     (heard, outward): (&Heard, &str),
     tunnelled: Option<IpAddr>,
 ) {
+    super::lying::told();
     let overlay = lemonfiber_core::overlay::at(&core.paths().env_file());
     let slowed = slowing(guard).and_then(|text| {
         std::fs::write(&overlay, text).map_err(|why| format!("{}: {why}", overlay.display()))

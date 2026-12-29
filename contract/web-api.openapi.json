@@ -10240,6 +10240,13 @@
               "null"
             ]
           },
+          "guarded_alone": {
+            "description": "Each VPN guard whose network is closed only once it has closed it itself, so that the\nservices inside are held back until then by the program they wait behind alone, in\nwords naming it and why. Empty for every action but a start.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "guards": {
             "description": "Each of lemonfiber's own guards this act moved onto its plugin or brought to this\nrelease's copy of it, or on a rehearsal would, for good and with no yes of its own; one it could not move stays on\noffer and says why.",
             "items": {
@@ -21662,7 +21669,7 @@
             "description": "How much its absence costs, so a summary can weigh it."
           },
           "depends_on": {
-            "description": "The services it needs before it can work: the one whose network it runs inside.\nCarried so a failure can be attributed to the thing underneath it rather\nthan counted as one more independent thing wrong.",
+            "description": "The services it needs before it can work: the one whose network it runs inside, and\nwhile it waits for its guard that guard alone. Carried so a failure can be attributed\nto the thing underneath it rather than counted as one more thing wrong.",
             "items": {
               "type": "string"
             },
@@ -21953,6 +21960,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "last_rules": {
+            "description": "Where its image reads the firewall commands it runs after its own rules, where it is\nan egress guard that names it.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "mem_limit_mib": {
             "description": "Its memory ceiling.",
@@ -22387,6 +22401,11 @@
           {
             "const": "crash-looping",
             "description": "Exiting and restarting repeatedly.",
+            "type": "string"
+          },
+          {
+            "const": "awaiting-guard",
+            "description": "Not started yet: it runs in the network of another, and waits until that one has\nclosed it to all but what it lets out.",
             "type": "string"
           },
           {

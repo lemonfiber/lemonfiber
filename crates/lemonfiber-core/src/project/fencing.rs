@@ -5,10 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_manifest::container::{Constant, Posture, UserMode, Value};
 
-use super::entry::{literal, Awaits, Unit};
+use super::entry::{literal, mounted_at, Awaits, Unit};
 use super::inputs::Inputs;
 use super::{Project, Reading, REPLACED, UNFENCED};
-use crate::fence::{Program, Rules, Unfenced};
+use crate::fence::{Covered, Program, Rules, Unfenced};
+use crate::plugin::Installed;
 use crate::topology::{Placed, Topology};
 
 /// What the project writes for its fenced services.
@@ -34,6 +35,42 @@ struct Fence {
     handed: BTreeMap<String, Value>,
 }
 
+/// What one service runs, and where something is mounted in it.
+pub(super) struct Run<'u> {
+    /// Its image, pinned.
+    image: &'u str,
+    /// The plugin it is of, where it is not the stack's own.
+    plugin: Option<&'u str>,
+    /// Each path something is mounted at in it.
+    mounted: BTreeSet<String>,
+}
+
+/// What each of `units` runs, by its id, those of `installed` with the plugin they are of.
+pub(super) fn runs<'u>(
+    units: &'u [Unit<'_>],
+    installed: &'u [Installed],
+) -> BTreeMap<&'u str, Run<'u>> {
+    let plugins: BTreeMap<&str, &str> = installed
+        .iter()
+        .flat_map(|one| {
+            one.services
+                .iter()
+                .map(|placed| (placed.service.as_str(), one.plugin.as_str()))
+        })
+        .collect();
+    units
+        .iter()
+        .map(|unit| {
+            let run = Run {
+                image: &unit.image,
+                plugin: plugins.get(unit.id).copied(),
+                mounted: mounted_at(unit),
+            };
+            (unit.id, run)
+        })
+        .collect()
+}
+
 impl Project {
     /// The id of the fence written beside each of `services` running behind one.
     #[must_use]
@@ -47,13 +84,13 @@ impl Project {
 
 impl<'a> Fencing<'a> {
     /// What `inputs`' fenced services, and every other that runs inside another's network, come
-    /// to, placed as `topology` places them and running `images`, as `reading` answers what a
+    /// to, placed as `topology` places them and running as `runs` says, as `reading` answers what a
     /// fence and the program each waits behind need.
     pub(super) fn of(
         inputs: &Inputs,
         topology: &Topology,
         reading: &Reading<'a>,
-        images: &BTreeMap<&str, &str>,
+        runs: &BTreeMap<&str, Run<'_>>,
     ) -> Self {
         let ends: Vec<&Topology> = std::iter::once(topology).chain(reading.coming).collect();
         let mut unfenced = BTreeMap::new();
@@ -74,7 +111,7 @@ impl<'a> Fencing<'a> {
             } else if fenced.rules == Rules::Inward && networks.is_none() {
                 Some(Unfenced::Unread)
             } else {
-                unawaited(&fenced.service, reading, images)
+                unawaited(&fenced.service, reading, runs)
             };
             if let (None, Some(id)) = (&why, &fenced.fence) {
                 fences.push(Fence {
@@ -100,7 +137,7 @@ impl<'a> Fencing<'a> {
                     .iter()
                     .any(|fenced| fenced.service == *service)
             {
-                if let Some(why) = unawaited(service, reading, images) {
+                if let Some(why) = unawaited(service, reading, runs) {
                     unfenced.insert(service.clone(), why);
                 }
             }
@@ -180,7 +217,7 @@ impl<'a> Fencing<'a> {
         self.unfenced
             .iter()
             .filter(|(service, _)| !replaced.contains(service))
-            .map(|(service, why)| (service.clone(), *why))
+            .map(|(service, why)| (service.clone(), why.clone()))
             .collect()
     }
 }
@@ -234,11 +271,11 @@ impl Fence {
 }
 
 /// Why nothing could hold `service` back until its network is closed, where nothing could, as
-/// `reading` answers and `images` has it run; nothing where no engine is asked.
+/// `reading` answers and `runs` has it run; nothing where no engine is asked.
 fn unawaited(
     service: &str,
     reading: &Reading<'_>,
-    images: &BTreeMap<&str, &str>,
+    runs: &BTreeMap<&str, Run<'_>>,
 ) -> Option<Unfenced> {
     let starts = reading.starts?;
     if reading.fence.is_none() {
@@ -249,11 +286,26 @@ fn unawaited(
         Program::Unshown => return Some(Unfenced::Unprogrammed),
         Program::Outdated => return Some(Unfenced::Outdated),
     }
-    let known = images
+    let Some(run) = runs
         .get(service)
-        .and_then(|image| starts.get(*image))
-        .is_some_and(|start| !start.is_empty());
-    (!known).then_some(Unfenced::Unstartable)
+        .filter(|run| starts.get(run.image).is_some_and(|start| !start.is_empty()))
+    else {
+        return Some(Unfenced::Unstartable);
+    };
+    let Some(looked) = reading
+        .lying
+        .get(run.image)
+        .filter(|looked| looked.answers(&run.mounted))
+    else {
+        return Some(Unfenced::Unlooked);
+    };
+    looked.covering(&run.mounted).map(|led| {
+        Unfenced::Covered(Covered {
+            plugin: run.plugin.map(str::to_owned),
+            path: led.path.clone(),
+            to: led.to.clone(),
+        })
+    })
 }
 
 /// Each network the fence `fence` joins as `topology` places it, as `reading` answers it,

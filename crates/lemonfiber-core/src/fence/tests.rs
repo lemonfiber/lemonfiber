@@ -28,6 +28,10 @@ fn each_reason_a_service_is_left_unfenced_names_it() {
         (Unfenced::Unprogrammed, "could not be put in place"),
         (Unfenced::Outdated, "is too old to hold it back"),
         (Unfenced::Unstartable, "did not say how its image starts"),
+        (
+            Unfenced::Unlooked,
+            "whether its image leads what is mounted",
+        ),
         (Unfenced::Unread, "could not be read from the engine"),
     ] {
         let why = unfenced.why("flaresolverr");

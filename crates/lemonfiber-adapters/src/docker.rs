@@ -32,7 +32,7 @@ use tokio_stream::StreamExt as _;
 
 use lemonfiber_ports::docker::{
     Container, Destination, Engine, ExecOutput, Failure, Image, Images, Lifecycle, Locations,
-    LogLine, LogQuery, Mount, Presence, Reach, Start, Stats, Stream, Target,
+    LogLine, LogQuery, Lying, Mount, Presence, Reach, Start, Stats, Stream, Target,
 };
 use lemonfiber_ports::program::Unran;
 use lemonfiber_ports::serving::{Answering, Network, Serve, Served, Serving, StandIn, Standing};
@@ -274,6 +274,10 @@ impl Images for Daemon {
 
     async fn started(&self, reference: &str, pull: bool) -> Result<Option<Start>, Failure> {
         images::started(self, reference, pull).await
+    }
+
+    async fn lying(&self, reference: &str, paths: &[String]) -> Result<Lying, Failure> {
+        images::lying(self, reference, paths).await
     }
 
     async fn kept_at(&self) -> Result<Option<String>, Failure> {

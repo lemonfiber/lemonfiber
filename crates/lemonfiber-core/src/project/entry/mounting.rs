@@ -3,6 +3,8 @@
 //! path from its own mount tree and the pictures its page shows, each only where the model
 //! allows it; and the program it waits behind, where it runs inside another's network.
 
+use std::collections::BTreeSet;
+
 use lemonfiber_manifest::container::{
     is_source, is_target, lies_inside, shares_a_source, Mount, CONFIGURATION, PICTURES,
 };
@@ -42,64 +44,100 @@ impl Library {
     }
 }
 
-/// The library where it asked for it, its own configuration directory, each path mounted
-/// from its own mount tree, and the pictures its page shows.
-pub(super) fn volumes(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
+/// What a mount is of.
+enum Of {
+    /// The library.
+    Library,
+    /// A directory beneath the project directory, or a volume the project declares.
+    Named(String),
+}
+
+/// One mount of a service.
+struct Taken<'u> {
+    /// What it is of.
+    of: Of,
+    /// Where it lands.
+    to: &'u str,
+    /// Whether it is read-only.
+    ro: bool,
+}
+
+/// What `unit` has mounted: the library where it asked for it, its own configuration
+/// directory, each path mounted from its own mount tree, and the pictures its page shows.
+fn taken<'u>(unit: &Unit<'u>) -> Vec<Taken<'u>> {
     let service = literal(unit.id);
-    let mut volumes = Vec::new();
     let takes_data = unit.library.mounted();
+    let configured = |of: &str| Of::Named(format!("./{CONFIGURATION_TREE}/{}", literal(of)));
+    let mut taken = Vec::new();
     if takes_data {
-        let from = match values.nfs {
-            Some(_) => LIBRARY_VOLUME.to_owned(),
-            None => operated(values, DATA_ROOT_KEY, LIBRARY),
-        };
-        volumes.push(mounted(
-            &from,
-            LIBRARY_TARGET,
-            unit.library == Library::Read,
-        ));
+        taken.push(Taken {
+            of: Of::Library,
+            to: LIBRARY_TARGET,
+            ro: unit.library == Library::Read,
+        });
     }
-    volumes.extend(unit.config_path.map(|path| {
-        mounted(
-            &format!("./{CONFIGURATION_TREE}/{service}"),
-            configuration(path),
-            unit.config_ro,
-        )
+    taken.extend(unit.config_path.map(|path| Taken {
+        of: configured(unit.id),
+        to: configuration(path),
+        ro: unit.config_ro,
     }));
     if let Some((fronted, to)) = unit.shares.filter(|(_, to)| is_target(to, takes_data)) {
-        volumes.push(mounted(
-            &format!("./{CONFIGURATION_TREE}/{}", literal(fronted)),
-            to,
-            false,
-        ));
-        if let Some((sibling, at)) = unit.rehearses.filter(|(_, at)| is_target(at, takes_data)) {
-            volumes.push(mounted(
-                &format!("./{CONFIGURATION_TREE}/{}", literal(sibling)),
-                at,
-                false,
-            ));
-        }
+        let rehearsed = unit.rehearses.filter(|(_, at)| is_target(at, takes_data));
+        taken.extend(
+            std::iter::once((fronted, to))
+                .chain(rehearsed)
+                .map(|(of, to)| Taken {
+                    of: configured(of),
+                    to,
+                    ro: false,
+                }),
+        );
     }
-    volumes.extend(
-        mounts(unit.mounts, takes_data).map(|Mount { from, to, ro }| {
-            mounted(
-                &format!("./{MOUNT_TREE}/{service}/{}", literal(from)),
-                to,
-                *ro,
-            )
+    taken.extend(
+        mounts(unit.mounts, takes_data).map(|Mount { from, to, ro }| Taken {
+            of: Of::Named(format!("./{MOUNT_TREE}/{service}/{}", literal(from))),
+            to,
+            ro: *ro,
         }),
     );
-    volumes.extend(
+    taken.extend(
         unit.pictures
             .filter(|to| is_target(to, takes_data))
-            .map(|to| mounted(&format!("./{MOUNT_TREE}/{service}/{PICTURES}"), to, true)),
+            .map(|to| Taken {
+                of: Of::Named(format!("./{MOUNT_TREE}/{service}/{PICTURES}")),
+                to,
+                ro: true,
+            }),
     );
-    volumes.extend(
-        unit.awaits
-            .as_ref()
-            .map(|_| mounted(crate::fence::VOLUME, crate::fence::WAITING_IN, true)),
-    );
-    volumes
+    taken
+}
+
+/// Each mount `unit`'s entry is written with, and the program it waits behind, where it
+/// waits behind one.
+pub(super) fn volumes(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
+    taken(unit)
+        .into_iter()
+        .chain(unit.awaits.as_ref().map(|_| Taken {
+            of: Of::Named(crate::fence::VOLUME.to_owned()),
+            to: crate::fence::WAITING_IN,
+            ro: true,
+        }))
+        .map(|Taken { of, to, ro }| match of {
+            Of::Named(source) => mounted(&source, to, ro),
+            Of::Library if values.nfs.is_some() => mounted(LIBRARY_VOLUME, to, ro),
+            Of::Library => mounted(&operated(values, DATA_ROOT_KEY, LIBRARY), to, ro),
+        })
+        .collect()
+}
+
+/// Each path something of `unit`'s own is mounted at in it, its scratch in memory included.
+pub(in crate::project) fn mounted_at(unit: &Unit<'_>) -> BTreeSet<String> {
+    taken(unit)
+        .into_iter()
+        .map(|one| one.to)
+        .chain(tmpfs(unit.tmpfs, unit.library.mounted()).map(String::as_str))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Where a configuration directory lands: where it is declared, where that is a target

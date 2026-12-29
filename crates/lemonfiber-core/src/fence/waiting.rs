@@ -44,6 +44,10 @@ pub const PROGRAM_HELD: &str = "fence.program";
 /// starts, by the image's digest, as the engine last answered.
 pub const STARTS_HELD: &str = "fence.starts";
 
+/// The file beneath the project directory holding where what is mounted in the containers of
+/// each such image comes to lie, by the image's digest, as the engine last answered.
+pub const LYING_HELD: &str = "fence.lying";
+
 /// What [`PROGRAM_HELD`] holds ahead of the fence image that has no such program.
 const OUTDATED: &str = "outdated ";
 

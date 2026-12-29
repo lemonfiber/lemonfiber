@@ -12,6 +12,7 @@
 
 use std::path::PathBuf;
 
+use base64::Engine as _;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
@@ -23,6 +24,8 @@ use tokio::task::JoinHandle;
 pub enum Reply {
     /// A complete body, under a status code.
     Body(u16, String),
+    /// What a path in a container is, which the engine answers in a header alone.
+    Stated(String),
     /// Docker's multiplexed stream framing, as logs arrive in.
     Multiplexed(Vec<(u8, String)>),
     /// The same framing, behind the protocol upgrade `exec` performs.
@@ -86,6 +89,12 @@ fn rendered(reply: &Reply) -> Vec<u8> {
             out.extend_from_slice(body.as_bytes());
             out
         }
+        Reply::Stated(stat) => format!(
+            "HTTP/1.1 200 OK\r\nX-Docker-Container-Path-Stat: {}\r\n\
+             Content-Length: 0\r\nConnection: close\r\n\r\n",
+            base64::engine::general_purpose::STANDARD.encode(stat)
+        )
+        .into_bytes(),
         Reply::Multiplexed(frames) => {
             let body: Vec<u8> = frames
                 .iter()

@@ -13,6 +13,11 @@
       "const": "crash-looping"
     },
     {
+      "description": "Not started yet: it runs in the network of another, and waits until that one has\nclosed it to all but what it lets out.",
+      "type": "string",
+      "const": "awaiting-guard"
+    },
+    {
       "description": "Running, and its own probe says it is not working.",
       "type": "string",
       "const": "unhealthy"

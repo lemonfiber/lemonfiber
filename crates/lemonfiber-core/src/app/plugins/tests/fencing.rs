@@ -118,6 +118,31 @@ async fn an_install_whose_fenced_service_cannot_be_fenced_is_refused_before_it_s
 }
 
 #[tokio::test]
+async fn an_install_whose_image_covers_the_waiting_program_is_refused_and_records_nothing() {
+    let name = "fenced-covered";
+    let program = crate::test_support::fencing::alone();
+    let images = lemonfiber_fixtures::pulled::Pulled::leading(&[("/app/data", "/lemonfiber")]);
+    let ctx = machine(name, &program).with_images(images);
+
+    let refused = installing(&ctx, &source(name, &fenced())).await.err();
+
+    let refused = refused.as_ref();
+    assert_eq!(
+        refused.map(|problem| problem.code),
+        Some(crate::error::codes::stack::SERVICE_UNFENCED)
+    );
+    assert!(
+        refused.is_some_and(|problem| problem.summary.contains("leads /app/data")
+            && problem
+                .remedies
+                .iter()
+                .all(|remedy| remedy.action.contains("an image without that link"))),
+        "{refused:?}"
+    );
+    assert_eq!(counted(reading(&ctx).await), Some(0));
+}
+
+#[tokio::test]
 async fn an_install_on_an_engine_mapping_its_containers_users_is_refused_naming_that_and_the_cure()
 {
     let name = "fenced-mapped";

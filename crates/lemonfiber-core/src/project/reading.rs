@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use crate::config::storage::Export;
 use crate::fence::lasting::Lifts;
-use crate::fence::Program;
+use crate::fence::{Looked, Program};
 use crate::model::MovedReport;
 use crate::platform::Environment;
 use crate::ports::docker::Start;
@@ -48,6 +48,9 @@ pub struct Reading<'a> {
     /// engine last answered; none where no engine is asked, and each such service is then
     /// written with its image's own start and nothing ahead of it.
     pub starts: Option<&'a BTreeMap<String, Start>>,
+    /// Where what is mounted in the containers of each of those images comes to lie, by the
+    /// image, as the engine last answered.
+    pub lying: &'a BTreeMap<String, Looked>,
     /// What the engine last showed of the program that waits ahead of such a service.
     pub program: Program,
     /// What the engine was last shown to take of a network closed from its first moment, for
@@ -67,6 +70,9 @@ pub struct Reading<'a> {
 
 /// No network answered by the engine.
 static NO_NETWORKS: BTreeMap<String, crate::fence::Answered> = BTreeMap::new();
+
+/// Nothing answered of where any image's mounts lie.
+static NO_LYING: BTreeMap<String, Looked> = BTreeMap::new();
 
 /// Nothing shown of any guard's image.
 static NO_LIFTS: BTreeMap<String, Lifts> = BTreeMap::new();
@@ -92,6 +98,7 @@ impl Reading<'_> {
             networks: &NO_NETWORKS,
             nftables: false,
             starts: None,
+            lying: &NO_LYING,
             program: Program::Unshown,
             lifts: &NO_LIFTS,
             coming: None,

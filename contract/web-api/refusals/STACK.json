@@ -22,7 +22,7 @@
   "STACK-15": {
     "name": "SERVICE_UNFENCED",
     "status": 409,
-    "description": "Raised where a start names a fenced service no fence can be written for."
+    "description": "Raised where a start names a service that runs only in a closed network and cannot be held to one."
   },
   "STACK-18": {
     "name": "SERVICE_UNEGRESSED",

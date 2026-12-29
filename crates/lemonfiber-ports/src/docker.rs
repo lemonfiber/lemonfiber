@@ -26,8 +26,8 @@ mod target;
 
 pub use destination::Destination;
 pub use held::{
-    Endpoint, EngineVolumes, Image, Images, Joining, Network, Networks, Shape, Start, Uncopied,
-    VolumeCopy, Wanted,
+    Endpoint, EngineVolumes, Image, Images, Joining, Led, Lying, Network, Networks, Shape, Start,
+    Uncopied, VolumeCopy, Wanted,
 };
 pub use locations::{Locations, Mount, Presence};
 pub use target::{chosen, Choice, Origin, Reach, Target, DEFAULT_CONTEXT};
