@@ -324,8 +324,12 @@ impl AtHand for Fading {
             .then(|| Arc::clone(&self.household) as Arc<dyn Household>)
     }
 
-    fn vouches_for(&self, _: &Ctx, _: &str) -> bool {
-        self.vouching.load(Ordering::SeqCst)
+    async fn stands(&self, _: &Ctx, _: &str) -> Stands {
+        if self.vouching.load(Ordering::SeqCst) {
+            Stands::In
+        } else {
+            Stands::RanOut
+        }
     }
 }
 

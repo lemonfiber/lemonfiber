@@ -11,6 +11,7 @@
 //! and neither alone says where a member stands. Folding them into one word is all that
 //! happens here; nothing reaches a service.
 
+pub(crate) mod locked;
 pub(crate) mod run;
 mod spoken;
 pub use spoken::Told;

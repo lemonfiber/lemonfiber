@@ -1,8 +1,9 @@
 //! The join link an invitation carries, and the claim token it holds.
 //!
 //! The link is what the companion opens: the address, certificate and identifier pairing
-//! material names, the name to sign in as, when it lapses, and a claim token. The token
-//! goes out once, in the link, and this program keeps only its hash on the offer.
+//! material names, the name to sign in as, when it lapses, and the invitation's secret, which
+//! is the one its personal link carries too. The secret goes out once, in the links, and this
+//! program keeps only its hash on the offer.
 
 use lemonfiber_sidecar::TokenHash;
 
@@ -26,42 +27,53 @@ pub(super) struct Joining {
     pub(super) unjoinable: Option<String>,
 }
 
+/// The secret of one invitation, and until when it opens anything.
+pub(super) struct Secret {
+    /// The secret itself, to go out in the invitation's links and nowhere else.
+    pub(super) value: String,
+    /// When the offer it is for lapses.
+    pub(super) until: Instant,
+}
+
 /// The join link for `member`, offered with `standing`, or why there is none.
 ///
-/// A claim token is minted and its hash recorded on the offer for every standing but
-/// `joined`, which has nothing to claim and is handed a link that only adds the house.
-pub(super) async fn joining(ctx: &Ctx, member: &Member, standing: InvitationStanding) -> Joining {
-    let material = match crate::companion::paired(ctx).await {
-        Ok(pairing) => pairing.material,
-        Err(problem) => return unjoinable(&problem),
+/// It carries `secret` for every standing but `joined`, which has nothing to claim and is
+/// handed a link that only adds the house.
+pub(super) async fn joining(
+    ctx: &Ctx,
+    member: &Member,
+    standing: InvitationStanding,
+    secret: Option<&Secret>,
+) -> Joining {
+    let (expires, claim) = match (standing, secret) {
+        (InvitationStanding::Joined, _) => (ctx.hours_ago(-HOURS_TO_CLAIM), None),
+        (_, Some(secret)) => (secret.until, Some(secret.value.as_str())),
+        (_, None) => {
+            return Joining {
+                join: None,
+                unjoinable: Some(UNREADIED.to_owned()),
+            }
+        }
     };
-    let ready = if standing == InvitationStanding::Joined {
-        Some((ctx.hours_ago(-HOURS_TO_CLAIM), None))
-    } else {
-        claimed(ctx, &member.id)
-    };
-    let Some((expires, claim)) = ready else {
-        return Joining {
-            join: None,
-            unjoinable: Some(UNREADIED.to_owned()),
-        };
-    };
-    Joining {
-        join: Some(written(&material, expires, &member.name, claim.as_deref())),
-        unjoinable: None,
+    match crate::companion::paired(ctx).await {
+        Ok(pairing) => Joining {
+            join: Some(written(&pairing.material, expires, &member.name, claim)),
+            unjoinable: None,
+        },
+        Err(problem) => unjoinable(&problem),
     }
 }
 
-/// Mint a claim token for the offer recorded on `member`, record its hash, and say when
-/// the offer lapses; nothing where any step could not be taken.
-fn claimed(ctx: &Ctx, member: &str) -> Option<(Instant, Option<String>)> {
-    let token = super::declining::minted(ctx)?;
-    let mut lapses = None;
+/// Mint the secret of the offer recorded on `member` and record its hash there; nothing where
+/// any step could not be taken.
+pub(super) fn minted(ctx: &Ctx, member: &str) -> Option<Secret> {
+    let value = super::declining::minted(ctx)?;
+    let mut until = None;
     crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
-        lapses = with_claim(offers, member, &token);
+        until = with_claim(offers, member, &value);
     })
     .ok()?;
-    lapses.map(|lapses| (lapses, Some(token)))
+    until.map(|until| Secret { value, until })
 }
 
 /// Put `token`'s hash on `member`'s offer, which must already be recorded, and say when that
@@ -98,9 +110,9 @@ fn unjoinable(problem: &Problem) -> Joining {
     }
 }
 
-/// Said where the claim token could not be minted or recorded.
-const UNREADIED: &str = "The app cannot be handed this invitation, because its claim could \
-                         not be written down. It can still be claimed at the sign-in address.";
+/// Said where the invitation's secret could not be minted or recorded.
+const UNREADIED: &str = "The app cannot be handed this invitation, because its secret could \
+                         not be written down. Invite them again.";
 
 #[cfg(test)]
 mod tests;

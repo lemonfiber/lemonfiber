@@ -158,7 +158,11 @@ pub(crate) async fn offer(
         declining::issued(ctx, &manifest, server, &member).await
     };
 
-    let joining = joining::joining(ctx, &member, standing).await;
+    let secret = match standing {
+        InvitationStanding::Joined => None,
+        _ => joining::minted(ctx, &member.id),
+    };
+    let joining = joining::joining(ctx, &member, standing, secret.as_ref()).await;
 
     let narrowed = allowed.as_ref().map(|_| member.id.as_str());
     let Told { linked, requesting } =

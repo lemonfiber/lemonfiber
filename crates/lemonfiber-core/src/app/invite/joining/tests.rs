@@ -6,7 +6,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::FixedRandom;
 use lemonfiber_sidecar::TokenHash;
 
-use super::{joining, with_claim, written, Joining, UNREADIED};
+use super::{joining, minted, with_claim, written, Joining, Secret, UNREADIED};
 use crate::app::Ctx;
 use crate::companion::{served, Material};
 use crate::config::Settings;
@@ -142,7 +142,8 @@ async fn an_offer_on_a_machine_served_encrypted_is_handed_a_link_that_claims_it(
     let (ctx, kept) = served_machine("joining-made", Some((0..16).collect()));
     offered(&ctx);
 
-    let said = joining(&ctx, &ana(), InvitationStanding::Made).await;
+    let secret = minted(&ctx, "9");
+    let said = joining(&ctx, &ana(), InvitationStanding::Made, secret.as_ref()).await;
 
     let fingerprint = ctx
         .settings
@@ -177,7 +178,7 @@ async fn an_offer_on_a_machine_served_encrypted_is_handed_a_link_that_claims_it(
 async fn somebody_already_in_the_house_is_handed_a_link_with_nothing_to_claim() {
     let (ctx, kept) = served_machine("joining-joined", Some((0..16).collect()));
 
-    let said = joining(&ctx, &ana(), InvitationStanding::Joined).await;
+    let said = joining(&ctx, &ana(), InvitationStanding::Joined, None).await;
 
     let link = said.join.unwrap_or_default();
     assert!(
@@ -192,7 +193,8 @@ async fn somebody_already_in_the_house_is_handed_a_link_with_nothing_to_claim() 
 async fn an_offer_with_no_record_to_carry_its_claim_says_why_it_has_no_link() {
     let (ctx, kept) = served_machine("joining-unrecorded", Some((0..16).collect()));
 
-    let said = joining(&ctx, &ana(), InvitationStanding::Waiting).await;
+    let secret = minted(&ctx, "9");
+    let said = joining(&ctx, &ana(), InvitationStanding::Waiting, secret.as_ref()).await;
 
     assert_eq!(
         said,
@@ -211,7 +213,8 @@ async fn a_machine_that_will_not_mint_a_claim_says_why_it_has_no_link() {
     let ctx = ctx.with_random(Arc::new(FixedRandom(None)));
     offered(&ctx);
 
-    let said = joining(&ctx, &ana(), InvitationStanding::Reset).await;
+    let secret = minted(&ctx, "9");
+    let said = joining(&ctx, &ana(), InvitationStanding::Reset, secret.as_ref()).await;
 
     assert_eq!(said.unjoinable.as_deref(), Some(UNREADIED));
     assert!(on_record(&ctx)
@@ -234,7 +237,12 @@ async fn a_machine_never_served_encrypted_says_why_it_has_no_link() {
         .holding(companion)
         .build();
 
-    let said = joining(&ctx, &ana(), InvitationStanding::Made).await;
+    let secret = Secret {
+        value: "a-secret".to_owned(),
+        until: IN_TWO_DAYS,
+    };
+
+    let said = joining(&ctx, &ana(), InvitationStanding::Made, Some(&secret)).await;
 
     let reason = said.unjoinable.unwrap_or_default();
     assert!(said.join.is_none());

@@ -5,10 +5,12 @@ use std::net::IpAddr;
 use std::time::{Duration, SystemTime};
 
 use super::attempts::{Door, Ticket};
-use super::household::{claimable, named, opened, vouched};
-use super::refused::{no_session, not_open, not_the_password, short_choice};
+use super::claiming::claimed;
+use super::household::{named, opened, standing};
+use super::refused::{choose_first, no_session, not_the_password, short_choice};
 use super::sessions::{Admitted, Opened};
 use super::Caller;
+use crate::app::members::Stands;
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::ports::random::Random;
@@ -56,20 +58,26 @@ pub(super) async fn signed_in(ctx: &Ctx, offered: &Offered) -> Result<Admitted, 
         .await
         .map_err(Caller::held)?;
     let random = ctx.seams.random.as_ref();
-    let (who, door) = match offered.claim.as_deref() {
-        Some(token) => claimed(ctx, offered, &password, token, &ticket, random).await?,
-        None => whoever(ctx, offered.name.as_deref(), &password, &ticket, random)
-            .await
-            .ok_or_else(not_the_password)?,
-    };
-    admitting.attempts.right(&ticket, door, now).await;
-    let name = match &who {
-        Opened::Member(signed) => Some(
-            named(ctx, &signed.id)
-                .await
-                .ok_or_else(Caller::unconfirmed)?,
-        ),
-        Opened::Operator(_) => None,
+    let (who, name) = if let Some(secret) = offered.claim.as_deref() {
+        let name = offered.name.as_deref().unwrap_or_default();
+        let (signed, name) = claimed(ctx, name, secret, &password).await?;
+        let door = Door::Member(name.to_lowercase());
+        admitting.attempts.right(&ticket, door, now).await;
+        (Opened::Member(signed), Some(name))
+    } else {
+        let (who, door) = whoever(ctx, offered.name.as_deref(), &password, &ticket, random)
+            .await?
+            .ok_or_else(not_the_password)?;
+        admitting.attempts.right(&ticket, door, now).await;
+        let name = match &who {
+            Opened::Member(signed) => Some(
+                named(ctx, &signed.id)
+                    .await
+                    .ok_or_else(Caller::unconfirmed)?,
+            ),
+            Opened::Operator(_) => None,
+        };
+        (who, name)
     };
     admitting
         .sessions
@@ -81,13 +89,17 @@ pub(super) async fn signed_in(ctx: &Ctx, offered: &Offered) -> Result<Admitted, 
 
 /// Who a name and a password prove somebody to be: the machine's own password first, then
 /// the household, each only where the ticket leaves its door open.
+///
+/// # Errors
+///
+/// Where they proved an account's password and are not let in with it all the same.
 async fn whoever(
     ctx: &Ctx,
     name: Option<&str>,
     password: &str,
     ticket: &Ticket,
     random: &dyn Random,
-) -> Option<(Opened, Door)> {
+) -> Result<Option<(Opened, Door)>, Box<Problem>> {
     if ticket.operator {
         if let Some(held) = super::credential_now(ctx).await {
             let typed = password.to_owned();
@@ -96,57 +108,21 @@ async fn whoever(
                 .ok()
                 .flatten();
             if let Some(held) = proved {
-                return Some((Opened::Operator(held), Door::Operator));
+                return Ok(Some((Opened::Operator(held), Door::Operator)));
             }
         }
     }
-    let door = ticket.member.clone()?;
-    let name = name?;
+    let Some((door, name)) = ticket.member.clone().zip(name) else {
+        return Ok(None);
+    };
     if password.is_empty() {
-        return None;
+        return Ok(None);
     }
-    let household = opened(ctx).await?;
-    member_signed_in(ctx, household.as_ref(), name, password, random)
-        .await
-        .map(|opened| (opened, door))
-}
-
-/// The session a claim on an invitation opens, having set the password chosen.
-async fn claimed(
-    ctx: &Ctx,
-    offered: &Offered,
-    password: &str,
-    token: &str,
-    ticket: &Ticket,
-    random: &dyn Random,
-) -> Result<(Opened, Door), Box<Problem>> {
-    let door = ticket.member.clone().ok_or_else(not_open)?;
-    let asked = offered.name.as_deref().ok_or_else(not_open)?.to_lowercase();
-    let household = opened(ctx).await.ok_or_else(Caller::unconfirmed)?;
-    let member = household
-        .household()
-        .await
-        .map_err(|_| Caller::unconfirmed())?
-        .into_iter()
-        .find(|member| member.name.to_lowercase() == asked)
-        .filter(|member| !(member.claimed || member.access.disabled || member.access.administrator))
-        .ok_or_else(not_open)?;
-    if !claimable(ctx, &member.id, token).await {
-        return Err(not_open());
-    }
-    let device = device(random).ok_or_else(Caller::unconfirmed)?;
-    let set = household
-        .claim(&member.name, password, &device)
-        .await
-        .map_err(|_| Caller::unconfirmed())?;
-    if !set {
-        return Err(not_open());
-    }
-    ctx.admitting.household.claim_spent(ctx, &member.id);
-    member_signed_in(ctx, household.as_ref(), &member.name, password, random)
-        .await
-        .map(|opened| (opened, door))
-        .ok_or_else(Caller::unconfirmed)
+    let Some(household) = opened(ctx).await else {
+        return Ok(None);
+    };
+    let opened = member_signed_in(ctx, household.as_ref(), name, password, random).await?;
+    Ok(opened.map(|opened| (opened, door)))
 }
 
 /// A fresh name for one sign-in at the media server.
@@ -156,23 +132,30 @@ pub(super) fn device(random: &dyn Random) -> Option<String> {
         .map(|bytes| crate::secret::render(&bytes))
 }
 
-/// A member signed in at the household, where it vouches for them.
+/// A member signed in at the household, where they are in it.
+///
+/// Whoever proves the password of an account whose invitation nobody took up holds a one-time
+/// code, and is sent to choose a password first. Said only here, once the password proved
+/// right, so nobody learns from it that an account exists.
 async fn member_signed_in(
     ctx: &Ctx,
     household: &dyn Household,
     name: &str,
     password: &str,
     random: &dyn Random,
-) -> Option<Opened> {
-    let device = device(random)?;
-    let signed = household
-        .whoever(name, password, &device)
-        .await
-        .ok()
-        .flatten()?;
-    vouched(ctx, &signed.id)
-        .await
-        .then_some(Opened::Member(signed))
+) -> Result<Option<Opened>, Box<Problem>> {
+    let Some(device) = device(random) else {
+        return Ok(None);
+    };
+    let Ok(Some(signed)) = household.whoever(name, password, &device).await else {
+        return Ok(None);
+    };
+    match standing(ctx, &signed.id).await {
+        Stands::In => Ok(Some(Opened::Member(signed))),
+        Stands::RanOut => Ok(None),
+        Stands::OnlyInvited => Err(choose_first()),
+        Stands::NotKnown => Err(Caller::unconfirmed()),
+    }
 }
 
 /// Whether `password` is the machine's own, counted as an answer from `peer`.
@@ -227,7 +210,7 @@ pub(crate) async fn proves_the_member(
     let ticket = attempts.taken(peer, Some(&name), now).await?;
     let random = ctx.seams.random.as_ref();
     let proved = match whoever(ctx, Some(&name), password, &ticket, random).await {
-        Some((Opened::Member(signed), door)) if signed.id == id => Some(door),
+        Ok(Some((Opened::Member(signed), door))) if signed.id == id => Some(door),
         _ => None,
     };
     let Some(door) = proved else {
@@ -236,3 +219,6 @@ pub(crate) async fn proves_the_member(
     attempts.right(&ticket, door, now).await;
     Ok(true)
 }
+
+#[cfg(test)]
+mod tests;
