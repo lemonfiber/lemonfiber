@@ -36,7 +36,7 @@ crate::contract! {
             };
             /// Whether a folder of the stack is seen there, and by which libraries.
             fn sees(str folder: &str, str mark: &str) -> FolderSeen where asks = Asked {
-                folder: super::FOLDER.to_owned(),
+                folder: crate::capabilities::FOLDER.to_owned(),
                 mark: MARK.to_owned(),
             };
             /// Remove lemonfiber's own account, signed in as it.
