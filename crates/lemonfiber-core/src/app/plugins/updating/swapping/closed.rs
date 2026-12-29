@@ -19,8 +19,9 @@ use super::super::super::proving;
 use crate::app::engine::{came_up_within, Containers};
 use crate::app::putting_back::Noted;
 use crate::app::staying::{
-    came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
-    own_secured, role_taken, switched_off, unlocked, Out, Staying,
+    came_back_reset, came_open, came_shut, came_untold, holds_accounts, household, left_bare,
+    left_on, left_open, left_outside, left_unsure, own_secured, role_taken, switched_off, unlocked,
+    Openings, Out, Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -112,6 +113,19 @@ pub(in crate::app::plugins) async fn staying(
         )
     })?;
     Ok(Some(staying))
+}
+
+/// [`staying`], with each account the service holds now tried once without a password: asked
+/// just before that service stops, and never by a rehearsal.
+pub(super) async fn tried(
+    ctx: &Ctx,
+    returning: &Returning<'_>,
+    manifest: &Manifest,
+) -> Result<Option<Staying>, Box<Problem>> {
+    Ok(match staying(ctx, returning, manifest).await? {
+        Some(staying) => Some(staying.trying(ctx, manifest, &returning.aside.to).await),
+        None => None,
+    })
 }
 
 /// Keep out again everybody of the older data who is not in the household as `staying`
@@ -281,23 +295,29 @@ async fn removed(
         .await
         .ok_or_else(|| "the service that holds the accounts did not answer".to_owned())?;
     let mut said = Vec::new();
-    let among = staying.among(&all);
+    let opens = Openings::tried(ctx, (would, server.as_ref()), staying.asks_of(&all)).await;
+    let among = staying.among(&all, &opens);
     if staying.now.is_some() && !among.is_told {
         said.push(set_up_anew(&would.plugin, noted)?);
     }
     said.extend(among.last.map(|last| left_on(last, &would.plugin, UNDONE)));
     let bare = among.bare.iter();
     said.extend(bare.map(|one| left_bare(one, &would.plugin)));
+    let unsure = among.unsure.iter();
+    said.extend(unsure.map(|one| left_unsure(one, &would.plugin, UNDONE)));
+    let open = among.open.iter();
+    said.extend(open.map(|one| left_open(one, &would.plugin)));
+    let outside = among.outside.iter();
+    said.extend(outside.map(|(one, by)| left_outside(one, &would.plugin, UNDONE, by)));
     if !among.unlocked.is_empty() {
         let why = unlocked(&among.unlocked, &would.plugin);
         return Err(Unkept::Unlocked(why));
     }
     for (member, out) in among.out {
-        let kept_out = match out {
-            Out::Removed => server.withdraw(&member.id).await,
-            Out::Gone | Out::Off | Out::Shut | Out::Open | Out::Reset => {
-                server.suspend(&member.id).await
-            }
+        let kept_out = if out == Out::Removed {
+            server.withdraw(&member.id).await
+        } else {
+            server.suspend(&member.id).await
         };
         kept_out.map_err(|why| format!("{}: {why}", member.name))?;
         match out {
@@ -305,6 +325,7 @@ async fn removed(
             Out::Open => said.push(came_open(member, &would.plugin, UNDONE)),
             Out::Reset => said.push(came_back_reset(member, &would.plugin, UNDONE)),
             Out::Shut => said.push(came_shut(member, &would.plugin, UNDONE)),
+            Out::Untold(why) => said.push(came_untold(member, &would.plugin, UNDONE, &why)),
             Out::Off => said.extend(role_taken(member, &would.plugin)),
             Out::Removed => {}
         }

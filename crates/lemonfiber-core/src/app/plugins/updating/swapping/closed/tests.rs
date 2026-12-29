@@ -107,6 +107,7 @@ async fn removing_shut(ctx: &Ctx, gone: &[&str]) -> Option<(Result<(), String>, 
     let staying = Staying {
         now: None,
         removed: gone.iter().map(|id| (*id).to_owned()).collect(),
+        ..Staying::default()
     };
     keeping_out(ctx, &staying)
         .await
@@ -308,6 +309,7 @@ async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
         let staying = Staying {
             now: Some(now),
             removed: Vec::new(),
+            ..Staying::default()
         };
         let (came, out) = keeping_out(&ctx, &staying).await.unwrap_or_else(|| {
             unreachable!("the media server is installed");
@@ -338,6 +340,7 @@ async fn whoever_the_older_data_holds_switched_off_is_kept_off_and_said() {
     let staying = Staying {
         now: Some(vec![ada, bea]),
         removed: Vec::new(),
+        ..Staying::default()
     };
 
     let came = keeping_out(&ctx, &staying).await;
@@ -394,6 +397,7 @@ async fn a_password_taken_off_since_opens_nothing_and_an_administrator_without_o
     let staying = Staying {
         now: Some(vec![carl, media::member("b8e4", "Bea", false)]),
         removed: Vec::new(),
+        ..Staying::default()
     };
 
     let came = keeping_out(&ctx, &staying).await;
@@ -443,6 +447,7 @@ async fn lemonfibers_own_account_is_given_the_password_held_for_it() {
         let staying = Staying {
             now: Some(vec![own]),
             removed: Vec::new(),
+            ..Staying::default()
         };
 
         let came = keeping_out(&ctx, &staying).await;
@@ -470,6 +475,7 @@ async fn a_media_server_set_up_anew_switches_nobody_off() {
     let staying = Staying {
         now: Some(vec![media::member("new", "Ada", true)]),
         removed: vec!["b8e4".to_owned()],
+        ..Staying::default()
     };
 
     let refused = keeping_out_noted(&ctx, (&staying, false)).await;
@@ -501,6 +507,7 @@ async fn the_last_who_administers_the_media_server_is_left_on_and_said() {
     let staying = Staying {
         now: Some(vec![bea]),
         removed: Vec::new(),
+        ..Staying::default()
     };
 
     let came = keeping_out(&ctx, &staying).await;
@@ -732,6 +739,7 @@ async fn the_last_administrator_back_without_a_password_lets_nobody_in() {
     let staying = Staying {
         now: Some(vec![now]),
         removed: Vec::new(),
+        ..Staying::default()
     };
 
     let came = keeping_out(&ctx, &staying).await;
