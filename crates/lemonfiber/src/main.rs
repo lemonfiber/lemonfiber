@@ -5,6 +5,7 @@
 //! its own, which is why the same request behaves identically whether it arrived
 //! as a subcommand, a keypress or an HTTP route.
 
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -87,16 +88,24 @@ fn walking(json: bool) -> std::sync::Arc<dyn lemonfiber_core::walkthrough::Narra
     }
 }
 
-/// A restore, which is the same command asked twice.
+/// A restore of `archive`, which is the same command asked twice, or the question which backups
+/// there are where none is named.
 ///
 /// The first asks what the archive holds and overwrites nothing; the second overwrites, and
 /// the listing is printed between them. A first answer that refuses ends the run.
+///
+/// # Errors
+///
+/// How the run ended, where an archive was named.
 async fn restoring(
     ctx: &Ctx,
-    archive: Kept,
+    archive: Option<PathBuf>,
     (repoint, without_backup): (bool, Option<String>),
     json: bool,
-) -> ExitCode {
+) -> Result<Command, ExitCode> {
+    let Some(archive) = archive.map(Kept::At) else {
+        return Ok(Command::Archives);
+    };
     let looking = Command::Restore(Restoring {
         archive: archive.clone(),
         repoint,
@@ -105,7 +114,7 @@ async fn restoring(
     });
     match dispatch(looking, ctx).await {
         Ok(outcome) => render(&outcome, json),
-        Err(problem) => return complain(&problem),
+        Err(problem) => return Err(complain(&problem)),
     }
     let doing = Command::Restore(Restoring {
         archive,
@@ -113,13 +122,13 @@ async fn restoring(
         consent: Consent::Standing,
         without_backup: agreed(without_backup),
     });
-    match dispatch(doing, ctx).await {
+    Err(match dispatch(doing, ctx).await {
         Ok(outcome) => {
             render(&outcome, json);
             settled(&outcome)
         }
         Err(problem) => complain(&problem),
-    }
+    })
 }
 
 /// What the environment says about this terminal's character set.
@@ -383,14 +392,10 @@ async fn main() -> ExitCode {
         // take on their own word: a surface that has to name one cannot know the
         // names in advance, and the browser cannot look in the directory at all.
         Request::Restore {
-            archive: Some(archive),
+            archive,
             repoint,
             without_backup,
-        } => {
-            let answers = (repoint, without_backup);
-            return restoring(&ctx, Kept::At(archive), answers, cli.json).await;
-        }
-        Request::Restore { archive: None, .. } => Command::Archives,
+        } => taken!(restoring(&ctx, archive, (repoint, without_backup), cli.json).await),
     };
 
     answered(command, &ctx, cli.json).await

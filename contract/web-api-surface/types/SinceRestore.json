@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "awaiting": {
+      "type": [
+        "array[ref:AwaitedRestore]"
+      ],
+      "required": true
+    },
+    "ordinary_again": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1972,6 +1972,38 @@
         ],
         "type": "object"
       },
+      "AwaitedRestore": {
+        "description": "One restore some of whose services have not been healthy since.",
+        "properties": {
+          "kept_first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupKeptFirst"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The backup made first, kept until they have been healthy. Absent where the restore went on\nwithout one, so nothing leads back."
+          },
+          "restored_at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it was."
+          },
+          "services": {
+            "description": "Each service it put back that has not been healthy since.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "restored_at",
+          "services"
+        ],
+        "type": "object"
+      },
       "Awaiting": {
         "description": "What an operation with no bound on it is waiting for.\n\nA case rather than a sentence, so what an operation is waiting for is a value\nsomething can be asked about. The words are built from it in one place below;\na phrase carried here instead would be a phrase every later surface had to\nparse back into the fact it came from.",
         "oneOf": [
@@ -1986,6 +2018,36 @@
             "type": "string"
           }
         ]
+      },
+      "BackupKeptFirst": {
+        "description": "A backup made of what a restore replaced.",
+        "properties": {
+          "bytes": {
+            "description": "How large it is, in bytes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "is_protected": {
+            "description": "Whether it is kept when older backups are pruned, until what was restored has been healthy.\nOtherwise an earlier one still is, which holds the last state anybody saw working, or\nnothing was restored that can be healthy.",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Where it is.",
+            "type": "string"
+          },
+          "puts_back": {
+            "description": "The command that puts it back, ready to type.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "is_protected",
+          "puts_back"
+        ],
+        "type": "object"
       },
       "BackupManifest": {
         "description": "The record written inside an archive, and read back to decide a restore.\n\nEverything a restore needs to know before it overwrites anything: what made\nthe archive, when, what data root it was taken against, what it covers, whether\nit is sensitive, and the contents to list. Round-trips through JSON so the same\nvalue the capture wrote is the value the restore reads.",
@@ -10639,6 +10701,17 @@
             },
             "type": "array"
           },
+          "since_restore": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SinceRestore"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What this start saw of what the last restores put back: which backup counts as an ordinary\none again, and what has not been healthy yet. Absent where nothing is waited for."
+          },
           "stack_edits": {
             "description": "Stack files the operator has edited, left as they set them rather than\noverwritten with lemonfiber's own. Empty in the ordinary case; a named entry\nwarns that an upgrade would change a file they changed, and shows the diff.",
             "items": {
@@ -18117,6 +18190,17 @@
             "description": "Whether the archive is old enough that a compatibility warning applies.",
             "type": "boolean"
           },
+          "keeps_first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestoreKeepsFirst"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The backup this restore first makes of what it replaces. Absent where nothing is there to\nkeep, or where it cannot be made."
+          },
           "manifest": {
             "$ref": "#/components/schemas/BackupManifest",
             "description": "The archive's own account of itself — its scope, version and contents."
@@ -18131,6 +18215,17 @@
               }
             ],
             "description": "The data-root difference, where the archive was taken against another one."
+          },
+          "unbacked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestoreUnbacked"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why that backup cannot be made, where it cannot: the restore then goes on only where that\nis agreed to by an answer of its own."
           }
         },
         "required": [
@@ -20486,6 +20581,28 @@
         ],
         "type": "object"
       },
+      "RestoreKeepsFirst": {
+        "description": "The backup a restore makes first, said before it begins.",
+        "properties": {
+          "bytes": {
+            "description": "The bytes it takes, about.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "protects": {
+            "description": "The backup, by its path, that stays the protected one, where that is one made before an\nearlier restore. Absent where it is this one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bytes"
+        ],
+        "type": "object"
+      },
       "RestoreReport": {
         "description": "What a restore did.",
         "properties": {
@@ -20528,12 +20645,27 @@
             },
             "type": "array"
           },
+          "kept_first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupKeptFirst"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The backup made first of what this restore replaced. Absent where nothing was there to\nkeep, or where it went on without one."
+          },
           "keys_again": {
             "description": "Each key an operator made for a program that opens what it opened again, where this\nmachine kept no record to tell whether it was revoked since; empty where it did, since\nevery key revoked before the restore is revoked after it.",
             "items": {
               "$ref": "#/components/schemas/RestoredKey"
             },
             "type": "array"
+          },
+          "nothing_leads_back": {
+            "description": "Whether it went on without that backup, so nothing leads back.",
+            "type": "boolean"
           },
           "outdated": {
             "description": "Each command that goes on with the settings and the certificate it started with, once\nlemonfiber's own were put back: the web console, where one runs, and each hosted command\nthat could not be started again.",
@@ -20606,7 +20738,8 @@
           "outdated",
           "stranded",
           "give_back",
-          "core_keys"
+          "core_keys",
+          "nothing_leads_back"
         ],
         "type": "object"
       },
@@ -20625,6 +20758,32 @@
         "required": [
           "plugin",
           "at"
+        ],
+        "type": "object"
+      },
+      "RestoreUnbacked": {
+        "description": "Why no backup can be made of what a restore replaces, and what that loses.",
+        "properties": {
+          "agreement": {
+            "description": "What this reading names itself: given back as `without_backup`, the restore goes on\nwithout a backup for this reason and this loss alone.",
+            "type": "string"
+          },
+          "loses": {
+            "description": "What the restore replaces for good without it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "why": {
+            "description": "Why it cannot be made.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why",
+          "loses",
+          "agreement"
         ],
         "type": "object"
       },
@@ -24325,6 +24484,30 @@
         ],
         "description": "Who a plugin's images are named as signed by: a key or a keyless identity."
       },
+      "SinceRestore": {
+        "description": "What a look at the services came to for what the last restores put back.",
+        "properties": {
+          "awaiting": {
+            "description": "Each restore some of whose services have not been healthy since.",
+            "items": {
+              "$ref": "#/components/schemas/AwaitedRestore"
+            },
+            "type": "array"
+          },
+          "ordinary_again": {
+            "description": "Each backup made first, by its path, that counts as an ordinary one again: everything that\nrestore put back has been healthy.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ordinary_again",
+          "awaiting"
+        ],
+        "type": "object"
+      },
       "Snapshot": {
         "description": "Everything the dashboard shows at one moment.\n\nEach source's panel is filled or marked unavailable on its own, so one dead\nsource degrades one region rather than the screen. The surface builds this from\nwhat it gathered; the standing is read from the same facts so it cannot\ndisagree with the panels.",
         "properties": {
@@ -25275,6 +25458,17 @@
               "$ref": "#/components/schemas/Service"
             },
             "type": "array"
+          },
+          "since_restore": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SinceRestore"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the last restores put back, as this look found it, and the backup kept until it has\nbeen healthy. Absent where nothing is waited for."
           },
           "undeclared": {
             "description": "The containers running under this project that the stack never declared.\n\nKept apart from the services rather than mixed in with them, because what is\nknown about each is different: a service has a profile, a criticality and a\ndescription, and one of these has a name and a state and nothing else. Shown\nall the same — something running under this project's name that lemonfiber did\nnot put there is the operator's business whether or not lemonfiber understands\nit.",
@@ -41050,6 +41244,14 @@
                     "default": false,
                     "description": "Whether re-pointing to this machine's data root was accepted.",
                     "type": "boolean"
+                  },
+                  "without_backup": {
+                    "default": null,
+                    "description": "The reading of what a restore replaces for good, as it named itself, that is agreed to go\non without a backup made first, where none can be made. An answer of its own that no other\nstands for.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"

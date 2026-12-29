@@ -42,12 +42,27 @@
         "type": "string"
       }
     },
+    "kept_first": {
+      "description": "The backup made first of what this restore replaced. Absent where nothing was there to\nkeep, or where it went on without one.",
+      "anyOf": [
+        {
+          "$ref": "BackupKeptFirst.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "keys_again": {
       "description": "Each key an operator made for a program that opens what it opened again, where this\nmachine kept no record to tell whether it was revoked since; empty where it did, since\nevery key revoked before the restore is revoked after it.",
       "type": "array",
       "items": {
         "$ref": "RestoredKey.json"
       }
+    },
+    "nothing_leads_back": {
+      "description": "Whether it went on without that backup, so nothing leads back.",
+      "type": "boolean"
     },
     "outdated": {
       "description": "Each command that goes on with the settings and the certificate it started with, once\nlemonfiber's own were put back: the web console, where one runs, and each hosted command\nthat could not be started again.",
@@ -120,6 +135,7 @@
     "outdated",
     "stranded",
     "give_back",
-    "core_keys"
+    "core_keys",
+    "nothing_leads_back"
   ]
 }

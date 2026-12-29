@@ -8,5 +8,10 @@
     "name": "NEWER_DATA",
     "status": 409,
     "description": "Raised when an archive holds a service's files of a later release than the one this machine runs."
+  },
+  "RESTORE-16": {
+    "name": "NOT_BACKED_UP",
+    "status": 409,
+    "description": "Raised where the backup a restore first makes of what it replaces cannot be made."
   }
 }

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why no backup can be made of what a restore replaces, and what that loses.",
+  "type": "object",
+  "properties": {
+    "agreement": {
+      "description": "What this reading names itself: given back as `without_backup`, the restore goes on\nwithout a backup for this reason and this loss alone.",
+      "type": "string"
+    },
+    "loses": {
+      "description": "What the restore replaces for good without it.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "why": {
+      "description": "Why it cannot be made.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "why",
+    "loses",
+    "agreement"
+  ]
+}

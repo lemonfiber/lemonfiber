@@ -167,6 +167,7 @@ fn a_restore_carries_the_listing_its_yes_was_read_in() {
             consent: Consent::Given {
                 listing: LISTING.to_owned()
             },
+            without_backup: None,
         }))
     );
 

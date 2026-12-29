@@ -615,6 +615,18 @@
           "outcome": "skipped",
           "reason": "Docker maps file ownership on this platform, so the host's permissions do not gate the services"
         }
+      },
+      {
+        "category": "services",
+        "check": "services.since_restore",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "What was restored has been healthy",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
       }
     ],
     "overall": "broken",

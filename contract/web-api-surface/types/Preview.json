@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "keeps_first": {
+      "type": [
+        "anyOf(null,ref:RestoreKeepsFirst)"
+      ],
+      "required": false
+    },
     "manifest": {
       "type": [
         "ref:BackupManifest"
@@ -27,6 +33,12 @@
     "relocation": {
       "type": [
         "anyOf(null,ref:Relocation)"
+      ],
+      "required": false
+    },
+    "unbacked": {
+      "type": [
+        "anyOf(null,ref:RestoreUnbacked)"
       ],
       "required": false
     }
