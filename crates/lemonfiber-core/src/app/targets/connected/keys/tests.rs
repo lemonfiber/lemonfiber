@@ -24,6 +24,13 @@ fn connection(holding: bool) -> Connected {
     Connected {
         service: SERVER.to_owned(),
         mark: "a1b2c3".to_owned(),
+        line: crate::line::Line {
+            address: "http://host.docker.internal:8096".to_owned(),
+            certificate_sha256: None,
+            this_machine: Vec::new(),
+            port: 8096,
+            tls_port: 8920,
+        },
         keys: holding
             .then(|| Made {
                 app: MARKED.to_owned(),
