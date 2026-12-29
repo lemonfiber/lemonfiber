@@ -97,6 +97,9 @@ fn requesting<'a>(fillers: &'a Fillers, filler: &Filler) -> Option<&'a Filler> {
         .or_else(|| askers.first().copied())
 }
 
+/// What is said of a server the operator runs that has not let lemonfiber in.
+pub(crate) const NOT_LET_IN: &str = "has not let lemonfiber in yet";
+
 impl MediaServer {
     /// Whatever fills the identity source, where one service alone does, it speaks the
     /// identity source's contract, the server it serves publishes a port on the host,
@@ -172,14 +175,14 @@ impl MediaServer {
     }
 
     /// The name of the account lemonfiber administers the server as: the one it made there
-    /// where the operator runs the server, and the one it sets the server up with otherwise.
+    /// where the operator runs the server, none until it is let in, and the one it sets the
+    /// server up with otherwise.
     #[must_use]
-    pub(crate) fn administrator(&self) -> &str {
-        self.served
-            .operated
-            .as_ref()
-            .and_then(|operated| operated.account.as_deref())
-            .unwrap_or(crate::config::MEDIA_SERVER_ADMIN_USER)
+    pub(crate) fn administrator(&self) -> Option<&str> {
+        match &self.served.operated {
+            Some(operated) => operated.account.as_deref(),
+            None => Some(crate::config::MEDIA_SERVER_ADMIN_USER),
+        }
     }
 
     /// What the server is called in front of an operator.
@@ -264,21 +267,44 @@ impl MediaServer {
     ///
     /// # Errors
     ///
-    /// Why the adapter's configuration would not take it, in words.
+    /// Why the adapter's configuration would not take it, in words; and where the server has
+    /// not let lemonfiber in, which has no account there.
     pub(crate) fn hand_upstream(&self, ctx: &Ctx, password: &str) -> Result<(), String> {
+        let administrator = self
+            .administrator()
+            .ok_or_else(|| format!("{} {NOT_LET_IN}", self.name()))?;
+        let mut credential = serde_json::json!({
+            UPSTREAM_USERNAME: administrator,
+            UPSTREAM_PASSWORD: password,
+        });
+        if let Some(operated) = &self.served.operated {
+            credential[UPSTREAM_SERVER] = operated.server.clone().into();
+        }
+        self.write_upstream(ctx, &credential)
+    }
+
+    /// Whatever credential the server's adapter reads as its upstream's taken from it, so it
+    /// signs in nowhere until it is handed another.
+    ///
+    /// # Errors
+    ///
+    /// Why the adapter's configuration would not take it, in words.
+    pub(crate) fn withhold_upstream(&self, ctx: &Ctx) -> Result<(), String> {
+        let server = self.served.operated.as_ref().map(|one| one.server.as_str());
+        self.write_upstream(
+            ctx,
+            &serde_json::json!({ UPSTREAM_SERVER: server.unwrap_or_default() }),
+        )
+    }
+
+    /// `credential` written where the server's adapter reads its upstream's.
+    fn write_upstream(&self, ctx: &Ctx, credential: &serde_json::Value) -> Result<(), String> {
         let configuration = self.filler.confined_to.as_deref().ok_or_else(|| {
             format!(
                 "{} has no configuration on this machine to hold its upstream's credential",
                 self.name()
             )
         })?;
-        let mut credential = serde_json::json!({
-            UPSTREAM_USERNAME: self.administrator(),
-            UPSTREAM_PASSWORD: password,
-        });
-        if let Some(operated) = &self.served.operated {
-            credential[UPSTREAM_SERVER] = operated.server.clone().into();
-        }
         ctx.seams
             .confined
             .replaced(

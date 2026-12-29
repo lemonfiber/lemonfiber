@@ -10,7 +10,7 @@
 
 use super::Ctx;
 use crate::app::credentials::Replacing;
-use crate::app::targets::MediaServer;
+use crate::app::targets::{MediaServer, NOT_LET_IN};
 use crate::instant::Instant;
 
 /// The media server's administrator, as the first half of the identity left it: how the
@@ -30,7 +30,12 @@ pub(super) struct Admin {
 /// How the request service's owner signs in through the media server.
 enum Signing {
     /// As the server's administrator, with the password lemonfiber holds for it.
-    Administrator(String),
+    Administrator {
+        /// The account's name.
+        name: String,
+        /// Its password.
+        password: String,
+    },
     /// At the request gate's route, as the server is claimed over `owner.claim` and
     /// lemonfiber holds no administrator for it.
     Claimed,
@@ -59,6 +64,15 @@ pub(super) async fn seed_media_server_admin(
             held: false,
         });
     }
+    let Some(name) = server.administrator() else {
+        return Some(Admin {
+            administered: Err(crate::seed::State::Skipped {
+                reason: format!("{} {NOT_LET_IN}", server.name()),
+            }),
+            requests,
+            held: false,
+        });
+    };
     let Some(client) = server.identifying(ctx).await else {
         return Some(Admin {
             administered: Err(crate::seed::State::Skipped {
@@ -82,7 +96,10 @@ pub(super) async fn seed_media_server_admin(
     )
     .await
     .and_then(|password| handed(ctx, server, recorded.as_deref(), password))
-    .map(Signing::Administrator);
+    .map(|password| Signing::Administrator {
+        name: name.to_owned(),
+        password,
+    });
     Some(Admin {
         administered,
         requests,
@@ -158,13 +175,13 @@ pub(super) async fn seed_request_identity(
         Ok(Signing::Claimed) => {
             super::plex_linking::signed_in(ctx, fillers, client.as_ref(), server, gate).await
         }
-        Ok(Signing::Administrator(password)) => {
+        Ok(Signing::Administrator { name, password }) => {
             let handing =
                 super::handing::handing(ctx, fillers, server, &requests, client.as_ref(), gate);
             crate::seed::wire_request_identity(
                 client.as_ref(),
                 pairing.protocol.clone(),
-                (server.administrator(), &password),
+                (&name, &password),
                 &server_url,
                 handing.as_ref(),
                 ctx.dry_run,
@@ -281,8 +298,8 @@ fn unasked(
 ) -> Vec<crate::seed::Wiring> {
     let state = match administered {
         Ok(Signing::Claimed) => None,
-        Ok(Signing::Administrator(_)) if held => Some(crate::seed::State::AlreadyWired),
-        Ok(Signing::Administrator(_)) => Some(crate::seed::State::Wired),
+        Ok(Signing::Administrator { .. }) if held => Some(crate::seed::State::AlreadyWired),
+        Ok(Signing::Administrator { .. }) => Some(crate::seed::State::Wired),
         Err(state) => Some(state),
     };
     state

@@ -153,6 +153,11 @@ impl Candidate {
         ))
     }
 
+    /// The refusal where its filler's configuration would not take what it signs in with.
+    fn unwritten(&self, why: &str) -> Box<Problem> {
+        Box::new(refusing::filler_silent(self.server.name(), Some(why)))
+    }
+
     /// The services a change of who runs the server starts again.
     fn services(&self) -> Vec<String> {
         let mut services = vec![self.server.id().to_owned()];
@@ -313,6 +318,11 @@ async fn stood(
     candidate: &Candidate,
     record: &Connected,
 ) -> Result<Option<String>, Box<Problem>> {
+    let connected = Candidate::here(ctx)?;
+    connected
+        .server
+        .withhold_upstream(ctx)
+        .map_err(|why| connected.unwritten(&why))?;
     started(ctx, candidate).await?;
     let adapter = crate::patience::RESTART
         .until(
@@ -385,6 +395,12 @@ async fn left(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Problem>> {
         targets::beside_env(ctx, CONNECTED).as_deref(),
         &None::<Connected>,
     )?;
+    let ours = Candidate::here(ctx)?;
+    if let Some(password) = ours.server.recorded_password(ctx) {
+        ours.server
+            .hand_upstream(ctx, &password)
+            .map_err(|why| ours.unwritten(&why))?;
+    }
     started(ctx, candidate).await
 }
 
@@ -480,7 +496,7 @@ async fn made(
     candidate
         .server
         .hand_upstream(ctx, password)
-        .map_err(|why| Box::new(refusing::filler_silent(candidate.server.name(), Some(&why))))?;
+        .map_err(|why| candidate.unwritten(&why))?;
     let seeded = Box::pin(crate::seed::run::seeded(ctx, false)).await?;
     Ok(ConnectionReport {
         unwired: seeded.outstanding().len(),
