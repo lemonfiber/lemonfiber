@@ -75,8 +75,9 @@ pub(in crate::app::plugins) enum Swapped {
         said: Vec<Noted>,
     },
     /// It did not hold, and the version it was to replace was put back: what leads the
-    /// household there and stays stopped, since that version could not be.
-    Back(Vec<String>),
+    /// household there and stays stopped, since that version could not be, and whether the
+    /// older data itself stood in the way.
+    Back(KeptOut),
 }
 
 /// Take `was` off and put `would` on in its place, as `swapping` says: the record as it
@@ -154,7 +155,7 @@ async fn moved(
                 aside::dropped(ctx, &was.plugin);
             }
             account.restored = Some(back);
-            return Ok(Swapped::Back(Vec::new()));
+            return Ok(Swapped::Back(KeptOut::default()));
         }
     }
 
@@ -211,7 +212,7 @@ async fn moved(
         account.stopped = (!said.is_empty()).then(|| said.join(". "));
     }
     account.restored = Some(restored);
-    Ok(Swapped::Back(out.shut))
+    Ok(Swapped::Back(out))
 }
 
 /// Whether putting `was`, the version an update replaces, back takes `change` away: one

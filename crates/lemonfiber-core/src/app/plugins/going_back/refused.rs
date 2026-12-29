@@ -108,8 +108,13 @@ fn kept_out(change: &Change, account: &Update, shut: &[String]) -> Problem {
     .with_detail(account.stopped.clone().unwrap_or_default())
 }
 
-/// The version `change` replaced was put back on and did not hold, as `account` says.
-pub(super) fn unheld(change: &Change, account: &Update, shut: &[String]) -> Problem {
+/// The version `change` replaced was put back on and did not hold, as `account` says: `shut`
+/// stays stopped for it, and where it `is_lasting` no other try ends otherwise.
+pub(super) fn unheld(
+    change: &Change,
+    account: &Update,
+    (shut, is_lasting): (&[String], bool),
+) -> Problem {
     if !shut.is_empty() {
         return kept_out(change, account, shut);
     }
@@ -136,11 +141,16 @@ pub(super) fn unheld(change: &Change, account: &Update, shut: &[String]) -> Prob
             unwhole(account)
         ),
     };
+    let next = if is_lasting {
+        from_source(plugin)
+    } else {
+        "Read why it did not hold, fix that, then undo the update again".to_owned()
+    };
     Problem::new(
         CANNOT_SUCCEED,
         format!("The update of {} was not undone", change.target),
         format!("{} was put back on and did not hold. {on}.", account.to),
-        Remedy::new("Read why it did not hold, fix that, then undo the update again"),
+        Remedy::new(next),
     )
     .with_detail(why)
 }

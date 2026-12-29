@@ -20,7 +20,7 @@ use crate::app::engine::{came_up_within, Containers};
 use crate::app::putting_back::Noted;
 use crate::app::staying::{
     came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
-    own_secured, role_taken, switched_off, unlocked, Out, Staying,
+    own_refused, own_shut_out, role_taken, switched_off, unlocked, Out, Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -48,21 +48,24 @@ const LEADING: [&str; 2] = [front::CAPABILITY, guard::CAPABILITY];
 
 /// What keeping people out came to, and what could not be told of what runs after it.
 #[derive(Debug, Default)]
-pub(super) struct KeptOut {
+pub(in crate::app::plugins) struct KeptOut {
     /// Each service that leads the household on and is stopped still.
-    pub(super) shut: Vec<String>,
+    pub(in crate::app::plugins) shut: Vec<String>,
     /// What is said of whoever was kept out, and of what could not be told.
     pub(super) said: Vec<Noted>,
     /// That which image runs could not be told, where it could not.
     pub(super) untold: Option<Unsettled>,
+    /// Whether the older data itself is what stood in the way, so trying again ends the same.
+    pub(in crate::app::plugins) is_lasting: bool,
 }
 
 /// Why the older data may not be let in.
 enum Unkept {
     /// Somebody of it could not be kept out.
     Somebody(String),
-    /// Whoever administers the service with it has lost the password they had.
-    Unlocked(String),
+    /// Whoever administers the service with it cannot sign in as they do now, whenever it
+    /// comes back.
+    Lasting(String),
 }
 
 impl From<String> for Unkept {
@@ -163,9 +166,10 @@ pub(super) async fn withdrawn(
     )
     .await;
     unlaid(stack);
+    out.is_lasting = matches!(removed, Err(Unkept::Lasting(_)));
     out.said.extend(removed.map_err(|why| match why {
         Unkept::Somebody(why) => unremoved(why),
-        Unkept::Unlocked(why) => why,
+        Unkept::Lasting(why) => why,
     })?);
     if !out.shut.is_empty() {
         let before = Containers::read(ctx).await;
@@ -277,9 +281,13 @@ async fn removed(
     if let Some(why) = proving::up_from(ctx, would, stack, held, Some(&read)).await {
         return Err(why.into());
     }
-    let (server, all) = answering(ctx, manifest)
-        .await
-        .ok_or_else(|| "the service that holds the accounts did not answer".to_owned())?;
+    let Some((server, all)) = answering(ctx, manifest).await else {
+        return Err(if own_refused(ctx, manifest).await {
+            Unkept::Lasting(own_shut_out(&would.plugin))
+        } else {
+            Unkept::Somebody("the service that holds the accounts did not answer".to_owned())
+        });
+    };
     let mut said = Vec::new();
     let among = staying.among(&all);
     if staying.now.is_some() && !among.is_told {
@@ -290,7 +298,7 @@ async fn removed(
     said.extend(bare.map(|one| left_bare(one, &would.plugin)));
     if !among.unlocked.is_empty() {
         let why = unlocked(&among.unlocked, &would.plugin);
-        return Err(Unkept::Unlocked(why));
+        return Err(Unkept::Lasting(why));
     }
     for (member, out) in among.out {
         let kept_out = match out {
@@ -341,13 +349,9 @@ async fn answering(
     manifest: &Manifest,
 ) -> Option<(Arc<dyn source::Fills>, Vec<Member>)> {
     let mut waited = Duration::ZERO;
-    let mut is_secured = false;
     loop {
         if let Some(answered) = household(ctx, manifest).await {
             return Some(answered);
-        }
-        if !is_secured {
-            is_secured = own_secured(ctx, manifest).await;
         }
         if waited >= ctx.patience {
             return None;

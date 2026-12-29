@@ -157,7 +157,10 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
             undone.unsettled = unsettled;
             Ok(undone)
         }
-        Swapped::Back(shut) => Err(Box::new(refused::unheld(change, &judged.account, &shut))),
+        Swapped::Back(out) => {
+            let ended = (out.shut.as_slice(), out.is_lasting);
+            Err(Box::new(refused::unheld(change, &judged.account, ended)))
+        }
     }
 }
 
