@@ -401,11 +401,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         crate::autostart::run::load(ctx).wanted().on_boot(),
         ctx.settings.home.clone(),
     );
-    let overlay = crate::doctor::overlay::OverlayCheck::new(
-        ctx.seams.filesystem.clone(),
-        ctx.settings.env_file.clone(),
-    )
-    .beside(crate::app::project::directory(ctx));
     let mut checks: Vec<Box<dyn Check>> = vec![
         Box::new(environment),
         Box::new(bridging),
@@ -442,7 +437,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     checks.extend(waiting_on_the_operator(ctx, manifest));
     checks.extend(on_their_feet(ctx));
     checks.push(Box::new(permissions));
-    checks.push(Box::new(overlay));
+    checks.push(Box::new(overlaid(ctx)));
     checks.extend(reached_through_the_proxy(ctx, stack));
     checks.push(Box::new(crate::doctor::answering::AddressesCheck::new(
         crate::settings::answering::unread(ctx, manifest, &stack.installed),
@@ -460,6 +455,15 @@ fn on_their_feet(ctx: &Ctx) -> [Box<dyn Check>; 2] {
             ctx.clone(),
         )),
     ]
+}
+
+/// What the operator's overlay adds to the project written beside it.
+fn overlaid(ctx: &Ctx) -> crate::doctor::overlay::OverlayCheck {
+    crate::doctor::overlay::OverlayCheck::new(
+        ctx.seams.filesystem.clone(),
+        ctx.settings.env_file.clone(),
+    )
+    .beside(crate::app::project::directory(ctx))
 }
 
 /// How the household reaches what the stack's proxy fronts: what each service declaring
