@@ -847,6 +847,11 @@
           "type": ["string", "null"],
           "default": null
         },
+        "signs_in_through": {
+          "description": "The media servers this service's upstream signs a household in through, by the name\neach declares as its `native`: declared only on a service that provides\n`request.intake`, and read before the household agrees to another media server.",
+          "type": ["array", "null"],
+          "items": {"type": "string"}
+        },
         "speaks": {
           "description": "Each capability contract it answers, as `capability@major`, or as\n`capability@major.minor` to declare the minor it answers up to: the service is an\nadapter, and lemonfiber asks it over those contracts.",
           "type": "array",

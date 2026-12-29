@@ -29,6 +29,24 @@
       "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
       "type": "boolean"
     },
+    "requests_left": {
+      "description": "The requests that stay with the accounts the household leaves in its request service\nwhere the choice moves it to another media server: every one already decided, and\nwith it the message that it has arrived. Three answers, told apart by what is here:\nabsent, the choice moves nobody; without `members`, the request service did not\nanswer, so it is not known; with `members` empty, it answered and nobody leaves any\nbehind.",
+      "anyOf": [
+        {
+          "$ref": "RequestsLeft.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sign_in_unknown": {
+      "description": "The request service that does not say which media servers it signs a household in\nthrough, by name, so that it is not known whether anybody can sign in after the\nchoice. Absent where it says, and where the choice does not bear on it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "substitution": {
       "description": "The change itself, and what it would leave with nothing filling it.",
       "$ref": "Substitution.json"

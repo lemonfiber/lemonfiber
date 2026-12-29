@@ -31,6 +31,11 @@ fn coming(signed_in: Answer, changed: Vec<Answer>) -> Arc<Fake> {
 
 /// The same, reaching its media server at `from` before.
 fn coming_from(from: Endpoint, signed_in: Answer, changed: Vec<Answer>) -> Arc<Fake> {
+    saying(requests::answered(&true), from, signed_in, changed)
+}
+
+/// The same, answering whether its owner still has to sign in there with `due`.
+fn saying(due: Answer, from: Endpoint, signed_in: Answer, changed: Vec<Answer>) -> Arc<Fake> {
     let linked = |at: Endpoint, key: String| requests::answered(&MediaServerLink { at, key });
     Fake::by_path_in_turn(vec![
         (
@@ -40,6 +45,7 @@ fn coming_from(from: Endpoint, signed_in: Answer, changed: Vec<Answer>) -> Arc<F
         (media::identity("replace_admin_password"), changed),
         (media::serve("filed_as"), vec![media::answered(&[KEY])]),
         (requests::intake("establish"), vec![signed_in]),
+        (requests::intake("owner_due"), vec![due]),
         (
             requests::intake("initialized"),
             vec![requests::answered(&true)],
@@ -84,6 +90,20 @@ async fn seeded_beside(ctx: &Ctx, fillers: crate::wiring::Fillers) -> Vec<Wiring
     )
     .await
     .0
+}
+
+/// What is sent around a sign-in at a server the request service is at already.
+const AROUND_A_SIGN_IN: [&str; 3] = [
+    "replace_admin_password",
+    "establish",
+    "replace_admin_password",
+];
+
+/// Whether the request service was handed a password in any `establish` it was sent.
+fn password_sent(http: &Fake) -> bool {
+    requests::told::<IdentitySource>(&http.requests(), "establish", "source")
+        .iter()
+        .any(|one| one.credential.is_some())
 }
 
 /// The state of the identity among `wirings`.
@@ -194,7 +214,7 @@ async fn a_request_service_reaching_the_server_itself_is_asked_about_that_addres
         [format!("http://{SERVER}:8096")],
         "{wirings:?}"
     );
-    assert!(!handed(&http).contains(&"replace_admin_password".to_owned()));
+    assert_eq!(handed(&http), AROUND_A_SIGN_IN);
 }
 
 /// **A sign-in that did not come back has handed the password over all the same.**
@@ -369,4 +389,185 @@ async fn a_request_service_that_cannot_be_asked_is_not_said_to_sign_nobody_in() 
 
     assert_eq!(identity(&wirings), None, "{wirings:?}");
     assert!(handed(&http).is_empty());
+}
+
+/// **A sign-in that failed once is not made unnoted by the next seed.** The request service is
+/// at the chosen server by then, so nothing moves: it says whether its owner still has to sign
+/// in, and is handed a password only where they do.
+#[tokio::test]
+async fn a_request_service_already_there_is_handed_a_password_only_where_its_owner_is_due() {
+    for (name, due, sent, state) in [
+        (
+            "due",
+            requests::answered(&true),
+            &AROUND_A_SIGN_IN[..],
+            Some(State::AlreadyWired),
+        ),
+        (
+            "not-due",
+            requests::answered(&false),
+            &["establish"][..],
+            Some(State::AlreadyWired),
+        ),
+        ("silent", requests::unavailable(), &[][..], None),
+        (
+            "untold",
+            media::refused(lemonfiber_contract::wire::Kind::Unsupported),
+            &[][..],
+            None,
+        ),
+    ] {
+        let http = saying(due, here(), requests::taken(), vec![media::taken()]);
+        let (at, env) = project(&format!("emby-there-{name}"));
+        let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+
+        let wirings = seeded(&ctx, &at).await;
+
+        assert_eq!(handed(&http), sent, "{name}");
+        assert_eq!(password_sent(&http), name == "due", "{name}");
+        assert_eq!(password(&wirings).is_some(), name == "due", "{name}");
+        assert_eq!(owed(&ctx, &at), None, "{name}");
+        match state {
+            Some(state) => assert_eq!(identity(&wirings), Some(&state), "{name}"),
+            None => assert!(
+                matches!(identity(&wirings), Some(State::Skipped { reason })
+                    if reason.contains("did not say whether its owner")),
+                "{name}: {wirings:?}"
+            ),
+        }
+    }
+}
+
+/// An adapter too old to say is taken to need the password, so its sign-in is noted and the
+/// password replaced around it.
+#[tokio::test]
+async fn an_adapter_too_old_to_say_is_taken_to_need_the_password() {
+    let http = saying(
+        requests::answered(&false),
+        here(),
+        requests::taken(),
+        vec![media::taken()],
+    );
+    let (at, env) = project("emby-there-old");
+    let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+    let old = REQUESTS.installed().map(|mut installed| {
+        for placed in &mut installed.services {
+            for spoken in &mut placed.speaks {
+                if spoken.starts_with("request.intake@1") {
+                    "request.intake@1.3".clone_into(spoken);
+                }
+            }
+        }
+        installed
+    });
+
+    let wirings = seeded_beside(&ctx, beside_requests(&at, old)).await;
+
+    assert_eq!(handed(&http), AROUND_A_SIGN_IN, "{wirings:?}");
+    assert_eq!(owed(&ctx, &at), None);
+}
+
+/// A request service nobody has set up, whose setup is finished as `configured` answers and
+/// which says it is set up after that where `finished`.
+fn starting(configured: Answer, finished: bool) -> Arc<Fake> {
+    Fake::by_path_in_turn(vec![
+        (
+            media::identity("startup_completed"),
+            vec![media::answered(&true)],
+        ),
+        (
+            media::identity("replace_admin_password"),
+            vec![media::taken()],
+        ),
+        (media::serve("filed_as"), vec![media::answered(&[KEY])]),
+        (requests::intake("establish"), vec![requests::taken()]),
+        (
+            requests::intake("initialized"),
+            vec![
+                requests::answered(&false),
+                requests::answered(&false),
+                requests::answered(&finished),
+            ],
+        ),
+        (requests::intake("configure_identity"), vec![configured]),
+        (
+            requests::intake("telling"),
+            vec![requests::answered(&crate::seed::wanted_telling())],
+        ),
+    ])
+}
+
+/// **A first setup that does not come through has handed the password over all the same.**
+#[tokio::test]
+async fn the_password_is_replaced_where_a_first_setup_is_not_finished() {
+    for (name, configured, finished) in [
+        ("refused", requests::unavailable(), false),
+        (
+            "unanswered",
+            Answer::went_quiet("the connection was cut"),
+            false,
+        ),
+        ("unfinished", requests::taken(), false),
+        ("finished", requests::taken(), true),
+    ] {
+        let http = starting(configured, finished);
+        let (at, env) = project(&format!("emby-first-{name}"));
+        let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+
+        let wirings = seeded(&ctx, &at).await;
+
+        assert_eq!(
+            identity(&wirings) == Some(&State::Wired),
+            finished,
+            "{name}: {wirings:?}"
+        );
+        assert_eq!(
+            handed(&http).get(..2),
+            Some(&["establish".to_owned(), "replace_admin_password".to_owned()][..]),
+            "{name}"
+        );
+        assert_eq!(password(&wirings), Some(&State::Wired), "{name}");
+        assert_eq!(owed(&ctx, &at), None, "{name}");
+    }
+}
+
+/// **A first setup cut off after its owner signed in leaves the note**, and the next seed
+/// replaces the password before anything is handed over.
+#[tokio::test]
+async fn a_first_setup_cut_off_after_the_sign_in_has_its_password_replaced_first() {
+    let http = starting(requests::taken(), true);
+    let (at, env) = project("emby-first-cut-off");
+    let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+    let noted = server(&at)
+        .and_then(|one| crate::app::targets::note_owed(&ctx, &one.setting, Shown::Owed).ok());
+    assert!(noted.is_some());
+
+    let wirings = seeded(&ctx, &at).await;
+
+    assert_eq!(
+        handed(&http).get(..3),
+        Some(&AROUND_A_SIGN_IN.map(str::to_owned)[..]),
+        "{wirings:?}"
+    );
+    assert_eq!(owed(&ctx, &at), None);
+}
+
+/// **A password lemonfiber cannot note is handed to nobody.**
+#[tokio::test]
+async fn nothing_is_handed_over_where_the_store_holds_no_such_password() {
+    let (at, env) = project("emby-unnoted");
+    let (ctx, _) = emby_ctx((&at, env), holding_emby(), Fake::silent());
+    let Some(server) = server(&at) else {
+        unreachable!("the stack holds Emby");
+    };
+    let forgotten = crate::app::targets::forget_secret(&ctx, &server.setting, "test");
+    assert!(forgotten.is_ok(), "{forgotten:?}");
+
+    let noted = super::super::super::owed::noted(&ctx, &server);
+
+    assert!(
+        matches!(&noted, Err(State::Failed { detail })
+            if detail.contains("not signed in with it") && detail.contains("it holds no")),
+        "{noted:?}"
+    );
 }

@@ -347,3 +347,6 @@ impl Declining for Decline {
         Ok(self.page.clone())
     }
 }
+
+#[cfg(test)]
+mod tests;

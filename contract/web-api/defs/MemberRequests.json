@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How many requests one member leaves behind.",
+  "type": "object",
+  "properties": {
+    "member": {
+      "description": "The member, by the name the request service shows them under.",
+      "type": "string"
+    },
+    "requests": {
+      "description": "How many of their requests stay behind.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "member",
+    "requests"
+  ]
+}

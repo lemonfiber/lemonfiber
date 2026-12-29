@@ -30,6 +30,18 @@
       ],
       "required": true
     },
+    "requests_left": {
+      "type": [
+        "anyOf(null,ref:RequestsLeft)"
+      ],
+      "required": false
+    },
+    "sign_in_unknown": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "substitution": {
       "type": [
         "ref:Substitution"

@@ -24,7 +24,7 @@ fn services() -> Vec<lemonfiber_manifest::Service> {
 /// The stack's services, with Emby moved into its plugin, the request service moved into
 /// its plugin and the gate asking the identity source in Emby's API, written at `project`.
 fn fillers(project: &std::path::Path) -> crate::wiring::Fillers {
-    beside_requests(project, REQUESTS.installed())
+    beside_requests(project, REQUESTS.installed().map(saying_who_is_due))
 }
 
 /// As [`fillers`], beside `requests` as the request service's plugin.

@@ -8,7 +8,7 @@ use crate::instant::Instant;
 )]
 #[serde(deny_unknown_fields)]
 pub struct PasswordChanged {
-    /// The account it is about, matching a [`Member::id`](super::Member::id).
+    /// The account it is about, matching the `id` of a member.
     pub member: String,
     /// When, where the server's record says.
     pub at: Option<Instant>,
@@ -33,7 +33,7 @@ pub struct PasswordsChanged {
 )]
 #[serde(deny_unknown_fields)]
 pub struct Invited {
-    /// The account it is about, matching a [`Member::id`](super::Member::id).
+    /// The account it is about, matching the `id` of a member.
     pub member: String,
     /// When it was made, where the server's record says.
     #[serde(

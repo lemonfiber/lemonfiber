@@ -677,6 +677,7 @@ fn household_changing(completed: bool, signed_in: bool, changed: Answer) -> Arc<
         (media::identity("replace_admin_password"), vec![changed]),
         (intake("establish"), vec![taken()]),
         (intake("initialized"), initialised),
+        (intake("owner_due"), vec![answered(&!signed_in)]),
         (intake("configure_identity"), vec![taken()]),
         (
             intake("telling"),
@@ -694,6 +695,18 @@ fn household_changing(completed: bool, signed_in: bool, changed: Answer) -> Arc<
         ),
         (media_serve_at("revoke"), vec![media::taken()]),
     ])
+}
+
+/// `installed`, its request service declaring the minor that says whether its owner is due.
+fn saying_who_is_due(mut installed: crate::plugin::Installed) -> crate::plugin::Installed {
+    for placed in &mut installed.services {
+        for spoken in &mut placed.speaks {
+            if spoken.starts_with("request.intake@1") {
+                "request.intake@1.4".clone_into(spoken);
+            }
+        }
+    }
+    installed
 }
 
 /// Whether a request service is set up, answered as each of `initialised` in turn, the first

@@ -1,0 +1,11 @@
+{
+  "fields": {
+    "members": {
+      "type": [
+        "array|null[ref:MemberRequests]"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}
