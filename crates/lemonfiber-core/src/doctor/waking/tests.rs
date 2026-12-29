@@ -6,7 +6,7 @@ use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{Check, ReturnCheck, Verdict, WakingCheck};
+use super::{guard, Check, ReturnCheck, Verdict, WakingCheck};
 use crate::app::{boot, Ctx};
 use crate::config::paths::{BOOT, WAKES};
 use crate::doctor::{Category, Finding, Narrowing};
@@ -358,9 +358,16 @@ async fn what_does_not_happen_without_the_guard_is_said_as_information() {
 async fn what_the_stack_and_the_settings_add_to_it_is_said_too() {
     let ctx = unwatched("unwatched-whole");
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    let on = crate::config::healing::STUCK_SEARCH_AGAIN_KEY;
+    let on = crate::config::STUCK_SEARCH_AGAIN_KEY;
     assert!(crate::config::store::set(&env, on, "true").is_ok());
     crate::test_support::adapted::parts_recorded(&ctx);
+    let unset = noted(&one(&ctx).await).to_owned();
+    assert!(!unset.contains("VPN"), "no tunnel is set up: {unset}");
+    let mut register = crate::app::plugins::read_or_empty(&ctx);
+    let tunnel = crate::test_support::contracted("tunnel", "tunnel", guard::CAPABILITY);
+    assert!(register.record(tunnel).is_ok());
+    let kept = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
 
     let finding = one(&ctx).await;
 

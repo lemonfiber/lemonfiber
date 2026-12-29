@@ -7,7 +7,7 @@ use crate::autostart::run::{load, save};
 use crate::config::{Protocols, Settings};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::stack::compose::Action;
-use crate::test_support::{a_context, Holds as _, Reporting};
+use crate::test_support::{a_context, Reporting};
 
 /// A machine whose engine is `engine` and whose last start named `forms`, or that never
 /// started any.
