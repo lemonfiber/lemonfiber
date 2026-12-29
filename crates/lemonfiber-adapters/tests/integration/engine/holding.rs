@@ -7,8 +7,7 @@ use super::fake;
 use lemonfiber_adapters::Daemon;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::docker::{
-    Endpoint, EngineVolumes as _, Failure, Images as _, Joining, Networks, Start, Uncopied,
-    VolumeCopy,
+    Endpoint, EngineVolumes, Failure, Images as _, Joining, Networks, Start, Uncopied, VolumeCopy,
 };
 
 /// Two networks the project made, and one Compose did not name.
@@ -645,19 +644,17 @@ async fn how_an_image_starts_is_told_and_one_it_holds_none_of_is_fetched_only_wh
         "image-fetched",
         fake::Reply::Body(200, r#"{"status":"pulled"}"#.to_owned()),
     );
-    let unfetched = lacking(
-        "image-unfetched",
+    let cut_off = lacking(
+        "image-cut-off",
         fake::Reply::Body(500, r#"{"message":"registry down"}"#.to_owned()),
     );
 
     let told = Daemon::at(&holding.socket).started("client:1", false).await;
-    let unpulled = Daemon::at(&fetched.socket).started("client:1", false).await;
+    let kept_out = Daemon::at(&fetched.socket).started("client:1", false).await;
     let before = fetched.asked_for();
     let still = Daemon::at(&fetched.socket).started("client:1", true).await;
     let after = fetched.asked_for();
-    let refused = Daemon::at(&unfetched.socket)
-        .started("client:1", true)
-        .await;
+    let refused = Daemon::at(&cut_off.socket).started("client:1", true).await;
 
     assert_eq!(
         told.ok().flatten(),
@@ -666,15 +663,15 @@ async fn how_an_image_starts_is_told_and_one_it_holds_none_of_is_fetched_only_wh
             command: vec!["run".to_owned()],
         })
     );
-    let fetches = |asked: &[String]| asked.iter().any(|path| path.contains("images/create"));
-    assert_eq!(unpulled.ok(), Some(None));
-    assert!(!fetches(&before), "{before:?}");
+    let pulls = |asked: &[String]| asked.iter().any(|path| path.contains("images/create"));
+    assert_eq!(kept_out.ok(), Some(None));
+    assert!(!pulls(&before), "{before:?}");
     assert_eq!(still.ok(), Some(None));
-    assert!(fetches(&after), "{after:?}");
+    assert!(pulls(&after), "{after:?}");
     assert!(refused.is_err(), "{refused:?}");
     holding.stop().await;
     fetched.stop().await;
-    unfetched.stop().await;
+    cut_off.stop().await;
 }
 
 #[tokio::test]
