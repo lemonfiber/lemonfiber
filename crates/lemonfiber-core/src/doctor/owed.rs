@@ -1,12 +1,14 @@
 //! Whether a password a service was handed still opens another, because its replacement was
 //! not made.
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Verdict};
 use crate::error::codes::cred::STILL_OPENS;
 use crate::error::{Problem, Remedy};
-use crate::settings::{Secrets, Shown};
+use crate::settings::Shown;
 
 /// The name this check and anything answering it share.
 const CHECK: &str = "services.owed-password";
@@ -14,22 +16,23 @@ const CHECK: &str = "services.owed-password";
 /// The heading an operator reads this under.
 const TITLE: &str = "Passwords handed over and not replaced yet";
 
+/// Where the secrets owed another in their place are read when the check runs.
+pub(crate) trait Owes: Send + Sync {
+    /// Each such secret by its setting, with what it is owed.
+    fn owed(&self) -> Vec<(String, Shown)>;
+}
+
 /// Names each secret handed to a service that is owed another in its place.
 pub struct OwedCheck {
-    /// Each such secret by its setting, with what it is owed.
-    owed: Vec<(String, Shown)>,
+    /// Where they are read.
+    owing: Arc<dyn Owes>,
 }
 
 impl OwedCheck {
-    /// A check over what `secrets` holds.
+    /// A check naming the secrets `owing` is owed when it runs.
     #[must_use]
-    pub(crate) fn new(secrets: &Secrets) -> Self {
-        Self {
-            owed: secrets
-                .owed()
-                .map(|(name, owed)| (name.to_owned(), owed))
-                .collect(),
-        }
+    pub(crate) fn new(owing: Arc<dyn Owes>) -> Self {
+        Self { owing }
     }
 }
 
@@ -44,7 +47,7 @@ impl Check for OwedCheck {
             Category::Services,
             CHECK,
             TITLE,
-            verdict(&self.owed),
+            verdict(&self.owing.owed()),
         )]
     }
 }

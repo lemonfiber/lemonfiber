@@ -36,8 +36,17 @@ fn coming_from(from: Endpoint, signed_in: Answer, changed: Vec<Answer>) -> Arc<F
 
 /// The same, answering whether its owner still has to sign in there with `due`.
 fn saying(due: Answer, from: Endpoint, signed_in: Answer, changed: Vec<Answer>) -> Arc<Fake> {
+    but(Vec::new(), (due, from, signed_in, changed))
+}
+
+/// The same, each route of `first` answered as it says instead.
+fn but(
+    first: Vec<(&'static str, Vec<Answer>)>,
+    (due, from, signed_in, changed): (Answer, Endpoint, Answer, Vec<Answer>),
+) -> Arc<Fake> {
     let linked = |at: Endpoint, key: String| requests::answered(&MediaServerLink { at, key });
-    Fake::by_path_in_turn(vec![
+    let mut routes = first;
+    routes.extend([
         (
             media::identity("startup_completed"),
             vec![media::answered(&true)],
@@ -68,7 +77,8 @@ fn saying(due: Answer, from: Endpoint, signed_in: Answer, changed: Vec<Answer>) 
             requests::intake("telling"),
             vec![requests::answered(&crate::seed::wanted_telling())],
         ),
-    ])
+    ]);
+    Fake::by_path_in_turn(routes)
 }
 
 /// Both halves of the identity step in `ctx`, on the stack at `at`.
@@ -78,8 +88,20 @@ async fn seeded(ctx: &Ctx, at: &std::path::Path) -> Vec<Wiring> {
 
 /// As [`seeded`], over `fillers`.
 async fn seeded_beside(ctx: &Ctx, fillers: crate::wiring::Fillers) -> Vec<Wiring> {
+    seeded_between(ctx, fillers, |_| ()).await
+}
+
+/// As [`seeded_beside`], `between` done to the media server once its half is through.
+async fn seeded_between(
+    ctx: &Ctx,
+    fillers: crate::wiring::Fillers,
+    between: impl FnOnce(&crate::app::targets::MediaServer) + Send,
+) -> Vec<Wiring> {
     let server = crate::app::targets::MediaServer::of(&fillers);
     let admin = super::super::super::identity::seed_media_server_admin(ctx, server.as_ref()).await;
+    if let Some(server) = &server {
+        between(server);
+    }
     super::super::super::seed_request_identity(
         ctx,
         &services(),
@@ -386,6 +408,111 @@ async fn a_request_service_that_signs_nobody_in_through_the_chosen_server_fails_
     }
 }
 
+/// Emby chosen beside a media server answering in Jellyfin's API, with the request service
+/// signing a household in through Jellyfin alone.
+fn beside_one_that_fits(project: &std::path::Path) -> crate::wiring::Fillers {
+    let other = crate::test_support::a_contracted_media_server(Some(
+        lemonfiber_manifest::ApiKind::Jellyfin.name(),
+    ));
+    let installed: Vec<_> = embied()
+        .into_iter()
+        .chain(signing_in_through(&["jellyfin"]))
+        .chain([emby_gate(), other])
+        .collect();
+    let trusted: Vec<_> = beside_the_bundle(&GATE_TRUSTED)
+        .into_iter()
+        .chain(crate::test_support::first_party("contracted"))
+        .collect();
+    let unchosen = crate::wiring::Chosen::default();
+    let chosen = unchosen.recorded(&unchosen.with("identity.source", media::MOVED.adapter));
+    crate::test_support::stack_fillers_choosing(
+        services(),
+        &installed,
+        (Some(project), &trusted),
+        &chosen,
+    )
+}
+
+/// The failure offers the command that chooses each service that would let the household ask.
+#[tokio::test]
+async fn a_media_server_that_would_let_the_household_ask_is_offered_by_its_command() {
+    let http = coming(requests::taken(), vec![media::taken()]);
+    let (at, env) = project("emby-unsigned-offered");
+    let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+
+    let wirings = seeded_beside(&ctx, beside_one_that_fits(&at)).await;
+
+    let offered = format!(
+        "Choose another: lemonfiber wiring fill identity.source {}",
+        crate::test_support::MEDIA_ADAPTER
+    );
+    assert!(
+        matches!(identity(&wirings), Some(State::Failed { detail }) if detail.contains(&offered)),
+        "{wirings:?}"
+    );
+    assert!(handed(&http).is_empty());
+}
+
+#[tokio::test]
+async fn a_request_service_that_refuses_the_chosen_server_fails_naming_it() {
+    let http = coming(
+        media::refused(lemonfiber_contract::wire::Kind::Unsupported),
+        vec![media::taken()],
+    );
+    let (at, env) = project("emby-moved-unsupported");
+    let (ctx, _) = emby_ctx((&at, env), holding_emby(), http);
+
+    let wirings = seeded(&ctx, &at).await;
+
+    assert!(
+        matches!(identity(&wirings), Some(State::Failed { detail })
+            if detail.contains("cannot sign the household in through emby")
+                && detail.contains("lemonfiber wiring fill")),
+        "{wirings:?}"
+    );
+    assert_eq!(password(&wirings), Some(&State::Wired), "{wirings:?}");
+}
+
+/// A request service that does not say whether it is set up, or that will not be pointed at
+/// the chosen server, is handed no password.
+#[tokio::test]
+async fn no_password_is_handed_where_the_way_to_the_sign_in_is_not_there() {
+    for (name, route, answer, sent) in [
+        ("unsaid", "initialized", requests::unavailable(), &[][..]),
+        (
+            "unpointed",
+            "link_media_server",
+            requests::refusing(),
+            &["replace_admin_password", "link_media_server"][..],
+        ),
+    ] {
+        let http = but(
+            vec![(requests::intake(route), vec![answer])],
+            (
+                requests::answered(&true),
+                left(),
+                requests::taken(),
+                vec![media::taken()],
+            ),
+        );
+        let (at, env) = project(&format!("emby-moved-{name}"));
+        let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+
+        let wirings = seeded(&ctx, &at).await;
+
+        assert!(
+            matches!(
+                identity(&wirings),
+                Some(State::Skipped { .. } | State::Failed { .. })
+            ),
+            "{name}: {wirings:?}"
+        );
+        assert_eq!(handed(&http), sent, "{name}");
+        assert!(!password_sent(&http), "{name}");
+        assert_eq!(owed(&ctx, &at), None, "{name}");
+    }
+}
+
 #[tokio::test]
 async fn a_request_service_that_cannot_be_asked_is_not_said_to_sign_nobody_in() {
     let http = coming(requests::taken(), vec![media::taken()]);
@@ -567,19 +694,20 @@ async fn a_first_setup_cut_off_after_the_sign_in_has_its_password_replaced_first
 /// **A password lemonfiber cannot note is handed to nobody.**
 #[tokio::test]
 async fn nothing_is_handed_over_where_the_store_holds_no_such_password() {
+    let http = starting(requests::taken(), true);
     let (at, env) = project("emby-unnoted");
-    let (ctx, _) = emby_ctx((&at, env), holding_emby(), Fake::silent());
-    let Some(server) = server(&at) else {
-        unreachable!("the stack holds Emby");
-    };
-    let forgotten = crate::app::targets::forget_secret(&ctx, &server.setting, "test");
-    assert!(forgotten.is_ok(), "{forgotten:?}");
+    let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
 
-    let noted = super::super::super::owed::noted(&ctx, &server);
+    let wirings = seeded_between(&ctx, fillers(&at), |server| {
+        let forgotten = crate::app::targets::forget_secret(&ctx, &server.setting, "test");
+        assert!(forgotten.is_ok(), "{forgotten:?}");
+    })
+    .await;
 
     assert!(
-        matches!(&noted, Err(State::Failed { detail })
+        matches!(identity(&wirings), Some(State::Failed { detail })
             if detail.contains("not signed in with it") && detail.contains("it holds no")),
-        "{noted:?}"
+        "{wirings:?}"
     );
+    assert!(handed(&http).is_empty());
 }

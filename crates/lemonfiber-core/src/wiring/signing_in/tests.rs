@@ -168,6 +168,45 @@ fn a_request_service_that_names_none_is_not_known_and_parts_nothing() {
     assert_eq!(known, Some(None));
 }
 
+/// `wired`, every ask for `capability` reaching each of `services`.
+fn reaching(mut wired: Vec<Wired>, capability: &str, services: &[&str]) -> Vec<Wired> {
+    for one in &mut wired {
+        if let Reaches::Asked {
+            capability: asked,
+            services: reached,
+            ..
+        } = &mut one.reaches
+        {
+            if asked == capability {
+                *reached = services.iter().map(|one| (*one).to_owned()).collect();
+            }
+        }
+    }
+    wired
+}
+
+/// Two request services at once, or no one media server, parts nothing and leaves nothing to
+/// say of who signs in.
+#[test]
+fn nothing_is_parted_where_no_one_service_fills_either_ask() {
+    let requests = [a_request_service("ombi", Some(&["jellyfin"]))];
+    let Some((installed, settled, _)) = wired(&requests, "emby") else {
+        unreachable!("the stack reads");
+    };
+    assert!(parted(&installed, &settled, None).is_some());
+
+    let both = reaching(
+        settled.clone(),
+        intake::CAPABILITY,
+        &["ombi-adapter", "seerr-adapter"],
+    );
+    assert_eq!(parted(&installed, &both, None), None);
+    assert_eq!(unknown(&installed, &both), None);
+
+    let nobody = reaching(settled, source::CAPABILITY, &[]);
+    assert_eq!(parted(&installed, &nobody, None), None);
+}
+
 /// A request service in none of the forms that run is not in use; where nothing is known to
 /// run, before the first start or without the engine, it counts as one that is.
 #[test]

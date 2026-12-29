@@ -455,9 +455,9 @@ fn waiting_on_the_operator(
     manifest: &lemonfiber_manifest::Manifest,
 ) -> [Box<dyn Check>; 3] {
     [
-        Box::new(crate::doctor::owed::OwedCheck::new(
-            &crate::settings::Stores::of(ctx).secrets,
-        )),
+        Box::new(crate::doctor::owed::OwedCheck::new(Arc::new(
+            crate::settings::run::Handed::of(ctx),
+        ))),
         Box::new(crate::doctor::waiting::WaitingCheck::new(Arc::new(
             crate::settings::run::HeldBack::of(ctx, manifest),
         ))),

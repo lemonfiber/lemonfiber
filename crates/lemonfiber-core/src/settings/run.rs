@@ -93,6 +93,26 @@ impl crate::doctor::waiting::Holds for HeldBack {
     }
 }
 
+/// This machine's secrets handed to a service, read each time they are asked after.
+pub(crate) struct Handed(Ctx);
+
+impl Handed {
+    /// Those of the secrets kept beside the settings `ctx` reads.
+    pub(crate) fn of(ctx: &Ctx) -> Self {
+        Self(ctx.clone())
+    }
+}
+
+impl crate::doctor::owed::Owes for Handed {
+    fn owed(&self) -> Vec<(String, super::Shown)> {
+        super::Stores::of(&self.0)
+            .secrets
+            .owed()
+            .map(|(name, owed)| (name.to_owned(), owed))
+            .collect()
+    }
+}
+
 /// Each service of `manifest`'s and `installed`'s held back while the operator has given
 /// nothing it waits for, or with one that is: each a start holds back until the operator
 /// gives what it needs, whether or not it is given now.
