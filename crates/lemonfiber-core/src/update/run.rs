@@ -26,6 +26,7 @@ mod stopping;
 pub use barring::Barring;
 pub use moving::Moved;
 pub(crate) use staging::OPERATION;
+pub use stopping::Missed;
 
 use lemonfiber_manifest::Manifest;
 use serde::Serialize;
@@ -134,10 +135,9 @@ pub struct Report {
     /// move in place takes the place of.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub interrupts: Vec<String>,
-    /// The one of [`Self::interrupts`] that answers at the household's names, where one does:
-    /// none of them answers while it is stopped.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub proxy: Option<String>,
+    /// What the household misses while [`Self::interrupts`] are stopped.
+    #[serde(flatten)]
+    pub missed: Missed,
     /// Whether the update makes a backup before anything moves, or would once confirmed:
     /// everything running stops for as long as that takes.
     pub backs_up: bool,
@@ -257,7 +257,7 @@ impl Report {
             in_flight,
             interrupted: Vec::new(),
             interrupts: Vec::new(),
-            proxy: None,
+            missed: Missed::default(),
             backs_up: false,
             confirmed,
             backup: None,
@@ -377,7 +377,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     Ok(Report {
         state: stands(report.state, &moved, !on_offer.is_empty()),
         offer,
-        proxy: stopping::proxy(ctx, &interrupts),
+        missed: stopping::missed(ctx, &interrupts),
         interrupts,
         backs_up,
         left_stopped,

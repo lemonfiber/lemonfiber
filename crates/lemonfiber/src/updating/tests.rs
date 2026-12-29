@@ -60,7 +60,7 @@ fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
         in_flight: Vec::new(),
         interrupted: Vec::new(),
         interrupts: Vec::new(),
-        proxy: None,
+        missed: lemonfiber_core::update::run::Missed::default(),
         backs_up: false,
         confirmed: false,
         backup: None,

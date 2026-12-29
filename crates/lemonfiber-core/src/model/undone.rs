@@ -17,6 +17,19 @@ pub struct UndoneUpdate {
     pub to: String,
     /// Every service of the version it goes back to, in the order that version declares them.
     pub services: Vec<UndoneService>,
+    /// The one of its services the household watches on, where one is: nobody watches while it
+    /// is stopped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watching: Option<String>,
+}
+
+/// What stopping `server`, which the household watches on, means for them.
+#[must_use]
+pub fn nobody_watches(server: &str) -> String {
+    format!(
+        "Nobody can watch while {server} is stopped: a minute or two, and longer where it keeps a \
+         lot."
+    )
 }
 
 /// What undoing an update of a plugin does with what one of its services keeps.
@@ -37,6 +50,12 @@ impl UndoneUpdate {
     #[must_use]
     pub fn said(&self) -> Vec<String> {
         self.services.iter().map(UndoneService::said).collect()
+    }
+
+    /// What it means for whoever watches, where they do on one of its services.
+    #[must_use]
+    pub fn stops_watching(&self) -> Option<String> {
+        self.watching.as_deref().map(nobody_watches)
     }
 }
 

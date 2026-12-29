@@ -82,6 +82,7 @@ fn put_back(at: Instant) -> UndoneUpdate {
             goes_back_to: Some(at),
             accounts: false,
         }],
+        watching: None,
     }
 }
 

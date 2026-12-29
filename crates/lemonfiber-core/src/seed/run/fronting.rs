@@ -105,6 +105,15 @@ pub(crate) fn proxying(ctx: &Ctx) -> Option<String> {
     fillers.proxy().map(|proxy| proxy.id.clone())
 }
 
+/// The id of the service the household watches on; nothing where the stack or the record of
+/// what is installed cannot be read, or nothing is one.
+pub(crate) fn watched_on(ctx: &Ctx) -> Option<String> {
+    let (_, _, fillers) = super::managed(ctx)?;
+    let serving = lemonfiber_contract::capabilities::media::serve::CAPABILITY;
+    let (server, _) = fillers.filling(serving)?;
+    Some(fillers.fronted_by(server).unwrap_or(server).id.clone())
+}
+
 /// Create the proxy's container again where the ports the project publishes on it for the
 /// services only it reaches are others than it runs with, as installing, updating or
 /// removing a plugin leaves them, and wait until it answers: why it did not come

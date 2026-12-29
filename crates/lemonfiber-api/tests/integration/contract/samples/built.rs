@@ -53,8 +53,15 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         changes: vec![change.clone()],
         in_flight: vec!["Ubuntu.iso (94%)".to_owned()],
         interrupted: vec!["Debian.iso (12%)".to_owned()],
-        interrupts: vec!["caddy".to_owned(), "sonarr".to_owned()],
-        proxy: Some("caddy".to_owned()),
+        interrupts: vec![
+            "caddy".to_owned(),
+            "jellyfin".to_owned(),
+            "sonarr".to_owned(),
+        ],
+        missed: lemonfiber_core::update::run::Missed {
+            proxy: Some("caddy".to_owned()),
+            watching: Some("jellyfin".to_owned()),
+        },
         backs_up: true,
         confirmed: true,
         changelog: lemonfiber_core::changelog::Notes::unread(),

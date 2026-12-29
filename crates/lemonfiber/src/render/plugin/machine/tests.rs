@@ -359,3 +359,23 @@ fn a_starting_files_placeholders_are_drawn_and_an_updates_changed_ones_set_side_
         .text()
         .contains("naming secrets differently"));
 }
+
+/// Before an update of what the household watches on is agreed to, it says that nobody can
+/// watch meanwhile; an update of anything else, or one that is done, does not.
+#[test]
+fn an_update_that_stops_watching_says_so_before_it_is_agreed_to() {
+    const SAID: &str = "Nobody can watch while komga is stopped";
+    let watched = |recorded| {
+        let mut report = moving(recorded, None, None);
+        if let Some(update) = report.update.as_mut() {
+            for placed in &mut update.install.would.services {
+                placed.provides = vec!["media.serve".to_owned()];
+            }
+        }
+        installs(&report).text()
+    };
+
+    assert!(watched(false).contains(SAID));
+    assert!(!watched(true).contains(SAID));
+    assert!(!installs(&moving(false, None, None)).text().contains(SAID));
+}

@@ -432,6 +432,7 @@ fn an_update_put_back_says_what_becomes_of_the_data_of_each_service() {
                 service("komga", Some(at), false),
                 service("jellyfin-adapter", None, false),
             ],
+            watching: Some("jellyfin".to_owned()),
         }),
         ..putting_back(
             vec![Undo {
@@ -456,6 +457,40 @@ fn an_update_put_back_says_what_becomes_of_the_data_of_each_service() {
         assert!(said.contains(&line), "{said}");
     }
     assert_eq!(said.matches("accounts").count(), 1, "{said}");
+    assert!(!said.contains("Nobody can watch"), "{said}");
+}
+
+/// Undoing an update of what the household watches on says before it is done that nobody can
+/// watch meanwhile.
+#[test]
+fn an_undo_that_stops_watching_says_so_before_it_is_done() {
+    let update = lemonfiber_core::model::UndoneUpdate {
+        plugin: "jellyfin".to_owned(),
+        from: "1.3.0".to_owned(),
+        to: "1.2.0".to_owned(),
+        services: Vec::new(),
+        watching: Some("jellyfin".to_owned()),
+    };
+    let said = reversed(&Reversal {
+        update: Some(update),
+        rehearsed: true,
+        ..putting_back(
+            vec![Undo {
+                target: "jellyfin".to_owned(),
+                action: Action::Repin {
+                    previous: "1.2.0".to_owned(),
+                    current: "1.3.0".to_owned(),
+                },
+            }],
+            Vec::new(),
+        )
+    })
+    .text();
+
+    assert!(
+        said.contains("Nobody can watch while jellyfin is stopped"),
+        "{said}"
+    );
 }
 
 /// A run with nothing to put back says so, rather than showing an empty list that

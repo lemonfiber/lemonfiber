@@ -24,6 +24,7 @@ pub(super) fn an_undo() -> lemonfiber_core::repair::run::Reversal {
                 )),
                 accounts: false,
             }],
+            watching: None,
         }),
         rehearsed: false,
         ended: Vec::new(),

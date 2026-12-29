@@ -7,6 +7,7 @@
 //! recipe runs.
 
 use futures_util::future::BoxFuture;
+use lemonfiber_contract::capabilities::media::serve;
 
 use crate::app::engine::{self, Claim};
 use crate::app::putting_back::{Noted, Reversal};
@@ -48,6 +49,7 @@ pub(crate) fn undoable(ctx: &Ctx, changes: &[Change], change: &Change) -> Option
 /// What putting the version `aside` kept back does with its versions and its data.
 fn comes_to(aside: &Aside) -> UndoneUpdate {
     let accounts = holds_accounts(&aside.was);
+    let watched = aside.was.speaking_for(serve::CAPABILITY);
     let service = |placed: &Placed| {
         let returns = aside.state.contains_key(&placed.service);
         UndoneService {
@@ -61,6 +63,7 @@ fn comes_to(aside: &Aside) -> UndoneUpdate {
         from: aside.to.version.clone(),
         to: aside.was.version.clone(),
         services: aside.was.services.iter().map(service).collect(),
+        watching: watched.map(|placed| placed.service.clone()),
     }
 }
 
@@ -129,7 +132,12 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
         "putting {} back from {from} to {to} stops {} while it comes on. {}",
         change.target,
         super::offering::stopping(&judged.now).join(", "),
-        update.said().join(". ")
+        update
+            .said()
+            .into_iter()
+            .chain(update.stops_watching())
+            .collect::<Vec<String>>()
+            .join(". ")
     );
     let swapping = Swapping {
         held: &judged.held,

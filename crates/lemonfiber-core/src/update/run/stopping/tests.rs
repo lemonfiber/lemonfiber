@@ -3,9 +3,10 @@ use std::sync::Arc;
 use lemonfiber_fixtures::support::Reporting;
 
 use super::super::moving::{Moved, Read};
-use super::{now, ran};
+use super::{missed, now, ran, Missed};
 use crate::app::plugins::MoveOffered;
 use crate::ports::docker::{Health, Lifecycle};
+use crate::test_support::{a_context, env_at, media};
 
 /// The curator's move in place, read.
 fn moving() -> Read {
@@ -47,7 +48,7 @@ fn moved(taken: bool) -> Moved {
 /// one that takes nothing stops nothing.
 #[tokio::test]
 async fn an_update_without_a_backup_stops_only_what_it_moves() {
-    let ctx = crate::test_support::a_context()
+    let ctx = a_context()
         .engine(Arc::new(Reporting::holding(
             &["jellyfin", "sonarr"],
             Lifecycle::Running,
@@ -70,4 +71,24 @@ fn a_run_says_what_it_stopped_and_not_what_it_left_running() {
     assert_eq!(ran(every.clone(), &told, &[moved(false)]), every);
     assert_eq!(ran(Vec::new(), &told, &[moved(true)]), told);
     assert!(ran(Vec::new(), &told, &[moved(false)]).is_empty());
+}
+
+/// What the household misses is told of the media server it watches on only where that is among
+/// what stops.
+#[tokio::test]
+async fn nobody_watches_only_where_the_media_server_itself_stops() {
+    let env_file = env_at("missed", "a-password");
+    let ctx = a_context()
+        .settings(crate::config::Settings {
+            env_file: Some(env_file.to_path_buf()),
+            stack_dir: Some(env_file.with_file_name("data").join("stack")),
+            ..crate::config::Settings::default()
+        })
+        .holding(env_file)
+        .build();
+    let ctx = media::reaching(ctx);
+
+    let stopped = ["jellyfin".to_owned(), "sonarr".to_owned()];
+    assert_eq!(missed(&ctx, &stopped).watching.as_deref(), Some("jellyfin"));
+    assert_eq!(missed(&ctx, &stopped[1..]), Missed::default());
 }

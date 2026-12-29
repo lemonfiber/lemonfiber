@@ -27,7 +27,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         in_flight: Vec::new(),
         interrupted: Vec::new(),
         interrupts: Vec::new(),
-        proxy: None,
+        missed: lemonfiber_core::update::run::Missed::default(),
         backs_up: false,
         confirmed,
         backup: confirmed.then(|| "/tmp/one.tar.gz".to_owned()),
@@ -339,10 +339,19 @@ fn what_an_update_stops_is_named_before_it_is_agreed_to() {
     assert!(said.contains("caddy, sonarr"), "{said}");
     assert!(!said.contains("nothing answers"), "{said}");
 
-    read.proxy = Some("caddy".to_owned());
+    assert!(!said.contains("Nobody can watch"), "{said}");
+
+    read.missed = lemonfiber_core::update::run::Missed {
+        proxy: Some("caddy".to_owned()),
+        watching: Some("jellyfin".to_owned()),
+    };
     let said = asking(&read).text();
     assert!(
         said.contains("While caddy is stopped, nothing answers at the names your household opens."),
+        "{said}"
+    );
+    assert!(
+        said.contains("Nobody can watch while jellyfin is stopped: a minute or two"),
         "{said}"
     );
 

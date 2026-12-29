@@ -128,7 +128,7 @@ pub(super) async fn apply(
         in_flight: active,
         interrupted,
         interrupts,
-        proxy: None,
+        missed: super::Missed::default(),
         backs_up: true,
         confirmed: true,
         backup: Some(backup),

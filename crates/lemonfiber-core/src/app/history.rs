@@ -72,7 +72,12 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
 /// How far an update of a plugin whose earlier version is kept goes back: with the data each
 /// service had, and without what it stored since.
 fn kept_version(update: &UndoneUpdate) -> Standing {
-    Standing::partly(&update.said().join("; "), None)
+    let said: Vec<String> = update
+        .said()
+        .into_iter()
+        .chain(update.stops_watching())
+        .collect();
+    Standing::partly(&said.join("; "), None)
 }
 
 /// One change, as an operator reads it.

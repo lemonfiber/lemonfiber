@@ -96,8 +96,13 @@ pub(crate) fn reversed(report: &Reversal) -> Lines {
     // not fail, so it is not what was left, and saying only that it went back would send
     // somebody looking for their files at an address that no longer names them.
     let update = report.update.iter().flat_map(UndoneUpdate::said);
+    let unwatched = report
+        .update
+        .iter()
+        .filter(|_| report.rehearsed)
+        .filter_map(UndoneUpdate::stops_watching);
     let noted = report.noted.iter().map(|note| note.because.clone());
-    let worth_knowing: Vec<String> = update.chain(noted).collect();
+    let worth_knowing: Vec<String> = update.chain(unwatched).chain(noted).collect();
     if !worth_knowing.is_empty() {
         lines.put("Worth knowing:");
         for one in worth_knowing {

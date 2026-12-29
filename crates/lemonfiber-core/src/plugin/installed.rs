@@ -408,12 +408,14 @@ impl Installed {
     /// brings, where it brings one.
     #[must_use]
     pub fn proxy(&self) -> Option<&Placed> {
-        let speaker = self.services.iter().find(|one| {
-            one.provides.iter().any(|provided| {
-                provided == lemonfiber_contract::capabilities::proxy::front::CAPABILITY
-            })
-        })?;
-        self.upstream_of(speaker)
+        self.speaking_for(lemonfiber_contract::capabilities::proxy::front::CAPABILITY)
+    }
+
+    /// The service of this plugin that a speaker of `capability` answers for.
+    #[must_use]
+    pub fn speaking_for(&self, capability: &str) -> Option<&Placed> {
+        let provides = |one: &&Placed| one.provides.iter().any(|provided| provided == capability);
+        self.upstream_of(self.services.iter().find(provides)?)
     }
 
     /// What installing this manifest would settle.

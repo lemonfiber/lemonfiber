@@ -264,7 +264,7 @@ fn an_update(coming: &[&str]) -> Outcome {
         in_flight: coming.iter().map(|one| (*one).to_owned()).collect(),
         interrupted: Vec::new(),
         interrupts: Vec::new(),
-        proxy: None,
+        missed: lemonfiber_core::update::run::Missed::default(),
         backs_up: false,
         confirmed: false,
         backup: None,
