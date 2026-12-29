@@ -269,7 +269,7 @@ fn diagnosing() -> Vec<Outcome> {
 }
 
 /// Somebody asked about before they are taken out of the household.
-fn a_removal() -> lemonfiber_core::model::HouseholdRemoval {
+fn somebody_taken_out() -> lemonfiber_core::model::HouseholdRemoval {
     lemonfiber_core::model::HouseholdRemoval {
         rehearsed: false,
         name: "ana".to_owned(),
@@ -335,7 +335,7 @@ fn serving() -> Vec<Outcome> {
             }],
             rehearsed: false,
         }),
-        Outcome::Removal(a_removal()),
+        Outcome::Removal(somebody_taken_out()),
         Outcome::FrontDoor(a_front_door()),
         Outcome::Stack(a_stack()),
         Outcome::Settled(lemonfiber_core::model::SettledReport {
