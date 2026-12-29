@@ -250,6 +250,7 @@ pub(super) async fn install(
             verified: checked,
             restarts: wiring.restarts,
             contests: wiring.contests,
+            standing_by: wiring.standing_by,
             asks: wiring.asks,
             overrides: crate::plugin::overrides(&read.manifest),
             reversed: put_back,
@@ -280,9 +281,12 @@ async fn stood(
     would: &Installed,
 ) -> standing::Standing {
     let waiting = standing::waiting(ctx, manifest, held.installed(), would);
+    let stands = standing::standing(ctx, manifest, held, would);
     standing::Standing {
         restarts: super::interrupting::restarts(ctx, would, None, &waiting).await,
-        ..standing::standing(ctx, manifest, held, would)
+        standing_by: standing::met(ctx, held.installed(), stands.standing_by).await,
+        contests: stands.contests,
+        asks: stands.asks,
     }
 }
 

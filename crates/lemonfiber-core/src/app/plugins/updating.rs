@@ -83,6 +83,7 @@ pub(crate) async fn update(
     let changes = crate::plugin::changes(&planned);
     let held_back = super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
     wiring.restarts = super::interrupting::restarts(ctx, &would, Some(&was), &held_back).await;
+    wiring.standing_by = super::standing::met(ctx, without.installed(), wiring.standing_by).await;
     let offer = super::offering::updating(&read.digest, &was, &would, &changes, &wiring);
     let (acting, taking) =
         super::offering::answered(ctx, consent, &would, &offer, &super::offering::UPDATING)?;
@@ -270,6 +271,7 @@ fn started(
             verified: None,
             restarts: wiring.restarts,
             contests: wiring.contests,
+            standing_by: wiring.standing_by,
             asks: wiring.asks,
             overrides: crate::plugin::overrides(manifest),
             reversed: None,
