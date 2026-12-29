@@ -1,0 +1,66 @@
+name: probe-a-media-server-chosen
+on:
+  push:
+    branches: [probe/a-media-server-chosen]
+permissions:
+  contents: read
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0
+jobs:
+  compiles:
+    name: it compiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --check
+      - name: Every target
+        if: ${{ !cancelled() }}
+        run: cargo check --workspace --all-targets --locked --keep-going
+      - name: Clippy
+        if: ${{ !cancelled() }}
+        run: |
+          cargo clippy --workspace --all-targets --locked --keep-going 2>&1 | tee /tmp/clippy.log
+          if sed -E 's/\x1b\[[0-9;]*m//g' /tmp/clippy.log | grep -E '^(warning|error)' > /tmp/found; then cat /tmp/found; exit 1; fi
+  whole:
+    needs: compiles
+    name: the tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: The core's tests
+        if: ${{ !cancelled() }}
+        run: cargo test --no-fail-fast --locked -p lemonfiber-core
+      - name: The other crates' tests
+        if: ${{ !cancelled() }}
+        run: cargo test --no-fail-fast --locked -p lemonfiber-api -p lemonfiber-error -p lemonfiber
+  arm:
+    needs: compiles
+    name: ${{ matrix.arm }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [media-serve-music, media-serve-audiobooks]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: The arm
+        env:
+          SUBSTITUTE_ARM: ${{ matrix.arm }}
+        run: cargo test -p lemonfiber --test substitutes -- --nocapture
