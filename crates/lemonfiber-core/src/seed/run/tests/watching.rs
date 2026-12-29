@@ -164,7 +164,8 @@ fn kept_as(tag: &str) -> Made {
 async fn every_critical_service_entry_point_and_hosted_job_is_given_a_monitor_under_its_tag() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-provisioned");
     let http = holding("[]");
-    let ctx = watching(&project, http.clone());
+    let mut ctx = watching(&project, http.clone());
+    ctx.settings.protocols = crate::config::Protocols::both();
 
     assert_eq!(seeded(&ctx, &project).await, Some(State::Wired));
 
@@ -455,7 +456,8 @@ const WAITING: &str = "gluetun";
 async fn a_service_waiting_for_its_setup_is_watched_while_it_fills_nothing() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-waiting");
     let http = holding("[]");
-    let ctx = installed(&project, http.clone());
+    let mut ctx = installed(&project, http.clone());
+    ctx.settings.protocols = crate::config::Protocols::both();
     let names = |services: &[lemonfiber_manifest::Service]| {
         services.iter().any(|service| service.id == WAITING)
     };
