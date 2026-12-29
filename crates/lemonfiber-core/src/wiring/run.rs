@@ -80,11 +80,12 @@ pub fn listing(ctx: &Ctx) -> Result<WiringReport, Box<Problem>> {
 ///
 /// The choice itself is one of them: an answer carried over to a different service or
 /// capability is not an answer to this reading, however much else it shares.
-const OFFERED: [&str; 4] = [
+const OFFERED: [&str; 5] = [
     "the choice itself",
     "what fills it now",
     "what asks for it",
     "what it would leave unfilled",
+    "where the household would watch and sign in",
 ];
 
 /// Choose which service fills a capability, and say what that costs.
@@ -301,7 +302,11 @@ fn changed(
     (capability, reason): (&str, Option<&str>),
     stamp: crate::instant::Instant,
 ) -> (Vec<crate::journal::Change>, Vec<(&'static str, String)>) {
-    let reasons = held.reasons_with(capability, reason);
+    let reasons = substitution
+        .along
+        .iter()
+        .fold(held.clone(), |held, one| held.unsaid(&one.capability))
+        .reasons_with(capability, reason);
     let before = held.reasons();
     let mut changes = super::parted(substitution, stamp);
     changes.push(super::recorded(
@@ -338,7 +343,18 @@ fn offer(substitution: &crate::wiring::Substitution) -> String {
         .map(ToString::to_string)
         .collect();
     let left: Vec<&str> = left.iter().map(String::as_str).collect();
-    crate::agreement::parted(&[&choice, &was, &asked, &left])
+    let along = substitution.along.iter().flat_map(|one| {
+        [
+            one.capability.as_str(),
+            one.was.as_deref().unwrap_or_default(),
+        ]
+    });
+    let apart = substitution
+        .apart
+        .iter()
+        .flat_map(|one| [one.watched.as_str(), one.signed_in.as_str()]);
+    let signing: Vec<&str> = along.chain(apart).collect();
+    crate::agreement::parted(&[&choice, &was, &asked, &left, &signing])
 }
 
 /// A reason that can be recorded beside a choice: one line of printable text, and no

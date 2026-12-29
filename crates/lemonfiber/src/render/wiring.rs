@@ -208,6 +208,7 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     if let Some(why) = &made.why {
         lines.put(format!("  because  {why}"));
     }
+    lines.extend(signing(made, report.applied));
     lines.extend(cost(&made.leaves_unfilled, report.applied));
     lines.extend(behind(made, report.applied));
     lines.extend(parts(report));
@@ -217,6 +218,31 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     lines.extend(super::credentials::ended(&report.ended, report.applied, ""));
     if !report.applied {
         lines.extend(answering(report));
+    }
+    lines
+}
+
+/// What the choice does about signing in: what goes along with it, and the two media
+/// servers the household is left with where one does not do both.
+fn signing(made: &lemonfiber_core::wiring::Substitution, applied: bool) -> Lines {
+    let mut lines = Lines::default();
+    let moves = if applied { "moved" } else { "moves" };
+    for one in &made.along {
+        lines.put(format!(
+            "  along    signing in {moves} to {} as well ({})",
+            one.called, one.capability
+        ));
+    }
+    if let Some(apart) = &made.apart {
+        let (watches, signs) = if applied {
+            ("watches", "signs")
+        } else {
+            ("would watch", "sign")
+        };
+        lines.spaced(format!(
+            "The household {watches} through {} and {signs} in through {}.",
+            apart.watched, apart.signed_in
+        ));
     }
     lines
 }

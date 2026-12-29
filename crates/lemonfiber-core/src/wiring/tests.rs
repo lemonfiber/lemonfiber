@@ -343,6 +343,8 @@ fn a_substitution_names_the_capability_both_services_and_everything_that_asked()
             was: Some("prowlarr".to_owned()),
             now: "nzbhydra2".to_owned(),
             asked_by: vec!["bindery".to_owned()],
+            along: Vec::new(),
+            apart: None,
             leaves_unfilled: Vec::new(),
             leaves_behind: vec![
                 LeftBehind {
@@ -745,6 +747,7 @@ mod native;
 
 mod replacing;
 mod serving;
+mod signing;
 
 /// What nothing asks for is filled by the one service providing it, or among several by
 /// the one the operator chose; several and no choice among them fill nothing.
