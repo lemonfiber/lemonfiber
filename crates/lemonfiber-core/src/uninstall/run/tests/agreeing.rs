@@ -146,7 +146,7 @@ async fn a_removal_beside_the_operators_files_takes_only_the_stacks_own_director
 #[tokio::test]
 async fn a_backup_is_taken_before_configuration_is_destroyed() {
     let vault = Arc::new(crate::app::fixtures::FakeArchive::roomy());
-    let ctx = crate::app::fixtures::keeping(
+    let ctx = keeping(
         running(Lifecycle::Running, Health::Healthy)
             .with_images(Pulled::holding(vec![Pulled::image(
                 curator_image(),
@@ -190,7 +190,7 @@ async fn a_removal_without_its_backup_says_the_stack_stays_stopped() {
         write: Err(crate::archive::Fault::new("read-only filesystem")),
         ..crate::app::fixtures::FakeArchive::roomy()
     });
-    let ctx = crate::app::fixtures::keeping(a_machine(), &vault);
+    let ctx = keeping(a_machine(), &vault);
     let agreement = read(&ctx, Tier::Configuration)
         .await
         .map(|manifest| manifest.agreement);
@@ -500,14 +500,14 @@ async fn a_machine_with_no_file_to_capture_is_removed_without_a_backup() {
     let machine = running(Lifecycle::Running, Health::Healthy)
         .with_images(Pulled::holding(Vec::new()))
         .with_eraser(Erasing::willing());
-    let grounds = crate::backup::Grounds::of(&machine, &crate::app::fixtures::paths());
+    let grounds = crate::backup::Grounds::of(&machine, &layout());
     vault.empty = crate::backup::plan(&grounds, &crate::backup::Scope::WholeStack, &[])
         .items
         .into_iter()
         .map(|item| item.source)
         .collect();
     let vault = Arc::new(vault);
-    let ctx = crate::app::fixtures::keeping(machine, &vault);
+    let ctx = keeping(machine, &vault);
 
     let removal = confirmed(&ctx, Tier::Configuration).await;
 
@@ -535,7 +535,7 @@ async fn a_removal_whose_backup_finds_a_running_services_directory_gone_removes_
     let machine = running(Lifecycle::Running, Health::Healthy)
         .with_images(Pulled::holding(Vec::new()))
         .with_eraser(Arc::clone(&eraser) as Arc<dyn Eraser>);
-    let grounds = crate::backup::Grounds::of(&machine, &crate::app::fixtures::paths());
+    let grounds = crate::backup::Grounds::of(&machine, &layout());
     let whole = crate::backup::plan(&grounds, &crate::backup::Scope::WholeStack, &[]);
     let vault = Arc::new(crate::app::fixtures::FakeArchive {
         absent: whole
@@ -546,7 +546,7 @@ async fn a_removal_whose_backup_finds_a_running_services_directory_gone_removes_
             .collect(),
         ..crate::app::fixtures::FakeArchive::roomy()
     });
-    let ctx = crate::app::fixtures::keeping(machine, &vault);
+    let ctx = keeping(machine, &vault);
 
     let removal = confirmed(&ctx, Tier::Configuration).await;
 
@@ -566,7 +566,7 @@ async fn a_removal_stops_and_backs_up_on_the_stack_it_holds_already() {
         let machine = running(Lifecycle::Running, Health::Healthy)
             .with_filesystem(Arc::clone(&files) as Arc<dyn crate::ports::filesystem::FileSystem>)
             .with_eraser(Arc::clone(&eraser) as Arc<dyn Eraser>);
-        let ctx = crate::app::fixtures::keeping(machine, &vault);
+        let ctx = keeping(machine, &vault);
 
         let started = tokio::time::Instant::now();
         let removal = confirmed(&ctx, tier).await;
@@ -580,7 +580,7 @@ async fn a_removal_stops_and_backs_up_on_the_stack_it_holds_already() {
         assert_eq!(vault.writes().len(), usize::from(destroys), "{tier:?}");
         let last = match tier {
             Tier::Stop | Tier::Services => None,
-            Tier::Configuration => Some(PathBuf::from("/cfg/lemonfiber")),
+            Tier::Configuration => Some(layout().config_dir().to_path_buf()),
             Tier::Media => Some(PathBuf::from(ROOT)),
         };
         assert_eq!(
@@ -588,7 +588,7 @@ async fn a_removal_stops_and_backs_up_on_the_stack_it_holds_already() {
             last.as_ref(),
             "{tier:?}: what the lock lies in goes last"
         );
-        let lock = PathBuf::from("/cfg/lemonfiber").join(crate::app::engine::LOCKFILE);
+        let lock = layout().config_dir().join(crate::app::engine::LOCKFILE);
         assert_eq!(files.at(&lock), None, "{tier:?} gives the stack back");
     }
 }

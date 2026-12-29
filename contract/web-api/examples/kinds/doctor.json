@@ -579,6 +579,18 @@
           "note": null,
           "outcome": "pass"
         }
+      },
+      {
+        "category": "storage",
+        "check": "storage.service-files",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "The services' own files",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "Docker maps file ownership on this platform, so the host's permissions do not gate the services"
+        }
       }
     ],
     "overall": "broken",

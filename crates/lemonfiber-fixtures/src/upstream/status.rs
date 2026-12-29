@@ -3,7 +3,7 @@
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
     Beat, Covers, Failure, Instead, Monitor, MonitorKind, MonitorState, Monitoring, Provision,
-    Provisioned, Reach,
+    Provisioned, Reach, Settling, ToldMonitor,
 };
 use lemonfiber_ports::Instant;
 
@@ -53,19 +53,48 @@ impl Monitoring for Upstream {
     }
     async fn provision(&self, provision: &Provision) -> Result<Provisioned, Failure> {
         self.tell(format!("provision {provision:?}"));
-        Ok(Provisioned {
-            id: provision.tag.len().to_string(),
-            instead: (provision.kind == MonitorKind::Keyword).then(|| Instead {
-                watches: provision.target.clone(),
-                why: "it checks the status alone".to_owned(),
-            }),
-        })
+        Ok(provisioned(provision))
     }
     async fn check_in(&self, tag: &str) -> Result<(), Failure> {
         check_in(self, tag)
     }
     async fn retire(&self, tag: &str) -> Result<(), Failure> {
         retire(self, tag)
+    }
+    async fn provision_all(
+        &self,
+        provisions: &[Provision],
+        retire: &[String],
+    ) -> Result<Vec<ToldMonitor>, Failure> {
+        self.tell(format!("provision_all {provisions:?} {retire:?}"));
+        let held = provisions.iter().map(|provision| ToldMonitor {
+            tag: provision.tag.clone(),
+            came_to: Settling::Held(provisioned(provision)),
+        });
+        let gone = retire.iter().map(|tag| ToldMonitor {
+            tag: tag.clone(),
+            came_to: match Covers::read(tag) {
+                Some(Covers::Job(_)) => Settling::Gone,
+                Some(_) => Settling::Unread {
+                    why: "its file was not read yet".to_owned(),
+                },
+                None => Settling::Refused {
+                    why: format!("{tag} is not lemonfiber's"),
+                },
+            },
+        });
+        Ok(held.chain(gone).collect())
+    }
+}
+
+/// The monitor `Upstream` makes of `provision`.
+fn provisioned(provision: &Provision) -> Provisioned {
+    Provisioned {
+        id: provision.tag.len().to_string(),
+        instead: (provision.kind == MonitorKind::Keyword).then(|| Instead {
+            watches: provision.target.clone(),
+            why: "it checks the status alone".to_owned(),
+        }),
     }
 }
 

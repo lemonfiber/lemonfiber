@@ -567,6 +567,9 @@ async fn a_root_the_operator_owns_but_the_services_cannot_write_is_its_own_failu
     assert!(matches!(
         verdict(&findings, "storage.permissions"),
         Some(Verdict::Fail(problem)) if problem.code == SERVICE_DENIED
+            && problem.remedies.iter().any(|remedy| remedy.detail.as_deref().is_some_and(
+                |command| command.starts_with("sudo chown -R 1000:1000 '/")
+            ))
     ));
     // The hardlink finding, which speaks for the operator, is untroubled —
     // the two permission problems are reported apart.

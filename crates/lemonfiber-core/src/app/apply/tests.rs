@@ -669,3 +669,35 @@ fn a_recovery_over_a_journal_that_cannot_be_read_is_refused() {
         "{said:?}"
     );
 }
+
+/// A data location root makes is given to the user the reviewed answers name, whatever an
+/// earlier setup recorded, and one that was there is left as it is.
+#[test]
+fn a_data_location_root_makes_is_given_to_the_user_the_answers_name() {
+    for there in [false, true] {
+        let dir = scratch(&format!("apply-given-{there}"));
+        let paths = layout(&dir);
+        let data = dir.join("media");
+        if there {
+            assert!(std::fs::create_dir_all(&data).is_ok());
+        }
+        assert!(store::set(&paths.env_file(), "PUID", "1005").is_ok());
+        let handed = lemonfiber_fixtures::rooted::Handed::default();
+        let disk = lemonfiber_fixtures::rooted::Rooted::holding(
+            std::sync::Arc::new(lemonfiber_adapters::Disk),
+            handed.clone(),
+        );
+
+        let applied = apply(
+            &mut reviewed(&data),
+            &Applying {
+                confined: disk.as_ref(),
+                ..applying(&paths, external(), STAMPED)
+            },
+        );
+
+        assert!(applied.is_ok(), "{applied:?}");
+        let expected = (!there).then_some((1000, 1000));
+        assert_eq!(handed.all().get(&data).copied(), expected);
+    }
+}
