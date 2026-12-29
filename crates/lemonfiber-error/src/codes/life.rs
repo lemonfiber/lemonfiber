@@ -260,4 +260,17 @@ codes! {
             again.",
         household: fault,
     }
+    /// Raised when a service that runs on a schedule was still running once an operation that
+    /// stops the stack for its files had waited for it.
+    RUN_STILL_GOING = "LIFE-22" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A service that runs on a schedule was still running. A stop of the stack does \
+            not stop such a run, and it may be writing files the operation would copy or \
+            replace, so the operation waited for it, and then stopped nothing and changed \
+            nothing. The message names the service.",
+        remedy: "Try again once the run has ended. lemonfiber status says whether it has.",
+        household: fault,
+    }
 }

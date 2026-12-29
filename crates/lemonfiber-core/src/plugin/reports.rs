@@ -221,6 +221,10 @@ pub struct Update {
     /// proved and what the stack's checks made of it — the same one an install gives,
     /// because it is the same work. `recorded` is whether the update holds.
     pub install: Install,
+    /// Each service whose data the new version may migrate, with whether the update can be
+    /// undone, until when and what that sets aside, or what leads back instead.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<crate::update::Change>,
     /// Each starting file whose placeholders the new version changes, as the installed
     /// version shipped it and as the new one ships it. The file on the machine is left as
     /// it is, so this is what it was seeded from set against what the new version would
@@ -334,6 +338,11 @@ pub struct Installs {
     /// over the project this run would start, and held to nothing lemonfiber vets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unvetted: Option<crate::model::Unvetted>,
+    /// Each step after the act that did not come through, with why and what to do about it. The
+    /// act held and is not undone for it. Absent where every such step came through, where the
+    /// act owed none, and on a rehearsal.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsettled: Vec<crate::model::Unsettled>,
     /// Each of lemonfiber's own guards this run moved onto its plugin after its own
     /// change, or on a reading would move, for good and with no yes of its own; one it
     /// could not move stays on offer and says why.

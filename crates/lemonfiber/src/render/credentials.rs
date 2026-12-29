@@ -12,6 +12,7 @@
 
 use lemonfiber_core::credential::{
     Ended, Given, GrantState, Granted, Inventory, Reach, Revealed, Revoked, Rotation, Settled,
+    SHOULDER,
 };
 use lemonfiber_core::instant::Instant;
 use lemonfiber_words::text::plain;
@@ -375,7 +376,7 @@ fn rotation(rotated: &Rotation) -> Lines {
     let stranded = rotated.stranded();
     if !stranded.is_empty() {
         lines.spaced(format!(
-            "Still holding the old value, and it no longer works: {}.",
+            "Not on the new value, and the old one no longer works: {}.",
             stranded.join(", ")
         ));
     }
@@ -411,10 +412,13 @@ pub(super) fn reached(reach: &Reach) -> String {
 /// One credential, printed or explained.
 ///
 /// The warning goes first either way. An operator who asked for this and changed
-/// their mind reads it before the value scrolls past, rather than after.
+/// their mind reads it before the value scrolls past, rather than after. Why there is no
+/// value to show at all is the error stream's to say.
 fn reveal(revealed: &Revealed) -> Lines {
     let mut lines = Lines::default();
-    lines.spaced(revealed.warning.clone());
+    if revealed.value.is_some() || revealed.warning == SHOULDER {
+        lines.spaced(revealed.warning.clone());
+    }
     if let Some(value) = &revealed.value {
         lines.spaced(format!("  {}: {value}", revealed.name));
     }

@@ -18,10 +18,12 @@ use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
 use lemonfiber_core::archive::{Archive, Archiving, Fault as ArchiveFault, Found, Reader, Space};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::config::paths::Paths;
-use lemonfiber_core::error::codes::kept::IN_USE;
+use lemonfiber_core::error::codes::kept::{IN_USE, JOB_STAYS};
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
+use lemonfiber_core::ports::hosting::{Held, Manager, Standing};
 use lemonfiber_core::stored::{Removal, Stored};
 use lemonfiber_fixtures::erasing::Erasing;
+use lemonfiber_fixtures::hosting::Hosting;
 use lemonfiber_fixtures::support::Reporting;
 
 /// An archive nothing here opens.
@@ -276,11 +278,17 @@ async fn a_run_that_does_not_know_where_its_files_are_is_refused() {
 async fn the_directory_the_stacks_lock_lies_in_goes_after_the_other() {
     let eraser = Erasing::willing();
     let files = Arc::new(lemonfiber_fixtures::remembering::Remembering::default());
+    let own = lemonfiber_fixtures::scratch::Scratch::named("goes-after");
+    let paths = Paths::rooted(&own.join("config"), &own.join("data"));
     let mut ctx = ctx(Arc::clone(&eraser))
-        .with_filesystem(Arc::clone(&files) as Arc<dyn lemonfiber_core::ports::FileSystem>);
-    ctx.settings.env_file = Some(layout().env_file());
+        .with_filesystem(Arc::clone(&files) as Arc<dyn lemonfiber_core::ports::FileSystem>)
+        .with_archives(Archiving {
+            paths: paths.clone(),
+            vault: Arc::new(Unasked),
+        });
+    ctx.settings.env_file = Some(paths.env_file());
 
-    let lock = layout()
+    let lock = paths
         .env_file()
         .with_file_name(lemonfiber_core::app::LOCKFILE);
 
@@ -290,9 +298,9 @@ async fn the_directory_the_stacks_lock_lies_in_goes_after_the_other() {
     assert_eq!(
         eraser.asked(),
         vec![
-            PathBuf::from("/scratch/data/lemonfiber"),
+            paths.data_dir().to_path_buf(),
             lock.clone(),
-            PathBuf::from("/scratch/config/lemonfiber"),
+            paths.config_dir().to_path_buf(),
         ]
     );
     assert_eq!(files.at(&lock), None);
@@ -349,7 +357,9 @@ async fn each_services_own_files_are_named_with_where_they_lie() {
     let paths = Paths::rooted(&scratch.path().join("cfg"), &scratch.path().join("share"));
     let config = paths.stack().join("config/sonarr");
     let mounts = paths.stack().join("mounts/sonarr");
-    for directory in [&config, &mounts, &paths.stack().join("mounts/postgres")] {
+    let replaced = paths.stack().join("config/sonarr.replaced");
+    let another = paths.stack().join("mounts/postgres");
+    for directory in [&config, &mounts, &replaced, &another] {
         assert!(std::fs::create_dir_all(directory).is_ok());
     }
     let ctx = ctx(Erasing::willing()).with_archives(Archiving {
@@ -369,9 +379,52 @@ async fn each_services_own_files_are_named_with_where_they_lie() {
         .collect();
     assert_eq!(
         named,
-        [("postgres".to_owned(), 1), ("sonarr".to_owned(), 2)]
+        [("postgres".to_owned(), 1), ("sonarr".to_owned(), 3)]
     );
     assert!(report
         .backup
         .contains(&paths.backups().display().to_string()));
+}
+
+/// Once everything is gone nothing here could name a job that stayed, so one that will not come
+/// off, and jobs that cannot be read, refuse it before a file goes.
+#[tokio::test]
+async fn a_removal_is_refused_where_a_job_stays_or_none_can_be_read() {
+    let manager = Hosting::with(Manager::Systemd);
+    for name in ["boot", "watch"] {
+        let held = Held {
+            output: Some(layout().hosted().join(format!("{name}.log"))),
+            ..Hosting::installed(name, Standing::Running)
+        };
+        manager.hold(name, held);
+    }
+    manager.keep_hold("watch", "it is still running");
+    let eraser = Erasing::willing();
+    let ctx = ctx(Arc::clone(&eraser))
+        .with_hosting(Arc::clone(&manager) as Arc<dyn lemonfiber_core::ports::Host>);
+
+    let mut refused = Vec::new();
+    for hidden in [false, true] {
+        if hidden {
+            manager.hide("it is locked");
+        }
+        match dispatch(Command::Forget { confirm: true }, &ctx).await {
+            Err(problem) => refused.push(problem),
+            Ok(other) => unreachable!("a job stayed: {other:?}"),
+        }
+    }
+
+    let said: Vec<_> = refused
+        .iter()
+        .map(|problem| (problem.code, problem.detail.as_deref().unwrap_or_default()))
+        .collect();
+    assert!(
+        matches!(said.as_slice(), [(JOB_STAYS, stuck), (JOB_STAYS, locked)]
+            if stuck.contains("it is still running") && locked.contains("it is locked")),
+        "{said:?}"
+    );
+    assert!(refused
+        .first()
+        .is_some_and(|problem| problem.meaning.contains("Taken off already: boot.")));
+    assert!(eraser.asked().is_empty());
 }

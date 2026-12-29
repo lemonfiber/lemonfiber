@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::app::hosting::renewing;
 use crate::app::plugins::aside::{mended_under, still_kept};
-use crate::app::{engine, project, quiesced, Ctx};
+use crate::app::{engine, project, quiesced, scheduled, Ctx};
 use crate::archive::Archiving;
 use crate::backup::{self, Grounds, Relocation, Scope};
 use crate::config::paths::Paths;
@@ -41,14 +41,14 @@ pub(super) struct Asked<'a> {
 
 /// The archive put back with the stack held, no device key standing after it.
 ///
-/// Where it `is_whole`, holding the whole stack, an update of a plugin that was cut off is not settled
-/// first: once the archive has landed the machine is the backup's, and what that update kept
+/// Where it `is_whole`, holding the whole stack, an update of a plugin that was cut off is not
+/// settled first: once the archive has landed the machine is the backup's, and what that update kept
 /// is moved out of the way. Any other archive waits for that update to be settled.
 ///
 /// # Errors
 ///
-/// Returns the refusal where the stack is not confirmed stopped, for any reason [`restored`]
-/// gives, and where something a landed restore owes could not be done.
+/// Returns the refusal where a scheduled run does not end, where the stack is not confirmed
+/// stopped, for any reason [`restored`] gives, and where something a landed restore owes could not be done.
 pub(super) async fn put_back(
     ctx: &Ctx,
     claim: &engine::Claim,
@@ -59,6 +59,7 @@ pub(super) async fn put_back(
     if !is_whole {
         mended_under(ctx, claim).await?;
     }
+    let _rested = scheduled::rested(ctx, claim, RESTORE, None).await?;
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
     let restored = restored(ctx, archives, asked).await?;
     let owed = followed(ctx, archives, is_whole, &restored.landed.revoked.devices).await;

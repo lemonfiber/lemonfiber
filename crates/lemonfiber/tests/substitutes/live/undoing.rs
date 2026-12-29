@@ -4,6 +4,8 @@
 //! undone. The image the update brings is not on the machine before it, and the earlier
 //! release runs until it is.
 
+pub mod household;
+
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, SystemTime};
@@ -208,7 +210,7 @@ fn store(core: &Core, named: &str) {
 fn held(core: &Core) -> Held {
     let mut image = Err(String::new());
     let runs = waited(RUNS_WITHIN, || {
-        image = running();
+        image = running(SERVICE);
         image.is_ok()
     });
     assert!(runs, "{image:?}");
@@ -231,13 +233,13 @@ fn held(core: &Core) -> Held {
     }
 }
 
-/// The image the service's one container runs, where it runs and is not unhealthy.
+/// The image the one container of `service` runs, where it runs and is not unhealthy.
 ///
 /// # Errors
 ///
 /// What the engine said where it does not.
-fn running() -> Result<String, String> {
-    let service = format!("label=com.docker.compose.service={SERVICE}");
+fn running(service: &str) -> Result<String, String> {
+    let service = format!("label=com.docker.compose.service={service}");
     let listed = docker(&["ps", "--quiet", "--filter", &service])?;
     let state = "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}";
     let said = docker(&["inspect", "--format", state, &listed])?;

@@ -1,9 +1,11 @@
 use lemonfiber_core::app::putting_back::Reversal;
 use lemonfiber_core::journal::{Action, Undo};
+use lemonfiber_core::migration::version::Jump;
 use lemonfiber_core::plugin::{
     Changing, Evidence, Form, Install, Installed, Installs, Overriding, Placed, Placeholding,
     Proving, Puts, Reached, Removal, Reshipping, Restored, Unfilled, Update, Verdict, Verification,
 };
+use lemonfiber_core::update::Change;
 
 use super::{installs, stood};
 use lemonfiber_core::doctor::{Category, Finding, Verdict as Checked};
@@ -167,6 +169,7 @@ fn moving(recorded: bool, restored: Option<Restored>, stopped: Option<&str>) -> 
                 reversed: restored.as_ref().map(|_| Reversal::default()),
                 ..install(next, recorded)
             },
+            steps: Vec::new(),
             reshipped: Vec::new(),
             stopped: stopped.map(str::to_owned),
             restored,
@@ -175,6 +178,7 @@ fn moving(recorded: bool, restored: Option<Restored>, stopped: Option<&str>) -> 
         sources: Vec::new(),
         unvetted: None,
         guards: Vec::new(),
+        unsettled: Vec::new(),
         unproxied: false,
     }
 }
@@ -387,4 +391,30 @@ fn what_became_of_reaching_lemonfiber_is_said_last() {
             "{said}"
         );
     }
+}
+
+/// The reading of an update says what leads back from it, and its account once it is made no
+/// longer does.
+#[test]
+fn the_reading_of_an_update_says_what_leads_back_from_it() {
+    let kept = "1.11.0 is kept with its data for 30 days at most";
+    let said = |recorded: bool| {
+        let mut report = moving(recorded, None, None);
+        if let Some(update) = report.update.as_mut() {
+            update.steps = vec![Change {
+                service: "komga".to_owned(),
+                current: "1.11.0".to_owned(),
+                target: "1.12.0".to_owned(),
+                jump: Jump::Minor,
+                irreversible: false,
+                refused: false,
+                because: kept.to_owned(),
+            }];
+        }
+        installs(&report).text()
+    };
+
+    let line = format!("Going back afterwards:\n      komga: {kept}");
+    assert!(said(false).contains(&line), "{}", said(false));
+    assert!(!said(true).contains(kept), "{}", said(true));
 }

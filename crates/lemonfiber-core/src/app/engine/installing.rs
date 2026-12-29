@@ -304,7 +304,7 @@ pub(crate) async fn answer(
         .collect();
     crate::app::plugins::all_approved(&asked, approved)?;
     let ctx = &ctx.clone().expecting(offline.coming);
-    let mut services = Vec::new();
+    let mut brought = Brought::default();
     for one in &offline.installs {
         let consent = Consent {
             agreement: one.offer.clone(),
@@ -315,7 +315,8 @@ pub(crate) async fn answer(
             crate::app::plugins::from_this_build(ctx, claim, &one.plugin, consent).await?;
         match installs.install {
             Some(install) if install.recorded => {
-                services.extend(
+                brought.unsettled = installs.unsettled;
+                brought.services.extend(
                     install
                         .would
                         .services
@@ -337,7 +338,7 @@ pub(crate) async fn answer(
             ))
             .await;
     }
-    Ok(Answered::Installed(services))
+    Ok(Answered::Installed(brought))
 }
 
 /// What answering the installs a start offers came to.
@@ -345,9 +346,18 @@ pub(crate) async fn answer(
 pub(crate) enum Answered {
     /// Nothing named the offer standing, which is handed back still on offer.
     Unanswered(Offline),
-    /// Each service of every plugin installed, which the start that installed them does
-    /// not judge again.
-    Installed(Vec<String>),
+    /// What was installed.
+    Installed(Brought),
+}
+
+/// What a start installed before it ran.
+#[derive(Debug, Default)]
+pub(crate) struct Brought {
+    /// Each service of every plugin installed, which the start that installed them does not
+    /// judge again.
+    pub(super) services: Vec<String>,
+    /// Each step after the last of them that did not come through.
+    pub(super) unsettled: Vec<crate::model::Unsettled>,
 }
 
 /// The report of a start that wrote and started nothing, because it answered none of the
@@ -382,6 +392,8 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         passing: None,
         unwatched: None,
         left_over: Vec::new(),
+        still_going: Vec::new(),
+        unsettled: Vec::new(),
         fencing: None,
         unfenced: Vec::new(),
         outside_fence: Vec::new(),

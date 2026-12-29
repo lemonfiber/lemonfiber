@@ -6,12 +6,13 @@ use std::sync::Arc;
 
 use lemonfiber_core::app::{dispatch, Command, Outcome, Removing};
 use lemonfiber_core::backup::run::backup;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::stored;
 use lemonfiber_core::uninstall::{Removal, Tier, Uninstall};
 use lemonfiber_fixtures::support::Reporting;
 
-use crate::laid_out::{entries, files, write, Machine};
+use crate::laid_out::{files, write, Machine};
 
 #[tokio::test]
 async fn a_backup_of_one_service_holds_its_files_and_a_restore_puts_them_where_it_is_mounted() {
@@ -148,80 +149,6 @@ async fn a_link_that_leads_nowhere_refuses_the_backup_naming_it() {
     }
 }
 
-/// The archive at `path` written again as one of the format before.
-#[cfg(unix)]
-fn of_the_format_before(path: &Path) {
-    let held = entries(path);
-    let Ok(file) = std::fs::File::create(path) else {
-        unreachable!("the archive cannot be written again")
-    };
-    let mut archive = tar::Builder::new(flate2::write::GzEncoder::new(
-        file,
-        flate2::Compression::default(),
-    ));
-    for (name, mut header, text) in held {
-        let text = if name == "manifest.json" {
-            let mut manifest: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-            let Some(schema) = manifest.get_mut("schema") else {
-                unreachable!("the manifest names no format")
-            };
-            *schema = (lemonfiber_core::backup::SCHEMA - 1).into();
-            manifest.to_string()
-        } else {
-            text
-        };
-        header.set_size(u64::try_from(text.len()).unwrap_or_default());
-        assert!(archive
-            .append_data(&mut header, &name, text.as_bytes())
-            .is_ok());
-    }
-    let whole = archive
-        .into_inner()
-        .and_then(flate2::write::GzEncoder::finish);
-    assert!(whole.is_ok(), "{whole:?}");
-}
-
-/// An older backup is refused with commands that do put its files back, as they are printed.
-#[cfg(unix)]
-#[tokio::test]
-async fn the_commands_an_older_backup_is_refused_with_put_its_files_back() {
-    let machine = Machine::laid_out("by-hand", false);
-    let report = machine.taken(None).await;
-    of_the_format_before(&report.path);
-    let kept = ["config/sonarr/config.xml", "compose.generated.yml"];
-    let before = kept.map(|path| machine.read(path));
-    for path in kept {
-        write(&machine.project.join(path), "changed since");
-    }
-
-    let refused = machine.asked_back(&report.path).await.err();
-
-    let Some(refused) = refused else {
-        unreachable!("a backup of the format before was put back")
-    };
-    assert_eq!(
-        refused.code,
-        lemonfiber_core::error::codes::restore::INCOMPATIBLE
-    );
-    let commands: Vec<&str> = refused
-        .remedies
-        .iter()
-        .filter_map(|remedy| remedy.detail.as_deref())
-        .filter(|command| command.starts_with("mkdir -p "))
-        .collect();
-    assert_eq!(commands.len(), 4, "{refused:?}");
-    for command in commands {
-        let ran = std::process::Command::new("sh")
-            .args(["-c", command])
-            .output();
-        assert!(
-            ran.as_ref().is_ok_and(|ran| ran.status.success()),
-            "{command}: {ran:?}"
-        );
-    }
-    assert_eq!(kept.map(|path| machine.read(path)), before);
-}
-
 #[tokio::test]
 async fn a_backup_of_everything_names_the_one_service_whose_directory_is_empty() {
     let machine = Machine::laid_out("whole-one-empty", false);
@@ -303,7 +230,7 @@ async fn a_backup_of_a_service_that_keeps_nothing_here_is_refused_and_writes_no_
 }
 
 /// The name of everything in `directory`.
-fn beneath(directory: &Path) -> Vec<String> {
+pub(super) fn beneath(directory: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(directory)
         .into_iter()
         .flatten()
@@ -315,7 +242,7 @@ fn beneath(directory: &Path) -> Vec<String> {
 }
 
 /// The removal `tier` names, read and then agreed to over `machine`.
-async fn taken_off(machine: &Machine, tier: Tier) -> Uninstall {
+pub(super) async fn taken_off(machine: &Machine, tier: Tier) -> Uninstall {
     let read = dispatch(Command::Uninstall(Removing::surveying(tier)), &machine.ctx).await;
     let Ok(Outcome::Uninstall(read)) = read else {
         unreachable!("the removal was not read: {read:?}")
@@ -540,4 +467,30 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
     let machine = machine.anew(10);
     let _ = machine.taken(None).await;
     assert!(!before.exists(), "it is counted again once it is put back");
+}
+
+/// A restore of everything leaves the locks the runs are kept apart by alone, so one that is held
+/// meanwhile still keeps a run out, and puts back what the runs left beside them.
+#[tokio::test]
+async fn a_restore_of_everything_leaves_a_lock_that_is_held_in_force() {
+    let machine = Machine::laid_out("lock-held", false);
+    let root = machine.scratch.path();
+    let paths = Paths::rooted(&root.join("cfg"), &root.join("share"));
+    let left = paths.scheduled().join("recyclarr.json");
+    write(&left, "as it was backed up");
+    let report = machine.taken(None).await;
+    write(&left, "since");
+    let lock = paths.run_locks().join("of-nobody.lock");
+    write(&lock, "");
+    let held = std::fs::File::options().write(true).open(&lock);
+    assert!(held.as_ref().is_ok_and(|held| held.try_lock().is_ok()));
+
+    machine.put_back(&report.path).await;
+
+    assert_eq!(
+        std::fs::read_to_string(&left).ok().as_deref(),
+        Some("as it was backed up")
+    );
+    let asked = std::fs::File::options().write(true).open(&lock);
+    assert!(asked.is_ok_and(|asked| asked.try_lock().is_err()));
 }

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use crate::archive::Fault;
 use crate::backup::releases::Release;
-use crate::backup::{Grounds, Relocation};
+use crate::backup::Relocation;
 use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::restore::{
     CLAIM_UNFORGOTTEN, CORRUPT, INCOMPATIBLE, NEEDS_REPOINT, NEWER_DATA, NOT_KEPT_HERE, NOT_OURS,
@@ -22,6 +22,7 @@ use crate::error::codes::restore::{
 };
 use crate::error::{Problem, Remedy, State};
 use crate::held::Refused;
+use crate::version::Version;
 
 /// The refusal for a run that cannot say where its own files go.
 pub(crate) fn nowhere() -> Problem {
@@ -190,60 +191,21 @@ pub(crate) fn newer_data(was: &Release, now: &Release) -> Problem {
     .in_state(State::Guided)
 }
 
-/// The problem for an archive in a format this build cannot restore.
-pub(crate) fn incompatible(detail: &str) -> Problem {
+/// The problem for an archive in a format this build cannot restore, made by the lemonfiber
+/// that called itself `made_by`.
+pub(crate) fn incompatible(made_by: &str, detail: &str) -> Problem {
+    let maker = Version::parse(made_by).map_or_else(
+        || "the lemonfiber that made it".to_owned(),
+        |_| format!("lemonfiber {made_by}, which made it"),
+    );
     Problem::new(
         INCOMPATIBLE,
         "This backup is not in a format this lemonfiber can restore",
         "Restoring it could leave the configuration in a state neither version expects, so it is refused. Nothing was touched.",
-        Remedy::new("Restore it with the lemonfiber version that made it"),
+        Remedy::new(format!("Restore it with {maker}")),
     )
     .in_state(State::Guided)
     .with_detail(detail.to_owned())
-}
-
-/// `refused`, with how the files in the archive at `archive` are put back by hand on `grounds`
-/// where its format is what stands in the way, unpacked in `beside` first.
-pub(crate) fn by_hand(
-    refused: Box<Problem>,
-    archive: &Path,
-    beside: &Path,
-    grounds: &Grounds,
-) -> Box<Problem> {
-    if refused.code != INCOMPATIBLE {
-        return refused;
-    }
-    let quoted = |path: &Path| format!("'{}'", path.display().to_string().replace('\'', "'\\''"));
-    let unpacked = format!(
-        "mkdir -p {0} && tar -xzf {1} -C {0}",
-        quoted(beside),
-        quoted(archive)
-    );
-    let copied = |area: &str, into: &Path| {
-        format!(
-            "mkdir -p {0} && cp -R {1}/. {0}",
-            quoted(into),
-            quoted(&beside.join(area))
-        )
-    };
-    let ways = [
-        ("Or take its files out by hand: unpack it beside", unpacked),
-        (
-            "Then stop the stack, and copy what it has of the services back",
-            copied("services", &grounds.services()),
-        ),
-        (
-            "Copy the stack back, where it unpacked one",
-            copied("stack", grounds.project()),
-        ),
-        (
-            "Copy lemonfiber's own configuration back, where it unpacked one",
-            copied("config", grounds.configuration()),
-        ),
-    ];
-    Box::new(ways.into_iter().fold(*refused, |refused, (way, command)| {
-        refused.or_try(Remedy::new(way).with_detail(command))
-    }))
 }
 
 /// The refusal for an archive of a setup lemonfiber does not manage.

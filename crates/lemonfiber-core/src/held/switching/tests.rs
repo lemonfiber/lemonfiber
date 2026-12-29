@@ -282,7 +282,10 @@ fn a_place_that_cannot_be_read_is_an_error() {
     assert!(inside.recorded().is_err());
     assert!(Place::found(&[inside], TIME).is_err());
     let missing = Place::new(scratch.path().join("nowhere/one"), false);
-    assert!(missing.kept().is_err());
+    assert!(missing.kept().is_ok_and(|kept| kept.is_empty()));
+    let file = scratch.path().join("a-file");
+    assert!(std::fs::write(&file, "in the way").is_ok());
+    assert!(Place::new(file.join("one"), false).kept().is_err());
     let nameless = Place::new(PathBuf::from("/"), false);
     assert!(nameless.every("").is_ok());
 }

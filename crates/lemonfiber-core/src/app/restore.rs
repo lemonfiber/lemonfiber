@@ -20,7 +20,7 @@ use serde::Serialize;
 use crate::archive::Reader;
 use crate::backup::run::Named;
 use crate::backup::{
-    self, releases, Compatibility, Crossing, Grounds, Manifest, Release, Relocation, Scope, SCHEMA,
+    self, releases, Compatibility, Crossing, Manifest, Release, Relocation, Scope, SCHEMA,
 };
 use crate::error::Problem;
 
@@ -53,15 +53,11 @@ pub(crate) use whole::mended;
 
 use landing::{put_back, Asked};
 use refusals::{
-    by_hand, corrupt, incompatible, newer_data, not_kept_here, not_ours, nowhere, too_new,
-    unsafe_paths,
+    corrupt, incompatible, newer_data, not_kept_here, not_ours, nowhere, too_new, unsafe_paths,
 };
 
 /// What a restore is called where it holds the stack, and where it is refused.
 const RESTORE: &str = "restore";
-
-/// The directory an archive that no restore takes is unpacked in by hand.
-const BY_HAND: &str = "unpacked-by-hand";
 
 /// What a restore would do, shown before anything is overwritten.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -230,11 +226,7 @@ pub async fn run(
         &releases::running(ctx),
         vault,
     )
-    .await
-    .map_err(|refused| {
-        let beside = archives.paths.backups().with_file_name(BY_HAND);
-        by_hand(refused, &path, &beside, &Grounds::of(ctx, &archives.paths))
-    })?;
+    .await?;
     naming::known(ctx, &would.manifest.scope)?;
     let data_location = location::located(ctx, &would).await;
     if !consent.overwrites() {
@@ -318,7 +310,9 @@ pub async fn inspect(
         Compatibility::TooNew { archive, current } => {
             return Err(Box::new(too_new(&archive, &current)))
         }
-        Compatibility::Incompatible { detail } => return Err(Box::new(incompatible(&detail))),
+        Compatibility::Incompatible { detail } => {
+            return Err(Box::new(incompatible(&manifest.product_version, &detail)))
+        }
         Compatibility::NotOurs { project, paths } => {
             return Err(Box::new(not_ours(&project, &paths)))
         }

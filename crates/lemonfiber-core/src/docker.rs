@@ -23,7 +23,7 @@ use lemonfiber_manifest::Manifest;
 pub use lemonfiber_manifest::Criticality;
 use serde::Serialize;
 
-use crate::plugin::Profiled;
+use crate::plugin::{Beside, Profiled};
 use crate::ports::docker::{Container, Health, Lifecycle};
 
 /// What one service is actually doing.
@@ -229,29 +229,37 @@ pub fn survey(
     halted: &Halted,
     supported: impl Into<crate::config::Supported>,
 ) -> Vec<Service> {
-    survey_beside(manifest, &[], profiles, containers, halted, supported)
+    survey_beside(
+        manifest,
+        &Beside::default(),
+        profiles,
+        containers,
+        halted,
+        supported,
+    )
 }
 
 /// The same, with `beside` among the stack's services: those of the plugins the bundle
 /// installs, each a service of the stack profile it sits in and up for every
 /// form that brings that profile. One under the id of a service the manifest declares is
-/// that service.
+/// that service. One another stands in for is up for no form.
 #[must_use]
 pub fn survey_beside(
     manifest: &Manifest,
-    beside: &[Profiled],
+    beside: &Beside,
     profiles: &[String],
     containers: &[Container],
     halted: &Halted,
     supported: impl Into<crate::config::Supported>,
 ) -> Vec<Service> {
-    let mut whole = surveyed(manifest, beside, containers, halted);
-    let brought = crate::stack::standing::brought(manifest, supported, &whole);
+    let mut whole = surveyed(manifest, &beside.services, containers, halted);
+    let brought = crate::stack::standing::brought(manifest, supported, beside, &whole);
     whole.retain(|service| profiles.iter().any(|profile| profile == &service.profile));
     for service in &mut whole {
-        let alongside = beside.iter().any(|one| one.id == service.id);
+        let alongside = beside.services.iter().any(|one| one.id == service.id);
         service.forms = brought
             .iter()
+            .filter(|_| !beside.replaced.contains(&service.id))
             .filter(|(_, plan)| {
                 plan.services.contains(&service.id)
                     || (alongside && plan.profiles.contains(&service.profile))

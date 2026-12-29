@@ -29,6 +29,12 @@ use super::{after, complaint, definition, put, put_back, take};
 /// What this manager is called where its refusals are reported.
 const MANAGER: &str = "systemd";
 
+/// What the unit of each of lemonfiber's commands begins with.
+const UNITS: &str = "lemonfiber-";
+
+/// What a unit that runs a command ends in.
+const SERVICE: &str = ".service";
+
 /// How long a command asked to end is given before systemd ends it: a guard that hangs is
 /// off for no longer than this while it is started again.
 const ENDS_WITHIN: &str = "TimeoutStopSec=10";
@@ -70,7 +76,7 @@ impl Systemd {
 
     /// The unit systemd knows one of lemonfiber's commands by.
     fn unit(name: &str) -> String {
-        format!("lemonfiber-{name}.service")
+        format!("{UNITS}{name}{SERVICE}")
     }
 
     /// The timer that starts that unit, for a command started on a clock.
@@ -256,6 +262,10 @@ impl Host for Systemd {
 
     async fn standing(&self, name: &str) -> Result<Held, Failure> {
         standing_of(self, name).await
+    }
+
+    async fn installed(&self) -> Result<Vec<String>, Failure> {
+        super::names(MANAGER, &self.units, UNITS, SERVICE)
     }
 
     async fn withdraw(&self, name: &str) -> Result<Vec<PathBuf>, Failure> {

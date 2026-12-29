@@ -11,7 +11,7 @@ use super::{
 use crate::exit::USAGE;
 use lemonfiber::cli::{
     AlertCommand, Asked, Authoring, ConfigAction, HostingCommand, HouseholdCommand, Kept,
-    QualityCommand, QueueCommand, RawAllowance, RawBandwidth, RawCredentials, RawUnrated,
+    QualityCommand, QueueCommand, RawAllowance, RawBandwidth, RawCredentials, RawUnrated, Taken,
     UpdateCommand,
 };
 use lemonfiber_core::alert::Appetite;

@@ -241,23 +241,8 @@ async fn readied(
         stopping::permitted(ctx, &manifest, forms).await?;
     }
 
-    // Asked only where something is about to bind. A teardown cannot want a port,
-    // and a pre-flight before one would be a question about a machine nobody is
-    // about to bind on. A rehearsal asks it too, and that is most of the point: what
-    // a start would run into is exactly what a rehearsal is for.
-    let (port_conflicts, sweep, copies) = if starts(action) {
-        (
-            super::preflight::conflicting_ports(ctx, &manifest, &addressed).await,
-            super::project::swept(ctx, &project.topology).await,
-            super::project::copies(ctx, &manifest).await,
-        )
-    } else {
-        (
-            Vec::new(),
-            super::project::Sweep::default(),
-            super::project::Copies::default(),
-        )
-    };
+    let asking = (&manifest, &project.topology);
+    let (port_conflicts, sweep, copies) = binding(ctx, action, asking, &addressed).await;
 
     let (plan, installing, offer, restarts) = match action {
         Action::Up => Box::pin(installing::offering(ctx, plan)).await,
@@ -289,6 +274,8 @@ async fn readied(
         restarts,
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
+        still_going: Vec::new(),
+        unsettled: Vec::new(),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
         unwatched: sweep.unwatched(beside.passing.as_deref()),
@@ -318,6 +305,33 @@ async fn readied(
         addressed,
         action: action.clone(),
     })
+}
+
+/// What a start would run into and does before it runs: each host port it wants that something
+/// else holds, the networks it takes away, and the volumes it copies. Nothing for any other
+/// action, which binds nothing; a rehearsal is told as a real start is.
+async fn binding(
+    ctx: &Ctx,
+    action: &Action,
+    (manifest, topology): (&lemonfiber_manifest::Manifest, &crate::topology::Topology),
+    addressed: &[String],
+) -> (
+    Vec<crate::model::ConflictReport>,
+    super::project::Sweep,
+    super::project::Copies,
+) {
+    if !starts(action) {
+        return (
+            Vec::new(),
+            super::project::Sweep::default(),
+            super::project::Copies::default(),
+        );
+    }
+    (
+        super::preflight::conflicting_ports(ctx, manifest, addressed).await,
+        super::project::swept(ctx, topology).await,
+        super::project::copies(ctx, manifest).await,
+    )
 }
 
 /// What a lifecycle command settled before anything runs.
@@ -395,6 +409,7 @@ async fn worked(
     } = readied(ctx, claim, forms, action, leaving_held).await?;
     let action = &action;
     offered::answered(action, (&mut report, &addressed), offer)?;
+    report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
 
     // A rehearsal stops here deliberately: it has already done everything except
     // the one irreversible step, so what it reports is what would run rather
@@ -413,7 +428,7 @@ async fn worked(
     // Nothing is spawned over a data location that is not there. Compose would make
     // the directory rather than refuse, on whatever sits under the mount point, and
     // the stack would then look entirely healthy while filing a second library onto
-    // the system disk. The streamed start asks the same thing at the same point.
+    // the system disk.
     grounded::grounded(ctx, action).await?;
     sweep.taken_away(ctx).await;
     copies.made(ctx).await?;
@@ -428,7 +443,10 @@ async fn worked(
     // stopped once it has: a start that falls over must read as the failure it is,
     // and a stop the operator asked for must not.
     before(ctx, action, &addressed)?;
-    let held = renewal.carried_out(ctx).await?.installing(&installed);
+    let held = renewal
+        .carried_out(ctx)
+        .await?
+        .installing(&installed.services);
     let restarting = match action {
         Action::Restart(_) => Some(recreated::Containers::read(ctx).await),
         _ => None,
@@ -450,6 +468,7 @@ async fn worked(
     report.status = output.status;
     report.compose_said = failing::said(ctx, &output);
     halted::after(ctx, action, &addressed).await;
+    report.still_going = super::scheduled::still_going(ctx, forms, action, &addressed).await;
     let down = (action == &Action::Down && output.succeeded())
         .then(|| super::project::topology(ctx, &manifest).ok())
         .flatten();
@@ -472,7 +491,7 @@ async fn worked(
         if output.succeeded() {
             settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
         } else {
-            fell_short_into(ctx, &manifest, &mut report).await;
+            fell_short_into(ctx, &manifest, &mut report, &addressed).await;
             report.first = first::started(ctx, &held, &addressed).await;
         }
     }

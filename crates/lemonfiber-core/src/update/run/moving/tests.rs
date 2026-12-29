@@ -167,6 +167,7 @@ fn an_update_that_was_stopped_says_why_and_what_does_not_run_again() {
             interrupts: Vec::new(),
             went_back: crate::app::putting_back::Reversal::default(),
             install: *install,
+            steps: Vec::new(),
             reshipped: Vec::new(),
             stopped: Some("no image".to_owned()),
             restored: Some(Restored {
