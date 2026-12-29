@@ -49,6 +49,8 @@ fn declared() -> Declared {
             shape: "^[0-9]+$".to_owned(),
             parameters: vec!["key".to_owned()],
             headers: Vec::new(),
+            fields: Vec::new(),
+            known_at: None,
         },
         locations: Locations {
             stream: "{base}/media/{item}/bytes".to_owned(),

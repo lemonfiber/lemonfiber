@@ -1,4 +1,4 @@
-use lemonfiber_ports::service::{Protocol, QualityProfile, TargetFiling};
+use lemonfiber_ports::service::{Arrivals, Protocol, QualityProfile, TargetFiling};
 
 use super::*;
 
@@ -46,6 +46,7 @@ async fn a_request_service_answers_its_setup_as_scripted() {
     assert!(service.initialized().await.is_ok_and(|done| !done));
     assert!(service.initialized().await.is_ok_and(|done| done));
     assert!(service.establish(&source).await.is_ok());
+    assert!(service.owner_due(&source).await.is_ok_and(|due| due));
     assert!(service.configure_identity(&source).await.is_ok());
     let telling = Telling {
         enabled: true,
@@ -115,6 +116,12 @@ async fn a_request_service_holds_nothing_beyond_its_setup() {
         .await
         .is_ok());
     assert!(service.minted_as().await.is_ok_and(|name| name == "Seerr"));
+    assert!(service.owned().await.is_ok_and(|owned| owned));
+    assert!(service.end_sessions().await.is_ok());
+    assert!(service
+        .follow_arrivals(&[], &[])
+        .await
+        .is_ok_and(|followed| followed == Arrivals::default()));
     assert!(service
         .test_fulfilment_target(Kind::Movies, &at(), "key")
         .await
