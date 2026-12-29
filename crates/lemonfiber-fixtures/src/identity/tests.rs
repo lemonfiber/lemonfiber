@@ -1,4 +1,4 @@
-use lemonfiber_ports::service::{Protocol, QualityProfile, TargetFiling};
+use lemonfiber_ports::service::{Arrivals, Protocol, QualityProfile, TargetFiling};
 
 use super::*;
 
@@ -118,6 +118,10 @@ async fn a_request_service_holds_nothing_beyond_its_setup() {
     assert!(service.minted_as().await.is_ok_and(|name| name == "Seerr"));
     assert!(service.owned().await.is_ok_and(|owned| owned));
     assert!(service.end_sessions().await.is_ok());
+    assert!(service
+        .follow_arrivals(&[], &[])
+        .await
+        .is_ok_and(|followed| followed == Arrivals::default()));
     assert!(service
         .test_fulfilment_target(Kind::Movies, &at(), "key")
         .await
