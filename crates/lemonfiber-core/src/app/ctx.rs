@@ -32,7 +32,9 @@ use crate::walkthrough::{Narrator as Stepwise, Unheard};
 
 mod acting;
 mod afresh;
+mod asker;
 pub(crate) use afresh::Wakes;
+pub use asker::Asker;
 mod machine;
 mod moment;
 pub(crate) use moment::instant;
@@ -133,6 +135,8 @@ pub struct Ctx {
     /// silently — so the surface answers, and today it answers with what it can
     /// see until the engine adapter can tell it the rest.
     pub environment: Environment,
+    /// Whether somebody asks for this now, or a surface or a job by itself.
+    pub asker: Asker,
     /// Where this run keeps archives, and what writes them.
     ///
     /// Optional because where lemonfiber's own files live is the surface's answer
@@ -243,6 +247,7 @@ impl Ctx {
             stack,
             settings,
             around: None,
+            asker: Asker::Somebody,
             environment,
             // Nowhere, until a surface says where. Resolving the configuration
             // home means asking the operating system, which is the surface's

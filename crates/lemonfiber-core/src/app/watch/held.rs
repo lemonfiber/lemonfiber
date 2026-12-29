@@ -55,7 +55,7 @@ impl<'a> Held<'a> {
             reading: Asking::new(),
             last: Reading {
                 services: reached(run, forms).await,
-                ctx: Arc::new(run.clone()),
+                ctx: Arc::new(run.clone().by_itself()),
             },
         }
     }
@@ -215,7 +215,7 @@ pub(super) async fn used(ctx: &Ctx, root: &Path) -> bool {
 }
 
 async fn read(run: &Ctx, forms: &[String]) -> Result<Reading, Box<Problem>> {
-    let ctx = run.as_it_stands(true).await?;
+    let ctx = run.at_a_wake().await?;
     Ok(Reading {
         services: reached(&ctx, forms).await,
         ctx,

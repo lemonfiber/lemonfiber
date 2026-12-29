@@ -38,8 +38,9 @@ async fn nothing_kept_passes() {
 #[tokio::test]
 async fn each_answer_kept_fails_naming_the_plugin_why_since_when_and_the_command() {
     let ctx = keeping("kept");
-    witness(&ctx, "plex", "media.serve").nonconforming("playing", "the answer did not read");
-    witness(&ctx, "emby", "identity.source").nonconforming("household", "418 is not declared");
+    witness(&ctx, "plex", "media.serve", None).nonconforming("playing", "the answer did not read");
+    witness(&ctx, "emby", "identity.source", None)
+        .nonconforming("household", "418 is not declared");
 
     let findings = found(&ctx).await;
 

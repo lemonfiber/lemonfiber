@@ -12,7 +12,7 @@ fn each_plugin_asked_nothing_is_named_with_why_since_when_and_the_command() {
     ctx.settings.env_file = Some(env);
     assert!(kept(&ctx).is_empty());
 
-    witness(&ctx, "plex", "media.serve").nonconforming("playing", "the answer did not read");
+    witness(&ctx, "plex", "media.serve", None).nonconforming("playing", "the answer did not read");
 
     let said = kept(&ctx);
     let [one] = said.as_slice() else {

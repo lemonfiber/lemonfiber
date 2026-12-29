@@ -24,6 +24,40 @@ impl Told {
     }
 }
 
+/// Counts the refusals of a credential it was told.
+#[derive(Default)]
+struct Refusals(std::sync::atomic::AtomicUsize);
+
+impl Witness for Refusals {
+    fn nonconforming(&self, _operation: &str, _why: &str) {}
+
+    fn credential_refused(&self, _operation: &str) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// **Only a credential the upstream refused is told as one**: neither the adapter's own key
+/// refused, nor an upstream that does not answer.
+#[tokio::test]
+async fn a_credential_the_upstream_refused_is_told_apart_from_the_adapters_own_key() {
+    let refusal = |kind: crate::wire::Kind| {
+        let body = serde_json::json!({ "type": kind, "detail": "refused" }).to_string();
+        Answer::served(kind.status(), "application/problem+json", body)
+    };
+    for (answer, told) in [
+        (refusal(crate::wire::Kind::Unauthorised), 1),
+        (refusal(crate::wire::Kind::Unavailable), 0),
+        (Answer::reply(401, ""), 0),
+        (Answer::reply(200, "7"), 0),
+    ] {
+        let refusals = Arc::new(Refusals::default());
+        let (_, client, _) = adapter(answer);
+        let client = client.witnessed_by(refusals.clone());
+        let _: Result<serde_json::Value, Failure> = asked(&client).await;
+        assert_eq!(refusals.0.load(std::sync::atomic::Ordering::Relaxed), told);
+    }
+}
+
 /// An adapter answering `answer`, and what it was told about answers outside the contract.
 fn adapter(answer: Answer) -> (Arc<Fake>, Contracted, Arc<Told>) {
     let fake = Fake::always(answer);
