@@ -390,7 +390,6 @@ fn allowing(
 /// to.
 fn coming_back(chosen: ComesBackCommand) -> Command {
     let (choice, name, offer) = match chosen {
-        ComesBackCommand::LetIn { name, offer } => (Choice::LetIn, Some(name), offer),
         ComesBackCommand::KeepOut { name, offer } => (Choice::KeepOut, Some(name), offer),
         ComesBackCommand::Agree { offer } => (Choice::Agree, None, offer),
     };

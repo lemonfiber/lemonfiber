@@ -66,8 +66,6 @@ pub(crate) struct Stuck {
     pub(crate) name: String,
     /// Why they could not be.
     pub(crate) why: String,
-    /// Whether their account in the older data asks for a password, as far as that was told.
-    pub(crate) asks: bool,
 }
 
 /// Each of `stuck` with why, in words.
@@ -275,13 +273,6 @@ pub(crate) async fn kept_out(
         }
     }
     if !stuck.is_empty() {
-        let is_stuck = |one: &&Member| stuck.iter().any(|stuck| stuck.id == one.id);
-        let of_them: Vec<&Member> = all.iter().filter(is_stuck).collect();
-        let opens = Openings::tried(ctx, (would, server), of_them.iter().copied()).await;
-        for one in &mut stuck {
-            let mut accounts = of_them.iter().filter(|member| member.id == one.id);
-            one.asks = accounts.any(|member| opens.asked(member));
-        }
         return Err(Unkept::Accounts(stuck));
     }
     let now = staying.now.iter().flatten().filter(|_| among.is_told);
@@ -326,7 +317,6 @@ async fn put_out(server: &dyn source::Fills, member: &Member, out: &Out) -> Resu
         id: member.id.clone(),
         name: member.name.clone(),
         why: why.to_string(),
-        asks: false,
     })
 }
 

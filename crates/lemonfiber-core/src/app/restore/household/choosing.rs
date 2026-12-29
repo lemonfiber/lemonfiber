@@ -1,10 +1,7 @@
-//! What the operator chooses for the accounts a restore brought back: let somebody back in whom
-//! it could not keep out, keep somebody out, or say yes to everybody who comes back. None of it
-//! starts anything: the next start goes on.
+//! What the operator chooses for the accounts a restore brought back: keep somebody out, or say
+//! yes to everybody who comes back. Neither starts anything: the next start goes on.
 
 use super::{coming, forgotten, loaded, may_go, Back, Owed, Phase, AGAIN};
-use crate::app::staying::alone::Stuck;
-use crate::app::staying::removals;
 use crate::app::{engine, record, Ctx};
 use crate::error::codes::restore::{CHOICE_MOVED, CHOICE_REFUSED, NOT_NAMED};
 use crate::error::{Problem, Remedy, State};
@@ -55,24 +52,16 @@ fn carried(
     if owed.is_none() {
         forgotten(ctx);
     }
-    if let Some(id) = id.filter(|_| choice.0 == Choice::LetIn) {
-        removals::stays(ctx, &id);
-    }
     Ok(report)
 }
 
 impl Owed {
     /// Take `choice` in, for the account `id` where it is about one.
     fn chosen(&mut self, choice: Choice, id: Option<&str>) {
-        let ids = || id.map(str::to_owned);
         match choice {
-            Choice::LetIn => {
-                self.stuck.retain(|one| Some(one.id.as_str()) != id);
-                self.staying.let_in.extend(ids());
-            }
             Choice::KeepOut => {
                 self.back.retain(|one| Some(one.id.as_str()) != id);
-                self.staying.barred.extend(ids());
+                self.staying.barred.extend(id.map(str::to_owned));
             }
             Choice::Agree => {
                 self.back.clear();
@@ -84,8 +73,6 @@ impl Owed {
 
 /// What is chosen for.
 enum One<'a> {
-    /// One that could not be kept out, to let in.
-    Stuck(&'a Stuck),
     /// One that comes back, to keep out.
     Back(&'a Back),
     /// Everybody who comes back, to say yes to.
@@ -96,7 +83,6 @@ impl One<'_> {
     /// The media server's id for it, where it is one.
     fn id(&self) -> Option<&str> {
         match self {
-            Self::Stuck(one) => Some(&one.id),
             Self::Back(one) => Some(&one.id),
             Self::All(_) => None,
         }
@@ -105,13 +91,12 @@ impl One<'_> {
     /// What choosing so comes to, `done` or only said.
     fn report(&self, done: bool) -> HouseholdChoice {
         let (choice, name, said) = match self {
-            Self::Stuck(one) => (Choice::LetIn, Some(&one.name), let_in(one)),
             Self::Back(one) => (Choice::KeepOut, Some(&one.name), kept_out(&one.name)),
             Self::All(_) => (Choice::Agree, None, EVERYBODY.to_owned()),
         };
         let all = match self {
             Self::All(all) => *all,
-            Self::Stuck(_) | Self::Back(_) => &[],
+            Self::Back(_) => &[],
         };
         let mut words: Vec<&str> = self.id().into_iter().collect();
         words.extend(all.iter().flat_map(|one| [one.id.as_str(), &one.name]));
@@ -134,15 +119,6 @@ const EVERYBODY: &str =
     "Everybody named comes back with the password they had when the backup was \
                          made, and can sign in once the stack is started";
 
-/// What follows from letting `one` in.
-fn let_in(one: &Stuck) -> String {
-    format!(
-        "{} could not be kept out ({}). Let in, their account stays as the backup holds it, and \
-         the password they had when it was made opens it again",
-        one.name, one.why
-    )
-}
-
 /// What follows from keeping `name` out.
 fn kept_out(name: &str) -> String {
     format!(
@@ -164,18 +140,8 @@ fn found<'a>(
 ) -> Result<One<'a>, Box<Problem>> {
     let name = name.trim();
     let is_it = |other: &str| other.eq_ignore_ascii_case(name);
-    let (stuck, back) = owed.map_or((&[][..], &[][..]), |owed| (&owed.stuck[..], &owed.back[..]));
+    let back = owed.map_or(&[][..], |owed| &owed.back[..]);
     match choice {
-        Choice::LetIn => {
-            let one = stuck.iter().find(|one| is_it(&one.name));
-            let names = stuck.iter().map(|one| one.name.as_str());
-            let one = one.ok_or_else(|| Box::new(unnamed(name, names.collect())))?;
-            if one.asks {
-                Ok(One::Stuck(one))
-            } else {
-                Err(Box::new(open(&one.name)))
-            }
-        }
         Choice::KeepOut => {
             let one = back.iter().find(|one| is_it(&one.name));
             let names = back.iter().map(|one| one.name.as_str());
@@ -215,20 +181,6 @@ fn unnamed(name: &str, names: Vec<&str>) -> Problem {
     .in_state(State::Guided)
 }
 
-/// The account `name` opens without a password, or may.
-fn open(name: &str) -> Problem {
-    Problem::new(
-        CHOICE_REFUSED,
-        format!("{name} is not let in, because their account may open without a password"),
-        "Anybody who knows the name could sign in with it. Nothing was changed.",
-        Remedy::new(format!(
-            "Run {AGAIN} to try again to keep them out, or restore another backup"
-        ))
-        .with_detail(AGAIN),
-    )
-    .in_state(State::Guided)
-}
-
 /// The account `name` stays: it is lemonfiber's own, or the last that administers the media
 /// server.
 fn last(name: &str, is_own: bool) -> Problem {
@@ -242,7 +194,9 @@ fn last(name: &str, is_own: bool) -> Problem {
         format!("{name} cannot be kept out, because {why}"),
         "Without it nobody could look after the media server. Nothing was changed.",
         Remedy::new(format!(
-            "Run {AGAIN}, let somebody else administer the media server, then switch it off there"
+            "Say yes with lemonfiber {}, run {AGAIN}, let somebody else administer the media \
+             server, then switch it off there",
+            Choice::Agree.command()
         ))
         .with_detail(AGAIN),
     )

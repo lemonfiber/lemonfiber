@@ -335,17 +335,12 @@ fn a_choice_for_somebody_a_restore_brought_back_names_them_and_the_offer() {
 
     let name = || "ana".to_owned();
     let offer = || Some("00000000".to_owned());
-    let let_in = ComesBackCommand::LetIn {
-        name: name(),
-        offer: offer(),
-    };
     let keep_out = ComesBackCommand::KeepOut {
         name: name(),
         offer: offer(),
     };
     let agree = ComesBackCommand::Agree { offer: offer() };
     for (asked, choice, name) in [
-        (let_in, Choice::LetIn, Some(name())),
         (keep_out, Choice::KeepOut, Some(name())),
         (agree, Choice::Agree, None),
     ] {

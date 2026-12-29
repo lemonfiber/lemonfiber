@@ -64,11 +64,6 @@ impl Openings {
         Self(told)
     }
 
-    /// Whether the account of `member` was tried, and asked for a password.
-    pub(super) fn asked(&self, member: &Member) -> bool {
-        self.0.get(&member.id) == Some(&Opening::Asks)
-    }
-
     /// Whether the account of `member` was tried, and opened.
     pub(super) fn opened(&self, member: &Member) -> bool {
         self.0.get(&member.id) == Some(&Opening::Opens)

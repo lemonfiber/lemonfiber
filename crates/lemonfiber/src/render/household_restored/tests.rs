@@ -29,14 +29,13 @@ fn two() -> Vec<KeptOut> {
     ]
 }
 
-/// Two who could not be kept out, Bea with a password and Cas without one.
+/// Two who could not be kept out.
 fn two_stuck() -> Vec<StuckIn> {
-    let one = |name: &str, may_return| StuckIn {
+    let one = |name: &str| StuckIn {
         name: name.to_owned(),
         why: "it refused".to_owned(),
-        may_return,
     };
-    vec![one("Bea", true), one("Cas", false)]
+    vec![one("Bea"), one("Cas")]
 }
 
 #[test]
@@ -104,10 +103,8 @@ fn what_a_restore_did_for_the_household_is_said_with_what_to_do() {
         }),
         ..HouseholdRestored::default()
     }));
-    assert!(shut.starts_with("It stays stopped. Bea: it refused. Let them back in"));
-    assert!(shut.contains("household let-in Bea"), "{shut}");
     assert!(
-        shut.contains("Cas: it refused. Their account may open"),
+        shut.starts_with("It stays stopped. Bea: it refused Cas: it refused"),
         "{shut}"
     );
     assert!(shut.ends_with("Run lemonfiber up."), "{shut}");
@@ -176,9 +173,9 @@ fn a_choice_says_what_follows_and_what_goes_ahead() {
         asked.contains("household keep-out Bea --offer 00000000"),
         "{asked}"
     );
-    let done = made(Choice::LetIn, true);
+    let done = made(Choice::KeepOut, true);
     assert!(
-        done.ends_with("Bea is let back in. Run lemonfiber up to go on."),
+        done.ends_with("Bea is kept out. Run lemonfiber up to go on."),
         "{done}"
     );
     let asked = made(Choice::Agree, false);

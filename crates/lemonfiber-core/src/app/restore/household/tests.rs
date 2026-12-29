@@ -13,7 +13,6 @@ use crate::app::restore::{run, Consent, Kept, Report};
 use crate::app::staying::removals;
 use crate::app::{engine, Ctx};
 use crate::backup::Scope;
-use crate::error::codes::restore::{CHOICE_MOVED, CHOICE_REFUSED, NOT_NAMED};
 use crate::error::Code;
 use crate::instant::Instant;
 use crate::model::{
@@ -407,67 +406,6 @@ async fn without_an_answer_only_whom_lemonfiber_removed_stays_out_and_that_is_sa
     let why = done.household_untold.unwrap_or_default();
     assert!(why.contains("did not answer"), "{why}");
     assert!(why.contains("began after the backup"), "{why}");
-}
-
-/// Whoever could not be kept out is let back in by name alone, under the offer that stands, and
-/// only where their account asks for a password; everybody else is still kept out.
-#[tokio::test(start_paused = true)]
-async fn somebody_who_could_not_be_kept_out_is_let_back_in_by_name() {
-    let house = Household::new();
-    let told = vec![
-        answered(&house.now),
-        answered(&house.now),
-        answered(&house.then),
-    ];
-    let machine = Machine::answering("restored-let-in", told, true);
-    assert_eq!(removals::leaving(&machine.ctx, &bea()), None);
-    let done = machine.restored().await.household;
-    assert!(done.household_shut.is_some());
-
-    let other = machine.choosing(Choice::LetIn, "Bea", None).await;
-    assert_eq!(other.err(), Some(NOT_NAMED), "she was removed again");
-    let moved = machine.choosing(Choice::LetIn, "cas", Some("other")).await;
-    assert_eq!(moved.err(), Some(CHOICE_MOVED));
-    assert!(unkept_of(&machine.ctx).is_some(), "nothing changed so far");
-
-    let let_in = machine.chose(Choice::LetIn, "cas").await;
-
-    assert!(let_in.is_ok_and(|one| one.done && one.said.contains("password they had")));
-    assert!(stands(&machine.ctx), "the next start goes on");
-    let came = machine.next_start().await.unwrap_or_default();
-    assert_eq!(came.household_shut, None);
-    assert!(!stands(&machine.ctx));
-}
-
-/// An account that opens without a password is never let back in.
-#[tokio::test(start_paused = true)]
-async fn an_account_without_a_password_is_not_let_back_in() {
-    let house = Household::new();
-    let told = vec![
-        answered(&house.now),
-        answered(&house.now),
-        answered(&house.then),
-    ];
-    let mut machine = Machine::answering("restored-open", told.clone(), true);
-    let mut routes = media::household(&[], &bea(), &[]);
-    routes.retain(|(path, _)| *path != media::identity("household"));
-    routes.push((media::identity("household"), told));
-    routes.push(signing_in());
-    let tried = media::identity("opens_without_password");
-    routes.push((tried, vec![media::answered(&Opening::Opens)]));
-    routes.insert(0, ("/suspend", vec![Answer::reply(500, "{}")]));
-    machine.http = Fake::by_path_in_turn(routes);
-    machine.ctx = machine.ctx.with_http(machine.http.clone());
-
-    let done = machine.restored().await.household;
-
-    let stuck = done
-        .household_shut
-        .map(|shut| shut.stuck)
-        .unwrap_or_default();
-    assert!(!stuck.is_empty() && stuck.iter().all(|one| !one.may_return));
-    let refused = machine.choosing(Choice::LetIn, "Cas", None).await;
-    assert_eq!(refused.err(), Some(CHOICE_REFUSED));
 }
 
 /// What says whom to keep out and cannot be read is never taken for nobody.

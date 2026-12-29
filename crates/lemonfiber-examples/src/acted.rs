@@ -141,7 +141,6 @@ fn household() -> Vec<(&'static str, About, Value)> {
             json!({ "request": "music-7", "reason": "there is no room this month" }),
         ),
         ("household-handoff", Household, json!({ "name": MEMBER })),
-        ("household-let-in", Household, json!({ "name": MEMBER })),
         ("household-keep-out", Household, json!({ "name": MEMBER })),
         ("household-agree", Household, json!({})),
         (

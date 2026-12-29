@@ -61,9 +61,6 @@ pub struct StuckIn {
     pub name: String,
     /// Why it could not be.
     pub why: String,
-    /// Whether it can be let back in by name: not where it opens without a password, or that
-    /// could not be told.
-    pub may_return: bool,
 }
 
 /// What an operator chooses for the accounts a restore brought back.
@@ -71,8 +68,6 @@ pub struct StuckIn {
 #[serde(rename_all = "kebab-case")]
 #[schemars(rename = "RestoreChoice")]
 pub enum Choice {
-    /// Let somebody back in whom the restore could not keep out.
-    LetIn,
     /// Keep somebody out before the media server starts.
     KeepOut,
     /// Say yes to everybody who comes back, as they are named.
@@ -84,7 +79,6 @@ impl Choice {
     #[must_use]
     pub const fn command(self) -> &'static str {
         match self {
-            Self::LetIn => "household let-in",
             Self::KeepOut => "household keep-out",
             Self::Agree => "household agree",
         }

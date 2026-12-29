@@ -102,7 +102,6 @@ pub(super) fn chosen(report: &HouseholdChoice) -> Lines {
     let name = report.name.as_deref().map(plain).unwrap_or_default();
     let command = report.choice.command();
     let (done, about) = match report.choice {
-        Choice::LetIn => (format!("{name} is let back in"), format!(" {name}")),
         Choice::KeepOut => (format!("{name} is kept out"), format!(" {name}")),
         Choice::Agree => ("They come back".to_owned(), String::new()),
     };
@@ -150,17 +149,11 @@ fn named(back: &[ComesBack]) -> Lines {
     lines
 }
 
-/// Each account that could not be kept out, and whether it can be let back in.
+/// Each account that could not be kept out, with why.
 fn stuck(stuck: &[StuckIn]) -> Lines {
     let mut lines = Lines::default();
     for one in stuck {
-        let (name, why) = (plain(&one.name), plain(&one.why));
-        let back = if one.may_return {
-            format!(". Let them back in with lemonfiber household let-in {name}")
-        } else {
-            ". Their account may open without a password, so it is not let back in".to_owned()
-        };
-        lines.put(format!("  {name}: {why}{back}"));
+        lines.put(format!("  {}: {}", plain(&one.name), plain(&one.why)));
     }
     lines
 }

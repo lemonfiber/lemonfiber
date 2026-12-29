@@ -84,19 +84,13 @@ fn address(ctx: &Ctx, would: &Installed) -> String {
 pub(super) fn unkept(why: String, stuck: &[Stuck]) -> HouseholdRestored {
     let why = why.trim_end_matches('.');
     let stuck = stuck_in(stuck);
-    let returning = if stuck.iter().any(|one| one.may_return) {
-        ", or let somebody it names back in with lemonfiber household let-in <name>"
-    } else {
-        ""
-    };
     stays_shut(HouseholdShut {
         why: format!(
             "People who left the household since the backup may be in it again, so the media \
              server and what leads there stay stopped: {why}"
         ),
         remedy: format!(
-            "Run {AGAIN} to try again, or lemonfiber restore <archive> to put another backup \
-             back{returning}"
+            "Run {AGAIN} to try again, or lemonfiber restore <archive> to put another backup back"
         ),
         stuck,
     })
@@ -107,7 +101,6 @@ pub(super) fn stuck_in(stuck: &[Stuck]) -> Vec<StuckIn> {
     let named = |one: &Stuck| StuckIn {
         name: one.name.clone(),
         why: one.why.clone(),
-        may_return: one.asks,
     };
     stuck.iter().map(named).collect()
 }

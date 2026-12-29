@@ -184,10 +184,9 @@ codes! {
         severity: Error,
         status: 404,
         since: "0.20.0",
-        meaning: "Somebody is let back in after a restore only where it could not keep them out, \
-            and kept out only where it names them as coming back and waits for your yes. The name \
-            given is neither, or no restore waits for a yes. The message says whom the restore \
-            does name.",
+        meaning: "Somebody is kept out by name only where the last restore names them as coming \
+            back and waits for your yes. The name given is none of those, or no restore waits for \
+            a yes. The message says whom the restore does name.",
         remedy: "Look at whom the restore names with lemonfiber household, then name one of them.",
         household: fault,
     }
@@ -196,12 +195,11 @@ codes! {
         severity: Error,
         status: 409,
         since: "0.20.0",
-        meaning: "An account that opens without a password, or may, is not let back in, because \
-            anybody who knows the name could sign in. The account lemonfiber signs in with, and \
-            the last one that administers the media server, are not kept out, because nobody could \
-            look after it then. Nothing was changed.",
-        remedy: "Run lemonfiber up, which tries again to keep out whoever left, or restore another \
-            backup.",
+        meaning: "The account lemonfiber signs in with, and the last one that administers the media \
+            server, are not kept out, because nobody could look after it then. Nothing was \
+            changed.",
+        remedy: "Say yes to who comes back with that account among them. Once the media server \
+            runs, let somebody else administer it, then switch the account off there.",
         household: fault,
     }
     /// Raised when a choice for somebody a restore brought back answers an offer that has moved.

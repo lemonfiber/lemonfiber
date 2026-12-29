@@ -108,7 +108,6 @@ pub const OFFERED: &[&str] = &[
     "household-approve",
     "household-decline",
     "household-handoff",
-    "household-let-in",
     "household-keep-out",
     "household-agree",
     "grant",

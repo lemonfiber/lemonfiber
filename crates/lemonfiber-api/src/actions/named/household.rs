@@ -28,12 +28,11 @@ use crate::actions::{Arguments, Refused};
 /// A list rather than a match arm for the reason the tables next door are lists: it is
 /// read from two places — the row that hands them over, and the reading below that
 /// tells them apart — and two matches would be two answers to which requests these are.
-const ADDRESSED: [&str; 10] = [
+const ADDRESSED: [&str; 9] = [
     "invite",
     "reissue",
     "remove",
     "household-handoff",
-    "household-let-in",
     "household-keep-out",
     "household-agree",
     "household-allow",
@@ -82,17 +81,18 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         ..
     } = given;
     match action {
-        "invite" | "reissue" | "remove" | "household-handoff" | "household-let-in"
-        | "household-keep-out" => about_a_person(
-            action,
-            name,
-            Consent { confirm, offer },
-            RawAllowance {
-                libraries,
-                age_limit,
-                unrated,
-            },
-        ),
+        "invite" | "reissue" | "remove" | "household-handoff" | "household-keep-out" => {
+            about_a_person(
+                action,
+                name,
+                Consent { confirm, offer },
+                RawAllowance {
+                    libraries,
+                    age_limit,
+                    unrated,
+                },
+            )
+        }
         "household-agree" => Ok(coming_back(Choice::Agree, None, offer)),
         "household-allow" => allowing(name, policy.as_deref(), requests, days),
         "household-approve" => deciding(action, request, Answer::LetThrough),
@@ -136,7 +136,6 @@ fn about_a_person(
         })),
         "reissue" => Ok(Command::Reissue { name }),
         "household-handoff" => Ok(Command::Handoff { name }),
-        "household-let-in" => Ok(coming_back(Choice::LetIn, Some(name), consent.offer)),
         "household-keep-out" => Ok(coming_back(Choice::KeepOut, Some(name), consent.offer)),
         _ => Ok(Command::Remove {
             name,
