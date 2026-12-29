@@ -11,13 +11,6 @@
         "key": "DATA_ROOT"
       },
       {
-        "affects": "whether the media server runs as a container or natively. Its configuration and its library paths differ between the two and have to be carried across",
-        "cost": "consequential",
-        "credential": false,
-        "held": false,
-        "key": "MEDIA_SERVER_MODE"
-      },
-      {
         "affects": "whether Usenet runs at all. Turning it on opens the prerequisites and the credentials Usenet needs and nothing else; turning it off stops and removes its services and disables the forms that required them, and keeps everything already downloaded",
         "cost": "consequential",
         "credential": false,

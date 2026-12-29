@@ -65,11 +65,8 @@ pub fn parse_indexer_protocol(value: &str) -> Result<IndexerProtocol, String> {
 pub fn parse_library(value: &str) -> Result<Library, String> {
     match value.to_lowercase().as_str() {
         "docker" => Ok(Library::Docker),
-        "native" => Ok(Library::Native),
         "none" => Ok(Library::None),
-        other => Err(format!(
-            "--library must be docker, native or none, not `{other}`"
-        )),
+        other => Err(format!("--library must be docker or none, not `{other}`")),
     }
 }
 
@@ -268,10 +265,7 @@ impl SetupFlags {
                 .indexer_protocol
                 .is_none()
                 .then_some("--indexer-protocol <usenet|torrent>"),
-            Step::Library => self
-                .library
-                .is_none()
-                .then_some("--library <docker|native|none>"),
+            Step::Library => self.library.is_none().then_some("--library <docker|none>"),
             Step::Household => self
                 .household
                 .is_none()

@@ -31,14 +31,13 @@ pub const SALT_BYTES: usize = 16;
 /// rather not say. An indexer's address is here for the same reason, and is the case that
 /// makes the query-string rule below necessary rather than tidy: the address is worth
 /// sharing and the key riding in its query is not, and they arrive as one string.
-pub(super) const SHOWN: [&str; 15] = [
+pub(super) const SHOWN: [&str; 14] = [
     "DATA_ROOT",
     "PUID",
     "PGID",
     "TZ",
     "VPN_PROVIDER",
     "VPN_PORT_FORWARDING",
-    "MEDIA_SERVER_MODE",
     "LEMONFIBER_USENET",
     "LEMONFIBER_TORRENT",
     "LEMONFIBER_IP_ECHO",

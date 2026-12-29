@@ -20,13 +20,12 @@ use std::path::PathBuf;
 
 use crate::app::{Ctx, QualityAction};
 use crate::audio::Format;
-use crate::config::{store, MEDIA_SERVER_MODE_KEY};
+use crate::config::store;
 use crate::error::{Diagnose, Problem};
 use crate::model::{Disposition, MusicChoice, PresetChoice, QualityOffered, QualityReport};
 use crate::ports::media::MUSIC;
 use crate::quality::{Preset, Selection};
 use crate::transcoding::{warn_before_confirming, Playback, Warning};
-use crate::wizard::Library;
 
 /// The scope a global choice is reported under, as opposed to a media type's name.
 const EVERYTHING: &str = "everything";
@@ -246,21 +245,17 @@ fn quality_path(ctx: &Ctx) -> Option<PathBuf> {
 }
 
 /// What the media server this stack runs can do with content a client must
-/// transcode — read from the platform and the recorded media server mode.
+/// transcode — read from the platform and from whether a service fills `media.serve`.
 fn playback(ctx: &Ctx) -> Playback {
-    Playback::of(ctx.environment, current_library(ctx))
+    Playback::of(ctx.environment, served(ctx))
 }
 
-/// The media server mode on record, or [`Library::None`] where none is — an absent
-/// file, an absent key, or a value that is neither mode all mean no server this
-/// warning need speak for.
-fn current_library(ctx: &Ctx) -> Library {
-    ctx.settings
-        .env_file
-        .as_deref()
-        .and_then(|path| store::read(path).ok())
-        .and_then(|file| file.get(MEDIA_SERVER_MODE_KEY).and_then(Library::from_mode))
-        .unwrap_or(Library::None)
+/// Whether a service of the stack fills `media.serve`: not where the stack cannot be read,
+/// which leaves no server this warning need speak for.
+fn served(ctx: &Ctx) -> bool {
+    ctx.stack
+        .checked_manifest(ctx.today())
+        .is_ok_and(|manifest| crate::app::targets::filling_serve_named(ctx, &manifest).is_some())
 }
 
 /// The choice as a report: the global preset first, then each media type set apart

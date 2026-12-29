@@ -50,8 +50,7 @@ pub(super) fn quality(report: &QualityReport) -> Lines {
         Disposition::Held => {
             lines.spaced(
                 "Not saved: this machine would have to transcode this in software, which will not \
-                 play well. Re-run with --confirm to choose it anyway, or run the media server \
-                 natively.",
+                 play well. Re-run with --confirm to choose it anyway.",
             );
         }
         // Re-asserting the preset over the config: say whether it overwrote an edit.

@@ -214,10 +214,6 @@ pub const SHOWN: &[(&str, &str)] = &[
          whose effect is that lemonfiber stops doing something",
     ),
     (
-        super::MEDIA_SERVER_MODE_KEY,
-        "whether the media server runs in a container or on the host machine",
-    ),
-    (
         super::FRONT_DOOR_KEY,
         "which service the household is sent to — and, because it is named rather than \
          worked out, the one thing lemonfiber stops keeping right: a stack that later gains \

@@ -18,7 +18,7 @@ fn on_native_linux() -> Wizard {
 }
 
 /// A wizard on a platform where the container user is not asked (macOS maps
-/// ownership away) but a native media server is offered.
+/// ownership away).
 fn on_macos() -> Wizard {
     Wizard::new(Environment::MacOs)
 }

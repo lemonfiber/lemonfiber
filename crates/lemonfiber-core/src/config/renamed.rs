@@ -1,9 +1,7 @@
 //! The keys an earlier release kept the core's own values under in the environment file.
 
-use super::MEDIA_SERVER_MODE_KEY;
-
 /// Each key an earlier release wrote, and the key its value is kept under now.
-pub(crate) const RENAMED: [(&str, &str); 1] = [("JELLYFIN_MODE", MEDIA_SERVER_MODE_KEY)];
+pub(crate) const RENAMED: [(&str, &str); 1] = [("JELLYFIN_MODE", "MEDIA_SERVER_MODE")];
 
 /// The name an earlier release printed the media server's administrator password under.
 const EARLIER_MEDIA_SERVER_ADMIN_PASSWORD: &str = "Jellyfin administrator password";

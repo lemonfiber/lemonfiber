@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use super::{quality, straining, Ctx, QualityAction};
-use crate::config::{store, Settings, MEDIA_SERVER_MODE_KEY};
+use crate::config::{store, Settings};
 use crate::model::{Disposition, PresetChoice, QualityReport};
 use crate::platform::Environment;
 use crate::quality::Preset;
@@ -13,8 +13,8 @@ fn scratch(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
     lemonfiber_fixtures::scratch::Scratch::unmade(name).within(".env")
 }
 
-/// A context whose only wired-up parts are the environment file and platform;
-/// the quality handler reaches nothing else.
+/// A context over a stack that runs a media server, with an environment file and a
+/// platform of its own.
 fn ctx(env: Option<PathBuf>, environment: Environment) -> Ctx {
     a_context()
         .settings(Settings {
@@ -126,8 +126,7 @@ async fn showing_with_no_music_chosen_reports_none() {
 #[tokio::test]
 async fn a_transcoding_choice_is_held_on_a_software_only_host() {
     let env = scratch("held");
-    // A media server in Docker on macOS cannot hardware-transcode.
-    let _ = store::set(&env, MEDIA_SERVER_MODE_KEY, "docker");
+    // A media server's container on macOS cannot hardware-transcode.
     let context = ctx(Some(env.to_path_buf()), Environment::MacOs);
 
     let report = run(&context, set(Preset::Maximum, None, false)).await;
@@ -141,7 +140,6 @@ async fn a_transcoding_choice_is_held_on_a_software_only_host() {
 #[tokio::test]
 async fn a_confirmed_transcoding_choice_is_recorded() {
     let env = scratch("confirmed");
-    let _ = store::set(&env, MEDIA_SERVER_MODE_KEY, "docker");
     let context = ctx(Some(env.to_path_buf()), Environment::MacOs);
 
     let report = run(&context, set(Preset::Maximum, None, true)).await;
@@ -157,7 +155,6 @@ async fn a_confirmed_transcoding_choice_is_recorded() {
 #[tokio::test]
 async fn a_recorded_choice_that_would_be_transcoded_is_still_strained_afterwards() {
     let env = scratch("straining");
-    let _ = store::set(&env, MEDIA_SERVER_MODE_KEY, "docker");
     let context = ctx(Some(env.to_path_buf()), Environment::MacOs);
     assert!(
         straining(&context).is_none(),
@@ -178,7 +175,6 @@ async fn a_recorded_choice_that_would_be_transcoded_is_still_strained_afterwards
 #[tokio::test]
 async fn a_host_that_transcodes_in_hardware_is_never_strained() {
     let env = scratch("unstrained");
-    let _ = store::set(&env, MEDIA_SERVER_MODE_KEY, "docker");
     let context = ctx(Some(env.to_path_buf()), Environment::LinuxNative);
 
     let recorded = run(&context, set(Preset::Maximum, None, false)).await;
@@ -186,21 +182,32 @@ async fn a_host_that_transcodes_in_hardware_is_never_strained() {
     assert!(straining(&context).is_none());
 }
 
-/// A machine with nothing configured is answered rather than refused.
+/// A stack no service of which fills `media.serve` plays nothing, so nothing is held.
 #[tokio::test]
-async fn a_machine_with_no_choice_and_no_stack_is_strained_by_nothing() {
-    assert!(straining(&ctx(None, Environment::MacOs)).is_none());
-}
-
-#[tokio::test]
-async fn a_native_media_server_lets_a_transcoding_choice_through_unheld() {
-    let env = scratch("native");
-    let _ = store::set(&env, MEDIA_SERVER_MODE_KEY, "native");
-    let context = ctx(Some(env.to_path_buf()), Environment::MacOs);
+async fn a_stack_without_a_media_server_records_a_demanding_choice_at_once() {
+    let dir = scratch("serverless");
+    let root = dir.with_file_name("stack");
+    lemonfiber_fixtures::stack::manifest_without(&root, "jellyfin");
+    let context = a_context()
+        .over(crate::stack::Source::External(Box::leak(
+            root.into_boxed_path(),
+        )))
+        .settings(Settings {
+            env_file: Some(dir.to_path_buf()),
+            ..Settings::default()
+        })
+        .environment(Environment::MacOs)
+        .build();
 
     let report = run(&context, set(Preset::Maximum, None, false)).await;
     assert_eq!(report.disposition, Disposition::Recorded);
     assert!(!global(&report).needs_transcoding_here);
+}
+
+/// A machine with nothing configured is answered rather than refused.
+#[tokio::test]
+async fn a_machine_with_no_choice_and_no_stack_is_strained_by_nothing() {
+    assert!(straining(&ctx(None, Environment::MacOs)).is_none());
 }
 
 #[tokio::test]

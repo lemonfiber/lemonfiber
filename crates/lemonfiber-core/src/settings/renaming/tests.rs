@@ -87,7 +87,7 @@ fn a_rehearsal_moves_nothing_and_reads_the_earlier_key() {
 
     assert_eq!(written(&ctx, "JELLYFIN_MODE").as_deref(), Some("native"));
     assert_eq!(
-        crate::app::targets::recorded_secret(&ctx, crate::config::MEDIA_SERVER_MODE_KEY).as_deref(),
+        crate::app::targets::recorded_secret(&ctx, "MEDIA_SERVER_MODE").as_deref(),
         Some("native")
     );
     assert!(renames(&ctx).is_empty());

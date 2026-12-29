@@ -18,9 +18,9 @@ use std::path::PathBuf;
 use crate::config::env::EnvFile;
 use crate::config::{
     Protocols, DATA_ROOT_KEY, INDEXER_APIKEY_KEY, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY,
-    INDEXER_VALIDATED_KEY, MEDIA_SERVER_MODE_KEY, PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY,
-    PROVIDER_PORT_KEY, PROVIDER_TLS_KEY, PROVIDER_USER_KEY, PROVIDER_VALIDATED_KEY, PUID_KEY,
-    TORRENT_KEY, USENET_KEY, VPN_KEY, ZONE_KEY,
+    INDEXER_VALIDATED_KEY, PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY,
+    PROVIDER_TLS_KEY, PROVIDER_USER_KEY, PROVIDER_VALIDATED_KEY, PUID_KEY, TORRENT_KEY, USENET_KEY,
+    VPN_KEY, ZONE_KEY,
 };
 use crate::journal::{Change, Journal, Kind, Undo};
 use crate::platform::Environment;
@@ -99,17 +99,11 @@ impl Wizard {
     /// Drop any restored answer this environment would refuse, and re-home a
     /// cursor left on a step it does not present.
     ///
-    /// A value the machine has changed out from under — a native media server now on
-    /// Linux, a container user now on a platform that maps ownership away — is
-    /// cleared rather than silently kept, because `Answers` is the set that will
+    /// A value the machine has changed out from under — a container user now on a platform
+    /// that maps ownership away — is cleared rather than silently kept, because `Answers` is the set that will
     /// be written and a stale one would be applied. The cleared question then
     /// reappears as unanswered, to be asked afresh where it now applies.
     fn reconcile(&mut self) {
-        if self.progress.answers.library == Some(Library::Native)
-            && !self.environment.offers_native_media_server()
-        {
-            self.progress.answers.library = None;
-        }
         if matches!(self.progress.answers.service_user, ContainerUser::Set(..))
             && !self.environment.ownership_is_real()
         {
@@ -205,9 +199,6 @@ impl Wizard {
                     return Err(Rejected::ServiceUserNotApplicable);
                 }
                 self.progress.answers.service_user = user.into();
-            }
-            Answer::Library(Library::Native) if !self.environment.offers_native_media_server() => {
-                return Err(Rejected::NativeMediaServerUnavailable);
             }
             Answer::Library(library) => self.progress.answers.library = Some(library),
             Answer::Household(shared) => self.progress.answers.household = Some(shared),
@@ -400,9 +391,6 @@ impl Wizard {
         if let ContainerUser::Set(uid, gid) = answers.service_user {
             settings.push((PUID_KEY.to_owned(), uid.to_string()));
             settings.push((PGID_KEY.to_owned(), gid.to_string()));
-        }
-        if let Some(mode) = answers.library.and_then(Library::mode) {
-            settings.push((MEDIA_SERVER_MODE_KEY.to_owned(), mode.to_owned()));
         }
         Plan { settings }
     }

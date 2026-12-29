@@ -52,7 +52,7 @@ pub struct RawSetup {
     /// Whether the Usenet connection uses TLS (defaults to yes).
     #[arg(long, value_name = "BOOL")]
     pub usenet_tls: Option<bool>,
-    /// How to serve the library: `docker`, `native`, or `none`.
+    /// How to serve the library: `docker` or `none`.
     #[arg(long, value_name = "MODE")]
     pub library: Option<String>,
     /// The container user, as `UID:GID`.

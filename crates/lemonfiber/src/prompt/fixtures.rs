@@ -51,8 +51,7 @@ impl Answers for Script {
     }
 }
 
-/// A terminal answered by the given script, on a platform that offers a native
-/// media server so the choice that depends on it can be reached.
+/// A terminal answered by the given script.
 pub(crate) fn answered(lines: &[&str]) -> Terminal {
     answered_watching(lines).0
 }
@@ -62,11 +61,7 @@ pub(crate) fn answered_watching(lines: &[&str]) -> (Terminal, Rc<RefCell<Vec<Str
     let script = Script::of(lines);
     let unasked = script.unasked();
     (
-        Terminal::answered_by(
-            Environment::MacOs,
-            PathBuf::from("/srv/media"),
-            Box::new(script),
-        ),
+        Terminal::answered_by(PathBuf::from("/srv/media"), Box::new(script)),
         unasked,
     )
 }

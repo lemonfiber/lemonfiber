@@ -15,7 +15,6 @@ use lemonfiber_core::app::Ctx;
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::model::{SetUp, SetupOutcome, WizardReport};
-use lemonfiber_core::platform::Environment;
 use lemonfiber_core::wizard::Phase;
 use lemonfiber_core::PRODUCT;
 
@@ -56,7 +55,7 @@ pub(crate) trait Surface {
     fn line(&self, prompt: &str) -> String;
 
     /// What puts setup's questions, once there is someone to put them to.
-    fn asking(&self, environment: Environment, default_data: PathBuf) -> Box<dyn Prompt>;
+    fn asking(&self, default_data: PathBuf) -> Box<dyn Prompt>;
 }
 
 /// Where setup stands on this machine, as the walk's first step reads it.
@@ -285,7 +284,7 @@ async fn drive(
     }
 
     let prompt: Box<dyn Prompt> = if surface.interactive() {
-        surface.asking(ctx.environment, default_data_location(paths))
+        surface.asking(default_data_location(paths))
     } else {
         match setting_up::answering(&report.unanswered, flags, paths) {
             Ok(flags) => Box::new(flags),

@@ -75,15 +75,10 @@ impl Surface for Scripted {
         self.lines.borrow_mut().pop().unwrap_or_default()
     }
 
-    fn asking(
-        &self,
-        environment: Environment,
-        default_data: PathBuf,
-    ) -> Box<dyn crate::prompt::Prompt> {
+    fn asking(&self, default_data: PathBuf) -> Box<dyn crate::prompt::Prompt> {
         // A terminal answering from the same script, so a walk that reaches the
         // questions is answered rather than left waiting.
         Box::new(crate::prompt::Terminal::answered_by(
-            environment,
             default_data,
             Box::new(Echoing {
                 applies: self.applies,

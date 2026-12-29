@@ -5,7 +5,6 @@ use lemonfiber_core::config::{store, Protocols};
 use lemonfiber_core::locale::Locale;
 use lemonfiber_core::model::{SettingReport, StorageFinding};
 use lemonfiber_core::origin::Origin;
-use lemonfiber_core::platform::Environment;
 use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::validate::{refused, Credential, Validation};
@@ -142,10 +141,7 @@ fn a_terminal_can_be_built_without_reaching_the_keyboard() {
     // The keyboard is only reached when a question is actually put, which is
     // why this is safe to build here and why nothing is asked of it: a real
     // question would read real input and the test would sit there forever.
-    drop(Terminal::new(
-        Environment::MacOs,
-        PathBuf::from("/srv/media"),
-    ));
+    drop(Terminal::new(PathBuf::from("/srv/media")));
 }
 
 #[test]
@@ -332,19 +328,10 @@ fn a_provider_takes_the_standard_port_and_tls_unless_told_otherwise() {
 }
 
 #[test]
-fn the_library_choice_offers_the_native_option_only_where_it_applies() {
+fn the_library_question_takes_a_container_unless_it_is_told_none() {
     assert!(matches!(answered(&["1"]).library(), Library::Docker));
-    assert!(matches!(answered(&["3"]).library(), Library::None));
-    // macOS offers a native media server, so choosing it is possible.
-    assert!(matches!(answered(&["2"]).library(), Library::Native));
-    // Where it is not offered, the same answer falls back rather than taking a
-    // choice this platform never showed.
-    let linux = Terminal::answered_by(
-        Environment::LinuxNative,
-        PathBuf::from("/srv/media"),
-        Box::new(Script::of(&["2"])),
-    );
-    assert!(matches!(linux.library(), Library::Docker));
+    assert!(matches!(answered(&["2"]).library(), Library::None));
+    assert!(matches!(answered(&[""]).library(), Library::Docker));
 }
 
 #[test]
