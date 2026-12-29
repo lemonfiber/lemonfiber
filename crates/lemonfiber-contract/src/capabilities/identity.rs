@@ -6,11 +6,12 @@
 //! withdrawn; the libraries and the certificates an account's limits are said in, and the
 //! country they are named for; what one account may watch; switching an account off; the
 //! devices signed in to one; whether a new device signs in by a code; and a member signed in
-//! by a code the outside service holding the accounts issues.
+//! by a code the outside service holding the accounts issues; and whether an account opens
+//! without a password.
 
 use lemonfiber_ports::service::{
     Allowed, Certificate, HoldAside, Household, Invited, MediaServer, Member, NamedLibrary,
-    PasswordsChanged, Session, SignInCode, Signed, Unrated,
+    Opening, PasswordsChanged, Session, SignInCode, Signed, Unrated,
 };
 use lemonfiber_ports::Instant;
 
@@ -133,7 +134,9 @@ crate::contract! {
                     unrated: None,
                 },
             };
-            /// Switch an account off.
+            /// Switch an account off. One that administers the service loses that role with it; the
+            /// only one that does is refused and stays as it is. From minor 2 its count of wrong
+            /// passwords is put at none, also where it is off already.
             fn suspend(str id: &str) -> () where asks = Asked { id: invited() };
             /// The devices signed in to one account.
             fn sessions(str member: &str) -> Vec<Session> where asks = Asked {
@@ -151,6 +154,10 @@ crate::contract! {
             fn signed_by_code(str id: &str) -> Option<Signed> where since = 1, secret = &["/token"], asks = Asked {
                 id: earlier("sign_in_by_code", "/id"),
             };
+            /// Whether an account opens without a password, told by signing in to it once. The
+            /// session is ended at once and the count of wrong passwords stands as it stood; a
+            /// try that opens leaves the mark of a sign-in on the account.
+            fn opens_without_password(str id: &str) -> Opening where since = 2, asks = Asked { id: invited() };
         }
     }
 }
