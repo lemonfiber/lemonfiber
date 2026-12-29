@@ -748,6 +748,7 @@ mod native;
 mod replacing;
 mod serving;
 mod signing;
+mod standing;
 
 /// What nothing asks for is filled by the one service providing it, or among several by
 /// the one the operator chose; several and no choice among them fill nothing.

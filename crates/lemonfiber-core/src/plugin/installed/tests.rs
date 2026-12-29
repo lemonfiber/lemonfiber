@@ -548,6 +548,7 @@ fn the_report_says_what_is_installed_and_what_this_run_did() {
                 reversed: None,
                 asks: Vec::new(),
                 contests: Vec::new(),
+                standing_by: Vec::new(),
                 recipes_ran: Vec::new(),
                 awaits: Vec::new(),
                 ended: Vec::new(),

@@ -38,6 +38,8 @@ pub(crate) fn substituted(
 pub(crate) struct Standing {
     /// Every ask that installing it would leave contested and that is not contested now.
     pub(crate) contests: Vec<crate::wiring::Contest>,
+    /// Every capability its services provide that another service goes on filling.
+    pub(crate) standing_by: Vec<crate::wiring::StandingBy>,
     /// Every ask its services would make, as each would then stand.
     pub(crate) asks: Vec<crate::wiring::Wired>,
     /// Each running service of another part it would stop and start again.
@@ -75,7 +77,48 @@ pub(crate) fn standing(
     let chosen = super::super::targets::chosen_fillers(ctx);
     Standing {
         contests: crate::wiring::contested_by(manifest, held.installed(), would, &chosen),
+        standing_by: crate::wiring::standing_by(manifest, held.installed(), would, &chosen),
         asks: crate::wiring::asked_by(manifest, held.installed(), would, &chosen),
         restarts: Vec::new(),
     }
+}
+
+/// `standing_by`, each saying whether the service that fills its capability runs now, with
+/// the upstream it fronts where it is an adapter among `installed`; nothing said where the
+/// engine cannot be asked.
+pub(crate) async fn met(
+    ctx: &Ctx,
+    installed: &[Installed],
+    standing_by: Vec<crate::wiring::StandingBy>,
+) -> Vec<crate::wiring::StandingBy> {
+    if standing_by.is_empty() {
+        return standing_by;
+    }
+    let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
+        return standing_by;
+    };
+    let runs = |service: &str| {
+        containers.iter().any(|one| {
+            one.service == service && one.lifecycle == crate::ports::docker::Lifecycle::Running
+        })
+    };
+    let upstream = |service: &str| {
+        installed.iter().find_map(|one| {
+            let placed = one
+                .services
+                .iter()
+                .find(|placed| placed.service == service)?;
+            one.upstream_of(placed)
+                .map(|upstream| upstream.service.as_str())
+        })
+    };
+    standing_by
+        .into_iter()
+        .map(|one| crate::wiring::StandingBy {
+            running: Some(
+                runs(&one.filler.service) && upstream(&one.filler.service).is_none_or(runs),
+            ),
+            ..one
+        })
+        .collect()
 }
