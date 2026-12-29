@@ -30,6 +30,7 @@ impl Household for Upstream {
             id: "a7f3".to_owned(),
             name: "Ana".to_owned(),
             claimed: true,
+            tells_password: true,
             access: Access {
                 every_library: false,
                 libraries: vec!["films".to_owned()],

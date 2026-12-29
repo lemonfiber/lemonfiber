@@ -533,6 +533,11 @@ pub struct Member {
     /// whole of what makes it an invitation rather than an account, and the reason
     /// nothing needs to be written down about it here.
     pub claimed: bool,
+    /// Whether the media server says whether this account has a password: where it does not,
+    /// [`Self::claimed`] says nothing of it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(transform = crate::service::since::<3>)]
+    pub tells_password: bool,
     /// What they may watch.
     pub access: Access,
     /// When the server last saw them.

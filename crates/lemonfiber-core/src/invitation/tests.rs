@@ -12,6 +12,7 @@ fn member(id: &str, name: &str, claimed: bool) -> Member {
         id: id.to_owned(),
         name: name.to_owned(),
         claimed,
+        tells_password: true,
         ..Member::default()
     }
 }

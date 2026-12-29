@@ -267,6 +267,7 @@ fn household(fake: &Recognising) -> Result<Vec<Member>, Failure> {
             id: id.clone(),
             name: "ana".to_owned(),
             claimed: true,
+            tells_password: true,
             access: Access::default(),
             last_seen: None,
         })

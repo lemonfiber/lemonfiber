@@ -77,10 +77,6 @@ const REGION: &str = "US";
 /// The page of results the conformance cases ask for.
 const PAGE: u32 = 1;
 
-/// How long a request service has to answer again after it ended every session, which takes
-/// a restart of its own.
-const RESTARTED_WITHIN: std::time::Duration = std::time::Duration::from_secs(120);
-
 /// Where the conformance cases reach a curator.
 fn endpoint() -> Endpoint {
     Endpoint {
@@ -306,8 +302,8 @@ crate::contract! {
             fn link_media_server(refer at: &Endpoint as Endpoint, str key: &str) -> () where asks = Asked { at: identity_endpoint(), key: Placeholder::Minted.written() };
             /// The name it files a media server key it mints for itself under.
             fn minted_as() -> String where since = 1, asks = Asked {};
-            /// End every session, everybody's, answering once it answers again.
-            fn end_sessions() -> () where since = 4, deadline = RESTARTED_WITHIN, asks = Asked {};
+            /// End every session, everybody's, from the service's next start on, asked while it stands stopped.
+            fn end_sessions() -> () where since = 4, asks = Asked {};
         }
         impl Approving {
             /// What the household may ask for where nobody chose otherwise.
