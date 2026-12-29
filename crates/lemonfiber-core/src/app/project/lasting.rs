@@ -46,7 +46,7 @@ const OPEN: i64 = 1;
 /// Have the engine try, for each of `guards`, the images of the guards that read their last
 /// rules from a file, whether it takes a network closed over each family, keeping each
 /// answer where the project reads it; say why they are not kept, where they are not. A
-/// rehearsal asks and keeps nothing.
+/// rehearsal neither asks nor keeps.
 pub(super) async fn readied(ctx: &Ctx, guards: &[String]) -> Option<String> {
     if ctx.dry_run || guards.is_empty() {
         return None;
@@ -67,7 +67,7 @@ pub(super) async fn readied(ctx: &Ctx, guards: &[String]) -> Option<String> {
 }
 
 /// Whether a container of the guard's `image` starts closed over `family` and takes the rule
-/// that opens it: not where the engine could not be asked.
+/// that opens it. A try that gives no answer is read as not taken.
 async fn taken(ctx: &Ctx, image: &str, family: Family) -> bool {
     let engine = engine(ctx);
     let run = Run {

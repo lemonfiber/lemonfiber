@@ -13,7 +13,7 @@ use crate::app::Ctx;
 use crate::error::codes::stack::GUARD_UNCLOSED;
 use crate::fence::lasting::{source, Lifts, LIFTS_HELD};
 use crate::ports::docker::{Health, Lifecycle};
-use crate::ports::program::{Joined, Program, Ran, Unran};
+use crate::ports::program::{Ended, Joined, Program, Ran, Unran};
 use crate::test_support::Holds as _;
 
 /// The image of a guard.
@@ -120,8 +120,17 @@ async fn a_family_the_engine_was_not_shown_to_take_is_not_closed() {
     let refused: Result<Ran, Unran> = Err(Unran::Refused {
         reason: "sysctl is not allowed".to_owned(),
     });
+    let overran: Result<Ran, Unran> = Ok(Ran {
+        ended: Ended::Overran,
+        stdout: b"held\n".to_vec(),
+    });
+    let unreachable: Result<Ran, Unran> = Err(Unran::Unreachable {
+        reason: "no engine answers".to_owned(),
+    });
     let held = || Proving::exited(0, "held\n");
     for (index, (four, six, expected)) in [
+        (held(), overran, (true, false)),
+        (unreachable, held(), (false, true)),
         (held(), refused.clone(), (true, false)),
         (Proving::exited(1, ""), held(), (false, true)),
         (Proving::exited(0, "another\n"), refused, (false, false)),
