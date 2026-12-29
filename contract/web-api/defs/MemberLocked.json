@@ -8,7 +8,7 @@
       "$ref": "Instant.json"
     },
     "said": {
-      "description": "The same in words every surface can show.",
+      "description": "The same in words every surface can show, holding no moment.",
       "type": "string"
     },
     "standing": {

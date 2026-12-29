@@ -2,6 +2,7 @@
   "from": "0.18.0",
   "kinds": {
     "added": [
+      "administrator-reset",
       "announce",
       "approval",
       "automations",
@@ -25,6 +26,7 @@
   },
   "definitions": {
     "added": [
+      "AdministratorReset",
       "AnnounceChannel",
       "AnnounceChannelState",
       "AnnounceDestination",
@@ -97,6 +99,7 @@
       "MetricsTarget",
       "MissedWake",
       "MissingSubtitles",
+      "OncePassword",
       "PasswordChosen",
       "PlaybackBackfill",
       "PlaybackDay",
@@ -147,6 +150,7 @@
       "SyncApplied",
       "SyncDiff",
       "SyncState",
+      "TakenOut",
       "TargetState",
       "Unchecked",
       "Unclaimed",
@@ -305,12 +309,14 @@
       "bandwidth",
       "config-set",
       "grant",
+      "invite",
       "play",
       "plugin-install",
       "plugin-run",
       "plugin-update",
       "push-woken",
       "quality-set",
+      "reissue",
       "switch",
       "tune",
       "up",
@@ -321,6 +327,9 @@
   "refusals": {
     "added": [
       "ADMIT-20",
+      "ADMIT-21",
+      "ADMIT-22",
+      "ADMIT-23",
       "ANNOUNCE-1",
       "ANNOUNCE-2",
       "AUTOMATION-1",

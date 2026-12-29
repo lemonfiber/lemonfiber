@@ -129,12 +129,17 @@ async fn seeded(
     declining: bool,
     project: &std::path::Path,
 ) -> (Option<State>, Vec<String>) {
-    let wiring = super::super::decline::seed_decline_key(
-        ctx,
-        &stack(declining),
-        &guarded(stack(declining), project),
-    )
-    .await;
+    seeded_over(ctx, http, declining, &guarded(stack(declining), project)).await
+}
+
+/// The same, over `fillers`.
+async fn seeded_over(
+    ctx: &Ctx,
+    http: &Fake,
+    declining: bool,
+    fillers: &crate::wiring::Fillers,
+) -> (Option<State>, Vec<String>) {
+    let wiring = super::super::decline::seed_decline_key(ctx, &stack(declining), fillers).await;
     let revoked = http
         .requests()
         .into_iter()
@@ -707,5 +712,38 @@ async fn the_service_is_told_which_server_it_acts_on() {
             |server| server.native == "jellyfin" && server.address == "https://jellyfin:8920"
         ),
         "{told:?}"
+    );
+}
+
+/// A decline service from before personal links is handed its key and is not told which server it
+/// acts on, which it would refuse: what it cannot do is said where somebody is invited.
+#[tokio::test]
+async fn a_service_from_before_links_is_handed_its_key_alone() {
+    let mut declared = lemonfiber_fixtures::declaring::enforceable();
+    declared.ports.internal_tls = Some(8920);
+    let http = Fake::by_path(vec![
+        (media::serve("filed_as"), media::answered(&["kept"])),
+        (media::serve("declared"), media::answered(&declared)),
+    ]);
+    let (ctx, at, decline) = decline_ctx("decline-key-older", true, Some("kept"), http.clone());
+    let mut older = a_contracted_decline();
+    for placed in &mut older.services {
+        placed.speaks = vec!["invite.decline@1".to_owned()];
+    }
+    let installed: Vec<_> = media::moved().into_iter().chain([older]).collect();
+    let trusted = super::beside_the_bundle(&DECLINE_TRUSTED);
+    let fillers = super::fillers_trusting(stack(true), &installed, &at, &trusted);
+
+    let (state, revoked) = seeded_over(&ctx, &http, true, &fillers).await;
+
+    assert!(
+        matches!(state, Some(State::Wired | State::AlreadyWired)),
+        "{state:?}"
+    );
+    assert!(revoked.is_empty(), "{revoked:?}");
+    let told = crate::ports::service::Declining::held(decline.as_ref()).await;
+    assert!(
+        told.is_ok_and(|held| held.is_some_and(|held| held.server.is_none())),
+        "an older service was told of a server"
     );
 }

@@ -395,6 +395,32 @@
       },
       {
         "category": "services",
+        "check": "services.locked-out",
+        "origin": {
+          "origin": "bundled"
+        },
+        "service": "decline",
+        "service_name": "Decline service",
+        "title": "Accounts locked after wrong passwords",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "the engine names no container of the service that lets a locked account in again, so it cannot be asked which are locked"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.open-accounts",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Accounts that open without a password",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "there is no media server to ask who is in the household"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.waiting",
         "onset": 1893456000,
         "origin": {

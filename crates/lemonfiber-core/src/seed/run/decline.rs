@@ -14,6 +14,7 @@
 //! and is revoked, because a credential that administers the server and serves nobody is
 //! all risk.
 
+use lemonfiber_contract::capabilities::invite::decline as contract;
 use lemonfiber_sidecar::TokenHash;
 
 use super::Ctx;
@@ -89,7 +90,14 @@ pub(super) async fn seed_decline_key(
         Ok(pins) => pins,
         Err(detail) => return Some(settled(server, State::Failed { detail })),
     };
-    let acts_on = acted_on(server, client.as_ref()).await;
+    let older = fillers
+        .filling(contract::CAPABILITY)
+        .is_some_and(|(filler, _)| declining::from_before_links(filler));
+    let acts_on = if older {
+        None
+    } else {
+        acted_on(server, client.as_ref()).await
+    };
     let held = decline.held().await.ok().flatten();
     let pinned = held
         .as_ref()
@@ -123,7 +131,8 @@ struct Handing<'h> {
     decline: &'h dyn Declining,
     /// The certificates the media server's internal TLS port presents now, by their SHA-256.
     pins: Vec<String>,
-    /// The server it acts on, where that server says at which port it is reached.
+    /// The server it acts on, where that server says at which port it is reached and the service
+    /// can be told.
     acts_on: Option<ActedOn>,
 }
 

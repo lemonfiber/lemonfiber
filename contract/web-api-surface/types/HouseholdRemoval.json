@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "own-account": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "rehearsed": {
       "type": [
         "boolean"
@@ -45,6 +51,12 @@
     "revoked": {
       "type": [
         "ref:Revoked"
+      ],
+      "required": true
+    },
+    "taken-out": {
+      "type": [
+        "ref:TakenOut"
       ],
       "required": true
     },
