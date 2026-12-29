@@ -4,6 +4,7 @@
 //! suite links once and the shared fakes are compiled once.
 
 mod a_hung_job_is_started_again;
+mod a_lost_device_is_kept_out;
 mod a_phone_handed_over;
 mod a_reset_is_an_invitation;
 mod a_restart_claims_only_what_it_first_starts;

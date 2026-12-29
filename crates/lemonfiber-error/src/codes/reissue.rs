@@ -74,15 +74,16 @@ codes! {
             --lost and --confirm again, which switches the account on with a new way in.",
         household: fault,
     }
-    /// Said where a device is lost, no new way in could be made and the account may be on still.
+    /// Said where a device is lost, no new way in could be made and the account is on still.
     STILL_ON = "REISSUE-8" {
         severity: Error,
         status: 500,
         since: "0.20.0",
-        meaning: "A device of theirs is lost, no new way in could be made, and the media server \
-            did not say that it switched the account off. The lost device may still be signed in.",
+        meaning: "A device of theirs is lost, no new way in could be made, and their account is \
+            switched on still. What is said beside it names where the lost device was signed out \
+            and where it may still be signed in.",
         remedy: "Check the media server is running, then run lemonfiber reissue with their name, \
-            --lost and --confirm again.",
+            --lost and --confirm again on the machine lemonfiber runs on.",
         household: fault,
     }
 }

@@ -83,47 +83,107 @@ pub(super) fn again(name: &str) -> String {
     format!("{} --lost --confirm", reissue(name))
 }
 
+/// Why an account was not switched off, and whether every device the media server names for it
+/// was signed out instead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Unswitched {
+    /// It administers the media server, which switching it off would end.
+    RunsIt {
+        /// Whether its devices were signed out.
+        devices: bool,
+    },
+    /// The media server did not say that it did.
+    Tried {
+        /// Whether its devices were signed out.
+        devices: bool,
+    },
+    /// Which account it is could not be told, so nothing was asked about it.
+    Untold,
+}
+
 /// Said where `name`'s account was switched off because `why` kept a new way in from being
 /// made, with what became of the request service where there is one.
 pub(super) fn switched_off(name: &str, why: Problem, requests: Option<String>) -> Problem {
-    let mut meaning = format!(
-        "Nobody gets in with it, the lost device included, and every device of theirs is signed \
-         out. They have no new way in yet, because {}",
-        why.summary
-    );
-    if let Some(requests) = requests {
-        meaning.push_str(". ");
-        meaning.push_str(requests.trim_end_matches('.'));
-    }
+    let meaning = [
+        Some(
+            "Nobody gets in with it, the lost device included, and every device of theirs is \
+             signed out of the media server and of lemonfiber."
+                .to_owned(),
+        ),
+        requests,
+        Some(format!(
+            "They have no new way in yet, because {}",
+            why.summary
+        )),
+    ];
     finishing(
         why,
         Problem::new(
             codes::reissue::SWITCHED_OFF,
             format!("{name}'s account is switched off"),
-            meaning,
+            spoken(meaning),
             Remedy::new("Then run this again, which switches the account on with a new way in")
                 .with_detail(again(name)),
         ),
     )
 }
 
-/// Said where `why` kept a new way in for `name` from being made and the media server did not
-/// say that it switched the account off.
-pub(super) fn still_on(name: &str, why: Problem) -> Problem {
-    let meaning = format!(
-        "The lost device may still be signed in. They have no new way in either, because {}",
-        why.summary
-    );
+/// Said where `why` kept a new way in for `name` from being made and their account is on
+/// still, `how` that came and what became of the request service where there is one.
+pub(super) fn still_on(
+    name: &str,
+    why: Problem,
+    (how, requests): (Unswitched, Option<String>),
+) -> Problem {
+    let because = match how {
+        Unswitched::RunsIt { .. } => {
+            "It administers the media server, and switching it off would take that right away."
+        }
+        Unswitched::Tried { .. } => "The media server did not say that it switched it off.",
+        Unswitched::Untold => {
+            "The media server did not say who holds an account, so which one is theirs could not \
+             be told."
+        }
+    };
+    let devices = match how {
+        Unswitched::RunsIt { devices: true } | Unswitched::Tried { devices: true } => {
+            "Every device it named for them is signed out of it and of lemonfiber. One that was \
+             not used lately may not be among them, and whoever knows the password can sign in \
+             again."
+        }
+        _ => {
+            "The lost device could not be signed out of it or of lemonfiber, and may still be \
+             signed in there."
+        }
+    };
+    let meaning = [
+        Some(because.to_owned()),
+        Some(devices.to_owned()),
+        requests,
+        Some(format!(
+            "They have no new way in yet, because {}",
+            why.summary
+        )),
+    ];
     finishing(
         why,
         Problem::new(
             codes::reissue::STILL_ON,
-            format!("{name}'s account could not be switched off"),
-            meaning,
-            Remedy::new("Check the media server is running too, then run this again")
-                .with_detail(again(name)),
+            format!("{name}'s account is still switched on"),
+            spoken(meaning),
+            Remedy::new(
+                "Once the media server answers, run this again on the machine lemonfiber runs \
+                 on, which does what is left",
+            )
+            .with_detail(again(name)),
         ),
     )
+}
+
+/// `sentences` as one text, those there are.
+fn spoken<const MOST: usize>(sentences: [Option<String>; MOST]) -> String {
+    let said: Vec<String> = sentences.into_iter().flatten().collect();
+    said.join(" ")
 }
 
 /// `said`, with what puts `why` right before its own remedy.

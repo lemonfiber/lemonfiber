@@ -46,6 +46,7 @@ use joining::Secret;
 use linking::{to_link, told, would_hold, Told};
 use refusals::{
     no_credential, no_media_server, nobody_named, not_told, nowhere_to_send, runs_the_server,
+    silent,
 };
 use standing::{already_here, held, take_back, Held};
 
@@ -448,7 +449,11 @@ async fn hosting(ctx: &Ctx, name: &str) -> Result<Hosted, Box<crate::error::Prob
             return Err(Box::new(no_media_server()));
         };
         let Some(server) = media.identifying(ctx).await else {
-            return Err(Box::new(no_credential()));
+            return Err(Box::new(if media.recorded_password(ctx).is_none() {
+                no_credential()
+            } else {
+                silent(media.name(), media.id())
+            }));
         };
         (
             server,

@@ -40,41 +40,69 @@ use refusals::{at_the_terminal, itself, nobody_here, unreadable};
 /// administrator's is asked for anywhere but at the command line, where nothing serves the page
 /// a new password is chosen on, and where the media server would not take the reset. Each but
 /// the last comes before anything is changed. Asked for a lost device, one that stops short of
-/// a new way in leaves the account switched off instead, and says so.
+/// a new way in keeps the device out by everything else there is instead, and says what of it was
+/// done.
 pub(crate) async fn reissue(ctx: &Ctx, asked: Reissuing) -> Result<Outcome, Box<Problem>> {
     let name = asked.name.trim().to_owned();
+    let rehearsed = ctx.dry_run || (asked.lost && !asked.confirm);
+    let hosted = hosting(ctx, &name).await;
+    if crate::app::members::is_lemonfibers_own(&name) {
+        return Err(Box::new(itself(&name)));
+    }
+    let (server, why) = match hosted {
+        Ok(hosted) => match attempted(ctx, &hosted, (&name, &asked), rehearsed).await {
+            Ok(outcome) => return Ok(outcome),
+            Err(why) => (Some(hosted.server), why),
+        },
+        Err(why) => (None, why),
+    };
+    if !asked.lost {
+        return Err(why);
+    }
+    let shut = switching::Shutting {
+        server: server.as_deref(),
+        name: &name,
+        rehearsed,
+    };
+    Err(Box::new(shut.out(ctx, *why).await))
+}
+
+/// The reset `asked` for `name`, or what kept it from being finished.
+///
+/// # Errors
+///
+/// As [`reissue`], before anything is done for a lost device.
+async fn attempted(
+    ctx: &Ctx,
+    hosted: &Hosted,
+    (name, asked): (&str, &Reissuing),
+    rehearsed: bool,
+) -> Result<Outcome, Box<Problem>> {
     let Hosted {
         server,
         port,
         manifest,
-    } = hosting(ctx, &name).await?;
+    } = hosted;
     let server = server.as_ref();
-    if crate::app::members::is_lemonfibers_own(&name) {
-        return Err(Box::new(itself(&name)));
-    }
     let held = super::standing::held(ctx, server).await?;
     let Some(household) = &held.household else {
         return Err(Box::new(unreadable()));
     };
-    let wanted = name.to_lowercase();
-    let member = household
-        .iter()
-        .find(|member| member.name.to_lowercase() == wanted)
+    let member = named(household, name)
         .cloned()
-        .ok_or_else(|| Box::new(nobody_here(&name)))?;
+        .ok_or_else(|| Box::new(nobody_here(name)))?;
     let owed = match crate::accesses::on_record(ctx) {
         OnRecord::Unreadable(problem) => return Err(problem),
         held => held.of(&member.id).and_then(|access| access.owed),
     };
-    let rehearsed = ctx.dry_run || (asked.lost && !asked.confirm);
     if member.access.administrator || owed.is_some() {
         if !asked.at_the_terminal {
             return Err(Box::new(at_the_terminal(&member.name)));
         }
-        super::speaks_passwords(ctx, &manifest)?;
+        super::speaks_passwords(ctx, manifest)?;
         let reset = administering::Reset {
             server,
-            manifest: &manifest,
+            manifest,
             member,
             owed,
             lost: asked.lost,
@@ -84,22 +112,23 @@ pub(crate) async fn reissue(ctx: &Ctx, asked: Reissuing) -> Result<Outcome, Box<
             .await
             .map(Outcome::AdministratorReset);
     }
-
     let renewing = Renewing {
         server,
-        manifest: &manifest,
+        manifest,
         held: &held,
         member: &member,
-        port,
-        asked: &asked,
+        port: *port,
+        asked,
     };
-    match renewing.run(ctx, rehearsed).await {
-        Err(why) if asked.lost && rehearsed => Err(Box::new(switching::would(&member.name, *why))),
-        Err(why) if asked.lost => Err(Box::new(
-            switching::off(ctx, server, &manifest, &member, *why).await,
-        )),
-        said => said.map(Outcome::Invitation),
-    }
+    renewing.run(ctx, rehearsed).await.map(Outcome::Invitation)
+}
+
+/// Whoever of `household` is called `name`, however either is capitalised.
+fn named<'h>(household: &'h [Member], name: &str) -> Option<&'h Member> {
+    let wanted = name.to_lowercase();
+    household
+        .iter()
+        .find(|member| member.name.to_lowercase() == wanted)
 }
 
 /// A reset that ends in a personal link, everything about its person read and nothing changed.
