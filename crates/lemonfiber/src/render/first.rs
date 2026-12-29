@@ -11,6 +11,7 @@ use super::Lines;
 /// Everything `first` says, where a start first started anything.
 pub(super) fn first(first: &FirstStart) -> Lines {
     let mut lines = claims(&first.claimed);
+    lines.extend(opened(&first.opened));
     lines.extend(unclaimed(&first.unclaimed, &first.unstopped));
     lines.extend(unchecked(&first.unchecked));
     let unproved: Vec<Unstopped> = first
@@ -56,6 +57,19 @@ pub(super) fn claims(claimed: &[Wiring]) -> Lines {
         for wiring in said {
             lines.extend(super::seed::connection(wiring));
         }
+    }
+    lines
+}
+
+/// Each part it opened or closed to the household, and each it could not.
+fn opened(opened: &[Wiring]) -> Lines {
+    let mut lines = Lines::default();
+    if opened.is_empty() {
+        return lines;
+    }
+    lines.spaced("What the household reaches now:");
+    for wiring in opened {
+        lines.extend(super::seed::connection(wiring));
     }
     lines
 }

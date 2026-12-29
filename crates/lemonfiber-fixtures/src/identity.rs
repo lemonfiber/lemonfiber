@@ -201,6 +201,10 @@ impl Requests for RequestSetup {
         Ok(())
     }
 
+    async fn owned(&self) -> Result<bool, Failure> {
+        Ok(true)
+    }
+
     async fn end_sessions(&self) -> Result<(), Failure> {
         Ok(())
     }

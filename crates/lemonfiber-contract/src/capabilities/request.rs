@@ -306,6 +306,8 @@ crate::contract! {
             fn link_media_server(refer at: &Endpoint as Endpoint, str key: &str) -> () where asks = Asked { at: identity_endpoint(), key: Placeholder::Minted.written() };
             /// The name it files a media server key it mints for itself under.
             fn minted_as() -> String where since = 1, asks = Asked {};
+            /// Whether it has an owner, read without any key.
+            fn owned() -> bool where since = 4, asks = Asked {};
             /// End every session, everybody's, answering once it answers again.
             fn end_sessions() -> () where since = 4, deadline = RESTARTED_WITHIN, asks = Asked {};
         }

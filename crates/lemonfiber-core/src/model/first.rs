@@ -39,6 +39,10 @@ pub struct FirstStart {
     /// refused and was left running. On a rehearsal, each claim it would ask.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub claimed: Vec<crate::seed::Wiring>,
+    /// Each part it opened to the household, now that lemonfiber holds it, or closed to it,
+    /// as nobody owns it any more.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opened: Vec<crate::seed::Wiring>,
     /// Each part it could not claim, stopped again unless `unstopped` names it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unclaimed: Vec<Unclaimed>,
@@ -65,6 +69,12 @@ pub struct FirstStart {
 }
 
 impl FirstStart {
+    /// Each claim it asked and each part it opened or closed to the household.
+    #[must_use]
+    pub fn said(&self) -> Vec<crate::seed::Wiring> {
+        self.claimed.iter().chain(&self.opened).cloned().collect()
+    }
+
     /// Whether a part it could not claim is still running, its stop having failed.
     #[must_use]
     pub fn left_unclaimed(&self) -> bool {

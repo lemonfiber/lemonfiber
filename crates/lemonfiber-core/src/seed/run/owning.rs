@@ -43,7 +43,7 @@ pub(crate) use claiming::{claimed, held};
 use claiming::{claimed_answering, closed, closed_unclaimed, unheld};
 use coded::Coded;
 pub(crate) use installing::{claimed_as_installed, Installing};
-pub(crate) use opening::{unopened, unopened_here};
+pub(crate) use opening::{followed, recorded_held, shut, unopened, unopened_here, unopened_now};
 #[cfg(test)]
 pub(crate) use recording::UNDER;
 pub(crate) use recording::{carried_back, claimed_under, forgotten, ours, unvouched};

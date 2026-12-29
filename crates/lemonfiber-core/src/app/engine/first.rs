@@ -52,7 +52,11 @@ pub(crate) async fn halting(
     before: &Containers,
     addressed: &[String],
 ) -> (FirstStart, BTreeSet<String>) {
-    let (first, halted) = judged(ctx, before, addressed).await;
+    let unopened = crate::seed::run::owning::unopened_now(ctx);
+    let mut opened = Box::pin(crate::seed::run::owning::shut(ctx)).await;
+    let (mut first, halted) = judged(ctx, before, addressed).await;
+    opened.extend(Box::pin(crate::seed::run::owning::followed(ctx, &unopened)).await);
+    first.opened = opened;
     let held = withheld::held(ctx);
     (withheld::first_start(held.as_deref(), first), halted)
 }

@@ -123,7 +123,7 @@ pub(super) async fn entered(
             entering.proved,
             entering.stopped,
             entering.unstopped,
-        ) = (first.claimed, first.proved, first.stopped, first.unstopped);
+        ) = (first.said(), first.proved, first.stopped, first.unstopped);
         entering.unasked = first.unasked;
         entering.unchecked = first.unchecked;
     }

@@ -60,8 +60,7 @@ impl Resolved {
         let unopened = manifest
             .zip(fillers.as_ref())
             .map(|(manifest, fillers)| {
-                let services = (manifest.services.as_slice(), installed);
-                crate::seed::run::owning::unopened_here(ctx, fillers, services)
+                crate::seed::run::owning::unopened_here(ctx, fillers, (manifest, installed))
             })
             .unwrap_or_default();
         Self {

@@ -124,12 +124,18 @@ pub(crate) use withholding::{
 /// listener the stack's services reach the core at is served throughout.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
     let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
+    let closed = Box::pin(owning::shut(ctx)).await;
+    let before = owning::unopened_now(ctx);
     let first = Box::pin(pass(ctx, adopt)).await?;
     let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;
     report
         .wirings
         .extend(crate::app::plugins::claimed::seeded(ctx).await);
     report.wirings.extend(listening::left(ctx, served).await);
+    report.wirings.extend(closed);
+    report
+        .wirings
+        .extend(Box::pin(owning::followed(ctx, &before)).await);
     Ok(report)
 }
 
@@ -266,6 +272,8 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         )
         .await,
     );
+
+    owning::recorded_held(ctx, &fillers, &mut baseline).await;
 
     // What the stream guard enforces and the live-stream paths the pass service confirms,
     // from the declaration the media server answers once its administrator is set up.

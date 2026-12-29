@@ -379,6 +379,15 @@ pub trait Requests: Send + Sync {
     /// [`Failure::Unsupported`] where it mints none.
     async fn minted_as(&self) -> Result<String, Failure>;
 
+    /// Whether the service has an owner, read from what it answers without any key, so that a
+    /// refused key is never taken for a service nobody owns.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable or refuses, and
+    /// [`Failure::Unsupported`] where it cannot tell.
+    async fn owned(&self) -> Result<bool, Failure>;
+
     /// End every session at the service, everybody's, and answer once it answers again.
     ///
     /// # Errors

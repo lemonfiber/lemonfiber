@@ -220,7 +220,7 @@ async fn written(
         change.proved,
         change.stopped,
         change.unstopped,
-    ) = (first.claimed, first.proved, first.stopped, first.unstopped);
+    ) = (first.said(), first.proved, first.stopped, first.unstopped);
     change.unasked = first.unasked;
     change.unchecked = first.unchecked;
     Ok(unsettled)
