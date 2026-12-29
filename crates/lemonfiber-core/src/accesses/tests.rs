@@ -22,6 +22,7 @@ fn member(id: &str) -> Member {
         name: format!("{id}-name"),
         claimed: true,
         tells_password: false,
+        last_signed_in: None,
         access: Allowed::default(),
         last_seen: None,
     }

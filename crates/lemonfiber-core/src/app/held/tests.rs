@@ -73,6 +73,7 @@ fn account(id: &str, name: &str) -> Member {
         name: name.to_owned(),
         claimed: true,
         tells_password: true,
+        last_signed_in: None,
         access: Access::default(),
         last_seen: None,
     }
