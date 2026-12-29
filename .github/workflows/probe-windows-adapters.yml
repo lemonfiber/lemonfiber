@@ -1,0 +1,70 @@
+name: probe-windows-adapters
+on:
+  push:
+    branches: [probe/windows-adapters]
+permissions:
+  contents: read
+concurrency:
+  group: probe-windows-adapters
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [windows-2022, windows-latest]
+    steps:
+      - run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-nextest
+      - name: Which sh PowerShell finds
+        run: |
+          where.exe sh
+          (Get-Command sh).Source
+          Get-ChildItem (Get-Command sh).Source | Select-Object FullName, Length
+      - name: Which sh bash finds
+        shell: bash
+        run: where.exe sh; ls -la "$(cygpath -u 'C:\Program Files\Git\bin\sh.exe')" "$(cygpath -u 'C:\Program Files\Git\usr\bin\sh.exe')"
+      - name: Tests, as CI runs them
+        run: cargo test -p lemonfiber-platform -p lemonfiber-ports -p lemonfiber-adapters --no-fail-fast --locked
+      - name: The probe is written
+        if: "!cancelled()"
+        shell: bash
+        run: |
+          cat >> crates/lemonfiber-adapters/src/process/tests.rs <<'P'
+
+          #[tokio::test]
+          async fn probed_closing() {
+              use tokio::io::AsyncReadExt as _;
+              for script in ["exec 1>&-; sleep 12", "exec 1>&-; sleep 12; true", "exec 1>/dev/null; sleep 12", "exec 1>&- 2>&-; sleep 12", "sleep 12 1>&- 2>&-", "exec sleep 12 1>&-"] {
+                  let began = std::time::Instant::now();
+                  let mut child = tokio::process::Command::new("sh").args(["-c", script]).stdin(std::process::Stdio::piped())
+                      .stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap();
+                  let mut out = String::new();
+                  let read = child.stdout.take().unwrap().read_to_string(&mut out).await;
+                  println!("PROBED {script:?}: output ended after {:?} with {read:?}", began.elapsed());
+                  let status = tokio::time::timeout(std::time::Duration::from_secs(40), child.wait()).await;
+                  println!("PROBED   and the program after {:?} with {status:?}", began.elapsed());
+              }
+          }
+          P
+      - name: When the output is seen to have ended, from PowerShell
+        if: "!cancelled()"
+        run: cargo test -p lemonfiber-adapters --lib --locked probed_closing -- --nocapture
+      - name: When the output is seen to have ended, from bash
+        if: "!cancelled()"
+        shell: bash
+        run: cargo test -p lemonfiber-adapters --lib --locked probed_closing -- --nocapture
