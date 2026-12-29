@@ -15,6 +15,7 @@
 //! list, and a reader who had to spot it is the reason nobody would.
 
 use lemonfiber_core::model::{SubstitutionReport, WiringReport};
+use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::wiring::{Reaches, Settled, Unfilled, Whose, Wired};
 use lemonfiber_error::plural::s;
 
@@ -268,41 +269,14 @@ fn parts(report: &SubstitutionReport) -> Lines {
     lines
 }
 
-/// `said` as an operator types it: as it is where a shell hands it back unchanged, and
-/// [`quoted`] where it would not.
+/// `said` as an operator types it at this machine's shell.
 pub(crate) fn typed(said: &str) -> String {
-    let kept = |letter: char| {
-        letter.is_alphanumeric() || "-_./:@=+".contains(letter) || (cfg!(windows) && letter == '\\')
-    };
-    if !said.is_empty() && !said.starts_with(['@', '=']) && said.chars().all(kept) {
-        return said.to_owned();
-    }
-    quoted(said)
+    lemonfiber_platform::shell::typed(said, HOST_OS)
 }
 
 /// Words an operator typed, quoted so this machine's shell hands them back as one argument.
 pub(super) fn quoted(said: &str) -> String {
-    quoting(said, cfg!(windows))
-}
-
-/// `said` quoted for `PowerShell` where `powershell` says so, and for a POSIX shell where it
-/// does not: in double quotes, or in single ones where it holds a letter that shell reads
-/// inside double quotes as anything but itself.
-fn quoting(said: &str, powershell: bool) -> String {
-    let read = |letter: char| match letter {
-        '"' | '$' | '`' => true,
-        '\\' | '!' => !powershell,
-        '\u{201c}'..='\u{201e}' => powershell,
-        _ => false,
-    };
-    if !said.chars().any(read) {
-        return format!("\"{said}\"");
-    }
-    if powershell {
-        lemonfiber_core::shell::powershell(said)
-    } else {
-        lemonfiber_core::shell::posix(said)
-    }
+    lemonfiber_platform::shell::quoted(said, HOST_OS)
 }
 
 /// What the change leaves with nothing filling it, said before it is agreed to.
