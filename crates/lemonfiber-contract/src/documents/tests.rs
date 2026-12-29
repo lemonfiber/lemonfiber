@@ -395,6 +395,7 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("identity.source@1".to_owned(), "sign_in_by_code"),
             ("identity.source@1".to_owned(), "signed_by_code"),
             ("identity.source@1".to_owned(), "opens_without_password"),
+            ("identity.source@1".to_owned(), "lock_after"),
             ("media.serve@1".to_owned(), "approve_code"),
             ("media.serve@1".to_owned(), "astray"),
             ("media.serve@1".to_owned(), "account"),

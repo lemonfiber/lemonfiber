@@ -114,6 +114,7 @@ fn listed_as_removed(accounts: &[Member], removed: BTreeMap<String, String>) -> 
             claimed: false,
             tells_password: false,
             last_signed_in: None,
+            locks: None,
             access: Access {
                 disabled: true,
                 ..Access::default()
