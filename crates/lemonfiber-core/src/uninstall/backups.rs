@@ -97,17 +97,21 @@ impl Backups {
     }
 }
 
-/// Whether lemonfiber's own two directories hold nothing but the backups and the lock an
-/// operation holds the stack with. One that cannot be read may hold more.
+/// Whether lemonfiber's own two directories hold nothing but the backups and the locks an
+/// operation holds the stack and its scheduled services with. One that cannot be read may
+/// hold more.
 fn nothing_beside(paths: &Paths) -> bool {
-    let backups = paths.backups();
-    let lock = paths.config_dir().join(LOCKFILE);
+    let left = [
+        paths.backups(),
+        paths.config_dir().join(LOCKFILE),
+        paths.run_locks(),
+    ];
     [paths.config_dir(), paths.data_dir()]
         .into_iter()
         .all(|root| match std::fs::read_dir(root) {
-            Ok(mut entries) => entries.all(|entry| {
-                entry.is_ok_and(|entry| entry.path() == backups || entry.path() == lock)
-            }),
+            Ok(mut entries) => {
+                entries.all(|entry| entry.is_ok_and(|entry| left.contains(&entry.path())))
+            }
             Err(error) => error.kind() == std::io::ErrorKind::NotFound,
         })
 }

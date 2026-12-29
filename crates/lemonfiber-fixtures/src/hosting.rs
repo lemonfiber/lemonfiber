@@ -35,6 +35,10 @@ pub struct Hosting {
     begun: Notify,
     /// Whether the next withdrawal falls over rather than finishing.
     falls_over: AtomicBool,
+    /// Each name it will not take back, with why.
+    stuck: Mutex<BTreeMap<String, String>>,
+    /// Why what is installed cannot be read, where it cannot.
+    unread: Mutex<Option<String>>,
 }
 
 impl Hosting {
@@ -61,6 +65,8 @@ impl Hosting {
             permits: Semaphore::new(permits),
             begun: Notify::new(),
             falls_over: AtomicBool::new(false),
+            stuck: Mutex::new(BTreeMap::new()),
+            unread: Mutex::new(None),
         })
     }
 
@@ -77,6 +83,27 @@ impl Hosting {
     /// Makes the next withdrawal fall over in the middle rather than finish.
     pub fn fall_over(&self) {
         self.falls_over.store(true, Ordering::SeqCst);
+    }
+
+    /// Holds `held` under `name` as well.
+    pub fn hold(&self, name: &str, held: Held) {
+        if let Ok(mut map) = self.held.lock() {
+            map.insert(name.to_owned(), held);
+        }
+    }
+
+    /// Refuses to take `name` back, for `reason`.
+    pub fn keep_hold(&self, name: &str, reason: &str) {
+        if let Ok(mut stuck) = self.stuck.lock() {
+            stuck.insert(name.to_owned(), reason.to_owned());
+        }
+    }
+
+    /// Makes what is installed unreadable, for `reason`.
+    pub fn hide(&self, reason: &str) {
+        if let Ok(mut unread) = self.unread.lock() {
+            *unread = Some(reason.to_owned());
+        }
     }
 
     /// Makes the next placement refused for `reason`, leaving `held` under its name.
@@ -185,6 +212,10 @@ impl Host for Hosting {
         standing_of(self, name)
     }
 
+    async fn installed(&self) -> Result<Vec<String>, Failure> {
+        installed(self)
+    }
+
     async fn withdraw(&self, name: &str) -> Result<Vec<PathBuf>, Failure> {
         withdraw(self, name).await
     }
@@ -258,10 +289,34 @@ fn standing_of(hosting: &Hosting, name: &str) -> Result<Held, Failure> {
         .unwrap_or_else(Held::absent))
 }
 
+/// The refusal of `hosting`, in the words given.
+fn refused(hosting: &Hosting, reason: String) -> Failure {
+    Failure::Refused {
+        manager: hosting.manager.named(),
+        reason,
+    }
+}
+
+/// Every name something is installed under, unless told to hide them.
+fn installed(hosting: &Hosting) -> Result<Vec<String>, Failure> {
+    let unread = hosting.unread.lock().ok().and_then(|why| why.clone());
+    if let Some(reason) = unread {
+        return Err(refused(hosting, reason));
+    }
+    let held = hosting.held.lock();
+    Ok(held
+        .map(|held| held.keys().cloned().collect())
+        .unwrap_or_default())
+}
+
 /// Forget the name, and hand back the definition it had.
 fn withdrawn(hosting: &Hosting, name: &str) -> Result<Vec<PathBuf>, Failure> {
     if let Some(refusal) = hosting.refusal() {
         return Err(refusal);
+    }
+    let stuck = hosting.stuck.lock().ok();
+    if let Some(reason) = stuck.and_then(|all| all.get(name).cloned()) {
+        return Err(refused(hosting, reason));
     }
     crate::noted(&hosting.withdrawn, name.to_owned());
     let taken = hosting

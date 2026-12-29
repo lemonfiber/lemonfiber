@@ -14,13 +14,16 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use lemonfiber_core::plugin::configuration;
 use lemonfiber_core::ports::docker::ENTRY_LABEL;
 use lemonfiber_core::project::{FILE, LABELS};
 use serde_json::Value;
 
+mod fronted;
+
+use fronted::routes_left;
+
 use super::core::{Core, Ran};
-use super::guarding::docker;
+use super::guarding::{docker, TOOLS};
 use super::{household_answered, http, ports_held, started_by, step, waited, USENET};
 
 /// The variable naming the released lemonfiber the stack is set up by.
@@ -40,18 +43,24 @@ const UP: [&str; 4] = ["up", FORMS[0], FORMS[1], FORMS[2]];
 /// The service that publishes a port and keeps an address of its own, behind a fence.
 const DOOR: &str = "door";
 
-/// The household's proxy.
-const PROXY: &str = "caddy";
-
-/// The table its adapter keeps in its configuration directory.
-const TABLE: &str = "routing.json";
-
 /// What the id of the fence of a service ends with after the service's.
 const FENCE: &str = "-fence";
 
 /// What the id of what a newer copy may bring beside a service ends with after the
 /// service's: its egress, its adapter and its fence.
 const BESIDE: [&str; 3] = ["-egress", "-adapter", FENCE];
+
+/// The service a run is going of while the stack is updated.
+const ONCE: &str = "tidying";
+
+/// The container that run goes in.
+const RUN: &str = "lemonfiber-tidying-run";
+
+/// How many seconds that run goes for where nothing ends it.
+const GOES_FOR: &str = "1800";
+
+/// What the update says once it waits for that run.
+const WAITING: &str = "waiting for a run of tidying to end";
 
 /// How long every container may take to run and be healthy.
 const SETTLES_WITHIN: Duration = Duration::from_secs(10 * 60);
@@ -417,13 +426,49 @@ fn behind(ran: &Ran, pointer: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// A run of [`ONCE`] as Compose labels one, going until it is dropped.
+#[derive(Debug)]
+struct Going;
+
+impl Going {
+    /// The run, started.
+    fn started() -> Result<Self, String> {
+        docker(&[
+            "run",
+            "--detach",
+            "--rm",
+            "--name",
+            RUN,
+            "--network",
+            "none",
+            "--label",
+            "com.docker.compose.project=lemonfiber",
+            "--label",
+            &format!("com.docker.compose.service={ONCE}"),
+            "--label",
+            "com.docker.compose.oneoff=True",
+            TOOLS,
+            "sleep",
+            GOES_FOR,
+        ])
+        .map(|_| Self)
+    }
+}
+
+impl Drop for Going {
+    fn drop(&mut self) {
+        let _ = docker(&["rm", "--force", RUN]);
+    }
+}
+
 /// Bring every plugin `up` named as behind to this build's copy with an update of the
 /// stack, once it is held to naming the same ones; how long that took.
 ///
 /// # Panics
 ///
-/// Where the update names others, makes no backup, leaves one at its copy, or stops
-/// anything of a stack that ran whole.
+/// Where the update names others, makes no backup, leaves one at its copy, does not wait for
+/// a run that is going, stops anything of a stack that ran whole, or does not end as
+/// [`routes_left`] says.
 fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
     let read = core.run(&["update", "stack"], "");
     step(&read, "an update read");
@@ -440,8 +485,22 @@ fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
     for approval in &approvals {
         confirming.extend(["--approve", approval]);
     }
-    let update = core.run(&confirming, "");
-    step(&update, "an update of the stack");
+    let mut going = Some(Going::started());
+    assert!(
+        going.as_ref().is_some_and(Result::is_ok),
+        "no run to wait for: {going:?}"
+    );
+    let update = core.heard(&confirming, ("", &[]), &mut |line| {
+        if line.contains(WAITING) {
+            going = None;
+        }
+    });
+    routes_left(&update);
+    assert!(
+        going.is_none(),
+        "the update did not wait for the run:\n{}",
+        update.printed
+    );
     let taken: BTreeSet<&str> = listed(&update, "/data/moved")
         .filter(|one| one.get("taken") == Some(&Value::Bool(true)))
         .map(|one| at(one, "/plugin"))
@@ -489,26 +548,6 @@ fn kept_whole(after: &BTreeMap<String, Value>, updated: &BTreeMap<String, Value>
 /// The directory of the project beneath `root`.
 fn stack_of(root: &Path) -> PathBuf {
     root.join("data").join("lemonfiber").join("stack")
-}
-
-/// Seed `core` once the proxy's table is deleted, as an operator does where the proxy refuses
-/// a configuration written by another than its adapter, and hold the core to applying the
-/// table again.
-///
-/// The adapter 0.19.2 shipped wrote a configuration without the server Caddy answers its
-/// metrics on, and the one this build ships reads such a file as edited by hand. This is
-/// done while the last release is 0.19.2, and goes once it is 0.20.0.
-///
-/// # Panics
-///
-/// Where there is no table to delete, where the seed fails, or where no table is written.
-fn refronted(core: &Core, root: &Path) {
-    let table = configuration(&stack_of(root), PROXY).join(TABLE);
-    let deleted = std::fs::remove_file(&table);
-    assert!(deleted.is_ok(), "{}: {deleted:?}", table.display());
-    println!("Deleted {}, as an operator would.", table.display());
-    step(&core.run(&["seed"], ""), "seed with the proxy's table gone");
-    assert!(table.is_file(), "{} is not written again", table.display());
 }
 
 /// What the project says of `service` beneath `root`: its entry, and the digest a container
@@ -693,7 +732,6 @@ pub fn run(release: &Path, root: &Path) {
     println!("The update created {:?} again.", created(&after, &updated));
     kept_whole(&after, &updated);
     on_its_networks(&updated, left_out);
-    refronted(&core, root);
     household_answered(&core, &FORMS, &[]);
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
