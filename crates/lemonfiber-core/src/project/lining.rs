@@ -10,6 +10,7 @@ use super::entry::{literal, Library, Unit};
 use super::Reading;
 use crate::certificate::internal::INTERNAL;
 use crate::line::Line;
+use crate::topology::Topology;
 
 /// The profile a media server lemonfiber does not run is held under where no line can stand in
 /// its place: one no start activates, and no form or plugin can be named.
@@ -31,7 +32,7 @@ struct Standing<'a> {
 impl<'a> Lining<'a> {
     /// The line in the place of the one of `units` that `reading` says lemonfiber does not
     /// run.
-    pub(super) fn of(units: &[Unit<'_>], reading: &Reading<'a>) -> Self {
+    pub(super) fn of(units: &[Unit<'_>], reading: &Reading<'a>, topology: &Topology) -> Self {
         let standing = reading.line.and_then(|(service, line)| {
             let unit = units.iter().find(|unit| unit.id == service)?;
             let configuration = unit.config_path.unwrap_or_default().trim_end_matches('/');
@@ -39,7 +40,10 @@ impl<'a> Lining<'a> {
                 service,
                 line,
                 image: reading.egress,
-                handed: line.handed(format!("{configuration}/{INTERNAL}")),
+                handed: line.handed(
+                    format!("{configuration}/{INTERNAL}"),
+                    topology.guard_on_media(),
+                ),
             })
         });
         Self { standing }

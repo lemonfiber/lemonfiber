@@ -6,7 +6,7 @@
 //! folder, and leaving it.
 
 use lemonfiber_ports::service::{
-    Answering, Connecting, FolderSeen, Guessing, LetIn, LetInBy, OwnAccount,
+    Answering, ApprovalCode, Connecting, FolderSeen, Guessing, LetIn, LetInBy, OwnAccount,
 };
 
 use super::identity::source;
@@ -32,7 +32,7 @@ crate::contract! {
                 version: RELEASE.to_owned(),
             };
             /// Ask for a code its owner can approve, or nothing where it lets nobody in by one.
-            fn ask_in() -> Option<String> where asks = Asked {};
+            fn ask_in() -> Option<ApprovalCode> where asks = Asked {};
             /// Make lemonfiber's own account as whoever let it in, and end the session that opened.
             fn let_in(refer by: &LetInBy as LetInBy, refer account: &OwnAccount as OwnAccount) -> LetIn where asks = Asked {
                 by: LetInBy::SigningIn {

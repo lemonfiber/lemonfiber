@@ -2,7 +2,7 @@
 //! one sign-in of theirs, which makes the one account lemonfiber has there, its password
 //! kept before it is used.
 
-use super::{named, read, same, standing, Candidate, DOING};
+use super::{coded, named, read, same, standing, Candidate, DOING};
 use crate::app::targets::connected::{recorded, Account, Connected};
 use crate::app::targets::{self, MediaServer};
 use crate::app::{record, Ctx, SigningIn};
@@ -64,14 +64,10 @@ pub(super) async fn let_in(
         (LetIn::NoAdministrator {}, _) => told(ConnectionStanding::NoAdministrator),
         (LetIn::NameTaken {}, _) => Err(Box::new(refusing::names_taken(&connected.mark))),
         (LetIn::Lapsed {}, _) => {
-            let code = adapter
-                .ask_in()
-                .await
-                .map_err(|failure| candidate.silent(&failure))?;
+            let code = coded(ctx, &candidate, &adapter).await?;
             Ok(ConnectionReport {
                 standing: ConnectionStanding::Lapsed,
-                code,
-                ..waiting
+                ..standing(&Connected { code, ..connected })
             })
         }
     }
@@ -101,6 +97,7 @@ async fn made(
     record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| {
         if let Some(connected) = kept {
             connected.account = Some(account.clone());
+            connected.code = None;
         }
     })?;
     let candidate = Candidate::here(ctx)?;

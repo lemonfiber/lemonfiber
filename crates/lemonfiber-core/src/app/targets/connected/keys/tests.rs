@@ -51,6 +51,7 @@ fn connection(holding: bool) -> Connected {
         people: Vec::new(),
         inviting: Vec::new(),
         leaving: None,
+        code: None,
     }
 }
 

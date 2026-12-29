@@ -157,7 +157,7 @@ pub fn generated(
     };
     let proxying = proxying::Proxying::of((manifest, installed, chosen), reading.setting);
     let every = every_unit(manifest, installed, &inputs, &topology, reading);
-    let lining = lining::Lining::of(&every, reading);
+    let lining = lining::Lining::of(&every, reading, &topology);
     let mut units: Vec<Unit<'_>> = every
         .into_iter()
         .map(|unit| lining.lined(unit))

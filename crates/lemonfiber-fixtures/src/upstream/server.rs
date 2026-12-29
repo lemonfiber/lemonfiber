@@ -2,7 +2,7 @@
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Answering, Connecting, Failure, FolderSeen, Guessing, LetIn, LetInBy, OwnAccount,
+    Answering, ApprovalCode, Connecting, Failure, FolderSeen, Guessing, LetIn, LetInBy, OwnAccount,
 };
 
 use super::Upstream;
@@ -31,9 +31,12 @@ impl Connecting for Upstream {
         self.tell(format!("guessing {version}"));
         Ok(Guessing::LocksNone)
     }
-    async fn ask_in(&self) -> Result<Option<String>, Failure> {
+    async fn ask_in(&self) -> Result<Option<ApprovalCode>, Failure> {
         self.tell("ask-in".to_owned());
-        Ok(Some("482917".to_owned()))
+        Ok(Some(ApprovalCode {
+            code: "482917".to_owned(),
+            lasts_s: 600,
+        }))
     }
     async fn let_in(&self, by: &LetInBy, account: &OwnAccount) -> Result<LetIn, Failure> {
         self.tell(format!(

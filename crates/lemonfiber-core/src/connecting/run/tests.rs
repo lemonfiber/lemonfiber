@@ -16,7 +16,7 @@ use crate::error::codes::connect as codes;
 use crate::error::Code;
 use crate::model::{ConnectionMaking, ConnectionReport, ConnectionStanding};
 use crate::ports::http::Request;
-use crate::ports::service::{Answering, Guessing, LetIn};
+use crate::ports::service::{Answering, ApprovalCode, Guessing, LetIn};
 use crate::test_support::adapted::{answered, path_of};
 use crate::test_support::media;
 
@@ -41,12 +41,17 @@ pub(super) fn who(id: &str, set_up: bool) -> Answer {
     })
 }
 
+/// The server lemonfiber runs, as its adapter answers until another stands in its place.
+fn ours() -> Answer {
+    who("the-stacks-own", true)
+}
+
 /// What the server says of itself to anybody.
 pub(super) fn about() -> String {
     json!({ "id": ID, "version": "10.11.11", "name": "Living room" }).to_string()
 }
 
-/// A transport the server answers over as `who`, letting lemonfiber in as each of `let_in`
+/// A transport the server answers over as `who` once it was offered and agreed to, letting lemonfiber in as each of `let_in`
 /// in turn.
 pub(super) fn serving(who: Answer, let_in: &[LetIn]) -> Arc<Fake> {
     Fake::by_path_in_turn(vec![
@@ -56,8 +61,14 @@ pub(super) fn serving(who: Answer, let_in: &[LetIn]) -> Arc<Fake> {
             vec![answered(&lemonfiber_fixtures::upstream::media::declared())],
         ),
         (at("guessing"), vec![answered(&Guessing::LocksNone)]),
-        (at("who"), vec![who]),
-        (at("ask_in"), vec![answered(&Some("482913"))]),
+        (at("who"), vec![ours(), ours(), who]),
+        (
+            at("ask_in"),
+            vec![answered(&Some(ApprovalCode {
+                code: "482913".to_owned(),
+                lasts_s: 600,
+            }))],
+        ),
         (at("let_in"), let_in.iter().map(answered).collect()),
     ])
 }
@@ -116,6 +127,20 @@ fn connecting(agreement: Option<&str>) -> Owning {
     })
 }
 
+/// Leaving the server under the offer called `agreement`.
+fn giving_up(agreement: Option<&str>) -> Owning {
+    Owning::Disconnect(Leaving {
+        agreement: agreement.map(str::to_owned),
+        ..Leaving::default()
+    })
+}
+
+/// Leave a server that never let lemonfiber in, agreeing to the offer.
+async fn given_up(ctx: &Ctx) -> Result<ConnectionReport, Code> {
+    let name = told(ctx, &giving_up(None)).await?.agreement;
+    told(ctx, &giving_up(name.as_deref())).await
+}
+
 /// What `asked` answers, or the code it is refused with.
 pub(super) async fn told(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport, Code> {
     owning(ctx, asked).await.map_err(|why| why.code)
@@ -159,6 +184,7 @@ async fn before_the_yes_everything_made_is_named_and_nothing_is_changed() {
     let mark = marked(&name).unwrap_or_default();
     assert_eq!(report.standing, ConnectionStanding::Offered);
     assert_eq!(report.guessing, Some(Guessing::LocksNone));
+    assert!(report.replaces.is_some_and(|ours| !ours.is_empty()));
     assert!(report.server.is_some_and(|one| one.on_this_machine));
     assert_eq!(
         report.makes,
@@ -173,7 +199,7 @@ async fn before_the_yes_everything_made_is_named_and_nothing_is_changed() {
     );
     assert!(!kept(&ctx));
     assert!(runner.seen().is_empty(), "{:?}", runner.seen());
-    for operation in ["who", "ask_in", "let_in"] {
+    for operation in ["ask_in", "let_in"] {
         assert!(asked(&http, operation).is_empty(), "{operation}");
     }
 }
@@ -278,9 +304,7 @@ async fn no_credential_of_lemonfibers_own_server_reaches_the_other_one() {
     ctx.seams.runner = Arc::new(looking);
 
     assert!(agreed(&ctx).await.is_ok());
-    assert!(told(&ctx, &Owning::Disconnect(Leaving::default()))
-        .await
-        .is_ok());
+    assert!(given_up(&ctx).await.is_ok());
 
     let seen = held.lock().map(|seen| seen.clone()).unwrap_or_default();
     assert_eq!(seen.first(), Some(&json!({ "server": ID })));
@@ -438,7 +462,18 @@ async fn one_nobody_let_in_is_given_up_and_the_stacks_own_is_started_again() {
     assert!(agreed(&ctx).await.is_ok());
     let before = runner.seen().len();
 
-    let report = told(&ctx, &Owning::Disconnect(Leaving::default())).await;
+    let offered = told(&ctx, &Owning::Disconnect(Leaving::default())).await;
+    assert_eq!(
+        offered.map(|one| one.standing),
+        Ok(ConnectionStanding::Leaving)
+    );
+    assert_eq!(
+        told(&ctx, &giving_up(Some("another"))).await.err(),
+        Some(codes::OFFER_MOVED)
+    );
+    assert!(kept(&ctx) && runner.seen().len() == before);
+
+    let report = given_up(&ctx).await;
 
     assert_eq!(report.map(|one| one.standing), Ok(ConnectionStanding::None));
     assert!(!kept(&ctx));
@@ -593,4 +628,98 @@ async fn the_operators_server_is_never_started_stopped_restarted_or_updated() {
         );
     }
     assert_eq!(runner.seen().len(), before);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_server_lemonfiber_runs_is_never_connected_as_somebodys_own() {
+    let http = Fake::by_path(vec![
+        ("/about", Answer::reply(200, about())),
+        (at("who"), who(ID, true)),
+    ]);
+    let runner = crate::test_support::egress::ran();
+    let ctx = machine("ours", &http, &runner);
+
+    assert_eq!(
+        told(&ctx, &connecting(None)).await.err(),
+        Some(codes::OUR_OWN)
+    );
+    assert!(!kept(&ctx) && runner.seen().is_empty());
+}
+
+/// A stack whose request service answers `initialized` as `answer`, and runs where `runs`.
+fn requesting(name: &str, answer: Answer, runs: bool) -> Ctx {
+    use crate::test_support::requests::{intake, REQUESTS};
+
+    let http = Fake::by_path(vec![
+        ("/about", Answer::reply(200, about())),
+        (
+            media::serve("declared"),
+            answered(&lemonfiber_fixtures::upstream::media::declared()),
+        ),
+        (at("guessing"), answered(&Guessing::LocksNone)),
+        (at("who"), ours()),
+        (intake("initialized"), answer),
+    ]);
+    let mut ctx = machine(name, &http, &crate::test_support::egress::ran());
+    REQUESTS.moved_in(&ctx);
+    if runs {
+        ctx.seams.engine = Arc::new(media::running().alongside(REQUESTS.running()));
+    }
+    ctx
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_service_set_up_with_another_server_or_not_saying_so_is_refused() {
+    for (tag, answer, runs, code) in [
+        ("fresh", answered(&false), true, None),
+        ("used", answered(&true), true, Some(codes::REQUESTS_IN_USE)),
+        (
+            "failing",
+            Answer::reply(500, ""),
+            true,
+            Some(codes::REQUESTS_IN_USE),
+        ),
+        (
+            "stopped",
+            answered(&false),
+            false,
+            Some(codes::REQUESTS_IN_USE),
+        ),
+    ] {
+        let ctx = requesting(&format!("requests-{tag}"), answer, runs);
+        assert_eq!(told(&ctx, &connecting(None)).await.err(), code, "{tag}");
+        assert!(!kept(&ctx), "{tag}");
+    }
+}
+
+/// The code is read again after the answer that gave it is gone, and is gone once it ended.
+#[tokio::test(start_paused = true)]
+async fn the_code_is_in_the_reading_until_it_ends() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("coded", &http, &crate::test_support::egress::ran());
+    let answered = agreed(&ctx).await;
+
+    let read = told(&ctx, &Owning::Read).await;
+
+    let code = |report: Result<ConnectionReport, Code>| {
+        report.map(|one| (one.standing, one.code, one.code_ends))
+    };
+    let ends = answered.as_ref().ok().and_then(|one| one.code_ends);
+    assert!(ends.is_some());
+    assert_eq!(code(answered), code(read));
+
+    let past = crate::app::record::changed::<Option<crate::app::targets::connected::Connected>>(
+        &ctx,
+        CONNECTED,
+        &mut |kept| {
+            if let Some(code) = kept.as_mut().and_then(|one| one.code.as_mut()) {
+                code.ends = crate::instant::Instant::from_seconds(1);
+            }
+        },
+    );
+    assert!(past.is_ok());
+    assert_eq!(
+        code(told(&ctx, &Owning::Read).await),
+        Ok((ConnectionStanding::Lapsed, None, None))
+    );
 }

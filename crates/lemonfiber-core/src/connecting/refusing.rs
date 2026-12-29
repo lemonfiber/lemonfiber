@@ -137,6 +137,38 @@ pub(crate) fn already(name: &str) -> Problem {
     )
 }
 
+/// The refusal of the server at `address`, which is the one lemonfiber runs.
+pub(crate) fn our_own(address: &str) -> Problem {
+    Problem::new(
+        connect::OUR_OWN,
+        format!("{address} opens the media server lemonfiber already runs"),
+        format!(
+            "It answers with that server's id, so it would be connected to itself. {UNCHANGED}"
+        ),
+        Remedy::new("Give the address of your own media server"),
+    )
+}
+
+/// The refusal while the request service, called `name`, is set up with another media server.
+pub(crate) fn requests_in_use(name: &str) -> Problem {
+    Problem::new(
+        connect::REQUESTS_IN_USE,
+        format!("{name} is already set up with the media server lemonfiber runs"),
+        format!("It knows the people of that server, and none of yours. {UNCHANGED}"),
+        Remedy::new("Keep using the media server lemonfiber runs"),
+    )
+}
+
+/// The refusal while the request service, called `name`, does not say whether it is set up.
+pub(crate) fn requests_unread(name: &str) -> Problem {
+    Problem::new(
+        connect::REQUESTS_IN_USE,
+        format!("{name} did not say whether it is already set up"),
+        format!("Set up, it would know the people of another media server. {UNCHANGED}"),
+        Remedy::new("Start it, and do this again").with_detail("lemonfiber start"),
+    )
+}
+
 /// The refusal where none is connected.
 pub(crate) fn none_connected() -> Problem {
     Problem::new(
@@ -265,7 +297,8 @@ pub(crate) fn refused(why: &Unproven, given: &Given, own: &Own) -> Problem {
                  naming it only if they are the same",
             )
             .with_detail(format!("--certificate {sha256}")),
-        ),
+        )
+        .with_detail(sha256.clone()),
         Unproven::Another(from) => Problem::new(
             connect::NOT_ONE_SERVER,
             format!(

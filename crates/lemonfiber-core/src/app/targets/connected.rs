@@ -20,6 +20,7 @@ use crate::app::{record, Ctx};
 use crate::config::paths;
 use crate::error::codes::seed::SERVICE_LEFT_TO_OPERATOR;
 use crate::error::{Problem, Remedy};
+use crate::instant::Instant;
 use crate::wiring::{Fillers, Operated};
 
 mod keys;
@@ -147,6 +148,9 @@ pub(crate) struct Connected {
     /// server until everything lemonfiber made there is out of it.
     #[serde(default)]
     pub(crate) leaving: Option<Vec<String>>,
+    /// The code its owner can approve there, until lemonfiber is let in.
+    #[serde(default)]
+    pub(crate) code: Option<Code>,
 }
 
 /// The server lemonfiber is connected to, as it was proved.
@@ -158,6 +162,15 @@ pub(crate) struct Server {
     pub(crate) name: String,
     /// The release it ran.
     pub(crate) version: String,
+}
+
+/// A code the server's owner can approve there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Code {
+    /// The code, as it is typed there.
+    pub(crate) code: String,
+    /// When it can be approved no more.
+    pub(crate) ends: Instant,
 }
 
 /// An account lemonfiber made there.

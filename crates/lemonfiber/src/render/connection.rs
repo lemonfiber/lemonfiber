@@ -35,6 +35,12 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
     for making in &report.makes {
         lines.put(format!("  {}", made(making)));
     }
+    if let Some(ours) = &report.replaces {
+        lines.put(format!(
+            "{ours}, which lemonfiber runs, stops being used. Nobody can watch through the stack \
+             from your yes until your server lets lemonfiber in."
+        ));
+    }
     if let Some(guessing) = report.guessing {
         lines.put(guessing_said(guessing));
     }
@@ -106,7 +112,9 @@ fn made(making: &ConnectionMaking) -> String {
 fn left(leaving: &ConnectionLeaving, offered: bool) -> Lines {
     let mut lines = Lines::default();
     if offered {
-        lines.put(if leaving.forgets {
+        lines.put(if leaving.account.is_none() {
+            "Nothing was made there. The stack goes back to the media server lemonfiber runs."
+        } else if leaving.forgets {
             "It does not answer, so all of this stays there:"
         } else {
             "What lemonfiber takes out of it:"
@@ -117,7 +125,9 @@ fn left(leaving: &ConnectionLeaving, offered: bool) -> Lines {
         for person in leaving.people.iter().filter(|person| !person.stays) {
             lines.put(format!("  the account of {}", person.name));
         }
-        lines.put(format!("  its own account, {}", leaving.account));
+        if let Some(account) = &leaving.account {
+            lines.put(format!("  its own account, {account}"));
+        }
     }
     lines.extend(taken_out(leaving));
     lines
@@ -141,7 +151,9 @@ fn taken_out(leaving: &ConnectionLeaving) -> Lines {
     for one in &leaving.left {
         lines.put(format!("  Still there: {}. {}", one.what, one.why));
     }
-    lines.put("  The server's own log keeps its lines about lemonfiber.");
+    if leaving.account.is_some() {
+        lines.put("  The server's own log keeps its lines about lemonfiber.");
+    }
     lines
 }
 
@@ -154,8 +166,11 @@ fn next(report: &ConnectionReport) -> Lines {
         ));
     }
     if let Some(code) = &report.code {
+        let until = report
+            .code_ends
+            .map_or_else(String::new, |ends| format!(" (until {})", ends.said()));
         lines.put(format!(
-            "  Approve this code at your server, signed in as its administrator: {code}"
+            "  Approve this code at your server, signed in as its administrator: {code}{until}"
         ));
         lines.put("  Then run: lemonfiber media-server let-in");
     } else if letting_in(report.standing) {

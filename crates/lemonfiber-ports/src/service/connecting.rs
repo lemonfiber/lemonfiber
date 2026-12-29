@@ -40,6 +40,18 @@ pub struct Answering {
     pub set_up: bool,
 }
 
+/// A code its owner can approve at that server.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct ApprovalCode {
+    /// The code, as it is typed there.
+    pub code: String,
+    /// How many seconds it can be approved for.
+    pub lasts_s: u32,
+}
+
 /// How its owner lets lemonfiber in.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(tag = "by", rename_all = "kebab-case", deny_unknown_fields)]
@@ -142,7 +154,7 @@ pub trait Connecting: Send + Sync {
     /// # Errors
     ///
     /// Returns [`Failure`] when it is unreachable or refuses.
-    async fn ask_in(&self) -> Result<Option<String>, Failure>;
+    async fn ask_in(&self) -> Result<Option<ApprovalCode>, Failure>;
 
     /// Make `account` there as whoever let lemonfiber in, and end the session that opened.
     ///
