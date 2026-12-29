@@ -38,6 +38,17 @@ pub(super) fn begun(ctx: &Ctx, held: &Held, member: &Member) -> Option<Instant> 
     .map(|()| now)
 }
 
+/// Put `before`, what was on record of `member` before [`begun`], back on it, where nothing was
+/// done at the media server since.
+pub(super) fn as_it_was(ctx: &Ctx, member: &Member, before: Option<&Offer>) {
+    let _ = crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
+        match before {
+            Some(before) => offers.insert(member.id.clone(), before.clone()),
+            None => offers.remove(&member.id),
+        };
+    });
+}
+
 /// Write down that an account called `name` is about to be made, or that it is not any more.
 ///
 /// Before the call that makes it: where the answer to that never comes, the account may be

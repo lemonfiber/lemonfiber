@@ -469,6 +469,44 @@ async fn reissuing_a_declined_account_offers_it_under_a_new_token() {
     );
 }
 
+/// A reset the service cannot be told of changes nothing: the password they had still works, and
+/// what was on record of the account is put back.
+#[tokio::test]
+async fn a_reset_the_service_is_not_told_of_changes_nothing() {
+    let env = recorded_admin("reset-untold");
+    let stack_dir = stack_with_decline("reset-untold");
+    let stack = stack_dir.leaked();
+    let decline = Arc::new(paging().refusing(&["apply_invitations"]));
+    let http = a_server_holding(&[media::member("9", "ana", true)], media::taken());
+    let ctx = over(&env, stack, http.clone(), Some(&decline));
+
+    let refused = dispatch(
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
+        &ctx,
+    )
+    .await
+    .err();
+    let kept = |name: &str| {
+        std::fs::read_to_string(env.with_file_name(name))
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .unwrap_or_default()
+    };
+    let (offers, accesses) = (kept("invitations.json"), kept("accesses.json"));
+    gone(&env, stack);
+
+    assert_eq!(
+        refused.map(|problem| problem.code.as_str().to_owned()),
+        Some("INVITE-15".to_owned())
+    );
+    assert!(media::asked(&http.requests(), "reset").is_empty());
+    assert!(offers.pointer("/offers/9").is_none(), "{offers}");
+    assert!(
+        accesses.pointer("/accounts/9/reset").is_none(),
+        "{accesses}"
+    );
+}
+
 /// The decline key is listed, printed on a confirmed ask, and replaced in the order that
 /// keeps a working key at every moment, all through the dispatcher.
 #[tokio::test]
