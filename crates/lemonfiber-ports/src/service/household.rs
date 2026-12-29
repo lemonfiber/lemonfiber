@@ -10,49 +10,13 @@
 
 use async_trait::async_trait;
 
-use super::{Failure, Medium};
+use super::{Failure, HoldAside, Invited, Medium, PasswordsChanged};
 
 use crate::instant::Instant;
 
-/// Who a sign-in proved somebody to be, and the access the server granted for it.
-///
-/// Both, because the second is what a session is held against: the id says whose
-/// session it is, and the access is what the server takes back when the password it
-/// was proved with changes.
-#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Signed {
-    /// The id the server files the account under.
-    pub id: String,
-    /// The access the server granted this sign-in.
-    pub token: String,
-}
+mod signing;
 
-impl std::fmt::Debug for Signed {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("Signed")
-            .field("id", &self.id)
-            .finish_non_exhaustive()
-    }
-}
-
-/// A code the outside service holding the source's accounts issued for one device to sign
-/// in by, which the member approves there.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
-#[serde(deny_unknown_fields)]
-pub struct SignInCode {
-    /// What [`Household::signed_by_code`] is asked with to learn whom the code proved.
-    pub id: String,
-    /// The code the member enters where they approve it.
-    pub code: String,
-    /// Where the member approves the code.
-    pub approve_at: String,
-    /// When the code lapses.
-    pub lapses_at: Instant,
-}
+pub use signing::{Opening, SignInCode, Signed, Untried};
 
 /// Making and withdrawing the accounts a household signs in with.
 ///
@@ -150,6 +114,22 @@ pub trait Household: Send + Sync {
     /// [`Failure::Unsupported`] where the source holds its accounts itself.
     async fn signed_by_code(&self, id: &str) -> Result<Option<Signed>, Failure>;
 
+    /// Whether the account opens without a password, told by signing in to it once without
+    /// one, never by what the server reports of it.
+    ///
+    /// The session a try opens is ended at once. An account that is switched off or locked is
+    /// left untried, and no try locks one: the wrong passwords counted against it stand
+    /// afterwards as they stood before, also where the try was cut off.
+    ///
+    /// **A try that opens leaves the mark of a sign-in**: the account counts as seen from then
+    /// on, so an invitation nobody took up yet is never to be tried.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the server is unreachable or refuses, and
+    /// [`Failure::Unsupported`] where the source holds its accounts elsewhere.
+    async fn opens_without_password(&self, id: &str) -> Result<Opening, Failure>;
+
     /// Make an account somebody can claim, holding `password` from the moment it can be signed
     /// in to, or as soon after as the server allows; none where no password is asked for.
     ///
@@ -159,22 +139,23 @@ pub trait Household: Send + Sync {
     /// made and did not get its password, it is taken back.
     async fn invite(&self, name: &str, password: Option<&str>) -> Result<Member, Failure>;
 
-    /// Give an account `password` in place of the one it has and end every session it has.
-    /// It is proved by a sign-in that is ended again.
+    /// Give an account `password`, proved by a sign-in, and end every session it has. One
+    /// `owed` the administrator's right ends with it, and an administrator not is refused.
     ///
     /// # Errors
     ///
     /// Returns [`Failure`] when the server is unreachable or refuses, and
     /// [`Failure::Unsupported`] where an outside service holds the accounts.
-    async fn reset(&self, id: &str, password: &str) -> Result<(), Failure>;
+    async fn reset(&self, id: &str, password: &str, owed: bool) -> Result<(), Failure>;
 
-    /// Put the account's own way of signing in, and the wrong passwords it allows, back where
-    /// they hold a lock or an ended one-time code, and change nothing else.
+    /// Put back what a hold set `aside` of an account no password opens, and change nothing
+    /// else, nor anything on an account that is not held.
     ///
     /// # Errors
     ///
-    /// Returns [`Failure`] when the server is unreachable or refuses.
-    async fn unhold(&self, id: &str) -> Result<(), Failure>;
+    /// Returns [`Failure`] when the server is unreachable or refuses, or where what was set
+    /// aside is a provider that takes no password or one the server does not name.
+    async fn unhold(&self, id: &str, aside: &HoldAside) -> Result<(), Failure>;
 
     /// Set the first password on an account nobody has claimed, signed in as that account
     /// with the empty password it holds, and never as the administrator.
@@ -210,14 +191,22 @@ pub trait Household: Send + Sync {
     ///
     /// Read from what the server records happening rather than from the accounts
     /// themselves, because an account carries no date — see the media server's own
-    /// activity record. `since` bounds the read rather than filtering it
-    /// afterwards, so a long-lived server is not walked to answer a question about
-    /// the last two days.
+    /// activity record. `since` bounds the read.
     ///
     /// # Errors
     ///
     /// Returns [`Failure`] when the server is unreachable or refuses.
     async fn when_invited(&self, since: Instant) -> Result<Vec<Invited>, Failure>;
+
+    /// Each account whose password the media server's own record says was changed after
+    /// `since`, and whether that record reaches back to before `since`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the server is unreachable, refuses, or its record cannot be
+    /// read whole, and [`Failure::Unsupported`] where the record does not say whose password
+    /// was changed.
+    async fn passwords_changed(&self, since: Instant) -> Result<PasswordsChanged, Failure>;
 
     /// The libraries the server holds, named.
     ///
@@ -287,7 +276,10 @@ pub trait Household: Send + Sync {
     /// Returns [`Failure`] when the server is unreachable or refuses.
     async fn claimable(&self, id: &str, allowed: &Allowed) -> Result<(), Failure>;
 
-    /// Switch an account off, keeping it and everything hung off it.
+    /// Switch an account off, keeping it and everything hung off it. One that administers
+    /// the server loses that role with it; the only one that does is refused and stays as it
+    /// is. The wrong passwords counted against it are forgotten, also where it is off already,
+    /// so nothing that ends a lock switches it on again.
     ///
     /// # Errors
     ///
@@ -524,6 +516,15 @@ pub struct Member {
     /// whole of what makes it an invitation rather than an account, and the reason
     /// nothing needs to be written down about it here.
     pub claimed: bool,
+    /// Whether the media server says whether this account has a password: where it does not,
+    /// [`Self::claimed`] says nothing of it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(transform = crate::service::since::<3>)]
+    pub tells_password: bool,
+    /// When somebody last signed in to it, where the media server says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<3>)]
+    pub last_signed_in: Option<Instant>,
     /// What they may watch.
     pub access: Access,
     /// When the server last saw them.
@@ -538,20 +539,4 @@ pub struct Member {
         deserialize_with = "crate::instant::until_adapters_answer_integers"
     )]
     pub last_seen: Option<Instant>,
-}
-
-/// When one account was made, as the media server recorded it happening.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
-#[serde(deny_unknown_fields)]
-pub struct Invited {
-    /// The account it is about, matching a [`Member::id`].
-    pub member: String,
-    /// When it was made, where the server's record says.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
-    pub at: Option<Instant>,
 }

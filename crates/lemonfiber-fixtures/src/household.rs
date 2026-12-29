@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Access, Allowed, Certificate, Failure, Household, Invited, Member, NamedLibrary, Session,
-    SignInCode, Signed,
+    Access, Allowed, Certificate, Failure, HoldAside, Household, Invited, Member, NamedLibrary,
+    Opening, PasswordsChanged, Session, SignInCode, Signed,
 };
 
 /// The name a household that does not answer, or refuses, is reported under.
@@ -173,11 +173,11 @@ impl Household for Recognising {
         unasked()
     }
 
-    async fn reset(&self, _: &str, _: &str) -> Result<(), Failure> {
+    async fn reset(&self, _: &str, _: &str, _: bool) -> Result<(), Failure> {
         unasked()
     }
 
-    async fn unhold(&self, _: &str) -> Result<(), Failure> {
+    async fn unhold(&self, _: &str, _: &HoldAside) -> Result<(), Failure> {
         unasked()
     }
 
@@ -190,6 +190,13 @@ impl Household for Recognising {
     }
 
     async fn withdraw(&self, _: &str) -> Result<(), Failure> {
+        unasked()
+    }
+
+    async fn passwords_changed(
+        &self,
+        _: lemonfiber_ports::Instant,
+    ) -> Result<PasswordsChanged, Failure> {
         unasked()
     }
 
@@ -229,6 +236,10 @@ impl Household for Recognising {
         unasked()
     }
 
+    async fn opens_without_password(&self, _: &str) -> Result<Opening, Failure> {
+        unasked()
+    }
+
     async fn sign_in_by_code(&self, device: &str) -> Result<SignInCode, Failure> {
         sign_in_by_code(self, device)
     }
@@ -260,6 +271,8 @@ fn household(fake: &Recognising) -> Result<Vec<Member>, Failure> {
             id: id.clone(),
             name: "ana".to_owned(),
             claimed: true,
+            tells_password: true,
+            last_signed_in: None,
             access: Access::default(),
             last_seen: None,
         })

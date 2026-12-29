@@ -105,6 +105,25 @@ fn a_field_carries_the_minor_it_was_added_at_on_its_own_schema() {
     assert_eq!(since("name"), None);
 }
 
+/// The door's envelope holds the media server's declaration, so both contracts carry the field.
+#[test]
+fn a_field_two_contracts_carry_is_marked_with_the_minor_of_the_one_that_publishes_it() {
+    let marks = |capability: &str, operation: &str| {
+        super::capabilities::all()
+            .into_iter()
+            .filter(|one| one.name == capability)
+            .flat_map(|one| one.operations)
+            .filter(|one| one.name == operation)
+            .filter_map(|one| {
+                let at = "/$defs/Token/properties/fields/x-lemonfiber-since";
+                one.answered.as_value().pointer(at).cloned()
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(marks("media.serve", "declared"), [serde_json::json!(11)]);
+    assert_eq!(marks("stream.guard", "guarding"), [serde_json::json!(1)]);
+}
+
 #[test]
 fn a_contract_named_up_to_a_minor_is_read_back_at_that_minor() {
     let named = spoken_at("books.curate", 1, 2);

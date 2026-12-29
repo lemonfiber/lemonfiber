@@ -76,6 +76,7 @@ pub fn enforceable() -> Declared {
             parameters: vec!["key".to_owned()],
             headers: Vec::new(),
             fields: Vec::new(),
+            known_at: None,
         },
         locations: Locations {
             stream: "{base}/media/{item}/bytes".to_owned(),

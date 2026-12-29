@@ -28,6 +28,10 @@ impl Requests for Upstream {
         self.tell(format!("establish {}", json(source)));
         Ok(())
     }
+    async fn owner_due(&self, source: &IdentitySource) -> Result<bool, Failure> {
+        self.tell(format!("owner due {}", json(source)));
+        Ok(true)
+    }
     async fn initialized(&self) -> Result<bool, Failure> {
         Ok(false)
     }
@@ -146,6 +150,9 @@ impl Requests for Upstream {
     async fn link_media_server(&self, at: &Endpoint, key: &str) -> Result<(), Failure> {
         self.tell(format!("relink {at:?} {key}"));
         Ok(())
+    }
+    async fn owned(&self) -> Result<bool, Failure> {
+        Ok(true)
     }
     async fn end_sessions(&self) -> Result<(), Failure> {
         self.tell("ended every session".to_owned());

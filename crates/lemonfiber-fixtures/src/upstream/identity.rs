@@ -2,8 +2,9 @@
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Access, Allowed, Certificate, Failure, Household, Invited, MediaServer, Member, NamedLibrary,
-    Session, SignInCode, Signed, Unrated,
+    Access, Allowed, Certificate, Failure, HoldAside, Household, Invited, MediaServer, Member,
+    NamedLibrary, Opening, PasswordChanged, PasswordsChanged, Session, SignInCode, Signed, Unrated,
+    Untried,
 };
 
 use super::{Upstream, SERVICE};
@@ -30,6 +31,8 @@ impl Household for Upstream {
             id: "a7f3".to_owned(),
             name: "Ana".to_owned(),
             claimed: true,
+            tells_password: true,
+            last_signed_in: None,
             access: Access {
                 every_library: false,
                 libraries: vec!["films".to_owned()],
@@ -55,12 +58,12 @@ impl Household for Upstream {
     async fn standing(&self, signed: &Signed) -> Result<bool, Failure> {
         Ok(signed.id == "ana" && signed.token == "token")
     }
-    async fn reset(&self, id: &str, password: &str) -> Result<(), Failure> {
-        self.tell(format!("reset {id} {}", password.len()));
+    async fn reset(&self, id: &str, password: &str, owed: bool) -> Result<(), Failure> {
+        self.tell(format!("reset {id} {} {owed}", password.len()));
         Ok(())
     }
-    async fn unhold(&self, id: &str) -> Result<(), Failure> {
-        self.tell(format!("unhold {id}"));
+    async fn unhold(&self, id: &str, aside: &HoldAside) -> Result<(), Failure> {
+        self.tell(format!("unhold {id} {} {}", aside.provider, aside.allowed));
         Ok(())
     }
     async fn invite(&self, name: &str, password: Option<&str>) -> Result<Member, Failure> {
@@ -90,6 +93,18 @@ impl Household for Upstream {
             member: "a7f3".to_owned(),
             at: Some(since),
         }])
+    }
+    async fn passwords_changed(
+        &self,
+        since: lemonfiber_ports::Instant,
+    ) -> Result<PasswordsChanged, Failure> {
+        Ok(PasswordsChanged {
+            reaches_back: true,
+            changed: vec![PasswordChanged {
+                member: "a7f3".to_owned(),
+                at: Some(since),
+            }],
+        })
     }
     async fn libraries(&self) -> Result<Vec<NamedLibrary>, Failure> {
         Ok(vec![NamedLibrary {
@@ -138,6 +153,18 @@ impl Household for Upstream {
             code: "4XQZ".to_owned(),
             approve_at: "https://accounts.example/link".to_owned(),
             lapses_at: lemonfiber_ports::Instant::from_seconds(1_791_533_700),
+        })
+    }
+    async fn opens_without_password(&self, id: &str) -> Result<Opening, Failure> {
+        Ok(match id {
+            "a7f3" => Opening::Asks,
+            "b8e4" => Opening::Opens,
+            "off" => Opening::Untried {
+                because: Untried::Off,
+            },
+            by => Opening::Untried {
+                because: Untried::Outside { by: by.to_owned() },
+            },
         })
     }
     async fn signed_by_code(&self, id: &str) -> Result<Option<Signed>, Failure> {

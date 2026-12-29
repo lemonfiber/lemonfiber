@@ -2,12 +2,23 @@
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    ActedOn, Claim, ClaimedAt, Claiming, Claims, CodeUsed, Declined, Declining, Failure,
-    Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut, LockedOuts,
-    TakenBack,
+    ActedOn, ClaimMade, ClaimedAt, Claiming, Claims, CodeUsed, Declined, Declining, Failure,
+    HoldAside, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut,
+    LockedOuts, TakenBack, UnreadLock,
 };
 
 use super::Upstream;
+
+/// What a claim comes to, by the secret it is made with and how long the password is.
+fn claimed(secret: &str, password: &str) -> Claiming {
+    match (secret, password.len()) {
+        ("used", _) => Claiming::Used,
+        ("closed", _) => Claiming::NotOpen,
+        ("unanswered", _) => Claiming::Unchanged,
+        (_, 0..8) => Claiming::TooShort { least: 8 },
+        _ => Claiming::Claimed,
+    }
+}
 
 #[async_trait]
 impl Declining for Upstream {
@@ -65,20 +76,14 @@ impl Declining for Upstream {
     }
     async fn claim(&self, secret: &str, password: &str) -> Result<Claiming, Failure> {
         self.tell(format!("claim {secret} {}", password.len()));
-        Ok(match (secret, password.len()) {
-            ("used", _) => Claiming::Used,
-            ("closed", _) => Claiming::NotOpen,
-            ("unanswered", _) => Claiming::Unchanged,
-            (_, 0..8) => Claiming::TooShort { least: 8 },
-            _ => Claiming::Claimed,
-        })
+        Ok(claimed(secret, password))
     }
     async fn claims(&self) -> Result<Claims, Failure> {
         self.tell("claims".to_owned());
         Ok(Claims {
             claims: [ClaimedAt::Page, ClaimedAt::Contract]
                 .into_iter()
-                .map(|by| Claim {
+                .map(|by| ClaimMade {
                     token: "ab".repeat(32),
                     account: "a7f3".to_owned(),
                     name: "Ana".to_owned(),
@@ -112,9 +117,18 @@ impl Declining for Upstream {
                 at: 1_799_600_000,
                 until: 1_799_600_900,
                 standing,
+                aside: (standing == LockStanding::Held).then(|| HoldAside {
+                    provider: "own".to_owned(),
+                    allowed: 5,
+                }),
+                refused_since: (standing == LockStanding::Held).then_some(1_799_600_950),
             })
             .collect(),
             unlooked_since: Some(1_799_700_000),
+            unread: vec![UnreadLock {
+                number: Some(9),
+                met: 1_799_650_000,
+            }],
         })
     }
     async fn page(&self) -> Result<String, Failure> {

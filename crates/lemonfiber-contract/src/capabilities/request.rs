@@ -77,10 +77,6 @@ const REGION: &str = "US";
 /// The page of results the conformance cases ask for.
 const PAGE: u32 = 1;
 
-/// How long a request service has to answer again after it ended every session, which takes
-/// a restart of its own.
-const RESTARTED_WITHIN: std::time::Duration = std::time::Duration::from_secs(120);
-
 /// Where the conformance cases reach a curator.
 fn endpoint() -> Endpoint {
     Endpoint {
@@ -188,6 +184,15 @@ fn keyed() -> IdentitySource {
     }
 }
 
+/// The identity source the conformance cases ask about its owner with: the one they sign it
+/// in through, carrying no credential.
+fn uncredentialed() -> IdentitySource {
+    IdentitySource {
+        credential: None,
+        ..identity()
+    }
+}
+
 /// The way out of the machine the conformance cases hand a request service: the proxy,
 /// one host it is carried to, and the curator reached without it.
 fn routed() -> RouteOut {
@@ -232,6 +237,8 @@ crate::contract! {
         impl Requests {
             /// Hold an owner through an identity source, so it answers its key.
             fn establish(refer source: &IdentitySource as IdentitySource) -> () where asks = Asked { source: identity() };
+            /// Whether its owner has yet to sign in through an identity source.
+            fn owner_due(refer source: &IdentitySource as IdentitySource) -> bool where since = 4, asks = Asked { source: uncredentialed() };
             /// Whether it has been set up already.
             fn initialized() -> bool where asks = Asked {};
             /// Sign the household in through an identity source, and finish setting up.
@@ -306,8 +313,10 @@ crate::contract! {
             fn link_media_server(refer at: &Endpoint as Endpoint, str key: &str) -> () where asks = Asked { at: identity_endpoint(), key: Placeholder::Minted.written() };
             /// The name it files a media server key it mints for itself under.
             fn minted_as() -> String where since = 1, asks = Asked {};
-            /// End every session, everybody's, answering once it answers again.
-            fn end_sessions() -> () where since = 4, deadline = RESTARTED_WITHIN, asks = Asked {};
+            /// Whether it has an owner, read without any key.
+            fn owned() -> bool where since = 4, asks = Asked {};
+            /// End every session, everybody's, from the service's next start on, asked while it stands stopped.
+            fn end_sessions() -> () where since = 4, asks = Asked {};
         }
         impl Approving {
             /// What the household may ask for where nobody chose otherwise.
