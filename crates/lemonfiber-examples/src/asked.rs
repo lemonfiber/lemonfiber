@@ -118,19 +118,19 @@ pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
     copying(seen).await?;
     reads(
         seen,
-        World::named("stack-reads"),
+        World::named("stack-reads").started(),
         STACK.iter().map(ToString::to_string),
     )
     .await?;
     reads(
         seen,
-        crate::automating::running(World::named("automation-reads")),
+        crate::automating::running(World::named("automation-reads").started()),
         AUTOMATIONS.iter().map(ToString::to_string),
     )
     .await?;
     reads(
         seen,
-        metered(World::named("metered-reads")),
+        metered(World::named("metered-reads").started()),
         ["/api/metrics/dashboards/stack".to_owned()],
     )
     .await?;
