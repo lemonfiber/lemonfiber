@@ -139,6 +139,12 @@ impl From<LifecycleReport> for Outcome {
     }
 }
 
+impl From<update::Report> for Outcome {
+    fn from(report: update::Report) -> Self {
+        Self::Update(Box::new(report))
+    }
+}
+
 outcomes! {
     /// The answer to [`Command::Version`](super::Command::Version).
     Version(VersionReport) => VERSION,
@@ -347,7 +353,7 @@ outcomes! {
     /// Where setup stands, and what it is still asking for.
     Wizard(WizardReport) => WIZARD [rehearsed],
     /// What moving the stack onto this build's pins would change, or came to.
-    Update(update::Report) => UPDATE [rehearsed],
+    Update(Box<update::Report>) => UPDATE [rehearsed],
     /// Where a backup archive was written, and what it covers.
     Backup(backup::Report) => BACKUP [rehearsed],
     /// What a support bundle would hold, or where one went.

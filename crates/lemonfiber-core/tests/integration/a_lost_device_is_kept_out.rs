@@ -1,0 +1,337 @@
+//! A reset for a lost device that cannot be finished: everything that keeps the device out is
+//! done all the same, each whatever became of the others, and what was not is said.
+
+use lemonfiber_core::error::Problem;
+use lemonfiber_core::model::Invitation;
+use lemonfiber_core::ports::docker::Lifecycle;
+use lemonfiber_core::ports::service::Session;
+use lemonfiber_fixtures::http::Answer;
+use lemonfiber_testing::{media, requests};
+
+use crate::common::losing::Home;
+
+/// The code `refused` carries and every command its remedies name.
+fn told(refused: Result<Invitation, Box<Problem>>) -> (String, Vec<String>) {
+    let Err(problem) = refused else {
+        return (String::new(), Vec::new());
+    };
+    let named = problem.remedies.into_iter().filter_map(|one| one.detail);
+    (problem.code.as_str().to_owned(), named.collect())
+}
+
+/// The command that starts the service invitations are answered by.
+const STARTS_IT: &str = "lemonfiber up --service decline";
+
+/// The command that keeps a lost device out and finishes the reset.
+const FINISHES_IT: &str = "lemonfiber reissue ana --lost --confirm";
+
+/// The service invitations are answered by is down while a phone is lost: the account is
+/// switched off at once and stays so, its old offer goes, and the same command finishes the
+/// reset once the service is back.
+#[tokio::test]
+async fn a_lost_phone_is_kept_out_while_nothing_answers_invitations() {
+    let home = Home::new(
+        "lost-down",
+        Lifecycle::Running,
+        vec![
+            (
+                media::declining("page"),
+                vec![Answer::Silent, media::answered(&"/invitation/{token}")],
+            ),
+            (requests::intake("end_sessions"), vec![media::taken()]),
+        ],
+    );
+    home.offering();
+
+    let first = told(home.reset(true, true).await);
+
+    assert_eq!(
+        first,
+        (
+            "REISSUE-7".to_owned(),
+            vec![STARTS_IT.to_owned(), FINISHES_IT.to_owned()]
+        )
+    );
+    assert_eq!(home.asked("suspend"), ["9"]);
+    assert!(home.asked("reset").is_empty() && home.asked("claimable").is_empty());
+    assert!(!home.offered());
+    assert!(home.ended());
+
+    let second = home.reset(true, true).await;
+
+    assert!(second.is_ok_and(|one| one.entry.link.is_some()));
+    assert_eq!(home.asked("suspend"), ["9"]);
+    assert_eq!(home.asked("reset"), ["9"]);
+    assert_eq!(home.asked("claimable"), ["9"]);
+    assert!(home.offered());
+}
+
+/// A service that answers and does not take what it is handed keeps a new way in from being
+/// made as well.
+#[tokio::test]
+async fn a_lost_phone_is_kept_out_where_the_offer_is_not_taken() {
+    let home = Home::new(
+        "lost-untaken",
+        Lifecycle::Running,
+        vec![(
+            media::declining("apply_invitations"),
+            vec![media::refusing()],
+        )],
+    );
+
+    let (code, named) = told(home.reset(true, true).await);
+
+    assert_eq!(code, "REISSUE-7");
+    assert!(named.contains(&STARTS_IT.to_owned()), "{named:?}");
+    assert_eq!(home.asked("suspend"), ["9"]);
+    assert!(home.asked("reset").is_empty() && !home.offered());
+}
+
+/// What was said where the account is on still, after a reset for a lost device in `home`.
+async fn still_on(home: &Home) -> String {
+    let refused = home.reset(true, true).await.err();
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code.as_str()),
+        Some("REISSUE-8")
+    );
+    let last = refused.as_ref().and_then(|problem| problem.remedies.last());
+    assert_eq!(
+        last.and_then(|remedy| remedy.detail.as_deref()),
+        Some(FINISHES_IT)
+    );
+    refused.map(|problem| problem.meaning).unwrap_or_default()
+}
+
+/// The devices signed in to ana's account, and the media server ending the sessions of each.
+fn two_devices() -> Vec<(&'static str, Vec<Answer>)> {
+    let signed_in = ["phone", "tablet"].map(|device| Session {
+        device_id: device.to_owned(),
+        device: device.to_owned(),
+        client: "player".to_owned(),
+        last_seen: None,
+    });
+    vec![
+        (
+            media::identity("sessions"),
+            vec![media::answered(&signed_in)],
+        ),
+        (media::serve("sign_out"), vec![media::taken()]),
+        (requests::intake("end_sessions"), vec![media::taken()]),
+    ]
+}
+
+/// A media server that does not switch the account off is never said to have done it: every
+/// device it names is signed out instead, and the offer it may be claimed by stays on record.
+#[tokio::test]
+async fn an_account_that_stays_on_has_its_devices_signed_out() {
+    let mut routes = two_devices();
+    routes.push((media::declining("page"), vec![Answer::Silent]));
+    routes.push((media::identity("suspend"), vec![media::refusing()]));
+    let home = Home::new("lost-still-on", Lifecycle::Running, routes);
+    home.offering();
+
+    let said = still_on(&home).await;
+
+    assert!(said.contains("Every device it named"), "{said}");
+    assert!(said.contains("whoever knows the password"), "{said}");
+    assert_eq!(home.signed_out(), ["phone", "tablet"]);
+    assert!(home.offered() && home.ended());
+}
+
+/// The first device that will not be signed out keeps none of the others in, and is not called
+/// signed out.
+#[tokio::test]
+async fn one_device_that_stays_signed_in_does_not_spare_the_next() {
+    let mut routes = vec![(
+        media::serve("sign_out"),
+        vec![media::refusing(), media::taken()],
+    )];
+    routes.extend(two_devices());
+    routes.push((media::declining("page"), vec![Answer::Silent]));
+    routes.push((media::identity("suspend"), vec![media::refusing()]));
+    let home = Home::new("lost-one-stays", Lifecycle::Running, routes);
+
+    let said = still_on(&home).await;
+
+    assert!(said.contains("may still be signed in there"), "{said}");
+    assert_eq!(home.signed_out(), ["phone", "tablet"]);
+}
+
+/// A media server that answers nothing keeps nothing else from being ended: the account is
+/// found on record, and everybody is signed out of the request service.
+#[tokio::test]
+async fn a_media_server_that_is_down_does_not_spare_the_request_service() {
+    for (tag, recorded, told, asked) in [
+        ("lost-server-down", true, "did not say that it switched", 1),
+        ("lost-server-unknown", false, "could not be told", 0),
+    ] {
+        let home = Home::new(
+            tag,
+            Lifecycle::Running,
+            vec![
+                (media::identity("household"), vec![Answer::Silent]),
+                (media::identity("suspend"), vec![Answer::Silent]),
+                (requests::intake("end_sessions"), vec![media::taken()]),
+            ],
+        );
+        if recorded {
+            home.recorded(r#"{"accounts":{"9":{"name":"Ana"}}}"#);
+        }
+
+        let said = still_on(&home).await;
+
+        assert!(said.contains(told), "{said}");
+        assert!(said.contains("may still be signed in there"), "{said}");
+        assert!(said.contains("Everybody is signed out of"), "{said}");
+        assert!(home.ended());
+        assert_eq!(home.asked("suspend").len(), asked);
+    }
+}
+
+/// A request service that is down keeps the account from being switched off no more than any
+/// other, and is not said to have signed anybody out.
+#[tokio::test]
+async fn a_request_service_that_is_down_does_not_spare_the_account() {
+    let home = Home::new(
+        "lost-requests-down",
+        Lifecycle::Running,
+        vec![
+            (media::declining("page"), vec![Answer::Silent]),
+            (requests::intake("end_sessions"), vec![Answer::Silent]),
+        ],
+    );
+
+    let refused = home.reset(true, true).await.err();
+
+    let said = refused.map(|one| (one.code.as_str().to_owned(), one.meaning));
+    assert!(
+        said.as_ref()
+            .is_some_and(|(code, meaning)| code == "REISSUE-7"
+                && meaning.contains("could not be told")
+                && !meaning.contains("Everybody is signed out of")),
+        "{said:?}"
+    );
+    assert_eq!(home.asked("suspend"), ["9"]);
+}
+
+/// With both down each is asked all the same, and neither is said to have ended anything.
+#[tokio::test]
+async fn both_being_down_is_said_of_each() {
+    let home = Home::new(
+        "lost-both-down",
+        Lifecycle::Running,
+        vec![
+            (media::identity("household"), vec![Answer::Silent]),
+            (media::identity("suspend"), vec![Answer::Silent]),
+            (requests::intake("end_sessions"), vec![Answer::Silent]),
+        ],
+    );
+    home.recorded(r#"{"accounts":{"9":{"name":"ana"}}}"#);
+
+    let said = still_on(&home).await;
+
+    assert!(said.contains("may still be signed in there"), "{said}");
+    assert!(!said.contains("Everybody is signed out of"), "{said}");
+    assert!(home.ended());
+    assert_eq!(home.asked("suspend"), ["9"]);
+}
+
+/// A record of accounts that cannot be read stops the reset, and never the switching off.
+#[tokio::test]
+async fn a_record_that_cannot_be_read_does_not_spare_the_account() {
+    let home = Home::new(
+        "lost-unreadable",
+        Lifecycle::Running,
+        vec![(requests::intake("end_sessions"), vec![media::taken()])],
+    );
+    home.recorded("not a record");
+
+    let (code, named) = told(home.reset(true, true).await);
+
+    assert_eq!(code, "REISSUE-7");
+    assert_eq!(named.last().map(String::as_str), Some(FINISHES_IT));
+    assert_eq!(home.asked("suspend"), ["9"]);
+    assert!(home.asked("reset").is_empty() && home.ended());
+}
+
+/// An administrator is never switched off, which would take their right away, whether or not
+/// another one is left: their devices are signed out, and the account is said to be on still.
+#[tokio::test]
+async fn an_administrator_is_signed_out_and_never_switched_off() {
+    let administrator = |id: &str, name: &str| {
+        let mut member = media::member(id, name, true);
+        member.access.administrator = true;
+        member
+    };
+    for (tag, members) in [
+        (
+            "lost-administrator",
+            vec![administrator("9", "ana"), administrator("1", "owner")],
+        ),
+        ("lost-last-administrator", vec![administrator("9", "ana")]),
+    ] {
+        let mut routes = two_devices();
+        routes.push((media::identity("reset"), vec![media::refusing()]));
+        let home = Home::of(tag, Lifecycle::Running, routes, &members);
+
+        let said = still_on(&home).await;
+
+        assert!(said.contains("It administers the media server"), "{said}");
+        assert!(said.contains("whoever knows the password"), "{said}");
+        assert!(home.asked("suspend").is_empty());
+        assert_eq!(home.signed_out(), ["phone", "tablet"]);
+        assert!(home.ended());
+    }
+}
+
+/// Nobody by that name is here, so nobody is signed out of anything.
+#[tokio::test]
+async fn a_name_nobody_has_signs_nobody_out() {
+    let home = Home::of(
+        "lost-nobody",
+        Lifecycle::Running,
+        vec![(requests::intake("end_sessions"), vec![media::taken()])],
+        &[media::member("3", "bo", true)],
+    );
+
+    let (code, named) = told(home.reset(true, true).await);
+
+    assert_eq!(code, "REISSUE-2");
+    assert!(!named.contains(&FINISHES_IT.to_owned()), "{named:?}");
+    assert!(home.asked("suspend").is_empty() && !home.ended());
+}
+
+/// Before it is agreed to nothing is switched off, and the command that does it all the same is
+/// named beside the one that starts the service.
+#[tokio::test]
+async fn keeping_a_lost_phone_out_is_named_before_it_is_agreed_to() {
+    let home = Home::new(
+        "lost-down-asked",
+        Lifecycle::Running,
+        vec![(media::declining("page"), vec![Answer::Silent])],
+    );
+
+    let (code, named) = told(home.reset(true, false).await);
+
+    assert_eq!(code, "INVITE-18");
+    assert_eq!(named, [STARTS_IT, FINISHES_IT]);
+    assert!(home.asked("suspend").is_empty() && home.asked("reset").is_empty());
+}
+
+/// An ordinary reset changes nothing while the service is down, and names what starts it.
+#[tokio::test]
+async fn an_ordinary_reset_changes_nothing_while_nothing_answers_invitations() {
+    let home = Home::new(
+        "not-lost-down",
+        Lifecycle::Running,
+        vec![(media::declining("page"), vec![Answer::Silent])],
+    );
+    home.offering();
+
+    let (code, named) = told(home.reset(false, true).await);
+
+    assert_eq!(code, "INVITE-18");
+    assert_eq!(named, [STARTS_IT]);
+    assert!(home.asked("suspend").is_empty() && home.asked("reset").is_empty());
+    assert!(home.offered());
+}

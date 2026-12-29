@@ -46,8 +46,9 @@ use joining::Secret;
 use linking::{to_link, told, would_hold, Told};
 use refusals::{
     no_credential, no_media_server, nobody_named, not_told, nowhere_to_send, runs_the_server,
+    silent,
 };
-use standing::{already_here, held, take_back, Held};
+use standing::{already_here, held, take_back};
 
 /// How somebody is being invited, beside who they are and what they may watch.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -407,6 +408,33 @@ struct Reaching {
 /// Shared because both send the same message in the end, and an address derived twice is
 /// an address that can differ between the two.
 async fn reaching(ctx: &Ctx, name: &str) -> Result<Reaching, Box<crate::error::Problem>> {
+    let Hosted {
+        server,
+        port,
+        manifest,
+    } = hosting(ctx, name).await?;
+    let Some(reachable) = household_address(ctx, port).await else {
+        return Err(Box::new(nowhere_to_send()));
+    };
+    Ok(Reaching {
+        server,
+        reachable,
+        manifest,
+    })
+}
+
+/// The media server that holds the accounts, before anybody asks where a person opens it.
+struct Hosted {
+    /// The server, signed in to as the administrator.
+    server: std::sync::Arc<dyn source::Fills>,
+    /// The port a person opens it at.
+    port: u16,
+    /// The stack.
+    manifest: Box<lemonfiber_manifest::Manifest>,
+}
+
+/// The media server and the stack it is in, for an errand about somebody called `name`.
+async fn hosting(ctx: &Ctx, name: &str) -> Result<Hosted, Box<crate::error::Problem>> {
     if name.is_empty() {
         return Err(Box::new(nobody_named()));
     }
@@ -421,19 +449,20 @@ async fn reaching(ctx: &Ctx, name: &str) -> Result<Reaching, Box<crate::error::P
             return Err(Box::new(no_media_server()));
         };
         let Some(server) = media.identifying(ctx).await else {
-            return Err(Box::new(no_credential()));
+            return Err(Box::new(if media.recorded_password(ctx).is_none() {
+                no_credential()
+            } else {
+                silent(media.name(), media.id())
+            }));
         };
         (
             server,
             crate::screening::door::household_port(&manifest, media.port),
         )
     };
-    let Some(reachable) = household_address(ctx, port).await else {
-        return Err(Box::new(nowhere_to_send()));
-    };
-    Ok(Reaching {
+    Ok(Hosted {
         server,
-        reachable,
+        port,
         manifest: Box::new(manifest),
     })
 }

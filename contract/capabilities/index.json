@@ -117,8 +117,8 @@
         1
       ],
       "openapi": "request.intake/v1/openapi.json",
-      "operations": 36,
-      "sha256": "ece42f45c9729ec97f679c0739ae28ca53d3d4786946bd1360e765e2d9056ead"
+      "operations": 41,
+      "sha256": "ebe26d06149e71079443d6dc150525f6e2938e862bfc8f7c528ae069dfa44f52"
     },
     {
       "capability": "identity.source",
@@ -129,8 +129,8 @@
         1
       ],
       "openapi": "identity.source/v1/openapi.json",
-      "operations": 21,
-      "sha256": "b1e11d5a68696e9723108e4daf0756fde37e69612e1c365cbd340ebaf87e93f4"
+      "operations": 25,
+      "sha256": "21856aa3dab2d2756e5648ec8295fe90d1c199b539c23555d0945834ffee5ae6"
     },
     {
       "capability": "media.serve",
@@ -142,7 +142,7 @@
       ],
       "openapi": "media.serve/v1/openapi.json",
       "operations": 37,
-      "sha256": "8fd3e4348ccb4b7e32b5fbc9f03fc4dc6298cd4afac30418f8a6aa2409348899"
+      "sha256": "419dd324a5ccc45f1d5c577eb73eb043859bf623d47f89079509e98bb29e62fc"
     },
     {
       "capability": "proxy.front",
@@ -201,8 +201,8 @@
         1
       ],
       "openapi": "stream.guard/v1/openapi.json",
-      "operations": 3,
-      "sha256": "70faa789445e07b3ccf6123cb99fc240706d57f68b0a12e5dbe1871a483bb21f"
+      "operations": 4,
+      "sha256": "52b287d12fa000b16f482a84b746c08eff81938abf832c6577d2ae7e0baa49af"
     },
     {
       "capability": "invite.decline",
@@ -213,8 +213,8 @@
         1
       ],
       "openapi": "invite.decline/v1/openapi.json",
-      "operations": 6,
-      "sha256": "9c7eedce2515a7ae8c9c77559c31c64ac64ca297186e876c30e06b8c9ab21e94"
+      "operations": 9,
+      "sha256": "07a9b6dce21200d90365e3453fc09f8b795e6e52112f545d7a668a2e45d1ba35"
     },
     {
       "capability": "request.gate",
@@ -237,8 +237,8 @@
         1
       ],
       "openapi": "status.watch/v1/openapi.json",
-      "operations": 5,
-      "sha256": "5ea2160fb57e1590ccc047f21146be62a9d8002e9e7bc35675f55f14547e23d0"
+      "operations": 6,
+      "sha256": "a682938794d87b90cabfbfda90a8a7849274ec76919716850ab967e9259e2d28"
     },
     {
       "capability": "torrent.crossseed",

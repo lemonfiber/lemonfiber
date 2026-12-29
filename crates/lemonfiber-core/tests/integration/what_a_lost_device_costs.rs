@@ -1,24 +1,13 @@
 //! A reset for a lost device: everybody is signed out of the request service, which can end
 //! no one person's sessions, once that is agreed to and never without starting it again.
 
-use std::path::Path;
-use std::sync::Arc;
-
-use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Command, Outcome, Reissuing};
-use lemonfiber_core::config::Settings;
 use lemonfiber_core::model::{Invitation, ResetSignedOut, SignedOutHow, SignedOutOf};
-use lemonfiber_core::ports::docker::{Health, Lifecycle};
+use lemonfiber_core::ports::docker::Lifecycle;
 use lemonfiber_core::ports::http::Request;
-use lemonfiber_core::ports::process::Output;
-use lemonfiber_core::stack::Source;
-use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::support::{Recording, Reporting};
-use lemonfiber_testing::requests::{self, REQUESTS};
-use lemonfiber_testing::{media, Holds as _};
+use lemonfiber_fixtures::http::Answer;
+use lemonfiber_testing::{media, requests};
 
-/// The request service itself, which its adapter fronts.
-const SERVICE: &str = "seerr";
+use crate::common::losing::Home;
 
 /// What one reset said, and everything it did.
 struct Ran {
@@ -58,57 +47,16 @@ impl Ran {
 /// Reset ana with a device of hers lost, agreed to where `confirm`, where the request service
 /// stands as `lifecycle` and answers `ending` when it is asked to end every session.
 async fn resetting(tag: &str, confirm: bool, lifecycle: Lifecycle, ending: Answer) -> Ran {
-    let env = recorded_admin(tag);
-    let stack = crate::common::household::stack_beside(&env);
-    let mut routes = vec![(requests::intake("end_sessions"), vec![ending])];
-    routes.extend(media::household(
-        &[media::member("9", "ana", true)],
-        &media::member("9", "ana", true),
-        &[],
-    ));
-    let http = Fake::by_path_in_turn(routes);
-    let runner = Arc::new(Recording::answering(Ok(Output {
-        status: Some(0),
-        stdout: String::new(),
-        stderr: String::new(),
-    })));
-    let service = Reporting::holding(&[SERVICE], lifecycle, Health::Healthy);
-    let engine = media::running_to_invite()
-        .alongside(REQUESTS.running())
-        .alongside(service);
-    let ctx = REQUESTS.keyed_in(
-        media::inviting_in(
-            lemonfiber_testing::a_context()
-                .engine(Arc::new(engine))
-                .runner(runner.clone())
-                .over(Source::External(stack.leaked()))
-                .settings(Settings {
-                    env_file: Some(env.to_path_buf()),
-                    household_host: Some("192.168.1.20".to_owned()),
-                    ..Settings::default()
-                })
-                .build()
-                .with_http(http.clone()),
-        )
-        .holding(stack),
+    let home = Home::new(
+        tag,
+        lifecycle,
+        vec![(requests::intake("end_sessions"), vec![ending])],
     );
-    let said = dispatch(
-        Command::Reissue(Reissuing {
-            lost: true,
-            confirm,
-            ..Reissuing::at_the_terminal("ana".to_owned())
-        }),
-        &ctx,
-    )
-    .await;
-    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(Path::new("/")));
+    let invitation = home.reset(true, confirm).await.ok();
     Ran {
-        invitation: match said {
-            Ok(Outcome::Invitation(invitation)) => Some(invitation),
-            _ => None,
-        },
-        sent: http.requests(),
-        commands: runner.seen(),
+        invitation,
+        sent: home.http.requests(),
+        commands: home.runner.seen(),
     }
 }
 

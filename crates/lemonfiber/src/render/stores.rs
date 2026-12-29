@@ -16,6 +16,7 @@ pub(crate) fn settings(report: &SettingsReport) -> Lines {
             let mut lines = changed(change, report.rehearsed);
             lines.extend(super::overlay::unvetted(report.unvetted.as_ref()));
             lines.extend(super::moving::guards(&report.guards));
+            lines.extend(super::left_over::unsettled(&report.unsettled));
             lines
         }
         None => listed(report),
@@ -182,7 +183,10 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
     }
     lines.put(format!(
         "  restarts     {}",
-        listed_or(&entered.restarts, "no running service")
+        listed_or(
+            &entered.restarts,
+            known(entered.unrestarted.as_deref(), "no running service")
+        )
     ));
     if !entered.starts.is_empty() {
         lines.put(format!("  starts       {}", entered.starts.join(", ")));
@@ -190,7 +194,12 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
     lines.extend(deferred(&entered.deferred));
     if let Some(why) = &entered.unrestarted {
         lines.put(format!(
-            "The value is kept, and what reads it was not restarted: {why}"
+            "{}: {why}",
+            if entered.held {
+                "The value is kept, and what reads it was not restarted"
+            } else {
+                "What reads it could not be restarted"
+            }
         ));
     }
     lines.extend(super::first::claims(&entered.claimed));
@@ -201,6 +210,16 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
         entered.unasked.as_deref(),
     ));
     lines
+}
+
+/// What is said where no service is restarted: `nothing`, which says that none running needs it,
+/// or no more than that none is, where `unrestarted` says why not.
+fn known<'a>(unrestarted: Option<&str>, nothing: &'a str) -> &'a str {
+    if unrestarted.is_some() {
+        "nothing"
+    } else {
+        nothing
+    }
 }
 
 fn whose(whose: &Owner) -> String {
@@ -278,7 +297,10 @@ fn changed(change: &SettingChange, rehearsed: bool) -> Lines {
     }
     lines.put(format!(
         "  restarts     {}",
-        listed_or(&change.restarts, unread)
+        listed_or(
+            &change.restarts,
+            known(change.unrestarted.as_deref(), unread)
+        )
     ));
     if !change.starts.is_empty() {
         lines.put(format!("  starts       {}", change.starts.join(", ")));
@@ -294,7 +316,12 @@ fn changed(change: &SettingChange, rehearsed: bool) -> Lines {
     lines.extend(super::waiting::waiting(&change.waiting));
     if let Some(why) = &change.unrestarted {
         lines.spaced(format!(
-            "The change is made, and what reads it was not restarted: {why}"
+            "{}: {why}",
+            if change.applied {
+                "The change is made, and what reads it was not restarted"
+            } else {
+                "What reads it could not be restarted"
+            }
         ));
     }
     lines.extend(super::first::claims(&change.claimed));

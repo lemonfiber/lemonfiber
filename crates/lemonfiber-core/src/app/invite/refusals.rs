@@ -69,7 +69,7 @@ pub(crate) fn not_told(name: &str) -> crate::error::Problem {
     )
     .or_try(
         crate::error::Remedy::new("Or give them a new way in all the same")
-            .with_detail(format!("lemonfiber reissue {name}")),
+            .with_detail(crate::shell::reissue(name)),
     )
 }
 
@@ -115,5 +115,22 @@ pub(crate) fn no_credential() -> crate::error::Problem {
          has not recorded one",
         crate::error::Remedy::new("Run setup so the media server's account is made and recorded")
             .with_detail("lemonfiber setup"),
+    )
+}
+
+/// Said where `name`, the media server filed as `id`, holds an account lemonfiber recorded and
+/// cannot be asked anything.
+pub(crate) fn silent(name: &str, id: &str) -> crate::error::Problem {
+    crate::error::Problem::new(
+        crate::error::codes::invite::NO_CREDENTIAL,
+        format!("{name} cannot be asked anything now"),
+        "Everybody's account is on it. It is not running, or its adapter does not hold the key \
+         lemonfiber asks it with",
+        crate::error::Remedy::new("Start it, then run this again")
+            .with_detail(format!("lemonfiber up --service {id}")),
+    )
+    .or_try(
+        crate::error::Remedy::new("Where it is running, connect the stack again")
+            .with_detail("lemonfiber seed"),
     )
 }

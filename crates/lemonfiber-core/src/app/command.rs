@@ -54,7 +54,7 @@ pub use self::{
     fetching::Fetching,
     gathering::Gathering,
     halting::Halting,
-    inviting::{Inviting, Reissuing},
+    inviting::{AskedWhere, Inviting, Reissuing},
     letting_go::LettingGo,
     migrate::MigrateAction,
     quality::QualityAction,

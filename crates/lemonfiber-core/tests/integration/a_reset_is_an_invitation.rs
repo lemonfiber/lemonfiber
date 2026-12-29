@@ -23,7 +23,9 @@
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
+use lemonfiber_core::app::{
+    dispatch, Allowance, AskedWhere, Command, Ctx, Inviting, Outcome, Reissuing,
+};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{Invitation, InvitationStanding, Linked};
@@ -302,7 +304,7 @@ async fn another_administrator_is_reset_at_the_command_line_alone() {
 
     let said = dispatch(
         Command::Reissue(Reissuing {
-            at_the_terminal: false,
+            asked: AskedWhere::Surface,
             ..Reissuing::at_the_terminal("owner".to_owned())
         }),
         &ctx,

@@ -44,8 +44,11 @@ fn told(stand: Stand, access: Access, tells: bool, until: Option<u64>) -> Member
     entry(&ana, &judged, offer.as_ref(), day(5))
 }
 
+/// The way in and what is said of it, which holds no moment whichever it is.
 fn said(entry: &MemberEntry) -> (Option<WayIn>, &str) {
-    (entry.way_in, entry.way_said.as_deref().unwrap_or_default())
+    let said = entry.way_said.as_deref().unwrap_or_default();
+    assert!(!said.contains("UTC") && !said.contains("2026"), "{said}");
+    (entry.way_in, said)
 }
 
 const fn tried(answered: Answered) -> Access {
@@ -94,10 +97,7 @@ fn a_password_of_their_own_is_said_with_when_and_where_it_was_chosen() {
         );
         let (way, line) = said(&entry);
         assert_eq!(way, Some(WayIn::Password));
-        assert!(
-            line.contains(words) && line.contains(&day(2).said()),
-            "{line}"
-        );
+        assert!(line.contains(words), "{line}");
         assert_eq!(entry.chosen.map(|one| (one.at, one.by)), Some((day(2), at)));
         assert_eq!(
             entry.link_until, None,
@@ -114,12 +114,11 @@ fn an_open_invitation_says_until_when_its_link_is_good_or_that_it_ran_out() {
         (open.invited_at, open.link_until),
         (Some(day(1)), Some(day(6)))
     );
-    let good = format!("the link is good until {}", day(6).said());
-    assert!(said(&open).1.contains(&good));
+    assert!(said(&open).1.contains("the link is good still"));
 
     let over = told(Stand::Out, Access::default(), false, Some(3));
-    let ran_out = format!("the link ran out on {}", day(3).said());
-    assert!(said(&over).1.contains(&ran_out));
+    assert!(said(&over).1.contains("the link ran out"));
+    assert_eq!(over.link_until, Some(day(3)));
 }
 
 #[test]
@@ -131,10 +130,8 @@ fn a_code_and_no_password_says_when_and_how_they_get_a_password() {
     let good = told(Stand::Code, used.clone(), false, Some(6));
     let (way, line) = said(&good);
     assert_eq!((way, good.code_used), (Some(WayIn::Code), Some(day(2))));
-    assert!(
-        line.contains(&day(2).said()) && line.contains("is good until"),
-        "{line}"
-    );
+    assert!(line.contains("is good still"), "{line}");
+    assert_eq!(good.link_until, Some(day(6)));
 
     for entry in [
         told(Stand::Code, used.clone(), false, Some(3)),
@@ -158,7 +155,8 @@ fn an_account_open_to_anybody_is_said_to_be_with_when_it_was_found() {
         line.contains("anybody who knows the name gets in"),
         "{line}"
     );
-    assert!(line.contains(&day(4).said()), "{line}");
+    assert!(line.contains("as the doctor found"), "{line}");
+    assert_eq!(entry.tried_at, Some(day(4)));
 }
 
 /// What nothing tells is said as that, and never as a password.
@@ -191,6 +189,7 @@ fn what_nothing_tells_is_not_known_and_never_shown_as_safe() {
 fn a_password_is_taken_on_the_servers_word_or_on_a_try_that_was_refused() {
     let asks = told(Stand::Theirs(None), tried(Answered::Asks), false, None);
     let tells = told(Stand::Theirs(None), Access::default(), true, None);
+    assert_eq!((asks.tried_at, tells.tried_at), (Some(day(4)), None));
     for entry in [asks, tells] {
         assert_eq!(said(&entry).0, Some(WayIn::Password));
         assert_eq!(entry.chosen, None);

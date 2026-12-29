@@ -56,6 +56,7 @@ pub(crate) mod requested;
 pub mod scheduled;
 pub mod seasons;
 pub mod storage;
+pub(crate) mod stranded;
 pub mod telling;
 pub(crate) mod undelivered;
 pub(crate) mod unfenced;

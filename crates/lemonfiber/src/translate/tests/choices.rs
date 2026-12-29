@@ -1,7 +1,7 @@
 //! Quality, configuration, bundles and downloads, as commands.
 
 use super::*;
-use lemonfiber::cli::RawRestart;
+use lemonfiber::cli::{RawCode, RawRestart};
 use lemonfiber_core::app::Automating;
 use lemonfiber_core::app::Restarting;
 use lemonfiber_core::app::{Gathering, Tracing};
@@ -270,6 +270,7 @@ fn offering(unrated: Option<RawUnrated>) -> Command {
             age_limit: Some(12),
             unrated,
         },
+        RawCode::default(),
     )
 }
 
@@ -378,21 +379,25 @@ fn either_of_them_can_be_installed_and_taken_back_again() {
         })
     );
     assert_eq!(
-        hosting(Some(HostingCommand::Remove { what: Kept::Watch })),
+        hosting(Some(HostingCommand::Remove {
+            what: Taken::Kept(Kept::Watch)
+        })),
         Command::Hosting(Keeping::Remove {
             what: Hostable::Watch
         })
     );
     assert_eq!(
         hosting(Some(HostingCommand::Remove {
-            what: Kept::Expiring
+            what: Taken::Kept(Kept::Expiring)
         })),
         Command::Hosting(Keeping::Remove {
             what: Hostable::Expiring
         })
     );
     assert_eq!(
-        hosting(Some(HostingCommand::Remove { what: Kept::Upkeep })),
+        hosting(Some(HostingCommand::Remove {
+            what: Taken::Kept(Kept::Upkeep)
+        })),
         Command::Hosting(Keeping::Remove {
             what: Hostable::Upkeep
         })
@@ -419,7 +424,9 @@ fn every_command_this_machine_keeps_is_taken_by_the_name_the_core_gives_it() {
             })
         );
         assert_eq!(
-            hosting(Some(HostingCommand::Remove { what: typed })),
+            hosting(Some(HostingCommand::Remove {
+                what: Taken::Kept(typed)
+            })),
             Command::Hosting(Keeping::Remove { what })
         );
     }

@@ -11,7 +11,7 @@
 //! rather than at the top of the page.
 
 use lemonfiber_api::actions::{named, Arguments, Refused};
-use lemonfiber_core::app::{Command, Inviting, Outcome, Reissuing};
+use lemonfiber_core::app::{AskedWhere, Command, Inviting, Outcome, Reissuing};
 use lemonfiber_core::model::{Invitation, InvitationStanding, Linked};
 
 /// What an action came to, or nothing where it was refused.
@@ -171,7 +171,7 @@ fn a_reissue_carries_the_name_it_is_for() {
 
     assert!(matches!(
         command("reissue", with_name),
-        Some(Command::Reissue(Reissuing { name, at_the_terminal: false, .. })) if name == "ana"
+        Some(Command::Reissue(Reissuing { name, asked: AskedWhere::Surface, .. })) if name == "ana"
     ));
 }
 

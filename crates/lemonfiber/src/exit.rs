@@ -20,7 +20,7 @@ use reports::{
     accounting, adopting, carrying, forgetting, installing, letting_go, lifecycle, moving, pausing,
     removing, removing_it, replacing, rotating, setting_up, sharing, standing,
 };
-pub(crate) use reports::{repairing, reset_exit, seed_exit, upgrade_exit};
+pub(crate) use reports::{repairing, reset_exit, seed_exit, unshown, upgrade_exit};
 
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::doctor::Overall;
@@ -237,7 +237,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::PluginProvenance(_) | Outcome::PluginRecording(_) => plugin_proved(outcome),
         Outcome::Wiring(report) => wired(report),
         Outcome::Settings(report) => applied(report),
-        Outcome::Substitution(report) => held(report.unran.is_empty()),
+        Outcome::Substitution(report) => held(report.unran.is_empty() && report.unsettled.is_empty()),
         Outcome::Config(report) => configured(report),
         Outcome::Import(report) => carrying(report),
         Outcome::Seed(report) => seed_exit(report),
@@ -484,24 +484,26 @@ fn configured(report: &lemonfiber_core::model::ConfigReport) -> ExitCode {
         Some(review) if review.stance == lemonfiber_core::reconfigure::Stance::Blocked => {
             ExitCode::from(VALIDATION)
         }
+        _ if report.consumers.iter().any(|one| !one.reach.carried()) => ExitCode::from(FAILURE),
         _ => ExitCode::SUCCESS,
     }
 }
 
-/// A change or an entry whose services were not restarted, that could not ask the proofs
+/// A change or an entry made whose services were not restarted, one that could not ask the proofs
 /// owed what it started, or that started a service a proof owed it did not hold for,
-/// whether it was stopped again or not, did not arrive.
+/// whether it was stopped again or not, did not arrive, nor did one a step after it did not
+/// come through for.
 fn applied(report: &lemonfiber_core::model::SettingsReport) -> ExitCode {
     let changed = report.change.as_ref().map(|change| {
         (
-            change.unrestarted.is_some() || change.unasked.is_some(),
+            (change.applied && change.unrestarted.is_some()) || change.unasked.is_some(),
             &change.stopped,
             &change.unstopped,
         )
     });
     let entered = report.entered.as_ref().map(|entered| {
         (
-            entered.unrestarted.is_some() || entered.unasked.is_some(),
+            (entered.held && entered.unrestarted.is_some()) || entered.unasked.is_some(),
             &entered.stopped,
             &entered.unstopped,
         )
@@ -512,7 +514,7 @@ fn applied(report: &lemonfiber_core::model::SettingsReport) -> ExitCode {
         .any(|(unsettled, stopped, unstopped)| {
             unsettled || !stopped.is_empty() || !unstopped.is_empty()
         });
-    if unsettled {
+    if unsettled || !report.unsettled.is_empty() {
         ExitCode::from(FAILURE)
     } else {
         ExitCode::SUCCESS

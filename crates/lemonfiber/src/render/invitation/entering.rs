@@ -64,12 +64,14 @@ pub(super) fn signed_out(
     match requests.map(|one| one.how) {
         Some(SignedOutHow::StillSignedIn | SignedOutHow::NotKnown) => {
             lines.put(format!(
-                "  For a lost device: lemonfiber reissue {name} --lost"
+                "  For a lost device: {} --lost",
+                lemonfiber_core::shell::reissue(name)
             ));
         }
         Some(SignedOutHow::SignedOut) if rehearsed => {
             lines.put(format!(
-                "  To go ahead: lemonfiber reissue {name} --lost --confirm"
+                "  To go ahead: {} --lost --confirm",
+                lemonfiber_core::shell::reissue(name)
             ));
         }
         Some(SignedOutHow::SignedOut) | None => {}

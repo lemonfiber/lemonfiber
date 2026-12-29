@@ -18,11 +18,11 @@ codes! {
         severity: Error,
         status: 500,
         since: "0.17.0",
-        meaning: "The catalogue's index, or its signature, could not be fetched. Nothing was \
-            installed, and what is installed already is unaffected; installing from a git source \
-            or a directory does not ask the catalogue.",
-        remedy: "Check this machine can reach github.com and install it again, or install it \
-            from its git source.",
+        meaning: "The catalogue's index, or its signature, could not be fetched, or the catalogue \
+            has published none. Nothing was installed, and what is installed already is \
+            unaffected; installing from a git source or a directory does not ask the catalogue.",
+        remedy: "Install it from its git source. Where the catalogue could not be reached, check \
+            this machine can reach github.com and install it again.",
         household: fault,
     }
     /// Raised when the catalogue's index has no signature, one that does not verify,

@@ -14,9 +14,11 @@ codes! {
         severity: Error,
         status: 500,
         since: "0.11.0",
-        meaning: "The media server's own account has not been set up yet. Making somebody else \
-            an account is done as the administrator, and this machine has not recorded one.",
-        remedy: "Run lemonfiber setup, so the media server's account is made and recorded.",
+        meaning: "The media server cannot be asked anything as its administrator: its own account \
+            has not been set up yet, it is not running, or its adapter does not hold the key \
+            lemonfiber asks it with.",
+        remedy: "Run lemonfiber setup where its account was never made. Otherwise start the media \
+            server with lemonfiber up, then run lemonfiber seed.",
         household: fault,
     }
     /// Said where this machine has no address the household could arrive at.
@@ -169,8 +171,19 @@ codes! {
         since: "0.20.0",
         meaning: "Nothing in the stack serves the page somebody chooses their password on, so \
             whoever was invited could not get in. Nothing was made or reset.",
-        remedy: "Install the decline service with lemonfiber plugin install decline, or see with \
-            lemonfiber status whether it is running. Then run this again.",
+        remedy: "Install the decline service with lemonfiber plugin install decline, then run \
+            this again.",
+        household: fault,
+    }
+    /// Said where what serves the page an invitation is answered on does not answer.
+    UNANSWERED = "INVITE-18" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "What serves the page somebody chooses their password on does not answer, so \
+            whoever was invited could not get in. Nothing was made or reset.",
+        remedy: "Start the decline service with lemonfiber up --service decline, then run this \
+            again.",
         household: fault,
     }
     /// Said where a plugin the invitation needs speaks a contract from before personal links.
@@ -215,7 +228,8 @@ codes! {
         since: "0.20.0",
         meaning: "The service that answers invitations did not take this one, so its link would \
             open nothing.",
-        remedy: "Check the decline service is running with lemonfiber status, then run this again.",
+        remedy: "Start the decline service with lemonfiber up --service decline, then run this \
+            again.",
         household: fault,
     }
 }

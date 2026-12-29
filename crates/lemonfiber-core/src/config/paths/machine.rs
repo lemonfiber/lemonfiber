@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use super::{Paths, AUTOSTART, BOOT, SCHEDULED, WAKES};
+use super::{Paths, AUTOSTART, BOOT, RUN_LOCKS, SCHEDULED, WAKES};
 
 impl Paths {
     /// The operator's autostart answer: whether they asked for the stack to come
@@ -40,6 +40,14 @@ impl Paths {
     #[must_use]
     pub fn scheduled(&self) -> PathBuf {
         self.config.join(SCHEDULED)
+    }
+
+    /// The locks that keep each run-and-exit service from running twice, or while its files
+    /// are copied or replaced. Apart from what its runs left, which a backup holds and a
+    /// restore replaces: a lock replaced while it is held keeps nobody out.
+    #[must_use]
+    pub fn run_locks(&self) -> PathBuf {
+        self.config.join(RUN_LOCKS)
     }
 
     /// What each hosted job keeps of its wakes, one record per job. Kept with

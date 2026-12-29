@@ -99,6 +99,9 @@
     "/lemonfiber/status.watch/v1/provision": {
       "$ref": "operations/provision.json"
     },
+    "/lemonfiber/status.watch/v1/provision_all": {
+      "$ref": "operations/provision_all.json"
+    },
     "/lemonfiber/status.watch/v1/reachable": {
       "$ref": "operations/reachable.json"
     },

@@ -1,7 +1,7 @@
 //! Requests the household makes and the allowances it is given, as commands.
 
 use super::*;
-use lemonfiber::cli::RawWhom;
+use lemonfiber::cli::{RawCode, RawWhom};
 use lemonfiber_core::app::Inviting;
 use lemonfiber_core::app::Whom;
 
@@ -265,7 +265,8 @@ fn an_invitation_carries_what_was_chosen_as_one_allowance() {
                 libraries: vec!["Films".to_owned()],
                 age_limit: Some(12),
                 unrated: Some(RawUnrated::Block),
-            }
+            },
+            RawCode { code: true },
         ),
         Command::Invite(Inviting {
             name: "ada".to_owned(),
@@ -275,7 +276,7 @@ fn an_invitation_carries_what_was_chosen_as_one_allowance() {
                 unrated: Some(Unrated::HeldBack),
             },
             confirm: true,
-            with_code: false,
+            with_code: true,
         })
     );
 }

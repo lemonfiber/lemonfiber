@@ -183,7 +183,7 @@ pub async fn run(
     consent.held(&would)?;
 
     let claim = engine::claimed(ctx, RESTORE).await?;
-    let put_back = put_back(ctx, archives, &path, &current_root, repoint).await;
+    let put_back = put_back(ctx, &claim, archives, (&path, &current_root), repoint).await;
     engine::released(claim).await;
     let report = put_back?;
     Ok(Restoration {
@@ -198,11 +198,12 @@ pub async fn run(
 /// anything was overwritten.
 async fn put_back(
     ctx: &Ctx,
+    claim: &engine::Claim,
     archives: &Archiving,
-    path: &Path,
-    current_root: &Path,
+    (path, current_root): (&Path, &Path),
     repoint: bool,
 ) -> Result<Report, Box<Problem>> {
+    let _rested = super::scheduled::rested(ctx, claim, RESTORE, None).await?;
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
     let landed = match landed(ctx, archives, path, current_root, repoint).await {
         Err(refused) if !refused.overwrote => return Err(refused.problem),

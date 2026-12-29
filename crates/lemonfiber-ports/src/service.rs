@@ -126,15 +126,15 @@ pub use gating::{
 };
 pub use guarding::{Guarded, Guarding, Presented, Tried};
 pub use household::{
-    Access, Allowed, Certificate, Household, Member, NamedLibrary, Opening, Playback, Session,
-    SignInCode, Signed, Unrated, Untried,
+    Access, Allowed, Certificate, Household, Locks, Member, NamedLibrary, Opening, Playback,
+    Session, SignInCode, Signed, Unrated, Untried,
 };
 pub use languages::{is_language, language_code, language_name, ISO_639_1};
 pub use metering::{Metering, Moved};
 pub use minor::{since, since_in, SINCE};
 pub use monitoring::{
     Beat, Covers, Instead, Monitor, MonitorKind, MonitorState, Monitoring, Provision, Provisioned,
-    Reach, TAG_PREFIX,
+    Reach, Settling, ToldMonitor, TAG_PREFIX,
 };
 pub use notices::Noticing;
 pub use ownership::{Claim, Owner, Ownership, Unheld};

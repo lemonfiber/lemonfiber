@@ -130,6 +130,21 @@ pub trait Household: Send + Sync {
     /// [`Failure::Unsupported`] where the source holds its accounts elsewhere.
     async fn opens_without_password(&self, id: &str) -> Result<Opening, Failure>;
 
+    /// Have the server lock an account it never locks after `wrong` wrong passwords, counted
+    /// from none, and change nothing else of it. An account it locks already keeps the number
+    /// it has.
+    ///
+    /// The wrong passwords counted until now are forgotten in the same write, since the next
+    /// one would otherwise lock the account at once.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the server is unreachable or refuses, where `wrong` is none, and
+    /// where the account is held closed for the moment, and [`Failure::Unsupported`] where the
+    /// server keeps no number per account or does not lock by it, or an outside service holds
+    /// the accounts.
+    async fn lock_after(&self, id: &str, wrong: u32) -> Result<(), Failure>;
+
     /// Make an account somebody can claim, holding `password` from the moment it can be signed
     /// in to, or as soon after as the server allows; none where no password is asked for.
     ///
@@ -139,8 +154,12 @@ pub trait Household: Send + Sync {
     /// made and did not get its password, it is taken back.
     async fn invite(&self, name: &str, password: Option<&str>) -> Result<Member, Failure>;
 
-    /// Give an account `password`, proved by a sign-in, and end every session it has. One
-    /// `owed` the administrator's right ends with it, and an administrator not is refused.
+    /// Give an account `password`, proved by a sign-in, and end every session it has.
+    ///
+    /// `owed` says that the account is to administer the server when this is done, whether or
+    /// not it does now: a server that takes that right away to set the password gives it back,
+    /// and one that never had it is given it. Without `owed`, an account that administers the
+    /// server is refused and nothing of it is changed.
     ///
     /// # Errors
     ///
@@ -500,6 +519,26 @@ pub struct Access {
     pub disabled: bool,
 }
 
+/// What a media server does with an account after wrong passwords.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Locks {
+    /// It locks the account.
+    After {
+        /// After how many of them.
+        wrong: u32,
+    },
+    /// It never does, so its password can be guessed at without end.
+    Never,
+    /// It never does, and no number makes it: this version of the server keeps one and does not
+    /// lock by it.
+    Unable,
+    /// It locks by a rule of its own, and keeps no number for each account.
+    OwnRule,
+}
+
 /// Somebody the media server holds an account for.
 #[derive(
     Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
@@ -525,6 +564,11 @@ pub struct Member {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(transform = crate::service::since::<3>)]
     pub last_signed_in: Option<Instant>,
+    /// What the media server does after wrong passwords, absent where it is not known: the
+    /// server does not say, or somebody else holds the account closed for the moment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<4>)]
+    pub locks: Option<Locks>,
     /// What they may watch.
     pub access: Access,
     /// When the server last saw them.

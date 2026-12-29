@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use crate::test_support::Holds as _;
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 use lemonfiber_sidecar::TokenHash;
 

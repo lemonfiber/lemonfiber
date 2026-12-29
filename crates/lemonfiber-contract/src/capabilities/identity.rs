@@ -91,7 +91,9 @@ crate::contract! {
             };
             /// Take an unclaimed invitation back.
             fn unclaim(str id: &str) -> () where asks = Asked { id: invited() };
-            /// Give an account a password in place of its own, ending every session it has.
+            /// Give an account a password in place of its own, ending every session it has. Where
+            /// `owed`, it administers the server when this is done, whether or not it does now;
+            /// otherwise one that administers the server is refused and nothing of it changes.
             fn reset(str id: &str, str password: &str, value owed: bool) -> () where since = 3, asks = Asked {
                 id: invited(),
                 password: Placeholder::Minted.written(),
@@ -158,6 +160,13 @@ crate::contract! {
             /// session is ended at once and the count of wrong passwords stands as it stood; a
             /// try that opens leaves the mark of a sign-in on the account.
             fn opens_without_password(str id: &str) -> Opening where since = 2, asks = Asked { id: invited() };
+            /// Have an account the server never locks locked after a number of wrong passwords,
+            /// counted from none in the same write. One it locks already keeps its number, and
+            /// one held closed for the moment is refused.
+            fn lock_after(str id: &str, value wrong: u32) -> () where since = 4, asks = Asked {
+                id: invited(),
+                wrong: 5,
+            };
         }
     }
 }

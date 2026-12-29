@@ -36,7 +36,7 @@ use lemonfiber::cli::{
     AlertCommand, Asked, CompanionCommand, ConfigAction, DeviceKeyCommand, DownloadsCommand,
     HostingCommand, Kept, KeyCommand, MigrateCommand, PushEndpointCommand, QualityCommand,
     QueueCommand, RawBandwidth, RawCompanion, RawDeviceKey, RawDownloads, RawKey, RawPushEndpoint,
-    RawRemoval, RawRemoving, RawRestart, SubtitlesCommand, UpdateCommand, WiringCommand,
+    RawRemoval, RawRemoving, RawRestart, SubtitlesCommand, Taken, UpdateCommand, WiringCommand,
 };
 use lemonfiber_core::app::authoring::Document;
 use lemonfiber_core::app::Restarting;
@@ -110,7 +110,10 @@ pub(crate) fn hosting(action: Option<HostingCommand>) -> Command {
             what: kept(what),
             forms,
         },
-        Some(HostingCommand::Remove { what }) => Keeping::Remove { what: kept(what) },
+        Some(HostingCommand::Remove { what }) => match what {
+            Taken::Kept(what) => Keeping::Remove { what: kept(what) },
+            Taken::Run(service) => Keeping::RemoveRun { service },
+        },
     })
 }
 

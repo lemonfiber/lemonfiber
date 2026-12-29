@@ -61,7 +61,7 @@
                       "description": "When it was made, where the server's record says."
                     },
                     "member": {
-                      "description": "The account it is about, matching a [`Member::id`].",
+                      "description": "The account it is about, matching the `id` of a member.",
                       "type": "string"
                     }
                   },

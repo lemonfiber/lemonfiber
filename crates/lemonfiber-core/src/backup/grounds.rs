@@ -37,6 +37,7 @@ impl Grounds {
                 paths.backups(),
                 paths.copying(),
                 paths.config_dir().join(LOCKFILE),
+                paths.run_locks(),
             ],
             project: paths.stack(),
             own: false,
@@ -71,7 +72,8 @@ impl Grounds {
     }
 
     /// What lies inside the configuration directory and is copied apart or not at all, as
-    /// paths relative to it: the stack, the backups themselves and the reading of a copy.
+    /// paths relative to it: the stack, the backups themselves, the reading of a copy, and
+    /// every lock.
     pub(super) fn beside_configuration(&self) -> Vec<PathBuf> {
         self.apart
             .iter()
