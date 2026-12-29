@@ -59,6 +59,7 @@ jobs:
   tests:
     name: tests and coverage
     needs: probe
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
