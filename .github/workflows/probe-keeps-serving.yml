@@ -1,0 +1,56 @@
+name: probe-keeps-serving
+on:
+  push:
+    branches: [probe/keeps-serving]
+permissions:
+  contents: read
+concurrency:
+  group: probe-keeps-serving
+  cancel-in-progress: true
+jobs:
+  compiles:
+    name: clippy, then the tests it touches
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Clippy, everything it has to say at once
+        shell: bash
+        run: |
+          set -o pipefail
+          CARGO_TERM_COLOR=never cargo clippy --locked --workspace --all-targets --keep-going 2>&1 | tee /tmp/clippy.log
+      - name: What is generated, made again
+        run: |
+          set -euo pipefail
+          into() { "${@:2}" > /tmp/next && cp /tmp/next "$1"; }
+          into contract/plugin-manifest.schema.json cargo run --quiet --example plugin_schema -p lemonfiber-core
+          into contract/extension-points.json cargo run --quiet --example extension_points -p lemonfiber-core
+          into contract/codes.json cargo run --quiet --example codes -p lemonfiber -- json
+          into reference/error-codes.md cargo run --quiet --example codes -p lemonfiber -- reference
+          cargo run --quiet --example contract -p lemonfiber-api
+          cargo run --quiet --example surface -p lemonfiber-api
+          cargo run --quiet --example reference -p lemonfiber
+          git add -A && git diff --cached --stat && git diff --cached > generated.patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated
+          path: generated.patch
+      - name: Tests
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set +e; bad=0; trap 'exit $bad' EXIT; trap 'bad=1' ERR
+          cargo test --locked --no-fail-fast -p lemonfiber-plugin -p lemonfiber-bundle -p lemonfiber-manifest -p lemonfiber-error
+          cargo test --locked --no-fail-fast -p lemonfiber-core
+          cargo test --locked --no-fail-fast -p lemonfiber
+          cargo test --locked --no-fail-fast -p lemonfiber-api
+      - name: Clippy said nothing
+        if: ${{ !cancelled() }}
+        run: test -s /tmp/clippy.log && if grep -nE '^(warning|error)' /tmp/clippy.log; then exit 1; fi
