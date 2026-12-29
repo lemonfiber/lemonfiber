@@ -84,6 +84,14 @@ async fn found(ctx: &Ctx) -> Vec<(String, Verdict)> {
     if let OnRecord::Unreadable(problem) = &judged.held {
         return whole(unread(problem));
     }
+    if let Some(host) = &judged.outside {
+        return whole(Verdict::Skipped {
+            reason: format!(
+                "the household's accounts are held at {host}, so whether one opens without a \
+                 password cannot be told here"
+            ),
+        });
+    }
     named(ctx, &judged, &offers)
 }
 

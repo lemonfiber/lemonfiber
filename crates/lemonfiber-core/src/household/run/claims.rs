@@ -204,7 +204,7 @@ fn open(tried: Option<Tried>) -> Told {
 fn shared(stand: Stand, judged: &Judged, offer: Option<&Offer>, now: Instant) -> Told {
     let host = judged.outside.as_deref().unwrap_or_default();
     if matches!(stand, Stand::Theirs(_)) {
-        let said = format!("gets in with their own account at {host}");
+        let said = format!("gets in with the account they have at {host}");
         return Told::plain(WayIn::Password, said);
     }
     let stands = match offer {
