@@ -540,7 +540,13 @@ async fn an_overlay_opens_nothing_while_somebody_removed_is_in() {
             &format!("services:\n  jellyfin:\n    {opening}\n"),
         );
         ctx.seams.runner = runner.clone();
-        let written = installed(&ctx).map(|would| files(&ctx, &would));
+        let written = installed(&ctx).map(|would| {
+            files(
+                &ctx,
+                &would,
+                &crate::app::project::held(&ctx).unwrap_or_default(),
+            )
+        });
         let last = written.and_then(Result::ok).and_then(|mut all| all.pop());
         assert_eq!(last.as_deref(), Some("services:\n  jellyfin: {}\n"));
 

@@ -71,16 +71,15 @@ pub(crate) struct Kept {
     pub(crate) joined: Vec<Member>,
 }
 
-/// The project and each of the operator's overlays, with every service of `would` where this
+/// The `project` and each of the operator's overlays, with every service of `would` where this
 /// machine alone reaches it.
 ///
 /// # Errors
 ///
 /// Naming what stands in the way.
-pub(crate) fn files(ctx: &Ctx, would: &Installed) -> Result<Vec<String>, String> {
+pub(crate) fn files(ctx: &Ctx, would: &Installed, project: &str) -> Result<Vec<String>, String> {
     let (names, _) = proving::addressing(ctx, would, &[]);
-    let project = crate::app::project::held(ctx).unwrap_or_default();
-    let (project, own) = crate::project::document::closed(&project, &names)?;
+    let (project, own) = crate::project::document::closed(project, &names)?;
     let mut files = vec![project];
     for overlay in &ctx.settings.overlays {
         let closed = std::fs::read_to_string(overlay)

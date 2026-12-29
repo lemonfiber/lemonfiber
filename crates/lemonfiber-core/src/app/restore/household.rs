@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::app::plugins::proving;
 use crate::app::staying::alone::{self, Came, Kept, Unkept};
 use crate::app::staying::{elsewhere, held_elsewhere, holds_accounts, removals, Out, Staying};
-use crate::app::{engine, quiesced, record, Ctx};
+use crate::app::{engine, project, quiesced, record, Ctx};
 use crate::backup::Scope;
 use crate::config::paths::Paths;
 use crate::error::codes::restore::STILL_RUNNING;
@@ -115,6 +115,7 @@ pub(super) async fn asked(
     let removed: Vec<String> = noted.since(made).map(|one| one.id.clone()).collect();
     let earlier = loaded(ctx)?;
     let stood = earlier.is_some();
+    let still = earlier.as_ref().and_then(|earlier| earlier.untold.clone());
     let (staying, silent) = match (earlier, holding(&running)) {
         (Some(earlier), _) => (earlier.staying.since(removed), None),
         (None, Some(running)) => now(ctx, running, removed).await?,
@@ -127,6 +128,7 @@ pub(super) async fn asked(
         ),
     };
     let untold = silent.map(|why| untold(&would.plugin, &why, noted.reaches(made)));
+    let untold = untold.or(still);
     Ok(Some(Leaving {
         at: paths.household_owed(),
         owed: Owed {
@@ -220,12 +222,27 @@ async fn now(
 
 /// Start `would` where only this machine reaches it, until it answers.
 async fn opened(ctx: &Ctx, would: &Installed, manifest: &Manifest) -> Result<(), String> {
-    grounded(ctx).await?;
-    let files = alone::files(ctx, would)?;
-    let stack = stack(ctx)?;
+    let (files, stack) = (files(ctx, would, manifest).await?, stack(ctx)?);
     alone::reached(ctx, (would, &stack, &[]), &files, manifest)
         .await
         .map(|_| ())
+}
+
+/// The project as a start would write it from `manifest` and what is installed, and each of the
+/// operator's overlays, with `would` where only this machine reaches it; each network of the
+/// project is there then, which a stack that was taken down has none of.
+///
+/// # Errors
+///
+/// Why it cannot be started there, in the operator's words.
+async fn files(ctx: &Ctx, would: &Installed, manifest: &Manifest) -> Result<Vec<String>, String> {
+    grounded(ctx).await?;
+    let topology = project::topology(ctx, manifest).map_err(|why| why.summary)?;
+    let networks = project::networks_ensured(ctx, &topology).await;
+    networks.map_err(|why| why.summary)?;
+    let register = crate::app::plugins::read(ctx).map_err(|why| why.summary)?;
+    let project = project::current(ctx, manifest, register.installed());
+    alone::files(ctx, would, &project.text)
 }
 
 /// Nothing where the library is where the settings say, which the service that holds the
@@ -275,17 +292,27 @@ fn loaded(ctx: &Ctx) -> Result<Option<Owed>, Box<Problem>> {
 }
 
 /// Whether somebody may still have to be kept out of the household's accounts: also where what
-/// says so cannot be read.
+/// says so cannot be read. What holds those accounts not being installed, nobody is let in.
 pub(crate) fn stands(ctx: &Ctx) -> bool {
-    !matches!(loaded(ctx), Ok(None))
+    match loaded(ctx) {
+        Ok(None) => false,
+        Ok(Some(owed)) => is_here(ctx, &owed),
+        Err(_) => true,
+    }
+}
+
+/// Whether what holds the accounts `owed` is about is installed, or that cannot be told.
+fn is_here(ctx: &Ctx, owed: &Owed) -> bool {
+    let register = crate::app::plugins::read(ctx);
+    register.map_or(true, |register| register.holds(&owed.plugin).is_some())
 }
 
 /// Each service that does not start before whoever left is kept out, of `manifest` and
 /// `installed`: those that hold the accounts, and those that lead the household to them.
 pub(crate) fn shut(ctx: &Ctx, manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
     let mut shut = match loaded(ctx) {
-        Ok(None) => return Vec::new(),
-        Ok(Some(owed)) => owed.services,
+        Ok(Some(owed)) if is_here(ctx, &owed) => owed.services,
+        Ok(_) => return Vec::new(),
         Err(_) => {
             let holding = installed.iter().filter(|one| holds_accounts(one));
             let services = holding.flat_map(|one| &one.services);
@@ -300,18 +327,18 @@ pub(crate) fn shut(ctx: &Ctx, manifest: &Manifest, installed: &[Installed]) -> V
 
 /// What is said of a start that is only rehearsed, where somebody is still to be kept out.
 pub(crate) fn rehearsed(ctx: &Ctx) -> Option<HouseholdRestored> {
-    stands(ctx).then(|| HouseholdRestored {
-        household_shut: Some(
-            "whoever left the household since the backup is first kept out of the restored \
-             accounts, and only then does the media server start"
+    stands(ctx).then(|| {
+        stays_shut(
+            "Whoever left the household since the backup is first kept out of the restored \
+             accounts, and only then does the media server start."
                 .to_owned(),
-        ),
-        ..HouseholdRestored::default()
+        )
     })
 }
 
 /// Keep out whom the last restore has to, with the stack held, and say what that came to;
-/// nothing where it has nobody to keep out. The media server is stopped afterwards, but where
+/// nothing where it has nobody to keep out, or what holds the accounts is not installed now,
+/// which leaves it to be done once it is. The media server is stopped afterwards, but where
 /// the account that administers it has to be given a password first: then it stays on where only
 /// this machine reaches it.
 pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<HouseholdRestored> {
@@ -323,10 +350,7 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
         Ok(register) => register,
         Err(why) => return Some(unkept(why.summary.clone())),
     };
-    let Some(would) = register.holds(&owed.plugin) else {
-        forgotten(ctx);
-        return None;
-    };
+    let would = register.holds(&owed.plugin)?;
     let kept = kept(ctx, would, &owed.staying).await;
     if !matches!(kept, Err(Unkept::Unlocked(_))) {
         closed(ctx, would).await;
@@ -339,7 +363,7 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
             came
         }
         Err(Unkept::Somebody(why)) => unkept(why),
-        Err(Unkept::Unlocked(why)) => unkept(format!("{why}. {}", unlocking(ctx, would))),
+        Err(Unkept::Unlocked(why)) => stays_shut(format!("{why}. {}", unlocking(ctx, would))),
     })
 }
 
@@ -354,8 +378,7 @@ fn forgotten(ctx: &Ctx) {
 /// whoever does not belong in the household as `staying` says.
 async fn kept(ctx: &Ctx, would: &Installed, staying: &Staying) -> Result<Kept, Unkept> {
     let manifest = manifest(ctx).map_err(|why| why.summary)?;
-    grounded(ctx).await?;
-    let (files, stack) = (alone::files(ctx, would)?, stack(ctx)?);
+    let (files, stack) = (files(ctx, would, &manifest).await?, stack(ctx)?);
     let (server, all) = alone::reached(ctx, (would, &stack, &[]), &files, &manifest).await?;
     let accounts = (would, server.as_ref(), all.as_slice());
     alone::kept_out(ctx, accounts, (staying, true), &RESTORED).await
@@ -384,12 +407,18 @@ fn unlocking(ctx: &Ctx, would: &Installed) -> String {
 
 /// What is said where somebody could not be kept out, for `why`.
 fn unkept(why: String) -> HouseholdRestored {
+    let why = why.trim_end_matches('.');
+    stays_shut(format!(
+        "People who left the household since the backup may be in it again, so the media server \
+         and what leads there stay stopped: {why}. Run {AGAIN} to try again, or lemonfiber \
+         restore <archive> to put another backup back"
+    ))
+}
+
+/// What is said where the household does not reach the media server, `said` saying why.
+fn stays_shut(said: String) -> HouseholdRestored {
     HouseholdRestored {
-        household_shut: Some(format!(
-            "People who left the household since the backup may be in it again, so the media \
-             server and what leads there stay stopped. {why}. Run {AGAIN} to try again, or \
-             restore another backup"
-        )),
+        household_shut: Some(said),
         ..HouseholdRestored::default()
     }
 }

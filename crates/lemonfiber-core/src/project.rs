@@ -114,9 +114,8 @@ pub struct Project {
     /// Each held back under [`WAITING`] until whoever left the household is kept out of the
     /// accounts a restore brought back, and each placed inside one.
     pub shut: Vec<String>,
-    /// Each service held back under [`WAITING`]: each waiting for a value only the operator
-    /// gives, each of [`Self::owing`] and of [`Self::shut`], and each held back with one of
-    /// those.
+    /// Each held back under [`WAITING`]: each waiting for a value only the operator gives, each
+    /// of [`Self::owing`] and [`Self::shut`], and each held back with one.
     pub waiting: Vec<String>,
 }
 

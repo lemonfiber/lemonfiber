@@ -71,7 +71,8 @@ pub(in crate::app::plugins) async fn staying(
             format!("Start {plugin}, then undo the update again"),
         ));
     }
-    files(ctx, &aside.was).map_err(|why| {
+    let project = crate::app::project::held(ctx).unwrap_or_default();
+    files(ctx, &aside.was, &project).map_err(|why| {
         cannot(
             plugin,
             &format!(
@@ -129,7 +130,8 @@ pub(super) async fn withdrawn(
              they could not be removed from it: {why}"
         )
     };
-    let files = files(ctx, would).map_err(unremoved)?;
+    let project = crate::app::project::held(ctx).unwrap_or_default();
+    let files = files(ctx, would, &project).map_err(unremoved)?;
     let installed = crate::app::plugins::read_or_empty(ctx);
     let leading = leading(manifest, installed.installed());
     out.shut = crate::settings::running(ctx, &leading).await?;
