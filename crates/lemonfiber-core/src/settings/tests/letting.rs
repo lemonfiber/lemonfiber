@@ -4,6 +4,8 @@
 
 use std::sync::Arc;
 
+use lemonfiber_fixtures::ports::Stopped;
+
 use super::changing::{machine, running, Machine};
 use crate::app::plugins::granting::{grant, revoke};
 use crate::credential::{CoreKey, GrantState, Granted, Inventory, Opens, Renewed};
@@ -287,10 +289,11 @@ async fn the_credentials_list_each_service_let_through_and_each_that_waits() {
 
 #[tokio::test]
 async fn undoing_a_revoke_lets_it_through_again_and_undoing_that_stops_its_keys_again() {
-    let machine = holding("letting-undone", &a_renderer_let_through());
+    let mut machine = holding("letting-undone", &a_renderer_let_through());
     assert!(stopped(&machine).await.is_some_and(|ended| ended.ended));
     let (_, at) = journalled(&machine);
 
+    machine.ctx.seams.clock = Stopped::into_today(60);
     let back = crate::app::putting_back::undo(&machine.ctx, at).await;
     assert!(
         back.as_ref().is_ok_and(|back| back.given.len() == 2
@@ -307,6 +310,7 @@ async fn undoing_a_revoke_lets_it_through_again_and_undoing_that_stops_its_keys_
     assert!(minted(&machine.ctx, RENDERER_ADAPTER).is_ok());
 
     let (_, at) = journalled(&machine);
+    machine.ctx.seams.clock = Stopped::into_today(120);
     let gone = crate::app::putting_back::undo(&machine.ctx, at).await;
     assert!(
         gone.as_ref().is_ok_and(|gone| gone.ended.len() == 2
