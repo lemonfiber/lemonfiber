@@ -358,6 +358,8 @@ pub(super) fn a_settings_report() -> SettingsReport {
             starts: Vec::new(),
             deferred: Vec::new(),
             claimed: Vec::new(),
+            opened: Vec::new(),
+            unowned: Vec::new(),
         }),
         entered: None,
         rehearsed: false,

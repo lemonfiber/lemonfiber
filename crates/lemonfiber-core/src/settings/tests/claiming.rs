@@ -229,7 +229,22 @@ async fn the_act_that_first_starts_a_held_back_part_claims_it_as_soon_as_it_answ
     let http = answering(&["ours"], &["open", "ours"]);
     let machine = claiming("claimed", http.clone());
 
-    assert_eq!(claimed(&machine).await, Some(vec![State::Wired]));
+    let said = entered(&machine).await.ok().and_then(|one| one.entered);
+
+    let (made, opened) = said
+        .map(|one| (one.claimed, one.opened))
+        .unwrap_or_default();
+    assert_eq!(
+        made.iter().map(|one| &one.state).collect::<Vec<_>>(),
+        [&State::Wired]
+    );
+    assert_eq!(
+        opened
+            .iter()
+            .map(|one| one.connection.as_str())
+            .collect::<Vec<_>>(),
+        ["Answering open to the household"]
+    );
     assert_eq!(asked_at(&http, CLAIM), 1);
     assert!(!machine.runner.ran("stop"));
 }

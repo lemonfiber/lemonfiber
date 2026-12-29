@@ -15,7 +15,7 @@ const PROXY: &str = "caddy";
 
 /// The stack this repository carries, with the named services running and well,
 /// on a machine that says what it is called, its proxy publishing names under
-/// [`DOMAIN`].
+/// [`DOMAIN`], lemonfiber holding its request service.
 ///
 /// The name and the domain are part of the fixture rather than left out, because a
 /// door with no address is a *different* standing now — and a test that meant to be
@@ -23,6 +23,13 @@ const PROXY: &str = "caddy";
 /// this fixture answered nothing, and the assertion beneath it said
 /// `Established` for a door nobody could arrive at.
 fn ctx(name: &str, up: &[&str]) -> crate::app::Ctx {
+    let ctx = unheld(name, up);
+    crate::test_support::adapted::requests_held(&ctx);
+    ctx
+}
+
+/// [`ctx`], where lemonfiber does not hold the request service yet.
+fn unheld(name: &str, up: &[&str]) -> crate::app::Ctx {
     moved(
         a_context()
             .engine(std::sync::Arc::new(Reporting::holding(

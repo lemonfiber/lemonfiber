@@ -134,6 +134,8 @@ fn each_standing_reads_differently_from_the_others() {
         Standing::Established,
         Standing::LibraryOnly,
         Standing::Unreachable,
+        Standing::Unopened,
+        Standing::Stranded,
         Standing::Absent,
     ]
     .map(standing);

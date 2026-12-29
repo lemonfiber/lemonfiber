@@ -152,6 +152,7 @@ async fn the_one_address_for_the_household_is_answered_under_its_own_kind() {
     let here =
         holding(household, stack(), settings).with_site(Renamed::called(Some("kitchen-nas")));
     lemonfiber_testing::adapted::parts_recorded(&here);
+    lemonfiber_testing::adapted::requests_held(&here);
     let seen = asked(here, "/api/front-door").await;
     assert!(
         seen.is_some_and(|(status, body)| status == StatusCode::OK

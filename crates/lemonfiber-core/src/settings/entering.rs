@@ -104,6 +104,8 @@ pub(super) async fn entered(
         unchecked: Vec::new(),
         unasked: None,
         claimed: Vec::new(),
+        opened: Vec::new(),
+        unowned: Vec::new(),
     };
     let addressed = [entering.restarts.clone(), entering.starts.clone()].concat();
     if ctx.dry_run {
@@ -123,7 +125,8 @@ pub(super) async fn entered(
             entering.proved,
             entering.stopped,
             entering.unstopped,
-        ) = (first.said(), first.proved, first.stopped, first.unstopped);
+        ) = (first.claimed, first.proved, first.stopped, first.unstopped);
+        (entering.opened, entering.unowned) = (first.opened, first.unowned);
         entering.unasked = first.unasked;
         entering.unchecked = first.unchecked;
     }

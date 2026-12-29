@@ -21349,6 +21349,13 @@
             "description": "Whether a value is held now: false only on a rehearsal, which keeps nothing.",
             "type": "boolean"
           },
+          "opened": {
+            "description": "Each part it opened to the household, now that lemonfiber holds it, or closed to it,\nas nobody owns it any more.",
+            "items": {
+              "$ref": "#/components/schemas/Wiring"
+            },
+            "type": "array"
+          },
           "proved": {
             "description": "Each proof owed a service it starts, with what asking it came to.",
             "items": {
@@ -21392,6 +21399,13 @@
             "description": "Each part lemonfiber's record says it holds that its start left running, since who\nholds it could not be checked, with the adapter asked and why.",
             "items": {
               "$ref": "#/components/schemas/Unchecked"
+            },
+            "type": "array"
+          },
+          "unowned": {
+            "description": "Each running part the household reaches that belongs to whoever comes to it first and\nthat lemonfiber does not hold for certain once it is done.",
+            "items": {
+              "$ref": "#/components/schemas/Unowned"
             },
             "type": "array"
           },
@@ -22952,6 +22966,13 @@
             },
             "type": "array"
           },
+          "opened": {
+            "description": "Each part it opened to the household, now that lemonfiber holds it, or closed to it,\nas nobody owns it any more.",
+            "items": {
+              "$ref": "#/components/schemas/Wiring"
+            },
+            "type": "array"
+          },
           "proved": {
             "description": "Each proof owed a service it starts, with what asking it came to.",
             "items": {
@@ -23005,6 +23026,13 @@
             "description": "Each part lemonfiber's record says it holds that its start left running, since who\nholds it could not be checked, with the adapter asked and why.",
             "items": {
               "$ref": "#/components/schemas/Unchecked"
+            },
+            "type": "array"
+          },
+          "unowned": {
+            "description": "Each running part the household reaches that belongs to whoever comes to it first and\nthat lemonfiber does not hold for certain once it is done.",
+            "items": {
+              "$ref": "#/components/schemas/Unowned"
             },
             "type": "array"
           },

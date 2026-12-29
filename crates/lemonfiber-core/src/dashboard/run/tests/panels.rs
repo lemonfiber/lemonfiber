@@ -129,6 +129,7 @@ async fn the_screen_gathers_the_address_to_hand_the_household() {
         ctx(engine).with_site(Renamed::called(Some("kitchen-nas"))),
         "panel-door",
     );
+    crate::test_support::adapted::requests_held(&watching);
     let door = gather(&watching, None).await.door;
 
     assert_eq!(

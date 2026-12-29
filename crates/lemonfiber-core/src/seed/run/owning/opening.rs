@@ -10,6 +10,7 @@ use super::{kept_off, ours, record_not_ours, record_ours, Ctx};
 use crate::baseline::Baseline;
 use crate::plugin::{Installed, Reached};
 use crate::seed::{State, Wiring};
+use crate::settings::restarting::Unrestarted;
 use crate::wiring::{Filler, Fillers};
 
 /// The contracts whose speaker stands in front of a part that belongs to whoever comes to
@@ -163,21 +164,7 @@ pub(crate) async fn followed(ctx: &Ctx, before: &BTreeSet<String>) -> Vec<Wiring
     };
     let routed = Box::pin(super::super::fronting::refront(ctx)).await;
     let shown = Box::pin(super::super::showing::reshow(ctx)).await;
-    let state = match (brought, routed, shown) {
-        (Err(why), ..) => State::Failed { detail: why.said() },
-        (
-            Ok(()),
-            Some(
-                unrouted @ (State::Failed { .. }
-                | State::Skipped { .. }
-                | State::Refused { .. }
-                | State::Unmatched { .. }),
-            ),
-            _,
-        ) => unrouted,
-        (Ok(()), _, Some(State::Failed { detail })) => State::Failed { detail },
-        (Ok(()), ..) => State::Wired,
-    };
+    let state = came_to(brought, routed, shown);
     let fillers = crate::seed::run::managed(ctx).map(|(_, _, fillers)| fillers);
     turned
         .iter()
@@ -189,6 +176,30 @@ pub(crate) async fn followed(ctx: &Ctx, before: &BTreeSet<String>) -> Vec<Wiring
             Wiring::settled(turning(name, now.contains(id)), state.clone())
         })
         .collect()
+}
+
+/// What opening or closing a part came to: the first of bringing it up, handing the proxy its
+/// routes and showing it on the dashboard that did not come through.
+pub(crate) fn came_to(
+    brought: Result<(), Unrestarted>,
+    routed: Option<State>,
+    shown: Option<State>,
+) -> State {
+    match (brought, routed, shown) {
+        (Err(why), ..) => State::Failed { detail: why.said() },
+        (
+            Ok(()),
+            Some(
+                unrouted @ (State::Failed { .. }
+                | State::Skipped { .. }
+                | State::Refused { .. }
+                | State::Unmatched { .. }),
+            ),
+            _,
+        ) => unrouted,
+        (Ok(()), _, Some(unshown @ State::Failed { .. })) => unshown,
+        (Ok(()), ..) => State::Wired,
+    }
 }
 
 /// What the report calls a part opened to the household, or closed to it.

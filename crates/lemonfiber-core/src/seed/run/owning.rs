@@ -44,6 +44,8 @@ pub(crate) use claiming::{claimed, held};
 use claiming::{claimed_answering, closed, closed_unclaimed, unheld};
 use coded::Coded;
 pub(crate) use installing::{claimed_as_installed, Installing};
+#[cfg(test)]
+pub(crate) use opening::came_to;
 pub(crate) use opening::{followed, recorded_held, shut, unopened, unopened_here, unopened_now};
 #[cfg(test)]
 pub(crate) use recording::UNDER;
@@ -52,7 +54,7 @@ use recording::{record_not_ours, record_ours};
 pub(super) use resetting::put_back;
 pub(crate) use restarts::{Left, Reaching, Restarted, Restarts, Shut};
 pub(crate) use restoring::{resting, unrestoring, Replaced, Unforgotten};
-pub(crate) use standing::{left_to_the_operator, unowned, unowned_here, unsure, Asking};
+pub(crate) use standing::{left_to_the_operator, unowned, unowned_here, unsure, Asking, Standings};
 #[cfg(test)]
 pub(crate) use starting::Asked;
 pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};

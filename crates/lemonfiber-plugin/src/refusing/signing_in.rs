@@ -3,12 +3,13 @@
 use std::collections::BTreeSet;
 
 use lemonfiber_contract::capabilities::request::intake;
+use lemonfiber_manifest::ApiKind;
 
 use crate::schema::Service;
 use crate::Violation;
 
 /// The media servers a request service may name, each by the name its `native` declares.
-pub const MEDIA_SERVERS: [&str; 3] = ["jellyfin", "emby", "plex"];
+pub const MEDIA_SERVERS: [&str; 3] = [ApiKind::Jellyfin.name(), "emby", "plex"];
 
 /// Whether a service naming the media servers it signs a household in through provides
 /// `request.intake`, and names at least one, each once and each one lemonfiber knows.

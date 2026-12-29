@@ -24,6 +24,12 @@
       ],
       "required": false
     },
+    "opened": {
+      "type": [
+        "array[ref:Wiring]"
+      ],
+      "required": false
+    },
     "proved": {
       "type": [
         "array[ref:PluginProving]"
@@ -69,6 +75,12 @@
     "unchecked": {
       "type": [
         "array[ref:Unchecked]"
+      ],
+      "required": false
+    },
+    "unowned": {
+      "type": [
+        "array[ref:Unowned]"
       ],
       "required": false
     },

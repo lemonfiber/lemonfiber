@@ -6,9 +6,11 @@ use std::collections::BTreeSet;
 use super::*;
 use crate::model::Ownerless;
 use crate::seed::run::owning::{
-    left_to_the_operator, recorded_held, shut, unopened_here, unopened_now, unowned_here, unsure,
-    Asking, FIELD,
+    came_to, followed, left_to_the_operator, recorded_held, shut, unopened_here, unopened_now,
+    unowned_here, unsure, Asking, FIELD,
 };
+use crate::settings::restarting::Unrestarted;
+use lemonfiber_fixtures::support::{refused as engine_refuses, spoke, Recording};
 
 /// The request service.
 const ASKER: &str = "asker";
@@ -52,6 +54,15 @@ fn refused() -> Answer {
 /// A stack in `project` running the request service over `http`, recorded as lemonfiber's
 /// where `recorded`.
 fn running(project: &std::path::Path, http: Arc<Fake>, recorded: bool) -> Ctx {
+    running_from(project, http, (asking(), recorded))
+}
+
+/// As [`running`], the part being `installed`'s.
+fn running_from(
+    project: &std::path::Path,
+    http: Arc<Fake>,
+    (installed, recorded): (crate::plugin::Installed, bool),
+) -> Ctx {
     let ctx = contracted_ctx(project, ASKER, true, http);
     let stack =
         project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref()).unwrap_or_default();
@@ -60,13 +71,23 @@ fn running(project: &std::path::Path, http: Arc<Fake>, recorded: bool) -> Ctx {
     let _ = std::fs::write(&key, crate::test_support::CONTRACTED_KEY);
     let kept = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
     let mut register = crate::plugin::Register::empty();
-    assert!(register.record(asking()).is_ok());
+    assert!(register.record(installed).is_ok());
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
     if recorded {
         let mut baseline = Baseline::new();
         baseline.record(ASKER, FIELD, "ours", ctx.stamp());
         crate::seed::run::save_baseline(&ctx, &baseline);
     }
+    ctx
+}
+
+/// `ctx`, the part running where nothing reaches the service speaking for it.
+fn unreachable_there(mut ctx: Ctx) -> Ctx {
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &[ASKER],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
     ctx
 }
 
@@ -132,6 +153,122 @@ async fn a_held_request_service_closes_again_only_where_it_says_itself_that_nobo
             closes,
             "{name}: {said:?}"
         );
+    }
+}
+
+#[tokio::test]
+async fn a_request_service_that_cannot_be_asked_is_neither_opened_nor_closed() {
+    for recorded in [true, false] {
+        let project = lemonfiber_fixtures::scratch::Scratch::new(&format!("unasked-{recorded}"));
+        let http = saying(Answer::reply(200, "false"), taken());
+        let ctx = unreachable_there(running(&project, http, recorded));
+        let (_, _, fillers) = crate::seed::run::managed(&ctx).unwrap_or_default();
+        let (mut baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+
+        recorded_held(&ctx, &fillers, &mut baseline).await;
+        crate::seed::run::save_baseline(&ctx, &baseline);
+        let said = shut(&ctx).await;
+
+        assert_eq!(closed(&ctx), !recorded);
+        assert!(said.is_empty(), "{said:?}");
+        assert_eq!(
+            unowned_here(&ctx, Asking::Every)
+                .await
+                .first()
+                .map(|one| one.standing),
+            Some(if recorded {
+                Ownerless::Silent
+            } else {
+                Ownerless::Closed
+            })
+        );
+    }
+}
+
+/// **A part turned is created again on the project as it stands now**, and one the engine
+/// would not create again is said with why.
+#[tokio::test]
+async fn a_part_opened_runs_on_the_entry_that_publishes_it() {
+    for (name, answered, busy) in [
+        ("refused", engine_refuses("the engine is busy"), true),
+        ("taken", spoke(""), false),
+    ] {
+        let project = lemonfiber_fixtures::scratch::Scratch::new(&format!("reopened-{name}"));
+        let http = saying(Answer::reply(200, "true"), taken());
+        let mut ctx = running(&project, http, false);
+        let before = unopened_now(&ctx);
+        let (_, _, fillers) = crate::seed::run::managed(&ctx).unwrap_or_default();
+        let mut baseline = Baseline::new();
+        recorded_held(&ctx, &fillers, &mut baseline).await;
+        crate::seed::run::save_baseline(&ctx, &baseline);
+        let written =
+            crate::app::engine::invocation(&ctx, &[], &crate::stack::compose::Action::Stop(vec![]))
+                .await;
+        assert!(written.is_ok(), "{:?}", written.err());
+        let runner = Arc::new(Recording::answering(Ok(answered)));
+        ctx.seams.runner = runner.clone();
+        ctx.seams.engine = Arc::new(crate::test_support::contracted_engine(&[ASKER]).labelled(
+            ASKER,
+            Some("another"),
+            &[],
+        ));
+
+        let said = followed(&ctx, &before).await;
+
+        assert!(
+            runner
+                .seen()
+                .iter()
+                .any(|argv| argv.iter().any(|word| word == "up")
+                    && argv.last().is_some_and(|last| last == ASKER)),
+            "{name}: {:?}",
+            runner.seen()
+        );
+        assert_eq!(
+            said.iter()
+                .map(
+                    |one| matches!(&one.state, State::Failed { detail } if detail.contains("busy"))
+                )
+                .collect::<Vec<_>>(),
+            [busy],
+            "{name}: {said:?}"
+        );
+    }
+}
+
+/// The first step that did not come through is what the turn came to; a dashboard that keeps
+/// its own list is no failure of it.
+#[test]
+fn a_turn_comes_to_the_first_step_that_did_not_come_through() {
+    let failed = |why: &str| State::Failed {
+        detail: why.to_owned(),
+    };
+    let skipped = || State::Skipped {
+        reason: "it did not answer".to_owned(),
+    };
+    for (brought, routed, shown, came) in [
+        (
+            Err(Unrestarted::Refused("busy".to_owned())),
+            Some(failed("its table")),
+            None,
+            failed("busy"),
+        ),
+        (
+            Ok(()),
+            Some(failed("its table")),
+            Some(failed("its list")),
+            failed("its table"),
+        ),
+        (Ok(()), Some(skipped()), None, skipped()),
+        (
+            Ok(()),
+            Some(State::Wired),
+            Some(failed("its list")),
+            failed("its list"),
+        ),
+        (Ok(()), None, Some(skipped()), State::Wired),
+    ] {
+        assert_eq!(came_to(brought, routed, shown), came);
     }
 }
 
@@ -232,6 +369,58 @@ async fn how_a_request_service_stands_is_read_from_the_record_and_its_own_word()
     }
 }
 
+/// A part claimed over `owner.claim` stands as its adapter says; a start asks it only while it
+/// is closed.
+#[tokio::test]
+async fn how_a_claimed_part_stands_is_read_from_its_adapters_word() {
+    let reached = || {
+        let mut installed = contracted("asking", ASKER, "owner.claim");
+        for placed in &mut installed.services {
+            placed.reached = asking()
+                .services
+                .first()
+                .and_then(|one| one.reached.clone());
+        }
+        installed
+    };
+    for (owner, standing) in [
+        ("ours", None),
+        ("theirs", Some(Ownerless::Refused)),
+        ("open", Some(Ownerless::Lost)),
+        ("settling", Some(Ownerless::Silent)),
+    ] {
+        let project = lemonfiber_fixtures::scratch::Scratch::new(&format!("claimed-{owner}"));
+        let http = Fake::by_path(vec![(OWNER, holding(owner))]);
+        let ctx = running_from(&project, http, (reached(), true));
+
+        let said = unowned_here(&ctx, Asking::Every).await;
+
+        assert_eq!(said.first().map(|one| one.standing), standing, "{owner}");
+        assert!(unowned_here(&ctx, Asking::BesideTheClaimed)
+            .await
+            .is_empty());
+    }
+    let project = lemonfiber_fixtures::scratch::Scratch::new("claimed-unasked");
+    let ctx = running_from(&project, Fake::silent(), (reached(), true));
+
+    let said = unowned_here(&unreachable_there(ctx), Asking::Every).await;
+
+    assert_eq!(
+        said.first().map(|one| one.standing),
+        Some(Ownerless::Silent)
+    );
+}
+
+#[tokio::test]
+async fn nothing_is_named_of_a_stack_that_cannot_be_read() {
+    let nowhere = Source::External(std::path::Path::new("/lemonfiber/no/such/stack"));
+    let ctx = a_context().over(nowhere).build();
+
+    assert!(unowned_here(&ctx, Asking::Every).await.is_empty());
+    assert!(left_to_the_operator(&ctx, Vec::new()).await.is_empty());
+    assert!(unopened_now(&ctx).is_empty());
+}
+
 #[tokio::test]
 async fn leaving_a_service_nobody_owns_to_the_operator_is_named_before_it_is_done() {
     let declared = || vec![(ASKER.to_owned(), "mine to run".to_owned())];
@@ -283,4 +472,8 @@ async fn a_seed_says_which_way_a_request_service_is_not_held_and_nothing_of_one_
         );
         assert!(unsure(&ctx.rehearsing()).await.is_empty(), "{name}");
     }
+    let project = lemonfiber_fixtures::scratch::Scratch::new("unsure-theirs");
+    let http = saying(Answer::reply(200, "false"), refused());
+    let theirs = left_alone(running(&project, http, false));
+    assert!(unsure(&theirs).await.is_empty());
 }

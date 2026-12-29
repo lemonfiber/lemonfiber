@@ -63,7 +63,7 @@ pub(super) fn claims(claimed: &[Wiring]) -> Lines {
 }
 
 /// Each part it opened or closed to the household, and each it could not.
-fn opened(opened: &[Wiring]) -> Lines {
+pub(super) fn opened(opened: &[Wiring]) -> Lines {
     let mut lines = Lines::default();
     if opened.is_empty() {
         return lines;

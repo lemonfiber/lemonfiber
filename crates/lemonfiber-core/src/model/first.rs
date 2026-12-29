@@ -73,12 +73,6 @@ pub struct FirstStart {
 }
 
 impl FirstStart {
-    /// Each claim it asked and each part it opened or closed to the household.
-    #[must_use]
-    pub fn said(&self) -> Vec<crate::seed::Wiring> {
-        self.claimed.iter().chain(&self.opened).cloned().collect()
-    }
-
     /// Whether a part it could not claim is still running, its stop having failed.
     #[must_use]
     pub fn left_unclaimed(&self) -> bool {

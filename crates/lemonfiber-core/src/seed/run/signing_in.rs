@@ -259,13 +259,13 @@ impl SigningIn<'_> {
     /// Point the request service at the server under a credential made for it there.
     async fn pointed(&self) -> Result<(), State> {
         let handing = self.handing();
-        let Some(Credential::ApiKey(key)) = handing.made().await? else {
-            return Ok(());
-        };
-        let linked = self.requests.link_media_server(&self.at(), &key).await;
-        let kept = handing.kept(linked.is_ok()).await;
-        linked.map_err(|failure| crate::seed::unreached(&failure))?;
-        kept
+        if let Some(Credential::ApiKey(key)) = handing.made().await? {
+            let linked = self.requests.link_media_server(&self.at(), &key).await;
+            let kept = handing.kept(linked.is_ok()).await;
+            linked.map_err(|failure| crate::seed::unreached(&failure))?;
+            kept?;
+        }
+        Ok(())
     }
 
     /// The sign-in not made, since the password it would hand over cannot be replaced.

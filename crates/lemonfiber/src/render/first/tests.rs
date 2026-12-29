@@ -146,3 +146,28 @@ fn a_part_whose_holder_could_not_be_checked_is_said_left_running_as_a_warning() 
         "{said}"
     );
 }
+
+/// A part opened and one that could not be are both said, apart from what was claimed.
+#[test]
+fn what_the_household_reaches_after_a_start_is_said_apart_from_its_claims() {
+    let said = first(&FirstStart {
+        opened: vec![
+            Wiring::settled("Seerr open to the household".to_owned(), State::Wired),
+            Wiring::settled(
+                "Ombi open to the household".to_owned(),
+                State::Failed {
+                    detail: "the engine is busy".to_owned(),
+                },
+            ),
+        ],
+        ..FirstStart::default()
+    })
+    .text();
+
+    let (_, reached) = said
+        .split_once("What the household reaches now:")
+        .unwrap_or_default();
+    assert!(reached.contains("Seerr open to the household"), "{said}");
+    assert!(reached.contains("the engine is busy"), "{said}");
+    assert!(!said.contains("Claimed as it first started:"), "{said}");
+}

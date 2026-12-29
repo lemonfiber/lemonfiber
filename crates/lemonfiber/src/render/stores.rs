@@ -203,6 +203,8 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
         ));
     }
     lines.extend(super::first::claims(&entered.claimed));
+    lines.extend(super::first::opened(&entered.opened));
+    lines.extend(super::unowned::unowned(&entered.unowned));
     lines.extend(super::first::unchecked(&entered.unchecked));
     lines.extend(super::first::owed(
         &entered.proved,
@@ -325,6 +327,8 @@ fn changed(change: &SettingChange, rehearsed: bool) -> Lines {
         ));
     }
     lines.extend(super::first::claims(&change.claimed));
+    lines.extend(super::first::opened(&change.opened));
+    lines.extend(super::unowned::unowned(&change.unowned));
     lines.extend(super::first::unchecked(&change.unchecked));
     lines.extend(super::first::owed(
         &change.proved,

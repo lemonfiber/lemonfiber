@@ -114,6 +114,7 @@ async fn answered(chose: Option<&str>) -> FrontDoorReport {
         .build()
         .with_site(Renamed::called(Some("kitchen-nas")));
     lemonfiber_testing::adapted::parts_recorded(&ctx);
+    lemonfiber_testing::adapted::requests_held(&ctx);
     let answer = dispatch(
         Command::FrontDoor(lemonfiber_core::app::Doorway::default()),
         &ctx,

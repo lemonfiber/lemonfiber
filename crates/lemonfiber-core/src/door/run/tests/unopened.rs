@@ -2,6 +2,22 @@
 
 use super::*;
 
+#[tokio::test]
+async fn a_running_request_service_nobody_holds_yet_is_no_way_in() {
+    let report = front_door(
+        &unheld("door-unheld", &["seerr", "jellyfin", PROXY]),
+        crate::app::Doorway::default(),
+    )
+    .await
+    .ok();
+
+    assert_eq!(
+        report.as_ref().map(|one| one.standing),
+        Some(Standing::Unopened)
+    );
+    assert!(report.is_some_and(|one| one.address.is_none()));
+}
+
 #[test]
 fn a_door_lemonfiber_does_not_hold_yet_is_not_ready_and_has_no_address() {
     let declared = [

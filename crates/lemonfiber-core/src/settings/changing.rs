@@ -108,6 +108,8 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         unasked: None,
         waiting,
         claimed: Vec::new(),
+        opened: Vec::new(),
+        unowned: Vec::new(),
     };
     let addressed = [change.restarts.clone(), change.starts.clone()].concat();
     let rehearsed = crate::app::engine::first::rehearsed(ctx, &addressed).await;
@@ -220,7 +222,8 @@ async fn written(
         change.proved,
         change.stopped,
         change.unstopped,
-    ) = (first.said(), first.proved, first.stopped, first.unstopped);
+    ) = (first.claimed, first.proved, first.stopped, first.unstopped);
+    (change.opened, change.unowned) = (first.opened, first.unowned);
     change.unasked = first.unasked;
     change.unchecked = first.unchecked;
     Ok(unsettled)

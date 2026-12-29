@@ -105,6 +105,24 @@ pub(crate) async fn unowned_here(ctx: &Ctx, asking: Asking) -> Vec<Unowned> {
     .await
 }
 
+/// The services lemonfiber does not hold for certain on this machine, read each time they are
+/// asked after.
+pub(crate) struct Standings(Ctx);
+
+impl Standings {
+    /// Those of the stack `ctx` reads.
+    pub(crate) fn of(ctx: &Ctx) -> Self {
+        Self(ctx.clone())
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::doctor::unowned::Stands for Standings {
+    async fn unowned(&self) -> Vec<Unowned> {
+        unowned_here(&self.0, Asking::BesideTheClaimed).await
+    }
+}
+
 /// Each part that would be left to the operator once `declared` is unmanaged, that is not
 /// theirs yet and that nobody is known to own.
 pub(crate) async fn left_to_the_operator(

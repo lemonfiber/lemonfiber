@@ -35,6 +35,8 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "config.household-telling",
     "config.overlay",
     "config.overlay-retired",
+    "config.unowned",
+    "config.unowned.",
     "credentials.",
     "credentials.indexer",
     "credentials.withheld",

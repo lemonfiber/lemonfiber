@@ -1,6 +1,8 @@
 //! Whether a service that belongs to whoever comes to it first is closed to the household,
 //! or open to it while lemonfiber does not hold it.
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Verdict};
@@ -17,17 +19,24 @@ const FAMILY: &str = "config.unowned.";
 /// The heading an operator reads this under.
 const TITLE: &str = "Who becomes the owner of what the household reaches";
 
+/// Where the services lemonfiber does not hold for certain are read when the check runs.
+#[async_trait]
+pub trait Stands: Send + Sync {
+    /// Each of them, with how it stands.
+    async fn unowned(&self) -> Vec<Unowned>;
+}
+
 /// Names each service lemonfiber does not hold for certain, how it stands and what to do.
 pub struct UnownedCheck {
-    /// Each of them.
-    unowned: Vec<Unowned>,
+    /// Where they are read.
+    standing: Arc<dyn Stands>,
 }
 
 impl UnownedCheck {
-    /// A check naming `unowned`.
+    /// A check naming the services `standing` reads when it runs.
     #[must_use]
-    pub const fn new(unowned: Vec<Unowned>) -> Self {
-        Self { unowned }
+    pub fn new(standing: Arc<dyn Stands>) -> Self {
+        Self { standing }
     }
 }
 
@@ -38,26 +47,31 @@ impl Check for UnownedCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
-        if self.unowned.is_empty() {
-            return vec![Finding::in_category(
-                Category::Config,
-                CHECK,
-                TITLE,
-                Verdict::Pass { note: None },
-            )];
-        }
-        self.unowned
-            .iter()
-            .map(|one| {
-                Finding::in_category(
-                    Category::Config,
-                    &format!("{FAMILY}{}", one.service),
-                    TITLE,
-                    Verdict::Warn(problem(one)),
-                )
-            })
-            .collect()
+        findings(&self.standing.unowned().await)
     }
+}
+
+/// A warning for each of `unowned`, and one pass where there is none.
+fn findings(unowned: &[Unowned]) -> Vec<Finding> {
+    if unowned.is_empty() {
+        return vec![Finding::in_category(
+            Category::Config,
+            CHECK,
+            TITLE,
+            Verdict::Pass { note: None },
+        )];
+    }
+    unowned
+        .iter()
+        .map(|one| {
+            Finding::in_category(
+                Category::Config,
+                &format!("{FAMILY}{}", one.service),
+                TITLE,
+                Verdict::Warn(problem(one)),
+            )
+        })
+        .collect()
 }
 
 /// What an operator is told of `one`.
