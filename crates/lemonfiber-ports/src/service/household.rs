@@ -141,7 +141,8 @@ pub trait Household: Send + Sync {
     ///
     /// Returns [`Failure`] when the server is unreachable or refuses, where `wrong` is none, and
     /// where the account is held closed for the moment, and [`Failure::Unsupported`] where the
-    /// server keeps no number per account or an outside service holds the accounts.
+    /// server keeps no number per account or does not lock by it, or an outside service holds
+    /// the accounts.
     async fn lock_after(&self, id: &str, wrong: u32) -> Result<(), Failure>;
 
     /// Make an account somebody can claim, holding `password` from the moment it can be signed
@@ -527,6 +528,11 @@ pub enum Locks {
     },
     /// It never does, so its password can be guessed at without end.
     Never,
+    /// It never does, and no number makes it: this version of the server keeps one and does not
+    /// lock by it.
+    Unable,
+    /// It locks by a rule of its own, and keeps no number for each account.
+    OwnRule,
 }
 
 /// Somebody the media server holds an account for.
