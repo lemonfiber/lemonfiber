@@ -44,6 +44,7 @@
       "/api/actions/notify-choose": "available",
       "/api/actions/play": "unconfigured",
       "/api/actions/playback-stats-backfill": "available",
+      "/api/actions/playback-stats-forget": "available",
       "/api/actions/playback-stats-prove": "available",
       "/api/actions/plugin-install": "available",
       "/api/actions/plugin-prove": "available",

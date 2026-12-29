@@ -3,8 +3,8 @@
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
     AnnounceChannel, AnnounceChannelState, AnnounceDecision, AnnounceDestination,
-    AnnounceDestinations, AnnounceFilter, AnnounceLastMatched, AnnounceReplay, AnnounceUnparsed,
-    Announcing, CredentialTaken, Failure, GrabCap, Handed, HeldBecause, HeldMatch,
+    AnnounceDestinations, AnnounceFilter, AnnounceReplay, AnnounceTested, AnnounceUnparsed,
+    Announcing, CredentialTaken, Failure, GrabCap, Handed, HeldBecause, HeldMatch, TEST_FILTER,
 };
 use lemonfiber_ports::Instant;
 
@@ -71,13 +71,14 @@ impl Announcing for Upstream {
             filter: "films".to_owned(),
         })
     }
-    async fn last_matched(&self) -> Result<Option<AnnounceLastMatched>, Failure> {
-        self.tell("last_matched".to_owned());
-        Ok(Some(AnnounceLastMatched {
+    async fn test_line(&self, tracker: &str) -> Result<Option<AnnounceTested>, Failure> {
+        self.tell(format!("test_line {tracker}"));
+        Ok(Some(AnnounceTested {
             line: "New Torrent: Film.2024.1080p - Category: Movies/HD".to_owned(),
-            tracker: "IPTorrents".to_owned(),
-            filter: "films".to_owned(),
-            at: Instant::from_seconds(1_800_000_000),
+            filter: TEST_FILTER.to_owned(),
+            decision: AnnounceDecision::Caught {
+                filter: TEST_FILTER.to_owned(),
+            },
         }))
     }
     async fn use_destinations(&self, given: &AnnounceDestinations) -> Result<Handed, Failure> {

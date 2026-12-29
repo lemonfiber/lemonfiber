@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "release.announce/v1/openapi.json",
-      "sha256": "171a38a06eff8aaca3013779be60bc0cb59f297a06d61bcdb4f7adf44090a96e"
+      "sha256": "966958900e66bd7e4c4d7fc75e63ac448374074b678bda6d5e9019053f692ff9"
     },
     {
       "path": "release.announce/v1/operations/channels.json",
@@ -34,8 +34,8 @@
       "sha256": "7dc5374e04ad24a0c4b70c4c5cd79a7dbd0c5bef5e98f2b3248a3009204ac711"
     },
     {
-      "path": "release.announce/v1/operations/last_matched.json",
-      "sha256": "1cb38d3ef7ef20b161667e89e35b97ae979f405930b7b26ce04ac27e7f8eb2c8"
+      "path": "release.announce/v1/operations/test_line.json",
+      "sha256": "6468888ab9153b0531316908432dc312d7c5a2b97bf52f26c27487898b0b154b"
     },
     {
       "path": "release.announce/v1/operations/use_destinations.json",
@@ -47,7 +47,7 @@
     },
     {
       "path": "release.announce/v1/conformance.json",
-      "sha256": "6bc8afbf4a12a6c79975da1a3b11ca1ad3ad924c4ca04517c61060653359898d"
+      "sha256": "9f34ac756870269f576e49bb99905ed96e2cc106634128aa723f5039a0fdded2"
     }
   ],
   "major": 1

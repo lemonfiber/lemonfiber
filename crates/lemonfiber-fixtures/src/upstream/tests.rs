@@ -315,7 +315,7 @@ async fn the_upstream_as_a_request_service_reaches_out_itself_and_writes_down_a_
 async fn the_upstream_as_a_cross_seed_tool_answers_and_writes_down_what_it_is_told() {
     use lemonfiber_ports::service::{
         Credential, CrossSeedAsked, CrossSeedClient, CrossSeedIndexers, CrossSeedStarted,
-        CrossSeeding, Handed,
+        CrossSeedTestFile, CrossSeedTested, CrossSeeding, Handed, TestFileMatch,
     };
 
     let upstream = Upstream::default();
@@ -335,12 +335,16 @@ async fn the_upstream_as_a_cross_seed_tool_answers_and_writes_down_what_it_is_to
     assert!(upstream.matches().await.is_ok_and(|items| items.len() == 1));
     assert!(upstream.credentials().await.is_ok());
     assert!(upstream
-        .proved()
+        .test_match(0)
         .await
-        .is_ok_and(
-            |proved| proved.is_some_and(|proved| proved.link.inode == proved.source.inode
-                && proved.link.device == proved.source.device)
-        ));
+        .is_ok_and(|tested| matches!(tested, CrossSeedTested::Matched { .. })));
+    let file = CrossSeedTestFile {
+        path: "/data/torrents/test.txt".to_owned(),
+    };
+    assert!(upstream
+        .test_file(&file)
+        .await
+        .is_ok_and(|tested| tested.matched == TestFileMatch::Matched && tested.left.is_none()));
     let client = CrossSeedClient {
         dry_run: false,
         host: "qbittorrent".to_owned(),
@@ -368,15 +372,16 @@ async fn the_upstream_as_a_cross_seed_tool_answers_and_writes_down_what_it_is_to
             "pass",
             "matches",
             "credentials",
-            "proved",
+            "test_match 0",
+            "test_file /data/torrents/test.txt",
             "use_client false qbittorrent:8081",
             "use_indexers true 0"
         ]
     );
 }
 
-/// The upstream as an announce watcher answers each read, its last match caught again by the
-/// filter that caught it, and writes down what it is told.
+/// The upstream as an announce watcher answers each read, a test line caught by the test's
+/// own filter, and writes down what it is told.
 #[tokio::test]
 async fn the_upstream_as_an_announce_watcher_answers_and_writes_down_what_it_is_told() {
     use lemonfiber_ports::service::{
@@ -384,16 +389,14 @@ async fn the_upstream_as_an_announce_watcher_answers_and_writes_down_what_it_is_
     };
 
     let upstream = Upstream::default();
-    let last = upstream.last_matched().await.ok().flatten();
+    let tested = upstream.test_line("IPTorrents").await.ok().flatten();
+    assert!(tested.as_ref().is_some_and(|tested| tested.decision
+        == AnnounceDecision::Caught {
+            filter: tested.filter.clone(),
+        }));
     let replay = AnnounceReplay {
-        line: last
-            .as_ref()
-            .map(|last| last.line.clone())
-            .unwrap_or_default(),
-        tracker: last
-            .as_ref()
-            .map(|last| last.tracker.clone())
-            .unwrap_or_default(),
+        line: tested.map(|tested| tested.line).unwrap_or_default(),
+        tracker: "IPTorrents".to_owned(),
         filter: None,
     };
 
@@ -414,11 +417,11 @@ async fn the_upstream_as_an_announce_watcher_answers_and_writes_down_what_it_is_
         .is_ok_and(|decision| matches!(
             decision,
             AnnounceDecision::Caught { filter }
-                if last.as_ref().is_some_and(|last| last.filter == filter)
+                if filter == "films"
         )));
     assert_eq!(
         upstream.operations().first().map(String::as_str),
-        Some("last_matched")
+        Some("test_line")
     );
     assert!(upstream
         .told()

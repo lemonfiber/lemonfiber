@@ -2,7 +2,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::upstream::Upstream;
 
 use super::record::{self, Day, Play, Recorded, Recorder};
-use super::recording::{folded, paged, reported, woke};
+use super::recording::{folded, paged, reported, unheard, woke};
 use super::watched::completion;
 use super::{hidden, proving, state, watched};
 use crate::app::Ctx;
@@ -96,6 +96,37 @@ fn no_time_counts_past_the_first_ten_minutes_of_a_pause() {
     assert_eq!(
         day.plays.get("ps1").and_then(|play| play.paused_since),
         None
+    );
+}
+
+#[test]
+fn a_record_that_cannot_be_held_is_refused_naming_where_it_is_kept() {
+    let (project, ctx) = machine("playback-unheld");
+    let dir = record::at(&ctx).unwrap_or_default();
+    assert!(dir.starts_with(&*project), "{}", dir.display());
+    let _ = dir.parent().map(std::fs::create_dir_all);
+    assert!(std::fs::write(&dir, "in the way").is_ok());
+
+    let refused = unheard(&ctx).err();
+
+    assert_eq!(
+        refused.map(|problem| problem.code),
+        Some(crate::error::codes::config::CONFIG_NOT_WRITTEN)
+    );
+}
+
+#[test]
+fn a_record_with_nowhere_to_be_kept_is_refused_saying_so() {
+    let ctx = crate::test_support::a_context()
+        .settings(Settings::default())
+        .build();
+    assert_eq!(record::at(&ctx), None);
+
+    let refused = unheard(&ctx).err();
+
+    assert_eq!(
+        refused.map(|problem| problem.code),
+        Some(crate::error::codes::config::CONFIG_NOWHERE)
     );
 }
 

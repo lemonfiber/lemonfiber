@@ -10,10 +10,13 @@ use lemonfiber_contract::capabilities::quality::sync;
 use lemonfiber_contract::capabilities::release::announce;
 use lemonfiber_contract::capabilities::torrent::crossseed;
 
+use crate::app::needing::Needed;
 use crate::app::{Ctx, Outcome};
 use crate::error::codes::{self, automation::NOT_RUN};
 use crate::error::{Code, Problem};
 use crate::model::{Automation, AutomationKind, AutomationsReport, Proof, ProofState, QualitySync};
+use crate::ports::service::{not_yet, updating};
+use crate::wiring::Filler;
 
 mod announcing;
 mod cleanup;
@@ -60,6 +63,40 @@ const HOLDS_NONE: &str = "it holds no curator to a preset yet, so nothing has re
 
 /// What a quality sync's proof runs against where the preset chosen cannot be read.
 const THE_PRESET: &str = "the preset chosen";
+
+/// That `filler` cannot be tested, where it does not declare `needed`, the operation its test
+/// asks, and what brings its plugin to it.
+fn untestable(filler: &Filler, needed: &Needed) -> Option<Came> {
+    if needed.reached_at(filler.declares(needed.capability, needed.major)) {
+        return None;
+    }
+    let plugin = filler.brought_by().unwrap_or(&filler.id);
+    let remedy = updating(plugin);
+    let remedy: Vec<String> = std::iter::once(remedy.action)
+        .chain(remedy.detail)
+        .collect();
+    Some(Came::Unproven {
+        why: format!(
+            "it cannot be tested: {}, as it declares no {}. {}",
+            not_yet(plugin),
+            needed.named(),
+            remedy.join(": ")
+        ),
+    })
+}
+
+/// Test cross-seeding and announce-driven grabbing where this stack runs them, each only
+/// where its last proof did not hold if `failing`: nothing on a rehearsal, or where the stack
+/// cannot be read.
+pub(crate) async fn tested(ctx: &Ctx, failing: bool) {
+    if ctx.dry_run {
+        return;
+    }
+    if let Ok((_, _, fillers)) = crate::seed::run::read_managed(ctx) {
+        crossseeding::tested(ctx, &fillers, failing).await;
+        announcing::tested(ctx, &fillers, failing).await;
+    }
+}
 
 /// Each automation this stack runs, with whether it works.
 ///

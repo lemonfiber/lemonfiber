@@ -79,6 +79,18 @@
       },
       {
         "choices": null,
+        "default": null,
+        "description": "The indexers kept out of cross-seeding, by the name your indexer manager gives each, separated by commas.",
+        "environment": null,
+        "name": "LEMONFIBER_CROSS_SEED_EXCLUDED",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
         "default": "https://duckduckgo.com/?q=",
         "description": "Where the dashboard's search box sends a search: an address the words searched for are added to the end of.",
         "environment": null,

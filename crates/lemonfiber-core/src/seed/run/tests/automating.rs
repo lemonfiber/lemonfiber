@@ -421,6 +421,15 @@ fn feeding() -> Option<crate::plugin::Installed> {
 /// What the pass hands the cross-seed tool over `http` beside [`feeding`], the indexer's
 /// adapter running and keyed where `reached`.
 async fn fed(project: &std::path::Path, http: Arc<Fake>, reached: bool) -> Vec<Wiring> {
+    super::super::automating::seed_automations(
+        &fed_ctx(project, http, reached),
+        &beside(project, (SEEDING, cross_seed(None)), feeding()),
+    )
+    .await
+}
+
+/// The machine [`fed`] hands from.
+fn fed_ctx(project: &std::path::Path, http: Arc<Fake>, reached: bool) -> crate::app::Ctx {
     let mut ctx = contracted_ctx(project, "cross-seed", true, http);
     if reached {
         ctx.seams.engine = Arc::new(INDEXER.running().over(Arc::clone(&ctx.seams.engine)));
@@ -429,11 +438,7 @@ async fn fed(project: &std::path::Path, http: Arc<Fake>, reached: bool) -> Vec<W
             &[INDEXER.adapter],
         );
     }
-    super::super::automating::seed_automations(
-        &ctx,
-        &beside(project, (SEEDING, cross_seed(None)), feeding()),
-    )
-    .await
+    ctx
 }
 
 /// The state the pass came to searching every indexer.
@@ -471,6 +476,104 @@ async fn every_feed_the_indexer_answers_is_handed_to_the_cross_seed_tool_at_once
             dry_run: false,
             indexers: vec![feed],
         }]
+    );
+}
+
+/// A feed of the indexer named `name`.
+fn feed_of(name: &str) -> crate::ports::service::TorznabFeed {
+    crate::ports::service::TorznabFeed {
+        name: name.to_owned(),
+        url: "http://prowlarr:9696/1/api".to_owned(),
+        api_key: "the-indexers-key".to_owned(),
+    }
+}
+
+/// Record that `names` are kept out of cross-seeding on the machine at `project`, beside
+/// `ctx`'s settings.
+fn leaving_out(ctx: &crate::app::Ctx, names: &str) {
+    let settings = ctx.settings.env_file.as_deref().map_or_else(
+        || unreachable!(),
+        |env| env.with_file_name(crate::config::paths::SETTINGS),
+    );
+    let one = [(crate::settings::own::CROSS_SEED_EXCLUDED, Some(names))].into();
+    assert!(crate::settings::store::recorded(&settings, &one).is_ok());
+}
+
+#[tokio::test]
+async fn an_indexer_left_out_is_not_handed_over_and_a_name_none_carries_is_said() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-left-out");
+    let http = Fake::by_path(vec![
+        (USE_CLIENT, answered(&Handed::Unchanged)),
+        (
+            crate::test_support::indexer::searching("feeds"),
+            answered(&[&feed_of("A Source"), &feed_of("Another")]),
+        ),
+        (USE_INDEXERS, answered(&Handed::Changed)),
+    ]);
+    let ctx = fed_ctx(&project, http.clone(), true);
+    leaving_out(&ctx, "a source, Nobody");
+    let fillers = beside(&project, (SEEDING, cross_seed(None)), feeding());
+
+    let wirings = super::super::automating::seed_automations(&ctx, &fillers).await;
+
+    let handed = || -> Vec<Vec<String>> {
+        sent::<crate::ports::service::CrossSeedIndexers>(&http, USE_INDEXERS)
+            .into_iter()
+            .map(|one| one.indexers.into_iter().map(|feed| feed.name).collect())
+            .collect()
+    };
+    assert_eq!(handed(), [["Another"]]);
+    assert_eq!(searching(&wirings), Some(&State::Wired), "{wirings:?}");
+    assert!(
+        wirings
+            .iter()
+            .any(|wiring| wiring.connection.ends_with("leaving out Nobody")
+                && matches!(&wiring.state, State::Skipped { reason }
+                    if reason.starts_with("no indexer is named Nobody"))),
+        "{wirings:?}"
+    );
+
+    let again = super::super::automating::hand_indexers(&ctx, &fillers).await;
+    let unsettled = super::super::following::unfed(again);
+    assert!(
+        matches!(unsettled.as_slice(), [one] if one.why.starts_with("no indexer is named Nobody")),
+        "{unsettled:?}"
+    );
+    leaving_out(&ctx, "Another, A SOURCE");
+    let again = super::super::automating::hand_indexers(&ctx, &fillers).await;
+    let another = vec!["Another".to_owned()];
+    assert_eq!(handed(), [another.clone(), another, Vec::new()]);
+    assert!(again.iter().all(|fed| fed.unknown.is_empty()));
+    assert_eq!(again.len(), 1);
+}
+
+#[tokio::test]
+async fn an_indexer_is_handed_to_nothing_where_no_cross_seed_tool_runs() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-no-tool");
+    let http = Fake::by_path(Vec::new());
+    let ctx = fed_ctx(&project, http, true);
+    let fillers = beside(&project, (ANNOUNCING, announce()), feeding());
+
+    let handed = super::super::automating::hand_indexers(&ctx, &fillers).await;
+
+    assert!(handed.is_empty());
+}
+
+#[test]
+fn a_hand_over_that_did_not_come_through_is_left_unsettled() {
+    let fed = |state: State| super::super::automating::Fed {
+        wiring: Wiring::settled("the tool searching every indexer".to_owned(), state),
+        unknown: Vec::new(),
+    };
+    let failed = State::Failed {
+        detail: "the tool is down".to_owned(),
+    };
+
+    let unsettled = super::super::following::unfed(vec![fed(State::Wired), fed(failed)]);
+
+    assert!(
+        matches!(unsettled.as_slice(), [one] if one.why == "the tool is down"),
+        "{unsettled:?}"
     );
 }
 

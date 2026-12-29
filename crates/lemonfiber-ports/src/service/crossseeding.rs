@@ -258,34 +258,74 @@ pub struct CrossSeedCredentials {
     pub indexers: Vec<IndexerCredential>,
 }
 
-/// A file, by its path, its device and its inode.
+/// What searching for an item the torrent client holds came to.
 #[derive(
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
 )]
-#[serde(deny_unknown_fields)]
-pub struct Inoded {
-    /// The path, as the upstream sees it.
-    pub path: String,
-    /// The device it is on.
-    pub device: u64,
-    /// Its inode.
-    pub inode: u64,
+#[serde(tag = "state", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum CrossSeedTested {
+    /// An indexer answered a torrent of the item's data.
+    Matched {
+        /// The item, as the torrent client names it.
+        item: String,
+        /// The indexer that answered it.
+        indexer: String,
+        /// The directory the item is in, as the upstream sees it.
+        directory: String,
+    },
+    /// No indexer did.
+    Unmatched {
+        /// The item, as the torrent client names it.
+        item: String,
+    },
+    /// The torrent client holds nothing to search for.
+    NothingHeld,
+    /// No indexer was searched.
+    Unsearched {
+        /// Why, in the tool's words.
+        why: String,
+    },
 }
 
-/// A matched item searched again: the match, and the source and its link.
+/// What the file the core tests cross-seeding with is named, where the torrent client holds
+/// nothing, and the torrent of it.
+pub const CROSS_SEED_TEST_FILE: &str = "lemonfiber-cross-seed-test.txt";
+
+/// A file the core wrote for a cross-seed tool to test with.
 #[derive(
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
 )]
 #[serde(deny_unknown_fields)]
-pub struct CrossSeedProved {
-    /// The item, as the torrent client names it.
-    pub item: String,
-    /// The indexer that matched it.
-    pub indexer: String,
-    /// The source file.
-    pub source: Inoded,
-    /// Its link.
-    pub link: Inoded,
+pub struct CrossSeedTestFile {
+    /// Its path, as the upstream sees it.
+    pub path: String,
+}
+
+/// Whether a second torrent of the core's file was matched with the first.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(tag = "state", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum TestFileMatch {
+    /// It was.
+    Matched,
+    /// It was not.
+    Unmatched {
+        /// Why, in the tool's words.
+        why: String,
+    },
+}
+
+/// What testing with the core's file came to.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct CrossSeedFileTested {
+    /// Whether it was matched.
+    pub matched: TestFileMatch,
+    /// The torrent the tool could not take out of the client again, by its name, or none.
+    pub left: Option<String>,
 }
 
 /// A cross-seed tool, asked over `torrent.crossseed`.
@@ -326,12 +366,22 @@ pub trait CrossSeeding: Send + Sync {
     /// Returns [`Failure`] where it is unreachable or answers unreadably.
     async fn credentials(&self) -> Result<CrossSeedCredentials, Failure>;
 
-    /// A matched item searched again, or none where it has matched none.
+    /// One item the torrent client holds searched for, adding nothing: another for each
+    /// `turn`, until each was.
     ///
     /// # Errors
     ///
-    /// Returns [`Failure`] where it is unreachable or answers unreadably.
-    async fn proved(&self) -> Result<Option<CrossSeedProved>, Failure>;
+    /// Returns [`Failure`] where it is unreachable, or what a search it began came to is not
+    /// known.
+    async fn test_match(&self, turn: u32) -> Result<CrossSeedTested, Failure>;
+
+    /// `file` tested in place of an item: a private torrent of it, naming no tracker, added
+    /// to the client and taken out again, and a second matched with it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] where it is unreachable or refuses.
+    async fn test_file(&self, file: &CrossSeedTestFile) -> Result<CrossSeedFileTested, Failure>;
 
     /// Add matches to the torrent client `given` names.
     ///

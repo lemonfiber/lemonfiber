@@ -48,7 +48,7 @@
         }
       ],
       "proof": {
-        "against": "the line a filter last matched, replayed",
+        "against": "a known announce line of each tracker",
         "state": "unproven",
         "why": "its proof has not run"
       },

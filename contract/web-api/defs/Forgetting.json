@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether the viewing history kept per member was deleted.",
+  "oneOf": [
+    {
+      "description": "Nothing was deleted: it was not agreed to, or this was a rehearsal.",
+      "type": "string",
+      "const": "unconfirmed"
+    },
+    {
+      "description": "It was deleted, for good; each day's totals stay.",
+      "type": "string",
+      "const": "done"
+    }
+  ]
+}

@@ -173,6 +173,15 @@ pub(crate) fn subtitle_providers(ctx: &Ctx) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The indexers the operator keeps out of cross-seeding: the names recorded, or none where
+/// nothing is or what is recorded is not a list of them.
+pub(crate) fn cross_seed_excluded(ctx: &Ctx) -> Vec<String> {
+    recorded::Recorded::of(ctx)
+        .value(own::CROSS_SEED_EXCLUDED)
+        .and_then(|value| own::cross_seed_excluded(value).ok())
+        .unwrap_or_default()
+}
+
 /// How many codes to sign a member in by each source may ask for and have waiting, over
 /// what period, and whether finishing must come from the address that asked: each as
 /// recorded, or its default where none is or what is recorded is not one.
