@@ -56,9 +56,9 @@ pub(in crate::app::restore) fn foretold(
 /// Said of a restore of the media server alone, whose data takes the password lemonfiber's own
 /// account had then.
 const ADMINISTRATOR: &str = "The password of lemonfiber's own account on the media server stays \
-                             the one of today. Where it was replaced more than once since the \
-                             backup, lemonfiber cannot sign in to what comes back, and the media \
-                             server stays stopped";
+                             the one of today. Where this computer does not hold the one from the \
+                             backup any more, lemonfiber cannot sign in to what comes back, and \
+                             the media server stays stopped";
 
 /// Said where no media server is installed that could say who is in the household.
 pub(super) const NOBODY_TO_ASK: &str =

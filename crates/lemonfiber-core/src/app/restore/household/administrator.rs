@@ -146,10 +146,9 @@ async fn answering(
 /// What is said of the media server `name`, which takes no password known here.
 fn neither(name: &str) -> String {
     format!(
-        "{name} came back with a password for lemonfiber's own account that this computer no \
-         longer knows, because it was replaced more than once since the backup. A backup of the \
-         whole stack from that time holds that password, and so does restoring a later backup of \
-         {name}"
+        "{name} came back with a password for lemonfiber's own account that this computer does not \
+         hold any more. Restore a later backup of {name}, or a backup of the whole stack from that \
+         time, which holds that password"
     )
 }
 

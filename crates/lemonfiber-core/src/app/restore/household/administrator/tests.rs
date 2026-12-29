@@ -142,7 +142,7 @@ async fn a_password_nobody_here_knows_is_said_after_the_server_was_asked_again()
 
     let (ctx, http) = machine("admin-unknown", &[false], false, media::taken());
     let why = putting_back(&ctx).await.err().unwrap_or_default();
-    assert!(why.contains("replaced more than once"), "{why}");
+    assert!(why.contains("does not hold any more"), "{why}");
     assert_eq!(set_to(&http, "whoever", "password").len(), 4);
     assert!(media::asked(&http.requests(), "replace_admin_password").is_empty());
 }
