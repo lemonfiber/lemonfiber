@@ -3,6 +3,9 @@ use std::path::Path;
 
 use super::{gone, Beneath, Disk, Eraser, FileSystem, Volume};
 
+#[cfg(windows)]
+mod linked;
+
 /// A path with no directory above it, which is where the making has nothing to do.
 ///
 /// The write then fails on its own and says so, which is a better answer than one
@@ -156,16 +159,15 @@ async fn a_single_file_goes_the_way_a_tree_does() {
     );
 }
 
-/// A path nobody can act on is the platform's own refusal, carried verbatim —
-/// it is what the operator needs in order to finish by hand.
+/// A path nobody can act on, such as one beneath a file, is the platform's own refusal,
+/// carried verbatim: it is what the operator needs in order to finish by hand.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_path_that_will_not_go_comes_back_in_the_platforms_own_words() {
     let dir = scratch();
     let file = dir.join("not-a-directory");
     assert!(Disk.touch(&file).await.is_ok());
 
-    // Beneath a file rather than beneath a directory, which is neither a path
-    // that is there nor one that is plainly absent.
     let refused = Disk.erase(&file.join("under-it")).await;
     assert!(
         refused.is_err_and(|fault| !fault.message.is_empty()),
@@ -212,13 +214,21 @@ async fn a_present_path_reports_its_volume_and_an_absent_one_is_gone() {
         Disk.presence(Path::new("/lemonfiber/no/such/root")).await,
         Presence::Gone
     );
-    // A path that reaches *through* a regular file cannot be statted, and the
-    // error is "not a directory", not "not found" — so it reads as Unknown
-    // rather than being mistaken for the volume being gone.
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A path that reaches through a plain file cannot be looked at, which is told from its
+/// not being there and says nothing about the volume.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_path_through_a_plain_file_says_nothing_about_its_volume() {
+    let dir = scratch();
     let file = dir.join("a-file");
     let _ = std::fs::write(&file, "x");
-    assert_eq!(Disk.presence(&file.join("child")).await, Presence::Unknown);
-    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        Disk.presence(&file.join("child")).await,
+        lemonfiber_ports::filesystem::Presence::Unknown
+    );
 }
 
 #[tokio::test]
