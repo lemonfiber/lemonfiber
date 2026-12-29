@@ -55,6 +55,8 @@ fn answered(members: &[Member]) -> Answer {
     answer
 }
 
+mod again;
+
 /// The media server signing lemonfiber's own account in, whatever password it is asked with.
 fn signing_in() -> (&'static str, Vec<Answer>) {
     let signed = Signed {

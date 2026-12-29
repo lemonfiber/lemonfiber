@@ -14,8 +14,9 @@ use lemonfiber_manifest::Manifest;
 use serde::{Deserialize, Serialize};
 
 use crate::app::plugins::proving;
+use crate::app::putting_back::Noted;
 use crate::app::staying::alone::{self, said_of, Came, Kept, Stuck, Unkept};
-use crate::app::staying::{elsewhere, held_elsewhere, holds_accounts, is_own, removals, Staying};
+use crate::app::staying::{holds_accounts, is_own, removals, Staying};
 use crate::app::{engine, project, quiesced, record, Ctx};
 use crate::config::paths::Paths;
 use crate::error::codes::restore::STILL_RUNNING;
@@ -35,7 +36,7 @@ mod last;
 mod telling;
 
 pub(crate) use choosing::chosen;
-pub(super) use foretelling::foretold;
+pub(super) use foretelling::{foretold, outside};
 pub(crate) use last::reading;
 use telling::{came, said, stays_shut, stuck_in, unkept, unlocking, unread, untold};
 
@@ -525,25 +526,15 @@ async fn kept(ctx: &Ctx, would: &Installed, staying: &Staying) -> Result<Kept, U
     let manifest = manifest(ctx).map_err(|why| why.summary)?;
     let (files, stack) = (files(ctx, would, &manifest).await?, stack(ctx)?);
     alone::raised(ctx, (would, &stack, &[]), &files).await?;
-    administrator::righted(ctx, &manifest).await?;
+    let still_open = administrator::righted(ctx, &manifest).await?;
     let (server, all) = alone::answered(ctx, &manifest).await?;
     let accounts = (would, server.as_ref(), all.as_slice());
-    alone::kept_out(ctx, accounts, (staying, true), &RESTORED).await
-}
-
-/// What is said of a service of `register` whose accounts are held outside the stack, where the
-/// data of one comes back with `copy`.
-pub(super) fn outside(ctx: &Ctx, paths: &Paths, copy: &Copy) -> Option<HouseholdRestored> {
-    let register = restored(paths, copy).unwrap_or_else(|| crate::app::plugins::read_or_empty(ctx));
-    let mut installed = register.installed().iter();
-    let said = installed.find_map(|one| {
-        let host = held_elsewhere(one).filter(|_| comes_back(one, copy))?;
-        Some(elsewhere(&one.plugin, host))
-    })?;
-    Some(HouseholdRestored {
-        household_noted: vec![said],
-        ..HouseholdRestored::default()
-    })
+    let mut kept = alone::kept_out(ctx, accounts, (staying, true), &RESTORED).await?;
+    kept.said.extend(still_open.map(|because| Noted {
+        target: would.plugin.clone(),
+        because,
+    }));
+    Ok(kept)
 }
 
 #[cfg(test)]

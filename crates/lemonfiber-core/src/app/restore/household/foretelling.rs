@@ -1,11 +1,14 @@
-//! What a restore says beforehand of how it will tell who left the household.
+//! What a restore says beforehand of how it will tell who left the household, and of accounts
+//! that are held outside the stack.
 
-use super::holding;
-use crate::app::staying::removals;
+use super::{comes_back, holding, restored};
+use crate::app::restore::copy::Copy;
+use crate::app::staying::{elsewhere, held_elsewhere, removals};
 use crate::app::Ctx;
 use crate::backup::Scope;
+use crate::config::paths::Paths;
 use crate::instant::Instant;
-use crate::model::{HouseholdForetold, HouseholdToldBy as ToldBy};
+use crate::model::{HouseholdForetold, HouseholdRestored, HouseholdToldBy as ToldBy};
 use crate::plugin::Register;
 
 /// How a restore of `scope` is to tell who left the household, where the backup, made at `made`,
@@ -63,3 +66,22 @@ const ADMINISTRATOR: &str = "The password of lemonfiber's own account on the med
 /// Said where no media server is installed that could say who is in the household.
 pub(super) const NOBODY_TO_ASK: &str =
     "no media server is installed here that says who is in the household";
+
+/// What is said of a service of `register` whose accounts are held outside the stack, where the
+/// data of one comes back with `copy`.
+pub(in crate::app::restore) fn outside(
+    ctx: &Ctx,
+    paths: &Paths,
+    copy: &Copy,
+) -> Option<HouseholdRestored> {
+    let register = restored(paths, copy).unwrap_or_else(|| crate::app::plugins::read_or_empty(ctx));
+    let mut installed = register.installed().iter();
+    let said = installed.find_map(|one| {
+        let host = held_elsewhere(one).filter(|_| comes_back(one, copy))?;
+        Some(elsewhere(&one.plugin, host))
+    })?;
+    Some(HouseholdRestored {
+        household_noted: vec![said],
+        ..HouseholdRestored::default()
+    })
+}
