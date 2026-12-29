@@ -54,15 +54,22 @@ pub use volume::{Freshness, Role, Room, Volume};
 pub use waste::{Candidate, Standing, RATIO_CONSEQUENCE};
 
 use crate::error::codes::space::{
-    HALTED, NOTHING_TO_ASK, NOT_HELD, NOT_ON_OFFER, NOWHERE_TO_MEASURE, WALK_REFUSED,
+    HALTED, NOTHING_TO_ASK, NOT_HELD, NOT_ON_OFFER, NOWHERE_TO_MEASURE, NO_ROOM_TO_START,
+    WALK_REFUSED,
 };
 use crate::error::Code;
 use crate::ports::occupancy::Occupant;
 use crate::ports::service::Seeded;
 
-/// Every refusal the account of the disk, or letting one download go, answers with, which
-/// a client names by its code.
-pub const REFUSALS: [Code; 4] = [NOWHERE_TO_MEASURE, NOTHING_TO_ASK, NOT_HELD, NOT_ON_OFFER];
+/// Every refusal the account of the disk, letting one download go, or an act that would stop a
+/// service without the room to start again answers with, which a client names by its code.
+pub const REFUSALS: [Code; 5] = [
+    NOWHERE_TO_MEASURE,
+    NOTHING_TO_ASK,
+    NOT_HELD,
+    NOT_ON_OFFER,
+    NO_ROOM_TO_START,
+];
 
 /// An import that stopped part-way, in the words of whatever stopped it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]

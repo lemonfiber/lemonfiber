@@ -58,7 +58,8 @@ impl Watch {
 /// Each of `settled` that the start `started` and that did not stay up, with the last it
 /// wrote and what the disk says, and every service as it was last read.
 ///
-/// One still undecided when the start's patience runs out has not stayed up.
+/// One still undecided when the start's patience runs out has not stayed up, and a reading the
+/// engine did not answer leaves each watch where it stood.
 pub(super) async fn over(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -82,15 +83,14 @@ pub(super) async fn over(
             break;
         }
         tokio::time::sleep(POLL).await;
-        let Ok(read) = surveyed(ctx, manifest, profiles, (addressed, held), &beside).await else {
-            break;
-        };
-        for service in &read {
-            if let Some(watch) = watched.get_mut(&service.id) {
-                *watch = watch.seen(service.state, ctx.seams.clock.now());
+        if let Ok(read) = surveyed(ctx, manifest, profiles, (addressed, held), &beside).await {
+            services = read;
+            for service in &services {
+                if let Some(watch) = watched.get_mut(&service.id) {
+                    *watch = watch.seen(service.state, ctx.seams.clock.now());
+                }
             }
         }
-        services = read;
     }
     watched.retain(|_, watch| *watch != Watch::Stayed);
     if watched.is_empty() {
