@@ -16,6 +16,9 @@ use super::{
 /// own ports only under such a domain.
 const DOMAIN: &str = "arm.home.arpa";
 
+/// A host nobody named to any service of the stack.
+const ELSEWHERE: &str = "elsewhere.example";
+
 /// The states a connection the core holds is read back in once it holds it.
 const HELD: [&str; 2] = ["wired", "already-wired"];
 
@@ -70,6 +73,9 @@ enum Serves {
         path: &'static str,
         /// The plugin and its service the page holds an entry named for.
         entry: (&'static str, &'static str),
+        /// Where the one it stands in for answers its page's own API, at the hosts it is told
+        /// alone.
+        api: &'static str,
     },
     /// Nothing beyond the connections the seed reads back as held.
     Held,
@@ -95,13 +101,15 @@ pub const FRONTED: Part = Part {
 /// The dashboard, proved through the page it serves holding the media server's entry, and,
 /// for it and for the one it stands in for, a browser drawing every picture on the page from
 /// the stack alone and finding every service that runs up, one asking its caller to sign in
-/// among them.
+/// among them; the one it stands in for answers where the household opens it with nothing set
+/// for it, and nowhere nobody named.
 pub const SHOWN: Part = Part {
     forms: &["full"],
     connection: Connection::Named("The dashboard's panels"),
     serves: Serves::Shown {
         path: "/conf.yml",
         entry: ("jellyfin", "jellyfin"),
+        api: "/api/services",
     },
     beside: &["autobrr"],
     metered: [
@@ -155,20 +163,18 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
     let Some(household) = household else {
         return;
     };
-    let answering = answering(part.serves, &substitution.stands_in_for, &household);
-    let settings: Vec<(&str, &str)> =
-        std::iter::once((lemonfiber_manifest::container::DOMAIN, DOMAIN))
-            .chain(
-                answering
-                    .iter()
-                    .map(|(setting, host)| (setting.as_str(), host.as_str())),
-            )
-            .collect();
+    let settings = [(lemonfiber_manifest::container::DOMAIN, DOMAIN)];
     let Some(core) = started_with(root, (part.forms, &settings), USENET.protocol, &[]) else {
         return;
     };
-    if let Serves::Shown { entry, .. } = part.serves {
+    if let Serves::Shown { entry, api, .. } = part.serves {
         super::refusing::installed(&core, root, &substitution.stands_in_for);
+        let answered = answering(&substitution.stands_in_for, &household, api);
+        assert!(
+            answered.is_ok(),
+            "{}: {answered:?}",
+            substitution.stands_in_for
+        );
         let drawn = drawn(&core, &substitution.stands_in_for, &household, entry.1, &[]);
         assert!(drawn.is_ok(), "{}: {drawn:?}", substitution.stands_in_for);
     }
@@ -213,22 +219,22 @@ fn active(core: &Core) -> Vec<String> {
         .collect()
 }
 
-/// The setting naming the hosts the dashboard `plugin` answers and what it is given to
-/// answer at `household`, where `serves` has its page loaded there and it answers this
-/// machine's own name alone until told another.
-fn answering(serves: Serves, plugin: &str, household: &str) -> Option<(String, String)> {
-    let Serves::Shown { .. } = serves else {
-        return None;
-    };
-    let port = super::published(plugin, plugin)?;
-    let alone = format!("localhost:{port}");
-    declared(plugin, plugin, "env")?
-        .as_table()?
-        .values()
-        .find(|value| value.get("default").and_then(toml::Value::as_str) == Some(alone.as_str()))?
-        .get("setting")?
-        .as_str()
-        .map(|setting| (setting.to_owned(), format!("{household}:{port}")))
+/// The page's own API of the dashboard `plugin`, held to answering at `household` with
+/// nothing set for it, and to refusing a host nobody named.
+///
+/// # Errors
+///
+/// Why it did not answer, or that it answered the other host.
+fn answering(plugin: &str, household: &str, api: &str) -> Result<(), String> {
+    let port =
+        super::published(plugin, plugin).ok_or_else(|| format!("{plugin} publishes no port"))?;
+    let at = format!("http://{household}:{port}{api}");
+    fetched(&at, &[])?;
+    let host = format!("Host: {ELSEWHERE}:{port}");
+    match fetched(&at, &["--header", &host]) {
+        Err(why) if why.contains("400") => Ok(()),
+        other => Err(format!("{at} as {ELSEWHERE}: {other:?}")),
+    }
 }
 
 /// Every connection `connection` names in the report of a seed run again, held to there
@@ -315,6 +321,7 @@ fn served(
         Serves::Shown {
             path,
             entry: (plugin, service),
+            ..
         } => {
             let port = super::published(&substitution.plugin, &substitution.plugin)
                 .ok_or_else(|| format!("{} publishes no port", substitution.plugin))?;
