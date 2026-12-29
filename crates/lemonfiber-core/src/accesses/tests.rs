@@ -1,7 +1,9 @@
-use super::{noted, on_record, taken_up, Accesses, Chosen, OnRecord, TakenUp, Way, RECORD};
+use super::{noted, on_record, taken_up, Access, Accesses, Chosen, OnRecord, TakenUp, Way, RECORD};
 use crate::app::Ctx;
 use crate::instant::Instant;
-use crate::ports::service::{Access as Allowed, ClaimedAt, Member};
+use crate::ports::service::{
+    Access as Allowed, ClaimedAt, Member, PasswordChanged, PasswordsChanged,
+};
 use crate::test_support::a_context;
 
 /// A context whose record is `kept`, where one is.
@@ -104,4 +106,108 @@ fn an_account_the_server_calls_claimed_is_not_taken_up_on_that_word() {
     let now: Instant = a_house(None).stamp();
     let told = taken_up(&member("1"), now, &OnRecord::Missing, None);
     assert_eq!(told, TakenUp::NotKnown);
+}
+
+/// Seconds after the clock's day began.
+fn at(seconds: u64) -> Instant {
+    a_house(None).stamp().later(seconds)
+}
+
+/// The media server's record of the password of `id` changed at each of `moments`.
+fn changed(id: &str, reaches_back: bool, moments: &[Option<u64>]) -> PasswordsChanged {
+    PasswordsChanged {
+        reaches_back,
+        changed: moments
+            .iter()
+            .map(|moment| PasswordChanged {
+                member: id.to_owned(),
+                at: moment.map(at),
+            })
+            .collect(),
+    }
+}
+
+/// What is on record where `chosen` is the last password somebody chose on account 1.
+fn holding(chosen: Chosen) -> OnRecord {
+    let access = Access {
+        chosen: Some(chosen),
+        ..Access::default()
+    };
+    OnRecord::Read(Accesses {
+        claims_read: None,
+        accounts: [("1".to_owned(), access)].into(),
+    })
+}
+
+fn choosing(seconds: u64, by: Way, finished: bool) -> Chosen {
+    Chosen {
+        at: at(seconds),
+        by,
+        finished,
+    }
+}
+
+/// An offer made at 100 on account 1, held against `held` and `changed`.
+fn told(held: &OnRecord, changed: Option<&PasswordsChanged>) -> TakenUp {
+    taken_up(&member("1"), at(100), held, changed)
+}
+
+#[test]
+fn nobody_took_up_an_offer_only_where_the_server_can_say_so() {
+    for nothing in [
+        changed("1", true, &[]),
+        changed("1", true, &[Some(40), Some(100)]),
+        changed("2", true, &[Some(200), None]),
+    ] {
+        assert_eq!(told(&OnRecord::Missing, Some(&nothing)), TakenUp::No);
+    }
+    for unsure in [
+        changed("1", false, &[]),
+        changed("1", true, &[None]),
+        changed("1", true, &[Some(40), None]),
+    ] {
+        assert_eq!(told(&OnRecord::Missing, Some(&unsure)), TakenUp::NotKnown);
+    }
+    let unread = on_record(&a_house(Some("not a record")));
+    let nothing = changed("1", true, &[]);
+    assert_eq!(told(&unread, Some(&nothing)), TakenUp::NotKnown);
+}
+
+#[test]
+fn a_password_changed_since_is_somebodys_own_whatever_else_is_not_known() {
+    let there = choosing(200, Way::MediaServer, true);
+    let unread = on_record(&a_house(Some("not a record")));
+    for held in [&OnRecord::Missing, &unread] {
+        for reaches_back in [true, false] {
+            let since = changed("1", reaches_back, &[Some(150), Some(200), None]);
+            assert_eq!(told(held, Some(&since)), TakenUp::Yes(there));
+        }
+    }
+}
+
+#[test]
+fn a_claim_on_record_counts_from_the_offer_it_was_made_on() {
+    let nothing = changed("1", true, &[]);
+    let page = choosing(150, Way::Page, true);
+    assert_eq!(told(&holding(page), None), TakenUp::Yes(page));
+    let at_once = choosing(100, Way::App, true);
+    assert_eq!(told(&holding(at_once), None), TakenUp::Yes(at_once));
+
+    for finished in [true, false] {
+        let before = holding(choosing(99, Way::Page, finished));
+        assert_eq!(told(&before, Some(&nothing)), TakenUp::No);
+        assert_eq!(told(&before, None), TakenUp::NotKnown);
+    }
+}
+
+#[test]
+fn a_claim_only_begun_is_neither_finished_nor_nothing() {
+    let begun = choosing(150, Way::Page, false);
+    let nothing = changed("1", true, &[]);
+    assert_eq!(told(&holding(begun), Some(&nothing)), TakenUp::Yes(begun));
+    assert_eq!(told(&holding(begun), None), TakenUp::Yes(begun));
+
+    let took = changed("1", true, &[Some(151)]);
+    let finished = choosing(151, Way::Page, true);
+    assert_eq!(told(&holding(begun), Some(&took)), TakenUp::Yes(finished));
 }
