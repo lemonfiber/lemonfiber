@@ -195,8 +195,8 @@ fn coded(account: &Member, access: &Access, offer: Option<&Offer>, now: Instant)
             offer.lapses.said()
         ),
         None => format!(
-            "the link to choose one has run out, and `lemonfiber reissue {}` gives a new one",
-            account.name
+            "the link to choose one has run out, and `{}` gives a new one",
+            crate::shell::reissue(&account.name)
         ),
     };
     format!("signed in with the one-time code{used} and has no password of their own yet; {link}")

@@ -69,7 +69,7 @@ pub(crate) fn not_told(name: &str) -> crate::error::Problem {
     )
     .or_try(
         crate::error::Remedy::new("Or give them a new way in all the same")
-            .with_detail(format!("lemonfiber reissue {name}")),
+            .with_detail(crate::shell::reissue(name)),
     )
 }
 

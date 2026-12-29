@@ -13,5 +13,15 @@ pub fn powershell(word: &str) -> String {
     format!("'{}'", word.replace('\'', "''"))
 }
 
+/// The command that gives `name` a new way in, to be copied into a shell.
+#[must_use]
+pub fn reissue(name: &str) -> String {
+    let plain = !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    if plain {
+        return format!("lemonfiber reissue {name}");
+    }
+    format!("lemonfiber reissue {}", posix(name))
+}
+
 #[cfg(test)]
 mod tests;

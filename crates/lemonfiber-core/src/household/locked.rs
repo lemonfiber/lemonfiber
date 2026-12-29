@@ -9,6 +9,7 @@ use crate::instant::Instant;
 use crate::ports::service::{
     Declining, Failure, LockStanding, LockUntold, LockedOut, LockedOuts, Member,
 };
+use crate::shell::reissue;
 
 /// How long after a lock's end the service may take to let the account in again, in seconds.
 const SETTLING: u64 = 60;
@@ -199,15 +200,6 @@ fn refused(lock: &LockedOut) -> String {
 /// Whom the account `lock` is on is named as: by its id where the media server gave no name.
 pub(crate) fn named(lock: &LockedOut) -> &str {
     lock.name.as_deref().unwrap_or(&lock.account)
-}
-
-/// The command that gives `name` a new way in, to be copied into a shell.
-pub(crate) fn reissue(name: &str) -> String {
-    let plain = !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_alphanumeric());
-    if plain {
-        return format!("lemonfiber reissue {name}");
-    }
-    format!("lemonfiber reissue {}", crate::shell::posix(name))
 }
 
 /// Why it could not be told who closed an account, as the end of a sentence.

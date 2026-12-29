@@ -1,6 +1,7 @@
 //! What is said where a reset was not made.
 
 use crate::error::{codes, Problem, Remedy};
+use crate::shell::reissue;
 
 /// Said where the media server will not say who holds an account.
 pub(super) fn unreadable() -> Problem {
@@ -42,8 +43,7 @@ pub(super) fn at_the_terminal(name: &str) -> Problem {
         format!("{name} administers the media server, so they get no link"),
         "Nothing was reset. Whoever held the link would become an administrator. A new password \
          is shown once on the command line instead, where nothing keeps it",
-        Remedy::new("Run this on the machine lemonfiber runs on")
-            .with_detail(format!("lemonfiber reissue {name}")),
+        Remedy::new("Run this on the machine lemonfiber runs on").with_detail(reissue(name)),
     )
 }
 
@@ -56,7 +56,7 @@ pub(in crate::app::invite) fn would_not_reissue(name: &str) -> Problem {
         format!("the media server did not finish resetting {name}'s password"),
         "The password they had may have stopped working, and nobody was told another one",
         Remedy::new("Check the media server is running, then run this again, which finishes it")
-            .with_detail(format!("lemonfiber reissue {name}")),
+            .with_detail(reissue(name)),
     )
 }
 
@@ -74,13 +74,13 @@ pub(super) fn would_not_reset(name: &str, administers: bool) -> Problem {
         format!("the media server did not finish resetting {name}, an administrator of it"),
         meaning,
         Remedy::new("Check the media server is running, then run this again, which finishes it")
-            .with_detail(format!("lemonfiber reissue {name}")),
+            .with_detail(reissue(name)),
     )
 }
 
 /// The command that finishes a reset of `name` for a lost device.
 pub(super) fn again(name: &str) -> String {
-    format!("lemonfiber reissue {name} --lost --confirm")
+    format!("{} --lost --confirm", reissue(name))
 }
 
 /// Said where `name`'s account was switched off because `why` kept a new way in from being

@@ -204,10 +204,7 @@ fn each_way_an_account_is_closed_is_said_with_what_can_be_done() {
     says(
         &plain,
         Stands::SwitchedOff,
-        &[
-            "somebody switched it off",
-            "switched on at the media server",
-        ],
+        &["somebody switched it off", "stays off. lemonfiber reissue"],
     );
     says(
         &plain,
