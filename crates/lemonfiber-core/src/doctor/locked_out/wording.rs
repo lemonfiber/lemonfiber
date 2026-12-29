@@ -31,13 +31,13 @@ pub(super) fn verdict(one: &Closed<'_>) -> Verdict {
     match one.stands {
         Stands::Held => Verdict::Warn(Problem::new(
             LOCKED,
-            one.said(),
+            one.dated(),
             "It is let in again by itself. Whoever offered the wrong passwords was not let in",
             again(),
         )),
         Stands::LeftClosed => Verdict::Fail(Problem::new(
             LEFT_CLOSED,
-            one.said(),
+            one.dated(),
             "Its person cannot sign in, not even with the right password",
             if one.lock.aside.is_some() {
                 Remedy::new("Have lemonfiber open it").with_detail(ASK_FOR_REPAIRS)
@@ -46,11 +46,11 @@ pub(super) fn verdict(one: &Closed<'_>) -> Verdict {
             },
         )),
         Stands::SwitchedOff => Verdict::Pass {
-            note: Some(one.said()),
+            note: Some(one.dated()),
         },
         Stands::NotTold(why) => Verdict::Warn(Problem::new(
             STAYS_CLOSED,
-            one.said(),
+            one.dated(),
             "Somebody may have closed it on purpose, so lemonfiber does not open it",
             if why == LockUntold::Unrecorded {
                 again()

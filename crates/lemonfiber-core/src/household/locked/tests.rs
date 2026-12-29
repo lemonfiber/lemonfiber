@@ -157,7 +157,7 @@ fn one_account_is_one_account_with_dashes_and_in_capitals() {
 
 /// What `lock` standing as `stands` is said as, holding each of `words`.
 fn says(lock: &LockedOut, stands: Stands, words: &[&str]) {
-    let said = Closed { lock, stands }.said();
+    let said = Closed { lock, stands }.dated();
     for word in words {
         assert!(said.contains(word), "{word}: {said}");
     }
@@ -215,6 +215,28 @@ fn each_way_an_account_is_closed_is_said_with_what_can_be_done() {
             "lemonfiber reissue",
         ],
     );
+}
+
+/// The words beside the fields hold no moment, whichever way the account is closed.
+#[test]
+fn no_moment_is_in_the_words_a_surface_shows_beside_the_fields() {
+    let mut refused = lock("ana", AT, LockStanding::Held);
+    refused.refused_since = Some(AT + 60);
+    for stands in [
+        Stands::Held,
+        Stands::LeftClosed,
+        Stands::SwitchedOff,
+        Stands::NotTold(LockUntold::Late),
+        Stands::NotTold(LockUntold::Unrecorded),
+    ] {
+        let one = Closed {
+            lock: &refused,
+            stands,
+        };
+        let said = one.said();
+        assert!(!said.contains("UTC") && !said.contains("2026"), "{said}");
+        assert!(!said.contains("  ") && !said.contains(" ."), "{said}");
+    }
 }
 
 #[test]

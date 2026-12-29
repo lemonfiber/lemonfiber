@@ -102,7 +102,7 @@ async fn nothing_a_hold_set_aside_is_in_what_is_said() {
     let (entries, _) = said(locks, &[ana(false)]).await;
 
     let written = serde_json::to_string(&entries).unwrap_or_default();
-    assert!(written.contains("locked at"), "{written}");
+    assert!(written.contains("was locked"), "{written}");
     assert!(
         !written.contains("a-provider-set-aside") && !written.contains("77431"),
         "{written}"

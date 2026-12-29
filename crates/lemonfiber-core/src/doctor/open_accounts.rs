@@ -95,7 +95,10 @@ fn named(ctx: &Ctx, judged: &Judged, offers: &Offers) -> Vec<(String, Verdict)> 
     let mut unsure = Vec::new();
     for account in judged.accounts.iter().filter(|one| !one.access.disabled) {
         let entry = way_in(account, judged, offers.get(&account.id), now);
-        let said = entry.way_said.unwrap_or_default();
+        let tried = entry
+            .tried_at
+            .map_or_else(String::new, |at| format!(", tried at {}", at.said()));
+        let said = format!("{}{tried}", entry.way_said.unwrap_or_default());
         match entry.way_in {
             Some(WayIn::Open) => {
                 let check = format!("{CHECK}.{}", account.id);

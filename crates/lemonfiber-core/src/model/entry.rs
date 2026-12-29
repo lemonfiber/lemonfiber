@@ -132,7 +132,7 @@ pub struct MemberLocked {
     pub until: Instant,
     /// How the lock stands.
     pub standing: LockedHow,
-    /// The same in words every surface can show.
+    /// The same in words every surface can show, holding no moment.
     pub said: String,
 }
 
@@ -141,7 +141,7 @@ pub struct MemberLocked {
 pub struct MemberEntry {
     /// How they get in. Absent in a member's own reading.
     pub way_in: Option<WayIn>,
-    /// The same in words every surface can show.
+    /// The same in words every surface can show, holding no moment: each is in its own field.
     pub way_said: Option<String>,
     /// When and where they chose their password, where that is recorded.
     pub chosen: Option<PasswordChosen>,
@@ -151,6 +151,8 @@ pub struct MemberEntry {
     pub invited_at: Option<Instant>,
     /// Until when their link is good, or was.
     pub link_until: Option<Instant>,
+    /// When the doctor last tried the account, where what is said rests on that try.
+    pub tried_at: Option<Instant>,
     /// The lock on their account, where it is locked or was left off.
     pub locked: Option<MemberLocked>,
 }

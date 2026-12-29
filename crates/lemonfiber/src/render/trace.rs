@@ -3,6 +3,8 @@
 //! One of the renderers, its own file so each answer's shape is read on its own.
 //! Every one of them builds lines and hands them back; the printer is at the edge.
 
+mod entered;
+
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{
     HouseholdMember, HouseholdReport, MemberRequest, MemberStanding, Restriction, StuckReport,
@@ -289,7 +291,7 @@ fn standing(member: &HouseholdMember) -> String {
     if let Some(asking) = &member.asking {
         said.push(asking.standing.phrase().to_owned());
     }
-    let way_in = member.entry.way_said.clone();
+    let way_in = entered::way_in(&member.entry);
     said.push(if member.claimed {
         member.last_seen.and_then(Instant::day).map_or_else(
             // Not "never signed in": the account has been claimed, which on this
@@ -312,6 +314,7 @@ fn standing(member: &HouseholdMember) -> String {
             .unwrap_or_else(|| "invited, nobody has set a password yet".to_owned())
     });
     said.extend(way_in.filter(|_| member.claimed));
+    said.extend(member.entry.locked.as_ref().map(entered::locked));
     said.join(" · ")
 }
 

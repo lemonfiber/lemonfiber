@@ -88,23 +88,21 @@ pub(crate) fn entry(
     let access = judged.held.of(&account.id).unwrap_or(&nothing);
     let stand = judged.stands.get(&account.id).copied();
     let passwordless = judged.passwordless.contains(&account.id);
-    let (way, said, chosen) = match stand.unwrap_or(Stand::Unsure) {
-        _ if passwordless => (WayIn::Open, open(None), None),
-        Stand::Open => (WayIn::Open, open(counting(access)), None),
-        Stand::Out => (WayIn::Invited, invited(offer, now), None),
-        Stand::Code => (WayIn::Code, coded(account, access, offer, now), None),
+    let told = match stand.unwrap_or(Stand::Unsure) {
+        _ if passwordless => open(None),
+        Stand::Open => open(counting(access)),
+        Stand::Out => invited(offer, now),
+        Stand::Code => coded(account, offer, now),
         Stand::Unsure => not_known(None),
-        Stand::Theirs(Some(chosen)) if chosen.finished => {
-            (WayIn::Password, chose(chosen), Some(chosen))
-        }
+        Stand::Theirs(Some(chosen)) if chosen.finished => chose(chosen),
         Stand::Theirs(Some(_)) => not_known(None),
         Stand::Theirs(None) => unrecorded(account, access, now),
     };
     let out = offer.filter(|_| !matches!(stand, Some(Stand::Theirs(_))));
     MemberEntry {
-        way_in: Some(way),
-        way_said: Some(said),
-        chosen: chosen.map(|chosen| PasswordChosen {
+        way_in: Some(told.way),
+        way_said: Some(told.said),
+        chosen: told.chosen.map(|chosen| PasswordChosen {
             at: chosen.at,
             by: match chosen.by {
                 Way::Page => ChosenAt::Page,
@@ -115,12 +113,34 @@ pub(crate) fn entry(
         code_used: access.code_used,
         invited_at: out.map(|offer| offer.offered),
         link_until: out.map(|offer| offer.lapses),
+        tried_at: told.tried_at,
         locked: None,
     }
 }
 
-/// A way in, what is said of it, and when and how the password was chosen.
-type Told = (WayIn, String, Option<Chosen>);
+/// How somebody gets in, with the moments what is said of it rests on beside it and none in it.
+struct Told {
+    /// The way.
+    way: WayIn,
+    /// The same in words.
+    said: String,
+    /// When and how the password was chosen.
+    chosen: Option<Chosen>,
+    /// When the doctor tried the account, where what is said rests on that.
+    tried_at: Option<Instant>,
+}
+
+impl Told {
+    /// `way` as `said`, resting on no moment.
+    const fn plain(way: WayIn, said: String) -> Self {
+        Self {
+            way,
+            said,
+            chosen: None,
+            tried_at: None,
+        }
+    }
+}
 
 /// What is said of an account that is somebody's own, with no word on record of when they chose
 /// its password.
@@ -134,7 +154,7 @@ fn unrecorded(account: &Member, access: &Access, now: Instant) -> Told {
             .chosen
             .is_none_or(|chosen| Some(chosen.at) < access.code_used)
     {
-        return (WayIn::Code, coded(account, access, None, now), None);
+        return coded(account, None, now);
     }
     if since.is_some() || access.chosen.is_some() {
         return not_known(counting(access));
@@ -142,83 +162,88 @@ fn unrecorded(account: &Member, access: &Access, now: Instant) -> Told {
     let asked = counting(access);
     let asks = asked
         .as_ref()
-        .is_some_and(|tried| tried.answered == Answered::Asks);
-    if account.tells_password || asks {
+        .filter(|tried| tried.answered == Answered::Asks)
+        .map(|tried| tried.at);
+    if account.tells_password || asks.is_some() {
         let said = "gets in with a password of their own".to_owned();
-        (WayIn::Password, said, None)
+        Told {
+            tried_at: asks.filter(|_| !account.tells_password),
+            ..Told::plain(WayIn::Password, said)
+        }
     } else {
         not_known(asked)
     }
 }
 
-fn chose(chosen: Chosen) -> String {
+fn chose(chosen: Chosen) -> Told {
     let at = match chosen.by {
         Way::Page => "on the page of their personal link",
         Way::App => "in the app",
         Way::MediaServer => "at the media server",
     };
-    format!(
-        "gets in with a password of their own, chosen {at} on {}",
-        chosen.at.said()
-    )
+    let said = format!("gets in with a password of their own, chosen {at}");
+    Told {
+        chosen: Some(chosen),
+        ..Told::plain(WayIn::Password, said)
+    }
 }
 
-fn open(tried: Option<Tried>) -> String {
-    let found = tried.map_or_else(String::new, |tried| {
-        format!(", as the doctor found on {}", tried.at.said())
+fn open(tried: Option<Tried>) -> Told {
+    let found = tried.as_ref().map_or("", |_| ", as the doctor found");
+    let said = format!("has no password: anybody who knows the name gets in{found}");
+    Told {
+        tried_at: tried.map(|tried| tried.at),
+        ..Told::plain(WayIn::Open, said)
+    }
+}
+
+fn invited(offer: Option<&Offer>, now: Instant) -> Told {
+    let link = offer.map_or("", |offer| {
+        if offer.lapses > now {
+            "; the link is good still"
+        } else {
+            "; the link ran out"
+        }
     });
-    format!("has no password: anybody who knows the name gets in{found}")
+    let said = format!("invited, and nobody has got in yet{link}");
+    Told::plain(WayIn::Invited, said)
 }
 
-fn invited(offer: Option<&Offer>, now: Instant) -> String {
-    let Some(offer) = offer else {
-        return "invited, and nobody has got in yet".to_owned();
-    };
-    let link = if offer.lapses > now {
-        format!("the link is good until {}", offer.lapses.said())
+fn coded(account: &Member, offer: Option<&Offer>, now: Instant) -> Told {
+    let link = if offer.is_some_and(|offer| offer.lapses > now) {
+        "the link to choose one is good still".to_owned()
     } else {
-        format!("the link ran out on {}", offer.lapses.said())
-    };
-    format!(
-        "invited on {}, and nobody has got in yet; {link}",
-        offer.offered.said()
-    )
-}
-
-fn coded(account: &Member, access: &Access, offer: Option<&Offer>, now: Instant) -> String {
-    let used = access
-        .code_used
-        .map_or_else(String::new, |used| format!(" on {}", used.said()));
-    let link = match offer.filter(|offer| offer.lapses > now) {
-        Some(offer) => format!(
-            "the link to choose one is good until {}",
-            offer.lapses.said()
-        ),
-        None => format!(
+        format!(
             "the link to choose one has run out, and `{}` gives a new one",
             crate::shell::reissue(&account.name)
-        ),
+        )
     };
-    format!("signed in with the one-time code{used} and has no password of their own yet; {link}")
+    let said =
+        format!("signed in with the one-time code and has no password of their own yet; {link}");
+    Told::plain(WayIn::Code, said)
 }
 
 fn not_known(tried: Option<Tried>) -> Told {
+    let tried_at = tried.as_ref().map(|tried| tried.at);
     let asked = tried.map_or_else(String::new, |tried| {
         let why = tried
             .because
             .map_or_else(String::new, |why| format!(", since {why}"));
-        format!("; the doctor could not tell on {}{why}", tried.at.said())
+        format!("; the doctor could not tell{why}")
     });
     let said = format!("whether the account has a password is not known{asked}");
-    (WayIn::NotKnown, said, None)
+    Told {
+        tried_at,
+        ..Told::plain(WayIn::NotKnown, said)
+    }
 }
 
 /// How an account is got in to where nothing on record can be read.
 fn unread() -> MemberEntry {
-    let (way, said, _) = not_known(None);
+    let told = not_known(None);
     MemberEntry {
-        way_in: Some(way),
-        way_said: Some(said),
+        way_in: Some(told.way),
+        way_said: Some(told.said),
         ..MemberEntry::default()
     }
 }
