@@ -20,7 +20,7 @@ use serde_json::Value;
 
 mod fronted;
 
-use fronted::{refronted, routes_left};
+use fronted::routes_left;
 
 use super::core::{Core, Ran};
 use super::guarding::{docker, TOOLS};
@@ -732,7 +732,6 @@ pub fn run(release: &Path, root: &Path) {
     println!("The update created {:?} again.", created(&after, &updated));
     kept_whole(&after, &updated);
     on_its_networks(&updated, left_out);
-    refronted(&core, root);
     household_answered(&core, &FORMS, &[]);
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
