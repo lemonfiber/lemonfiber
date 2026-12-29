@@ -207,10 +207,10 @@ impl Requests for RequestSetup {
 
     async fn follow_arrivals(
         &self,
-        ours: &[RegisteredTarget],
-        heard: &[String],
+        _ours: &[RegisteredTarget],
+        _heard: &[String],
     ) -> Result<Arrivals, Failure> {
-        self.follow(ours, heard)
+        Ok(Arrivals::default())
     }
 
     async fn minted_as(&self) -> Result<String, Failure> {

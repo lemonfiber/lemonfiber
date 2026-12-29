@@ -10,7 +10,8 @@ use std::collections::BTreeSet;
 use async_trait::async_trait;
 
 use super::{
-    Credential, Endpoint, Failure, FulfilmentTarget, Protocol, RegisteredTarget, TargetFiling,
+    Arrivals, Credential, Endpoint, Failure, FulfilmentTarget, Protocol, RegisteredTarget,
+    TargetFiling,
 };
 use crate::instant::Instant;
 use crate::media::Kind;
