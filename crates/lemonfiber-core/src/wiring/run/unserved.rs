@@ -48,10 +48,9 @@ pub(super) fn problem(
         MEDIA_UNSERVED,
         format!("choosing {chosen} would leave {left} with nothing to serve them"),
         format!(
-            "Nothing was changed. {now} serves {left} now. The guarded door and what plays from \
-             this stack follow this choice, and nothing else the household reaches serves them. \
-             A media server that serves none of what is watched runs beside the one chosen, and \
-             needs no choice."
+            "Nothing was changed. {now} serves {left} now. Everybody watches through the one you \
+             choose, and nothing else they can reach serves these. A media server that serves \
+             none of what is watched runs beside the one chosen, and needs no choice."
         ),
         remedy,
     )

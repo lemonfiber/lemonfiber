@@ -71,9 +71,9 @@ fn said(forms: &[String], keeping: &[String], unscheduled: &[String]) -> String 
         .collect::<Vec<_>>()
         .join(" ");
     format!(
-        "What ran before keeps running, but lemonfiber now goes by {} alone, for what it starts \
-         after a reboot and for what it runs at set times.{runs} To have it go by what ran \
-         before as well, run {command}.",
+        "What ran before keeps running, but lemonfiber now only looks after {}: that's what it \
+         starts after a reboot and what it runs at set times.{runs} To have it look after what \
+         ran before as well, run {command}.",
         forms.join(", ")
     )
 }

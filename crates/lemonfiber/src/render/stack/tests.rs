@@ -688,12 +688,12 @@ mod watching;
 #[test]
 fn a_start_that_leaves_forms_out_says_what_lemonfiber_goes_by() {
     let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
-    report.narrowed = Some("lemonfiber now goes by library alone".to_owned());
+    report.narrowed = Some("lemonfiber now only looks after library".to_owned());
 
     let text = lifecycle(&report).text();
 
     assert!(
-        text.contains("lemonfiber now goes by library alone"),
+        text.contains("lemonfiber now only looks after library"),
         "{text}"
     );
 }

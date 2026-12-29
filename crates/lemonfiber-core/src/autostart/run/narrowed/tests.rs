@@ -41,7 +41,7 @@ fn started(ctx: &Ctx, forms: &[&str]) -> Option<String> {
 fn a_start_that_leaves_out_what_the_last_one_named_says_so_and_names_the_start_of_both() {
     let said = started(&last_started("both", &["tv"]), &["library"]).unwrap_or_default();
 
-    assert!(said.contains("now goes by library alone"), "{said}");
+    assert!(said.contains("now only looks after library:"), "{said}");
     assert!(said.ends_with("run lemonfiber up tv library."), "{said}");
     assert!(!said.contains("no longer runs"), "{said}");
 }
