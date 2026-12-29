@@ -6,7 +6,7 @@
 use std::process::ExitCode;
 
 use lemonfiber_core::app::{
-    dispatch, Command, Ctx, InstallsAgreed, Outcome, ReadingLogs, Unfinished, Waiting,
+    dispatch, Command, Ctx, InFlightReport, InstallsAgreed, Outcome, ReadingLogs, Waiting,
 };
 use lemonfiber_core::logs::Line;
 use lemonfiber_core::model::kind::{Kind, LOG, PULL, START};
@@ -175,7 +175,7 @@ pub(crate) async fn settle(
     yes: bool,
 ) -> Choice {
     let active = coming_down(ctx, forms, services).await;
-    if active.is_empty() {
+    if active.quiet() {
         return Choice::Stop;
     }
     interrupting(&active).print();
@@ -186,50 +186,67 @@ pub(crate) async fn settle(
     }
 }
 
-/// What is coming down in what `forms` hold or in `services`; nothing where it cannot be
-/// read.
-async fn coming_down(ctx: &Ctx, forms: &[String], services: &[String]) -> Vec<Unfinished> {
+/// What is coming down in what `forms` hold or in `services`, and each client there that did
+/// not say.
+async fn coming_down(ctx: &Ctx, forms: &[String], services: &[String]) -> InFlightReport {
     let asked = Command::InFlight {
         forms: forms.to_vec(),
         services: services.to_vec(),
     };
     match dispatch(asked, ctx).await {
-        Ok(Outcome::InFlight(report)) => report.downloads,
-        Ok(_) | Err(_) => Vec::new(),
+        Ok(Outcome::InFlight(report)) => report,
+        Ok(_) | Err(_) => InFlightReport::default(),
     }
 }
 
-/// Name each download the install, the update or the start `outcome` read would interrupt,
+/// Name each download the install, the update, the removal or the start `outcome` read would
+/// interrupt,
 /// before the offer it is agreed to.
 pub(crate) async fn name_interrupted(ctx: &Ctx, outcome: &Outcome) {
-    name_coming_down(ctx, started_again(outcome)).await;
+    name_coming_down(ctx, &stopped_by(outcome)).await;
 }
 
-/// Name each download coming down in `services`, which are about to start again: nothing where
-/// there are none.
+/// Name each download coming down in `services`, which are about to stop, and each client
+/// there that did not say: nothing where there are none.
 pub(crate) async fn name_coming_down(ctx: &Ctx, services: &[String]) {
     if services.is_empty() {
         return;
     }
     let active = coming_down(ctx, &[], services).await;
-    if !active.is_empty() {
+    if !active.quiet() {
         interrupting(&active).print();
     }
 }
 
-/// The services the install, the update or the start `outcome` read would start again; none
-/// where it acted or is none of them.
-fn started_again(outcome: &Outcome) -> &[String] {
+/// The services the install, the update, the removal or the start `outcome` read would stop,
+/// to start again or for good; none where it acted or is none of them.
+fn stopped_by(outcome: &Outcome) -> Vec<String> {
     let report = match outcome {
         Outcome::Plugins(report) => report,
-        Outcome::Lifecycle(report) => return &report.restarts,
-        _ => return &[],
+        Outcome::Lifecycle(report) => return report.restarts.clone(),
+        _ => return Vec::new(),
     };
-    let updating = report.update.as_deref().map(|one| &one.install);
-    match report.install.as_deref().or(updating) {
-        Some(one) if !one.recorded && one.reversed.is_none() => &one.restarts,
-        _ => &[],
+    if let Some(removal) = report.removal.as_ref().filter(|one| !one.removed) {
+        return removal.interrupts.clone();
     }
+    let updating = report.update.as_deref();
+    let install = report
+        .install
+        .as_deref()
+        .or(updating.map(|one| &one.install))
+        .filter(|one| !one.recorded && one.reversed.is_none());
+    let Some(install) = install else {
+        return Vec::new();
+    };
+    let mut stopped = updating
+        .map(|one| one.interrupts.clone())
+        .unwrap_or_default();
+    for one in &install.restarts {
+        if !stopped.contains(one) {
+            stopped.push(one.clone());
+        }
+    }
+    stopped
 }
 
 /// Start the forms, or the services named, through the dispatcher: what the engine

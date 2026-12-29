@@ -34,7 +34,7 @@ use crate::model::StackEdit;
 use crate::plural::s;
 use crate::update::{self, Applied, Change, State as Standing};
 
-use crate::app::engine::{in_flight, Unfinished};
+use crate::app::engine::{in_flight, untold, InFlightReport, Unfinished, Unread};
 use crate::app::{Ctx, Waiting};
 use crate::error::codes::update::{
     BACKUP_NOT_MADE, CAPTURE_LEFT_IT_DOWN, NOT_CHECKED, NO_SUCH_SERVICE, STILL_TRANSFERRING,
@@ -123,10 +123,18 @@ pub struct Report {
     /// What the download clients are still working on, named so an operator can
     /// tell whether the thing they have been waiting for is among them.
     pub in_flight: Vec<String>,
+    /// Each download client that did not say what it is downloading, which counts as one still
+    /// downloading.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub in_flight_unread: Vec<Unread>,
     /// Each download the run interrupted, as it was asked to, named as `in_flight` names
     /// one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub interrupted: Vec<String>,
+    /// Each download client the run stopped, as it was asked to, that had not said what it was
+    /// downloading.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interrupted_unread: Vec<Unread>,
     /// Each running service the update stops and starts again, counted in [`Self::offer`]: every
     /// one while its backup is made, the updated ones among them, and where it makes none each a
     /// move in place takes the place of.
@@ -243,13 +251,15 @@ impl Report {
 
     /// What a run that changed nothing answers with.
     #[must_use]
-    fn proposed(changes: Vec<Change>, in_flight: Vec<String>, confirmed: bool) -> Self {
+    fn proposed(changes: Vec<Change>, in_flight: InFlightReport, confirmed: bool) -> Self {
         Self {
             rehearsed: false,
             state: update::state(&changes, &[]),
             changes,
-            in_flight,
+            in_flight: named(&in_flight.downloads),
+            in_flight_unread: in_flight.unread,
             interrupted: Vec::new(),
+            interrupted_unread: Vec::new(),
             interrupts: Vec::new(),
             proxy: None,
             backs_up: false,
@@ -426,16 +436,22 @@ fn narrowed(manifest: &Manifest, service: Option<&str>) -> Result<Vec<Ours>, Box
     Ok(only)
 }
 
+/// The update that waits for the downloads.
+const WAIT: &str = "lemonfiber update stack --confirm --wait";
+
+/// The update that interrupts them.
+const INTERRUPT: &str = "lemonfiber update stack --confirm --interrupt";
+
 /// What the download clients are working on, where a run is `stopping` them.
 ///
 /// Asked only when there is a step to take. A stack already on every pin has nothing
 /// to warn anybody about, and going to two clients to establish that would be this
 /// command making work out of an answer of "nothing".
-async fn waiting(ctx: &Ctx, stopping: bool) -> Vec<String> {
+async fn waiting(ctx: &Ctx, stopping: bool) -> InFlightReport {
     if !stopping {
-        return Vec::new();
+        return InFlightReport::default();
     }
-    named(&in_flight(ctx, &[], &[]).await)
+    in_flight(ctx, &[], &[]).await
 }
 
 /// What is in flight, as an operator would read it.
@@ -514,22 +530,29 @@ fn left_down(down: &[String], cause: Problem) -> Problem {
 /// offer nothing stops the run from walking past is not one — a torrent at ninety-four
 /// per cent does not resume where it left off on every tracker, and the operator who
 /// would mind is the one who cannot see this list from the command they typed.
-fn still_transferring(active: &[String]) -> Problem {
-    let count = active.len();
-    Problem::new(
+fn still_transferring(read: &InFlightReport) -> Problem {
+    let count = read.downloads.len();
+    let silent = untold(&read.unread);
+    let said = match (count, &silent) {
+        (0, Some(silent)) => silent.trim_end_matches('.').to_owned(),
+        _ => format!("{count} download{} still coming down", s(count)),
+    };
+    let mut detail = named(&read.downloads);
+    detail.extend(silent.filter(|_| count > 0));
+    let refused = Problem::new(
         STILL_TRANSFERRING,
-        format!("{count} download{} still coming down", s(count)),
+        said,
         "Updating stops the download clients, and what is part-way down does not always resume \
          where it left off. Nothing has been pulled, stopped or changed.",
-        Remedy::new("Let them finish first, then update")
-            .with_detail("lemonfiber update stack --confirm --wait"),
+        Remedy::new("Let them finish first, then update").with_detail(WAIT),
     )
-    .or_try(
-        Remedy::new("Or interrupt them and update now")
-            .with_detail("lemonfiber update stack --confirm --interrupt"),
-    )
-    .in_state(State::Guided)
-    .with_detail(active.join("\n"))
+    .or_try(Remedy::new("Or interrupt them and update now").with_detail(INTERRUPT))
+    .in_state(State::Guided);
+    if detail.is_empty() {
+        refused
+    } else {
+        refused.with_detail(detail.join("\n"))
+    }
 }
 
 #[cfg(test)]

@@ -95,6 +95,9 @@ pub struct Findings {
     pub edited: Option<Edited>,
     /// What is still coming down, where a reduction would interrupt it.
     pub active: Vec<Active>,
+    /// Each download client a reduction would stop that did not say what it is downloading.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub active_unread: Vec<crate::app::Unread>,
 }
 
 impl Findings {
@@ -110,5 +113,6 @@ impl Findings {
             || !self.library.is_empty()
             || self.edited.is_some()
             || !self.active.is_empty()
+            || !self.active_unread.is_empty()
     }
 }

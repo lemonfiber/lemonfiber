@@ -2,7 +2,7 @@ use super::{
     left_whole, named, narrowed, stands, still_transferring, update, Asked, Interrupting, Moved,
     Report, Underway,
 };
-use crate::app::engine::Unfinished;
+use crate::app::engine::{InFlightReport, Unfinished};
 use crate::app::Ctx;
 use crate::dashboard::Protocol;
 use crate::ports::process::{Output, Runner};
@@ -191,7 +191,7 @@ fn a_run_that_would_interrupt_a_transfer_says_how_to_let_it_finish() {
 
 #[test]
 fn a_proposal_carries_nothing_a_run_would_have_left_behind() {
-    let report = Report::proposed(Vec::new(), Vec::new(), false);
+    let report = Report::proposed(Vec::new(), InFlightReport::default(), false);
     assert_eq!(report.clone(), report);
     assert_eq!(report.backup, None);
     assert_eq!(report.halted, None);
@@ -342,7 +342,7 @@ async fn a_confirmed_update_whose_only_change_is_held_back_moves_nothing_and_nam
 
 #[test]
 fn only_a_run_that_left_every_part_it_first_started_claimed_and_proved_takes_the_moves() {
-    let whole = Report::proposed(Vec::new(), Vec::new(), true);
+    let whole = Report::proposed(Vec::new(), InFlightReport::default(), true);
     let mut unclaimed = whole.clone();
     unclaimed.first.unclaimed = vec![crate::model::Unclaimed {
         service: "trackarr".to_owned(),
