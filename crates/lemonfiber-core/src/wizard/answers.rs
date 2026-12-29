@@ -20,13 +20,13 @@ pub enum Library {
     /// No media server; an existing player, or downloads only.
     None,
     /// The media server in a container — the portable default that works everywhere.
-    #[serde(rename = "container", alias = "jellyfin-docker")]
+    #[serde(rename = "container")]
     Docker,
     /// The media server on the host, for a hardware encoder the container cannot reach.
     ///
     /// Only a valid answer where the platform offers it; the wizard rejects it
     /// elsewhere rather than letting a surface record a choice that buys nothing.
-    #[serde(rename = "host", alias = "jellyfin-native")]
+    #[serde(rename = "host")]
     Native,
 }
 

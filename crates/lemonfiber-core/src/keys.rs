@@ -178,12 +178,11 @@ pub struct Record {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pending: Option<Pending>,
     /// When it was minted.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub minted: Instant,
     /// Who minted it.
     pub by: Minter,
     /// When it was revoked, where it has been.
-    #[serde(default, deserialize_with = "crate::instant::kept_option")]
+    #[serde(default)]
     pub revoked: Option<Instant>,
     /// The device key whose signature proved its mint, where one did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -399,7 +398,7 @@ impl Kept {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Used {
     /// Name to the instant it was last admitted.
-    #[serde(default, deserialize_with = "crate::instant::kept_each")]
+    #[serde(default)]
     pub at: std::collections::BTreeMap<String, Instant>,
 }
 

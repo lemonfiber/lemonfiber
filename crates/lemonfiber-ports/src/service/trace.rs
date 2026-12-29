@@ -48,10 +48,7 @@ pub struct TraceEvent {
     /// What happened.
     pub outcome: crate::service::stage::Outcome,
     /// When it happened, where the service reported it.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
+    #[serde(default)]
     pub at: Option<Instant>,
     /// The part of the item it happened to — an episode — where the service files its
     /// history that way. A film's history names no part.

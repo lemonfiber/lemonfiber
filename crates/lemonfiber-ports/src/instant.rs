@@ -22,7 +22,7 @@ use std::borrow::Cow;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lemonfiber_manifest::Date;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 /// Seconds in a day.
 pub const DAY: u64 = 86_400;
@@ -32,9 +32,6 @@ pub const HOUR: u64 = 3_600;
 
 /// Seconds in a minute.
 pub const MINUTE: u64 = 60;
-
-/// What reading a value that holds no instant is refused with.
-const NOT_AN_INSTANT: &str = "not an instant";
 
 /// The day the epoch counts from, which is how a date becomes a count of days.
 const EPOCH: Date = Date {
@@ -171,120 +168,6 @@ impl schemars::JsonSchema for Instant {
         );
         schema
     }
-}
-
-/// What a file on disk may hold where an instant is kept.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Kept {
-    Seconds(u64),
-    Text(String),
-}
-
-/// What an adapter may answer where an instant is asked for: what a file holds, or the
-/// object a system clock serialises to, whose fraction is dropped.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Answered {
-    Kept(Kept),
-    Clock { secs_since_epoch: u64 },
-}
-
-impl Kept {
-    /// The instant `kept` holds where it holds one: absent for nothing or the empty text,
-    /// refused where present and unreadable.
-    fn present<E: serde::de::Error>(kept: Option<Self>) -> Result<Option<Instant>, E> {
-        match kept {
-            None => Ok(None),
-            Some(Self::Text(text)) if text.is_empty() => Ok(None),
-            Some(kept) => kept
-                .instant()
-                .map(Some)
-                .ok_or_else(|| E::custom(NOT_AN_INSTANT)),
-        }
-    }
-
-    /// The instant it holds; the empty text an earlier build wrote for a clock it could
-    /// not place reads as the epoch, as [`Instant::of`] reads that clock now.
-    fn instant(&self) -> Option<Instant> {
-        match self {
-            Self::Seconds(seconds) => Some(Instant(*seconds)),
-            Self::Text(text) if text.is_empty() => Some(Instant::EPOCH),
-            Self::Text(text) if text.bytes().all(|byte| byte.is_ascii_digit()) => {
-                text.parse().ok().map(Instant)
-            }
-            Self::Text(text) => Instant::from_service_text(text),
-        }
-    }
-}
-
-/// An instant kept in a file on disk: an integer, a string of its digits, or the ISO
-/// text [`written`] writes, so a file an earlier build wrote still reads.
-///
-/// # Errors
-///
-/// Where the value is none of the three.
-pub fn kept<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Instant, D::Error> {
-    Kept::deserialize(deserializer)?
-        .instant()
-        .ok_or_else(|| serde::de::Error::custom(NOT_AN_INSTANT))
-}
-
-/// An instant kept in a file on disk, where one may be absent: [`kept`], or null, or the
-/// empty text an earlier build wrote where it knew none.
-///
-/// # Errors
-///
-/// Where a value is present and none of the three forms [`kept`] reads.
-pub fn kept_option<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Instant>, D::Error> {
-    Kept::present(Option::<Kept>::deserialize(deserializer)?)
-}
-
-/// An instant an adapter answered with, where it answered one: whole seconds, or what the
-/// adapters the catalogue pins still answer with — ISO text, read as [`kept_option`] reads
-/// a file, or a system clock's `secs_since_epoch` object. ISO text dated before the epoch
-/// is the moment a .NET service writes for never, and reads as none.
-///
-/// # Errors
-///
-/// Where a value is present and is none of these.
-pub fn until_adapters_answer_integers<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Instant>, D::Error> {
-    match Option::<Answered>::deserialize(deserializer)? {
-        None => Ok(None),
-        Some(Answered::Clock { secs_since_epoch }) => Ok(Some(Instant(secs_since_epoch))),
-        Some(Answered::Kept(Kept::Text(text))) if before_the_epoch(&text) => Ok(None),
-        Some(Answered::Kept(kept)) => Kept::present(Some(kept)),
-    }
-}
-
-/// Whether `stamp` is ISO text dated before the epoch.
-fn before_the_epoch(stamp: &str) -> bool {
-    stamp
-        .split_once('T')
-        .and_then(|(day, _)| Date::parse(day))
-        .is_some_and(|date| date < EPOCH)
-}
-
-/// Instants kept in a file on disk by name, each read as [`kept`] reads one.
-///
-/// # Errors
-///
-/// Where a value is none of the three forms [`kept`] reads.
-pub fn kept_each<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<std::collections::BTreeMap<String, Instant>, D::Error> {
-    std::collections::BTreeMap::<String, Kept>::deserialize(deserializer)?
-        .into_iter()
-        .map(|(name, kept)| {
-            kept.instant()
-                .map(|instant| (name, instant))
-                .ok_or_else(|| serde::de::Error::custom(NOT_AN_INSTANT))
-        })
-        .collect()
 }
 
 /// `at` as a service writes an instant, or nothing where no calendar holds it.

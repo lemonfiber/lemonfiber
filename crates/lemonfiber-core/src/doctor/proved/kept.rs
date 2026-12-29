@@ -60,7 +60,6 @@ pub(crate) struct Kept {
     /// What it came to.
     pub(crate) verdict: Verdict,
     /// When it was reached, in whole seconds since the epoch.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub(crate) reached: crate::instant::Instant,
 }
 

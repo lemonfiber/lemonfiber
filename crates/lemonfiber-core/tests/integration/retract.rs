@@ -161,7 +161,7 @@ async fn a_stack_with_a_baseline_has_its_wirings_read() {
     // What lemonfiber last wrote into the curator, in the shape seeding saves.
     let _ = std::fs::write(
         paths.env_file().with_file_name("baseline.json"),
-        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv-sonarr","at":"1000","origin":"written"}}}}"#,
+        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv-sonarr","at":1000,"origin":"written"}}}}"#,
     );
 
     let report = diagnose(

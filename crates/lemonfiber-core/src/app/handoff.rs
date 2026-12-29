@@ -34,45 +34,17 @@ use crate::ports::service::Member;
 use crate::config::paths::HANDOFFS as NAME;
 
 /// Each account's first code, by the identifier the media server gave the account.
-type Issued = BTreeMap<String, Kept>;
+type Issued = BTreeMap<String, Given>;
 
 /// One account's first code: when it was given, and which devices were signed in then.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Given {
     /// When the code was first given.
-    #[serde(deserialize_with = "crate::instant::kept")]
     at: Instant,
     /// The devices signed in to the account at that moment, by the identifier the media
     /// server tells each apart by. None of them is the device being handed over.
     #[serde(default)]
     signed_in: BTreeSet<String>,
-}
-
-/// One account's entry as it was written.
-///
-/// A record written before the devices were kept holds the moment alone, and reads as a
-/// code given while nothing was signed in: every device signed in now counts as having
-/// arrived, which is what that record always claimed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(untagged)]
-enum Kept {
-    /// The moment and the devices signed in then.
-    Given(Given),
-    /// The moment alone.
-    Dated(#[serde(deserialize_with = "crate::instant::kept")] Instant),
-}
-
-impl Kept {
-    /// What was kept, with no devices where none were written down.
-    fn given(self) -> Given {
-        match self {
-            Self::Given(given) => given,
-            Self::Dated(at) => Given {
-                at,
-                signed_in: BTreeSet::new(),
-            },
-        }
-    }
 }
 
 /// Hand somebody's device the way onto the stack, or say where doing so stands.
@@ -200,7 +172,7 @@ fn proved(
     now_signed_in: &BTreeSet<String>,
 ) -> (HandoffState, Option<Instant>) {
     let mut issued: Issued = super::record::beside(ctx, NAME);
-    let before = issued.get(account).cloned().map(Kept::given);
+    let before = issued.get(account).cloned();
     let already = before
         .as_ref()
         .map_or_else(|| now_signed_in.clone(), |given| given.signed_in.clone());
@@ -216,10 +188,10 @@ fn proved(
             let now = ctx.stamp();
             issued.insert(
                 account.to_owned(),
-                Kept::Given(Given {
+                Given {
                     at: now,
                     signed_in: already,
-                }),
+                },
             );
             // Best effort: a record that would not write costs the next run the
             // difference between ready and pending, and never claims a device arrived.

@@ -58,7 +58,6 @@ pub const OPERATIONS: [&str; 12] = [
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Change {
     /// When it was made.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub at: Instant,
     /// The operation that made it — a seed, a reconfigure, an applied fix — so a
     /// browsable history reads as what happened rather than as bare diffs.

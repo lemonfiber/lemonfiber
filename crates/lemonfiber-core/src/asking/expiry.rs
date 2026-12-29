@@ -34,7 +34,7 @@ pub struct Expiry {
     /// When it was agreed to, so somebody reading it later knows it is a decision
     /// somebody in this house made rather than something that arrived with an upgrade.
     /// Absent on a record kept without one.
-    #[serde(default, deserialize_with = "crate::instant::kept_option")]
+    #[serde(default)]
     agreed: Option<crate::instant::Instant>,
 }
 

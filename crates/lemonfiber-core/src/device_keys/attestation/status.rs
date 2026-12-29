@@ -67,7 +67,6 @@ struct Taken {
     )]
     source: String,
     /// When it was read.
-    #[serde(deserialize_with = "crate::instant::kept")]
     fetched: crate::instant::Instant,
 }
 

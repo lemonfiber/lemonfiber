@@ -38,10 +38,7 @@ pub struct Programme {
     /// Its certificate, as the server holds it, where it has one.
     pub certificate: Option<String>,
     /// When it ends, where the server knows.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
+    #[serde(default)]
     pub ends: Option<Instant>,
 }
 

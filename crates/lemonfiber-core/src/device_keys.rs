@@ -146,15 +146,14 @@ pub struct Record {
     /// The app that made it, as the setting spells an identity.
     pub app: String,
     /// When it was registered.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub registered: crate::instant::Instant,
     /// The fingerprint of the password it was registered under.
     pub under: String,
     /// When it last proved a mint, where it has.
-    #[serde(default, deserialize_with = "crate::instant::kept_option")]
+    #[serde(default)]
     pub used: Option<crate::instant::Instant>,
     /// When it was revoked, where it has been.
-    #[serde(default, deserialize_with = "crate::instant::kept_option")]
+    #[serde(default)]
     pub revoked: Option<crate::instant::Instant>,
     /// How a browser finds it and how far its authenticator has counted, where a browser
     /// registered it.

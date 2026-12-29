@@ -388,7 +388,7 @@ fn interrupted(paths: &Paths) {
     .is_ok());
     assert!(std::fs::write(
         paths.journal(),
-        r#"{"at":"1","operation":"setup","target":".env","kind":{"action":"set","key":"DATA_ROOT","previous":null,"current":"/srv"}}"#
+        r#"{"at":1,"operation":"setup","target":".env","kind":{"action":"set","key":"DATA_ROOT","previous":null,"current":"/srv"}}"#
     )
     .is_ok());
 }

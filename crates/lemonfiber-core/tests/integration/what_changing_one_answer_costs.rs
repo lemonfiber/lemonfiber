@@ -68,7 +68,7 @@ fn env_at(name: &str, from: &Path) -> lemonfiber_fixtures::scratch::Scratch {
 /// test is not the first this machine has seen and has a record to judge against.
 fn remembering(env: &Path, key: &str, value: &str) {
     let record = format!(
-        r#"{{"services":{{"lemonfiber:settings":{{"{key}":{{"value":"{value}","at":"1"}}}}}}}}"#
+        r#"{{"services":{{"lemonfiber:settings":{{"{key}":{{"value":"{value}","at":1}}}}}}}}"#
     );
     let _ = std::fs::write(env.with_file_name("baseline.json"), record);
 }

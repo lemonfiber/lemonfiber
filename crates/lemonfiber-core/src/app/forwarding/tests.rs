@@ -287,7 +287,7 @@ fn putting_a_passed_port_back_is_left_to_the_service_and_never_written_here() {
 
 #[test]
 fn an_entry_an_earlier_version_journalled_still_reads() {
-    let earlier = r#"{"at":"1000","operation":"vpn port forwarding","target":"qbittorrent","kind":{"action":"set","key":"qbittorrent.listen_port","previous":"51413","current":"51999"}}"#;
+    let earlier = r#"{"at":1000,"operation":"vpn port forwarding","target":"qbittorrent","kind":{"action":"set","key":"qbittorrent.listen_port","previous":"51413","current":"51999"}}"#;
     let read: Result<Change, _> = serde_json::from_str(earlier);
     assert_eq!(
         read.ok().map(|change| change.operation),

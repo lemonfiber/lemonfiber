@@ -381,11 +381,7 @@ pub struct Installed {
     /// listing and the history name the same moment. Absent where the record predates
     /// it, and on an offer's account of what installing would record, which is not yet
     /// stamped.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::instant::kept_option"
-    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub installed_at: Option<crate::instant::Instant>,
     /// Each credential of another service the operator granted it, as a third-party plugin.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

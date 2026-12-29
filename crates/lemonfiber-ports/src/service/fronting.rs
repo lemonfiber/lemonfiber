@@ -24,16 +24,10 @@ use crate::instant::Instant;
 #[serde(deny_unknown_fields)]
 pub struct Dated {
     /// When it was made, where the server says.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
+    #[serde(default)]
     pub created: Option<Instant>,
     /// When it was last used, absent where the server says it never was.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
+    #[serde(default)]
     pub last_used: Option<Instant>,
 }
 

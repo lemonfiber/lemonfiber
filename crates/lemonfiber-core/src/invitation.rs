@@ -166,10 +166,8 @@ pub(crate) fn on_record(ctx: &crate::app::Ctx) -> Result<Offers, Box<crate::erro
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Offer {
     /// When it was offered.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub(crate) offered: Instant,
     /// When it runs out.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub(crate) lapses: Instant,
     /// The hash of the secret its links carry. The secret went out on the invitation and is
     /// kept nowhere, so a copy of this record opens nothing.

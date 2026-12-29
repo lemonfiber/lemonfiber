@@ -321,10 +321,7 @@ pub struct Session {
     /// The app it signed in with.
     pub client: String,
     /// When the server last heard from it, where it says.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
+    #[serde(default)]
     pub last_seen: Option<Instant>,
 }
 
@@ -461,9 +458,6 @@ pub struct Member {
     ///
     /// Absent on every unclaimed invitation and on nothing else, so it is what a
     /// household read shows as never having arrived.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
+    #[serde(default)]
     pub last_seen: Option<Instant>,
 }

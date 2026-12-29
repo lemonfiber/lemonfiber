@@ -323,28 +323,6 @@ async fn a_device_signed_in_before_the_code_is_not_the_one_handed_over() {
     assert_eq!(arrived.issued, given.issued);
 }
 
-/// A record written before the devices were kept holds the moment alone, and reads as a
-/// code given while nothing was signed in.
-#[tokio::test]
-async fn a_record_of_the_moment_alone_reads_as_nothing_signed_in_then() {
-    let env = recorded_admin("handoff-dated-record");
-    let _ = std::fs::write(
-        env.with_file_name("handoffs.json"),
-        r#"{"9":"2026-09-29T10:00:00Z"}"#,
-    );
-    let signed_in = answered(&handing(&env, "Ana", answering(&ana_signed_in()), false).await);
-    let _ = std::fs::write(
-        env.with_file_name("handoffs.json"),
-        r#"{"9":"2026-09-29T10:00:00Z"}"#,
-    );
-    let waiting = answered(&handing(&env, "Ana", answering(&[]), false).await);
-    gone(&env);
-
-    assert_eq!(signed_in.state, HandoffState::Connected);
-    assert_eq!(signed_in.issued, Some(Instant::from_seconds(1_790_676_000)));
-    assert_eq!(waiting.state, HandoffState::Pending);
-}
-
 /// The sign-in by short code is guided and never approved: nothing is written to the
 /// media server at all.
 #[tokio::test]

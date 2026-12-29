@@ -236,7 +236,7 @@ fn a_line_that_does_not_read_is_refused_without_what_it_holds() {
         &journal,
         &[
             format!(
-                r#"{{"at":"1","operation":"x","target":".env","kind":"{}"}}"#,
+                r#"{{"at":1,"operation":"x","target":".env","kind":"{}"}}"#,
                 now()
             ),
             tz,

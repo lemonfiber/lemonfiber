@@ -30,10 +30,7 @@ pub struct HouseholdRequest {
     pub id: i64,
     /// When it was asked for, where the service says — what a request waiting
     /// on somebody is measured against, and what a counting period runs from.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
+    #[serde(default)]
     pub made: Option<Instant>,
     /// The member who asked, by the name the request service shows them under.
     ///
@@ -58,10 +55,7 @@ pub struct HouseholdRequest {
     pub item: Option<i64>,
     /// When the media it asked for arrived on the media server, or nothing until it is
     /// there.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
+    #[serde(default)]
     pub arrived: Option<Instant>,
     /// The identifier the media server holds that media under, as the request service
     /// records it, or nothing until it is there.

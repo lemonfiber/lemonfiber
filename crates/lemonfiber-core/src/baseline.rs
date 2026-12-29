@@ -55,7 +55,6 @@ pub struct Record {
     /// The value lemonfiber last recorded.
     pub value: String,
     /// When it recorded it — the seed's own stamp.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub at: Instant,
     /// Whether lemonfiber wrote this value or adopted it from the operator. Absent
     /// in a baseline written before adoption existed, where it reads as `Written` —

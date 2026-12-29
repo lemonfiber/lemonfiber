@@ -58,10 +58,9 @@ pub struct Condition {
     /// When it was first raised. Untouched while it stays raised: an operator
     /// asking how long something has been broken means since it broke, not since
     /// it was last looked at.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub since: Instant,
     /// When it cleared, or nothing while it is still raised.
-    #[serde(default, deserialize_with = "crate::instant::kept_option")]
+    #[serde(default)]
     pub cleared: Option<Instant>,
     /// How many times it has come back after clearing. A condition that flaps is
     /// a different problem from one that has been steadily broken, and only the

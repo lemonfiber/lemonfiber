@@ -168,7 +168,6 @@ pub struct Manifest {
     /// The lemonfiber version that wrote it, checked against the one restoring.
     pub product_version: String,
     /// When it was taken.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub created_at: crate::instant::Instant,
     /// The data root it was taken against, to notice a restore to a different one.
     pub data_root: String,

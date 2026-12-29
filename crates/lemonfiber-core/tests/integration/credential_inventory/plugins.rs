@@ -268,7 +268,7 @@ fn granted() -> String {
         r#""declared": {"#,
         &format!(
             r#""granted": [
-        {{ "credential": "{GRANTED}", "of": "sonarr", "for": "media.serve", "at": "1" }}
+        {{ "credential": "{GRANTED}", "of": "sonarr", "for": "media.serve", "at": 1 }}
       ],
       "declared": {{"#
         ),

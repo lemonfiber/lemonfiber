@@ -33,7 +33,7 @@ fn a_recorded_value_is_written_and_an_adopted_one_is_adopted() {
 fn a_record_without_an_origin_reads_as_written() {
     // A baseline written before adoption existed has no origin field; it must
     // deserialize as written, the only kind those runs recorded.
-    let record: Record = serde_json::from_str(r#"{"value":"tv","at":"1"}"#).unwrap_or(Record {
+    let record: Record = serde_json::from_str(r#"{"value":"tv","at":1}"#).unwrap_or(Record {
         value: String::new(),
         at: Instant::EPOCH,
         origin: Origin::Adopted,

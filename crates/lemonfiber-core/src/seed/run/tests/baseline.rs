@@ -116,7 +116,7 @@ async fn a_reset_previews_then_reverts_a_drifted_connection() {
     let _ = std::fs::write(&env, "");
     let _ = crate::config::store::write(
         &dir.join("baseline.json"),
-        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":"1"}}}}"#,
+        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":1}}}}"#,
     );
 
     let context = curating(
@@ -238,7 +238,7 @@ async fn a_schema_change_re_baselines_rather_than_reporting_mass_drift() {
     // is adopted as the new baseline and the wiring reads adopted, not drifted.
     let dir = lemonfiber_fixtures::scratch::Scratch::named("schema-adopt");
     let _ = std::fs::remove_dir_all(&dir);
-    let baseline = r#"{"services":{"Sonarr":{"schema:version":{"value":"4","at":"1"},"downloadclient:gluetun:8081":{"value":"tv","at":"1"}}}}"#;
+    let baseline = r#"{"services":{"Sonarr":{"schema:version":{"value":"4","at":1},"downloadclient:gluetun:8081":{"value":"tv","at":1}}}}"#;
     let ctx = schema_ctx(&dir, baseline, versioned("5"));
 
     let report = seeded(dispatch(Command::Seed, &ctx).await).unwrap_or_default();
@@ -264,7 +264,7 @@ async fn a_version_change_with_only_some_drift_is_left_as_the_operators_edits() 
     let dir_scratch = lemonfiber_fixtures::scratch::Scratch::named("schema-partial");
     let dir = dir_scratch.to_path_buf();
     let _ = std::fs::remove_dir_all(&dir);
-    let baseline = r#"{"services":{"Sonarr":{"schema:version":{"value":"4","at":"1"}}}}"#;
+    let baseline = r#"{"services":{"Sonarr":{"schema:version":{"value":"4","at":1}}}}"#;
     let ctx = schema_ctx(&dir, baseline, versioned("5"));
 
     let report = seeded(dispatch(Command::Seed, &ctx).await).unwrap_or_default();
@@ -283,7 +283,7 @@ async fn an_unchanged_version_leaves_a_drift_as_the_drift_it_is() {
     // not re-baselined.
     let dir = lemonfiber_fixtures::scratch::Scratch::named("schema-same");
     let _ = std::fs::remove_dir_all(&dir);
-    let baseline = r#"{"services":{"Sonarr":{"schema:version":{"value":"5","at":"1"},"downloadclient:gluetun:8081":{"value":"tv","at":"1"}}}}"#;
+    let baseline = r#"{"services":{"Sonarr":{"schema:version":{"value":"5","at":1},"downloadclient:gluetun:8081":{"value":"tv","at":1}}}}"#;
     let ctx = schema_ctx(&dir, baseline, versioned("5"));
 
     let report = seeded(dispatch(Command::Seed, &ctx).await).unwrap_or_default();
@@ -327,7 +327,7 @@ async fn a_reset_puts_back_nothing_in_a_curator_declared_unmanaged() {
     let mut context = reset_ctx(&dir, true, http.clone());
     let _ = crate::config::store::write(
         &dir.join("baseline.json"),
-        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":"1"}}}}"#,
+        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":1}}}}"#,
     );
     context.settings.unmanaged = vec![("sonarr".to_owned(), "mine to run".to_owned())];
 
@@ -356,7 +356,7 @@ async fn a_reset_over_an_unreadable_register_puts_back_nothing() {
     let context = reset_ctx(&dir, true, seeding_curated(Vec::new()));
     let _ = crate::config::store::write(
         &dir.join("baseline.json"),
-        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":"1"}}}}"#,
+        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":1}}}}"#,
     );
     let readable = super::super::reset_connections(&context, false).await.0;
     let _ = std::fs::write(dir.join(crate::config::paths::PLUGINS), "not a register");
@@ -382,7 +382,7 @@ async fn a_reset_passes_over_a_curator_no_client_is_held_for() {
     let _ = std::fs::write(&env, "");
     let _ = crate::config::store::write(
         &dir.join("baseline.json"),
-        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":"1"}}}}"#,
+        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":1}}}}"#,
     );
     let ctx = curating(
         a_context()
@@ -446,7 +446,7 @@ async fn a_reset_preview_names_a_client_whose_category_the_operator_changed() {
     let ctx = reset_ctx(&dir, true, clients_answering(held));
     let _ = crate::config::store::write(
         &dir.join("baseline.json"),
-        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":"1"}}}}"#,
+        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":1}}}}"#,
     );
     let preview = super::super::reset_connections(&ctx, false).await.0;
     assert!(
@@ -554,7 +554,7 @@ async fn each_managed_wiring_carries_what_was_last_recorded_for_its_client() {
     let ctx = reset_ctx(&dir, true, seeding_curated(Vec::new()));
     let _ = crate::config::store::write(
         &dir.join("baseline.json"),
-        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":"1"}}}}"#,
+        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":1}}}}"#,
     );
     let installed = crate::app::plugins::read(&ctx)
         .map(|register| register.installed().to_vec())

@@ -92,11 +92,7 @@ struct Written {
     asks: Option<String>,
     /// When the operator approved it, as the record stamps every change.
     /// Absent on an offer's account of a grant, which nobody has approved yet.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::instant::kept_option"
-    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     at: Option<crate::instant::Instant>,
 }
 

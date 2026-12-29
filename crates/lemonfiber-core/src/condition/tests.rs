@@ -180,7 +180,7 @@ fn a_store_written_before_remedies_existed_still_loads() {
     // The new fields default rather than failing the parse, so an existing
     // machine's store is not lost to an upgrade.
     let older = r#"{"check":"queue.stalled","severity":"warning","summary":"stalled",
-        "since":"1000","cleared":null,"recurrences":0,"declined":false}"#;
+        "since":1000,"cleared":null,"recurrences":0,"declined":false}"#;
     let parsed = serde_json::from_str::<Condition>(older).ok();
     assert_eq!(
         parsed.map(|condition| (
@@ -199,7 +199,7 @@ fn a_condition_from_an_older_store_is_told_what_it_means_the_next_time_it_is_see
     // whether or not the fault is already standing, so the first refresh after
     // an upgrade fills in what the store was written without.
     let older = r#"{"check":"queue.stalled","severity":"warning","summary":"stalled",
-        "since":"1000","cleared":null,"recurrences":0,"declined":false}"#;
+        "since":1000,"cleared":null,"recurrences":0,"declined":false}"#;
     let seen = serde_json::from_str::<Condition>(older).ok().map(|mut it| {
         it.raise(
             &stalled("two downloads have not moved"),
@@ -245,7 +245,7 @@ fn how_a_service_exited_is_kept_and_refreshed_with_the_fault() {
 #[test]
 fn a_store_written_before_exit_codes_were_kept_still_loads() {
     let older = r#"{"check":"service.sonarr","severity":"error","summary":"stopped",
-        "since":"1000","cleared":null,"recurrences":0,"declined":false}"#;
+        "since":1000,"cleared":null,"recurrences":0,"declined":false}"#;
     let parsed = serde_json::from_str::<Condition>(older).ok();
     assert_eq!(parsed.map(|condition| condition.exit), Some(None));
 }

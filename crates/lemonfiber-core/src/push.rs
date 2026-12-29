@@ -123,7 +123,6 @@ pub struct Record {
     /// The phone's `WebPush` secret, in base64url.
     pub auth: String,
     /// When it was registered.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub registered: crate::instant::Instant,
     /// What each message it is owed is to say, oldest first, at most as many as a
     /// returning stream replays alerts.

@@ -32,7 +32,6 @@ use crate::app::Ctx;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Entry {
     /// When it was carried out.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub at: crate::instant::Instant,
     /// The check whose finding it answered.
     pub check: String,

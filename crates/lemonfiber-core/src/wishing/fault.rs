@@ -107,7 +107,6 @@ pub(crate) struct Kept {
     /// How many times it was kept.
     pub(crate) times: u64,
     /// When it was kept last.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub(crate) last: Instant,
 }
 

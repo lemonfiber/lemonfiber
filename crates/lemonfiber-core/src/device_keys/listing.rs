@@ -54,10 +54,8 @@ pub struct Held {
     /// The serial number the file gives itself.
     pub serial: u64,
     /// When the file says the next one is published.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub next_update: crate::instant::Instant,
     /// When it was imported.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub imported: crate::instant::Instant,
 }
 

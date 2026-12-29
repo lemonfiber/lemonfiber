@@ -67,7 +67,6 @@ pub struct Pending {
     /// The SHA-256 of the claim, in lower-case hex.
     pub(super) digest: String,
     /// When it stops collecting anything.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub lapses: Instant,
 }
 

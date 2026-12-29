@@ -50,7 +50,6 @@ pub struct Affected {
     ///
     /// The condition's own stamp, kept between runs, so every surface that reports
     /// the check names the same moment and a restart does not make an old fault new.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub onset: Instant,
     /// How bad it is.
     pub severity: Severity,

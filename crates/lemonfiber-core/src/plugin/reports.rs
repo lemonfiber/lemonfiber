@@ -392,7 +392,6 @@ pub struct Nonconforming {
     /// What was outside the contract.
     pub why: String,
     /// When it answered so.
-    #[serde(deserialize_with = "crate::instant::kept")]
     pub at: crate::instant::Instant,
 }
 

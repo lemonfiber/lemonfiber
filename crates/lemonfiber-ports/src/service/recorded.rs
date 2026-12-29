@@ -36,9 +36,6 @@ pub struct Invited {
     /// The account it is about, matching the `id` of a member.
     pub member: String,
     /// When it was made, where the server's record says.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
+    #[serde(default)]
     pub at: Option<Instant>,
 }

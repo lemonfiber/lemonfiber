@@ -230,7 +230,7 @@ async fn a_download_client_declared_unmanaged_is_not_taken_back_out_of_a_curator
         let env = config_scratch(&format!("unmanaged-client-{}", areas.len()));
         let made = serde_json::json!({ "name": "qBittorrent", "host": "gluetun", "port": 8081 });
         let baseline = serde_json::json!({ "services": { "Sonarr": {
-            "made-downloadclient:2": { "value": made.to_string(), "at": "1" },
+            "made-downloadclient:2": { "value": made.to_string(), "at": 1 },
         } } });
         let _ = crate::config::store::write(
             &env.with_file_name("baseline.json"),

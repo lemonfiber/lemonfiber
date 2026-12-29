@@ -24,7 +24,7 @@ async fn the_baseline_persists_across_runs() {
     let env = config_scratch("baseline-across-runs");
     let baseline = env.with_file_name("baseline.json");
     let recorded =
-        r#"{"services":{"sonarr":{"downloadclient:sabnzbd:8080":{"value":"tv","at":"1"}}}}"#;
+        r#"{"services":{"sonarr":{"downloadclient:sabnzbd:8080":{"value":"tv","at":1}}}}"#;
     let _ = crate::config::store::write(&baseline, recorded);
 
     let first = seed_ctx(false, None, Some(env.to_path_buf()));

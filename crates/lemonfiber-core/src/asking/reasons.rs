@@ -32,7 +32,7 @@ pub struct Refused {
     pub reason: String,
     /// When it was turned down, so somebody reading it later knows which answer this
     /// was rather than assuming it is the newest. Absent on a record kept without one.
-    #[serde(default, deserialize_with = "crate::instant::kept_option")]
+    #[serde(default)]
     pub at: Option<crate::instant::Instant>,
     /// Whether the words have been carried to whoever asked, and where to.
     ///
@@ -64,7 +64,7 @@ pub struct Passed {
     /// there was nowhere this could send.
     pub to: Vec<String>,
     /// When the attempt was made, absent on a record kept without one.
-    #[serde(default, deserialize_with = "crate::instant::kept_option")]
+    #[serde(default)]
     pub at: Option<crate::instant::Instant>,
 }
 

@@ -258,10 +258,7 @@ pub struct IndexerUse {
     pub failed_grabs: u64,
     /// When the aggregator will try it again, where it has taken it out of rotation
     /// after repeated failures.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
+    #[serde(default)]
     pub rested_until: Option<Instant>,
     /// What it allows and over how long, where the operator recorded either.
     pub limits: Option<Limits>,
@@ -270,17 +267,11 @@ pub struct IndexerUse {
     /// A reset falls out of this and nothing else: a rolling window frees up the moment
     /// its oldest call ages out of it. A total has no times in it, so a count alone can
     /// say an allowance is spent and never say when it comes back.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
+    #[serde(default)]
     pub searched_from: Option<Instant>,
     /// When the oldest grab still inside the window was made — the same, for the other
     /// allowance, which runs out on its own schedule.
-    #[serde(
-        default,
-        deserialize_with = "crate::instant::until_adapters_answer_integers"
-    )]
+    #[serde(default)]
     pub grabbed_from: Option<Instant>,
 }
 
