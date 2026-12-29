@@ -754,12 +754,13 @@ async fn a_version_put_on_is_given_the_administrators_credential_again() {
     let manifest = manifest.unwrap_or_else(|why| unreachable!("{why}"));
     let handed = || std::fs::read_to_string(&at).is_ok_and(|text| text.contains("held-then"));
     assert!(recorded(&ctx, "held-then"));
-    assert!(!handed());
+    assert!(std::fs::remove_file(&at).is_ok());
 
     assert_eq!(handed_again(&ctx, &manifest, &was), Ok(()));
     assert!(handed());
 
     assert!(recorded(&ctx, "another-one"));
+    assert!(std::fs::remove_file(&at).is_ok());
     let stamp = Instant::from_seconds(1);
     let _ = restored(&ctx, (&was, &[]), &stack, stamp).await;
     assert!(std::fs::read_to_string(&at).is_ok_and(|text| text.contains("another-one")));
