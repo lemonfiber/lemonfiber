@@ -124,7 +124,8 @@ impl Marks {
     }
 }
 
-/// A settings file as it may be shared: every value not named safe replaced by its mark.
+/// A settings file as it may be shared: every value not named safe replaced by its mark,
+/// and whatever else a line says read as any other text.
 ///
 /// The names stay, always. A reader helping needs to know that an indexer key is set at
 /// all — an empty setting and a set one are different faults — and the name of a setting
@@ -140,10 +141,11 @@ pub fn settings(body: &str, marks: &Marks, terms: &Terms) -> String {
 /// One settings line, shown or marked.
 fn setting(line: &str, marks: &Marks, terms: &Terms) -> String {
     let Some((name, value)) = line.split_once('=') else {
-        return line.to_owned();
+        return super::prose::prose(line, marks, terms);
     };
+    let named = |line: &str| marks.without_names(line, terms.filenames);
     if value.trim().is_empty() {
-        return line.to_owned();
+        return named(line);
     }
     // Named by its operator, one field at a time and confirmed on the same breath. The
     // allow-list decides what is safe to share; this is somebody deciding, for one field,
@@ -153,9 +155,9 @@ fn setting(line: &str, marks: &Marks, terms: &Terms) -> String {
         return line.to_owned();
     }
     if shown(name) {
-        return format!("{name}={}", url(value.trim(), marks));
+        return named(&format!("{name}={}", url(value.trim(), marks)));
     }
-    format!("{name}={}", marks.of(value.trim()))
+    named(&format!("{name}={}", marks.of(value.trim())))
 }
 
 /// A URL with everything after its question mark marked, and any password in front of

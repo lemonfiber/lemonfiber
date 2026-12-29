@@ -246,3 +246,149 @@ fn a_text_is_as_it_was_where_nothing_is_known_or_an_escape_is_none() {
         &["100% %zz %ff %E5%85 %F0%A0%80%80", ""],
     );
 }
+
+/// A household as every way of writing it below is held against.
+const HOUSE: [(Kind, &str); 5] = [
+    (Kind::Member, "Anna"),
+    (Kind::Member, "Amélie"),
+    (Kind::Member, "Sam"),
+    (Kind::Title, "The Matrix"),
+    (Kind::Address, "nas.example"),
+];
+
+#[test]
+fn what_stands_against_a_colour_is_found() {
+    read_as(
+        &HOUSE,
+        &[
+            (
+                "\u{1b}[32mAnna\u{1b}[0m left",
+                "\u{1b}[32m<member-1>\u{1b}[0m left",
+            ),
+            ("\u{1b}[38;5;12mThe Matrix", "\u{1b}[38;5;12m<title-1>"),
+            ("The\u{1b}[0m \u{1b}[1mMatrix is held", "<title-1> is held"),
+            ("INF\u{1b}[0mnas.example", "INF\u{1b}[0m<address-1>"),
+            ("\u{9b}1mAnna", "\u{9b}1m<member-1>"),
+            (
+                "user=\u{1b}[36mSam\u{1b}[0m",
+                "user=\u{1b}[36m<member-1>\u{1b}[0m",
+            ),
+            (
+                "\\u001b[32mAnna\\u001b[0m",
+                "\\u001b[32m<member-1>\\u001b[0m",
+            ),
+            (
+                "\\x1b[32mAnna and \\033[1mAnna",
+                "\\x1b[32m<member-1> and \\033[1m<member-1>",
+            ),
+            ("An\u{1b}[7mna\u{1b}[0m", "<member-1>\u{1b}[0m"),
+        ],
+    );
+}
+
+#[test]
+fn what_stands_against_an_escape_of_a_quoted_text_is_found() {
+    read_as(
+        &HOUSE,
+        &[
+            (
+                r#"{"said":"line\nAnna left"}"#,
+                r#"{"said":"line\n<member-1> left"}"#,
+            ),
+            (
+                r"tab\tThe Matrix\r\nnas.example",
+                r"tab\t<title-1>\r\n<address-1>",
+            ),
+            (r"twice\\nAnna", r"twice\\n<member-1>"),
+            (r#"{\"user\":\"Sam\"}"#, r#"{\"user\":\"<member-1>\"}"#),
+            (r"user=\u0022Sam\u0022", r"user=\u0022<member-1>\u0022"),
+        ],
+    );
+}
+
+#[test]
+fn a_letter_written_as_its_number_is_that_letter() {
+    read_as(
+        &HOUSE,
+        &[
+            (r"Am\u00e9lie left", "<member-1> left"),
+            (r"Am\u00E9lie and Am\\u00e9lie", "<member-1> and <member-1>"),
+            (
+                r"Am\u{e9}lie, Am\xe9lie, \u0041nna",
+                "<member-1>, <member-1>, <member-2>",
+            ),
+            (
+                r"The\u0020Matrix on nas\u002eexample",
+                "<title-1> on <address-1>",
+            ),
+        ],
+    );
+    read_as(
+        &[(Kind::Title, "𠮷野家の夏")],
+        &[(r"saw \ud842\udfb7野家の夏", "saw <title-1>")],
+    );
+}
+
+#[test]
+fn a_backslash_of_a_path_is_no_escape() {
+    read_as(
+        &[(Kind::Member, "Nanna"), (Kind::Member, "Ursula")],
+        &[(
+            r"C:\Users\nanna and C:\Users\ursula",
+            r"C:\Users\<member-1> and C:\Users\<member-2>",
+        )],
+    );
+}
+
+#[test]
+fn an_escape_that_names_nothing_stays_and_breaks_nothing() {
+    untouched(
+        &HOUSE,
+        &[
+            r"\u12",
+            r"\ud842 \ud842\u0041",
+            r"\u{zz} \u{110000}",
+            r"\",
+            r"\\",
+            r"\q",
+            "\u{1b}",
+            "\u{1b}[",
+            "\u{1b}[31",
+        ],
+    );
+}
+
+#[test]
+fn whose_home_it_is_is_replaced_in_a_path_even_where_it_is_an_ordinary_word() {
+    read_as(
+        &[(Kind::Member, "sam"), (Kind::Member, "user")],
+        &[
+            ("/home/sam/media", "/home/<member-1>/media"),
+            (r"C:\Users\user\media", r"C:\Users\<member-1>\media"),
+            (
+                r#"{"at":"C:\\Users\\sam"}"#,
+                r#"{"at":"C:\\Users\\<member-1>"}"#,
+            ),
+            ("/Users/sam", "/Users/<member-1>"),
+        ],
+    );
+    untouched(
+        &[(Kind::Member, "sam"), (Kind::Device, "user")],
+        &["at home sam", "/srv/sam", "/home/user"],
+    );
+}
+
+#[test]
+fn a_home_is_whoever_the_directory_after_it_is_called_for() {
+    for (place, whose) in [
+        ("/home/anna/media", Some("anna")),
+        (r"C:\Users\Anna\AppData", Some("Anna")),
+        ("/mnt/c/Users/anna", Some("anna")),
+        ("/var/home/anna", Some("anna")),
+        ("/home", None),
+        ("/home/", None),
+        ("/srv/media", None),
+    ] {
+        assert_eq!(super::housed(place).as_deref(), whose, "{place}");
+    }
+}

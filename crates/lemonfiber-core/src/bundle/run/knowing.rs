@@ -24,9 +24,15 @@ pub(crate) const ANSWERS_WITHIN: Duration = Duration::from_secs(5);
 const UNREADABLE: &str = "the stack could not be read, so its media server was not asked who its \
                           members are, and their names can still be in it";
 
-/// Why nobody was named where the media server did not answer.
+/// Why nobody was named where the media server did not answer in time or could not be asked.
 const SILENT: &str = "the media server did not say who its members are, so their names can still \
                       be in it. Ask again once it is running";
+
+/// Why no record was read where nothing says where they are kept.
+const NOWHERE: &str = "nothing says where lemonfiber keeps its records";
+
+/// Why the name of this machine was not left out.
+const UNNAMED: &str = "this machine did not say what it is called, so its name can still be in it";
 
 /// Why nobody was named where no media server can be asked.
 const UNASKABLE: &str = "no media server could be asked who its members are, so their names can \
@@ -35,14 +41,16 @@ const UNASKABLE: &str = "no media server could be asked who its members are, so 
 /// What nobody is found by: this machine as it names itself to itself.
 const HERE: &str = "localhost";
 
-/// Every value a household is known by, and the kinds that could not all be read.
+/// What a record holds, or why it could not be read.
+type Held = Result<Vec<(Kind, String)>, String>;
+
+/// Every value a household is known by, and what could not be read of them.
 #[derive(Debug, Default)]
 pub(crate) struct Known {
     values: Vec<(Kind, String)>,
     ours: Vec<String>,
-    unread: BTreeSet<Kind>,
-    /// Why the media server named no member, where it did not.
-    unasked: Option<String>,
+    /// What could not be read and why, as a first page says it.
+    unread: BTreeSet<String>,
 }
 
 impl Known {
@@ -51,25 +59,22 @@ impl Known {
         Names::of(&self.values, &self.ours)
     }
 
-    /// Why no member was named, and each kind that could not all be read, as a first page
-    /// says it.
+    /// What could not be read and why, as a first page says it.
     pub(crate) fn unread(&self) -> impl Iterator<Item = String> + '_ {
-        self.unasked
-            .clone()
-            .into_iter()
-            .chain(self.unread.iter().map(|kind| {
-                format!(
-                    "not all {} could be read, so some may not have been replaced",
-                    kind.every()
-                )
-            }))
+        self.unread.iter().cloned()
     }
 
-    /// Take in the values of `kinds` a record holds, or that it could not be `read`.
-    fn take(&mut self, kinds: &[Kind], read: Option<Vec<(Kind, String)>>) {
-        match read {
-            Some(values) => self.values.extend(values),
-            None => self.unread.extend(kinds),
+    /// Take in the values of `kinds` that `held` them, or say why it could not be read.
+    fn take(&mut self, kinds: &[Kind], held: Held) {
+        match held {
+            Ok(values) => self.values.extend(values),
+            Err(why) => {
+                let kinds: Vec<&str> = kinds.iter().map(|kind| kind.every()).collect();
+                self.unread.insert(format!(
+                    "{why}, so not all {} could be read and some may not have been replaced",
+                    kinds.join(" and ")
+                ));
+            }
         }
     }
 }
@@ -81,32 +86,68 @@ pub(crate) async fn known(ctx: &Ctx) -> Known {
     known.ours = ours(ctx, manifest.as_ref());
     match members(ctx, manifest.as_ref()).await {
         Ok(members) => known.values.extend(members),
-        Err(why) => known.unasked = Some(why),
+        Err(why) => {
+            known.unread.insert(why);
+        }
     }
-    known.take(&[Kind::Address], Some(addresses(ctx).await));
+    match ctx.site.name().await {
+        Some(name) => known.values.extend(called(name)),
+        None => {
+            known.unread.insert(UNNAMED.to_owned());
+        }
+    }
+    known.take(&[Kind::Address], addresses(ctx));
     known.take(&[Kind::Address], bound(ctx));
     for titles in [
         crate::automations::playback::titles(ctx),
         crate::automations::planned_titles(ctx),
     ] {
-        let titles = titles.ok().map(|titles| each(Kind::Title, titles));
-        known.take(&[Kind::Title], titles);
+        known.take(
+            &[Kind::Title],
+            titles.map(titled).map_err(|why| why.summary),
+        );
     }
-    if let Some(paths) = crate::app::targets::layout(ctx) {
-        recorded(&mut known, &paths);
-    }
+    let healed = crate::app::healing::kept::read(ctx);
+    known.take(
+        &[Kind::Title],
+        healed.map(healing).map_err(|why| why.summary),
+    );
+    let watched = crate::app::watcher::kept::read(ctx);
+    known.take(
+        &[Kind::Address],
+        watched.map(watching).map_err(|why| why.summary),
+    );
+    let paths = crate::app::targets::layout(ctx);
+    known.values.extend(at_home(ctx, paths.as_ref()));
+    recorded(&mut known, paths.as_ref());
     known
 }
 
-/// Take in what each record beside the configuration holds.
-fn recorded(known: &mut Known, paths: &Paths) {
-    known.take(&[Kind::Title], asked_for(paths));
-    known.take(&[Kind::Member, Kind::Title], asked_as_owner(paths));
-    known.take(&[Kind::Device], let_in(paths));
-    known.take(&[Kind::Device], to_be_woken(paths));
-    known.take(&[Kind::Member, Kind::Device], minted(paths));
-    known.take(&[Kind::Endpoint], delivered_to(paths));
-    known.take(&[Kind::Member, Kind::Device, Kind::Title], changed(paths));
+/// One record beside the configuration: the kinds it holds, and how it is read.
+type Record = (&'static [Kind], fn(&Paths) -> Held);
+
+/// Every record beside the configuration that names are read from by its place.
+const RECORDS: [Record; 7] = [
+    (&[Kind::Title], asked_for),
+    (&[Kind::Member, Kind::Title], asked_as_owner),
+    (&[Kind::Device], let_in),
+    (&[Kind::Device], to_be_woken),
+    (&[Kind::Member, Kind::Device], minted),
+    (&[Kind::Endpoint], delivered_to),
+    (&[Kind::Member, Kind::Device, Kind::Title], changed),
+];
+
+/// Take in what each record beside the configuration holds, or that nothing says where
+/// they are.
+fn recorded(known: &mut Known, paths: Option<&Paths>) {
+    let Some(paths) = paths else {
+        let every = [Kind::Member, Kind::Device, Kind::Endpoint, Kind::Title];
+        known.take(&every, Err(NOWHERE.to_owned()));
+        return;
+    };
+    for (kinds, read) in RECORDS {
+        known.take(kinds, read(paths));
+    }
 }
 
 /// The words that are lemonfiber's own and its services', which name nobody.
@@ -137,11 +178,15 @@ async fn members(ctx: &Ctx, manifest: Option<&Manifest>) -> Result<Vec<(Kind, St
     };
     let asked = async {
         let identity = server.identifying(ctx).await?;
-        let household = identity.household().await;
-        household.ok()
+        Some(identity.household().await)
     };
-    let members = tokio::time::timeout(ANSWERS_WITHIN, asked).await;
-    let members = members.ok().flatten().ok_or(SILENT)?;
+    let answered = tokio::time::timeout(ANSWERS_WITHIN, asked).await;
+    let members = answered.ok().flatten().ok_or(SILENT)?.map_err(|why| {
+        format!(
+            "the media server would not say who its members are ({why}), so their names can still \
+             be in it"
+        )
+    })?;
     let names = members.into_iter().map(|member| member.name);
     Ok(each(Kind::Member, names))
 }
@@ -168,35 +213,55 @@ async fn unaskable(ctx: &Ctx, manifest: &Manifest) -> String {
         )
 }
 
-/// Where the household reaches this machine: its address and domain, where the services tell
-/// it what happened, and the name it has.
-async fn addresses(ctx: &Ctx) -> Vec<(Kind, String)> {
+/// What this machine calls itself, whole and up to its first dot.
+fn called(name: String) -> Vec<(Kind, String)> {
+    let short = name.split_once('.').map(|(short, _)| short.to_owned());
+    let names = [Some(name), short].into_iter().flatten();
+    each(Kind::Address, names.filter(|one| elsewhere(one)))
+}
+
+/// Where the household reaches this machine, its address and domain, and where the services
+/// tell it what happened.
+fn addresses(ctx: &Ctx) -> Held {
+    crate::settings::Stores::read(ctx).map_err(|why| why.to_string())?;
     let (host, domain) = crate::settings::household_place(ctx);
-    let events = ctx.settings.events_address.as_deref();
-    let events = events
-        .and_then(|address| url::Url::parse(address).ok())
-        .and_then(|address| address.host_str().map(str::to_owned));
-    let name = ctx.site.name().await;
-    let short = name
-        .as_deref()
-        .and_then(|name| name.split_once('.'))
-        .map(|(short, _)| short.to_owned());
-    let found = [host, domain, events, name, short];
-    each(
-        Kind::Address,
-        found.into_iter().flatten().filter(|one| elsewhere(one)),
-    )
+    let events = ctx.settings.events_address.as_deref().and_then(host_of);
+    let found = [host, domain, events].into_iter().flatten();
+    Ok(each(Kind::Address, found.filter(|one| elsewhere(one))))
+}
+
+/// The host `address` names, where it is an address.
+fn host_of(address: &str) -> Option<String> {
+    let address = url::Url::parse(address).ok()?;
+    address.host_str().map(str::to_owned)
 }
 
 /// The interface the household's services are published on.
-fn bound(ctx: &Ctx) -> Option<Vec<(Kind, String)>> {
+fn bound(ctx: &Ctx) -> Held {
     let Some(file) = ctx.settings.env_file.as_deref() else {
-        return Some(Vec::new());
+        return Ok(Vec::new());
     };
-    let recorded = crate::config::store::read(file).ok()?;
+    let recorded = crate::config::store::read(file).map_err(|why| why.to_string())?;
     let bound = recorded.get(crate::config::LAN_BIND_KEY);
     let bound = bound.map(str::to_owned).filter(|one| elsewhere(one));
-    Some(each(Kind::Address, bound))
+    Ok(each(Kind::Address, bound))
+}
+
+/// Whoever's home directory lemonfiber or its files are in, as the path names them.
+fn at_home(ctx: &Ctx, paths: Option<&Paths>) -> Vec<(Kind, String)> {
+    let settings = &ctx.settings;
+    let places = [
+        settings.env_file.as_deref(),
+        settings.stack_dir.as_deref(),
+        settings.data_root.as_deref(),
+        paths.map(Paths::config_dir),
+        paths.map(Paths::data_dir),
+    ];
+    let names = places
+        .into_iter()
+        .flatten()
+        .filter_map(|place| crate::bundle::names::housed(&place.display().to_string()));
+    each(Kind::Member, names)
 }
 
 /// Whether `address` says anything of this machine: neither its own loopback nor every
@@ -210,20 +275,21 @@ fn elsewhere(address: &str) -> bool {
 }
 
 /// What was asked for of music and books, and who made it.
-fn asked_for(paths: &Paths) -> Option<Vec<(Kind, String)>> {
-    let kept = collected::store::kept(&paths.asks()).ok()?;
+fn asked_for(paths: &Paths) -> Held {
+    let kept = collected::store::kept(&paths.asks()).map_err(|why| why.to_string())?;
     let titles = kept
         .asks
         .into_iter()
         .flat_map(|ask| [Some(ask.name), ask.by])
         .flatten();
-    Some(each(Kind::Title, titles))
+    Ok(each(Kind::Title, titles))
 }
 
 /// Whoever a request was filed for as the request service's owner, and what each kept ask
 /// is for.
-fn asked_as_owner(paths: &Paths) -> Option<Vec<(Kind, String)>> {
-    let kept = household::run::as_owner::read(&paths.asked_as_owner()).ok()?;
+fn asked_as_owner(paths: &Paths) -> Held {
+    let kept =
+        household::run::as_owner::read(&paths.asked_as_owner()).map_err(|why| why.to_string())?;
     let mut held: Vec<(Kind, String)> = Vec::new();
     for request in kept.requests {
         held.push((Kind::Member, request.name));
@@ -236,26 +302,29 @@ fn asked_as_owner(paths: &Paths) -> Option<Vec<(Kind, String)>> {
         held.extend(ask.called.map(|title| (Kind::Title, title)));
         held.push((Kind::Member, ask.name));
     }
-    Some(held)
+    Ok(held)
 }
 
 /// Each device let in by a key of its own, removed ones too.
-fn let_in(paths: &Paths) -> Option<Vec<(Kind, String)>> {
-    let kept: device_keys::Kept = crate::settings::kept::read(&paths.device_keys()).ok()?;
+fn let_in(paths: &Paths) -> Held {
+    let kept: device_keys::Kept =
+        crate::settings::kept::read(&paths.device_keys()).map_err(|why| why.to_string())?;
     let names = kept.keys.into_iter().map(|record| record.name);
-    Some(each(Kind::Device, names))
+    Ok(each(Kind::Device, names))
 }
 
 /// Each phone that asked to be woken.
-fn to_be_woken(paths: &Paths) -> Option<Vec<(Kind, String)>> {
-    let kept: push::Kept = crate::settings::kept::read(&paths.push_endpoints()).ok()?;
+fn to_be_woken(paths: &Paths) -> Held {
+    let kept: push::Kept =
+        crate::settings::kept::read(&paths.push_endpoints()).map_err(|why| why.to_string())?;
     let names = kept.endpoints.into_iter().map(|one| one.name);
-    Some(each(Kind::Device, names))
+    Ok(each(Kind::Device, names))
 }
 
 /// Each program a key was minted for, and the member it answers as.
-fn minted(paths: &Paths) -> Option<Vec<(Kind, String)>> {
-    let kept = keys::Kept::at(&paths.keys()).ok()?;
+fn minted(paths: &Paths) -> Held {
+    let kept = keys::Kept::at(&paths.keys())
+        .map_err(|_| format!("the keys at {} do not read as keys", paths.keys().display()))?;
     let mut held = Vec::new();
     for record in kept.keys {
         held.push((Kind::Device, record.name));
@@ -263,23 +332,24 @@ fn minted(paths: &Paths) -> Option<Vec<(Kind, String)>> {
             held.push((Kind::Member, name));
         }
     }
-    Some(held)
+    Ok(held)
 }
 
 /// Each back-end alerts are delivered to, by every name it goes by.
-fn delivered_to(paths: &Paths) -> Option<Vec<(Kind, String)>> {
-    let kept = notify::backends::kept(&paths.notify_backends()).ok()?;
+fn delivered_to(paths: &Paths) -> Held {
+    let kept = notify::backends::kept(&paths.notify_backends()).map_err(|why| why.to_string())?;
     let names = kept
         .backends
         .into_iter()
         .flat_map(|one| [Some(one.id), one.topic, one.members])
         .flatten();
-    Some(each(Kind::Endpoint, names))
+    Ok(each(Kind::Endpoint, names))
 }
 
 /// Who and what the journal of changes names.
-fn changed(paths: &Paths) -> Option<Vec<(Kind, String)>> {
-    let journal = crate::app::recover::journal_at(&paths.journal()).ok()?;
+fn changed(paths: &Paths) -> Held {
+    let journal =
+        crate::app::recover::journal_at(&paths.journal()).map_err(|why| why.to_string())?;
     let named = journal
         .changes()
         .iter()
@@ -291,7 +361,32 @@ fn changed(paths: &Paths) -> Option<Vec<(Kind, String)>> {
             | Changed::KeyMinted { name, .. } => Some((Kind::Device, name.clone())),
             _ => None,
         });
-    Some(named.collect())
+    Ok(named.collect())
+}
+
+/// Each of `titles` as one.
+fn titled(titles: Vec<String>) -> Vec<(Kind, String)> {
+    each(Kind::Title, titles)
+}
+
+/// What each download the queue was healed of was for, by its title and its release.
+fn healing(kept: crate::app::healing::kept::Kept) -> Vec<(Kind, String)> {
+    let latest = kept.latest.into_iter().flat_map(|latest| latest.items);
+    let wedged = latest.map(|item| [item.title, Some(item.release)]);
+    let runs = kept.runs.into_iter().flat_map(|run| run.items);
+    let healed = runs.map(|item| [item.title, Some(item.release)]);
+    titled(wedged.chain(healed).flatten().flatten().collect())
+}
+
+/// Each address outside the stack a monitor watches or was to watch.
+fn watching(kept: crate::app::watcher::kept::Kept) -> Vec<(Kind, String)> {
+    let targets = kept.made.into_values().flat_map(|made| {
+        let short = made.unconfigured.map(|short| [short.wanted, short.watches]);
+        short.into_iter().flatten().chain([made.asked.target])
+    });
+    let hosts = targets.filter_map(|target| host_of(&target));
+    let hosts = hosts.filter(|host| elsewhere(host) && host.contains(['.', ':']));
+    each(Kind::Address, hosts)
 }
 
 /// Each of `values` as one of `kind`.

@@ -10,7 +10,7 @@ Gather everything a person helping you would ask for, with what looks like a pas
 
 A bare run writes nothing. It collects, redacts, and reads the result back looking for anything that still resembles a credential, then says what the bundle would hold and how large it is — so the decision to make a file worth attaching to a public thread is taken after seeing what goes in it. Run it again with `--write` to produce it.
 
-What looks like a password or a key is replaced, and so are the names of members, devices and alert endpoints, the titles and the addresses lemonfiber knows. This can still be in it: a title only a service holds, somebody who is not a member, a name that is also an ordinary word, a password that nothing marks as one. Read all of it before you share it.
+What looks like a password or a key is replaced, and so are the names of members, devices and alert endpoints, the titles and the addresses lemonfiber knows, what this machine is called and whose home folder lemonfiber's files are in. This can still be in it: a title only a service holds, somebody who is not a member, the name of another home folder, a name that is also an ordinary word, a password that nothing marks as one. Read all of it before you share it.
 
 Nothing is ever sent anywhere. The bundle is written here and stays here.
 

@@ -1,9 +1,4 @@
-//! Withholding a credential from text that names no fields.
-//!
-//! A service quoting its own configuration back in an error message is ordinary, so the
-//! logs in a bundle carry credentials in running prose. This finds them by shape rather
-//! than by name — sharing its tokenizer with the scan that reads the bundle back, so
-//! whatever one writes the other accepts.
+//! Withholding credentials and known names from text that names no fields.
 
 use std::collections::BTreeSet;
 
@@ -13,33 +8,11 @@ use super::{Filenames, Marks, Terms};
 use super::scan::{key_shaped, reads_as_key};
 
 /// The longest a run of an encoding's alphabet may be and still read as a word.
-///
-/// Base64 and its URL-safe cousin carry `+`, `/`, `=`, `-` and `_`, which the key
-/// tokenizer splits on, so a `WireGuard` key read by the key rule is a handful of short
-/// runs. Read whole, it is one long mixed run, and so is any encoded secret.
 const ENCODED_LENGTH: usize = 24;
 
 /// Free text as it may be shared: a log line, a finding, anything with no field names for
-/// an allow-list to work from.
-///
-/// The allow-list cannot help here, so this is the narrower rule the same reasoning gives.
-/// A query string goes wholesale — that is where the key nobody spotted actually lives,
-/// riding inside something that looks like an address. Then any run long and dense enough
-/// to read as a key is replaced whatever it sits next to, using the very tokeniser the
-/// scan uses, so that what this writes is what the scan will accept.
-///
-/// Not the same rule as [`crate::config::store::withheld_text`], which faults already pass
-/// through on their way to being remembered: that one reads names and withholds what
-/// follows them, and this one reads values and knows no names at all. Two rules, two jobs.
-/// What both leave is a key broken up by characters no key alphabet uses — several short
-/// runs to the tokeniser, and to the scan as well.
-///
-/// Each line goes through [`crate::error::withheld::withheld`] first, which reads names
-/// rather than values: a `password=` whose value is short and ordinary, which no shape
-/// rule could tell from a word, is withheld because of what it is called.
-///
-/// The names lemonfiber knows go last, so that replacing one never breaks up a key the rules
-/// before it read whole.
+/// an allow-list to work from. What is named a credential is withheld, a query string and
+/// any run that reads as a key are replaced, and then each name lemonfiber knows.
 #[must_use]
 pub fn prose(text: &str, marks: &Marks, terms: &Terms) -> String {
     marks.without_names(&without_credentials(text, marks, terms), terms.filenames)

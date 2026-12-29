@@ -42,6 +42,10 @@ pub(super) async fn exported(ctx: &Ctx, asked: Exporting) -> Result<Exported, Bo
     let unread: Vec<String> = known.unread().collect();
     let marks = marks.knowing(known.names());
     let terms = Terms::default();
+    let unread: Vec<String> = unread
+        .iter()
+        .map(|gap| prose(gap, &marks, &terms))
+        .collect();
     let mut said = prose(&text, &marks, &terms);
     said.push('\n');
     let told = [vec![UNREPLACED.to_owned()], unread].concat().join("\n");

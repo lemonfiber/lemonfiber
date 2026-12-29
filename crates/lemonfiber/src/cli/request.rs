@@ -497,7 +497,7 @@ pub enum Request {
     },
     /// Gather everything a person helping you would ask for, with what looks like a password
     /// or a key, and the names lemonfiber knows, replaced by stand-ins.
-    #[command(long_about = super::serving::SUPPORT)]
+    #[command(long_about = super::serving::support())]
     Support(Asked),
     /// Serve the web interface, for as long as you leave it running.
     ///

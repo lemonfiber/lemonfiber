@@ -210,10 +210,10 @@ const NOTE: &str = "Every setting not named safe has been replaced, and in every
 
 /// What is replaced in a bundle and in a log export, and what can still say something about
 /// the people of a house.
-pub const UNREPLACED: &str = "What looks like a password or a key is replaced, and so are the names of members, devices and alert endpoints, the titles and the addresses lemonfiber knows. This can still be in it: a title only a service holds, somebody who is not a member, a name that is also an ordinary word, a password that nothing marks as one. Read all of it before you share it.";
+pub const UNREPLACED: &str = "What looks like a password or a key is replaced, and so are the names of members, devices and alert endpoints, the titles and the addresses lemonfiber knows, what this machine is called and whose home folder lemonfiber's files are in. This can still be in it: a title only a service holds, somebody who is not a member, the name of another home folder, a name that is also an ordinary word, a password that nothing marks as one. Read all of it before you share it.";
 
 /// The same, where media filenames were asked for and titles stay with them.
-pub const UNREPLACED_SHOWING: &str = "Media filenames and titles are shown as they are, as was asked. What looks like a password or a key is replaced, and so are the names of members, devices and alert endpoints and the addresses lemonfiber knows. This can still be in it: somebody who is not a member, a name that is also an ordinary word, a password that nothing marks as one. Read all of it before you share it.";
+pub const UNREPLACED_SHOWING: &str = "Media filenames and titles are shown as they are, as was asked. What looks like a password or a key is replaced, and so are the names of members, devices and alert endpoints, the addresses lemonfiber knows, what this machine is called and whose home folder lemonfiber's files are in. This can still be in it: somebody who is not a member, the name of another home folder, a name that is also an ordinary word, a password that nothing marks as one. Read all of it before you share it.";
 
 /// The name the bundle's own first page carries.
 pub const MANIFEST: &str = "README.txt";

@@ -34,7 +34,7 @@ struct Source {
 }
 
 /// Every record names are read from.
-const SOURCES: [Source; 9] = [
+const SOURCES: [Source; 11] = [
     Source {
         accessor: "asks",
         written: asked,
@@ -101,6 +101,27 @@ const SOURCES: [Source; 9] = [
         holds: &[("Andrei Rublev", "title")],
         at: |paths| paths.cleanup().join("plans.json"),
     },
+    Source {
+        accessor: "healing",
+        written: healed,
+        holds: &[
+            ("Offret", "title"),
+            ("Offret.1986.1080p-GRP", "title"),
+            ("Zerkalo", "title"),
+            ("Zerkalo.1975.720p-GRP", "title"),
+        ],
+        at: Paths::healing,
+    },
+    Source {
+        accessor: "watcher",
+        written: monitored,
+        holds: &[
+            ("oud.kuil.example", "address"),
+            ("tuin.example", "address"),
+            ("192.168.9.4", "address"),
+        ],
+        at: Paths::watcher,
+    },
 ];
 
 /// Every record that names nobody and nothing of a household's, or that a bundle reads
@@ -132,7 +153,6 @@ const NAMELESS: &[&str] = &[
     "grants",
     "halted",
     "handoffs",
-    "healing",
     "held_back",
     "hosted",
     "invitations",
@@ -171,7 +191,6 @@ const NAMELESS: &[&str] = &[
     "unconnected",
     "updates",
     "wakes",
-    "watcher",
 ];
 
 /// Write `body` where `path` says, making the directories above it.
@@ -361,6 +380,44 @@ fn planned(paths: &Paths) {
     write(&paths.cleanup().join("plans.json"), &plan);
 }
 
+fn healed(paths: &Paths) {
+    let item = |title: &str, release: &str| {
+        json!({
+            "title": title, "service": "movies", "release": release, "class": "stalled",
+            "why": "it stalled", "strikes": 3, "acts": [],
+        })
+    };
+    let kept = json!({
+        "latest": {"at": STAMPED, "items": [item("Offret", "Offret.1986.1080p-GRP")]},
+        "runs": [{
+            "at": STAMPED, "rehearsed": false,
+            "items": [item("Zerkalo", "Zerkalo.1975.720p-GRP")],
+        }],
+    });
+    write(&paths.healing(), &kept);
+}
+
+fn monitored(paths: &Paths) {
+    let made = |target: &str, unconfigured: Value| {
+        json!({
+            "id": "1", "unconfigured": unconfigured,
+            "asked": {
+                "tag": "lemonfiber-x", "kind": "http", "target": target, "every_s": 60,
+                "grace_s": null, "retries": 1,
+            },
+        })
+    };
+    let instead = json!({
+        "wanted": "https://tuin.example/", "watches": "http://192.168.9.4:80/", "why": "no route",
+    });
+    let kept = json!({"made": {
+        "door": made("https://oud.kuil.example/", Value::Null),
+        "inside": made("http://movies:7878/ping", instead),
+        "job": made("nightly", Value::Null),
+    }});
+    write(&paths.watcher(), &kept);
+}
+
 /// A household whose media server answers who its members are as `members` says.
 fn asking(name: &str, members: Answer) -> (Ctx, Option<Paths>) {
     let transport = Fake::by_path(vec![(media::identity("household"), members)]);
@@ -371,7 +428,7 @@ fn asking(name: &str, members: Answer) -> (Ctx, Option<Paths>) {
         .as_deref()
         .map(|env| env.with_file_name("stack"));
     let paths = crate::app::targets::layout(&ctx);
-    (ctx, paths)
+    (ctx.with_site(Renamed::called(Some("localhost"))), paths)
 }
 
 /// A media server holding an account for Aletta, and one Ilse was invited to.
@@ -438,6 +495,153 @@ async fn a_record_that_cannot_be_read_is_named_by_its_kinds_and_the_rest_is_repl
         }
         assert_eq!(said(&known, "Aletta"), "<member-1>", "{}", source.accessor);
     }
+}
+
+#[tokio::test]
+async fn a_record_that_cannot_be_read_is_said_with_its_place_and_why() {
+    let (ctx, paths) = asking("said-why", answering());
+    let _ = paths
+        .as_ref()
+        .map(|paths| std::fs::write(paths.healing(), "not a record"));
+
+    let gaps = unread(&known(&ctx).await).join("\n");
+
+    assert!(gaps.contains("healing.json"), "{gaps}");
+    assert!(gaps.contains("so not all titles could be read"), "{gaps}");
+}
+
+#[tokio::test]
+async fn a_household_whose_records_have_no_place_is_said_to_be_unread() {
+    let mut ctx = a_context().build();
+    ctx.settings.env_file = None;
+    ctx.archives = None;
+    assert!(crate::app::targets::layout(&ctx).is_none());
+
+    let gaps = unread(&known(&ctx).await).join("\n");
+
+    assert!(gaps.contains(super::NOWHERE), "{gaps}");
+    for kind in ["members", "devices", "alert endpoints", "titles"] {
+        assert!(gaps.contains(kind), "{kind}: {gaps}");
+    }
+}
+
+#[tokio::test]
+async fn a_media_server_that_refuses_is_said_to_have_refused() {
+    let (ctx, _) = asking("refusing", Answer::reply(401, "{}"));
+
+    let gaps = unread(&known(&ctx).await).join("\n");
+
+    assert!(gaps.contains("would not say who its members are"), "{gaps}");
+    assert!(!gaps.contains("once it is running"), "{gaps}");
+}
+
+#[tokio::test]
+async fn damaged_settings_are_said_to_leave_addresses_in() {
+    let (ctx, paths) = asking("damaged-settings", answering());
+    let _ = paths
+        .as_ref()
+        .map(|paths| std::fs::write(paths.settings(), "not settings"));
+
+    let gaps = unread(&known(&ctx).await).join("\n");
+
+    assert!(gaps.contains("not all addresses could be read"), "{gaps}");
+}
+
+#[tokio::test]
+async fn a_machine_that_does_not_say_its_name_is_said_to() {
+    let (ctx, _) = asking("unnamed", answering());
+    let ctx = ctx.with_site(Renamed::called(None));
+
+    let gaps = unread(&known(&ctx).await).join("\n");
+
+    assert!(gaps.contains(super::UNNAMED), "{gaps}");
+}
+
+#[tokio::test]
+async fn whose_home_the_files_are_in_is_replaced_in_every_path() {
+    let (mut ctx, _) = asking("at-home", answering());
+    ctx.settings.data_root = Some(PathBuf::from("/home/joop/media"));
+
+    let known = known(&ctx).await;
+
+    assert_eq!(
+        said(
+            &known,
+            "The data location /home/joop/media could not be reached"
+        ),
+        "The data location /home/<member-1>/media could not be reached"
+    );
+}
+
+/// What stands in the logs of a stack whose member and title are known.
+const LOGGED: &str = "\u{1b}[32mAletta\u{1b}[0m asked for Hounds of Love";
+
+/// A household with a title asked for, whose request service logs [`LOGGED`].
+fn logging(name: &str) -> Ctx {
+    let (mut ctx, paths) = asking(name, answering());
+    let _ = paths.as_ref().map(asked);
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy).saying("seerr", LOGGED),
+    );
+    ctx.with_random(Arc::new(Chance::cycling()))
+}
+
+#[tokio::test]
+async fn a_bundle_holds_no_name_lemonfiber_knows() {
+    let mut ctx = logging("bundled");
+    ctx.settings.data_root = Some(PathBuf::from("/home/joop/media"));
+    let _ = ctx.settings.env_file.as_deref().map(|env| {
+        std::fs::write(
+            env,
+            "# Alettas nas is for Aletta\nDATA_ROOT=/home/joop/media\n",
+        )
+    });
+
+    let bundle = collect(&ctx, "0.20.0", &Wanted::default()).await;
+
+    let held = |name: &str| {
+        let pieces = bundle.iter().flat_map(|bundle| &bundle.pieces);
+        pieces
+            .filter(|piece| piece.name == name)
+            .map(|piece| piece.body.clone())
+            .collect::<String>()
+    };
+    let (logs, settings) = (held("logs.txt"), held("configuration.env"));
+    assert!(logs.contains("<member-"), "{logs}");
+    assert!(logs.contains("<title-"), "{logs}");
+    assert!(settings.contains("is for <member-"), "{settings}");
+    assert!(settings.contains("DATA_ROOT=/home/<member-"), "{settings}");
+    let pieces = bundle.iter().flat_map(|bundle| &bundle.pieces);
+    for piece in pieces {
+        for name in ["Aletta ", "Hounds of Love", "joop"] {
+            assert!(!piece.body.contains(name), "{}: {}", piece.name, piece.body);
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_export_holds_no_name_lemonfiber_knows() {
+    use crate::app::surfacing::Answer as Surfaced;
+    use crate::app::{dispatch, Command, Exporting, Outcome, Surfacing};
+
+    let ctx = logging("exported");
+    let files = Arc::new(lemonfiber_fixtures::remembering::Remembering::default());
+    let ctx = ctx.with_filesystem(Arc::clone(&files) as Arc<_>);
+    let asked = Command::Surface(Surfacing::Export(Exporting::Shown {
+        text: format!("seerr | {LOGGED}"),
+        written: 1,
+    }));
+
+    let answered = dispatch(asked, &ctx).await;
+
+    let Ok(Outcome::Surfaced(Surfaced::Exported(exported))) = answered else {
+        unreachable!("nothing was exported: {answered:?}")
+    };
+    let written = files.at(Path::new(&exported.path)).unwrap_or_default();
+    assert!(written.contains("<member-1>"), "{written}");
+    assert!(written.contains("asked for <title-1>"), "{written}");
+    assert!(!written.contains("Aletta"), "{written}");
+    assert!(!written.contains("Hounds of Love"), "{written}");
 }
 
 #[tokio::test(start_paused = true)]

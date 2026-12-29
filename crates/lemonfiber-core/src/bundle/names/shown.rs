@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use super::words::{joins, Word};
+use super::words::{joins, said, Word};
 use super::Kind;
 
 /// What opens around a name, and what closes it.
@@ -71,17 +71,27 @@ pub(super) fn as_a_name(
     standing: &Range<usize>,
     next: Option<&Word>,
 ) -> bool {
-    let before = text.get(..standing.start).unwrap_or_default();
-    let after = text.get(standing.end..).unwrap_or_default();
-    let held = text.get(standing.clone()).unwrap_or_default();
+    let (before, after) = around(text, standing);
+    let (before, after) = (before.as_str(), after.as_str());
+    let held = said(text.get(standing.clone()).unwrap_or_default());
     enclosed(before, after)
-        || labelled(before, held)
-        || written_as_one(written, held)
+        || labelled(before, &held)
+        || written_as_one(written, &held)
         || match kind {
             Kind::Title => next.is_some_and(|next| dated(text, standing.end, next)),
             Kind::Address => linked(before, after),
-            Kind::Member | Kind::Device | Kind::Endpoint => false,
+            Kind::Member => at_home(before),
+            Kind::Device | Kind::Endpoint => false,
         }
+}
+
+/// What stands before and after `standing` on its line of `text`, as it reads.
+fn around(text: &str, standing: &Range<usize>) -> (String, String) {
+    let before = text.get(..standing.start).unwrap_or_default();
+    let after = text.get(standing.end..).unwrap_or_default();
+    let line = before.rsplit('\n').next().unwrap_or_default();
+    let rest = after.split('\n').next().unwrap_or_default();
+    (said(line), said(rest))
 }
 
 /// Whether quotes or brackets stand on both sides.
@@ -141,6 +151,13 @@ fn numbered(word: &str) -> bool {
             .split_once('x')
             .is_some_and(|(season, episode)| digits(season) && digits(episode))
         || matches!(word, "season" | "episode")
+}
+
+/// Whether what stands before it is the directory that holds everybody's home.
+fn at_home(before: &str) -> bool {
+    let slashes = ['/', '\\'];
+    let above = before.trim_end_matches(slashes);
+    above.len() < before.len() && above.rsplit(slashes).next().is_some_and(super::homes)
 }
 
 /// Whether an address stands in a link, after a login or before a port.

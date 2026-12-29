@@ -15,7 +15,7 @@ mod shown;
 mod words;
 
 use super::Filenames;
-use words::{joins, unspaced, words, Word};
+use words::{joins, unspaced, words, Reading, Word};
 
 /// The words logs and sentences are written with, one a line.
 const ORDINARY: &str = include_str!("names/ordinary.txt");
@@ -111,7 +111,10 @@ impl Names {
     /// The names among `values`, where a word in `ours` is as ordinary as one of
     /// [`ORDINARY`].
     pub(crate) fn of(values: &[(Kind, String)], ours: &[String]) -> Self {
-        let ours: Vec<Word> = ours.iter().flat_map(|one| words(one)).collect();
+        let ours: Vec<Word> = ours
+            .iter()
+            .flat_map(|one| words(one, Reading::Literal))
+            .collect();
         let ordinary: BTreeSet<&str> = ORDINARY
             .lines()
             .chain(ours.iter().map(|word| word.text.as_str()))
@@ -153,12 +156,20 @@ impl Names {
     }
 
     /// `text` with each value it holds replaced by its stand-in; titles stay where
-    /// `filenames` are shown, since a filename holds its title.
+    /// `filenames` are shown, since a filename holds its title. A text that can be read more
+    /// than one way loses what any of them holds.
     pub(crate) fn replaced(&self, text: &str, filenames: Filenames) -> String {
         if self.known.is_empty() {
             return text.to_owned();
         }
-        let words = words(text);
+        Reading::of(text).fold(text.to_owned(), |text, reading| {
+            self.replaced_reading(&text, filenames, reading)
+        })
+    }
+
+    /// `text`, read as `reading` says, with each value it holds replaced by its stand-in.
+    fn replaced_reading(&self, text: &str, filenames: Filenames, reading: Reading) -> String {
+        let words = words(text, reading);
         let mut said = String::with_capacity(text.len());
         let (mut from, mut at) = (0, 0);
         while let Some(rest) = words.get(at..).filter(|rest| !rest.is_empty()) {
@@ -216,19 +227,39 @@ fn stands(one: &Known, text: &str, rest: &[Word]) -> Option<std::ops::Range<usiz
         .iter()
         .zip(here.iter().skip(1))
         .all(|(before, after)| joins(text.get(before.to..after.from).unwrap_or_default()));
-    let exact = one.kind != Kind::Address || held.eq_ignore_ascii_case(&one.written);
+    let exact = one.kind != Kind::Address || words::said(held).eq_ignore_ascii_case(&one.written);
     let named = !one.plain || shown::as_a_name(one.kind, &one.written, text, &standing, next);
     (joined && exact && named).then_some(standing)
 }
 
 /// The words of `written`.
 fn spelling(written: &str) -> Vec<String> {
-    words(written).into_iter().map(|word| word.text).collect()
+    words(written, Reading::Literal)
+        .into_iter()
+        .map(|word| word.text)
+        .collect()
 }
 
 /// `written` as a release name writes it, which leaves an apostrophe out.
 fn without_apostrophes(written: &str) -> String {
     written.replace(['\'', '’'], "")
+}
+
+/// What the directories that hold everybody's home are called.
+const HOMES: [&str; 2] = ["home", "users"];
+
+/// Whose home directory `place` lies in, by what that directory is called.
+pub(crate) fn housed(place: &str) -> Option<String> {
+    let mut parts = place.split(['/', '\\']).filter(|part| !part.is_empty());
+    parts.by_ref().find(|part| homes(part))?;
+    parts.next().map(str::to_owned)
+}
+
+/// Whether `directory` is one that holds everybody's home.
+fn homes(directory: &str) -> bool {
+    HOMES
+        .iter()
+        .any(|home| directory.eq_ignore_ascii_case(home))
 }
 
 /// Whether `written` can only be an address: one of numbers, or one holding a dot.
