@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The requests that stay behind in the request service as the household moves to another\nmedia server.",
+  "type": "object",
+  "properties": {
+    "members": {
+      "description": "Each member who leaves any behind, or nothing where the request service did not\nanswer.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "MemberRequests.json"
+      }
+    }
+  }
+}

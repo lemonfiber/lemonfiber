@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One choice that would let the household sign in to its request service again.",
+  "type": "object",
+  "properties": {
+    "capability": {
+      "description": "The capability whose filler is chosen.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The service that would fill it.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "capability",
+    "service"
+  ]
+}
