@@ -1,0 +1,89 @@
+name: probe-whole-tree
+on:
+  push:
+    branches: [probe/whole-tree]
+permissions:
+  contents: read
+concurrency:
+  group: probe-whole-tree
+  cancel-in-progress: true
+jobs:
+  tree:
+    name: ${{ matrix.image }}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [windows-2022, ubuntu-latest, macos-latest]
+    steps:
+      - run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: The real one is written
+        if: runner.os != 'macOS'
+        shell: bash
+        run: |
+          cat >> crates/lemonfiber-core/tests/integration/what_is_stopped_is_over.rs <<'P'
+
+          /// The same with `docker compose` itself: whether its second container starts once the
+          /// stack is given back.
+          #[tokio::test]
+          async fn probed_with_compose() {
+              let windows = cfg!(windows);
+              let (image, runs, well) = if windows {
+                  ("mcr.microsoft.com/windows/nanoserver:ltsc2022", r#"["cmd", "/c", "ping -t 127.0.0.1"]"#, r#"["CMD", "cmd", "/c", "exit 0"]"#)
+              } else {
+                  ("docker.io/library/busybox:1.37", r#"["sleep", "600"]"#, r#"["CMD", "true"]"#)
+              };
+              let scratch = Scratch::new("start-of-compose");
+              let dir: PathBuf = scratch.path().to_path_buf();
+              let lock = dir.join("lifecycle.lock");
+              let file = dir.join("compose.yml");
+              let written = format!(
+                  "services:\n  first:\n    image: {image}\n    command: {runs}\n    healthcheck: {{test: {well}, interval: 20s, start_interval: 20s}}\n  second:\n    image: {image}\n    command: {runs}\n    depends_on: {{first: {{condition: service_healthy}}}}\n"
+              );
+              assert!(std::fs::write(&file, written).is_ok());
+              let compose = |rest: &[&str]| -> Vec<String> {
+                  ["docker", "compose", "-p", "probed", "-f", &file.display().to_string()]
+                      .iter().map(|word| (*word).to_owned())
+                      .chain(rest.iter().map(|word| (*word).to_owned())).collect()
+              };
+              let asked = |argv: Vec<String>| async move {
+                  Local.run(&argv).await.map(|ran| format!("{:?} {} {}", ran.status, ran.stdout.trim(), ran.stderr.trim())).unwrap_or_default()
+              };
+              let listed = || asked(["docker", "ps", "-a", "--format", "{{.Names}} {{.Status}};"].map(str::to_owned).to_vec());
+              println!("PROBED {}", asked(["docker", "pull", "-q", image].map(str::to_owned).to_vec()).await);
+              println!("PROBED {}", asked(["docker", "compose", "version"].map(str::to_owned).to_vec()).await);
+              let ctx = machine(&dir, compose(&["up", "-d"]));
+              let began = std::time::Instant::now();
+              let work = tokio::spawn(async move {
+                  dispatch(Command::Up { forms: Vec::new(), offer: None }, &ctx).await.map(|_| ())
+              });
+              while !listed().await.contains("probed-first-1 Up") && began.elapsed() < PATIENCE {
+                  tokio::time::sleep(Duration::from_millis(500)).await;
+              }
+              println!("PROBED {:?} first is up, stack held: {}, start running: {} | {}", began.elapsed(), lock.exists(), !work.is_finished(), listed().await);
+              work.abort();
+              println!("PROBED stack free: {} at {:?} | {}", in_time(|| !lock.exists()).await, began.elapsed(), listed().await);
+              for _ in 0..12 {
+                  tokio::time::sleep(Duration::from_secs(5)).await;
+                  println!("PROBED {:?} stack free: {} | {}", began.elapsed(), !lock.exists(), listed().await);
+              }
+              println!("PROBED {}", asked(compose(&["down", "-t", "1"])).await);
+          }
+          P
+      - name: Built
+        run: cargo test -p lemonfiber-core --test integration --locked --no-run
+      - name: A start ended part-way is over
+        run: cargo test -p lemonfiber-core --test integration --locked a_start_ended_part_way -- --nocapture
+      - name: The same with compose itself
+        if: "!cancelled() && runner.os != 'macOS'"
+        run: cargo test -p lemonfiber-core --test integration --locked probed_with_compose -- --nocapture
