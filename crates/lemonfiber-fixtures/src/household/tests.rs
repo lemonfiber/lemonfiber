@@ -86,6 +86,7 @@ async fn every_other_question_is_refused() {
     assert!(household.suspend("a7f3").await.is_err());
     assert!(household.sessions("a7f3").await.is_err());
     assert!(household.signs_devices_in().await.is_err());
+    assert!(household.opens_without_password("a7f3").await.is_err());
     assert!(household.sign_in_by_code("phone").await.is_err());
     assert!(household.signed_by_code("code").await.is_err());
 }
