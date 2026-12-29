@@ -15,6 +15,7 @@ use crate::listener::Drawing;
 mod again;
 mod aggregators;
 mod applications;
+mod arriving;
 mod automating;
 mod baseline;
 mod clients;
@@ -338,7 +339,8 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
 ///
 /// Which curators' keys the request service holds is noted first, because the move to the
 /// gate is what hides it; once it reaches everything through the gate, those keys and
-/// the media server key it minted itself are taken back.
+/// the media server key it minted itself are taken back. Last, it is asked to learn what
+/// has arrived, which it does from the curators it holds by then.
 async fn seed_requests(
     ctx: &Ctx,
     services: &[lemonfiber_manifest::Service],
@@ -348,6 +350,7 @@ async fn seed_requests(
     taken_back::note_held(ctx, services, fillers, baseline).await;
     let mut wirings = seed_fulfilment_targets(ctx, services, fillers).await;
     wirings.extend(taken_back::seed_taken_back(ctx, services, fillers, baseline).await);
+    wirings.extend(arriving::seed_arrivals(ctx, fillers).await);
     wirings
 }
 
